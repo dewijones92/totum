@@ -3,7 +3,7 @@ title: Crash and diagnostics reporting
 kind: feature
 status: shipped
 area: infrastructure
-updated: 2026-12-22
+updated: 2026-12-24
 ---
 
 # Crash reporting
@@ -691,6 +691,26 @@ tried), so no state is built or sent this pass`, `this pass used up its time bud
 Never a report body or a token.
 Tests: `DiagnosticsUploaderTest`, `ReportSinkTest`, `ReportDrainTest`, `StateCacheTest`, `DiagnosticsStorePruneTest`,
 `tools/crashlog-server/tests/test_ingest_gzip_and_keys.py`.
+
+### In parts, from where it stopped (2026-12-24, ADR 260)
+
+This changes four things said above: a bad link no longer uses up a state's attempts, a pass cannot outlast its 8 minutes, the
+wait between background passes stops at 15 minutes, and "sent" is about the person's own report. See
+[ADR 260](../adr/0260-a-report-goes-in-parts-and-goes-on-from-where-it-stopped.md) for the protocol and the numbers.
+
+| Piece | Where | Job |
+|---|---|---|
+| `PartUpload` | `:app` `diagnostics/` | one body, a slice at a time, going on from what the sink says it holds; knows nothing of HTTP |
+| `PartSizer`, `PartPacer` | `:app` | how big the next part is, and how soon it may start under nginx's limit |
+| `PartSentLog` | `:app` | `part-sent.tsv`: how far each upload got, across a restart |
+| `ReportSink` | `:app` | one plain post for a small body, parts for a big one, whole again for an old sink |
+| `BackgroundDrain.next` | `:app` | when the next background pass runs |
+| `parts.py` | `tools/crashlog-server` | the slices held on the Pi, and their bounds |
+
+One log line per upload in parts: `dewidebug state in parts: N bytes, went on from M, the sink last said it holds H; P part(s)
+landed, F failed, W told to wait, part sizes …, T ms; <why it ended>`. State block: `reports.waiting`, `reports.partSent`.
+Tests: `ReportPartsTest`, `ReportsGetThroughABadLinkTest`, `PartPiecesTest`, `ReportDrainTest`, `ReportSubmitterTest`,
+`tools/crashlog-server/tests/test_parts.py`.
 
 ### One wording, a crash queues its drain, a refusal is set aside (batch C, 2026-12-04)
 

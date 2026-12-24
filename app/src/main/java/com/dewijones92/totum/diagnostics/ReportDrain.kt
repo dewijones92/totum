@@ -7,6 +7,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.Data
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequest
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.Operation
 import androidx.work.WorkInfo
@@ -14,15 +15,40 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.dewijones92.totum.TotumApplication
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.data.network.LinkQuality
 import com.google.common.util.concurrent.ListenableFuture
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.time.Duration
 import java.util.concurrent.TimeUnit
 
-public enum class DrainVerdict { DONE, RETRY }
+/** [RETRY_AFRESH] is a pass that left something but got bytes across, so the link is worth trying soon. */
+public enum class DrainVerdict { DONE, RETRY, RETRY_AFRESH }
+
+/** The next background pass: how long after this one, and how many passes in a row got nothing across by then. */
+internal data class NextDrain(val delayMs: Long, val quietPasses: Int)
 
 internal object BackgroundDrain {
-    fun verdictOf(report: DrainReport): DrainVerdict =
-        if (report.suppressed || report.outcome.kept == 0) DrainVerdict.DONE else DrainVerdict.RETRY
+    const val FIRST_WAIT_MS = 30_000L
+    const val LONGEST_WAIT_MS = 15L * 60 * 1000
+
+    fun verdictOf(report: DrainReport): DrainVerdict = when {
+        report.suppressed || report.outcome.kept == 0 -> DrainVerdict.DONE
+        report.progressed -> DrainVerdict.RETRY_AFRESH
+        else -> DrainVerdict.RETRY
+    }
+
+    /** Doubles from [FIRST_WAIT_MS] and stops growing at [LONGEST_WAIT_MS]; WorkManager's own grows to five hours. */
+    fun next(verdict: DrainVerdict, quietPasses: Int): NextDrain? = when (verdict) {
+        DrainVerdict.DONE -> null
+        DrainVerdict.RETRY_AFRESH -> NextDrain(FIRST_WAIT_MS, quietPasses = 1)
+        DrainVerdict.RETRY -> NextDrain(waitAfter(quietPasses), quietPasses + 1)
+    }
+
+    private fun waitAfter(quietPasses: Int): Long =
+        generateSequence(FIRST_WAIT_MS) { it * 2 }
+            .takeWhile { it < LONGEST_WAIT_MS }
+            .elementAtOrNull(quietPasses.coerceAtLeast(0)) ?: LONGEST_WAIT_MS
 }
 
 internal enum class ExistingDrain {
@@ -54,31 +80,35 @@ internal enum class RetryDecision {
     }
 }
 
+/** Drains when the link gets better: from nothing to anything, or from weak to good. */
 internal class NetworkReturnNudge(
     private val waiting: () -> WaitingReports,
     private val now: () -> Long,
     private val drain: () -> Unit,
     private val minGapMs: Long = DEFAULT_MIN_GAP_MS,
 ) {
-    private var wasOnline: Boolean? = null
+    private var before: LinkQuality? = null
     private var lastDrainAtMs: Long? = null
 
-    fun onOnline(online: Boolean) {
-        val before = wasOnline
-        wasOnline = online
-        if (before == null) {
+    fun onLink(quality: LinkQuality) {
+        val was = before
+        before = quality
+        if (was == null) {
             Diag.log(
                 "diagnostics",
-                "network watch started, online=$online; only a change from offline to online drains"
+                "network watch started, link=$quality; only a link that gets better drains",
             )
             return
         }
-        if (before || !online) return
+        val better = (was == LinkQuality.NONE && quality != LinkQuality.NONE) ||
+            (was == LinkQuality.WEAK && quality == LinkQuality.GOOD)
+        if (!better) return
+        val change = "network went from $was to $quality"
         val held = waiting()
         if (!held.any || !held.willSendByItself) {
             Diag.log(
                 "diagnostics",
-                "network came back; nothing to send (${held.reports} report(s), ${held.statesOnly} state(s) waiting, " +
+                "$change; nothing to send (${held.reports} report(s), ${held.statesOnly} state(s) waiting, " +
                     "sending by itself=${held.willSendByItself})",
             )
             return
@@ -87,14 +117,14 @@ internal class NetworkReturnNudge(
         if (last != null && now() - last < minGapMs) {
             Diag.log(
                 "diagnostics",
-                "network came back again within ${minGapMs / MS_PER_SECOND} s of the last drain; not draining again"
+                "$change within ${minGapMs / MS_PER_SECOND} s of the last drain; not draining again",
             )
             return
         }
         lastDrainAtMs = now()
         Diag.log(
             "diagnostics",
-            "network came back with ${held.reports} report(s) and ${held.statesOnly} state(s) waiting " +
+            "$change with ${held.reports} report(s) and ${held.statesOnly} state(s) waiting " +
                 "(${held.kb} KB); draining",
         )
         drain()
@@ -115,18 +145,24 @@ public class ReportDrainWorker(context: Context, params: WorkerParameters) : Cor
             "diagnostics",
             "background drain starting (attempt ${runAttemptCount + 1}), queued because: $reason",
         )
+        val quietPasses = inputData.getInt(QUIET_PASSES, 0)
         val verdict = container.homeReports.drainInBackground()
+        val next = BackgroundDrain.next(verdict, quietPasses)
         Diag.log(
             "diagnostics",
-            "background drain finished: $verdict" +
-                if (verdict == DrainVerdict.RETRY) ", backs off and tries again" else "",
+            "background drain finished: $verdict after $quietPasses pass(es) in a row that got nothing across" +
+                (next?.let { ", again in ${it.delayMs / MS_PER_SECOND} s" } ?: ""),
         )
-        return if (verdict == DrainVerdict.DONE) Result.success() else Result.retry()
+        if (next == null) return Result.success()
+        val queued = withContext(Dispatchers.IO) { WorkManagerReportRetry(applicationContext).queueAfterThisOne(next) }
+        return if (queued) Result.success() else Result.retry()
     }
 
     internal companion object {
         const val UNIQUE_NAME = "report-drain"
         const val REASON = "reason"
+        const val QUIET_PASSES = "quietPasses"
+        private const val MS_PER_SECOND = 1000L
     }
 }
 
@@ -162,12 +198,7 @@ internal class WorkManagerReportRetry(private val context: Context) : ReportRetr
             )
             return null
         }
-        val request = OneTimeWorkRequestBuilder<ReportDrainWorker>()
-            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
-            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, BACKOFF_FROM.toMillis(), TimeUnit.MILLISECONDS)
-            .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
-            .setInputData(Data.Builder().putString(ReportDrainWorker.REASON, reason).build())
-            .build()
+        val request = request(reason, delayMs, quietPasses = 0)
         val policy = if (existing == ExistingDrain.WAITING) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP
         val operation = runCatching { manager.enqueueUniqueWork(ReportDrainWorker.UNIQUE_NAME, policy, request) }
             .onFailure { Diag.warn("diagnostics", "background drain could not be queued ($reason)", it) }
@@ -175,11 +206,42 @@ internal class WorkManagerReportRetry(private val context: Context) : ReportRetr
         Diag.log(
             "diagnostics",
             "background drain queued ($reason): runs when there is any network, after at least " +
-                "${delayMs / MS_PER_SECOND} s, backing off from ${BACKOFF_FROM.seconds} s if it cannot finish " +
+                "${delayMs / MS_PER_SECOND} s, then again and again, at most " +
+                "${BackgroundDrain.LONGEST_WAIT_MS / MS_PER_SECOND} s apart, while it cannot finish " +
                 "[existing=$existing policy=$policy]",
         )
         return operation
     }
+
+    /**
+     * Queues the pass after the one that is running, from inside it. APPEND, because KEEP would drop it (this pass
+     * still holds the unique name) and REPLACE would cancel the worker that is asking. The delay is ours, so it
+     * stops growing at [BackgroundDrain.LONGEST_WAIT_MS], which `Result.retry()` would not.
+     */
+    fun queueAfterThisOne(next: NextDrain): Boolean = runCatching {
+        WorkManager.getInstance(context)
+            .enqueueUniqueWork(
+                ReportDrainWorker.UNIQUE_NAME,
+                ExistingWorkPolicy.APPEND_OR_REPLACE,
+                request("the last pass left something", next.delayMs, next.quietPasses),
+            )
+            .result.get(SETTLE_ENQUEUE_MS, TimeUnit.MILLISECONDS)
+    }.onFailure {
+        Diag.warn("diagnostics", "the next background drain could not be queued; WorkManager's back-off is used", it)
+    }.isSuccess
+
+    private fun request(reason: String, delayMs: Long, quietPasses: Int): OneTimeWorkRequest =
+        OneTimeWorkRequestBuilder<ReportDrainWorker>()
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, BACKOFF_FROM.toMillis(), TimeUnit.MILLISECONDS)
+            .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
+            .setInputData(
+                Data.Builder()
+                    .putString(ReportDrainWorker.REASON, reason)
+                    .putInt(ReportDrainWorker.QUIET_PASSES, quietPasses)
+                    .build(),
+            )
+            .build()
 
     private fun settle(operation: Operation?, reason: String) {
         if (operation == null) return

@@ -18,6 +18,7 @@ public object FirstUses {
         SCREEN_PAGE_COMMAND("a play control or queue row pressed on the PC screen page"),
         RADIO_VARIETY("a radio picked with the variety dial above Familiar"),
         RADIO_RETUNED("a playing radio re-tuned from the queue"),
+        UPLOAD_RESUMED("a report or state that went on from where an earlier try stopped"),
     }
 
     public data class Use(val feature: Feature, val atMs: Long, val inputs: String, val outcome: String)

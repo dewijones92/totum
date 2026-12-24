@@ -1,6 +1,7 @@
 package com.dewijones92.totum.diagnostics
 
 import com.dewijones92.totum.common.HomeServerAuth
+import kotlinx.coroutines.runBlocking
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
@@ -44,7 +45,7 @@ class ReportSinkTest {
         GZIPInputStream(requireNotNull(body).toByteArray().inputStream()).bufferedReader().use { it.readText() }
 
     @Test
-    fun `a report carries the token to the sink of the configured home server`() {
+    fun `a report carries the token to the sink of the configured home server`() = runBlocking<Unit> {
         signedIn()
         acceptGz()
 
@@ -55,7 +56,7 @@ class ReportSinkTest {
     }
 
     @Test
-    fun `an endpoint that is not the configured sink gets nothing, not even the token`() {
+    fun `an endpoint that is not the configured sink gets nothing, not even the token`() = runBlocking<Unit> {
         HomeServerAuth.use({ "totum.home.test" }, { "device-token" }, { "crashlog.home.test" })
 
         val sent = sink().post("{}", "diagnostics")
@@ -65,7 +66,7 @@ class ReportSinkTest {
     }
 
     @Test
-    fun `signed out sends nothing`() {
+    fun `signed out sends nothing`() = runBlocking<Unit> {
         HomeServerAuth.use({ "totum.home.test" }, { "" }, { server.hostName })
 
         val sent = sink().post("{}", "diagnostics")
@@ -75,7 +76,7 @@ class ReportSinkTest {
     }
 
     @Test
-    fun `a report goes gzipped to the gz path by POST, and a sink that refuses it is a failure, not a success`() {
+    fun `a report goes gzipped to the gz path by POST, and a refusal is a failure`() = runBlocking<Unit> {
         signedIn()
         answer(500)
 
@@ -91,7 +92,7 @@ class ReportSinkTest {
     }
 
     @Test
-    fun `a sink that cannot be reached is a failure and does not throw`() {
+    fun `a sink that cannot be reached is a failure and does not throw`() = runBlocking<Unit> {
         signedIn()
         val address = server.url("/ingest").toString()
         server.close()
@@ -100,7 +101,7 @@ class ReportSinkTest {
     }
 
     @Test
-    fun `no home server means no endpoint and nothing is sent`() {
+    fun `no home server means no endpoint and nothing is sent`() = runBlocking<Unit> {
         HomeServerAuth.use({ null }, { "device-token" })
 
         assertNull(HomeServerAuth.reportEndpoint())
@@ -109,7 +110,7 @@ class ReportSinkTest {
     }
 
     @Test
-    fun `a report that is accepted hands back the sink's reply, id included`() {
+    fun `a report that is accepted hands back the sink's reply, id included`() = runBlocking<Unit> {
         signedIn()
         acceptGz("20261114T120000-abcd1234")
 
@@ -121,7 +122,7 @@ class ReportSinkTest {
     }
 
     @Test
-    fun `a report names itself with its key, so a repeat of it can be recognised`() {
+    fun `a report names itself with its key, so a repeat of it can be recognised`() = runBlocking<Unit> {
         signedIn()
         acceptGz()
 
@@ -131,7 +132,7 @@ class ReportSinkTest {
     }
 
     @Test
-    fun `a sink that has no gz path gets the plain JSON instead, and the refusal is remembered`() {
+    fun `a sink that has no gz path gets the plain JSON instead, and the refusal is remembered`() = runBlocking<Unit> {
         signedIn()
         answer(404)
         answer(202)
@@ -154,7 +155,7 @@ class ReportSinkTest {
     }
 
     @Test
-    fun `a gz path that is answered with something other than a report id is not trusted`() {
+    fun `a gz path that is answered with something other than a report id is not trusted`() = runBlocking<Unit> {
         signedIn()
         answer(200, "<html>sign in</html>")
         answer(202)
@@ -167,7 +168,7 @@ class ReportSinkTest {
     }
 
     @Test
-    fun `a redirect from the gz path is not followed, and the plain JSON goes instead`() {
+    fun `a redirect from the gz path is not followed, and the plain JSON goes instead`() = runBlocking<Unit> {
         signedIn()
         server.enqueue(
             MockResponse.Builder().code(302).addHeader("Location", server.url("/login").toString()).build(),
@@ -183,7 +184,7 @@ class ReportSinkTest {
     }
 
     @Test
-    fun `a gz path that is down or full is not mistaken for one that does not exist`() {
+    fun `a gz path that is down or full is not mistaken for one that does not exist`() = runBlocking<Unit> {
         signedIn()
         answer(503)
         answer(413)
@@ -194,7 +195,7 @@ class ReportSinkTest {
     }
 
     @Test
-    fun `a sink that lacked the gz path is asked again an hour later`() {
+    fun `a sink that lacked the gz path is asked again an hour later`() = runBlocking<Unit> {
         signedIn()
         var clock = 1_000_000L
         answer(404)
@@ -231,7 +232,7 @@ class ReportSinkTest {
     }
 
     @Test
-    fun `a state names its report in a header when it has one, and sends no header when it has not`() {
+    fun `a state names its report in a header when it has one, and only then`() = runBlocking<Unit> {
         signedIn()
         answer(202)
         answer(202)
@@ -245,7 +246,7 @@ class ReportSinkTest {
     }
 
     @Test
-    fun `a state carries its key too`() {
+    fun `a state carries its key too`() = runBlocking<Unit> {
         signedIn()
         answer(202)
 
@@ -255,7 +256,7 @@ class ReportSinkTest {
     }
 
     @Test
-    fun `a state that is refused hands back its code`() {
+    fun `a state that is refused hands back its code`() = runBlocking<Unit> {
         signedIn()
         answer(413)
 
@@ -266,7 +267,7 @@ class ReportSinkTest {
     }
 
     @Test
-    fun `a state that cannot be posted has no code at all`() {
+    fun `a state that cannot be posted has no code at all`() = runBlocking<Unit> {
         HomeServerAuth.use({ null }, { "device-token" })
 
         assertNull(ReportSink(OkHttpClient()).postState(byteArrayOf(1), "state", null).code)

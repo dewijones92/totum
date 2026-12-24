@@ -266,3 +266,4 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 254 | [The PC screen page shows the phone's queue and has play controls; the phone still decides](0254-the-pc-screen-page-shows-the-phones-queue-and-has-play-controls-the-phone-still-decides.md) | Accepted |
 | 256 | [A radio has a variety dial and moods, and rests what was just heard](0256-a-radio-has-a-variety-dial-and-moods-and-rests-what-was-just-heard.md) | Accepted |
 | 257 | [A collection is downloaded whole through one seam, and adding to a playlist says what it did](0257-a-collection-is-downloaded-whole-through-one-seam-and-adding-to-a-playlist-says-what-it-did.md) | Accepted |
+| 260 | [A report goes in parts and goes on from where it stopped](0260-a-report-goes-in-parts-and-goes-on-from-where-it-stopped.md) | Accepted |
