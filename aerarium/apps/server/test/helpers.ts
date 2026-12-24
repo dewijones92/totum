@@ -1,14 +1,20 @@
 import { pino } from 'pino';
 import { SecretBox } from '../src/secret-box.ts';
-import { openMemoryDb } from '../src/store/db.ts';
+import { openMemoryDb, type Db } from '../src/store/db.ts';
 import { wire } from '../src/wire.ts';
 import type { Connector } from '../src/connectors/types.ts';
 import type { EnableBankingClient } from '../src/connectors/enable-banking.ts';
 import type { FetchLike } from '../src/http/read-only.ts';
 import type { Notifier } from '../src/notify/notifier.ts';
 
+export function installedAt(db: Db, now: Date): Db {
+  db.prepare("UPDATE connections SET created_at = ? WHERE id = 'manual'").run(now.toISOString());
+  return db;
+}
+
 export function testApp(
   opts: {
+    db?: Db;
     ownerEmail?: string;
     ip?: string;
     fakeProviders?: boolean;
@@ -24,10 +30,7 @@ export function testApp(
 ) {
   let current = new Date('2026-11-01T12:00:00Z');
   const clock = opts.now ?? (() => current);
-  const db = openMemoryDb();
-  db.prepare("UPDATE connections SET created_at = ? WHERE id = 'manual'").run(
-    clock().toISOString(),
-  );
+  const db = opts.db ?? installedAt(openMemoryDb(), clock());
   const w = wire({
     db,
     secrets: SecretBox.ephemeral(),

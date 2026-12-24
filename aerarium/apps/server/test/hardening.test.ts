@@ -1,9 +1,13 @@
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { pino } from 'pino';
 import { loadConfig } from '../src/config.ts';
 import { ReadOnlyHttp } from '../src/http/read-only.ts';
 import { LogOnlyNotifier, type Notifier } from '../src/notify/notifier.ts';
-import { testApp } from './helpers.ts';
+import { openDb, type Db } from '../src/store/db.ts';
+import { installedAt, testApp } from './helpers.ts';
 
 const log = pino({ level: 'silent' });
 const HOUR = 3_600_000;
@@ -126,15 +130,22 @@ describe('hardening from the review', () => {
         return Promise.resolve(up);
       },
     };
-    const t = testApp({ notifier, publicUrl: 'https://aerarium.example.com' });
-    t.advance(20 * HOUR);
-    await t.scheduler.tick();
-    await t.scheduler.tick();
+    const dir = mkdtempSync(join(tmpdir(), 'aerarium-restart-'));
+    let now = new Date('2026-11-01T12:00:00Z');
+    const start = (db: Db) =>
+      testApp({ db, notifier, now: () => now, publicUrl: 'https://aerarium.example.com' });
+    const before = start(installedAt(openDb(dir), now));
+    now = new Date('2026-11-02T08:00:00Z');
+    await before.scheduler.tick();
+    await before.scheduler.tick();
     expect(sent).toEqual([]);
-    expect(t.db.prepare("SELECT 1 FROM settings WHERE key = 'outbox'").all()).toHaveLength(1);
+    before.db.close();
+
     up = true;
-    await t.scheduler.tick();
-    await t.scheduler.tick();
+    const after = start(openDb(dir));
+    await after.scheduler.tick();
+    await after.scheduler.tick();
+    after.db.close();
     expect(sent).toEqual([expect.stringContaining('week to 2026-11-01')]);
   });
 

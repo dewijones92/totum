@@ -84,7 +84,7 @@ describe('weekend spending that settles after Monday’s report', () => {
     return { t, connect, spend, later, report, told };
   }
 
-  it('is added to last week’s report after a sync, with a note on the page and no second message', async () => {
+  it('is added to last week’s report after a sync, marked with the day, and no second message', async () => {
     const { spend, later, report, told } = setUp();
     spend('early', '2026-10-28', -1_000);
     await later(20);
