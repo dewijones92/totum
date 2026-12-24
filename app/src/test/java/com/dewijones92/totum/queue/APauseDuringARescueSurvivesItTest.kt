@@ -9,6 +9,8 @@ import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.innertube.history.fake.FakeYouTubeWatchHistory
+import com.dewijones92.totum.playback.SleepTimer
+import com.dewijones92.totum.playback.SleepTimerState
 import com.dewijones92.totum.playback.fake.FakePlaybackController
 import com.dewijones92.totum.video.VideoPlaybackLauncher
 import com.dewijones92.totum.video.VideoResolver
@@ -21,9 +23,11 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class APauseDuringARescueSurvivesItTest {
@@ -72,6 +76,24 @@ class APauseDuringARescueSurvivesItTest {
             "the replay must START paused; pausing after play() loses to Media3's async start",
             controller.lastPlayStartedPaused
         )
+    }
+
+    @Test
+    fun `a sleep timer that ends during a rescue is not undone by it`() = runTest(dispatcher) {
+        val queue = queue()
+        queue.playAll(listOf(episode()))
+        advanceUntilIdle()
+        controller.emitState(controller.state.value!!.copy(isPlaying = false, isBuffering = true))
+        val timer = SleepTimer(controller, backgroundScope)
+        timer.start(10.seconds)
+
+        launch { queue.replayCurrent(positionMs = 60_000) }
+        advanceTimeBy(RESCUE_MS / 2)
+        assertEquals(SleepTimerState.Off, timer.state.value)
+        advanceUntilIdle()
+
+        assertFalse("the rescue started what the sleep timer had stopped", controller.state.value!!.wantsToPlay)
+        assertTrue(controller.lastPlayStartedPaused)
     }
 
     @Test

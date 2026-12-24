@@ -10,6 +10,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.TotumApplication
 import com.dewijones92.totum.notifications.NoticeKey
+import com.dewijones92.totum.playback.PlaybackInterruption
+import com.dewijones92.totum.playback.fake.FakePlaybackController
 import com.dewijones92.totum.support.keepsScreenOn
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -18,6 +20,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
@@ -34,7 +37,8 @@ class DailyAlarmDeviceTest {
     @After
     fun tidy() {
         notifications.hideQuestion(alarm.id)
-        RingService.stop(context)
+        RingService.stop(context, alarm.id)
+        RingService.stop(context, DailyAlarm.FRIDGE_ID)
         putTheRealBoardBack()
     }
 
@@ -142,9 +146,82 @@ class DailyAlarmDeviceTest {
         assertEquals(Notification.CATEGORY_ALARM, ringing!!.category)
         assertNotNull(ringing.fullScreenIntent)
         assertEquals(listOf("Snooze 5 min", "Dismiss"), ringing.actions.map { it.title.toString() })
-        RingService.stop(context)
+        RingService.stop(context, alarm.id)
         assertEquals(null, waitFor(DailyAlarmNotifications.RING_ID, gone = true))
     }
+
+    @Test
+    fun stoppingOneOfTwoRingsLeavesTheOtherRinging() {
+        RingService.start(context, alarm.id, LocalTime.of(17, 30))
+        assertNotNull(waitFor(DailyAlarmNotifications.RING_ID, titled = labelOf(alarm.id)))
+        RingService.start(context, DailyAlarm.FRIDGE_ID, LocalTime.of(17, 30))
+        assertNotNull(waitFor(DailyAlarmNotifications.RING_ID, titled = labelOf(DailyAlarm.FRIDGE_ID)))
+
+        RingService.stop(context, DailyAlarm.FRIDGE_ID)
+
+        val left = waitFor(DailyAlarmNotifications.RING_ID, titled = labelOf(alarm.id))
+        assertEquals(labelOf(alarm.id), left?.extras?.getString("android.title"))
+        assertEquals(setOf(alarm.id), RingService.sounding)
+        RingService.stop(context, alarm.id)
+        assertEquals(null, waitFor(DailyAlarmNotifications.RING_ID, gone = true))
+    }
+
+    @Test
+    fun aRingCutOffByARebootRingsAgainFiveMinutesLater() {
+        val afterReboot = AfterReboot(LocalTime.of(17, 35))
+
+        afterReboot.boot()
+
+        assertNotNull("nothing rang after the reboot", waitFor(DailyAlarmNotifications.RING_ID))
+        assertEquals(setOf(alarm.id), RingService.sounding)
+        assertTrue(afterReboot.state.toString(), afterReboot.state is DayState.Ringing)
+        assertNotNull("a ringing alarm is checked again", afterReboot.nextWake)
+    }
+
+    @Test
+    fun aRingCutOffByARebootIsMissedHalfAnHourLater() {
+        val afterReboot = AfterReboot(LocalTime.of(18, 1))
+
+        afterReboot.boot()
+
+        assertEquals(DayState.Done(afterReboot.day, Outcome.MISSED), afterReboot.state)
+        assertEquals(emptySet<String>(), RingService.sounding)
+        assertEquals("the next morning's question", afterReboot.at(1, LocalTime.of(8, 0)), afterReboot.nextWake)
+    }
+
+    private inner class AfterReboot(private val time: LocalTime) {
+        val day: LocalDate = LocalDate.of(2026, 10, 5)
+        var nextWake: Instant? = null
+        private val android = AndroidDailyAlarmPorts(context) {
+            PlaybackInterruption(FakePlaybackController(), DailyAlarmController.TAG)
+        }
+        private val ports = object : DailyAlarmPorts by android {
+            override fun schedule(alarmId: String, at: Instant?, ring: Boolean) {
+                nextWake = at
+            }
+            override fun showBoard(board: AlarmBoard) = Unit
+            override fun refreshBoardAt(at: Instant) = Unit
+        }
+        private val alarms = DailyAlarmController(
+            InMemoryDailyAlarmStore(
+                alarms = listOf(alarm),
+                states = mapOf(alarm.id to DayState.Ringing(day, LocalTime.of(17, 30))),
+            ),
+            ports,
+            clock = { at(0, time) },
+            zone = { zone },
+        )
+        val state: DayState get() = alarms.view.value.state(alarm.id)
+
+        fun at(daysLater: Long, time: LocalTime): Instant =
+            day.plusDays(daysLater).atTime(time).atZone(zone).toInstant()
+
+        fun boot() = DailyAlarmReceiver()
+            .handle(context, Intent.ACTION_BOOT_COMPLETED, Intent(Intent.ACTION_BOOT_COMPLETED), alarms)
+    }
+
+    private fun labelOf(id: String): String =
+        (context as TotumApplication).container.dailyAlarms.view.value.alarms.first { it.id == id }.label
 
     @Test
     fun theMorningQuestionKeepsTheScreenAwake() {

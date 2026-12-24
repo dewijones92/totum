@@ -17,6 +17,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -32,26 +34,36 @@ import com.dewijones92.totum.reminders.kit.showOverLockScreen
 import com.dewijones92.totum.theme.TotumTheme
 
 class RingActivity : ComponentActivity() {
+    private var asked by mutableStateOf(DailyAlarmController.PICKUP_ID)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        showAlarmOf(intent)
+    }
+
+    private fun showAlarmOf(intent: Intent) {
+        intent.getStringExtra(EXTRA_ID)?.let { asked = it }
+        Diag.log(DailyAlarmController.TAG, "dewidebug dailyalarm ring screen shown for $asked")
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         showOverLockScreen()
         val alarms = (application as TotumApplication).container.dailyAlarms
-        val id = intent.getStringExtra(EXTRA_ID) ?: DailyAlarmController.PICKUP_ID
-        Diag.log(DailyAlarmController.TAG, "dewidebug dailyalarm ring screen shown for $id")
+        showAlarmOf(intent)
         setContent {
             TotumTheme(darkTheme = false) {
                 KeepScreenAwake("dailyalarm ring screen")
                 val view by alarms.view.collectAsStateWithLifecycle()
-                val state = view.state(id)
-                LaunchedEffect(state) { if (state !is DayState.Ringing) finish() }
-                val alarm = view.alarms.firstOrNull { it.id == id }
-                val ringing = state as? DayState.Ringing
+                val alarm = view.ringingAlarm(asked)
+                LaunchedEffect(alarm?.id) { if (alarm == null) finish() }
+                val ringing = alarm?.let { view.state(it.id) as? DayState.Ringing }
                 if (alarm != null && ringing != null) {
                     Surface(color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.fillMaxSize()) {
                         RingPage(DailyAlarmNotifications.hhmm(ringing.time), alarm.label) {
                             Button(
-                                onClick = { alarms.dispatch(id, AlarmEvent.Dismiss, "ring screen") },
+                                onClick = { alarms.dispatch(alarm.id, AlarmEvent.Dismiss, "ring screen") },
                                 modifier = Modifier.fillMaxWidth().height(96.dp).testTag("dailyalarm-dismiss"),
                             ) {
                                 Text(
@@ -61,7 +73,7 @@ class RingActivity : ComponentActivity() {
                             }
                             Spacer(Modifier.height(16.dp))
                             OutlinedButton(
-                                onClick = { alarms.dispatch(id, AlarmEvent.Snooze, "ring screen") },
+                                onClick = { alarms.dispatch(alarm.id, AlarmEvent.Snooze, "ring screen") },
                                 modifier = Modifier.fillMaxWidth().height(64.dp).testTag("dailyalarm-snooze"),
                             ) { Text(stringResource(R.string.dailyalarm_snooze, alarm.snoozeMinutes)) }
                         }

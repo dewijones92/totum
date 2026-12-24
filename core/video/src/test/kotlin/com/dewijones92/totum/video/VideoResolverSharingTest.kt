@@ -9,9 +9,13 @@ import com.dewijones92.totum.ytdlp.MediaMetadata
 import com.dewijones92.totum.ytdlp.YtDlpEngine
 import com.dewijones92.totum.ytdlp.fake.FakeYtDlpEngine
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Test
 import java.util.concurrent.atomic.AtomicInteger
@@ -161,5 +165,58 @@ class VideoResolverSharingTest {
         assertSame(a.await(), aAgain.await())
         b.await()
         assertEquals("one extraction each, however the taps interleave", 2, calls.get())
+    }
+
+    @Test
+    fun `whoever was waiting on a cancelled lookup still gets the video`() = runTest {
+        val calls = AtomicInteger()
+        val resolver = resolver(calls)
+
+        val first = launch { resolver.resolve(url, source, asked = "prefetch") }
+        delay(100)
+        val second = async { resolver.resolve(url, source, asked = "play") }
+        delay(100)
+        first.cancel()
+
+        assertEquals("A video", second.await()?.item?.title)
+        assertEquals("the cancelled one and its replacement", 2, calls.get())
+    }
+
+    @Test
+    fun `several waiting on a cancelled lookup share one replacement`() = runTest {
+        val calls = AtomicInteger()
+        val resolver = resolver(calls)
+
+        val first = launch { resolver.resolve(url, source, asked = "prefetch") }
+        delay(100)
+        val waiting = List(4) { async { resolver.resolve(url, source, asked = "play $it") } }
+        delay(100)
+        first.cancel()
+        val answers = waiting.awaitAll()
+
+        assertNotNull(answers.first())
+        answers.forEach { assertSame(answers.first(), it) }
+        assertEquals("the cancelled one and one replacement for all four", 2, calls.get())
+    }
+
+    @Test
+    fun `a lookup that found nothing is not repeated by whoever waited on it`() = runTest {
+        val calls = AtomicInteger()
+        val nothing = object : YtDlpEngine by FakeYtDlpEngine() {
+            override suspend fun extract(url: HttpUrl): ExtractionResult {
+                calls.incrementAndGet()
+                delay(1_000)
+                return ExtractionResult.Failure.Extractor("ERROR: Private video")
+            }
+        }
+        val resolver = VideoResolver(nothing, SkipSegmentSource { emptyList() })
+
+        val first = async { resolver.resolve(url, source, asked = "prefetch") }
+        delay(100)
+        val second = async { resolver.resolve(url, source, asked = "play") }
+
+        assertNull(first.await())
+        assertNull(second.await())
+        assertEquals("YouTube was asked twice about a video it does not have", 1, calls.get())
     }
 }

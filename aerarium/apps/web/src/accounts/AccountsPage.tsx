@@ -1,6 +1,8 @@
 import {
   AccountKind,
   LIABILITY_KINDS,
+  londonDay,
+  londonDayOf,
   Owner,
   parseMajorToMinor,
   type Account,
@@ -9,9 +11,10 @@ import { useState, type SyntheticEvent } from 'react';
 import { api } from '../api/client.ts';
 import { strings, tips } from '../strings.ts';
 import { formatBalance } from '../ui/format.ts';
+import { ErrorLine, errorText } from '../ui/ErrorLine.tsx';
 import { useAsync } from '../ui/use-async.ts';
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => londonDay(new Date());
 
 function AddManual({ onAdded }: { onAdded: () => void }) {
   const [name, setName] = useState('');
@@ -29,6 +32,10 @@ function AddManual({ onAdded }: { onAdded: () => void }) {
       setError(strings.accounts.badAmount);
       return;
     }
+    if (asOf > today()) {
+      setError(strings.accounts.futureDate);
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -38,7 +45,7 @@ function AddManual({ onAdded }: { onAdded: () => void }) {
       setAmount('');
       onAdded();
     } catch (err) {
-      setError(strings.common.error(err instanceof Error ? err.message : String(err)));
+      setError(errorText(err));
     } finally {
       setBusy(false);
     }
@@ -106,6 +113,7 @@ function AddManual({ onAdded }: { onAdded: () => void }) {
         <input
           required
           type="date"
+          max={today()}
           value={asOf}
           onChange={(e) => {
             setAsOf(e.target.value);
@@ -135,7 +143,7 @@ function AccountRow({ account, onChange }: { account: Account; onChange: () => v
       console.info('dewidebug account action done', { what, id: account.id });
       onChange();
     } catch (err) {
-      setError(strings.common.error(err instanceof Error ? err.message : String(err)));
+      setError(errorText(err));
     } finally {
       setBusy(false);
     }
@@ -145,6 +153,10 @@ function AccountRow({ account, onChange }: { account: Account; onChange: () => v
     const minorValue = parseMajorToMinor(amount);
     if (minorValue === null) {
       setError(strings.accounts.badAmount);
+      return;
+    }
+    if (asOf > today()) {
+      setError(strings.accounts.futureDate);
       return;
     }
     void act(
@@ -194,6 +206,9 @@ function AccountRow({ account, onChange }: { account: Account; onChange: () => v
         {account.balanceAsOf ? (
           <span className="muted">{strings.health.asOf(account.balanceAsOf)}</span>
         ) : null}
+        {account.missingSince ? (
+          <span>{strings.accounts.missing(londonDayOf(account.missingSince))}</span>
+        ) : null}
       </div>
       <div className="account-controls">
         <select
@@ -237,6 +252,7 @@ function AccountRow({ account, onChange }: { account: Account; onChange: () => v
             />
             <input
               type="date"
+              max={today()}
               value={asOf}
               onChange={(e) => {
                 setAsOf(e.target.value);
@@ -274,7 +290,7 @@ export function AccountsPage({ onChange }: { onChange: () => void }) {
     <section>
       <h1>{strings.accounts.title}</h1>
       <AddManual onAdded={changed} />
-      {error ? <p className="error">{strings.common.error(error)}</p> : null}
+      <ErrorLine error={error} />
       <ul className="account-list">
         {[...(data ?? [])]
           .sort((a, b) => Number(a.ownerConfirmed) - Number(b.ownerConfirmed))

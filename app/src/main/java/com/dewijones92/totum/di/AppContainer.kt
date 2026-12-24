@@ -317,6 +317,8 @@ import com.dewijones92.totum.phoneuse.PhoneUse
 import com.dewijones92.totum.phoneuse.PhoneUseContext
 import com.dewijones92.totum.phoneuse.SharedPrefsPhoneUseStore
 import com.dewijones92.totum.phoneuse.withPhoneUse
+import com.dewijones92.totum.pictures.PicturesOnThisPhone
+import com.dewijones92.totum.pictures.picturesOnThisPhone
 import com.dewijones92.totum.pins.HomeScreenShortcuts
 import com.dewijones92.totum.pins.PinPlayer
 import com.dewijones92.totum.pins.PinStore
@@ -591,6 +593,7 @@ interface AppContainer {
     val longOnes: LongOnes? get() = null
     val phoneInbox: PhoneInboxHub? get() = null
     val lengthBackfill: LengthBackfill? get() = null
+    val pictures: PicturesOnThisPhone? get() = null
     val downloadChooser: DownloadChooser
     val collectionDownloads: CollectionDownloads
     val placementChooser: PlacementChooser
@@ -1447,6 +1450,8 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
         lengthBackfillOf(this, context.filesDir, unmetered = { !networkHealth.now().metered }, scope = applicationScope)
     }
 
+    override val pictures: PicturesOnThisPhone by lazy { picturesOnThisPhone(this, context, applicationScope) }
+
     override val downloadChooser: DownloadChooser by lazy {
         DownloadChooser(
             appPreferences,
@@ -1948,7 +1953,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
                         nowMs = System.currentTimeMillis(),
                         deviceMarks = deviceMarks.marks.value,
                     ) + SafeXml.diagnostics() + processExits.diagnostics() +
-                        gestureLock.diagnostics() + diagnosticsUploader.diagnostics()
+                        gestureLock.diagnostics() + diagnosticsUploader.diagnostics() + pictures.diagnostics()
                 },
             ),
         )

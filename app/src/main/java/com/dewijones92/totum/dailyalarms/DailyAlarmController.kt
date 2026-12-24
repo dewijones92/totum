@@ -24,6 +24,7 @@ interface DailyAlarmPorts {
     fun refreshBoardAt(at: Instant) = Unit
     fun ring(alarm: DailyAlarm, time: LocalTime)
     fun stopRinging(alarmId: String)
+    fun isSounding(alarmId: String): Boolean
     fun remind(alarm: DailyAlarm, time: LocalTime, nudge: Int)
     fun stopReminding(alarmId: String)
 }
@@ -35,6 +36,7 @@ object NoDailyAlarmPorts : DailyAlarmPorts {
     override fun showBoard(board: AlarmBoard) = Unit
     override fun ring(alarm: DailyAlarm, time: LocalTime) = Unit
     override fun stopRinging(alarmId: String) = Unit
+    override fun isSounding(alarmId: String): Boolean = false
     override fun remind(alarm: DailyAlarm, time: LocalTime, nudge: Int) = Unit
     override fun stopReminding(alarmId: String) = Unit
 }
@@ -93,6 +95,11 @@ data class DailyAlarmsView(
 
     fun state(id: String): DayState = states[id] ?: DayState.Idle
     val ringing: Boolean get() = states.values.any { it is DayState.Ringing }
+
+    fun ringingAlarm(preferred: String): DailyAlarm? {
+        val ringing = alarms.filter { state(it.id) is DayState.Ringing }
+        return ringing.firstOrNull { it.id == preferred } ?: ringing.firstOrNull()
+    }
 }
 
 @Suppress("TooManyFunctions")
@@ -197,13 +204,14 @@ class DailyAlarmController(
 
     private fun run(alarm: DailyAlarm, event: AlarmEvent, source: String) {
         val before = states[alarm.id] ?: DayState.Idle
-        val result = DailyAlarmMachine.apply(alarm, before, event, clock(), zone())
+        val sounding = ports.isSounding(alarm.id)
+        val result = DailyAlarmMachine.apply(alarm, before, event, clock(), zone(), sounding)
         states = states + (alarm.id to result.state)
         store.saveStates(states)
         Diag.log(
             TAG,
             "dewidebug dailyalarm ${alarm.id} $event from $source: $before -> ${result.state}; " +
-                "notes=${result.notes}; effects=${result.effects}; nextWake=${result.nextWake}",
+                "sounding=$sounding; notes=${result.notes}; effects=${result.effects}; nextWake=${result.nextWake}",
         )
         if (event !is AlarmEvent.Tick || before::class != result.state::class) {
             record(

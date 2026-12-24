@@ -148,6 +148,16 @@ export class ConnectionsStore {
     this.db.prepare('DELETE FROM connections WHERE id = ?').run(id);
   }
 
+  handOver(fromId: string, toId: string): void {
+    const from = this.get(fromId);
+    if (!from) return;
+    this.update(toId, { secrets: from.secrets });
+    this.db
+      .prepare('UPDATE sync_runs SET connection_id = ? WHERE connection_id = ?')
+      .run(toId, fromId);
+    this.delete(fromId);
+  }
+
   startRun(connectionId: string, now: string): number {
     const r = this.db
       .prepare(

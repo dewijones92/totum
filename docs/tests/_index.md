@@ -289,6 +289,8 @@ named in the todos.
 | A shared placeholder is repaired after connectivity returns, without queue edits, including Library-only copies and cancellation | JVM | `:app` `SharedMetadataRepairTest` |
 | Learned download metadata survives older writes and never recreates a deleted record | instrumented | `:core:database` `RoomDownloadStoreTest` |
 | The alarm board: rows soonest first, set / asking / skipped / next day, always pinned with a heading (next alarm, asking, later today, no alarm today, alarms off with Turn on, no alarms), redrawn at midnight, published on every change; both pinned notifications alerting-but-silent and public on the lock screen; one foreground notification with Change / Cancel / Open that puts itself back when swiped, still up when nothing is left today; a skipped day can be set after all | JVM + instrumented | `:lib:dailyalarms` `AlarmBoardTest`, `DailyAlarmMachineTest`; `:app` `DailyAlarmControllerTest`, `DailyAlarmDeviceTest`, `ExsurgeAndroidPortsTest` |
+| A ring that was cut off (ADR 18, Dec 2026): it rings again within the grace, is missed after it, never twice while sounding, across midnight and after snoozes, a stuck phone recovers, always a next wake; two alarms are stopped one by one | JVM + device | `:lib:dailyalarms` `RingRecoveryTest`, `AlarmCodecTest` (an older build's ring); `:app` `RingersTest`, `DailyAlarmControllerTest` (2); `DailyAlarmDeviceTest` (3: two rings, and the boot action 5 and 31 minutes after a ring was due) |
+| An alarm dismissed or snoozed over midnight ends its own day and leaves the new day's alarm (ADR 18, Dec 2026) | JVM | `:lib:dailyalarms` `PastMidnightTest` |
 | Side-quest look (ADR 34): the countdown ring, the next ring, sliders on the old steps | JVM + device | `:lib:exsurge` `ExsurgeRingTest` (opt-in phase), `:lib:dailyalarms` `NextRingTest`, `:app` `SnapToStepTest`; `ExsurgeStatusCardTest`, `SetTodayFromThePageTest`, `ScreensStayAwakeTest` keep their tags |
 | 🔭 Discover: the walk on a fake related-artist graph (hop limits, recent and followed artists, no back-to-back repeat, re-centring, dry, pages asked per step), the station (group, top-up, Recently, nothing-found), the taste read, the menus; the button beside Radio on the song menu, artist page and album page | JVM + instrumented | `:core:data` `DiscoverWalkTest` (15); `:app` `MusicDiscoverTest` (8), `DiscoverTasteSourceTest` (5), `PinMenuTest`, `PinsTest`; `DiscoverButtonTest` (3, instrumented) |
 | Recently, Even out, flat-phone nudge, off for today | JVM + audio-quality | `RecentActionsTest`, `PinsTest` (shuffle-all and shuffled-album pins, radio recorded); `EvenOutLoudnessTest`, `RealSpeechEvenOutTest`; `FlatPhoneTest`, `OffForTodayTest`, `ExsurgeControllerTest` (back on after a day off) |
@@ -1824,6 +1826,27 @@ tests, and CI only ever saw them with the fix. What each would have failed on is
 | A slow player is killed soon and is gone before the next starts | `:cli` `MpvPlayerTest` | waited 2 s, and not for the kill |
 | The times of the last start are filled, sent and logged once | `:cli` `TargetDeckStartTimesTest`, `:core:data` `TargetStateWireTest`, `:app` `TargetAnswerLogTest` | only in the Pi's log |
 
+## Pictures saved with downloads (24 Dec 2026)
+
+Written with [ADR 265](../adr/0265-a-downloads-picture-is-saved-with-it-and-drawn-when-the-network-cannot-give-it.md). Not run by the builder (no Gradle, no emulator here): CI runs them.
+
+| What | Kind | Test |
+|---|---|---|
+| One file per picture, shared by many; sizes of one video are one picture; the cap; what is removed | JVM unit | `:core:data` `SavedPicturesTest` |
+| Which picture an item needs, and where it stands in the queue | JVM unit | `:core:data` `NeededPicturesTest` |
+| Saved with a download, removed with its last user, order, resume, the mobile-data rule, a 404 asked once, a failing network left alone | JVM unit | `:core:data` `PictureKeeperTest` |
+| The real download manager finishes a download and its picture is saved | JVM unit | `:core:data` `AFinishedDownloadsPictureIsSavedTest` |
+| Pictures wait while the player buffers or the phone is nearly full, and come once it plays | JVM unit | `:app` `PicturesWaitForThePlayerTest` |
+| Answers read over HTTP: too big, not a picture, gone, refused | JVM unit | `:core:data` `HttpPictureSourceTest` |
+| When a picture that failed on screen is asked for again; failures counted by cause with no link | JVM unit | `:app` `PictureRetryTest` |
+| Pictures use mobile data only under the daily limit and with "Wi-Fi only" off | JVM unit | `:app` `PicturesMayUseMobileDataTest` |
+| Library's storage counts the pictures | JVM unit | `:app` `LibraryViewModelTest` |
+| A downloaded item's picture in the Queue with the radios off and the image cache emptied. Picture through `TestShots` | instrumented | `:app` `ADownloadsPictureIsDrawnWithNoNetworkTest` |
+| A picture on screen that failed is drawn when the network is back, without scrolling | instrumented | `:app` `AFailedPictureIsTriedAgainTest` |
+| The media notification's loader uses the saved file | instrumented | `:core:playback` `TheNotificationUsesTheSavedPictureTest` |
+
+Not covered: the lock screen itself, and `SavedPicturesWorker` (it needs WorkManager).
+
 ## Playlists made from picked songs, and downloaded whole (24 Dec 2026)
 
 Written with [ADR 257](../adr/0257-a-collection-is-downloaded-whole-through-one-seam-and-adding-to-a-playlist-says-what-it-did.md). Not run by the builder (no Gradle, no emulator): CI runs them.
@@ -1883,6 +1906,25 @@ later: the YouTube history tests, the Room tests, the delete during recovery, an
 
 Not covered: the tab badge's remembered flow (`AppShell.kt`), which no test counts; the wording of the two changed messages in
 Settings; the worker's outcome text; `AppContainer`'s sign-out hook; and anything on the real Pi or a real podcast host.
+
+## A second bug hunt by reading the code (24 Dec 2026)
+
+None of these was seen in a report. All are JVM unit tests. They were run once against the old behaviour
+([run 51589102832](https://github.com/dewijones92/totum/actions/runs/51589102832)): 16 failed, each on its bug (`the stream plays on
+once it has buffered`, `expected:<[Quick TV took over]> but was:<[Quick TV took over, Slow TV took over]>`, `expected:<A video> but
+was:<null>`), and nothing else did. For the slow TV, the old logic was put into the new class for that run.
+
+| What | Test |
+|---|---|
+| Each of the four ways a sleep timer ends stops a stream that is buffering; a paused or finished item is left alone | `:core:playback` `SleepTimerWhileBufferingTest` |
+| A sleep timer that ends during a rescue is not undone by it | `:app` `APauseDuringARescueSurvivesItTest` (1 new) |
+| A nearby device that answers or fails after another was chosen, or after a disconnect, changes nothing and is released, also when the switch was already queued | `:core:playback` `ConnectAttemptsTest` |
+| Tapping a Chromecast, or an AirPlay device that needs a PIN, gives up the nearby device still connecting (added after the red run, so not seen failing) | `:app` `NearbyDeviceControllerTest` (2 new) |
+| A look-ahead that fell back to SABR is not kept; an ordinary one is | `:core:video` `ARescueIsNotCachedTest` (2 new) |
+| Whoever waited on a cancelled lookup still gets the video, several share one replacement, and a lookup that found nothing is not repeated | `:core:video` `VideoResolverSharingTest` (3 new) |
+| An empty torrent file list is not kept, never replaces a full one, and does not lengthen the next wait | `:core:data` `TorrentSidecarSubtitlesWaitTest` (3 new) |
+
+Not covered: `NearbyCastSession` itself (it needs Android's main looper), a real slow TV, a real stalled stream and a real torrent.
 
 ## Bug hunt 5: backup, alarms, Exsurge, stats, large text (24 Dec 2026)
 

@@ -1,6 +1,7 @@
 package com.dewijones92.totum.dailyalarms
 
 import android.content.Context
+import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.playback.PlaybackInterruption
 import com.dewijones92.totum.reminders.kit.ExactAlarm
 import java.time.Instant
@@ -50,7 +51,14 @@ class AndroidDailyAlarmPorts(
     override fun stopReminding(alarmId: String) = notifications.hideReminder(alarmId)
 
     override fun stopRinging(alarmId: String) {
-        RingService.stop(context)
-        interruption().release()
+        RingService.stop(context, alarmId)
+        val others = RingService.sounding
+        if (others.isEmpty()) {
+            interruption().release()
+        } else {
+            Diag.log(DailyAlarmController.TAG, "dewidebug dailyalarm $alarmId stopped; $others still ringing")
+        }
     }
+
+    override fun isSounding(alarmId: String): Boolean = alarmId in RingService.sounding
 }
