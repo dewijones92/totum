@@ -58,7 +58,20 @@ internal fun rememberTuneAsk(container: AppContainer): (() -> Unit)? {
 }
 
 @Composable
-internal fun TuneButton(title: String, onClick: () -> Unit) {
+internal fun TuneButtonUnder(
+    title: String,
+    onTune: (() -> Unit)?,
+    modifier: Modifier,
+    heading: @Composable () -> Unit,
+) {
+    Column(modifier) {
+        heading()
+        onTune?.let { TuneButton(title, it) }
+    }
+}
+
+@Composable
+private fun TuneButton(title: String, onClick: () -> Unit) {
     val spoken = stringResource(R.string.radio_tune_spoken, title)
     OutlinedButton(
         onClick = onClick,

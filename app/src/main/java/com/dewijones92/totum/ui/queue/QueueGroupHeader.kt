@@ -54,6 +54,7 @@ internal data class GroupHeaderModel(
     val timeLeft: TimeLeft? = null,
     val liveRadio: Boolean = false,
 ) {
+    val offersTune: Boolean get() = liveRadio && isFirstRun
     val endless: Boolean get() = groupId.startsWith(RADIO_GROUP_PREFIX)
     val discover: Boolean get() = groupId.startsWith(DISCOVER_GROUP_PREFIX)
 }
@@ -107,10 +108,11 @@ internal fun GroupHeader(model: GroupHeaderModel, actions: GroupHeaderActions, d
             ),
             tint = groupInk(model),
         )
-        Column(Modifier.weight(1f).padding(start = 4.dp)) {
-            GroupTitle(model, Modifier)
-            actions.onTune?.takeIf { model.liveRadio && model.isFirstRun }?.let { TuneButton(model.title, it) }
-        }
+        TuneButtonUnder(
+            model.title,
+            actions.onTune.takeIf { model.offersTune },
+            Modifier.weight(1f).padding(start = 4.dp),
+        ) { GroupTitle(model, Modifier) }
         if (model.count > 1) GroupShufflePlay(model, actions.onShuffleAndPlay)
         GroupMenu(model, actions)
         if (model.draggable && drag != null) {

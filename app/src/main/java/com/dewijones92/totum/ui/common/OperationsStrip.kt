@@ -267,15 +267,16 @@ fun resultText(context: Context, ended: Ended): String = when (val end = ended.e
     )
     is OperationEnd.Failed -> context.getString(R.string.ops_failed, ended.subject, end.why)
     is OperationEnd.Cancelled -> context.getString(
-        when {
-            ended.kind == OperationKind.TREAT -> R.string.ops_treat_stopped
-            ended.kind == OperationKind.HOLD_PLACE -> R.string.ops_hold_place_stopped
-            ended.kind == OperationKind.TUNE_RADIO -> R.string.ops_tune_radio_stopped
-            end.playing -> R.string.ops_cancelled_playing
-            else -> R.string.ops_cancelled
-        },
+        stoppedText(ended.kind, end.playing),
         ended.subject,
     )
+}
+
+private fun stoppedText(kind: OperationKind, playing: Boolean): Int = when (kind) {
+    OperationKind.TREAT -> R.string.ops_treat_stopped
+    OperationKind.HOLD_PLACE -> R.string.ops_hold_place_stopped
+    OperationKind.TUNE_RADIO -> R.string.ops_tune_radio_stopped
+    else -> if (playing) R.string.ops_cancelled_playing else R.string.ops_cancelled
 }
 
 @Suppress("CyclomaticComplexMethod")

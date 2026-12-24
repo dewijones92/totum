@@ -92,13 +92,13 @@ internal class RadioBatches(
 
     suspend fun pick(why: String, from: Songs, ask: RadioPickAsk): List<MusicSong> {
         val wanted = notForMe.without(from.candidates, "radio $why") { MediaItemId(it.videoId) }
-        val heardNow = if (ask.variety.rest == null) RecentlyHeard.NOTHING else heard()
-        val picked = picker.pick(wanted, ask.copy(heard = heardNow))
-        log(why, from, ask, picked, wanted.size, heardNow.size)
+        val asked = ask.copy(heard = if (ask.variety.rest == null) RecentlyHeard.NOTHING else heard())
+        val picked = picker.pick(wanted, asked)
+        log(why, from, asked, picked, notForMe = from.candidates.size - wanted.size)
         return picked.kept
     }
 
-    private fun log(why: String, from: Songs, ask: RadioPickAsk, picked: RadioPicked, wanted: Int, heardSongs: Int) {
+    private fun log(why: String, from: Songs, ask: RadioPickAsk, picked: RadioPicked, notForMe: Int) {
         val dial = ask.variety
         val cut = picked.cut.sumOf { it.second }
         val names = picked.cut.sortedByDescending { it.second }.take(ARTISTS_NAMED)
@@ -108,11 +108,11 @@ internal class RadioBatches(
             "radio",
             "dewidebug radio $why: dial=${dial.diagName} T=${dial.temperature} sources=[${from.made}] " +
                 "mood=${from.mood ?: "any"} candidates=${from.candidates.size} " +
-                "notForMe=${from.candidates.size - wanted} " +
+                "notForMe=$notForMe " +
                 "rested=${picked.rested} (${picked.restedAfterSkip} skipped early) putBack=${picked.putBack} " +
                 "capped=$cut ($names) -> ${picked.kept.size} song(s) [cap=${dial.perArtist} seedArtistCap=$seedCap " +
                 "seedArtists=${ask.seedArtists.ifEmpty { setOf("none") }} restDays=${dial.rest?.heardDays ?: "none"} " +
-                "restDaysAfterSkip=${dial.rest?.skippedDays ?: "none"} songsInListeningLog=$heardSongs]",
+                "restDaysAfterSkip=${dial.rest?.skippedDays ?: "none"} songsInListeningLog=${ask.heard.size}]",
         )
         if (dial.rest != null && picked.kept.isNotEmpty()) {
             FirstUses.note(
