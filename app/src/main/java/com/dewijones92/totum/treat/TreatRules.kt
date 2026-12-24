@@ -8,6 +8,8 @@ import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.pins.Pin
 
+data class TreatLook(val answered: Boolean, val state: TargetState?)
+
 data class TreatPlan(val ask: TargetSleepAsk, val end: TreatEnd, val fellBack: Boolean)
 
 data class TreatContent(
@@ -45,6 +47,16 @@ object TreatRules {
 
     fun minutesLeft(leftMs: Long): Int = ((leftMs + MS_PER_MINUTE - 1) / MS_PER_MINUTE).toInt().coerceAtLeast(0)
 
+    fun holds(state: TargetState, itemIds: List<String>): Boolean {
+        if (!state.playing && !state.starting) return false
+        val current = state.current?.item?.itemId
+        return current in itemIds || (state.starting && state.entries.any { it.item.itemId in itemIds })
+    }
+
+    fun timerLeftMs(state: TargetState, ask: TargetSleepAsk): Long? =
+        state.sleep?.takeIf { it.kind == SleepKind.AFTER_TIME }?.remainingMs?.takeIf { it <= ask.seconds * MS_PER_S }
+
+    private const val MS_PER_S = 1_000L
     private const val SECONDS_PER_MINUTE = 60
     private const val MS_PER_MINUTE = 60_000L
 }

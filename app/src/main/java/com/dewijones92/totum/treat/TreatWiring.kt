@@ -26,8 +26,12 @@ internal fun treatFor(c: AppContainer, context: Context): Treat = Treat(
         targets = c.targets.targets,
         fadeSeconds = c.targets::fadeSeconds,
         content = { pin -> treatContentOf(pin, c.youTubePlaylists) },
-        play = { id, content ->
-            c.targets.playOnly(id, content.items, content.group(), "the treat button")
+        play = { id, content, ask ->
+            c.targets.playOnly(id, content.items, content.group(), "the treat button", sleep = ask)
+        },
+        look = { id ->
+            val answered = c.targets.refresh("looking for the treat")
+            TreatLook(answered, c.targets.targets.value.firstOrNull { answered && it.target.id == id })
         },
         awaitStarted = { id -> c.targets.awaitStart(id, c.targets.targetOf(id)?.label ?: id) },
         arm = { id, ask -> c.targets.control(id, TargetControl(TargetAction.SLEEP, sleep = ask)) },

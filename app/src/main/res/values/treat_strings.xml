@@ -16,6 +16,7 @@
     <string name="treat_failed_tv_none">❌ %1$s isn\'t listed by the home server. Is it reachable?</string>
     <string name="treat_failed_tv">❌ %1$s isn\'t listed by the home server (it lists %2$s)</string>
     <string name="treat_failed_wont">❌ %1$s wouldn\'t play it: %2$s</string>
+    <string name="treat_failed_no_answer">⚠️ No clear answer about %1$s (%2$s). Still looking: if the treat is playing, it gets its end</string>
     <string name="treat_failed_timer">❌ The timer on %1$s couldn\'t be set (%2$s), so it was stopped</string>
     <string name="treat_toast_on">🧸 %1$s is on %2$s for %3$d min</string>
     <string name="treat_toast_fell_back">ℹ️ %1$s can\'t be switched off from here, so it will stop playing instead</string>

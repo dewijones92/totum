@@ -1,9 +1,11 @@
 package com.dewijones92.totum.treat
 
 import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.data.backup.toBackup
 import com.dewijones92.totum.data.home.HomeAnswer
 import com.dewijones92.totum.data.targets.SleepKind
 import com.dewijones92.totum.data.targets.Target
+import com.dewijones92.totum.data.targets.TargetEntry
 import com.dewijones92.totum.data.targets.TargetKind
 import com.dewijones92.totum.data.targets.TargetSleep
 import com.dewijones92.totum.data.targets.TargetSleepAsk
@@ -17,6 +19,7 @@ import com.dewijones92.totum.operations.OperationKind
 import com.dewijones92.totum.operations.Operations
 import com.dewijones92.totum.pins.Pin
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -62,6 +65,13 @@ class TreatTest {
             },
         )
         val played = mutableListOf<Pair<String, TreatContent>>()
+        val sentWith = mutableListOf<TargetSleepAsk>()
+        val savedWhenSent = mutableListOf<TreatRunning>()
+        var savedNow: () -> TreatRunning = { TreatRunning() }
+        val looks = ArrayDeque<TreatLook>()
+        var looked = 0
+        var awaitForever = false
+        var stopAnswer: HomeAnswer<TargetState> = HomeAnswer.Ok(TargetState(Target("lg", "LG TV", TargetKind.TV)))
         val armed = mutableListOf<Pair<String, TargetSleepAsk>>()
         val stopped = mutableListOf<String>()
         val notices = mutableListOf<String>()
@@ -80,18 +90,27 @@ class TreatTest {
             targets = targets,
             fadeSeconds = { 20 },
             content = { contentAnswer },
-            play = { id, content ->
+            play = { id, content, ask ->
                 played += id to content
+                sentWith += ask
+                savedWhenSent += savedNow()
                 playAnswer
             },
-            awaitStarted = { targets.value.firstOrNull() },
+            look = {
+                looked++
+                looks.removeFirstOrNull() ?: TreatLook(answered = false, state = null)
+            },
+            awaitStarted = {
+                if (awaitForever) awaitCancellation()
+                targets.value.firstOrNull()
+            },
             arm = { id, ask ->
                 armed += id to ask
                 armAnswer
             },
             stopNow = { id ->
                 stopped += id
-                HomeAnswer.Ok(TargetState(Target("lg", "LG TV", TargetKind.TV)))
+                stopAnswer
             },
             subject = { title, tv -> "$title on $tv" },
             detail = { minutes, end -> "$minutes min left, then $end" },
@@ -345,5 +364,281 @@ class TreatTest {
         runCurrent()
         assertFalse(late.readRunning().on)
         assertNull((over.status.value as? TreatStatus.On))
+    }
+
+    private val lost = HomeAnswer.No("❌ The home server didn't answer", unreachable = true)
+
+    private fun ours(
+        playing: Boolean = true,
+        starting: Boolean = false,
+        at: Int = 0,
+        id: String = "film",
+        sleep: TargetSleep? = null,
+    ) = TreatLook(
+        answered = true,
+        state = state(playing = playing, starting = starting, sleep = sleep)
+            .copy(entries = listOf(TargetEntry(treatItem(id).toBackup())), at = at),
+    )
+
+    private fun timer(leftMs: Long) = TargetSleep(SleepKind.AFTER_TIME, remainingMs = leftMs)
+
+    private fun savedStore() = InMemoryTreatStore(TreatChoice(pinKey = pin.key, targetId = "lg", targetLabel = "LG TV"))
+
+    @Test
+    fun `the timer goes with the play and the treat is saved before anything is sent`() = runTest {
+        val h = harness()
+        val store = savedStore()
+        h.savedNow = store::readRunning
+        val treat = treat(h, store)
+
+        treat.tap("a test")
+        runCurrent()
+
+        assertEquals(h.armed.single().second, h.sentWith.single())
+        val saved = h.savedWhenSent.single()
+        assertEquals("lg", saved.targetId)
+        assertFalse("nothing has confirmed the timer yet", saved.timerSet)
+        assertEquals(listOf("film"), saved.itemIds)
+        assertEquals(h.sentWith.single(), saved.ask)
+        assertTrue("and it is confirmed once the timer is set", store.readRunning().timerSet)
+    }
+
+    @Test
+    fun `a lost answer to the play is looked up, and a treat that is playing gets its timer`() = runTest {
+        val h = harness()
+        h.playAnswer = lost
+        h.looks += ours()
+        val treat = treat(h)
+
+        treat.tap("a test")
+        runCurrent()
+
+        assertEquals(15 * 60, h.armed.single().second.seconds)
+        assertTrue(treat.status.value is TreatStatus.On)
+        assertTrue(h.stopped.isEmpty())
+    }
+
+    @Test
+    fun `a treat found later, after the home server was out of reach, gets the time that is left`() = runTest {
+        val h = harness()
+        h.playAnswer = lost
+        val store = savedStore()
+        val treat = treat(h, store)
+
+        treat.tap("a test")
+        runCurrent()
+        ticks(10_000)
+
+        assertTrue((treat.status.value as TreatStatus.Failed).failure is TreatFailure.NoClearAnswer)
+        assertTrue("kept, so a restart looks for it too", store.readRunning().on)
+
+        h.looks += TreatLook(answered = false, state = null)
+        h.looks += ours()
+        ticks(60_000)
+
+        val seconds = h.armed.single().second.seconds
+        assertTrue("$seconds s", seconds in 13 * 60..14 * 60)
+        assertTrue(treat.status.value is TreatStatus.On)
+        assertTrue(store.readRunning().timerSet)
+    }
+
+    @Test
+    fun `a lost answer about a TV that is playing something else ends the looking and stops nothing`() = runTest {
+        val h = harness()
+        h.playAnswer = lost
+        repeat(3) { h.looks += ours(id = "somebody else's film") }
+        h.looks += ours(id = "somebody else's film")
+        val store = savedStore()
+        val treat = treat(h, store)
+
+        treat.tap("a test")
+        runCurrent()
+        ticks(11_000)
+
+        assertTrue((treat.status.value as TreatStatus.Failed).failure is TreatFailure.WontTake)
+        assertFalse(store.readRunning().on)
+        assertTrue(h.stopped.isEmpty() && h.armed.isEmpty())
+    }
+
+    @Test
+    fun `a timer the phone could not set again is no reason to stop when the one sent with the play is held`() =
+        runTest {
+            val h = harness()
+            h.playAnswer = HomeAnswer.Ok(state(playing = true, sleep = timer(14 * 60_000L)))
+            h.armAnswer = lost
+            val treat = treat(h)
+
+            treat.tap("a test")
+            runCurrent()
+
+            assertTrue(h.stopped.isEmpty())
+            assertEquals(14 * 60_000L, (treat.status.value as TreatStatus.On).endsAtMs)
+        }
+
+    @Test
+    fun `a longer timer that was there already is not taken for the treat's own`() = runTest {
+        val h = harness()
+        h.playAnswer = HomeAnswer.Ok(state(playing = true, sleep = timer(8 * 3_600_000L)))
+        h.armAnswer = lost
+        val treat = treat(h)
+
+        treat.tap("a test")
+        runCurrent()
+
+        assertEquals(listOf("lg"), h.stopped)
+    }
+
+    @Test
+    fun `when neither the timer nor the stop gets through, the treat is looked for until it has an end`() = runTest {
+        val h = harness()
+        h.armAnswer = lost
+        h.stopAnswer = lost
+        val store = savedStore()
+        val treat = treat(h, store)
+
+        treat.tap("a test")
+        runCurrent()
+        assertTrue((treat.status.value as TreatStatus.Failed).failure is TreatFailure.TimerNotSet)
+        assertTrue(store.readRunning().on)
+
+        h.armAnswer = HomeAnswer.Ok(state(playing = true))
+        h.looks += ours()
+        ticks(30_000)
+
+        assertEquals(2, h.armed.size)
+        assertTrue(treat.status.value is TreatStatus.On)
+    }
+
+    @Test
+    fun `a start called off while the home server is out of reach is stopped when it answers again`() = runTest {
+        val h = harness()
+        h.playAnswer = lost
+        val store = savedStore()
+        val treat = treat(h, store)
+        treat.tap("a test")
+        runCurrent()
+
+        h.operations.cancel(h.operations.running.value.single().id)
+        runCurrent()
+        assertTrue(store.readRunning().stopAsked)
+
+        assertTrue("not known to be ours yet", h.stopped.isEmpty())
+
+        h.looks += ours()
+        ticks(30_000)
+
+        assertEquals(listOf("lg"), h.stopped)
+        assertTrue(h.armed.isEmpty())
+        assertFalse(store.readRunning().on)
+    }
+
+    @Test
+    fun `a start called off before the TV took it does not stop what somebody else is playing`() = runTest {
+        val h = harness()
+        h.playAnswer = lost
+        repeat(2) { h.looks += ours(id = "somebody else's film") }
+        val store = savedStore()
+        val treat = treat(h, store)
+        treat.tap("a test")
+        runCurrent()
+
+        h.operations.cancel(h.operations.running.value.single().id)
+        runCurrent()
+
+        assertTrue(h.stopped.isEmpty())
+        assertFalse(store.readRunning().on)
+        assertEquals(TreatStatus.Ready, treat.status.value)
+    }
+
+    @Test
+    fun `a start called off once the TV had taken it is stopped, and looked for again if the stop is lost`() = runTest {
+        val h = harness()
+        h.playAnswer = HomeAnswer.Ok(state(starting = true))
+        h.awaitForever = true
+        h.stopAnswer = lost
+        val store = savedStore()
+        val treat = treat(h, store)
+        treat.tap("a test")
+        runCurrent()
+
+        treat.stop("a test")
+        runCurrent()
+
+        assertEquals(listOf("lg"), h.stopped)
+        assertTrue(store.readRunning().stopAsked)
+    }
+
+    private val unsure = TreatRunning(
+        "lg",
+        "LG TV",
+        "Toy Story",
+        endsAtMs = 10 * 60_000L,
+        end = TreatEnd.STOP,
+        timerSet = false,
+        ask = TargetSleepAsk(SleepKind.AFTER_TIME, seconds = 15 * 60, stop = true, treat = true),
+        itemIds = listOf("film"),
+    )
+
+    @Test
+    fun `an app killed before the timer was set finds the treat playing and sets it`() = runTest {
+        val h = harness()
+        h.looks += ours()
+        val store = InMemoryTreatStore(TreatChoice(pinKey = pin.key, targetId = "lg"), unsure)
+        val treat = treat(h, store)
+
+        treat.resume()
+        runCurrent()
+
+        assertEquals(unsure.ask!!.copy(seconds = 10 * 60), h.armed.single().second)
+        assertEquals(10 * 60_000L, (treat.status.value as TreatStatus.On).endsAtMs)
+        assertTrue(store.readRunning().timerSet)
+    }
+
+    @Test
+    fun `an app killed before the timer was set believes the timer the home server already holds`() = runTest {
+        val h = harness()
+        h.looks += ours(playing = false, starting = true, at = -1, sleep = timer(9 * 60_000L))
+        val treat = treat(h, InMemoryTreatStore(TreatChoice(pinKey = pin.key, targetId = "lg"), unsure))
+
+        treat.resume()
+        runCurrent()
+
+        assertTrue(h.armed.isEmpty())
+        assertEquals(9 * 60_000L, (treat.status.value as TreatStatus.On).endsAtMs)
+    }
+
+    @Test
+    fun `a treat found still playing after its time with no timer is ended at once`() = runTest {
+        val h = harness()
+        h.looks += ours()
+        val late = InMemoryTreatStore(TreatChoice(pinKey = pin.key, targetId = "lg"), unsure.copy(endsAtMs = -60_000L))
+
+        treat(h, late).resume()
+        runCurrent()
+
+        assertEquals(1, h.armed.single().second.seconds)
+    }
+
+    @Test
+    fun `a treat whose time was over an hour ago is not looked for`() = runTest {
+        val h = harness()
+        val old = InMemoryTreatStore(
+            TreatChoice(pinKey = pin.key, targetId = "lg"),
+            unsure.copy(endsAtMs = -61 * 60_000L),
+        )
+
+        treat(h, old).resume()
+        runCurrent()
+
+        assertEquals(0, h.looked)
+        assertFalse(old.readRunning().on)
+    }
+
+    @Test
+    fun `a running treat saved by an older version still counts as timed`() {
+        val old = """{"targetId":"lg","targetLabel":"LG TV","title":"Toy Story","endsAtMs":42,"end":"STOP"}"""
+
+        assertTrue(TreatCodec.decodeRunning(old).timerSet)
+        assertEquals(unsure, TreatCodec.decodeRunning(TreatCodec.encodeRunning(unsure)))
     }
 }

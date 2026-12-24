@@ -2,6 +2,7 @@ package com.dewijones92.totum.treat
 
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.home.HomeAnswer
+import com.dewijones92.totum.data.home.HomePiCall
 import com.dewijones92.totum.data.targets.TargetSleepAsk
 import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.operations.OperationEnd
@@ -15,6 +16,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -43,6 +45,10 @@ sealed interface TreatFailure {
 
     data class WontTake(val tv: String, val why: String) : TreatFailure {
         override val detail: String get() = "$tv would not play it: $why"
+    }
+
+    data class NoClearAnswer(val tv: String, val why: String) : TreatFailure {
+        override val detail: String get() = "no clear answer about $tv ($why), still looking"
     }
 
     data class TimerNotSet(val tv: String, val why: String) : TreatFailure {
@@ -83,7 +89,8 @@ class TreatPorts(
     val targets: StateFlow<List<TargetState>>,
     val fadeSeconds: () -> Int,
     val content: suspend (Pin) -> TreatContentResult,
-    val play: suspend (targetId: String, content: TreatContent) -> HomeAnswer<TargetState>,
+    val play: suspend (targetId: String, content: TreatContent, ask: TargetSleepAsk) -> HomeAnswer<TargetState>,
+    val look: suspend (targetId: String) -> TreatLook,
     val awaitStarted: suspend (targetId: String) -> TargetState?,
     val arm: suspend (targetId: String, ask: TargetSleepAsk) -> HomeAnswer<TargetState>,
     val stopNow: suspend (targetId: String) -> HomeAnswer<TargetState>,
@@ -126,6 +133,7 @@ class Treat(
     fun resume() {
         val running = store.readRunning()
         val id = running.targetId?.takeIf { running.on } ?: return
+        if (!running.timerSet) return checkLater(running)
         val tv = running.targetLabel ?: id
         val title = running.title.orEmpty()
         val left = running.endsAtMs - clock()
@@ -142,20 +150,25 @@ class Treat(
             TAG,
             "dewidebug treat \"$title\" on $tv still has ${left / MS_PER_S}s to run; watching the Pi's timer again",
         )
-        job = scope.launch {
-            val mine = coroutineContext[Job]
-            var finished = false
-            try {
-                operations.tracking(KEY, OperationKind.TREAT, ports.subject(title, tv)) { progress ->
-                    watching(id, title, tv, running.endsAtMs, running.end, clock(), restored = true) {
-                        progress?.detail(it)
-                    }.also { finished = true }
-                }
-            } finally {
-                if (!finished) cancelled(mine, title, tv)
+        job = scope.launch { watchAgain(id, running) }
+    }
+
+    private suspend fun watchAgain(id: String, running: TreatRunning) {
+        val mine = currentCoroutineContext()[Job]
+        val tv = running.targetLabel ?: id
+        val title = running.title.orEmpty()
+        state.value = TreatStatus.On(title, tv, running.endsAtMs, running.end, fellBack = false)
+        var finished = false
+        try {
+            operations.tracking(KEY, OperationKind.TREAT, ports.subject(title, tv)) { progress ->
+                watching(id, title, tv, running.endsAtMs, running.end, clock(), restored = true) {
+                    progress?.detail(it)
+                }.also { finished = true }
             }
-            if (finished) over(title, tv)
+        } finally {
+            if (!finished) cancelled(mine, title, tv)
         }
+        if (finished) over(title, tv)
     }
 
     fun choose(next: TreatChoice, why: String) {
@@ -204,7 +217,8 @@ class Treat(
                 "fade=${now.fade} (${if (override != null) "this time only, defaults kept" else "saved defaults"})",
         )
         state.value = TreatStatus.Starting(pin.title, label)
-        job = scope.launch { run(pin, targetId, label, now, why) }
+        job?.cancel()
+        job = scope.launch { run(Attempt(pin, targetId, label, now), why) }
     }
 
     fun stop(why: String) {
@@ -217,8 +231,10 @@ class Treat(
         state.value = idleFor(chosen.value)
     }
 
-    private suspend fun run(pin: Pin, targetId: String, label: String, now: TreatChoice, why: String) {
+    private suspend fun run(attempt: Attempt, why: String) {
         val mine = currentCoroutineContext()[Job]
+        val pin = attempt.pin
+        val label = attempt.label
         var outcome: Began? = null
         var failure: TreatFailure? = null
         val subject = ports.subject(pin.title, label)
@@ -226,7 +242,7 @@ class Treat(
         try {
             operations.tracking(KEY, OperationKind.TREAT, subject) { progress ->
                 progress?.report(starting = true)
-                when (val began = begin(pin, targetId, label, now)) {
+                when (val began = begin(attempt)) {
                     is Began.Failed -> {
                         failure = began.failure
                         finished = true
@@ -235,32 +251,43 @@ class Treat(
                     is Began.Started -> {
                         outcome = began
                         progress?.report(starting = false)
-                        watching(targetId, pin.title, label, began.endsAtMs, began.end, clock(), restored = false) {
-                            progress?.detail(it)
-                        }.also { finished = true }
+                        watching(
+                            attempt.targetId,
+                            pin.title,
+                            label,
+                            began.endsAtMs,
+                            began.end,
+                            clock(),
+                            restored = false,
+                        ) { progress?.detail(it) }.also { finished = true }
                     }
                 }
             }
         } finally {
-            if (!finished) cancelled(mine, pin.title, label)
+            if (!finished) cancelled(mine, pin.title, label, attempt.leftOver)
         }
         val problem = failure
         if (problem != null) {
             Diag.warn(TAG, "dewidebug treat start from $why failed: ${problem.detail}")
             ports.notice.off("failed")
             state.value = TreatStatus.Failed(problem)
+            val unsettled = attempt.leftOver
+                ?: store.readRunning().takeIf { it.on && !it.timerSet && !attempt.sent }
+            if (unsettled != null) checkLater(unsettled) else store.writeRunning(TreatRunning())
             return
         }
         if (outcome != null) over(pin.title, label)
     }
 
-    private fun cancelled(mine: Job?, title: String, tv: String) {
-        if (job !== mine) return
-        Diag.log(TAG, "dewidebug treat \"$title\" on $tv was stopped from the strip, so it is reset here too")
-        job = null
-        store.writeRunning(TreatRunning())
-        ports.notice.off("stopped from the strip")
-        state.value = idleFor(chosen.value)
+    private fun cancelled(mine: Job?, title: String, tv: String, leftOver: TreatRunning? = null) {
+        if (job === mine) {
+            Diag.log(TAG, "dewidebug treat \"$title\" on $tv was stopped from the strip, so it is reset here too")
+            job = null
+            store.writeRunning(TreatRunning())
+            ports.notice.off("stopped from the strip")
+            state.value = idleFor(chosen.value)
+        }
+        if (job == null && leftOver != null) checkLater(leftOver)
     }
 
     private fun over(title: String, tv: String) {
@@ -277,10 +304,17 @@ class Treat(
         data class Failed(val failure: TreatFailure) : Began
     }
 
-    @Suppress("ReturnCount", "CyclomaticComplexMethod")
-    private suspend fun begin(pin: Pin, targetId: String, label: String, now: TreatChoice): Began {
+    private class Attempt(val pin: Pin, val targetId: String, val label: String, val choice: TreatChoice) {
+        var sent = false
+        var accepted = false
+        var leftOver: TreatRunning? = null
+    }
+
+    private suspend fun begin(attempt: Attempt): Began {
+        val pin = attempt.pin
+        val label = attempt.label
         val live = ports.targets.value
-        val target = live.firstOrNull { it.target.id == targetId }
+        val target = live.firstOrNull { it.target.id == attempt.targetId }
             ?: return Began.Failed(TreatFailure.TvNotFound(label, live.map { it.target.label }))
         val content = when (val found = ports.content(pin)) {
             is TreatContentResult.Failed -> return Began.Failed(TreatFailure.NothingToPlay(pin.title, found.why))
@@ -291,61 +325,185 @@ class Treat(
         }
         val refusal = content.items.firstNotNullOfOrNull { target.plays.refusal(it) }
         if (refusal != null) return Began.Failed(TreatFailure.WontTake(label, refusal))
-        val plan = TreatRules.plan(now, target.canSwitchOff, ports.fadeSeconds())
+        val plan = TreatRules.plan(attempt.choice, target.canSwitchOff, ports.fadeSeconds())
         Diag.log(
             TAG,
             "dewidebug treat plan for \"${pin.title}\" on $label: ${content.items.size} item(s), " +
-                "end asked=${now.end} effective=${plan.end} fellBack=${plan.fellBack} " +
+                "end asked=${attempt.choice.end} effective=${plan.end} fellBack=${plan.fellBack} " +
                 "canSwitchOff=${target.canSwitchOff} " +
                 "ask=${plan.ask}",
         )
-        var maybeSent = false
-        var accepted = false
+        val record = TreatRunning(
+            targetId = attempt.targetId,
+            targetLabel = label,
+            title = pin.title,
+            endsAtMs = clock() + plan.ask.seconds * MS_PER_S,
+            end = plan.end,
+            timerSet = false,
+            ask = plan.ask,
+            itemIds = content.items.map { it.item.id.value },
+        )
+        store.writeRunning(record)
+        attempt.sent = true
         try {
-            maybeSent = true
-            val sentAnswer = ports.play(targetId, content)
-            val taken = (sentAnswer as? HomeAnswer.Ok)?.value
-                ?: return Began.Failed(TreatFailure.WontTake(label, (sentAnswer as HomeAnswer.No).reason)).also {
-                    Diag.log(TAG, "dewidebug treat: $label refused; nothing stopped (${it.failure.detail})")
-                }
-            accepted = true
-            val playing = if (taken.starting) ports.awaitStarted(targetId) else taken
-            if (playing == null || !playing.playing) {
-                val why = playing?.problem ?: "it did not start"
-                return stopped(targetId, accepted, TreatFailure.WontTake(label, why))
-            }
-            val armed = ports.arm(targetId, plan.ask)
-            if (armed is HomeAnswer.No) {
-                return stopped(targetId, accepted, TreatFailure.TimerNotSet(label, armed.reason))
-            }
-            val endsAt = clock() + now.clamped.minutes * MS_PER_MINUTE
-            store.writeRunning(TreatRunning(targetId, label, pin.title, endsAt, plan.end))
-            state.value = TreatStatus.On(pin.title, label, endsAt, plan.end, plan.fellBack)
-            ports.notice.on(pin.title, label, endsAt)
-            Diag.log(
-                TAG,
-                "dewidebug treat is on: \"${pin.title}\" on $label until $endsAt (${now.minutes} min), the Pi holds " +
-                    "the timer${if (plan.fellBack) "; $label cannot be switched off, so it stops instead" else ""}",
-            )
-            return Began.Started(endsAt, plan.end)
+            return send(attempt, record, plan, content)
         } catch (cancelled: CancellationException) {
-            if (maybeSent) stopQuietly(targetId, "the start was cancelled")
+            if (!attempt.accepted || !stopQuietly(attempt.targetId, "the start was cancelled")) {
+                attempt.leftOver = record.copy(stopAsked = true)
+            }
             throw cancelled
         }
     }
 
-    private suspend fun stopped(targetId: String, accepted: Boolean, failure: TreatFailure): Began.Failed {
-        if (accepted) stopQuietly(targetId, failure.detail)
+    private suspend fun send(attempt: Attempt, record: TreatRunning, plan: TreatPlan, content: TreatContent): Began {
+        val targetId = attempt.targetId
+        val label = attempt.label
+        val taken = when (val answer = ports.play(targetId, content, plan.ask)) {
+            is HomeAnswer.Ok -> answer.value
+            is HomeAnswer.No -> takenAfterAll(targetId, record, answer) ?: return notTaken(attempt, record, answer)
+        }
+        attempt.accepted = true
+        val playing = if (taken.starting) ports.awaitStarted(targetId) else taken
+        if (playing == null || !playing.playing) {
+            return stopped(attempt, record, TreatFailure.WontTake(label, playing?.problem ?: "it did not start"))
+        }
+        val left = when (val armed = ports.arm(targetId, plan.ask)) {
+            is HomeAnswer.Ok -> plan.ask.seconds * MS_PER_S
+            is HomeAnswer.No -> {
+                val held = TreatRules.timerLeftMs(playing, plan.ask)
+                Diag.warn(
+                    TAG,
+                    "dewidebug treat: the timer could not be set on $label again (${armed.reason}); " +
+                        "the one that went with the play has ${(held ?: 0) / MS_PER_S}s left",
+                )
+                held ?: return stopped(attempt, record, TreatFailure.TimerNotSet(label, armed.reason))
+            }
+        }
+        val endsAt = clock() + left
+        store.writeRunning(record.copy(endsAtMs = endsAt, timerSet = true))
+        state.value = TreatStatus.On(attempt.pin.title, label, endsAt, plan.end, plan.fellBack)
+        ports.notice.on(attempt.pin.title, label, endsAt)
+        Diag.log(
+            TAG,
+            "dewidebug treat is on: \"${attempt.pin.title}\" on $label until $endsAt (${left / MS_PER_S}s), the Pi " +
+                "holds the timer" +
+                if (plan.fellBack) "; $label cannot be switched off, so it stops instead" else "",
+        )
+        return Began.Started(endsAt, plan.end)
+    }
+
+    private fun HomeAnswer.No.leavesDoubt(): Boolean =
+        httpCode?.let { it >= SERVER_ERROR } ?: (reason != HomePiCall.NOT_SIGNED_IN)
+
+    private suspend fun takenAfterAll(targetId: String, record: TreatRunning, answer: HomeAnswer.No): TargetState? {
+        if (!answer.leavesDoubt()) return null
+        repeat(LOOKS) { n ->
+            if (n > 0) delay(LOOK_GAP_MS)
+            val look = ports.look(targetId)
+            val ours = look.state?.takeIf { TreatRules.holds(it, record.itemIds) }
+            Diag.log(
+                TAG,
+                "dewidebug treat: no clear answer to the play on $targetId (${answer.reason}), look ${n + 1} of " +
+                    "$LOOKS: answered=${look.answered} playing=${look.state?.playing} " +
+                    "starting=${look.state?.starting} ours=${ours != null}",
+            )
+            if (ours != null) return ours
+        }
+        return null
+    }
+
+    private fun notTaken(attempt: Attempt, record: TreatRunning, answer: HomeAnswer.No): Began.Failed {
+        val doubt = answer.leavesDoubt()
+        Diag.log(
+            TAG,
+            "dewidebug treat: ${attempt.label} did not take it (${answer.reason}); nothing stopped, " +
+                if (doubt) "and it is looked for again in case it plays after all" else "it was a clear no",
+        )
+        if (!doubt) return Began.Failed(TreatFailure.WontTake(attempt.label, answer.reason))
+        attempt.leftOver = record
+        return Began.Failed(TreatFailure.NoClearAnswer(attempt.label, answer.reason))
+    }
+
+    private suspend fun stopped(attempt: Attempt, record: TreatRunning, failure: TreatFailure): Began.Failed {
+        if (!stopQuietly(attempt.targetId, failure.detail)) attempt.leftOver = record
         return Began.Failed(failure)
     }
 
-    private suspend fun stopQuietly(targetId: String, why: String) = withContext(NonCancellable) {
+    private suspend fun stopQuietly(targetId: String, why: String): Boolean = withContext(NonCancellable) {
         when (val answer = ports.stopNow(targetId)) {
-            is HomeAnswer.Ok ->
+            is HomeAnswer.Ok -> {
                 Diag.log(TAG, "dewidebug treat stopped $targetId ($why): it answered playing=${answer.value.playing}")
-            is HomeAnswer.No -> Diag.warn(TAG, "dewidebug treat could not stop $targetId ($why): ${answer.reason}")
+                true
+            }
+            is HomeAnswer.No -> {
+                Diag.warn(TAG, "dewidebug treat could not stop $targetId ($why): ${answer.reason}")
+                false
+            }
         }
     }
+
+    private sealed interface Settled {
+        data class On(val running: TreatRunning) : Settled
+        data class Over(val why: String) : Settled
+        data object Unknown : Settled
+    }
+
+    private fun checkLater(record: TreatRunning) {
+        val id = record.targetId ?: return
+        store.writeRunning(record)
+        job = scope.launch { chase(id, record) }
+    }
+
+    private suspend fun chase(id: String, record: TreatRunning) {
+        val giveUpAt = record.endsAtMs + GIVE_UP_AFTER_MS
+        Diag.log(
+            TAG,
+            "dewidebug treat \"${record.title}\" on $id may be playing with no end known here; looking every " +
+                "${LOOK_AGAIN_MS / MS_PER_S}s until $giveUpAt [stopAsked=${record.stopAsked}]",
+        )
+        while (clock() < giveUpAt) {
+            when (val found = settle(id, record)) {
+                Settled.Unknown -> delay(LOOK_AGAIN_MS)
+                is Settled.Over -> return settledAsOver(record, found.why)
+                is Settled.On -> {
+                    store.writeRunning(found.running)
+                    ports.notice.on(record.title.orEmpty(), record.targetLabel ?: id, found.running.endsAtMs)
+                    return watchAgain(id, found.running)
+                }
+            }
+        }
+        settledAsOver(record, "the home server never answered")
+    }
+
+    private suspend fun settledAsOver(record: TreatRunning, why: String) {
+        currentCoroutineContext().ensureActive()
+        Diag.log(TAG, "dewidebug treat \"${record.title}\" on ${record.targetId} is no longer looked for: $why")
+        store.writeRunning(TreatRunning())
+        val failure = (state.value as? TreatStatus.Failed)?.failure
+        if (failure is TreatFailure.NoClearAnswer) {
+            state.value = TreatStatus.Failed(TreatFailure.WontTake(failure.tv, why))
+        }
+    }
+
+    private suspend fun settle(id: String, record: TreatRunning): Settled {
+        val look = ports.look(id)
+        if (!look.answered) return Settled.Unknown
+        val now = look.state?.takeIf { TreatRules.holds(it, record.itemIds) }
+            ?: return Settled.Over("it did not start")
+        if (record.stopAsked) return stoppedOrUnknown(id, "a stop asked for earlier did not reach it")
+        val ask = record.ask ?: return stoppedOrUnknown(id, "its timer request was not kept")
+        val held = TreatRules.timerLeftMs(now, ask)
+        val leftMs = held ?: (record.endsAtMs - clock()).coerceAtLeast(MS_PER_S)
+        Diag.log(TAG, "dewidebug treat found playing on $id: timer held=${held != null}, ${leftMs / MS_PER_S}s left")
+        if (held == null) {
+            val armed = ports.arm(id, ask.copy(seconds = (leftMs / MS_PER_S).toInt()))
+            if (armed is HomeAnswer.No) return stoppedOrUnknown(id, "its timer could not be set: ${armed.reason}")
+        }
+        return Settled.On(record.copy(endsAtMs = clock() + leftMs, timerSet = true))
+    }
+
+    private suspend fun stoppedOrUnknown(id: String, why: String): Settled =
+        if (stopQuietly(id, why)) Settled.Over("it was stopped, $why") else Settled.Unknown
 
     @Suppress("LongParameterList")
     private suspend fun watching(
@@ -405,5 +563,10 @@ class Treat(
         const val TICK_MS = 5_000L
         const val TIMER_GRACE_MS = 30_000L
         const val EARLY_MARGIN_MS = 15_000L
+        const val SERVER_ERROR = 500
+        const val LOOKS = 3
+        const val LOOK_GAP_MS = 5_000L
+        const val LOOK_AGAIN_MS = 30_000L
+        const val GIVE_UP_AFTER_MS = 60 * MS_PER_MINUTE
     }
 }

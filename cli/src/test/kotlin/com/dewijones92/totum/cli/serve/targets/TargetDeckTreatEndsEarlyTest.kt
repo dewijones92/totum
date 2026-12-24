@@ -10,6 +10,7 @@ import com.dewijones92.totum.data.targets.TargetQueueRequest
 import com.dewijones92.totum.data.targets.TargetSleepAsk
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -138,5 +139,42 @@ class TargetDeckTreatEndsEarlyTest {
         assertTrue("still playing the second part: $events", events.isEmpty())
         assertTrue(deck.state().playing)
         assertEquals(true, deck.state().sleep?.switchesOff)
+    }
+
+    @Test
+    fun `a timer that comes with the queue is set before anything plays and ends it with no word from the phone`() =
+        runTest {
+            val deck = deck()
+            val ask = after(900, switchOff = true).sleep
+
+            val accepted = deck.accept(
+                TargetQueueRequest(listOf(podcastItem("film")), QueueMode.REPLACE, sleep = ask),
+            ) as EnqueueResult.Accepted
+
+            assertTrue("not playing yet", accepted.state.starting)
+            assertEquals(900_000L, accepted.state.sleep?.remainingMs)
+
+            deck.startPending()
+            assertTrue(deck.state().playing)
+            assertEquals(SleepKind.AFTER_TIME, deck.state().sleep?.kind)
+            events.clear()
+
+            advanceTimeBy(902_000)
+            runCurrent()
+
+            assertFalse(deck.state().playing)
+            assertTrue("switched off: $events", "switch off" in events)
+        }
+
+    @Test
+    fun `a queue with nothing playable in it sets no timer`() = runTest {
+        val deck = deck()
+
+        val answer = deck.accept(
+            TargetQueueRequest(emptyList(), QueueMode.REPLACE, sleep = after(900).sleep),
+        )
+
+        assertTrue(answer is EnqueueResult.Refused)
+        assertNull(deck.state().sleep)
     }
 }
