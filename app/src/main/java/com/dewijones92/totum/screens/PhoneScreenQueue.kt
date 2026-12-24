@@ -66,6 +66,7 @@ class PhoneScreenQueue(
     override fun version(): Long = version.get()
 
     override fun page(from: Int?, count: Int): ScreenQueuePage {
+        val versionBeforeTheRows = version.get()
         val snapshot = queue.state.value
         val entries = snapshot.entries
         val current = snapshot.currentIndex.takeIf { it in entries.indices }
@@ -74,7 +75,7 @@ class PhoneScreenQueue(
         val looks = Looks(sources.playStates.value, sources.learnedLengths(), sources.live(), sources.sourceArtwork())
         val at = now()
         val rows = (start until end).map { position -> row(position, entries[position], current, looks, at) }
-        return ScreenQueuePage(version.get(), entries.size, current, start, rows)
+        return ScreenQueuePage(versionBeforeTheRows, entries.size, current, start, rows)
     }
 
     private class Start(val job: Job, val askedAtMs: Long)

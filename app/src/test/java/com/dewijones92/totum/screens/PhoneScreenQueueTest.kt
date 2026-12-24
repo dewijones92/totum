@@ -433,6 +433,34 @@ class PhoneScreenQueueTest {
         assertEquals(screens.version(), screens.page(null, 1).version)
     }
 
+    @Test
+    fun `a queue that changes while its rows are being read leaves the page an older version, so it reads again`() =
+        runTest(dispatcher) {
+            var duringTheRead: (() -> Unit)? = null
+            val shield = object : ItemShield {
+                override fun face(item: MediaItem): ItemFace {
+                    duringTheRead?.also { duringTheRead = null }?.invoke()
+                    return ItemFace(item.title, item.thumbnailUrl, item.duration)
+                }
+            }
+            val (queue, screens) = loaded(5, shield)
+            duringTheRead = {
+                queue.jumpTo(3)
+                dispatcher.scheduler.advanceUntilIdle()
+            }
+
+            val caughtOut = screens.page(from = 0, count = 5)
+            val again = screens.page(from = 0, count = 5)
+
+            assertEquals("the rows are from before the change", 0, caughtOut.current)
+            assertTrue(
+                "old rows were sent as version ${caughtOut.version}, the newest",
+                screens.version() > caughtOut.version,
+            )
+            assertEquals(3, again.current)
+            assertEquals(screens.version(), again.version)
+        }
+
     private companion object {
         const val DEWIS_QUEUE = 6_869
         const val VIDEO_ID = "vvvvvvvvvvv"
