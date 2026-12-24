@@ -72,6 +72,22 @@ class BuildRoomTest {
     }
 
     @Test
+    fun `a phone low again soon after a clearing is cleared again while the build stands still, not given up on`() {
+        var available = 27L
+        val meter = BuildMeter(Memory(available = { available }, afterClearing = { available = 60 }))
+        val room = room(meter)
+        room.check {}
+        clock += 2_000
+        available = 50
+        meter.sample()
+
+        room.check {}
+
+        assertEquals(2, cleared)
+        assertEquals(3_000L, holds.sum())
+    }
+
+    @Test
     fun `what is still too much after a clearing is not rubbish, and the build is stopped at once`() {
         val memory = Memory()
         val meter = BuildMeter(memory)

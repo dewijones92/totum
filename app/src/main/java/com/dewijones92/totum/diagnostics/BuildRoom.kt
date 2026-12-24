@@ -54,7 +54,7 @@ internal class BuildRoom(
             hold(LOOK_AGAIN_MS)
             heldMs += LOOK_AGAIN_MS
             meter.sample()
-            if (hasGrownTooBig()) clearRubbishIfDue()
+            if (!hasRoom()) clearRubbishIfDue()
         }
         stoodStill++
         stoodStillMs += heldMs

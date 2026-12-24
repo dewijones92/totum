@@ -54,8 +54,9 @@ memory, so its state waits".
    own rubbish and looks again: a build that stands still asks for nothing, so nothing else would clear it. If that is not
    enough it stands still where it is, for at most 20 seconds, and goes on. It clears at most once in 5 seconds, because a
    collection is work for the whole app and a phone can hover at the floor for thousands of rows; in between it only stands
-   still. Android may get the freed pages back a few seconds after a collection and not at once. The 20 seconds cover that,
-   because the clearing comes before the standing still. If it does have to stop, no retry for ten minutes begins unless the
+   still, and clears again as soon as it may. So a build never stops beside rubbish it has not tried to clear: 20 seconds of
+   standing still hold a clearing within the first 5. Android may get the freed pages back a few seconds after a collection
+   and not at once, and the rest of the 20 seconds covers that. If it does have to stop, no retry for ten minutes begins unless the
    phone has the whole line and 64 MB (280 MB there). Checking costs nothing: nothing is read before the check. A tap may
    always try.
 5. **One line, and it is true** (`ReportStatus`). A report that the Pi has is "sent", and only its extra details "follow". Why
