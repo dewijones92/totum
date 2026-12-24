@@ -16,8 +16,12 @@ public object RadioSourcesLines {
     )
 
     public fun read(all: RadioSource, lines: List<String>): RadioSources {
-        val fields = lines + List((COUNT - lines.size).coerceAtLeast(0)) { "" }
-        val (turn, discover, deepCuts, moods, mood) = fields
+        val line = (lines + List((COUNT - lines.size).coerceAtLeast(0)) { "" }).iterator()
+        val turn = line.next()
+        val discover = line.next()
+        val deepCuts = line.next()
+        val moods = line.next()
+        val mood = line.next()
         return RadioSources(
             all = all,
             discover = source(discover.split(FIELD)),
@@ -40,8 +44,12 @@ public object RadioSourcesLines {
     ).joinToString(FIELD)
 
     private fun source(fields: List<String>): RadioSource? {
-        if (fields.size != FIELDS || fields[0].isEmpty()) return null
-        val (playlist, params, video, state) = fields
+        if (fields.size != FIELDS || fields.first().isEmpty()) return null
+        val field = fields.iterator()
+        val playlist = field.next()
+        val params = field.next()
+        val video = field.next()
+        val state = field.next()
         val page = when {
             state == FIRST -> RadioPage.First
             state == DRY -> RadioPage.Dry
