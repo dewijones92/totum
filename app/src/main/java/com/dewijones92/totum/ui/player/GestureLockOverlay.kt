@@ -268,7 +268,7 @@ private fun GestureLockOverlay(onTouched: () -> Unit, onUnlock: () -> Unit, modi
                 }
             },
     ) {
-        GestureLockUnlockCorner(onUnlock, Modifier.align(Alignment.TopStart))
+        GestureLockUnlockCorner(onTouched, onUnlock, Modifier.align(Alignment.TopStart))
     }
 }
 
@@ -291,13 +291,17 @@ private suspend fun AwaitPointerEventScope.swallowRestOfGesture(
  * anywhere on the picture could be made by the child the lock is set for.
  */
 @Composable
-private fun GestureLockUnlockCorner(onUnlock: () -> Unit, modifier: Modifier = Modifier) {
+private fun GestureLockUnlockCorner(onTouched: () -> Unit, onUnlock: () -> Unit, modifier: Modifier = Modifier) {
+    val touchedNow by rememberUpdatedState(onTouched)
     Box(
         modifier
             .size(UNLOCK_CORNER_SIZE)
             .pointerInput(Unit) {
                 awaitEachGesture {
                     awaitFirstDown().consume()
+                    // The sheet never sees this touch, so the corner asks for the hint itself:
+                    // a tap or a short hold here is someone who has nearly remembered how.
+                    touchedNow()
                     val lifted = withTimeoutOrNull(GESTURE_LOCK_HOLD_MS) { waitForUpOrCancellation() != null }
                     if (lifted == null) onUnlock()
                 }

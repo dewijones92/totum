@@ -189,6 +189,12 @@ class GestureLockStageTest {
         composeTestRule.mainClock.advanceTimeBy(LONG_PAST_ANY_FADE_MS)
         badge().assertTextEquals(howToUnlock)
 
+        composeTestRule.mainClock.advanceTimeBy(GESTURE_LOCK_HINT_MS)
+        badge().assertTextEquals(locked)
+        stage().performTouchInput { click(Offset(width * CORNER_X, height * CORNER_Y)) }
+        composeTestRule.mainClock.advanceTimeBy(LONG_PAST_ANY_FADE_MS)
+        badge().assertTextEquals(howToUnlock)
+
         holdOnTheStage(CORNER_X, CORNER_Y) { !badgeExists() }
         badge().assertDoesNotExist()
     }
