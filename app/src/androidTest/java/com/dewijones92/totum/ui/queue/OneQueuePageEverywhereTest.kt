@@ -1,0 +1,337 @@
+package com.dewijones92.totum.ui.queue
+
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.down
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.moveBy
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.up
+import androidx.test.platform.app.InstrumentationRegistry
+import com.dewijones92.totum.R
+import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.data.queue.QueueEntry
+import com.dewijones92.totum.data.queue.QueueGroup
+import com.dewijones92.totum.data.queue.QueueSnapshot
+import com.dewijones92.totum.data.targets.Target
+import com.dewijones92.totum.data.targets.TargetAction
+import com.dewijones92.totum.data.targets.TargetKind
+import com.dewijones92.totum.data.targets.TargetState
+import com.dewijones92.totum.data.targets.toTargetEntries
+import com.dewijones92.totum.di.fake.FakeAppContainer
+import com.dewijones92.totum.domain.MediaItem
+import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.PlayHandle
+import com.dewijones92.totum.domain.PlayableItem
+import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.theme.TotumTheme
+import com.dewijones92.totum.ui.TestShots
+import com.dewijones92.totum.ui.common.HOLD_TO_CONFIRM_TAG
+import com.dewijones92.totum.ui.common.ProvidePlayStates
+import com.dewijones92.totum.ui.common.RANDOM_STARTS_TAG
+import com.dewijones92.totum.ui.scrollListTo
+import com.dewijones92.totum.ui.scrollListToText
+import com.dewijones92.totum.ui.typeInListFilter
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.Parameterized
+import java.time.Instant
+import kotlin.math.abs
+
+@RunWith(Parameterized::class)
+class OneQueuePageEverywhereTest(private val onADevice: Boolean) {
+
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+    private val group = QueueGroup("album:g", "Group G")
+    private val start = QueueSnapshot(
+        listOf(
+            entry("now"),
+            entry("delta"),
+            entry("g1", group),
+            entry("g2", group),
+            entry("g3", group),
+            entry("alpha"),
+            entry("beta"),
+        ),
+        currentIndex = 0,
+    )
+    private val pi = EditingPi(
+        TargetState(Target("lg", "Soundbar", TargetKind.SPEAKER), start.toTargetEntries(), at = 0, playing = true),
+    )
+    private val container = FakeAppContainer(targetsApi = pi.takeIf { onADevice })
+
+    private fun entry(id: String, group: QueueGroup? = null) = QueueEntry(
+        PlayableItem(
+            MediaItem(
+                id = MediaItemId(id),
+                sourceId = SourceId("feed"),
+                title = "Item $id",
+                publishedAt = null,
+                duration = null,
+                mediaUrl = HttpUrl.of("https://example.com/$id.mp3"),
+            ),
+            PlayHandle.Podcast(),
+        ),
+        group,
+        Instant.EPOCH,
+    )
+
+    private fun ids() = if (onADevice) pi.ids else container.playbackQueue.state.value.entries.map { it.id() }
+
+    private fun playing() = if (onADevice) pi.playing else container.playbackQueue.state.value.current?.id()
+
+    private fun QueueEntry.id() = item.item.id.value
+
+    private fun show() {
+        if (onADevice) {
+            container.targets.select("lg")
+            runBlocking { container.targets.refresh("test") }
+        } else {
+            val items = start.entries.map { it.item }
+            container.playbackQueue.playAll(items.take(2))
+            container.playbackQueue.enqueueAll(items.subList(2, 5), group)
+            container.playbackQueue.enqueueAll(items.drop(5))
+        }
+        compose.setContent {
+            TotumTheme { ProvidePlayStates(container, onOpenSource = {}) { QueueScreen(container) } }
+        }
+        compose.waitUntil(WAIT_MS) { compose.onAllNodesWithTag(QUEUE_LIST_TAG).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitForIdle()
+    }
+
+    private fun text(id: Int) = context.getString(id)
+
+    private fun becomes(vararg order: String) {
+        runCatching { compose.waitUntil(WAIT_MS) { ids() == order.toList() } }
+        assertEquals(order.toList(), ids())
+        compose.waitForIdle()
+    }
+
+    private fun menuOf(id: String, action: Int) {
+        compose.scrollListToText("Item $id", hasTestTag(QUEUE_LIST_TAG))
+        val middle = compose.onNodeWithText("Item $id").fetchSemanticsNode().boundsInRoot.center.y
+        val menus = compose.onAllNodesWithContentDescription(text(R.string.queue_menu))
+        val nearest = menus.fetchSemanticsNodes().withIndex().minBy { abs(it.value.boundsInRoot.center.y - middle) }
+        menus[nearest.index].performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText(text(action)).performScrollTo().performClick()
+        compose.waitForIdle()
+    }
+
+    private fun groupMenu(action: Int) {
+        compose.scrollListTo(hasTestTag(queueGroupMenuTag(group.id)), hasTestTag(QUEUE_LIST_TAG))
+        compose.onNodeWithTag(queueGroupMenuTag(group.id)).performClick()
+        compose.onNodeWithText(text(action)).performClick()
+        compose.waitForIdle()
+    }
+
+    private fun drag(tag: String, rows: Float) {
+        compose.mainClock.autoAdvance = false
+        val grip = compose.onNodeWithTag(tag, useUnmergedTree = true)
+        grip.performTouchInput { down(center) }
+        compose.mainClock.advanceTimeBy(FRAME_MS)
+        val step = ROW_DP * rows * compose.density.density / STEPS
+        repeat(STEPS) {
+            grip.performTouchInput { moveBy(Offset(0f, step)) }
+            compose.mainClock.advanceTimeBy(FRAME_MS * 2)
+        }
+        grip.performTouchInput { up() }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+    }
+
+    private fun holdToConfirm() {
+        compose.waitUntil(WAIT_MS) {
+            compose.onAllNodesWithTag(HOLD_TO_CONFIRM_TAG, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag(HOLD_TO_CONFIRM_TAG, useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.OnLongClick)
+    }
+
+    private fun undo() {
+        compose.waitUntil(WAIT_MS) {
+            compose.onAllNodesWithText(text(R.string.queue_undo)).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText(text(R.string.queue_undo)).performClick()
+    }
+
+    @Test
+    fun aRowIsDraggedAndTheMoveIsMadeOnceOnDrop() {
+        show()
+        compose.scrollListToText("Item beta", hasTestTag(QUEUE_LIST_TAG))
+        drag(queueRowGripTag("beta"), rows = -1f)
+
+        becomes("now", "delta", "g1", "g2", "g3", "beta", "alpha")
+        if (onADevice) assertEquals(listOf(TargetAction.EDIT), pi.controls.map { it.action })
+        assertEquals("now", playing())
+    }
+
+    @Test
+    fun aGroupIsDraggedAsOneAndStaysTogether() {
+        show()
+        compose.scrollListTo(hasTestTag(queueGroupHeaderTag(group.id)), hasTestTag(QUEUE_LIST_TAG))
+        drag(queueGroupHandleTag(group.id), rows = 2f)
+        compose.waitUntil(WAIT_MS) { ids() != start.entries.map { it.id() } }
+
+        val first = ids().indexOf("g1")
+        assertEquals(listOf("g1", "g2", "g3"), ids().subList(first, first + 3))
+        assertTrue("two rows of travel carry it below alpha: ${ids()}", ids().indexOf("alpha") < first)
+        if (onADevice) assertEquals(listOf(TargetAction.EDIT), pi.controls.map { it.action })
+        assertEquals("now", playing())
+    }
+
+    @Test
+    fun aGroupMovesByItsMenuAndIsRemovedByIt() {
+        show()
+        groupMenu(R.string.queue_move_to_bottom)
+
+        becomes("now", "delta", "alpha", "beta", "g1", "g2", "g3")
+
+        groupMenu(R.string.queue_remove_group)
+        holdToConfirm()
+
+        becomes("now", "delta", "alpha", "beta")
+    }
+
+    @Test
+    fun aRowGoesToTheTopAndTheBottomFromItsMenu() {
+        show()
+        menuOf("delta", R.string.queue_move_to_bottom)
+        becomes("now", "g1", "g2", "g3", "alpha", "beta", "delta")
+
+        menuOf("beta", R.string.queue_move_to_top)
+        becomes("beta", "now", "g1", "g2", "g3", "alpha", "delta")
+        assertEquals("now", playing())
+    }
+
+    @Test
+    fun aRowPlaysInsteadOfWhatIsPlaying() {
+        show()
+        menuOf("delta", R.string.queue_play_instead)
+
+        becomes("delta", "now", "g1", "g2", "g3", "alpha", "beta")
+        compose.waitUntil(WAIT_MS) { playing() == "delta" }
+    }
+
+    @Test
+    fun aRemovedRowComesBackWithUndo() {
+        show()
+        menuOf("delta", R.string.queue_remove)
+        becomes("now", "g1", "g2", "g3", "alpha", "beta")
+
+        undo()
+
+        becomes("now", "delta", "g1", "g2", "g3", "alpha", "beta")
+    }
+
+    @Test
+    fun aSortKeepsWhatIsPlayingAndGroupsAndIsTakenBackWithUndo() {
+        show()
+        compose.onNodeWithContentDescription(text(R.string.sort_and_filter)).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText(text(R.string.sort_title)).performClick()
+        becomes("now", "alpha", "g1", "g2", "g3", "beta", "delta")
+
+        undo()
+
+        becomes("now", "delta", "g1", "g2", "g3", "alpha", "beta")
+    }
+
+    @Test
+    fun shufflingUpNextKeepsWhatIsPlayingFirst() {
+        show()
+        compose.onNodeWithContentDescription(text(R.string.queue_shuffle_up_next)).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText(text(R.string.queue_shuffle_up_next)).performClick()
+        compose.waitForIdle()
+        compose.onAllNodesWithTag(RANDOM_STARTS_TAG).assertCountEquals(if (onADevice) 0 else 1)
+        compose.onNodeWithTag(SHUFFLE_ASK_GO_TAG).performClick()
+        compose.waitForIdle()
+
+        if (onADevice) compose.waitUntil(WAIT_MS) { pi.controls.isNotEmpty() }
+        assertEquals("now", ids().first())
+        assertEquals(start.entries.map { it.id() }.toSet(), ids().toSet())
+        assertEquals("now", playing())
+    }
+
+    @Test
+    fun clearAllEmptiesTheQueueAfterItIsHeld() {
+        show()
+        compose.onNodeWithText(text(R.string.queue_clear_all)).performClick()
+        holdToConfirm()
+
+        becomes()
+    }
+
+    @Test
+    fun rowsNumberedInOrderPlayNextInThatOrder() {
+        show()
+        compose.onNodeWithTag(PUT_IN_ORDER_TAG).performClick()
+        listOf("beta", "alpha").forEach { id ->
+            compose.scrollListToText("Item $id", hasTestTag(QUEUE_LIST_TAG))
+            compose.onNodeWithText("Item $id").performClick()
+        }
+        compose.onNodeWithTag(PUT_IN_ORDER_DONE_TAG).performClick()
+
+        becomes("now", "beta", "alpha", "delta", "g1", "g2", "g3")
+    }
+
+    @Test
+    fun theFilterFindsARowAndAFoldedGroupHidesItsRows() {
+        show()
+        compose.scrollListTo(hasTestTag(queueGroupHeaderTag(group.id)), hasTestTag(QUEUE_LIST_TAG))
+        compose.onNodeWithTag(queueGroupHeaderTag(group.id)).performClick()
+        compose.waitForIdle()
+        compose.onAllNodesWithText("Item g2").assertCountEquals(0)
+
+        compose.typeInListFilter("alpha") { compose.waitForIdle() }
+
+        compose.onNodeWithText("Item alpha").assertExists()
+        compose.onAllNodesWithText("Item delta").assertCountEquals(0)
+        assertEquals("looking changes nothing", start.entries.map { it.id() }, ids())
+    }
+
+    @Test
+    fun theToolsOnlyAPhoneHasAreOfferedOnlyThere() {
+        show()
+        TestShots.take(if (onADevice) "queue-on-a-device" else "queue-on-the-phone")
+        compose.scrollListTo(hasTestTag(queueGroupMenuTag(group.id)), hasTestTag(QUEUE_LIST_TAG))
+        compose.onNodeWithTag(queueGroupMenuTag(group.id)).performClick()
+        compose.waitForIdle()
+
+        val downloads = listOf(R.string.queue_group_download, R.string.queue_group_stop_download)
+            .sumOf { compose.onAllNodesWithText(text(it)).fetchSemanticsNodes().size }
+        assertEquals("the group's auto-download", if (onADevice) 0 else 1, downloads)
+        compose.onNodeWithText(text(R.string.queue_group_select)).assertExists()
+        TestShots.take(if (onADevice) "queue-group-menu-on-a-device" else "queue-group-menu-on-the-phone")
+    }
+
+    companion object {
+        @JvmStatic
+        @Parameterized.Parameters(name = "onADevice={0}")
+        fun surfaces() = listOf(false, true)
+
+        private const val WAIT_MS = 10_000L
+        private const val FRAME_MS = 16L
+        private const val STEPS = 20
+        private const val ROW_DP = 85f
+    }
+}

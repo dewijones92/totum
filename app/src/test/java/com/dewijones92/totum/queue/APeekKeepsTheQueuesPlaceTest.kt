@@ -69,10 +69,6 @@ class APeekKeepsTheQueuesPlaceTest {
 
     private fun PlaybackQueue.ids() = state.value.entries.map { it.item.item.id.value }
 
-    private val byTitle:
-        (List<com.dewijones92.totum.data.queue.QueueEntry>) -> List<com.dewijones92.totum.data.queue.QueueEntry> =
-        { list -> list.sortedBy { it.item.item.title } }
-
     @Test
     fun `play next during a peek goes straight after the place the queue left`() = runTest(dispatcher) {
         val (queue, work) = queueOf(item("a", false), item("b", false), item("c", false), item("d", false))
