@@ -168,6 +168,23 @@ class JellyfinScreenTest {
     }
 
     @Test
+    fun anItemThatComesAgainOnTheNextPageIsShownOnce() {
+        val pi = FakeJellyfin(
+            mutableMapOf(
+                (null to 0) to top(film, next = 1),
+                (null to 1) to HomeAnswer.Ok(JellyfinListing(null, "Jellyfin", listOf(film, show))),
+            ),
+        )
+        show(pi)
+
+        compose.onNodeWithText(text(R.string.jellyfin_more)).performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithText("📺 Bluey").assertIsDisplayed()
+        assertEquals(1, compose.onAllNodesWithText("Heat").fetchSemanticsNodes().size)
+    }
+
+    @Test
     fun tappingAFilmPlaysItThroughTheQueueFromTheTopLevelGroup() {
         val container = show(FakeJellyfin(mutableMapOf((null to 0) to top(film, show))))
 

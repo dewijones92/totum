@@ -101,9 +101,12 @@ private fun Listing(
                 loadingMore = true
                 scope.launch {
                     when (val more = readPage(container, api, parent, next, subject)) {
-                        is HomeAnswer.Ok -> answer = HomeAnswer.Ok(
-                            shown.value.copy(items = shown.value.items + more.value.items, next = more.value.next),
-                        )
+                        is HomeAnswer.Ok -> {
+                            val items = (shown.value.items + more.value.items).distinctBy { it.id }
+                            val repeated = shown.value.items.size + more.value.items.size - items.size
+                            Diag.log("jellyfin", "dewidebug more of ${parent ?: "top"} from $next: $repeated repeated")
+                            answer = HomeAnswer.Ok(shown.value.copy(items = items, next = more.value.next))
+                        }
                         is HomeAnswer.No -> Diag.warn(
                             "jellyfin",
                             "more of ${parent ?: "top"} from $next: ${more.reason}"
