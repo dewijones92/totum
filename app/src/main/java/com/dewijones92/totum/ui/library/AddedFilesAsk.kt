@@ -24,8 +24,10 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.phone.Added
 import com.dewijones92.totum.data.phone.PickRefusal
 import com.dewijones92.totum.data.phone.SharedFileOffer
+import com.dewijones92.totum.data.playlist.PlaylistAddition
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.phonemedia.PlaylistLanding
+import com.dewijones92.totum.ui.playlist.addedText
 import com.dewijones92.totum.ui.playlist.rememberPlaylistPicker
 
 const val ADDED_FILES_TAG = "added-files"
@@ -100,9 +102,9 @@ internal fun rememberAddFilesLauncher(container: AppContainer, into: PlaylistLan
 }
 
 @Composable
-private fun addedTitle(kept: Int, playlist: String?): String = when {
+private fun addedTitle(kept: Int, playlist: PlaylistAddition?): String = when {
     kept == 0 -> stringResource(R.string.phone_added_none_title)
-    playlist != null -> pluralStringResource(R.plurals.phone_added_into_title, kept, kept, playlist)
+    playlist != null -> addedText(LocalResources.current, playlist)
     else -> pluralStringResource(R.plurals.phone_added_title, kept, kept)
 }
 

@@ -50,49 +50,51 @@ fun ArtistSongsScreen(container: AppContainer, page: MusicPage.ArtistSongs, onBa
         BackHeader(title = stringResource(R.string.music_all_songs_of, page.artist), onBack = onBack) {
             ListToolsActions(tools, everySong.size)
         }
-        LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
-            when (val current = state) {
-                ArtistSongsViewModel.State.Loading -> item { MusicLoading() }
-                is ArtistSongsViewModel.State.Failed -> item { MusicFailed(viewModel::load) }
-                is ArtistSongsViewModel.State.Loaded -> {
-                    item {
-                        val chooser = container.placementChooser
-                        MusicButtons(
-                            listOf(
-                                MusicButton(
-                                    R.string.music_play,
-                                    Icons.Filled.PlayArrow,
-                                    primary = true
-                                ) {
-                                    chooser.ask("see all songs play", page.artist, everySong.size) {
-                                        viewModel.play(placement = it)
-                                    }
-                                },
-                                MusicButton(R.string.music_shuffle_all_songs, Icons.Filled.Shuffle) {
-                                    chooser.askToShuffle("see all songs shuffle", page.artist) { placement, random ->
-                                        viewModel.shuffle(random, placement)
-                                    }
-                                },
-                            ),
-                        )
-                    }
-                    listToolsField(tools, songs.size, everySong.size)
-                    items(songs, key = { item -> "all:" + item.id.value }) { item ->
-                        MediaItemRow(
-                            item = item,
-                            subtitleLines = rowFacts(item, MediaKind.VIDEO),
-                            pillar = MediaKind.VIDEO,
-                            onPlay = { viewModel.play(fromIndex = current.songs.indexOf(item)) },
-                            onDownload = actions?.let { a -> { a.download(item, audioOnly = true) } },
-                        )
-                    }
-                    if (current.hasMore) {
+        SelectableSongs("artist-songs", everySong, songs, Modifier.weight(1f), key = page.label) {
+            LazyColumn(Modifier.fillMaxSize()) {
+                when (val current = state) {
+                    ArtistSongsViewModel.State.Loading -> item { MusicLoading() }
+                    is ArtistSongsViewModel.State.Failed -> item { MusicFailed(viewModel::load) }
+                    is ArtistSongsViewModel.State.Loaded -> {
                         item {
-                            TextButton(
-                                onClick = viewModel::loadMore,
-                                enabled = !current.loadingMore,
-                                modifier = Modifier.padding(horizontal = 8.dp),
-                            ) { Text(stringResource(R.string.music_more_songs)) }
+                            val chooser = container.placementChooser
+                            MusicButtons(
+                                listOf(
+                                    MusicButton(
+                                        R.string.music_play,
+                                        Icons.Filled.PlayArrow,
+                                        primary = true
+                                    ) {
+                                        chooser.ask("see all songs play", page.artist, everySong.size) {
+                                            viewModel.play(placement = it)
+                                        }
+                                    },
+                                    MusicButton(R.string.music_shuffle_all_songs, Icons.Filled.Shuffle) {
+                                        chooser.askToShuffle("see all songs shuffle", page.artist) { chosen, random ->
+                                            viewModel.shuffle(random, chosen)
+                                        }
+                                    },
+                                ),
+                            )
+                        }
+                        listToolsField(tools, songs.size, everySong.size)
+                        items(songs, key = { item -> "all:" + item.id.value }) { item ->
+                            MediaItemRow(
+                                item = item,
+                                subtitleLines = rowFacts(item, MediaKind.VIDEO),
+                                pillar = MediaKind.VIDEO,
+                                onPlay = { viewModel.play(fromIndex = current.songs.indexOf(item)) },
+                                onDownload = actions?.let { a -> { a.download(item, audioOnly = true) } },
+                            )
+                        }
+                        if (current.hasMore) {
+                            item {
+                                TextButton(
+                                    onClick = viewModel::loadMore,
+                                    enabled = !current.loadingMore,
+                                    modifier = Modifier.padding(horizontal = 8.dp),
+                                ) { Text(stringResource(R.string.music_more_songs)) }
+                            }
                         }
                     }
                 }

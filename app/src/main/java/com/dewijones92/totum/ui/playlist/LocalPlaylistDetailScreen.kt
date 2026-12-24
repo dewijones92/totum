@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
@@ -34,22 +36,27 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.dewijones92.totum.R
+import com.dewijones92.totum.data.playlist.addAll
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.DownloadState
+import com.dewijones92.totum.domain.MediaContentKind
+import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.PlaylistId
 import com.dewijones92.totum.domain.searchableText
 import com.dewijones92.totum.phonemedia.PlaylistLanding
-import com.dewijones92.totum.queue.PlacementChooser
 import com.dewijones92.totum.ui.common.BackHeader
 import com.dewijones92.totum.ui.common.BulkAction
 import com.dewijones92.totum.ui.common.FilterToggle
 import com.dewijones92.totum.ui.common.FilterableList
 import com.dewijones92.totum.ui.common.ListFilter
 import com.dewijones92.totum.ui.common.LoadMoreUnlessFiltered
+import com.dewijones92.totum.ui.common.LocalOpenSearch
 import com.dewijones92.totum.ui.common.LocalSnackbarOffers
 import com.dewijones92.totum.ui.common.MediaItemRow
+import com.dewijones92.totum.ui.common.OfflineLine
 import com.dewijones92.totum.ui.common.SelectableMediaList
 import com.dewijones92.totum.ui.common.ShapeControl
+import com.dewijones92.totum.ui.common.downloadAllButton
 import com.dewijones92.totum.ui.common.rememberChooseDownload
 import com.dewijones92.totum.ui.common.rememberListFilter
 import com.dewijones92.totum.ui.common.rememberListShape
@@ -57,6 +64,8 @@ import com.dewijones92.totum.ui.common.rememberSelection
 import com.dewijones92.totum.ui.common.rowFacts
 import com.dewijones92.totum.ui.common.shapedBy
 import com.dewijones92.totum.ui.library.rememberAddFilesLauncher
+import com.dewijones92.totum.ui.music.MusicButton
+import com.dewijones92.totum.ui.music.MusicButtons
 
 /** One local playlist: Play all, play from an item, remove items, rename/delete. */
 @Composable
@@ -95,7 +104,7 @@ fun LocalPlaylistDetailScreen(
             )
             if (!viewModel.isStarred) {
                 val landing = remember(id, name) {
-                    PlaylistLanding(name) { added -> added.forEach { container.localPlaylistStore.addItem(id, it) } }
+                    PlaylistLanding(name) { added -> container.localPlaylistStore.addAll(id, name, added) }
                 }
                 val addFiles = rememberAddFilesLauncher(container, landing)
                 TextButton(onClick = addFiles, modifier = Modifier.padding(horizontal = 8.dp)) {
@@ -107,7 +116,7 @@ fun LocalPlaylistDetailScreen(
                 downloadStates,
                 viewModel,
                 listFilter,
-                container.placementChooser,
+                container,
             )
         }
     }
@@ -127,34 +136,20 @@ fun LocalPlaylistDetailScreen(
 
 @Composable
 private fun PlaylistBody(
-    items: List<com.dewijones92.totum.domain.PlayableItem>,
+    items: List<PlayableItem>,
     downloadStates: Map<com.dewijones92.totum.domain.MediaItemId, DownloadState>,
     viewModel: LocalPlaylistDetailViewModel,
     listFilter: ListFilter,
-    chooser: PlacementChooser,
+    container: AppContainer,
 ) {
+    val chooser = container.placementChooser
     val chooseDownload = rememberChooseDownload()
     val selection = rememberSelection("local-playlist")
     if (items.isEmpty()) {
-        Text(
-            text = stringResource(R.string.playlist_empty),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(32.dp),
-        )
+        EmptyPlaylist(starred = viewModel.isStarred)
         return
     }
-    FilledTonalButton(
-        onClick = {
-            chooser.ask("playlist play all", viewModel.name.value, items.size) { viewModel.playAll(it) }
-        },
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-    ) {
-        Icon(Icons.Filled.PlayArrow, contentDescription = null)
-        Text(stringResource(R.string.playlist_play_all), modifier = Modifier.padding(start = 8.dp))
-    }
+    PlaylistButtons(container, viewModel, items)
     FilterableList("local-playlist", items, { it.item.searchableText }, filter = listFilter) { shown, _ ->
         SelectableMediaList(
             "local-playlist",
@@ -188,6 +183,56 @@ private fun PlaylistBody(
                         onRemoveFromPlaylist = { viewModel.remove(media.id) },
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlaylistButtons(
+    container: AppContainer,
+    viewModel: LocalPlaylistDetailViewModel,
+    items: List<PlayableItem>,
+) {
+    val offline by viewModel.offline.collectAsStateWithLifecycle()
+    val moreToRead by viewModel.moreToRead.collectAsStateWithLifecycle()
+    MusicButtons(
+        listOfNotNull(
+            MusicButton(R.string.playlist_play_all, Icons.Filled.PlayArrow) {
+                container.placementChooser.ask("playlist play all", viewModel.name.value, items.size) {
+                    viewModel.playAll(it)
+                }
+            },
+            downloadAllButton(
+                offline,
+                songsOnly = items.all { it.item.contentKind == MediaContentKind.MUSIC },
+                moreToRead = moreToRead,
+            ) {
+                container.collectionDownloads.ask(viewModel.name.value, "a playlist page", viewModel::everything)
+            },
+        ),
+    )
+    OfflineLine(offline, moreToRead)
+}
+
+@Composable
+private fun EmptyPlaylist(starred: Boolean) {
+    val search = LocalOpenSearch.current
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(32.dp)) {
+        Text(
+            text = stringResource(R.string.playlist_empty),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            text = stringResource(if (starred) R.string.starred_empty_hint else R.string.playlist_empty_hint),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+        if (search != null) {
+            FilledTonalButton(onClick = search, modifier = Modifier.padding(top = 16.dp)) {
+                Text(stringResource(R.string.playlist_empty_search))
             }
         }
     }

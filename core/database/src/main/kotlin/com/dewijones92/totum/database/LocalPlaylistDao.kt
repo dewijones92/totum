@@ -27,6 +27,12 @@ public interface LocalPlaylistDao {
     @Query("SELECT * FROM local_playlist_items WHERE playlistId = :id ORDER BY position")
     public fun observeItems(id: String): Flow<List<LocalPlaylistItemEntity>>
 
+    @Query(
+        "SELECT playlistId, itemId, playbackType, mediaUrl IS NOT NULL AS hasMediaUrl " +
+            "FROM local_playlist_items ORDER BY playlistId, position",
+    )
+    public fun observeMembers(): Flow<List<PlaylistMemberRow>>
+
     @Upsert
     public suspend fun upsertPlaylist(playlist: LocalPlaylistEntity)
 
@@ -52,7 +58,7 @@ public interface LocalPlaylistDao {
     public suspend fun shiftFrom(id: String, from: Long)
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
-    public suspend fun insertItem(item: LocalPlaylistItemEntity)
+    public suspend fun insertItem(item: LocalPlaylistItemEntity): Long
 
     @Query("DELETE FROM local_playlist_items WHERE playlistId = :playlistId AND itemId = :itemId")
     public suspend fun deleteItem(playlistId: String, itemId: String)

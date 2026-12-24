@@ -3,7 +3,7 @@ title: Multi-select on every list
 kind: feature
 status: shipped
 area: ui
-updated: 2026-11-06
+updated: 2026-12-24
 ---
 
 # Multi-select on every list
@@ -24,9 +24,12 @@ own menu, so nothing was lost.
   choose 🎧 sound or 🎬 video and the quality) ·
   Delete downloaded file (if any is) · Mark played · Mark unplayed. Play next and Add to queue keep the
   list's order.
+- **Music lists** (since 2026-12-24, [ADR 257](../adr/0257-a-collection-is-downloaded-whole-through-one-seam-and-adding-to-a-playlist-says-what-it-did.md)): an album's tracks, an artist's top songs, all songs and the
+  songs played here, all through `SelectableSongs`. When everything chosen is a song, Download says "🎧 Download the songs" and
+  fetches sound; a song already held as sound does not count as missing.
 - **Per list:** Queue adds Remove from queue, Move to top, Move to bottom (order kept); a local playlist
   adds Remove from playlist.
-- **Non-media lists:** local playlists — **Delete**; All subscriptions — **Unsubscribe** (both pillars;
+- **Non-media lists:** local playlists — **⬇️ Download all** (since 2026-12-24, when any item of a chosen one is missing) and **Delete**; All subscriptions — **Unsubscribe** (both pillars;
   YouTube channels are unsubscribed on the account). Unsubscribe **asks for confirmation**; deleting playlists does not
   (since 2026-11-06 it deletes at once and offers ↩️ Undo, which puts every one back with its items and its place in the
   list; the coordinator's call, Dewi delegated it, ADR 128).
@@ -101,11 +104,12 @@ wires its rows. The add-to-playlist picker now takes many items (`rememberPlayli
 `[select] <list> selection started` · `select all -> N selected` · `"<action>" on N item(s)` ·
 `selection of N cleared (<why>)` · `long-press on a control, not selecting` ·
 `[subs] bulk unsubscribe: N (shows=… channels=… channelsNotWrittenToAccount=…)` ·
-`[playlist] added N of M item(s) to playlist …`.
+`[playlist] dewidebug added N to "<name>" …: N already there, N could not be added`.
 
 ## Tests
 
-`SelectionTest` (JVM); `MultiSelectTest` (instrumented, 12): long-press/tap/toggle, Back, add-to-queue and
+`SelectionTest` (JVM); `PickSongsAndDownloadPlaylistsTest` (instrumented: songs on an album into a new playlist, the ⋮ menu still there,
+two playlists downloaded at once); `MultiSelectTest` (instrumented, 12): long-press/tap/toggle, Back, add-to-queue and
 play-next order, queue move-to-top and remove, select-all respects the filter, deleting playlists needs no confirm and its Undo restores them with their items, and
 unsubscribe confirms (cancel does nothing), holding the grip does not select, adding 12 to a slow
 playlist store keeps all 12, queue select-all ignores a collapsed group, bulk download hands the
