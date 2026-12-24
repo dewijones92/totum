@@ -5,7 +5,7 @@ status: accepted
 updated: 2026-12-24
 ---
 
-# 255. A sound with no decoder, and a video container a TV cannot be sent, both say so
+# 258. A sound with no decoder, and a video container a TV cannot be sent, both say so
 
 - Status: Accepted (proved by JVM tests and on CI's emulator; not yet seen on Dewi's phone or on a real TV)
 - Date: 2026-12-24

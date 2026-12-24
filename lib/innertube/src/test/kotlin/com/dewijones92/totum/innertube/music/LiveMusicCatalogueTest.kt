@@ -61,6 +61,21 @@ class LiveMusicCatalogueTest {
         assertTrue("the continuation added nothing new", fresh.isNotEmpty())
     }
 
+    @Test
+    fun `a radio's chips each give their own songs`() = runTest {
+        assumeLive()
+
+        val first = catalogue.radio(RadioSeed.forSong("BNMKGYiJpvg")).value()
+        val discover = catalogue.radio(checkNotNull(first.chips.discover)).value()
+        val mood = catalogue.radio(first.chips.moods.first().seed).value()
+
+        val all = first.songs.map { it.videoId }.toSet()
+        assertTrue("Discover gave ${discover.songs.size} songs", discover.songs.size >= 10)
+        assertTrue("Discover is mostly the same songs", discover.songs.count { it.videoId in all } < all.size / 2)
+        assertTrue("the first mood gave ${mood.songs.size} songs", mood.songs.size >= 10)
+        assertNotNull(discover.continuation)
+    }
+
     private fun <T> MusicResult<T>.value(): T = when (this) {
         is MusicResult.Success -> value
         is MusicResult.Failure -> error("live call failed: $detail")

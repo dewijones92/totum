@@ -201,6 +201,7 @@ private fun titleOf(operation: Operation): String = when (operation.kind) {
     OperationKind.START_TARGET_APP -> stringResource(R.string.ops_start_target_app, operation.subject)
     OperationKind.TREAT -> stringResource(R.string.ops_treat, operation.subject)
     OperationKind.HOLD_PLACE -> stringResource(R.string.ops_hold_place, operation.subject)
+    OperationKind.TUNE_RADIO -> stringResource(R.string.ops_tune_radio, operation.subject)
 }
 
 @Composable
@@ -256,24 +257,26 @@ fun resultText(context: Context, ended: Ended): String = when (val end = ended.e
         ended.subject,
     )
     is OperationEnd.NothingBecause -> context.getString(
-        if (ended.kind == OperationKind.DISCOVER) {
-            R.string.ops_discover_nothing_because
-        } else {
-            R.string.ops_nothing_because
+        when (ended.kind) {
+            OperationKind.DISCOVER -> R.string.ops_discover_nothing_because
+            OperationKind.TUNE_RADIO -> R.string.ops_tune_radio_nothing_because
+            else -> R.string.ops_nothing_because
         },
         ended.subject,
         end.why,
     )
     is OperationEnd.Failed -> context.getString(R.string.ops_failed, ended.subject, end.why)
     is OperationEnd.Cancelled -> context.getString(
-        when {
-            ended.kind == OperationKind.TREAT -> R.string.ops_treat_stopped
-            ended.kind == OperationKind.HOLD_PLACE -> R.string.ops_hold_place_stopped
-            end.playing -> R.string.ops_cancelled_playing
-            else -> R.string.ops_cancelled
-        },
+        stoppedText(ended.kind, end.playing),
         ended.subject,
     )
+}
+
+private fun stoppedText(kind: OperationKind, playing: Boolean): Int = when (kind) {
+    OperationKind.TREAT -> R.string.ops_treat_stopped
+    OperationKind.HOLD_PLACE -> R.string.ops_hold_place_stopped
+    OperationKind.TUNE_RADIO -> R.string.ops_tune_radio_stopped
+    else -> if (playing) R.string.ops_cancelled_playing else R.string.ops_cancelled
 }
 
 @Suppress("CyclomaticComplexMethod")
@@ -291,6 +294,7 @@ private fun doneText(kind: OperationKind, partial: Boolean): Int = when (kind) {
     OperationKind.START_TARGET_APP -> R.plurals.ops_start_app_done
     OperationKind.TREAT -> R.plurals.ops_treat_done
     OperationKind.HOLD_PLACE -> R.plurals.ops_hold_place_done
+    OperationKind.TUNE_RADIO -> R.plurals.ops_tune_radio_done
     OperationKind.SUBSCRIPTIONS_EXPORT -> R.plurals.ops_export_done
 }
 

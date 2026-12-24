@@ -6,6 +6,7 @@ import androidx.core.content.edit
 import com.dewijones92.totum.BuildConfig
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.queue.PlayPlacement
+import com.dewijones92.totum.data.radio.RadioVariety
 import com.dewijones92.totum.data.sponsorblock.SkipCategory
 import com.dewijones92.totum.data.sponsorblock.SponsorBlockSegmentSource
 import com.dewijones92.totum.domain.MediaFilter
@@ -88,6 +89,7 @@ interface AppPreferences {
     fun setDownloadChoice(choice: DownloadChoice?)
     fun setDownloadPlace(place: DownloadPlace?)
     fun setPlayPlacement(placement: PlayPlacement)
+    fun setRadioVariety(variety: RadioVariety)
     fun setShuffleIncludeShorts(include: Boolean)
     fun setShuffleRandomStarts(randomStarts: Boolean)
     fun setCopyHomeOnWifi(enabled: Boolean)
@@ -172,6 +174,7 @@ interface AppPreferences {
         val downloadChoice: DownloadChoice? = null,
         val downloadPlace: DownloadPlace? = null,
         val playPlacement: PlayPlacement = PlayPlacement.DEFAULT,
+        val radioVariety: RadioVariety = RadioVariety.DEFAULT,
         val shuffleIncludeShorts: Boolean = false,
         val shuffleRandomStarts: Boolean = false,
         val copyHomeOnWifi: Boolean = false,
@@ -244,6 +247,7 @@ class SharedPrefsAppPreferences(context: Context, prefsName: String = "totum_set
             downloadChoice = DownloadChoice.parse(prefs.getString(KEY_DOWNLOAD_CHOICE, null)),
             downloadPlace = DownloadPlace.parse(prefs.getString(KEY_DOWNLOAD_PLACE, null)),
             playPlacement = PlayPlacement.fromStored(prefs.getString(KEY_PLAY_PLACEMENT, null)),
+            radioVariety = RadioVariety.fromStored(prefs.getString(KEY_RADIO_VARIETY, null)),
             shuffleIncludeShorts = prefs.getBoolean(KEY_SHUFFLE_INCLUDE_SHORTS, false),
             shuffleRandomStarts = prefs.getBoolean(KEY_SHUFFLE_RANDOM_STARTS, false),
             copyHomeOnWifi = prefs.getBoolean(KEY_COPY_HOME_ON_WIFI, false),
@@ -361,6 +365,11 @@ class SharedPrefsAppPreferences(context: Context, prefsName: String = "totum_set
     override fun setPlayPlacement(placement: PlayPlacement): Unit =
         change("playPlacement", placement.name, { putString(KEY_PLAY_PLACEMENT, placement.name) }) {
             it.copy(playPlacement = placement)
+        }
+
+    override fun setRadioVariety(variety: RadioVariety): Unit =
+        change("radioVariety", variety.name, { putString(KEY_RADIO_VARIETY, variety.name) }) {
+            it.copy(radioVariety = variety)
         }
 
     override fun setShuffleIncludeShorts(include: Boolean): Unit =
@@ -536,6 +545,7 @@ class SharedPrefsAppPreferences(context: Context, prefsName: String = "totum_set
         const val KEY_DOWNLOAD_CHOICE = "download_choice"
         const val KEY_DOWNLOAD_PLACE = "download_place"
         const val KEY_PLAY_PLACEMENT = "play_placement"
+        const val KEY_RADIO_VARIETY = "radio_variety"
         const val KEY_SHUFFLE_INCLUDE_SHORTS = "shuffle_include_shorts"
         const val KEY_SHUFFLE_RANDOM_STARTS = "shuffle_random_starts"
         const val KEY_COPY_HOME_ON_WIFI = "copy_home_on_wifi"
@@ -589,6 +599,7 @@ class InMemoryAppPreferences : AppPreferences {
     override fun setDownloadChoice(choice: DownloadChoice?) = _settings.update { it.copy(downloadChoice = choice) }
     override fun setDownloadPlace(place: DownloadPlace?) = _settings.update { it.copy(downloadPlace = place) }
     override fun setPlayPlacement(placement: PlayPlacement) = _settings.update { it.copy(playPlacement = placement) }
+    override fun setRadioVariety(variety: RadioVariety) = _settings.update { it.copy(radioVariety = variety) }
     override fun setShuffleIncludeShorts(include: Boolean) =
         _settings.update { it.copy(shuffleIncludeShorts = include) }
     override fun setShuffleRandomStarts(randomStarts: Boolean) =

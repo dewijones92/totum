@@ -109,6 +109,7 @@ import com.dewijones92.totum.mobiledata.InMemoryMobileDataStore
 import com.dewijones92.totum.mobiledata.MobileDataMeter
 import com.dewijones92.totum.music.AccountFollows
 import com.dewijones92.totum.music.AlbumYears
+import com.dewijones92.totum.music.HeardSongs
 import com.dewijones92.totum.music.KeptArtistSongs
 import com.dewijones92.totum.music.MusicFavourites
 import com.dewijones92.totum.music.MusicRadio
@@ -332,6 +333,8 @@ class FakeAppContainer(
             discover = discoverEngine(),
             operations = operations,
             placementChooser = placementChooser,
+            variety = { appPreferences.settings.value.radioVariety },
+            heard = { HeardSongs { statsLog.all() }.read() },
         )
     }
 

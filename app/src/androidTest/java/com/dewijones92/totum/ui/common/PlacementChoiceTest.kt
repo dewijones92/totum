@@ -3,15 +3,23 @@ package com.dewijones92.totum.ui.common
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import com.dewijones92.totum.data.queue.PlayPlacement
+import com.dewijones92.totum.data.radio.RadioVariety
 import com.dewijones92.totum.queue.PlacementChooser
 import com.dewijones92.totum.settings.InMemoryAppPreferences
 import com.dewijones92.totum.theme.TotumTheme
+import com.dewijones92.totum.ui.TestShots
+import com.dewijones92.totum.ui.mainThreadScope
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Rule
@@ -273,6 +281,37 @@ class PlacementChoiceTest {
         composeTestRule.waitForIdle()
         assertEquals(Triple(PlayPlacement.END, true, true), got)
         assertEquals(true, prefs.settings.value.shuffleRandomStarts)
+    }
+
+    @Test
+    fun aRadiosQuestionAsksHowVariedItShouldBeAndRemembersTheAnswer() {
+        show()
+        var went: PlayPlacement? = null
+        val scope = mainThreadScope()
+        scope.launch { went = chooser.pick("radio start", "Feeling Good", offersVariety = true) }
+        composeTestRule.waitUntil {
+            composeTestRule.onAllNodesWithTag(RADIO_VARIETY_TAG).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeTestRule.onNodeWithTag(radioVarietyTag(RadioVariety.BALANCED)).assertIsSelected()
+        TestShots.take("radio-start-question")
+
+        composeTestRule.onNodeWithTag(radioVarietyTag(RadioVariety.ADVENTUROUS)).performScrollTo().performClick()
+        composeTestRule.onNodeWithTag(PLACEMENT_NOW_TAG).performScrollTo().performClick()
+
+        composeTestRule.waitUntil { went != null }
+        assertEquals(PlayPlacement.NOW, went)
+        assertEquals(RadioVariety.ADVENTUROUS, prefs.settings.value.radioVariety)
+        scope.cancel()
+    }
+
+    @Test
+    fun anAlbumsQuestionDoesNotAskHowVariedItShouldBe() {
+        show()
+        chooser.ask("album play", "An album") {}
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag(PLACEMENT_CHOICE_TAG).assertExists()
+        composeTestRule.onNodeWithTag(RADIO_VARIETY_TAG).assertDoesNotExist()
     }
 
     @Test

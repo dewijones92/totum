@@ -2,6 +2,7 @@ package com.dewijones92.totum.backup
 
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.queue.PlayPlacement
+import com.dewijones92.totum.data.radio.RadioVariety
 import com.dewijones92.totum.domain.MediaFilter
 import com.dewijones92.totum.domain.RepeatMode
 import com.dewijones92.totum.domain.SourceId
@@ -309,6 +310,18 @@ class PreferenceBackupTest {
             other.asBackupSettings().restore(phone.asBackupSettings().export())
 
             assertEquals("$placement", placement, other.settings.value.playPlacement)
+        }
+    }
+
+    @Test
+    fun `how varied a radio is reaches a backup and comes back`() {
+        RadioVariety.entries.forEach { variety ->
+            val phone = InMemoryAppPreferences().apply { setRadioVariety(variety) }
+            val other = InMemoryAppPreferences()
+
+            other.asBackupSettings().restore(phone.asBackupSettings().export())
+
+            assertEquals("$variety", variety, other.settings.value.radioVariety)
         }
     }
 

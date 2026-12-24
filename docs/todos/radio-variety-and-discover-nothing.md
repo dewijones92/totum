@@ -3,11 +3,15 @@ title: Radio and mix are predictable, and Discover sometimes says it found nothi
 kind: todo
 area: music
 priority: medium
-status: radio variety built 2026-12-11 (wave E pack M, option (a), ADR 27 amendment); Discover "nothing" open, not reproducible from the report
-updated: 2026-12-11
+status: radio variety built 2026-12-11 (ADR 27) and again 2026-12-24 with a dial, rests and moods (ADR 256); Discover "nothing" open, not reproducible from the report
+updated: 2026-12-24
 ---
 
 # 🎲 Radio and mix are predictable; Discover says "couldn't find anything"
+
+**24 Dec 2026:** Dewi asked again for a "temperature" and moods. Built as [ADR 256](../adr/0256-a-radio-has-a-variety-dial-and-moods-and-rests-what-was-just-heard.md): a three-stop dial, heard songs
+rest, Discover and Deep cuts mixed in, moods, and 🎛️ Tune. Still to do: read the first reports' `dewidebug radio` lines and adjust
+the numbers; Discover's "nothing" is untouched.
 
 Dewi, 9 Dec 2026 (voice note on report 20261209T182953-9ae4114a): a radio or mix is "very predictable, it's just playing
 songs of it a million times", can it be less predictable ("temperature"), and "the Discover thing doesn't really work properly,
