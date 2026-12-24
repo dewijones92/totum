@@ -147,7 +147,7 @@ class RecorderService : Service() {
             finish("the system ended the screen capture")
         }
         val bubble = if (plan.face) FaceBubble(this, ::faceLost) else null
-        val noFace = bubble?.let { whyNoFace(it::show) }
+        val noFace = bubble?.let { whyNoFace(it::show, it::hide) }
         if (noFace != null) Diag.log(TAG, "dewidebug recorder recording without the face bubble: $noFace")
         val shown = if (plan.taps == TapsShown.BY_SYSTEM && !taps.show()) TapsShown.IN_TOTUM else plan.taps
         val running = plan.status(shown).let { if (noFace == null) it else it.copy(face = false, faceLost = noFace) }

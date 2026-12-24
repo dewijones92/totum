@@ -128,9 +128,13 @@ class RecorderPureRulesTest {
     }
 
     @Test
-    fun `a face bubble that cannot be shown gives a reason and never throws`() {
-        assertNull(whyNoFace { true })
-        assertEquals("this phone has no front camera", whyNoFace { false })
-        assertEquals("the camera could not be opened", whyNoFace { error("camera service gone") })
+    fun `a face bubble that cannot be shown gives a reason, never throws and leaves no window behind`() {
+        var hidden = 0
+        val hide: () -> Unit = { hidden++ }
+        assertNull(whyNoFace({ true }, hide))
+        assertEquals("this phone has no front camera", whyNoFace({ false }, hide))
+        assertEquals(0, hidden)
+        assertEquals("the camera could not be opened", whyNoFace({ error("camera service gone") }, hide))
+        assertEquals(1, hidden)
     }
 }

@@ -30,10 +30,11 @@ import com.dewijones92.totum.common.Diag
 import kotlin.math.abs
 import kotlin.math.max
 
-internal fun whyNoFace(show: () -> Boolean): String? = runCatching(show).fold(
+internal fun whyNoFace(show: () -> Boolean, hide: () -> Unit): String? = runCatching(show).fold(
     onSuccess = { shown -> if (shown) null else "this phone has no front camera" },
     onFailure = {
         Diag.warn("recorder", "dewidebug recorder face bubble could not be shown", it)
+        hide()
         "the camera could not be opened"
     },
 )

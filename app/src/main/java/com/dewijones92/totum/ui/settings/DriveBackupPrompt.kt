@@ -75,14 +75,17 @@ fun DriveBackupPrompt(container: AppContainer) {
     val backingUp = stringResource(R.string.drive_backup_working)
     val restoring = stringResource(R.string.drive_backup_restoring)
     val restored = stringResource(R.string.drive_backup_restored)
+    val notBackedUp = stringResource(R.string.drive_backup_first_failed)
     val launch = remember(drive) { LaunchBackup(drive, container.operations, backingUp, restoring) }
     val run = remember(drive) {
         LaunchRun(scope) { ended ->
             ask = Ask.NOTHING
-            if (ended is LaunchStep.Restored) {
-                val told = String.format(restored, ended.summary.readable())
-                Toast.makeText(context, told, Toast.LENGTH_LONG).show()
+            val told = when (ended) {
+                is LaunchStep.Restored -> String.format(restored, ended.summary.readable())
+                is LaunchStep.BackupFailed -> String.format(notBackedUp, ended.why)
+                else -> null
             }
+            told?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
         }
     }
     val pickers = rememberDriveLocationPickers { location ->

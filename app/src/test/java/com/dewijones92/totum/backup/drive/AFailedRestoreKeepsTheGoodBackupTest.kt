@@ -219,7 +219,8 @@ class AFailedRestoreKeepsTheGoodBackupTest {
         put(folder, DriveBackup.LATEST, good)
         folder.keepFails = IOException("no network")
 
-        prompt.startFresh(folderPlace)
+        val step = prompt.startFresh(folderPlace)
+        assertTrue("the person is told: $step", step is LaunchStep.BackupFailed)
         drive.backUpNow("a change")
 
         assertEquals(emptyList<String>(), folder.writes)

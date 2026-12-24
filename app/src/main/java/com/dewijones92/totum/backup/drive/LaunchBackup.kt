@@ -9,6 +9,7 @@ import com.dewijones92.totum.operations.tracking
 sealed interface LaunchStep {
     data object Finished : LaunchStep
     data class Restored(val summary: BackupService.RestoreSummary) : LaunchStep
+    data class BackupFailed(val why: String) : LaunchStep
 
     sealed interface Trouble : LaunchStep
     data class RestoreFailed(val location: BackupLocation, val why: String) : Trouble
@@ -41,10 +42,13 @@ class LaunchBackup(
     suspend fun backUp(location: BackupLocation, why: String): LaunchStep {
         drive.chose(location)
         operations.tracking(DRIVE_BACKUP_KEY, OperationKind.TASK, backingUp) {
-            if (drive.backUpNow(why)) OperationEnd.Done(1) else OperationEnd.Failed(why)
+            drive.backUpEnd(why)
         }
-        val refused = drive.status.value as? DriveBackupStatus.Refused ?: return LaunchStep.Finished
-        return LaunchStep.NeedsAnotherPlace(refused.where)
+        return when (val now = drive.status.value) {
+            is DriveBackupStatus.Refused -> LaunchStep.NeedsAnotherPlace(now.where)
+            is DriveBackupStatus.Failed -> LaunchStep.BackupFailed(now.reason)
+            else -> LaunchStep.Finished
+        }
     }
 
     suspend fun startFresh(location: BackupLocation): LaunchStep =
@@ -54,6 +58,13 @@ class LaunchBackup(
             LaunchStep.NeedsAnotherPlace(location.place.words)
         }
 }
+
+suspend fun DriveBackup.backUpEnd(why: String): OperationEnd =
+    if (backUpNow(why)) {
+        OperationEnd.Done(1)
+    } else {
+        OperationEnd.Failed((status.value as? DriveBackupStatus.Failed)?.reason ?: why)
+    }
 
 const val DRIVE_BACKUP_KEY = "drive-backup"
 const val DRIVE_RESTORE_KEY = "drive-restore"

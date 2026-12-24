@@ -83,6 +83,7 @@ Two faults, found by reading; neither has been met on the phone.
   could be recorded. The recorder now starts from the stored choices (`RecorderChoices.usable`), and the switches
   survive a rebuild. The log line `screen capture consent given; starting the service with …` says what was used.
 - If the face bubble could not be put up at all (the camera service refusing, the window refused), the recording was
-  dropped while the encoder still ran. It now goes on without the face and says why (`whyNoFace`).
+  dropped while the encoder still ran. It now goes on without the face and says why (`whyNoFace`); any half-made bubble is
+  taken down.
 
 Tests: `RecorderPureRulesTest` (3 new), `TheRecorderKeepsWhatWasSwitchedOffTest` (instrumented).

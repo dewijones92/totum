@@ -31,6 +31,7 @@ import com.dewijones92.totum.backup.drive.DRIVE_RESTORE_KEY
 import com.dewijones92.totum.backup.drive.DriveBackup
 import com.dewijones92.totum.backup.drive.DriveBackupStatus
 import com.dewijones92.totum.backup.drive.RestoreResult
+import com.dewijones92.totum.backup.drive.backUpEnd
 import com.dewijones92.totum.jobs.BackupCheckWorker
 import com.dewijones92.totum.jobs.LastRun
 import com.dewijones92.totum.jobs.LastRuns
@@ -61,7 +62,7 @@ fun DriveBackupRow(drive: DriveBackup, operations: Operations? = null, lastRuns:
         if (operations?.isRunning(DRIVE_BACKUP_KEY) != true) {
             scope.launch {
                 operations.tracking(DRIVE_BACKUP_KEY, OperationKind.TASK, backingUp) {
-                    if (drive.backUpNow(why)) OperationEnd.Done(1) else OperationEnd.Failed(why)
+                    drive.backUpEnd(why)
                 }
             }
         }

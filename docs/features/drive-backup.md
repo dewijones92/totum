@@ -70,6 +70,8 @@ me … be able to restore from it as well."* Decisions in [ADR 53](../adr/0053-g
 - **A restore that fails (2026-12-24, [ADR 277](../adr/0277-a-place-that-already-holds-a-backup-is-never-written-over-by-a-phone-that-did-not-restore-it.md)):**
   the prompt says why and offers 🔄 Try again, another folder or file, or 🌱 Start fresh. Until one of them works the place is not
   set up and nothing is written there. A folder that could not be listed is never taken for an empty one.
+- **A first backup that fails (2026-12-24):** choosing a place at launch, or 🌱 Start fresh, now says "❌ The first backup
+  failed" with the reason. The strip and Settings' own Back up now give the reason too; they used to repeat why it was started.
 - **A backup already there is kept (2026-12-24, ADR 277):** before this phone's first write to a folder it never restored from or
   wrote to, the latest and daily copies there become `totum-backup-kept-….json`, which the seven-day tidy leaves alone and Restore…
   lists last. One file that already holds a backup is refused ("⛔ Not used: …") and another place is asked for.

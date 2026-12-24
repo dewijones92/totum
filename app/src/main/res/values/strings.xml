@@ -1135,6 +1135,7 @@
     <string name="drive_backup_failed">❌ The backup at %1$s failed: %2$s</string>
     <string name="drive_backup_refused">⛔ Not used: %1$s already holds a backup, and Totum will not write over it. Choose a folder or a new file.</string>
     <string name="drive_backup_unlisted">❌ Couldn\'t look for backups there: %1$s</string>
+    <string name="drive_backup_first_failed">❌ The first backup failed: %1$s\nTotum tries again when your library next changes, or from Settings.</string>
     <string name="drive_backup_restore_failed_why">❌ Couldn\'t restore: %1$s</string>
     <string name="drive_backup_trouble_title">❌ Couldn\'t restore your backup</string>
     <string name="drive_backup_trouble_body">What went wrong: %1$s\n\nThe backup there has not been touched, and this phone does not back up there yet.\n\nStart fresh leaves out the restore and backs up this phone. The backup already there is kept under another name.</string>
