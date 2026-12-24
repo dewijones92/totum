@@ -1,5 +1,6 @@
 package com.dewijones92.totum.cli.serve.targets
 
+import com.dewijones92.totum.data.queue.QueueEdit
 import com.dewijones92.totum.data.targets.QueueMode
 import com.dewijones92.totum.data.targets.Requester
 import com.dewijones92.totum.data.targets.Target
@@ -124,6 +125,27 @@ class TargetDeckFollowsTheDeviceTest {
 
         assertTrue(deck.state().playing)
     }
+
+    @Test
+    fun `removing what the TV's own remote paused starts nothing, and an undo gives back the item and its place`() =
+        runBlocking {
+            playingAt(20_000)
+            deck.enqueue(TargetQueueRequest(listOf(youtubeItem("bbbbbbbbbbb")), QueueMode.END))
+            says(false)
+
+            val removed = deck.control(
+                TargetControl(TargetAction.EDIT, edit = QueueEdit.Remove(listOf("aaaaaaaaaaa"))),
+            )
+            player.positionMs = null
+            val undone = deck.control(TargetControl(TargetAction.UNDO, revision = removed.revision))
+
+            assertFalse(removed.playing)
+            assertEquals(listOf("bbbbbbbbbbb"), removed.entries.map { it.item.itemId })
+            assertEquals("only the first item was ever sent to the TV", 1, player.requests.size)
+            assertEquals("aaaaaaaaaaa", undone.current?.item?.itemId)
+            assertEquals(20_000L, undone.positionMs)
+            assertFalse(undone.playing)
+        }
 
     private companion object {
         val owner = Requester("dewi", "Dewi's phone")

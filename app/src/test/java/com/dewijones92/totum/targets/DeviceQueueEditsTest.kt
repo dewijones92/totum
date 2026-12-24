@@ -6,12 +6,16 @@ import com.dewijones92.totum.data.queue.GroupDestination
 import com.dewijones92.totum.data.queue.QueueEdit
 import com.dewijones92.totum.data.queue.applying
 import com.dewijones92.totum.data.queue.fake.QueueEditCases
+import com.dewijones92.totum.data.targets.NoCaptions
 import com.dewijones92.totum.data.targets.Requester
 import com.dewijones92.totum.data.targets.Target
 import com.dewijones92.totum.data.targets.TargetAction
+import com.dewijones92.totum.data.targets.TargetCaptions
 import com.dewijones92.totum.data.targets.TargetControl
 import com.dewijones92.totum.data.targets.TargetKind
 import com.dewijones92.totum.data.targets.TargetQueueRequest
+import com.dewijones92.totum.data.targets.TargetSegment
+import com.dewijones92.totum.data.targets.TargetSkips
 import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.data.targets.TargetsAnswer
 import com.dewijones92.totum.data.targets.toSnapshot
@@ -99,6 +103,27 @@ class DeviceQueueEditsTest {
                 assertEquals(case.name, case.playingOnADevice, repository.device.current?.item?.itemId)
             }
         }
+
+    @Test
+    fun `the segments and the subtitle note of what was playing go with it, and stay while it plays on`() = runTest {
+        val skips = TargetSkips(segments = listOf(TargetSegment(1_000, 2_000, "sponsor")))
+        val captions = TargetCaptions(language = "cy", whyNone = NoCaptions.PICTURE_ONLY.name)
+        QueueEditCases.all.forEach { case ->
+            val slow = Pi().apply { gate = CompletableDeferred() }
+            slow.state = slow.state.copy(skips = skips, captions = captions)
+            val repository = reading(slow)
+
+            repository.queues.on(DEVICE).edit(case.edit)
+
+            val playsOn = case.playingOnADevice == QueueEditCases.PLAYING
+            assertEquals(case.name, skips.takeIf { playsOn }, repository.device.skips)
+            assertEquals(
+                case.name,
+                if (playsOn) captions else TargetCaptions(language = "cy"),
+                repository.device.captions,
+            )
+        }
+    }
 
     @Test
     fun `a read that was already on its way does not undo what the screen shows`() = runTest {

@@ -44,6 +44,8 @@ A real device queue held more than 6,000 entries, and every POST answer carried 
 
 - An edit to a device is laid over what the Pi last said (`EditOverlay`) and shown at once, then sent. Edits to one device are
   sent one at a time, in order. A poll that was already on its way does not undo what is shown. A refusal takes it back and says why.
+- When an edit changes what plays, the preview also drops the old item's SponsorBlock segments and subtitle note (ADR 259), so they
+  are never drawn on the next item. The Pi's answer brings the new ones.
 - `TargetAction.EDIT` carries the edit. The item the phone saw playing is sent with every edit, for the log. The Pi refuses (409)
   on a mismatch only when the edit is relative to the playing item (`needsTheSamePlaying`).
 - `TargetAction.UNDO` names the revision its edit made, and is accepted only while the deck is still at that revision. Undoing one

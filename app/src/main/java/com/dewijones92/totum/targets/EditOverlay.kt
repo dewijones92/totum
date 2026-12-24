@@ -5,6 +5,7 @@ import com.dewijones92.totum.data.queue.QueueEntry
 import com.dewijones92.totum.data.queue.QueueGroup
 import com.dewijones92.totum.data.queue.QueueSnapshot
 import com.dewijones92.totum.data.queue.applying
+import com.dewijones92.totum.data.targets.TargetCaptions
 import com.dewijones92.totum.data.targets.TargetEntry
 import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.data.targets.toSnapshot
@@ -56,9 +57,9 @@ internal class EditOverlay(val edit: QueueEdit, seen: TargetState) {
         )
         return when {
             current == playing && playing != null -> shown
-            current != null -> shown.copy(playing = false, starting = true, positionMs = 0, durationMs = null)
+            current != null -> shown.withoutWhatPlayed(starting = true)
             fresh.current == null -> shown
-            else -> shown.copy(playing = false, starting = false, positionMs = 0, durationMs = null)
+            else -> shown.withoutWhatPlayed(starting = false)
         }
     }
 
@@ -68,6 +69,15 @@ internal class EditOverlay(val edit: QueueEdit, seen: TargetState) {
         return entry.copy(groupId = group?.id, groupTitle = group?.title)
     }
 }
+
+private fun TargetState.withoutWhatPlayed(starting: Boolean): TargetState = copy(
+    playing = false,
+    starting = starting,
+    positionMs = 0,
+    durationMs = null,
+    skips = null,
+    captions = TargetCaptions(captions.on, captions.language),
+)
 
 private fun QueueEntry.key(): String = item.item.id.value
 
