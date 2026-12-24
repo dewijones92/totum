@@ -125,7 +125,7 @@ class ChannelTabsReloadTest {
 
             override suspend fun search(channelId: String, query: String, after: PageToken?): ChannelVideos {
                 script.idsAsked += channelId
-                return ok("found $query")
+                return ok("found-$query")
             }
 
             override suspend fun playlists(channelId: String, after: PageToken?): ChannelPlaylists {
@@ -540,7 +540,7 @@ class ChannelTabsReloadTest {
 
             assertEquals(listOf("video s1"), model.titles(ChannelViewModel.Tab.SHORTS))
             assertEquals(listOf("first"), model.titles(ChannelViewModel.Tab.PLAYLISTS))
-            assertEquals(listOf("video found cats"), model.uiState.value.searchResults.items.map { it.title })
+            assertEquals(listOf("video found-cats"), model.uiState.value.searchResults.items.map { it.title })
             assertEquals(setOf(RESOLVED_ID), script.idsAsked)
             assertEquals(1, script.resolveCalls)
         }
@@ -629,7 +629,7 @@ class ChannelTabsReloadTest {
 
         assertEquals(2, script.resolveCalls)
         assertFalse(model.uiState.value.searchResults.error)
-        assertEquals(listOf("video found cats"), model.uiState.value.searchResults.items.map { it.title })
+        assertEquals(listOf("video found-cats"), model.uiState.value.searchResults.items.map { it.title })
     }
 
     @Test
