@@ -64,9 +64,17 @@ Read from the code, the work was:
 
 ## Consequences
 
-- Measured on the CI emulator (API 35, x86_64) with a made-up library of the same size (`LargeLibrary`), old code: 81.8 s, the
-  native heap from 64 to 2,256 MB, the Java heap from 26 to 185 MB, sampled every 20 ms.
+- Measured on the CI emulator (API 35, x86_64) with a made-up library of the same size (`LargeLibrary`), sampled every 20 ms:
 
+  | | Time | Native heap | Java heap |
+  |---|---|---|---|
+  | Old code (run 51585587021) | 81.8 s | 64 to 2,256 MB | 26 to 185 MB |
+  | New code (run 51595737848) | 9.2 s | 52 to 75 MB | 25 to 58 MB |
+
+  The two texts have the same SHA-256 (`e380dfc1…f34b`), once the field ADR 262 added to every progress entry in between is
+  taken out. The Java figures include objects that are already dead and not yet collected. The aim was under 50 MB more in
+  all; the two heaps together grew by at most 56 MB. The test calls `StateDump.build` itself, so it does not include reading
+  the library from the database, nor the background thread's lower priority.
 - The queue is still in a dump twice, once in the backup (to restore) and once in the state (to read). Changing that would
   change what `load-state.sh` and the crash server read.
 - A background thread mostly runs on the phone's small cores, so a build can take longer by the clock than the same work did

@@ -96,8 +96,8 @@ class StateDumpMemoryTest {
         const val SMALL = 0.02
         const val ADDED_SINCE = ",\"updatedAtEpochMs\":null"
         const val OTHER_LIBRARIES = 3
-        const val MOST_MORE_NATIVE_MB = 100L
-        const val MOST_MORE_HEAP_MB = 100L
+        const val MOST_MORE_NATIVE_MB = 50L
+        const val MOST_MORE_HEAP_MB = 75L
         const val MOST_MS = 60_000L
 
         fun heapNow(): Long = Runtime.getRuntime().run { totalMemory() - freeMemory() }
