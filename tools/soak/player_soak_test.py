@@ -46,8 +46,23 @@ class JudgeTest(unittest.TestCase):
         self.assertEqual("look", player_soak.judge("failed", [0, 0, 0], [0, 1, 0]))
         self.assertEqual("worse", player_soak.judge("failed", [0, 0, 0], [1, 1, 0]))
 
+    def test_too_few_passes_never_say_worse(self):
+        self.assertEqual("look", player_soak.judge("pictureMs", [480], [1300]))
+
     def test_better_is_never_marked(self):
         self.assertEqual("", player_soak.judge("stalls", [4, 5, 6], [0, 0, 0]))
+
+
+class NetworkTest(unittest.TestCase):
+    def dump(self, default):
+        return (f"Active default network: {default}\n"
+                "  NetworkAgentInfo{network{100}  handle{1} nc{[ Transports: CELLULAR Capabilities: INTERNET ]}}\n"
+                "  NetworkAgentInfo{network{101}  handle{2} nc{[ Transports: WIFI Capabilities: NOT_METERED&INTERNET ]}}\n")
+
+    def test_only_an_unmetered_wifi_that_android_uses_will_do(self):
+        self.assertTrue(player_soak.on_wifi(self.dump(101)))
+        self.assertFalse(player_soak.on_wifi(self.dump(100)))
+        self.assertFalse(player_soak.on_wifi(self.dump("none")))
 
 
 class QueuedIdTest(unittest.TestCase):

@@ -3,7 +3,7 @@
 
 docs/how-to/soak.md ("On GitHub") says what it proves and what it cannot.
 
-  player_soak.py run --before A.apk --after B.apk --media FOLDER --out FOLDER [--passes 3]
+  player_soak.py run --before A.apk --after B.apk --media FOLDER --out FOLDER [--passes 4]
   player_soak.py long --apk A.apk --label before --media FOLDER --out FOLDER [--minutes 60]
   player_soak.py compare FOLDER
 """
@@ -300,40 +300,42 @@ def scenario_pause(phone):
     time.sleep(75)
     start = phone.trail.here()
     before = phone.set()
-    asked = phone.set(playing=True)["event"]
-    playing = phone.trail.wait(start, is_playing, 30)
+    phone.set(playing=True)
+    asked = phone.trail.wait(start, lambda e: e[1] == "playback" and e[2].startswith("play or pause asked"), 5)
+    phone.trail.wait(start, is_playing, 30)
     time.sleep(8)
+    playing = next((e for e in reversed(phone.trail.since(start)) if is_playing(e)), None)
     after = phone.set()
-    return {"failed": int(not after["playing"]), "resumeMs": max(0, ms_between(asked, playing)) if playing else None,
+    return {"failed": int(not after["playing"]), "resumeMs": ms_between(asked, playing) if asked and playing else None,
             "movedWhilePaused": int(abs(before["at"] - held["at"]) > 1500),
-            **health_of([playing, *phone.trail.since(start)] if playing else [])}
+            **health_of(phone.trail.since(start))}
 
 
 def scenario_picture(phone):
-    """The picture goes off behind the home screen and behind a dark screen, and comes back each time."""
+    """Home, where the picture floats in a small window and never goes off, then a dark screen, where it does."""
     result, start = start_of(phone, "picture", "muxed.mp4", video=True, hold_s=6)
     if result["failed"]:
         return result
-    backs, lost = [], 0
-    for leave, come_back in ((["input", "keyevent", "KEYCODE_HOME"], None),
-                             (["input", "keyevent", "KEYCODE_SLEEP"], ["input", "keyevent", "KEYCODE_WAKEUP"])):
+    lost, back = 0, {}
+    for name, leave, come_back, shown in (
+            ("window", "KEYCODE_HOME", None, r"picture surface for .* -> attached 320x180"),
+            ("picture", "KEYCODE_SLEEP", "KEYCODE_WAKEUP", r"video track on: the first picture frame came")):
         at = phone.set()
-        shell(*leave)
+        shell("input", "keyevent", leave)
         time.sleep(12)
         away = phone.set()
         lost += not (away["playing"] and away["at"] > at["at"] + 8000)
-        here = phone.trail.here()
         if come_back:
-            shell(*come_back)
+            shell("input", "keyevent", come_back)
             shell("wm", "dismiss-keyguard")
+        here = phone.trail.here()
+        returned = phone.set()["event"]
         phone.open_player()
-        frame = phone.trail.wait(here, lambda e: "video track on: the first picture frame came" in e[2], 20)
-        found = re.search(r"came (\d+)ms after", frame[2]) if frame else None
-        backs.append(int(found.group(1)) if found else None)
+        frame = phone.trail.wait(here, lambda e: re.search(shown, e[2]), 20)
+        back[name] = ms_between(returned, frame) if returned and frame else None
         time.sleep(6)
-    came = [b for b in backs if b is not None]
-    return {"failed": 0, "soundLostWhileAway": lost, "pictureNeverBack": backs.count(None),
-            "pictureBackMs": max(came, default=None), **health_of(phone.trail.since(start))}
+    return {"failed": 0, "soundLostWhileAway": lost, "pictureNeverBack": list(back.values()).count(None),
+            "windowBackMs": back["window"], "pictureBackMs": back["picture"], **health_of(phone.trail.since(start))}
 
 
 def queue(phone, gapless):
@@ -420,6 +422,13 @@ def scenario_speed(phone):
 SCENARIOS = {name[len("scenario_"):]: run for name, run in list(globals().items()) if name.startswith("scenario_")}
 
 
+def on_wifi(connectivity):
+    """Whether the network Android uses is its Wi-Fi, and not a metered one."""
+    default = re.search(r"Active default network: (\d+)", connectivity)
+    agent = default and re.search(rf"NetworkAgentInfo\{{\s*network\{{{default.group(1)}\}}.*", connectivity)
+    return bool(agent and "Transports: WIFI" in agent.group(0) and re.search(r"\bNOT_METERED\b", agent.group(0)))
+
+
 def device_ready():
     adb("wait-for-device")
     for args in (["settings", "put", "global", "captive_portal_mode", "0"],
@@ -427,9 +436,16 @@ def device_ready():
                  ["settings", "put", "global", "window_animation_scale", "0"],
                  ["settings", "put", "global", "heads_up_notifications_enabled", "0"],
                  ["svc", "power", "stayon", "true"], ["locksettings", "set-disabled", "true"],
+                 ["svc", "wifi", "enable"], ["svc", "data", "disable"],
                  ["input", "keyevent", "82"]):
         shell(*args)
     adb("logcat", "-G", "16M")
+    until = time.monotonic() + 90
+    while not on_wifi(shell("dumpsys", "connectivity")):
+        if time.monotonic() > until:
+            sys.exit("this emulator never got on to its Wi-Fi; on mobile data the app plays by other rules")
+        time.sleep(2)
+    say("on Wi-Fi, mobile data off")
     reached = shell("ping", "-c", "1", "-W", "3", "www.youtube.com")
     if "bytes from" in reached:
         sys.exit("this emulator can reach YouTube; the soak must run without the internet (-dns-server)")
@@ -440,6 +456,7 @@ def install(apk):
         sys.exit("this device is signed in to YouTube; this soak is for a throwaway emulator")
     shell("am", "force-stop", PACKAGE)
     adb("install", "-r", "-g", apk, timeout=300, check=True)
+    say(f"  compiled ahead of time: {shell('cmd', 'package', 'compile', '-m', 'speed', '-f', PACKAGE, timeout=600).strip()}")
 
 
 def launch():
@@ -476,7 +493,8 @@ def one_pass(server, out, label, number, only):
         say(f"  {tag} {name} ({time.monotonic() - began:.0f}s): {results[name]}")
     phone.quiet()
     died = deaths()
-    results["app"] = {"crashes": died["crashes"], "anrs": died["anrs"], "memoryMb": memory()["totalMb"]}
+    results["app"] = {"crashes": died["crashes"], "anrs": died["anrs"], "memoryMb": memory()["totalMb"],
+                      "onMobileData": int(any("metered=true" in e[2] for e in trail.since(0)))}
     if died["lines"]:
         say(f"  {tag} DIED: {died['lines']}")
     trail.close()
@@ -504,7 +522,7 @@ def run(args):
     one_pass(server, args.out, "warmup", 0, ["podcast", "video"])
     passes = []
     for number in range(1, args.passes + 1):
-        for label, apk in builds.items():
+        for label, apk in list(builds.items())[::1 if number % 2 else -1]:
             say(f"pass {number} of {args.passes}, {label}: {os.path.basename(apk)}")
             install(apk)
             passes.append(one_pass(server, args.out, label, number, args.only))
@@ -515,7 +533,11 @@ def run(args):
 
 TOLERANCES = {"Ms": lambda usual: max(300, usual * 0.25), "Percent": lambda usual: 2,
               "memoryMb": lambda usual: max(30, usual * 0.15), "droppedFrames": lambda usual: max(15, usual * 0.5)}
-MUST_NOT_GROW = ("failed", "crashes", "anrs", "neverCameBack", "noPicture", "handoversLost", "notGapless", "endedEarly")
+MUST_NOT_GROW = ("failed", "crashes", "anrs", "neverCameBack", "noPicture", "handoversLost", "notGapless", "endedEarly",
+                 "onMobileData", "soundLostWhileAway", "pictureNeverBack")
+
+
+ENOUGH_PASSES = 3
 
 
 def tolerance(metric, usual):
@@ -526,7 +548,8 @@ def tolerance(metric, usual):
 
 def judge(metric, before, after):
     """'worse' when every pass after is worse than every pass before by more than the metric's slack,
-    'look' when only the middle ones are, else ''. A number that is missing is a pass that never got there."""
+    'look' when only the middle ones are, or there are too few passes to tell, else ''. A number that is missing is a
+    pass that never got there."""
     known_before = [v for v in before if v is not None]
     known_after = [v for v in after if v is not None]
     if not known_before or not known_after:
@@ -537,7 +560,8 @@ def judge(metric, before, after):
         return "worse" if grown > 0.5 else "look" if grown > 0 else ""
     if statistics.median(known_after) <= usual + tolerance(metric, usual):
         return ""
-    return "worse" if min(known_after) > max(known_before) else "look"
+    enough = min(len(known_before), len(known_after)) >= ENOUGH_PASSES
+    return "worse" if enough and min(known_after) > max(known_before) else "look"
 
 
 def table(passes):
@@ -566,7 +590,7 @@ def compare(folder, title="before against after"):
     worse = [r for r in rows if r[4] == "worse"]
     look = [r for r in rows if r[4] == "look"]
     lines = [f"## Player soak: {title}", "",
-             f"{sum(p['label'] == 'before' for p in passes)} passes of each build, turn about. The middle value, then the "
+             f"{sum(p['label'] == 'before' for p in passes)} passes of each build, turn about, each going first in every other pass. The middle value, then the "
              "lowest and highest.", "", "| Scenario | What | Before | After | |", "|---|---|---|---|---|"]
     marks = {"worse": "❌ worse", "look": "👀 look", "": ""}
     lines += [f"| {s} | {m} | {shown(b)} | {a_} | {marks[v]} |" for s, m, b, a, v in rows for a_ in [shown(a)]]
@@ -647,7 +671,7 @@ def main():
     both.add_argument("--after", required=True)
     both.add_argument("--media", required=True)
     both.add_argument("--out", required=True)
-    both.add_argument("--passes", type=int, default=3)
+    both.add_argument("--passes", type=int, default=4)
     both.add_argument("--only", nargs="*", choices=list(SCENARIOS))
     both.add_argument("--title", default="before against after")
     alone = commands.add_parser("long")

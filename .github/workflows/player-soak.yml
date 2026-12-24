@@ -12,7 +12,7 @@ on:
         required: true
       passes:
         description: "Passes of each build"
-        default: "3"
+        default: "4"
       minutes:
         description: "Minutes of unattended playing for each build"
         default: "60"
@@ -29,8 +29,8 @@ permissions:
 env:
   BEFORE: ${{ inputs.before || 'chore/library-updates-dec' }}
   AFTER: ${{ inputs.after || 'chore/media3-1-11' }}
-  PASSES: ${{ inputs.passes || '1' }}
-  MINUTES: ${{ inputs.minutes || '6' }}
+  PASSES: ${{ inputs.passes || '4' }}
+  MINUTES: ${{ inputs.minutes || '60' }}
 
 jobs:
   build:
