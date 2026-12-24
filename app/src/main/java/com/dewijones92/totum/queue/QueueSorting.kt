@@ -3,14 +3,7 @@ package com.dewijones92.totum.queue
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.queue.QueueEntry
 import com.dewijones92.totum.data.queue.QueueGroup
-import com.dewijones92.totum.data.queue.QueueSnapshot
 import com.dewijones92.totum.data.queue.sortedAfterCurrent
-
-class SortUndo internal constructor(
-    internal val before: QueueSnapshot,
-    internal val after: QueueSnapshot,
-    internal val what: String = "sort",
-)
 
 fun PlaybackQueue.sortAfterCurrent(
     why: String,

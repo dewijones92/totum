@@ -16,6 +16,12 @@ class QueueEdited internal constructor(
     val changed: Boolean get() = before.entries != after.entries || before.currentIndex != after.currentIndex
 }
 
+class SortUndo internal constructor(
+    internal val before: QueueSnapshot,
+    internal val after: QueueSnapshot,
+    internal val what: String = "sort",
+)
+
 fun PlaybackQueue.edit(edit: QueueEdit, beforePlaying: (QueueSnapshot) -> Unit = {}): QueueEdited {
     val before = state.value
     if (edit is QueueEdit.PlayInstead) {
