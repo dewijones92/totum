@@ -921,7 +921,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
     override val appUpdate: AppUpdateCheck by lazy { AppUpdateCheck(BuildConfig.VERSION_NAME, releaseSource) }
 
     override val appInstaller: AppUpdateInstaller by lazy {
-        AppUpdateInstaller(context, transferClient, operations, applicationScope, appUpdate.status)
+        AppUpdateInstaller(context, transferClient, operations, applicationScope, appUpdate)
     }
 
     override val whatsNew: WhatsNew by lazy {
