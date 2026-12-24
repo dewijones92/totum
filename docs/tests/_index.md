@@ -1903,3 +1903,4 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 | The spoken name of a bar for every period; the busiest hour | JVM unit | `:app` `StatsSpokenTest` |
 | At the largest letters no button on Exsurge's takeover (with a long app name), the morning question, the unlock nudge, the one-tap alarm or the hold-to-confirm dialog cuts off its words; picture `takeover-largest-letters` | instrumented | `:app` `BigLettersFitTheBigButtonsTest` |
 | A home-screen icon for a video the spoiler shield hides asks for no picture; others and albums keep theirs | JVM unit | `:app` `AShieldedPinShowsNoPictureTest` |
+| Exsurge after the time zone changes: the next start and the off reminder follow the new zone, nothing is sent on landing, a due reminder comes once, a sitting is left alone | JVM unit | `:app` `ExsurgeControllerTest` (4 new) |

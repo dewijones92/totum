@@ -333,3 +333,6 @@ heads-up with **Turn on** and **Not today**, one short buzz, at most hourly (`Fl
 emulator with a faked accelerometer: posted after 60 s). ~~Off means off for today~~ (ADR 38, superseded 2026-10-22): off now **stays off** and
 never summons; while off, one silent "🏛️ Exsurge is off" reminder with **Turn on** comes when active hours start
 each day ([ADR 71](../adr/0071-exsurge-off-stays-off-and-reminds-once-a-day.md)).
+
+When the phone's clock or time zone changes, the next start of active hours and the off reminder are worked out again from the
+new clock (`clockMoved`, 2026-12-24). Before, both kept the old zone's nine o'clock until the next one after it.
