@@ -1953,7 +1953,7 @@ Written with [ADR 274](../adr/0274-a-found-thing-is-said-in-full-and-text-is-rea
 
 | What | Kind | Test |
 |---|---|---|
-| The treat's timer goes with the play and is set on the Pi before anything plays; lost answers, timers and stops are looked for until the treat has an end; the looking is one strip row that becomes the treat's, its Stop tries once, a new start takes it over; the Pi's timer outlives a failed start and a retry | JVM unit | `:app` `TreatTest`, `TargetsRepositoryTest`; `:cli` `TargetDeckTreatEndsEarlyTest`; `:core:data` `TargetQueueRequestWireTest` |
+| The treat's timer goes with the play and is set on the Pi before anything plays; lost answers, timers and stops are looked for until the treat has an end; the looking is one strip row that becomes the treat's, its Stop tries once, a new start takes it over and settles it first (on another TV too, and after a lost stop); a treat that never started has its timer taken off, a paused one keeps it; the Pi's timer outlives a failed start and a retry | JVM unit | `:app` `TreatTest`, `TargetsRepositoryTest`; `:cli` `TargetDeckTreatEndsEarlyTest`; `:core:data` `TargetQueueRequestWireTest` |
 | A second new-episodes notice covers both lots, counts an episode once, and counts past the ids and lines it keeps | JVM unit | `:app` `NewContentNoticeTest` |
 | A later check leaves another show's unread notice alone | instrumented | `ANewEpisodeNoticeKeepsTheOnesBeforeItTest` |
 | Which encoding text is read in: byte order mark, server, its own label, a label that cannot be right | JVM unit | `:lib:common` `LabelledTextTest` |

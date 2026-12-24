@@ -10,6 +10,8 @@ import com.dewijones92.totum.data.targets.TargetKind
 import com.dewijones92.totum.data.targets.TargetSleep
 import com.dewijones92.totum.data.targets.TargetSleepAsk
 import com.dewijones92.totum.data.targets.TargetState
+import com.dewijones92.totum.data.targets.TargetTrouble
+import com.dewijones92.totum.data.targets.TroubleKind
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayHandle
@@ -45,6 +47,7 @@ private fun treatItem(id: String) = PlayableItem(
     PlayHandle.Podcast(),
 )
 
+@Suppress("LargeClass")
 @OptIn(ExperimentalCoroutinesApi::class)
 class TreatTest {
 
@@ -73,6 +76,7 @@ class TreatTest {
         val looks = ArrayDeque<TreatLook>()
         var looked = 0
         var awaitForever = false
+        var contentWaits = false
         var stopAnswer: HomeAnswer<TargetState> = HomeAnswer.Ok(TargetState(Target("lg", "LG TV", TargetKind.TV)))
         val armed = mutableListOf<Pair<String, TargetSleepAsk>>()
         val stopped = mutableListOf<String>()
@@ -91,7 +95,10 @@ class TreatTest {
         val ports = TreatPorts(
             targets = targets,
             fadeSeconds = { 20 },
-            content = { contentAnswer },
+            content = {
+                if (contentWaits) awaitCancellation()
+                contentAnswer
+            },
             play = { id, content, ask ->
                 played += id to content
                 sentWith += ask
@@ -656,6 +663,7 @@ class TreatTest {
         val treat = lostAndLookedFor(h)
         val ends = endsOf(h)
         h.playAnswer = HomeAnswer.Ok(state(playing = true))
+        h.looks += ours()
 
         treat.tap("a second try")
         runCurrent()
@@ -664,6 +672,151 @@ class TreatTest {
         assertEquals("15 min left, then SWITCH_OFF", h.operations.running.value.single().detail)
         assertTrue(h.stopped.isEmpty())
         assertTrue(treat.status.value is TreatStatus.On)
+    }
+
+    private val den = Target("den", "Den TV", TargetKind.TV)
+    private val onTheDen = TreatChoice(pinKey = pin.key, targetId = "den", targetLabel = "Den TV")
+
+    private fun Harness.alsoListsTheDen() {
+        targets.value += TargetState(den, canSwitchOff = true)
+    }
+
+    @Test
+    fun `a second start stopped before it is sent leaves the first one to be stopped`() = runTest {
+        val stops = listOf<(Harness, Treat) -> Unit>(
+            { _, treat -> treat.stop("a test") },
+            { h, _ -> h.operations.cancel(h.operations.running.value.single().id) },
+        )
+        stops.forEach { stop ->
+            val h = harness()
+            val store = savedStore()
+            val treat = lostAndLookedFor(h, store)
+            h.contentWaits = true
+            treat.tap("a second try")
+            runCurrent()
+
+            h.looks += ours()
+            stop(h, treat)
+            runCurrent()
+
+            assertEquals(listOf("lg"), h.stopped)
+            assertEquals("the second was never sent", 1, h.played.size)
+            assertFalse(store.readRunning().on)
+            assertEquals(TreatStatus.Ready, treat.status.value)
+        }
+    }
+
+    @Test
+    fun `a start on another TV first gives the treat still looked for its end`() = runTest {
+        val h = harness()
+        h.alsoListsTheDen()
+        val store = savedStore()
+        val treat = lostAndLookedFor(h, store)
+        h.playAnswer = HomeAnswer.Ok(TargetState(den, playing = true, canSwitchOff = true))
+        h.looks += ours()
+
+        treat.start("a test", onTheDen)
+        runCurrent()
+
+        assertEquals(listOf("lg", "den"), h.armed.map { it.first })
+        assertEquals("den", h.played.last().first)
+        assertEquals("den", store.readRunning().targetId)
+        assertTrue(h.stopped.isEmpty())
+        assertEquals("Den TV", (treat.status.value as TreatStatus.On).tv)
+    }
+
+    @Test
+    fun `a start on another TV is not sent while the first treat cannot be given an end`() = runTest {
+        val h = harness()
+        h.alsoListsTheDen()
+        val store = savedStore()
+        val treat = lostAndLookedFor(h, store)
+
+        treat.start("a test", onTheDen)
+        runCurrent()
+
+        assertEquals(listOf("lg"), h.played.map { it.first })
+        val failure = (treat.status.value as TreatStatus.Failed).failure as TreatFailure.NoClearAnswer
+        assertEquals("LG TV", failure.tv)
+        assertEquals("still looked for", "lg", store.readRunning().targetId)
+
+        h.looks += ours()
+        ticks(30_000)
+        assertEquals("LG TV", (treat.status.value as TreatStatus.On).tv)
+    }
+
+    @Test
+    fun `a start straight after a stop that was lost settles the stopped treat first`() = runTest {
+        val h = harness()
+        h.alsoListsTheDen()
+        h.playAnswer = HomeAnswer.Ok(state(starting = true))
+        h.awaitForever = true
+        h.stopAnswer = lost
+        val store = savedStore()
+        val treat = treat(h, store)
+        treat.tap("a test")
+        runCurrent()
+
+        treat.stop("a test")
+        treat.start("a test", onTheDen)
+        runCurrent()
+
+        assertEquals(listOf("lg"), h.played.map { it.first })
+        assertEquals("lg", store.readRunning().targetId)
+        assertTrue(store.readRunning().stopAsked)
+    }
+
+    private fun failedToStart(trouble: TargetTrouble?, linked: Boolean) =
+        ours(playing = false, sleep = timer(14 * 60_000L)).let { look ->
+            look.copy(state = look.state?.copy(trouble = trouble, linked = linked))
+        }
+
+    @Test
+    fun `a treat that could not start has its timer taken off, so it does not switch the TV off later`() = runTest {
+        val h = harness()
+        h.playAnswer = lost
+        repeat(4) { h.looks += failedToStart(TargetTrouble(TroubleKind.NOT_CONNECTED), linked = false) }
+        val store = savedStore()
+        val treat = treat(h, store)
+
+        treat.tap("a test")
+        runCurrent()
+        ticks(11_000)
+
+        assertEquals(listOf("lg" to TargetSleepAsk(SleepKind.OFF)), h.armed)
+        assertTrue((treat.status.value as TreatStatus.Failed).failure is TreatFailure.WontTake)
+        assertFalse(store.readRunning().on)
+    }
+
+    @Test
+    fun `a timer that could not be taken off is tried again`() = runTest {
+        val h = harness()
+        h.playAnswer = lost
+        h.armAnswer = lost
+        repeat(5) { h.looks += failedToStart(TargetTrouble(TroubleKind.COULD_NOT_PLAY), linked = true) }
+        val store = savedStore()
+        treat(h, store).tap("a test")
+        runCurrent()
+        ticks(11_000)
+        assertTrue(store.readRunning().on)
+
+        h.armAnswer = HomeAnswer.Ok(state())
+        ticks(30_000)
+
+        assertEquals(2, h.armed.size)
+        assertFalse(store.readRunning().on)
+    }
+
+    @Test
+    fun `a treat somebody paused on the TV keeps its timer`() = runTest {
+        val h = harness()
+        h.playAnswer = lost
+        repeat(4) { h.looks += failedToStart(trouble = null, linked = true) }
+        treat(h).tap("a test")
+        runCurrent()
+        ticks(11_000)
+
+        assertTrue(h.armed.isEmpty() && h.stopped.isEmpty())
     }
 
     private val unsure = TreatRunning(

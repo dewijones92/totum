@@ -5,6 +5,7 @@ import com.dewijones92.totum.data.targets.SleepKind
 import com.dewijones92.totum.data.targets.TargetKind
 import com.dewijones92.totum.data.targets.TargetSleepAsk
 import com.dewijones92.totum.data.targets.TargetState
+import com.dewijones92.totum.data.targets.TroubleKind
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.pins.Pin
 
@@ -55,6 +56,14 @@ object TreatRules {
 
     fun timerLeftMs(state: TargetState, ask: TargetSleepAsk): Long? =
         state.sleep?.takeIf { it.kind == SleepKind.AFTER_TIME }?.remainingMs?.takeIf { it <= ask.seconds * MS_PER_S }
+
+    fun failedHoldingTimer(state: TargetState, record: TreatRunning): Boolean {
+        if (state.playing || state.starting) return false
+        val trouble = state.trouble?.kind ?: return false
+        val failed = !state.linked || trouble == TroubleKind.COULD_NOT_PLAY
+        return failed && state.entries.any { it.item.itemId in record.itemIds } &&
+            record.ask?.let { timerLeftMs(state, it) } != null
+    }
 
     private const val MS_PER_S = 1_000L
     private const val SECONDS_PER_MINUTE = 60

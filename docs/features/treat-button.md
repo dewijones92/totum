@@ -37,7 +37,9 @@ Decision: [ADR 196](../adr/0196-the-treat-button-puts-a-film-on-the-tv-for-a-whi
   anything plays, and the treat is saved on the phone first. If the answer is lost the tile says "⚠️ No clear answer … Still
   looking" and the phone keeps looking, also after a restart; a treat it finds playing gets its timer. The progress strip shows it as
   "🔎 Checking whether it is playing" and the same entry counts down once the treat is found; **Stop** there tries once to stop
-  the treat and then stops looking.
+  the treat and then stops looking. Another start while one is still looked for settles that one first, on whichever TV it was: it
+  gets its timer, or is stopped if Stop was asked. If that can't be done the new one is not sent, and the tile says so. A treat found not to have
+  started has its timer taken off the home server, so the TV is not switched off later for nothing.
 - Failures are said in the tile and a toast: ❌ no longer pinned, ❌ the TV isn't listed (with what is), ❌ the TV wouldn't play
   it, ❌ nothing to play, ❌ the timer couldn't be set so it was stopped.
 

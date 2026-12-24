@@ -3,6 +3,7 @@ package com.dewijones92.totum.treat
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.home.HomeAnswer
 import com.dewijones92.totum.data.home.HomePiCall
+import com.dewijones92.totum.data.targets.SleepKind
 import com.dewijones92.totum.data.targets.TargetSleepAsk
 import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.operations.OperationEnd
@@ -116,6 +117,8 @@ class Treat(
     val status: StateFlow<TreatStatus> = state.asStateFlow()
 
     private var job: Job? = null
+    private var stopping: Job? = null
+    private var owed: TreatRunning? = null
 
     val diagnostics: Map<String, String>
         get() = mapOf(
@@ -247,7 +250,8 @@ class Treat(
                 "fade=${now.fade} (${if (override != null) "this time only, defaults kept" else "saved defaults"})",
         )
         state.value = TreatStatus.Starting(pin.title, label)
-        val before = job
+        owed = store.readRunning().takeIf { it.on && !it.timerSet } ?: owed
+        val before = job ?: stopping
         before?.cancel()
         job = scope.launch {
             before?.join()
@@ -258,11 +262,15 @@ class Treat(
     fun stop(why: String) {
         val before = state.value
         Diag.log(TAG, "dewidebug treat stop ($why): was $before")
-        job?.cancel()
+        job?.let {
+            it.cancel()
+            stopping = it
+        }
         job = null
         store.writeRunning(TreatRunning())
         ports.notice.off("stopped: $why")
         state.value = idleFor(chosen.value)
+        owed?.let { checkLater(it.copy(stopAsked = true)) }
     }
 
     private suspend fun run(attempt: Attempt, why: String) {
@@ -305,8 +313,7 @@ class Treat(
             Diag.warn(TAG, "dewidebug treat start from $why failed: ${problem.detail}")
             ports.notice.off("failed")
             state.value = TreatStatus.Failed(problem)
-            val unsettled = attempt.leftOver
-                ?: store.readRunning().takeIf { it.on && !it.timerSet && !attempt.sent }
+            val unsettled = attempt.leftOver ?: owed
             if (unsettled != null) checkLater(unsettled) else store.writeRunning(TreatRunning())
             return
         }
@@ -321,7 +328,13 @@ class Treat(
             ports.notice.off("stopped from the strip")
             state.value = idleFor(chosen.value)
         }
-        if (job == null && leftOver != null) checkLater(leftOver)
+        val unsettled = leftOver ?: owed?.copy(stopAsked = true) ?: return
+        if (job == null) {
+            checkLater(unsettled)
+        } else if (leftOver != null) {
+            Diag.log(TAG, "dewidebug treat \"$title\" on $tv may still be playing; the next start settles it first")
+            owed = leftOver
+        }
     }
 
     private fun over(title: String, tv: String) {
@@ -339,7 +352,6 @@ class Treat(
     }
 
     private class Attempt(val pin: Pin, val targetId: String, val label: String, val choice: TreatChoice) {
-        var sent = false
         var accepted = false
         var leftOver: TreatRunning? = null
     }
@@ -367,6 +379,7 @@ class Treat(
                 "canSwitchOff=${target.canSwitchOff} " +
                 "ask=${plan.ask}",
         )
+        earlierWithNoEnd()?.let { return Began.Failed(it) }
         val record = TreatRunning(
             targetId = attempt.targetId,
             targetLabel = label,
@@ -378,7 +391,6 @@ class Treat(
             itemIds = content.items.map { it.item.id.value },
         )
         store.writeRunning(record)
-        attempt.sent = true
         try {
             return send(attempt, record, plan, content)
         } catch (cancelled: CancellationException) {
@@ -387,6 +399,22 @@ class Treat(
             }
             throw cancelled
         }
+    }
+
+    private suspend fun earlierWithNoEnd(): TreatFailure? {
+        val earlier = owed ?: return null
+        val id = earlier.targetId ?: return null
+        val settled = settle(id, earlier)
+        Diag.log(
+            TAG,
+            "dewidebug treat \"${earlier.title}\" on $id was still being looked for when another was started -> " +
+                "${settled ?: "no clear answer, so the new one is not sent"}",
+        )
+        if (settled == null) {
+            return TreatFailure.NoClearAnswer(earlier.targetLabel ?: id, "an earlier treat there has no end yet")
+        }
+        owed = null
+        return null
     }
 
     private suspend fun send(attempt: Attempt, record: TreatRunning, plan: TreatPlan, content: TreatContent): Began {
@@ -483,6 +511,7 @@ class Treat(
     }
 
     private fun checkLater(record: TreatRunning) {
+        owed = null
         val id = record.targetId ?: return
         if (clock() >= record.endsAtMs + GIVE_UP_AFTER_MS) {
             return settledAsOver(record, "its time was over more than an hour ago")
@@ -540,7 +569,7 @@ class Treat(
         val look = ports.look(id)
         if (!look.answered) return null
         val now = look.state?.takeIf { TreatRules.holds(it, record.itemIds) }
-            ?: return Settled.Over("it did not start")
+            ?: return neverStarted(id, look.state, record)
         if (record.stopAsked) return stoppedOrUnknown(id, "a stop asked for earlier did not reach it")
         val ask = record.ask ?: return stoppedOrUnknown(id, "its timer request was not kept")
         val held = TreatRules.timerLeftMs(now, ask)
@@ -554,6 +583,14 @@ class Treat(
         store.writeRunning(running)
         ports.notice.on(running.title.orEmpty(), running.targetLabel ?: id, running.endsAtMs)
         return Settled.On(running)
+    }
+
+    private suspend fun neverStarted(id: String, state: TargetState?, record: TreatRunning): Settled? {
+        val over = Settled.Over("it did not start")
+        if (state == null || !TreatRules.failedHoldingTimer(state, record)) return over
+        val off = ports.arm(id, TargetSleepAsk(SleepKind.OFF))
+        Diag.log(TAG, "dewidebug treat never started on $id; its timer there taken off=${off is HomeAnswer.Ok}")
+        return over.takeIf { off is HomeAnswer.Ok }
     }
 
     private suspend fun stoppedOrUnknown(id: String, why: String): Settled? =
