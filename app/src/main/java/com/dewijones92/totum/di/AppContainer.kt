@@ -1363,9 +1363,9 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
 
     override val skipSegmentSource: SkipSegmentSource get() = sponsorBlock
 
-    private val skipSegmentsOnDisk by lazy {
-        SkipSegmentsOnDisk(sponsorBlock, RoomDownloadStore(database.downloadDao()))
-    }
+    private val downloadStore by lazy { RoomDownloadStore(database.downloadDao()) }
+
+    private val skipSegmentsOnDisk by lazy { SkipSegmentsOnDisk(sponsorBlock, downloadStore) }
 
     private val downloadedCaptions: DownloadedCaptions by lazy {
         DownloadedCaptions(
@@ -1494,7 +1494,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
     private val plainDownloads: DownloadManager by lazy {
         DefaultDownloadManager(
             downloadDir = downloadDir,
-            store = RoomDownloadStore(database.downloadDao()),
+            store = downloadStore,
             // Videos resolve+merge through the engine (bundled ffmpeg); podcast enclosures are a plain HTTP fetch.
             strategy = TeeDownloadStrategy(
                 fallback = HomeCopyFirst(

@@ -4,6 +4,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.domain.DownloadState
+import com.dewijones92.totum.domain.DownloadedMedia
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.MediaKind
@@ -12,8 +13,14 @@ import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SkipSegment
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.placeholderTitleFor
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -157,5 +164,40 @@ class RoomDownloadStoreTest {
         store.put(video, DownloadState.Failed("nope"), audioOnly = false)
 
         assertEquals(emptyList<String>(), store.observeDownloaded().first().map { it.item.id.value })
+    }
+
+    @Test
+    fun aFirstLookStraightAfterAWriteSeesItWhileOthersWatch() = runBlocking {
+        val watching = launch(Dispatchers.Default) { store.observeAll().collect { } }
+        val reading = launch(Dispatchers.Default) { store.observeRecords().collect { } }
+        repeat(100) { n ->
+            store.put(episode, DownloadState.Downloading(n.toLong(), 1_000), audioOnly = false)
+            assertEquals(DownloadState.Downloading(n.toLong(), 1_000), store.observeAll().first()[id])
+            assertEquals(DownloadState.Downloading(n.toLong(), 1_000), store.observeRecords().first().single().state)
+        }
+        store.put(episode, DownloadState.Downloaded("/data/ep1.media"), audioOnly = false)
+        assertEquals("/data/ep1.media", store.observeDownloaded().first().single().localPath)
+        store.remove(id)
+        assertTrue(store.observeAll().first().isEmpty())
+        watching.cancelAndJoin()
+        reading.cancelAndJoin()
+    }
+
+    @Test
+    fun aCollectorFollowsEveryKindOfWrite() = runBlocking {
+        val last = MutableStateFlow<List<DownloadedMedia>?>(null)
+        val watching = launch(Dispatchers.Default) { store.observeDownloaded().collect { last.value = it } }
+        withTimeout(10_000) {
+            last.first { it?.isEmpty() == true }
+            store.put(video, DownloadState.Downloaded("/data/vid.media"), audioOnly = false)
+            last.first { it?.singleOrNull()?.localPath == "/data/vid.media" }
+            store.noteOpened(video.item.id)
+            last.first { it?.singleOrNull()?.openedAt != null }
+            store.rememberSkipSegments(video.item.id, listOf(SkipSegment(1.seconds, 2.seconds)))
+            last.first { it?.singleOrNull()?.skipSegments?.size == 1 }
+            store.remove(video.item.id)
+            last.first { it?.isEmpty() == true }
+        }
+        watching.cancelAndJoin()
     }
 }

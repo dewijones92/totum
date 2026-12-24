@@ -25,12 +25,20 @@ import java.io.File
 import java.io.IOException
 import java.time.Instant
 
+/**
+ * The Pi's download list, one JSON file replaced whole.
+ *
+ * A change of state, path, item or request is on the disk before it is published. Bytes moving on in a
+ * download that is already running are not worth that: a restart asks again from the part file and never
+ * reads them, so they are published at once and written with the next real change, or every 30 seconds.
+ */
 @Suppress("TooManyFunctions")
 public class JsonDownloadStore(
     private val file: File,
     private val keepAside: (File, String, String) -> File? = { unreadable, tag, why ->
         unreadable.keepAsideUnreadable(tag, why)
     },
+    private val writeList: (File, String) -> Unit = { list, text -> list.writeTextReplacing(text, durable = true) },
     private val now: () -> Instant = Instant::now,
 ) : DownloadStore {
 
@@ -56,6 +64,9 @@ public class JsonDownloadStore(
     @Volatile
     private var onlyCopyOfUnreadable = false
     private var writesSkipped = 0
+    private var writtenAtMs: Long? = null
+    private var writes = 0L
+    private var progressHeld = 0L
     private val rows = MutableStateFlow(load())
 
     override suspend fun learnFacts(resolved: MediaItem): Unit = change { all ->
@@ -99,7 +110,7 @@ public class JsonDownloadStore(
             }
         }
 
-    override suspend fun put(item: PlayableItem, state: DownloadState, audioOnly: Boolean): Unit = change { all ->
+    override suspend fun put(item: PlayableItem, state: DownloadState, audioOnly: Boolean): Unit = commit { all ->
         val earlier = all.firstOrNull { it.item.itemId == item.item.id.value }
         val stamped = now().toEpochMilli()
         val queuedAtMs = if (earlier == null) stamped else earlier.queuedAtMs
@@ -135,8 +146,14 @@ public class JsonDownloadStore(
                     "the copy that landed is what it reads as",
             )
         }
-        all.filterNot { it.item.itemId == row.item.itemId } + row
+        Edit(
+            all.filterNot { it.item.itemId == row.item.itemId } + row,
+            onlyProgress = earlier != null && row.isProgressOf(earlier),
+        )
     }
+
+    private fun Row.isProgressOf(earlier: Row): Boolean = state == DOWNLOADING &&
+        copy(bytes = earlier.bytes, totalBytes = earlier.totalBytes) == earlier
 
     override suspend fun get(id: MediaItemId): DownloadState =
         rows.value.firstOrNull { it.item.itemId == id.value }?.state() ?: DownloadState.NotDownloaded
@@ -175,15 +192,38 @@ public class JsonDownloadStore(
 
     override suspend fun rememberSkipSegments(id: MediaItemId, segments: List<SkipSegment>): Unit = Unit
 
-    private suspend fun change(edit: (List<Row>) -> List<Row>) = lock.withLock {
-        val next = edit(rows.value)
-        if (onlyCopyOfUnreadable) skipWrite(next.size) else write(next)
-        rows.value = next
+    private class Edit(val rows: List<Row>, val onlyProgress: Boolean = false)
+
+    private suspend fun change(edit: (List<Row>) -> List<Row>) = commit { Edit(edit(it)) }
+
+    private suspend fun commit(edit: (List<Row>) -> Edit) = lock.withLock {
+        val made = edit(rows.value)
+        when {
+            made.onlyProgress && !progressIsDue() -> holdProgress()
+            onlyCopyOfUnreadable -> skipWrite(made.rows.size)
+            else -> write(made.rows)
+        }
+        rows.value = made.rows
+    }
+
+    /** A clock set back (the Pi has no battery behind its own) counts as due, or nothing would be written for hours. */
+    private fun progressIsDue(): Boolean {
+        val since = writtenAtMs?.let { now().toEpochMilli() - it } ?: return true
+        return since !in 0 until PROGRESS_WRITE_MS
+    }
+
+    private fun holdProgress() {
+        progressHeld++
+        if (progressHeld % HELD_LOG_EVERY == 0L) {
+            Diag.log("download", "$progressHeld progress update(s) held in memory, the list written $writes time(s)")
+        }
     }
 
     private fun write(next: List<Row>) {
         try {
-            file.writeTextReplacing(JSON.encodeToString(ListSerializer(Row.serializer()), next), durable = true)
+            writeList(file, JSON.encodeToString(ListSerializer(Row.serializer()), next))
+            writtenAtMs = now().toEpochMilli()
+            writes++
         } catch (failure: IOException) {
             Diag.warn(
                 "download",
@@ -274,6 +314,8 @@ public class JsonDownloadStore(
         const val FAILED = "failed"
         const val NOT_DOWNLOADED = "none"
         const val SKIPPED_LOG_EVERY = 100
+        const val PROGRESS_WRITE_MS = 30_000L
+        const val HELD_LOG_EVERY = 1_000L
         val JSON = Json { ignoreUnknownKeys = true }
     }
 }

@@ -1,7 +1,7 @@
 ---
 title: Architecture — unified seams & modules
 kind: reference
-updated: 2026-12-12
+updated: 2026-12-24
 ---
 
 > **Status correction (2026-12-12).** The module table and notes below had not listed `:lib:sabr` or `:lib:ytdlp-process`, though
@@ -122,7 +122,7 @@ Chaquopy and Exsurge exceptions) and wins if the two ever disagree.
   enforced in exactly one place — `Media3PlaybackController`'s position
   ticker — so any pillar's playback skips them.
 - **Downloads** (`DownloadManager` port in `:core:data`, `RoomDownloadStore`
-  in `:core:database`): one seam, one port, taking a `PlayableItem` — the
+  in `:core:database`, which reads its table once per change for all watchers, ADR 271): one seam, one port, taking a `PlayableItem` — the
   handle is both the pillar and, for a video, the watch URL to fetch from.
   The manager takes a single `DownloadStrategy`; `RoutedDownloadStrategy`
   (wired in `AppContainer`, the only place pillar routing lives) picks by

@@ -27,20 +27,66 @@ data class UsageSummary(
     val failures: List<UsageRecord> = emptyList()
 )
 
-internal class UsageLog(private val file: File, private val zone: ZoneId = ZoneId.of("Europe/London")) {
+internal class DayTally(val calls: Int, val failures: Int)
+
+internal class UsageLog(
+    private val file: File,
+    private val zone: ZoneId = ZoneId.of("Europe/London"),
+    private val readLines: (File) -> List<String> = { it.readLines() },
+) {
+    private class Tally(val day: LocalDate, val calls: Int, val failures: Int, val fileBytes: Long)
+
+    private var tally: Tally? = null
 
     @Synchronized
     fun record(entry: UsageRecord) {
         runCatching {
             file.parentFile?.mkdirs()
+            val before = file.length()
             file.appendText(AskJson.encodeToString(UsageRecord.serializer(), entry) + "\n")
-        }.onFailure { Diag.warn("ai", "usage not recorded", it) }
+            tally = tally?.takeIf { it.fileBytes == before }?.plus(entry)
+        }.onFailure {
+            tally = null
+            Diag.warn("ai", "usage not recorded", it)
+        }
     }
+
+    /**
+     * How today is going, for the health answer every phone's poll ends in. The log is read whole once a day and once
+     * per start; after that each [record] adds itself. A file whose size is not the one we left was changed by somebody
+     * else, and is read again.
+     */
+    @Synchronized
+    fun today(nowMs: Long): DayTally {
+        val day = dayOf(nowMs)
+        val known = tally?.takeIf { it.day == day && it.fileBytes == file.length() } ?: countOf(day).also { tally = it }
+        return DayTally(known.calls, known.failures)
+    }
+
+    private fun countOf(day: LocalDate): Tally {
+        val bytes = file.length()
+        val records = read()
+        val ofDay = records.filter { dayOf(it.atMs) == day }
+        Diag.log("ai", "🧮 usage log read whole for $day: ${ofDay.size} of ${records.size} call(s) are that day's")
+        return Tally(day, ofDay.size, ofDay.count { !it.ok }, bytes)
+    }
+
+    private fun Tally.plus(entry: UsageRecord): Tally {
+        val counts = dayOf(entry.atMs) == day
+        return Tally(
+            day,
+            calls = if (counts) calls + 1 else calls,
+            failures = if (counts && !entry.ok) failures + 1 else failures,
+            fileBytes = file.length(),
+        )
+    }
+
+    private fun dayOf(atMs: Long): LocalDate = Instant.ofEpochMilli(atMs).atZone(zone).toLocalDate()
 
     fun read(): List<UsageRecord> = if (!file.exists()) {
         emptyList()
     } else {
-        file.readLines().mapNotNull { line ->
+        readLines(file).mapNotNull { line ->
             runCatching { AskJson.decodeFromString(UsageRecord.serializer(), line) }.getOrNull()
         }
     }

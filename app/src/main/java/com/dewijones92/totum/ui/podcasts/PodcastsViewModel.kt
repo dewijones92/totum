@@ -23,6 +23,7 @@ import com.dewijones92.totum.domain.opensExternally
 import com.dewijones92.totum.playback.PlaybackController
 import com.dewijones92.totum.queue.PlaybackQueue
 import com.dewijones92.totum.ui.common.MediaSort
+import com.dewijones92.totum.ui.common.SortedOnce
 import com.dewijones92.totum.ui.common.TrackedViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -78,16 +79,18 @@ class PodcastsViewModel(
     private val refreshing = MutableStateFlow(false)
     private val refreshFailures = MutableStateFlow<List<FeedRefreshFailure>>(emptyList())
     private val sort = MutableStateFlow(MediaSort.DEFAULT)
-    private val refreshAndSort = combine(refreshing, sort, refreshFailures, ::Triple)
+    private val refreshState = combine(refreshing, refreshFailures, ::Pair)
+    private val sorted = SortedOnce("podcasts")
+    private val episodes = combine(repository.observeEpisodes(), sort, sorted::of)
 
     val uiState: StateFlow<UiState> = combine(
         repository.observeSubscriptions(),
-        repository.observeEpisodes(),
+        episodes,
         subscribing,
         downloads.observeDownloads(),
-        refreshAndSort,
-    ) { subs, episodes, subscribing, downloadStates, (refreshing, sort, failures) ->
-        UiState(subs, sort.apply(episodes), subscribing, downloadStates, refreshing, sort, failures)
+        refreshState,
+    ) { subs, episodes, subscribing, downloadStates, (refreshing, failures) ->
+        UiState(subs, episodes.items, subscribing, downloadStates, refreshing, episodes.order, failures)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), UiState())
 
     fun setSort(order: MediaSort) {

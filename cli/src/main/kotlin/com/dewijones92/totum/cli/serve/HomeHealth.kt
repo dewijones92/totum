@@ -27,6 +27,10 @@ internal class HomeHealth(
 
     enum class AiState { SIGNED_IN, NOT_SIGNED_IN, UNKNOWN, UNREACHABLE, LOCAL }
 
+    // Every phone asks every 2 s, and these two go over the network. Disk, downloads and YouTube are read live.
+    private val ai = KeptAnswer("the AI service", AiState.UNREACHABLE, clock, ask = probes.ai)
+    private val jellyfin = probes.jellyfin?.let { KeptAnswer("Jellyfin", false, clock, ask = it) }
+
     private val moved = mutableMapOf<String, Pair<Long, Long>>()
     private var said = emptySet<String>()
 
@@ -48,7 +52,7 @@ internal class HomeHealth(
             if (free < lowFreeBytes) {
                 add(HomeProblem("disk", HomeSeverity.WARNING, "⚠️ Only ${free / GB} GB free on the Pi"))
             }
-            when (probes.ai()) {
+            when (ai.now()) {
                 AiState.UNREACHABLE -> add(
                     HomeProblem(
                         "ai",
@@ -65,7 +69,7 @@ internal class HomeHealth(
                 )
                 else -> Unit
             }
-            if (probes.jellyfin?.invoke() == false) {
+            if (jellyfin?.now() == false) {
                 add(
                     HomeProblem(
                         "jellyfin",

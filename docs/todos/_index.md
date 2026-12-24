@@ -19,9 +19,10 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 
 | Item | Area | Priority | Status |
 |---|---|---|---|
+| [🏠 The phone asks the Pi for every job every 2 seconds](the-phone-asks-the-pi-for-every-job-every-2-seconds.md) | downloads/home | medium | open 2026-12-24 (about 320 KB an answer; build after pull request 97, which changes the polling) |
 | [👯 Two feeds that share an episode id take it from each other](two-feeds-that-share-an-episode-id.md) | podcasts | low | open 2026-12-24 (logged since ADR 262, no schema change; wait for the log line in a report) |
 | [😴 A sleep countdown that ends between two items does not stop the next one](a-countdown-that-ends-between-two-items.md) | player | low | open 2026-12-24 (found by reading the code; not seen in a report) |
-| [🆕 The Podcasts badge reads every episode in full](the-podcasts-badge-reads-every-episode.md) | podcasts | low | open 2026-12-24 (likely, not measured; pull request 103 took the work off the main thread) |
+| [🆕 The Podcasts badge knows an audiobook only by its missing dates](the-podcasts-badge-reads-every-episode.md) | podcasts | low | open 2026-12-24 (reading less is built, ADR 271; the audiobook rule and the timing are left) |
 | [📉 Diagnostics and gate follow-ups (the freshen's cadence, the group page lane, two slots for the sweep)](diagnostics-and-gate-follow-ups.md) | diagnostics/network | low | open 2026-12-11 (wave F pack F2; ADR 238 built and unit-tested, not seen on a phone; the freshen cannot finish 1,634 feeds in 8 minutes at 2 a second, Dewi's call) |
 | [The morning job runs an hour off on the two nights the clocks change](morning-job-an-hour-off-when-the-clocks-change.md) | platform | low | done 2026-12-12 (wave F pack F5, ADR 240: the aim is worked out in the device's zone; the 08:30 and 06:30 cases were seen red in `MorningWorkerTest` first; not seen on a phone) |
 | [🔢 Put in order follow-ups](put-in-order-follow-ups.md) | queue | low | open 2026-12-11 (wave E pack N; ADR 233 built and unit-tested, not seen on a device; the Pi must be on this build, a device's Undo restores by ids, the player's Up next has no entry, header width unchecked) |

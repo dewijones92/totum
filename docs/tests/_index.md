@@ -1948,3 +1948,22 @@ was:<null>`), and nothing else did. For the slow TV, the old logic was put into 
 | An empty torrent file list is not kept, never replaces a full one, and does not lengthen the next wait | `:core:data` `TorrentSidecarSubtitlesWaitTest` (3 new) |
 
 Not covered: `NearbyCastSession` itself (it needs Android's main looper), a real slow TV, a real stalled stream and a real torrent.
+
+## Reads, writes, sorts and checks are counted (24 Dec 2026)
+
+Written with [ADR 271](../adr/0271-a-tick-a-poll-and-a-badge-read-only-what-they-use.md). Each test counts against a stated limit; none measures time. Not run
+by the builder (no Gradle, no emulator): CI runs them.
+
+| What | Kind | Test |
+|---|---|---|
+| 100 progress ticks scan a 6,000-row queue no further; one pass finds what six did; it never runs on the caller's thread | JVM unit | `:app` `ADownloadTickDoesNotScanTheQueueTest` |
+| 20 writes with 10 watchers read the table at most 22 times; a look after each of 200 writes sees it; no list goes back in time; a failed read reaches its watchers and later ones recover | JVM unit | `:core:database` `TheDownloadsTableIsReadOnceForEverybodyTest` |
+| The same look after a write, and every kind of write followed, on real SQLite | instrumented (Room) | `:core:database` `RoomDownloadStoreTest` |
+| 2,400 progress updates write the Pi's list at most 24 times; whatever a restart needs is on disk at once; a clock set back; a failed write tried again | JVM unit | `:core:data` `ProgressIsNotWrittenEverySecondTest` |
+| Two phones asking for a minute check each service at most 4 times; a check that throws or hangs is kept; ten answers hash each file once and size it once each | JVM unit | `:cli` `HomeAnswersAskOnceTest` |
+| 300 calls and health answers read the usage log once; midnight in London; a log somebody else changed | JVM unit | `:cli` `TodaysTallyTest` |
+| One show's episodes are read without the others', in the same order; the badge reads no whole episode | JVM unit + instrumented (Room) | `:core:database` `OneFeedIsReadByItselfTest`, `RoomSubscriptionStoreTest`; `:core:data` `PodcastSourceItemsTest` |
+| The edge of the badge's 60 days to the millisecond, no date, a date ahead, an episode that ages out | JVM unit | `:app` `TabNewsTest` |
+| A thousand asks sort once; a long list off the asking thread; a download's progress leaves the shown list as it was | JVM unit | `:app` `SortedOnceTest`, `PodcastsViewModelTest`, `VideosPagingTest`, `PlaylistPagingTest` |
+
+Not covered: a real phone or Pi under load, and `AppShell`'s own use of the badge's flow.
