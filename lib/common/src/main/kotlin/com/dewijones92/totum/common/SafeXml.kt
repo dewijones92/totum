@@ -8,6 +8,7 @@ import java.io.StringReader
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 import javax.xml.XMLConstants
+import javax.xml.parsers.DocumentBuilder
 import javax.xml.parsers.DocumentBuilderFactory
 
 public object SafeXml {
@@ -22,6 +23,8 @@ public object SafeXml {
     private const val EXTERNAL_PARAMETER_ENTITIES = "http://xml.org/sax/features/external-parameter-entities"
     private const val LOAD_EXTERNAL_DTD = "http://apache.org/xml/features/nonvalidating/load-external-dtd"
     private const val ENTITY_RESOLVER = "entity-resolver"
+    private const val BYTE_ORDER_MARK = '\uFEFF'
+    private const val NUL = '\u0000'
 
     private val featuresRefused = ConcurrentHashMap<String, AtomicLong>()
     private val documentsRefused = AtomicLong()
@@ -31,7 +34,11 @@ public object SafeXml {
         xml: String,
         doctype: Doctype = Doctype.REFUSE,
         namespaceAware: Boolean = false,
-    ): Document = parse(caller, xml.toByteArray(Charsets.UTF_8), doctype, namespaceAware)
+    ): Document {
+        val text = xml.dropWhile { it.isWhitespace() || it == BYTE_ORDER_MARK }
+        refuseIfUnsafe(caller, text, doctype, hasNul = NUL in text) { text.toByteArray(Charsets.UTF_8).size }
+        return builderFor(caller, doctype, namespaceAware).parse(InputSource(StringReader(text)))
+    }
 
     public fun parse(
         caller: String,
@@ -39,7 +46,11 @@ public object SafeXml {
         doctype: Doctype = Doctype.REFUSE,
         namespaceAware: Boolean = false,
     ): Document {
-        refuseIfUnsafe(caller, bytes, doctype)
+        refuseIfUnsafe(caller, String(bytes, Charsets.UTF_8), doctype, hasNul = bytes.contains(0)) { bytes.size }
+        return builderFor(caller, doctype, namespaceAware).parse(ByteArrayInputStream(bytes))
+    }
+
+    private fun builderFor(caller: String, doctype: Doctype, namespaceAware: Boolean): DocumentBuilder {
         val factory = DocumentBuilderFactory.newInstance()
         factory.isNamespaceAware = namespaceAware
         tryFeature(caller, factory, XMLConstants.FEATURE_SECURE_PROCESSING, true)
@@ -52,7 +63,7 @@ public object SafeXml {
             caller,
             ENTITY_RESOLVER
         ) { builder.setEntityResolver { _, _ -> InputSource(StringReader("")) } }
-        return builder.parse(ByteArrayInputStream(bytes))
+        return builder
     }
 
     public fun refusedFeatureCounts(): Map<String, Long> = featuresRefused.mapValues { it.value.get() }
@@ -71,12 +82,18 @@ public object SafeXml {
         documentsRefused.set(0)
     }
 
-    private fun refuseIfUnsafe(caller: String, bytes: ByteArray, doctype: Doctype) {
-        val reason = refusalReason(String(bytes, Charsets.UTF_8), bytes.contains(0), doctype) ?: return
+    private fun refuseIfUnsafe(
+        caller: String,
+        text: String,
+        doctype: Doctype,
+        hasNul: Boolean,
+        sizeInBytes: () -> Int,
+    ) {
+        val reason = refusalReason(text, hasNul, doctype) ?: return
         val total = documentsRefused.incrementAndGet()
         Diag.warn(
             TAG,
-            "dewidebug caller=$caller: refused an XML document of ${bytes.size} bytes because $reason " +
+            "dewidebug caller=$caller: refused an XML document of ${sizeInBytes()} bytes because $reason " +
                 "[doctype policy=$doctype, refused so far=$total]",
         )
         throw Refused("$caller: XML refused because $reason")

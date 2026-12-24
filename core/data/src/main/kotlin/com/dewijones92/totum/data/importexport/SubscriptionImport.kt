@@ -51,9 +51,9 @@ public class SubscriptionImportParser {
         val trimmed = content.dropWhile { it.isWhitespace() || it == BYTE_ORDER_MARK }
         val sources = runCatching {
             when (trimmed.firstOrNull()) {
-                '<' -> parseOpml(content)
-                '{', '[' -> parseNewPipeJson(content)
-                else -> parseTakeoutCsv(content)
+                '<' -> parseOpml(trimmed)
+                '{', '[' -> parseNewPipeJson(trimmed)
+                else -> parseTakeoutCsv(trimmed)
             }
         }.getOrElse { return ImportParseResult.Failure("Could not read this file: ${it.message}") }
 

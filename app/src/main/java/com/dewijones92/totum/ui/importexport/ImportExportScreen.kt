@@ -39,6 +39,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.dewijones92.totum.R
 import com.dewijones92.totum.backup.BackupService
+import com.dewijones92.totum.common.LabelledText
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.importexport.ImportSummary
 import com.dewijones92.totum.ui.importexport.ImportExportViewModel.State
@@ -269,7 +270,7 @@ private const val EXPORT_FILE_NAME = "subscriptions.opml"
 
 private fun readText(resolver: ContentResolver, uri: Uri): String? {
     val stream = runCatching { resolver.openInputStream(uri) }.getOrNull() ?: return null
-    return runCatching { stream.use { it.readBytes().decodeToString() } }.getOrNull()
+    return runCatching { stream.use { LabelledText.decode(it.readBytes()) } }.getOrNull()
 }
 
 private fun writeText(resolver: ContentResolver, uri: Uri, text: String): Boolean {
