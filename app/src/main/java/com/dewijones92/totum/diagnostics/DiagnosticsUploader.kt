@@ -3,6 +3,7 @@ package com.dewijones92.totum.diagnostics
 import android.os.Build
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HomeServerAuth
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -55,6 +56,7 @@ public class DiagnosticsUploader(
     private val signedIn: () -> Boolean = HomeServerAuth::signedIn,
     private val sendToHome: () -> Boolean = { true },
     private val dump: suspend () -> ByteArray? = { null },
+    private val noMoreBuildsFor: (String) -> String? = { null },
     private val stateLimitBytes: Long = DEFAULT_STATE_LIMIT_BYTES,
     private val hasNetwork: () -> Boolean = { true },
     stateCacheFile: File? = null,
@@ -67,6 +69,7 @@ public class DiagnosticsUploader(
 ) {
     private val sink = ReportSink(client, endpoint, sendBudget)
     private val stateCache = StateCache(stateCacheFile, now)
+    private val stateBuild = SharedBuild<StateCache.Held?>(scope, BUILD_GRACE_MS)
     private val uploadLock = Mutex()
     private val waitingNow = MutableStateFlow(WaitingReports.NONE)
     private var lastWait: WaitReason? = null
@@ -361,6 +364,7 @@ public class DiagnosticsUploader(
             val outcome = settleState(file)
             outcome.why?.let { pass.why = it }
             if (outcome.settled) pass.settled++
+            if (outcome.why == WaitReason.LOW_MEMORY) return
             silent = if (outcome.noReply) silent + 1 else 0
             if (silent >= MAX_SILENT_STATES) {
                 Diag.log(
@@ -406,6 +410,14 @@ public class DiagnosticsUploader(
                 "diagnostics",
                 "state for report $label: ${verdict.why}; the report stays without its state",
             )
+            is StateVerdict.WaitForMemory -> {
+                Diag.log(
+                    "diagnostics",
+                    "dewidebug state for report $label not built (${verdict.why}); not counted against its " +
+                        "$MAX_STATE_ATTEMPTS attempts; kept pending with its report",
+                )
+                return Settled(settled = false, noReply = false, why = WaitReason.LOW_MEMORY)
+            }
             is StateVerdict.Retry -> return retryState(file, receipt, held, verdict, attempt)
         }
         file.delete()
@@ -451,8 +463,13 @@ public class DiagnosticsUploader(
     }
 
     private suspend fun tryState(file: File, reportId: String?): StateVerdict {
-        val held = stateCache.bytes { gather() }
-            ?: return StateVerdict.Retry("the dump could not be gathered", noReply = false, gatherFailureReason())
+        var noMore: String? = null
+        val held = stateBuild.await {
+            stateCache.bytes {
+                noMore = noMoreBuildsFor(file.name)
+                if (noMore == null) gather() else null
+            }
+        } ?: return noMore?.let { StateVerdict.GiveUp(it) } ?: notGathered()
         val bytes = held.bytes
         if (bytes.size > stateLimitBytes) {
             return StateVerdict.GiveUp(
@@ -503,10 +520,16 @@ public class DiagnosticsUploader(
     private suspend fun gather(): ByteArray? {
         gatherFailure = null
         return runCatching { dump() }.getOrElse { error ->
+            if (error is CancellationException) throw error
             gatherFailure = error
             Diag.warn("diagnostics", "state not sent: the dump could not be gathered", error)
             null
         }
+    }
+
+    private fun notGathered(): StateVerdict = when (val failure = gatherFailure) {
+        is MemoryIsLow -> StateVerdict.WaitForMemory(failure.message.orEmpty())
+        else -> StateVerdict.Retry("the dump could not be gathered", noReply = false, gatherFailureReason())
     }
 
     private fun gatherFailureReason(): WaitReason =
@@ -516,6 +539,7 @@ public class DiagnosticsUploader(
         data class Sent(val bytes: Int) : StateVerdict
         data class Retry(val why: String, val noReply: Boolean, val reason: WaitReason) : StateVerdict
         data class GiveUp(val why: String) : StateVerdict
+        data class WaitForMemory(val why: String) : StateVerdict
     }
 
     private fun refused(result: StateSend, why: String): StateSend {
@@ -534,6 +558,7 @@ public class DiagnosticsUploader(
     internal companion object {
         const val MAX_STATE_ATTEMPTS = 5
         const val MAX_SILENT_STATES = 2
+        const val BUILD_GRACE_MS = 10_000L
         const val DEFAULT_PASS_BUDGET_MS = 8L * 60 * 1000
         const val RETRY_DELAY_MS = 30_000L
         const val STATE_EXPIRES_AFTER_MS = 7L * 24 * 60 * 60 * 1000

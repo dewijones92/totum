@@ -2,11 +2,14 @@ package com.dewijones92.totum.diagnostics
 
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HomeServerAuth
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
@@ -113,6 +116,7 @@ class DiagnosticsUploaderTest {
         now: () -> Long = System::currentTimeMillis,
         passBudgetMs: Long = 60_000,
         sendBudget: SendBudget = SendBudget.DEFAULT,
+        noMoreBuildsFor: (String) -> String? = { null },
         dump: suspend () -> ByteArray? = {
             dumpAsked++
             dumpBytes
@@ -127,6 +131,7 @@ class DiagnosticsUploaderTest {
         signedIn = { signedIn },
         sendToHome = { sendToHome },
         dump = dump,
+        noMoreBuildsFor = noMoreBuildsFor,
         stateLimitBytes = stateLimitBytes,
         hasNetwork = hasNetwork,
         stateCacheFile = stateCacheFile,
@@ -324,6 +329,86 @@ class DiagnosticsUploaderTest {
         val said = logged.filter { "waiting because" in it }
         assertTrue(logged.toString(), said.any { "ran out of memory" in it })
         assertTrue(logged.toString(), logged.none { "signal" in it && "retry queued" in it })
+    }
+
+    @Test
+    fun `a phone low on memory keeps the state owed for as long as it takes, and asks once a pass`() = runBlocking {
+        val files = listOf(report("diagnostics"), report("crash"))
+        files.forEach { ReportReceipt(it).write(Receipt(REPORT_ID, stateAttempts = 0)) }
+        var asked = 0
+        val low: suspend () -> ByteArray? = {
+            asked++
+            throw MemoryIsLow("Android says so")
+        }
+
+        repeat(DiagnosticsUploader.MAX_STATE_ATTEMPTS + 1) {
+            val outcome = uploader(files, dump = low).upload(becauseSomeoneAsked = false)
+            assertEquals(UploadOutcome(sent = 0, kept = 2, why = WaitReason.LOW_MEMORY), outcome)
+        }
+
+        assertEquals(DiagnosticsUploader.MAX_STATE_ATTEMPTS + 1, asked)
+        assertEquals(List(2) { Receipt(REPORT_ID, stateAttempts = 0) }, files.map(::receipt))
+        repeat(2) { answer(202) }
+        assertEquals(2, uploader(files).upload(becauseSomeoneAsked = false).sent)
+    }
+
+    @Test
+    fun `a report whose state builds the app did not live through goes without one, and no build is tried`() =
+        runBlocking {
+            acceptReport()
+            val file = report("crash")
+
+            val outcome = uploader(listOf(file), noMoreBuildsFor = { "the app ended 2 times" })
+                .upload(becauseSomeoneAsked = false)
+
+            assertEquals(UploadOutcome(sent = 1, kept = 0), outcome)
+            assertEquals(0, dumpAsked)
+            assertEquals(1, server.requestCount)
+            assertFalse(file.exists())
+            assertTrue(logged.any { "the app ended 2 times; the report stays without its state" in it })
+        }
+
+    @Test
+    fun `a state already saved is sent even when no more builds are tried`() = runBlocking {
+        val saved = File(folder.root, "state-cache.gz").apply { writeBytes(dumpBytes) }
+        acceptReport()
+        answer(202)
+
+        uploader(listOf(report("crash")), stateCacheFile = saved, noMoreBuildsFor = { "the app ended 2 times" })
+            .upload(becauseSomeoneAsked = false)
+
+        val (_, state) = requests(2)
+        assertEquals(dumpBytes.toList(), state.body?.toByteArray()?.toList())
+    }
+
+    @Test
+    fun `a state that is finished after its pass was stopped is saved, and the next pass sends it`() = runBlocking {
+        val saved = File(folder.root, "state-cache.gz")
+        val file = report("diagnostics")
+        ReportReceipt(file).write(Receipt(REPORT_ID, stateAttempts = 0))
+        val begun = CompletableDeferred<Unit>()
+        val finish = CompletableDeferred<Unit>()
+        val uploader = uploader(
+            listOf(file),
+            stateCacheFile = saved,
+            dump = {
+                dumpAsked++
+                begun.complete(Unit)
+                finish.await()
+                dumpBytes
+            },
+        )
+        val pass = launch(Dispatchers.Default) { uploader.drain(DrainTrigger.BACKGROUND) }
+        begun.await()
+        pass.cancelAndJoin()
+        assertEquals(Receipt(REPORT_ID, stateAttempts = 0), receipt(file))
+        answer(202)
+        val nextPass = async(Dispatchers.Default) { uploader.drain(DrainTrigger.BACKGROUND) }
+        finish.complete(Unit)
+
+        assertEquals(1, nextPass.await().outcome.sent)
+        assertEquals(1, dumpAsked)
+        assertEquals(dumpBytes.toList(), next().body?.toByteArray()?.toList())
     }
 
     @Test

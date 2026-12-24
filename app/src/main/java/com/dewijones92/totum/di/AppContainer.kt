@@ -153,6 +153,7 @@ import com.dewijones92.totum.database.RoomSubscriptionStore
 import com.dewijones92.totum.database.TotumDatabase
 import com.dewijones92.totum.diagnostics.AccountReportValues
 import com.dewijones92.totum.diagnostics.ActivitySnapshotter
+import com.dewijones92.totum.diagnostics.AndroidBuildMemory
 import com.dewijones92.totum.diagnostics.CrashReporter
 import com.dewijones92.totum.diagnostics.DiagnosticSnapshot
 import com.dewijones92.totum.diagnostics.DiagnosticsStore
@@ -165,6 +166,7 @@ import com.dewijones92.totum.diagnostics.NetworkReturnNudge
 import com.dewijones92.totum.diagnostics.ReportFate
 import com.dewijones92.totum.diagnostics.ReportSink
 import com.dewijones92.totum.diagnostics.ReportSubmitter
+import com.dewijones92.totum.diagnostics.StateBuildJournal
 import com.dewijones92.totum.diagnostics.StateDumpSource
 import com.dewijones92.totum.diagnostics.UploaderHomeReports
 import com.dewijones92.totum.diagnostics.WorkManagerReportRetry
@@ -180,6 +182,7 @@ import com.dewijones92.totum.diagnostics.preferencesOf
 import com.dewijones92.totum.diagnostics.readProcessExits
 import com.dewijones92.totum.diagnostics.reportRedactorFor
 import com.dewijones92.totum.diagnostics.reportSecrets
+import com.dewijones92.totum.diagnostics.reportsOwedAState
 import com.dewijones92.totum.diagnostics.runningOnAnEmulator
 import com.dewijones92.totum.diagnostics.runningUnderInstrumentation
 import com.dewijones92.totum.diagnostics.thisDevice
@@ -1940,7 +1943,8 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
                         targets = targets.targets.value,
                         nowMs = System.currentTimeMillis(),
                         deviceMarks = deviceMarks.marks.value,
-                    ) + SafeXml.diagnostics() + processExits.diagnostics()
+                    ) + SafeXml.diagnostics() + processExits.diagnostics() +
+                        stateBuilds.diagnostics()
                 },
             ),
         )
@@ -1965,6 +1969,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             scope = applicationScope,
             sendToHome = { appPreferences.settings.value.sendReportsToHome },
             dump = { stateDumps.gzipped() },
+            noMoreBuildsFor = { report -> stateBuilds.giveUpOn(report) },
             hasNetwork = networkStatus::isOnline,
             stateCacheFile = File(DiagnosticsStore.dir(context), DiagnosticsStore.STATE_CACHE_NAME),
             scheduler = WorkManagerReportRetry(context),
@@ -1991,7 +1996,14 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             inputs = { checkNotNull(askStateSource) { "no Ask state source" }.inputs() },
             preferences = { preferencesOf(context) },
             installId = { InstallId.get(context) },
+            memory = AndroidBuildMemory(context),
+            journal = stateBuilds,
+            owed = { reportsOwedAState(context) },
         )
+    }
+
+    private val stateBuilds by lazy {
+        StateBuildJournal(File(DiagnosticsStore.dir(context), DiagnosticsStore.STATE_BUILDS_NAME))
     }
 
     override val homeReports: HomeReports by lazy { UploaderHomeReports(diagnosticsUploader, stateDumps) }

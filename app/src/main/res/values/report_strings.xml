@@ -52,6 +52,7 @@
     <string name="report_waiting_by_itself">📤 Report waiting, it will try again by itself</string>
     <string name="report_waiting_no_network">📤 Report waiting, will send when there\'s signal</string>
     <string name="report_waiting_out_of_memory">⚠️ Report saved, but the phone ran out of memory gathering its state. It will try again by itself</string>
+    <string name="report_waiting_low_memory">📤 Report saved. The phone is low on memory, so its state waits. It will try again by itself</string>
     <string name="report_waiting_state_not_gathered">⚠️ Report saved, but its state could not be gathered on the phone. It will try again by itself</string>
     <string name="report_waiting_pi_no_reply">⚠️ Report waiting, your Pi did not answer. It will try again by itself</string>
     <string name="report_waiting_pi_error">⚠️ Report waiting, your Pi answered with an error. It will try again by itself</string>

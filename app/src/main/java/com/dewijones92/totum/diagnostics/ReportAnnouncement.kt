@@ -25,6 +25,7 @@ internal fun WaitReason?.waitingText(): Int = when (this) {
     null -> R.string.report_waiting_by_itself
     WaitReason.NO_NETWORK -> R.string.report_waiting_no_network
     WaitReason.OUT_OF_MEMORY -> R.string.report_waiting_out_of_memory
+    WaitReason.LOW_MEMORY -> R.string.report_waiting_low_memory
     WaitReason.STATE_NOT_GATHERED -> R.string.report_waiting_state_not_gathered
     WaitReason.PI_NO_REPLY -> R.string.report_waiting_pi_no_reply
     WaitReason.PI_ERROR -> R.string.report_waiting_pi_error
