@@ -96,7 +96,7 @@ class WhatIsInAGroupLooksInItTest {
     private fun queued() {
         val queue = container.playbackQueue
         queue.playAll(listOf("r1", "r2", "r3").map(::playable), radio)
-        queue.enqueueAll(listOf("a1", "a2").map(::playable), album)
+        queue.enqueueAll(listOf("a1", "a2", "a3").map(::playable), album)
         queue.enqueueAll(listOf("mine1", "mine2").map(::playable))
         compose.waitUntil(WAIT_MS) { queue.state.value.current?.item?.item?.id?.value == "r1" }
     }
@@ -163,8 +163,8 @@ class WhatIsInAGroupLooksInItTest {
         assertSaysItsGroup("r3", radio)
         TestShots.take("queue-groups-side-by-side")
 
-        scrollToSong("a2")
-        assertSaysItsGroup("a2", album)
+        scrollToSong("a3")
+        assertSaysItsGroup("a3", album)
         TestShots.take("queue-ungrouped-after-group")
     }
 
@@ -175,6 +175,7 @@ class WhatIsInAGroupLooksInItTest {
         fold(radio)
 
         compose.onNodeWithText(hiddenWords(2), useUnmergedTree = true).assertExists()
+        compose.onNodeWithText(hiddenWords(3), useUnmergedTree = true).assertExists()
         TestShots.take("queue-group-folded-dark")
 
         fold(radio)
