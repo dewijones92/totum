@@ -95,9 +95,9 @@ for any playback change: Actions, "Player soak", Run workflow, or
 unattended playing for each. It is not a pull request check.
 
 **What it plays.** `tools/soak/media.py` makes every file on the runner and serves it from there, with a link that can be slowed or
-cut. Each emulator plays on its Wi-Fi with mobile data off, because the app rightly plays by other rules on mobile data. It is
-started without a working DNS server, and the driver stops if it can reach YouTube, or if the device is signed in to it. Nothing
-is asked of YouTube, so no sign-in or token is needed.
+cut. Each emulator plays on its Wi-Fi in aeroplane mode, because the app rightly plays by other rules on mobile data (no gapless
+streams, for one); the soak stops if it ever leaves the Wi-Fi. It is started without a working DNS server, and the driver stops
+if it can reach YouTube, or if the device is signed in to it. Nothing is asked of YouTube, so no sign-in or token is needed.
 
 **What it runs**, as four jobs side by side:
 

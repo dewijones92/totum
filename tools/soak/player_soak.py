@@ -429,6 +429,13 @@ def on_wifi(connectivity):
     return bool(agent and "Transports: WIFI" in agent.group(0) and re.search(r"\bNOT_METERED\b", agent.group(0)))
 
 
+def stop_if_metered(trail):
+    """Numbers from mobile data cannot be compared with numbers from Wi-Fi, so none are taken."""
+    seen = next((e for e in trail.since(0) if "metered=true" in e[2]), None)
+    if seen or not on_wifi(shell("dumpsys", "connectivity")):
+        sys.exit(f"the emulator left its Wi-Fi, so this soak proves nothing: {seen}")
+
+
 def device_ready():
     adb("wait-for-device")
     for args in (["settings", "put", "global", "captive_portal_mode", "0"],
@@ -436,16 +443,17 @@ def device_ready():
                  ["settings", "put", "global", "window_animation_scale", "0"],
                  ["settings", "put", "global", "heads_up_notifications_enabled", "0"],
                  ["svc", "power", "stayon", "true"], ["locksettings", "set-disabled", "true"],
-                 ["svc", "wifi", "enable"], ["svc", "data", "disable"],
+                 ["cmd", "connectivity", "airplane-mode", "enable"], ["svc", "wifi", "enable"],
                  ["input", "keyevent", "82"]):
         shell(*args)
     adb("logcat", "-G", "16M")
-    until = time.monotonic() + 90
-    while not on_wifi(shell("dumpsys", "connectivity")):
+    until, steady = time.monotonic() + 120, 0
+    while steady < 8:
+        steady = steady + 1 if on_wifi(shell("dumpsys", "connectivity")) else 0
         if time.monotonic() > until:
-            sys.exit("this emulator never got on to its Wi-Fi; on mobile data the app plays by other rules")
+            sys.exit("this emulator never settled on its Wi-Fi; on mobile data the app plays by other rules")
         time.sleep(2)
-    say("on Wi-Fi, mobile data off")
+    say("settled on Wi-Fi, in aeroplane mode")
     reached = shell("ping", "-c", "1", "-W", "3", "www.youtube.com")
     if "bytes from" in reached:
         sys.exit("this emulator can reach YouTube; the soak must run without the internet (-dns-server)")
@@ -493,10 +501,10 @@ def one_pass(server, out, label, number, only):
         say(f"  {tag} {name} ({time.monotonic() - began:.0f}s): {results[name]}")
     phone.quiet()
     died = deaths()
-    results["app"] = {"crashes": died["crashes"], "anrs": died["anrs"], "memoryMb": memory()["totalMb"],
-                      "onMobileData": int(any("metered=true" in e[2] for e in trail.since(0)))}
+    results["app"] = {"crashes": died["crashes"], "anrs": died["anrs"], "memoryMb": memory()["totalMb"]}
     if died["lines"]:
         say(f"  {tag} DIED: {died['lines']}")
+    stop_if_metered(trail)
     trail.close()
     return {"label": label, "pass": number, "scenarios": results}
 
@@ -534,7 +542,7 @@ def run(args):
 TOLERANCES = {"Ms": lambda usual: max(300, usual * 0.25), "Percent": lambda usual: 2,
               "memoryMb": lambda usual: max(30, usual * 0.15), "droppedFrames": lambda usual: max(15, usual * 0.5)}
 MUST_NOT_GROW = ("failed", "crashes", "anrs", "neverCameBack", "noPicture", "handoversLost", "notGapless", "endedEarly",
-                 "onMobileData", "soundLostWhileAway", "pictureNeverBack")
+                 "soundLostWhileAway", "pictureNeverBack")
 
 
 ENOUGH_PASSES = 3
@@ -640,6 +648,7 @@ def long(args):
         phone.quiet()
         time.sleep(5)
         samples.append(memory())
+        stop_if_metered(trail)
         new = deaths()
         died = {k: died[k] + new[k] for k in died}
         say(f"cycle {cycles}: {samples[-1]} failures={failures} {health} deaths={new}")
