@@ -169,8 +169,8 @@ internal class FrameRateStampingTrack(private val out: TrackOutput) : TrackOutpu
         if (begunBefore > 0) {
             Diag.log(
                 "video",
-                "dewidebug $begunBefore of ${samples.size} held frame(s) of ${format.describeVideo()} began before the " +
-                    "format was known (a transport stream does that); their first bytes were already passed on",
+                "dewidebug $begunBefore of ${samples.size} held frame(s) of ${format.describeVideo()} began before " +
+                    "the format was known (a transport stream does that); their first bytes were already passed on",
             )
         }
         if (length > 0) out.sampleData(ParsableByteArray(bytes, length), length)
