@@ -530,7 +530,7 @@ class MusicRadio(
         try {
             fetching?.cancelAndJoin()
             val live = station ?: return notRetuned(asked, "it stopped meanwhile")
-            return replaceAhead(live, mood, progress)
+            return swapAhead(live, mood, progress)
         } finally {
             retuning = false
             onQueueChanged(queue.state.value)
@@ -539,7 +539,7 @@ class MusicRadio(
 
     private val sentTo: String get() = queue.destination?.elsewhere()?.let { ", which is playing on $it" }.orEmpty()
 
-    private suspend fun replaceAhead(from: RadioStation, mood: String?, progress: Operations.Progress?): OperationEnd {
+    private suspend fun swapAhead(from: RadioStation, mood: String?, progress: Operations.Progress?): OperationEnd {
         val tuned = from.sources.tunedTo(mood)
         if (mood != null && tuned.mood == null) return notRetuned(from, "the mood $mood is no longer on offer")
         val opening = when (val result = batches.open(tuned, "re-tune", queuedSongs(from.group))) {

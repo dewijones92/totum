@@ -17,8 +17,7 @@ import com.dewijones92.totum.queue.PlacementChooser
 import com.dewijones92.totum.settings.InMemoryAppPreferences
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.TestShots
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
+import com.dewijones92.totum.ui.mainThreadScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
@@ -288,7 +287,7 @@ class PlacementChoiceTest {
     fun aRadiosQuestionAsksHowVariedItShouldBeAndRemembersTheAnswer() {
         show()
         var went: PlayPlacement? = null
-        val scope = CoroutineScope(Dispatchers.Main)
+        val scope = mainThreadScope()
         scope.launch { went = chooser.pick("radio start", "Feeling Good", offersVariety = true) }
         composeTestRule.waitUntil {
             composeTestRule.onAllNodesWithTag(RADIO_VARIETY_TAG).fetchSemanticsNodes().isNotEmpty()

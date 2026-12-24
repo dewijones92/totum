@@ -145,8 +145,7 @@ class MusicRadioVarietyTest {
         deleteOnExit()
     }
 
-    @Test
-    fun `the same artist's radio started twice shares few songs once the first lot has been heard`() = runTest {
+    private suspend fun TestScope.sharedByTwoStarts(dial: RadioVariety): Int {
         val artist = RadioSeed(null, "RDEM-artist", null)
         val same = songs("all", 36) + (1..14).map { song("own$it", "Seed Singer") }
         val catalogue = Stations(
@@ -156,7 +155,7 @@ class MusicRadioVarietyTest {
                 deepCuts to station("deep", 24),
             ),
         )
-        val rig = Rig(this, catalogue)
+        val rig = Rig(this, catalogue, dial)
         rig.radio.start(artist, "Seed Singer")
         advanceUntilIdle()
         val first = rig.ids().take(20)
@@ -170,9 +169,17 @@ class MusicRadioVarietyTest {
         val second = rig.ids().take(20)
         assertEquals(20, first.size)
         assertEquals(20, second.size)
-        val shared = second.count { it in first }
-        assertTrue("$shared of the 20 songs were the same again", shared <= 3)
         rig.work.cancel()
+        return second.count { it in first }
+    }
+
+    @Test
+    fun `the same artist's radio started twice shares few songs once the first lot has been heard`() = runTest {
+        val familiar = sharedByTwoStarts(RadioVariety.FAMILIAR)
+        val balanced = sharedByTwoStarts(RadioVariety.BALANCED)
+
+        assertTrue("familiar, the radio from before, shared only $familiar of 20", familiar >= 19)
+        assertTrue("$balanced of the 20 songs were the same again", balanced <= 3)
     }
 
     @Test
