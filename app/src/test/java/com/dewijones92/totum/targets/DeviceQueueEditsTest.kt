@@ -251,7 +251,7 @@ class DeviceQueueEditsTest {
         val beyondIt = listOf(
             QueueEdit.PlayInstead("e"),
             QueueEdit.ShuffleAndPlayGroup("group:d", seed = 1),
-            QueueEdit.ShuffleTogether(listOf("a", "e"), "mix", "Mix", seed = 1),
+            QueueEdit.ShuffleTogether(listOf("c", "e"), "mix", "Mix", seed = 1),
         )
 
         beyondIt.forEach { edit ->
