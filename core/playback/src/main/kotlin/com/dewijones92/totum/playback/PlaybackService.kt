@@ -313,6 +313,7 @@ public class PlaybackService : MediaSessionService() {
                         .add(SessionCommand(ACTION_SCREEN_REFRESH, Bundle.EMPTY))
                         .add(SessionCommand(NearbyCastSession.ACTION_NEARBY_CONNECT, Bundle.EMPTY))
                         .add(SessionCommand(NearbyCastSession.ACTION_NEARBY_DISCONNECT, Bundle.EMPTY))
+                        .add(SessionCommand(NearbyCastSession.ACTION_NEARBY_ABANDON, Bundle.EMPTY))
                         .add(SessionCommand(NearbyCastSession.ACTION_NEARBY_VOLUME, Bundle.EMPTY))
                         .build(),
                 )
@@ -636,7 +637,10 @@ public class PlaybackService : MediaSessionService() {
         val pc = screens
         when (action) {
             ACTION_SCREEN_REFRESH -> pc?.refreshPage()
-            ACTION_PLAY_ON_SCREEN -> pc?.play(args.getString(EXTRA_SCREEN_ID))
+            ACTION_PLAY_ON_SCREEN -> {
+                nearby?.abandonConnect("a PC screen, or the phone itself, was chosen")
+                pc?.play(args.getString(EXTRA_SCREEN_ID))
+            }
             ACTION_CLEAR_SCREEN -> pc?.clear(args.getString(EXTRA_SCREEN_ID))
             ACTION_SHOW_PICTURE_ON_SCREEN -> pc?.showPicture(
                 args.getString(EXTRA_SCREEN_ID),
