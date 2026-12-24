@@ -211,11 +211,7 @@ private fun FilterTextFieldOnly(
                 }
             }
         },
-        suffix = if (filter.filtering) {
-            { Text(stringResource(R.string.filter_count, shown, total)) }
-        } else {
-            null
-        },
+        suffix = { if (filter.filtering) Text(stringResource(R.string.filter_count, shown, total)) },
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         keyboardActions = KeyboardActions(onSearch = { recents?.record(filter.query, "the keyboard's search key") }),
         shape = CircleShape,

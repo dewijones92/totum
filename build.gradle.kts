@@ -30,11 +30,12 @@ val lintPolicy: Lint.() -> Unit = {
 
 // One set of Android build defaults; modules declare only what is theirs
 // (namespace, dependencies, features).
-val projectCompileSdk = libs.versions.compileSdk.get().toInt()
+val (projectCompileSdk, projectCompileSdkMinor) = libs.versions.compileSdk.get().split(".").map(String::toInt)
 val projectMinSdk = libs.versions.minSdk.get().toInt()
 
 val androidDefaults: com.android.build.api.dsl.CommonExtension.() -> Unit = {
   compileSdk = projectCompileSdk
+  compileSdkMinor = projectCompileSdkMinor
   defaultConfig.minSdk = projectMinSdk
   compileOptions.sourceCompatibility = JavaVersion.VERSION_17
   compileOptions.targetCompatibility = JavaVersion.VERSION_17
