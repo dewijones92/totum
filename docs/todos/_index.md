@@ -68,6 +68,7 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 | [TL;DR and chapters for long items](tldr-and-chapters.md) | ai | medium | built 2026-11-07, Batch A (tests written 2026-11-07; device checks owed) |
 | [Ask about this video](ask-about-this-video.md) | ai | medium | built 2026-11-07, Batch A (tests written 2026-11-07; device checks owed) |
 | [A morning digest of what's new](morning-digest.md) | ai | low | built 2026-11-07, Batch A (tests written 2026-11-07; device checks owed) |
+| [The shield knows a stored item by its channel name only](a-stored-item-is-shielded-by-name-only.md) | ai/video | low | open |
 | [A spoiler shield for sport](tennis-spoiler-shield.md) | ai/video | medium | built 2026-11-07, Batch A (tests written 2026-11-07; device checks owed) |
 | [Jellyfin's films and series inside Totum](jellyfin-in-totum.md) | home | medium | built 2026-11-07, Batch A (tests written 2026-11-07; device checks owed) |
 | [Trip mode](trip-mode.md) | downloads | low | built 2026-11-07, Batch A (ADR 149; tests written; not run on a device) |

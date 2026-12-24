@@ -1902,3 +1902,4 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 | Each stats bar says its day and count and opens by its own action or a tap above a short bar; each heatmap day is one sentence; picture `stats-charts` | instrumented | `:app` `TheStatsChartsSpeakTest` |
 | The spoken name of a bar for every period; the busiest hour | JVM unit | `:app` `StatsSpokenTest` |
 | At the largest letters no button on Exsurge's takeover (with a long app name), the morning question, the unlock nudge, the one-tap alarm or the hold-to-confirm dialog cuts off its words; picture `takeover-largest-letters` | instrumented | `:app` `BigLettersFitTheBigButtonsTest` |
+| A home-screen icon for a video the spoiler shield hides asks for no picture; others and albums keep theirs | JVM unit | `:app` `AShieldedPinShowsNoPictureTest` |

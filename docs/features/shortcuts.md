@@ -40,6 +40,7 @@ kept, travels in the backup and comes back with a restore
 | unit | `app/…/pins/PinsTest` | every kind round-trips; one pin per key; album as a music group; a video flags the player; an artist with no id plays its mix; a show plays its newest unplayed episode |
 | unit | `app/…/ui/common/PinKindTest` | a radio, an album and every song by one artist each say what they are; a shuffled album says so |
 | unit | `app/…/pins/PinBackupTest` | pins travel in a backup and merge on restore, in the backup's order |
+| unit | `app/…/pins/AShieldedPinShowsNoPictureTest` | a home-screen icon for a video the spoiler shield hides asks for no picture |
 | unit | `app/…/pins/PinMoveTest`, `PinHoldingsTest` | moving a pin, also while others come and go; what a show or album holds |
 | instrumented | `app/…/ui/PinCardsTest`, `PinRearrangeTest` | what a card says, titles in line, large letters; the ways into Rearrange, dragging, Move up / Move down |
 
