@@ -222,7 +222,7 @@ jobs:
 
       # The evidence step below refuses more than 50 files, and every pull request takes every test's pictures. Past 50,
       # pictures no claim names are left out, so one more picture anywhere cannot fail a run whose tests all passed.
-      - name: Collect the screenshots and measurements the tests took
+      - name: Collect the screenshots the tests took
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         env:
           CLAIMS: ${{ github.event.pull_request.body }}
@@ -230,15 +230,19 @@ jobs:
         run: |
           mkdir -p evidence
           find . -path '*/build/outputs/connected_android_test_additional_output/*' \( -name '*.png' -o -name '*.txt' \) -exec cp -t evidence {} +
-          echo "dewidebug $(ls evidence | wc -l) screenshot(s) and measurement(s):" evidence/*
+          echo "dewidebug $(ls evidence | wc -l) screenshot(s):" evidence/*
           over=$(( $(ls evidence | wc -l) - MOST ))
           for shot in evidence/*.png; do
             if [ "$over" -le 0 ]; then break; fi
             name=$(basename "$shot" .png)
-            case "$CLAIMS" in *"- $name (screenshot)"*) continue ;; esac
-            rm "$shot"
-            over=$(( over - 1 ))
-            echo "dewidebug left out $name: no claim names it, and evidence holds $MOST files"
+            case "$CLAIMS" in
+              *"- $name (screenshot)"*) ;;
+              *)
+                rm "$shot"
+                over=$(( over - 1 ))
+                echo "dewidebug left out $name: no claim names it, and evidence holds $MOST files"
+                ;;
+            esac
           done
 
       - name: Keep them as evidence for the pull request
