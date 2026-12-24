@@ -51,13 +51,19 @@ class CompareTest(unittest.TestCase):
 
     EVERY = ["a.One#x", "a.One#y", "b.Two#z"]
 
-    def compare(self, shards, every=EVERY):
+    def compare(self, shards, every=EVERY, before=None, attempts=(1, 1)):
+        """`before` is what an earlier attempt of shard 1 left, and `attempts` the attempt each shard's reports are of."""
         with tempfile.TemporaryDirectory() as tmp:
             folder = pathlib.Path(tmp)
-            for number, tests in enumerate(shards, start=1):
-                instrumented_tests.write(folder / f"instrumented-reports-{number}/build/ci-logs/ran-tests.txt", tests)
+            logs = [folder / f"instrumented-reports-{number}-attempt-{attempt}/build/ci-logs"
+                    for number, attempt in enumerate(attempts, start=1)]
+            for log, tests in zip(logs, shards):
+                instrumented_tests.write(log / "ran-tests.txt", tests)
+            if before is not None:
+                for name, tests in before.items():
+                    instrumented_tests.write(folder / "instrumented-reports-1-attempt-1/build/ci-logs" / name, tests)
             if every is not None:
-                instrumented_tests.write(folder / "instrumented-reports-2/build/ci-logs/all-tests.txt", every)
+                instrumented_tests.write(logs[1] / "all-tests.txt", every)
             said = io.StringIO()
             with contextlib.redirect_stdout(said):
                 return instrumented_tests.compare(folder), said.getvalue()
@@ -82,6 +88,32 @@ class CompareTest(unittest.TestCase):
         code, said = self.compare([["a.One#x"]])
         self.assertEqual(1, code)
         self.assertIn("2 test(s) ran in no shard", said)
+
+    def test_only_the_latest_attempt_of_a_shard_counts(self):
+        good = [["a.One#x", "b.Two#z"], ["a.One#y"]]
+        for before in ({"logcat-start.txt": []}, {"ran-tests.txt": ["a.One#x"], "all-tests.txt": self.EVERY}):
+            for attempt in (2, 10):
+                code, said = self.compare(good, before=before, attempts=(attempt, 1))
+                self.assertEqual(0, code, said)
+                self.assertIn("the 2 shard(s) ran 3", said)
+
+    def test_a_latest_attempt_without_results_is_not_made_up_for_by_an_earlier_one(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = pathlib.Path(tmp)
+            instrumented_tests.write(folder / "instrumented-reports-1-attempt-1/ran-tests.txt", ["a.One#x", "b.Two#z"])
+            instrumented_tests.write(folder / "instrumented-reports-1-attempt-2/logcat-start.txt", [])
+            instrumented_tests.write(folder / "instrumented-reports-2-attempt-1/ran-tests.txt", ["a.One#y"])
+            instrumented_tests.write(folder / "instrumented-reports-2-attempt-1/all-tests.txt", self.EVERY)
+            said = io.StringIO()
+            with contextlib.redirect_stdout(said):
+                self.assertEqual(1, instrumented_tests.compare(folder))
+            self.assertIn("2 test(s) ran in no shard: a.One#x, b.Two#z", said.getvalue())
+
+    def test_the_workflow_names_the_reports_the_way_the_count_reads_them(self):
+        workflow = (HERE.parents[1] / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        named = "name: instrumented-reports-${{ matrix.shard }}-attempt-${{ github.run_attempt }}\n"
+        self.assertIn(named, workflow)
+        self.assertIsNotNone(instrumented_tests.REPORTS.fullmatch("instrumented-reports-2-attempt-11"))
 
     def test_a_test_the_runner_did_not_list_fails(self):
         code, said = self.compare([["a.One#x", "b.Two#z"], ["a.One#y", "c.Three#new"]])
