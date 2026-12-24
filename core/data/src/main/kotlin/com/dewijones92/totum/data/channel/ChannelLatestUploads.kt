@@ -96,6 +96,7 @@ public class ChannelLatestUploads(
 
     private val running = Mutex()
     private val failedAt = ConcurrentHashMap<String, Instant>()
+    private val answeredServerError: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
     @Volatile
     private var serverErrorsAt: Instant? = null
@@ -151,12 +152,14 @@ public class ChannelLatestUploads(
         val now = clock.instant()
         val kept = notes.failedAt.filterValues { within(it, now, KEEP_FAILURES) }
         failedAt.putAll(kept)
+        answeredServerError += notes.answeredServerError.intersect(kept.keys)
         serverErrorsAt = notes.serverErrorsAt?.takeIf { within(it, now, FAILED_RETRY) }?.let { wallEndedBy(it, now) }
         Diag.log(
             TAG,
             "dewidebug channel check: remembered from earlier runs (before any restart): " +
                 "${kept.size} channel(s) that failed within $KEEP_FAILURES and have not answered since " +
                 "(${kept.count { within(it.value, now, FAILED_RETRY) }} of them within $FAILED_RETRY, so skipped; " +
+                "${answeredServerError.size} of them answered a server error; " +
                 "${notes.failedAt.size - kept.size} older or stamped in the future forgotten), " +
                 "last wall of server errors: ${notes.serverErrorsAt ?: "none"}" +
                 if (notes.serverErrorsAt != null && serverErrorsAt == null) " (over, or stamped in the future)" else "",
@@ -212,7 +215,7 @@ public class ChannelLatestUploads(
         } else {
             stale.filterNot { id -> failedAt[id]?.let { within(it, now, FAILED_RETRY) } == true }
         }
-        val knownFailing = failedAt.keys.toSet()
+        val knownFailing = answeredServerError.toSet()
         val due = ready.sortedBy { checkedAt[it] ?: Instant.MIN }.take(atMost)
         Diag.log(
             TAG,
@@ -220,8 +223,8 @@ public class ChannelLatestUploads(
                 "${stale.size - ready.size} failed within $FAILED_RETRY skipped, " +
                 "${ready.size - due.size} stale ones left for a later run by this run's limit of " +
                 "${atMost.takeIf { it < Int.MAX_VALUE } ?: "none"}, the stalest taken first, " +
-                "${due.count { it in knownFailing }} that failed before and have not answered since, asked in their " +
-                "turn with their server errors not counted towards a wall)",
+                "${due.count { it in knownFailing }} that answered a server error before and nothing since, asked " +
+                "in their turn with their server errors not counted towards a wall)",
         )
         val run = Run(due.size, now, clock.millis(), knownFailing)
         val known = store.observe().first().associate { it.channelId to it.latest }
@@ -254,6 +257,7 @@ public class ChannelLatestUploads(
         val old = failedAt.filterValues { !within(it, now, KEEP_FAILURES) }
         if (old.isEmpty()) return
         old.forEach { (id, at) -> failedAt.remove(id, at) }
+        answeredServerError -= old.keys
         Diag.log(
             TAG,
             "dewidebug channel check: forgot ${old.size} failure(s) older than $KEEP_FAILURES or stamped after now " +
@@ -279,6 +283,7 @@ public class ChannelLatestUploads(
             is Outcome.Checked -> {
                 run.pending += outcome.row
                 if (failedAt.remove(id) != null) run.failuresChanged = true
+                answeredServerError -= id
                 run.serverErrorsInARow = 0
                 serverErrorsAt?.takeIf { run.stoppedEarly == null }?.let { wall ->
                     serverErrorsAt = null
@@ -311,6 +316,7 @@ public class ChannelLatestUploads(
 
     private suspend fun noteServerError(run: Run, id: String, failed: Outcome.Failed) {
         run.serverErrors++
+        answeredServerError += id
         if (id in run.knownFailing) {
             run.serverErrorsFromKnownFailing++
             return
@@ -357,8 +363,8 @@ public class ChannelLatestUploads(
         )
         Diag.log(
             TAG,
-            "channel check done: $summary [server errors from channels that failed before, not counted towards a " +
-                "wall: ${run.serverErrorsFromKnownFailing}; memory: ${memoryLine()}]",
+            "channel check done: $summary [server errors from channels that answered one before, not counted towards " +
+                "a wall: ${run.serverErrorsFromKnownFailing}; memory: ${memoryLine()}]",
         )
         run.failures.take(FAILURES_LOGGED).forEach { Diag.warn(TAG, "channel check failed $it") }
         return summary
@@ -376,10 +382,15 @@ public class ChannelLatestUploads(
         if (run.failuresChanged) {
             run.failuresChanged = false
             val now = clock.instant()
-            val notes = ChannelCheckNotes(failedAt.filterValues { within(it, now, KEEP_FAILURES) }, serverErrorsAt)
+            val notes = notesAt(now)
             runCatching { withContext(io) { memory.save(notes) } }
                 .onFailure { Diag.warn(TAG, "dewidebug channel check: could not remember its failures", it) }
         }
+    }
+
+    private fun notesAt(now: Instant): ChannelCheckNotes {
+        val kept = failedAt.filterValues { within(it, now, KEEP_FAILURES) }
+        return ChannelCheckNotes(kept, serverErrorsAt, answeredServerError.intersect(kept.keys))
     }
 
     private suspend fun fetch(channelId: String, bytes: AtomicLong, known: MediaItem?, askedAt: Instant): Outcome =

@@ -8,6 +8,7 @@ import java.time.Instant
 public data class ChannelCheckNotes(
     val failedAt: Map<String, Instant> = emptyMap(),
     val serverErrorsAt: Instant? = null,
+    val answeredServerError: Set<String> = emptySet(),
 )
 
 public interface ChannelCheckMemory {
@@ -36,7 +37,9 @@ public class FileChannelCheckMemory(private val file: File) : ChannelCheckMemory
 
     override fun save(notes: ChannelCheckNotes) {
         val lines = listOfNotNull(notes.serverErrorsAt?.let { "$WALL\t${it.toEpochMilli()}" }) +
-            notes.failedAt.map { (id, at) -> "$FAILED\t$id\t${at.toEpochMilli()}" }
+            notes.failedAt.map { (id, at) ->
+                "${if (id in notes.answeredServerError) FAILED_5XX else FAILED}\t$id\t${at.toEpochMilli()}"
+            }
         runCatching { file.writeTextReplacing(lines.joinToString("\n")) }
             .onFailure { Diag.warn(TAG, "dewidebug the channel check's failures were not saved: $it") }
     }
@@ -44,13 +47,17 @@ public class FileChannelCheckMemory(private val file: File) : ChannelCheckMemory
     private fun parse(lines: List<String>): ChannelCheckNotes {
         var wall: Instant? = null
         val failed = mutableMapOf<String, Instant>()
+        val answeredServerError = mutableSetOf<String>()
         val records = lines.filter { it.isNotBlank() }
         val skipped = records.map { it.split('\t') }.count { parts ->
             val read = when {
                 parts.size == WALL_FIELDS && parts[0] == WALL ->
                     parts[1].toLongOrNull()?.let(Instant::ofEpochMilli)?.also { wall = it }
-                parts.size == FAILED_FIELDS && parts[0] == FAILED ->
-                    parts[2].toLongOrNull()?.let(Instant::ofEpochMilli)?.also { failed[parts[1]] = it }
+                parts.size == FAILED_FIELDS && parts[0] in FAILURES ->
+                    parts[2].toLongOrNull()?.let(Instant::ofEpochMilli)?.also {
+                        failed[parts[1]] = it
+                        if (parts[0] == FAILED_5XX) answeredServerError += parts[1]
+                    }
                 else -> null
             }
             read == null
@@ -63,13 +70,15 @@ public class FileChannelCheckMemory(private val file: File) : ChannelCheckMemory
                     (wall?.let { "the wall at $it" } ?: "no wall"),
             )
         }
-        return ChannelCheckNotes(failed, wall)
+        return ChannelCheckNotes(failed, wall, answeredServerError)
     }
 
     private companion object {
         const val TAG = "subs"
         const val WALL = "server-errors"
         const val FAILED = "failed"
+        const val FAILED_5XX = "failed-5xx"
+        val FAILURES = setOf(FAILED, FAILED_5XX)
         const val WALL_FIELDS = 2
         const val FAILED_FIELDS = 3
     }

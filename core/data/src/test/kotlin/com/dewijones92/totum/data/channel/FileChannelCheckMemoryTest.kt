@@ -19,6 +19,7 @@ class FileChannelCheckMemoryTest {
         val notes = ChannelCheckNotes(
             failedAt = mapOf("UCa" to Instant.ofEpochMilli(1_000), "UCb" to Instant.ofEpochMilli(2_000)),
             serverErrorsAt = Instant.ofEpochMilli(3_000),
+            answeredServerError = setOf("UCb"),
         )
 
         FileChannelCheckMemory(file).save(notes)

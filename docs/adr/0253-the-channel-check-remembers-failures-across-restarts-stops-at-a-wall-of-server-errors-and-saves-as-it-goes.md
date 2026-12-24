@@ -42,8 +42,9 @@ new-uploads check logged `"…" feed: HTTP 503` at 05:25 and again at 06:06:49 a
 
 ### 1. A failure is remembered across a restart, in a file beside the table
 
-- A new port, `ChannelCheckMemory` (`load`, `save` of `ChannelCheckNotes`: each failed channel's time and the time of the last wall
-  of server errors), with `FileChannelCheckMemory` at `files/channel-check-failures.tsv` (`failed<TAB>id<TAB>epochMs`,
+- A new port, `ChannelCheckMemory` (`load`, `save` of `ChannelCheckNotes`: each failed channel's time, which of them answered a
+  server error, and the time of the last wall of server errors), with `FileChannelCheckMemory` at `files/channel-check-failures.tsv` (`failed<TAB>id<TAB>epochMs`,
+  or `failed-5xx` for one that answered a server error,
   `server-errors<TAB>epochMs`, written with `writeTextReplacing`). An unreadable file is logged and read as empty; unreadable
   lines are skipped and counted in one warning (`N of M line(s) could not be read and were skipped; kept …`), never fatal.
   (Until CodeRabbit's review of PR #85 this said lines were logged, but only a file that failed to read was; a bad line was
@@ -78,9 +79,10 @@ new-uploads check logged `"…" feed: HTTP 503` at 05:25 and again at 06:06:49 a
   stops at a wall.
 - **Channels that always answer 5xx cannot make the wall permanent.** The review found that ten or more channels that never
   answer are never stamped as checked, so they sorted first (`checkedAt ?: Instant.MIN`) into every slice, met the wall again and
-  starved every healthy channel for good. Now a channel that failed before (remembered, section 1) has its server errors not
-  counted towards a wall (nor reset it); the done line says how many there were. The first wall cannot be told apart from an
-  outage and still happens once.
+  starved every healthy channel for good. Now a channel whose remembered failures (section 1) include a server error has
+  its server errors not counted towards a wall (nor reset it), until it answers or the 7 days pass; the done line says how many there were. The first wall cannot be told apart from an
+  outage and still happens once. A channel that only failed another way, such as with no network, still counts: before the
+  24 Dec review any remembered failure was exempt, so one check made offline switched the wall off for every channel it tried.
 - **A channel that failed before keeps its turn.** The first fix for the case above also sorted every remembered failure after
   every other due channel. The second review showed that this starved them instead: an automatic slice takes 400, Dewi's stale
   backlog is usually over 400 (`400 due … 183 left` on 22 Dec), so a channel that failed once would never be in an automatic
@@ -165,7 +167,7 @@ heapUsed= heapMax= nativeHeap= systemAvail= lowMemory=`. The memory is the app's
 
 ## Tests
 
-`:core:data` `ChannelCheckSurvivesRestartsTest` (18; six seen red against the old code first: a restart retried the 30 failed
+`:core:data` `ChannelCheckSurvivesRestartsTest` (19; six seen red against the old code first: a restart retried the 30 failed
 channels; 400 of 400 asked through a wall of 503s; the run after a wall asked everything again; a forced run did not stop; 0 of 38
 checked channels saved before the death; no progress lines. Four more seen red against the first version, after the review: the
 memory port and the memory line ran on the caller's thread; 0 of 988 healthy channels reached past 12 always-503 ones; a failure
@@ -174,7 +176,8 @@ the stalest channel, which failed once 40 minutes ago, was not in a 400 slice; a
 held; the paused line was still there after the hold lifted. Four more seen red after CodeRabbit's review: held after a restart
 although a pull a minute after the wall got answers whose note was not saved; the paused line `null` after a forced pull that got
 only dropped connections; 20 asked before the wall, where an eight-day-old failure should have counted, 10; 400 asked while one
-save was slow, where at most 6 should be out), `FileChannelCheckMemoryTest` (3; the counted warning for unreadable lines seen
+save was slow, where at most 6 should be out. One more seen red after the 24 Dec review: 400 of 400 asked through a wall 31 minutes after a check made
+offline), `FileChannelCheckMemoryTest` (3; the counted warning for unreadable lines seen
 red, no warning), and the existing
 `ChannelLatestUploadsTest`, `ChannelLatestUploadsSliceTest`, `ChannelLatestUploadsLaneTest` unchanged and green; `:app`
 `FreshenChannelsTest` (1 new: a held run is said in words).

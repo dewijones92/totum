@@ -1788,6 +1788,14 @@ write was first added with the old behaviour (write, then prune) to see its test
 | A report that was not written counts nothing as reported, in the state block and the first use | same | "expected:<[]> but was:<[ProcessExit(… pid=104), …]>" |
 | An exit report is not written when 50 reports are waiting, or when it would take them past 40 MB, and says why; with room it is written and nothing is dropped | `:app` `DiagnosticsStoreWriteTest` (3) | "expected null, but was:<…/1765900000000-report.json>" (both caps) |
 
+**After the Opus review of PR #85 (24 Dec 2026).** Red here means against the branch at `4aa1b90e4`:
+
+| What | Test | Red against that version |
+|---|---|---|
+| Channels that only failed for want of a network still count towards a wall: offline, then 31 minutes later every feed answers 503 | `ChannelCheckSurvivesRestartsTest` | "asked 400 of 400 through a wall after an offline check" |
+
+The eight-day test's old failures are now server errors, because only those exempt a channel.
+
 Not covered: `readProcessExits` (`app/…/diagnostics/ProcessExitsReader.kt`), `CrashReporter.reportExits` and the handler's crash
 note, which need `ApplicationExitInfo`, a `Context` or a real crash; the paused line on All subscriptions (a Compose screen,
 looked at once by hand on the emulator with a planted wall record); and the `exit` report as the sink receives it.

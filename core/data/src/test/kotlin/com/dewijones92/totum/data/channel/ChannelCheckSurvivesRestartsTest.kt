@@ -103,12 +103,11 @@ class ChannelCheckSurvivesRestartsTest {
     @Test
     fun `a failure more than a week old no longer keeps a channel's server errors from counting`() = runTest {
         val clock = MovableClock(start)
-        val once = (0 until 10).map(::id).toSet()
+        val once = (0 until 20 step 2).map(::id).toSet()
         var later = false
         val uploads = uploads(clock = clock, concurrency = 1) { id ->
             when {
-                later -> FetchResult.Failure("HTTP 503", httpStatus = 503)
-                id in once -> FetchResult.Failure("connection reset")
+                later || id in once -> FetchResult.Failure("HTTP 503", httpStatus = 503)
                 else -> FetchResult.Success(realFeed)
             }
         }
@@ -121,6 +120,18 @@ class ChannelCheckSurvivesRestartsTest {
 
         assertTrue(summary.stoppedEarly.orEmpty(), summary.stoppedEarly != null)
         assertEquals("asked before the wall, the eight-day-old failures counting", 10, asked.size)
+    }
+
+    @Test
+    fun `channels that only failed for want of a network still count towards a wall`() = runTest {
+        uploads(answer = { FetchResult.Failure("connection reset") }).refresh(channels, atMost = SLICE)
+        asked.clear()
+
+        val summary = uploads(clock = at(31), answer = serverError)
+            .refresh(channels, atMost = SLICE) as ChannelCheckSummary.Done
+
+        assertTrue("asked ${asked.size} of $SLICE through a wall after an offline check", asked.size < SLICE / 10)
+        assertTrue(summary.stoppedEarly.orEmpty(), summary.stoppedEarly != null)
     }
 
     @Test

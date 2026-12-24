@@ -86,8 +86,8 @@ channels again (`400 due of 1638 … 0 failed within PT30M skipped`, three times
   `notAsked`, `Done.stoppedEarly` says why), and an unforced run in the next 30 minutes asks nothing (`channel check not
   started: the channel feeds answered 10 server errors in a row at …, so nothing is asked until …`). Pull to refresh still
   asks, and still stops at a wall. The polite gate's 429 back-off is deliberately not used: it would hold playback and browse.
-- A channel that failed before is asked in its turn (the stalest first, like any other), but its server errors do not count
-  towards a wall, so a handful of channels that always answer 503 cannot hold the healthy ones back run after run. (Until the
+- A channel that answered a server error before, and nothing since, is asked in its turn (the stalest first, like any other),
+  but its server errors do not count towards a wall (one that only failed for want of a network still counts), so a handful of channels that always answer 503 cannot hold the healthy ones back run after run. (Until the
   second review it was also sorted after every other due channel, which kept it out of every automatic 400 slice while more than
   400 were stale; that was dropped.)
 - Any channel answering during a run that has not met a wall ends the last wall, so a pull to refresh that gets answers is not
@@ -98,10 +98,10 @@ channels again (`400 due of 1638 … 0 failed within PT30M skipped`, three times
 - Rows and failures are saved every 5 s or 50 rows, not only every 50 successes, so a death loses about the last 5 s of work.
 - Every 30 s of a run: `channel check progress: N of M done in Ts (failed=, of them server errors=, server errors in a row now=,
   saved so far=), memory: heapUsed= heapMax= nativeHeap= systemAvail= lowMemory=`; the done line carries the memory too, and how
-  many server errors came from channels that failed before.
+  many server errors came from channels that answered one before.
 
 Whether the check had anything to do with the deaths is not known; ADR 252's exit record is what will say. Tests:
-`ChannelCheckSurvivesRestartsTest` (18; which were seen red first, and against what, is in ADR 253),
+`ChannelCheckSurvivesRestartsTest` (19; which were seen red first, and against what, is in ADR 253),
 `FileChannelCheckMemoryTest` (3). (This said 11 until CodeRabbit's review of PR #85; it was 14 by then.) Since that review a
 row's checked time is when its feed was asked, a remembered pause is over after a restart once any channel answered after it, a
 forced pull that gets no answer leaves the paused line up, failures over 7 days old are forgotten in a long-lived process too,
