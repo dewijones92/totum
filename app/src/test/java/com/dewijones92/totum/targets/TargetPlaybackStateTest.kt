@@ -7,15 +7,20 @@ import com.dewijones92.totum.data.targets.Target
 import com.dewijones92.totum.data.targets.TargetCaptions
 import com.dewijones92.totum.data.targets.TargetEntry
 import com.dewijones92.totum.data.targets.TargetKind
+import com.dewijones92.totum.data.targets.TargetSegment
+import com.dewijones92.totum.data.targets.TargetSkips
 import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.domain.ItemFace
 import com.dewijones92.totum.domain.MediaKind
+import com.dewijones92.totum.domain.SkipCategory
+import com.dewijones92.totum.domain.SkipSegment
 import com.dewijones92.totum.playback.VolumeBoost
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.time.Duration.Companion.seconds
 
 class TargetPlaybackStateTest {
 
@@ -116,5 +121,19 @@ class TargetPlaybackStateTest {
     @Test
     fun `nothing playing maps to nothing`() {
         assertNull(TargetState(Target("lg", "LG TV", TargetKind.TV)).toPlaybackState(face))
+    }
+
+    @Test
+    fun `the segments the Pi will skip mark the seek bar as the phone's own do`() {
+        val told = TargetSkips(segments = listOf(TargetSegment(10_000, 20_000, "sponsor"), TargetSegment(9, 3)))
+
+        val mapped = state().copy(skips = told).toPlaybackState(face)!!
+
+        assertEquals(listOf(SkipSegment(10.seconds, 20.seconds, SkipCategory.SPONSOR)), mapped.skipSegments)
+    }
+
+    @Test
+    fun `a Pi that says nothing about segments shows none`() {
+        assertEquals(emptyList<SkipSegment>(), state().toPlaybackState(face)!!.skipSegments)
     }
 }

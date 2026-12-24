@@ -94,18 +94,18 @@ class HermesAdapterContractTest {
         return entry.getValue("path").jsonPrimitive.content to entry.getValue("body").toString()
     }
 
-    private fun withoutRevisions(answer: JsonElement): JsonElement {
+    private fun withoutWhatChangesEachRun(answer: JsonElement): JsonElement {
         val targets = answer.jsonObject.getValue("targets").jsonArray
         targets.forEach {
             val revision = it.jsonObject["revision"]?.jsonPrimitive?.longOrNull
             assertTrue("every deck carries a revision the phone can name, got $revision", (revision ?: 0) > 0)
         }
-        val plain = JsonArray(targets.map { JsonObject(it.jsonObject - "revision") })
+        val plain = JsonArray(targets.map { JsonObject(it.jsonObject - "revision" - "lastStart") })
         return JsonObject(answer.jsonObject + ("targets" to plain))
     }
 
     private fun checkAgainstFixture(name: String, live: String) {
-        val now = withoutRevisions(Json.parseToJsonElement(live))
+        val now = withoutWhatChangesEachRun(Json.parseToJsonElement(live))
         val file = File(fixtures, name)
         if (regenerate) file.writeText(pretty.encodeToString(JsonElement.serializer(), now) + "\n")
         assertTrue("missing ${file.path}: run this test with TOTUM_REGEN_FIXTURES=1", file.isFile)

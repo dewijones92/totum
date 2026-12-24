@@ -14,25 +14,28 @@ import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.playback.PlaybackProblem
 import com.dewijones92.totum.playback.TrackKind
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WayOutTest {
 
-    private fun item(id: String) = PlayableItem(
+    private fun item(id: String, extension: String = "mkv") = PlayableItem(
         MediaItem(
             MediaItemId(id),
             SourceId("s"),
             id,
             publishedAt = null,
             duration = null,
-            mediaUrl = HttpUrl.of("https://pi.example/$id.mkv"),
+            mediaUrl = HttpUrl.of("https://pi.example/$id.$extension"),
         ),
         PlayHandle.Podcast(),
     )
 
     private val phone = PlayOnOption(Target("phone", "This phone", TargetKind.PHONE))
     private val lounge = PlayOnOption(Target("lounge", "Lounge TV", TargetKind.TV))
+    private val soundbar = PlayOnOption(Target("bar", "Soundbar", TargetKind.SPEAKER))
     private val asleep = PlayOnOption(Target("bed", "Bedroom", TargetKind.TV), power = TargetPower.ASLEEP)
     private val jellyfinOnly =
         PlayOnOption(Target("jf", "Fire Stick Jellyfin", TargetKind.TV), plays = TargetPlays.JELLYFIN_ONLY)
@@ -53,6 +56,7 @@ class WayOutTest {
         formatSupported = true,
         mimeType = "audio/eac3",
     )
+    private val silent = PlaybackProblem.NoDecoderForSound("AC-4", instead = null)
     private val tooBig = PlaybackProblem.CannotDecode(
         TrackKind.VIDEO,
         "VP9",
@@ -72,7 +76,6 @@ class WayOutTest {
     @Test
     fun `a torrent that plays without sound is offered on a Pi device, and one playing another track is not`() {
         val torrent = item("torrent:abc")
-        val silent = PlaybackProblem.NoDecoderForSound("AC-4", instead = null)
         val options = listOf(phone, lounge)
 
         assertEquals(WayOut.PlayOn(lounge), way(silent, torrent, options))
@@ -93,6 +96,39 @@ class WayOutTest {
 
         assertNull(way(stopped, torrent, listOf(phone, jellyfinOnly)))
         assertEquals(WayOut.PlayOn(asleep), way(stopped, torrent, listOf(phone, asleep)))
+    }
+
+    @Test
+    fun `a film is never offered on a speaker, whether its picture or its sound failed`() {
+        val film = item("jellyfin:abc")
+
+        listOf(tooBig, stopped, silent).forEach { problem ->
+            assertNull(way(problem, film, listOf(phone, soundbar)))
+            assertEquals(WayOut.PlayOn(lounge), way(problem, film, listOf(phone, soundbar, lounge)))
+            assertEquals(WayOut.PlayOn(asleep), way(problem, film, listOf(phone, soundbar, asleep)))
+        }
+    }
+
+    @Test
+    fun `a song or an episode whose sound failed may be offered on a speaker`() {
+        val song = item("home-file", extension = "flac")
+
+        listOf(stopped, silent).forEach { problem ->
+            val way = way(problem, song, listOf(phone, soundbar, lounge), heldAtHome = true)
+            assertEquals(WayOut.PlayOn(soundbar), way)
+        }
+    }
+
+    @Test
+    fun `only a TV that is on comes before Listen`() {
+        assertTrue(WayOut.PlayOn(lounge).comesBeforeListen)
+        assertFalse(WayOut.PlayOn(asleep).comesBeforeListen)
+        assertFalse(WayOut.FetchCopy(1080).comesBeforeListen)
+    }
+
+    @Test
+    fun `a film kept on the home server has one size, so no smaller copy is offered`() {
+        assertNull(way(tooBig, item("jellyfin:abc"), listOf(phone), reach = 1080, downloaded = true))
     }
 
     @Test

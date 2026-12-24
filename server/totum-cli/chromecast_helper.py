@@ -8,6 +8,10 @@ import time
 import pychromecast
 
 MS = 1000
+CAST_PORT = 8009
+ASK_SECONDS = 6
+STRAIGHT_SECONDS = 8
+SOCKET_SECONDS = 15
 
 
 def say(**event):
@@ -346,13 +350,59 @@ class DeviceVolume:
             say(event="volume", percent=round(level * 100))
 
 
-def connect(host):
-    casts, browser = pychromecast.get_chromecasts(known_hosts=[host], timeout=15)
+def straight_to(host):
+    began = time.monotonic()
+    info = pychromecast.dial.get_device_info(host, timeout=ASK_SECONDS)
+    if info is None:
+        note("dewidebug %s did not say what it is within %ds, so discovery looks for it" % (host, ASK_SECONDS))
+        return None
+    cast = pychromecast.get_chromecast_from_cast_info(
+        pychromecast.CastInfo(
+            {pychromecast.HostServiceInfo(host, CAST_PORT)},
+            info.uuid,
+            info.model_name,
+            info.friendly_name,
+            host,
+            CAST_PORT,
+            info.cast_type,
+            info.manufacturer,
+        ),
+        None,
+        timeout=SOCKET_SECONDS,
+    )
+    try:
+        cast.wait(timeout=STRAIGHT_SECONDS)
+    except Exception as problem:
+        note("dewidebug %s answered but did not connect (%s), so discovery looks for it" % (host, problem))
+        let_go(cast)
+        return None
+    note("dewidebug connected straight to %s in %.1fs, with no discovery" % (host, time.monotonic() - began))
+    return cast
+
+
+def let_go(cast):
+    try:
+        cast.disconnect(timeout=0)
+    except Exception:
+        pass
+
+
+def discovered(host):
+    began = time.monotonic()
+    casts, browser = pychromecast.get_chromecasts(known_hosts=[host], timeout=SOCKET_SECONDS)
     if not casts:
         say(event="error", message="no Chromecast answered at " + host)
         sys.exit(2)
-    cast = casts[0]
+    cast = next((found for found in casts if found.cast_info.host == host), casts[0])
     cast.wait(timeout=20)
+    note("dewidebug connected to %s through discovery in %.1fs" % (host, time.monotonic() - began))
+    return cast, browser
+
+
+def connect(host):
+    cast, browser = straight_to(host), None
+    if cast is None:
+        cast, browser = discovered(host)
     cast.media_controller.register_status_listener(Listener(cast))
     cast.register_status_listener(DeviceVolume())
     cast.register_connection_listener(Connection())
@@ -423,7 +473,8 @@ def main():
                 break
         except Exception as problem:
             say(event="error", message=str(problem))
-    browser.stop_discovery()
+    if browser is not None:
+        browser.stop_discovery()
     cast.disconnect()
 
 

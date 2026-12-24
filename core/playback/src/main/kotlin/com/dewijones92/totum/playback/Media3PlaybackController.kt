@@ -44,6 +44,7 @@ import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.SourceSkips
 import com.dewijones92.totum.domain.VideoCodecFamily
 import com.dewijones92.totum.domain.describe
+import com.dewijones92.totum.domain.inWords
 import com.dewijones92.totum.domain.showKey
 import com.dewijones92.totum.domain.skipTargetFor
 import com.dewijones92.totum.playback.cast.CastLadderLines
@@ -1274,7 +1275,10 @@ public class Media3PlaybackController(
                 return@withController
             }
             itemContext = itemContext.copy(skipSegments = segments)
-            Diag.log("sponsorblock", "${itemId.value}: segments updated while playing, ${segments.size} to skip")
+            Diag.log(
+                "sponsorblock",
+                "${itemId.value}: segments updated while playing, ${segments.size} to skip: ${segments.inWords()}",
+            )
             _state.value = it.currentPlaybackState()
         }
     }
@@ -1548,7 +1552,10 @@ public class Media3PlaybackController(
         // Said per video, so a report can tell "SponsorBlock had nothing for this one" from
         // "SponsorBlock never ran" — previously indistinguishable, both silent.
         if (item.kind == MediaKind.VIDEO) {
-            Diag.log("sponsorblock", "${item.id}: ${item.skipSegments.size} segment(s) to skip")
+            Diag.log(
+                "sponsorblock",
+                "${item.id}: ${item.skipSegments.size} segment(s) to skip: ${item.skipSegments.inWords()}",
+            )
         }
         val show = item.showKey?.let { sourceSkips.value[it] }
         Diag.log("playback", "${item.id}: show ${item.showKey?.value ?: "unknown"}, intro/outro ${show ?: "not set"}")

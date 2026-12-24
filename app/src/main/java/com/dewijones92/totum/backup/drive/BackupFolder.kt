@@ -7,6 +7,8 @@ data class BackupCopy(val name: String, val modifiedAtMs: Long)
 interface BackupFolder {
     val where: String
 
+    val logged: String get() = where
+
     suspend fun list(): List<BackupCopy>
 
     suspend fun write(name: String, text: String)

@@ -113,7 +113,12 @@ class TargetStreamsTest {
     )
 
     private fun withHome(cast: CastItem?) =
-        TargetStreams({ _, picture -> "https://home/audio:$picture" }, null, SoundFiles(sounds)) { _, _ -> cast }
+        TargetStreams(
+            { _, picture -> "https://home/audio:$picture" },
+            null,
+            SoundFiles(sounds),
+            castFromHome = { _, _ -> cast },
+        )
 
     private val live = youtube.copy(
         item = youtube.item.copy(contentKind = com.dewijones92.totum.domain.MediaContentKind.LIVE)

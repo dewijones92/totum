@@ -1,14 +1,13 @@
 package com.dewijones92.totum.backup.drive
 
 import android.content.Context
-import android.net.Uri
 import androidx.core.content.edit
 import com.dewijones92.totum.common.Diag
 
 data class BackupLocation(val uri: String, val isFolder: Boolean) {
-    override fun toString(): String = "${if (isFolder) "the folder" else "the file"} ${Uri.decode(
-        uri
-    ).substringAfterLast(':')}"
+    val place: BackupPlace get() = BackupPlace.of(this)
+
+    override fun toString(): String = "${if (isFolder) "folder" else "single file"} on ${place.logged}"
 }
 
 interface BackupLocationStore {
