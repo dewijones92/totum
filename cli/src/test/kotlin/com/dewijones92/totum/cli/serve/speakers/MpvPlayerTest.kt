@@ -107,6 +107,32 @@ class MpvPlayerTest {
     }
 
     @Test
+    fun `a player slow to leave is killed soon, and is gone before the next one starts`() {
+        val p = mpv(
+            """
+            trap '' TERM
+            for f in "${dir.path}"/pid-*; do
+              [ -e "${'$'}f" ] && kill -0 "${'$'}{f##*pid-}" 2>/dev/null && echo both > "${dir.path}/overlap"
+            done
+            : > "${dir.path}/pid-${'$'}${'$'}"
+            while :; do sleep 0.1; done
+            """.trimIndent(),
+        )
+        val started = { dir.listFiles { f -> f.name.startsWith("pid-") }.orEmpty().size }
+        p.play(request())
+        waitFor { started() == 1 }
+
+        val askedAt = System.nanoTime()
+        p.play(request(url = "https://example.com/two.mp3"))
+        val tookMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - askedAt)
+
+        waitFor { started() == 2 }
+        assertEquals(2, started())
+        assertFalse("two players were alive at once", File(dir, "overlap").exists())
+        assertTrue("the switch took ${tookMs}ms", tookMs < SLOW_SWITCH_MS)
+    }
+
+    @Test
     fun `a fade starts from mpv's own volume when none was chosen, and from the chosen one after`() {
         val p = mpv("sleep 5")
 
@@ -375,6 +401,7 @@ class MpvPlayerTest {
         const val WAIT_TICKS = 200
         const val TICK_MS = 50L
         const val SETTLE_MS = 400L
+        const val SLOW_SWITCH_MS = 1_800L
     }
 
     @Test

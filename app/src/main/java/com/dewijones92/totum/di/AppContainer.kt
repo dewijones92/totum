@@ -448,6 +448,7 @@ import com.dewijones92.totum.video.InnerTubePlayerStreams
 import com.dewijones92.totum.video.JellyfinResumeStore
 import com.dewijones92.totum.video.LiveStates
 import com.dewijones92.totum.video.LiveStreamManifest
+import com.dewijones92.totum.video.PictureLimit
 import com.dewijones92.totum.video.PictureStallStepper
 import com.dewijones92.totum.video.PlatformVideoCodecSupport
 import com.dewijones92.totum.video.PlayedByHandReporter
@@ -464,6 +465,7 @@ import com.dewijones92.totum.video.VideoPlaybackLauncher
 import com.dewijones92.totum.video.VideoResolver
 import com.dewijones92.totum.video.WatchHistorySync
 import com.dewijones92.totum.video.decodesTenBitHevc
+import com.dewijones92.totum.video.limitOn
 import com.dewijones92.totum.video.solvingChallenges
 import com.dewijones92.totum.video.videoAndPodcastDownloads
 import com.dewijones92.totum.workapps.SharedPrefsWorkAppsStore
@@ -1164,6 +1166,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
                 KnownItems.downloaded(downloadManager),
                 KnownItems.inHistory(playHistoryStore),
             ),
+            skipCategories = { appPreferences.settings.value.skipCategories },
         )
     }
 
@@ -1452,6 +1455,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             homeDownloads,
             { networkHealth.now().metered },
             knownQualities = { item -> item.asPlayable().fetchUrl?.let(videoResolver::knownQualities).orEmpty() },
+            limitOf = ::pictureLimitOf,
         )
     }
 
@@ -1526,6 +1530,9 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
     }
 
     private val phoneCodecs: PlatformVideoCodecSupport by lazy { PlatformVideoCodecSupport() }
+
+    private fun pictureLimitOf(item: MediaItem): PictureLimit? =
+        jellyfin?.videoOf(item.id)?.let { phoneCodecs.limitOn(it.codec, it.width, it.height) }
 
     override val videoResolver: VideoResolver by lazy {
         VideoResolver(
@@ -2101,6 +2108,8 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
                 localPlayStatesNow,
             ) { repeat, states, here -> Triple(repeat, states, here) },
             liveRadioGroup = { musicRadio.activeGroupId },
+            limitOf = ::pictureLimitOf,
+            pictureIsElsewhere = { CastTarget.screen != null },
             repeatOneOffForRun = RepeatOneRule(
                 chosen = { appPreferences.settings.value.repeatMode },
                 kidLocked = { kidLock.modeOn.value },

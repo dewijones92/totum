@@ -86,3 +86,8 @@ he sets once.
   fresh start), `SourceSkipsTest`, `PreferenceBackupTest`, `ExploreModeTest`, `NextEpisodesTest`. Verified on
   totum-api35 (2026-10-15): the Details section draws, and Intro ends here saved "skips the first 2:10" and logged
   it. Not yet seen on a device: an outro reaching the end, and a call's rewind.
+
+## Update 2026-12-24: not on a target yet
+
+SponsorBlock segments are now skipped on the TV and the speakers ([ADR 259](0259-one-decider-skips-sponsorblock-segments-with-two-callers-the-phones-player-and-the-pis-deck.md)). A show's own intro and outro still are not: they are
+skipped only while the phone plays.

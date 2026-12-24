@@ -17,7 +17,8 @@ fun driveBackupFor(context: Context, service: BackupService): DriveBackup {
         locations = SharedPrefsBackupLocationStore(context),
         open = { location ->
             val uri = location.uri.toUri()
-            if (location.isFolder) SafTreeFolder(resolver, uri) else SafSingleFile(resolver, uri)
+            val place = location.place
+            if (location.isFolder) SafTreeFolder(resolver, uri, place) else SafSingleFile(resolver, uri, place)
         },
         phoneCopies = LocalBackupFolder(File(context.filesDir, "drive-backup-daily")),
     )

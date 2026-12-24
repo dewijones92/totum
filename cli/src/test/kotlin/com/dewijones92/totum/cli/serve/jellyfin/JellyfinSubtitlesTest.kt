@@ -1,6 +1,8 @@
 package com.dewijones92.totum.cli.serve.jellyfin
 
 import com.dewijones92.totum.cli.serve.filing.Jellyfin
+import com.dewijones92.totum.cli.serve.targets.StreamCaptions
+import com.dewijones92.totum.data.targets.NoCaptions
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -50,7 +52,7 @@ class JellyfinSubtitlesTest {
 
     @Test
     fun `an item's text subtitle streams are offered, each as the WebVTT address Jellyfin itself serves`() {
-        val found = browse.castSubtitles(id)
+        val found = browse.castSubtitles(id).tracks
 
         assertEquals(
             listOf(
@@ -68,7 +70,7 @@ class JellyfinSubtitlesTest {
 
     @Test
     fun `a picture-based subtitle stream is not offered, since Jellyfin cannot make WebVTT of it`() {
-        val found = browse.castSubtitles(id)
+        val found = browse.castSubtitles(id).tracks
 
         assertTrue(found.none { it.location.contains("/Subtitles/4/") })
     }
@@ -76,19 +78,42 @@ class JellyfinSubtitlesTest {
     @Test
     fun `an item with no streams, or Jellyfin not answering, offers none and does not throw`() {
         body = """{"Items":[{"Id":"$id","Name":"x","Type":"Movie"}],"TotalRecordCount":1}"""
-        assertEquals(emptyList<Any>(), browse.castSubtitles(id))
+        assertNone(NoCaptions.NOT_ANSWERED, browse.castSubtitles(id))
 
         status = 500
-        assertEquals(emptyList<Any>(), browse.castSubtitles(id))
+        assertNone(NoCaptions.NOT_ANSWERED, browse.castSubtitles(id))
 
         status = 200
         body = "not json"
-        assertEquals(emptyList<Any>(), browse.castSubtitles(id))
+        assertNone(NoCaptions.NOT_ANSWERED, browse.castSubtitles(id))
+    }
+
+    private fun assertNone(why: NoCaptions, found: StreamCaptions) {
+        assertEquals(emptyList<Any>(), found.tracks)
+        assertEquals(why, found.whyNone)
+    }
+
+    private fun filmWith(vararg streams: String) =
+        """{"Items":[{"Id":"$id","Name":"x","Type":"Movie","MediaSources":[
+           {"Id":"src","MediaStreams":[${streams.joinToString()}]}]}]}"""
+
+    @Test
+    fun `a film with only picture subtitles says so, one with none says that, and one with text says nothing`() {
+        val picture = """{"Type":"Subtitle","Index":2,"Codec":"PGSSUB","IsTextSubtitleStream":false}"""
+        val text = """{"Type":"Subtitle","Index":3,"Codec":"subrip","IsTextSubtitleStream":true}"""
+
+        body = filmWith(picture)
+        assertNone(NoCaptions.PICTURE_ONLY, browse.castSubtitles(id))
+        body = filmWith("""{"Type":"Audio","Codec":"eac3"}""")
+        assertNone(NoCaptions.NONE_IN_THE_FILM, browse.castSubtitles(id))
+        body = filmWith(picture, text)
+        assertEquals(null, browse.castSubtitles(id).whyNone)
+        assertEquals(1, browse.castSubtitles(id).tracks.size)
     }
 
     @Test
     fun `only a real item id is looked up`() {
-        assertEquals(emptyList<Any>(), browse.castSubtitles("x&api_key=other"))
+        assertNone(NoCaptions.NOT_ANSWERED, browse.castSubtitles("x&api_key=other"))
         assertEquals(emptyList<String>(), asked)
     }
 }

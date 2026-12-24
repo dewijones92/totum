@@ -4,6 +4,7 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.common.SubtitleFormat
 import com.dewijones92.totum.common.SubtitleTrack
+import com.dewijones92.totum.domain.SkipCategory
 import com.dewijones92.totum.domain.SkipSegment
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.ytdlp.ChapterInfo
@@ -109,7 +110,9 @@ class FileLookupStore(private val dir: File, private val keep: Int = KEEP) : Loo
                 },
             ),
             sourceId = SourceId(sourceId),
-            segments = segments.map { SkipSegment(it.startMs.milliseconds, it.endMs.milliseconds) },
+            segments = segments.map {
+                SkipSegment(it.startMs.milliseconds, it.endMs.milliseconds, it.category?.let(SkipCategory::fromId))
+            },
             savedAtMs = savedAtMs,
         )
 
@@ -121,7 +124,8 @@ class FileLookupStore(private val dir: File, private val keep: Int = KEEP) : Loo
                     segments = lookup.segments.map {
                         Segment(
                             it.start.inWholeMilliseconds,
-                            it.end.inWholeMilliseconds
+                            it.end.inWholeMilliseconds,
+                            it.category?.id,
                         )
                     },
                     id = id,
@@ -190,7 +194,7 @@ class FileLookupStore(private val dir: File, private val keep: Int = KEEP) : Loo
     )
 
     @Serializable
-    private data class Segment(val startMs: Long, val endMs: Long)
+    private data class Segment(val startMs: Long, val endMs: Long, val category: String? = null)
 
     companion object {
         private const val KEEP = 30

@@ -1,4 +1,4 @@
-package com.dewijones92.totum.data.sponsorblock
+package com.dewijones92.totum.domain
 
 /**
  * A SponsorBlock segment category, and the one place its wire id is written.
@@ -6,7 +6,7 @@ package com.dewijones92.totum.data.sponsorblock
  * An enum rather than the raw strings the API takes, so a typo is a compile error and the
  * settings screen can offer the full set without duplicating the list. Which of these are
  * actually skipped is the user's choice — see
- * [SponsorBlockSegmentSource.DEFAULT_CATEGORIES] for what is on by default and why.
+ * `SponsorBlockSegmentSource.DEFAULT_CATEGORIES` for what is on by default and why.
  */
 public enum class SkipCategory(public val id: String) {
     SPONSOR("sponsor"),
