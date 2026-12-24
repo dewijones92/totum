@@ -176,8 +176,9 @@ left out rather than shown as `0 B`. Test: `AFinishedDownloadSaysItsSizeOnceTest
 
 ## Always an answer (2026-12-24, [ADR 278](../adr/0278-everything-you-can-play-says-where-it-is-kept.md))
 
-The line under the icons is never empty: `keptWhere` (`:core:domain`) answers for every item, and `KeptLines` (`ui/common/KeptLines.kt`)
-draws it on every surface. An item with no copy says `🌐 Not saved`, `☁️ Online only`, or `❔ Not on the phone, maybe on the Pi` when the
-Pi has not answered. A collection says how much of it is kept through `HoldingLines`. The ADR has the full list of surfaces, and the
+There is always an answer: `keptWhere` (`:core:domain`) answers for every item, and `KeptLines` (`ui/common/KeptLines.kt`)
+draws it on every surface. An item with no copy says `🌐 Not saved`, `☁️ Online only`, or `❔ Not on the phone, maybe on the Pi` when a
+home server is set up, did not answer and nothing is remembered. Those words sit beside the icons, so the row is no taller; only a real copy
+has a line of its own. While the Pi is being asked for the first time, the row says nothing yet. A collection says how much of it is kept through `HoldingLines`. The ADR has the full list of surfaces, and the
 exceptions are in ADR 108. Tests: `KeptWhereTest`, `PiKnowledgeTest`, `KeptTallyTest`, `EveryThingShownSaysWhereItIsKeptTest`,
 `KeptSideBySideTest`.

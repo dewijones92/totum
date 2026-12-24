@@ -40,11 +40,14 @@ leaves you to guess.**
 | on its way | the progress line that was there already |
 | not saved | `🌐 Not saved` |
 | can never be saved | `☁️ Online only` (as before, now in the same place) |
-| the Pi has not answered and nothing is remembered | `❔ Not on the phone, maybe on the Pi` |
+| a home server is set up, it did not answer, and nothing is remembered | `❔ Not on the phone, maybe on the Pi` |
+| the Pi is being asked for the first time in this run, and nothing is remembered | nothing, for that moment |
 
 - A Jellyfin film is always on the Pi. Its height and size are said only when a job on the Pi knows them.
 - A file of the phone's own is always on the phone, with its size.
 - "Not saved" is quiet: small, in the muted colour. 🌐 already means the web on this app's transfer and "playing from" lines.
+- **An answer that names no copy sits beside the small icons**, where the ⬇️ and ⏳ words are, and takes no line of its own. It is on
+  most rows of a feed, and a feed must not get longer for it. A copy keeps its own 📱 or 🏠 line under the icons.
 
 **This reverses "stay quiet" for one fact.** An unplayed item that is not saved used to show only its kind, because a label on every
 row stops carrying information. Dewi asked for this one: saying nothing had come to mean three things.
@@ -52,7 +55,10 @@ row stops carrying information. Dewi asked for this one: saying nothing had come
 **The last list from the Pi is used for saying, never for doing.** `PiKnowledge` (`:core:data`) holds what the Pi last said, also
 from an earlier run. `HomeDownloads.knowledge` publishes it beside `jobs`, which stays what the Pi has said in this run and is what
 buttons use. A job that was running when the list was saved may have ended since, so it reads as not known. A phone that is signed
-out of a Pi it has set up never hears from it, and says "maybe on the Pi" until it does.
+out of a Pi it has set up never hears from it, and says "maybe on the Pi" until it does. With no home server set up there is no ❔.
+
+**No ❔ at launch.** The first answer takes a moment. Until it comes, or fails, the remembered list is used; with none, the row says
+nothing rather than something that is wrong a second later (`PiKnowledge.Asking`).
 
 **A collection says how much of it is here.** `PinHoldings` answers for every kind of pin, from what is stored. It never makes a
 network call to draw a tile.
@@ -62,8 +68,12 @@ network call to draw a tile.
 | a show you follow | `📱 3 of 20 on this phone`, `🏠 2 on the Pi`, `🆕 12 unplayed` |
 | a show you do not follow, a shuffle | `📱 2 on this phone`, `🏠 1 on the Pi`, or `🌐 None on this phone` |
 | an album, an artist, an artist's songs | `📱 5 songs on this phone`, `🏠 2 on the Pi`, or `🌐 No songs on this phone` |
-| an account playlist, liked songs, a radio, Discover | `❔ Can't tell what's saved` |
+| an account playlist, liked songs | `📱 5 songs on this phone`, `🏠 2 on the Pi`; when none is known, `❔ Can't tell what's saved` |
+| a radio, Discover | `🌐 Streaming`: put together fresh each time, so there is nothing to keep |
 | a folder or a series in Jellyfin | `🏠 On the Pi` |
+
+What is in an account playlist is not stored, so its saved songs are found the other way round: a song opened from the playlist carries
+the playlist as its source, also once it is saved. One that was saved from somewhere else is missed, which is why it never says "none".
 
 An artist is found by channel or by any of the names on the song. A song with an album but no album id is counted by the album's title,
 so two albums with one title can share such a song. A song that carries no album at all cannot be counted for one.
@@ -83,7 +93,7 @@ so two albums with one title can share such a song. A song that carries no album
 | Search's Yours | the place twice | the answer once; `🎞️ In Jellyfin` stays |
 | Torrent results | "On Pi" and "On Phone and Pi" as chips | the answer; several files are one line, `Files · 3.2 GB`; progress stays a chip |
 | Albums, artists, playlists in music and search; an artist's page | nothing | the collection's words |
-| Channel playlists, account playlists | nothing | `❔ Can't tell what's saved` |
+| Channel playlists, account playlists | nothing | the collection's words |
 | Shows and books in search | nothing | the collection's words |
 | Jellyfin folders, a series in search | nothing | `🏠 On the Pi` |
 | Albums on this phone | `📥 5 songs on the phone` | `📱 5 songs on this phone` |
@@ -105,11 +115,12 @@ each card is gone.
 - `PinHoldingsTest` fails when a kind of pin has no sample that answers.
 - `EveryThingShownSaysWhereItIsKeptTest` reads the screens' source: one that draws a thing's picture without the shared line fails, unless
   it is on the list of agreed exceptions.
-- `KeptSideBySideTest` shows a Jellyfin film, an unsaved video, a saved one and an album together.
+- `KeptSideBySideTest` shows a Jellyfin film, an unsaved video, a saved one and an album together, and measures a feed of unsaved videos
+  with and without the words: every row is as tall as it was.
 
 ## Consequences
 
-- Most rows are one short line taller.
+- A pinned card and a collection's row are one short line taller. A row in a list is not.
 - A list from the Pi can be out of date. The words then describe the last time it answered; a tap still asks for real.
 - No work per playback tick (ADR 61): each row reads its own entry, and collections are counted off the main thread, only when what is
   kept changes.

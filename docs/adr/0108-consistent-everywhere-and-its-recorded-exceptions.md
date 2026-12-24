@@ -254,12 +254,12 @@ Recorded exceptions and reversals from the queue-placement pass ([ADR 243](0243-
 Everything you can play says where it is kept, 2026-12-24 ([ADR 278](0278-everything-you-can-play-says-where-it-is-kept.md)). These places do not, on purpose:
 
 - **The mini player and the player's title** say where the sound is playing *from* (ADR 209). The item page below says where it is kept.
-- **The Shorts reel** shows the title only, as above.
-- **Toasts, notifications and the dialogs a row opens** (how to download, where to put it, where to play): the row behind them says it.
-- **The episode picker for downloads** marks what is already here in its own list.
-- **A show's or a channel's page header**: every row under it says its own. An artist's page does say it, as it lists only some songs.
+- **The Shorts reel** shows the title only, as above: the picture fills the screen, and a swipe moves on before anyone reads facts.
+- **Toasts, notifications and the dialogs a row opens** (how to download, where to put it, where to play): they ask or report one thing, and the row they came from says where it is kept.
+- **The episode picker for downloads**: choosing what to download is its whole job, so it already marks what is here, in its own list.
+- **A show's or a channel's page header**: every row right under it says its own, so the header would repeat them. An artist's page does say it, as it lists only some songs.
 - **Lists of shows and channels** (All subscriptions, the channel strip): those are sources, not things to play.
 - **The grid of the phone's photos** and a photo opened from it: all of it is on the phone, as its title says.
-- **Home-screen icons and the Kid TV and Treat tiles**: a name and a status, with no room for a second line.
+- **Home-screen icons and the Kid TV and Treat tiles**: Android draws the icons and allows a name only; the tiles are controls that show a name and whether they are on, with no room for a second line.
 - **The queue page on a PC** is a remote control for the phone's queue; the queue on the phone says it.
-- **Not for me and the statistics** list names of things from the past.
+- **Not for me and the statistics** are records of what you did, not places to play from: the lists hold names.

@@ -17,8 +17,8 @@ Un-pinning and "Remove from Recently" offer Undo on the shell's snackbar and put
 (2026-11-06, [ADR 128](../adr/0128-undo-already-queued-and-not-for-me-share-the-queue-entry-seam.md)).
 
 A card also says what the item's row says: who made it, whether it is on the phone or the Pi, how far in you are and whether
-it is played. A show says how much of it is on the phone and unplayed, an album or an artist how many of its songs are here, and an
-account playlist or a radio that it can't tell, because its songs are not stored. An item that is not saved says so
+it is played. A show says how much of it is on the phone and unplayed, an album or an artist how many of its songs are here, an account
+playlist how many were saved from it (or that it can't tell, because its songs are not stored), and a radio that it streams. An item that is not saved says so
 ([ADR 278](../adr/0278-everything-you-can-play-says-where-it-is-kept.md)). **↕️ Rearrange**, in the Pinned row's header and in a pinned thing's
 long-press menu, opens the pins as a list to drag by the handle (or Move up / Move down with a screen reader). The order is
 kept, travels in the backup and comes back with a restore
