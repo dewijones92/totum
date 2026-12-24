@@ -60,7 +60,8 @@ Read from the code, the work was:
 
 ## Consequences
 
-MEASURED
+- Measured on the CI emulator (API 35, x86_64) with a made-up library of the same size (`LargeLibrary`), old code: 81.8 s, the
+  native heap from 64 to 2,256 MB, the Java heap from 26 to 185 MB, sampled every 20 ms.
 
 - The queue is still in a dump twice, once in the backup (to restore) and once in the state (to read). Changing that would
   change what `load-state.sh` and the crash server read.

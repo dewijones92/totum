@@ -7,6 +7,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.diagnostics.StateDump
 import com.dewijones92.totum.data.testing.LargeLibrary
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -62,7 +63,10 @@ class StateDumpMemoryTest {
             "native heap ${nativeBefore / MB} MB before and ${peak.native / MB} MB at most"
         Log.i(Diag.LOGCAT_TAG, "dewidebug $line")
         keep("state-dump-memory", line)
-        assertTrue(line, dump.gzipped.isNotEmpty())
+        assertEquals(line, TEXT_BEFORE_ADR_266, sha256)
+        assertTrue(line, peak.native - nativeBefore < MOST_MORE_NATIVE_MB * MB)
+        assertTrue(line, peak.heap - heapBefore < MOST_MORE_HEAP_MB * MB)
+        assertTrue(line, tookMs < MOST_MS)
     }
 
     private fun keep(name: String, text: String) {
@@ -76,6 +80,10 @@ class StateDumpMemoryTest {
         const val SAMPLE_MS = 20L
         const val SETTLE_MS = 500L
         const val SMALL = 0.02
+        const val TEXT_BEFORE_ADR_266 = "e380dfc185967a17416a4aac975994a781e1ea49801816a1e1bc7297aed5f34b"
+        const val MOST_MORE_NATIVE_MB = 100L
+        const val MOST_MORE_HEAP_MB = 100L
+        const val MOST_MS = 60_000L
 
         fun heapNow(): Long = Runtime.getRuntime().run { totalMemory() - freeMemory() }
     }
