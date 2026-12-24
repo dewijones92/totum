@@ -123,6 +123,7 @@ songs would put rows in the list that do nothing when tapped.
 | live | `lib/innertube/…/LiveMusicSearchTest` | real YouTube Music — `RUN_LIVE_MUSIC=1`, run and passing on 2026-08-11 |
 | unit | `lib/innertube/…/MusicPageParserTest` | album, artist, radio and library pages against real trimmed fixtures (2026-10-09); a radio song's label (24 Dec 2026) |
 | unit | `lib/innertube/…/HttpYouTubeMusicTest` | the requests: filters, the two-call album link, the radio continuation, TV-client library with the token |
+| unit | `lib/innertube/…/WholeAccountListsTest` | saved albums, followed artists and playlists are read past the first page, up to 20 pages; a failed page keeps the others; recently played stays one page (24 Dec 2026) |
 | live | `lib/innertube/…/LiveMusicCatalogueTest` | albums, an album link, an artist, a radio's second batch — 4/4 on 2026-10-09 |
 | unit | `app/…/MusicRadioTest`, `MusicPlaysAsSoundTest`, `OneSongOneIdTest` | top-up, stop, no repeats offered; music routed and armed as sound; one id per song; the per-artist cap in a start, a top-up and a mix (11 Dec 2026) |
 | unit | `core/data/…/radio/RadioPickerTest`, `RadioSourcesTest`, `RecentlyHeardTest` | the dial: order kept at Familiar, moved more the higher it goes, rests, never starving, caps, no artist twice in a row, the seed song first or a fresh one by the seed's artist, one version of a song, users' uploads out and back; whose turn it is and what is saved (24 Dec 2026) |
