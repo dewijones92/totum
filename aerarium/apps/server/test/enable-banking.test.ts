@@ -367,6 +367,30 @@ describe('Open Banking routes', () => {
   });
 });
 
+describe('a provider that fails on the way back from sign-in', () => {
+  it('sends you back to Connections with a plain sentence', async () => {
+    const calls: Call[] = [];
+    const works = fakeEb(calls);
+    const t = testApp({
+      enableBanking: {
+        client: new EnableBankingClient(settings, log, (url, init) =>
+          new URL(url).pathname === '/sessions'
+            ? Promise.resolve(new Response('{"code":500,"trace":"raw"}', { status: 500 }))
+            : works(url, init),
+        ),
+        maxConsentDays: 90,
+      },
+    });
+    await t.call('POST', '/api/eb/start', { name: 'Example Bank', country: 'GB' });
+    const { state } = calls.find((c) => c.path === '/auth')!.body as { state: string };
+    const res = await t.app.request(`/api/eb/callback?code=c&state=${state}`);
+    expect(res.status).toBe(302);
+    const location = decodeURIComponent(res.headers.get('location') ?? '');
+    expect(location).toMatch(/^\/connections\?failed=The bank connection did not answer/);
+    expect(location).not.toContain('raw');
+  });
+});
+
 describe('renewing consent', () => {
   it('keeps the same accounts and does not duplicate history when the bank issues new account uids', async () => {
     const calls: Call[] = [];

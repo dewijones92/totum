@@ -2,6 +2,8 @@ import type { Dashboard } from '@aerarium/shared';
 import { describe, expect, it } from 'vitest';
 import { pino } from 'pino';
 import { MONZO_ALLOWED, MonzoApi, MonzoConnector } from '../src/connectors/monzo.ts';
+import type { FetchLike } from '../src/http/read-only.ts';
+import { LogOnlyNotifier } from '../src/notify/notifier.ts';
 import type { ConnectionRecord } from '../src/store/connections.ts';
 import { testApp } from './helpers.ts';
 
@@ -178,6 +180,60 @@ describe('Monzo routes', () => {
     expect(t.connections.synced().map((c) => c.kind)).toEqual(['monzo']);
     const replay = await t.app.request(`/api/monzo/callback?code=abc&state=${state}`);
     expect(replay.headers.get('location')).toMatch(/^\/connections\?failed=/);
+  });
+
+  const signIn = async (fetchImpl: FetchLike, notifier: LogOnlyNotifier) => {
+    const t = testApp({
+      publicUrl: 'https://aerarium.example.com',
+      monzoFetch: fetchImpl,
+      notifier,
+    });
+    await t.call('POST', '/api/monzo/credentials', { clientId: 'c', clientSecret: 's' });
+    const back = async () => {
+      const { url } = (await t.call('POST', '/api/monzo/start')).body as { url: string };
+      const state = new URL(url).searchParams.get('state')!;
+      const res = await t.app.request(`/api/monzo/callback?code=abc&state=${state}`);
+      return res.headers.get('location') ?? '';
+    };
+    return { t, back };
+  };
+
+  it('sends you back to Connections with a plain sentence when Monzo fails on the way back', async () => {
+    const down = () => Promise.resolve(new Response('<html>upstream 503</html>', { status: 503 }));
+    const { t, back } = await signIn(down, new LogOnlyNotifier(log));
+    const location = decodeURIComponent(await back());
+    expect(location).toMatch(/^\/connections\?failed=Monzo did not answer as expected/);
+    expect(location).not.toContain('upstream');
+    expect(t.connections.synced()).toEqual([]);
+  });
+
+  it('waits a day for the approval in the Monzo app before calling it broken', async () => {
+    const opts = { forbid: true };
+    const notifier = new LogOnlyNotifier(log);
+    const { t, back } = await signIn(fakeMonzo([], opts), notifier);
+    const loud = () => notifier.sent.filter((m) => /broken|working again/.test(m));
+    await back();
+    await t.scheduler.tick();
+    expect(t.healthReport().sources).toMatchObject([
+      { state: 'warn', reasons: [{ code: 'awaiting-approval' }] },
+    ]);
+    expect(loud()).toEqual([]);
+
+    t.advance(25 * 3_600_000);
+    await t.scheduler.tick();
+    expect(t.healthReport().sources).toMatchObject([
+      { state: 'fail', reasons: [{ code: 'last-run-failed' }] },
+    ]);
+    expect(loud()).toHaveLength(1);
+
+    await back();
+    await t.scheduler.tick();
+    expect(loud()).toHaveLength(1);
+    opts.forbid = false;
+    await t.engine.run(t.connections.synced()[0]!, 'approved');
+    await t.scheduler.tick();
+    expect(loud()).toHaveLength(2);
+    expect(loud()[1]).toContain('🟢 Aerarium: Monzo is working again');
   });
 
   it('is unavailable without PUBLIC_URL', async () => {

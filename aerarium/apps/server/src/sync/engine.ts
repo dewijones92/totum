@@ -2,9 +2,9 @@ import { transaction, type Db } from '../store/db.ts';
 import type { AccountsStore } from '../store/accounts.ts';
 import type { ConnectionRecord, ConnectionsStore } from '../store/connections.ts';
 import type { TransactionsStore } from '../store/transactions.ts';
-import type { Connector, SyncResult } from '../connectors/types.ts';
+import { AwaitingApproval, type Connector, type SyncResult } from '../connectors/types.ts';
 import type { Logger } from '../log.ts';
-import { londonDay, minor } from '@aerarium/shared';
+import { AWAITING_APPROVAL, londonDay, minor } from '@aerarium/shared';
 
 export interface SyncEngineDeps {
   db: Db;
@@ -96,7 +96,13 @@ export class SyncEngine {
       const message = describe(error);
       connections.finishRun(
         runId,
-        { outcome: 'failed', accountsSeen: 0, transactionsAdded: 0, error: message },
+        {
+          outcome: 'failed',
+          accountsSeen: 0,
+          transactionsAdded: 0,
+          error: message,
+          warning: error instanceof AwaitingApproval ? AWAITING_APPROVAL : null,
+        },
         clock().toISOString(),
       );
       log.error(

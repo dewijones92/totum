@@ -105,6 +105,15 @@ describe('Trading212Connector', () => {
     expect(r.accounts[0]!.balance?.asOf).toBe('2026-07-02');
   });
 
+  it('says so when there was more history than it reads', async () => {
+    const all = await new Trading212Connector(log, fakeT212([])).sync(conn, new Date());
+    expect(all.warnings).toBeUndefined();
+    const cut = await new Trading212Connector(log, fakeT212([]), 1).sync(conn, new Date());
+    expect(cut.warnings).toEqual([
+      expect.stringMatching(/^Example ISA: only the newest 1 deposits and withdrawals were read/),
+    ]);
+  });
+
   it('turns a rate limit into a readable error carrying Retry-After', async () => {
     const tooMany = () =>
       Promise.resolve(new Response('slow down', { status: 429, headers: { 'retry-after': '50' } }));

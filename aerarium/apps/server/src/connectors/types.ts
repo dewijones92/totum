@@ -29,6 +29,10 @@ export interface SyncResult {
   warnings?: string[];
 }
 
+export class AwaitingApproval extends Error {
+  override readonly name = 'AwaitingApproval';
+}
+
 export interface Connector {
   readonly kind: ConnectionRecord['kind'];
   readonly everyHours: number;

@@ -12,11 +12,14 @@ export type Healthz = z.infer<typeof Healthz>;
 export const HealthState = z.enum(['ok', 'warn', 'fail']);
 export type HealthState = z.infer<typeof HealthState>;
 
+export const AWAITING_APPROVAL = 'awaiting-approval';
+
 export const HealthReason = z.discriminatedUnion('code', [
   z.object({ code: z.literal('healthy') }),
   z.object({ code: z.literal('running') }),
   z.object({ code: z.literal('never-synced') }),
   z.object({ code: z.literal('last-run-failed'), error: z.string() }),
+  z.object({ code: z.literal(AWAITING_APPROVAL) }),
   z.object({ code: z.literal('partial-sync'), warning: z.string() }),
   z.object({ code: z.literal('stale'), hours: z.number() }),
   z.object({ code: z.literal('consent-expired'), at: IsoInstant }),
@@ -81,6 +84,7 @@ export interface ConnectionFacts {
   consentExpiresAt: string | null;
   createdAt: string;
   everyHours: number;
+  approvalAskedAt?: string | null;
   missing?: readonly { name: string; since: string }[];
   countedTwice?: readonly { name: string; alsoUnder: string }[];
 }
@@ -104,7 +108,13 @@ export function judgeConnection(
   }
   const okAge = f.lastOkAt ? t - Date.parse(f.lastOkAt) : null;
   const tooOld = 2 * f.everyHours * HOUR;
-  if (f.lastRun?.outcome === 'failed') {
+  const waiting =
+    f.lastRun?.outcome === 'failed' &&
+    f.lastRun.warning === AWAITING_APPROVAL &&
+    t - Date.parse(f.approvalAskedAt ?? f.createdAt) < DAY;
+  if (waiting) {
+    reasons.push({ state: 'warn', reason: { code: AWAITING_APPROVAL } });
+  } else if (f.lastRun?.outcome === 'failed') {
     const recentOk = okAge !== null && okAge <= tooOld;
     reasons.push({
       state: recentOk ? 'warn' : 'fail',

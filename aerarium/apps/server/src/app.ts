@@ -25,8 +25,8 @@ import {
 import { Hono, type Context } from 'hono';
 import { ZodError, z } from 'zod';
 import type { FakeConnector } from './connectors/fake.ts';
-import type { EnableBankingFlow } from './consent/enable-banking-flow.ts';
-import type { MonzoApi } from './connectors/monzo.ts';
+import type { CallbackOutcome, EnableBankingFlow } from './consent/enable-banking-flow.ts';
+import type { MonzoApi, MonzoSecrets } from './connectors/monzo.ts';
 import type { SettingsStore } from './store/settings.ts';
 import { maybeWeekly, type WeeklyDeps } from './notify/weekly.ts';
 import type { Nudges } from './notify/nudges.ts';
@@ -393,19 +393,32 @@ export function createApp(deps: AppDeps): Hono {
     );
   });
 
-  app.get('/api/eb/callback', async (c) => {
-    const outcome = await flow().callback(
-      {
-        code: c.req.query('code'),
-        state: c.req.query('state'),
-        error: c.req.query('error'),
-        error_description: c.req.query('error_description'),
-      },
-      clock(),
+  const notConnected = (c: Context, reason: string) =>
+    c.redirect(`/connections?failed=${encodeURIComponent(reason)}`, 302);
+
+  const signInBroke = (c: Context, bank: string, error: unknown) => {
+    log.error({ bank, err: error }, 'dewidebug sign-in could not be finished with the provider');
+    return notConnected(
+      c,
+      `${bank} did not answer as expected while finishing the sign-in. Nothing was changed: start again in a few minutes.`,
     );
-    if (outcome.kind === 'refused') {
-      return c.redirect(`/connections?failed=${encodeURIComponent(outcome.reason)}`, 302);
+  };
+
+  app.get('/api/eb/callback', async (c) => {
+    const query = {
+      code: c.req.query('code'),
+      state: c.req.query('state'),
+      error: c.req.query('error'),
+      error_description: c.req.query('error_description'),
+    };
+    const banks = flow();
+    let outcome: CallbackOutcome;
+    try {
+      outcome = await banks.callback(query, clock());
+    } catch (error) {
+      return signInBroke(c, 'The bank connection', error);
     }
+    if (outcome.kind === 'refused') return notConnected(c, outcome.reason);
     const conn = connections.get(outcome.connectionId);
     if (conn) void engine.run(conn, outcome.renewed ? 'consent renewed' : 'just connected');
     return c.redirect(
@@ -465,16 +478,23 @@ export function createApp(deps: AppDeps): Hono {
         { hasState: state !== '', hasCode: Boolean(code) },
         'dewidebug monzo callback refused',
       );
-      return c.redirect(
-        `/connections?failed=${encodeURIComponent('Monzo sign-in was not started here or has expired. Start again.')}`,
-        302,
+      return notConnected(
+        c,
+        'Monzo sign-in was not started here or has expired. Start again.',
       );
     }
-    const secrets = await m.api.exchange(code, clock());
+    let secrets: MonzoSecrets;
+    try {
+      secrets = await m.api.exchange(code, clock());
+    } catch (error) {
+      return signInBroke(c, 'Monzo', error);
+    }
     const existing = connections.list().find((x) => x.kind === 'monzo');
+    const approvalAskedAt = clock().toISOString();
+    const config = { ...existing?.config, approvalAskedAt };
     const id = existing
-      ? (connections.update(existing.id, { secrets }), existing.id)
-      : connections.create({ kind: 'monzo', label: 'Monzo', secrets }, clock().toISOString());
+      ? (connections.update(existing.id, { secrets, config }), existing.id)
+      : connections.create({ kind: 'monzo', label: 'Monzo', secrets, config }, approvalAskedAt);
     log.info(
       { id, renewed: existing !== undefined },
       'dewidebug monzo connected; waiting for in-app approval',

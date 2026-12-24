@@ -7,6 +7,7 @@ import {
   type HealthReport,
   type HealthState,
 } from '@aerarium/shared';
+import { z } from 'zod';
 import type { AccountsStore } from './store/accounts.ts';
 import type { ConnectionsStore } from './store/connections.ts';
 import type { SyncEngine } from './sync/engine.ts';
@@ -36,6 +37,11 @@ export function buildHealthReport(d: HealthDeps, now: Date): HealthReport {
         consentExpiresAt: c.consentExpiresAt,
         createdAt: c.createdAt,
         everyHours: connector?.everyHours ?? 24,
+        approvalAskedAt: z
+          .string()
+          .nullable()
+          .catch(null)
+          .parse(c.config['approvalAskedAt'] ?? null),
         missing: accounts.flatMap((a) =>
           a.connectionId === c.id && a.includeInNetWorth && a.missingSince
             ? [{ name: a.name, since: a.missingSince }]

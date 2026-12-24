@@ -3,7 +3,13 @@ import { z } from 'zod';
 import { ReadOnlyHttp, ProviderError, type Allowed, type FetchLike } from '../http/read-only.ts';
 import type { Logger } from '../log.ts';
 import type { ConnectionRecord } from '../store/connections.ts';
-import type { Connector, FetchedAccount, FetchedTransaction, SyncResult } from './types.ts';
+import {
+  AwaitingApproval,
+  type Connector,
+  type FetchedAccount,
+  type FetchedTransaction,
+  type SyncResult,
+} from './types.ts';
 
 const API = 'api.monzo.com';
 
@@ -181,7 +187,7 @@ export class MonzoConnector implements Connector {
       list = await this.api.get('/accounts', token, Accounts);
     } catch (error) {
       if (error instanceof ProviderError && error.status === 403) {
-        throw new Error(
+        throw new AwaitingApproval(
           'Monzo refused access: approve Aerarium in the Monzo app (it asks once after connecting), then press Sync now',
           { cause: error },
         );

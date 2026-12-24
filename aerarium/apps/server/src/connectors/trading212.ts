@@ -101,6 +101,7 @@ export class Trading212Connector implements Connector {
       },
       'dewidebug trading212 history read',
     );
+    const warning = `${config.accountName}: only the newest ${String(transactions.length)} deposits and withdrawals were read (${String(pages)} pages), so older ones are missing from the reports`;
     return {
       accounts: [
         {
@@ -112,6 +113,7 @@ export class Trading212Connector implements Connector {
         },
       ],
       transactions,
+      ...(path === null ? {} : { warnings: [warning] }),
     };
   }
 }

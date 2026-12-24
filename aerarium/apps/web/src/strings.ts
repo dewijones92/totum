@@ -320,6 +320,8 @@ export function reasonText(r: HealthReason): string {
       return '⏳ Waiting for its first sync';
     case 'last-run-failed':
       return `❌ Last sync failed: ${r.error}`;
+    case 'awaiting-approval':
+      return '📱 Waiting for you to approve Aerarium in the Monzo app, then press 🔄 Sync now';
     case 'partial-sync':
       return `⚠️ Last sync was incomplete: ${r.warning}`;
     case 'stale':
