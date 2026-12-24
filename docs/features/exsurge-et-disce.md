@@ -3,7 +3,7 @@ title: Exsurge et Disce — stand up and study
 kind: feature
 area: side-quest
 status: built — awaiting a real day on Dewi's phone (the emulator has no step counter)
-updated: 2026-12-08
+updated: 2026-12-24
 ---
 
 # Exsurge et Disce ("rise up and learn")
@@ -177,6 +177,11 @@ the walk's clock).
 **The screen stays awake** (Dewi, 2026-10-08: *"I don't want the brightness to go down"*) on the takeover and
 on the Exsurge page, at the phone's normal brightness, through the kit's `KeepScreenAwake`; leaving the screen
 lets it sleep again. Logged as `[reminders] … keeps the screen awake` / `… left`.
+
+- **Hours that are over (2026-12-24):** a sitting or a snooze belongs to the run of active hours it happened in. If the phone was off
+  when those hours ended, the next check starts a new clock instead of summoning (switched off at 17:50 on Friday, it used to summon
+  on Monday for a sitting of 3,800 minutes, and an ignored summons broke the streak). A dropped snooze is not counted. The same goes
+  for a one-off that fell due while the phone was off, once ordinary hours begin.
 
 ## Where it lives
 

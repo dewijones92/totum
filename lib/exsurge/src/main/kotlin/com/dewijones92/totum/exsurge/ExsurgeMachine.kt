@@ -61,7 +61,7 @@ public object ExsurgeMachine {
             is Sitting -> if (state.oneOff) {
                 state.since + state.length(settings)
             } else {
-                minOf(state.since + state.length(settings), settings.activeEndAfter(state.since, context.zone))
+                minOf(state.since + state.length(settings), hoursOverAt(state, context))
             }
             is Summoned -> {
                 val missAt = state.waveStartedAt + settings.missAfter
@@ -79,6 +79,14 @@ public object ExsurgeMachine {
 
     public fun canPause(memory: ExsurgeMemory, at: Instant, zone: ZoneId): Boolean =
         memory.state is Sitting && memory.pauseUsedOn != at.atZone(zone).toLocalDate()
+
+    private fun hoursOverAt(state: Sitting, context: ExsurgeContext): Instant {
+        val settings = context.settings
+        if (settings.isActiveAt(state.since, context.zone)) return settings.activeEndAfter(state.since, context.zone)
+        val due = state.since + state.length(settings)
+        val hoursBegan = settings.nextActiveStart(state.since, context.zone) ?: return due
+        return if (due.isBefore(hoursBegan)) due else settings.activeEndAfter(hoursBegan, context.zone)
+    }
 
     private fun midCueDue(state: OnBreak, settings: ExsurgeSettings): Boolean =
         settings.midBreakCue && !state.midCueSpoken && state.length(settings) > settings.midCueBeforeEnd
@@ -178,6 +186,10 @@ public object ExsurgeMachine {
                     note("active hours over after sitting ${sat.toMinutes()}m; no summons")
                     arrive()
                 }
+                !state.oneOff && !at.isBefore(hoursOverAt(state, context)) -> {
+                    note("sitting for ${sat.toMinutes()}m, but the hours it began in are over: a new clock")
+                    arrive()
+                }
                 sat >= state.length(settings) -> {
                     note(
                         "sat ${sat.toMinutes()}m of ${state.limitMinutes(settings)}m: summoning (${settings.clockMode})"
@@ -236,12 +248,20 @@ public object ExsurgeMachine {
 
         private fun tickSnoozed(state: Snoozed) {
             if (at.isBefore(state.until)) return
-            if (active() || state.summons.oneOff) {
-                note("snooze over: summons #${state.summons.id} again (snoozes used ${state.summons.snoozes})")
-                summon(state.summons)
-            } else {
-                note("snooze ended outside active hours: summons #${state.summons.id} dropped, not counted")
-                arrive()
+            val summons = state.summons
+            when {
+                summons.oneOff || active() && at.isBefore(settings.activeEndAfter(state.until, context.zone)) -> {
+                    note("snooze over: summons #${summons.id} again (snoozes used ${summons.snoozes})")
+                    summon(summons)
+                }
+                active() -> {
+                    note("snooze ended at ${state.until}, in hours now over: #${summons.id} dropped, not counted")
+                    arrive()
+                }
+                else -> {
+                    note("snooze ended outside active hours: summons #${summons.id} dropped, not counted")
+                    arrive()
+                }
             }
         }
 

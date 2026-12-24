@@ -1896,3 +1896,4 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 | The failed-restore dialog says why and each button does its own thing; pictures `backup-restore-failed`, `backup-needs-another-place` | instrumented | `:app` `ARestoreThatFailedSaysWhatToDoTest` |
 | The alarm's ring screen sideways and on a small upright screen, at the largest letters: Dismiss and Snooze keep their full height and Dismiss shows without scrolling; picture `alarm-ring-sideways` | instrumented | `:app` `TheRingScreenHasRoomForItsButtonsTest` |
 | Jellyfin's "Show more" with an item the first page already had: shown once, no crash | instrumented | `:app` `JellyfinScreenTest` (1 new) |
+| A sitting, a snooze and a one-off from Friday met on Monday: a new clock, no summons, nothing counted; a one-off due just after nine and a snooze across midnight still summon | JVM unit | `:lib:exsurge` `ExsurgeMachineTest` (5 new) |
