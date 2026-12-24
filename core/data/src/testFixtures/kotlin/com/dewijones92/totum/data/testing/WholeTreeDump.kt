@@ -9,10 +9,13 @@ import com.dewijones92.totum.data.ask.state.StateJson
 import com.dewijones92.totum.data.backup.BackupCodec
 import com.dewijones92.totum.data.backup.toBackup
 import com.dewijones92.totum.data.diagnostics.StateDump
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.encodeToStream
+import java.io.ByteArrayOutputStream
 
 /** A dump as it was made before ADR 266: every tree whole in memory, every rule run over every string. */
 public class WholeTreeDump(given: AppStateInputs, preferences: Map<String, Map<String, Any?>>, installId: String) {
@@ -30,21 +33,21 @@ public class WholeTreeDump(given: AppStateInputs, preferences: Map<String, Map<S
     public var redactedValues: Int = 0
         private set
 
-    public val text: String = StateJson.encodeToString(
-        JsonElement.serializer(),
-        clean(
-            JsonObject(
-                mapOf(
-                    "format" to JsonPrimitive(StateDump.FORMAT),
-                    "kind" to JsonPrimitive(StateDump.KIND),
-                    "takenAtMs" to JsonPrimitive(inputs.nowMs),
-                    "appVersion" to JsonPrimitive(inputs.appVersion),
-                    "installId" to JsonPrimitive(installId),
-                    "backup" to backup(),
-                    "state" to state(),
-                    "preferences" to JsonObject(kept.toSortedMap().mapValues { (_, values) -> file(values) }),
-                ),
-            ),
+    @OptIn(ExperimentalSerializationApi::class)
+    public val text: String = ByteArrayOutputStream()
+        .also { StateJson.encodeToStream(JsonElement.serializer(), clean(tree(installId)), it) }
+        .toByteArray().toString(Charsets.UTF_8)
+
+    private fun tree(installId: String): JsonObject = JsonObject(
+        mapOf(
+            "format" to JsonPrimitive(StateDump.FORMAT),
+            "kind" to JsonPrimitive(StateDump.KIND),
+            "takenAtMs" to JsonPrimitive(inputs.nowMs),
+            "appVersion" to JsonPrimitive(inputs.appVersion),
+            "installId" to JsonPrimitive(installId),
+            "backup" to backup(),
+            "state" to state(),
+            "preferences" to JsonObject(kept.toSortedMap().mapValues { (_, values) -> file(values) }),
         ),
     )
 
