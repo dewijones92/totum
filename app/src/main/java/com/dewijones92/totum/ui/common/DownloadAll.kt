@@ -113,7 +113,8 @@ internal fun nothingToFetchText(resources: Resources, said: CollectionDownloads.
     val (offline, cutShort) = said.whole
     return when {
         cutShort && offline.total == 0 -> resources.getString(R.string.collection_unread, said.title)
-        cutShort -> resources.getQuantityString(R.plurals.collection_part_here, offline.total, said.title, offline.total)
+        cutShort ->
+            resources.getQuantityString(R.plurals.collection_part_here, offline.total, said.title, offline.total)
         offline.total == 0 -> resources.getString(R.string.collection_empty, said.title)
         offline.inProgress > 0 -> resources.getString(R.string.collection_all_coming, said.title)
         offline.complete -> resources.getString(R.string.collection_all_here, said.title)
