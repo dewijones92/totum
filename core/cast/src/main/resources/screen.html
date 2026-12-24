@@ -10,6 +10,8 @@
   :root { --ink: #1a1c20; --soft: #565b64; --bg: #ffffff; --accent: #e8590c; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
     font: 18px/1.5 "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  body { --under: calc(var(--said, 0px) + 12px); }
+  body.remote { --under: calc(var(--bar, 0px) + var(--said, 0px) + 16px); }
   body.queue { --side: 400px; }
   .pane { position: fixed; top: 0; left: 0; right: var(--side, 0px); bottom: var(--below, 0px); }
   #stage { background: #000; display: none; }
@@ -18,7 +20,11 @@
   #photo { background: #000; display: none; }
   #photo.on { display: block; }
   #picture { width: 100%; height: 100%; object-fit: contain; }
-  #wait { display: grid; place-items: center; text-align: center; padding: 16px; box-sizing: border-box; }
+  #wait { top: var(--over, 0px); bottom: calc(var(--below, 0px) + var(--under)); display: flex; flex-direction: column;
+    align-items: center; overflow-y: auto; text-align: center; padding: 16px; box-sizing: border-box; }
+  #wait::before { content: ''; flex: 1 1 calc(var(--under) - var(--over, 0px)); }
+  #wait::after { content: ''; flex: 1 1 calc(var(--over, 0px) - var(--under)); }
+  #wait > div { flex: none; max-width: 100%; }
   #wait h1 { font-size: 34px; margin: 0 0 8px; }
   #wait p { color: var(--soft); margin: 4px 0; }
   #tap { display: none; place-items: center; background: rgba(0,0,0,.55);
@@ -26,7 +32,7 @@
   #tap.on { display: grid; }
   #status { position: fixed; left: 16px; bottom: calc(var(--below, 0px) + 12px); right: calc(var(--side, 0px) + 16px);
     font-size: 14px; color: #bbb; opacity: .8; overflow-wrap: anywhere; }
-  body.remote #status { bottom: calc(var(--below, 0px) + 84px); color: var(--soft); }
+  body.remote #status { bottom: calc(var(--below, 0px) + var(--bar, 0px) + 16px); color: var(--soft); }
   #now { font-size: 22px; color: var(--ink); margin: 18px 0 12px; overflow-wrap: anywhere; }
   #watch { font: inherit; font-size: 26px; font-weight: 600; color: #fff; background: var(--accent); border: 0;
     border-radius: 12px; padding: 16px 36px; cursor: pointer; margin: 6px 0 14px; }
@@ -78,6 +84,7 @@
   @media (max-width: 760px) {
     body.queue { --side: 0px; --below: 45vh; }
     #side { top: auto; left: 0; width: auto; height: 45vh; border-left: 0; border-top: 1px solid #e1e3e8; }
+    body.remote { --over: calc(var(--said, 0px) + 8px); --under: var(--bar, 0px); }
     body.remote #status { top: 8px; bottom: auto; }
     #clock { min-width: 0; }
     #wait h1 { font-size: 26px; }
@@ -194,7 +201,7 @@
     stage.classList.remove('on');
     bar.classList.remove('on');
     tap.classList.remove('on');
-    document.getElementById('wait').style.display = 'grid';
+    document.getElementById('wait').style.display = '';
     document.getElementById('who').textContent = '🖥️ This browser was opened in another tab, so this tab has stopped';
     document.getElementById('now').textContent = '';
     watch.hidden = true;
@@ -215,6 +222,12 @@
   const bar = document.getElementById('bar');
   const seek = document.getElementById('seek');
   const clock = document.getElementById('clock');
+  const measured = new ResizeObserver(() => {
+    document.body.style.setProperty('--bar', bar.offsetHeight + 'px');
+    document.body.style.setProperty('--said', status.offsetHeight + 'px');
+  });
+  measured.observe(bar, { box: 'border-box' });
+  measured.observe(status, { box: 'border-box' });
   let dragging = false;
   let hideBarTimer = 0;
   const mmss = (seconds) => {
@@ -548,7 +561,7 @@
     hidePicture();
     stage.classList.remove('on');
     bar.classList.remove('on');
-    document.getElementById('wait').style.display = 'grid';
+    document.getElementById('wait').style.display = '';
     say('⏹️ Stopped');
   }
 

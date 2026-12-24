@@ -46,6 +46,22 @@ TOP_ROW = """(() => {
   return { item: li.dataset.key, offset: li.getBoundingClientRect().top - top };
 })()"""
 
+WAITING_PANEL = """(() => {
+  const wait = document.getElementById('wait'), link = document.getElementById('switch');
+  const said = document.getElementById('status').getBoundingClientRect();
+  wait.scrollTop = 0;
+  const heading = wait.querySelector('h1').getBoundingClientRect(), text = wait.firstElementChild.getBoundingClientRect();
+  const below = parseFloat(getComputedStyle(document.getElementById('stage')).bottom) || 0;
+  const offCentre = Math.round((text.top + text.bottom - (innerHeight - below)) / 2);
+  link.scrollIntoView();
+  const r = link.getBoundingClientRect();
+  const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+  const reached = link.contains(hit), scrolled = Math.round(wait.scrollTop);
+  wait.scrollTop = 0;
+  return { reached, hit: hit && (hit.id || hit.tagName), scrolled, offCentre, said: Math.round(said.height),
+           headingClear: heading.top >= 0 && (said.bottom <= heading.top || said.top >= heading.bottom) };
+})()"""
+
 QUEUE_BUTTON = """(() => {
   const button = document.getElementById('qshow'), r = button.getBoundingClientRect();
   const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
@@ -316,6 +332,15 @@ with sync_playwright() as p:
     page.click("#qshow")
     check("and shown again", page.evaluate("document.body.classList.contains('queue')"))
 
+    roomy = page.evaluate(WAITING_PANEL)
+    check("with room to spare the waiting panel sits in the middle and does not scroll",
+          abs(roomy["offCentre"]) <= 1 and roomy["scrolled"] == 0 and roomy["reached"], str(roomy))
+    page.set_viewport_size({"width": 1366, "height": 360})
+    page.wait_for_timeout(300)
+    short = page.evaluate(WAITING_PANEL)
+    check("in a short window 🔀 Switch phone can be scrolled to, and nothing covers it or the heading",
+          short["reached"] and short["headingClear"] and short["scrolled"] > 0 and short["said"] > 0, str(short))
+
     page.set_viewport_size({"width": 390, "height": 844})
     page.click("#qnow")
     page.wait_for_timeout(800)
@@ -325,6 +350,9 @@ with sync_playwright() as p:
     check("at phone width the queue sits below, with the row that plays in view", panel > 400 and current_in_view(page),
           f"the panel starts {panel:.0f}px down")
     page.screenshot(path=f"{shots}/queue-narrow.png")
+    narrow = page.evaluate(WAITING_PANEL)
+    check("at phone width 🔀 Switch phone can be scrolled to, and nothing covers it or the heading",
+          narrow["reached"] and narrow["headingClear"] and narrow["said"] > 0, str(narrow))
     api_calls = [c for c in calls if "/screen/" in urlparse(c).path]
     unkeyed = [urlparse(c).path for c in api_calls if parse_qs(urlparse(c).query).get("key") != ["standin"]]
     check("every call to the phone carries the key", api_calls and not unkeyed,
