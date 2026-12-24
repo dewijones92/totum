@@ -2,6 +2,7 @@ package com.dewijones92.totum.data.radio
 
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.innertube.music.MusicSong
+import com.dewijones92.totum.innertube.music.SongOrigin
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -218,6 +219,56 @@ class RadioPickerTest {
 
         assertEquals(batch, picked.kept)
         assertEquals(RadioOpener.YOUTUBES_ORDER, picked.opener)
+    }
+
+    private fun version(id: String, title: String, artist: String, origin: SongOrigin = SongOrigin.Track) =
+        song(id, artist).copy(title = title, origin = origin)
+
+    @Test
+    fun `one version of a song is kept, the official track first, and a cover by another artist stays`() {
+        val batch = songs(12) + listOf(
+            version("fast", "Mi Chico (Sped Up)", "DJ Goja"),
+            version("video", "Mi Chico (Official Video)", "DJ Goja, Melody", SongOrigin.OfficialVideo),
+            version("track", "Mi Chico", "DJ Goja & Melody"),
+            version("cover", "Mi Chico", "Somebody Else"),
+        )
+
+        val picked = picker.pick(batch, RadioPickAsk(RadioVariety.BALANCED))
+
+        assertEquals(setOf("track", "cover"), picked.ids().filterNot { it.startsWith("s") }.toSet())
+        assertEquals(2, picked.doubles)
+    }
+
+    @Test
+    fun `another version of the song it opens with, or of one the station had, is left out`() {
+        val batch = songs(12) + listOf(
+            version("video", "Dai Dai (Official Video)", "Shakira & Burna Boy", SongOrigin.OfficialVideo),
+            version("track", "Dai Dai", "Shakira"),
+            version("again", "Zoo (Live)", "Shakira"),
+        )
+
+        val picked = picker.pick(
+            batch,
+            RadioPickAsk(
+                RadioVariety.ADVENTUROUS,
+                opensWith = listOf("video"),
+                songsTaken = setOfNotNull(songKey("Zoo", "Shakira")),
+            ),
+        )
+
+        assertEquals("video", picked.ids().first())
+        assertTrue("${picked.ids()}", picked.ids().none { it == "track" || it == "again" })
+        assertEquals(2, picked.doubles)
+        assertEquals(RadioOpener.CHOSEN, picked.opener)
+    }
+
+    @Test
+    fun `familiar keeps every version, as before`() {
+        val batch = listOf(version("track", "Mi Chico", "DJ Goja"), version("fast", "Mi Chico (Sped Up)", "DJ Goja"))
+
+        val ask = RadioPickAsk(RadioVariety.FAMILIAR, songsTaken = batch.songKeys())
+
+        assertEquals(batch, picker.pick(batch, ask).kept)
     }
 
     private companion object {

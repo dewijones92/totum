@@ -110,6 +110,7 @@ internal class RadioBatches(
                 "mood=${from.mood ?: "any"} candidates=${from.candidates.size} " +
                 "notForMe=$notForMe " +
                 "rested=${picked.rested} (${picked.restedAfterSkip} skipped early) putBack=${picked.putBack} " +
+                "doubles=${picked.doubles} " +
                 "capped=$cut ($names) opener=${openerOf(picked)} -> ${picked.kept.size} song(s) " +
                 "[cap=${dial.perArtist} seedArtistCap=$seedCap " +
                 "seedArtists=${ask.seedArtists.ifEmpty { setOf("none") }} restDays=${dial.rest?.heardDays ?: "none"} " +
