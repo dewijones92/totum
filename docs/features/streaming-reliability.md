@@ -3,7 +3,7 @@ title: Streaming reliability — chunked fetch, codec choice, expired-URL recove
 kind: feature
 status: shipped
 area: playback
-updated: 2026-12-17
+updated: 2026-12-24
 ---
 
 # Making video actually play
@@ -607,3 +607,10 @@ streams, fetches) a picture nobody sees.
   report: `resume rewind to Nms, landing exactly: the video track is switched off ... [videoSelected=false
   videoSwitchedOff=true]`, and, if the guard ever acts, `the player sent <id> back to 0ms by itself ... (a seek adjusted to
   the start: ...) -> putting it back with an exact seek` with `playback.unaskedRewinds.seekAdjustment`.
+
+## A look-ahead never keeps a SABR answer (24 December 2026)
+
+`VideoResolver` keeps no SABR result, because a kept one is read back before the `sabrPlayback` setting and the resume check
+are asked. `prefetch` kept whatever `resolve` returned, so a look-ahead that fell back to SABR broke that rule. Every ordinary
+route (extraction, the player response, the stored lookup) already keeps its own answer, so `prefetch` no longer keeps
+anything itself. The cost: a video only SABR can serve is looked up again when it is played. Test: `ARescueIsNotCachedTest`.

@@ -62,6 +62,8 @@ public class DiagnosticsUploader(
     private val signedIn: () -> Boolean = HomeServerAuth::signedIn,
     private val sendToHome: () -> Boolean = { true },
     private val dump: suspend () -> ByteArray? = { null },
+    private val unfinishedBuildFor: () -> List<String> = { emptyList() },
+    private val wentWithoutState: (String) -> Unit = {},
     private val stateLimitBytes: Long = DEFAULT_STATE_LIMIT_BYTES,
     private val hasNetwork: () -> Boolean = { true },
     stateCacheFile: File? = null,
@@ -80,6 +82,7 @@ public class DiagnosticsUploader(
     private val stateCache = StateCache(stateCacheFile, now) { bytes ->
         partSent.of(PartSentLog.STATE)?.let { it.unfinished && it.total == bytes } == true
     }
+    private val stateBuild = SharedBuild<StateCache.Held?>(scope, BUILD_GRACE_MS)
     private val reportLock = Mutex()
     private val stateLock = Mutex()
 
@@ -472,6 +475,7 @@ public class DiagnosticsUploader(
             )
             return
         }
+        countUnfinishedBuild()
         val handled = mutableSetOf<String>()
         var silent = 0
         while (true) {
@@ -484,6 +488,7 @@ public class DiagnosticsUploader(
             val outcome = settleState(file, pass)
             outcome.why?.let { pass.why = it }
             if (outcome.settled) pass.settled++
+            if (outcome.why == WaitReason.LOW_MEMORY) return
             silent = if (outcome.noReply) silent + 1 else 0
             if (silent >= MAX_SILENT_STATES) {
                 Diag.log(
@@ -525,7 +530,7 @@ public class DiagnosticsUploader(
             "report ${file.name} was accepted as $label; sending its state " +
                 "(gathering it has failed ${held.stateAttempts} of $MAX_STATE_ATTEMPTS times)",
         )
-        when (val verdict = tryState(file, held.reportId, pass)) {
+        when (val verdict = tryState(file, held, pass)) {
             is StateVerdict.Sent -> Diag.log("diagnostics", "state ${verdict.bytes} bytes sent for report $label")
             is StateVerdict.GiveUp -> Diag.warn(
                 "diagnostics",
@@ -558,7 +563,7 @@ public class DiagnosticsUploader(
             Diag.log(
                 "diagnostics",
                 "state for report $label failed (${verdict.why}); not counted against its $MAX_STATE_ATTEMPTS " +
-                    "attempts, because a bad link is no reason to give up; kept pending with its report; " +
+                    "attempts, because only a failure to gather it counts; kept pending with its report; " +
                     "waiting because ${verdict.reason.logWords}",
             )
             return Settled(settled = false, noReply = verdict.noReply, why = verdict.reason)
@@ -574,6 +579,7 @@ public class DiagnosticsUploader(
             )
             return Settled(settled = false, noReply = verdict.noReply, why = verdict.reason)
         }
+        wentWithoutState(file.name)
         Diag.warn(
             "diagnostics",
             "giving up on the state for report $label after $attempt attempts (last: ${verdict.why}); " +
@@ -584,9 +590,10 @@ public class DiagnosticsUploader(
         return Settled(settled = true, noReply = false)
     }
 
-    private suspend fun tryState(file: File, reportId: String?, pass: Pass): StateVerdict {
-        val held = stateCache.bytes { gather() }
-            ?: return StateVerdict.Retry("the dump could not be gathered", false, gatherFailureReason(), counts = true)
+    private suspend fun tryState(file: File, receipt: Receipt, pass: Pass): StateVerdict {
+        val usedUp = receipt.stateAttempts >= MAX_STATE_ATTEMPTS
+        val held = stateBuild.await { stateCache.bytes { if (usedUp) null else gather() } }
+            ?: return if (usedUp) noMoreBuilds(file) else notGathered()
         val bytes = held.bytes
         if (bytes.size > stateLimitBytes) {
             return StateVerdict.GiveUp(
@@ -599,7 +606,7 @@ public class DiagnosticsUploader(
             sink.postState(
                 bytes,
                 "state",
-                reportId,
+                receipt.reportId,
                 key = file.name + STATE_KEY_SUFFIX,
                 age = age,
                 savedAs = PartSentLog.STATE,
@@ -624,7 +631,10 @@ public class DiagnosticsUploader(
     internal suspend fun sendState(): StateSend {
         if (underInstrumentation()) return refused(StateSend.TestRun, "this is a test run")
         if (!signedIn()) return refused(StateSend.NotSignedIn, "not signed in to a home server")
-        val bytes = gather() ?: return refused(StateSend.NotGathered, "nothing was gathered")
+        val bytes = gather() ?: return when (gatherFailure) {
+            is MemoryIsLow -> refused(StateSend.LowMemory, "the phone is low on memory")
+            else -> refused(StateSend.NotGathered, "nothing was gathered")
+        }
         if (bytes.size > stateLimitBytes) {
             return refused(
                 StateSend.Refused,
@@ -649,8 +659,37 @@ public class DiagnosticsUploader(
         }
     }
 
-    private fun gatherFailureReason(): WaitReason =
-        if (gatherFailure is OutOfMemoryError) WaitReason.OUT_OF_MEMORY else WaitReason.STATE_NOT_GATHERED
+    private fun noMoreBuilds(file: File): StateVerdict {
+        wentWithoutState(file.name)
+        return StateVerdict.GiveUp("its $MAX_STATE_ATTEMPTS attempts to gather it are used up")
+    }
+
+    private fun notGathered(): StateVerdict {
+        val reason = when (gatherFailure) {
+            is OutOfMemoryError -> WaitReason.OUT_OF_MEMORY
+            is MemoryIsLow -> WaitReason.LOW_MEMORY
+            else -> WaitReason.STATE_NOT_GATHERED
+        }
+        val counts = reason != WaitReason.LOW_MEMORY
+        return StateVerdict.Retry("the dump could not be gathered", noReply = false, reason, counts)
+    }
+
+    /** The app did not live through the last build, so each report it was for has fewer attempts left. */
+    private fun countUnfinishedBuild() {
+        val reports = unfinishedBuildFor().toSet()
+        pending().filter { it.name in reports }.forEach { file ->
+            val receipt = ReportReceipt(file)
+            val held = receipt.read() ?: return@forEach
+            val attempts = held.stateAttempts + UNFINISHED_COSTS
+            runCatching { receipt.write(held.copy(stateAttempts = attempts)) }
+                .warnOnFailure("the unfinished state build for ${file.name} could not be counted")
+            Diag.warn(
+                "diagnostics",
+                "dewidebug the app ended while the state for ${file.name} was being built; that counts as " +
+                    "$UNFINISHED_COSTS of its $MAX_STATE_ATTEMPTS attempts, $attempts now used",
+            )
+        }
+    }
 
     private sealed interface StateVerdict {
         data class Sent(val bytes: Int) : StateVerdict
@@ -674,7 +713,11 @@ public class DiagnosticsUploader(
 
     internal companion object {
         const val MAX_STATE_ATTEMPTS = 5
+
+        /** Two builds that the app did not live through use up all the attempts. */
+        const val UNFINISHED_COSTS = 3
         const val MAX_SILENT_STATES = 2
+        const val BUILD_GRACE_MS = 10_000L
         const val DEFAULT_PASS_BUDGET_MS = 8L * 60 * 1000
         const val RETRY_DELAY_MS = 30_000L
         const val STATE_EXPIRES_AFTER_MS = 7L * 24 * 60 * 60 * 1000
@@ -722,6 +765,7 @@ public sealed interface StateSend {
     public data object NotSignedIn : StateSend
     public data object TestRun : StateSend
     public data object NotGathered : StateSend
+    public data object LowMemory : StateSend
     public data object Refused : StateSend
 }
 

@@ -1,7 +1,7 @@
 ---
 title: Releases, tags, CI cancellation, signing keys and measured performance
 kind: reference
-updated: 2026-12-23
+updated: 2026-12-24
 ---
 
 # Releases and performance
@@ -34,8 +34,8 @@ The rule itself is in `CLAUDE.md` (hard stop 3, the merge rule in Build & test, 
   1. A branch for the related work, a commit for each step; preflight, detekt and the changed tests; push the branch.
   2. `gh pr create` with a Conventional Commit title (it becomes the merge commit's subject, so a line of the release
      notes) and the template filled in. Then `review-pr <n>`, and again after each push.
-  3. `gh pr checks --watch` to the end. The emulator job runs on the PR but is not required; a red one does not block
-     the merge and still keeps main's build of it off Latest.
+  3. `gh pr checks --watch` to the end. The emulator job runs on the PR in two shards (ADR 273) but is not required; a
+     red one does not block the merge and still keeps main's build of it off Latest.
   4. `gh pr merge --merge --delete-branch` (default: keeps a builder's small commits for bisecting), or `--squash` when
      the commits are fix-ups of one change. No approval is needed.
   5. Watch main's run on the merge and its release, as below. **A merge is a push to main**: every rule below about
@@ -60,8 +60,8 @@ The rule itself is in `CLAUDE.md` (hard stop 3, the merge rule in Build & test, 
 - **Two channels** ([ADR 202](../adr/0202-two-release-channels-canary-prereleases-and-a-stable-latest-promoted-by-the-emulator-tests.md),
   Dewi, 2026-11-28). The release is published as a **prerelease** (canary) the moment the build job ends
   (`gh release create --prerelease --latest=false`). The `promote` job in `ci.yml` makes it the repo's full, non-prerelease
-  **"Latest release"** (stable) only when every job in that run has passed, the emulator job (`instrumented`) included,
-  and its number is higher than the current Latest's. Promotion PATCHes the existing release (`prerelease=false`,
+  **"Latest release"** (stable) only when every job in that run has passed, both shards of the emulator job
+  (`instrumented`) and the count of their tests (`instrumented-count`) included, and its number is higher than the current Latest's. Promotion PATCHes the existing release (`prerelease=false`,
   `make_latest=true`); nothing is rebuilt or re-signed. `/releases/latest/download/totum.apk` and `install.sh` are
   therefore the **stable** build. The decision is `tools/ci/promote-release.py` (tests: `promote_release_test.py`), and
   its reason is printed in the run log and job summary: `promoting v0.1.120 to Latest: ... newer stable is v0.1.118? no`

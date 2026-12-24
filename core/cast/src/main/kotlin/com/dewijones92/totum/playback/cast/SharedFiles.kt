@@ -2,6 +2,7 @@ package com.dewijones92.totum.playback.cast
 
 import com.dewijones92.totum.common.Diag
 import java.io.File
+import java.io.IOException
 
 private const val PICTURES_KEPT = 16
 private const val MEDIA_KEPT = 512
@@ -11,7 +12,10 @@ internal enum class Sharing(val stem: String, val keeps: Int) {
     MEDIA("media", MEDIA_KEPT),
 }
 
-internal class SharedFiles(private val now: () -> Long = System::currentTimeMillis) {
+internal class SharedFiles(
+    private val sharesFrom: List<File> = emptyList(),
+    private val now: () -> Long = System::currentTimeMillis,
+) {
     private class Shared(
         val file: File,
         val type: String,
@@ -27,12 +31,13 @@ internal class SharedFiles(private val now: () -> Long = System::currentTimeMill
         private set
 
     @Synchronized
-    fun open(file: File, base: String, token: String, sharing: Sharing): String? {
+    fun open(asked: File, base: String, token: String, sharing: Sharing): String? {
+        val file = inASharedFolder(asked, sharing) ?: return null
         val type = typeOf(file, sharing)
         if (type == null) {
             Diag.warn(
                 "cast",
-                "dewidebug ${sharing.stem} ${file.name}: not a ${sharing.stem} a browser shows " +
+                "dewidebug ${sharing.stem} ${file.name}: not a kind of ${sharing.stem} this phone shares " +
                     "(.${file.extension}); not shared",
             )
             return null
@@ -97,6 +102,21 @@ internal class SharedFiles(private val now: () -> Long = System::currentTimeMill
         shared.clear()
     }
 
+    private fun inASharedFolder(asked: File, sharing: Sharing): File? = try {
+        val file = asked.canonicalFile
+        file.takeIf { sharesFrom.any { folder -> file.startsWith(folder.canonicalFile) } }.also { found ->
+            if (found == null) {
+                Diag.warn(
+                    "cast",
+                    "dewidebug ${sharing.stem} ${asked.name}: not in a folder this phone shares from; not shared",
+                )
+            }
+        }
+    } catch (failure: IOException) {
+        Diag.warn("cast", "dewidebug ${sharing.stem} ${asked.name}: its place could not be read; not shared", failure)
+        null
+    }
+
     private fun count(sharing: Sharing) = shared.values.count { it.sharing == sharing }
 
     private fun dropExpired(at: Long) {
@@ -136,27 +156,63 @@ internal class SharedFiles(private val now: () -> Long = System::currentTimeMill
         private val MEDIA = mapOf(
             "mp4" to "video/mp4",
             "m4v" to "video/mp4",
+            "mp4v" to "video/mp4",
+            "f4v" to "video/mp4",
             "mov" to "video/quicktime",
+            "qt" to "video/quicktime",
             "mkv" to "video/x-matroska",
             "webm" to "video/webm",
             "3gp" to "video/3gpp",
+            "3gpp" to "video/3gpp",
+            "3g2" to "video/3gpp2",
+            "3gp2" to "video/3gpp2",
+            "3gpp2" to "video/3gpp2",
             "avi" to "video/x-msvideo",
+            "ts" to "video/mp2t",
+            "mts" to "video/mp2t",
+            "m2ts" to "video/mp2t",
+            "m2t" to "video/mp2t",
+            "mpg" to "video/mpeg",
+            "mpeg" to "video/mpeg",
+            "mpe" to "video/mpeg",
+            "m2v" to "video/mpeg",
+            "wmv" to "video/x-ms-wmv",
+            "asf" to "video/x-ms-asf",
+            "flv" to "video/x-flv",
+            "ogv" to "video/ogg",
             "mp3" to "audio/mpeg",
+            "mpga" to "audio/mpeg",
+            "mpa" to "audio/mpeg",
+            "mp2" to "audio/mpeg",
+            "mp1" to "audio/mpeg",
             "m4a" to "audio/mp4",
+            "m4b" to "audio/mp4",
+            "m4r" to "audio/mp4",
+            "f4a" to "audio/mp4",
             "aac" to "audio/aac",
+            "adts" to "audio/aac",
+            "ac3" to "audio/ac3",
+            "a52" to "audio/ac3",
+            "ec3" to "audio/eac3",
+            "eac3" to "audio/eac3",
             "ogg" to "audio/ogg",
             "oga" to "audio/ogg",
             "opus" to "audio/ogg",
+            "spx" to "audio/ogg",
             "flac" to "audio/flac",
             "wav" to "audio/wav",
             "amr" to "audio/amr",
+            "awb" to "audio/amr-wb",
+            "3ga" to "audio/3gpp",
+            "mka" to "audio/x-matroska",
+            "wma" to "audio/x-ms-wma",
+            "aif" to "audio/aiff",
+            "aiff" to "audio/aiff",
         ) + PICTURES
-
-        private const val UNKNOWN_TYPE = "application/octet-stream"
 
         fun typeOf(file: File, sharing: Sharing = Sharing.PICTURE): String? = when (sharing) {
             Sharing.PICTURE -> PICTURES[file.extension.lowercase()]
-            Sharing.MEDIA -> MEDIA[file.extension.lowercase()] ?: UNKNOWN_TYPE
+            Sharing.MEDIA -> MEDIA[file.extension.lowercase()]
         }
 
         private fun suffixOf(file: File): String =

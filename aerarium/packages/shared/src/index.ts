@@ -1,4 +1,5 @@
 export * from './api.ts';
+export * from './day.ts';
 export * from './domain.ts';
 export * from './health.ts';
 export * from './money.ts';

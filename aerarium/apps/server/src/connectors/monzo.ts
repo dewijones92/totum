@@ -1,8 +1,15 @@
+import { londonDay, londonDayOf } from '@aerarium/shared';
 import { z } from 'zod';
 import { ReadOnlyHttp, ProviderError, type Allowed, type FetchLike } from '../http/read-only.ts';
 import type { Logger } from '../log.ts';
 import type { ConnectionRecord } from '../store/connections.ts';
-import type { Connector, FetchedAccount, FetchedTransaction, SyncResult } from './types.ts';
+import {
+  AwaitingApproval,
+  type Connector,
+  type FetchedAccount,
+  type FetchedTransaction,
+  type SyncResult,
+} from './types.ts';
 
 const API = 'api.monzo.com';
 
@@ -150,8 +157,6 @@ export class MonzoApi {
   }
 }
 
-const isoDay = (iso: string) => iso.slice(0, 10);
-
 export class MonzoConnector implements Connector {
   readonly kind = 'monzo' as const;
   readonly everyHours = 6;
@@ -182,7 +187,7 @@ export class MonzoConnector implements Connector {
       list = await this.api.get('/accounts', token, Accounts);
     } catch (error) {
       if (error instanceof ProviderError && error.status === 403) {
-        throw new Error(
+        throw new AwaitingApproval(
           'Monzo refused access: approve Aerarium in the Monzo app (it asks once after connecting), then press Sync now',
           { cause: error },
         );
@@ -195,7 +200,7 @@ export class MonzoConnector implements Connector {
       .record(z.string(), z.string())
       .catch({})
       .parse(connection.config['syncedThrough']);
-    const today = isoDay(now.toISOString());
+    const today = londonDay(now);
     const warnings: string[] = [];
     for (const a of list.accounts.filter((x) => !x.closed)) {
       const bal = await this.api.get(
@@ -215,16 +220,17 @@ export class MonzoConnector implements Connector {
         token,
         Pots,
       );
-      for (const p of pots.pots.filter((x) => !x.deleted)) {
+      for (const p of pots.pots) {
         accounts.push({
           externalId: p.id,
           name: `${p.name} (pot)`,
           kind: 'savings',
           currency: p.currency,
-          balance: { minor: p.balance, asOf: today },
+          balance: { minor: p.deleted ? 0 : p.balance, asOf: today },
+          ...(p.deleted ? { closed: true } : {}),
         });
       }
-      const livePots = new Set(pots.pots.filter((x) => !x.deleted).map((p) => p.id));
+      const listedPots = new Set(pots.pots.map((p) => p.id));
       const firstSync = syncedThrough[a.id] === undefined;
       let since =
         syncedThrough[a.id] ?? new Date(now.getTime() - 3 * 365 * 86_400_000).toISOString();
@@ -275,19 +281,19 @@ export class MonzoConnector implements Connector {
           transactions.push({
             accountExternalId: a.id,
             externalId: t.id,
-            bookedOn: isoDay(t.created),
+            bookedOn: londonDayOf(t.created),
             minor: t.amount,
             currency: t.currency,
             description: t.description ?? merchant ?? '—',
             counterparty: merchant ?? t.counterparty?.name ?? null,
           });
           const potId = t.metadata?.['pot_id'];
-          if (potId && livePots.has(potId)) {
+          if (potId && listedPots.has(potId)) {
             potMoves++;
             transactions.push({
               accountExternalId: potId,
               externalId: `${t.id}:pot`,
-              bookedOn: isoDay(t.created),
+              bookedOn: londonDayOf(t.created),
               minor: -t.amount,
               currency: t.currency,
               description:
