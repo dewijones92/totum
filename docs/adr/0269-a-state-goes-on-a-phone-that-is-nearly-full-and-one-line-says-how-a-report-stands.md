@@ -43,9 +43,9 @@ memory, so its state waits".
    | A tap, or a report a person wrote | a quarter of the line | that and 64 MB | 54 and 118 MB |
    | A crash report, or anything else in the background | half the line | that and 64 MB | 108 and 172 MB |
 
-   64 MB is what one build is allowed: @@NEED@@ The quarter and the half are a judgement. A person is waiting for theirs, and
-   the app they are looking at is the last one Android ends; a background build must not be what pushes another app out. A
-   person's reports are also built before the others.
+   64 MB is what one build is allowed. The one measured below took 54 MB, both heaps together. The quarter and the half are a
+   judgement. A person is waiting for theirs, and the app they are looking at is the last one Android ends; a background build
+   must not be what pushes another app out. A person's reports are also built before the others.
 3. **A build that takes more than 160 MB for itself is stopped, however much the phone has.** That is finding 349, where the
    app went to hundreds of MB. It is two and a half times what a build is allowed, so ordinary rubbish waiting to be collected
    does not set it off. It counts as one of the report's five attempts, because the build is at fault and not the phone.
@@ -65,7 +65,14 @@ memory, so its state waits".
 
 ## Consequences
 
-@@NUMBERS@@
+- **Reading and building together take 54 MB** on the CI emulator, for the made-up library of the same size in a real database
+  file with real usage files (run 51650200355): Java heap 23 → 58 MB, native heap 47 → 66 MB, 8.1 s. While the lists are read
+  the Java heap grows by at most 29 MB; the usage log is most of that and asks for 73 MB in passing. The "before" is the 105 MB
+  on the real phone: another library and another device, so the two are not a like-for-like pair. `StateDumpMemoryTest` now
+  covers the reading and fails above 60 MB more Java heap or 40 MB more native heap.
+- **The 160 MB counts what the whole app allocates meanwhile**, music and loading lists too, because Android gives no figure for
+  one thread. So other work can stop a good build. That costs one of the five attempts, the details stay owed, and the next try
+  measures from where the app then stands. Only a report that uses all five goes without them, and the line then says so.
 - A dump has one more field at its end, `builds`. `load-state.sh` and the crash server read by name, so nothing there changes.
 - While a build stands still it keeps what it has read, up to 20 seconds. That is the price of not reading it twice.
 - Every full read of the usage log now names its reader in the log. By reading the code, two features read all of it twice in
