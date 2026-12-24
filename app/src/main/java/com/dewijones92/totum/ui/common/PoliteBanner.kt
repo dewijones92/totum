@@ -134,15 +134,29 @@ fun shellBannerContents(container: AppContainer, signedIn: Boolean): ShellBanner
 fun ShellBannerEndsInPictureInPicture(container: AppContainer, banners: BannerVisibility) {
     val signedIn by container.accountSubscriptions.signedIn.collectAsStateWithLifecycle()
     val now = shellBannerContents(container, signedIn)
-    RecordEndInPictureInPicture(banners, POLITE_BANNER_TAG, now.polite)
-    RecordEndInPictureInPicture(banners, DOWNLOAD_ROOM_BANNER_TAG, now.room)
-    RecordEndInPictureInPicture(banners, HOME_PROBLEMS_BANNER_TAG, now.home)
+    val politeEnded = now.polite == null
+    LaunchedEffect(banners, politeEnded) {
+        if (politeEnded) banners.gone(POLITE_BANNER_TAG, inPictureInPicture = true)
+    }
+    RecordRoomAndHomeEnds(container, banners, inPictureInPicture = true)
 }
 
+/**
+ * Collected without the lifecycle on purpose: the banners' content stops being read in the background, so a
+ * problem that ended and came back there would look like one that never ended, and stay hidden.
+ */
 @Composable
-private fun RecordEndInPictureInPicture(banners: BannerVisibility, tag: String, content: BannerContent?) {
-    val ended = content == null
-    LaunchedEffect(banners, tag, ended) { if (ended) banners.gone(tag, inPictureInPicture = true) }
+private fun RecordRoomAndHomeEnds(container: AppContainer, banners: BannerVisibility, inPictureInPicture: Boolean) {
+    LaunchedEffect(container, banners) {
+        container.autoDownloadsPausedForRoom.collect { paused ->
+            if (paused == null) banners.gone(DOWNLOAD_ROOM_BANNER_TAG, inPictureInPicture)
+        }
+    }
+    LaunchedEffect(container, banners) {
+        container.homeDownloads.problems.collect { problems ->
+            if (problems.isEmpty()) banners.gone(HOME_PROBLEMS_BANNER_TAG, inPictureInPicture)
+        }
+    }
 }
 
 @Composable
@@ -156,6 +170,7 @@ fun ShellBanners(
     val all by container.operations.running.collectAsStateWithLifecycle()
     val running = rememberLongRunning(all)
     val contents = shellBannerContents(container, signedIn)
+    RecordRoomAndHomeEnds(container, banners, inPictureInPicture = false)
     val ways = remember(container) { refusalWaysOf(container) }
     RefusedTapToasts(container.playbackQueue, signedIn, ways)
     QueueNoticeToasts(container.playbackQueue)

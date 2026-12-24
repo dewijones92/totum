@@ -42,7 +42,9 @@ fun StatusBanner(
     banners: BannerVisibility = rememberBannerVisibility(),
 ) {
     val cover = rememberBannerCover()
-    LaunchedEffect(banners, tag, content?.identity, content?.broken) { banners.watch(tag, content, cover) }
+    LaunchedEffect(banners, tag, content?.identity, content?.broken, banners.ends[tag]) {
+        banners.watch(tag, content, cover)
+    }
     LaunchedEffect(banners, tag, content) { content?.let { banners.reworded(tag, it) } }
     if (content == null) return
     val unseen = LocalAnimationsHidden.current

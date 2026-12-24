@@ -76,9 +76,9 @@ up for as long as the problem lasts, as before. Size and look are unchanged.** O
   `countdown paused: covered, N ms of its 5 s left` line with `covered=app-in-background` in a banner's log. No emulator
   check was made, because no debug hook raises a banner. Both writers go through one function,
   `bannerCoverOf(shellCovered, lifecycleState)`: covered by the shell wins, then the background, else not covered.
-- **Three effects, no ticker.** `StatusBanner` runs `LaunchedEffect(banners, tag, content?.identity, content?.broken) {
-  banners.watch(tag, content, cover) }`, which logs the appearance, waits with `withTimeoutOrNull` for the time left or
-  for a cover (whichever comes first), then hides; `LaunchedEffect(banners, tag, content) { banners.reworded(tag, it)
+- **Three effects, no ticker.** `StatusBanner` runs `LaunchedEffect(banners, tag, content?.identity, content?.broken,
+  banners.ends[tag]) { banners.watch(tag, content, cover) }`, which logs the appearance, waits with `withTimeoutOrNull`
+  for the time left or for a cover (whichever comes first), then hides; `LaunchedEffect(banners, tag, content) { banners.reworded(tag, it)
   }`, which only records and logs new words for the same problems and starts no timer; and the exit watcher, a
   `snapshotFlow` over the banner's `MutableTransitionState` that calls `exitFinished` once an exit is idle. Covering
   pauses the countdown without restarting the first effect. A different set of problems restarts the first effect (the
@@ -130,6 +130,12 @@ then, on a second review, **a problem going away must not bring a hidden banner 
 A severity worsening shows it too: `HomeSeverity` has two values, so a worse severity is `BROKEN`, which makes the banner
 red, and a red banner is never hidden; that is why the identity carries the keys alone. The set that hid is kept until the
 banner goes away entirely, so a problem that clears and comes back within that time stays hidden.
+
+**An end in the background counts too** (2026-12-24, found by the review of #73). The banners' content is collected with
+the lifecycle, so it stops being read while the app is in the background, and a room pause or a home problem that ended
+and came back there looked as if it had never ended. `RecordRoomAndHomeEnds` therefore collects those two sources without
+the lifecycle and records each end (`gone`); `BannerVisibility.ends` counts them, and a new count starts the banner's watch
+again, so it shows for its own 5 s on return. The YouTube banner needs none of this: its generation (below) covers it.
 
 The words still update live: while a banner is up its text changes at once, and while it is hidden the new words are kept
 for the next time it shows and for the log.
@@ -291,7 +297,7 @@ lines can still say whether a banner was showing or had hidden.
   hidden (33 in all), and `:lib:common` `PoliteGateTest` a 429 before the slow-down ends keeping its `sinceMs` and one
   after it ends, with no success between, starting a new one (`BotBackOffTest` already pins `until` unchanged during
   a back-off and new after it).
-  Instrumented `WarningBannersHideAfterFiveSecondsTest` (23, a paused clock: a slow-down that ends and is renewed 1 s
+  Instrumented `WarningBannersHideAfterFiveSecondsTest` (24, a paused clock: a slow-down that ends and is renewed 1 s
   later, inside the old 15 s gap, shows again; one renewed before its end stays hidden past the old end; a bot back-off
   that ends and comes back 1 s later shows again; a bot check during a bot back-off keeps it hidden (`BotBackOff` does
   not move `until` during a back-off, so this is the only renewal before its end there is); a slow-down, and a bot

@@ -28,8 +28,8 @@ bot-blocked the home IP. See [ADR 51](../adr/0051-a-polite-youtube-client.md).
   with the time it ends. Since 2026-12-18 ([ADR 255](../adr/0255-a-yellow-banner-hides-itself-after-five-seconds-and-a-red-one-stays.md))
   it is yellow and **hides itself after 5 seconds on screen**, so a 429 during a video waits until the player closes (it
   stays hidden over tab switches, returns from the
-  background and a changed end time or reason; a change of kind, slow-down to bot check or signed in to signed out, or a
-  new app launch, shows it again); the back-off itself is unchanged and
+  background and a renewal before the end, with its new time or reason; one renewed after its end, a change of kind,
+  slow-down to bot check or signed in to signed out, or a new app launch shows it again); the back-off itself is unchanged and
   the `polite.*` keys below say whether it is still in force. `banner.polite-banner` in the report's `vitals` and the
   `[banner]` log lines say whether the banner was shown or had hidden. Its words come from `politeBannerContent`
   (`ui/common/PoliteBanner.kt`) and it is drawn by the one `StatusBanner`, called from `ShellBanners`.

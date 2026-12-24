@@ -259,6 +259,9 @@ class BannerVisibilityTest {
         banners.gone("pip-end", inPictureInPicture = true)
 
         assertTrue(said.last().contains("gone: its problem ended during picture-in-picture, after it had hidden"))
+        assertEquals(1, banners.ends["pip-end"])
+        banners.gone("pip-end")
+        assertEquals("an end already recorded is not counted again", 1, banners.ends["pip-end"])
         watching("pip-end", warning)
         assertTrue(banners.isUp("pip-end", warning))
         assertTrue(said.last().contains("shown: a warning"))

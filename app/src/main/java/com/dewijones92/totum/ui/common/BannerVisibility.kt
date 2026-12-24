@@ -56,9 +56,13 @@ class BannerVisibility(
 ) {
     private val hidden = mutableStateMapOf<String, BannerIdentity>()
     private val leaving = mutableStateMapOf<String, Boolean>()
+    private val endings = mutableStateMapOf<String, Int>()
     private val lastSeen = HashMap<String, BannerContent>()
     private val rewordings = HashMap<String, Int>()
     private val counting = HashMap<String, Counting>()
+
+    /** How often each banner's problem has ended: a new count starts its watch again. */
+    val ends: Map<String, Int> get() = endings
 
     fun isHidden(tag: String, content: BannerContent): Boolean {
         val hid = hidden[tag] ?: return false
@@ -146,6 +150,7 @@ class BannerVisibility(
 
     fun gone(tag: String, inPictureInPicture: Boolean = false) {
         val content = lastSeen.remove(tag) ?: return
+        endings[tag] = (endings[tag] ?: 0) + 1
         rewordings.remove(tag)
         leaving.remove(tag)
         counting.remove(tag)

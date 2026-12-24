@@ -17,6 +17,10 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.BotBackOff
@@ -422,6 +426,42 @@ class WarningBannersHideAfterFiveSecondsTest {
         pass(1_000)
 
         homeBanner().assertIsDisplayed()
+    }
+
+    @Test
+    fun aPauseForRoomThatEndsAndReturnsInTheBackgroundShowsAgainForFiveSeconds() {
+        val room = MutableStateFlow<DownloadRoom?>(DownloadRoom(freeBytes = (1.4 * GB).toLong()))
+        val container = FakeAppContainer(autoDownloadsPausedForRoom = room)
+        val app = AppLifecycle()
+        composeTestRule.runOnUiThread { app.lifecycle.currentState = Lifecycle.State.RESUMED }
+        composeTestRule.setContent {
+            CompositionLocalProvider(LocalLifecycleOwner provides app) {
+                TotumTheme { ShellBanners(container, TopLevelDestination.Videos) }
+            }
+        }
+        composeTestRule.mainClock.autoAdvance = false
+        val roomBanner = composeTestRule.onNodeWithTag(DOWNLOAD_ROOM_BANNER_TAG)
+        pass(1_000)
+        roomBanner.assertIsDisplayed()
+        pass(5_000)
+        roomBanner.assertDoesNotExist()
+
+        composeTestRule.runOnUiThread { app.lifecycle.currentState = Lifecycle.State.CREATED }
+        pass(1_000)
+        composeTestRule.runOnUiThread { room.value = null }
+        pass(1_000)
+        composeTestRule.runOnUiThread { room.value = DownloadRoom(freeBytes = (1.2 * GB).toLong()) }
+        pass(1_000)
+        composeTestRule.runOnUiThread { app.lifecycle.currentState = Lifecycle.State.RESUMED }
+
+        pass(1_000)
+        roomBanner.assertIsDisplayed()
+        pass(5_000)
+        roomBanner.assertDoesNotExist()
+    }
+
+    private class AppLifecycle : LifecycleOwner {
+        override val lifecycle = LifecycleRegistry(this)
     }
 
     @Test
