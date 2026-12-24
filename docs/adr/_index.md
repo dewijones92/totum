@@ -267,4 +267,5 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 255 | [A yellow banner hides itself after five seconds and a red one stays](0255-a-yellow-banner-hides-itself-after-five-seconds-and-a-red-one-stays.md) | Accepted |
 | 256 | [A radio has a variety dial and moods, and rests what was just heard](0256-a-radio-has-a-variety-dial-and-moods-and-rests-what-was-just-heard.md) | Accepted |
 | 257 | [A collection is downloaded whole through one seam, and adding to a playlist says what it did](0257-a-collection-is-downloaded-whole-through-one-seam-and-adding-to-a-playlist-says-what-it-did.md) | Accepted |
+| 258 | [A sound with no decoder, and a video container a TV cannot be sent, both say so](0258-a-sound-with-no-decoder-and-a-container-a-tv-cannot-be-sent-both-say-so.md) | Accepted |
 | 262 | [A saved place, a download part and a server job each say what they know, so an older or failed answer cannot replace a newer one](0262-a-saved-place-a-download-part-and-a-server-job-each-say-what-they-know-so-an-older-or-failed-answer-cannot-replace-a-newer-one.md) | Accepted |

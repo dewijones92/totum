@@ -163,6 +163,34 @@ class MusicPageParserTest {
         assertNotNull(batch.continuation)
     }
 
+    private fun originsWith(replace: (String) -> String) =
+        MusicPageParser.radio(replace(fixture("radio.json"))).songs.map { it.origin }
+
+    @Test
+    fun `a radio song keeps YouTube Music's own label for it`() {
+        val batches = listOf("radio.json", "radio-continuation.json").map { MusicPageParser.radio(fixture(it)) }
+
+        assertEquals(List(8) { SongOrigin.Track }, batches.flatMap { it.songs }.map { it.origin })
+        listOf("OMV", "OFFICIAL_SOURCE_MUSIC").forEach { label ->
+            assertEquals(
+                label,
+                List(4) { SongOrigin.OfficialVideo },
+                originsWith { it.replace("MUSIC_VIDEO_TYPE_ATV", "MUSIC_VIDEO_TYPE_$label") },
+            )
+        }
+    }
+
+    @Test
+    fun `a label we do not know is kept as it is and not official, and a missing one is not held against a song`() {
+        val other = originsWith { it.replace("MUSIC_VIDEO_TYPE_ATV", "MUSIC_VIDEO_TYPE_UGC") }
+        val missing = originsWith { it.replace("musicVideoType", "somethingElse") }
+
+        assertEquals(List(4) { SongOrigin.Other("UGC") }, other)
+        assertTrue(other.none { it.isOfficial })
+        assertEquals(List(4) { SongOrigin.Unlabelled }, missing)
+        assertTrue(missing.all { it.isOfficial })
+    }
+
     @Test
     fun `the library's saved albums are read from the TV tiles`() {
         val albums = MusicLibraryParser.libraryAlbums(fixture("library-albums-tv.json"))

@@ -37,7 +37,8 @@ plays a stream the phone serves, so Totum's queue, autoplay, boost and position 
 - **You can see you are casting:** "📺 Casting to <device>" across the mini player and the full player, with the Cast
   button in it.
 - **Sound only, said out loud:** a video the TV cannot show gets Totum's processed sound, and the strip
-  says "⚠️ <device> can't show this video (AV1 1080p), so it plays the sound only".
+  says "⚠️ <device> can't show this video (AV1 1080p), so it plays the sound only". A video in a container Totum cannot send (MPEG-TS, M2TS, FLV,
+  MPEG-PS, WMV, AVI) is named the same way, on the phone and in the Pi's notice (ADR 258).
 - **Subtitles** on the TV come from the player's usual Subtitles button; its menu says they show on the TV.
 - **Android 17:** the first Cast tap asks for local network access ("Nearby devices").
 
