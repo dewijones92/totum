@@ -23,6 +23,7 @@ import com.dewijones92.totum.video.LiveState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
@@ -36,9 +37,9 @@ import kotlin.time.Duration
 class ScreenRowSources(
     val playStates: StateFlow<Map<MediaItemId, PlayState>>,
     val shieldChanges: Flow<Any?> = emptyFlow(),
-    val learnedLengths: () -> Map<String, Duration> = { emptyMap() },
-    val live: () -> Map<String, LiveState> = { emptyMap() },
-    val sourceArtwork: () -> Map<SourceId, HttpUrl> = { emptyMap() },
+    val learnedLengths: StateFlow<Map<String, Duration>> = MutableStateFlow(emptyMap()),
+    val live: StateFlow<Map<String, LiveState>> = MutableStateFlow(emptyMap()),
+    val sourceArtwork: StateFlow<Map<SourceId, HttpUrl>> = MutableStateFlow(emptyMap()),
 )
 
 class PhoneScreenQueue(
@@ -54,13 +55,15 @@ class PhoneScreenQueue(
 
     init {
         scope.launch { queue.state.collect { version.incrementAndGet() } }
-        scope.launch {
-            sources.playStates.map { states -> states.mapValues { playedOf(it.value) } }
-                .distinctUntilChanged()
-                .drop(1)
-                .collect { version.incrementAndGet() }
-        }
-        scope.launch { sources.shieldChanges.drop(1).collect { version.incrementAndGet() } }
+        moveTheVersionOn(sources.playStates.map { states -> states.mapValues { playedOf(it.value) } })
+        moveTheVersionOn(sources.shieldChanges)
+        moveTheVersionOn(sources.learnedLengths)
+        moveTheVersionOn(sources.live.map { states -> states.mapValues { it.value.phase } })
+        moveTheVersionOn(sources.sourceArtwork)
+    }
+
+    private fun moveTheVersionOn(changes: Flow<Any?>) {
+        scope.launch { changes.distinctUntilChanged().drop(1).collect { version.incrementAndGet() } }
     }
 
     override fun version(): Long = version.get()
@@ -72,7 +75,12 @@ class PhoneScreenQueue(
         val current = snapshot.currentIndex.takeIf { it in entries.indices }
         val start = (from ?: (snapshot.place.coerceAtLeast(0) - ROWS_BEFORE_THE_PLACE)).coerceIn(0, entries.size)
         val end = (start + count).coerceAtMost(entries.size)
-        val looks = Looks(sources.playStates.value, sources.learnedLengths(), sources.live(), sources.sourceArtwork())
+        val looks = Looks(
+            sources.playStates.value,
+            sources.learnedLengths.value,
+            sources.live.value,
+            sources.sourceArtwork.value,
+        )
         val at = now()
         val rows = (start until end).map { position -> row(position, entries[position], current, looks, at) }
         return ScreenQueuePage(versionBeforeTheRows, entries.size, current, start, rows)

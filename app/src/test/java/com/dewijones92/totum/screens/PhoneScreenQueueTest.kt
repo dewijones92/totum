@@ -20,6 +20,8 @@ import com.dewijones92.totum.queue.PlaybackQueue
 import com.dewijones92.totum.ui.common.lengthChipText
 import com.dewijones92.totum.ui.common.mediaItemFacts
 import com.dewijones92.totum.ui.common.withLearnedLength
+import com.dewijones92.totum.video.LivePhase
+import com.dewijones92.totum.video.LiveState
 import com.dewijones92.totum.video.VideoPlaybackLauncher
 import com.dewijones92.totum.video.VideoResolver
 import com.dewijones92.totum.ytdlp.ExtractionResult
@@ -53,8 +55,10 @@ class PhoneScreenQueueTest {
     private var clock = at
     private val states = MutableStateFlow<Map<MediaItemId, PlayState>>(emptyMap())
     private val shieldState = MutableStateFlow(0)
-    private val learned = mutableMapOf<String, Duration>()
+    private val learned = MutableStateFlow<Map<String, Duration>>(emptyMap())
+    private val live = MutableStateFlow<Map<String, LiveState>>(emptyMap())
     private val showArt = HttpUrl.of("https://feed.test/show.jpg")
+    private val artwork = MutableStateFlow(mapOf(SourceId("feed") to showArt))
 
     private class HeldLookup : YtDlpEngine by FakeYtDlpEngine() {
         val mayAnswer = CompletableDeferred<Unit>()
@@ -125,8 +129,9 @@ class PhoneScreenQueueTest {
     private fun sources() = ScreenRowSources(
         playStates = states,
         shieldChanges = shieldState,
-        learnedLengths = { learned },
-        sourceArtwork = { mapOf(SourceId("feed") to showArt) },
+        learnedLengths = learned,
+        live = live,
+        sourceArtwork = artwork,
     )
 
     private fun TestScope.loaded(
@@ -208,7 +213,7 @@ class PhoneScreenQueueTest {
                 episode(1, picture = false),
                 episode(2, length = 1.hours, kind = MediaContentKind.LIVE),
             )
-            learned["ep:0"] = 1.hours + 2.minutes + 3.seconds
+            learned.value = mapOf("ep:0" to 1.hours + 2.minutes + 3.seconds)
             val (_, screens) = loaded(3, items = items)
 
             val rows = screens.page(from = 0, count = 3).rows
@@ -222,7 +227,7 @@ class PhoneScreenQueueTest {
                     item.title,
                     item.thumbnailUrl,
                     item.duration
-                ).withLearnedLength(learned[item.id.value])
+                ).withLearnedLength(learned.value[item.id.value])
                 lengthChipText(face, live = item.contentKind == MediaContentKind.LIVE) to
                     item.withArtworkFrom(mapOf(SourceId("feed") to showArt)).thumbnailUrl?.value
             }
@@ -266,6 +271,49 @@ class PhoneScreenQueueTest {
             assertEquals("a progress save within part played", partPlayed, afterASave)
             assertTrue("✅ Played did not move the version from $afterASave", afterPlayed > afterASave)
             assertTrue("a safe title did not move the version from $afterPlayed", afterShield > afterPlayed)
+        }
+
+    @Test
+    fun `the version moves when a length is learned and when a show's picture arrives, so the page reads them`() =
+        runTest(dispatcher) {
+            artwork.value = emptyMap()
+            val (_, screens) = loaded(2, items = listOf(episode(0, length = null), episode(1, picture = false)))
+            val before = screens.page(from = 0, count = 2)
+
+            learned.value = mapOf("ep:0" to 5.minutes)
+            advanceUntilIdle()
+            val afterLength = screens.page(from = 0, count = 2)
+            artwork.value = mapOf(SourceId("feed") to showArt)
+            advanceUntilIdle()
+            val afterPicture = screens.page(from = 0, count = 2)
+
+            assertEquals(listOf(null, null), listOf(before.rows[0].length, before.rows[1].thumbnail))
+            assertTrue("a learned length did not move the version", afterLength.version > before.version)
+            assertEquals("5:00", afterLength.rows[0].length)
+            assertTrue("a show's picture did not move the version", afterPicture.version > afterLength.version)
+            assertEquals(showArt.value, afterPicture.rows[1].thumbnail)
+        }
+
+    @Test
+    fun `the version moves when a stream goes live or ends, not when it is only seen live again`() =
+        runTest(dispatcher) {
+            val (_, screens) = loaded(2)
+            fun seen(phase: LivePhase, atMs: Long) {
+                live.value = mapOf(VIDEO_ID to LiveState(VIDEO_ID, phase, null, "", firstSeenMs = 0, lastSeenMs = atMs))
+                advanceUntilIdle()
+            }
+            val before = screens.version()
+
+            seen(LivePhase.LIVE, atMs = 1)
+            val afterLive = screens.version()
+            seen(LivePhase.LIVE, atMs = 2)
+            val seenAgain = screens.version()
+            seen(LivePhase.ENDED, atMs = 3)
+            val afterTheEnd = screens.version()
+
+            assertTrue("going live did not move the version from $before", afterLive > before)
+            assertEquals("only seen again", afterLive, seenAgain)
+            assertTrue("the end did not move the version from $seenAgain", afterTheEnd > seenAgain)
         }
 
     @Test

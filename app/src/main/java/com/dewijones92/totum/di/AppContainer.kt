@@ -1956,9 +1956,9 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
                 ScreenRowSources(
                     playStates = playStatesNow,
                     shieldChanges = aiFeatures.spoilerShield.state,
-                    learnedLengths = { lengthBackfill.known.value },
-                    live = { liveStates.states.value },
-                    sourceArtwork = { sourceArtworkNow.value },
+                    learnedLengths = lengthBackfill.known,
+                    live = liveStates.states,
+                    sourceArtwork = sourceArtworkNow,
                 ),
                 applicationScope,
             ),
