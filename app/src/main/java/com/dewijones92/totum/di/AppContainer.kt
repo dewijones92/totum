@@ -1,7 +1,6 @@
 package com.dewijones92.totum.di
 
 import android.content.Context
-import android.os.StatFs
 import androidx.core.os.LocaleListCompat
 import com.dewijones92.totum.BuildConfig
 import com.dewijones92.totum.R
@@ -220,6 +219,7 @@ import com.dewijones92.totum.downloads.EpisodeDownloads
 import com.dewijones92.totum.downloads.PendingDownloadDeletes
 import com.dewijones92.totum.downloads.PrefsDownloadLocks
 import com.dewijones92.totum.downloads.PrefsPendingDeletes
+import com.dewijones92.totum.downloads.freeSpaceForDownloads
 import com.dewijones92.totum.downloads.home.DeletesAtHomeToo
 import com.dewijones92.totum.downloads.home.HomeAhead
 import com.dewijones92.totum.downloads.home.HomeDownloads
@@ -1406,8 +1406,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
         )
     }
 
-    override fun freeDownloadSpaceBytes(): Long? =
-        runCatching { StatFs(downloadDir.path).availableBytes }.getOrNull()
+    override fun freeDownloadSpaceBytes(): Long? = freeSpaceForDownloads(context)
 
     private val downloadDir = PhoneFolders.downloads(context)
 
