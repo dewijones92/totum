@@ -52,6 +52,8 @@ internal data class NewAlarmChoice(
     val ready: Boolean
         get() = if (repeat == Repeat.ONCE) target != null else time != null && days.isNotEmpty()
 
+    fun hasGone(now: LocalDateTime): Boolean = repeat == Repeat.ONCE && target != null && !target.isAfter(now)
+
     data class Outcome(val ok: Boolean, val text: String)
 
     fun set(alarms: DailyAlarmController, resources: Resources): Outcome {

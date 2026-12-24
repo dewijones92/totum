@@ -149,3 +149,8 @@ the letters are too big for the page. Test: `TheRingScreenHasRoomForItsButtonsTe
 **The editor (2026-12-24).** Tapping the kind an alarm already is used to put its snooze or reminder minutes back to the
 usual ones; it now does nothing. The seven day circles on a card say their whole name and whether they are on to
 TalkBack. Tests: `AlarmPageEditTest` (2 new).
+
+**The calendar (2026-12-24).** "Pick a date" offered days and years that have gone, the sheet then said "⏰ 08:00 Wed 23 Dec" as if all
+were well, and only Set said the time had gone. `DayPickDialog` (the reminder kit, beside `TimePickDialog`) now offers today and
+later only and has a Cancel, and the sheet says "⌛ That time has already gone" as soon as it is true. Tests: `DaysFromTest`,
+`ATimeThatHasGoneTest`, `NewAlarmSheetTest` (2 new).
