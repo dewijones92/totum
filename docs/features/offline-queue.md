@@ -29,7 +29,9 @@ summary line "⚠️ Paused for space: N items not downloaded yet"). The shell b
 seconds on screen** ([ADR 255](../adr/0255-a-yellow-banner-hides-itself-after-five-seconds-and-a-red-one-stays.md); it
 stays hidden while downloads stay paused, even as the free space it quotes changes, until the pause ends and comes back or
 the app is reopened; the queue summary line stays). Space is read once a minute; when it is back over the floor
-the `FetchWindow` flow (ADR 237) opens and the pass runs by itself. A reading that fails never pauses. The refusal line and the
+the `FetchWindow` flow (ADR 237) opens and the pass runs by itself. A reading that fails never pauses.
+Until 24 Dec 2026 the reading failed on every phone that had not downloaded anything yet, because it asked the downloads folder,
+which the first download makes; it now asks the app's own folder on the same disk (`freeSpaceForDownloads`). The refusal line and the
 `pass over` / `pass done` lines carry `free=… floor=…`.
 
 **One fetch per item (2026-11-20, [ADR 186](../adr/0186-one-fetch-per-item-a-playing-stream-is-its-own-download.md)).**

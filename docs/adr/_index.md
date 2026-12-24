@@ -278,6 +278,7 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 266 | [A state dump is written a row at a time, gives way to the phone, and is not tried for ever](0266-a-state-dump-is-written-a-row-at-a-time-gives-way-and-is-not-tried-for-ever.md) | Accepted |
 | 267 | [The Pi goes back to its last healthy release when an update is not healthy](0267-the-pi-goes-back-to-its-last-healthy-release-when-an-update-is-not-healthy.md) | Accepted |
 | 268 | [A queue group is one panel, from its header to its last row on screen](0268-a-queue-group-is-one-panel-from-its-header-to-its-last-row.md) | Accepted |
+| 269 | [A state goes on a phone that is nearly full, and one line says how a report stands](0269-a-state-goes-on-a-phone-that-is-nearly-full-and-one-line-says-how-a-report-stands.md) | Accepted |
 | 271 | [A tick, a poll and a badge read only what they use](0271-a-tick-a-poll-and-a-badge-read-only-what-they-use.md) | Accepted |
 | 273 | [The emulator tests run in two shards, and a count proves none dropped out](0273-the-emulator-tests-run-in-two-shards-and-a-count-proves-none-dropped-out.md) | Accepted |
 | 274 | [What was found, missed or shared is said in full, and a feed is read in the encoding it was sent in](0274-a-found-thing-is-said-in-full-and-text-is-read-as-the-characters-it-was-sent-as.md) | Accepted |

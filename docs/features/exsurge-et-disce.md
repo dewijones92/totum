@@ -172,7 +172,9 @@ the walk's clock).
   on the Exsurge page hero and the banner, and the banner's small status-bar / lock-screen icon becomes the
   glyph 泣 ("weep"). Outside active hours he still sleeps. `moodOf` decides it; `ExsurgeSupportTest` pins it.
 - **Settings → Exsurge et Disce:** the live status card (above), a stats card with Surgius in his
-  current mood, every setting, and a permissions checklist with Grant buttons.
+  current mood, every setting, and a permissions checklist with Grant buttons. After two refusals Android says no by itself and shows
+  nothing, so Grant did nothing; since 2026-12-24 it opens Totum's page in the phone's settings then (`rememberAskOrOpenSettings`,
+  also used by the Cast button and Kid TV's search for TVs). Logged as `[permissions] … opensSettings=…`.
 
 **The screen stays awake** (Dewi, 2026-10-08: *"I don't want the brightness to go down"*) on the takeover and
 on the Exsurge page, at the phone's normal brightness, through the kit's `KeepScreenAwake`; leaving the screen

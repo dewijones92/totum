@@ -8,6 +8,7 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.reminders.kit.JsonPrefs
 import com.dewijones92.totum.settings.DownloadChoice
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -252,7 +253,13 @@ class TripMode(
 
     private suspend fun announceDeparture(current: TripSettings, late: Boolean) {
         runCatching { verdictOf(planTrip(inputsFor(current))) }
-            .onFailure { Diag.warn(TAG, "dewidebug trip departure: could not work out the verdict (late=$late)", it) }
+            .onFailure {
+                if (it is CancellationException) {
+                    Diag.log(TAG, "dewidebug trip departure: the verdict was interrupted; the next look gives it")
+                    throw it
+                }
+                Diag.warn(TAG, "dewidebug trip departure: could not work out the verdict (late=$late)", it)
+            }
             .onSuccess { ports.announceVerdict(it, late) }
     }
 

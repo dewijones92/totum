@@ -8,8 +8,6 @@ import android.content.Intent
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -70,6 +68,7 @@ import com.dewijones92.totum.exsurge.TakeoverActivity
 import com.dewijones92.totum.exsurge.clockText
 import com.dewijones92.totum.reminders.kit.KeepScreenAwake
 import com.dewijones92.totum.ui.common.BackHeader
+import com.dewijones92.totum.ui.common.rememberAskOrOpenSettings
 import java.time.DayOfWeek
 import java.time.format.TextStyle
 
@@ -471,11 +470,10 @@ private fun PermissionsSection(settings: ExsurgeSettings) {
         generation++
         onPauseOrDispose { }
     }
-    val askActivity = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { generation++ }
-    val askNotifications =
-        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { generation++ }
+    val askActivity = rememberAskOrOpenSettings(Manifest.permission.ACTIVITY_RECOGNITION) { generation++ }
+    val askNotifications = rememberAskOrOpenSettings(Manifest.permission.POST_NOTIFICATIONS) { generation++ }
     val checks = remember(generation, settings.destinationPackage) {
-        checks(context, settings, askActivity::launch, askNotifications::launch)
+        checks(context, settings, askActivity, askNotifications)
     }
     checks.forEach { check ->
         Row(
@@ -494,8 +492,8 @@ private fun PermissionsSection(settings: ExsurgeSettings) {
 private fun checks(
     context: Context,
     settings: ExsurgeSettings,
-    askActivity: (String) -> Unit,
-    askNotifications: (String) -> Unit,
+    askActivity: () -> Unit,
+    askNotifications: () -> Unit,
 ): List<Check> {
     val notifications = context.getSystemService(NotificationManager::class.java)
     val alarms = context.getSystemService(AlarmManager::class.java)
@@ -519,7 +517,8 @@ private fun checks(
         Check(
             context.getString(R.string.exsurge_perm_notifications),
             NotificationManagerCompat.from(context).areNotificationsEnabled(),
-        ) { askNotifications(Manifest.permission.POST_NOTIFICATIONS) },
+            askNotifications,
+        ),
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             Check(
                 context.getString(R.string.exsurge_perm_full_screen),
@@ -530,9 +529,11 @@ private fun checks(
             null
         },
         liveUpdate,
-        Check(context.getString(R.string.exsurge_perm_activity), ExsurgeBannerService.stepsPermitted(context)) {
-            askActivity(Manifest.permission.ACTIVITY_RECOGNITION)
-        },
+        Check(
+            context.getString(R.string.exsurge_perm_activity),
+            ExsurgeBannerService.stepsPermitted(context),
+            askActivity,
+        ),
         Check(
             context.getString(R.string.exsurge_perm_overlay),
             Settings.canDrawOverlays(context),

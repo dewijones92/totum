@@ -23,7 +23,5 @@ test: a stored item with no author from a shielded channel says the safe title.
 
 ## The treat button names a shielded video too
 
-Found later the same day, by reading. `Treat` uses `Pin.title` for its tile, the progress strip and its notification, so a
-pinned video the shield hides shows its real title there, although the sheet where it is chosen shows the safe one
-(`Pin.titleThrough`). To do: show `titleThrough` in those three places and keep the real title for the log. Left alone here
-because the treat button's file is being rewritten on another branch.
+Found later the same day, by reading, and **done on 2026-12-24**: `Treat` used `Pin.title` for its tile, the progress strip and its
+notification. They now show `Pin.titleThrough`, as the sheet does, and the log keeps the real title (`TreatTest`, 2 new).

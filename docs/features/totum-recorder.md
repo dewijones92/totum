@@ -87,3 +87,20 @@ Two faults, found by reading; neither has been met on the phone.
   taken down.
 
 Tests: `RecorderPureRulesTest` (3 new), `TheRecorderKeepsWhatWasSwitchedOffTest` (instrumented).
+
+## 2026-12-24: a recording that ends badly says so
+
+Found by reading; not met on the phone. Nothing listened to the encoder, so when the phone filled up or the encoder failed the
+notification went on saying "🔴 Recording" with nothing being recorded. On Stop the whole file was then thrown away as "too short
+to keep", however long it was.
+
+- The free space is looked at every 5 seconds, whatever is filling it. At 200 MB left (less when it started nearly full, so that it
+  always gets 10 MB), or on an encoder error, the recording stops, is saved, and the notification says first why it stopped.
+- A file whose encoder did not stop well is kept if it can be played (`recordingResult`, the same `orphanVerdict` as after a
+  killed process).
+- "Too short" is said only under 2 seconds, and never for one that stopped by itself. Otherwise the notification says why it stopped,
+  how much was lost and why.
+- A recording that could not be put in the gallery says so, and the next start of Totum tries again.
+
+Logged: `encoder said info=…`, `encoder error=…`, `settling <file>: stoppedWell=… bytes=… playableMs=… -> …`. Tests:
+`RecorderPureRulesTest` (7 new), `ARecordingThatEndsBadlySaysSoTest` (instrumented).

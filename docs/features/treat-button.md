@@ -63,6 +63,9 @@ looked for: <why>`, `treat notification posted/cleared`. The home server logs `s
 timer on … fires`, and `the queue came with its own timer` when it did. The report's state block carries `treat.pin`, `treat.tv`, `treat.minutes`, `treat.end`, `treat.fade`,
 `treat.status`.
 
+**Shielded titles (2026-12-24).** The tile, the progress strip, the notification and "nothing to play" name the video as the spoiler
+shield does (`TreatPorts.shown`, `TreatRunning.shownTitle`, so also after a restart). The log keeps the real title.
+
 ## Not done / needs a TV
 
 - Not run on a real TV. First check, daytime: Toy Story pinned from Jellyfin on the LG for 5 minutes; fade, pause, switch off,

@@ -29,21 +29,25 @@ internal class RecordingFile private constructor(
     val descriptor: ParcelFileDescriptor,
     private val resolver: ContentResolver,
 ) {
-    fun publish(): Long {
+    fun close(): Long {
         val size = runCatching { descriptor.statSize }.getOrDefault(0L)
         runCatching { descriptor.close() }
-        resolver.update(
+        return size
+    }
+
+    fun publish() {
+        val rows = resolver.update(
             uri,
             ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) },
             null,
             null,
         )
-        Diag.log(TAG, "dewidebug recorder file published uri=$uri name=$name bytes=$size")
-        return size
+        check(rows > 0) { "the gallery no longer knows $name" }
+        Diag.log(TAG, "dewidebug recorder file published uri=$uri name=$name")
     }
 
     fun discard(why: String) {
-        runCatching { descriptor.close() }
+        close()
         val removed = runCatching { resolver.delete(uri, null, null) }.getOrDefault(0)
         Diag.log(TAG, "dewidebug recorder file discarded name=$name rowsRemoved=$removed why=$why")
     }

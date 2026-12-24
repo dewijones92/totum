@@ -1,7 +1,6 @@
 package com.dewijones92.totum.di
 
 import android.content.Context
-import android.os.StatFs
 import androidx.core.os.LocaleListCompat
 import com.dewijones92.totum.BuildConfig
 import com.dewijones92.totum.R
@@ -220,6 +219,7 @@ import com.dewijones92.totum.downloads.EpisodeDownloads
 import com.dewijones92.totum.downloads.PendingDownloadDeletes
 import com.dewijones92.totum.downloads.PrefsDownloadLocks
 import com.dewijones92.totum.downloads.PrefsPendingDeletes
+import com.dewijones92.totum.downloads.freeSpaceForDownloads
 import com.dewijones92.totum.downloads.home.DeletesAtHomeToo
 import com.dewijones92.totum.downloads.home.HomeAhead
 import com.dewijones92.totum.downloads.home.HomeDownloads
@@ -433,6 +433,7 @@ import com.dewijones92.totum.trip.tripModeFor
 import com.dewijones92.totum.ui.ask.AskLatest
 import com.dewijones92.totum.ui.ask.AskStatePorts
 import com.dewijones92.totum.ui.ask.AskStateSource
+import com.dewijones92.totum.ui.ask.PASSED_OVER_STATS
 import com.dewijones92.totum.ui.common.ChannelChooser
 import com.dewijones92.totum.ui.common.KeptTally
 import com.dewijones92.totum.ui.common.formatClock
@@ -1405,8 +1406,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
         )
     }
 
-    override fun freeDownloadSpaceBytes(): Long? =
-        runCatching { StatFs(downloadDir.path).availableBytes }.getOrNull()
+    override fun freeDownloadSpaceBytes(): Long? = freeSpaceForDownloads(context)
 
     private val downloadDir = PhoneFolders.downloads(context)
 
@@ -2003,7 +2003,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             client = transferClient,
             scope = applicationScope,
             sendToHome = { appPreferences.settings.value.sendReportsToHome },
-            dump = { stateDumps.gzipped() },
+            dump = { who -> stateDumps.gzipped(who) },
             unfinishedBuildFor = { stateBuilds.takeUnfinished() },
             wentWithoutState = { report -> stateBuilds.wentWithout(report) },
             hasNetwork = networkStatus::isOnline,
@@ -2040,7 +2040,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
 
     private val stateDumps by lazy {
         StateDumpSource(
-            inputs = { checkNotNull(askStateSource) { "no Ask state source" }.inputs() },
+            inputs = { reading -> checkNotNull(askStateSource) { "no Ask state source" }.inputs(reading) },
             preferences = { preferencesOf(context) },
             installId = { InstallId.get(context) },
             memory = AndroidBuildMemory(context),
@@ -2613,7 +2613,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             operations,
             placementChooser,
             variety = { appPreferences.settings.value.radioVariety },
-            heard = { HeardSongs { statsLog.all() }.read() },
+            heard = { HeardSongs { statsLog.all("the radio") }.read() },
         )
     }
 
@@ -2724,12 +2724,12 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
     override val askStateSource: AskStateSource? by lazy {
         AskStateSource(
             AskStatePorts(
-                backup = { backupService.create(includeQueue = false) },
+                backup = { reading -> backupService.create(includeQueue = false, reading) },
                 queue = { playbackQueue.state.value },
                 downloaded = { downloadManager.observeDownloaded().first() },
                 records = { downloadManager.observeRecords().first() },
                 locked = { lockingDownloads.locks.locked.value.mapTo(mutableSetOf()) { it.value } },
-                stats = { statsLog.all() },
+                stats = { take -> statsLog.each("a state", PASSED_OVER_STATS, take) },
                 trail = { trail.snapshot() },
                 channels = {
                     subscribedSources(podcastRepository, accountSubscriptions.channels).first()

@@ -2,9 +2,11 @@ package com.dewijones92.totum.ui.queue
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.down
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.moveBy
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -369,6 +371,15 @@ class OneQueuePageEverywhereTest(private val onADevice: Boolean) {
         compose.onNodeWithText("Item alpha").assertExists()
         compose.onAllNodesWithText("Item delta").assertCountEquals(0)
         assertEquals("looking changes nothing", start.entries.map { it.id() }, ids())
+    }
+
+    @Test
+    fun everyRowSaysWhereItIsKept() {
+        show()
+        start.entries.map { it.id() }.forEach { id ->
+            compose.scrollListToText("Item $id", hasTestTag(QUEUE_LIST_TAG))
+            compose.onNodeWithText("Item $id").assert(hasText(text(R.string.kept_not_saved)))
+        }
     }
 
     @Test

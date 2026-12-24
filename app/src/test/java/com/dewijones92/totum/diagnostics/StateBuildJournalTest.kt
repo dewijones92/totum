@@ -69,6 +69,22 @@ class StateBuildJournalTest {
     }
 
     @Test
+    fun `the last few builds are kept across starts, also the ones that failed`() {
+        appStarts().run {
+            stopped("the phone ran low")
+            finished("built in 900ms")
+            notBegun("for want of room")
+        }
+        val journal = appStarts()
+
+        assertTrue("built in 900ms" in journal.diagnostics().getValue("stateDump.last"))
+        assertTrue("the phone ran low" in journal.diagnostics().getValue("stateDump.earlier"))
+        assertEquals(3, journal.earlier().size)
+        repeat(20) { journal.stopped("again") }
+        assertEquals(6, journal.earlier().size)
+    }
+
+    @Test
     fun `notes that cannot be read are started afresh`() {
         file.writeText("half a no")
 

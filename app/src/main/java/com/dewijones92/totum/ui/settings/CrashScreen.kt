@@ -23,7 +23,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -34,8 +33,9 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.diagnostics.CrashRecord
 import com.dewijones92.totum.diagnostics.CrashRecords
+import com.dewijones92.totum.diagnostics.ReportFate
+import com.dewijones92.totum.diagnostics.fate
 import com.dewijones92.totum.diagnostics.reportRedactorFor
-import com.dewijones92.totum.diagnostics.waitingText
 import com.dewijones92.totum.ui.common.rememberSuspendCopier
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -139,32 +139,26 @@ private fun CopyButton(text: String) {
 
 @Composable
 private fun SendToPiButton(container: AppContainer) {
-    var status by rememberSaveable { mutableStateOf<String?>(null) }
-    val sending = stringResource(R.string.crash_sending)
-    val sent = stringResource(R.string.crash_sent)
-    val refused = stringResource(R.string.report_refused)
-    val resources = LocalResources.current
+    var sending by remember { mutableStateOf(false) }
+    var fate by remember { mutableStateOf<ReportFate?>(null) }
+    val homeReports = container.homeReports
+    val waiting by homeReports.waiting.collectAsStateWithLifecycle()
     OutlinedButton(
-        enabled = status != sending,
+        enabled = !sending,
         onClick = {
             Diag.log("diagnostics", "crash screen: Send to my Pi tapped")
-            status = sending
-            container.homeReports.sendPending { outcome ->
-                status = when {
-                    outcome.refused > 0 -> refused
-                    outcome.kept == 0 && outcome.sent > 0 -> sent
-                    else -> resources.getString(
-                        if (container.homeReports.retriesByItself()) {
-                            outcome.why.waitingText()
-                        } else {
-                            R.string.report_waiting_by_hand
-                        },
-                    )
-                }
+            sending = true
+            homeReports.sendPending { outcome ->
+                fate = outcome.fate(homeReports.retriesByItself())
+                sending = false
                 Diag.log("diagnostics", "crash screen: send to my Pi finished: $outcome")
             }
         },
         modifier = Modifier.fillMaxWidth().testTag("crash-pi"),
     ) { Text(stringResource(R.string.crash_send_pi)) }
-    status?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+    if (sending) {
+        Text(stringResource(R.string.crash_sending), style = MaterialTheme.typography.bodySmall)
+    } else {
+        ReportStatusLine(fate, waiting)
+    }
 }

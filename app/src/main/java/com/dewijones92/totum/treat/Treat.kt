@@ -98,6 +98,7 @@ class TreatPorts(
     val subject: (title: String, tv: String) -> String,
     val detail: (minutesLeft: Int, end: TreatEnd) -> String,
     val checking: () -> String,
+    val shown: (Pin) -> String = { it.title },
     val notice: TreatNotice = TreatNotice.NONE,
 )
 
@@ -149,7 +150,7 @@ class Treat(
             store.writeRunning(TreatRunning())
             return
         }
-        state.value = TreatStatus.On(title, tv, running.endsAtMs, running.end, fellBack = false)
+        state.value = TreatStatus.On(running.named, tv, running.endsAtMs, running.end, fellBack = false)
         Diag.log(
             TAG,
             "dewidebug treat \"$title\" on $tv still has ${left / MS_PER_S}s to run; watching the Pi's timer again",
@@ -164,7 +165,7 @@ class Treat(
         var ended: Settled.Over? = null
         var finished = false
         try {
-            operations.tracking(KEY, OperationKind.TREAT, ports.subject(title, tv)) { progress ->
+            operations.tracking(KEY, OperationKind.TREAT, ports.subject(record.named, tv)) { progress ->
                 val settled = if (record.timerSet) {
                     Settled.On(record)
                 } else {
@@ -198,7 +199,7 @@ class Treat(
         running: TreatRunning,
         progress: Operations.Progress?,
     ): OperationEnd {
-        state.value = TreatStatus.On(title, tv, running.endsAtMs, running.end, fellBack = false)
+        state.value = TreatStatus.On(running.named, tv, running.endsAtMs, running.end, fellBack = false)
         return watching(id, title, tv, running.endsAtMs, running.end, clock(), restored = true) {
             progress?.detail(it)
         }
@@ -249,13 +250,14 @@ class Treat(
             "dewidebug treat start from $why: \"${pin.title}\" on $label for ${now.minutes} min, end=${now.end} " +
                 "fade=${now.fade} (${if (override != null) "this time only, defaults kept" else "saved defaults"})",
         )
-        state.value = TreatStatus.Starting(pin.title, label)
+        val shown = ports.shown(pin)
+        state.value = TreatStatus.Starting(shown, label)
         owed = store.readRunning().takeIf { it.on && !it.timerSet } ?: owed
         val before = job ?: stopping
         before?.cancel()
         job = scope.launch {
             before?.join()
-            run(Attempt(pin, targetId, label, now), why)
+            run(Attempt(pin, shown, targetId, label, now), why)
         }
     }
 
@@ -279,7 +281,7 @@ class Treat(
         val label = attempt.label
         var outcome: Began? = null
         var failure: TreatFailure? = null
-        val subject = ports.subject(pin.title, label)
+        val subject = ports.subject(attempt.shown, label)
         var finished = false
         try {
             operations.tracking(KEY, OperationKind.TREAT, subject) { progress ->
@@ -351,7 +353,13 @@ class Treat(
         data class Failed(val failure: TreatFailure) : Began
     }
 
-    private class Attempt(val pin: Pin, val targetId: String, val label: String, val choice: TreatChoice) {
+    private class Attempt(
+        val pin: Pin,
+        val shown: String,
+        val targetId: String,
+        val label: String,
+        val choice: TreatChoice,
+    ) {
         var accepted = false
         var leftOver: TreatRunning? = null
     }
@@ -363,11 +371,11 @@ class Treat(
         val target = live.firstOrNull { it.target.id == attempt.targetId }
             ?: return Began.Failed(TreatFailure.TvNotFound(label, live.map { it.target.label }))
         val content = when (val found = ports.content(pin)) {
-            is TreatContentResult.Failed -> return Began.Failed(TreatFailure.NothingToPlay(pin.title, found.why))
+            is TreatContentResult.Failed -> return Began.Failed(TreatFailure.NothingToPlay(attempt.shown, found.why))
             is TreatContentResult.Found -> found.content
         }
         if (content.items.isEmpty()) {
-            return Began.Failed(TreatFailure.NothingToPlay(pin.title, "it has nothing in it"))
+            return Began.Failed(TreatFailure.NothingToPlay(attempt.shown, "it has nothing in it"))
         }
         val refusal = content.items.firstNotNullOfOrNull { target.plays.refusal(it) }
         if (refusal != null) return Began.Failed(TreatFailure.WontTake(label, refusal))
@@ -384,6 +392,7 @@ class Treat(
             targetId = attempt.targetId,
             targetLabel = label,
             title = pin.title,
+            shownTitle = attempt.shown,
             endsAtMs = clock() + plan.ask.seconds * MS_PER_S,
             end = plan.end,
             timerSet = false,
@@ -443,8 +452,8 @@ class Treat(
         }
         val endsAt = clock() + left
         store.writeRunning(record.copy(endsAtMs = endsAt, timerSet = true))
-        state.value = TreatStatus.On(attempt.pin.title, label, endsAt, plan.end, plan.fellBack)
-        ports.notice.on(attempt.pin.title, label, endsAt)
+        state.value = TreatStatus.On(attempt.shown, label, endsAt, plan.end, plan.fellBack)
+        ports.notice.on(attempt.shown, label, endsAt)
         Diag.log(
             TAG,
             "dewidebug treat is on: \"${attempt.pin.title}\" on $label until $endsAt (${left / MS_PER_S}s), the Pi " +
@@ -581,7 +590,7 @@ class Treat(
         }
         val running = record.copy(endsAtMs = clock() + leftMs, timerSet = true)
         store.writeRunning(running)
-        ports.notice.on(running.title.orEmpty(), running.targetLabel ?: id, running.endsAtMs)
+        ports.notice.on(running.named, running.targetLabel ?: id, running.endsAtMs)
         return Settled.On(running)
     }
 
