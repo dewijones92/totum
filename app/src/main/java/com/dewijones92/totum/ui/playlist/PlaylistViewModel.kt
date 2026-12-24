@@ -15,7 +15,6 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.OfflineCount
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
-import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.asMember
 import com.dewijones92.totum.domain.asPlayable
 import com.dewijones92.totum.domain.offlineCountOf
@@ -23,6 +22,7 @@ import com.dewijones92.totum.downloads.CollectionDownloads
 import com.dewijones92.totum.innertube.feeds.FeedVideo
 import com.dewijones92.totum.innertube.playlists.YouTubePlaylists
 import com.dewijones92.totum.queue.PlaybackQueue
+import com.dewijones92.totum.stars.accountPlaylistSource
 import com.dewijones92.totum.ui.common.InOrder
 import com.dewijones92.totum.ui.common.MediaSort
 import com.dewijones92.totum.ui.common.SortedOnce
@@ -47,7 +47,7 @@ class PlaylistViewModel(
     private val contentKind: MediaContentKind? = null,
 ) : ViewModel() {
 
-    private val sourceId = SourceId("ytplaylist:$browseId")
+    private val sourceId = accountPlaylistSource(browseId)
 
     data class UiState(
         val title: String,

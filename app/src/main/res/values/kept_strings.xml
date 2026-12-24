@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="kept_not_saved">🌐 Not saved</string>
+    <string name="kept_not_known">❔ Not on the phone, maybe on the Pi</string>
+    <string name="kept_streams">🌐 Streaming</string>
+    <string name="kept_cannot_tell">❔ Can\'t tell what\'s saved</string>
+    <string name="kept_no_songs_here">🌐 No songs on this phone</string>
+    <string name="kept_none_here">🌐 None on this phone</string>
+    <plurals name="kept_some_here">
+        <item quantity="one">📱 1 on this phone</item>
+        <item quantity="other">📱 %1$d on this phone</item>
+    </plurals>
+    <string name="kept_some_on_pi">🏠 %1$d on the Pi</string>
+    <string name="item_fact_kept">📦 Kept</string>
+</resources>

@@ -2,7 +2,7 @@
 title: Albums, artists and your library come from YouTube Music; Play inserts after what is playing
 kind: adr
 status: accepted
-updated: 2026-11-28
+updated: 2026-12-24
 ---
 
 # 26. Albums, artists and your library come from YouTube Music; Play inserts after what is playing
@@ -69,3 +69,25 @@ Dewi asked whether an album shuffle had ever played other albums. Checked end to
   in [ADR 56](0056-player-tabs-and-explore-mode.md)'s 2026-11-28 amendment. The same fault sent a video played twice in a
   row to the head (report 20261128T071845), and a refused advance from a peek lost the place; both are covered by the
   second amendment there, and every play now logs where it landed and why.
+
+## Amended 2026-12-24: an account list is read to its end
+
+The saved albums, followed artists and playlists of the account were whatever fitted on YouTube's first page, so an album
+further down looked unsaved. `EveryPage` (`:lib:innertube`, `browse`) is now the one page walk for an account list: the
+subscriptions reader moved onto it, and the music library's albums, artists and playlists and the account's own playlists use
+it too. One page at a time, through the one YouTube gate.
+
+- **At most 20 pages** (40 for subscriptions, as before). Being cut short is a warning in the log with how many it holds.
+- A later page that fails keeps the ones that worked, with a warning.
+- **A partly read list proves only what is in it.** `complete` travels with the list (`LibraryResult.Success`,
+  `PlaylistsResult.Success`). An album or artist missing from a partial one is "unknown", so a removal is read again and ends
+  as not confirmed (ADR 32), never as done. A partial read also never shrinks a shelf that held more, except for the item
+  just removed.
+- **A later page that gives nothing at all counts as partial**, with a warning, because it may be a shape the parser cannot
+  read. Not for subscriptions, where an empty last page stays a normal end as before: their second page is known to parse,
+  and a list wrongly called partial would make the subscriptions export fail.
+- **Only a "next page" token is followed** for these lists, never a "reload" one: a TV page carries reload tokens for the tabs
+  beside it, and following one would bring another tab's items in.
+- **Recently played stays one page**, on purpose: it is a "lately" row, and reading years of it on each visit buys nothing.
+- Not checked against a real account with more than a page: the continuation's shape is the one the subscriptions list
+  answers with, and the `music` and `playlists` log lines (`FEmusic_liked_albums page 2 gave …`) will show it.

@@ -62,7 +62,10 @@ class Stars(
 
 const val LIKED_VIDEOS_BROWSE_ID: String = "VLLL"
 
-val LIKED_SOURCE: SourceId = SourceId("ytplaylist:$LIKED_VIDEOS_BROWSE_ID")
+/** The source every item opened from an account playlist carries, also once it is saved. */
+fun accountPlaylistSource(browseId: String): SourceId = SourceId("ytplaylist:$browseId")
+
+val LIKED_SOURCE: SourceId = accountPlaylistSource(LIKED_VIDEOS_BROWSE_ID)
 
 fun starredWithLikes(local: List<PlayableItem>, liked: List<MediaItem>): List<PlayableItem> {
     val here = local.mapTo(mutableSetOf()) { it.item.id }

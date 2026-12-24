@@ -39,6 +39,7 @@ import com.dewijones92.totum.queue.PlaybackQueue
 import com.dewijones92.totum.ui.common.ArtworkWithProgress
 import com.dewijones92.totum.ui.common.ItemActionSheet
 import com.dewijones92.totum.ui.common.ItemCardFacts
+import com.dewijones92.totum.ui.common.ShownOn
 import com.dewijones92.totum.ui.common.TrackedViewModel
 import com.dewijones92.totum.ui.common.rowFace
 import kotlinx.coroutines.flow.SharingStarted
@@ -124,7 +125,7 @@ private fun CarryOnCard(entry: CarryOnItem, onPlay: () -> Unit) {
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        ItemCardFacts(item, entry.playable.pillar, entry.progress)
+        ItemCardFacts(item, entry.playable.pillar, ShownOn.CARRY_ON, entry.progress)
     }
     if (menu) ItemActionSheet(item, onDismiss = { menu = false }, pillar = entry.playable.pillar)
 }

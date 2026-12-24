@@ -552,7 +552,12 @@ class ChannelViewModel(
         viewModelScope.launch {
             val started = TimeSource.Monotonic.markNow()
             val fetched = fetch(after)
-            logLoad("${content.value.tab.name.lowercase()} next page", "InnerTube", started, fetched?.items?.size)
+            val name = lens.tab.name.lowercase()
+            logLoad("$name next page", "InnerTube", started, fetched?.items?.size)
+            if (state(content.value).next != after) {
+                Diag.log("channel", "\"${source.title}\" $name next page dropped: a new list came meanwhile")
+                return@launch
+            }
             content.update { c ->
                 val existing = state(c)
                 val merged = if (fetched == null) {

@@ -2,19 +2,14 @@ package com.dewijones92.totum.ui.kidtv
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,12 +18,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
@@ -37,13 +30,11 @@ import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.kidlock.KidTv
 import com.dewijones92.totum.kidlock.KidTvStatus
 import com.dewijones92.totum.pins.Pin
-import com.dewijones92.totum.pins.titleThrough
 import com.dewijones92.totum.ui.cast.LOCAL_NETWORK
 import com.dewijones92.totum.ui.cast.needsLocalNetwork
 import com.dewijones92.totum.ui.common.BackHeader
-import com.dewijones92.totum.ui.common.LocalItemShield
-import com.dewijones92.totum.ui.common.PinCardFacts
-import com.dewijones92.totum.ui.common.kindWords
+import com.dewijones92.totum.ui.common.ChoiceRow
+import com.dewijones92.totum.ui.common.PinChoiceRow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -103,12 +94,7 @@ private fun PlaylistChoices(kidTv: KidTv, candidates: List<Pin>, chosenKey: Stri
         )
     }
     candidates.forEach { pin ->
-        ChoiceRow(
-            selected = pin.key == chosenKey,
-            title = pin.titleThrough(LocalItemShield.current),
-            detail = stringResource(pin.kindWords()),
-            onSelect = { kidTv.choosePin(pin.key, "the Kid TV page") },
-        ) { PinCardFacts(pin) }
+        PinChoiceRow(pin, selected = pin.key == chosenKey) { kidTv.choosePin(pin.key, "the Kid TV page") }
     }
 }
 
@@ -140,7 +126,6 @@ private fun TvChoices(kidTv: KidTv, chosenTv: String?) {
         ChoiceRow(
             selected = name.equals(chosenTv, ignoreCase = true),
             title = name,
-            detail = null,
             onSelect = { kidTv.chooseTv(name, "the Kid TV page") },
         )
     }
@@ -157,37 +142,6 @@ private fun TvChoices(kidTv: KidTv, chosenTv: String?) {
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).testTag("kidtv-scan"),
     ) {
         Text(stringResource(if (scanning) R.string.kidtv_scanning else R.string.kidtv_scan))
-    }
-}
-
-@Composable
-private fun ChoiceRow(
-    selected: Boolean,
-    title: String,
-    detail: String?,
-    onSelect: () -> Unit,
-    more: @Composable () -> Unit = {},
-) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .selectable(selected = selected, onClick = onSelect, role = Role.RadioButton)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-    ) {
-        RadioButton(selected = selected, onClick = null)
-        Column(Modifier.weight(1f)) {
-            Text(text = title, style = MaterialTheme.typography.bodyLarge)
-            detail?.let {
-                Text(
-                    text = it,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            more()
-        }
     }
 }
 

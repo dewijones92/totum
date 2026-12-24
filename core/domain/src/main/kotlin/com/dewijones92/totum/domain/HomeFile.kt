@@ -23,6 +23,14 @@ public object HomeFileIds {
             .take(DIGEST_BYTES).joinToString("") { "%02x".format(it) }
 }
 
+/** The id the Pi keeps this item under: its own, except for a file of the phone's, which the Pi files by its path. */
+public val MediaItemId.idOnThePi: MediaItemId
+    get() {
+        val (kind, key) = PhoneMediaIds.parse(value) ?: return this
+        val path = PhoneMediaIds.pathOf(key) ?: return this
+        return if (kind == PhoneMediaKind.PHOTO) this else HomeFileIds.id(kind, path)
+    }
+
 public data class PhoneFileForThePi(public val playable: PlayableItem, public val phonePath: String) {
     public val audioOnly: Boolean get() = HomeFileIds.kindOf(playable.item.id.value) == PhoneMediaKind.AUDIO
 }

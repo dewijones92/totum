@@ -42,11 +42,13 @@ import com.dewijones92.totum.domain.MediaKind
 import com.dewijones92.totum.domain.MediaSource
 import com.dewijones92.totum.domain.searchableText
 import com.dewijones92.totum.innertube.playlists.Playlist
+import com.dewijones92.totum.pins.Pin
 import com.dewijones92.totum.shuffle.ShuffleTarget
 import com.dewijones92.totum.shuffle.singleSourceKey
 import com.dewijones92.totum.ui.channel.ChannelViewModel.TabState
 import com.dewijones92.totum.ui.common.FilterField
 import com.dewijones92.totum.ui.common.FilterToggle
+import com.dewijones92.totum.ui.common.HoldingLines
 import com.dewijones92.totum.ui.common.InboxToggle
 import com.dewijones92.totum.ui.common.KeepsEachPlace
 import com.dewijones92.totum.ui.common.ListFailed
@@ -61,6 +63,7 @@ import com.dewijones92.totum.ui.common.MediaThumbnail
 import com.dewijones92.totum.ui.common.SearchBox
 import com.dewijones92.totum.ui.common.SelectableMediaList
 import com.dewijones92.totum.ui.common.ShapeControl
+import com.dewijones92.totum.ui.common.ShownOn
 import com.dewijones92.totum.ui.common.ShuffleAllAction
 import com.dewijones92.totum.ui.common.SourceHeader
 import com.dewijones92.totum.ui.common.SpoilerShieldToggle
@@ -428,6 +431,7 @@ private fun PlaylistRow(playlist: Playlist, onClick: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            HoldingLines(Pin.of(playlist), ShownOn.COLLECTION, style = MaterialTheme.typography.bodySmall)
         }
     }
 }

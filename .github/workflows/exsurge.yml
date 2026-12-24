@@ -64,6 +64,9 @@ jobs:
   instrumented:
     name: Exsurge instrumented tests (emulator)
     runs-on: ubuntu-24.04
+    env:
+      # Named once: tools/ci/emulator-ready.py starts a broken emulator again with the same ones.
+      EMULATOR_OPTIONS: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
     steps:
       - uses: actions/checkout@v7
 
@@ -94,12 +97,13 @@ jobs:
           api-level: 35
           target: google_apis
           arch: x86_64
+          emulator-options: ${{ env.EMULATOR_OPTIONS }}
           script: |
-            adb shell input keyevent 82
-            adb shell svc power stayon true
-            adb shell settings put global window_animation_scale 0
-            adb shell settings put global transition_animation_scale 0
-            adb shell settings put global animator_duration_scale 0
+            # Sets the emulator up and checks it before any test, as in ci.yml (ADR 273).
+            tools/ci/emulator-ready.py
+            # That turns heads-up notifications off, to keep them out of ci.yml's screenshots. Notifications are what
+            # these tests are about, so here they are on, as on a phone.
+            adb shell settings put global heads_up_notifications_enabled 1
             sh -c './gradlew :app:connectedDebugAndroidTest --no-daemon -Ptotum.exsurgeTests -Pandroid.testInstrumentationRunnerArguments.package=com.dewijones92.totum.exsurge; rc=$?; mkdir -p build/ci-logs; adb logcat -d > build/ci-logs/logcat.txt 2>/dev/null || true; exit $rc'
 
       - name: Summarise

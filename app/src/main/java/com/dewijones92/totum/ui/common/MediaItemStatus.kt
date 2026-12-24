@@ -2,7 +2,7 @@ package com.dewijones92.totum.ui.common
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -22,16 +22,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
 import com.dewijones92.totum.data.home.HomeJob
-import com.dewijones92.totum.data.home.HomeJobState
 import com.dewijones92.totum.domain.DownloadState
+import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaKind
+import com.dewijones92.totum.domain.PiSays
 import com.dewijones92.totum.domain.PlayState
-import com.dewijones92.totum.domain.isPermanent
 import com.dewijones92.totum.domain.transfer
 import com.dewijones92.totum.ui.player.homeTransferShown
 
@@ -40,33 +41,52 @@ import com.dewijones92.totum.ui.player.homeTransferShown
  * offline, and whether it's been played. One component, so the three signals read
  * consistently in every list — feeds, search, queue, history, playlists, Library.
  *
- * Deliberately quiet for the default case: an unplayed, streaming item shows only its
- * pillar glyph. State that shouts on every row stops carrying information.
+ * Quiet for the default case, except for one fact: every item says where it is kept, and an item
+ * that is not saved says that too, beside the icons so that its row is no taller (ADR 278).
  */
 @Composable
 internal fun MediaItemStatus(
-    shown: Shown,
+    item: MediaItem,
+    pillar: MediaKind,
     playState: PlayState,
     downloadState: DownloadState,
+    shownOn: ShownOn,
     modifier: Modifier = Modifier,
-    home: HomeJob? = null,
+    kindInWords: Boolean = false,
 ) {
+    val shown = shownAs(item, pillar).takeUnless { kindInWords }
+    val kept = keptWhereOf(item, downloadState)
+    NoteKept(shownOn, item.id.value, kept.answer())
+    val (copies, noCopy) = kept.lines(LocalResources.current).partition { it.place != null }
     Column(modifier) {
-        StatusSignals(shown, playState, downloadState, home)
-        CopyLines(downloadState, home)
+        StatusSignals(
+            shown = shown,
+            playState = playState,
+            downloadState = downloadState,
+            home = homeJobOf(item.id),
+            pi = piSaysOf(item.id),
+            noCopy = noCopy,
+            formIcon = !kindInWords,
+        )
+        KeptText(copies)
     }
 }
 
 @Composable
-private fun StatusSignals(shown: Shown, playState: PlayState, downloadState: DownloadState, home: HomeJob?) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
+private fun StatusSignals(
+    shown: Shown?,
+    playState: PlayState,
+    downloadState: DownloadState,
+    home: HomeJob?,
+    pi: PiSays,
+    noCopy: List<KeptLine>,
+    formIcon: Boolean,
+) {
+    FlowRow(
+        itemVerticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        StatusIcon(
-            icon = shown.icon,
-            descriptionRes = shown.label,
-        )
+        shown?.let { StatusIcon(icon = it.icon, descriptionRes = it.label) }
         // Distinct from the trailing download button, which is the *action*: this says
         // "you have this offline" without also meaning "tap to delete it". A down-arrow
         // rather than another check, so it can't be read as the played tick.
@@ -75,7 +95,7 @@ private fun StatusSignals(shown: Shown, playState: PlayState, downloadState: Dow
         // the earlier "a download is a download"): the queue fetches audio automatically, so
         // most offline items are audio — and "I have this offline" meaning two different
         // things with one glyph is exactly the ambiguity worth removing.
-        if (downloadState is DownloadState.Downloaded) {
+        if (formIcon && downloadState is DownloadState.Downloaded) {
             if (downloadState.audioOnly) {
                 StatusIcon(Icons.Filled.Headphones, R.string.status_offline_audio)
             } else {
@@ -89,22 +109,12 @@ private fun StatusSignals(shown: Shown, playState: PlayState, downloadState: Dow
         HomeStatus(home, downloadState)
         if (downloadState is DownloadState.Downloading) {
             Text(
-                text = transferText(downloadState.transfer(fromPi = home?.state == HomeJobState.DONE)),
+                text = transferText(downloadState.transfer(fromPi = pi is PiSays.HasIt)),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.primary,
             )
         }
-        // In WORDS, not a glyph. A permanently-failed download is the one state a person has to
-        // understand rather than glance at — it is why the queue summary says "4 can't be
-        // downloaded", and the row has to say WHICH four. Retryable failures deliberately show
-        // nothing: the app is still trying, so there is nothing to tell anyone yet.
-        if (downloadState is DownloadState.Failed && downloadState.isPermanent) {
-            Text(
-                text = stringResource(R.string.status_online_only),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        noCopy.forEach { KeptText(it) }
         if (playState.isPlayed) {
             StatusIcon(Icons.Filled.Check, R.string.status_played)
         }

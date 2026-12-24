@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
@@ -36,19 +37,22 @@ import com.dewijones92.totum.domain.Listening
 import com.dewijones92.totum.domain.searchableText
 import com.dewijones92.totum.domain.withArtworkFrom
 import com.dewijones92.totum.queue.SkipWhy
-import com.dewijones92.totum.ui.common.DeviceMarkBadge
 import com.dewijones92.totum.ui.common.FilterField
 import com.dewijones92.totum.ui.common.FilterToggle
 import com.dewijones92.totum.ui.common.ItemActionSheet
+import com.dewijones92.totum.ui.common.ItemCardFacts
 import com.dewijones92.totum.ui.common.LengthChipStyle
 import com.dewijones92.totum.ui.common.LiveBadge
 import com.dewijones92.totum.ui.common.LocalSourceArtwork
 import com.dewijones92.totum.ui.common.MediaThumbnail
 import com.dewijones92.totum.ui.common.NoFilterMatches
+import com.dewijones92.totum.ui.common.PlayProgressSliver
 import com.dewijones92.totum.ui.common.QueuedRowActions
+import com.dewijones92.totum.ui.common.ShownOn
 import com.dewijones92.totum.ui.common.SwitchListeningButton
 import com.dewijones92.totum.ui.common.filter
 import com.dewijones92.totum.ui.common.lengthChipLabel
+import com.dewijones92.totum.ui.common.playStateOf
 import com.dewijones92.totum.ui.common.rememberListFilter
 import com.dewijones92.totum.ui.common.rowFace
 import com.dewijones92.totum.ui.queue.DrawnRow
@@ -161,15 +165,18 @@ private fun UpNextRow(
             .combinedClickable(onClick = onPlay, onLongClick = onMenu)
             .padding(start = 8.dp, top = 8.dp, bottom = 8.dp),
     ) {
-        MediaThumbnail(
-            url = item.withArtworkFrom(LocalSourceArtwork.current).thumbnailUrl,
-            contentDescription = null,
-            modifier = Modifier.size(width = UP_NEXT_THUMB_WIDTH, height = UP_NEXT_THUMB_HEIGHT),
-            shape = MaterialTheme.shapes.small,
-            durationLabel = item.lengthChipLabel(face),
-            blurred = face.blurThumbnail,
-            lengthChip = LengthChipStyle.Compact,
-        )
+        Column {
+            MediaThumbnail(
+                url = item.withArtworkFrom(LocalSourceArtwork.current).thumbnailUrl,
+                contentDescription = null,
+                modifier = Modifier.size(width = UP_NEXT_THUMB_WIDTH, height = UP_NEXT_THUMB_HEIGHT),
+                shape = MaterialTheme.shapes.small,
+                durationLabel = item.lengthChipLabel(face),
+                blurred = face.blurThumbnail,
+                lengthChip = LengthChipStyle.Compact,
+            )
+            PlayProgressSliver(playStateOf(item.id), Modifier.width(UP_NEXT_THUMB_WIDTH))
+        }
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -177,14 +184,12 @@ private fun UpNextRow(
         ) {
             LiveBadge(item.id, item.contentKind, Modifier.padding(bottom = 2.dp))
             Text(text = face.title, style = MaterialTheme.typography.titleSmall)
-            emptyList<String>().namingTheGroup(queued, place).forEach { line ->
-                Text(
-                    text = line,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            DeviceMarkBadge(item.id, Modifier.padding(top = 4.dp))
+            ItemCardFacts(
+                item,
+                queued.item.pillar,
+                ShownOn.UP_NEXT,
+                moreLines = emptyList<String>().namingTheGroup(queued, place),
+            )
             skip?.let {
                 Text(
                     text = stringResource(it.labelRes()),

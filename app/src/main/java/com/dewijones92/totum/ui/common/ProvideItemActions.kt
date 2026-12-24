@@ -119,7 +119,6 @@ internal fun ProvideItemActions(
         LocalMoments provides remember(container) { momentsHostOf(container) },
         LocalPins provides rememberPinActions(container),
         LocalRecent provides container.recentActions,
-        LocalPinHoldings provides remember(container) { pinHoldingsOf(container) },
         LocalFavourites provides remember(container) {
             FavouritesHost(container.musicFavourites, container.applicationScope)
         },
@@ -307,11 +306,12 @@ private class ContainerItemActions(
 
 internal class ItemLinks(val copy: (String, String) -> Unit, val share: (String, String) -> Unit)
 
-private fun pinHoldingsOf(container: AppContainer) = PinHoldings(
+internal fun pinHoldingsOf(container: AppContainer) = PinHoldings(
     episodes = container.podcastRepository.observeEpisodes(),
     downloaded = container.downloadManager.observeDownloaded(),
     downloadStates = container.downloadManager.observeDownloads(),
     playStates = container.rowPlayStates,
+    knowledge = container.homeDownloads.knowledge,
     scope = container.applicationScope,
 )
 

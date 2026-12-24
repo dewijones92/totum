@@ -134,6 +134,18 @@ class EmulatorReadyTest(unittest.TestCase):
         self.assertNotIn("::warning", out)
         self.assertEqual("", summary)
 
+    def test_one_line_says_how_long_each_part_took(self):
+        _, out, _ = self.run_on(FakeMachine(internet_from=(5,), home_from=(8,)))
+        self.assertIn(
+            "ready after 8.0 s (setting up 0.0 s, internet over Wi-Fi 5.0 s, home screen 3.0 s, keeping the log 0.0 s), "
+            "0 repair(s)", out,
+        )
+        _, out, _ = self.run_on(FakeMachine(internet_from=(None, 40)))
+        self.assertIn("internet over Wi-Fi 60.0 s, starting again 35.0 s, internet after that 5.0 s, home screen 0.0 s", out)
+        _, out, _ = self.run_on(FakeMachine(home_from=(None,)))
+        self.assertIn("not ready after 45.0 s", out)
+        self.assertIn("home screen 20.0 s, home screen after Home 20.0 s", out)
+
     def test_the_emulator_is_set_up_and_the_log_of_its_start_is_kept_before_it_is_cleared(self):
         machine = FakeMachine()
         self.run_on(machine)
@@ -234,11 +246,13 @@ class EmulatorReadyTest(unittest.TestCase):
         self.assertIn("Emulator not checked", summary)
         self.assertEqual("in another form", (self.logs / "dumpsys-connectivity.txt").read_text())
 
-    def test_the_workflow_starts_the_emulator_with_the_options_it_is_started_again_with(self):
-        workflow = (HERE.parents[1] / ".github/workflows/ci.yml").read_text(encoding="utf-8")
-        self.assertEqual(1, len(re.findall(r"^      EMULATOR_OPTIONS: -", workflow, re.MULTILINE)))
-        self.assertIn("emulator-options: ${{ env.EMULATOR_OPTIONS }}", workflow)
-        self.assertIn("            tools/ci/emulator-ready.py\n", workflow)
+    def test_the_workflows_start_the_emulator_with_the_options_it_is_started_again_with(self):
+        for name in ("ci.yml", "exsurge.yml"):
+            with self.subTest(name):
+                workflow = (HERE.parents[1] / ".github/workflows" / name).read_text(encoding="utf-8")
+                self.assertEqual(1, len(re.findall(r"^      EMULATOR_OPTIONS: -", workflow, re.MULTILINE)))
+                self.assertIn("emulator-options: ${{ env.EMULATOR_OPTIONS }}", workflow)
+                self.assertIn("            tools/ci/emulator-ready.py\n", workflow)
 
 
 if __name__ == "__main__":

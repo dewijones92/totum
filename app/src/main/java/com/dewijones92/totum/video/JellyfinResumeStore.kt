@@ -15,6 +15,8 @@ import com.dewijones92.totum.playback.PlaybackProgressStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.ConcurrentHashMap
 
@@ -23,13 +25,18 @@ internal class JellyfinResumeStore(
     private val api: () -> JellyfinApi?,
     private val offline: () -> Boolean,
     private val scope: CoroutineScope,
+    private val unsent: UnsentPositions,
     private val clock: () -> Long = System::currentTimeMillis,
     private val readTimeoutMs: Long = READ_TIMEOUT_MS,
     private val pushEveryMs: Long = PUSH_EVERY_MS,
 ) : PlaybackProgressStore by inner {
 
-    private val pending = ConcurrentHashMap<String, JellyfinProgress>()
     private val scheduled = ConcurrentHashMap.newKeySet<String>()
+    private val sendingUnsent = Mutex()
+
+    /** From when a position that goes through is a reason to try the waiting ones too. Null: none is known to wait. */
+    @Volatile
+    private var othersDueAt: Long? = null
 
     override suspend fun resumePositionMs(itemId: MediaItemId): Long? {
         val jellyfinId = jellyfinIdOf(itemId) ?: return inner.resumePositionMs(itemId)
@@ -98,7 +105,7 @@ internal class JellyfinResumeStore(
     }
 
     private fun queue(jellyfinId: String, progress: JellyfinProgress, immediate: Boolean) {
-        pending[jellyfinId] = progress
+        unsent.put(progress)
         if (immediate) {
             scope.launch { flush(jellyfinId) }
         } else if (scheduled.add(jellyfinId)) {
@@ -111,20 +118,69 @@ internal class JellyfinResumeStore(
     }
 
     private suspend fun flush(jellyfinId: String) {
-        val progress = pending.remove(jellyfinId) ?: return
+        val progress = unsent.of(jellyfinId) ?: return
+        val sending = send(progress)
+        val due = othersDueAt
+        if (sending != Sending.TAKEN) {
+            othersWaitAfter(sending)
+        } else if (due != null && clock() >= due) {
+            sendUnsent("the home server is taking positions again")
+        }
+    }
+
+    /** A refusal may be for good (the film is gone from Jellyfin), so it is not asked about again with every push. */
+    private fun othersWaitAfter(sending: Sending) {
+        val due = clock() + if (sending == Sending.REFUSED) RETRY_REFUSED_MS else 0L
+        othersDueAt = minOf(othersDueAt ?: due, due)
+    }
+
+    suspend fun sendUnsent(why: String) {
+        sendingUnsent.withLock {
+            othersDueAt = null
+            val waiting = unsent.oldestFirst()
+            if (waiting.isNotEmpty()) {
+                Diag.log(TAG, "${waiting.size} position(s) waiting for the Pi, trying now: $why")
+            }
+            for (progress in waiting) {
+                if (clock() - progress.atMs > KEEP_UNSENT_MS) {
+                    unsent.remove(progress)
+                    Diag.warn(TAG, "${progress.id}: position given up on, it waited over 30 days [$progress]")
+                } else {
+                    val sending = send(progress)
+                    if (sending != Sending.TAKEN) othersWaitAfter(sending)
+                    if (sending == Sending.NOT_REACHED) break
+                }
+            }
+        }
+    }
+
+    private enum class Sending { TAKEN, REFUSED, NOT_REACHED }
+
+    private suspend fun send(progress: JellyfinProgress): Sending {
         val client = api()
         if (client == null || offline()) {
             val why = if (client == null) "no home server" else "offline"
-            Diag.log(TAG, "$jellyfinId: position not sent to the Pi ($why) [$progress]")
-            return
+            Diag.log(TAG, "${progress.id}: position kept to send later ($why) [$progress]")
+            return Sending.NOT_REACHED
         }
-        when (val answer = client.report(progress)) {
-            is HomeAnswer.Ok -> Diag.log(
-                TAG,
-                "$jellyfinId: sent to the Pi [sent=$progress] -> Jellyfin now holds [${answer.value}]",
-            )
-            is HomeAnswer.No ->
-                Diag.warn(TAG, "$jellyfinId: the Pi did not take the position [$progress]: ${answer.reason}")
+        return when (val answer = client.report(progress)) {
+            is HomeAnswer.Ok -> {
+                val newest = unsent.remove(progress)
+                Diag.log(
+                    TAG,
+                    "${progress.id}: sent to the Pi [sent=$progress] -> Jellyfin now holds [${answer.value}]" +
+                        if (newest) "" else "; a newer one is waiting",
+                )
+                Sending.TAKEN
+            }
+            is HomeAnswer.No -> {
+                Diag.warn(
+                    TAG,
+                    "${progress.id}: the Pi did not take the position, kept to send later " +
+                        "[$progress]: ${answer.reason}",
+                )
+                if (answer.unreachable) Sending.NOT_REACHED else Sending.REFUSED
+            }
         }
     }
 
@@ -135,5 +191,7 @@ internal class JellyfinResumeStore(
         const val TAG = "jellyfin-resume"
         const val READ_TIMEOUT_MS = 1_500L
         const val PUSH_EVERY_MS = 30_000L
+        const val RETRY_REFUSED_MS = 10L * 60 * 1000
+        const val KEEP_UNSENT_MS = 30L * 24 * 60 * 60 * 1000
     }
 }

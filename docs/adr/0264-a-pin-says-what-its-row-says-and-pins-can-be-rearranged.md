@@ -9,6 +9,8 @@ updated: 2026-12-24
 
 - Status: Accepted
 - Date: 2026-12-24
+- Amended: 2026-12-24 by [ADR 278](0278-everything-you-can-play-says-where-it-is-kept.md): every kind of pin says how much of it is kept, or that it cannot tell. Below, an
+  album with no songs here and an account playlist said nothing.
 - Builds on: [ADR 28](0028-pins-and-home-screen-shortcuts.md) (pins, their store and their backup),
   [ADR 61](0061-the-ui-does-no-work-per-playback-tick.md) (no work per tick),
   [ADR 257](0257-a-collection-is-downloaded-whole-through-one-seam-and-adding-to-a-playlist-says-what-it-did.md) (`offlineCountOf`)

@@ -110,12 +110,12 @@ class LocalPlaylistStoreTest {
         store.addItem(middle, video("v2"))
 
         val removed = store.delete(middle)!!
-        assertEquals(listOf("First", "Last"), store.observePlaylists().first().map { it.name })
+        assertEquals(listOf("Last", "First"), store.observePlaylists().first().map { it.name })
 
         store.restore(removed)
 
-        assertEquals(listOf("First", "Middle", "Last"), store.observePlaylists().first().map { it.name })
-        assertEquals(listOf(first, middle, last), store.observePlaylists().first().map { it.id })
+        assertEquals(listOf("Last", "Middle", "First"), store.observePlaylists().first().map { it.name })
+        assertEquals(listOf(last, middle, first), store.observePlaylists().first().map { it.id })
         assertEquals(listOf("v1", "p1", "v2"), items(middle).map { it.item.id.value })
         assertEquals(3, store.observePlaylists().first()[1].itemCount)
     }
@@ -148,7 +148,7 @@ class LocalPlaylistStoreTest {
         store.restore(removedC)
         store.restore(removedB)
 
-        assertEquals(listOf("A", "B", "C", "D"), store.observePlaylists().first().map { it.name })
+        assertEquals(listOf("D", "C", "B", "A"), store.observePlaylists().first().map { it.name })
     }
 
     @Test

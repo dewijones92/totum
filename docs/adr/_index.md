@@ -69,7 +69,7 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 50 | [Signed in, the account answers first and yt-dlp is the backup](0050-signed-in-first-yt-dlp-as-backup.md) | Accepted |
 | 51 | [A polite YouTube client](0051-a-polite-youtube-client.md) | Accepted |
 | 52 | [Blocked videos download with picture, through the signed-in path](0052-blocked-videos-download-with-picture.md) | Accepted |
-| 53 | [Google Drive backup through the system picker, merged on restore](0053-google-drive-backup.md) | Accepted, amended 2026-11-06 (side quests, recorder) and 2026-12-17 (every setting decided: 12 more in, two secrets and SABR out) and 2026-12-24 (the newest place wins) |
+| 53 | [Google Drive backup through the system picker, merged on restore](0053-google-drive-backup.md) | Accepted, amended 2026-11-06 (side quests, recorder) and 2026-12-17 (every setting decided: 12 more in, two secrets and SABR out) and 2026-12-24 (the newest place wins; ADR 277: a failed restore writes nothing) |
 | 54 | [The side-quest cards sit at the top and pop down on events](0054-side-quest-cards-sit-at-the-top-and-pop-on-events.md) | Accepted |
 | 55 | [Every collection tile has a long-press menu](0055-every-collection-tile-has-a-long-press-menu.md) | Accepted |
 | 56 | [Player tabs, and Explore mode](0056-player-tabs-and-explore-mode.md) | Accepted |
@@ -281,3 +281,5 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 273 | [The emulator tests run in two shards, and a count proves none dropped out](0273-the-emulator-tests-run-in-two-shards-and-a-count-proves-none-dropped-out.md) | Accepted |
 | 274 | [What was found, missed or shared is said in full, and a feed is read in the encoding it was sent in](0274-a-found-thing-is-said-in-full-and-text-is-read-as-the-characters-it-was-sent-as.md) | Accepted |
 | 276 | [Each media controller gets the commands it has a button for, and a phone file is shared by its folder and its type](0276-each-media-controller-gets-the-commands-it-has-a-button-for-and-a-phone-file-is-shared-by-its-folder-and-its-type.md) | Accepted |
+| 277 | [A place that already holds a backup is never written over by a phone that did not restore it](0277-a-place-that-already-holds-a-backup-is-never-written-over-by-a-phone-that-did-not-restore-it.md) | Accepted |
+| 278 | [Everything you can play says where it is kept](0278-everything-you-can-play-says-where-it-is-kept.md) | Accepted |
