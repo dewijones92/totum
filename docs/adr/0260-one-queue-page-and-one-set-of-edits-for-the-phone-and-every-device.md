@@ -60,7 +60,7 @@ A real device queue held more than 6,000 entries, and every POST answer carried 
 
 | Phone | Pi | What happens |
 |---|---|---|
-| new | old (`queueEdits` 0) | A change of order goes as `RESTORE_ORDER`, a removal as `REMOVE`, Clear as `REMOVE` with a stop. Play instead, Shuffle and play, Shuffle together and putting a removed row back cannot be done, and a tap says "⚠️ The home server needs updating for this" |
+| new | old (`queueEdits` 0) | A change of order goes as `RESTORE_ORDER`, a removal as `REMOVE`, Clear as `REMOVE` with a stop. Play instead, Shuffle and play and Shuffle together cannot be done, and a tap says "⚠️ The home server needs updating for this". A removed row cannot be put back, so its message has no Undo |
 | old | new | The older actions stay and are turned into the same `QueueEdit`. No new value was added to an answer's enums. No `have` means the full list |
 
 The controls are not greyed out for an older Pi: the page stays the same, and a tap says what is needed. It is a state that lasts

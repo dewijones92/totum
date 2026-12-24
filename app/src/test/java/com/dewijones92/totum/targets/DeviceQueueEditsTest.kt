@@ -245,6 +245,17 @@ class DeviceQueueEditsTest {
     }
 
     @Test
+    fun `an older Pi cannot put a removed row back, so only a reorder can be undone there`() = runTest {
+        val onAnOlderPi = reading(Pi(version = 0)).queues.on(DEVICE)
+        val onThisPi = reading().queues.on(DEVICE)
+        val removal = QueueEdit.Remove(listOf("d1"))
+
+        assertTrue("a reorder", onAnOlderPi.edit(groupUp)!!.canGoBack)
+        assertFalse("a removed row", onAnOlderPi.edit(removal)!!.canGoBack)
+        assertTrue("a removed row, once the Pi is updated", onThisPi.edit(removal)!!.canGoBack)
+    }
+
+    @Test
     fun `an edit an older Pi cannot make is not sent, and nothing moves on the screen`() = runTest {
         val older = Pi(version = 0)
         val repository = reading(older)

@@ -100,6 +100,10 @@ internal class QueueChanges(
             Diag.log("queue", "dewidebug ${edited.edit.summary}: no snackbar here, so there is no undo")
             return toast(message)
         }
+        if (!edited.canGoBack) {
+            Diag.log("queue", "dewidebug ${edited.edit.summary} on ${queue.name}: it cannot go back, so no undo")
+            return say(message)
+        }
         offers.offer(message, context.getString(R.string.queue_undo), "queue", stays) {
             Diag.log("queue", "dewidebug ${edited.edit.summary} on ${queue.name}: undo asked")
             if (!edited.undo()) say(context.getString(R.string.queue_undo_refused))

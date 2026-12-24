@@ -62,7 +62,8 @@ class DeviceQueueEdits internal constructor(
     private fun edit(id: String, edit: QueueEdit, beforePlaying: (QueueSnapshot) -> Unit): EditedQueue? {
         val overlay = overlayOf(id, edit) ?: return null
         val sent = SentEdit(overlay)
-        val edited = EditedQueue(edit, overlay.before, overlay.after) { undo(sent) }
+        val canGoBack = takesEveryEdit || can(overlay.goesBackBy())
+        val edited = EditedQueue(edit, overlay.before, overlay.after, canGoBack) { undo(sent) }
         if (overlay.changesNothing) {
             Diag.log("queue", "${edit.summary} on $id: nothing would change, so nothing is sent")
             return edited

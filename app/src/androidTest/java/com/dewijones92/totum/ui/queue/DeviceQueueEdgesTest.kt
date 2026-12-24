@@ -85,6 +85,20 @@ class DeviceQueueEdgesTest {
         assertEquals("nothing more is sent", 1, pi.controls.size)
     }
 
+    @Test
+    fun aRowRemovedOnAnOlderHomeServerSaysSoAndOffersNoUndo() {
+        val pi = EditingPi(deck(entry("a"), entry("b"), entry("c")), version = 0)
+        show(pi)
+
+        menuOfTheLastRow("c", R.string.queue_remove)
+        compose.waitUntil(WAIT_MS) {
+            compose.onAllNodesWithText(text(R.string.queue_removed)).fetchSemanticsNodes().isNotEmpty()
+        }
+
+        assertEquals(TargetAction.REMOVE, pi.controls.single().action)
+        compose.onAllNodesWithText(text(R.string.queue_undo)).assertCountEquals(0)
+    }
+
     private fun menuOfTheLastRow(id: String, action: Int) {
         compose.scrollListToText("Item $id", hasTestTag(QUEUE_LIST_TAG))
         compose.onAllNodesWithContentDescription(text(R.string.queue_menu)).onLast().performClick()

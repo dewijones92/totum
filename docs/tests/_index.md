@@ -1825,5 +1825,5 @@ Written with [ADR 260](../adr/0260-one-queue-page-and-one-set-of-edits-for-the-p
 | An edit shows at once, a late poll does not undo it and a 409 does; edits go one at a time; what an older Pi is sent | JVM unit | `:app` `DeviceQueueEditsTest` |
 | A POST that names the current revision gets no entries back, a stale one gets them all; gzip only where accepted | JVM unit | `:cli` `TargetRoutesTest`; `:core:data` `TargetRevisionsTest`, `TargetsClientTest` |
 | Drag a row and a group, move, play instead, remove, sort, shuffle, clear, put in order, filter and fold, each on the phone's queue and on a device's. Pictures through `TestShots` | instrumented | `:app` `OneQueuePageEverywhereTest` |
-| A list naming an item twice; an older Pi's message and the order it is sent | instrumented | `:app` `DeviceQueueEdgesTest` |
+| A list naming an item twice; an older Pi's message, the order it is sent, and no Undo for a removed row | instrumented | `:app` `DeviceQueueEdgesTest` |
 | The player's Up next names the item each action is about | instrumented | `:app` `UpNextEditsOneQueueTest` |

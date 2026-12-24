@@ -23,6 +23,7 @@ class EditedQueue internal constructor(
     val edit: QueueEdit,
     val before: QueueSnapshot,
     val after: QueueSnapshot,
+    val canGoBack: Boolean = true,
     private val takeBack: () -> Boolean,
 ) {
     val changed: Boolean get() = before.entries != after.entries || before.currentIndex != after.currentIndex
@@ -45,7 +46,7 @@ fun PlaybackQueue.edit(edit: QueueEdit, beforePlaying: (QueueSnapshot) -> Unit =
     val before = state.value
     if (edit is QueueEdit.PlayInstead) {
         playInstead(MediaItemId(edit.id))
-        return EditedQueue(edit, before, before) { false }
+        return EditedQueue(edit, before, before, canGoBack = false) { false }
     }
     reorder(edit.summary) { it.applying(edit, PHONE_QUEUE) }
     val after = state.value
