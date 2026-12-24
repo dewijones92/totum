@@ -36,9 +36,11 @@ public class TeeDownloadStrategy(
         }
         Diag.log("tee", "dewidebug $id: downloading it from the bytes its stream already fetched")
         send(DownloadState.Downloading(0, null))
+        val mayFetch = currentFetchPermit()
         val outcome = tee.complete(
             id,
-            target
+            target,
+            mayFetch,
         ) { held, total -> trySend(DownloadState.Downloading(held, total.takeIf { it >= held })) }
         when (outcome) {
             is TeeOutcome.Completed -> {
@@ -51,15 +53,33 @@ public class TeeDownloadStrategy(
                 )
                 send(DownloadState.Downloaded(target.absolutePath, audioOnly = true))
             }
+            is TeeOutcome.NotOnThisNetwork -> {
+                Diag.log(
+                    "tee",
+                    "dewidebug $id: its download stops here, with ${outcome.heldBytes} of " +
+                        "${outcome.totalBytes} bytes in the playback cache: there is no connection it may use " +
+                        "now, so only the player fetches",
+                )
+                send(DownloadState.Failed(WAITS_FOR_ITS_NETWORK))
+            }
             is TeeOutcome.Failed -> {
+                val goesOn = mayFetch()
                 Diag.warn(
                     "tee",
                     "dewidebug $id: the stream's bytes could not become its download (${outcome.why}); " +
-                        "downloading it on its own",
+                        if (goesOn) "downloading it on its own" else "it waits for a connection it may use",
                 )
-                fallback.download(item, target, audioOnly, maxHeight).collect { send(it) }
+                if (goesOn) {
+                    fallback.download(item, target, audioOnly, maxHeight).collect { send(it) }
+                } else {
+                    send(DownloadState.Failed(WAITS_FOR_ITS_NETWORK))
+                }
             }
         }
+    }
+
+    private companion object {
+        const val WAITS_FOR_ITS_NETWORK = "it waits for a connection this download may use"
     }
 
     private fun ratio(network: Long, file: Long): String =

@@ -8,6 +8,8 @@ public sealed interface TeeOutcome {
     public data class Completed(val bytes: Long, val teeNetworkBytes: Long, val streamNetworkBytes: Long) : TeeOutcome
 
     public data class Failed(val why: String) : TeeOutcome
+
+    public data class NotOnThisNetwork(val heldBytes: Long, val totalBytes: Long) : TeeOutcome
 }
 
 public interface StreamTee {
@@ -17,6 +19,7 @@ public interface StreamTee {
     public suspend fun complete(
         itemId: String,
         target: File,
+        mayFetch: () -> Boolean,
         progress: (heldBytes: Long, totalBytes: Long) -> Unit,
     ): TeeOutcome
 }

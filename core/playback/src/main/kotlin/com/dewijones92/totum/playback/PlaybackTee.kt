@@ -133,12 +133,14 @@ public object PlaybackTee : StreamTee {
     override suspend fun complete(
         itemId: String,
         target: File,
+        mayFetch: () -> Boolean,
         progress: (heldBytes: Long, totalBytes: Long) -> Unit,
-    ): TeeOutcome = withContext(Dispatchers.IO) { completeNow(itemId, target, progress) }
+    ): TeeOutcome = withContext(Dispatchers.IO) { completeNow(itemId, target, mayFetch, progress) }
 
     private suspend fun completeNow(
         itemId: String,
         target: File,
+        mayFetch: () -> Boolean,
         progress: (Long, Long) -> Unit,
     ): TeeOutcome {
         val offer = offers[itemId] ?: return TeeOutcome.Failed("no audio stream of $itemId has been opened")
@@ -161,17 +163,27 @@ public object PlaybackTee : StreamTee {
                 teeBytes += moved.get()
             },
             wait = { delay(WAIT_MS) },
+            mayFetch = mayFetch,
             log = { Diag.log("tee", "dewidebug $itemId: $it") },
             progress = { held -> progress(held, offer.length) },
         )
+        val paused = {
+            TeeOutcome.NotOnThisNetwork(heldRanges(store, offer.key).sumOf { it.length }, offer.length)
+        }
         return try {
-            val outcome = filler.run()
-            if (!outcome.complete) throw IOException("the cache kept dropping parts of the stream while it was filled")
-            copyOut(source(), offer, target)
-            TeeOutcome.Completed(offer.length, teeBytes, networkBytes[offer.key]?.get() ?: UNKNOWN)
+            when (filler.run().end) {
+                StreamTeeFiller.End.WHOLE -> {
+                    copyOut(source(), offer, target)
+                    TeeOutcome.Completed(offer.length, teeBytes, networkBytes[offer.key]?.get() ?: UNKNOWN)
+                }
+                StreamTeeFiller.End.NETWORK_NOT_ALLOWED -> paused()
+                StreamTeeFiller.End.PARTS_KEPT_VANISHING ->
+                    throw IOException("the cache kept dropping parts of the stream while it was filled")
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: IOException) {
+            if (!mayFetch()) return paused()
             offers.remove(itemId)
             teeable.value = offers.keys.toSet()
             TeeOutcome.Failed("${e.javaClass.simpleName}: ${e.message}")

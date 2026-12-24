@@ -185,7 +185,7 @@ class StreamTeeFillerTest {
 
         val outcome = filler.run()
 
-        assertFalse(outcome.complete)
+        assertEquals(StreamTeeFiller.End.PARTS_KEPT_VANISHING, outcome.end)
         assertTrue("at most a tenth is fetched twice: ${fetched()}", fetched() <= length + length / 10)
     }
 
@@ -205,6 +205,35 @@ class StreamTeeFillerTest {
 
         assertTrue(filler.run().complete)
         assertEquals(length + CHUNK, fetched())
+    }
+
+    private fun fillerOn(held: MutableList<ByteRange>, mayFetch: () -> Boolean) = StreamTeeFiller(
+        plan = StreamTeePlan(10 * CHUNK, chunkBytes = CHUNK),
+        held = { held.toList() },
+        spot = { null },
+        fetch = { held += it },
+        wait = {},
+        mayFetch = mayFetch,
+    )
+
+    @Test
+    fun `the copy stops fetching the moment its network is no longer allowed, and goes on from there`() = runBlocking {
+        val held = mutableListOf<ByteRange>()
+
+        val stopped = fillerOn(held) { held.size < 3 }.run()
+        val resumed = fillerOn(held) { true }.run()
+
+        assertEquals(StreamTeeFiller.End.NETWORK_NOT_ALLOWED, stopped.end)
+        assertEquals(3 * CHUNK, stopped.bytesFetched)
+        assertTrue(resumed.complete)
+        assertEquals("only the rest is fetched", 7 * CHUNK, resumed.bytesFetched)
+    }
+
+    @Test
+    fun `a stream already whole in the cache needs no network`() = runBlocking {
+        val held = mutableListOf(ByteRange(0, 10 * CHUNK))
+
+        assertTrue(fillerOn(held) { false }.run().complete)
     }
 
     @Test

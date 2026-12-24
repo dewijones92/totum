@@ -6,10 +6,15 @@ public class StreamTeeFiller(
     private val spot: () -> PlayerSpot?,
     private val fetch: suspend (ByteRange) -> Unit,
     private val wait: suspend () -> Unit,
+    private val mayFetch: () -> Boolean = { true },
     private val log: (String) -> Unit = {},
     private val progress: (heldBytes: Long) -> Unit = {},
 ) {
-    public data class Outcome(val complete: Boolean, val chunksFetched: Int, val bytesFetched: Long, val waits: Int)
+    public enum class End { WHOLE, PARTS_KEPT_VANISHING, NETWORK_NOT_ALLOWED }
+
+    public data class Outcome(val end: End, val chunksFetched: Int, val bytesFetched: Long, val waits: Int) {
+        public val complete: Boolean get() = end == End.WHOLE
+    }
 
     public suspend fun run(): Outcome {
         var chunks = 0
@@ -24,7 +29,7 @@ public class StreamTeeFiller(
             val holes = plan.holes(now)
             if (holes.isEmpty()) {
                 log("the stream is whole in the cache: fetched $bytes bytes in $chunks chunk(s), waited $waits time(s)")
-                return Outcome(true, chunks, bytes, waits)
+                return Outcome(End.WHOLE, chunks, bytes, waits)
             }
             val chunk = plan.nextChunk(now, spot())
             if (chunk == null) {
@@ -38,13 +43,14 @@ public class StreamTeeFiller(
                 wait()
                 continue
             }
+            if (!mayFetch()) return Outcome(End.NETWORK_NOT_ALLOWED, chunks, bytes, waits)
             fetchedAgain += chunk.lengthWithin(everHeld)
             if (fetchedAgain > plan.length / MOST_FETCHED_AGAIN) {
                 log(
                     "giving up: the cache keeps dropping parts of the stream while it is filled, so $fetchedAgain " +
                         "bytes would be fetched twice [length=${plan.length} fetched=$bytes chunks=$chunks]",
                 )
-                return Outcome(false, chunks, bytes, waits)
+                return Outcome(End.PARTS_KEPT_VANISHING, chunks, bytes, waits)
             }
             fetch(chunk)
             everHeld = plan.merged(everHeld + chunk)

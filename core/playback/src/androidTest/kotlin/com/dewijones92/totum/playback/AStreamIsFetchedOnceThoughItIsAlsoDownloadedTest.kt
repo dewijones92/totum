@@ -87,6 +87,10 @@ class AStreamIsFetchedOnceThoughItIsAlsoDownloadedTest {
         }
     }
 
+    private fun completed(id: String, target: File): TeeOutcome = runBlocking {
+        withTimeout(COMPLETE_TIMEOUT_MS) { PlaybackTee.complete(id, target, mayFetch = { true }) { _, _ -> } }
+    }
+
     private fun <T> onMain(block: () -> T): T {
         val result = AtomicReference<T>()
         val done = CountDownLatch(1)
@@ -154,7 +158,7 @@ class AStreamIsFetchedOnceThoughItIsAlsoDownloadedTest {
         }
 
         val target = File(context.cacheDir, "tee-$id.media")
-        val outcome = runBlocking { withTimeout(COMPLETE_TIMEOUT_MS) { PlaybackTee.complete(id, target) { _, _ -> } } }
+        val outcome = completed(id, target)
         if (keepPlaying) {
             onMain {
                 main.removeCallbacks(ticker)
@@ -228,7 +232,7 @@ class AStreamIsFetchedOnceThoughItIsAlsoDownloadedTest {
         }
 
         val target = File(context.cacheDir, "tee-$id.media")
-        val outcome = runBlocking { withTimeout(COMPLETE_TIMEOUT_MS) { PlaybackTee.complete(id, target) { _, _ -> } } }
+        val outcome = completed(id, target)
         onMain { player.release() }
         store.release()
 
@@ -285,7 +289,7 @@ class AStreamIsFetchedOnceThoughItIsAlsoDownloadedTest {
 
         val files = sounds.keys.associateWith { File(context.cacheDir, "tee-$it.media") }
         val outcomes = files.map { (id, file) ->
-            runBlocking { withTimeout(COMPLETE_TIMEOUT_MS) { PlaybackTee.complete(id, file) { _, _ -> } } }
+            completed(id, file)
         }
         store.release()
 
