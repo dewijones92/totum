@@ -26,6 +26,7 @@ import com.dewijones92.totum.video.AccountSubscriptions
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.resetMain
@@ -125,6 +126,11 @@ class ImportExportViewModelTest {
 
         assertEquals(emptyList<Operation>(), operations.running.value)
         assertEquals(State.Imported(ImportSummary(podcastsAdded = 1), stopped = true), model.state.value)
+        assertEquals(
+            "the one already added is still followed, and nothing after it was",
+            listOf("https://feeds.example.com/quick.xml"),
+            podcasts.observeSubscriptions().first().map { it.source.id.value },
+        )
     }
 
     @Test
