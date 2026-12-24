@@ -230,6 +230,7 @@ class RemoteQueueTest {
     fun theQueueIsHeadedWithTheDeviceAndHowManyItemsAreStillToComeAfterTheCurrentOne() {
         val ids = listOf("a", "b", "c", "d", "e")
         show(tv.copy(entries = ids.map { TargetEntry(item(it, "Episode $it")) }, at = 2))
+        scrollToTheStatus()
 
         compose.onNodeWithTag(REMOTE_QUEUE_HEADING_TAG).assertTextEquals("📋 Up next on LG TV · 2")
     }

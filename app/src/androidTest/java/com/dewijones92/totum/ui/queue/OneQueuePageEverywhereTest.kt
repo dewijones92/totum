@@ -188,13 +188,13 @@ class OneQueuePageEverywhereTest(private val onADevice: Boolean) {
     @Test
     fun aGroupIsDraggedAsOneAndStaysTogether() {
         show()
-        compose.scrollListTo(hasTestTag(queueGroupHeaderTag(group.id)), hasTestTag(QUEUE_LIST_TAG))
-        drag(queueGroupHandleTag(group.id), rows = 2f)
+        compose.scrollListToText("Item g1", hasTestTag(QUEUE_LIST_TAG))
+        drag(queueGroupHandleTag(group.id), rows = -1.5f)
         compose.waitUntil(WAIT_MS) { ids() != start.entries.map { it.id() } }
 
         val first = ids().indexOf("g1")
         assertEquals(listOf("g1", "g2", "g3"), ids().subList(first, first + 3))
-        assertTrue("two rows of travel carry it below alpha: ${ids()}", ids().indexOf("alpha") < first)
+        assertTrue("it is carried up past delta: ${ids()}", first < ids().indexOf("delta"))
         if (onADevice) assertEquals(listOf(TargetAction.EDIT), pi.controls.map { it.action })
         assertEquals("now", playing())
     }
