@@ -2,6 +2,7 @@ package com.dewijones92.totum.domain
 
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -155,6 +156,86 @@ class StreamTeeFillerTest {
         )
     }
 
+    private fun fillerThatLoses(
+        length: Long,
+        lose: (MutableList<ByteRange>, Int) -> Unit,
+    ): Pair<StreamTeeFiller, () -> Long> {
+        val held = mutableListOf<ByteRange>()
+        var fetched = 0L
+        var fetches = 0
+        val filler = StreamTeeFiller(
+            plan = StreamTeePlan(length, chunkBytes = CHUNK),
+            held = { held.toList() },
+            spot = { null },
+            fetch = { range ->
+                if (++fetches > MAX_WAITS) error("the filler fetched more than $MAX_WAITS chunks")
+                fetched += range.length
+                held += range
+                lose(held, fetches)
+            },
+            wait = {},
+        )
+        return filler to { fetched }
+    }
+
+    @Test
+    fun `a cache that keeps dropping what was fetched ends the copy instead of fetching for ever`() = runBlocking {
+        val length = 100 * CHUNK
+        val (filler, fetched) = fillerThatLoses(length) { held, _ -> if (held.size > 50) held.removeAt(0) }
+
+        val outcome = filler.run()
+
+        assertEquals(StreamTeeFiller.End.PARTS_KEPT_VANISHING, outcome.end)
+        assertTrue("at most a tenth is fetched twice: ${fetched()}", fetched() <= length + length / 10)
+    }
+
+    @Test
+    fun `a cache that never keeps a byte ends the copy too`() = runBlocking {
+        val length = 100 * CHUNK
+        val (filler, fetched) = fillerThatLoses(length) { held, _ -> held.clear() }
+
+        assertFalse(filler.run().complete)
+        assertTrue("${fetched()}", fetched() <= length / 5)
+    }
+
+    @Test
+    fun `one small part dropped once is fetched again and the copy is made`() = runBlocking {
+        val length = 100 * CHUNK
+        val (filler, fetched) = fillerThatLoses(length) { held, n -> if (n == 60) held.removeAt(0) }
+
+        assertTrue(filler.run().complete)
+        assertEquals(length + CHUNK, fetched())
+    }
+
+    private fun fillerOn(held: MutableList<ByteRange>, mayFetch: () -> Boolean) = StreamTeeFiller(
+        plan = StreamTeePlan(10 * CHUNK, chunkBytes = CHUNK),
+        held = { held.toList() },
+        spot = { null },
+        fetch = { held += it },
+        wait = {},
+        mayFetch = mayFetch,
+    )
+
+    @Test
+    fun `the copy stops fetching the moment its network is no longer allowed, and goes on from there`() = runBlocking {
+        val held = mutableListOf<ByteRange>()
+
+        val stopped = fillerOn(held) { held.size < 3 }.run()
+        val resumed = fillerOn(held) { true }.run()
+
+        assertEquals(StreamTeeFiller.End.NETWORK_NOT_ALLOWED, stopped.end)
+        assertEquals(3 * CHUNK, stopped.bytesFetched)
+        assertTrue(resumed.complete)
+        assertEquals("only the rest is fetched", 7 * CHUNK, resumed.bytesFetched)
+    }
+
+    @Test
+    fun `a stream already whole in the cache needs no network`() = runBlocking {
+        val held = mutableListOf(ByteRange(0, 10 * CHUNK))
+
+        assertTrue(fillerOn(held) { false }.run().complete)
+    }
+
     @Test
     fun `holes are the complement of what is held`() {
         val plan = StreamTeePlan(1_000)
@@ -169,6 +250,7 @@ class StreamTeeFillerTest {
 
     private companion object {
         const val LENGTH = 70L * 1024 * 1024
+        const val CHUNK = 1_000L
         const val MAX_WAITS = 1_000
         const val FETCH_STEP = 16L * 1024
         const val WAIT_STEP = 512L * 1024

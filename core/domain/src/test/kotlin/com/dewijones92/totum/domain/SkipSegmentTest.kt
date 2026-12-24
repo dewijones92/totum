@@ -45,4 +45,15 @@ class SkipSegmentTest {
             SkipSegment(start = (-1).seconds, end = 5.seconds)
         }
     }
+
+    @Test
+    fun `a log line names each segment's start, end and category, in order`() {
+        val found = listOf(
+            SkipSegment(60.seconds, 90.seconds),
+            SkipSegment(10.seconds, 20.seconds, SkipCategory.SELF_PROMO),
+        )
+
+        assertEquals("10000-20000ms selfpromo, 60000-90000ms category unknown", found.inWords())
+        assertEquals("none", emptyList<SkipSegment>().inWords())
+    }
 }

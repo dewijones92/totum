@@ -3,7 +3,7 @@ title: Sort and filter
 kind: feature
 area: ui
 status: shipped
-updated: 2026-12-03
+updated: 2026-12-24
 ---
 
 # Sort and filter
@@ -38,6 +38,8 @@ is separate and combines with these.
   cannot know.
 - Paging lists sort what has loaded so far; loading more re-sorts.
 - Rows queued before v28 have no added date and sort last under either "added" order.
+- Podcasts, Videos and playlist pages sort a list when it or its order changes, never for a download's progress, and above 200
+  rows off the main thread (`SortedOnce`, [ADR 271](../adr/0271-a-tick-a-poll-and-a-badge-read-only-what-they-use.md), `SortedOnceTest`).
 
 ## Diagnostics
 

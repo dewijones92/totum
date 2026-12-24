@@ -2,7 +2,7 @@
 title: Consistent everywhere, with its exceptions recorded
 kind: adr
 status: accepted
-updated: 2026-12-12
+updated: 2026-12-24
 ---
 
 # 108. Consistent everywhere, with its exceptions recorded
@@ -91,7 +91,9 @@ Decided, not yet built (next consistency batch):
 - The audit's remaining items: stored queue/history rows lose show notes and chapters (a schema bump); private page
   spinners into the strip; six empty-state looks; three search-field designs. All four still open on 2026-11-13, with
   their evidence and effort in [consistency-leftovers](../todos/consistency-leftovers.md), the one list of what is
-  left.
+  left. The search fields are one design since 2026-12-24 (`SearchBox`,
+  [ADR 83](0083-every-search-box-offers-its-recent-searches.md)); ✨ Ask's message box is the exception. The spinners that
+  were tasks are on the strip since the same day; the ones that stay, and why, are in the same list.
 
 Consistency sweep, 2026-11-06 (done): one download wording on the strip and the Pi notices; the leftover "at home"
 words say "the Pi"; a bulk delete says "Delete from both" when a Pi copy exists; the episode picker names the codec; a
@@ -126,16 +128,17 @@ Recorded exceptions from that pass:
   one item and no address worth copying (its chapters have the full menu).
 - **A torrent pack's menu has no Copy link** (already recorded under the groups above): a pack has no public address.
   Its Star stars every file and its Not for me suppresses the pack by its show title.
-- **Group membership Undo re-adds the channel at the end of the group**, not in its old slot (the store appends by position).
+- ~~Group membership Undo re-adds the channel at the end of the group~~: **no longer an exception since 2026-12-24**; it goes
+  back to the slot it left (`SourceGroupStore.restoreMember`).
 
 Recorded exceptions from the Pi-plays-everywhere review, 2026-11-07 (the coordinator's calls; Dewi delegated them):
 
 - **Opening the Shorts reel is always on the phone.** A full-screen reel is phone-only by nature, so it ignores the
   target being looked at ([ADR 152](0152-a-target-is-anything-the-pi-plays-to-and-each-has-its-own-queue.md)). Kid TV and
   kid-locked shortcuts are local too, by the same rule.
-- **A remote queue's row menu has Play next and Remove, and no Add to queue or Peek.** "Add to queue" on a row of
-  another device's queue has no clear meaning (this phone's queue or that one's), and a peek is a one-off listen on the
-  phone. Move up and down are not offered either; the Pi's operations are insert, remove and jump.
+- **A remote queue's row menu has no Add to queue or Peek.** "Add to queue" on a row of another device's queue has no clear
+  meaning (this phone's queue or that one's), and a peek is a one-off listen on the phone. (Until 2026-12-24 it had no move
+  either; [ADR 260](0260-one-queue-page-and-one-set-of-edits-for-the-phone-and-every-device.md) gave a device every edit the phone has.)
 - **The Jellyfin tile shows whenever a home server is set**, even when Jellyfin is not configured there; the page then
   says "Jellyfin isn't set up on the home server".
 
@@ -177,8 +180,8 @@ Recorded exceptions from that pass:
 
 - **The All subscriptions page's latest-upload line has no views** (a Room table of title, author, picture and date; a
   column would be a schema bump for a line with no facts block).
-- **Starred, playlist and History rows keep the views of the row they were saved from**; the lazy repair covers the queue
-  and downloads only.
+- ~~**Starred, playlist and History rows keep the views of the row they were saved from**~~: they learn them too since
+  2026-12-24, twenty rows a day ([ADR 192](0192-one-watch-page-parse-fills-views-everywhere.md)).
 
 Lists, 2026-11-13 (Dewi: *"make it more consistent … they should all be fuzzy find lists with appropriate sorts"*):
 every list now has the shared fuzzy filter and a sort that makes sense for what it holds. The group page, an artist's
@@ -198,7 +201,7 @@ Recorded exceptions from that pass:
   and a view-only sort in the player would show an order the player will not follow.
 - **The back and forward list is in play order, newest first, with a filter and no sort**, for the same reason: it is a
   history, and its order is what back and forward walk.
-- **The Pi target's remote queue is not covered here** (the targets builder owns it). One difference closed 2026-12-02: the 🎯
+- **Closed 2026-12-24 by [ADR 260](0260-one-queue-page-and-one-set-of-edits-for-the-phone-and-every-device.md): a device's queue is the phone's own page.** Before that: the Pi target's remote queue is not covered here (the targets builder owns it). One difference closed 2026-12-02: the 🎯
   jump to what's playing is now on the remote page too, through the phone's own helper and button
   ([ADR 180](0180-the-selected-device-owns-the-dock-bar-and-the-remote-page-is-a-card-over-its-list.md), amended). One difference
   left, awaiting Dewi's word: the phone's queue also jumps to the playing item by itself when the tab opens, and the remote page
@@ -250,3 +253,28 @@ Recorded exceptions and reversals from the queue-placement pass ([ADR 243](0243-
 - **Still direct, on purpose:** the Shorts reel's own binding (an automatic, full-screen, phone-only run with `byYou = false`: asking on a swipe would be a tax); a single-item Play (nothing to place: Play next and Add to queue name their placements); a Jellyfin episode that plays its whole series (`playAsSeries`: the series is the run). The single-item Play stays direct as Claude's call.
 - **Reversed: Play next on an item already queued moves it into the Play next chain** instead of offering Move up (ADR 195). Add to queue keeps its Move up offer.
 - **A device's queue opens on its playing row**, which closes the open difference recorded on 2026-12-02. The remaining remote-versus-phone differences are the table in [other-devices-queues-match-the-phones](../todos/other-devices-queues-match-the-phones.md); each is a missing Pi action or a device-only control, not a layout choice.
+
+One queue page for the phone and every device ([ADR 260](0260-one-queue-page-and-one-set-of-edits-for-the-phone-and-every-device.md), 2026-12-24; Dewi: *"exactly the same functionality ... just a
+different colour"*). The table above is closed. Recorded exceptions:
+
+- **Tools that only mean something on the phone are not on a device's queue page**: a group's auto-download and Keep at home,
+  Pull new uploads, Send to phone, Send to, Tune, random start points, Explore, Listen/Watch and the offline summary. They are
+  hidden, not greyed. Downloading a row or choosing a group's episodes stays: it fetches to the phone from any list.
+- **Removing what a device is playing starts the next item there.** On the phone it plays on with no row marked. A device's deck
+  plays its queue and has nowhere to keep an item that has left it.
+- **Clear all stops the device**, for the same reason.
+- **Time left in a device's group counts at normal speed and counts every item**: a device has no speed setting, and which items
+  the phone would skip is the phone's own setting.
+
+Everything you can play says where it is kept, 2026-12-24 ([ADR 278](0278-everything-you-can-play-says-where-it-is-kept.md)). These places do not, on purpose:
+
+- **The mini player and the player's title** say where the sound is playing *from* (ADR 209). The item page below says where it is kept.
+- **The Shorts reel** shows the title only, as above: the picture fills the screen, and a swipe moves on before anyone reads facts.
+- **Toasts, notifications and the dialogs a row opens** (how to download, where to put it, where to play): they ask or report one thing, and the row they came from says where it is kept.
+- **The episode picker for downloads**: choosing what to download is its whole job, so it already marks what is here, in its own list.
+- **A show's or a channel's page header**: every row right under it says its own, so the header would repeat them. An artist's page does say it, as it lists only some songs.
+- **Lists of shows and channels** (All subscriptions, the channel strip): those are sources, not things to play.
+- **The grid of the phone's photos** and a photo opened from it: all of it is on the phone, as its title says.
+- **Home-screen icons and the Kid TV and Treat tiles**: Android draws the icons and allows a name only; the tiles are controls that show a name and whether they are on, with no room for a second line.
+- **The queue page on a PC** is a remote control for the phone's queue; the queue on the phone says it.
+- **Not for me and the statistics** are records of what you did, not places to play from: the lists hold names.

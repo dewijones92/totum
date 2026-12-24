@@ -2,7 +2,7 @@
 title: Bedtime arms the one sleep timer, and every sleep timer fades out
 kind: adr
 status: accepted
-updated: 2026-11-06
+updated: 2026-12-24
 ---
 
 # 133. Bedtime arms the one sleep timer, and every sleep timer fades out
@@ -23,7 +23,8 @@ you. The weekly-window maths was extracted for the work-apps feature (ADR 124) s
   calls `SleepTimer.stopAfterCurrentItem()` when something starts playing during bedtime, so the player's moon button,
   the Quiet-modes chip and the queue's end-of-item question all see an ordinary "after this item" timer.
 - **When it arms.** Evaluated when playback starts (or moves on to another item while playing), when bedtime begins
-  while something plays (a coroutine sleeps until `BedtimeSettings.nextStart`, re-checked at least every 6 h) and when
+  while something plays (a coroutine sleeps until `BedtimeSettings.nextStart`, re-checked at least every 6 h, and
+  worked out afresh whenever playback starts, because a coroutine's wait stops while the phone is asleep: 2026-12-24) and when
   the settings change. The decision is one pure function, `BedtimeSettings.decide` in `:lib:reminders`: switched off,
   outside bedtime, a sleep timer already armed, the kid lock on, a live stream (it never ends) or the timer turned off
   for tonight → skip, with the reason logged (counted, so a busy night does not fill the report); otherwise arm.
@@ -86,3 +87,15 @@ and end of each fade once.
   playback still stops at the end of the item. Unverified on a real TV (a stepped ramp in the TV's own volume steps).
 - The status line on the Bedtime page re-reads on a one-minute clock (`rememberTickingNow`), so it moves at the night's
   boundaries within a minute without leaving the page.
+
+## Amendment 2026-12-24: a timer that ends while the stream buffers stops it
+
+Found by reading the code; no report shows it. Every way a timer ends (the countdown, a chapter's end, moving off the
+chapter's item, moving off the items) paused with `if (isPlaying) togglePlayPause()`. `isPlaying` is false while a stream
+buffers, so nothing was paused, the timer turned itself off, and the sound came back at full volume once the stream had
+data. All four now go through one `stopPlayback`, which asks for `setPlaying(false)`: that pauses whatever the player means
+to be playing. An item that has already ended is left alone, as before.
+
+Nothing starts it again: the stall watchdog acts only on a player that wants to play, and a rescue already under way keeps
+the pause (`RescueIntent`). Each end is logged under `[sleep]` with what it saw: item, playing, buffering, wantsToPlay, ended
+and position. Still open: [a countdown that ends between two items](../todos/a-countdown-that-ends-between-two-items.md).

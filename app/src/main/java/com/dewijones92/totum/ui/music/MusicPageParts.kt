@@ -1,8 +1,6 @@
 package com.dewijones92.totum.ui.music
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,7 +10,6 @@ import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.outlined.AddToHomeScreen
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -23,7 +20,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -32,21 +28,13 @@ import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.pins.Pin
+import com.dewijones92.totum.ui.common.ListFailed
 import com.dewijones92.totum.ui.common.LocalPins
 import com.dewijones92.totum.ui.common.SelectableMediaList
 
 @Composable
-internal fun MusicLoading() {
-    Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-}
-
-@Composable
 internal fun MusicFailed(onRetry: () -> Unit, extra: (@Composable () -> Unit)? = null) {
-    Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(stringResource(R.string.music_could_not_load), style = MaterialTheme.typography.bodyLarge)
-        TextButton(onClick = onRetry) { Text(stringResource(R.string.music_retry)) }
-        extra?.invoke()
-    }
+    ListFailed(stringResource(R.string.music_could_not_load), onRetry, extra)
 }
 
 @Composable

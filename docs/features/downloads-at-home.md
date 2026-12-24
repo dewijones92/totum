@@ -3,7 +3,7 @@ title: 🏠 Downloads at home (the Pi fetches; the phone copies when you ask)
 kind: feature
 status: built — proven end to end 2026-10-31; the 2026-11-13 retry, Move to Phone and filing fixes (ADR 168) are unit-tested but not run against the live TorrServer; playing from the Pi's copy before the phone has its own is not yet proven live
 area: downloads
-updated: 2026-12-23
+updated: 2026-12-24
 ---
 
 # 🏠 Downloads at home
@@ -48,6 +48,8 @@ phone now, or when you turn on the setting below. ADR 110.
   or episode (ADR 111).
 - A queue group's ⋮ → 🏠 Keep the next 2 (or 5) on the Pi: the next unplayed members go home and are topped up as you
   listen; on the 📥 New group or a shuffled channel this fetches new uploads at home as they arrive (`HomeAhead`).
+- An episode whose address leads into the home network is not fetched: the row says "🏠 … is on the home network, so it is not
+  fetched for a feed", and it is not retried. A feed served at home is allowed by naming it in `TOTUM_REWRITE` (ADR 110).
 - Settings → Downloads → 🏠 Copy Pi downloads to the phone (off by default: everything stays home until asked; on copies it on Wi-Fi by itself). The queue's automatic
   download skips anything already at home.
 - **A copy that failed is not asked for again on every refresh** (2026-12-08, ADR 226): the follower that copies finished
@@ -75,6 +77,9 @@ phone now, or when you turn on the setting below. ADR 110.
   keeps `audioOnly` (asked for, what a retry and the Jellyfin pointer use) and `landedAudioOnly` (what is on disk, what a
   Downloaded state reads as); a file from before the field reads the landed copy as the asked-for one. Test:
   `JsonDownloadStoreTest`.
+- **A job list is cheap for the Pi to answer** (2026-12-24,
+  [ADR 271](../adr/0271-a-tick-a-poll-and-a-badge-read-only-what-they-use.md)): the AI service and Jellyfin are asked at most
+  once every 15 s however many phones ask, a finished file is sized once per answer and its key is hashed once. Tests: `HomeAnswersAskOnceTest`, `TodaysTallyTest`.
 
 ## Seams
 
@@ -192,7 +197,9 @@ the phone, done on the Pi in 7 minutes, copied to the phone over Wi-Fi in ~70 s.
   seconds between that check and the replacement can still be cut (closing it needs an admission guard in the server).
   `server/README.md` has the hold (disable the timer, wait for quiet, stop only a run that is waiting for quiet, and
   roll back only after a replacement in progress has finished) and the recovery when `totum-fetch` is
-  down (the guard then refuses with exit 7). `systemctl --failed` shows only the latest run; the journal keeps them
+  down. Since 24 Dec 2026 ([ADR 267](../adr/0267-the-pi-goes-back-to-its-last-healthy-release-when-an-update-is-not-healthy.md)) a release that is not healthy is
+  gone back from by itself, and the phone's home banner says "↩️ The Pi went back to 0.1.A: 0.1.N did not work there"; a
+  newer release can also replace a server that is down. `systemctl --failed` shows only the latest run; the journal keeps them
   all. This doc said "not yet installed or run on the Pi" until 18 Dec 2026, which was stale by then: the orchestrator
   reported the timer deploying 0.1.1182 by itself that afternoon (the build in `docker compose build`, `/health` back
   in 13 s). The hold checks above are not yet on the Pi: they arrive with the timer's own pull of the release that
@@ -270,3 +277,7 @@ the phone, done on the Pi in 7 minutes, copied to the phone over Wi-Fi in ~70 s.
   place is still tried once only. Test: `HomeFilingTest`.
 - **A torrent server that answers a page that is not JSON** is a failed prepare, not an exception out of `post`.
   Test: `HttpHomeTorrentServerTest`.
+
+**When the Pi stops answering (2026-12-24, [ADR 262](../adr/0262-a-saved-place-a-download-part-and-a-server-job-each-say-what-they-know-so-an-older-or-failed-answer-cannot-replace-a-newer-one.md)):** after three failed reads the phone asks every 30 s instead of
+every 2, and while it is offline every 10 minutes; the network coming back or an answer to anything else picks the pace up at
+once. The log says each change of pace (`dewidebug asking home at a new pace`). Tests: `AVanishedPiIsAskedSlowlyTest`.

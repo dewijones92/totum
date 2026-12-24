@@ -4,11 +4,14 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayState
 import com.dewijones92.totum.domain.fake.InMemoryReconciledAccountProgress
 import com.dewijones92.totum.innertube.feeds.AccountProgress
+import com.dewijones92.totum.innertube.history.WatchedPositions
 import com.dewijones92.totum.innertube.history.fake.FakeYouTubeWatchHistory
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assert.assertEquals
@@ -398,5 +401,102 @@ class AccountResumePositionsTest {
         positions().resumePositionMs(MediaItemId("abc"))
 
         assertEquals(1, localCalls)
+    }
+
+    private val watchedElsewhere = mapOf("abc" to AccountProgress(positionMs = 2_400_000, durationMs = hour44))
+
+    private suspend fun AccountResumePositions.held() = watched.first().keys
+
+    @Test
+    fun `a failed read keeps the positions already held`() = runTest {
+        history.watched = watchedElsewhere
+        val p = positions()
+        p.refresh()
+        history.failWatched = true
+        clock += STALE_MS
+
+        p.refresh()
+
+        assertEquals(2, history.watchedCalls)
+        assertEquals(setOf("abc"), p.held())
+        assertEquals(2_400_000L, p.resumePositionMs(MediaItemId("abc")))
+    }
+
+    @Test
+    fun `a read that stopped part-way adds to a fuller map, and does not replace it`() = runTest {
+        history.watched = watchedElsewhere + ("old" to AccountProgress(1_000_000, hour44))
+        val p = positions()
+        p.refresh()
+        val newer = mapOf("abc" to AccountProgress(3_000_000, hour44))
+        history.watchedAnswer = WatchedPositions.PartlyRead(newer, "page 2: busy")
+        clock += STALE_MS
+
+        p.refresh()
+
+        assertEquals(setOf("abc", "old"), p.held())
+        assertEquals("what was read is the newer", 3_000_000L, p.watched.first().getValue("abc").positionMs)
+    }
+
+    @Test
+    fun `an account that is signed out holds nothing`() = runTest {
+        history.watched = watchedElsewhere
+        val p = positions()
+        p.refresh()
+        history.watchedAnswer = WatchedPositions.SignedOut
+        clock += STALE_MS
+
+        p.refresh()
+
+        assertEquals(emptySet<String>(), p.held())
+    }
+
+    @Test
+    fun `signing out drops the positions at once, and the next account is asked straight away`() = runTest {
+        history.watched = watchedElsewhere
+        val p = positions()
+        p.refresh()
+
+        p.signedOut()
+
+        assertEquals(emptySet<String>(), p.held())
+        assertNull(p.resumePositionMs(MediaItemId("fresh")))
+        assertEquals(2, history.watchedCalls)
+    }
+
+    @Test
+    fun `a read begun for the account that signed out never lands on the next one`() = runTest {
+        history.watched = watchedElsewhere
+        val gate = CompletableDeferred<Unit>()
+        history.watchedGate = gate
+        val p = positions()
+        val asking = backgroundScope.launch { p.refresh() }
+        runCurrent()
+        assertEquals(1, history.watchedCalls)
+
+        p.signedOut()
+        gate.complete(Unit)
+        asking.join()
+
+        assertEquals(emptySet<String>(), p.held())
+    }
+
+    @Test
+    fun `after a failure YouTube is left alone for a moment, then asked again`() = runTest {
+        history.failWatched = true
+        clock = 1_000_000
+        val p = positions()
+
+        repeat(3) { p.resumePositionMs(MediaItemId("abc")) }
+        assertEquals("three plays, one question", 1, history.watchedCalls)
+
+        history.failWatched = false
+        history.watched = watchedElsewhere
+        clock += HeldAccountPositions.RETRY_AFTER_FAILURE_MS
+        assertEquals(2_400_000L, p.resumePositionMs(MediaItemId("abc")))
+        assertEquals(2, history.watchedCalls)
+    }
+
+    private companion object {
+        const val STALE_MS = 10 * 60 * 1_000L
     }
 }

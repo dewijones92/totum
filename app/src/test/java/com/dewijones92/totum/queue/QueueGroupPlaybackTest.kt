@@ -2,6 +2,7 @@ package com.dewijones92.totum.queue
 
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.history.fake.InMemoryPlayHistoryStore
+import com.dewijones92.totum.data.queue.QueueEdit
 import com.dewijones92.totum.data.queue.QueueGroup
 import com.dewijones92.totum.data.sponsorblock.SkipSegmentSource
 import com.dewijones92.totum.domain.MediaItem
@@ -23,7 +24,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlin.random.Random
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class QueueGroupPlaybackTest {
@@ -105,7 +105,7 @@ class QueueGroupPlaybackTest {
         queue.enqueueAll(listOf("t1", "t2", "t3", "t4", "t5").map(::track), album)
         advanceUntilIdle()
 
-        queue.shuffleAndPlayGroup(album.id, Random(SEED))
+        queue.edit(QueueEdit.ShuffleAndPlayGroup(album.id, SEED))
         advanceUntilIdle()
 
         val entries = queue.state.value.entries
@@ -124,7 +124,7 @@ class QueueGroupPlaybackTest {
             advanceUntilIdle()
             val before = playingId()
 
-            queue.shuffleAndPlayGroup(album.id, Random(seed))
+            queue.edit(QueueEdit.ShuffleAndPlayGroup(album.id, seed.toLong()))
             advanceUntilIdle()
 
             assertNotEquals("seed $seed", before, playingId())
@@ -152,7 +152,7 @@ class QueueGroupPlaybackTest {
     }
 
     private companion object {
-        const val SEED = 7
+        const val SEED = 7L
         const val SEEDS = 20
     }
 }

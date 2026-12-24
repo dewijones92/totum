@@ -195,6 +195,7 @@ internal class TargetDecks(
             kit.player.onEnded = { failed -> guarded.launch { deck.ended(failed) } }
             kit.player.onLost = { reason -> guarded.launch { deck.lost(reason) } }
             kit.player.onSeekRefused = { positionMs, why -> guarded.launch { deck.seekRefused(positionMs, why) } }
+            kit.player.onPlaysNow = { playing -> guarded.launch { deck.deviceSays(playing) } }
         }
     }
 

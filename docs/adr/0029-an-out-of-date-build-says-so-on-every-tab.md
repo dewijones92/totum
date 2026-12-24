@@ -2,7 +2,7 @@
 title: An out-of-date build says so on every tab
 kind: adr
 status: accepted
-updated: 2026-12-02
+updated: 2026-12-24
 ---
 
 # 29. An out-of-date build says so on every tab
@@ -44,3 +44,5 @@ Reports from that build cost triage time on defects already fixed.
   "Latest release" is the **stable** channel: a push publishes a prerelease, and only a build whose tests passed
   becomes Latest. The banner therefore never warns about a newer canary.
 - One network call per half hour, from a background scope, never blocking startup.
+- Since 2026-12-24 it also checks when the app comes to the front with an answer older than 15 minutes, and at each tap on the
+  banner's download button ([ADR 130](0130-update-from-the-banner-and-say-whats-new.md), amendment).

@@ -21,6 +21,9 @@ public enum class JellyfinKind(public val playable: Boolean, public val emoji: S
 }
 
 @Serializable
+public data class JellyfinVideo(val codec: String, val width: Int, val height: Int)
+
+@Serializable
 public data class JellyfinItem(
     val id: String,
     val name: String,
@@ -32,6 +35,7 @@ public data class JellyfinItem(
     val seasonNumber: Int? = null,
     val episodeNumber: Int? = null,
     val container: String? = null,
+    val video: JellyfinVideo? = null,
 ) {
     public val title: String
         get() = if (kind == JellyfinKind.EPISODE && episodeNumber != null) {

@@ -1,0 +1,56 @@
+package com.dewijones92.totum.data.update
+
+import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.data.download.partialDownload
+import java.io.File
+import java.io.IOException
+
+public class UpdateFiles(
+    private val folder: () -> File,
+    private val judge: (File, Release) -> ApkVerdict,
+) {
+    public fun apkOf(release: Release): File = File(folder(), nameOf(release))
+
+    public fun verdictOn(release: Release): ApkVerdict? =
+        apkOf(release).takeIf { it.isFile }?.let { judge(it, release) }
+
+    public fun remember(release: Release) {
+        try {
+            File(folder(), nameOf(release) + CARD).writeText(release.withoutNotesAsJson())
+        } catch (e: IOException) {
+            Diag.warn(TAG, "dewidebug v${release.version} could not be noted; its part is not finished later", e)
+        }
+    }
+
+    public fun held(): List<HeldUpdate> = folder().listFiles().orEmpty()
+        .filter { it.name.endsWith(CARD) }
+        .mapNotNull { card -> runCatching { releaseFrom(card.readText(), TOTUM_REPOSITORY) }.getOrNull() }
+        .mapNotNull { release ->
+            val apk = apkOf(release)
+            val whole = apk.isFile
+            val bytes = if (whole) apk.length() else apk.partialDownload().length()
+            HeldUpdate(release, bytes, whole).takeIf { bytes > 0 }
+        }
+
+    public fun keepOnly(kept: List<Release>) {
+        val names = kept.map(::nameOf)
+        val removed = folder().listFiles().orEmpty()
+            .filter { file -> names.none { file.name == it || file.name.startsWith("$it.") } }
+            .map { it to it.length() }
+            .filter { (file, _) -> file.delete() }
+        if (removed.isNotEmpty()) {
+            Diag.log(
+                TAG,
+                "tidy: removed ${removed.joinToString { (file, bytes) -> "${file.name} (${bytes}B)" }}; " +
+                    "kept ${names.ifEmpty { listOf("nothing") }.joinToString()}",
+            )
+        }
+    }
+
+    private fun nameOf(release: Release) = "totum-${release.version}.apk"
+
+    private companion object {
+        const val TAG = "update"
+        const val CARD = ".json"
+    }
+}

@@ -35,13 +35,21 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.domain.CleanupGroup
 import com.dewijones92.totum.domain.CleanupRules
 import com.dewijones92.totum.domain.CleanupSuggestion
+import com.dewijones92.totum.domain.DownloadState
+import com.dewijones92.totum.domain.DownloadedMedia
+import com.dewijones92.totum.domain.KeptWhere
 import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.PiSays
 import com.dewijones92.totum.domain.formatBytes
+import com.dewijones92.totum.domain.keptWhere
 import com.dewijones92.totum.domain.titleOf
 import com.dewijones92.totum.ui.common.FilterToggle
+import com.dewijones92.totum.ui.common.KeptLines
 import com.dewijones92.totum.ui.common.LocalItemShield
+import com.dewijones92.totum.ui.common.ShownOn
 import com.dewijones92.totum.ui.common.SortControl
 import com.dewijones92.totum.ui.common.filterField
+import com.dewijones92.totum.ui.common.piSaysOf
 
 const val CLEANUP_CARD_TAG = "cleanup-card"
 const val CLEANUP_DELETE_TAG = "cleanup-delete"
@@ -154,10 +162,11 @@ fun CleanupReview(
                                     LocalItemShield.current.titleOf(entry.item),
                                     style = MaterialTheme.typography.bodyMedium
                                 )
-                                Text(
-                                    formatBytes(entry.sizeBytes),
+                                KeptLines(
+                                    entry.kept(piSaysOf(id)),
+                                    id.value,
+                                    ShownOn.CLEAN_UP,
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                         }
@@ -175,6 +184,11 @@ fun CleanupReview(
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cleanup_cancel)) } },
     )
 }
+
+private fun LibraryViewModel.Entry.kept(pi: PiSays): KeptWhere =
+    keptWhere(item.id, media.asState(), sizeBytes.takeIf { it > 0 }, pi)
+
+private fun DownloadedMedia.asState() = DownloadState.Downloaded(localPath, audioOnly = audioOnly, height = height)
 
 @Composable
 fun CleanupReviewOf(

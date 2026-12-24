@@ -27,6 +27,7 @@ import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionError
 import androidx.media3.session.SessionResult
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.Vitals
@@ -69,6 +70,10 @@ public class PlaybackService : MediaSessionService() {
 
     @UnstableApi
     private var remoteSession: RemoteSessionController? = null
+
+    @UnstableApi
+    private val controllers = ControllerAccess()
+
     private val queueSkip by lazy { QueueSkipButtons(this) }
     private val itemActions by lazy { ItemActionButtons(this) }
     private val switchButton by lazy { ListeningSwitchButton(this, queueSkip::buttons, itemActions::buttons) }
@@ -119,7 +124,9 @@ public class PlaybackService : MediaSessionService() {
 
     @UnstableApi
     private var nearby: NearbyCastSession? = null
-    private val castStatus = CastStatus { mediaSession }
+
+    @UnstableApi
+    private val castStatus = CastStatus { controllers.tellTheApp(mediaSession, it) }
     private val castMain = Handler(Looper.getMainLooper())
     private val receiverWatch = CastReceiverWatch()
     private var currentPlayer: Player? = null
@@ -244,7 +251,7 @@ public class PlaybackService : MediaSessionService() {
 
     @UnstableApi
     private fun bitmapLoader() = DataSourceBitmapLoader.Builder(this)
-        .setDataSourceFactory(homeServerAware(DefaultDataSource.Factory(this)))
+        .setDataSourceFactory(savedPictureFirst(homeServerAware(DefaultDataSource.Factory(this))))
         .build()
 
     /**
@@ -271,52 +278,16 @@ public class PlaybackService : MediaSessionService() {
     // lazy lambda (see [sourceFactory]), and it is cheap — it builds no preload manager until it
     // is first asked to hold something.
 
-    /** Adds the skip-silences custom command and applies it to the audio processor. */
+    /** Answers the app's commands and the buttons outside it; [ControllerAccess] says who may ask for what. */
     @UnstableApi
     private inner class SkipSilenceCallback : MediaSession.Callback {
+        private fun <T> itemsRefused(): ListenableFuture<T> =
+            Futures.immediateFailedFuture(UnsupportedOperationException("the app's own screens choose the items"))
+
         override fun onConnect(
             session: MediaSession,
             controller: MediaSession.ControllerInfo,
-        ): MediaSession.ConnectionResult =
-            MediaSession.ConnectionResult.AcceptedResultBuilder(session)
-                .apply {
-                    if (session.isMediaNotificationController(controller) || controller.packageName != packageName) {
-                        setAvailablePlayerCommands(
-                            QueueSkipButtons.notQueueAware
-                                .fold(
-                                    MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS.buildUpon()
-                                ) { b, c -> b.remove(c) }
-                                .build(),
-                        )
-                    }
-                }
-                .setAvailableSessionCommands(
-                    MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
-                        .add(SessionCommand(ACTION_SKIP_SILENCE, Bundle.EMPTY))
-                        .add(SessionCommand(ACTION_SILENT_TAIL, Bundle.EMPTY))
-                        .add(SessionCommand(ACTION_REWIND_TO, Bundle.EMPTY))
-                        .add(SessionCommand(ACTION_VOLUME_BOOST, Bundle.EMPTY))
-                        .add(SessionCommand(ACTION_SILENCE_MODE, Bundle.EMPTY))
-                        .add(SessionCommand(ACTION_PRELOAD_NEXT, Bundle.EMPTY))
-                        .add(SessionCommand(ACTION_PICTURE_HANDLED, Bundle.EMPTY))
-                        .add(SessionCommand(ACTION_USER_SPEED, Bundle.EMPTY))
-                        .add(SessionCommand(ACTION_SWITCH_BUTTON, Bundle.EMPTY))
-                        .add(SessionCommand(ACTION_SWITCH_LISTENING, Bundle.EMPTY))
-                        .add(SessionCommand(ACTION_PLAYBACK_CONTEXT, Bundle.EMPTY))
-                        .add(SessionCommand(ACTION_QUEUE_PREVIOUS, Bundle.EMPTY))
-                        .add(SessionCommand(ACTION_QUEUE_NEXT, Bundle.EMPTY))
-                        .apply { ItemAction.entries.forEach { add(SessionCommand(it.command, Bundle.EMPTY)) } }
-                        .add(SessionCommand(ACTION_PLAY_ON_SCREEN, Bundle.EMPTY))
-                        .add(SessionCommand(ACTION_SHOW_PICTURE_ON_SCREEN, Bundle.EMPTY))
-                        .add(SessionCommand(ACTION_CLEAR_SCREEN, Bundle.EMPTY))
-                        .add(SessionCommand(ACTION_SHARE_FILE, Bundle.EMPTY))
-                        .add(SessionCommand(ACTION_SCREEN_REFRESH, Bundle.EMPTY))
-                        .add(SessionCommand(NearbyCastSession.ACTION_NEARBY_CONNECT, Bundle.EMPTY))
-                        .add(SessionCommand(NearbyCastSession.ACTION_NEARBY_DISCONNECT, Bundle.EMPTY))
-                        .add(SessionCommand(NearbyCastSession.ACTION_NEARBY_VOLUME, Bundle.EMPTY))
-                        .build(),
-                )
-                .build()
+        ): MediaSession.ConnectionResult = controllers.connect(session, controller)
 
         override fun onPlayerCommandRequest(
             session: MediaSession,
@@ -348,6 +319,7 @@ public class PlaybackService : MediaSessionService() {
             startIndex: Int,
             startPositionMs: Long,
         ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+            if (controllers.refusesItems(mediaSession, controller)) return itemsRefused()
             settingItems = true
             val result = try {
                 super.onSetMediaItems(mediaSession, controller, mediaItems, startIndex, startPositionMs)
@@ -367,6 +339,7 @@ public class PlaybackService : MediaSessionService() {
             controller: MediaSession.ControllerInfo,
             mediaItems: MutableList<MediaItem>,
         ): ListenableFuture<MutableList<MediaItem>> {
+            if (controllers.refusesItems(mediaSession, controller)) return itemsRefused()
             if (!settingItems && currentPlayer === castPlayer) mediaItems.firstOrNull()?.let(handoff::armed)
             return super.onAddMediaItems(mediaSession, controller, mediaItems)
         }
@@ -384,6 +357,9 @@ public class PlaybackService : MediaSessionService() {
             customCommand: SessionCommand,
             args: Bundle,
         ): ListenableFuture<SessionResult> {
+            if (controllers.refuses(session, controller, customCommand.customAction)) {
+                return Futures.immediateFuture(SessionResult(SessionError.ERROR_PERMISSION_DENIED))
+            }
             if (queueSkip.handles(customCommand.customAction)) {
                 queueSkip.onCommand(session, controller, customCommand.customAction)
                 return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
@@ -636,7 +612,10 @@ public class PlaybackService : MediaSessionService() {
         val pc = screens
         when (action) {
             ACTION_SCREEN_REFRESH -> pc?.refreshPage()
-            ACTION_PLAY_ON_SCREEN -> pc?.play(args.getString(EXTRA_SCREEN_ID))
+            ACTION_PLAY_ON_SCREEN -> {
+                nearby?.abandonConnect("a PC screen, or the phone itself, was chosen")
+                pc?.play(args.getString(EXTRA_SCREEN_ID))
+            }
             ACTION_CLEAR_SCREEN -> pc?.clear(args.getString(EXTRA_SCREEN_ID))
             ACTION_SHOW_PICTURE_ON_SCREEN -> pc?.showPicture(
                 args.getString(EXTRA_SCREEN_ID),
@@ -766,7 +745,9 @@ public class PlaybackService : MediaSessionService() {
 
     @UnstableApi
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? =
-        if (controllerInfo.connectionHints.getBoolean(RemoteSessionHost.HINT_REMOTE_SESSION)) {
+        if (controllers.isOurs(controllerInfo) &&
+            controllerInfo.connectionHints.getBoolean(RemoteSessionHost.HINT_REMOTE_SESSION)
+        ) {
             remoteSession?.session
         } else {
             mediaSession
@@ -1029,8 +1010,9 @@ internal class MergingAudioVideoFactory(
     }
 
     private fun sourceFor(mediaItem: MediaItem): MediaSource {
-        heldSourceFor(mediaItem)?.let { return it }
         val audioUrl = mediaItem.requestMetadata.extras?.getString(EXTRA_AUDIO_URL)
+        PlaybackTee.handed(mediaItem.mediaId, mediaItem.localConfiguration?.uri?.toString(), audioUrl)
+        heldSourceFor(mediaItem)?.let { return it }
         val video = default.createMediaSource(mediaItem)
         if (audioUrl.isNullOrEmpty()) return video
         val audio = default.createMediaSource(MediaItem.fromUri(audioUrl))

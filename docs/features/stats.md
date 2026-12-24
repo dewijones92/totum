@@ -3,7 +3,7 @@ title: Stats
 kind: feature
 area: library
 status: built — awaiting a week of real use on Dewi's phone (play quality and TV time added 2026-12-11, not yet seen on the phone)
-updated: 2026-12-11
+updated: 2026-12-24
 ---
 
 # Stats
@@ -15,9 +15,9 @@ Library → **📊 Stats** (ADR 44). Everything is computed when the page opens 
 |---|---|---|
 | Period | Today, Week (default), Month, Year, All time | — |
 | 🎧 Listening | plays and time for everything, music, podcasts, videos; watched vs listened; 🔥 streak and longest | — |
-| 📈 Over time | bars per hour (today), day (week, month) or month (year, all time); plays or hours | tap a bar: its plays |
+| 📈 Over time | bars per hour (today), day (week, month) or month (year, all time); plays or hours | tap a bar: its plays. TalkBack reads each bar ("Thursday 24 December, 4 plays") and opens it |
 | 🏅 Top | artists, songs, albums, shows, channels, by counted plays then time | tap a row: its plays |
-| 🕰️ When you listen | weekday × hour heatmap of time heard | — |
+| 🕰️ When you listen | weekday × hour heatmap of time heard; TalkBack reads one sentence a day | — |
 | 🏛️ Exsurge et Disce | summons, obeyed, skipped, missed, snoozes, Just walk, paused, steps, standing, practised, time off | — |
 | 📱 Flat-phone nudges | nudged, turned on (within 15 min), not today, ignored | — |
 | ⏰ Daily alarms | asked, yes, no, rang, snoozed, stopped, average time to stop (snoozes included) | — |
@@ -43,7 +43,7 @@ through its saved outcomes.
 - Hooks: `ExsurgeController` (`record`), `DailyAlarmController` (`record`), `FlatPhoneNudge`,
   `ExsurgeActionReceiver`, `SearchViewModel`, `Pins.kt`, `ShuffleAll`, `ArtistShuffle`, the album page, the
   Queue's shuffles, the Videos tab's Show videos.
-- `app/…/ui/stats/` — `StatsViewModel`, `StatsScreen`, `StatsParts`, `StatsCharts`.
+- `app/…/ui/stats/` — `StatsViewModel`, `StatsScreen`, `StatsParts`, `StatsCharts` (`BarChart` serves both the listening and the phone-use bars), `StatsSpoken`.
 
 ## Logged
 

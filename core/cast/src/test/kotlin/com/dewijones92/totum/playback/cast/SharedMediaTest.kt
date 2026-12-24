@@ -1,5 +1,7 @@
 package com.dewijones92.totum.playback.cast
 
+import com.dewijones92.totum.domain.AUDIO_EXTENSIONS
+import com.dewijones92.totum.domain.VIDEO_EXTENSIONS
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -30,6 +32,7 @@ class SharedMediaTest {
         port = port,
         later = { delay, run -> ticks += delay to run },
         now = clock::get,
+        sharesFrom = listOf(dir),
     )
 
     @After
@@ -83,12 +86,47 @@ class SharedMediaTest {
     }
 
     @Test
-    fun `a file with no known type is still served so the Pi can read its bytes`() {
-        val got = fetch(server.shareMedia(media("recording"))!!)
-
-        assertEquals(200, got.status)
-        assertEquals("application/octet-stream", got.type)
+    fun `an address this phone makes is known for one, and no other is`() {
+        assertTrue(SharedAddress.isOne(server.shareMedia(media("track.MP3"))!!))
+        assertTrue(SharedAddress.isOne(server.sharePicture(media("beach.jpg"))!!))
+        listOf(
+            "http://phone:1/p/0123456789abcdef/media.mp4?a=1",
+            "http://phone:1/p/0123456789abcdef/../media.mp4",
+            "http://phone:1/p/short/media.mp4",
+            "http://phone:1/x/p/0123456789abcdef/media.mp4",
+            "http://a@phone:1/p/0123456789abcdef/media.mp4",
+            "http://phone:1/files?/p/0123456789abcdef/media.mp4",
+        ).forEach { assertFalse(it, SharedAddress.isOne(it)) }
     }
+
+    @Test
+    fun `only a file of a known media type is shared`() {
+        assertNull(server.shareMedia(media("recording")))
+        assertNull(server.shareMedia(media("notes.txt")))
+        assertNull(server.shareMedia(media("index.json")))
+    }
+
+    @Test
+    fun `every kind of file the app calls sound or video has a type to be shared as`() {
+        (VIDEO_EXTENSIONS + AUDIO_EXTENSIONS).forEach { extension ->
+            assertNotNull(extension, SharedFiles.typeOf(File("item.$extension"), Sharing.MEDIA))
+        }
+        assertEquals("video/mp2t", fetch(server.shareMedia(media("recording.ts"))!!).type)
+        assertEquals("audio/mp4", fetch(server.shareMedia(media("book.m4b"))!!).type)
+    }
+
+    @Test
+    fun `the less common sound and video endings a phone lists have a type too`() {
+        val sound = listOf("mp1", "mp2", "mpa", "m4r", "f4a", "adts", "ac3", "a52", "ec3", "eac3", "spx", "amr", "wma")
+        val video = listOf("mp4v", "f4v", "m2v", "m2t", "mpe", "3gp2", "3gpp2", "qt", "asf", "mpg", "wmv")
+
+        assertEquals(emptyList<String>(), sound.filterNot { typeOfEnding(it).startsWith("audio/") })
+        assertEquals(emptyList<String>(), video.filterNot { typeOfEnding(it).startsWith("video/") })
+        assertEquals("audio/mpeg", fetch(server.shareMedia(media("song.mp2"))!!).type)
+    }
+
+    private fun typeOfEnding(extension: String): String =
+        SharedFiles.typeOf(File("item.$extension"), Sharing.MEDIA).orEmpty()
 
     @Test
     fun `sharing the same file twice gives the same address and keeps one entry`() {

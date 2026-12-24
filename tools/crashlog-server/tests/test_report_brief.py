@@ -116,6 +116,7 @@ class ReportBriefTest(unittest.TestCase):
 
         self.assertEqual(200, first.status_code)
         self.assertEqual("image/jpeg", first.headers["content-type"])
+        self.assertEqual("nosniff", first.headers["x-content-type-options"])
         self.assertEqual(JPEG_ONE, first.content)
         self.assertEqual(JPEG_TWO, second.content)
 
@@ -146,10 +147,28 @@ class ReportBriefTest(unittest.TestCase):
 
 @unittest.skipIf(main is None, "needs fastapi and httpx")
 class ShotsTest(unittest.TestCase):
-    def test_a_name_cannot_climb_out_of_the_folder_it_is_written_to(self):
-        entries = attachments.of({"screenshots": [shot("../../etc/passwd.jpg", JPEG_ONE), shot("", JPEG_TWO)]})
+    def test_a_screenshot_is_named_for_its_place_and_its_type_comes_from_its_bytes(self):
+        png, webp = b"\x89PNG\r\n\x1a\n-png-", b"RIFF\x04\x00\x00\x00WEBP"
+        named = [("holiday.png", JPEG_ONE), ("", png), ("notes.txt", webp), ("page.jpg", b"only text")]
+        entries = attachments.of({"screenshots": [shot(name, data) for name, data in named]})
 
-        self.assertEqual(["passwd.jpg", "screenshot-2.jpg"], [e["name"] for e in entries])
+        self.assertEqual(
+            [
+                ("screenshot-1.jpg", "image/jpeg"),
+                ("screenshot-2.png", "image/png"),
+                ("screenshot-3.webp", "image/webp"),
+                ("screenshot-4.bin", "application/octet-stream"),
+            ],
+            [(e["name"], e["type"]) for e in entries],
+        )
+
+    def test_a_width_that_is_not_a_plain_number_is_not_passed_on(self):
+        odd = [dict(shot("a", JPEG_ONE), width=w, height=160) for w in ("90", -1, 10**9, True, None, [1])]
+
+        entries = attachments.of({"screenshots": odd})
+
+        self.assertEqual([None] * 6, [e["width"] for e in entries])
+        self.assertEqual([160] * 6, [e["height"] for e in entries])
 
     def test_only_entries_with_decodable_data_are_kept_and_decode_gives_the_bytes(self):
         entries = attachments.of({"screenshots": [shot("a.jpg", JPEG_ONE), {"base64": 5}, {"base64": ""}]})

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.FilledTonalButton
@@ -28,6 +29,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
@@ -189,6 +193,7 @@ private fun DayToggles(alarm: DailyAlarm, change: Change) {
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         DayOfWeek.entries.forEach { day ->
             val on = day in alarm.days
+            val name = day.getDisplayName(TextStyle.FULL, Locale.UK)
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
@@ -197,7 +202,8 @@ private fun DayToggles(alarm: DailyAlarm, change: Change) {
                         if (on) laurel.container else MaterialTheme.colorScheme.surfaceContainerHighest,
                         CircleShape
                     )
-                    .clickable {
+                    .semantics { contentDescription = name }
+                    .toggleable(value = on, role = Role.Checkbox) {
                         Diag.log(DailyAlarmController.TAG, "dewidebug dailyalarm page ${alarm.id} day $day -> ${!on}")
                         change { copy(days = if (on) days - day else days + day) }
                     }

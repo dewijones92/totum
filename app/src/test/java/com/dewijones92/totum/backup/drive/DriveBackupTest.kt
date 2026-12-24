@@ -67,6 +67,23 @@ class DriveBackupTest {
     }
 
     @Test
+    fun `it knows when the only copy is on this phone, and when that changes`() = runTest {
+        val folder = LocalBackupFolder(temp.newFolder())
+        val onPhone = BackupLocation(
+            "content://com.android.externalstorage.documents/tree/primary%3ATotum",
+            isFolder = true,
+        )
+        val backup = DriveBackup(service, InMemoryBackupLocationStore(onPhone), { folder }, phoneCopies = folder)
+        assertEquals(true, backup.place.value?.onlyOnThisPhone)
+
+        backup.chose(BackupLocation("content://com.google.android.apps.docs.storage/document/x", isFolder = false))
+        assertEquals(false, backup.place.value?.onlyOnThisPhone)
+
+        backup.turnOff()
+        assertEquals(null, backup.place.value)
+    }
+
+    @Test
     fun `not set up, nothing is written`() = runTest {
         val drive = LocalBackupFolder(temp.newFolder())
         val backup = DriveBackup(service, InMemoryBackupLocationStore(), open = { drive }, phoneCopies = drive)
@@ -78,8 +95,8 @@ class DriveBackupTest {
     fun `a copy can be restored`() = runTest {
         val (backup, drive, _) = backup(folder = true)
         backup.backUpNow("test")
-        val (copy, from) = backup.copies().first()
-        assertTrue(backup.restore(copy, from) != null)
+        val (copy, from) = backup.copies().usable.first()
+        assertTrue(backup.restore(copy, from) is RestoreResult.Restored)
         assertEquals(drive.where, from.where)
     }
 }

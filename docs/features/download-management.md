@@ -3,10 +3,16 @@ title: Managing downloads — cancel, retry, sort, and see what failed
 kind: feature
 status: shipped
 area: downloads
-updated: 2026-12-09
+updated: 2026-12-24
 ---
 
 # Managing downloads
+
+> 🪶 **A running download costs one read, or no write (2026-12-24, [ADR 271](../adr/0271-a-tick-a-poll-and-a-badge-read-only-what-they-use.md)).** The phone
+> reads its downloads table once per change for every screen and job that watches it (`SharedDownloadRows`); a look straight
+> after a write still sees it. The Pi holds a running download's bytes in memory and writes `downloads.json` for them at most
+> every 30 s; a change of state, path, item or request is written at once, before anybody is told. Tests:
+> `TheDownloadsTableIsReadOnceForEverybodyTest`, `ProgressIsNotWrittenEverySecondTest`, instrumented `RoomDownloadStoreTest`.
 
 > 💾 **The download list is written before it is published (2026-11-20).** `JsonDownloadStore` (the Pi's store; the app's is Room)
 > used to set its in-memory list and then write the file, so a failed write left the screen ahead of the disk until the next
@@ -420,3 +426,11 @@ instrumented `RoomDownloadStoreTest`.
 **2026-12-09 (Wave E, builder F):** an upgrade to video is not reported Done while the sound copies it replaces are all that
 is on the phone: `EpisodeDownloads.fetchBatch` follows the replaced items to a non-audio copy, and a started-then-back-to-sound
 item counts as failed. Test: `EpisodeBatchEndTest`.
+
+## A resumed download is the same file (2026-12-24, [ADR 262](../adr/0262-a-saved-place-a-download-part-and-a-server-job-each-say-what-they-know-so-an-older-or-failed-answer-cannot-replace-a-newer-one.md))
+
+A podcast host may replace a file under the same address, and a copy at home can stand in for the web's. The part keeps a note
+of the size and version it was cut from; a rest that does not match is not joined on, and the next attempt starts over. Also,
+on the Pi, a finished download whose row could not be written is written again until it is, and one deleted while its recovery
+waits for room stays deleted. On the phone a full disk is Room's own error, not an `IOException`, so there the row still waits
+for `recoverStranded()`.

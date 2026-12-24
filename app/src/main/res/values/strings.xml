@@ -37,6 +37,7 @@
     <string name="feed_watch_later">Watch Later</string>
     <string name="feed_history">History</string>
     <string name="feed_error">📡 Couldn\'t load this feed. Check your connection and try again.</string>
+    <string name="list_retry">Try again</string>
     <string name="tag_live">🔴 LIVE</string>
     <string name="tag_was_live">⏺️ WAS LIVE</string>
     <string name="tag_starts_soon">🔴 STARTS SOON</string>
@@ -58,7 +59,7 @@
     <string name="playlists_empty">📭 No playlists yet.</string>
     <string name="playlists_signed_out">🔒 Sign in to see your playlists.</string>
     <string name="history_title">History</string>
-    <string name="filter_clear">Clear filter</string>
+    <string name="filter_clear">Clear search</string>
     <string name="filter_state_open">Open</string>
     <string name="filter_state_closed">Closed</string>
     <string name="filter_count">%1$d of %2$d</string>
@@ -67,7 +68,11 @@
     <string name="all_subscriptions_empty_headline">📭 No subscriptions yet</string>
     <string name="all_subscriptions_empty_supporting">➕ Follow a podcast, or sign in to YouTube, and every channel and show you follow appears here, newest upload first.</string>
     <string name="all_subscriptions_no_recent">📭 No uploads found</string>
-    <string name="all_subscriptions_checking">⏳ Checking channels for their latest upload… %1$d of %2$d</string>
+    <string name="all_subscriptions_checking">Checking channels for their latest upload</string>
+    <plurals name="all_subscriptions_checked">
+        <item quantity="one">%1$d of %2$d channel</item>
+        <item quantity="other">%1$d of %2$d channels</item>
+    </plurals>
     <string name="all_subscriptions_held">⚠️ Channel check paused: YouTube\'s channel feeds kept answering with server errors at %1$s, so channels are checked again after %2$s. Pull to refresh to try now.</string>
     <string name="history_empty">📭 Nothing played yet.</string>
     <string name="history_clear">🧹 Clear all</string>
@@ -82,7 +87,9 @@
     <string name="queue_empty_headline">📭 Nothing queued yet</string>
     <string name="queue_empty">▶️ Tap anything to play it, and it lands here.</string>
     <string name="queue_now_playing">▶️ Now playing</string>
-    <string name="queue_now_playing_in_collapsed">📂 In %1$s, collapsed above</string>
+    <string name="queue_now_playing_from_group">▶️ Now playing from this group</string>
+    <string name="queue_row_in_group">📂 In %1$s</string>
+    <string name="queue_row_in_group_spoken">In the group %1$s</string>
     <string name="queue_clear_all">🧹 Clear all</string>
     <string name="queue_put_in_order">Put in order</string>
     <string name="queue_put_in_order_from_here">🔢 Put in order from here</string>
@@ -97,7 +104,6 @@
         <item quantity="other">🔢 %1$d put in order at the front of the queue</item>
     </plurals>
     <string name="queue_in_order_nothing">ℹ️ Nothing moved: the item that is playing stays where it is</string>
-    <string name="queue_in_order_undo_refused">⚠️ Can\'t undo: the queue changed after it was put in order</string>
     <string name="queue_in_order_choose_title">🔢 Make this number…</string>
     <string name="queue_in_order_choose_action">Choose its number</string>
     <string name="queue_in_order_choose_number_spoken">Make it number %1$d</string>
@@ -123,9 +129,8 @@
     <string name="queue_group_menu">More for %1$s</string>
     <string name="queue_group_shuffle">Shuffle this group</string>
     <string name="queue_group_sort">Sort this group…</string>
-    <string name="queue_sort_undo_refused">⚠️ Can\'t undo: the queue changed after the sort</string>
+    <string name="queue_undo_refused">⚠️ Can\'t undo: the queue changed after that</string>
     <string name="queue_sorted">🔃 Sorted: %1$s</string>
-    <string name="queue_sort_undo">Undo</string>
     <string name="queue_group_shuffle_play">Shuffle and play %1$s</string>
     <string name="queue_group_download">🎧 Download this group\'s sound for offline</string>
     <string name="queue_group_endless">♾️ Endless radio: more songs arrive as you listen</string>
@@ -156,10 +161,6 @@
     <string name="search_more_artists">More artists</string>
     <string name="library_albums_on_phone">Albums on this phone</string>
     <string name="library_album_remove">Remove from this phone</string>
-    <plurals name="library_album_songs">
-        <item quantity="one">📥 %d song on the phone</item>
-        <item quantity="other">📥 %d songs on the phone</item>
-    </plurals>
     <plurals name="library_album_remove_confirm">
         <item quantity="one">Remove the %1$d song of %2$s from this phone?</item>
         <item quantity="other">Remove the %1$d songs of %2$s from this phone?</item>
@@ -377,6 +378,10 @@
     <string name="settings_check_content_summary">Runs the same check the app does every 6 hours, and says what it found.</string>
     <string name="settings_check_content_running">⏳ Checking…</string>
     <string name="settings_check_content_nothing">📭 Nothing new since the last check.</string>
+    <plurals name="settings_check_content_unread">
+        <item quantity="one">⚠️ %1$d source could not be checked, so there may be more.</item>
+        <item quantity="other">⚠️ %1$d sources could not be checked, so there may be more.</item>
+    </plurals>
     <plurals name="settings_check_content_found">
         <item quantity="one">🔔 Notified you about %1$d new item.</item>
         <item quantity="other">🔔 Notified you about %1$d new items.</item>
@@ -458,7 +463,7 @@
     <string name="backup_restoring">Restoring a backup</string>
     <string name="backup_making">Making a backup</string>
     <string name="export_working">Exporting your subscriptions</string>
-    <string name="backup_restored">✅ Restored. Subscriptions: %1$d · Playlists: %2$d · Play positions: %3$d. Restart Totum to see a restored queue.</string>
+    <string name="backup_restored">✅ Restored. Subscriptions: %1$d · Playlists: %2$d · Play positions: %3$d · Newer places kept: %4$d. Restart Totum to see a restored queue.</string>
     <string name="channel_tab_search">Search</string>
     <string name="channel_search_hint">Search this channel</string>
     <string name="library_storage">💾 Using %1$s</string>
@@ -593,7 +598,9 @@
     <string name="import_export_import_desc">Bring your subscriptions over from AntennaPod, NewPipe / PipePipe, or Google Takeout. Podcasts and YouTube channels are detected automatically.</string>
     <string name="import_export_import_button">Choose a file…</string>
     <string name="import_export_signed_out_hint">🔒 Sign in to import YouTube channel subscriptions — podcasts import either way.</string>
-    <string name="import_export_working">⏳ Importing…</string>
+    <string name="import_export_working">Importing your subscriptions</string>
+    <string name="import_export_done_of">%1$d of %2$d</string>
+    <string name="import_export_result_stopped">⏹️ Stopped part-way. Anything already added stays; choose the file again to add the rest.</string>
     <string name="import_export_result_added">✅ Podcasts added: %1$d · channels added: %2$d.</string>
     <string name="import_export_result_already">👍 Already subscribed: %1$d.</string>
     <string name="import_export_result_skipped">⚠️ Channels skipped (sign in to import): %1$d.</string>
@@ -680,6 +687,16 @@
     <string name="gesture_lock_hint">🔒 Screen locked\nTo unlock, hold the top-left corner for 3 seconds</string>
     <string name="gesture_lock_off">🔓 Screen unlocked: taps and swipes work again</string>
     <string name="gesture_lock_badge">🔒 Screen locked</string>
+    <string name="swipes_switch_is_on">Brightness and volume swipes are on</string>
+    <string name="swipes_switch_is_off">Brightness and volume swipes are off</string>
+    <string name="swipes_switch_turn_off">Turn the brightness and volume swipes off</string>
+    <string name="swipes_switch_turn_on">Turn the brightness and volume swipes on</string>
+    <string name="swipes_switch_holding_off">⏳ Turning the brightness and volume swipes off\nKeep holding: %1$d</string>
+    <string name="swipes_switch_holding_on">⏳ Turning the brightness and volume swipes on\nKeep holding: %1$d</string>
+    <string name="swipes_switch_hint_off">✋ Hold for 5 seconds to turn the brightness and volume swipes off</string>
+    <string name="swipes_switch_hint_on">✋ Hold for 5 seconds to turn the brightness and volume swipes on</string>
+    <string name="swipes_switch_now_off">🚫 Brightness and volume swipes are off</string>
+    <string name="swipes_switch_now_on">✅ Brightness and volume swipes are on</string>
     <string name="pin_added">📌 Pinned \"%1$s\"</string>
     <string name="pin_removed">📍 Unpinned \"%1$s\"</string>
     <string name="group_member_removed">🧹 Removed \"%1$s\" from the group</string>
@@ -705,7 +722,6 @@
     <string name="music_start_discover">🔭 Discover from this</string>
     <string name="music_mix">Mix</string>
     <string name="music_could_not_load">📡 Couldn\'t load this. Check your connection and try again.</string>
-    <string name="music_retry">Try again</string>
     <string name="music_about">About</string>
     <string name="music_show_fewer">Show fewer</string>
     <plurals name="music_show_all">
@@ -797,6 +813,7 @@
     <string name="settings_home_server_ready">✅ %1$s · signed in</string>
     <string name="settings_home_server_domain">Domain (e.g. example.com)</string>
     <string name="settings_home_server_key">Prowlarr API key (fetched automatically)</string>
+    <string name="home_server_signing_in">Signing in to the home server</string>
     <string name="settings_home_server_sign_in">Save and sign in</string>
     <string name="settings_home_server_sign_out">🚪 Sign this phone out of the home server</string>
     <!-- Queue offline readiness. Wording is deliberately plain: these answer "can I listen to
@@ -944,10 +961,14 @@
     <string name="refused_decoder_stopped_video">this phone\'s %1$s decoder stopped on this video</string>
     <string name="refused_decoder_stopped_sound">this phone\'s %1$s decoder stopped on this sound</string>
     <string name="refused_beyond_device">%1$s at %2$d×%3$d is beyond this device, which reaches %4$dp</string>
+    <string name="beyond_device_warning">⚠️ This may not play here: %1$s</string>
     <string name="refused_way_play_on">▶️ Play on %1$s</string>
     <string name="refused_way_fetch_copy">⬇️ Get a %1$dp copy</string>
     <string name="refused_player_error">playback failed (%1$s)</string>
     <string name="refused_no_track_list">this file\'s track list is at its end, so this phone can\'t read it</string>
+    <string name="sound_no_decoder_silent">🔇 “%1$s” plays without sound: no decoder for %2$s on this phone</string>
+    <string name="sound_no_decoder_another_track">🔇 No decoder for %2$s on this phone, so “%1$s” plays its %3$s sound track instead</string>
+    <string name="sound_no_decoder_strip">🔇 No sound: no decoder for %1$s on this phone</string>
     <string name="refused_no_stream">YouTube gave no stream for it</string>
     <string name="refused_live_soon">🔴 “%1$s” has not started yet. Totum will tell you when it is live.</string>
     <string name="refused_live_at">🔴 “%1$s” starts %2$s. Totum will tell you when it is live.</string>
@@ -1113,7 +1134,21 @@
     <string name="drive_backup_not_set_up">📭 Not set up: your library lives only on this phone</string>
     <string name="drive_backup_waiting">⏳ Set up; backs up after your next change</string>
     <string name="drive_backup_done">✅ Backed up at %1$s to %2$s</string>
+    <string name="drive_backup_only_on_this_phone">⚠️ This backup is only on this phone</string>
     <string name="drive_backup_failed">❌ The backup at %1$s failed: %2$s</string>
+    <string name="drive_backup_refused">⛔ Not used: %1$s already holds a backup, and Totum will not write over it. Choose a folder or a new file.</string>
+    <string name="drive_backup_unlisted">❌ Couldn\'t look for backups there: %1$s</string>
+    <string name="drive_backup_first_failed">❌ The first backup failed: %1$s\nTotum tries again when your library next changes, or from Settings.</string>
+    <string name="drive_backup_restore_failed_why">❌ Couldn\'t restore: %1$s</string>
+    <string name="drive_backup_trouble_title">❌ Couldn\'t restore your backup</string>
+    <string name="drive_backup_trouble_body">What went wrong: %1$s\n\nThe backup there has not been touched, and this phone does not back up there yet.\n\nStart fresh leaves out the restore and backs up this phone. The backup already there is kept under another name.</string>
+    <string name="drive_backup_another_place_title">📂 This phone needs its own place</string>
+    <string name="drive_backup_another_place_body">There is already a backup in %1$s. One file has room for one backup, so Totum keeps that one and will not write over it. Choose a folder or a new file for this phone.</string>
+    <string name="drive_backup_try_again">🔄 Try again</string>
+    <string name="drive_backup_choose_another_folder">Choose another folder</string>
+    <string name="drive_backup_choose_another_file">Choose another backup file</string>
+    <string name="drive_backup_new_file">Use a new Drive file</string>
+    <string name="drive_backup_start_fresh">🌱 Start fresh</string>
     <string name="drive_backup_choose_folder">Choose a Drive folder</string>
     <string name="drive_backup_choose_file">Use one Drive file</string>
     <string name="drive_backup_choose_existing_file">Choose the backup file</string>
@@ -1125,8 +1160,8 @@
     <string name="drive_backup_loading">⏳ Looking for backups…</string>
     <string name="drive_backup_no_copies">📭 No backups found there</string>
     <string name="drive_backup_restored">✅ Restored: %1$s</string>
-    <string name="drive_backup_working">Backing up to your Drive</string>
-    <string name="drive_backup_restoring">Restoring from your Drive</string>
+    <string name="drive_backup_working">Backing up your library</string>
+    <string name="drive_backup_restoring">Restoring your library</string>
     <string name="drive_backup_restore_failed">❌ Couldn\'t read that backup</string>
     <string name="drive_backup_prompt_title">☁️ Back up to Google Drive?</string>
     <string name="drive_backup_prompt_body">Your subscriptions, playlists, groups, pins, history and settings, everything except downloads and the queue, kept in a Drive folder you choose.</string>
@@ -1158,10 +1193,16 @@
     <string name="out_of_date_downloading">⏳ Downloading v%1$s…</string>
     <string name="out_of_date_downloading_percent">⏳ Downloading v%1$s… %2$d%%</string>
     <string name="out_of_date_ready">✅ v%1$s is downloaded and checked: it is Totum, signed with your key.</string>
-    <string name="out_of_date_install">📲 Install</string>
+    <string name="out_of_date_install">📲 Install v%1$s</string>
+    <string name="out_of_date_get">⬇️ Get v%1$s</string>
+    <string name="out_of_date_checking">🔎 Asking GitHub which version is the newest…</string>
+    <string name="out_of_date_known_only">📡 GitHub did not answer, so this is the newest version Totum already knew of.</string>
+    <string name="out_of_date_finishing">♻️ At least half of it was already here, so it is finished first. The newest version comes next.</string>
+    <string name="out_of_date_newer">🆕 v%1$s is out now too.</string>
+    <string name="out_of_date_in_hand">✅ v%1$s is still here, ready to install.</string>
     <string name="out_of_date_allow">🔐 Android asks once whether Totum may install apps. Switch it on, come back and tap Install again.</string>
-    <string name="out_of_date_refused">❌ Not installed: %1$s.</string>
-    <string name="out_of_date_failed">❌ Download failed: %1$s.</string>
+    <string name="out_of_date_refused">❌ v%1$s was not installed: %2$s.</string>
+    <string name="out_of_date_failed">❌ v%1$s did not download: %2$s.</string>
     <string name="out_of_date_retry">🔁 Try again</string>
     <string name="update_notice_downloading">⬇️ Downloading Totum v%1$s</string>
     <string name="update_notice_ready">✅ Totum v%1$s is ready: tap to install it</string>
@@ -1458,6 +1499,7 @@
     <string name="download_place_phone">📱 On this phone</string>
     <string name="download_place_home">🏠 On the Pi</string>
     <string name="download_choice_go">⬇️ Download</string>
+    <string name="download_choice_go_anyway">⬇️ Download it anyway</string>
     <string name="downloads_none_at_home">📭 Nothing on the Pi. Choose 🏠 On the Pi when you download.</string>
     <string name="home_state_done">✅ On 🏠 Pi · copies to 📱 Phone on Wi-Fi</string>
     <string name="home_state_done_kept">✅ On 🏠 Pi · stays there until you copy it to 📱 Phone</string>
@@ -1470,12 +1512,12 @@
     <string name="home_delete_at_home">🗑️ Delete from Pi</string>
     <string name="home_delete_both">🗑️ Delete from both</string>
     <string name="item_copy_download_again">🔁 Download again…</string>
-    <string name="torrent_at_home">✅ On 🏠 Pi · 📥 copy to 📱 Phone</string>
     <string name="settings_copy_home">🏠 Copy Pi downloads to the phone</string>
     <string name="settings_copy_home_summary">On: on Wi-Fi, by itself. Off (the default): they stay on the Pi until you choose 📥 Copy to 📱 Phone now.</string>
     <string name="home_notice_ready">✅ On 🏠 Pi · %1$s</string>
     <string name="home_notice_refused">❌ Not sent to 🏠 Pi · %1$s · %2$s</string>
     <string name="share_no_link">⚠️ No link in what was shared</string>
+    <string name="share_link_not_opened">⚠️ Totum can\'t open that kind of link yet. It opens YouTube videos and albums</string>
     <string name="home_notice_no_room">⚠️ Not enough space on the phone (needs %1$s, has %2$s) · %3$s</string>
     <string name="ops_home_percent">⏳ %1$d%%</string>
     <string name="ops_retrying">⏳ Retrying %1$d of %2$d at %3$s: %4$s</string>
@@ -1530,6 +1572,7 @@
     <string name="ask_shortcut_long">✨ Ask for anything</string>
     <string name="cast_moving_to_tv">Moving playback to the screen</string>
     <string name="cast_moving_to_phone">Moving playback back to the phone</string>
+    <string name="subscribing_to">Subscribing to %s</string>
     <plurals name="unsubscribing">
         <item quantity="one">Unsubscribing from %d</item>
         <item quantity="other">Unsubscribing from %d</item>
@@ -1582,6 +1625,7 @@
     </plurals>
     <string name="ops_nothing">📭 %1$s: nothing found to play</string>
     <string name="ops_nothing_because">📭 %1$s: nothing found to play (%2$s)</string>
+    <string name="ops_replaced">🔁 %1$s: starting it again</string>
     <string name="ops_failed">❌ %1$s: %2$s</string>
     <string name="ops_cancelled">⏹️ %1$s: stopped before anything was queued</string>
     <string name="ops_cancelled_playing">⏹️ %1$s: stopped; what is already playing stays queued</string>
@@ -1646,6 +1690,10 @@
     <string name="airplay_pin_pair">🔗 Pair</string>
     <string name="airplay_pin_retry">🔄 Try again</string>
     <string name="airplay_pin_cancel">Cancel</string>
+    <string name="no_captions_picture_only">💬 No subtitles: this film only has picture ones, which %1$s can\'t show</string>
+    <string name="no_captions_none">💬 No subtitles: this film has none</string>
+    <string name="no_captions_not_answered">💬 No subtitles: Jellyfin didn\'t answer when asked for them</string>
+    <string name="no_captions_not_listed">💬 No subtitles: they were sent, but %1$s isn\'t offering them</string>
     <string name="target_waiting_headline">⏳ Waiting for %1$s</string>
     <string name="target_waiting_hint">The home server has not listed it yet.</string>
     <string name="target_empty_headline">📭 Nothing queued on %1$s</string>

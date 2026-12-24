@@ -32,6 +32,7 @@ internal fun ProvidePlayStates(
         .collectAsStateWithLifecycle(emptyMap())
     val artwork by remember(container) { container.sourceArtwork }.collectAsStateWithLifecycle(emptyMap())
     val homeJobs = remember(container) { container.homeDownloads.jobs }.collectAsStateWithLifecycle()
+    val piKnowledge = remember(container) { container.homeDownloads.knowledge }.collectAsStateWithLifecycle()
     val deviceMarks = remember(container) { container.deviceMarks.marks }.collectAsStateWithLifecycle()
     val liveStates = remember(container) { container.liveStates.states }.collectAsStateWithLifecycle()
     val playedFrom = remember(container) { container.playbackQueue.playedFrom }.collectAsStateWithLifecycle()
@@ -57,6 +58,8 @@ internal fun ProvidePlayStates(
         LocalPictureOffer provides pictureOfferUi(container),
         LocalDownloadStates provides downloads,
         LocalHomeJobs provides homeJobs,
+        LocalPiKnowledge provides piKnowledge,
+        LocalPinHoldings provides remember(container) { pinHoldingsOf(container) },
         LocalDeviceMarks provides deviceMarks,
         LocalPlayedFrom provides playedFrom,
         LocalLiveStates provides liveStates,

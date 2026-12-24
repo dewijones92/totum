@@ -124,6 +124,7 @@ the polling cadence while a device is selected; the Pi-side BlueZ and keep-awake
   sits, so the slot is the same on every destination. The phone shows no volume slider of its own there (its volume is the hardware
   keys), rather than a new phone-only control.
 - Kid lock stays as on the phone. Speed is disabled with a reason on a device (the Pi has no speed stage, as in ADR 180).
+- **Superseded 2026-12-24 by [ADR 260](0260-one-queue-page-and-one-set-of-edits-for-the-phone-and-every-device.md): the device's page is the phone's, tools included.** What follows is what it replaced.
 - **The Queue tab keeps its "Queue" title when a device is selected (amended 2026-12-09, wave E pack G; Claude's call, Dewi
   delegated the choice, for him to overturn).** Dewi's report: selecting a device took the Queue title and the page's tools away.
   ADR 229 never said the header was phone-only (it removed the page's Play and seek buttons, not its title), and ADR 66 gives
@@ -135,14 +136,12 @@ the polling cadence while a device is selected; the Pi-side BlueZ and keep-awake
   shuffle, clear, collapse and send-to have no action to send; and a disabled button for each would be eight dead controls
   above a list. The reason is logged once per selection: `dewidebug the queue header on target <id> shows the title [jump=…
   known=…]; sort, filter, shuffle, collapse, clear and send-to are not offered because …`. If one of those becomes a `TargetAction`
-  later, it joins this header. Tests: `RemoteQueueHeaderToolsTest` (the jump rule; `:app` unit; its first run was a compile error
-  because the rule did not exist, not an assertion) and `RemoteQueueKeepsItsTitleTest` (device; compiled by the gate, not run from
-  here).
+  later, it joins this header. Test: `RemoteQueueTest` (the title is there before and after the device answers).
 - **"Up next" counts the same thing in both places (amended 2026-12-09, wave E pack G).** The Queue page heading
   ("📋 Up next on LG TV · N") counted every entry, played and current included, while the player's "N items queued after this" counted
   only what follows the current one, so a device with 1,510 entries and 31 played read 1,510 against 1,478 on the emulator. Both now
   mean "still to come, after the current one", from one helper, `TargetState.stillToCome()` (entries after `at`, kept with their place
-  in the whole queue, minus any the phone cannot play): `targetQueueControls` builds the player's list from it and the heading counts it.
+  in the whole queue, minus any the phone cannot play): the player's list and the heading both use it (since ADR 260, `QueueSnapshot.upNext` of the device's queue).
   The list under the heading still shows every entry, so the played rows above the current one are not counted in the number. With nothing
   current every entry is still to come; with the last one current the heading reads 0. Logged when the count changes
   (`dewidebug the queue heading on target <id> counts N still to come [entries=… current=…]`). Test: `StillToComeTest` (`:app` unit; red

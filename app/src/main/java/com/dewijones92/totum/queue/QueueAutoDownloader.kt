@@ -324,7 +324,8 @@ class QueueAutoDownloader(
             "download",
             "dewidebug stranded downloads: ${stranded.count} row(s) said Downloading with no download running; " +
                 "restarted ${named(stranded.restarted)}; left failed for Retry ${named(stranded.failed)}; " +
-                "dropped for want of a record ${named(stranded.dropped)}",
+                "dropped for want of a record ${named(stranded.dropped)}; " +
+                "deleted or cancelled meanwhile ${named(stranded.withdrawn)}",
         )
     }
 

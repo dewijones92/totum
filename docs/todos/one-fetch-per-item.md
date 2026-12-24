@@ -1,10 +1,10 @@
 ---
 title: One fetch per item, the stream is the download
 kind: todo
-status: built 2026-11-20 (ADR 186; instrumented evidence on totum-api35, not yet seen on the phone)
+status: built 2026-11-20, matched to the right item 2026-12-24 (ADR 186 amended; not yet seen on the phone)
 area: downloads/playback
 priority: high
-updated: 2026-11-20
+updated: 2026-12-24
 ---
 
 # One fetch per item, the stream is the download
@@ -23,8 +23,14 @@ file"*, one fetch, by default. Decision, design and measurements: [ADR 186](../a
 
 ## Open
 
+- Until 24 December 2026 no download matched its stream (filed under the address's `o-…` id). The next reports are the first that can show
+  a teed download at all: `made its download from the stream's bytes`.
+- Whether YouTube gives a video a new `o-…` id at every lookup. If it does, the playback cache cannot reuse bytes across lookups either
+  (ADR 72 says it can). A report with one item played twice, hours apart, shows it in the `[key=yt:…]` of the `cache` lines.
 - Whether the tee's late chunks keep working against YouTube's real, expiring address (the fall-back covers a refusal): read
   the `tee` lines of the next reports. Expected: `1.00x the file` on every teed download.
+- Which sounds are refused in practice (`its download is not made from the sound that plays, because …`). A video whose only full track is
+  in a language downloads do not look for first is fetched twice; if reports show many, the rule should know which tracks the video has.
 - A manual **video** download of the playing item still fetches its own bytes (a different format; logged, not held back).
 - Podcast enclosures and SABR/live streams are not teed (per-launch cache key, no length, or bypassing the cache); they only
   avoid the double fetch by waiting for a pause or stop.

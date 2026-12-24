@@ -1,5 +1,6 @@
 package com.dewijones92.totum.data.importexport
 
+import com.dewijones92.totum.common.LabelledText
 import com.dewijones92.totum.common.testing.HarmonyLikeDocumentBuilderFactory
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -145,5 +146,26 @@ class SubscriptionImportParserTest {
             assertEquals("Show One", parse(opml).single().title)
             assertTrue(parser.parse(hostile) is ImportParseResult.Failure)
         }
+    }
+
+    @Test
+    fun `a file with a blank line or a byte order mark before its content is read`() {
+        val opml = """<?xml version="1.0" encoding="UTF-8"?><opml version="2.0"><body>""" +
+            """<outline type="rss" text="Show" xmlUrl="https://feeds.example.com/one.xml"/></body></opml>"""
+        val json = """{"subscriptions":[{"service_id":0,"url":"https://www.youtube.com/channel/""" +
+            """UCaaaaaaaaaaaaaaaaaaaaaa","name":"A Channel"}]}"""
+
+        for (start in listOf("\n", "\uFEFF", "\uFEFF\r\n")) {
+            assertEquals(listOf("Show"), parse(start + opml).map { it.title })
+            assertEquals(listOf("A Channel"), parse(start + json).map { it.title })
+        }
+    }
+
+    @Test
+    fun `an OPML file in another encoding keeps its letters`() {
+        val opml = """<?xml version="1.0" encoding="ISO-8859-1"?><opml version="2.0"><body>""" +
+            """<outline type="rss" text="Caffè" xmlUrl="https://feeds.example.com/one.xml"/></body></opml>"""
+
+        assertEquals("Caffè", parse(LabelledText.decode(opml.toByteArray(Charsets.ISO_8859_1))).single().title)
     }
 }

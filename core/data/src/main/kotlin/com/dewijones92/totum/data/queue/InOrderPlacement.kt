@@ -53,23 +53,16 @@ public fun QueueSnapshot.placingInOrder(ids: List<MediaItemId>, queueName: Strin
 }
 
 /**
- * Puts the queue back in the order [ids] names, for the Undo of [placingInOrder] on a device, whose phone holds the
- * previous order as ids. Entries the list does not name (added since) follow in their present order; ids no longer
- * queued are skipped. The playing entry is followed by identity, so it keeps playing.
+ * Puts the queue in the order [ids] names: a sort worked out on the phone, or the undo of an edit on a device whose
+ * phone holds the previous order as ids. Entries the list does not name (added since) follow in their present order;
+ * ids no longer queued are skipped. The playing entry is followed by identity, so it keeps playing.
  */
-public fun QueueSnapshot.restoringOrder(ids: List<MediaItemId>, queueName: String): QueueSnapshot {
+public fun QueueSnapshot.orderedBy(ids: List<MediaItemId>): QueueSnapshot {
     val rank = HashMap<MediaItemId, Int>()
     ids.forEachIndexed { index, id -> rank.putIfAbsent(id, index) }
-    val named = entries.filter { it.item.item.id in rank }.sortedBy { rank.getValue(it.item.item.id) }
-    val unnamed = entries.filter { it.item.item.id !in rank }
-    val reordered = named + unnamed
+    val (named, unnamed) = entries.partition { it.item.item.id in rank }
+    val reordered = named.sortedBy { rank.getValue(it.item.item.id) } + unnamed
     val playing = current
-    Diag.log(
-        "queue",
-        "dewidebug put in order undone on $queueName: ${reordered.size} item(s) back in the order the phone held " +
-            "[named=${named.size} addedSince=${unnamed.size} askedFor=${ids.size} " +
-            "playing=${playing?.item?.item?.id?.value ?: "-"}]",
-    )
     return copy(
         entries = reordered,
         currentIndex = playing?.let { p -> reordered.indexOfFirst { it === p } } ?: currentIndex,

@@ -63,23 +63,32 @@ public class HttpYouTubeWatchHistory(
      * attaches the token itself — the inbound half is authenticated for the same reason the
      * outbound half is, and by the same rule.
      *
-     * Every failure is an empty map rather than an exception: falling back to what this device
+     * Every failure is a value rather than an exception: falling back to what this device
      * remembers is always a safe answer, and an item resuming from the local position is a far
      * smaller problem than a screen that will not open.
      */
-    override suspend fun watchedPositions(): Map<String, AccountProgress> {
-        val token = (account.accessToken() as? AccessTokenResult.Available)?.token ?: run {
+    override suspend fun watchedPositions(): WatchedPositions = when (val access = account.accessToken()) {
+        AccessTokenResult.SignedOut -> {
             Diag.log("yt-sync", "not reading watched positions: signed out")
-            return emptyMap()
+            WatchedPositions.SignedOut
         }
+        is AccessTokenResult.Failure -> {
+            Diag.warn("yt-sync", "dewidebug watched positions not read: no access token (${access.detail})")
+            WatchedPositions.NotRead("no access token: ${access.detail}")
+        }
+        is AccessTokenResult.Available -> readWatched(access.token)
+    }
+
+    private suspend fun readWatched(token: AccessToken): WatchedPositions {
         val out = LinkedHashMap<String, AccountProgress>()
         var target: BrowseTarget? = BrowseTarget.Id(HISTORY_BROWSE_ID)
         var pages = 0
+        var stoppedBy: String? = null
         while (target != null && pages < HISTORY_PAGES) {
-            val response = runCatching { innerTube.browse(target, token) }.getOrNull()
+            val response = innerTube.browse(target, token)
             if (response !is InnerTubeResponse.Success) {
                 Diag.warn("yt-sync", "could not read watched positions (page ${pages + 1}): $response")
-                if (pages == 0) return emptyMap()
+                stoppedBy = "page ${pages + 1}: $response"
                 target = null
             } else {
                 pages++
@@ -95,7 +104,11 @@ public class HttpYouTubeWatchHistory(
             "yt-sync",
             "YouTube knows a watched position for ${out.size} recent video(s) over $pages page(s): $listed"
         )
-        return out
+        return when {
+            stoppedBy == null -> WatchedPositions.Read(out)
+            pages == 0 -> WatchedPositions.NotRead(stoppedBy)
+            else -> WatchedPositions.PartlyRead(out, stoppedBy)
+        }
     }
 
     private val sessions = mutableMapOf<String, Session>()

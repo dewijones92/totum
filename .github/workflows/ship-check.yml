@@ -55,7 +55,7 @@ jobs:
         with:
           python-version: "3.12"
       - if: steps.touched.outputs.yes == 'true'
-        uses: gradle/actions/setup-gradle@v6
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       - name: Build it with the debug key and throw it away
         if: steps.touched.outputs.yes == 'true'
         run: ./gradlew assembleRelease --no-daemon

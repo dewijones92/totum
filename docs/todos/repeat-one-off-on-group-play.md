@@ -1,10 +1,10 @@
 ---
 title: Starting an album or group switches Repeat one off
 kind: todo
-status: built; tests written in part
+status: built; tests written
 batch: A (2026-11)
 priority: high
-updated: 2026-12-12
+updated: 2026-12-24
 ---
 
 # Starting an album or group switches Repeat one off
@@ -39,3 +39,8 @@ switches it off and emits the notice.
 ## Tests written 2026-11-14
 
 `RepeatOneRuleTest` and `StartingAGroupEndsRepeatOneTest` (through the real `PlaybackQueue`: a group started by you switches it off and says which one; no group, a run the app starts, `endsRepeatOne = false`, the kid lock and every other mode leave it alone; the Shorts reel opts in on its own). Owed: album and artist shuffle end to end from their view models.
+
+## Tests written 2026-12-24
+
+`ShufflingMusicEndsRepeatOneTest`: shuffling and playing an album from its page and shuffling all of an artist's songs from theirs
+switch it off and say so; an album put at the end of the queue leaves it on. Nothing is owed.

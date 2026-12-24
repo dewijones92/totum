@@ -3,7 +3,7 @@ title: Shuffle all (a channel, a podcast or a group)
 kind: feature
 status: shipped
 area: queue/channel
-updated: 2026-12-03
+updated: 2026-12-24
 ---
 
 # Shuffle all
@@ -65,3 +65,7 @@ streams (M found), unfinished=…`. Decision: [ADR 178](../adr/0178-a-channels-p
   152 uploads in 6 pages, 83 Shorts in 2. Channel pages scrolled past 30 by the same token.
 - `GroupChipShuffleTest` (instrumented): every group chip has its own 🔀; tapping one queues that group's
   episodes as `shuffle:group:<id>` and plays one of them.
+
+**An artist's list that missed some (2026-12-24, [ADR 274](../adr/0274-a-found-thing-is-said-in-full-and-text-is-read-as-the-characters-it-was-sent-as.md)):** when a page of the top songs, or an album, cannot be
+read, the strip says some were missed and the kept list is marked partial. The next shuffle plays it at once and walks again,
+instead of trusting it for a day. Tests: `WalkAllSongsTest`, `ShuffleAllPlaysAtOnceTest`.

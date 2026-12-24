@@ -17,7 +17,8 @@ Checks, cheapest first:
    line. This is the bug class, not just the instance: the pattern is correct in an ordinary `run:` block
    and silently wrong here.
 5. Every `script:`/`run:` block is valid POSIX shell (`sh -n`).
-6. The plain-Python test suites pass — no Gradle task knows they exist.
+6. The plain-Python test suites pass — no Gradle task knows they exist. Up to four run at once; the ones in
+   `TIMED_PYTHON_TESTS` never run beside each other.
 7. No UI text truncates: `TextOverflow.Ellipsis` is banned outright and a `maxLines` cap has to be
    declared with its reason. A Compose test cannot see this — a truncated `Text` still reports its
    whole string to the semantics tree — so a grep is the only thing that can.
@@ -25,7 +26,8 @@ Checks, cheapest first:
    backtick name is legal Kotlin and fine on the JVM, and fails the WHOLE androidTest dex build.
 9. No Compose test builds a coroutine scope on `Dispatchers.Default` or `IO`. The test rule resumes
    Compose's collectors on whichever thread emits, so a worker-thread scope puts composition on that
-   worker; the race is rare locally and fatal in CI.
+   worker; the race is rare locally and fatal in CI. Nor does one build a `LengthBackfill` or a
+   `SharedMetadataRepair` without naming `io`: their own `Dispatchers.IO` default overrides the scope's.
 10. No tracked text file holds a leftover merge-conflict marker (`<<<<<<< `, `=======` inside a conflict,
     `>>>>>>> `). One slipped into docs/adr/_index.md on 2026-11-27 and nothing in the Gradle gate reads
     markdown. The Python suites of check 6 are discovered, including `server/**/*_test.py`,
@@ -68,6 +70,10 @@ Checks, cheapest first:
     have no `if:`, because a skipped one reports under its own name alone. `AI review` is a commit status that the
     shared workflow posts, so the job that calls it must grant what the posting needs. What happens inside a shared
     workflow, the called job's name included, cannot be seen from here.
+19. A third-party action in any workflow is named by its commit, with its version in a comment for Renovate to move
+    with it (ADR 41); `actions/*` and our own repositories may use a tag or a branch. Every job in `ci.yml` that may
+    write to the repo's contents is limited to a push to main, and the way home (`WG_*`) is given only to a run started
+    by hand or by the clock, whose live phase uses it.
 """
 import fnmatch
 import json
@@ -75,6 +81,7 @@ import pathlib
 import re
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 
 import yaml
 
@@ -83,6 +90,7 @@ MANUAL_MARKER = "MANUAL ONLY"
 WORKFLOW = ROOT / ".github/workflows/ci.yml"
 LIVE_LIST = ROOT / "tools/ci/live-instrumented-tests.txt"
 LIVE_RUNNER = ROOT / "tools/ci/live-test-via-home.sh"
+SHARD_RUNNER = ROOT / "tools/ci/instrumented-shard.sh"
 EMULATOR_ACTION = "reactivecircus/android-emulator-runner"
 
 # A bare `NAME=` assignment at the start of a line, which is what does not survive the runner.
@@ -109,18 +117,18 @@ def check_yaml() -> tuple[int, dict]:
 
 def check_live_list_expands() -> int:
     """
-    Runs the REAL expansions, lifted out of ci.yml and live-test-via-home.sh rather than copied.
+    Runs the REAL expansions, lifted out of instrumented-shard.sh and live-test-via-home.sh rather than copied.
 
     A copy drifts, and this one did within the hour: the `manual:` prefix landed on 2026-08-19 and this
-    check went on exercising the previous command, so it would have passed while ci.yml excluded a class
+    check went on exercising the previous command, so it would have passed while CI excluded a class
     literally named `manual:com.dewijones92...` — which matches nothing, meaning the very tests it meant
     to exclude would have run in the ordinary job anyway. A guard that quietly stops guarding the thing
     it is named after is worse than no guard.
     """
-    ci = re.search(r"L=\$\((grep -vE .*?)\); test", WORKFLOW.read_text())
+    ci = re.search(r"^L=\$\((grep -vE [^\n]*?)\)\n", SHARD_RUNNER.read_text(), re.MULTILINE)
     runner = re.search(r"LIVE=\$\((grep -vE [^\n]*?)\)\n", LIVE_RUNNER.read_text())
     if not ci or not runner:
-        return fail("could not find the live-list expansion in ci.yml or live-test-via-home.sh")
+        return fail("could not find the live-list expansion in instrumented-shard.sh or live-test-via-home.sh")
 
     here = str(LIVE_LIST)
     excluded = run_sh(re.sub(r'"?\$\(dirname "\$0"\)/live-instrumented-tests.txt"?|tools/ci/live-instrumented-tests.txt', here, ci.group(1)))
@@ -134,7 +142,7 @@ def check_live_list_expands() -> int:
     problems = 0
     if any(":" in name for name in excluded.split(",")):
         problems += fail(
-            "ci.yml's exclusion still carries a `manual:` prefix, so it names classes that do not exist\n"
+            "instrumented-shard.sh's exclusion still carries a `manual:` prefix, so it names classes that do not exist\n"
             "      — and the tests it meant to exclude would run in the ordinary job."
         )
     manual = [l.removeprefix("manual:") for l in LIVE_LIST.read_text().splitlines() if l.startswith("manual:")]
@@ -263,20 +271,53 @@ def check_no_conflict_markers() -> int:
     return problems
 
 
+# At most this many suites at once: a CI runner has four cores.
+PYTHON_TESTS_AT_ONCE = 4
+
+# These measure real time or reuse a port they looked up, so another of them running could make one fail.
+# They take one of the places above and run in it one after another.
+TIMED_PYTHON_TESTS = {
+    "server/totum-cli/airplay_helper_test.py": "waits 0.05 s and expects the player to have acted by then",
+    "tools/formats/pi_cast_matrix_test.py": "plays against real clocks, on a port it found free a moment before",
+    "tools/pi/kick_update_test.py": "expects a one-second timeout to be over within five",
+    "tools/pi/update_to_latest_test.py": "expects a one-second timeout to be over within five",
+}
+
+
+def run_python_test(path: pathlib.Path) -> subprocess.CompletedProcess:
+    return subprocess.run([sys.executable, str(path)], cwd=ROOT, capture_output=True, text=True)
+
+
+def run_python_tests(paths: list, timed: set, run=run_python_test) -> dict:
+    """Every path's result. The timed ones share one place and never overlap each other."""
+    def one_after_another(lane: list) -> list:
+        return [(path, run(path)) for path in lane]
+
+    lanes = [[path for path in paths if path in timed]] + [[path] for path in paths if path not in timed]
+    with ThreadPoolExecutor(max_workers=PYTHON_TESTS_AT_ONCE) as pool:
+        return dict(result for lane in pool.map(one_after_another, lanes) for result in lane)
+
+
 def check_python_tests() -> int:
     """Runs the plain-Python suites, which no Gradle task knows about.
 
     The yt-dlp bridge's note collector is plain Python and had NO test, which is how a filter that was
     exactly backwards shipped: it kept every routine progress line and logged a ~1KB WARN on every
-    resolve, flooding a bounded report buffer. Sub-second, so it belongs here rather than in the gate.
+    resolve, flooding a bounded report buffer.
+
+    Several run at once, and what is printed is in the order of the paths, whichever finished first.
     """
     problems = 0
     found = discover_python_tests(ROOT)
     if not found:
         return fail("no python test suites found — the globs no longer match anything")
+    timed = {ROOT / name for name in TIMED_PYTHON_TESTS}
+    for missing in sorted(timed - set(found)):
+        problems += fail(f"TIMED_PYTHON_TESTS names {missing.relative_to(ROOT)}, which is not a suite; rename it there too")
+    results = run_python_tests(found, timed)
     for path in found:
         relative = path.relative_to(ROOT)
-        result = subprocess.run([sys.executable, str(path)], cwd=ROOT, capture_output=True, text=True)
+        result = results[path]
         if result.returncode != 0:
             problems += fail(f"{relative} failed:\n{result.stdout.strip()}\n{result.stderr.strip()}")
         else:
@@ -674,6 +715,66 @@ def check_release_channels(workflow: dict) -> int:
     return len(problems)
 
 
+USES_LINE = re.compile(r"^\s*(?:-\s+)?uses:\s*(?P<action>[^\s#]+)\s*(?:#\s*(?P<comment>.*\S))?\s*$")
+OUR_ACTIONS = ("actions/", "dewijones92/", "./")
+PINNED_ACTION = re.compile(r"^[^@]+@[0-9a-f]{40}$")
+PINNED_VERSION = re.compile(r"^v\d+(\.\d+)+$")
+WAY_HOME = re.compile(r"\bsecrets\.WG_")
+BY_HAND_OR_CLOCK = "(github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && "
+
+
+def unpinned_actions(workflow_text: str) -> list[str]:
+    problems = []
+    for number, line in enumerate(workflow_text.splitlines(), 1):
+        used = USES_LINE.match(line)
+        if not used:
+            continue
+        action = used["action"].strip("'\"")
+        if action.startswith(OUR_ACTIONS):
+            continue
+        if not PINNED_ACTION.match(action):
+            problems.append(f"line {number}: {action} is not named by its 40-character commit")
+        elif not PINNED_VERSION.match(used["comment"] or ""):
+            problems.append(f"line {number}: {action} needs its version in a comment (# v1.2.3), for Renovate")
+    return problems
+
+
+def workflow_reach_problems(workflow: dict) -> list[str]:
+    problems = []
+    top = workflow.get("permissions")
+    if top != {"contents": "read"}:
+        problems.append(f"the workflow's own permissions: must be contents: read, not {top!r}")
+    for name, job in (workflow.get("jobs") or {}).items():
+        allowed = job.get("permissions", top)
+        if allowed == "write-all" or (isinstance(allowed, dict) and allowed.get("contents") == "write"):
+            problems += push_to_main_problems(
+                name, job.get("if"), f"{name} may write to the repo's contents and must be limited to a push to main"
+            )
+        for value in [*map(str, (job.get("env") or {}).values()), *step_values(job)]:
+            if WAY_HOME.search(value) and not value.startswith("${{ " + BY_HAND_OR_CLOCK):
+                problems.append(f"{name} is given the way home on every event; start it with {BY_HAND_OR_CLOCK!r}")
+    return problems
+
+
+def step_values(job: dict) -> list[str]:
+    found = []
+    for step in job.get("steps") or []:
+        found += [str(value) for part in ("env", "with") for value in (step.get(part) or {}).values()]
+        found.append(str(step.get("run") or ""))
+    return found
+
+
+def check_workflow_reach(workflow: dict) -> int:
+    problems = workflow_reach_problems(workflow)
+    for path in sorted(WORKFLOWS.glob("*.yml")):
+        problems += [f"{path.name}, {problem}" for problem in unpinned_actions(path.read_text())]
+    for message in problems:
+        fail(message)
+    if not problems:
+        print("  ok: third-party actions are pinned, and only a push to main may write to the repo")
+    return len(problems)
+
+
 COMPOSE_RULE = re.compile(r"\bcreate(?:Android)?ComposeRule\b")
 WORKER_DISPATCHER = re.compile(r"\bDispatchers\.(?:Default|IO)\b")
 
@@ -685,14 +786,49 @@ def worker_dispatchers_in_compose_test(source: str) -> list[str]:
     return sorted(set(WORKER_DISPATCHER.findall(code)))
 
 
+IO_BY_DEFAULT = re.compile(r"\b(LengthBackfill|SharedMetadataRepair)\(")
+PASSES_IO = re.compile(r"\bio\s*=")
+
+
+def call_arguments(code: str, opened: int) -> str:
+    depth = 0
+    for at in range(opened, len(code)):
+        if code[at] == "(":
+            depth += 1
+        elif code[at] == ")":
+            depth -= 1
+            if depth == 0:
+                return code[opened + 1:at]
+    return code[opened + 1:]
+
+
+def io_left_to_default_in_compose_test(source: str) -> list[str]:
+    code = code_only(source)
+    if not COMPOSE_RULE.search(code):
+        return []
+    return sorted({
+        call.group(1) for call in IO_BY_DEFAULT.finditer(code)
+        if not PASSES_IO.search(call_arguments(code, call.end() - 1))
+    })
+
+
 def check_compose_tests_stay_on_the_main_thread() -> int:
     problems = 0
     for path in sorted(ROOT.glob("*/src/androidTest/**/*.kt")) + sorted(ROOT.glob("*/*/src/androidTest/**/*.kt")):
-        for dispatcher in worker_dispatchers_in_compose_test(path.read_text()):
+        source = path.read_text()
+        for name in io_left_to_default_in_compose_test(source):
+            problems += fail(
+                f"{path.relative_to(ROOT)}: a Compose test builds {name} without `io = Dispatchers.Main`. Its own default, "
+                "Dispatchers.IO, overrides the scope it is given, mainThreadScope() included, so what it feeds a screen "
+                "changes on a worker thread, which can corrupt the slot table."
+            )
+        for dispatcher in worker_dispatchers_in_compose_test(source):
             problems += fail(
                 f"{path.relative_to(ROOT)}: a Compose test builds a scope on {dispatcher}. Flows it feeds a screen "
                 "then resume Compose's collector, and sometimes its recomposition, on that worker thread, "
-                "which corrupts the slot table (PlayOnPickerTest crashed CI at 48e556f1). Use mainThreadScope()."
+                "which corrupts the slot table (PlayOnPickerTest crashed CI at 48e556f1). Use mainThreadScope(), "
+                "and pass a main dispatcher to any class with a worker default of its own (such as `io = Dispatchers.IO`), "
+                "because that default overrides the scope's."
             )
     if not problems:
         print("  ok: no Compose test runs its coroutines on a worker thread")
@@ -1140,6 +1276,7 @@ def main() -> int:
     problems += check_architecture_names_every_module()
     problems += check_no_file_that_must_not_be_pushed()
     problems += check_required_checks_always_report()
+    problems += check_workflow_reach(workflow)
     if problems:
         print(f"\npreflight FAILED with {problems} problem(s) — none of these would show up in the Gradle gate.")
         return 1

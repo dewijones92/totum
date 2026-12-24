@@ -85,7 +85,12 @@ run at all — see "What is NOT sent" below.
 
 **One security exception, which is not a privacy preference:** the YouTube OAuth tokens
 are never read into a report. A token in a transmitted log is an account-takeover risk
-rather than a disclosure of viewing habits. Trivial to include if ever wanted.
+rather than a disclosure of viewing habits.
+
+**The one redactor goes over every report as it is sent (2026-12-24, [ADR 159](../adr/0159-a-crash-screen-and-a-state-dump-for-every-report.md)).**
+`ReportCleaner` keeps every field and takes keys, sign-ins, email addresses, network addresses and the query of an address
+out of the text. Titles, ids and paths stay. The log line `value(s) redacted on the way out` counts them.
+A value the redactor fails on reads "⚠️ left out: it could not be checked", and the report still goes.
 
 ## Screenshots (2026-10-15)
 
@@ -95,7 +100,7 @@ away (longest side 1600 px, JPEG quality 80, or 60 if still over 450 KB), so Sen
 once. The screenshots go into the report JSON as `screenshots`: name, mime, width, height, bytes, base64. That
 keeps a report well under the 8 MB that nginx and the server allow; a phone screenshot came out at 34–57 KB.
 The server stores the body as-is. To look at them:
-`python3 tools/crashlog-server/screenshots.py <report.json> <out-dir>`.
+`python3 tools/crashlog-server/screenshots.py <report.json> [out-dir]` (with no folder, a private one outside any repo).
 
 Verified on `totum-api35` through the real picker: two images attached, uploaded (202), extracted from the
 server's copy and readable. Tests: `ScreenshotSizingTest`.
@@ -297,7 +302,7 @@ The dump is posted with the report's id (`X-Totum-Report-Id`, the id the sink re
 **for as long as that report is unconsidered**, deleting it the moment the report has a verdict (the ✅ in
 `tools/crashlog-server/triage.sh considered`, which marks a report that still has its dump with 📦). Fetch one with
 `triage.sh show <report id>` (the note, key facts, the screenshots saved to a folder, and where the dump is; `considered` also shows 📷 N screenshots and 📝 when the reporter wrote a note), `triage.sh state <report id>` (saved as `<report id>.json.gz`, mode 600, in `${TOTUM_STATE_DIR:-$HOME/state-dumps}`, a mode 700 folder outside every repo, with the path printed; `*.json.gz` is also in the root `.gitignore`, because a dump is personal and the repo is public, hard stop 5) or load it into the emulator with `tools/emulator/load-state.sh <report id>`. A safety cap
-(`CRASHLOG_MAX_UNCONSIDERED_STATE_MB`, 1024) drops the oldest with a `BUDGET EXCEEDED` log line. A dump with no report id
+(`CRASHLOG_MAX_UNCONSIDERED_STATE_MB`, 1024) refuses a new one with a `507`, which the phone keeps and tries again (24 Dec 2026; before, the oldest was dropped). A dump with no report id
 (an older phone, or "📤 Send my state to Claude" on its own) is still kept apart, newest five.
 
 ### A fresh state dump on demand, before every big batch (2026-11-20)
@@ -382,7 +387,7 @@ allocation ... growth limit 268435456`, retried three times in two minutes with 
 items, and `StateDump.build` wrote `json.toString()` and then `toByteArray()`: two copies of a 20-40 MB document, each a single
 contiguous allocation, before gzip made it 1.6 MB.
 
-- **Streamed.** `StateDump.writeJson` writes the tree through `Json.encodeToStream` into the `GZIPOutputStream`
+- **Streamed** (`StateDump` replaced by a row at a time on 2026-12-24, below). `StateDump.writeJson` writes the tree through `Json.encodeToStream` into the `GZIPOutputStream`
   (`StateDump.packJson`), and `AskStateWire.pack` does the same, so the document never exists as one string or byte array. The
   Ask log line no longer builds a string only to print its length. Not streamed: the scrub (`StateScrub.clean`) still copies the
   tree, and `BackupCodec.encode` still makes the queue's pretty-printed text once (a few MB); both are many small objects or a
@@ -703,6 +708,26 @@ Never a report body or a token.
 Tests: `DiagnosticsUploaderTest`, `ReportSinkTest`, `ReportDrainTest`, `StateCacheTest`, `DiagnosticsStorePruneTest`,
 `tools/crashlog-server/tests/test_ingest_gzip_and_keys.py`.
 
+### In parts, from where it stopped (2026-12-24, ADR 263)
+
+This changes four things said above: a bad link no longer uses up a state's attempts, a pass cannot outlast its 8 minutes, the
+wait between background passes stops at 15 minutes, and "sent" is about the person's own report. See
+[ADR 263](../adr/0263-a-report-goes-in-parts-and-goes-on-from-where-it-stopped.md) for the protocol and the numbers.
+
+| Piece | Where | Job |
+|---|---|---|
+| `PartUpload` | `:app` `diagnostics/` | one body, a slice at a time, going on from what the sink says it holds; knows nothing of HTTP |
+| `PartSizer`, `PartPacer` | `:app` | how big the next part is, and how soon it may start under nginx's limit |
+| `PartSentLog` | `:app` | `part-sent.tsv`: how far each upload got, across a restart |
+| `ReportSink` | `:app` | one plain post for a small body, parts for a big one, whole again for an old sink |
+| `BackgroundDrain.next` | `:app` | when the next background pass runs |
+| `parts.py` | `tools/crashlog-server` | the slices held on the Pi, and their bounds |
+
+One log line per upload in parts: `dewidebug state in parts: N bytes, went on from M, the sink last said it holds H; P part(s)
+landed, F failed, W told to wait, part sizes …, T ms; <why it ended>`. State block: `reports.waiting`, `reports.partSent`.
+Tests: `ReportPartsTest`, `ReportsGetThroughABadLinkTest`, `PartPiecesTest`, `ReportDrainTest`, `ReportSubmitterTest`,
+`tools/crashlog-server/tests/test_parts.py`.
+
 ### One wording, a crash queues its drain, a refusal is set aside (batch C, 2026-12-04)
 
 - **One family of words.** Every place that says a report is kept on the phone uses the same strings (`report_strings.xml`:
@@ -743,6 +768,31 @@ If the rename fails the partial file is deleted, the log says `report <name> (N 
 that died mid-write; `prune` deletes it and logs `half-written report <name> (N bytes) removed …`.
 Tests: `DiagnosticsStoreWriteTest` (JVM, 6: these 3, and since ADR 252's review 3 for the exit report's write that never
 pushes out a waiting report).
+
+## A state dump in little memory, that gives way (2026-12-24, ADR 266)
+
+For a large library a build took 22 to 60 s and up to hundreds of MB, one was thrown away as it finished, and the app was very
+probably killed during others. See [ADR 266](../adr/0266-a-state-dump-is-written-a-row-at-a-time-gives-way-and-is-not-tried-for-ever.md)
+for the numbers and the reasons. **What a dump holds and what is redacted did not change.**
+
+| Piece | Where | Job |
+|---|---|---|
+| `StateDump.build`, `JsonStream`, `StateScrubber` | `:core:data` | makes, cleans and writes one row into gzip before the next |
+| `Needs`, `TextGlance` | `:lib:common` | say which redaction rules could match a text, so the others are not run on it |
+| `StateDumpSource` | `:app` | one build at a time on a quiet thread; waits up to 30 s for memory, stops when it runs low |
+| `BuildMeter` | `:app` | time, processor time and most memory of each stage |
+| `SharedBuild` | `:app` | a build outlives its pass by 10 s, and is shared by whoever asks meanwhile |
+| `StateBuildJournal` | `:app` | `diagnostics/state-builds.notes`: a build began and how it ended; one the app did not live through costs its reports three of their five attempts, so after two they go without their state |
+
+In a report's state block: `stateDump.last` (how the last build went, with its numbers), `stateDump.lastUnfinished` (the stage
+and memory of the last build the app ended during) and `stateDump.sentWithout`. In the log, tag `diagnostics`: `state dump built
+in …`, `state dump not built: stopped at the stage "…"`, `Android says memory is low; the state build waits for it to pass`,
+`nobody waits for the state build any more …`, `the app ended while a state was being built …`. While the phone is low on
+memory the report row says "📤 Report saved. The phone is low on memory, so its state waits. It will try again by itself".
+"📤 Send my state to Claude" and its Quick Settings tile keep nothing owed, so they say "⚠️ The phone is low on memory, so nothing
+was sent. Try again in a while."
+Tests: `LargeStateDumpTest`, `StateGatheringTest`, `SkippedRulesChangeNothingTest`, `StateDumpSourceTest`, `SharedBuildTest`,
+`StateBuildJournalTest`, `DiagnosticsUploaderTest`; instrumented `StateDumpMemoryTest`, `RedactionOnThePhoneTest`.
 
 ## Why the last process ended, from Android's own record (2026-12-22, ADR 252)
 
@@ -788,3 +838,6 @@ said why. Android keeps its own record of every end (`ApplicationExitInfo`), and
 Not covered by a JVM test: `readProcessExits`, `CrashReporter.reportExits` and the handler's crash note themselves (they need
 `ApplicationExitInfo`, a `Context` or a real crash); every decision they hand to is (`ProcessExitsTest`, `ExitTracesTest`). Not
 yet seen on a phone.
+
+**Send my state (2026-12-24)** in Settings reads whether a send is running from the progress strip. It used to remember
+that for itself, and stayed greyed out if the page was left while a send was going on. Test: `SettingsWorkOutlivesThePageTest`.

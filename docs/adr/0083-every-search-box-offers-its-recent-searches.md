@@ -2,7 +2,7 @@
 title: Every search box offers its recent searches
 kind: adr
 status: accepted
-updated: 2026-10-23
+updated: 2026-12-24
 ---
 
 # 83. Every search box offers its recent searches
@@ -29,6 +29,19 @@ did not.
   something**, or when the keyboard's search key is pressed; under two characters is never kept. Half-typed words do
   not stand still long enough to be kept.
 - While the box is empty its recents show under it as chips that wrap: tap to search again, ✕ to forget one.
+
+## Amended 2026-12-24: one search box, and three boxes that had been missed
+
+- The group "add a channel" search, 📱 On this phone and the work-apps picker had a search field with no recent searches.
+  They have them now, under the scopes `group-find-channel`, `phone-media` and `work-apps`.
+- Every search field is one design, the filter's pill (magnifier, rounded, a ✕ while it holds words):
+  `ui/common/SearchBox.kt`. `SearchBox` is the pill, its recent searches and the rule for keeping one; a new search field
+  uses it and cannot forget the recents. `SearchPill` is the pill alone, for the two that place their recents themselves:
+  the main search (its own history, a send button) and the transcript (the match arrows sit beside it).
+- ✨ Ask's input is not a search field: it is a message box, with a microphone, a send button and a busy state. It keeps
+  its own look, and its recents.
+- Tests: `SearchFieldArchitectureTest` (only `SearchBox.kt` may draw a field with a search key), `GroupEditSheetTest`,
+  `ChannelSearchBoxTest`, `TranscriptSearchBoxTest`, `WorkAppsPickerSearchTest`.
 
 ## Consequences
 

@@ -9,8 +9,11 @@ import com.dewijones92.totum.data.home.HomeJobState
 import com.dewijones92.totum.data.home.InMemoryLastHeard
 import com.dewijones92.totum.data.home.LastHeardJobs
 import com.dewijones92.totum.data.home.PhoneDecoder
+import com.dewijones92.totum.data.home.PiKnowledge
+import com.dewijones92.totum.domain.CopyForm
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.PiSays
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
@@ -103,6 +106,7 @@ class HomeLastHeardTest {
         val home = home(backgroundScope)
 
         home.showLastHeard()
+        assertEquals("still being asked", PiSays.Asking, home.knowledge.value.about(video.item.id))
         home.refresh("launch")
 
         assertEquals(HomeHeard.LastHeard(1_000, fromDisk = true), home.heard.value)
@@ -111,6 +115,9 @@ class HomeLastHeardTest {
         assertNull(home.rowsRead.value)
         assertNull("a saved finished job is not offered as playable from home", home.atHome(video))
         assertTrue(home.jobs.value.isEmpty())
+        val remembered = home.knowledge.value
+        assertEquals(PiSays.HasIt(CopyForm.VIDEO, bytes = 5), remembered.about(MediaItemId("b")))
+        assertEquals("it may have ended since", PiSays.NotHeard, remembered.about(video.item.id))
     }
 
     @Test
@@ -122,6 +129,7 @@ class HomeLastHeardTest {
 
         home.showLastHeard()
 
+        assertEquals(PiSays.HasIt(CopyForm.VIDEO, bytes = 5), home.knowledge.value.about(video.item.id))
         assertEquals(HomeHeard.Live(now), home.heard.value)
         assertEquals(listOf(HomeJobState.DONE), home.view.value.jobs.map { it.state })
     }
@@ -132,10 +140,42 @@ class HomeLastHeardTest {
         val home = home(backgroundScope)
 
         home.showLastHeard()
+        assertEquals("no claim before the first answer", PiKnowledge.Asking, home.knowledge.value)
         home.refresh("launch")
 
         assertEquals(HomeHeard.Never, home.heard.value)
         assertTrue(home.view.value.jobs.isEmpty())
+        assertEquals(PiKnowledge.NotHeard, home.knowledge.value)
+    }
+
+    @Test
+    fun `a Pi that fails before the saved list is read waits for that list`() = runTest {
+        api.away = true
+        val empty = home(backgroundScope)
+        empty.refresh("launch")
+        assertEquals(PiKnowledge.Asking, empty.knowledge.value)
+        empty.showLastHeard()
+        assertEquals(PiKnowledge.NotHeard, empty.knowledge.value)
+
+        store.save(LastHeardJobs(1_000, listOf(job(HomeJobState.DOWNLOADING))))
+        val saved = home(backgroundScope)
+        saved.refresh("launch")
+        saved.showLastHeard()
+        assertEquals(PiSays.NotHeard, saved.knowledge.value.about(video.item.id))
+    }
+
+    @Test
+    fun `with no home server there is no Pi to be unsure about`() = runTest {
+        val home = HomeDownloads(
+            null,
+            PhoneSide({ tokens }, { emptyList() }, { false }),
+            FakeDownloadManager(),
+            Operations(),
+            NoHomeNotices,
+            backgroundScope,
+        )
+
+        assertEquals(PiKnowledge.NoPi, home.knowledge.value)
     }
 
     @Test

@@ -44,6 +44,7 @@ import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.SourceSkips
 import com.dewijones92.totum.domain.VideoCodecFamily
 import com.dewijones92.totum.domain.describe
+import com.dewijones92.totum.domain.inWords
 import com.dewijones92.totum.domain.showKey
 import com.dewijones92.totum.domain.skipTargetFor
 import com.dewijones92.totum.playback.cast.CastLadderLines
@@ -160,6 +161,16 @@ public class Media3PlaybackController(
         Diag.log("nearby-cast", "dewidebug disconnectNearby requested")
         withController {
             it.sendCustomCommand(SessionCommand(NearbyCastSession.ACTION_NEARBY_DISCONNECT, Bundle.EMPTY), Bundle.EMPTY)
+        }
+    }
+
+    @OptIn(markerClass = [UnstableApi::class])
+    override fun abandonNearbyConnect(why: String) {
+        withController {
+            it.sendCustomCommand(
+                SessionCommand(NearbyCastSession.ACTION_NEARBY_ABANDON, Bundle.EMPTY),
+                bundleOf(NearbyCastSession.EXTRA_NEARBY_WHY to why),
+            )
         }
     }
 
@@ -281,6 +292,7 @@ public class Media3PlaybackController(
     private var castStagePercent: Int? = null
     private var castFetchHeights: Map<String, Int> = emptyMap()
     private val castLoad = CastLoadHold<Media3MediaItem>(SystemClock::elapsedRealtime)
+    private val named = NamedByTotum(casting = { castDeviceName != null }, sentLast = { castLoad.unnamed() })
     private val holdTimer = android.os.Handler(android.os.Looper.getMainLooper())
 
     @Volatile
@@ -337,6 +349,9 @@ public class Media3PlaybackController(
                         later = { delayMs, action -> mainThread.postDelayed(action, delayMs) },
                         report = { _events.tryEmit(it) },
                     ),
+                )
+                connected.addListener(
+                    SoundDecoderWatch(player = { controller }, report = { _events.tryEmit(it) }),
                 )
                 remoteEnd.onEnded = { ended -> announceEnd("the receiver dropped it", ended) }
                 connected.addListener(remoteEnd)
@@ -1271,7 +1286,10 @@ public class Media3PlaybackController(
                 return@withController
             }
             itemContext = itemContext.copy(skipSegments = segments)
-            Diag.log("sponsorblock", "${itemId.value}: segments updated while playing, ${segments.size} to skip")
+            Diag.log(
+                "sponsorblock",
+                "${itemId.value}: segments updated while playing, ${segments.size} to skip: ${segments.inWords()}",
+            )
             _state.value = it.currentPlaybackState()
         }
     }
@@ -1459,33 +1477,13 @@ public class Media3PlaybackController(
     private var unsavedLogged = false
     private var savedUnderStandIn: String? = null
     private var itemStartedAtMs: Long? = null
-    private var crowdedLogged = false
-    private var lastAnnounced: Triple<String, Long, String>? = null
+    private val endsCounted = EndsCounted(SystemClock::elapsedRealtime)
 
     private fun sinceItemStartedMs(): Long? = itemStartedAtMs?.let { SystemClock.elapsedRealtime() - it }
 
-    private fun standInFor(player: Player): String? {
-        if (player.mediaItemCount > 1) {
-            if (!crowdedLogged) {
-                Diag.log(
-                    "cast",
-                    "the receiver names nothing and holds ${player.mediaItemCount} items, so Totum cannot say " +
-                        "which one plays; nothing is saved or counted as ended for it until one is named",
-                )
-                crowdedLogged = true
-            }
-            return null
-        }
-        crowdedLogged = false
-        return castLoad.unnamed()?.mediaId
-    }
+    private fun standInFor(player: Player): String? = named.standInFor(player)
 
-    private fun namedId(controller: Player): String? {
-        val item = controller.currentMediaItem ?: return null
-        item.mediaId.ifBlank { null }?.let { return it }
-        val remote = controller.deviceInfo.playbackType == DeviceInfo.PLAYBACK_TYPE_REMOTE
-        return if (remote && castDeviceName != null) standInFor(controller) else null
-    }
+    private fun namedId(controller: Player): String? = named.idOf(controller)
 
     private fun playerFacts(controller: MediaController): String =
         "state=${controller.playbackState} playWhenReady=${controller.playWhenReady} " +
@@ -1515,16 +1513,10 @@ public class Media3PlaybackController(
 
     private fun announceEnd(how: String, ended: PlaybackEvent.Ended) {
         val id = ended.itemId.value
-        val now = SystemClock.elapsedRealtime()
-        val before = lastAnnounced
-        if (before != null && before.first == id && now - before.second < DUPLICATE_END_MS) {
-            Diag.log(
-                "playback",
-                "end of $id ($how) not counted again: already counted ${now - before.second}ms ago (${before.third})",
-            )
+        endsCounted.alreadyCounted(id, how)?.let { why ->
+            Diag.log("playback", "end of $id ($how) not counted again: $why")
             return
         }
-        lastAnnounced = Triple(id, now, how)
         Diag.log(
             "playback",
             "end of $id counted ($how) at ${ended.atMs}ms of ${ended.durationMs ?: "unknown"}ms: " +
@@ -1545,7 +1537,10 @@ public class Media3PlaybackController(
         // Said per video, so a report can tell "SponsorBlock had nothing for this one" from
         // "SponsorBlock never ran" — previously indistinguishable, both silent.
         if (item.kind == MediaKind.VIDEO) {
-            Diag.log("sponsorblock", "${item.id}: ${item.skipSegments.size} segment(s) to skip")
+            Diag.log(
+                "sponsorblock",
+                "${item.id}: ${item.skipSegments.size} segment(s) to skip: ${item.skipSegments.inWords()}",
+            )
         }
         val show = item.showKey?.let { sourceSkips.value[it] }
         Diag.log("playback", "${item.id}: show ${item.showKey?.value ?: "unknown"}, intro/outro ${show ?: "not set"}")
@@ -1701,9 +1696,7 @@ public class Media3PlaybackController(
         if (_nearbyDeviceName.value != null) {
             return nearbyVolumePercent?.let { CastVolume.of(it, MAX_NEARBY_VOLUME, muted = false) }
         }
-        if (deviceInfo.playbackType != DeviceInfo.PLAYBACK_TYPE_REMOTE) return null
-        if (!isCommandAvailable(Player.COMMAND_GET_DEVICE_VOLUME)) return null
-        return CastVolume.of(deviceVolume, deviceInfo.maxVolume, isDeviceMuted)
+        return receiverVolume()
     }
 
     private var blankTitleLoggedFor: String? = null
@@ -1755,6 +1748,8 @@ public class Media3PlaybackController(
             hasVideo = HiddenPictureGate.hasVideo(currentTracks.isTypeSelected(C.TRACK_TYPE_VIDEO), picturePark),
             hasPictureTrack = currentTracks.containsType(C.TRACK_TYPE_VIDEO),
             picturePark = picturePark,
+            undecodableSound = (SoundChoice.of(currentTracks.soundTracksSeen()) as? SoundChoice.Silent)
+                ?.undecodable?.takeUnless { isOnAReceiver() },
             videoAspectRatio = videoSize.takeIf { it.width > 0 && it.height > 0 }
                 ?.let { it.width * it.pixelWidthHeightRatio / it.height },
             hasEnded = playbackState == Player.STATE_ENDED,
@@ -1826,7 +1821,6 @@ public class Media3PlaybackController(
 
         /** Room for a burst of ends without ever suspending the player's callback thread. */
         const val EVENT_BUFFER = 8
-        const val DUPLICATE_END_MS = 3_000L
         const val OFF_MAIN_LOG_EVERY = 50
         const val MAX_NEARBY_VOLUME = 100
     }

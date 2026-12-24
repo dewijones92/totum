@@ -3,7 +3,6 @@ package com.dewijones92.totum.playback.cast
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import androidx.media3.session.MediaSession
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.domain.QualityLabel
 import com.dewijones92.totum.playback.CastCodecStep
@@ -11,7 +10,7 @@ import com.dewijones92.totum.playback.CastProblem
 import com.dewijones92.totum.playback.CastStage
 
 @Suppress("TooManyFunctions")
-internal class CastStatus(private val session: () -> MediaSession?) : CastTvPort {
+internal class CastStatus(private val tellTheApp: (Bundle) -> Unit) : CastTvPort {
 
     private val main = Handler(Looper.getMainLooper())
 
@@ -168,7 +167,7 @@ internal class CastStatus(private val session: () -> MediaSession?) : CastTvPort
             putNearby()
             putBoolean(EXTRA_PICTURE_PARKED, pictureParked)
         }
-        session()?.setSessionExtras(extras)
+        tellTheApp(extras)
     }
 
     private fun Bundle.putNearby() {

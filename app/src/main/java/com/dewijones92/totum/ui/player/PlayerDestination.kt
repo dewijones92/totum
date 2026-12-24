@@ -19,8 +19,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
 import com.dewijones92.totum.data.targets.PlayerFeature
+import com.dewijones92.totum.data.targets.Target
 import com.dewijones92.totum.data.targets.TargetKind
 import com.dewijones92.totum.data.targets.Unavailable
+import com.dewijones92.totum.data.targets.kindEmoji
 import com.dewijones92.totum.ui.queue.readableOn
 
 data class PlayerDestination(
@@ -30,6 +32,8 @@ data class PlayerDestination(
     val kind: TargetKind,
     val colour: Color,
 )
+
+internal fun Target.asDestination(colour: Color) = PlayerDestination(id, label, kindEmoji, kind, colour)
 
 val LocalPlayerDestination = staticCompositionLocalOf<PlayerDestination?> { null }
 

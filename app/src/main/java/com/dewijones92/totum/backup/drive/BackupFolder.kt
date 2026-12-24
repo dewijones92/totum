@@ -4,16 +4,24 @@ import java.io.File
 
 data class BackupCopy(val name: String, val modifiedAtMs: Long)
 
+enum class Kept { SAFE, NO_ROOM }
+
 interface BackupFolder {
     val where: String
 
+    val logged: String get() = where
+
     suspend fun list(): List<BackupCopy>
+
+    suspend fun listWhole(): List<BackupCopy> = list()
 
     suspend fun write(name: String, text: String)
 
     suspend fun read(name: String): String?
 
     suspend fun delete(name: String)
+
+    suspend fun keep(name: String, under: String): Kept
 }
 
 class LocalBackupFolder(private val dir: File) : BackupFolder {
@@ -33,5 +41,13 @@ class LocalBackupFolder(private val dir: File) : BackupFolder {
 
     override suspend fun delete(name: String) {
         File(dir, name).delete()
+    }
+
+    override suspend fun keep(name: String, under: String): Kept {
+        val held = File(dir, name)
+        val kept = File(dir, under)
+        check(!kept.exists()) { "$under is already there" }
+        check(!held.exists() || held.renameTo(kept)) { "could not keep $name as $under" }
+        return Kept.SAFE
     }
 }

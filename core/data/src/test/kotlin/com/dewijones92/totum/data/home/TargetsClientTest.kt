@@ -7,6 +7,7 @@ import com.dewijones92.totum.data.targets.Requester
 import com.dewijones92.totum.data.targets.Target
 import com.dewijones92.totum.data.targets.TargetAction
 import com.dewijones92.totum.data.targets.TargetControl
+import com.dewijones92.totum.data.targets.TargetEntry
 import com.dewijones92.totum.data.targets.TargetKind
 import com.dewijones92.totum.data.targets.TargetQueueRequest
 import com.dewijones92.totum.data.targets.TargetState
@@ -17,6 +18,7 @@ import mockwebserver3.MockWebServer
 import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -213,5 +215,51 @@ class TargetsClientTest {
         )
         assertEquals(HomeAnswer.No(HomePiCall.NOT_SIGNED_IN), signedOut.control("x", TargetControl(TargetAction.STOP)))
         assertEquals(0, server.requestCount)
+    }
+
+    private val holding = TargetState(
+        Target("lg-tv", "LG TV", TargetKind.TV),
+        entries = listOf(TargetEntry(item)),
+        at = 0,
+        revision = 41,
+    )
+
+    @Test
+    fun `a control names the revision held, and an answer without entries is filled in from what is held`() = runTest {
+        server.enqueue(
+            MockResponse.Builder().code(200).body(
+                """{"target":{"id":"lg-tv","label":"LG TV","kind":"TV"},"at":0,"volume":12,""" +
+                    """"revision":41,"entriesUnchanged":true}""",
+            ).build(),
+        )
+
+        val answer = client().control("lg-tv", TargetControl(TargetAction.PAUSE), holding) as HomeAnswer.Ok
+
+        val asked = server.takeRequest().url
+        assertEquals("lg-tv", asked.queryParameter("id"))
+        assertEquals(listOf("41@lg-tv"), asked.queryParameterValues("have"))
+        assertEquals(holding.entries, answer.value.entries)
+        assertFalse(answer.value.entriesUnchanged)
+        assertEquals(12, answer.value.volume)
+    }
+
+    @Test
+    fun `a queue names the revision held, and an answer in full replaces what is held`() = runTest {
+        server.enqueue(MockResponse.Builder().code(200).body(state).build())
+
+        val request = TargetQueueRequest(listOf(item), QueueMode.PLAY)
+        val answer = client().queue("lg-tv", request, holding) as HomeAnswer.Ok
+
+        assertEquals(listOf("41@lg-tv"), server.takeRequest().url.queryParameterValues("have"))
+        assertTrue(answer.value.entries.isEmpty())
+    }
+
+    @Test
+    fun `a control with nothing held names no revision, the shape every older Pi already answers`() = runTest {
+        server.enqueue(MockResponse.Builder().code(200).body(state).build())
+
+        client().control("lg-tv", TargetControl(TargetAction.PAUSE), held = null)
+
+        assertEquals("id=lg-tv", server.takeRequest().url.query)
     }
 }

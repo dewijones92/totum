@@ -8,6 +8,7 @@ import com.dewijones92.totum.common.PoliteGate
 import com.dewijones92.totum.common.walkPages
 import com.dewijones92.totum.data.notforme.NotForMe
 import com.dewijones92.totum.data.queue.PlayPlacement
+import com.dewijones92.totum.data.queue.QueueEdit
 import com.dewijones92.totum.data.queue.QueueGroup
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.ChosenWay
@@ -27,7 +28,7 @@ import com.dewijones92.totum.pins.Pin
 import com.dewijones92.totum.pins.RecentActions
 import com.dewijones92.totum.queue.PlaybackQueue
 import com.dewijones92.totum.queue.RandomStarts
-import com.dewijones92.totum.queue.shuffleGroup
+import com.dewijones92.totum.queue.edit
 import com.dewijones92.totum.stats.StatsLog
 import com.dewijones92.totum.stats.UseKind
 import kotlinx.coroutines.CompletableDeferred
@@ -37,7 +38,7 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlin.random.Random
 import kotlin.time.TimeSource
 
-data class SongWalk(val songs: List<MusicSong>, val pages: Int, val stopped: String)
+data class SongWalk(val songs: List<MusicSong>, val pages: Int, val stopped: String, val failed: Boolean)
 
 suspend fun walkAllSongs(
     page: suspend (PageToken?) -> MusicResult<Page<MusicSong>>,
@@ -53,7 +54,7 @@ suspend fun walkAllSongs(
         },
         onProgress = onProgress,
     )
-    return SongWalk(walk.items, walk.pages, walk.stopped)
+    return SongWalk(walk.items, walk.pages, walk.stopped, walk.failed)
 }
 
 data class Discography(val songs: List<MusicSong>, val releases: Int, val failed: List<String>)
@@ -191,9 +192,13 @@ class ArtistShuffle(
             progress?.report(playing = true)
             playing.complete(walk.songs.size)
         }
-        val (more, partial) = discographyOf(target, walk.songs.size, onProgress, progress)
+        val (more, someAlbumsFailed) = discographyOf(target, walk.songs.size, onProgress, progress)
+        val partial = walk.failed || someAlbumsFailed
         val songs = (walk.songs + more).distinctBy { it.videoId }
-        Diag.log(TAG, "\"${target.artist}\": ${songs.size} song(s) in all, in ${started.elapsedNow()}")
+        Diag.log(
+            TAG,
+            "\"${target.artist}\": ${songs.size} song(s) in all, partial=$partial, in ${started.elapsedNow()}",
+        )
         if (songs.isEmpty()) return Walked(0)
         if (walk.songs.isEmpty()) {
             play(target, songs, group, startAtRandom, placement, "every song, the top-songs list being empty")
@@ -202,7 +207,7 @@ class ArtistShuffle(
             val known = walk.songs.mapTo(HashSet()) { it.videoId }
             fillIn(target, group, songs.filterNot { it.videoId in known }, startAtRandom)
         }
-        kept?.write(target.listing.browseId, songs)
+        kept?.write(target.listing.browseId, songs, partial)
         return Walked(songs.size, partial)
     }
 
@@ -216,13 +221,14 @@ class ArtistShuffle(
         Diag.log(
             TAG,
             "\"${target.artist}\": ${keptSongs.songs.size} song(s) kept from $hours h ago, so no walk" +
+                (if (keptSongs.partial) "; some were missed then" else "") +
                 if (keptSongs.stale) "; refreshing them quietly" else "",
         )
         val group = groupOf(target)
         tracked(target) { progress ->
             progress?.report(found = keptSongs.songs.size, playing = true)
             play(target, keptSongs.songs, group, startAtRandom, placement, "the kept list")
-            Walked(keptSongs.songs.size)
+            Walked(keptSongs.songs.size, keptSongs.partial)
         }
         if (keptSongs.stale && refreshing.add(target.key)) {
             scope?.launch(PoliteGate.background()) {
@@ -238,7 +244,8 @@ class ArtistShuffle(
 
     private suspend fun refresh(target: ArtistSongs, group: QueueGroup, keptSongs: KeptSongs, startAtRandom: Boolean?) {
         val walk = walkAllSongs({ after -> catalogue.songs(target.listing, after) })
-        val songs = (walk.songs + discographyOf(target, walk.songs.size, {}, null).first).distinctBy { it.videoId }
+        val (more, someAlbumsFailed) = discographyOf(target, walk.songs.size, {}, null)
+        val songs = (walk.songs + more).distinctBy { it.videoId }
         if (songs.isEmpty()) {
             return Diag.warn(
                 TAG,
@@ -249,15 +256,24 @@ class ArtistShuffle(
         val added = songs.filterNot { it.videoId in known }
         Diag.log(TAG, "\"${target.artist}\": the quiet refresh found ${songs.size} song(s), ${added.size} new")
         fillIn(target, group, added, startAtRandom)
-        if (songs.size < keptSongs.songs.size) {
+        if (walk.failed || someAlbumsFailed) {
+            Diag.warn(
+                TAG,
+                "\"${target.artist}\": the quiet refresh missed some (top songs stopped at ${walk.stopped}, " +
+                    "albums failed=$someAlbumsFailed); keeping what was held plus ${added.size} new, still to refresh",
+            )
+            if (added.isNotEmpty()) kept?.write(target.listing.browseId, keptSongs.songs + added, partial = true)
+            return
+        }
+        if (songs.size < keptSongs.songs.size && !keptSongs.partial) {
             Diag.warn(
                 TAG,
                 "\"${target.artist}\": the refresh found ${songs.size}, fewer than the ${keptSongs.songs.size} kept " +
-                    "(an album or the artist page failed?), so the kept list stays",
+                    "though nothing failed, so the kept list stays",
             )
             return
         }
-        kept?.write(target.listing.browseId, songs)
+        kept?.write(target.listing.browseId, songs, partial = false)
     }
 
     @Suppress("LongParameterList")
@@ -296,7 +312,7 @@ class ArtistShuffle(
         val items = wanted(songs, "filling in \"${target.artist}\"").map { it.toPlayable(source) }
         randomStarts?.assign(items.map { it.item }, "all songs of \"${target.artist}\" (filled in)", startAtRandom)
         val added = queue.addToGroup(group, items)
-        queue.shuffleGroup(group.id, random)
+        queue.edit(QueueEdit.ShuffleGroup(group.id, random.nextLong()))
         Diag.log(TAG, "\"${target.artist}\": $added more song(s) shuffled in behind what is playing")
     }
 

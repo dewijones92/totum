@@ -1,3 +1,4 @@
+import { addDays } from '@aerarium/shared';
 import type { Db } from './db.ts';
 
 export interface NetWorthDay {
@@ -14,15 +15,14 @@ export class NetWorthDaysStore {
       .prepare(
         `INSERT INTO net_worth_days (day, household, yours, recorded_at) VALUES (?, ?, ?, ?)
          ON CONFLICT (day) DO UPDATE SET household = excluded.household, yours = excluded.yours,
-           recorded_at = excluded.recorded_at`,
+           recorded_at = excluded.recorded_at
+         WHERE net_worth_days.household <> excluded.household OR net_worth_days.yours <> excluded.yours`,
       )
       .run(day, household, yours, now);
   }
 
   on(day: string, toleranceDays = 3): { household: number } | null {
-    const from = new Date(Date.parse(`${day}T00:00:00Z`) - toleranceDays * 86_400_000)
-      .toISOString()
-      .slice(0, 10);
+    const from = addDays(day, -toleranceDays);
     const row = this.db
       .prepare(
         'SELECT household FROM net_worth_days WHERE day <= ? AND day >= ? ORDER BY day DESC LIMIT 1',

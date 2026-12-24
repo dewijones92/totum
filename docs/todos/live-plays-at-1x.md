@@ -1,10 +1,10 @@
 ---
 title: Live streams play at 1x with no silence skipping
 kind: todo
-status: built 2026-11-06, Batch A (ADR 69 amended; the tuning is covered by MusicPlaysPlainTest; the route-label test and a controller-level check are still owed; not seen on a device)
+status: built 2026-11-06, Batch A (ADR 69 amended; tests written; not seen on a device)
 batch: A (2026-11)
 priority: high
-updated: 2026-11-14
+updated: 2026-12-24
 ---
 
 # Live streams play at 1x with no silence skipping
@@ -38,3 +38,9 @@ The status said only "tests owed". Checked against the code: `MusicPlaysPlainTes
 tuning half is covered. Still not found in the tree: a `PlaybackRouteTest` case for a `…/live/<id>.mpd` loopback address (the
 "a live manifest Totum built" label) and a controller-level check that a live item ignores a saved 2x and does not save a speed
 change. Neither has been seen on a device.
+
+## Tests written 2026-12-24
+
+`PlaybackRouteTest` has the `…/live/<id>.mpd` case. Left out on purpose: the controller-level check. It needs a real
+`MediaController`, and the controller only hands the kind to `tuningFor` and honours `keepsChanges`, which
+`MusicPlaysPlainTest` holds.

@@ -10,7 +10,7 @@ import com.dewijones92.totum.operations.tracking
 import kotlin.coroutines.resume
 import kotlin.coroutines.suspendCoroutine
 
-private const val SEND_STATE_KEY = "send-state"
+internal const val SEND_STATE_KEY = "send-state"
 private const val BYTES_PER_KB = 1024
 
 private fun Int.inKb(): Int = (this / BYTES_PER_KB).coerceAtLeast(1)
@@ -19,6 +19,7 @@ internal fun StateSend.message(resources: Resources): String = when (this) {
     is StateSend.Sent -> resources.getString(R.string.settings_send_state_sent, bytes.inKb())
     StateSend.NotSignedIn -> resources.getString(R.string.settings_send_state_no_sign_in)
     StateSend.NotGathered -> resources.getString(R.string.settings_send_state_not_gathered)
+    StateSend.LowMemory -> resources.getString(R.string.settings_send_state_low_memory)
     StateSend.Refused -> resources.getString(R.string.settings_send_state_refused)
     StateSend.TestRun -> resources.getString(R.string.settings_send_state_test_run)
 }

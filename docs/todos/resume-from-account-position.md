@@ -4,7 +4,7 @@ kind: todo
 status: built; tests written in part
 batch: A (2026-11)
 priority: high
-updated: 2026-12-12
+updated: 2026-12-24
 ---
 
 # Resuming a paused item takes YouTube's newer place
@@ -33,3 +33,9 @@ on the controller reading a paused item from the connected service at connect ti
 ## Tests written 2026-11-14
 
 `AccountResumeCarriesOnTest` (ahead and newer carries on and is recorded and adopted; behind, within a percent, finished here, finished on the account, the 10% floor, already acted on and never heard of do not; a moved figure carries on again; offline uses what is held; an account of 1,207 positions). Owed: the `ResumeRewind` callback cases and the controller seek (need a Media3 player), and a device check.
+
+## Tests written 2026-12-24
+
+`AResumeAsksWhereElseItWasWatchedTest`: a real pause asks, from the place it was paused at; a quick pause, a seek, another item
+and a live stream do not; an app reopened on a paused item asks once. Owed: the controller's own seek (it needs a
+`MediaController`) and a device check.

@@ -11,9 +11,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.outlined.Search
@@ -25,7 +22,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
@@ -40,7 +36,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -55,11 +50,13 @@ import com.dewijones92.totum.di.fake.FakeAppContainer
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaKind
 import com.dewijones92.totum.domain.MediaSource
+import com.dewijones92.totum.pins.Pin
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.common.BackHeader
 import com.dewijones92.totum.ui.common.EmptyState
 import com.dewijones92.totum.ui.common.FactEmoji
 import com.dewijones92.totum.ui.common.FollowMark
+import com.dewijones92.totum.ui.common.HoldingLines
 import com.dewijones92.totum.ui.common.ListThenDetail
 import com.dewijones92.totum.ui.common.LoadMoreOnScrollToEnd
 import com.dewijones92.totum.ui.common.LocalOpenSource
@@ -69,10 +66,11 @@ import com.dewijones92.totum.ui.common.MediaItemRow
 import com.dewijones92.totum.ui.common.MediaThumbnail
 import com.dewijones92.totum.ui.common.RecentChips
 import com.dewijones92.totum.ui.common.ScreenHeader
+import com.dewijones92.totum.ui.common.SearchPill
 import com.dewijones92.totum.ui.common.SelectableMediaList
+import com.dewijones92.totum.ui.common.ShownOn
 import com.dewijones92.totum.ui.common.VideoChannelSaver
 import com.dewijones92.totum.ui.common.mediaFacts
-import com.dewijones92.totum.ui.common.pillFieldColors
 import com.dewijones92.totum.ui.common.rememberClearRecent
 import com.dewijones92.totum.ui.common.rememberForgetRecent
 import com.dewijones92.totum.ui.common.rememberMediaItemActions
@@ -311,17 +309,11 @@ internal fun SearchContent(
 
 @Composable
 private fun SearchField(query: String, onQueryChange: (String) -> Unit, onSubmit: () -> Unit, hint: String? = null) {
-    TextField(
-        value = query,
-        onValueChange = onQueryChange,
-        placeholder = { Text(hint ?: stringResource(R.string.search_hint)) },
-        leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
-        shape = CircleShape,
-        colors = pillFieldColors(),
-        textStyle = MaterialTheme.typography.bodyLarge,
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        keyboardActions = KeyboardActions(onSearch = { onSubmit() }),
+    SearchPill(
+        query = query,
+        onQueryChange = onQueryChange,
+        hint = hint ?: stringResource(R.string.search_hint),
+        onSearchKey = onSubmit,
         trailingIcon = {
             FilledIconButton(
                 onClick = onSubmit,
@@ -337,9 +329,6 @@ private fun SearchField(query: String, onQueryChange: (String) -> Unit, onSubmit
                 )
             }
         },
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
     )
 }
 
@@ -495,7 +484,14 @@ internal fun PodcastHitRow(
             modifier = Modifier.size(HIT_THUMBNAIL_SIZE),
         )
         Spacer(Modifier.width(12.dp))
-        HitTitles(hit.title, hit.subtitle, Modifier.weight(1f))
+        Column(Modifier.weight(1f)) {
+            HitTitles(hit.title, hit.subtitle)
+            HoldingLines(
+                Pin.of(hit.toSource()),
+                ShownOn.COLLECTION,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
         val mark = LocalRowFollowing.current?.markForSource(hit.toSource(), subscribed)
         if (mark != null) {
             FollowMark(mark)

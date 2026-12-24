@@ -29,7 +29,7 @@ Breaking one destroys something only Dewi can restore, costs a release, or is no
    `flock /tmp/totum-emulator.lock`, checks `adb -s emulator-5554 emu avd name` says `totum-api35`, and installs the APKs
    AND runs the tests inside one lock hold.
 3. **Never re-run an older `main` CI run while one is in flight**: it cancels the current one, and the tip run is what
-   publishes the APK. The release is published when "Quality gates + build" ends (~17-19 min), so leave ~20 min between
+   publishes the APK. The release is published just after "Quality gates + build" ends (~17-19 min), so leave ~20 min between
    merges to main. Check `gh release view <tag> --json targetCommitish` before concluding a fix did not ship.
 4. **Every YouTube call goes through the one gate**, on the phone, the Pi and the CLI ("Be a polite client to YouTube").
 5. **Nothing secret or personal goes into the repo (it is public), a log or a link**: the release signing key, the
@@ -139,9 +139,12 @@ expressive UI, never template-default, palette only in `theme/Color.kt`, **dynam
   only caller). Play, Add, Play next and Shuffle go to the remembered device through `PlaybackQueue.destination` (ADRs 152,
   169); Play next is placed by `placingNext` (ADR 195). A bulk play asks through `PlacementChooser` and lands through
   `PlaybackQueue.placeAll`, never `playAll` directly (ADR 203).
+- **A change to a queue** is a `QueueEdit` applied by `QueueSnapshot.applying`, on the phone and on a device alike, and the one
+  `QueuePage` shows both (ADR 260).
 - **What an item is**: `MediaItem.pillar` / `PlayHandle.pillar`; where its bytes come from: `PlayableItem.fetchUrl`.
 - **Has something changed?** Collect `PlaybackController.events`; `state` is only how things are now.
-- **Skip segments**: only in `Media3PlaybackController`'s position ticker.
+- **Skip segments**: one decider, `SegmentSkipDecider`, with two callers: `Media3PlaybackController`'s position ticker on the
+  phone and `DeckSkips` for a Pi target (ADR 259).
 - **Downloads**: ⬇️ asks through `DownloadChooser` (ADR 77); every delete goes through `LockingDownloadManager` (ADR 75);
   pillar routing only in `RoutedDownloadStrategy`.
 - **Lists**: the header is `SortAndFilterSheet` + `TitleAndActions` (ADR 66) and slides away with `Modifier.scrollsAway()`

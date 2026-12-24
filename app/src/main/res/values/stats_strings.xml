@@ -62,6 +62,10 @@
     <string name="stats_counting_note">A play counts once you have heard 30 seconds or half of it. Listening, nudges, alarms and app use are counted from 14 Oct 2026; Exsurge from its saved history.</string>
     <string name="stats_detail_line">%1$s · heard %2$s</string>
     <string name="stats_detail_empty">📭 Nothing here</string>
+    <string name="stats_bar_spoken">%1$s, %2$s</string>
+    <string name="stats_bar_open">open the list</string>
+    <string name="stats_day_spoken">%1$s: %2$s in all, most of it from %3$s</string>
+    <string name="stats_day_nothing_spoken">%1$s: nothing</string>
     <plurals name="stats_plays">
         <item quantity="one">%d play</item>
         <item quantity="other">%d plays</item>

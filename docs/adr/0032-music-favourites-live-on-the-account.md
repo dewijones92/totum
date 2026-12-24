@@ -2,7 +2,7 @@
 title: Music favourites live on the YouTube Music account, and a change counts only once the account shows it
 kind: adr
 status: accepted
-updated: 2026-10-14
+updated: 2026-12-24
 ---
 
 # 32. Music favourites live on the YouTube Music account, and a change counts only once the account shows it
@@ -54,3 +54,10 @@ write undone straight after):
 - A slow account can make a successful change take up to about 6 s to confirm; past that it says "not
   confirmed" even if it lands later.
 - Followed artists are matched by name for the read-back, because the library list carries no ids.
+
+## Amended 2026-12-24: only a whole list confirms a removal
+
+The read-back now reads every page ([ADR 26](0026-albums-artists-and-the-youtube-music-library.md)). When only part of the list
+could be read, an item missing from it is unknown, not gone: the read-back tries again and ends as `NOT_CONFIRMED`. Finding the
+item in a partial list still confirms a save or a follow. The album page goes on offering Save for an album it cannot find in a
+partial list, because saving twice does no harm and an unknown state would switch the button off.

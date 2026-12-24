@@ -4,6 +4,7 @@ import com.dewijones92.totum.data.targets.TargetEntry
 import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.data.targets.isLive
 import com.dewijones92.totum.data.targets.shownLengthMs
+import com.dewijones92.totum.data.targets.skipSegments
 import com.dewijones92.totum.data.targets.toQueueEntry
 import com.dewijones92.totum.domain.ItemFace
 import com.dewijones92.totum.domain.MediaItem
@@ -46,6 +47,7 @@ internal fun TargetState.toPlaybackState(face: ItemFace): PlaybackState? {
         volumeBoost = sound.boost,
         subtitleChoices = captions.offered.map { SubtitleChoice(it, languageLabel(it)) },
         subtitleLanguage = captions.shown,
+        skipSegments = skipSegments,
         contentKind = item.contentKind,
         shielded = face.shielded,
     )

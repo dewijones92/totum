@@ -22,6 +22,7 @@ internal enum class NoticeKind(val slug: String, val code: Int) {
     ALARM_QUESTION("alarm-question", 7_900_009),
     ALARM_REMINDER("alarm-reminder", 7_900_010),
     ALARM_SET("alarm-set", 7_900_011),
+    NEW_CONTENT("new-content", 7_900_012),
 }
 
 internal data class NoticeKey(val kind: NoticeKind, val key: String) {

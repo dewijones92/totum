@@ -18,6 +18,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.time.Instant
 
 class RoomUndoTest {
 
@@ -134,6 +135,46 @@ class RoomUndoTest {
         history.record(video("old"))
 
         assertEquals(emptyMap<String, PlayedOn>(), history.observePlayedOn().first())
+    }
+
+    @Test
+    fun aLearnedFactFillsEverySavedCopyAndMovesNone() = runTest {
+        val tv = PlayedOn("target-tv", "📺 LG TV")
+        val road = playlists.create("Road")
+        val sleep = playlists.create("Sleep")
+        listOf("a", "b", "c").forEach { playlists.addItem(road, video(it)) }
+        playlists.addItem(sleep, video("a"))
+        history.record(video("a"), tv)
+        Thread.sleep(CLOCK_TICK_MS)
+        history.record(video("b"))
+        val day = Instant.parse("2026-11-23T12:00:00Z")
+
+        val learned = video("a").item.copy(viewsText = "24K views", publishedAt = day)
+        playlists.learnFacts(learned)
+        history.learnFacts(learned)
+
+        val onTheRoad = playlists.observeItems(road).first()
+        assertEquals(listOf("a", "b", "c"), onTheRoad.map { it.item.id.value })
+        assertEquals(listOf("24K views", null, null), onTheRoad.map { it.item.viewsText })
+        assertEquals(video("a").handle, onTheRoad.first().handle)
+        assertEquals("24K views", playlists.observeItems(sleep).first().single().item.viewsText)
+        val played = history.observe().first()
+        assertEquals(listOf("b", "a"), played.map { it.item.id.value })
+        assertEquals(listOf(null, day), played.map { it.item.publishedAt })
+        assertEquals(mapOf("a" to tv), history.observePlayedOn().first())
+    }
+
+    @Test
+    fun aLearnedFactNeverReplacesWhatARowSaidNorBringsBackARemovedOne() = runTest {
+        val road = playlists.create("Road")
+        playlists.addItem(road, video("a").let { it.copy(item = it.item.copy(viewsText = "1K views")) })
+
+        playlists.learnFacts(video("a").item.copy(viewsText = "9M views"))
+        playlists.learnFacts(video("gone").item.copy(viewsText = "2K views"))
+        history.learnFacts(video("gone").item.copy(viewsText = "2K views"))
+
+        assertEquals(listOf("1K views"), playlists.observeItems(road).first().map { it.item.viewsText })
+        assertTrue(history.observe().first().isEmpty())
     }
 
     private companion object {

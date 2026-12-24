@@ -1,6 +1,7 @@
 package com.dewijones92.totum.ui.settings
 
 import android.content.Context
+import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -19,12 +20,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.live.LiveNoticeLabels
 import com.dewijones92.totum.notifications.NewContentCheck
 import com.dewijones92.totum.notifications.NewContentNotifier
+import com.dewijones92.totum.notifications.end
+import com.dewijones92.totum.operations.OperationKind
+import com.dewijones92.totum.operations.tracking
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+
+internal const val CHECK_CONTENT_KEY = "check-content"
 
 /**
  * Runs the six-hourly new-content check by hand, and says what it found.
@@ -39,10 +47,15 @@ import kotlinx.coroutines.launch
  * never granted, which is a thing the user can simply fix once told.
  */
 @Composable
-internal fun CheckForContentRow(container: AppContainer) {
-    val scope = rememberCoroutineScope()
-    val context = LocalContext.current
-    var running by remember { mutableStateOf(false) }
+internal fun CheckForContentRow(
+    container: AppContainer,
+    tell: Context.(String) -> Unit = { Toast.makeText(this, it, Toast.LENGTH_LONG).show() },
+) {
+    val page = rememberCoroutineScope()
+    val context = LocalContext.current.applicationContext
+    val label = stringResource(R.string.settings_check_content)
+    val operations by container.operations.running.collectAsStateWithLifecycle()
+    val running = operations.any { it.key == CHECK_CONTENT_KEY }
     var result by remember { mutableStateOf<String?>(null) }
 
     Row(
@@ -50,10 +63,9 @@ internal fun CheckForContentRow(container: AppContainer) {
         modifier = Modifier
             .fillMaxWidth()
             .clickable(enabled = !running) {
-                running = true
                 result = null
-                scope.launch {
-                    val outcome = NewContentCheck(
+                container.applicationScope.launch {
+                    val check = NewContentCheck(
                         refresher = container.contentRefresher,
                         notify = {
                             NewContentNotifier(
@@ -62,9 +74,15 @@ internal fun CheckForContentRow(container: AppContainer) {
                                 LiveNoticeLabels(context, container.liveStates, container.aiFeatures.spoilerShield),
                             ).notify(it)
                         },
-                    ).run()
-                    result = context.describe(outcome)
-                    running = false
+                    )
+                    var said = ""
+                    container.operations.tracking(CHECK_CONTENT_KEY, OperationKind.TASK, label) {
+                        val outcome = check.run()
+                        said = context.describe(outcome)
+                        outcome.end(said)
+                    }
+                    result = said
+                    if (!page.isActive) context.tell(said)
                 }
             }
             .padding(horizontal = 16.dp, vertical = 12.dp),
@@ -87,9 +105,17 @@ internal fun CheckForContentRow(container: AppContainer) {
 
 /** One phrasing per outcome, so the screen and the log describe the same event. */
 private fun Context.describe(outcome: NewContentCheck.Outcome): String = when (outcome) {
-    is NewContentCheck.Outcome.NothingNew -> getString(R.string.settings_check_content_nothing)
+    is NewContentCheck.Outcome.NothingNew ->
+        if (outcome.failedSources == 0) {
+            getString(R.string.settings_check_content_nothing)
+        } else {
+            unread(outcome.failedSources)
+        }
     is NewContentCheck.Outcome.Notified ->
-        resources.getQuantityString(R.plurals.settings_check_content_found, outcome.items, outcome.items)
+        listOfNotNull(
+            resources.getQuantityString(R.plurals.settings_check_content_found, outcome.items, outcome.items),
+            outcome.failedSources.takeIf { it > 0 }?.let(::unread),
+        ).joinToString("\n")
     is NewContentCheck.Outcome.Undelivered ->
         resources.getQuantityString(
             R.plurals.settings_check_content_undelivered,
@@ -99,3 +125,6 @@ private fun Context.describe(outcome: NewContentCheck.Outcome): String = when (o
     is NewContentCheck.Outcome.Failed ->
         getString(R.string.settings_check_content_failed, outcome.error.message ?: outcome.error.javaClass.simpleName)
 }
+
+private fun Context.unread(sources: Int): String =
+    resources.getQuantityString(R.plurals.settings_check_content_unread, sources, sources)

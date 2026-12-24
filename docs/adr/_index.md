@@ -69,7 +69,7 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 50 | [Signed in, the account answers first and yt-dlp is the backup](0050-signed-in-first-yt-dlp-as-backup.md) | Accepted |
 | 51 | [A polite YouTube client](0051-a-polite-youtube-client.md) | Accepted |
 | 52 | [Blocked videos download with picture, through the signed-in path](0052-blocked-videos-download-with-picture.md) | Accepted |
-| 53 | [Google Drive backup through the system picker, merged on restore](0053-google-drive-backup.md) | Accepted, amended 2026-11-06 (side quests, recorder) and 2026-12-17 (every setting decided: 12 more in, two secrets and SABR out) |
+| 53 | [Google Drive backup through the system picker, merged on restore](0053-google-drive-backup.md) | Accepted, amended 2026-11-06 (side quests, recorder) and 2026-12-17 (every setting decided: 12 more in, two secrets and SABR out) and 2026-12-24 (the newest place wins; ADR 277: a failed restore writes nothing) |
 | 54 | [The side-quest cards sit at the top and pop down on events](0054-side-quest-cards-sit-at-the-top-and-pop-on-events.md) | Accepted |
 | 55 | [Every collection tile has a long-press menu](0055-every-collection-tile-has-a-long-press-menu.md) | Accepted |
 | 56 | [Player tabs, and Explore mode](0056-player-tabs-and-explore-mode.md) | Accepted |
@@ -267,3 +267,20 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 255 | [A yellow banner hides itself after five seconds and a red one stays](0255-a-yellow-banner-hides-itself-after-five-seconds-and-a-red-one-stays.md) | Accepted |
 | 256 | [A radio has a variety dial and moods, and rests what was just heard](0256-a-radio-has-a-variety-dial-and-moods-and-rests-what-was-just-heard.md) | Accepted |
 | 257 | [A collection is downloaded whole through one seam, and adding to a playlist says what it did](0257-a-collection-is-downloaded-whole-through-one-seam-and-adding-to-a-playlist-says-what-it-did.md) | Accepted |
+| 258 | [A sound with no decoder, and a video container a TV cannot be sent, both say so](0258-a-sound-with-no-decoder-and-a-container-a-tv-cannot-be-sent-both-say-so.md) | Accepted |
+| 259 | [One decider skips SponsorBlock segments, with two callers, the phone's player and the Pi's deck](0259-one-decider-skips-sponsorblock-segments-with-two-callers-the-phones-player-and-the-pis-deck.md) | Accepted |
+| 260 | [One queue page and one set of edits, for the phone and every device](0260-one-queue-page-and-one-set-of-edits-for-the-phone-and-every-device.md) | Accepted |
+| 261 | [A 5-second hold on a button in the fullscreen controls switches the brightness and volume swipes off and on](0261-a-5-second-hold-switches-the-brightness-and-volume-swipes-off-and-on.md) | Accepted |
+| 262 | [A saved place, a download part and a server job each say what they know, so an older or failed answer cannot replace a newer one](0262-a-saved-place-a-download-part-and-a-server-job-each-say-what-they-know-so-an-older-or-failed-answer-cannot-replace-a-newer-one.md) | Accepted |
+| 263 | [A report goes in parts and goes on from where it stopped](0263-a-report-goes-in-parts-and-goes-on-from-where-it-stopped.md) | Accepted |
+| 264 | [A pin says what its row says, and pins can be rearranged](0264-a-pin-says-what-its-row-says-and-pins-can-be-rearranged.md) | Accepted |
+| 265 | [A download's picture is saved with it and drawn when the network cannot give it](0265-a-downloads-picture-is-saved-with-it-and-drawn-when-the-network-cannot-give-it.md) | Accepted |
+| 266 | [A state dump is written a row at a time, gives way to the phone, and is not tried for ever](0266-a-state-dump-is-written-a-row-at-a-time-gives-way-and-is-not-tried-for-ever.md) | Accepted |
+| 267 | [The Pi goes back to its last healthy release when an update is not healthy](0267-the-pi-goes-back-to-its-last-healthy-release-when-an-update-is-not-healthy.md) | Accepted |
+| 268 | [A queue group is one panel, from its header to its last row on screen](0268-a-queue-group-is-one-panel-from-its-header-to-its-last-row.md) | Accepted |
+| 271 | [A tick, a poll and a badge read only what they use](0271-a-tick-a-poll-and-a-badge-read-only-what-they-use.md) | Accepted |
+| 273 | [The emulator tests run in two shards, and a count proves none dropped out](0273-the-emulator-tests-run-in-two-shards-and-a-count-proves-none-dropped-out.md) | Accepted |
+| 274 | [What was found, missed or shared is said in full, and a feed is read in the encoding it was sent in](0274-a-found-thing-is-said-in-full-and-text-is-read-as-the-characters-it-was-sent-as.md) | Accepted |
+| 276 | [Each media controller gets the commands it has a button for, and a phone file is shared by its folder and its type](0276-each-media-controller-gets-the-commands-it-has-a-button-for-and-a-phone-file-is-shared-by-its-folder-and-its-type.md) | Accepted |
+| 277 | [A place that already holds a backup is never written over by a phone that did not restore it](0277-a-place-that-already-holds-a-backup-is-never-written-over-by-a-phone-that-did-not-restore-it.md) | Accepted |
+| 278 | [Everything you can play says where it is kept](0278-everything-you-can-play-says-where-it-is-kept.md) | Accepted |
