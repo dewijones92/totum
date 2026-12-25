@@ -1,5 +1,6 @@
 package com.dewijones92.totum.cli.serve.tasks
 
+import com.dewijones92.totum.data.digest.TranscriptText
 import com.dewijones92.totum.data.transcript.Cue
 import java.util.Random
 
@@ -51,7 +52,9 @@ internal data class InventedQuestion(
     val rightAnswer: String?,
     val heardAt: String? = null,
     val said: String = rightAnswer.orEmpty(),
-)
+) {
+    fun sent(): String = TranscriptText.forQuestion(TranscriptText.blocks(programme.cues()), question)
+}
 
 internal object InventedProgrammes {
 

@@ -11,56 +11,41 @@ class AiRequestTextsTest {
 
     private val folder = File("build/reports/tests/ai-requests")
 
-    private fun write(case: String, version: String, prompt: AiPrompt) {
-        val at = File(folder, "${prompt.what}/$case/$version").apply { mkdirs() }
+    private fun write(case: String, prompt: AiPrompt) {
+        val at = File(folder, "${prompt.what}/$case").apply { mkdirs() }
         File(at, "system.txt").writeText(prompt.system)
         File(at, "message.txt").writeText(prompt.message)
         File(at, "schema.json").writeText(prompt.schema)
     }
 
     @Test
-    fun `the morning digest texts are written out`() {
+    fun `the morning digest texts are written out, and hold every title`() {
         InventedMornings.all.forEach { (case, request) ->
-            val now = MorningPrompts.digestPrompt(request)
-            write(case, "now", now)
-            write(
-                case,
-                "before",
-                now.copy(system = AsSentToday.DIGEST_SYSTEM, message = AsSentToday.digestMessage(request)),
-            )
-            request.groups.flatMap { it.titles }.forEach { assertTrue("$case lost \"$it\"", it in now.message) }
+            val prompt = MorningPrompts.digestPrompt(request)
+            write(case, prompt)
+            request.groups.flatMap { it.titles }.forEach { assertTrue("$case lost \"$it\"", it in prompt.message) }
         }
     }
 
     @Test
-    fun `the texts of the questions about a transcript are written out`() {
+    fun `the texts of the questions about a transcript are written out, and the Pi cuts nothing`() {
         InventedProgrammes.all.forEach { (case, asked) ->
-            val programme = asked.programme
-            val blocks = TranscriptText.blocks(programme.cues())
-            val whole = TranscriptText.render(blocks, Int.MAX_VALUE)
-            fun request(sent: String, shortened: Boolean) = TranscriptPrompts.askPrompt(
-                TranscriptAskRequest(programme.title, programme.durationSec, asked.question, sent, shortened),
-            )
-            val sent = TranscriptText.forQuestion(blocks, asked.question)
-            write(case, "now", request(sent, shortened = sent != whole))
-            if (sent != whole) {
-                write(case, "stamps-counted", request(sent, shortened = false))
-                write(case, "before", request(AsSentToday.forQuestion(blocks, asked.question), shortened = false))
-            }
+            val sent = asked.sent()
+            val request = TranscriptAskRequest(asked.programme.title, asked.programme.durationSec, asked.question, sent)
+            write(case, TranscriptPrompts.askPrompt(request))
             File(folder, "ask-about-video/$case/right.txt")
                 .writeText("${asked.question}\n${asked.rightAnswer ?: "not said"}\n${asked.heardAt ?: "-"}\n")
-            File(folder, "ask-about-video/$case/whole.txt").writeText(whole)
             assertEquals("$case: the Pi cuts what was sent", sent, TranscriptText.fit(sent))
         }
     }
 
     @Test
-    fun `an invented programme says its facts where the question file says it does`() {
-        InventedProgrammes.all.filterValues { it.heardAt != null }.forEach { (case, asked) ->
-            val whole = TranscriptText.render(TranscriptText.blocks(asked.programme.cues()), Int.MAX_VALUE)
-            val line = whole.lines().firstOrNull { it.startsWith("[${asked.heardAt}] ") }
-            assertTrue("$case: nothing at ${asked.heardAt}", line != null)
-            assertTrue("$case: \"${asked.said}\" is not at ${asked.heardAt}", asked.said in line!!)
+    fun `a fact said in the question's own words reaches the model whole, however long the programme`() {
+        val reached = InventedProgrammes.all.filterValues { it.heardAt != null }.mapValues { (_, asked) ->
+            asked.sent().lines().any { it.startsWith("[${asked.heardAt}] ") && asked.said in it }
         }
+
+        assertEquals("only other words miss it", setOf("3-hours-late-other-words"), reached.filterValues { !it }.keys)
+        assertEquals(7, reached.size)
     }
 }
