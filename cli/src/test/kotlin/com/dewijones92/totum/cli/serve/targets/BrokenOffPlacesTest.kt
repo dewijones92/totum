@@ -6,7 +6,9 @@ import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.domain.PlayableItem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.concurrent.thread
 
 class BrokenOffPlacesTest {
 
@@ -71,6 +73,25 @@ class BrokenOffPlacesTest {
             restore((0 until 10).map { BrokenOffPlace("i$it", 80_000) } + places.saved())
         }
         assertEquals(newest, again.saved().map { it.itemId })
+    }
+
+    @Test
+    fun `a save at shutdown, which may not wait for the deck, always reads whole places`() {
+        repeat(50) { breaks(podcast("i$it")) }
+        val changing = thread {
+            var round = 0
+            while (!Thread.currentThread().isInterrupted) breaks(podcast("i${round++ % 60}"))
+        }
+        try {
+            repeat(5_000) {
+                val saved = places.saved().map { place -> place.itemId }
+                assertEquals("each item once in $saved", saved.toSet().size, saved.size)
+                assertTrue("${saved.size} places", saved.size in 49..50)
+            }
+        } finally {
+            changing.interrupt()
+            changing.join()
+        }
     }
 
     @Test

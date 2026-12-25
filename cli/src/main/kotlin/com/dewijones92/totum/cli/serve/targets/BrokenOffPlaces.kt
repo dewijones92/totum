@@ -23,11 +23,12 @@ internal class BrokenOffPlaces(private val label: String) {
     private class Asked(val itemId: String, val ms: Long?)
     private class Playing(val itemId: String, val askedMs: Long?, val triedFromMs: Long?)
 
-    private val places = LinkedHashMap<String, BrokenOffPlace>()
+    @Volatile
+    private var places = emptyList<BrokenOffPlace>()
     private var asked: Asked? = null
     private var playing: Playing? = null
 
-    fun saved(): List<BrokenOffPlace> = places.values.toList()
+    fun saved(): List<BrokenOffPlace> = places
 
     fun restore(saved: List<BrokenOffPlace>) {
         saved.filter { it.placeMs > 0 }.forEach(::keep)
@@ -36,11 +37,17 @@ internal class BrokenOffPlaces(private val label: String) {
         }
     }
 
-    fun placeOf(itemId: String): Long? = places[itemId]?.placeMs
+    fun placeOf(itemId: String): Long? = heldFor(itemId)?.placeMs
+
+    private fun heldFor(itemId: String): BrokenOffPlace? = places.find { it.itemId == itemId }
+
+    private fun forget(itemId: String) {
+        places = places.filter { it.itemId != itemId }
+    }
 
     fun askedByThePhone(itemId: String, askedMs: Long?): Long? {
         asked = Asked(itemId, askedMs)
-        val held = places[itemId] ?: return askedMs
+        val held = heldFor(itemId) ?: return askedMs
         val fromTheStart = askedMs == 0L
         val theBreakWins = !fromTheStart && (askedMs ?: 0) == (held.askedMs ?: 0)
         val why = when {
@@ -54,12 +61,13 @@ internal class BrokenOffPlaces(private val label: String) {
                 "askedNow=${askedMs.orNoPlace()} askedLastTime=${held.askedMs.orNoPlace()}]",
         )
         if (theBreakWins) return held.placeMs
-        places.remove(itemId)
+        forget(itemId)
         return askedMs
     }
 
     fun sought(itemId: String, toMs: Long) {
-        val held = places.remove(itemId) ?: return
+        val held = heldFor(itemId) ?: return
+        forget(itemId)
         Diag.log(
             TAG,
             "dewidebug $label: $itemId was sought to ${toMs}ms, so it no longer starts where it broke off, " +
@@ -68,7 +76,8 @@ internal class BrokenOffPlaces(private val label: String) {
     }
 
     fun started(itemId: String, fromMs: Long) {
-        val held = places.remove(itemId)
+        val held = heldFor(itemId)
+        forget(itemId)
         val before = playing?.takeIf { it.itemId == itemId }
         val askedNow = asked?.takeIf { it.itemId == itemId }
         asked = null
@@ -113,9 +122,7 @@ internal class BrokenOffPlaces(private val label: String) {
         }
 
     private fun keep(place: BrokenOffPlace) {
-        places.remove(place.itemId)
-        places[place.itemId] = place
-        while (places.size > MOST_KEPT) places.remove(places.keys.first())
+        places = (places.filter { it.itemId != place.itemId } + place).takeLast(MOST_KEPT)
     }
 
     private fun Long?.orNoPlace(): String = this?.let { "${it}ms" } ?: "no place"

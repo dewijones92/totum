@@ -82,7 +82,7 @@ deck keeps the place it broke off at (`BrokenOffPlaces`) and starts it there. **
 - **The place is gone** once the item starts again or somebody seeks in it. The 50 newest are held for each device.
 - **It is saved in the deck's own file only**, as the field `brokenOff` beside the queue. It is not in `TargetState`, so the phone is not sent it
   and an Undo is not spoiled by a changed revision. An older `totum serve` skips the field and keeps the queue. A damaged place is left
-  out by itself (`salvageRows`).
+  out by itself (`salvageRows`). The places are one list that is replaced whole, because a shutdown saves without waiting for a busy deck.
 
 The place is the last one read, up to 5 seconds before the break.
 
