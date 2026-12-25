@@ -84,6 +84,7 @@ class TargetsRepository(
     known: KnownItems = KnownItems.NONE,
     private val skipCategories: () -> Set<SkipCategory>? = { null },
     val places: PlacesFromDevices? = null,
+    private val placesToSend: PlacesToSend? = null,
 ) : QueueDestination, TargetDeck {
 
     val available: Boolean get() = client != null
@@ -374,7 +375,8 @@ class TargetsRepository(
             "sending to $id: ${request.mode} of ${request.items.size} " +
                 "[${request.items.joinToString(limit = LOGGED_IDS) { it.itemId }}] startItem=${request.startItemId} " +
                 "startAtMs=${request.startAtMs ?: "none, the Pi resumes as usual"} " +
-                "shuffle=${request.shuffle} loop=${request.loop} repeat=${request.repeat}",
+                "shuffle=${request.shuffle} loop=${request.loop} repeat=${request.repeat} " +
+                "places=${request.places?.size ?: "none said"}",
         )
         val asTheyStood = places?.asTheyStand(request.items.map { it.itemId }, request::begunOf)
         val seq = order.issue()
@@ -464,6 +466,9 @@ class TargetsRepository(
     }
 
     suspend fun requesterNow(): Requester = requester()
+
+    suspend fun placesOf(items: List<PlayableItem>, starting: StartingAt?): Map<String, Long>? =
+        placesToSend?.of(items, starting)
 
     private fun markHome(why: String) {
         val metered = !unmetered()
@@ -561,6 +566,7 @@ class TargetsRepository(
             startAtMs = startAtMs,
             startItemId = play.startAt?.value,
             handed = handedOver(play),
+            places = placesOf(play.items, startingItem(play)?.let { StartingAt(it.item.id, startAtMs) }),
         )
         val end = when (val answer = queue(play.id, request)) {
             is HomeAnswer.No -> answeredNo(play, answer, progress)
@@ -690,6 +696,7 @@ class TargetsRepository(
             from = requester(),
             startItemId = items.firstOrNull()?.item?.id?.value,
             sleep = sleep,
+            places = emptyMap(),
         )
         return queue(id, request)
     }

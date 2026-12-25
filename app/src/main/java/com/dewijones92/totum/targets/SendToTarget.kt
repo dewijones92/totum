@@ -7,6 +7,7 @@ import com.dewijones92.totum.data.targets.SendPlan
 import com.dewijones92.totum.data.targets.SendTo
 import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.data.targets.request
+import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.operations.OperationEnd
 import com.dewijones92.totum.operations.OperationKind
 import com.dewijones92.totum.operations.Operations
@@ -45,7 +46,10 @@ class SendToTarget(
                 val waiting = targets.places?.whereADeviceStarts(plan.startItemId)
                 val startAtMs = waiting ?: plan.startAtMs
                 val from = targets.places?.originOf(plan.startItemId, startAtMs)
+                val sent = plan.toRemove.map { snapshot.entries[it].item }
+                val starting = StartingAt(MediaItemId(plan.startItemId), startAtMs)
                 val request = plan.copy(startAtMs = startAtMs).request(targets.requesterNow())
+                    .copy(places = targets.placesOf(sent, starting))
                 when (val answer = targets.queue(targetId, request)) {
                     is HomeAnswer.No -> OperationEnd.Failed(answer.reason)
                     is HomeAnswer.Ok -> {

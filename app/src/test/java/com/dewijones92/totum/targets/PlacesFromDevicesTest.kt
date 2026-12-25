@@ -80,9 +80,20 @@ class PlacesFromDevicesTest {
     private inner class FakePi(var epoch: String = "e1") {
         val rows = linkedMapOf<String, DevicePlace>()
         var latest = 0L
+        private val wentOnAtMs = realNow + piIsWrongBy - hour
 
         fun at(id: String, ms: Long, finished: Boolean = false, label: String = bar) {
-            rows[id] = DevicePlace(++latest, id, label, ms, hour, finished, atMs = realNow + piIsWrongBy)
+            rows[id] = DevicePlace(
+                ++latest,
+                id,
+                label,
+                ms,
+                hour,
+                finished,
+                atMs = realNow + piIsWrongBy,
+                wentOnFromMs = 0,
+                wentOnAtMs = wentOnAtMs,
+            )
         }
 
         fun sentAgain(id: String) {
