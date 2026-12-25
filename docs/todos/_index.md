@@ -19,6 +19,7 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 
 | Item | Area | Priority | Status |
 |---|---|---|---|
+| [🎧 Say on the row why the download of a playing item creeps](say-why-a-playing-items-download-creeps.md) | downloads | low | open 2026-12-25 (the words are chosen: "🎧 saved as you play it") |
 | [🐢 The download of a playing item is only whole when the item is nearly over](a-playing-items-download-waits-for-its-end.md) | downloads/playback | medium | open 2026-12-25, waits for Dewi (it changes how the player reads; first a phone report that shows this path runs) |
 | [⏱️ The stall watchdog looks every 5 seconds with nothing playing](the-stall-watchdog-looks-while-nothing-plays.md) | playback | low | open 2026-12-25 (tiny gain, touches the rescue of a stuck play) |
 | [🔊 The Pi asks for the list of speakers once for each device](the-pi-asks-for-the-speakers-once-for-each-device.md) | performance | low | open 2026-12-25 (small gain; the Bluetooth signal script comes first) |
