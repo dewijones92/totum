@@ -133,6 +133,8 @@ its height.
 | the same | taller, or its height is not known | the other source; if there is none, "There is no smaller copy of it", and it is not offered again for that file |
 
 - An automatic download names no height, so it still takes the Pi's file and asks YouTube nothing.
+- A download that was waiting or paused when the app was updated keeps its height, as a height from the download sheet. The older
+  version did not note "a smaller copy" as such, so one of those goes on in the same way.
 - A smaller copy that turns out taller than asked for is not kept. The copy on the phone stays until a smaller one has landed.
 
 **A replacement that failed is remembered** (`FailedUpgrades`, in the notes beside the downloads, so it holds across a restart). A video

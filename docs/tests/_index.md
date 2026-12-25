@@ -2243,6 +2243,7 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 |---|---|---|
 | Which copy a height gets: the Pi's file, the other source, or none; what is said | JVM unit | `:core:data` `HomeCopyFirstTest` (6 new, one for an automatic download through the real manager) |
 | A replacement that fails is remembered, also after a restart, and forgotten by a new ask or a landing | JVM unit | `:core:data` `AReplacementThatFailsIsRememberedTest` |
+| A download that was waiting, and one replacing its sound, when the app was updated: each goes on at its height | JVM unit | `:core:data` `ADownloadFromBeforeAnUpdateGoesOnTest` |
 | A video from the Pi that failed over the sound is not started again; a tap or a newer file still is | JVM unit | `:app` `HomeDownloadsTest` (3 new) |
 | "A smaller copy" is not offered again when there is none | JVM unit | `:app` `WayOutTest` (1 new) |
 | A group tried again: failed files only, each by its network rule; one notice when the Pi is away | JVM unit, instrumented | `:core:data` `AGroupTriedAgainKeepsItsNetworkTest`; `:app` `DownloadManagementTest` (1 new), `AnUnreachablePiIsSaidTest` (2 new), `DownloadGroupCardTest` (3 new) |
