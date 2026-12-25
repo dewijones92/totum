@@ -194,12 +194,16 @@ class SpeakerRelayTest {
     }
 
     @Test
-    fun `the rest is joined on when its tag, weak or strong, or else its date is the same`() {
+    fun `the rest is joined on when its tag or else its date is the same, or when it never had either`() {
         listOf(
             mapOf("ETag" to "\"a\""),
             mapOf("ETag" to "W/\"a\""),
             mapOf("Last-Modified" to "Fri, 25 Dec 2026 10:00:00 GMT"),
         ).forEach { assertEquals("$it", bytes.size to null, afterABreak(it, it)) }
+        assertFalse(logged.toString(), logged.any { "joinedOn=total only" in it })
+
+        assertEquals(bytes.size to null, afterABreak(emptyMap(), emptyMap()))
+        assertTrue(logged.toString(), logged.any { "by the relay" in it && "joinedOn=total only" in it })
     }
 
     @Test
@@ -208,7 +212,8 @@ class SpeakerRelayTest {
         listOf(
             "another tag" to afterABreak(tag, mapOf("ETag" to "\"b\"")),
             "no tag any more" to afterABreak(tag, emptyMap()),
-            "nothing to compare" to afterABreak(emptyMap(), emptyMap()),
+            "a tag only now" to afterABreak(emptyMap(), tag),
+            "another length and no tag" to afterABreak(emptyMap(), emptyMap(), rest = bytes + 1),
             "another length" to afterABreak(tag, tag, rest = bytes + 1),
         ).forEach { (what, came) ->
             assertEquals(what, half, came.first)
@@ -238,17 +243,21 @@ class SpeakerRelayTest {
         val tag = mapOf("ETag" to "\"a\"")
         val another = mapOf("ETag" to "\"b\"")
         val playlist = mapOf("Content-Type" to "audio/x-mpegurl", "Content-Length" to "3")
-        listOf<Pair<String, (Asked) -> Answer>>(
-            "another tag" to { a: Asked -> BreakingHost.file(bytes, a, marks = another) },
-            "no tag" to { a: Asked -> BreakingHost.file(bytes, a, marks = emptyMap()) },
-            "another length" to { a: Asked -> BreakingHost.file(bytes + ByteArray(1), a, marks = tag) },
-            "the whole file again" to { a: Asked ->
-                BreakingHost.file(bytes, Asked(a.path, a.headers - "range", a.nth), marks = tag)
+        val none = emptyMap<String, String>()
+        val longer = bytes + ByteArray(1)
+        listOf<Triple<String, Map<String, String>, (Asked) -> Answer>>(
+            Triple("another tag", tag) { BreakingHost.file(bytes, it, marks = another) },
+            Triple("no tag any more", tag) { BreakingHost.file(bytes, it, marks = none) },
+            Triple("a tag only now", none) { BreakingHost.file(bytes, it, marks = tag) },
+            Triple("another length", tag) { BreakingHost.file(longer, it, marks = tag) },
+            Triple("another length and no tag", none) { BreakingHost.file(longer, it, marks = none) },
+            Triple("the whole file again", tag) {
+                BreakingHost.file(bytes, Asked(it.path, it.headers - "range", it.nth), marks = tag)
             },
-            "a playlist" to { _: Asked -> Answer(200, playlist, ByteArray(3)) },
-        ).forEach { (what, then) ->
+            Triple("a playlist", tag) { Answer(200, playlist, ByteArray(3)) },
+        ).forEach { (what, first, then) ->
             val host = host {
-                if (it.nth == 1) BreakingHost.file(bytes, it, breaksAt = half, marks = tag) else then(it)
+                if (it.nth == 1) BreakingHost.file(bytes, it, breaksAt = half, marks = first) else then(it)
             }
             val s = streams()
             val address = s.forSpeaker("bar", host.url("talk.mp3"))
@@ -265,22 +274,28 @@ class SpeakerRelayTest {
 
     @Test
     fun `a player that asks by itself for the rest of the same file is given it, and the sound is whole`() {
-        val host = host {
-            when (it.nth) {
-                1 -> BreakingHost.file(bytes, it, breaksAt = half)
-                in 2..4 -> Answer(503, emptyMap())
-                else -> BreakingHost.file(bytes, it)
+        listOf(
+            mapOf("ETag" to "\"a\"") to "joinedOn=total and mark",
+            emptyMap<String, String>() to "joinedOn=total only",
+        ).forEach { (marks, said) ->
+            val host = host {
+                when (it.nth) {
+                    1 -> BreakingHost.file(bytes, it, breaksAt = half, marks = marks)
+                    in 2..4 -> Answer(503, emptyMap())
+                    else -> BreakingHost.file(bytes, it, marks = marks)
+                }
             }
+            val s = streams()
+            val address = s.forSpeaker("bar", host.url("talk.mp3"))
+            assertEquals(half, get(address).untilItBreaks())
+            assertNotNull(s.cutShort(address))
+
+            val rest = get(address, "Range" to "bytes=$half-").all()
+
+            assertArrayEquals(bytes.copyOfRange(half, bytes.size), rest)
+            assertNull(s.cutShort(address))
+            assertTrue(logged.toString(), logged.any { "by the player" in it && said in it })
         }
-        val s = streams()
-        val address = s.forSpeaker("bar", host.url("talk.mp3"))
-        assertEquals(half, get(address).untilItBreaks())
-        assertNotNull(s.cutShort(address))
-
-        val rest = get(address, "Range" to "bytes=$half-").all()
-
-        assertArrayEquals(bytes.copyOfRange(half, bytes.size), rest)
-        assertNull(s.cutShort(address))
     }
 
     @Test

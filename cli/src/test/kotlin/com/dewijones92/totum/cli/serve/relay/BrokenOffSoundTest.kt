@@ -17,15 +17,34 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 
 /** The real ffmpeg and the real mpv, fed by a host that breaks off half way. */
 class BrokenOffSoundTest {
 
-    private enum class Source { WHOLE, HEALS, STAYS_BROKEN, RESET, STALLS, SCRATCHED, ANOTHER_FILE }
+    private enum class Source(
+        val then: BreakingHost.Then = BreakingHost.Then.CLOSE,
+        val marks: (nth: Int) -> Map<String, String> = { mapOf("ETag" to BreakingHost.TAG) },
+    ) {
+        WHOLE,
+        HEALS,
+        STAYS_BROKEN,
+        RESET(then = BreakingHost.Then.RESET),
+        STALLS(then = BreakingHost.Then.STALL),
+        SCRATCHED,
+        ANOTHER_FILE(marks = { nth -> mapOf("ETag" to "\"$nth\"") }),
+        UNMARKED(marks = { emptyMap() }),
+        UNMARKED_FOR_MPV(marks = { emptyMap() }),
+    }
 
     private class Case(val kind: String, val source: Source, val piped: Boolean) {
         val name = "$kind-${source.name.lowercase()}-${if (piped) "ffmpeg" else "mpv"}"
-        val finished = source in setOf(Source.WHOLE, Source.HEALS, Source.SCRATCHED)
+        val finished = source !in setOf(Source.STAYS_BROKEN, Source.RESET, Source.STALLS, Source.ANOTHER_FILE)
+        val makesSense = when (source) {
+            Source.SCRATCHED -> kind == "mp3"
+            Source.UNMARKED_FOR_MPV -> !piped
+            else -> true
+        }
     }
 
     private class Outcome(val case: Case, val failed: Boolean?, val seconds: Double, val why: String?, val kept: Int) {
@@ -72,21 +91,21 @@ class BrokenOffSoundTest {
         val sound = if (case.source == Source.SCRATCHED) scratched(whole) else whole
         val half = sound.size / 2
         val broken = AtomicBoolean(false)
+        val askedForTheRest = AtomicInteger()
         return BreakingHost { asked ->
             val crosses = (asked.from ?: 0) < half
-            when (case.source) {
-                Source.WHOLE, Source.SCRATCHED -> BreakingHost.file(sound, asked)
-                Source.HEALS -> {
-                    val breaks = crosses && broken.compareAndSet(false, true)
-                    BreakingHost.file(sound, asked, breaksAt = if (breaks) half else sound.size)
-                }
-                Source.ANOTHER_FILE -> {
-                    val marks = mapOf("ETag" to "\"${asked.nth}\"")
-                    BreakingHost.file(sound, asked, breaksAt = if (crosses) half else sound.size, marks = marks)
-                }
-                Source.STAYS_BROKEN -> BreakingHost.file(sound, asked, breaksAt = half)
-                Source.RESET -> BreakingHost.file(sound, asked, breaksAt = half, then = BreakingHost.Then.RESET)
-                Source.STALLS -> BreakingHost.file(sound, asked, breaksAt = half, then = BreakingHost.Then.STALL)
+            val breaks = when (case.source) {
+                Source.WHOLE, Source.SCRATCHED -> false
+                Source.HEALS, Source.UNMARKED -> crosses && broken.compareAndSet(false, true)
+                Source.UNMARKED_FOR_MPV, Source.ANOTHER_FILE -> crosses
+                Source.STAYS_BROKEN, Source.RESET, Source.STALLS -> true
+            }
+            val onlyMpvMayHaveIt = case.source == Source.UNMARKED_FOR_MPV && asked.from == half
+            if (onlyMpvMayHaveIt && askedForTheRest.incrementAndGet() <= RelayedSound.TRIES_IN_A_ROW) {
+                BreakingHost.Answer(503, emptyMap())
+            } else {
+                val end = if (breaks) half else sound.size
+                BreakingHost.file(sound, asked, end, case.source.then, case.source.marks(asked.nth))
             }
         }
     }
@@ -139,7 +158,7 @@ class BrokenOffSoundTest {
     fun `a sound that broke off has failed, and a whole, healed or scratched one has finished`() {
         val cases = listOf("mp3", "m4a", "webm").flatMap { kind ->
             listOf(true, false).flatMap { piped ->
-                Source.entries.filter { it != Source.SCRATCHED || kind == "mp3" }.map { Case(kind, it, piped) }
+                Source.entries.map { Case(kind, it, piped) }.filter { it.makesSense }
             }
         }
         val pool = Executors.newFixedThreadPool(AT_ONCE)

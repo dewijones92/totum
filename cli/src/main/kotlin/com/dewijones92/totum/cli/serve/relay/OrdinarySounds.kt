@@ -6,7 +6,6 @@ import com.dewijones92.totum.playback.cast.HttpRequest
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.io.IOException
-import java.io.InputStream
 
 /** Passes on a sound that is one plain file on the web, such as a podcast, and leaves everything else to the player. */
 internal class OrdinarySounds(private val fetch: SourceFetch = SourceFetch()) {
@@ -44,7 +43,9 @@ internal class OrdinarySounds(private val fetch: SourceFetch = SourceFetch()) {
         if (request.method == "HEAD") answer.close()
         return HttpReply.Stream(answer.status, answer.type, part.length, answer.passedOn) {
             HealingRead(sound, part.first, part.length, part.total, answer.body, answer) { at ->
-                theRest(url, "bytes=$at-${part.first + part.length - 1}", request, answer, at)
+                val rest = theRest(url, "bytes=$at-${part.first + part.length - 1}", request, answer, at)
+                sound.joins(rest, at, "the relay")
+                rest.body
             }
         }
     }
@@ -52,9 +53,9 @@ internal class OrdinarySounds(private val fetch: SourceFetch = SourceFetch()) {
     private fun firstByteOf(request: HttpRequest): Long? =
         request.header("range")?.let(FROM_BYTE::find)?.groupValues?.get(1)?.toLongOrNull()
 
-    private fun theRest(url: String, range: String, asked: HttpRequest, before: SourceAnswer, at: Long): InputStream {
+    private fun theRest(url: String, range: String, asked: HttpRequest, before: SourceAnswer, at: Long): SourceAnswer {
         val answer = fetch.get(url, range, asked::header)
-        val wrong = answer.whyNotTheRestOf(before, at) ?: return answer.body
+        val wrong = answer.whyNotTheRestOf(before, at) ?: return answer
         answer.close()
         throw wrong
     }

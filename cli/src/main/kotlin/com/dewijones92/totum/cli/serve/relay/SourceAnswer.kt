@@ -19,6 +19,8 @@ internal class SourceAnswer(private val response: Response) {
     /** What says that two answers are parts of one file: its tag, weak or strong, or else its date. */
     private val mark: String? = response.header("ETag") ?: response.header("Last-Modified")
 
+    val joinedOn: String get() = if (mark == null) "total only" else "total and mark"
+
     val passedOn: Map<String, String> = listOf("Accept-Ranges", "Content-Range")
         .mapNotNull { name -> response.header(name)?.let { name to it } }.toMap()
 
@@ -43,7 +45,6 @@ internal class SourceAnswer(private val response: Response) {
         first != from -> CannotJoin("it sent another part than the one asked for")
         total != before.total -> CannotJoin("it says $total bytes in all and said ${before.total} before")
         whyNotRelayed() != null -> CannotJoin("${whyNotRelayed()}")
-        before.mark == null -> CannotJoin("it gives neither a tag nor a date, so nothing shows it is the same file")
         mark != before.mark -> CannotJoin("its tag or date is not the one it gave before")
         else -> null
     }

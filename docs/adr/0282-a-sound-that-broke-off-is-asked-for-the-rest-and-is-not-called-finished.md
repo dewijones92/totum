@@ -33,8 +33,10 @@ YouTube sound already did. The relay knows how many bytes the source promised an
   A sound is given up after ten heals that each followed less than 1 MB. A heal after 1 MB or more is not counted, because a sound
   read at the speed of listening keeps one connection open for hours, and some hosts drop such a connection every few minutes.
 - **The rest is joined on only when it is surely the same file:** a 206, from the byte asked for, with the same total length and the
-  same `ETag`, or the same `Last-Modified` when there is no tag. A weak tag counts, because the total has to match as well. With
-  neither tag nor date the rest is not joined on.
+  same `ETag`, or the same `Last-Modified` when there is no tag. A weak tag counts, because the total has to match as well.
+- **When neither answer has a tag or a date, the same total is enough.** mpv healed such a podcast by itself before, so a no would make
+  something fail that worked. Another file of exactly the same length is nearly always the same episode with another advert of the
+  same size, and there the join does no harm; a wrong no loses the rest of an episode. A tag or date on one side only is a no.
 - **The same rule holds when the player asks for the rest by itself.** mpv connects again after a break and asks from the byte it
   reached, looking only at the place and not at the file. When that is the byte where the sound broke off, the answer is passed on only
   if it is surely the same file. If not, mpv gets a 502 and the sound stays cut short. A seek to any other place is not checked.
@@ -69,11 +71,12 @@ the address another device is playing from. An outside address that redirects in
 
 ## How to see it in a report
 
-The Pi's log has, under `sound`: `the source broke off at byte … of …, … still owed`, `healed at byte …`, and the verdict
+The Pi's log has, under `sound`: `the source broke off at byte … of …, … still owed`, `the rest from byte …, asked for by …, is joined on` with who
+asked (the relay or the player) and `joinedOn` (`total and mark` or `total only`), `healed at byte …`, and the verdict
 `cut off` or `counted as finished` with `promised`, `passedTo` and `owed`. No line holds an address or a token.
 
 ## Tests
 
 `RelayedSoundTest` (the counting, on a clock of its own), `SpeakerRelayTest` (what podcasts and YouTube do through the relay),
-`BrokenOffSoundTest` (the real ffmpeg and mpv: whole, healed, broken, reset, stalled, scratched and changed under way, in mp3, m4a and webm).
+`BrokenOffSoundTest` (the real ffmpeg and mpv: whole, healed, broken, reset, stalled, scratched, changed under way and without tag or date, in mp3, m4a and webm).
 `MpvPlayerSeekTest` (each address is given back once).

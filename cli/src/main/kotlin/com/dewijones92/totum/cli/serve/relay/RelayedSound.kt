@@ -96,11 +96,16 @@ internal class RelayedSound(
     /** A player that asks by itself for the rest of a sound that broke off gets it only from the very same file. */
     @Synchronized
     fun whyNotTheRest(answer: SourceAnswer, askedFrom: Long?): CannotJoin? {
-        val before = broke?.takeIf { it.at == askedFrom }?.source ?: return null
-        val wrong = answer.whyNotTheRestOf(before, askedFrom ?: 0) as? CannotJoin ?: return null
+        val here = broke?.takeIf { it.at == askedFrom } ?: return null
+        val wrong = answer.whyNotTheRestOf(here.source ?: return null, here.at)
+        if (wrong == null) joins(answer, here.at, "the player")
+        if (wrong !is CannotJoin) return null
         warn("the player asked for the rest from byte $askedFrom itself, and is not given it: ${wrong.message}")
         return wrong
     }
+
+    fun joins(rest: SourceAnswer, at: Long, asker: String) =
+        log("the rest from byte $at, asked for by $asker, is joined on [joinedOn=${rest.joinedOn}]")
 
     @Synchronized
     fun refused(by: SourceRefused) {
