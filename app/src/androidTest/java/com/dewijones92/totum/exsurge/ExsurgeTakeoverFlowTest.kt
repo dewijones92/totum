@@ -159,6 +159,8 @@ class ExsurgeTakeoverFlowTest {
                 assertFalse("Android opens no other app while one is pinned", ports.openDestination(otherApp))
                 PhoneInHand.leaveThePin()
 
+                PhoneInHand.shell("input keyevent KEYCODE_HOME")
+                assertTrue("the phone did not go Home", PhoneInHand.eventually { !takeover.inFront })
                 context.startActivity(TakeoverActivity.intent(context))
                 assertTrue("no second takeover, in its own task", PhoneInHand.eventually { takeover.created == 2 })
                 ports.hideTakeover()
