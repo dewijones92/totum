@@ -152,7 +152,7 @@ class PlayReasonsTest {
     fun `arriving in the new group reads as a new upload and in a radio group as that radio`() {
         assertEquals(PlayReason.NewUpload, entry("a", NewUploads.INBOX).arrivedNext())
         assertEquals(
-            PlayReason.Radio("Radio · Jazz"),
+            PlayReason.Radio("Radio · Jazz", carriedOn = true),
             entry("a", QueueGroup("${RADIO_GROUP_PREFIX}RDabc", "Radio · Jazz")).arrivedNext(),
         )
         assertEquals(PlayReason.Next("Peep Show"), entry("a", QueueGroup("peep", "Peep Show")).arrivedNext())

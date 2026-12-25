@@ -80,6 +80,7 @@ class PlayReasonPhraseTest {
         assertEquals("next-in-queue[none]", PlayReason.Next(null).describe())
         assertEquals("explore[Tune]", PlayReason.Explore("Tune").describe())
         assertEquals("radio[Jazz]", PlayReason.Radio("Jazz").describe())
+        assertEquals("radio[Jazz, carried on]", PlayReason.Radio("Jazz", carriedOn = true).describe())
         assertTrue(ChosenWay.entries.map { PlayReason.Chosen(it).describe() }.toSet().size == ChosenWay.entries.size)
     }
 }

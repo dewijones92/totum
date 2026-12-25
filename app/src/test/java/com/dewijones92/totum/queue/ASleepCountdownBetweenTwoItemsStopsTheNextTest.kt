@@ -12,6 +12,7 @@ import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.RepeatMode
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.innertube.history.fake.FakeYouTubeWatchHistory
+import com.dewijones92.totum.music.RADIO_GROUP_PREFIX
 import com.dewijones92.totum.playback.AutoAdvancer
 import com.dewijones92.totum.playback.SleepTimer
 import com.dewijones92.totum.playback.SleepTimerState
@@ -57,6 +58,7 @@ class ASleepCountdownBetweenTwoItemsStopsTheNextTest {
         items: List<String> = listOf("one", "two", "three"),
         repeat: RepeatMode = RepeatMode.OFF,
         autoPlay: Boolean = true,
+        group: QueueGroup = QueueGroup("group", "A group"),
     ) {
         val queue = PlaybackQueue(
             controller = controller,
@@ -96,14 +98,13 @@ class ASleepCountdownBetweenTwoItemsStopsTheNextTest {
                 },
                 sleepsAfter = timer::firesAfter,
             ).start()
-            queue.playAll(items.map(::episode), QueueGroup("group", "A group"))
+            queue.playAll(items.map(::episode), group)
         }
     }
 
     private fun current() = controller.state.value!!.itemId.value
 
-    private fun TestScope.countdownEndsWhileTheNextIsLookedUp(): Playing {
-        val playing = Playing(this)
+    private fun TestScope.countdownEndsWhileTheNextIsLookedUp(playing: Playing = Playing(this)): Playing {
         runCurrent()
         assertEquals("one", current())
         playing.timer.start(10.seconds)
@@ -124,6 +125,19 @@ class ASleepCountdownBetweenTwoItemsStopsTheNextTest {
         assertEquals("two", current())
         assertFalse("the next item went on playing with no timer", controller.state.value!!.wantsToPlay)
         assertEquals(SleepTimerState.Off, playing.timer.state.value)
+    }
+
+    @Test
+    fun `a radio is stopped as its next song starts, after a song the person tapped`() = runTest(dispatcher) {
+        val radio = QueueGroup("${RADIO_GROUP_PREFIX}RDabc", "Radio · Jazz")
+        countdownEndsWhileTheNextIsLookedUp(Playing(this, group = radio))
+
+        advanceTimeBy(LOOK_UP_MS)
+        runCurrent()
+
+        assertEquals("two", current())
+        assertEquals(PlayReason.Radio("Radio · Jazz", carriedOn = true), controller.state.value!!.playReason)
+        assertFalse("the radio went on playing with no timer", controller.state.value!!.wantsToPlay)
     }
 
     @Test

@@ -101,7 +101,7 @@ public class SleepTimer(
         }
         when {
             settled == null -> stopPlayback(controller.state.value, "nothing followed ${ended.itemId.value}")
-            settled.isAnotherPlayThan(ended, reasonsWhilePlaying) && settled.startedByItselfAfter(ended) ->
+            settled.isAnotherPlayThan(ended, reasonsWhilePlaying) && settled.startedByItself() ->
                 stopPlayback(settled, "the countdown ended just before this item started by itself")
             else -> Diag.log(
                 "sleep",
@@ -115,7 +115,7 @@ public class SleepTimer(
     private fun PlaybackState.isAnotherPlayThan(ended: PlaybackState, reasonsWhilePlaying: Int): Boolean =
         itemId != ended.itemId || reasonsGiven > reasonsWhilePlaying
 
-    private fun PlaybackState.startedByItselfAfter(ended: PlaybackState): Boolean = when (val why = playReason) {
+    private fun PlaybackState.startedByItself(): Boolean = when (val why = playReason) {
         is PlayReason.Next,
         is PlayReason.RepeatGroup,
         PlayReason.RepeatQueue,
@@ -124,7 +124,7 @@ public class SleepTimer(
         is PlayReason.RelatedAfterQueue,
         PlayReason.NewUpload,
         -> true
-        is PlayReason.Radio -> ended.playReason == why
+        is PlayReason.Radio -> why.carriedOn
         is PlayReason.Chosen, is PlayReason.Previous, null -> false
     }
 

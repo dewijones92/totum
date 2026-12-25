@@ -113,13 +113,15 @@ answer there stops the queue. This is one method in `SleepTimer`; how the queue 
 
 | What follows the ended item | What happens |
 |---|---|
-| the next in the queue, a repeat of the queue or the group (also when that is the same item again), "repeat this one" (auto-play on or off), Explore, a related one, a new upload, the next song of the same radio | paused |
-| something tapped, Previous, another radio, the same item started again by hand, a play that gives no reason | left alone |
+| the next in the queue, a repeat of the queue or the group (also when that is the same item again), "repeat this one" (auto-play on or off), Explore, a related one, a new upload, the next song of a radio | paused |
+| something tapped, Previous, a radio started by hand (the same one too), the same item started again by hand, a play that gives no reason | left alone |
 | nothing within the 60 seconds, or auto-play is off without "repeat this one" | the timer ends as it did |
 
 - While it waits, the timer reads 0:00 and can still be cancelled.
 - The next item can be heard for a moment before it is paused.
-- ⏭ pressed in that gap reads as "the next in the queue", so it is paused too. Starting the same radio again by hand in the gap would be as well.
+- ⏭ pressed in that gap reads as "the next in the queue", so it is paused too.
+- `PlayReason.Radio.carriedOn` says the queue moved on to a radio song by itself; a radio somebody starts does not carry it. The song before it does not
+  matter: it may have been tapped in the queue.
 - "Repeat this one", or a repeat of a queue or group of one, brings the same item back, and "repeat" may already have been its reason, so neither tells it from a restart by
   hand. `PlaybackState.reasonsGiven` does: it counts the reasons given, an automatic round gives one each time and the play button gives none. The timer
   compares it with the last moment the item was still playing, because a video's round gives its reason before the look-up, which can be before zero.

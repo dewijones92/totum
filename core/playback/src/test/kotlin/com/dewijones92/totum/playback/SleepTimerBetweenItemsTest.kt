@@ -3,6 +3,7 @@ package com.dewijones92.totum.playback
 import com.dewijones92.totum.domain.ChosenWay
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayReason
+import com.dewijones92.totum.domain.describe
 import com.dewijones92.totum.playback.fake.FakePlaybackController
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -94,13 +95,34 @@ class SleepTimerBetweenItemsTest {
     }
 
     @Test
-    fun `the next song of the same radio station is paused`() = runTest {
+    fun `the next song of a radio is paused, however the song before it was started`() {
+        val firstReasons = listOf(
+            PlayReason.Radio("Piano"),
+            PlayReason.Radio("Piano", carriedOn = true),
+            PlayReason.Chosen(ChosenWay.QUEUE_ROW),
+            PlayReason.Chosen(ChosenWay.TAP),
+        )
+        firstReasons.forEach { first ->
+            runTest {
+                endedAsTheCountdownRanOut(first = first)
+
+                controller.emitState(playing("two", PlayReason.Radio("Piano", carriedOn = true)))
+                runCurrent()
+
+                assertFalse("the radio went on after ${first.describe()}", plays())
+            }
+        }
+    }
+
+    @Test
+    fun `the same radio started again by hand plays on`() = runTest {
         endedAsTheCountdownRanOut(first = PlayReason.Radio("Piano"))
 
         controller.emitState(playing("two", PlayReason.Radio("Piano")))
         runCurrent()
+        advanceTimeBy(120.seconds)
 
-        assertFalse(plays())
+        assertTrue(plays())
     }
 
     @Test
