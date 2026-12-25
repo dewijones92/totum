@@ -5,6 +5,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.CopyOnWriteArrayList
 
 class BluezTransportTest {
 
@@ -92,7 +93,7 @@ class BluezTransportTest {
     @Test
     fun `when no transport matches, the device's own lines from the tree are logged so the layout can be read`() =
         runBlocking {
-            val logged = mutableListOf<String>()
+            val logged = CopyOnWriteArrayList<String>()
             Diag.sink = Diag.Sink { _, _, message, _ -> logged += message }
             try {
                 val shell = BusShell(

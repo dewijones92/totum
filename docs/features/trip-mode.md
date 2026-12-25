@@ -95,4 +95,7 @@ is on the Pi and does not fit beside the 2 GB reserve is passed over with its re
 used to be asked for at every look, once a minute, each time with a notice. Queued files share the room
 in queue order, and other Pi files get what is left (`TripPlanTest`).
 
+**25 December 2026:** the 15-minute job took its look on a background thread, so arming the trip again at that moment could
+break it off with an error. It now looks on the same thread as everything else of the trip (`TripModeTest`, 1 new).
+
 Still owed: a Compose test of the tile and page, and a live run on a phone and a Pi.

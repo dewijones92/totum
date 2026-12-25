@@ -14,6 +14,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.nio.file.Files
+import java.util.concurrent.CopyOnWriteArrayList
 
 class TargetDeckEndWhilePausedTest {
 
@@ -107,7 +108,7 @@ class TargetDeckEndWhilePausedTest {
 
     @Test
     fun `a paused deck whose player place climbs says once that the device is playing on its own`() = runBlocking {
-        val lines = mutableListOf<String>()
+        val lines = CopyOnWriteArrayList<String>()
         val before = Diag.sink
         Diag.sink = Diag.Sink { _, _, message, _ -> lines += message }
         try {

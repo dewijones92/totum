@@ -18,6 +18,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 import java.nio.file.Files
+import java.util.concurrent.CopyOnWriteArrayList
 
 class CastDevicesTest {
 
@@ -125,7 +126,7 @@ class CastDevicesTest {
 
     @Test
     fun `listing the configured devices every minute logs the count once`() = runBlocking {
-        val logged = mutableListOf<String>()
+        val logged = CopyOnWriteArrayList<String>()
         Diag.sink = Diag.Sink { _, _, message, _ -> logged += message }
         try {
             val source = CastDeviceSource(devices(cast = "Chromecast Ultra=1.1.1.1"), streams())

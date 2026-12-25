@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -191,7 +192,10 @@ class TripMode(
         clear(why)
     }
 
-    suspend fun passNow(why: String): String = pass(why).also { if (saved.value.armed) ports.stayUntilQuiet() }
+    /** On [scope]'s thread, where [arm] and the watching are: what is kept between looks has no lock. */
+    suspend fun passNow(why: String): String =
+        withContext(scope.coroutineContext.minusKey(Job)) { pass(why) }
+            .also { if (saved.value.armed) ports.stayUntilQuiet() }
 
     private fun clear(why: String) {
         watching?.cancel()

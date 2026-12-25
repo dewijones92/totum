@@ -12,7 +12,7 @@ class LogOnChangeTest {
     private val changes = LogOnChange("test", everyMs = 60_000, clock = { now })
 
     private fun capture(block: () -> Unit) {
-        Diag.sink = Diag.Sink { _, _, message, _ -> logged += message }
+        Diag.sink = Diag.Sink { _, tag, message, _ -> if (tag == "test") logged += message }
         try {
             block()
         } finally {

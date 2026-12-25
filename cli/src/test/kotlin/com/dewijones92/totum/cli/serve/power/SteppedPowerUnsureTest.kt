@@ -10,7 +10,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.util.Collections
+import java.util.concurrent.CopyOnWriteArrayList
 
 class SteppedPowerUnsureTest {
 
@@ -18,7 +18,7 @@ class SteppedPowerUnsureTest {
     private var unsure = true
     private var answers = false
     private val ran = mutableListOf<String>()
-    private val logged = Collections.synchronizedList(mutableListOf<String>())
+    private val logged = CopyOnWriteArrayList<String>()
 
     init {
         Diag.sink = Diag.Sink { _, _, message, _ -> logged += message }

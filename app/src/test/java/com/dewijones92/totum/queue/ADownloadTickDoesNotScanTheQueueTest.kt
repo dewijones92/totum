@@ -25,7 +25,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
-import java.util.Collections
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.EmptyCoroutineContext
@@ -37,7 +37,7 @@ class ADownloadTickDoesNotScanTheQueueTest {
 
     private class CountedRows(private val rows: List<QueueEntry>) : AbstractList<QueueEntry>() {
         val reads = AtomicInteger()
-        val readOn: MutableSet<String> = Collections.synchronizedSet(mutableSetOf())
+        val readOn: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
         override val size: Int get() = rows.size
 

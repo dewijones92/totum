@@ -21,13 +21,13 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.net.InetAddress
-import java.util.Collections
+import java.util.concurrent.CopyOnWriteArrayList
 
 class SpeakerRelayTest {
 
     private val bytes = ByteArray(1_000_000) { (it % 251).toByte() }
     private val half = bytes.size / 2
-    private val logged = Collections.synchronizedList(mutableListOf<String>())
+    private val logged = CopyOnWriteArrayList<String>()
     private val http = OkHttpClient.Builder().followRedirects(false).build()
     private val hosts = mutableListOf<BreakingHost>()
 

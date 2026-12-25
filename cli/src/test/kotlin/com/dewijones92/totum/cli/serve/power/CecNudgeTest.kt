@@ -7,14 +7,14 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.util.Collections
+import java.util.concurrent.CopyOnWriteArrayList
 
 class CecNudgeTest {
 
     private val adb = FakeAdb()
     private var now = 1_000_000L
     private val pauses = mutableListOf<Long>()
-    private val logged = Collections.synchronizedList(mutableListOf<String>())
+    private val logged = CopyOnWriteArrayList<String>()
 
     init {
         Diag.sink = Diag.Sink { _, _, message, _ -> logged += message }

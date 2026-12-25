@@ -4,13 +4,14 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.targets.TargetEntry
 import com.dewijones92.totum.data.targets.TargetReporting
 import com.dewijones92.totum.innertube.history.YouTubeWatchHistory
+import java.util.concurrent.ConcurrentHashMap
 
 internal class YouTubeProgress(
     private val history: YouTubeWatchHistory,
     private val signedIn: suspend () -> Boolean,
 ) : ProgressReporter {
 
-    private val begun = HashSet<String>()
+    private val begun = ConcurrentHashMap.newKeySet<String>()
 
     override suspend fun report(entry: TargetEntry, positionMs: Long, durationMs: Long?, finished: Boolean) {
         val signed = signedIn()
