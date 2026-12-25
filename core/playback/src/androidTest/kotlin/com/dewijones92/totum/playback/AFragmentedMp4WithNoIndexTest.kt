@@ -5,6 +5,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -12,9 +13,8 @@ import org.junit.runner.RunWith
  * Whether a fragmented MP4 makes the player jump about before it plays, which a SABR stream cannot follow: it is asked
  * for by time and only ever reads on ([SabrDataSource]).
  *
- * With the index (`sidx`) up front, as YouTube sends it, nothing jumps, and that must stay so. With none, Media3
- * looks for one at the end of the file since 1.11.1; the tests named `aKnownDifference...` pin that, and it is not
- * what we want.
+ * With the index (`sidx`) up front, as YouTube is taken to send it, nothing jumps, and that must stay so. With none,
+ * Media3 1.11.1 first looks for one at the end of the file.
  */
 @UnstableApi
 @RunWith(AndroidJUnit4::class)
@@ -40,29 +40,23 @@ class AFragmentedMp4WithNoIndexTest {
     }
 
     @Test
-    fun aKnownDifferenceSinceMedia3x1x11WithNoIndexItAsksForTheEndOfTheFileFirst() {
-        val file = Mp4Bytes.fragmented(sound, PER_FRAGMENT, indexed = false)
-
-        val heard = heard(file, refusesJumps = false)
+    fun aKnownCostNotTheWishWithNoIndexItTakesAtMostThreeOpens() {
+        val heard = heard(Mp4Bytes.fragmented(sound, PER_FRAGMENT, indexed = false), refusesJumps = false)
 
         assertNull("$heard", heard.error)
-        val expected = listOf(0L, file.bytes.size - LAST_BOX_BYTES, file.firstFragmentAt.toLong())
-        assertEquals("not the wish, 1.10.1 took one open: $heard", expected, heard.opens)
+        assertTrue("$heard", heard.opens.size <= START_END_AND_BACK)
     }
 
     @Test
-    fun aKnownDifferenceSinceMedia3x1x11WithNoIndexASourceThatOnlyReadsOnIsAskedToJump() {
-        val file = Mp4Bytes.fragmented(sound, PER_FRAGMENT, indexed = false)
+    fun withNoIndexItStillMakesASoundFromASourceThatOnlyReadsOnAfterBeingRefused() {
+        val heard = heard(Mp4Bytes.fragmented(sound, PER_FRAGMENT, indexed = false), refusesJumps = true)
 
-        val heard = heard(file, refusesJumps = true)
-
-        val jump = file.bytes.size - LAST_BOX_BYTES
-        assertEquals("not the wish, 1.10.1 took one open: $heard", listOf(0L, jump), heard.opens.take(2))
+        assertNull("$heard", heard.error)
     }
 
     private companion object {
         const val URL = "https://streams.example/fragments.mp4"
         const val PER_FRAGMENT = 100
-        const val LAST_BOX_BYTES = 16L
+        const val START_END_AND_BACK = 3
     }
 }

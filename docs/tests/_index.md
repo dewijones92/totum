@@ -27,12 +27,13 @@ before the testing stretch, 87.5% after
 ## What a Media3 bump changes without saying so (25 Dec 2026)
 
 Instrumented, `:core:playback`, against the real library. What to do with them at a bump:
-[before a Media3 bump](../how-to/media3-bump.md). The ones named `aKnownDifference...` pin what Media3 does, not what we want.
+[before a Media3 bump](../how-to/media3-bump.md). The ones named `aKnownDifference...` and `aKnownCost...` pin what Media3 does,
+not what we want.
 
 | What | Test |
 |---|---|
 | How often a book is opened before its first sound: no chapter list, chapters side by side, chapters spread out; and the same through our own cache and ranges | `HowManyOpensAChapterListCostsTest` (4) |
-| A fragmented MP4 with its index plays from a source that only reads on, as SABR does; with none it asks for the end of the file first | `AFragmentedMp4WithNoIndexTest` (3) |
+| A fragmented MP4 with its index plays from a source that only reads on, as SABR does; with none it takes at most three opens, or is refused the jump and still makes a sound | `AFragmentedMp4WithNoIndexTest` (3) |
 | What a trusted and an untrusted app may do on the phone's card and on the device's | `WhatAnUntrustedAppMayDoOnEachCardTest` (3) |
 | The stream type a Chromecast is sent | `WhatATvIsToldAboutTheStreamTest`. Not covered: what a TV does with it |
 

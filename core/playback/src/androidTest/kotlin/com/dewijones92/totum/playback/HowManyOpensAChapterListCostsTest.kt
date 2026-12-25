@@ -10,6 +10,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.playback.Mp4Bytes.Chapters
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
@@ -17,10 +18,9 @@ import java.io.File
 /**
  * What a book's chapter list costs before its first sound, over the real extractors and player.
  *
- * Media3 1.10.1 never read the list, so every book here took one open. Since 1.11.1 it reads each chapter's title
- * first, and opens the file again for each one that does not lie next. The tests named `aKnownDifference...` pin that
- * cost; it is not what we want. If a Media3 bump makes them fail with fewer opens, that is good news: write down the
- * new number.
+ * Media3 1.11.1 reads each chapter's title before the first sound, and opens the file again for each one that does not
+ * lie next. The tests named `aKnownCost...` hold the most it may take, so a later Media3 that does better stays green
+ * and one that does worse does not. The numbers are in `docs/todos/a-book-with-many-chapters-can-start-late.md`.
  */
 @UnstableApi
 @RunWith(AndroidJUnit4::class)
@@ -44,24 +44,23 @@ class HowManyOpensAChapterListCostsTest {
     }
 
     @Test
-    fun aKnownDifferenceSinceMedia3x1x11ChaptersSideBySideCostOneMoreOpen() {
-        val (book, heard) = opened(Chapters.SIDE_BY_SIDE)
+    fun aKnownCostNotTheWishChaptersSideBySideTakeAtMostOneMoreOpen() {
+        val (_, heard) = opened(Chapters.SIDE_BY_SIDE)
 
-        assertEquals("not the wish, 1.10.1 took one: $heard", listOf(0L, book.chaptersAt.first().toLong()), heard.opens)
+        assertTrue("$heard", heard.opens.size <= 1 + ONE_RUN_OF_TITLES)
     }
 
     @Test
-    fun aKnownDifferenceSinceMedia3x1x11ChaptersSpreadOutCostAnOpenEach() {
-        val (book, heard) = opened(Chapters.SPREAD_OUT)
+    fun aKnownCostNotTheWishChaptersSpreadOutTakeAtMostAnOpenEachAndOneBackToTheSound() {
+        val (_, heard) = opened(Chapters.SPREAD_OUT)
 
-        val expected = listOf(0L) + book.chaptersAt.map(Int::toLong) + book.soundAt.toLong()
-        assertEquals("not the wish, 1.10.1 took one: $heard", expected, heard.opens)
+        assertTrue("$heard", heard.opens.size <= 1 + CHAPTERS + BACK_TO_THE_SOUND)
     }
 
     @Test
-    fun aKnownDifferenceSinceMedia3x1x11ThroughOurOwnCacheAndRangesAChapterStillCostsARequest() {
-        val books = Chapters.entries.associateWith { Mp4Bytes.book(sound, CHAPTERS, it) }
-        val asked = books.mapValues { (chapters, book) ->
+    fun aKnownCostNotTheWishThroughOurOwnCacheAndRangesTheLengthIsAskedOnceAndNotForEachChapter() {
+        val asked = Chapters.entries.associateWith { chapters ->
+            val book = Mp4Bytes.book(sound, CHAPTERS, chapters)
             val watched = WatchedBytes(book.bytes, OPEN_MS)
             val context = InstrumentationRegistry.getInstrumentation().targetContext
             val folder = File(context.cacheDir, "chapters-$chapters")
@@ -76,16 +75,15 @@ class HowManyOpensAChapterListCostsTest {
         asked.forEach { (chapters, heard) -> Log.i("dewidebug", "through our own sources, chapters $chapters: $heard") }
 
         assertEquals("$asked", emptyList<String>(), asked.values.mapNotNull { it.error })
-        val howLongThenRead = listOf(0L, 0L)
-        val chaptersAt = books.getValue(Chapters.SPREAD_OUT).chaptersAt.map(Int::toLong)
-        val expected = howLongThenRead + chaptersAt
-        assertEquals("$asked", howLongThenRead, asked.getValue(Chapters.NONE).opens.take(expected.size))
-        assertEquals("not the wish: $asked", expected, asked.getValue(Chapters.SPREAD_OUT).opens.take(expected.size))
+        val mostRepeated = asked.values.maxOf { it.opens.size - it.opens.distinct().size }
+        assertTrue("only the first byte twice, once to learn the length: $asked", mostRepeated <= 1)
     }
 
     private companion object {
         const val URL = "https://books.example/a-long-book.m4b"
         const val CHAPTERS = 12
         const val OPEN_MS = 100L
+        const val ONE_RUN_OF_TITLES = 1
+        const val BACK_TO_THE_SOUND = 1
     }
 }
