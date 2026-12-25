@@ -273,8 +273,13 @@ class Emulator:
         return True
 
     def broken(self, check, seconds: float) -> Wrong | None:
-        """What `check` finds wrong after `seconds`. An answer it cannot read is kept for a warning, and is not wrong."""
-        self.wait_until(seconds, lambda: check() is None)
+        """What `check` finds wrong after `seconds`. An answer it cannot read is kept for a warning, and is not wrong.
+
+        Fine is two good looks in a row. A good one with a bad one after it is waited out like any other: Android itself
+        cuts Wi-Fi for a moment when it learns the country late, and that is not worth a repair yet (ADR 273).
+        """
+        if self.wait_until(seconds, lambda: check() is None and check() is None):
+            return None
         wrong = check()
         if wrong is None:
             return None
