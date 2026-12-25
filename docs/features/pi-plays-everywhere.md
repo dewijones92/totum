@@ -342,6 +342,9 @@ this phone" with "⏮️ From the start" beside it (`CarriedOnLine`). The playin
 
 ## Power: how a device comes on and goes off (ADR 177)
 
+- **A cast helper that dies is a lost connection.** Chromecast and AirPlay go through a helper program. When it ends by itself
+  while something is loaded, the target stops and keeps its place, as after a lost connection, and the next Play starts a new
+  helper. Before 25 Dec 2026 the target said "playing" for ever. The TV itself may play on: nobody is left to ask it to stop.
 - **One seam.** A target's way to come on lives in one place on the Pi (`DevicePower`, `cli/.../serve/power/`): wake-on-LAN,
   an Android stick woken and an app started over adb, a display switched on and put on an input, or by hand. The picker's
   "💤 Off · picking it switches it on" and the deck's wake-then-play both ask it. A device that starts an app says "💤 Not

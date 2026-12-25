@@ -2363,3 +2363,4 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 | Not pinned, screen on and off: a task of its own, and the first touch stops it, as before | instrumented | `:app` `AnAlarmComesThroughAPinnedAppTest` (2) |
 | Exsurge's takeover opens inside the pinned app | instrumented | `:app` `ExsurgeTakeoverFlowTest` (1 new) |
 | A TV that is already off is sent no `turnOff` by the sleep timer or ⏻; one in an unknown state, or that will not say, still is | JVM unit | `:cli` `WebOsTvTest` (3 new, against the fake SSAP server) |
+| A cast helper that dies while it plays is a loss, with the place kept and a new helper next time; one that goes with nothing loaded, or after the device was handed back, is not | JVM unit | `:cli` `CastControlTest` (3 new, with stand-in helpers) |

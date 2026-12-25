@@ -88,8 +88,19 @@ internal class PyCastControl(
 
     private fun read(started: Process) {
         started.inputStream.bufferedReader().forEachLine { text -> handle(CastWire.parse(text), text) }
-        Diag.log("cast-target", "$label: helper ${started.pid()} ended, exit ${started.waitFor()}")
-        if (process === started) process = null
+        val exit = started.waitFor()
+        val wasLoaded = letGoOf(started)
+        Diag.log("cast-target", "dewidebug $label: helper ${started.pid()} ended, exit $exit, wasLoaded=$wasLoaded")
+        if (wasLoaded) onLost("the helper of $label ended by itself (exit $exit)")
+    }
+
+    @Synchronized
+    private fun letGoOf(ended: Process): Boolean {
+        if (process !== ended) return false
+        process = null
+        writer = null
+        ready = false
+        return loaded.also { loaded = false }
     }
 
     private fun handle(event: CastEvent?, text: String) {
@@ -210,18 +221,22 @@ internal class PyCastControl(
     }
 
     override fun load(url: String, contentType: String, title: String, startAtMs: Long) {
+        val sent = sendLoad(url, CastWire.load(url, contentType, title, startAtMs))
+        Diag.log("cast-target", "$label: load sent=$sent type=$contentType from=${startAtMs}ms \"$title\"")
+        if (!sent) onEnded(true)
+    }
+
+    @Synchronized
+    private fun sendLoad(url: String, command: String): Boolean {
         latest = null
         captionTracks = emptyList()
         activeCaption = null
         loadedUrl = url
-        loaded = true
         problem = null
-        val sent = send(CastWire.load(url, contentType, title, startAtMs), spawn = true)
-        Diag.log("cast-target", "$label: load sent=$sent type=$contentType from=${startAtMs}ms \"$title\"")
-        if (!sent) {
-            loaded = false
-            onEnded(true)
-        }
+        loaded = true
+        val sent = send(command, spawn = true)
+        if (!sent) loaded = false
+        return sent
     }
 
     override fun pause(paused: Boolean) {
@@ -266,6 +281,7 @@ internal class PyCastControl(
     }
 
     override fun release() {
+        loaded = false
         val sent = send(CastWire.release())
         Diag.log("cast-target", "$label: release sent=$sent (the TV quits the receiver app only if Totum launched it)")
     }
