@@ -16,6 +16,7 @@ import com.dewijones92.totum.playback.AutoAdvancer
 import com.dewijones92.totum.playback.SleepTimer
 import com.dewijones92.totum.playback.SleepTimerState
 import com.dewijones92.totum.playback.fake.FakePlaybackController
+import com.dewijones92.totum.playback.followsByItself
 import com.dewijones92.totum.video.VideoPlaybackLauncher
 import com.dewijones92.totum.video.VideoResolver
 import com.dewijones92.totum.ytdlp.fake.FakeYtDlpEngine
@@ -55,6 +56,7 @@ class ASleepCountdownBetweenTwoItemsStopsTheNextTest {
         scope: TestScope,
         items: List<String> = listOf("one", "two", "three"),
         repeat: RepeatMode = RepeatMode.OFF,
+        autoPlay: Boolean = true,
     ) {
         val queue = PlaybackQueue(
             controller = controller,
@@ -66,7 +68,11 @@ class ASleepCountdownBetweenTwoItemsStopsTheNextTest {
             ),
             scope = CoroutineScope(dispatcher),
         )
-        val timer = SleepTimer(controller, scope.backgroundScope, movesOnByItself = { true })
+        val timer = SleepTimer(
+            controller,
+            scope.backgroundScope,
+            movesOnByItself = { followsByItself(autoPlay, repeat) },
+        )
 
         init {
             AutoAdvancer(
@@ -76,9 +82,13 @@ class ASleepCountdownBetweenTwoItemsStopsTheNextTest {
                     queue.continueInKind()
                 },
                 whenQueueEmpty = {},
-                isEnabled = { true },
+                isEnabled = { autoPlay },
                 scope = scope.backgroundScope,
                 repeat = { repeat },
+                replay = {
+                    delay(LOOK_UP_MS)
+                    queue.replayCurrent(positionMs = 0, reason = PlayReason.RepeatOne)
+                },
                 fromTheTop = { queue.playFromTheTop() },
                 restartGroup = {
                     delay(LOOK_UP_MS)
@@ -128,8 +138,8 @@ class ASleepCountdownBetweenTwoItemsStopsTheNextTest {
         assertEquals(SleepTimerState.Off, playing.timer.state.value)
     }
 
-    private fun TestScope.theOnlyItemRepeats(repeat: RepeatMode, why: PlayReason) {
-        val playing = Playing(this, items = listOf("one"), repeat = repeat)
+    private fun TestScope.theOnlyItemRepeats(repeat: RepeatMode, why: PlayReason, autoPlay: Boolean = true) {
+        val playing = Playing(this, items = listOf("one"), repeat = repeat, autoPlay = autoPlay)
         runCurrent()
         controller.endCurrent()
         advanceTimeBy(LOOK_UP_MS)
@@ -157,6 +167,22 @@ class ASleepCountdownBetweenTwoItemsStopsTheNextTest {
     @Test
     fun `the only item of a repeated group is stopped as it starts again`() = runTest(dispatcher) {
         theOnlyItemRepeats(RepeatMode.GROUP, PlayReason.RepeatGroup("A group"))
+    }
+
+    @Test
+    fun `an item on repeat one is stopped as it starts again`() = runTest(dispatcher) {
+        theOnlyItemRepeats(RepeatMode.ONE, PlayReason.RepeatOne)
+    }
+
+    @Test
+    fun `an item on repeat one is stopped as it starts again with auto-play off too`() = runTest(dispatcher) {
+        theOnlyItemRepeats(RepeatMode.ONE, PlayReason.RepeatOne, autoPlay = false)
+    }
+
+    @Test
+    fun `with auto-play off only repeat one brings something by itself`() {
+        assertEquals(listOf(RepeatMode.ONE), RepeatMode.entries.filter { followsByItself(autoPlay = false, it) })
+        assertEquals(RepeatMode.entries, RepeatMode.entries.filter { followsByItself(autoPlay = true, it) })
     }
 
     private companion object {

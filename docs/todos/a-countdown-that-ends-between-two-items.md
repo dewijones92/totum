@@ -10,7 +10,7 @@ updated: 2026-12-25
 
 > **Built 2026-12-25, [ADR 133](../adr/0133-bedtime-arms-the-sleep-timer-and-every-sleep-timer-fades.md) amended.** The other way round from the fix
 > proposed here: the timer waits for what follows and pauses it if it started by itself, so the way the queue advances did not change. A repeated queue or
-> group of one item is covered as well; "repeat this one" is not, and still plays on.
+> group of one item is covered as well, and so is "repeat this one".
 
 When an item ends, the queue looks the next one up before it plays it, which can take seconds for a video. A countdown that
 reaches zero in that gap finds an ended item and nothing to pause, turns itself off, and the next item then plays with no

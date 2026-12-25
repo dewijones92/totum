@@ -92,8 +92,8 @@ public class SleepTimer(
     private suspend fun stopWhatFollows(ended: PlaybackState, within: Duration, reasonsWhilePlaying: Int) {
         Diag.log(
             "sleep",
-            "dewidebug the countdown ended between two items: ${ended.itemId.value} has ended and auto-play is on, " +
-                "so the timer waits up to $within for what follows [reason=${ended.playReason?.describe()} " +
+            "dewidebug the countdown ended between two items: ${ended.itemId.value} has ended and something may " +
+                "follow by itself, so the timer waits up to $within for it [reason=${ended.playReason?.describe()} " +
                 "reasonsGiven=${ended.reasonsGiven} whilePlaying=$reasonsWhilePlaying]",
         )
         val settled = withTimeoutOrNull(within) {
@@ -119,12 +119,13 @@ public class SleepTimer(
         is PlayReason.Next,
         is PlayReason.RepeatGroup,
         PlayReason.RepeatQueue,
+        PlayReason.RepeatOne,
         is PlayReason.Explore,
         is PlayReason.RelatedAfterQueue,
         PlayReason.NewUpload,
         -> true
         is PlayReason.Radio -> ended.playReason == why
-        is PlayReason.Chosen, is PlayReason.Previous, PlayReason.RepeatOne, null -> false
+        is PlayReason.Chosen, is PlayReason.Previous, null -> false
     }
 
     /**

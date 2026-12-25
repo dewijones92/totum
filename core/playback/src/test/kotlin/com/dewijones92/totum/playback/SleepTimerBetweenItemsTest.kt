@@ -116,7 +116,7 @@ class SleepTimerBetweenItemsTest {
 
     @Test
     fun `a repeat that starts the same item again is paused, in its first round and in every later one`() {
-        val repeats = listOf(PlayReason.RepeatQueue, PlayReason.RepeatGroup("A series"))
+        val repeats = listOf(PlayReason.RepeatQueue, PlayReason.RepeatGroup("A series"), PlayReason.RepeatOne)
         val firstReasons = listOf(PlayReason.Chosen(ChosenWay.TAP)) + repeats
         repeats.forEach { why ->
             firstReasons.forEach { first ->
@@ -152,7 +152,7 @@ class SleepTimerBetweenItemsTest {
 
     @Test
     fun `a repeated item the person starts again by hand plays on, though its old reason still stands`() {
-        listOf(PlayReason.RepeatQueue, PlayReason.RepeatGroup("A series")).forEach { why ->
+        listOf(PlayReason.RepeatQueue, PlayReason.RepeatGroup("A series"), PlayReason.RepeatOne).forEach { why ->
             runTest {
                 val timer = endedAsTheCountdownRanOut(first = why)
 
