@@ -2211,8 +2211,8 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 | What | Kind | Test |
 |---|---|---|
 | A failed queue save is tried again with the newest queue and said once | JVM unit | `:app` `AFailedQueueSaveIsTriedAgainTest` |
-| A restored queue: rows, cursor, what is playing, Undo, a late load, no playback and no download | JVM unit | `:app` `ARestoredQueueIsTheRunningQueueTest` |
-| No way of clearing a failed phone copy reaches the Pi's file; a finished one still deletes both | JVM unit | `:app` `QueueTidyTest` |
+| A restored queue: rows, cursor, what is playing, Undo, a late load, rows that cannot be read, no playback and no download | JVM unit | `:app` `ARestoredQueueIsTheRunningQueueTest` |
+| No way of clearing a failed phone copy reaches the Pi's file; a finished one still deletes both; a smaller copy leaves the Pi's file | JVM unit | `:app` `QueueTidyTest` (2 new) |
 | An OPML export waits for the channels, or is refused | JVM unit | `:app` `SubscriptionImporterTest` |
 | A channel list cut short joins the one held; a complete one replaces it | JVM unit | `:app` `SubscriptionsFetchedOnceTest` (3 new) |
 | Send to… while the device is starting | JVM unit | `:app` `SendToTargetTest` (2 new) |

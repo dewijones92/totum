@@ -34,6 +34,7 @@ request, or half of it, and look as if it had worked.
   written to disk behind the running queue, and the next change saved the old one over it. What is playing goes on: its row takes
   the cursor, or stays as the first row when the backup lacks it. The restore itself plays, downloads and sends nothing; automatic
   downloads then follow their ordinary rules for the queue as it is. Undo puts the old rows and cursor back, and is refused once the queue has changed.
+- A backup whose queue rows cannot be read at all leaves the queue as it is. The log says how many rows could not be read.
 - When the queue never loaded in this run, the rows go to disk for the next start, the message says so, and a late load cannot put
   the old rows over them.
 
@@ -62,6 +63,8 @@ request, or half of it, and look as if it had worked.
 
 - **Clearing a failed phone copy never touches the Pi's file**, whichever way it is cleared (its ✕, Clear all, the weekly tidy).
   Deleting a finished download still deletes both copies.
+- **The banner's offer to fetch a smaller copy**, for a phone that cannot show the picture, replaces the phone's copy only. It used to
+  delete the Pi's file too.
 - **A delete, a cancel or a retry the Pi never heard is said.** It is a notice only: nothing is kept to be done later, because the
   file may have been fetched again on purpose by then.
 
@@ -95,7 +98,10 @@ request, or half of it, and look as if it had worked.
 ## What this costs
 
 - A phone that stays full writes one log line a minute for the queue.
-- A paused upgrade shows its pause in its notification only: the item's row says "downloaded" throughout, because it is.
+- A paused upgrade shows its pause in its notification only: the item's row says "downloaded" throughout, because it is. The progress
+  strip of a batch does not count it among the paused ones either.
+- On the Pi, which always counts as online, an upgrade that keeps failing for the network is tried again for ever, like any other
+  download there. Until it ends, the Pi refuses a file sent to it for the same item as busy.
 - A refused OPML export leaves the empty file the file picker had already made.
 
 ## Not changed, and why
@@ -105,6 +111,10 @@ request, or half of it, and look as if it had worked.
   measured first.
 - An old mark on YouTube can win over a newer place: [todo](../todos/an-account-mark-without-a-time-beats-a-newer-place.md), held for
   Dewi.
+- The smaller copy can turn out to be the Pi's own file again: [todo](../todos/a-copy-from-the-pi-ignores-the-height-asked-for.md).
+- A better copy from the Pi that fails for good is asked for again and again:
+  [todo](../todos/a-better-copy-from-the-pi-that-fails-is-asked-for-again.md).
+- Downloads from dead hosts may hold up the others: [todo](../todos/dead-hosts-may-hold-up-automatic-downloads.md).
 - A backup keeps the queue's rows but not its groups: [todo](../todos/a-backup-keeps-no-queue-groups.md).
 
 ## How to see it in a report
@@ -115,6 +125,7 @@ request, or half of it, and look as if it had worked.
 | `queue` | `restore: the queue went from A to B row(s) …`, `restore: the saved queue was never loaded in this run …` |
 | `subs` | `OPML export built: …`, `OPML export refused`, `the channel list was cut short at N; K channel(s) already held are kept …` |
 | `download` | `… the video is asked for while its sound is being fetched …`, `… its new copy was interrupted by the app stopping …`, `… belongs to an upgrade still to be finished; kept`, `… the new download failed (…); the sound copy is kept …` |
+| `backup` | `N of the backup's M queue row(s) cannot be read …` |
 | `home` | `… a failed phone copy was cleared; its copy at home is kept`, `told that N delete(s) at home did not happen: …` |
 | `targets` | `send to …: it is still starting; the phone plays on until it is known to play there` |
 | `jellyfin` | `next after S…E… …: not known, …`, `… could not be read whole …, so it plays on its own` |
