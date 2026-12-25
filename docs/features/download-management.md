@@ -381,7 +381,7 @@ Asking for the video of something saved as sound (or downloading again) fetches 
 record stay until the new one has finished, then the new file takes the item's own path. Before, both shared one path: the
 record was overwritten at the start, and a cancel or failure lost the copy.
 
-Since 2026-12-25 ([ADR 212](../adr/0212-a-bad-network-pauses-a-download-and-never-fails-it-and-one-retry-brain-keeps-the-bytes.md),
+Since 2026-12-25 ([ADR 212](../adr/0212-a-bad-network-pauses-a-download-it-never-fails-it-and-one-retry-brain-keeps-the-bytes.md),
 amended) a bad network **pauses** an upgrade like any other download. It used to end one at the first timeout and throw away
 what had arrived, because the failure of an upgrade was settled inside the attempt and never reached the retry loop. Now:
 
