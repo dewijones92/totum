@@ -38,7 +38,8 @@ class HomeRoutesTest {
             return refuse?.let(Started::Refused) ?: Started.Accepted("canonical-id")
         }
 
-        override suspend fun jobs() = HomeJobs(emptyList(), freeBytes = 42, youTubeSignedIn = handedOver != null)
+        override suspend fun jobs(since: String?) =
+            HomeJobs(emptyList(), freeBytes = 42, youTubeSignedIn = handedOver != null)
         val cancelled = mutableListOf<String>()
         var fileId = "canonical-id"
         override suspend fun cancel(id: String) {

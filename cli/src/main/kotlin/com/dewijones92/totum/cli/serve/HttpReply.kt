@@ -7,7 +7,13 @@ import java.net.URLDecoder
 import java.util.zip.Deflater
 import java.util.zip.GZIPOutputStream
 
+internal class ReplySizes(val plain: Long, val sent: Long)
+
 internal fun HttpExchange.reply(code: Int, body: String) {
+    replySized(code, body)
+}
+
+internal fun HttpExchange.replySized(code: Int, body: String): ReplySizes {
     val plain = body.toByteArray()
     val large = plain.size >= COMPRESS_FROM_BYTES
     val compressed = large && acceptsGzip()
@@ -17,6 +23,7 @@ internal fun HttpExchange.reply(code: Int, body: String) {
     val bytes = if (compressed) plain.gzippedFast() else plain
     sendResponseHeaders(code, bytes.size.toLong())
     responseBody.use { it.write(bytes) }
+    return ReplySizes(plain.size.toLong(), bytes.size.toLong())
 }
 
 private fun HttpExchange.acceptsGzip(): Boolean = requestHeaders["Accept-Encoding"].orEmpty()

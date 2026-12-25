@@ -2,7 +2,7 @@
 title: A stalled main thread logs where it was
 kind: adr
 status: accepted
-updated: 2026-10-30
+updated: 2026-12-25
 ---
 
 # 100. A stalled main thread logs where it was
@@ -47,3 +47,6 @@ thread) is fixed alongside this; the next freeze should name itself.
 - On the swiftshader emulator, render-thread waits appear as stalls; read the top frame before
   blaming app code.
 - Tests: `MainThreadStallsTest` (7). The watcher thread itself (parking, pings) has no test.
+
+Amended 2026-12-25 ([ADR 279](0279-the-phone-names-the-pi-job-list-it-holds-and-is-sent-only-what-changed.md)): whether a screen is started is counted in one place, `ScreensShown`, which `MainThreadWatch` reads. What it
+does is unchanged. The count has a test (`ScreensShownTest`).

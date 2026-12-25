@@ -87,6 +87,9 @@ public data class HomeJobs(
     val uploadLimitBytes: Long = 0,
     val youTubeOwner: String? = null,
     val piVersion: String? = null,
+    val listNumber: String? = null,
+    val changesSince: String? = null,
+    val gone: List<String> = emptyList(),
 )
 
 @Serializable

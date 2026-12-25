@@ -42,7 +42,7 @@ public class HomePiCall(
                     if (response.isSuccessful) {
                         runCatching { HomeAnswer.Ok(read(text)) }.getOrElse {
                             Diag.warn(diagTag, "$what -> unreadable answer: ${text.take(LOGGED)}", it)
-                            HomeAnswer.No("❌ The home server's answer made no sense")
+                            HomeAnswer.No(MADE_NO_SENSE)
                         }
                     } else {
                         Diag.warn(diagTag, "$what -> HTTP ${response.code}: ${text.take(LOGGED)}")
@@ -83,6 +83,7 @@ public class HomePiCall(
         private const val VARIATION_SELECTOR_16 = '️'
         public const val NOT_SIGNED_IN: String = "❌ Not signed in to the home server"
         public const val DID_NOT_ANSWER: String = "❌ The home server didn't answer"
+        public const val MADE_NO_SENSE: String = "❌ The home server's answer made no sense"
         public const val NEEDS_UPDATING: String = "⚠️ The home server needs updating for this"
         private const val UNKNOWN_ROUTE = "no such route"
         private const val DEFAULT_TAG = "home"

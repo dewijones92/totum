@@ -34,6 +34,12 @@ internal class SendOutbox(
     val entries: StateFlow<List<OutboxEntry>> = held.asStateFlow()
     private var loaded = false
 
+    fun words(): String {
+        val waiting = entries.value
+        if (waiting.isEmpty()) return "empty"
+        return "${waiting.size} waiting: " + waiting.joinToString(" | ") { "${it.key} queued ${it.queuedAtEpochMs}" }
+    }
+
     suspend fun restore() = lock.withLock { loadLocked() }
 
     suspend fun add(entry: OutboxEntry, why: String): Boolean = lock.withLock {

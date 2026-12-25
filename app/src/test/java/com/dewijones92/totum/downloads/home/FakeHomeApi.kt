@@ -38,7 +38,7 @@ internal class FakeHomeApi : HomeJobsApi {
     }
     var jobsAsked = 0
     var jobsRefusal: HomeAnswer.No? = null
-    override suspend fun jobs(): HomeAnswer<HomeJobs> {
+    override suspend fun jobs(since: String?): HomeAnswer<HomeJobs> {
         jobsAsked++
         jobsRefusal?.let { return it }
         return if (away) {

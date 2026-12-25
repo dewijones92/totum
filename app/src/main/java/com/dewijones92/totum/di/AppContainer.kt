@@ -841,7 +841,10 @@ interface AppContainer {
 // Application calls, plus the few private wire-ups they need. Splitting it would scatter the
 // one place the graph is built, which is the point of the class.
 @Suppress("TooManyFunctions", "LargeClass")
-class DefaultAppContainer(private val context: Context) : AppContainer {
+class DefaultAppContainer(
+    private val context: Context,
+    private val screenShown: StateFlow<Boolean>,
+) : AppContainer {
 
     /**
      * The client for long transfers, WITHOUT the busy interceptor.
@@ -1311,7 +1314,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             operations = operations,
             notices = HomeNotifications(context),
             scope = applicationScope,
-            pacing = Pacing(refreshWhen = networkStatus.onlineChanges()),
+            pacing = Pacing(refreshWhen = networkStatus.onlineChanges(), screenShown = screenShown),
             memory = HomeMemory(
                 lastHeard = FileLastHeard(File(context.filesDir, "home/last-heard-jobs.json")),
                 io = Dispatchers.IO,

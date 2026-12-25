@@ -1,7 +1,7 @@
 ---
 title: Testing
 kind: reference
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # Testing
@@ -705,7 +705,7 @@ flow with no e2e is a flow whose next regression is found by Dewi on a plane.
 | Exsurge history notes an `enabled` flip within two seconds of the last one, with the gap, the previous source and the state | `:app` `ExsurgeControllerTest` | `-Ptotum.exsurgeTests` — ADR 181 |
 | Exsurge clock is a plain timer by default: steps do not reset it, a steady walk earns nothing, banner, mood, chip and ring never say walking, a stale walk record is dropped, the mode appears in the notes, round-trips through the codec (an older save reads as plain) and is remembered by a new controller; the step-aware clock still resets and credits | `:lib:exsurge` `PlainTimerTest`, `:app` `ExsurgeControllerTest` (JVM, opt-in exsurge phase), `ExsurgeStatusCardTest.aPlainTimerNeverSaysWalkingAndKeepsItsCountdown` (instrumented, not run on a device here); batch-end amendments (2026-12-08): the four step-only sliders are hidden on a plain timer and the others stay (`ExsurgeTimingSettingsTest`, in the `exsurge` package so the opt-in phase and preflight cover it), and a switch to plain mid-sit counts from the start of the sit, the summons due at start plus its length, two walks keeping the first start, an old save without `sitStartedAt` keeping the walk's clock (`PlainTimerTest`, +4). Seen red first by neutering the behaviour (the walk record cleared without restoring the clock; every slider listed): `PlainTimerTest` 3 of 4 new tests failed, `ExsurgeTimingSettingsTest` 2 of 3 | `-Ptotum.exsurgeTests` — ADR 222 |
 | On a video a long silence cut is released as clock jumps of at most 400 ms; audio-only is not capped | `HeardSilenceAudioSinkTest`, `HeardClockTest`, `SilenceCutStatsTest`, `SilenceCutPauseFramesTest` (and `SilenceIsReallyCutTest` on a device for the picture) | every commit — finding 129, ADR 163 |
-| A share plays when shared and never when Android replays it (Recents, or a rebuilt activity) | `SharedLinkTest` (the rule), `ReplayedShareIsIgnoredTest` (instrumented, drives `MainActivity`) | every commit — reports 0.1.346 and 0.1.514; the instrumented test is red against the 0.1.514 build |
+| A share plays when shared and never when Android replays it (Recents, or a rebuilt activity); a shared playlist opens its page once and plays nothing | `SharedLinkTest` (the rule), `ReplayedShareIsIgnoredTest` (instrumented, drives `MainActivity`) | every commit — reports 0.1.346 and 0.1.514; the instrumented test is red against the 0.1.514 build |
 | Every report carries SABR, media filter, skip categories, home-server presence outbound-sync state, and how many reports are waiting on the phone (and their size) | `DiagnosticsContentTest` (emulator) | every commit |
 | State dump (ADR 159): gzip with backup, state and preferences; no home-server, Prowlarr or YouTube token, cookie or home host survives (seeded in preferences, event text and the backup); credential files left out whole; the backup in it restores with the live queue; the dump read back from a real signed-in emulator held none of its four secrets | JVM unit `StateDumpTest` (6); by hand on `totum-api35` with `DEBUG_DUMP_STATE` | every commit; the emulator check by hand |
 | Report upload rules: the "send to my home server" setting off posts nothing and keeps the file (red when its check is removed), a person's send bypasses it, signed out, test run, non-fatal reports bring no dump, "Send my state" results; since 14 Nov 2026 (ADR 159) the state carries its report's id (`X-Totum-Report-Id`), a failed or ungathered state keeps the report and its `.receipt` pending together, the retry sends only the state, nothing is sent twice, two reports in a run share one gathered dump, a 413 or 400 is not retried and is logged with its code, five failures give up loudly, a dump over 31 MB is not posted, a reply with no id sends an unlinked state, an unreadable receipt never reposts the report | JVM unit `DiagnosticsUploaderTest`, `ReportReceiptTest` (5), `ReportSinkTest` (real MockWebServer) | every commit |
@@ -2144,3 +2144,20 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 | When Android refuses a permission without asking, the tap opens Totum's settings page; a person who has just said no is left alone. Not covered: the real permission dialog | JVM unit | `:app` `RefusedWithoutAskingTest` |
 | A test's picture is not taken while the page is still one colour, whatever the system's bars show | instrumented | `:app` `APictureWaitsForTheScreenTest` |
 | The free space is known before the first download has made its folder. The old reading said "unknown" in CI's own logs (24 Dec 2026) | instrumented | `:app` `FreeSpaceBeforeTheFirstDownloadTest` |
+
+## Lighter polling of the Pi, shared channels and playlists, and a countdown between two items (25 Dec 2026)
+
+Not run by the builder (no Gradle, no emulator): CI runs them. None has been seen red.
+
+| What | Kind | Test |
+|---|---|---|
+| The phone joins changes into the list it holds; a late, older or unjoined answer never replaces it; a Pi that restarted, and one from before the numbers (ADR 279) | JVM unit | `:core:data` `HomeJobListTest` |
+| The Pi sends what changed since a number and the whole list when it cannot; 2,000 random steps with three phones | JVM unit | `:cli` `JobChangesTest` |
+| Over HTTP: only the change is sent, a vanished file is one, an old app with a new Pi, a new app with an old Pi | JVM | `:cli` `APhoneFollowsThePisJobsByTheirChangesTest` |
+| One line in 30 minutes counts answers, whole lists and KB | JVM unit | `:core:data` `JobListTallyTest`, `HomeJobsClientTest` (1 new) |
+| A busy Pi is asked every 15 s with no screen shown, and at once when one is | JVM unit | `:app` `ABusyPiIsAskedLessWithNoScreenShownTest`, `ScreensShownTest` |
+| Which shared link is a video, an album, a channel or a playlist, and which is none | JVM unit | `:app` `SharedLinkTest` (5 new) |
+| A handle is looked up once, on the strip; a followed channel asks nothing; failed, cancelled, overtaken, and locked for a child | JVM unit | `:app` `SharedPagesTest` |
+| A playlist opened from a bare link takes the name YouTube gives it | JVM unit | `:app` `PlaylistPagingTest` (1 new); `:lib:innertube` `PlaylistsResponseParserTest` (1 new) |
+| A shared playlist and a shared channel open their page and back closes it; pictures `shared-playlist-page`, `shared-channel-page` | instrumented | `:app` `ASharedLinkOpensItsPageTest` |
+| A countdown that ends between two items pauses the next one only when it started by itself | JVM unit | `:core:playback` `SleepTimerBetweenItemsTest`; with the queue, `:app` `ASleepCountdownBetweenTwoItemsStopsTheNextTest` |
