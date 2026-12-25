@@ -55,6 +55,21 @@ class HomeNotifications(private val context: Context) : HomeNotices {
         context.getString(R.string.home_notice_no_room, formatBytes(needsBytes), formatBytes(hasBytes), title),
     )
 
+    override fun notDone(act: HomeAct, titles: List<String>, refusal: String?) {
+        val subject = titles.first() + if (titles.size > 1) " +${titles.size - 1}" else ""
+        val text = if (refusal != null) {
+            context.getString(R.string.home_notice_not_done, subject, refusal)
+        } else {
+            val unreached = when (act) {
+                HomeAct.DELETE -> R.string.home_notice_delete_unreached
+                HomeAct.CANCEL -> R.string.home_notice_cancel_unreached
+                HomeAct.RETRY -> R.string.home_notice_retry_unreached
+            }
+            context.getString(unreached, subject)
+        }
+        post("not-done-${act.name}", text)
+    }
+
     override fun uploading(title: String, percent: Int?) {
         val text = titled(TransferPlace.PHONE, title)
         Diag.log("home", "notice: $text ${percent ?: "?"}%")
@@ -88,8 +103,6 @@ class HomeNotifications(private val context: Context) : HomeNotices {
     private fun titled(from: TransferPlace, title: String) =
         transferTitled(context.resources, sendingToPi(from), title)
 
-    private fun keyOf(title: String) = NoticeKey(NoticeKind.HOME_NOTICE, title)
-
     private fun post(title: String, text: String, cancel: MediaItemId? = null) {
         Diag.log("home", "notice: $text")
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
@@ -121,3 +134,5 @@ class HomeNotifications(private val context: Context) : HomeNotices {
         const val PROGRESS_MAX = 100
     }
 }
+
+private fun keyOf(title: String) = NoticeKey(NoticeKind.HOME_NOTICE, title)

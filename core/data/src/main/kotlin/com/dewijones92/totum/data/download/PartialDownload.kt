@@ -24,6 +24,16 @@ internal fun File.dropPartialDownload() {
 
 internal fun File.engineWorkDir(): File = File(parentFile, "$nameWithoutExtension.part")
 
+internal fun File.scrub(): Long {
+    val bytes = (takeIf { it.exists() }?.length() ?: 0) +
+        (partialDownload().takeIf { it.exists() }?.length() ?: 0) +
+        engineWorkDir().sizeOfTree()
+    delete()
+    dropPartialDownload()
+    engineWorkDir().deleteRecursively()
+    return bytes
+}
+
 internal fun File.newestModifiedMs(): Long =
     if (!exists()) 0L else walkTopDown().filter { it.isFile }.maxOfOrNull { it.lastModified() } ?: lastModified()
 

@@ -3,7 +3,7 @@ title: Menus go where they say, and every source has its picture
 kind: feature
 status: shipped
 area: ui
-updated: 2026-12-11
+updated: 2026-12-25
 ---
 
 # Menus go where they say, and every source has its picture
@@ -146,3 +146,9 @@ Settings > Not for me lists the items and allows one again (with Undo). It is pe
 A book row's long-press menu (Share, Not for me, Details; no Star or queue entries); a torrent pack's menu having
 ⭐ Star every file and 🙅 Not for me (and `StarListAction` toggling on only when every file is starred);
 `SearchHit.Book.asItem()`.
+
+## A feed that gives two episodes one id (2026-12-25, [ADR 281](../adr/0281-what-was-asked-for-is-kept-until-it-is-done-or-said-to-have-failed.md))
+
+The first of them is listed and the other is left out, for a followed podcast and for a preview alike. The page of a podcast you
+do not follow used to close the app, because two rows had one key. Log: `[podcast] "<show>" (…) names N episode(s) twice under one
+id; the first of each is kept, K of M`. Test: `DefaultPodcastRepositoryTest`.

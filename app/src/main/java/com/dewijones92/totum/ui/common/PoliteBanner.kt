@@ -16,6 +16,7 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.SlowDown
 import com.dewijones92.totum.data.update.UpdateStatus
 import com.dewijones92.totum.di.AppContainer
+import com.dewijones92.totum.downloads.home.fetchSmallerCopy
 import com.dewijones92.totum.navigation.TopLevelDestination
 import com.dewijones92.totum.polite.Politeness
 import com.dewijones92.totum.queue.DownloadRoom
@@ -222,14 +223,7 @@ private fun refusalWaysOf(container: AppContainer): RefusalWays {
             container.applicationScope.launch { container.playbackQueue.playNow(item) }
         },
         fetchCopy = { item, maxHeight ->
-            container.applicationScope.launch {
-                Diag.log(
-                    "download",
-                    "replacing the copy of ${item.item.id.value} this device cannot decode, up to ${maxHeight}p",
-                )
-                container.downloadManager.delete(item.item.id)
-                container.downloadManager.download(item, audioOnly = false, maxHeight = maxHeight)
-            }
+            container.applicationScope.launch { container.downloadManager.fetchSmallerCopy(item, maxHeight) }
         },
     )
 }

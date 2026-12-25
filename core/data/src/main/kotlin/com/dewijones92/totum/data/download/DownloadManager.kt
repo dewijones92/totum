@@ -111,11 +111,13 @@ public interface DownloadManager {
 
     public fun retryPlans(): Flow<Map<MediaItemId, RetryPlan>> = flowOf(emptyMap())
 
-    public val cancelledByUser: StateFlow<Set<MediaItemId>> get() = NoCancellations
+    public val cancelledByUser: StateFlow<Set<MediaItemId>> get() = NoItems
+
+    public val upgradesPending: StateFlow<Set<MediaItemId>> get() = NoItems
 
     public fun forgetCancelled(ids: Collection<MediaItemId>): Unit = Unit
 
     public suspend fun recoverStranded(): StrandedDownloads
 }
 
-private val NoCancellations: StateFlow<Set<MediaItemId>> = MutableStateFlow(emptySet<MediaItemId>()).asStateFlow()
+private val NoItems: StateFlow<Set<MediaItemId>> = MutableStateFlow(emptySet<MediaItemId>()).asStateFlow()

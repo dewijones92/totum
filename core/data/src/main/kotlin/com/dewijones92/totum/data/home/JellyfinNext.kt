@@ -13,8 +13,24 @@ public suspend fun JellyfinApi.episodesAfter(seriesName: String, after: EpisodeC
         return null
     }
     val seasons = seasonsOf(series)
+    if (seasons == null) {
+        Diag.warn(
+            "jellyfin",
+            "next after S${after.season}E${after.episode} of \"$seriesName\": not known, its seasons could not be read",
+        )
+        return null
+    }
     for (season in seasons) {
-        val later = children(season.id)
+        val listed = children(season.id)
+        if (listed == null) {
+            Diag.warn(
+                "jellyfin",
+                "next after S${after.season}E${after.episode} of \"$seriesName\": not known, \"${season.name}\" " +
+                    "could not be read and a later season must not be taken for the next",
+            )
+            return null
+        }
+        val later = listed
             .filter { it.kind == JellyfinKind.EPISODE && it.isAfter(after) }
             .sortedWith(compareBy({ it.seasonNumber }, { it.episodeNumber }))
         if (later.isNotEmpty()) {
@@ -48,12 +64,12 @@ internal suspend fun JellyfinApi.findSeries(name: String): JellyfinItem? {
     return find(name, isIt)
 }
 
-internal suspend fun JellyfinApi.seasonsOf(series: JellyfinItem): List<JellyfinItem> =
-    children(series.id).filter { it.kind == JellyfinKind.SEASON }
+internal suspend fun JellyfinApi.seasonsOf(series: JellyfinItem): List<JellyfinItem>? =
+    children(series.id)?.filter { it.kind == JellyfinKind.SEASON }
 
-internal suspend fun JellyfinApi.episodesOf(season: JellyfinItem): List<JellyfinItem> =
-    children(season.id).filter { it.kind == JellyfinKind.EPISODE }
-        .sortedWith(compareBy({ it.seasonNumber }, { it.episodeNumber }))
+internal suspend fun JellyfinApi.episodesOf(season: JellyfinItem): List<JellyfinItem>? =
+    children(season.id)?.filter { it.kind == JellyfinKind.EPISODE }
+        ?.sortedWith(compareBy({ it.seasonNumber }, { it.episodeNumber }))
 
 private suspend fun JellyfinApi.find(name: String, matches: (JellyfinItem) -> Boolean): JellyfinItem? {
     var start = 0
@@ -66,12 +82,15 @@ private suspend fun JellyfinApi.find(name: String, matches: (JellyfinItem) -> Bo
     }
 }
 
-private suspend fun JellyfinApi.children(parent: String): List<JellyfinItem> {
+private suspend fun JellyfinApi.children(parent: String): List<JellyfinItem>? {
     val all = mutableListOf<JellyfinItem>()
     var start = 0
     while (true) {
-        val page = (browse(parent, start) as? HomeAnswer.Ok)?.value ?: return all.also {
-            Diag.warn("jellyfin", "children of $parent could not be read from $start; using the ${all.size} read")
+        val page = (browse(parent, start) as? HomeAnswer.Ok)?.value ?: return null.also {
+            Diag.warn(
+                "jellyfin",
+                "children of $parent could not be read from $start; the ${all.size} read are not taken for all of them",
+            )
         }
         all += page.items
         start = page.next?.takeIf { it > start } ?: return all

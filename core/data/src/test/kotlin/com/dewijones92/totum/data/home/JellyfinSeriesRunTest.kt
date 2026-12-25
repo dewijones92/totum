@@ -108,6 +108,12 @@ class JellyfinSeriesRunTest {
     }
 
     @Test
+    fun `a series with a season that could not be read is not queued with that season missing`() = runTest {
+        assertNull(run(Api(library - "season02"), 1, 2))
+        assertNull(run(Api(library - "series00"), 1, 2))
+    }
+
+    @Test
     fun `an episode the series listing does not hold is not queued as part of it`() = runTest {
         assertNull(run(Api(library), 3, 7))
     }

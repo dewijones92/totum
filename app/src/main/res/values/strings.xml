@@ -463,7 +463,12 @@
     <string name="backup_restoring">Restoring a backup</string>
     <string name="backup_making">Making a backup</string>
     <string name="export_working">Exporting your subscriptions</string>
-    <string name="backup_restored">✅ Restored. Subscriptions: %1$d · Playlists: %2$d · Play positions: %3$d · Newer places kept: %4$d. Restart Totum to see a restored queue.</string>
+    <string name="backup_restored">✅ Restored. Subscriptions: %1$d · Playlists: %2$d · Play positions: %3$d · Newer places kept: %4$d.</string>
+    <string name="backup_queue_after_restart">⚠️ The saved queue could not be opened, so the restored one shows after you restart Totum.</string>
+    <plurals name="backup_queue_now">
+        <item quantity="one">📋 The queue now has %1$d item.</item>
+        <item quantity="other">📋 The queue now has %1$d items.</item>
+    </plurals>
     <string name="channel_tab_search">Search</string>
     <string name="channel_search_hint">Search this channel</string>
     <string name="library_storage">💾 Using %1$s</string>
@@ -609,6 +614,7 @@
     <string name="import_export_export_desc">Save all your podcast and channel subscriptions to an OPML file you can back up or import elsewhere.</string>
     <string name="import_export_export_button">Export to file…</string>
     <string name="import_export_export_done">✅ Subscriptions exported.</string>
+    <string name="import_export_export_refused">❌ Not exported: %1$s</string>
     <string name="import_export_export_failed">❌ Couldn\'t write the file.</string>
     <string name="account_try_again">Try again</string>
     <string name="account_failed_denied">🚫 Sign-in was declined. You can try again whenever you like.</string>
@@ -953,6 +959,7 @@
     <string name="notice_repeat_one_off">🔁 Repeat one is off for “%1$s”, so it can play on</string>
     <string name="notice_queue_load_timed_out">⚠️ Saved queue took too long to load — changes aren\'t saved so it isn\'t overwritten</string>
     <string name="notice_queue_load_failed">⚠️ Couldn\'t load saved queue (%1$s) — changes aren\'t saved so it isn\'t overwritten</string>
+    <string name="notice_queue_save_failed">⚠️ Your queue can\'t be saved right now (%1$s). Totum keeps trying. If the phone is full, free some space</string>
     <string name="refused_offline">it is not downloaded and there is no network</string>
     <string name="refused_stream">its stream will not play and there is no copy on disk</string>
     <string name="refused_nothing">there is nothing to play</string>
@@ -1517,6 +1524,10 @@
     <string name="settings_copy_home_summary">On: on Wi-Fi, by itself. Off (the default): they stay on the Pi until you choose 📥 Copy to 📱 Phone now.</string>
     <string name="home_notice_ready">✅ On 🏠 Pi · %1$s</string>
     <string name="home_notice_refused">❌ Not sent to 🏠 Pi · %1$s · %2$s</string>
+    <string name="home_notice_delete_unreached">⚠️ 🏠 Pi couldn\'t be reached, so its copy is still there · %1$s</string>
+    <string name="home_notice_cancel_unreached">⚠️ 🏠 Pi couldn\'t be reached, so it may still be downloading there · %1$s</string>
+    <string name="home_notice_retry_unreached">⚠️ 🏠 Pi couldn\'t be reached, so it was not started again · %1$s</string>
+    <string name="home_notice_not_done">❌ 🏠 Pi did not do that · %1$s · %2$s</string>
     <string name="share_no_link">⚠️ No link in what was shared</string>
     <string name="share_link_not_opened">⚠️ Totum can\'t open that kind of link yet. It opens YouTube videos, channels, playlists and albums</string>
     <string name="share_channel_unnamed">YouTube channel</string>

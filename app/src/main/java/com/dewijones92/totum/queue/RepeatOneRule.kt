@@ -8,6 +8,7 @@ import com.dewijones92.totum.video.PictureLimit
 sealed interface QueueSavePausedReason {
     data class TimedOut(val waitedMs: Long) : QueueSavePausedReason
     data class LoadFailed(val detail: String) : QueueSavePausedReason
+    data class SaveFailed(val detail: String) : QueueSavePausedReason
 }
 
 sealed interface QueueNotice {

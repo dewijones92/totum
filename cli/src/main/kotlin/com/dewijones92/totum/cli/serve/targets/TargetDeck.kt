@@ -1614,13 +1614,15 @@ internal class TargetDeck(
         )
     }
 
-    private fun holdUnreachable(at: Int) {
+    private fun holdUnreachable(at: Int, from: StartPoint) {
         queue = queue.copy(currentIndex = at)
+        placeMs = from.ms
         problem = unreachableProblem()
         playing = false
         Diag.warn(
             "targets",
-            "${target.id}: target unreachable, holding at $at before looking anything up: ${problem?.text}"
+            "${target.id}: target unreachable, holding at $at from ${from.ms}ms (${from.from}) before " +
+                "looking anything up: ${problem?.text}"
         )
         save()
     }
@@ -1641,25 +1643,27 @@ internal class TargetDeck(
 
     private suspend fun startAt(index: Int, asked: Long? = 0) {
         var at = index
+        var place = asked
         while (at in queue.entries.indices) {
+            val item = queue.entries[at].item
             val reached = destination ?: reachedAhead
-            if (reached == null) return holdUnreachable(at)
+            if (reached == null) return holdUnreachable(at, startPointFor(item, place))
             destination = reached
             attemptedIndex = at
-            val item = queue.entries[at].item
             val picture = wantsPicture(item)
             val (stream, refusal) = lookUpWithTheDeckUnlocked(item, picture) ?: return
             val now = whereItWent(item.item.id.value, at)
             if (now == null || stream == null) {
                 if (now != null) passOverForNoStream(item, picture, refusal)
                 at = if (now == null) at.coerceAtMost(queue.entries.size) else now + 1
+                place = place.orItsStart()
                 continue
             }
             at = now
             attemptedIndex = at
             val itemSound = sound.copy(skipSilence = item.item.contentKind.skipsSilence(sound.skipSilence))
             queue = queue.copy(currentIndex = at)
-            val startPoint = startPointFor(item, asked)
+            val startPoint = startPointFor(item, place)
             val startAtMs = startPoint.ms
             placeMs = startAtMs
             forgetPlayerRead("a load from ${startAtMs}ms")
@@ -1965,3 +1969,5 @@ internal class Provenances {
         return entry.copy(addedBy = who?.addedBy, reportsToYouTube = who?.reports == true, loop = who?.loop == true)
     }
 }
+
+private fun Long?.orItsStart(): Long? = if (this == null) null else 0L

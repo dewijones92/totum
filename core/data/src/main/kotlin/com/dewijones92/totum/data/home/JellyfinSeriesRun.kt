@@ -16,7 +16,16 @@ public suspend fun JellyfinApi.seriesRunOf(item: MediaItem): JellyfinSeriesRun? 
         Diag.log("jellyfin", "${item.id.value}: no series named \"$name\" was found, so it plays on its own")
         return null
     }
-    val episodes = seasonsOf(series).flatMap { episodesOf(it) }.map { playable(it) }
+    val listed = seasonsOf(series)?.map { episodesOf(it) }
+    if (listed == null || null in listed) {
+        Diag.warn(
+            "jellyfin",
+            "${item.id.value}: the series \"$name\" could not be read whole (${listed?.count { it == null } ?: "no"} " +
+                "season(s) of ${listed?.size ?: "an unknown number"} missing), so it plays on its own",
+        )
+        return null
+    }
+    val episodes = listed.filterNotNull().flatten().map { playable(it) }
     if (episodes.none { it.item.id == item.id }) {
         Diag.log(
             "jellyfin",

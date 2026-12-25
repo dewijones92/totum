@@ -287,3 +287,4 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 278 | [Everything you can play says where it is kept](0278-everything-you-can-play-says-where-it-is-kept.md) | Accepted |
 | 279 | [The phone names the Pi job list it holds and is sent only what changed](0279-the-phone-names-the-pi-job-list-it-holds-and-is-sent-only-what-changed.md) | Accepted |
 | 280 | [A look that failed is not a look that found nothing, and work that was done is not forgotten](0280-a-look-that-failed-is-not-a-look-that-found-nothing-and-work-that-was-done-is-not-forgotten.md) | Accepted |
+| 281 | [What was asked for is kept until it is done or said to have failed](0281-what-was-asked-for-is-kept-until-it-is-done-or-said-to-have-failed.md) | Accepted |

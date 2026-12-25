@@ -3,10 +3,13 @@ package com.dewijones92.totum.ui.notifications
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.common.Page
 import com.dewijones92.totum.common.PageToken
+import com.dewijones92.totum.data.content.SeenItemsTracker
 import com.dewijones92.totum.data.content.fake.InMemorySeenItemsTracker
 import com.dewijones92.totum.data.history.fake.InMemoryPlayHistoryStore
 import com.dewijones92.totum.data.queue.fake.InMemoryQueueStore
 import com.dewijones92.totum.data.sponsorblock.SkipSegmentSource
+import com.dewijones92.totum.domain.MediaItem
+import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.innertube.feeds.AccountFeed
 import com.dewijones92.totum.innertube.feeds.FeedResult
 import com.dewijones92.totum.innertube.feeds.FeedVideo
@@ -60,9 +63,26 @@ class NotificationsInboxTest {
         feeds.results[AccountFeed.SUBSCRIPTIONS] = FeedResult.Success(Page(ids.map(::video), null))
     }
 
-    private fun model(scope: CoroutineScope) = NotificationsViewModel(
+    private class CappedSeenItems(private val cap: Int) : SeenItemsTracker {
+        var seen: Set<String>? = null
+            private set
+
+        override fun newItems(source: SourceId, items: List<MediaItem>): List<MediaItem> {
+            val known = seen ?: return emptyList<MediaItem>().also { seen = items.ids() }
+            return items.filter { it.id.value !in known }
+        }
+
+        override fun markSeen(source: SourceId, items: List<MediaItem>) {
+            val updated = seen.orEmpty() + items.ids()
+            seen = if (updated.size > cap) items.ids() else updated
+        }
+
+        private fun List<MediaItem>.ids(): Set<String> = mapTo(mutableSetOf()) { it.id.value }
+    }
+
+    private fun model(scope: CoroutineScope, seen: SeenItemsTracker = tracker) = NotificationsViewModel(
         feeds = feeds,
-        tracker = tracker,
+        tracker = seen,
         queue = PlaybackQueue(
             FakePlaybackController(),
             VideoPlaybackLauncher(
@@ -155,6 +175,23 @@ class NotificationsInboxTest {
             assertEquals(false, model.hasMore.value)
             assertEquals(listOf(null, PageToken("page-2")), feeds.requested.map { it.second })
         }
+
+    @Test
+    fun `an older page that fills the seen list does not make the newest uploads new again`() = runTest(dispatcher) {
+        pagedFeed(first = listOf("a", "b"), second = listOf("c", "d"))
+        val capped = CappedSeenItems(cap = 3)
+        val model = model(backgroundScope, capped)
+        testScheduler.advanceUntilIdle()
+        model.markAllSeen()
+
+        model.loadMore()
+        testScheduler.advanceUntilIdle()
+        assertEquals(setOf("a", "b", "c", "d"), capped.seen)
+
+        model.refresh()
+        testScheduler.advanceUntilIdle()
+        assertEquals(0, model.uploads.value.count { it.unread })
+    }
 
     @Test
     fun `asking again while a page is loading, or after the last page, asks nothing more`() = runTest(dispatcher) {

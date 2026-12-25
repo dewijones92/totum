@@ -3,7 +3,7 @@ title: Managing downloads — cancel, retry, sort, and see what failed
 kind: feature
 status: shipped
 area: downloads
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # Managing downloads
@@ -378,10 +378,27 @@ the same way, from the first of its items whose ladder is held.
 ## An upgrade keeps the old copy until it lands (2026-10-23)
 
 Asking for the video of something saved as sound (or downloading again) fetches into its own file; the old copy and its
-record stay until the new one has finished, then the new file takes the item's own path. A cancel or a failure puts the
-old copy back and says so ("the new download failed (…); the sound copy is kept"), while the notification still reports
-the failure. Before, both shared one path: the record was overwritten at the start, and a cancel or failure lost the
-copy.
+record stay until the new one has finished, then the new file takes the item's own path. Before, both shared one path: the
+record was overwritten at the start, and a cancel or failure lost the copy.
+
+Since 2026-12-25 ([ADR 212](../adr/0212-a-bad-network-pauses-a-download-it-never-fails-it-and-one-retry-brain-keeps-the-bytes.md),
+amended) a bad network **pauses** an upgrade like any other download. It used to end one at the first timeout and throw away
+what had arrived, because the failure of an upgrade was settled inside the attempt and never reached the retry loop. Now:
+
+- the old copy's row is never written while the new one is fetched, so it stays playable through every pause and restart;
+- the upgrade is remembered in `download-notes.txt`, so an app that stops in the middle goes on from the bytes it had, at
+  most twice without a byte moving, then it gives up;
+- only a cancel, a delete or a give-up (for good, out of space, or the four tries for another reason) drops the new file
+  and its parts. A give-up logs "the new download failed (…); the sound copy is kept" and the notification says it failed;
+- Retry on one that failed asks for the same thing again, and the old copy stays until it lands;
+- at start-up, parts that belong to no upgrade are cleared, yt-dlp's folder of parts too.
+
+A video asked for **while its sound is being fetched** used to be dropped without a word: "already being downloaded". It
+is now remembered the same way and fetched, through the same slots, once the sound has landed. The sound is fetched once.
+When that sound is itself waiting (no signal, no slot, a timed retry), it gives way: its parts go and the video is fetched
+instead. A cancel of the sound drops the video too. `DownloadManager.upgradesPending` names every item with a new copy on
+its way, and a batch (`EpisodeDownloads`) stays on the strip until its items have left that list. Tests:
+`UpgradeKeepsTheOldCopyTest`, `AVideoAskedForWhileItsSoundIsFetchedTest`, `EpisodeBatchEndTest`.
 
 ## Deleting a download can be undone (2026-11-06)
 

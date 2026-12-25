@@ -136,13 +136,21 @@ public class DefaultPodcastRepository(
             }
             val source = parsed.toMediaSource(id, feedUrl)
             val decisions = mutableListOf<PublisherChoice>()
-            val items = parsed.episodes.mapIndexed { index, episode ->
+            val listed = parsed.episodes.mapIndexed { index, episode ->
                 val chapters = if (remoteChapters) {
                     resolveChapters(episode, index, episode.itemId(source), knownChapters, tally)
                 } else {
                     episode.chapters
                 }
                 episode.toMediaItem(source, parsed, chapters, decisions)
+            }
+            val items = listed.distinctBy { it.id }
+            if (items.size < listed.size) {
+                Diag.warn(
+                    "podcast",
+                    "dewidebug \"${source.title}\" ($purpose) names ${listed.size - items.size} episode(s) twice " +
+                        "under one id; the first of each is kept, ${items.size} of ${listed.size}",
+                )
             }
             Diag.log("podcast", parsed.namingDecision(decisions))
             if (tally.touched) {

@@ -16,7 +16,10 @@ import com.dewijones92.totum.innertube.auth.RefreshToken
 import com.dewijones92.totum.innertube.auth.YouTubeAccount
 import com.dewijones92.totum.innertube.auth.fake.FakeYouTubeAuth
 import com.dewijones92.totum.innertube.auth.fake.InMemoryTokenStore
+import com.dewijones92.totum.innertube.subscriptions.SubscribedChannel
+import com.dewijones92.totum.innertube.subscriptions.SubscriptionsResult
 import com.dewijones92.totum.innertube.subscriptions.fake.FakeYouTubeSubscriptions
+import com.dewijones92.totum.subscriptions.SubscriptionsExport
 import com.dewijones92.totum.video.AccountSubscriptions
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -54,6 +57,7 @@ class SubscriptionImporterTest {
         signedIn: Boolean = false,
         actionResult: ActionResult = ActionResult.Success,
         podcasts: FakePodcastRepository = FakePodcastRepository(),
+        subscriptions: FakeYouTubeSubscriptions = FakeYouTubeSubscriptions(),
     ): Harness {
         val account = YouTubeAccount(
             FakeYouTubeAuth(),
@@ -61,7 +65,7 @@ class SubscriptionImporterTest {
             nowEpochSeconds = { 0 },
         )
         val actions = FakeYouTubeActions(actionResult)
-        val channels = AccountSubscriptions(FakeYouTubeSubscriptions(), actions, account, CoroutineScope(dispatcher))
+        val channels = AccountSubscriptions(subscriptions, actions, account, CoroutineScope(dispatcher))
         val importer = SubscriptionImporter(
             SubscriptionImportParser(),
             OpmlExporter(),
@@ -158,6 +162,34 @@ class SubscriptionImporterTest {
         val h = harness(podcasts = FakePodcastRepository(initialSubscriptions = listOf(sub)))
 
         assertTrue(h.importer.exportOpml().contains("xmlUrl=\"$feed\""))
+    }
+
+    private val warFronts = SubscribedChannel(
+        channelId = "UCbbbbbbbbbbbbbbbbbbbbbb",
+        title = "WarFronts",
+        channelUrl = HttpUrl.of("https://www.youtube.com/channel/UCbbbbbbbbbbbbbbbbbbbbbb"),
+        avatarUrl = null,
+    )
+
+    @Test
+    fun `exportOpml asked before the channels have loaded waits for them`() = runTest {
+        val answer = SubscriptionsResult.Success(listOf(warFronts))
+        val h = harness(signedIn = true, subscriptions = FakeYouTubeSubscriptions(answer))
+        assertTrue("nothing has loaded yet", h.channels.channels.value.isEmpty())
+
+        assertTrue(h.importer.exportOpml().contains("UCbbbbbbbbbbbbbbbbbbbbbb"))
+    }
+
+    @Test
+    fun `exportOpml says why rather than leave channels out`() = runTest {
+        val cutShort = SubscriptionsResult.Success(listOf(warFronts), complete = false)
+        val failed = SubscriptionsResult.Failure("no network")
+
+        listOf(cutShort, failed).forEach { answer ->
+            val h = harness(signedIn = true, subscriptions = FakeYouTubeSubscriptions(answer))
+            val refusal = runCatching { h.importer.exportOpml() }.exceptionOrNull()
+            assertTrue("$answer gave $refusal", refusal is SubscriptionsExport.ExportException)
+        }
     }
 
     private companion object {

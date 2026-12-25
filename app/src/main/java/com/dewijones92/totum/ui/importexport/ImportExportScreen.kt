@@ -1,7 +1,6 @@
 package com.dewijones92.totum.ui.importexport
 
 import android.content.ContentResolver
-import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -38,10 +37,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.dewijones92.totum.R
-import com.dewijones92.totum.backup.BackupService
 import com.dewijones92.totum.common.LabelledText
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.importexport.ImportSummary
+import com.dewijones92.totum.ui.common.LocalSnackbarOffers
+import com.dewijones92.totum.ui.importexport.ImportExportViewModel.OpmlExport
 import com.dewijones92.totum.ui.importexport.ImportExportViewModel.State
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -89,11 +89,15 @@ fun ImportExportScreen(container: AppContainer, onBack: () -> Unit, modifier: Mo
         uri ?: return@rememberLauncherForActivityResult
         if (viewModel.busy(EXPORT_KEY)) return@rememberLauncherForActivityResult
         scope.launch {
-            val ok = viewModel.shown(EXPORT_KEY, exporting) {
-                val opml = viewModel.buildOpml()
-                withContext(Dispatchers.IO) { writeText(resolver, uri, opml) }
+            exportMessage = viewModel.shown(EXPORT_KEY, exporting) {
+                when (val opml = viewModel.buildOpml()) {
+                    is OpmlExport.Refused -> resources.getString(R.string.import_export_export_refused, opml.why)
+                    is OpmlExport.Built -> {
+                        val ok = withContext(Dispatchers.IO) { writeText(resolver, uri, opml.text) }
+                        if (ok) exportDone else exportFailed
+                    }
+                }
             }
-            exportMessage = if (ok) exportDone else exportFailed
         }
     }
 
@@ -125,6 +129,8 @@ private fun BackupControls(
     resolver: android.content.ContentResolver,
     scope: kotlinx.coroutines.CoroutineScope,
 ) {
+    val context = LocalContext.current
+    val offers = LocalSnackbarOffers.current
     var message by remember { mutableStateOf<String?>(null) }
     val making = stringResource(R.string.backup_making)
     val restoring = stringResource(R.string.backup_restoring)
@@ -147,10 +153,12 @@ private fun BackupControls(
         uri ?: return@rememberLauncherForActivityResult
         if (viewModel.busy(RESTORE_KEY)) return@rememberLauncherForActivityResult
         scope.launch {
-            message = viewModel.shown(RESTORE_KEY, restoring) {
+            val told = viewModel.shown(RESTORE_KEY, restoring) {
                 val content = withContext(Dispatchers.IO) { readText(resolver, uri) }
-                if (content == null) failed else viewModel.restore(content)
+                if (content == null) ImportExportViewModel.Told(failed) else viewModel.restore(content)
             }
+            message = told.message
+            told.queue?.let { offers?.offerOldQueueBack(context, it) }
         }
     }
     BackupSection(
@@ -281,11 +289,3 @@ private fun writeText(resolver: ContentResolver, uri: Uri, text: String): Boolea
 private const val EXPORT_KEY = "export-opml"
 private const val BACKUP_KEY = "backup-file"
 private const val RESTORE_KEY = "restore-file"
-
-private fun Context.restored(done: BackupService.RestoreSummary): String = getString(
-    R.string.backup_restored,
-    done.subscriptions,
-    done.playlists,
-    done.progressEntries,
-    done.keptNewer,
-)

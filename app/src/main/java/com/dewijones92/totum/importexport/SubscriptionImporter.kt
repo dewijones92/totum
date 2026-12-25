@@ -1,5 +1,6 @@
 package com.dewijones92.totum.importexport
 
+import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.common.youTubeChannelUrl
 import com.dewijones92.totum.data.channel.ChannelRepository
@@ -13,10 +14,14 @@ import com.dewijones92.totum.data.podcast.SubscribeResult
 import com.dewijones92.totum.data.podcast.subscribedSources
 import com.dewijones92.totum.domain.MediaSource
 import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.subscriptions.SubscriptionsExport
 import com.dewijones92.totum.video.AccountSubscriptions
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.withContext
 
 /** Tally of an import run, surfaced to the user as a summary. */
 data class ImportSummary(
@@ -75,8 +80,17 @@ class SubscriptionImporter(
         return ImportOutcome.Done(summary)
     }
 
+    /** Throws [SubscriptionsExport.ExportException], with the reason, rather than leave channels out. */
     suspend fun exportOpml(): String {
-        return exporter.export(subscribedSources(podcasts, channels.channels).first())
+        val followed = SubscriptionsExport.awaitChannels(channels)
+        return withContext(Dispatchers.Default) {
+            val all = subscribedSources(podcasts, flowOf(followed)).first()
+            Diag.log(
+                "subs",
+                "dewidebug OPML export built: ${all.size} subscription(s), ${followed.size} of them YouTube channels",
+            )
+            exporter.export(all)
+        }
     }
 
     private suspend fun ImportSummary.applyPodcast(source: ImportedSource.Podcast): ImportSummary =

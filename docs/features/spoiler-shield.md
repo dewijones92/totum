@@ -3,7 +3,7 @@ title: Spoiler shield
 kind: feature
 status: built 2026-11-07, Batch A (JVM tests written 2026-11-07; not yet seen on a device)
 area: ai/video
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # 🙈 Spoiler shield
@@ -61,3 +61,8 @@ safe title) and the first three as examples, every batch asked (first three ids)
 (kept, rewritten, replaced by the neutral title, no verdict), a line of its own for each title where the rules
 overrode the model, failures and the retry time, channel switches and reveals. On the Pi, `[spoiler]` lines with the same decision per title and the
 `ai-task` job lines.
+
+**A stored item is known by its channel's link too (2026-12-25, [ADR 281](../adr/0281-what-was-asked-for-is-kept-until-it-is-done-or-said-to-have-failed.md)).** Pins, and the downloads and jobs at home, keep the item as it was
+saved. The shield was given only its id, title and author, so a renamed channel or an item saved without an author showed the real
+title. It is now given the whole item. The stats list and Ask's list of what you play keep no link, so there the author's
+name still decides. Tests: `SpoilerShieldTest` (2 new).

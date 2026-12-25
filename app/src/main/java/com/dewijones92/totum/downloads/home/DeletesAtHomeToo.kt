@@ -4,6 +4,7 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.download.DownloadManager
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.PlayableItem
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.AbstractCoroutineContextElement
@@ -16,6 +17,16 @@ internal object KeepsHomeCopy : AbstractCoroutineContextElement(Key) {
 
 suspend fun DownloadManager.deleteOnThisPhoneOnly(id: MediaItemId) = withContext(KeepsHomeCopy) { delete(id) }
 
+suspend fun DownloadManager.fetchSmallerCopy(item: PlayableItem, maxHeight: Int) {
+    Diag.log(
+        "download",
+        "replacing the copy of ${item.item.id.value} this device cannot decode, up to ${maxHeight}p; " +
+            "a copy at home is kept",
+    )
+    deleteOnThisPhoneOnly(item.item.id)
+    download(item, audioOnly = false, maxHeight = maxHeight)
+}
+
 class DeletesAtHomeToo(
     private val inner: DownloadManager,
     private val home: () -> HomeDownloads,
@@ -24,6 +35,7 @@ class DeletesAtHomeToo(
     override suspend fun deleteSoon(id: MediaItemId): Unit = delete(id)
 
     override suspend fun delete(id: MediaItemId) {
+        val nothingLandedHere = inner.observe(id).first() is DownloadState.Failed
         inner.delete(id)
         val kept = inner.observe(id).first() is DownloadState.Downloaded
         if (kept) {
@@ -34,7 +46,13 @@ class DeletesAtHomeToo(
             Diag.log("home", "${id.value} deleted on the phone only, as asked; its copy at home is kept")
             return
         }
-        if (home().jobs.value[id] != null) {
+        if (nothingLandedHere) {
+            if (home().heardOf(id) != null) {
+                Diag.log("home", "dewidebug ${id.value}: a failed phone copy was cleared; its copy at home is kept")
+            }
+            return
+        }
+        if (home().heardOf(id) != null) {
             Diag.log("home", "${id.value} deleted on the phone; deleting its copy at home too")
             home().cancel(id)
         }

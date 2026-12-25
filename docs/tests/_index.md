@@ -2208,3 +2208,26 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 | A list of more than 100 sent to another phone says that only the first 100 go; picture `send-to-phone-long-list` | JVM unit, instrumented | `:app` `SendToPhoneOutboxTest` (2 new), `SendToPhonePickerTest` |
 | A kept summary beside another version of the transcript: agrees, just inside and just outside the tolerance, no count kept, transcript loading or failed; picture `summary-from-another-transcript` | JVM unit, instrumented | `:core:data` `DigestFitTest`, `:app` `SummaryFromAnotherTranscriptTest` |
 | ➕ Choose more shows the new videos and their folders at once | instrumented | `:app` `PhoneMediaScreenTest` (1 new) |
+
+## Bug hunt 8 (25 Dec 2026, ADR 281)
+
+Not run by the builder (no Gradle, no emulator): CI runs them. None has been seen red.
+
+| What | Kind | Test |
+|---|---|---|
+| A failed queue save is tried again with the newest queue and said once | JVM unit | `:app` `AFailedQueueSaveIsTriedAgainTest` |
+| A restored queue: rows, cursor, what is playing, Undo, a late load, rows that cannot be read, no playback and no download | JVM unit | `:app` `ARestoredQueueIsTheRunningQueueTest` |
+| No way of clearing a failed phone copy reaches the Pi's file; a finished one still deletes both; a smaller copy leaves the Pi's file | JVM unit | `:app` `QueueTidyTest` (2 new) |
+| An OPML export waits for the channels, or is refused | JVM unit | `:app` `SubscriptionImporterTest` |
+| A channel list cut short joins the one held; a complete one replaces it | JVM unit | `:app` `SubscriptionsFetchedOnceTest` (3 new) |
+| Send to… while the device is starting | JVM unit | `:app` `SendToTargetTest` (2 new) |
+| The place an item starts from on a device, after a pass-over and when unreachable | JVM unit | `:cli` `TargetDeckStartTest` (3 new) |
+| An upgrade is paused, survives a restart, gives up, is cancelled while paused, is retried; its leftovers | JVM unit | `:core:data` `UpgradeKeepsTheOldCopyTest` |
+| A video asked for while its sound is fetched; the batch that waits for it | JVM unit | `:core:data` `AVideoAskedForWhileItsSoundIsFetchedTest`; `:app` `EpisodeBatchEndTest` (1 new) |
+| A delete, cancel or retry the Pi never heard | JVM unit | `:app` `AnUnreachablePiIsSaidTest` |
+| A season that could not be read | JVM unit | `:core:data` `JellyfinNextTest` (2 new), `JellyfinSeriesRunTest` (1 new) |
+| A queued Pi film that does not fit the trip | JVM unit | `:app` `TripPlanTest` |
+| Two episodes with one id | JVM unit | `:core:data` `DefaultPodcastRepositoryTest` (1 new) |
+| An older page of New uploads and the limit of the seen list | JVM unit | `:app` `NotificationsInboxTest` (1 new) |
+| The date of a copy that replaces another under the same name | instrumented | `:core:database` `DownloadDatesTest` (2 new) |
+| A stored item from a shielded channel, without an author, and one that cannot be rebuilt | JVM unit | `:core:data` `SpoilerShieldTest` (2 new) |

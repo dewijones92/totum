@@ -2,7 +2,7 @@
 title: Trip mode fills the phone over Wi-Fi through the existing download paths
 kind: adr
 status: accepted
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # 149. Trip mode fills the phone over Wi-Fi through the existing download paths
@@ -107,3 +107,6 @@ its own case, `EVERYTHING_BUT_LOW_SPACE`, titled "All 12 items are on the phone,
 Every change of the queue or the downloads restarts the pass (`collectLatest`). One that came while the departure verdict was being
 worked out cancelled it, `announceDeparture` took the cancellation for a failed verdict, and the trip was switched off with nothing
 said. The cancellation now goes on up, so the trip stays armed and the restarted pass gives the notice.
+
+Amended 2026-12-25 ([ADR 281](0281-what-was-asked-for-is-kept-until-it-is-done-or-said-to-have-failed.md)): the queue's files on the Pi are counted against the free space too, in queue order and before the other
+finished files. One that does not fit is skipped with its reason. It used to be asked for at every look.

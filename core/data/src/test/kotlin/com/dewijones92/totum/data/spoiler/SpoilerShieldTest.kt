@@ -2,8 +2,13 @@ package com.dewijones92.totum.data.spoiler
 
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.ask.AskOutcome
+import com.dewijones92.totum.data.backup.titleOf
+import com.dewijones92.totum.data.backup.toBackup
+import com.dewijones92.totum.data.backup.toPlayable
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.PlayHandle
+import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -88,6 +93,28 @@ class SpoilerShieldTest {
         shield.setChannel(ShieldedChannel(id = null, name = "tennis tv"), on = true)
         assertTrue(shield.isShielded(item("a", "x", author = "Tennis TV", sourceUrl = null)))
         assertFalse(shield.isShielded(item("b", "x", author = "Someone Else", sourceUrl = null)))
+    }
+
+    @Test
+    fun `a stored item with no author is known by its channel link`() = runTest {
+        val shield = shield()
+        shield.setChannel(ShieldedChannel("UCaaaaaaaaaaaaaaaaaaaaaa", "Tennis TV"), on = true)
+        val nameless = item("a", "Alcaraz beats Sinner").copy(author = null)
+        val stored = PlayableItem(nameless, PlayHandle.Podcast()).toBackup()
+
+        assertEquals(SpoilerRules.NEUTRAL, shield.titleOf(stored))
+        assertEquals("Alcaraz beats Sinner", shield.titleOf(stored.copy(sourceUrl = null)))
+    }
+
+    @Test
+    fun `a stored item that cannot be rebuilt is still known by its author`() = runTest {
+        val shield = shield()
+        shield.setChannel(ShieldedChannel("UCaaaaaaaaaaaaaaaaaaaaaa", "Tennis TV"), on = true)
+        val stored = PlayableItem(item("a", "Alcaraz beats Sinner"), PlayHandle.Video(channelUrl)).toBackup()
+        val broken = stored.copy(handle = null)
+
+        assertNull(broken.toPlayable())
+        assertEquals(SpoilerRules.NEUTRAL, shield.titleOf(broken))
     }
 
     @Test

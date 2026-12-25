@@ -4,6 +4,7 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.home.HomeAnswer
 import com.dewijones92.totum.data.queue.QueueEdit
 import com.dewijones92.totum.data.targets.SendTo
+import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.data.targets.request
 import com.dewijones92.totum.operations.OperationEnd
 import com.dewijones92.totum.operations.OperationKind
@@ -43,14 +44,15 @@ class SendToTarget(
                 when (val answer = targets.queue(targetId, request)) {
                     is HomeAnswer.No -> OperationEnd.Failed(answer.reason)
                     is HomeAnswer.Ok -> {
-                        val state = answer.value
-                        if (!state.playing) {
+                        val state = answer.value.settled(targetId, label)
+                        if (state?.playing != true) {
                             Diag.warn(
                                 "targets",
-                                "send to $label: it did not start (playing=${state.playing}, " +
-                                    "problem=${state.problem}); the phone keeps its queue",
+                                "send to $label: it did not start (playing=${state?.playing}, " +
+                                    "starting=${state?.starting}, problem=${state?.problem}); " +
+                                    "the phone keeps its queue",
                             )
-                            OperationEnd.Failed(state.problem ?: "❌ It did not start")
+                            OperationEnd.Failed(state?.problem ?: "❌ It did not start")
                         } else {
                             controller.setPlaying(false)
                             queue.edit(QueueEdit.Remove(plan.toRemove.map { snapshot.entries[it].item.item.id.value }))
@@ -62,5 +64,11 @@ class SendToTarget(
                 }
             }
         }
+    }
+
+    private suspend fun TargetState.settled(targetId: String, label: String): TargetState? {
+        if (!starting) return this
+        Diag.log("targets", "send to $label: it is still starting; the phone plays on until it is known to play there")
+        return targets.awaitStart(targetId, label)
     }
 }

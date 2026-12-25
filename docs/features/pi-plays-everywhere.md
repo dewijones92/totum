@@ -526,3 +526,8 @@ The adapter that answers HA's `:8099` URLs by asking these targets has been live
   ([ADR 177](../adr/0177-a-device-says-how-it-comes-on-and-goes-off-lg-over-webos-kodi-started-over-adb.md), amended;
   `WatchPaceTest`).
 - `TargetPlayLog` forgets an item a device played to its end, so playing it again is journaled (`TargetPlayTrackerTest`).
+- **2026-12-25 ([ADR 281](../adr/0281-what-was-asked-for-is-kept-until-it-is-done-or-said-to-have-failed.md)):** Send to… waits for a device that is still starting, so the phone's queue moves only when the device is known
+  to play (`SendToTargetTest`, 2 new). An item starts from its own place, also after one that could not be played and when the device
+  could not be reached (`TargetDeckStartTest`, 3 new). Playing an episode from Jellyfin queues the rest of its series only when every
+  season could be read, and "what comes next" is not guessed past a season that could not (`JellyfinSeriesRunTest`,
+  `JellyfinNextTest`).
