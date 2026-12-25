@@ -1,9 +1,8 @@
 package com.dewijones92.totum.support
 
 import android.net.ConnectivityManager
-import android.net.Network
 import android.net.NetworkCapabilities
-import android.net.NetworkRequest
+import android.os.ParcelFileDescriptor
 import android.util.Log
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.delay
@@ -29,6 +28,10 @@ object DeviceRadios {
     fun shell(command: String) {
         instrumentation.uiAutomation.executeShellCommand(command).close()
     }
+
+    private fun read(command: String): String =
+        ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command))
+            .bufferedReader().use { it.readText() }
 
     /** Both radios off, waiting until the OS stops reporting a validated network. */
     fun goOffline() {
@@ -112,7 +115,10 @@ object DeviceRadios {
     private val online = recovery(::hasNetwork)
     private val unmetered = recovery(::hasUnmeteredNetwork)
 
-    private val mobileData = recovery({ standbyMobileData.reachesTheInternet }, radios = listOf("data"))
+    private val mobileData = recovery(
+        hasNetwork = { mobileDataReachesTheInternet(read("dumpsys connectivity")) },
+        radios = listOf("data"),
+    )
 
     private fun recovery(hasNetwork: () -> Boolean, radios: List<String> = listOf("wifi", "data")) = RadioRecovery(
         enable = { radios.forEach { shell("svc $it enable") } },
@@ -121,32 +127,6 @@ object DeviceRadios {
         pause = { Thread.sleep(it) },
         log = { Log.w("dewidebug", "DeviceRadios: $it") },
     )
-
-    /** Mobile data is not the active network while Wi-Fi is up, so its state is only told to a listener. */
-    private class StandbyMobileData : ConnectivityManager.NetworkCallback() {
-        @Volatile
-        var reachesTheInternet = false
-            private set
-
-        override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) {
-            reachesTheInternet = networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
-        }
-
-        override fun onLost(network: Network) {
-            reachesTheInternet = false
-        }
-    }
-
-    private val standbyMobileData by lazy {
-        StandbyMobileData().also { listener ->
-            val request = NetworkRequest.Builder()
-                .addTransportType(NetworkCapabilities.TRANSPORT_CELLULAR)
-                .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-                .build()
-            instrumentation.targetContext.getSystemService(ConnectivityManager::class.java)
-                .registerNetworkCallback(request, listener)
-        }
-    }
 
     private fun hasUnmeteredNetwork(): Boolean {
         val caps = activeCapabilities() ?: return false
@@ -166,3 +146,12 @@ object DeviceRadios {
     private const val OFFLINE_TIMEOUT_MS = 15_000L
     private const val POLL_MS = 200L
 }
+
+/**
+ * Whether Android's own list of networks, `dumpsys connectivity`, has mobile data that reached the internet.
+ *
+ * The app cannot be asked: behind Wi-Fi mobile data is a background network, and Android tells an app without
+ * CHANGE_NETWORK_STATE nothing about those. `IS_VALIDATED` in the same line is a score, not the capability.
+ */
+internal fun mobileDataReachesTheInternet(networks: String): Boolean =
+    Regex("""nc\{\[ Transports: CELLULAR Capabilities: \S*\bVALIDATED\b""").containsMatchIn(networks)
