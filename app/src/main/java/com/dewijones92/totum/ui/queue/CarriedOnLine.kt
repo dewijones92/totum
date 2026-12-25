@@ -12,6 +12,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.data.targets.CarriedOn
 import com.dewijones92.totum.data.targets.TargetAction
 import com.dewijones92.totum.data.targets.TargetControl
 import com.dewijones92.totum.data.targets.TargetState
@@ -19,17 +20,30 @@ import com.dewijones92.totum.targets.TargetsRepository
 import com.dewijones92.totum.ui.common.formatClock
 import kotlin.time.Duration.Companion.milliseconds
 
+internal fun TargetState.carriedOnNow(): CarriedOn? = carriedOn?.takeIf { it.itemId == current?.item?.itemId }
+
 @Composable
-internal fun CarriedOnLine(targets: TargetsRepository, state: TargetState) {
-    val carriedOn = state.carriedOn?.takeIf { it.itemId == state.current?.item?.itemId } ?: return
-    val asked by produceState<String?>(null, targets) { value = targets.requesterNow().label }
-    val me = asked ?: return
+internal fun nameOfThisPhone(targets: TargetsRepository): String? {
+    val name by produceState<String?>(null, targets) { value = targets.requesterNow().label }
+    return name
+}
+
+@Composable
+internal fun carriedOnWords(carriedOn: CarriedOn?, me: String?): String? {
+    if (carriedOn == null || me == null) return null
     val at = formatClock(carriedOn.fromMs.milliseconds)
-    val words = when (val sender = carriedOn.sentBy) {
+    return when (val sender = carriedOn.sentBy) {
         null -> stringResource(R.string.target_carried_on_here, at)
         me -> stringResource(R.string.target_carried_on_yours, at)
         else -> stringResource(R.string.target_carried_on_theirs, at, sender)
     }
+}
+
+@Composable
+internal fun CarriedOnLine(targets: TargetsRepository, state: TargetState) {
+    val carriedOn = state.carriedOnNow() ?: return
+    val me = nameOfThisPhone(targets)
+    val words = carriedOnWords(carriedOn, me) ?: return
     Text(
         words,
         style = MaterialTheme.typography.bodyMedium,

@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -49,13 +50,13 @@ class ALaterItemSaysWhereItStartsTest {
         addedBy = MY_PHONE,
     )
 
-    private fun deck(sentBy: String?) = TargetState(
+    private fun deck(sentBy: String?, more: Int = 0) = TargetState(
         Target("lg", "Soundbar", TargetKind.SPEAKER),
         listOf(
             entry("a", "The long walk home"),
             entry("b", "Rivers of the north"),
             entry("c", "A night at the observatory"),
-        ),
+        ) + (1..more).map { entry("more$it", "Letters home, part $it") },
         at = 0,
         playing = true,
         positionMs = REACHED_MS,
@@ -64,8 +65,10 @@ class ALaterItemSaysWhereItStartsTest {
         carriedOn = CarriedOn("a", CARRIED_MS, sentBy),
     )
 
-    private fun show(sentBy: String? = MY_PHONE, fontScale: Float = 1f): EditingPi {
-        val pi = EditingPi(deck(sentBy))
+    private class Opened(val pi: EditingPi, val container: FakeAppContainer)
+
+    private fun open(deck: TargetState, fontScale: Float = 1f): Opened {
+        val pi = EditingPi(deck)
         val container = FakeAppContainer(targetsApi = pi)
         container.targets.select("lg")
         runBlocking { container.targets.refresh("test") }
@@ -75,6 +78,11 @@ class ALaterItemSaysWhereItStartsTest {
             }
         }
         compose.waitForIdle()
+        return Opened(pi, container)
+    }
+
+    private fun show(sentBy: String? = MY_PHONE, fontScale: Float = 1f): EditingPi {
+        val pi = open(deck(sentBy), fontScale).pi
         compose.scrollListTo(hasTestTag(CARRIED_ON_TAG), hasTestTag(QUEUE_LIST_TAG))
         compose.waitForIdle()
         return pi
@@ -93,7 +101,7 @@ class ALaterItemSaysWhereItStartsTest {
     fun whatPlaysSaysWhereItCarriedOnFromAndGoesToTheStartOnATap() {
         val pi = show()
         compose.onNodeWithTag(CARRIED_ON_TAG)
-            .assertTextEquals("▶️ Carried on from 12:00, your place on this phone")
+            .assertTextEquals(CARRIED_ON)
             .assertIsDisplayed()
         TestShots.take("later-carried-on")
 
@@ -102,6 +110,24 @@ class ALaterItemSaysWhereItStartsTest {
 
         assertEquals(listOf(TargetControl(TargetAction.SEEK, positionMs = 0)), pi.controls.toList())
     }
+
+    @Test
+    fun onALongQueueThePlayingRowSaysItWithoutScrollingAndNoLongerOnceItIsOver() {
+        val opened = open(deck(MY_PHONE, more = 12))
+        compose.waitUntil(WAIT_MS) { rowsThatSay(CARRIED_ON) > 0 }
+
+        compose.onNodeWithTag(CARRIED_ON_TAG).assertDoesNotExist()
+        compose.onNodeWithText(CARRIED_ON, useUnmergedTree = true).assertIsDisplayed()
+        TestShots.take("later-carried-on-row")
+
+        opened.pi.deck = opened.pi.deck.copy(carriedOn = null)
+        runBlocking { opened.container.targets.refresh("test") }
+        compose.waitUntil(WAIT_MS) { rowsThatSay(CARRIED_ON) == 0 }
+        compose.onNodeWithText("The long walk home").assertIsDisplayed()
+    }
+
+    private fun rowsThatSay(words: String): Int =
+        compose.onAllNodesWithText(words, useUnmergedTree = true).fetchSemanticsNodes().size
 
     @Test
     fun aPlaceFromAnotherPhoneNamesThatPhone() {
@@ -149,6 +175,7 @@ class ALaterItemSaysWhereItStartsTest {
 
     private companion object {
         const val MY_PHONE = "Fake phone"
+        const val CARRIED_ON = "▶️ Carried on from 12:00, your place on this phone"
         const val STARTS_AT = "▶️ Starts at 30:00"
         const val FROM_THE_START = "⏮️ From the start"
         const val CARRIED_MS = 720_000L

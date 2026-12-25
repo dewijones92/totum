@@ -68,6 +68,8 @@ private fun rememberDeviceSurface(
     val entries = deck?.entries.orEmpty()
     val byId = remember(entries) { entries.associateBy { canonicalItemId(it.item.itemId) } }
     val startsAt by remember(state) { derivedStateOf { state.value?.startsAt.orEmpty() } }
+    val carriedOn by remember(state) { derivedStateOf { state.value?.carriedOnNow() } }
+    val carriedOnNote = carriedOnWords(carriedOn, nameOfThisPhone(targets))
     return QueueSurface(
         queue = remember(targets, id) { targets.queues.on(id) },
         snapshot = snapshot,
@@ -83,7 +85,12 @@ private fun rememberDeviceSurface(
                 deck?.let { DeviceQueueHeading(it, stillToCome = snapshot.upNext.size) }
             }
         },
-        rowNotes = { item -> byId[item.value]?.let { rowNotes(it, startsAt[it.item.itemId]) }.orEmpty() },
+        rowNotes = { item ->
+            byId[item.value]?.let { entry ->
+                val itemId = entry.item.itemId
+                rowNotes(entry, startsAt[itemId], carriedOnNote.takeIf { carriedOn?.itemId == itemId })
+            }.orEmpty()
+        },
         onPlayNext = { entry -> byId[entry.item.item.id.value]?.let { targets.playNextOn(id, it) } },
     )
 }
@@ -124,7 +131,8 @@ internal fun TargetState.progressOrNull(): Float? =
     durationMs?.takeIf { it > 0 }?.let { (positionMs.toFloat() / it).coerceIn(0f, 1f) }
 
 @Composable
-private fun rowNotes(entry: TargetEntry, startsAtMs: Long?): List<String> = listOfNotNull(
+private fun rowNotes(entry: TargetEntry, startsAtMs: Long?, carriedOn: String?): List<String> = listOfNotNull(
+    carriedOn,
     startsAtMs?.let { stringResource(R.string.target_starts_at, formatClock(it.milliseconds)) },
     entry.addedBy?.let { stringResource(R.string.target_added_by, it) },
     stringResource(R.string.target_loops).takeIf { entry.loop },
