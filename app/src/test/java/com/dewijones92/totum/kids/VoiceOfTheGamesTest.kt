@@ -28,7 +28,7 @@ class VoiceOfTheGamesTest {
     }
     private val inner = SilentKidsVoice()
     private var ringing = false
-    private val voice = VoiceOfTheGames(inner, phone) { ringing }
+    private val voice = VoiceOfTheGames(inner, phone, { ringing })
     private val dog = listOf(Clip(WordId("dog"), Language.WELSH))
 
     @Test
