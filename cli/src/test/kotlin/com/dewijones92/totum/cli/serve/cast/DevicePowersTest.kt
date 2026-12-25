@@ -24,6 +24,7 @@ import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.net.ServerSocket
 import java.util.Collections
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.concurrent.thread
 
@@ -33,7 +34,7 @@ class DevicePowersTest {
 
     private val tv = FakeSsapServer()
     private val adb = FakeAdb()
-    private val logged = Collections.synchronizedList(mutableListOf<String>())
+    private val logged = CopyOnWriteArrayList<String>()
     private val events = Collections.synchronizedList(mutableListOf<String>())
     private var kodiPort = 0
     private var kodiListener: ServerSocket? = null

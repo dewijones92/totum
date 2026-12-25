@@ -17,6 +17,7 @@ class KidLockWindow(private val activity: FragmentActivity, private val kidLock:
 
     private var wasLocked = false
     private var hinted = false
+    private var everPinned = false
 
     fun start() {
         activity.lifecycleScope.launch {
@@ -38,10 +39,16 @@ class KidLockWindow(private val activity: FragmentActivity, private val kidLock:
         activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         KidModeNotice.show(activity)
         delay(ROTATION_SETTLES_MS)
-        Diag.log(TAG, "asking Android to pin the app now the screen has turned (its confirmation closes on rotation)")
-        runCatching { activity.startLockTask() }
-            .onFailure { Diag.warn(TAG, "Android refused to pin the app; the in-app lock still holds", it) }
-        var everPinned = false
+        if (everPinned) {
+            Diag.log(TAG, "back in front after being pinned (an alarm's screen, or the screen off); not asking again")
+        } else {
+            Diag.log(
+                TAG,
+                "asking Android to pin the app now the screen has turned (its confirmation closes on rotation)",
+            )
+            runCatching { activity.startLockTask() }
+                .onFailure { Diag.warn(TAG, "Android refused to pin the app; the in-app lock still holds", it) }
+        }
         var waitedMs = 0L
         while (true) {
             val pinned = lockTaskState() != ActivityManager.LOCK_TASK_MODE_NONE
@@ -78,6 +85,7 @@ class KidLockWindow(private val activity: FragmentActivity, private val kidLock:
             runCatching { activity.stopLockTask() }.onFailure { Diag.warn(TAG, "could not unpin the app", it) }
         }
         hinted = false
+        everPinned = false
         Diag.log(TAG, "window released: the screen may sleep again, Android's pin lifted")
     }
 

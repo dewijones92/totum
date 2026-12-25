@@ -161,3 +161,11 @@ later only and has a Cancel, and the sheet says "⌛ That time has already gone"
 
 **The board's day (2026-12-24).** A one-off alarm three weeks away stood on the board as just "Fri", like this Friday's. From a week
 ahead the board says the date too ("Fri 23 Oct"). Test: `DailyAlarmDeviceTest` (1 new).
+
+## Over an app that is pinned (2026-12-25, ADR 286)
+
+While Totum is pinned (the kid lock), the ring screen opens inside it, over the video, and can be stopped there; before, the alarm
+sounded and nothing on the screen stopped it. Touches in the first 1.2 seconds are dropped and Back does nothing, so a child who is
+tapping does not stop it by accident. Afterwards the video is back, still pinned. While **another** app is pinned the alarm
+sounds until the pin is left ([todo](../todos/an-alarm-under-another-pinned-app-cannot-be-stopped-on-screen.md)). Seam: `OverAPin` in the
+reminder kit. Test: `AnAlarmComesThroughAPinnedAppTest`. Report: `overAPin.*`. See [ADR 286](../adr/0286-what-rings-opens-inside-the-app-that-is-pinned.md).

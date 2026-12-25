@@ -41,6 +41,7 @@ public object PreferenceFiles {
         "totum_moving_home",
         "totum_moving_to_phone",
         "totum_opened_reports",
+        "totum_over_a_pin",
         "totum_pending_download_deletes",
         "totum_periodic_jobs",
         "totum_phone_identity",

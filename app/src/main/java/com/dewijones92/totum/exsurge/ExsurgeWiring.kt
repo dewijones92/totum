@@ -23,8 +23,11 @@ fun exsurgeController(
     }
     return ExsurgeController(
         store = SharedPrefsExsurgeStore(context),
-        ports = AndroidExsurgePorts(context, { playback }, alarmRinging) { interruption },
+        ports = AndroidExsurgePorts(context, { playback }, alarmRinging, { summoning(context) }) { interruption },
         sensorStepsAvailable = { ExsurgeBannerService.countingSteps },
         record = record,
     )
 }
+
+private fun summoning(context: Context): Boolean =
+    (context.applicationContext as TotumApplication).container.exsurge.view.value.memory.state is ExsurgeState.Summoned
