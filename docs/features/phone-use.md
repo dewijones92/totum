@@ -24,7 +24,7 @@ many times … maybe lock the phone … not be able to open the phone more than 
   | 📅 Today | unlocks, screen on, longest gap between unlocks (same day), time since the last unlock | — |
   | 🕰️ Unlocks per hour today | 24 bars | tap an hour: its unlocks |
   | 📈 Trend | 7 or 30 days, unlocks or screen time | tap a day: its unlocks |
-  | 📊 Summary | unlocks in the range, average a day | — |
+  | 📊 Summary | unlocks in the range, average a day (over the days there are records for, and it says how many when that is fewer) | — |
   | 📲 First app after an unlock | ranked, with the screen time that followed | tap an app: its unlocks |
   | ⏳ Unlock nudges | shown, continued, went home, left without answering | — |
 

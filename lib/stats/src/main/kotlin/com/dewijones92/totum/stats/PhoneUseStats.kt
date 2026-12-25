@@ -110,10 +110,20 @@ private fun longestGapMs(unlocksToday: List<Long>, now: Long): Long? {
     return (between + (now - unlocksToday.last())).max()
 }
 
-public data class PhoneTrend(val days: Int, val bars: List<Bar>, val unlocks: Int, val screenMs: Long) {
-    val averageUnlocksPerDay: Double get() = unlocks.toDouble() / days
-    val averageScreenMsPerDay: Long get() = screenMs / days
+/** [daysCounted] leaves out the days before the first record and those after reading stopped. */
+public data class PhoneTrend(
+    val days: Int,
+    val bars: List<Bar>,
+    val unlocks: Int,
+    val screenMs: Long,
+    val daysCounted: Int = days,
+) {
+    val averageUnlocksPerDay: Double get() = unlocks.toDouble() / daysCounted
+    val averageScreenMsPerDay: Long get() = screenMs / daysCounted
 }
+
+private fun firstRecord(events: List<StatEvent>): Long? =
+    events.filter { it is StatEvent.PhoneUnlock || it is StatEvent.PhoneScreen }.minOfOrNull { it.at }
 
 public fun phoneTrend(
     events: List<StatEvent>,
@@ -136,7 +146,11 @@ public fun phoneTrend(
             screenByDay[day].orEmpty().sum()
         )
     }
-    return PhoneTrend(days, bars, bars.sumOf { it.plays }, bars.sumOf { it.heardMs })
+    fun dayOf(at: Instant) = at.atZone(zone).toLocalDate().toString()
+    val first = firstRecord(events)?.let { dayOf(Instant.ofEpochMilli(it)) }
+    val last = dayOf(readUntil ?: now)
+    val counted = bars.count { first != null && it.key in first..last }.coerceAtLeast(1)
+    return PhoneTrend(days, bars, bars.sumOf { it.plays }, bars.sumOf { it.heardMs }, counted)
 }
 
 public data class UnlockRow(val at: Long, val firstApp: String?, val screenMs: Long?)

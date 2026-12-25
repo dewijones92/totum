@@ -50,7 +50,8 @@ internal fun LazyListScope.phoneUse(page: StatsViewModel.PhonePage, byTime: Bool
 private fun ReadUntil(until: Instant) = Text(
     stringResource(
         R.string.phone_use_stats_read_until,
-        until.atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("EEE d MMM, HH:mm", Locale.getDefault())),
+        DateTimeFormatter.ofPattern("EEE d MMM, HH:mm", Locale.getDefault())
+            .format(until.atZone(ZoneId.systemDefault())),
     ),
     style = MaterialTheme.typography.bodyMedium,
     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).testTag("phone-use-read-until"),
@@ -95,7 +96,11 @@ private fun TrendTotals(page: StatsViewModel.PhonePage) = StatCard(R.string.phon
         pluralStringResource(R.plurals.phone_use_stats_unlocks_count, trend.unlocks, trend.unlocks),
     )
     StatLine(
-        stringResource(R.string.phone_use_stats_average),
+        if (trend.daysCounted < trend.days) {
+            pluralStringResource(R.plurals.phone_use_stats_average_of, trend.daysCounted, trend.daysCounted)
+        } else {
+            stringResource(R.string.phone_use_stats_average)
+        },
         stringResource(
             R.string.phone_use_stats_average_value,
             "%.1f".format(trend.averageUnlocksPerDay),

@@ -64,6 +64,16 @@ class PhoneUseStatsWordsTest {
         TestShots.take("phone-use-counted-until")
     }
 
+    @Test
+    fun theAverageSaysHowManyDaysItCounted() {
+        show(readUntil = null)
+
+        val said = "📊 Average a day, over the 1 day counted"
+        compose.onNodeWithTag(LIST).performScrollToNode(hasText(said))
+        compose.onNodeWithText(said).assertIsDisplayed()
+        TestShots.take("phone-use-average")
+    }
+
     private companion object {
         const val LIST = "phone-use-list"
     }
