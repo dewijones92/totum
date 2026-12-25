@@ -31,6 +31,7 @@ class PlaylistPages(
         val error: Boolean = false,
         val next: PageToken? = null,
         val loadingMore: Boolean = false,
+        val nextPageFailed: Boolean = false,
         val signedOut: Boolean = false,
         val title: String? = null,
     )
@@ -98,6 +99,7 @@ class PlaylistPages(
                     videos = (now.videos + fresh).distinctBy { it.id },
                     next = walk.next,
                     error = now.error && walk.items.isEmpty(),
+                    nextPageFailed = walk.failed,
                 )
             }
             return walk
@@ -121,7 +123,7 @@ class PlaylistPages(
         val current = _state.value
         val after = current.next ?: return
         if (current.loadingMore || current.loading) return
-        _state.update { it.copy(loadingMore = true) }
+        _state.update { it.copy(loadingMore = true, nextPageFailed = false) }
         scope.launch {
             try {
                 when (val answer = pageAfter(after)) {
@@ -137,8 +139,10 @@ class PlaylistPages(
                             loadingMore = false,
                         )
                     }
-                    is PageAnswer.Failed ->
-                        Diag.warn("feed", "playlist $browseId page failed (${answer.why}); keeping what we have")
+                    is PageAnswer.Failed -> {
+                        Diag.warn("feed", "playlist $browseId page failed (${answer.why}); try again offered")
+                        _state.update { it.copy(nextPageFailed = true) }
+                    }
                 }
             } finally {
                 _state.update { it.copy(loadingMore = false) }

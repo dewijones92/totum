@@ -13,14 +13,14 @@ import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.settings.DownloadChoice
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
@@ -76,6 +76,7 @@ class TripModeTest {
         val queueLoaded = MutableStateFlow(true)
         val changes = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
         val cancelled = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+        val moving = MutableStateFlow(false)
         var unmetered = true
         var batchRunning = false
         var states: Map<MediaItemId, DownloadState> = emptyMap()
@@ -111,6 +112,7 @@ class TripModeTest {
                 fetch = { _, items, _ -> fetched += items.map { it.item.id.value } },
                 batchRunning = { batchRunning },
                 batchCancelled = cancelled,
+                moving = moving,
                 batchTitle = "the trip",
                 announce = { announced += it },
             ),
@@ -258,7 +260,7 @@ class TripModeTest {
     }
 
     @Test
-    fun `the 15-minute job's look is taken on the trip's own thread, where arming clears what a look reads`() {
+    fun `the 15-minute job's look is on the trip's own thread, where arming clears what a look reads`() = runTest {
         val own = Executors.newSingleThreadExecutor { Thread(it, "trip-thread") }.asCoroutineDispatcher()
         val lookedOn = CopyOnWriteArrayList<String>()
         own.use {
@@ -267,7 +269,7 @@ class TripModeTest {
             val rig = Rig(scope, listOf(entry("a")), MutableStateFlow(START), armed)
             rig.whenLooking = { lookedOn += Thread.currentThread().name.substringBefore(" @") }
 
-            val answer = runBlocking(Dispatchers.Default) { rig.trip.passNow("test") }
+            val answer = rig.trip.passNow("test")
 
             assertEquals("0 of 1 on the phone", answer)
         }
@@ -467,6 +469,57 @@ class TripModeTest {
     }
 
     @Test
+    fun `a pass before the saved queue has loaded waits for it instead of finding nothing to fetch`() = tripTest {
+        val armed = InMemoryTripStore().also { it.write(TripSettings(START + HOUR, 4)) }
+        val rig = rig("a", "b", store = armed)
+        val saved = rig.queueState.value
+        rig.queueState.value = QueueSnapshot(emptyList())
+        rig.queueLoaded.value = false
+
+        val said = async { rig.trip.passNow("the 15-minute job") }
+        advanceTimeBy(1_000)
+        assertTrue(rig.fetched.isEmpty())
+        rig.queueState.value = saved
+        rig.queueLoaded.value = true
+
+        assertEquals("0 of 2 on the phone", said.await())
+        assertEquals(listOf(listOf("a", "b")), rig.fetched)
+    }
+
+    @Test
+    fun `the job stays until what it asked for has stopped coming in`() = tripTest {
+        val armed = InMemoryTripStore().also { it.write(TripSettings(START + HOUR, 4)) }
+        val rig = rig("a", store = armed)
+
+        val job = launch { rig.trip.passNow("the 15-minute job") }
+        advanceTimeBy(5_000)
+        rig.moving.value = true
+        advanceTimeBy(60_000)
+        assertTrue("a download is coming in", job.isActive)
+
+        rig.moving.value = false
+        advanceTimeBy(5_000)
+        assertTrue("a short pause between two of them is not the end", job.isActive)
+        advanceTimeBy(20_000)
+        runCurrent()
+
+        assertFalse(job.isActive)
+    }
+
+    @Test
+    fun `the job leaves before Android would stop it, however long a download takes`() = tripTest {
+        val armed = InMemoryTripStore().also { it.write(TripSettings(START + HOUR, 4)) }
+        val rig = rig("a", store = armed)
+        rig.moving.value = true
+
+        val job = launch { rig.trip.passNow("the 15-minute job") }
+        advanceTimeBy(9 * 60_000L + 1)
+        runCurrent()
+
+        assertFalse(job.isActive)
+    }
+
+    @Test
     fun `a saved queue that never loads gives no verdict, even if it loads much later`() = tripTest {
         val stale = InMemoryTripStore().also { it.write(TripSettings(START - HOUR, 4)) }
         val rig = rig("a", store = stale)
@@ -509,6 +562,7 @@ class TripModeTest {
         fetch = { _, _, _ -> },
         batchRunning = { false },
         batchCancelled = rig.cancelled,
+        moving = rig.moving,
         batchTitle = "the trip",
     )
 

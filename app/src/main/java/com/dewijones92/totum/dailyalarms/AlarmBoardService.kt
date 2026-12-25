@@ -36,6 +36,7 @@ class AlarmBoardService : Service() {
             Diag.warn(TAG, "dewidebug dailyalarm board could not be pinned; posting it unpinned", it)
             getSystemService(NotificationManager::class.java).notify(DailyAlarmNotifications.BOARD_ID, notification)
         }.isSuccess
+        refused = !pinned
         Diag.log(
             TAG,
             "dewidebug dailyalarm board pinned=$pinned ${LiveUpdate.describe(this, notification)} " +
@@ -64,6 +65,10 @@ class AlarmBoardService : Service() {
         private var running = false
 
         @Volatile
+        var refused = false
+            private set
+
+        @Volatile
         private var latest: AlarmBoard? = null
 
         private val changes = LogOnChange(TAG)
@@ -86,6 +91,7 @@ class AlarmBoardService : Service() {
             runCatching {
                 context.startForegroundService(Intent(context, AlarmBoardService::class.java))
             }.onFailure {
+                refused = true
                 Diag.warn(TAG, "dewidebug dailyalarm board service refused; posting the board unpinned", it)
                 context.getSystemService(NotificationManager::class.java)
                     .notify(DailyAlarmNotifications.BOARD_ID, notifications.board(board))

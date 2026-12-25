@@ -24,10 +24,10 @@ import com.dewijones92.totum.ui.common.BackHeader
 import com.dewijones92.totum.ui.common.FilterToggle
 import com.dewijones92.totum.ui.common.FilterableList
 import com.dewijones92.totum.ui.common.LoadMoreUnlessFiltered
-import com.dewijones92.totum.ui.common.LoadingMoreFooter
 import com.dewijones92.totum.ui.common.MediaItemRow
 import com.dewijones92.totum.ui.common.SelectableMediaList
 import com.dewijones92.totum.ui.common.ShapeControl
+import com.dewijones92.totum.ui.common.nextPageFooter
 import com.dewijones92.totum.ui.common.playStateOf
 import com.dewijones92.totum.ui.common.rememberListFilter
 import com.dewijones92.totum.ui.common.rememberListShape
@@ -50,6 +50,7 @@ fun NotificationsScreen(
     val uploads by viewModel.uploads.collectAsStateWithLifecycle()
     val hasMore by viewModel.hasMore.collectAsStateWithLifecycle()
     val loadingMore by viewModel.loadingMore.collectAsStateWithLifecycle()
+    val nextPageFailed by viewModel.nextPageFailed.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) {
         Diag.log(
             "notifications",
@@ -113,7 +114,7 @@ fun NotificationsScreen(
                                     ),
                                 )
                             }
-                            if (loadingMore) item(key = "more") { LoadingMoreFooter() }
+                            nextPageFooter(loadingMore, nextPageFailed, viewModel::loadMore)
                         }
                     }
                 }

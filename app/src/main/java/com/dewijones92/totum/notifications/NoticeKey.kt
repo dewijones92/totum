@@ -5,9 +5,7 @@ import android.app.Notification
 import android.app.NotificationManager
 import android.content.Intent
 import androidx.core.app.NotificationManagerCompat
-import com.dewijones92.totum.common.Diag
 import java.net.URLEncoder
-import java.util.concurrent.atomic.AtomicBoolean
 
 @Suppress("MagicNumber")
 internal enum class NoticeKind(val slug: String, val code: Int) {
@@ -57,38 +55,3 @@ internal fun NotificationManager.post(key: NoticeKey, notification: Notification
     notify(key.tag, key.id, notification)
 
 internal fun NotificationManager.clear(key: NoticeKey) = cancel(key.tag, key.id)
-
-internal object LegacyNotices {
-    const val CHILD_BASE = 3_000
-    const val HOME_BASE = 7_700_000
-    private const val SPREAD = 0xFFFF
-    private val swept = AtomicBoolean(false)
-
-    fun isStuck(tag: String?, id: Int, channelId: String?, ongoing: Boolean, downloadsChannel: String): Boolean =
-        tag == null && ongoing && channelId == downloadsChannel &&
-            (id in CHILD_BASE..CHILD_BASE + SPREAD || id in HOME_BASE..HOME_BASE + SPREAD)
-
-    fun sweepOnce(manager: NotificationManagerCompat) {
-        if (!swept.compareAndSet(false, true)) return
-        val stuck = runCatching {
-            manager.activeNotifications.filter {
-                isStuck(
-                    it.tag,
-                    it.id,
-                    it.notification.channelId,
-                    it.notification.flags and Notification.FLAG_ONGOING_EVENT != 0,
-                    DownloadNotifications.CHANNEL_ID,
-                )
-            }
-        }.getOrElse {
-            Diag.warn("notices", "dewidebug could not look for running-download notices from before the update", it)
-            return
-        }
-        stuck.forEach { manager.cancel(it.id) }
-        Diag.log(
-            "notices",
-            "dewidebug cleared ${stuck.size} ongoing download notice(s) posted under the old numbering " +
-                "[ids=${stuck.map { it.id }}]; they are tagged now so two items can never share one",
-        )
-    }
-}

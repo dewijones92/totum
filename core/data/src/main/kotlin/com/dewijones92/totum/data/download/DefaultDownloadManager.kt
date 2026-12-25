@@ -24,18 +24,19 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.UUID
+import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * Routes every download through one [strategy] and records progress in the
@@ -93,7 +94,9 @@ public class DefaultDownloadManager(
     // whether anyone is listening to notifications.
     private val _events = MutableSharedFlow<DownloadEvent>(extraBufferCapacity = EVENT_BUFFER)
 
-    override fun events(): Flow<DownloadEvent> = _events.asSharedFlow()
+    private val gaveUpInRecovery = CopyOnWriteArrayList<DownloadEvent>()
+
+    override fun events(): Flow<DownloadEvent> = _events.onSubscription { gaveUpInRecovery.forEach { emit(it) } }
 
     private val retryLoop = DownloadRetryLoop(
         phases,
@@ -123,7 +126,8 @@ public class DefaultDownloadManager(
         var totalBytes: Long? = null
         var retryable: DownloadState.Failed? = null
         val writes = DownloadWrites(store, item)
-        val context = PoliteGate.background() + FetchPermit { retryLoop.mayFetchNow(origin) } + height.mark()
+        if (retryLoop.rightNow(origin) == FetchRight.ALLOWED) notes.restarts.beganToFetch(media.id)
+        val context = PoliteGate.background() + FetchPermit { retryLoop.rightNow(origin) } + height.mark()
         strategy.download(item, target, audioOnly, height?.most).flowOn(context).collect { emitted ->
             val state = emitted.measured(media).within(height).over(upgrades.copyKeptFor(media.id), audioOnly)
             if (state is DownloadState.Downloading) {
@@ -164,7 +168,7 @@ public class DefaultDownloadManager(
             val started = first ?: bytes.also { first = it }
             if (noted || bytes <= started) return
             noted = true
-            notes.madeProgress(id)
+            notes.restarts.forget(id)
             Diag.log(
                 "download",
                 "dewidebug ${id.value} moved bytes in this attempt ($started -> $bytes); " +
@@ -193,7 +197,7 @@ public class DefaultDownloadManager(
         // a download that has already finished.
         target.dropPartialDownload()
         target.engineWorkDir().deleteRecursively()
-        notes.madeProgress(item.item.id)
+        notes.restarts.forget(item.item.id)
         Diag.log("download", "done ${item.item.title} sponsorSegmentsCut=${state.sponsorSegmentsCut}")
         onDownloaded(item)
         keepCaptionsInTheBackground(item, state.audioOnly)
@@ -270,7 +274,10 @@ public class DefaultDownloadManager(
         upgrades,
         ifIdle = { id, act -> ifIdle(id, act) },
         startAgain = { request, height, origin -> claim(request.item, request.audioOnly, height, origin) },
-        tell = { _events.tryEmit(it) },
+        tell = { event ->
+            gaveUpInRecovery += event
+            _events.tryEmit(event)
+        },
     )
 
     private val stopping = mutableSetOf<MediaItemId>()
@@ -281,9 +288,9 @@ public class DefaultDownloadManager(
         // 2026-08-31, makes the download silently un-happen: the row disappears, the partial file
         // becomes bytes nothing points at, and whoever asked for it is told nothing. For a
         // backgrounded app that is often, because Android reclaims the process. Started again instead
-        // (ADR 80), or recorded as failed when it may not be, so Library offers Retry. No event is
-        // emitted: the row is the surface for this, and a failure notification for something about
-        // to be retried automatically would only alarm.
+        // (ADR 80), or recorded as failed when it may not be, so Library offers Retry. A fresh
+        // start emits no failure: a notification for something about to be retried automatically
+        // would only alarm. Giving one up does.
         scope.launch {
             upgrades.clearLeftovers()
             downloadDir.listFiles { file -> file.name.endsWith(INCOMING_SUFFIX) }?.forEach { half ->
@@ -684,7 +691,7 @@ public class DefaultDownloadManager(
         val state = DownloadState.Downloaded(final.path, audioOnly).measured(media)
         store.put(item, state, audioOnly)
         _events.tryEmit(DownloadEvent(media, state))
-        notes.madeProgress(media.id)
+        notes.restarts.forget(media.id)
         Diag.log("download", "adopted a file sent in for \"${media.title}\": ${final.length()}B audioOnly=$audioOnly")
         onDownloaded(item)
         keepCaptionsInTheBackground(item, audioOnly)

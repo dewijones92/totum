@@ -55,6 +55,15 @@ Pi`, `trip: not fetching "<title>": <reason>` (once per item), `waiting: this ne
 still running …`, `trip mode off (<why>); the last pass said …`. Jobs: `trip-mode starting …`. The report's state block
 has `trip.armed`, `trip.departureAtMs`, `trip.perGroup`, `trip.progress`.
 
+## The 15-minute job with the app closed (25 December 2026)
+
+- **A pass waits up to 30 seconds for the saved queue.** The job starts the app, and the queue was still empty when the pass
+  looked at it. It wanted nothing, fetched nothing and wrote "0 of 0". Now it waits, and says so when the queue never comes.
+- **The job stays while downloads come in**, at most nine minutes, and leaves once nothing has moved for 20 seconds. It used
+  to end as soon as it had asked, and Android then froze or stopped the app with the first download hardly begun. Android ends a
+  job after about ten minutes; what is left goes on at the next one, from the bytes it had.
+- Logged as `dewidebug trip: the job stayed until …`. Tests: `TripModeTest`. Not seen on a phone.
+
 ## Not done / needs a device
 
 - Not run on a phone. First checks: arm with a queue of mixed groups on Wi-Fi, switch to mobile data and back, kill the

@@ -2,7 +2,7 @@
 title: DLNA and AirPlay devices are two more controls behind the one cast player, fed one more route of the one stream server
 kind: adr
 status: accepted
-updated: 2026-12-17
+updated: 2026-12-25
 ---
 
 # 174. DLNA and AirPlay are more controls behind the one cast player
@@ -279,3 +279,24 @@ packages, and pyatv's real `play_url` against an LG-style video v2 receiver, whi
 `tools/cast-bench/discover_dlna_test.py`.
 
 **Upstream (checked 2026-11-28):** already reported as [pyatv#2934](https://github.com/postlund/pyatv/issues/2934) and [pyatv#2940](https://github.com/postlund/pyatv/issues/2940), with the fix open as [pyatv#2947](https://github.com/postlund/pyatv/pull/2947) ("Support srptools 2.0"). Nothing posted by us. When a pyatv release includes #2947, the `srptools==1.0.1` pin in `server/totum-cli/requirements.txt` can go; the pairing smoke test will say whether it is safe.
+
+## Amendment, 2026-12-25: an answer that makes no sense is no answer
+
+A DLNA renderer that answered an order or a poll with an empty body or a web page threw a `SAXException`. Every caller catches
+`IOException`, so it went through them all and took the poll thread or the app down. AirPlay had the same hole: a question asked
+just as the session closed threw an `IllegalStateException`.
+
+- `UpnpSoap.call` turns an unreadable answer into an `IOException`. An empty answer to an order is a yes.
+- An empty answer to a poll is a miss, not a place of zero, so the place is kept. Three misses in a row are a lost device, as before.
+- `HapTransport.exchange` says "transport not connected" as an `IOException`.
+- Tests: `DlnaControlTest`, `HapPairingAndTransportTest`.
+
+## Amendment, 2026-12-25: the subtitles the phone fetches for a TV go through the one YouTube gate
+
+`CastStreamServer` fetched them beside the gate. They now go through `PoliteSubtitles`, which takes a place in the app's gate, tells
+it of a 429, and answers the TV at once without subtitles while YouTube has asked for a pause.
+
+- Android creates the cast service, so nothing can be handed to it. `SharedGate` holds the app's gate for that one case.
+  **Nothing else may use `SharedGate` where the gate can be handed over as a parameter.**
+- Not covered: the subtitles the Pi fetches when it casts, and [the phone's own player](../todos/the-players-own-subtitles-go-beside-the-gate.md).
+- Tests: `PoliteSubtitlesTest`, `HlsRelayCaptionsTest`.

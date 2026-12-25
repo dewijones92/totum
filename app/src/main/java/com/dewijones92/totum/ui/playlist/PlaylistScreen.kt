@@ -32,7 +32,6 @@ import com.dewijones92.totum.ui.common.ListFilter
 import com.dewijones92.totum.ui.common.ListLoading
 import com.dewijones92.totum.ui.common.ListMessage
 import com.dewijones92.totum.ui.common.LoadMoreUnlessFiltered
-import com.dewijones92.totum.ui.common.LoadingMoreFooter
 import com.dewijones92.totum.ui.common.MediaItemRow
 import com.dewijones92.totum.ui.common.MediaSort
 import com.dewijones92.totum.ui.common.OfflineLine
@@ -43,6 +42,7 @@ import com.dewijones92.totum.ui.common.downloadAllButton
 import com.dewijones92.totum.ui.common.filter
 import com.dewijones92.totum.ui.common.filterField
 import com.dewijones92.totum.ui.common.filteredByItems
+import com.dewijones92.totum.ui.common.nextPageFooter
 import com.dewijones92.totum.ui.common.rememberChooseDownload
 import com.dewijones92.totum.ui.common.rememberItemFilters
 import com.dewijones92.totum.ui.common.rememberListFilter
@@ -107,7 +107,7 @@ fun PlaylistScreen(
                                         onDeleteDownload = { viewModel.deleteDownload(video) },
                                     )
                                 }
-                                if (state.loadingMore) item { LoadingMoreFooter() }
+                                nextPageFooter(state.loadingMore, state.nextPageFailed, viewModel::loadMore)
                             }
                         }
                     }

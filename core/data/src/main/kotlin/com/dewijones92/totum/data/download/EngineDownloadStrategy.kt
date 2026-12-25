@@ -75,7 +75,7 @@ public class EngineDownloadStrategy(
                 sponsorBlockCategories = sponsorBlockCategories,
             )
             var fault: Throwable? = null
-            engine.download(request).catch { error ->
+            engine.download(request).fetchedOnlyWhileAllowed(item.item.id.value, currentFetchRight()).catch { error ->
                 if (error is CancellationException) throw error
                 fault = error
             }.collect { event ->

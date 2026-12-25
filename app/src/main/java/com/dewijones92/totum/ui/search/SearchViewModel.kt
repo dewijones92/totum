@@ -161,6 +161,7 @@ class SearchViewModel(
             val yours: SearchSection<List<SearchHit.YoursHit>> = SearchSection.Absent,
             val programmes: SearchSection<List<SearchHit.Programme>> = SearchSection.Absent,
             val loadingMore: Boolean = false,
+            val nextPageFailed: Boolean = false,
         ) : Results {
             val canLoadMore: Boolean get() = videos.itemsOrNull?.hasMore == true
 
@@ -650,7 +651,7 @@ class SearchViewModel(
         val current = live.value
         if (current.loadingMore) return
         val token = current.videos.itemsOrNull?.next ?: return
-        live.update { it.copy(loadingMore = true) }
+        live.update { it.copy(loadingMore = true, nextPageFailed = false) }
         viewModelScope.launch {
             val outcome = sources.videos.search(query, RESULTS_PER_SECTION, token)
             // Re-read: a new query may have landed while this page was in flight, and
@@ -673,8 +674,8 @@ class SearchViewModel(
                     )
                 }
                 is SearchOutcome.Failure -> {
-                    Diag.warn("search", "next page failed: ${outcome.detail}")
-                    live.update { it.copy(loadingMore = false) }
+                    Diag.warn("search", "next page failed, try again offered: ${outcome.detail}")
+                    live.update { it.copy(loadingMore = false, nextPageFailed = true) }
                 }
             }
         }

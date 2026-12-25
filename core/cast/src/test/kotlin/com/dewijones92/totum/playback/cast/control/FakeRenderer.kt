@@ -36,6 +36,8 @@ internal class FakeRenderer(
 
     @Volatile var refuse: Set<String> = emptySet()
 
+    @Volatile var answers: Map<String, String> = emptyMap()
+
     @Volatile var down = false
 
     private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
@@ -97,7 +99,8 @@ internal class FakeRenderer(
             )
             return
         }
-        reply(exchange, 200, response(action, args))
+        val usual = response(action, args)
+        reply(exchange, 200, answers[action] ?: usual)
     }
 
     private fun response(action: String, args: Map<String, String>): String {
@@ -141,7 +144,7 @@ internal class FakeRenderer(
     private fun reply(exchange: HttpExchange, status: Int, text: String) {
         val bytes = text.toByteArray(Charsets.UTF_8)
         exchange.responseHeaders.add("Content-Type", "text/xml")
-        exchange.sendResponseHeaders(status, bytes.size.toLong())
+        exchange.sendResponseHeaders(status, if (bytes.isEmpty()) -1 else bytes.size.toLong())
         exchange.responseBody.use { it.write(bytes) }
     }
 

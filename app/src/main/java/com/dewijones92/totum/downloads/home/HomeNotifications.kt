@@ -18,7 +18,6 @@ import com.dewijones92.totum.downloads.DownloadsRequests
 import com.dewijones92.totum.downloads.DownloadsSection
 import com.dewijones92.totum.notifications.DownloadCancelReceiver
 import com.dewijones92.totum.notifications.DownloadNotifications
-import com.dewijones92.totum.notifications.LegacyNotices
 import com.dewijones92.totum.notifications.NoticeKey
 import com.dewijones92.totum.notifications.NoticeKind
 import com.dewijones92.totum.notifications.clear
@@ -92,9 +91,7 @@ class HomeNotifications(private val context: Context) : HomeNotices {
             .setOnlyAlertOnce(true)
             .build()
         runCatching {
-            val manager = NotificationManagerCompat.from(context)
-            LegacyNotices.sweepOnce(manager)
-            manager.post(keyOf(title), notice)
+            NotificationManagerCompat.from(context).post(keyOf(title), notice)
         }.onFailure { Diag.warn("home", "upload notice not posted", it) }
     }
 
@@ -143,5 +140,8 @@ internal fun tellLargerThanAsked(context: Context, taken: LargerThanAsked) {
     val text = context.getString(R.string.home_notice_larger, taken.heldHeight, taken.askedHeight, title)
     HomeNotifications(context).problem(title, text)
 }
+
+internal fun tellCutOff(context: Context, title: String) =
+    HomeNotifications(context).problem(title, context.getString(R.string.home_notice_cut_off, title))
 
 private fun keyOf(title: String) = NoticeKey(NoticeKind.HOME_NOTICE, title)

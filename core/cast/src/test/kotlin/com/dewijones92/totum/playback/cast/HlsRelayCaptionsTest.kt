@@ -30,7 +30,9 @@ class HlsRelayCaptionsTest {
 
     private val host = FakeCastHost(null)
     private val tv = FakeCastTv()
-    private val server = CastStreamServer(
+    private val server = server(subtitlesFrom = null)
+
+    private fun server(subtitlesFrom: ((String, String?) -> UpstreamReply)?) = CastStreamServer(
         engines = { FakeAudioEngine() },
         skipSilence = { false },
         host = host,
@@ -38,6 +40,7 @@ class HlsRelayCaptionsTest {
         tools = null,
         port = 0,
         upstream = upstream,
+        subtitlesFrom = subtitlesFrom,
     )
 
     init {
@@ -120,6 +123,26 @@ class HlsRelayCaptionsTest {
         assertTrue(srt.text, srt.text.startsWith("WEBVTT"))
         assertTrue(srt.text, srt.text.contains("00:00:01.000 --> 00:00:02.000"))
         assertTrue(srt.text, srt.text.contains("Shwmae"))
+    }
+
+    @Test
+    fun `captions are fetched the way the phone asks for, relayed or beside the film`() {
+        val politely = mutableListOf<String>()
+        val polite = server { url, range -> upstream(url, range).also { politely += url } }
+        try {
+            host.base = "http://127.0.0.1:${polite.start()}"
+            relayed(emptyList())
+            val live = polite.urlFor(CastItem("yt1", MASTER, durationMs = 15_000, subtitles = listOf(english)))!!
+            val talk = CastItem("a", "https://example.com/talk.mp3", listening = true, subtitles = listOf(welsh))
+            val beside = polite.urlFor(talk)!!
+
+            assertEquals(200, get(live.substringBeforeLast('/') + "/subtitles/0.vtt").status)
+            assertEquals(200, get(beside.substringBeforeLast('/') + "/subtitles/0.vtt").status)
+
+            assertEquals(listOf(english.location, welsh.location), politely)
+        } finally {
+            polite.stopAll()
+        }
     }
 
     @Test

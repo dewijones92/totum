@@ -46,6 +46,17 @@ class HapPairingAndTransportTest {
     }
 
     @Test
+    fun `a question asked just as the session closes is a lost connection, not a crash`() {
+        FakeAirPlayServer(pin = "7391").use { server ->
+            val transport = HapTransport("127.0.0.1", server.port)
+            transport.connect()
+            transport.close()
+
+            assertThrows(IOException::class.java) { transport.exchange("POST", "/feedback") }
+        }
+    }
+
+    @Test
     fun `pair-setup rejects wrong PIN cleanly`() {
         FakeAirPlayServer(pin = "4829").use { server ->
             AirPlayPairingSession("127.0.0.1", server.port).use { pairing ->

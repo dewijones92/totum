@@ -10,15 +10,19 @@ import com.dewijones92.totum.reminders.kit.JsonPrefs
 import com.dewijones92.totum.settings.DownloadChoice
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -114,6 +118,7 @@ class TripPorts(
     val fetch: (title: String, items: List<PlayableItem>, choice: DownloadChoice) -> Unit,
     val batchRunning: () -> Boolean,
     val batchCancelled: Flow<Unit>,
+    val moving: Flow<Boolean>,
     val batchTitle: String,
     val announce: (TripVerdict) -> Unit = {},
 )
@@ -188,7 +193,9 @@ class TripMode(
     }
 
     /** On [scope]'s thread, where [arm] and the watching are: what is kept between looks has no lock. */
-    suspend fun passNow(why: String): String = withContext(scope.coroutineContext.minusKey(Job)) { pass(why) }
+    suspend fun passNow(why: String): String =
+        withContext(scope.coroutineContext.minusKey(Job)) { pass(why) }
+            .also { if (saved.value.armed) ports.stayUntilQuiet() }
 
     private fun clear(why: String) {
         watching?.cancel()
@@ -222,6 +229,10 @@ class TripMode(
         val now = clock()
         val current = saved.value
         val departure = current.departureAtMs ?: return@withLock "not armed"
+        if (!ports.savedQueueIsBack()) {
+            sayOnce("queue", "waiting: the saved queue has not loaded, so the trip cannot say what it wants", why)
+            return@withLock "the saved queue has not loaded"
+        }
         if (now >= departure) {
             announceDeparture(current, late = false)
             disarm("the departure time came")
@@ -242,8 +253,7 @@ class TripMode(
     }
 
     private suspend fun announceLate(missed: TripSettings) {
-        val loaded = withTimeoutOrNull(QUEUE_WAIT_MS) { ports.queueLoaded.first { it } } != null
-        if (!loaded) {
+        if (!ports.savedQueueIsBack()) {
             return Diag.warn(
                 TAG,
                 "dewidebug trip departure: the saved queue had not loaded after ${QUEUE_WAIT_MS / MS_PER_S}s, " +
@@ -327,10 +337,28 @@ class TripMode(
         const val TAG = "trip"
         const val TICK_MS = 60_000L
         const val MS_PER_MINUTE = 60_000L
-        const val MS_PER_S = 1_000L
-        const val QUEUE_WAIT_MS = 30_000L
     }
 }
+
+private suspend fun TripPorts.savedQueueIsBack(): Boolean =
+    withTimeoutOrNull(QUEUE_WAIT_MS) { queueLoaded.first { it } } != null
+
+@OptIn(ExperimentalCoroutinesApi::class)
+private suspend fun TripPorts.stayUntilQuiet() {
+    val quiet = withTimeoutOrNull(STAY_AT_MOST_MS) {
+        moving.distinctUntilChanged().mapLatest { if (it) awaitCancellation() else delay(QUIET_FOR_MS) }.first()
+    }
+    Diag.log(
+        "trip",
+        "dewidebug trip: the job stayed until " +
+            if (quiet != null) "nothing was coming in any more" else "its ${STAY_AT_MOST_MS / MS_PER_S}s were up",
+    )
+}
+
+private const val MS_PER_S = 1_000L
+private const val QUEUE_WAIT_MS = 30_000L
+private const val QUIET_FOR_MS = 20_000L
+private const val STAY_AT_MOST_MS = 540_000L
 
 private fun progressOf(plan: TripPlan) = TripProgress(
     wanted = plan.wanted.size,

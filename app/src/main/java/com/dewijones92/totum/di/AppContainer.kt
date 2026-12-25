@@ -33,6 +33,7 @@ import com.dewijones92.totum.common.HomeServerHosts
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.common.PoliteGate
 import com.dewijones92.totum.common.SafeXml
+import com.dewijones92.totum.common.SharedGate
 import com.dewijones92.totum.common.SubtitleTrack
 import com.dewijones92.totum.common.ThrottleLedger
 import com.dewijones92.totum.dailyalarms.DailyAlarmController
@@ -319,6 +320,7 @@ import com.dewijones92.totum.notifications.ItemActionToasts
 import com.dewijones92.totum.notifications.ItemNotificationActions
 import com.dewijones92.totum.notifications.SharedPrefsSeenItemsTracker
 import com.dewijones92.totum.notifications.YouTubeSubscriptionItemsSource
+import com.dewijones92.totum.notifications.endWhatTheLastRunLeftGoing
 import com.dewijones92.totum.notifications.findNotifiedItems
 import com.dewijones92.totum.operations.Operations
 import com.dewijones92.totum.phonemedia.PhoneMediaServices
@@ -866,7 +868,7 @@ class DefaultAppContainer(
      * whole of it would say nothing — the bar exists to tell working from idle. Downloads
      * have their own progress row and notification instead.
      */
-    override val polite: Politeness = Politeness()
+    override val polite: Politeness = Politeness().also { SharedGate.use(it.gate) }
 
     private val transferClient: OkHttpClient = polite.gated(OkHttpClient.Builder())
         .sendingTheHomeToken()
@@ -1699,6 +1701,7 @@ class DefaultAppContainer(
             context,
             playbackController,
             applicationScope,
+            screenShown,
             statsLog::record,
             workApps = { workApps.status() },
             onTick = workApps::noteBoundaries,
@@ -1728,9 +1731,11 @@ class DefaultAppContainer(
     }
 
     override fun startDownloadNotifications() {
+        val startedAtMs = System.currentTimeMillis()
+        applicationScope.launch { endWhatTheLastRunLeftGoing(context, startedAtMs) }
         DownloadNotifier(context, downloadManager, applicationScope) { id ->
             homeDownloads.jobs.value[id]?.state == HomeJobState.DONE
-        }.start()
+        }.start(screenShown)
     }
 
     /**

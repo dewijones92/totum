@@ -4,6 +4,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
@@ -50,9 +51,8 @@ import com.dewijones92.totum.reminders.timeChoices
 import com.dewijones92.totum.theme.LocalLaurel
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.common.growingPill
-import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
-import java.time.ZoneId
 
 class QuestionActivity : ComponentActivity() {
 
@@ -62,17 +62,21 @@ class QuestionActivity : ComponentActivity() {
         val alarms = (application as TotumApplication).container.dailyAlarms
         val id = intent.getStringExtra(EXTRA_ID) ?: DailyAlarmController.PICKUP_ID
         val alarm = alarms.view.value.alarms.firstOrNull { it.id == id } ?: return finish()
-        val today = LocalDate.now(ZoneId.systemDefault()).dayOfWeek
         Diag.log(DailyAlarmController.TAG, "dewidebug dailyalarm question screen opened for $id")
         setContent {
             TotumTheme(darkTheme = false) {
                 KeepScreenAwake("dailyalarm question screen")
+                val now by rememberAlarmNow(alarms)
+                val gone = stringResource(R.string.dailyalarm_set_today_gone)
                 QuestionScreen(
                     alarm = alarm,
-                    defaultTime = alarm.timeOn(today),
+                    now = now,
                     onAnswer = { time ->
-                        alarms.dispatch(id, AlarmEvent.Answer(time), "question screen")
-                        finish()
+                        if (alarms.answer(id, time, "question screen")) {
+                            finish()
+                        } else {
+                            Toast.makeText(this, gone, Toast.LENGTH_LONG).show()
+                        }
                     },
                     onDecline = {
                         alarms.dispatch(id, AlarmEvent.Decline, "question screen")
@@ -103,8 +107,9 @@ class QuestionActivity : ComponentActivity() {
 }
 
 @Composable
-fun QuestionScreen(alarm: DailyAlarm, defaultTime: LocalTime, onAnswer: (LocalTime) -> Unit, onDecline: () -> Unit) {
-    var chosen by remember { mutableStateOf(defaultTime) }
+fun QuestionScreen(alarm: DailyAlarm, now: LocalDateTime, onAnswer: (LocalTime) -> Unit, onDecline: () -> Unit) {
+    var chosen by remember(now.toLocalDate()) { mutableStateOf(alarm.timeOn(now.dayOfWeek)) }
+    val inTime = chosen.isStillToCome(now)
     var picking by remember { mutableStateOf(false) }
     Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()) {
         Column(
@@ -122,13 +127,22 @@ fun QuestionScreen(alarm: DailyAlarm, defaultTime: LocalTime, onAnswer: (LocalTi
                 chosen,
                 "dailyalarm-time",
                 { DailyAlarmNotifications.hhmm(it) },
+                enabled = { it.isStillToCome(now) },
             ) { chosen = it }
+            if (!inTime) {
+                Text(
+                    stringResource(R.string.dailyalarm_set_today_gone),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.testTag("dailyalarm-gone"),
+                )
+            }
             TextButton(onClick = { picking = true }, modifier = Modifier.testTag("dailyalarm-pick")) {
                 Text(stringResource(R.string.dailyalarm_any_time))
             }
             Spacer(Modifier.height(20.dp))
             Button(
                 onClick = { onAnswer(chosen) },
+                enabled = inTime,
                 shape = growingPill(YES_HEIGHT),
                 modifier = Modifier.fillMaxWidth().heightIn(min = YES_HEIGHT).testTag("dailyalarm-yes")
             ) {

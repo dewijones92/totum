@@ -2,7 +2,7 @@
 title: An adapter owns transport only; policy is shared and pinned by the contract suite
 kind: adr
 status: accepted
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # 189. An adapter owns transport only; policy is shared and pinned by the contract suite
@@ -179,6 +179,42 @@ only what the code shows by itself was changed, and the rest was made measurable
   on a device that says it plays.
 
 The look-up itself was not changed: that it explains the soundbar's 25 s is a guess until a report carries these times.
+
+## Amendment, 25 Dec 2026: a stop ends the fetch, on every engine
+
+Cancelling a download ended the Kotlin side only. On the phone Python went on: it fetched the rest of the file, retried it and
+put it together, and the cancel itself waited for all of that before the row and the half file went. For YouTube that is
+traffic nobody wanted.
+
+- `ProgressListener.stopped()` lets the bridge ask whether the app still wants the download. `totum_ytdlp.py` asks at every
+  block of bytes, at every line yt-dlp logs (it logs one before each request of a look-up), every half second of a wait
+  between retries, and before the streams are put together. A yes raises yt-dlp's own `DownloadCancelled`, which it never
+  retries, and `download` answers with `kind: "stopped"`.
+- The process engine of the command line and the Pi already kills its child at the next line it prints. Its listener answers no.
+- `YtDlpEngineContract` pins it for both: a slow file, a stop after the first bytes, then no more bytes and no more requests.
+- **Limit:** a read that gets no bytes at all is not interrupted. It ends with the 45 s socket timeout, and the stop is heard then.
+- **Limit on the Pi and the command line:** the child is killed when it prints its next line, and it prints only when bytes come.
+  During a wait between retries or a read with no bytes it prints nothing, so a stop there is late: by about three minutes at most,
+  when every try ends in the 45 s timeout. See the
+  [todo](../todos/a-stop-on-the-pi-waits-for-the-childs-next-line.md).
+- **The wait between retries is ours.** yt-dlp calls it with a keyword (`n=`) that our function did not take, so from 4 Dec 2026
+  every retry inside yt-dlp was a `TypeError` that ended the attempt. The retry loop of ADR 212 hid it by starting over.
+
+## Amendment, 25 Dec 2026: the bridge counts the retries, and only those that bring no new byte
+
+With the waits working, yt-dlp's own count became the rule, and it is the wrong one. It counts the failures of a whole file and never
+starts again when bytes come. Twenty held a dead link for up to 24 minutes, with a row that looked busy; three would have ended a
+long file that drops now and then. And a fragment whose tries were used up was left out of the file, which was then called finished.
+
+- **Three retries in a row without a new byte end the attempt**, after waits of 1, 2 and 4 s. A new byte is one beyond the furthest
+  place reached in that file, so a server that starts again at the beginning brings none. A new byte starts the count again, and
+  so does a new file, so the sound does not inherit the tries of the picture.
+- yt-dlp's `retries` is infinite. Only its HTTP downloader reads it, and that calls our wait before every retry: a 5xx, a timeout, a
+  cut or short read, a range that makes no sense (read in 2026.12.6). Our wait ends the attempt with a `DownloadError` that carries a
+  `ConnectionError`; neither the HTTP nor the fragment loop catches it as a retry, and it is classed "network".
+- **Fragments** keep a finite limit of three, because a fragment that is not there (404, 410) never comes to the byte count.
+  `skip_unavailable_fragments` is off: a fragment that cannot be had ends the attempt. The look-up keeps yt-dlp's own five.
+- Pinned by `YtDlpEngineContract` with the real yt-dlp against `WeakLinkServer`, and by `totum_ytdlp_test.py` for the counting.
 
 ## Consequences
 

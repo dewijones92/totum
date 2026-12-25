@@ -60,6 +60,7 @@ class PlaylistViewModel(
         val canLoadMore: Boolean = false,
         /** A further page is in flight — drives the footer spinner and blocks re-asking. */
         val loadingMore: Boolean = false,
+        val nextPageFailed: Boolean = false,
         val offline: OfflineCount = OfflineCount.NONE,
     ) {
         val nameSettled: Boolean get() = title.isNotBlank() || (!loading && !error)
@@ -94,6 +95,7 @@ class PlaylistViewModel(
             sort = view.videos.order,
             canLoadMore = f.next != null,
             loadingMore = f.loadingMore,
+            nextPageFailed = f.nextPageFailed,
             offline = offlineCountOf(view.members, downloadStates),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), UiState(title))

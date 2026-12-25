@@ -19,6 +19,7 @@ fun <T> ChoiceChips(
     chosen: T?,
     tag: String,
     label: @Composable (T) -> String,
+    enabled: (T) -> Boolean = { true },
     onChoose: (T) -> Unit,
 ) {
     Text(title, style = MaterialTheme.typography.titleSmall)
@@ -30,6 +31,7 @@ fun <T> ChoiceChips(
             FilterChip(
                 selected = choice == chosen,
                 onClick = { onChoose(choice) },
+                enabled = enabled(choice),
                 label = { Text(label(choice)) },
                 modifier = Modifier.testTag("$tag-$choice"),
             )

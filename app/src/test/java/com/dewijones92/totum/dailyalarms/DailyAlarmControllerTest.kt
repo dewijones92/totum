@@ -85,6 +85,55 @@ class DailyAlarmControllerTest {
     }
 
     @Test
+    fun `an update puts back the last question and the last nudge without a second ask`() {
+        val fridge = DailyAlarm.FRIDGE.copy(enabled = true)
+        store.alarms = listOf(DailyAlarm(id = "pickup", enabled = true), fridge)
+        store.states = mapOf(
+            "pickup" to DayState.Asking(monday, asks = 7, last = true),
+            fridge.id to DayState.Reminding(monday, LocalTime.of(9, 0), nudges = 6, next = null),
+        )
+        at(17, 5)
+        val alarms = controller()
+
+        alarms.tickAll("startup")
+        alarms.putBackWhatWasShown("system:MY_PACKAGE_REPLACED")
+        alarms.putBackWhatWasShown("system:BOOT_COMPLETED")
+
+        assertEquals(listOf("pickup", fridge.id), ports.putBack.map { it.first })
+        assertTrue("nothing asks out loud", ports.questions.isEmpty())
+        assertEquals(DayState.Asking(monday, asks = 7, last = true), alarms.view.value.state("pickup"))
+    }
+
+    @Test
+    fun `a question asked out loud since the restart is not put over again`() {
+        store.alarms = listOf(DailyAlarm(id = "pickup", enabled = true))
+        at(8)
+        val alarms = controller()
+
+        alarms.tickAll("startup")
+        alarms.putBackWhatWasShown("system:BOOT_COMPLETED")
+
+        assertEquals(1, ports.questions.size)
+        assertTrue(ports.putBack.isEmpty())
+    }
+
+    @Test
+    fun `a snoozed reminder and an answered question are not put back`() {
+        val fridge = DailyAlarm.FRIDGE.copy(enabled = true)
+        store.alarms = listOf(DailyAlarm(id = "pickup", enabled = true), fridge)
+        store.states = mapOf(
+            "pickup" to DayState.Set(monday, LocalTime.of(17, 30)),
+            fridge.id to DayState.Reminding(monday, LocalTime.of(9, 0), 2, next = now + Duration.ofMinutes(5)),
+        )
+        val alarms = controller()
+
+        alarms.tickAll("startup")
+        alarms.putBackWhatWasShown("system:BOOT_COMPLETED")
+
+        assertTrue(ports.putBack.isEmpty())
+    }
+
+    @Test
     fun `dismissing one of two alarms leaves the other sounding, and the screen moves to it`() {
         val alarms = controller()
         alarms.update("test") { emptyList() }
@@ -175,6 +224,34 @@ class DailyAlarmControllerTest {
         assertFalse(set)
         assertFalse(alarms.view.value.alarms.single().enabled)
         assertEquals(DayState.Idle, alarms.view.value.state("pickup"))
+    }
+
+    @Test
+    fun `an answer for a time that has gone says so and leaves the question standing`() {
+        val alarms = controller()
+        alarms.update("test") { list -> list.map { it.copy(enabled = true) } }
+        at(9)
+        alarms.tickAll("alarm")
+
+        assertFalse(alarms.answer("pickup", LocalTime.of(8, 30), "question screen"))
+        assertTrue(alarms.view.value.state("pickup") is DayState.Asking)
+
+        assertTrue(alarms.answer("pickup", LocalTime.of(17, 30), "question screen"))
+        assertEquals(DayState.Set(monday, LocalTime.of(17, 30)), alarms.view.value.state("pickup"))
+    }
+
+    @Test
+    fun `a question left open all night is answered for the day it is answered`() {
+        val alarms = controller()
+        alarms.update("test") { list -> list.map { it.copy(enabled = true) } }
+        at(9)
+        alarms.tickAll("alarm")
+        val tuesday = monday.plusDays(1)
+        now = tuesday.atTime(7, 0).atZone(zone).toInstant()
+
+        assertTrue(alarms.answer("pickup", LocalTime.of(17, 30), "question screen"))
+
+        assertEquals(DayState.Set(tuesday, LocalTime.of(17, 30)), alarms.view.value.state("pickup"))
     }
 
     @Test
@@ -386,6 +463,25 @@ class DailyAlarmControllerTest {
     }
 
     @Test
+    fun `a one-off that comes back from a backup is set again, a reminder too, and one that has gone is not`() {
+        val alarms = controller()
+        val tomorrow = monday.plusDays(1)
+        val bins = DailyAlarm.oneOff("once-bins", "Bins", tomorrow, LocalTime.of(7, 0))
+        val pills = DailyAlarm.oneOff("once-pills", "Pills", monday, LocalTime.of(20, 0), AlarmKind.REMINDER)
+        val gone = DailyAlarm.oneOff("once-gone", "Gone", monday, LocalTime.of(6, 0))
+
+        alarms.update("backup restore") { it + listOf(bins, pills, gone) }
+
+        val view = alarms.view.value
+        assertEquals(setOf("once-bins", "once-pills"), view.oneOffs.map { it.id }.toSet())
+        assertEquals(DayState.Set(tomorrow, LocalTime.of(7, 0)), view.state("once-bins"))
+        assertEquals(DayState.Set(monday, LocalTime.of(20, 0)), view.state("once-pills"))
+        assertTrue("it is on disk too", store.alarms.any { it.id == "once-bins" })
+        val wake = tomorrow.atTime(7, 0).atZone(zone).toInstant()
+        assertEquals("once-bins" to wake, ports.schedules.last { it.first == "once-bins" })
+    }
+
+    @Test
     fun `an undone delete brings the alarm back as it was`() {
         val alarms = controller()
         val removed = alarms.remove("pickup", "page")!!
@@ -448,6 +544,10 @@ class DailyAlarmControllerTest {
         }
         override fun stopReminding(alarmId: String) {
             reminderStops += alarmId
+        }
+        val putBack = mutableListOf<Pair<String, AlarmEffect.Notice>>()
+        override fun putBack(alarm: DailyAlarm, shown: AlarmEffect.Notice) {
+            putBack += alarm.id to shown
         }
     }
 

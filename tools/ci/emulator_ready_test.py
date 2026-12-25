@@ -87,14 +87,17 @@ class FakeMachine:
 
     `sim_chosen_from` is the same for the mobile data behind Wi-Fi, where airplane mode on and off counts as a start.
     `sim_announced` and `sim_heard` are the seconds at which the log of the first start says so, or None for never.
+
+    `wifi_cut_for` is for how many seconds Wi-Fi is gone right after the first look that finds it fine, on the first start.
     """
 
     def __init__(
         self, internet_from=(5,), home_from=(3,), home_after_key=False, boots=True, stops=True, answers=None,
         mobile_data=False, gives_root=True, gives_root_up=True, no_network=False,
         sim_chosen_from=(0,), sim_goes=True, wifi_after_airplane=True,
-        in_front=SETTINGS, lost=(), sim_announced=None, sim_heard=None,
+        in_front=SETTINGS, lost=(), sim_announced=None, sim_heard=None, wifi_cut_for=0,
     ):
+        self.wifi_cut_for, self.first_seen_fine = wifi_cut_for, None
         self.sim_announced, self.sim_heard = sim_announced, sim_heard
         self.lost = list(lost)
         self.in_front, self.stopped = in_front, []
@@ -119,6 +122,12 @@ class FakeMachine:
     def up(self, times, attempt: int) -> bool:
         ready = times[min(attempt, len(times) - 1)]
         return ready is not None and self.clock - self.started_at >= ready
+
+    def cut(self, attempt: int) -> bool:
+        if self.first_seen_fine is None:
+            self.first_seen_fine = self.clock
+            return False
+        return attempt == 0 and self.clock - self.first_seen_fine < self.wifi_cut_for
 
     def adb(self, *arguments: str) -> str:
         command = " ".join(arguments)
@@ -157,7 +166,8 @@ class FakeMachine:
         elif command == "shell getprop sys.boot_completed":
             return "1\n" if self.boots and self.clock - self.started_at >= 35 else "\n"
         elif command == "shell dumpsys connectivity":
-            wifi = self.up(self.internet_from, len(self.starts) + self.joined_anew)
+            attempt = len(self.starts) + self.joined_anew
+            wifi = self.up(self.internet_from, attempt) and not self.cut(attempt)
             wifi = wifi and (self.wifi_after_airplane or not self.flights)
             behind = mobile_network(True) if self.up(self.sim_chosen_from, len(self.starts) + self.flights) else ""
             if self.no_network and not wifi:
@@ -260,6 +270,28 @@ class EmulatorReadyTest(unittest.TestCase):
         self.assertTrue((self.logs / "logcat-start-before-repair.txt").exists())
         setups = machine.commands.count("shell svc power stayon true")
         self.assertEqual(2, setups, "a newly started emulator needs setting up too")
+
+    def test_wifi_that_is_gone_for_a_moment_right_after_it_worked_is_waited_for_and_not_repaired(self):
+        for instead in ({"no_network": True}, {"mobile_data": True}):
+            with self.subTest(instead):
+                machine = FakeMachine(internet_from=(5,), wifi_cut_for=4, **instead)
+                code, out, summary = self.run_on(machine)
+                self.assertEqual((0, [], 0), (code, machine.starts, machine.joined_anew))
+                self.assertIn("internet over Wi-Fi 9.0 s", out)
+                self.assertNotIn("::warning", out)
+                self.assertEqual("", summary)
+
+    def test_wifi_that_worked_once_and_stays_gone_is_repaired_once_after_the_same_minute_or_stops_the_job(self):
+        machine = FakeMachine(internet_from=(5, 5), wifi_cut_for=999, mobile_data=True)
+        code, out, summary = self.run_on(machine)
+        self.assertEqual((0, [], 1), (code, machine.starts, machine.joined_anew))
+        self.assertIn("internet over Wi-Fi 60.0 s, joining Wi-Fi anew", out)
+        self.assertIn("cured by joining Wi-Fi anew", summary)
+        machine = FakeMachine(internet_from=(5, None), wifi_cut_for=999, no_network=True)
+        code, out, _ = self.run_on(machine)
+        self.assertEqual((1, ["test"]), (code, machine.starts))
+        self.assertIn("internet over Wi-Fi 60.0 s, starting the emulator again", out)
+        self.assertIn("no network at all, also after starting the emulator again", out)
 
     def test_joined_wifi_without_internet_is_joined_anew_too_when_there_is_no_mobile_data(self):
         machine = FakeMachine(internet_from=(None, 5))

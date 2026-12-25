@@ -472,7 +472,7 @@ named in the todos.
 | Preflight runs its Python suites up to four at a time: every failure counted, the output in the order of the paths, the timed ones never beside each other, a renamed timed one noticed | python | `tools/ci/preflight_python_runs_test.py` (8) |
 | A corrupt emulator download is thrown away and tried again, three times at most | python | `tools/ci/install_emulator_sdk_test.py` (4, against a stand-in `sdkmanager`) |
 | A slow Ubuntu mirror costs a CI job one try, not the job: only the download is limited and tried again, from the next mirror, an install that fails is not, both failing stops the job, Playwright's missing packages go the same way, and no workflow installs packages past the two scripts | python | `tools/ci/apt_install_test.py` (14, against a stand-in `apt-get` and Playwright) |
-| CI's emulator is checked before the tests (ADR 273): a good one is waited for no longer than it needs, no network at all starts it again once, Wi-Fi without internet or with mobile data in its place is forgotten and joined anew once and never on another emulator than CI's own, mobile data that Android never connected is cured with airplane mode on and off once and both networks must be back, without the full wait when the log says it will not come and never early on a start that is only slow, airplane mode is never left on, a window in front is sent away with Home once, an app of the emulator's own that does not respond is stopped first and ours never is, each repair is reported, what stays broken stops the job and is named, and an answer it cannot read is a warning and no more | python + CI | `tools/ci/emulator_ready_test.py` (33, against a stand-in emulator), and the step itself on every run |
+| CI's emulator is checked before the tests (ADR 273): a good one is waited for no longer than it needs, no network at all starts it again once, Wi-Fi that is gone for a moment is waited for and not repaired, Wi-Fi without internet or with mobile data in its place is forgotten and joined anew once and never on another emulator than CI's own, mobile data that Android never connected is cured with airplane mode on and off once and both networks must be back, without the full wait when the log says it will not come and never early on a start that is only slow, airplane mode is never left on, a window in front is sent away with Home once, an app of the emulator's own that does not respond is stopped first and ours never is, each repair is reported, what stays broken stops the job and is named, and an answer it cannot read is a warning and no more | python + CI | `tools/ci/emulator_ready_test.py` (35, against a stand-in emulator), and the step itself on every run |
 | An emulator that adb loses during the tests is named (ADR 273): with the test that was running, or that it is not known; an ordinary failure and a crash of our own process get no message, no wait and no files; which parts had restarted is read and not guessed; only the newest lines of the device log are asked for, and one that is cut off keeps what had arrived; a hanging adb is left within a minute; whatever goes wrong in the look changes no result; it runs once, right after the first failure | python | `tools/ci/emulator_lost_test.py` (14, against a stand-in emulator, with the results as Gradle wrote them in run 51732581484) and 2 in `tools/ci/instrumented_tests_test.py` |
 | Taking the device offline takes it offline (ADR 273): each command for the radios has ended before the next one starts, and switched on and off with nothing in between there is no network | instrumented | `DeviceRadiosTest` (2) |
 | Past the evidence step's 50 pictures, only ones the pull request's description does not name are left out, however it writes them; a measurement in a `.txt` counts and is kept | python | `tools/ci/pick_evidence_test.py` (9) |
@@ -1995,6 +1995,38 @@ later: the YouTube history tests, the Room tests, the delete during recovery, an
 
 Not covered: the tab badge's remembered flow (`AppShell.kt`), which no test counts; the wording of the two changed messages in
 Settings; the worker's outcome text; `AppContainer`'s sign-out hook; and anything on the real Pi or a real podcast host.
+
+## Fifteen phone faults found by reading (25 Dec 2026)
+
+Written with the notes of that day in ADRs [174](../adr/0174-dlna-and-airplay-are-more-controls-behind-the-one-cast-player.md),
+[189](../adr/0189-an-adapter-owns-transport-only-policy-is-shared-and-pinned-by-the-contract-suite.md),
+[212](../adr/0212-a-bad-network-pauses-a-download-it-never-fails-it-and-one-retry-brain-keeps-the-bytes.md) and
+[240](../adr/0240-one-seam-for-notification-and-intent-identity-one-for-feed-dates-validated-podcast-refreshes-and-a-pi-too-old-says-so.md).
+Not run by the builder (no Gradle, no emulator): CI runs them.
+
+| What | Kind | Test |
+|---|---|---|
+| yt-dlp told to stop during the bytes, the look-up and the wait for a retry; not tried again and not put together; its own retries wait and go on | Python | `totum_ytdlp_test.py` |
+| Only tries without a new byte are counted: three waits of 7 s in all, a new byte or a new file starts again, bytes that were here before are not new, the look-up has its own count | Python | `totum_ytdlp_test.py` |
+| The real yt-dlp against a bad server (`WeakLinkServer`): cut again and again it still lands whole; only errors, or a start from the beginning each time, end it as "network" after four tries; a fragment that is unreachable or gone ends the attempt and is not left out | JVM + instrumented | `YtDlpEngineContract` (`ProcessYtDlpEngineContractTest`, `ChaquopyYtDlpEngineContractTest`) |
+| A connection cut in the middle is network trouble in every wording; a missing fragment is not | JVM unit | `:core:domain` `DownloadFailureCauseTest` |
+| The phone tells the running fetch to stop, and never one that is still wanted | JVM unit | `:lib:ytdlp-chaquopy` `AStoppedDownloadLetsGoTest` |
+| A fetch left on a network it may not use stops; a gap of seconds does not; the half file is kept; a landed file is not called stopped; a film whose bytes are all in is put together without a network | JVM unit (virtual time) | `:core:data` `AFetchStopsWhenItsNetworkIsNotAllowedTest` |
+| A download that never got leave to start is not given up on; giving one up is said; Retry starts the count again | JVM unit | `:core:data` `ARestartedDownloadThatMadeProgressIsNotGivenUpOnTest` |
+| The download notes are never emptied where they stand (seen through a hard link) | JVM unit | `:core:data` `DownloadNotesOriginTest` |
+| A one-off in a backup; a time that has gone, on the notice and the page; what was shown comes back once and silently | JVM unit + instrumented | `:app` `DailyAlarmControllerTest`, `DailyAlarmDeviceTest`, `TheMorningQuestionKnowsTheTimeTest` |
+| The trip job waits for the saved queue, stays while downloads come in, and leaves before Android ends it | JVM unit | `:app` `TripModeTest` |
+| A web page or nothing in answer to an order or a poll; an AirPlay session closing under a question | JVM unit | `:core:cast` `DlnaControlTest`, `HapPairingAndTransportTest` |
+| A next page that failed offers another try in search, channel tabs, feeds, playlists, notifications and likes; no fallback after the first page. Picture through `TestShots` | JVM unit + instrumented | `:core:data` `FallbackSearchSourceTest`; `:app` `SearchViewModelTest`, `VideosPagingTest`, `PlaylistPagingTest`, `WholePlaylistDownloadTest`, `NotificationsInboxTest`, `ChannelTabsReloadTest`, `APageThatFailedOffersAnotherTryTest` |
+| What Android refused is asked for once each time a screen shows, and only then | JVM unit | `:app` `AskAgainTest` |
+| Progress notices of a closed app: which are left over, and what a copy to the Pi then says | JVM unit + instrumented | `:app` `LeftOverNoticesTest`, `ACopyCutOffByTheAppClosingSaysSoTest` |
+| A restore whose page is left still ends and says how | instrumented | `:app` `ARestoreOutlivesThePageTest` |
+| Stopping at the length cap is logged once in a window | JVM unit | `:app` `LengthBackfillTest` |
+| Subtitles for a TV take a place in the gate; a 429 pauses every call and the next subtitles are not asked for | JVM unit | `:core:cast` `PoliteSubtitlesTest`, `HlsRelayCaptionsTest` |
+
+Not covered: Android itself refusing the download hold or the alarm board (a refusal cannot be ordered on the emulator, so
+`AskAgainTest` tests the asking alone); a real restart of the phone; a real speaker; and a read that gets no bytes, which ends
+only at yt-dlp's 45 s socket timeout.
 
 ## One queue page and one set of edits (ADR 260)
 

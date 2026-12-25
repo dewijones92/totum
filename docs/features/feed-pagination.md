@@ -3,7 +3,7 @@ title: Feed pagination (infinite scroll)
 kind: feature
 status: shipped
 area: video
-updated: 2026-10-30
+updated: 2026-12-25
 ---
 
 # Feeds no longer stop at page one
@@ -65,8 +65,12 @@ already encodes what it continues.
   Waiting for the true end makes scrolling stutter at every boundary.
 - `LoadingMoreFooter` is the footer spinner.
 - `VideosViewModel.loadMore()` guards itself: no overlapping requests, a no-op once
-  exhausted, and **a failed page keeps its token** so scrolling retries rather than
-  permanently ending the feed on one flaky request.
+  exhausted, and **a failed page keeps its token**, so one flaky request does not end the feed.
+- **A page that fails says so (2026-12-25).** Scrolling never asked again after a failure, because the list had not grown,
+  so the list simply stopped and looked finished. `nextPageFooter` now shows "📡 There is more, but it couldn't be loaded."
+  with **Try again**, and only a tap (or coming back to the screen) asks again. One footer for the account feeds, the channel
+  tabs, an account playlist, the likes in Starred, New uploads and the video search. Tests: `APageThatFailedOffersAnotherTryTest`
+  and each list's own paging test.
 - **Refresh adopts the new token.** Keeping the old one would append pages continuing a
   list the user can no longer see.
 

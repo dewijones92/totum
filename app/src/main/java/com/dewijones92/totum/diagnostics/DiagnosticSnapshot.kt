@@ -277,6 +277,7 @@ internal class DiagnosticSnapshot(
         put("downloads.maxParallel", QueueAutoDownloader.MAX_PARALLEL.toString())
         // Whether Android is letting this app finish its downloads in the background at all.
         put("downloads.processHeldOpen", DownloadKeepAliveService.holdingProcess.toString())
+        put("downloads.holdRefused", DownloadKeepAliveService.refused.toString())
         // Per item, because a count cannot say whether the one that was TAPPED was there.
         put(
             "downloads.queueStates",

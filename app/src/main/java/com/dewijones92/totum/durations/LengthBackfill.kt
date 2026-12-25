@@ -209,7 +209,7 @@ internal class AskWindow(
 ) {
     private var startedAt = 0L
     private var asked = 0
-    private var loggedAt = Long.MIN_VALUE
+    private var loggedAt: Long? = null
 
     @Synchronized
     fun asked(): Int = asked
@@ -235,7 +235,7 @@ internal class AskWindow(
     @Synchronized
     fun logOver(waiting: Int) {
         val at = now()
-        if (at - loggedAt < limits.windowMs) return
+        if (loggedAt?.let { at - it < limits.windowMs } == true) return
         loggedAt = at
         Diag.log(
             "durations",

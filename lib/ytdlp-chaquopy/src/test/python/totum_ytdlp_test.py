@@ -23,6 +23,8 @@ import importlib.util
 import json
 import pathlib
 import sys
+import threading
+import time
 import unittest
 
 BRIDGE = pathlib.Path(__file__).resolve().parents[2] / "main/python/totum_ytdlp.py"
@@ -194,11 +196,15 @@ def _bridge_with_stubbed_ytdlp():
         def sanitize_info(self, info):
             return info
 
+    class DownloadCancelled(Exception):
+        pass
+
     stub.version = types.SimpleNamespace(__version__="stub")
     stub.YoutubeDL = YoutubeDL
     stub.utils = types.SimpleNamespace(
         DownloadError=DownloadError,
         UnsupportedError=UnsupportedError,
+        DownloadCancelled=DownloadCancelled,
         network_exceptions=(OSError,),
     )
     stub.failWith = DownloadError("nothing playable")
@@ -347,6 +353,9 @@ class FailedDownloadNotesTest(unittest.TestCase):
         def onProgress(self, done, total, eta):
             pass
 
+        def stopped(self):
+            return False
+
     def test_a_failed_download_returns_a_value_rather_than_raising(self):
         module, _ = _bridge_with_stubbed_ytdlp()
 
@@ -439,6 +448,9 @@ class PoTokenPassThroughTest(unittest.TestCase):
             def onProgress(self, done, total, eta):
                 pass
 
+            def stopped(self):
+                return False
+
         module.download(
             "https://www.youtube.com/watch?v=jNQXAC9IVRw", "/tmp", None, Listener(), None, "",
             po_token=["web.gvs+TOKENVALUE"],
@@ -471,8 +483,20 @@ class BadLinkDownloadOptionsTest(unittest.TestCase):
     (ADR 189).
     """
 
-    def _download_options(self):
+    class Clock:
+        def __init__(self):
+            self.now = 100.0
+
+        def monotonic(self):
+            return self.now
+
+        def sleep(self, seconds):
+            self.now += seconds
+
+    def _download_options(self, clock=None):
         module, stub = _bridge_with_stubbed_ytdlp()
+        if clock is not None:
+            module.time = clock
         seen = {}
 
         class Recording(stub.YoutubeDL):
@@ -489,16 +513,22 @@ class BadLinkDownloadOptionsTest(unittest.TestCase):
             def onProgress(self, done, total, eta):
                 pass
 
+            def stopped(self):
+                return False
+
         module.download("https://www.youtube.com/watch?v=jNQXAC9IVRw", "/tmp", None, Listener(), None, "")
         return seen
 
     def test_a_dropped_connection_is_retried_inside_yt_dlp_before_the_app_hears_of_it(self):
         options = self._download_options()
 
-        self.assertEqual(20, options["retries"])
-        self.assertEqual(20, options["fragment_retries"])
+        self.assertEqual(float("inf"), options["retries"], "the bridge counts these, not yt-dlp")
+        self.assertEqual(3, options["fragment_retries"])
         self.assertEqual(5, options["extractor_retries"])
         self.assertEqual(3, options["file_access_retries"])
+
+    def test_a_fragment_that_cannot_be_had_is_never_left_out_of_the_file(self):
+        self.assertIs(False, self._download_options()["skip_unavailable_fragments"])
 
     def test_a_slow_read_is_given_longer_than_yt_dlps_own_twenty_seconds(self):
         self.assertEqual(45, self._download_options()["socket_timeout"])
@@ -510,13 +540,196 @@ class BadLinkDownloadOptionsTest(unittest.TestCase):
         self.assertEqual(2 * 1024 * 1024, options["http_chunk_size"])
 
     def test_the_wait_between_retries_grows_and_is_capped(self):
-        sleeps = self._download_options()["retry_sleep_functions"]
+        clock = self.Clock()
+        sleeps = self._download_options(clock)["retry_sleep_functions"]
 
-        for kind in ("http", "fragment", "extractor"):
-            waits = [sleeps[kind](n) for n in range(0, 8)]
+        def waited(kind, n):
+            before = clock.now
+            left_for_yt_dlp = sleeps[kind](n=n)
+            return clock.now - before + left_for_yt_dlp
+
+        for kind in ("fragment", "extractor"):
+            waits = [waited(kind, n) for n in range(0, 8)]
             self.assertEqual(sorted(waits), waits, f"{kind} back-off must not shrink: {waits}")
             self.assertEqual(30, max(waits), f"{kind} back-off is capped at 30 s: {waits}")
             self.assertLess(waits[0], 5, f"{kind} first retry is quick: {waits}")
+
+
+class OnlyTriesWithoutANewByteAreCountedTest(unittest.TestCase):
+    def _download(self, steps):
+        module, stub = _bridge_with_stubbed_ytdlp()
+        module.time = clock = BadLinkDownloadOptionsTest.Clock()
+        started = clock.now
+
+        class Listener:
+            def onProgress(self, done, total, eta):
+                pass
+
+            def stopped(self):
+                return False
+
+        def extract_info(ydl, url, download=False):
+            def fails(kind="http", error="Read timed out"):
+                ydl.options["logger"].debug(f"[download] Got error: {error}. Retrying (1/inf)...")
+                ydl.options["retry_sleep_functions"][kind](n=0)
+                return clock.now - started
+
+            def arrives(name, place):
+                ydl.options["progress_hooks"][0](
+                    {"status": "downloading", "filename": name, "downloaded_bytes": place},
+                )
+
+            steps(fails, arrives)
+            return {"id": "x", "requested_downloads": [{"filepath": "/tmp/x.webm"}]}
+
+        stub.YoutubeDL.extract_info = extract_info
+        return json.loads(module.download(
+            "https://www.youtube.com/watch?v=jNQXAC9IVRw", "/tmp", None, Listener(), None, "",
+        ))
+
+    def test_a_dead_link_ends_as_a_network_failure_after_three_waits_of_seven_seconds_in_all(self):
+        waited = []
+
+        def steps(fails, arrives):
+            arrives("film", 1000)
+            while len(waited) < 50:
+                waited.append(fails())
+
+        result = self._download(steps)
+
+        self.assertEqual([1, 3, 7], waited)
+        self.assertEqual("network", result["kind"], result)
+        self.assertIn("connection broken: 4 tries in a row brought no new byte (last: Read timed out)", result["detail"])
+
+    def test_a_link_that_still_moves_is_never_ended(self):
+        def steps(fails, arrives):
+            for place in range(1, 200):
+                arrives("film", place)
+                fails()
+                fails()
+                fails()
+
+        self.assertTrue(self._download(steps)["ok"])
+
+    def test_bytes_that_were_here_before_are_not_new(self):
+        fetches = []
+
+        def steps(fails, arrives):
+            while len(fetches) < 50:
+                fetches.append("from the start")
+                for place in (1000, 2000, 3000):
+                    arrives("film", place)
+                fails()
+
+        result = self._download(steps)
+
+        self.assertEqual("network", result["kind"], result)
+        self.assertEqual(4, len(fetches))
+
+    def test_the_look_up_and_the_bytes_do_not_use_up_each_others_tries(self):
+        def steps(fails, arrives):
+            for _ in range(3):
+                fails("extractor")
+                fails("http")
+                fails("fragment")
+            arrives("film", 1)
+
+        self.assertTrue(self._download(steps)["ok"])
+
+    def test_the_sound_does_not_inherit_the_tries_or_the_place_of_the_picture(self):
+        def steps(fails, arrives):
+            for name in ("picture", "sound"):
+                for place in (1000, 2000):
+                    for _ in range(3):
+                        fails()
+                    arrives(name, place)
+
+        self.assertTrue(self._download(steps)["ok"])
+
+
+class AStoppedDownloadTest(unittest.TestCase):
+    class Listener:
+        def __init__(self):
+            self.wanted = True
+            self.blocks = 0
+
+        def onProgress(self, done, total, eta):
+            self.blocks += 1
+
+        def stopped(self):
+            return not self.wanted
+
+    def _download(self, steps):
+        module, stub = _bridge_with_stubbed_ytdlp()
+        listener = self.Listener()
+        requests = []
+
+        def extract_info(ydl, url, download=False):
+            steps(ydl.options, listener, requests)
+            return {"id": "x", "requested_downloads": [{"filepath": "/tmp/x.webm"}]}
+
+        stub.YoutubeDL.extract_info = extract_info
+        result = json.loads(module.download(
+            "https://www.youtube.com/watch?v=jNQXAC9IVRw", "/tmp", None, listener, None, "",
+        ))
+        return result, listener, requests
+
+    def test_a_stop_in_the_middle_of_the_bytes_ends_the_fetch_and_answers_with_a_value(self):
+        def steps(options, listener, requests):
+            for block in range(5):
+                requests.append(block)
+                if block == 2:
+                    listener.wanted = False
+                options["progress_hooks"][0]({"status": "downloading", "downloaded_bytes": block})
+
+        result, listener, requests = self._download(steps)
+
+        self.assertEqual("stopped", result["kind"], result)
+        self.assertEqual([0, 1, 2], requests)
+        self.assertEqual(2, listener.blocks)
+
+    def test_a_stop_while_the_video_is_looked_up_sends_no_further_request(self):
+        def steps(options, listener, requests):
+            for page in ("webpage", "player", "manifest"):
+                options["logger"].debug(f"[youtube] x: Downloading {page}")
+                requests.append(page)
+                listener.wanted = False
+
+        result, _, requests = self._download(steps)
+
+        self.assertEqual("stopped", result["kind"], result)
+        self.assertEqual(["webpage"], requests)
+
+    def test_a_stop_during_the_wait_for_a_retry_is_heard_before_the_next_request(self):
+        def steps(options, listener, requests):
+            threading.Timer(0.2, lambda: setattr(listener, "wanted", False)).start()
+            options["retry_sleep_functions"]["fragment"](n=4)
+            requests.append("the retry")
+
+        started = time.monotonic()
+        result, _, requests = self._download(steps)
+
+        self.assertEqual("stopped", result["kind"], result)
+        self.assertEqual([], requests)
+        self.assertLess(time.monotonic() - started, 8, "the wait of 16 seconds was slept to its end")
+
+    def test_a_stopped_download_is_not_tried_again_nor_put_together(self):
+        for name, late_step in {
+            "http retry": lambda options: options["retry_sleep_functions"]["http"](n=0),
+            "fragment retry": lambda options: options["retry_sleep_functions"]["fragment"](n=0),
+            "extractor retry": lambda options: options["retry_sleep_functions"]["extractor"](n=0),
+            "merge": lambda options: options["postprocessor_hooks"][0]({"status": "started"}),
+        }.items():
+            with self.subTest(name):
+                def steps(options, listener, requests):
+                    listener.wanted = False
+                    late_step(options)
+                    requests.append(name)
+
+                result, _, requests = self._download(steps)
+
+                self.assertEqual("stopped", result["kind"], result)
+                self.assertEqual([], requests)
 
 
 PLAYABLE = {"id": "v", "formats": [{"url": "https://rr.test/videoplayback?n=x", "vcodec": "avc1", "acodec": "mp4a"}]}
@@ -745,6 +958,9 @@ class TempDirTest(unittest.TestCase):
     class _Listener:
         def onProgress(self, done, total, eta):
             pass
+
+        def stopped(self):
+            return False
 
     def test_a_download_survives_the_temp_directory_having_been_removed(self):
         module, stub = _bridge_with_stubbed_ytdlp()

@@ -180,7 +180,7 @@ private fun ReminderToday(alarm: DailyAlarm, state: DayState, alarms: DailyAlarm
             onClick = { alarms.dispatch(alarm.id, AlarmEvent.Cancel, "page") },
             modifier = Modifier.testTag("reminder-skip-${alarm.id}"),
         ) { Text(stringResource(R.string.reminder_skip_today)) }
-        state is DayState.Done && state.outcome == Outcome.CANCELLED && time.isAfter(now.toLocalTime()) -> TextButton(
+        state is DayState.Done && state.outcome == Outcome.CANCELLED && time.isStillToCome(now) -> TextButton(
             onClick = { alarms.setToday(alarm.id, time, "page") },
             modifier = Modifier.testTag("reminder-after-all-${alarm.id}"),
         ) { Text(stringResource(R.string.reminder_after_all)) }

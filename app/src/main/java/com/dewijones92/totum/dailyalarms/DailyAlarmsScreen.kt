@@ -15,7 +15,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -34,9 +33,6 @@ import com.dewijones92.totum.ui.common.rememberRemoveWithUndo
 import com.dewijones92.totum.ui.common.rememberSnackbarOffers
 import com.dewijones92.totum.ui.settings.NavRow
 import com.dewijones92.totum.workapps.WorkAppsQuietActivity
-import kotlinx.coroutines.delay
-
-private const val NOW_REFRESH_MS = 30_000L
 
 @Composable
 fun DailyAlarmsScreen(
@@ -49,12 +45,7 @@ fun DailyAlarmsScreen(
     KeepScreenAwake("dailyalarm settings")
     val context = LocalContext.current
     val view by alarms.view.collectAsStateWithLifecycle()
-    val now by produceState(alarms.localNow(), alarms) {
-        while (true) {
-            delay(NOW_REFRESH_MS)
-            value = alarms.localNow()
-        }
-    }
+    val now by rememberAlarmNow(alarms)
     val snackbar = remember { SnackbarHostState() }
     val delete = rememberDeleteWithUndo(alarms, snackbar)
     var adding by rememberSaveable { mutableStateOf(startWithNewAlarm) }

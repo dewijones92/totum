@@ -1,6 +1,7 @@
 package com.dewijones92.totum.domain
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class DownloadFailureCauseTest {
@@ -61,6 +62,31 @@ class DownloadFailureCauseTest {
         assertEquals(
             DownloadFailureCause.REFUSED,
             causeOf("Network(detail=ERROR: unable to download video data: HTTP Error 403: Forbidden)"),
+        )
+    }
+
+    @Test
+    fun `a connection cut in the middle is network trouble in every wording, whatever digits it counts`() {
+        listOf(
+            "ERROR: [download] Got error: 4103 bytes read, 14030 more expected. Giving up after 3 retries",
+            "ERROR: [download] Got error: Downloaded 4100 bytes, expected 40300 bytes. Giving up after 3 retries",
+            "Extractor(detail=ERROR: content too short (expected 40300 bytes and served 4100))",
+            "Network(detail=connection broken: 4 tries in a row brought no new byte (last: 4103 bytes read))",
+        ).forEach {
+            assertEquals(it, DownloadFailureCause.NETWORK, causeOf(it))
+            assertFalse(it, DownloadState.Failed(it).deservesAnotherRoute)
+        }
+    }
+
+    @Test
+    fun `a fragment the server does not have is tried a few times and then left for Retry`() {
+        assertEquals(
+            DownloadFailureCause.OTHER,
+            causeOf("ERROR: [download] Got error: HTTP Error 404: Not Found. Giving up after 3 retries"),
+        )
+        assertEquals(
+            DownloadFailureCause.REFUSED,
+            causeOf("ERROR: [download] Got error: HTTP Error 410: Gone. Giving up after 3 retries"),
         )
     }
 

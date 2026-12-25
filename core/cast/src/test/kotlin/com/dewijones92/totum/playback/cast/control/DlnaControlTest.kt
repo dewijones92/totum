@@ -280,6 +280,41 @@ class DlnaControlTest {
     }
 
     @Test
+    fun `an order answered with nothing or with a web page never throws`() {
+        val c = ready()
+        renderer.answers = mapOf("Stop" to "", "SetAVTransportURI" to "", "Play" to "")
+
+        c.load("http://pi/x/hls.m3u8", "application/vnd.apple.mpegurl", "T", 0)
+        assertEquals("an empty answer to an order is a yes", emptyList<Boolean>(), ended)
+
+        renderer.answers = listOf("Pause", "Seek", "SetVolume", "Stop").associateWith { "<html>busy<br></html>" }
+        c.pause(true)
+        c.volume(20)
+        c.stop()
+    }
+
+    @Test
+    fun `a poll answered with a web page or with nothing counts as no answer and keeps the place`() {
+        listOf("<html>busy<br></html>", "").forEach { nonsense ->
+            FakeRenderer().use { r ->
+                lost.clear()
+                val c = ready(control(r))
+                c.load("http://pi/x/hls.m3u8", "application/vnd.apple.mpegurl", "T", 0)
+                r.relTime = "0:01:05"
+                c.poll()
+                r.answers = mapOf("GetPositionInfo" to nonsense)
+
+                c.poll()
+                assertEquals(65_000L, c.reading()?.positionMs)
+                assertEquals(emptyList<String>(), lost)
+
+                repeat(2) { c.poll() }
+                assertEquals(1, lost.size)
+            }
+        }
+    }
+
+    @Test
     fun `the format a renderer lists is picked from its sink, whatever the case`() {
         assertEquals(
             "application/x-mpegURL",

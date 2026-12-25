@@ -16,6 +16,7 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.util.UUID
 
+@Suppress("TooManyFunctions")
 interface DailyAlarmPorts {
     fun schedule(alarmId: String, at: Instant?, ring: Boolean)
     fun showQuestion(alarm: DailyAlarm, question: AlarmEffect.ShowQuestion)
@@ -27,6 +28,7 @@ interface DailyAlarmPorts {
     fun isSounding(alarmId: String): Boolean
     fun remind(alarm: DailyAlarm, time: LocalTime, nudge: Int)
     fun stopReminding(alarmId: String)
+    fun putBack(alarm: DailyAlarm, shown: AlarmEffect.Notice) = Unit
 }
 
 object NoDailyAlarmPorts : DailyAlarmPorts {
@@ -119,6 +121,7 @@ class DailyAlarmController(
     private var presets = seededPresets()
     private val wakes = mutableMapOf<String, Instant?>()
     private val removedStates = mutableMapOf<String, DayState>()
+    private val postedHere = mutableSetOf<String>()
     private var lastEvent = "none"
     private val _view = MutableStateFlow(DailyAlarmsView(alarms, states, wakes.toMap(), recentTitles, presets))
     val view: StateFlow<DailyAlarmsView> = _view.asStateFlow()
@@ -179,9 +182,19 @@ class DailyAlarmController(
     @Synchronized
     fun tickAll(source: String) {
         lastEvent = "tick all from $source at ${clock()}"
-        alarms.forEach { run(it, AlarmEvent.Tick, source) }
+        alarms.forEach { run(it, it.nextLook(), source) }
         publish()
         onTick(source)
+    }
+
+    @Synchronized
+    fun putBackWhatWasShown(source: String) {
+        alarms.filterNot { it.id in postedHere }.forEach { alarm ->
+            val shown = DailyAlarmMachine.stillShown(alarm, states[alarm.id] ?: DayState.Idle) ?: return@forEach
+            Diag.log(TAG, "dewidebug dailyalarm ${alarm.id} put back without a sound from $source: $shown")
+            postedHere += alarm.id
+            ports.putBack(alarm, shown)
+        }
     }
 
     @Synchronized
@@ -198,9 +211,12 @@ class DailyAlarmController(
             states = states - removed
             wakes.remove(removed)
         }
-        alarms.forEach { run(it, AlarmEvent.Tick, "settings") }
+        alarms.forEach { run(it, it.nextLook(), "settings") }
         publish()
     }
+
+    private fun DailyAlarm.nextLook(): AlarmEvent =
+        once?.takeIf { states[id] == null }?.let { AlarmEvent.SetOn(it, defaultTime) } ?: AlarmEvent.Tick
 
     private fun run(alarm: DailyAlarm, event: AlarmEvent, source: String) {
         val before = states[alarm.id] ?: DayState.Idle
@@ -331,6 +347,7 @@ class DailyAlarmController(
     }
 
     private fun execute(alarm: DailyAlarm, effect: AlarmEffect) {
+        if (effect is AlarmEffect.Notice) postedHere += alarm.id
         when (effect) {
             is AlarmEffect.ShowQuestion -> ports.showQuestion(alarm, effect)
             is AlarmEffect.HideQuestion -> ports.hideQuestion(effect.alarmId)
@@ -377,6 +394,12 @@ class DailyAlarmController(
         run(enabled, AlarmEvent.SetToday(time), source)
         publish()
         return states[alarmId] is DayState.Set
+    }
+
+    @Synchronized
+    fun answer(alarmId: String, time: LocalTime, source: String): Boolean {
+        dispatch(alarmId, AlarmEvent.Answer(time), source)
+        return states[alarmId] == DayState.Set(localNow().toLocalDate(), time) || setToday(alarmId, time, source)
     }
 
     @Synchronized

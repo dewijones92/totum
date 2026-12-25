@@ -12,6 +12,8 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
@@ -21,6 +23,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.File
 
 class ARestartedDownloadThatMadeProgressIsNotGivenUpOnTest {
 
@@ -55,8 +58,19 @@ class ARestartedDownloadThatMadeProgressIsNotGivenUpOnTest {
 
     private fun TestScope.appStart() = CoroutineScope(UnconfinedTestDispatcher(testScheduler) + Job())
 
-    private fun managerOn(strategy: DownloadStrategy, scope: CoroutineScope) =
-        DefaultDownloadManager(tempFolder.root, store, strategy, scope, clockMs = { 0L })
+    private fun managerOn(
+        strategy: DownloadStrategy,
+        scope: CoroutineScope,
+        connectivity: Connectivity = Connectivity.ALWAYS_ONLINE,
+    ) = DefaultDownloadManager(
+        tempFolder.root,
+        store,
+        strategy,
+        scope,
+        connectivity = connectivity,
+        automaticMayUse = { !it.metered },
+        clockMs = { 0L },
+    )
 
     @Test
     fun `a download that moves bytes on every run survives any number of app stops`() = runTest {
@@ -93,6 +107,81 @@ class ARestartedDownloadThatMadeProgressIsNotGivenUpOnTest {
 
         assertEquals("started again twice, and then left for Retry", 2, stuck.starts)
         assertTrue(store.get(item.id) is DownloadState.Failed)
+    }
+
+    @Test
+    fun `a download that never got leave to start is never given up on, and then lands`() = runTest {
+        val stuck = Attempts(listOf(DownloadState.Downloading(40, 1_000)))
+        val onMobileData = ControllableConnectivity(Signal(online = true, metered = true))
+        DownloadNotes(File(tempFolder.root, "download-notes.txt")).origin(item.id, DownloadOrigin.AUTOMATIC)
+        store.put(item.asPlayable(), DownloadState.Downloading(0, null), audioOnly = true)
+
+        repeat(RUNS) {
+            val app = appStart()
+            managerOn(stuck, app, onMobileData)
+            runCurrent()
+            app.cancel()
+        }
+
+        assertEquals("it waited for Wi-Fi every time", 0, stuck.starts)
+        assertTrue("${store.get(item.id)}", store.get(item.id) is DownloadState.Downloading)
+
+        val app = appStart()
+        val lands = DownloadStrategy { _, target, _ -> flowOf(DownloadState.Downloaded(target.absolutePath, true)) }
+        managerOn(lands, app)
+        runCurrent()
+        app.cancel()
+
+        assertTrue("${store.get(item.id)}", store.get(item.id) is DownloadState.Downloaded)
+    }
+
+    @Test
+    fun `giving one up is told, also to somebody who begins to listen a moment later`() = runTest {
+        val stuck = Attempts(listOf(DownloadState.Downloading(40, 1_000)))
+        store.put(item.asPlayable(), DownloadState.Downloading(0, null), audioOnly = true)
+        repeat(2) {
+            val app = appStart()
+            managerOn(stuck, app)
+            runCurrent()
+            app.cancel()
+        }
+
+        val app = appStart()
+        val manager = managerOn(stuck, app)
+        runCurrent()
+        val told = mutableListOf<DownloadEvent>()
+        backgroundScope.launch { manager.events().collect { told += it } }
+        runCurrent()
+        app.cancel()
+
+        assertEquals(listOf(item.id), told.map { it.item.id })
+        assertTrue("$told", told.single().state is DownloadState.Failed)
+    }
+
+    @Test
+    fun `Retry after it was given up has its fresh starts again`() = runTest {
+        val stuck = Attempts(listOf(DownloadState.Downloading(40, 1_000)))
+        store.put(item.asPlayable(), DownloadState.Downloading(0, null), audioOnly = true)
+        repeat(2) {
+            val app = appStart()
+            managerOn(stuck, app)
+            runCurrent()
+            app.cancel()
+        }
+        val app = appStart()
+        val manager = managerOn(stuck, app)
+        runCurrent()
+        manager.retry(item.id)
+        runCurrent()
+        app.cancel()
+        val before = stuck.starts
+
+        val next = appStart()
+        managerOn(stuck, next)
+        runCurrent()
+        next.cancel()
+
+        assertEquals(before + 1, stuck.starts)
     }
 
     private companion object {

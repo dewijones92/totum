@@ -76,7 +76,6 @@ private fun TodayTimes(alarm: DailyAlarm, state: DayState, alarms: DailyAlarmCon
         if (!alarms.setToday(alarm.id, time, "page")) Toast.makeText(context, gone, Toast.LENGTH_LONG).show()
     }
     var picking by remember { mutableStateOf(false) }
-    val now = today.toLocalTime()
     val dayTime = alarm.timeOn(today.dayOfWeek)
     val offered = (listOf(dayTime) + alarm.choices).distinct().sorted()
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -84,11 +83,11 @@ private fun TodayTimes(alarm: DailyAlarm, state: DayState, alarms: DailyAlarmCon
             val label = DailyAlarmNotifications.hhmm(time)
             val tag = Modifier.testTag("dailyalarm-today-${alarm.id}-$label")
             if (state is DayState.Set && state.time == time) {
-                Button(onClick = { set(time) }, enabled = time.isAfter(now), modifier = tag) {
+                Button(onClick = { set(time) }, enabled = time.isStillToCome(today), modifier = tag) {
                     Text(stringResource(R.string.dailyalarm_today_time_chosen, label))
                 }
             } else {
-                FilledTonalButton(onClick = { set(time) }, enabled = time.isAfter(now), modifier = tag) {
+                FilledTonalButton(onClick = { set(time) }, enabled = time.isStillToCome(today), modifier = tag) {
                     Text(stringResource(R.string.dailyalarm_today_time, label))
                 }
             }

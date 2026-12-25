@@ -1,6 +1,11 @@
 package com.dewijones92.totum.ytdlp.contract
 
+import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.ytdlp.DownloadEvent
+import com.dewijones92.totum.ytdlp.DownloadRequest
 import com.dewijones92.totum.ytdlp.YtDlpEngine
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -10,6 +15,7 @@ import org.junit.Test
 import java.io.ByteArrayOutputStream
 import java.net.InetAddress
 import java.net.ServerSocket
+import java.nio.file.Files
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.zip.GZIPInputStream
@@ -103,6 +109,80 @@ public abstract class YtDlpEngineContract {
         assertEquals("a restart re-fetched a player the disk held", 1, player.fetches.get())
     }
 
+    @Test
+    public fun aStoppedDownloadEndsAtOnceAndAsksForNothingMore(): Unit = runBlocking {
+        SlowFileServer().use { files ->
+            val dir = Files.createTempDirectory("totum-stopped").toFile()
+            try {
+                newEngine().download(DownloadRequest(HttpUrl.of(files.url), dir, formatId = "b"))
+                    .first { it is DownloadEvent.Progress }
+
+                assertTrue(
+                    "the whole file was sent to a download nobody wanted: ${files.sent.get()} bytes",
+                    files.sent.get() < SlowFileServer.SIZE,
+                )
+                delay(SETTLE_MS)
+                val sent = files.sent.get()
+                val requests = files.requests.get()
+                delay(WATCH_MS)
+                assertEquals("bytes went on after the stop", sent, files.sent.get())
+                assertEquals("the stopped download asked again", requests, files.requests.get())
+            } finally {
+                dir.deleteRecursively()
+            }
+        }
+    }
+
+    @Test
+    public fun aLinkThatKeepsMovingIsFetchedToItsEndHoweverOftenItIsCut(): Unit =
+        WeakLinkServer { CUT_AFTER }.use { server ->
+            newEngine().fetching(server.url(WeakLinkServer.WEAK)) { end ->
+                val landed = end as? DownloadEvent.Completed ?: throw AssertionError("ended by $end")
+                assertEquals(WeakLinkServer.SIZE.toLong(), landed.file.length())
+                assertTrue("cut ${server.weakFetches.get()} times", server.weakFetches.get() > TRIES)
+            }
+        }
+
+    @Test
+    public fun aServerThatOnlyFailsEndsTheAttemptAsANetworkFailure(): Unit =
+        WeakLinkServer { fetch -> CUT_AFTER.takeIf { fetch == 1 } }.use { server ->
+            newEngine().fetching(server.url(WeakLinkServer.WEAK)) { end ->
+                assertCutOff(end)
+                assertEquals(TRIES, server.weakFetches.get())
+            }
+        }
+
+    @Test
+    public fun aServerThatStartsAgainAtTheBeginningIsNotAskedForEver(): Unit =
+        WeakLinkServer(goesOnFromAPlace = false) { CUT_AFTER }.use { server ->
+            newEngine().fetching(server.url(WeakLinkServer.WEAK)) { end ->
+                assertCutOff(end)
+                assertEquals(TRIES, server.weakFetches.get())
+            }
+        }
+
+    @Test
+    public fun aFragmentOnADeadLinkEndsTheAttemptAndIsNotLeftOut(): Unit =
+        WeakLinkServer { null }.use { server ->
+            newEngine().fetching(server.url("${WeakLinkServer.WEAK}.m3u8")) { end ->
+                assertCutOff(end)
+                assertEquals(TRIES, server.weakFetches.get())
+                assertTrue("went on past the hole: ${server.asked}", WeakLinkServer.LAST !in server.asked)
+            }
+        }
+
+    @Test
+    public fun aFragmentThatIsGoneIsAFailureThatSaysSoAndNotAFileWithAHole(): Unit =
+        WeakLinkServer { null }.use { server ->
+            newEngine().fetching(server.url("${WeakLinkServer.GONE}.m3u8")) { end ->
+                assertTrue("a missing fragment ended as $end", end is DownloadEvent.Failed)
+                assertTrue("it must say what is missing: $end", "HTTP Error 404" in end.toString())
+                assertTrue("it is not a bad link: $end", NOTHING_NEW !in end.toString())
+                assertEquals(TRIES, server.asked.count { it == WeakLinkServer.GONE })
+                assertTrue("went on past the hole: ${server.asked}", WeakLinkServer.LAST !in server.asked)
+            }
+        }
+
     private class PlayerServer {
         val fetches = AtomicInteger()
         private val socket = ServerSocket(0, BACKLOG, InetAddress.getByName("127.0.0.1"))
@@ -141,5 +221,9 @@ public abstract class YtDlpEngineContract {
         const val FIXTURE = "player-1f293754.js.gz"
         const val CHALLENGE = "Ab1cdEfGhIjKlMn-"
         const val BACKLOG = 16
+        const val SETTLE_MS = 1_000L
+        const val WATCH_MS = 3_000L
+        const val CUT_AFTER = 60_000
+        const val TRIES = 4
     }
 }

@@ -276,6 +276,38 @@ class SearchViewModelTest {
     }
 
     @Test
+    fun `a next page that fails offers another try and is not the end`() = runTest(dispatcher) {
+        var offline = true
+        val viewModel = viewModel(
+            videoSearch = SearchSource { _, _, after ->
+                when {
+                    after == null -> SearchOutcome.Success(Page(listOf(videoHit("one")), PageToken("t1")))
+                    offline -> SearchOutcome.Failure("offline")
+                    else -> SearchOutcome.Success(Page.last(listOf(videoHit("two"))))
+                }
+            },
+        )
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        viewModel.search("time")
+        advanceUntilIdle()
+        fun loaded() = viewModel.uiState.value.results as Results.Loaded
+
+        viewModel.loadMoreVideos()
+        advanceUntilIdle()
+
+        assertTrue(loaded().nextPageFailed)
+        assertTrue("there is more, it only did not arrive", loaded().canLoadMore)
+        assertFalse(loaded().loadingMore)
+
+        offline = false
+        viewModel.loadMoreVideos()
+        advanceUntilIdle()
+
+        assertFalse(loaded().nextPageFailed)
+        assertEquals(listOf("one", "two"), shownVideoTitles(viewModel))
+    }
+
+    @Test
     fun `a section answering after load more does not undo the loaded page`() = runTest(dispatcher) {
         val viewModel = viewModel(
             videoSearch = pagedVideos(

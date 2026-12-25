@@ -487,6 +487,33 @@ class ChannelTabsReloadTest {
     }
 
     @Test
+    fun `a next page that fails is offered again and the tab goes on from it`() = runTest(dispatcher) {
+        var offline = true
+        script.videos = { ok("a") }
+        script.streams = { after ->
+            when {
+                after == null -> ChannelVideos.Success(Page(listOf(video("l1")), PageToken("older")))
+                offline -> ChannelVideos.Failure("offline")
+                else -> ChannelVideos.Success(Page.last(listOf(video("l2"))))
+            }
+        }
+        val model = viewModel()
+        testScheduler.advanceUntilIdle()
+        model.selectTab(ChannelViewModel.Tab.LIVE)
+
+        model.loadMore()
+        testScheduler.advanceUntilIdle()
+        assertTrue(model.uiState.value.live.nextPageFailed)
+
+        offline = false
+        model.loadMore()
+        testScheduler.advanceUntilIdle()
+
+        assertFalse(model.uiState.value.live.nextPageFailed)
+        assertEquals(listOf("video l1", "video l2"), model.titles(ChannelViewModel.Tab.LIVE))
+    }
+
+    @Test
     fun `a video both pages carry is listed once, though its age reads differently by then`() = runTest(dispatcher) {
         script.videos = { ok("a") }
         script.streams = { after ->

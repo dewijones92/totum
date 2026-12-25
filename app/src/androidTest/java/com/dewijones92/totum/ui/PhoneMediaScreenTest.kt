@@ -94,6 +94,10 @@ class PhoneMediaScreenTest {
         return container
     }
 
+    private fun FakePlaybackController.nowOffers(vararg screens: ScreenTarget) = compose.runOnUiThread {
+        screensFlow.value = ScreenTargets(screens.toList())
+    }
+
     private fun access(vararg granted: String, asked: Boolean) =
         PhoneMediaPermissionState(isGranted = { it in granted }, asked = { asked }, setAsked = {})
 
@@ -175,7 +179,7 @@ class PhoneMediaScreenTest {
     fun aPhotoIsShownOnTheChosenScreenAndSwipingShowsTheNextUntilStopped() {
         val container = show()
         val playback = container.playbackController as FakePlaybackController
-        playback.screensFlow.value = ScreenTargets(listOf(ScreenTarget("pc1", "Dewi's PC")))
+        playback.nowOffers(ScreenTarget("pc1", "Dewi's PC"))
         openFirstPhotoInTheViewer()
 
         compose.onNodeWithTag(PHOTO_SCREEN_BUTTON_TAG).performClick()
@@ -203,13 +207,13 @@ class PhoneMediaScreenTest {
     fun whenTheScreenGoesAwayThePhotosStopGoingToIt() {
         val container = show()
         val playback = container.playbackController as FakePlaybackController
-        playback.screensFlow.value = ScreenTargets(listOf(ScreenTarget("pc1", "Dewi's PC")))
+        playback.nowOffers(ScreenTarget("pc1", "Dewi's PC"))
         openFirstPhotoInTheViewer()
         compose.onNodeWithTag(PHOTO_SCREEN_BUTTON_TAG).performClick()
         compose.onNodeWithTag("$PHOTO_SCREEN_ITEM_TAG-pc1").performClick()
         compose.waitUntil(15_000) { playback.shownOnScreens.isNotEmpty() }
 
-        playback.screensFlow.value = ScreenTargets()
+        playback.nowOffers()
         compose.waitUntil(15_000) {
             compose.onAllNodesWithTag(PHOTO_SCREEN_NONE_TAG).fetchSemanticsNodes().isNotEmpty()
         }

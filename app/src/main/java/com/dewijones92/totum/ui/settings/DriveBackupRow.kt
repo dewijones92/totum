@@ -1,6 +1,7 @@
 package com.dewijones92.totum.ui.settings
 
 import android.content.Context
+import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -41,14 +42,22 @@ import com.dewijones92.totum.operations.OperationKind
 import com.dewijones92.totum.operations.Operations
 import com.dewijones92.totum.operations.tracking
 import com.dewijones92.totum.ui.common.LocalNow
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 @Composable
-fun DriveBackupRow(drive: DriveBackup, operations: Operations? = null, lastRuns: LastRuns? = null) {
+fun DriveBackupRow(
+    drive: DriveBackup,
+    operations: Operations? = null,
+    lastRuns: LastRuns? = null,
+    outlivesThePage: CoroutineScope? = null,
+    tell: Context.(String) -> Unit = { Toast.makeText(this, it, Toast.LENGTH_LONG).show() },
+) {
     val status by drive.status.collectAsStateWithLifecycle()
     val place by drive.place.collectAsStateWithLifecycle()
     val notSetUp = status is DriveBackupStatus.NotSetUp || status is DriveBackupStatus.Refused
@@ -56,7 +65,8 @@ fun DriveBackupRow(drive: DriveBackup, operations: Operations? = null, lastRuns:
     val checked by (lastRuns?.observe(BackupCheckWorker.JOB_NAME) ?: flowOf(null)).collectAsStateWithLifecycle(null)
     val context = LocalContext.current
     val checkedAt = LocalNow.current.toEpochMilli()
-    val scope = rememberCoroutineScope()
+    val page = rememberCoroutineScope()
+    val scope = outlivesThePage ?: page
     val backingUp = stringResource(R.string.drive_backup_working)
     val backUp: (String) -> Unit = { why ->
         if (operations?.isRunning(DRIVE_BACKUP_KEY) != true) {
@@ -114,16 +124,22 @@ fun DriveBackupRow(drive: DriveBackup, operations: Operations? = null, lastRuns:
         }
     }
     if (restoring) {
-        RestoreDialog(drive, operations, onDone = { summary ->
+        RestoreDialog(drive, operations, scope, onClosed = { restoring = false }, onDone = { summary ->
             restoring = false
             restored = summary
+            if (!page.isActive) context.applicationContext.tell(summary)
         })
     }
 }
 
 @Composable
-private fun RestoreDialog(drive: DriveBackup, operations: Operations?, onDone: (String?) -> Unit) {
-    val scope = rememberCoroutineScope()
+private fun RestoreDialog(
+    drive: DriveBackup,
+    operations: Operations?,
+    scope: CoroutineScope,
+    onClosed: () -> Unit,
+    onDone: (String) -> Unit,
+) {
     val restoringText = stringResource(R.string.drive_backup_restoring)
     var copies by remember { mutableStateOf<BackupCopies?>(null) }
     val restoredText = stringResource(R.string.drive_backup_restored)
@@ -131,7 +147,7 @@ private fun RestoreDialog(drive: DriveBackup, operations: Operations?, onDone: (
     val failedWhyText = stringResource(R.string.drive_backup_restore_failed_why)
     LaunchedEffect(Unit) { copies = drive.copies() }
     AlertDialog(
-        onDismissRequest = { onDone(null) },
+        onDismissRequest = onClosed,
         title = { Text(stringResource(R.string.drive_backup_restore_title)) },
         text = {
             Column {
@@ -167,7 +183,7 @@ private fun RestoreDialog(drive: DriveBackup, operations: Operations?, onDone: (
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { onDone(null) }) { Text(stringResource(R.string.cancel)) } },
+        confirmButton = { TextButton(onClick = onClosed) { Text(stringResource(R.string.cancel)) } },
     )
 }
 

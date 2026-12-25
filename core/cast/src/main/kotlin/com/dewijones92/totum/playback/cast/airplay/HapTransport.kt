@@ -286,8 +286,8 @@ public class HapTransport(
         body: ByteArray = ByteArray(0),
         includeCSeq: Boolean = protocol.startsWith("RTSP"),
     ): RtspResponse = synchronized(lock) {
-        val input = checkNotNull(rawIn) { "transport not connected" }
-        val output = checkNotNull(rawOut) { "transport not connected" }
+        val input = rawIn ?: throw IOException("transport not connected")
+        val output = rawOut ?: throw IOException("transport not connected")
         val allHeaders = LinkedHashMap<String, String>()
         if (includeCSeq && headers.keys.none { it.equals("CSeq", ignoreCase = true) }) {
             allHeaders["CSeq"] = cseq.incrementAndGet().toString()

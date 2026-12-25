@@ -129,6 +129,7 @@ subprojects {
     apply(plugin = "org.jetbrains.kotlinx.kover")
     val optInOnly = path == ":lib:exsurge" && !exsurgeTestsRequested
     extensions.configure<kotlinx.kover.gradle.plugin.dsl.KoverProjectExtension> {
+      currentProject.sources.excludedSourceSets.add("testFixtures")
       reports {
         verify {
           rule {

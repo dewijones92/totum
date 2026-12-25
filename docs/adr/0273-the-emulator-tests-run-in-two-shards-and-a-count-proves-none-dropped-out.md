@@ -155,6 +155,23 @@ and joined anew, and the same check decides. It happens only on the emulator the
 such as the signed-in one, the saved networks are left alone and the job stops. `adb` has root for one step of it, and the
 job stops if it does not give that up.
 
+### Wi-Fi that is gone for a moment
+
+#159's shard 2 (run 51834995695, 25 Dec 2026) stopped before any test, and the check itself had made it worse:
+
+- **Android cut its own Wi-Fi, once, just after it had worked.** It learned the country from the SIM after Wi-Fi was up
+  ("Disconnect wifi to force update"), 0.9 s after its check of the internet had passed. None of 50 other starts whose
+  logs were kept has that line.
+- **The check looked twice, and the second look alone decided.** The first ended the wait after 6 s, the second said "no
+  network at all", and the emulator was started again with 54 of the 60 s unused.
+- **That restart lost the Wi-Fi for good.** The network had been saved 8 s before, and Android writes that down some 10 s
+  later. The new start had no saved network at all, so it stayed on mobile data and the job stopped, red.
+
+So a good look with a bad one right after it is waited out within the same 60 s, and only two good looks in a row are
+fine. Wi-Fi that stays gone is repaired once after that minute, as before, and by then the network is written down. That
+Wi-Fi comes back by itself after such a cut is likely and not seen: the emulator was stopped within 3 s of it. If it comes
+back without internet, or mobile data stands in, joining it anew is the repair.
+
 ## Mobile data that never connects
 
 On 25 Dec 2026 two emulators had no mobile data, within about three hours: #110's (run 51695368961) and #132's (run

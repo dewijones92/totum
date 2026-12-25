@@ -27,6 +27,18 @@ public object DailyAlarmMachine {
         sounding: Boolean = false,
     ): AlarmResult = Run(alarm, now, zone, sounding).handle(state, event)
 
+    public fun stillShown(alarm: DailyAlarm, state: DayState): AlarmEffect.Notice? = when (state) {
+        is Asking -> question(alarm, state)
+        is Reminding -> if (state.next == null) remind(alarm, state) else null
+        Idle, is Set, is Ringing, is Snoozed, is Done -> null
+    }
+
+    private fun question(alarm: DailyAlarm, state: Asking) =
+        AlarmEffect.ShowQuestion(alarm.id, alarm.timeOn(state.date.dayOfWeek), alarm.choices, state.last)
+
+    private fun remind(alarm: DailyAlarm, state: Reminding) =
+        AlarmEffect.Remind(alarm.id, alarm.label, state.time, state.nudges)
+
     @Suppress("TooManyFunctions")
     private class Run(
         private val alarm: DailyAlarm,
@@ -156,7 +168,7 @@ public object DailyAlarmMachine {
         }
 
         private fun ask(state: Asking): Asking {
-            effects += AlarmEffect.ShowQuestion(id, alarm.timeOn(state.date.dayOfWeek), alarm.choices, state.last)
+            effects += question(alarm, state)
             notes += "ask ${state.asks}${if (state.last) " (last)" else ""}"
             return state
         }

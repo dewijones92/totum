@@ -165,6 +165,7 @@ class WholePlaylistDownloadTest {
         assertEquals(listOf("a", "b"), part.ids())
         assertFalse(part.whole)
         assertTrue("the rest can still be asked for", model.uiState.value.canLoadMore)
+        assertTrue("the list says that a page is missing", model.uiState.value.nextPageFailed)
         assertFalse(model.uiState.value.loadingMore)
 
         account.videosByToken = mapOf("3" to page("c"))

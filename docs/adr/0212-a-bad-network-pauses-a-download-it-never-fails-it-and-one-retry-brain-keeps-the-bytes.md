@@ -69,7 +69,7 @@ stuck on "⬇️ Web → 📱 Phone · starting…". The reports and the code ga
   **Try again now**, and a batch's strip says how many are waiting for signal. The Pi's job list maps a retrying
   row to WAITING with its plan.
 - **yt-dlp is tuned for a bad link in the bridge, not in an adapter** (ADR 189): `totum_ytdlp.py` sets `retries=20`,
-  `fragment_retries=20`, `extractor_retries=5`, `file_access_retries=3`, `socket_timeout=45`, `continuedl=True`,
+  `fragment_retries=20` (both changed on 25 December 2026, see below), `extractor_retries=5`, `file_access_retries=3`, `socket_timeout=45`, `continuedl=True`,
   `http_chunk_size` of 2 MiB and a retry back-off capped at 30 s, in one function (`_bad_link_options`) that both the phone
   and the Pi's engine reach. `BadLinkDownloadOptionsTest` pins it.
 - **Every pause, resume and give-up is logged** with `dewidebug`, the cause class, the bytes held, and the attempts made
@@ -195,3 +195,52 @@ that way before this decision existed and was missed when the loop moved into `c
 - `DownloadManager.upgradesPending` says which items have one, because the row cannot.
 - `UpgradeKeepsTheOldCopyTest` pinned the old behaviour in two places and was changed with this: a "timeout" that was
   reported as a failure is now a pause, and the half video of an app that died is now gone on with.
+
+## Amendment, 25 December 2026: a fetch stops when its network is no longer allowed
+
+"Wi-Fi only" was asked before a yt-dlp fetch began and after it failed, never while it ran. yt-dlp's own retries, which work
+again since the fix in [ADR 189](0189-an-adapter-owns-transport-only-policy-is-shared-and-pinned-by-the-contract-suite.md), would
+have carried an automatic download over from Wi-Fi to mobile data.
+
+- `FetchPermit` now says why a fetch may not go on: no signal, or not on this network. `fetchedOnlyWhileAllowed` looks once a
+  second while the engine fetches. On a network it may not use, the fetch is stopped at once. With no signal it is stopped
+  after ten seconds, so a short gap costs no new look-up and a long one shows ⏸️ on the row.
+- The bytes are kept, and the row waits as it does after any network failure. Such a stop is a pause and uses up no try, also
+  for the copy of a playing stream (`TeeDownloadStrategy`), and is not reported to the network health.
+- Once all bytes of a file are in, the network is not asked about until more bytes come: joining picture and sound and cutting
+  out sponsors need none. When the sound's bytes begin after the picture, the watch goes on. It goes by yt-dlp's own count,
+  which is exact for a file and an estimate for a stream in fragments, so there the joining can still be stopped and done again.
+- Tested by `AFetchStopsWhenItsNetworkIsNotAllowedTest`.
+
+## Amendment, 25 December 2026: a restart counts only if the download got leave to fetch
+
+I2 above stopped counting restarts that moved bytes. It still counted a restart in which the download was never allowed to
+begin. A row that waited for Wi-Fi, for a signal or for a slot through three restarts of the app was given up as "the app
+stopped before the download finished", without one request sent. Android stops a background app often, so a trip with no Wi-Fi
+was enough.
+
+- `FruitlessRestarts` counts a restart when its fetch begins on a network it may use, not when the row is found stranded.
+- A download that did begin and moved nothing, its first time and in two fresh starts, is still given up.
+- Giving one up is now told as an event, so the failure notification says it. It is also told to a listener that comes a moment
+  later, because the recovery runs while the app is still being put together. A download that starts right after clears that
+  notification, as it does for every failure; the row on the Downloads page stays.
+- Retry on a row that was given up gives it its two fresh starts again. Before, the next restart gave it up at once.
+- Tested by `ARestartedDownloadThatMadeProgressIsNotGivenUpOnTest` and `DownloadNotesOriginTest`.
+
+## Amendment, 25 December 2026: yt-dlp gives up after three tries without a new byte, and this loop takes over
+
+The one retry brain is here, but yt-dlp's own retries, once they worked, could hold one attempt for up to 24 minutes. In that time the
+row showed a standing percentage, the network health heard nothing, and the download kept its slot.
+
+- The bridge ends an attempt after three retries in a row that brought no new byte: about 7 s on a link that refuses, about 3 minutes
+  on one that times out. A link that still moves is not ended, and costs no new look-up. The rule and its reasons are in
+  [ADR 189](0189-an-adapter-owns-transport-only-policy-is-shared-and-pinned-by-the-contract-suite.md).
+- Then this loop does what it does: the row says when it tries again, the health is told, the slot is free, and the bytes are kept.
+- **A connection cut in the middle is a network failure in every wording** ("N bytes read, M more expected", "Downloaded N bytes,
+  expected M"). They were not recognised, so four of them gave a download up for good. The wording is looked at before the
+  refusals, because "4103 bytes read" contains a 410 and a 403 could stand in any count.
+- **A fragment the server does not have** (404) is `OTHER`: tried again after 30 s, 2, 8 and 32 minutes, then Failed, with Try again.
+  A 410 counts as a refusal, as before, and is offered to the other route.
+- Not changed: this loop's own ladder does not start again when an attempt moved bytes
+  ([todo](../todos/an-attempt-that-moved-bytes-should-start-the-ladder-again.md)).
+- Tested by `DownloadFailureCauseTest`, and going on from the kept bytes by `AnEngineDownloadKeepsItsBytesTest`.

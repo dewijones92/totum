@@ -3,6 +3,7 @@ package com.dewijones92.totum.polite
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.PoliteGate
 import com.dewijones92.totum.common.RequestMeter
+import com.dewijones92.totum.common.isYouTubeApi
 import okhttp3.Interceptor
 import okhttp3.Response
 
@@ -43,13 +44,9 @@ class PoliteInterceptor(
         }
     }
 
-    companion object {
-        private const val HTTP_TOO_MANY_REQUESTS = 429
-        private const val MILLIS_PER_SECOND = 1000L
-        private const val MAX_RETRY_WAIT_MS = 35_000L
-
-        fun isYouTubeApi(host: String): Boolean =
-            host == "youtube.com" || host.endsWith(".youtube.com") || host == "youtubei.googleapis.com" ||
-                host == "youtube-nocookie.com" || host.endsWith(".youtube-nocookie.com")
+    private companion object {
+        const val HTTP_TOO_MANY_REQUESTS = 429
+        const val MILLIS_PER_SECOND = 1000L
+        const val MAX_RETRY_WAIT_MS = 35_000L
     }
 }
