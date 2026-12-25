@@ -91,9 +91,10 @@ internal class RoutedAsk(
         val plan = AskRouting.plan(decision, state != null, request.turns.last().request)
         Diag.log(
             "ask",
-            "routed \"${request.turns.last().request.take(LOGGED)}\" to ${decision.route} in ${routeMs}ms " +
+            "routed ${request.turns.last().request.length} characters to ${decision.route} in ${routeMs}ms " +
                 "(plan ${plan::class.simpleName}, webNeedsAppData=${decision.webNeedsAppData}, " +
-                "snapshot ${if (state != null) "${state.bytes} bytes" else "MISSING"}): ${decision.why}",
+                "snapshot ${if (state != null) "${state.bytes} bytes" else "MISSING"}, " +
+                "${decision.why.length} characters of why)",
         )
         if (state == null && plan is AskPlan.App) {
             throw BrainFailure("The snapshot of your app's data has expired; ask again")
@@ -165,9 +166,10 @@ internal class RoutedAsk(
         val handed = app.getOrNull()?.value?.reply?.let(AskRouting::handedToWeb).orEmpty()
         Diag.log(
             "ask",
-            "chained: the app half ${if (app.isSuccess) "answered" else "failed (${failureOf(app)})"}; handing " +
-                "${handed.length} chars of its answer text to the web half with ${request.have.size} owned title(s) " +
-                "and the taste summary; the snapshot, its card ids and the earlier app replies are not handed on",
+            "chained: the app half ${app.exceptionOrNull()?.let { "failed (${it.forTheLog()})" } ?: "answered"}; " +
+                "handing ${handed.length} chars of its answer text to the web half with " +
+                "${request.have.size} owned title(s) and the taste summary; the snapshot, its " +
+                "card ids and the earlier app replies are not handed on",
         )
         val web = runCatching {
             timed {
@@ -190,7 +192,10 @@ internal class RoutedAsk(
     ): AskAnswer {
         val appAnswer = appResult.getOrNull()
         val webAnswer = webResult.getOrNull()
-        if (appAnswer == null && webAnswer == null) throw BrainFailure(failureOf(appResult) ?: "no answer")
+        if (appAnswer == null && webAnswer == null) {
+            val why = appResult.exceptionOrNull()
+            throw BrainFailure(why?.message ?: "no answer", why, logged = "both halves failed: ${why?.forTheLog()}")
+        }
         val parts = listOfNotNull(
             appAnswer?.value?.reply?.let { "🗂️ $it" }
                 ?: "⚠️ The part about your app failed: ${failureOf(appResult)}",
@@ -219,8 +224,4 @@ internal class RoutedAsk(
         have = if (withTaste) request.have else emptyList(),
         taste = if (withTaste) request.taste else Taste(),
     )
-
-    private companion object {
-        const val LOGGED = 120
-    }
 }

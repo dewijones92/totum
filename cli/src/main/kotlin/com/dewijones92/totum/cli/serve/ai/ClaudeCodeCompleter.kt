@@ -127,7 +127,7 @@ internal class ClaudeCodeCompleter(
         }
     } catch (e: java.io.IOException) {
         Diag.warn("ai", "${completion.caller} ${completion.what}: claude could not be run", e)
-        throw BrainFailure("❌ Claude could not be run on the home server (${e.message?.take(LOGGED)})", e)
+        throw BrainFailure("❌ Claude could not be run on the home server (${e.message?.take(QUOTED)})", e)
     }
 
     private fun guard(completion: Completion, structured: JsonObject) {
@@ -141,8 +141,10 @@ internal class ClaudeCodeCompleter(
         if (result.timedOut) throw BrainFailure("timed out after ${tookMs}ms")
         val parsed = ClaudeStream.parse(result.stdout)
             ?: throw BrainFailure(
-                "exit ${result.exitCode}, unreadable output: ${result.stdout.take(LOGGED)} " +
-                    result.stderr.take(LOGGED),
+                "exit ${result.exitCode}, unreadable output: ${result.stdout.take(QUOTED)} " +
+                    result.stderr.take(QUOTED),
+                logged = "exit ${result.exitCode}, unreadable output of ${result.stdout.length} characters and " +
+                    "${result.stderr.length} of errors",
             )
         signedIn(parsed.result)
         return parsed
@@ -161,13 +163,15 @@ internal class ClaudeCodeCompleter(
             "$what by claude in ${tookMs}ms: ${envelope.summary()} toolCalls=${run.toolCalls} denied=${run.denied}",
         )
         run.commands.forEachIndexed { i, command ->
-            Diag.log("ask", "$what tool call ${i + 1}: ${command.take(LOGGED)}")
+            Diag.log("ask", "$what tool call ${i + 1}: ${command.length} characters")
         }
         val structured = envelope["structured_output"] as? JsonObject
         if (isError || structured == null) {
+            val kind = envelope["subtype"]?.jsonPrimitive?.content
+            val said = envelope["result"]?.jsonPrimitive?.content.orEmpty()
             throw BrainFailure(
-                "no structured answer (${envelope["subtype"]?.jsonPrimitive?.content}): " +
-                    (envelope["result"]?.jsonPrimitive?.content ?: "").take(LOGGED),
+                "no structured answer ($kind): ${said.take(QUOTED)}",
+                logged = "no structured answer ($kind), ${said.length} characters said instead",
             )
         }
         return structured
@@ -209,7 +213,7 @@ internal class ClaudeCodeCompleter(
 
     private companion object {
         const val TIMEOUT_MS = 150_000L
-        const val LOGGED = 300
+        const val QUOTED = 300
         const val MAX_PROMPT_BYTES = 700_000
         const val BYTES_PER_KB = 1_000
         val NOT_LOGGED_IN = Regex("(?i)not logged in|/login|invalid api key")

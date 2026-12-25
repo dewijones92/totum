@@ -181,12 +181,12 @@ internal class AskServer(
     ) {
         val text = exchange.requestBody.bufferedReader().readText()
         val request = runCatching { AskJson.decodeFromString(serializer, text) }.getOrElse {
-            Diag.warn("serve", "$what: unreadable request: ${text.take(LOGGED)}", it)
+            Diag.warn("serve", "$what: unreadable request of ${text.length} characters: ${it.forTheLog()}")
             exchange.reply(BAD_REQUEST, """{"error":"unreadable request"}""")
             return
         }
         val id = newId()
-        Diag.log("serve", "$what job $id started: ${text.take(LOGGED)}")
+        Diag.log("serve", "$what job $id started: ${text.length} characters in")
         board.start(
             id,
             AskJob(id, JobState.RUNNING),
@@ -201,15 +201,13 @@ internal class AskServer(
                             vet = answer as? VetAnswer,
                         )
                     },
-                    onFailure = { AskJob(id, JobState.FAILED, clock() - started, error = it.message ?: "failed") },
+                    onFailure = {
+                        Diag.warn("serve", "$what job $id failed: ${it.forTheLog()}")
+                        AskJob(id, JobState.FAILED, clock() - started, error = it.message ?: "failed")
+                    },
                 )
             },
-            onSettled = { done ->
-                Diag.log(
-                    "serve",
-                    "$what job $id ${done.state} in ${done.elapsedMs}ms${done.error?.let { ": $it" } ?: ""}",
-                )
-            },
+            onSettled = { done -> Diag.log("serve", "$what job $id ${done.state} in ${done.elapsedMs}ms") },
         )
         exchange.reply(ACCEPTED, AskJson.encodeToString(AskJob.serializer(), AskJob(id, JobState.RUNNING)))
     }
@@ -230,7 +228,6 @@ internal class AskServer(
         const val UNAVAILABLE = 503
         const val THREADS = 16
         const val LOOPBACK_THREADS = 4
-        const val LOGGED = 300
     }
 }
 

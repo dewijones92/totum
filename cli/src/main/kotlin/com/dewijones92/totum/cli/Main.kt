@@ -27,10 +27,10 @@ import kotlin.system.exitProcess
  * engine contract and the stream pickers, `:lib:ytdlp-process` for a desktop engine that runs
  * the very same Python bridge. There is no second copy of any of it.
  */
-internal fun main(args: Array<String>) {
+fun main(args: Array<String>) {
     // Silent unless asked: a tool you pipe into another tool must not narrate onto stderr by
     // default, but when something will not play the trail is the whole diagnosis.
-    if (System.getenv("TOTUM_VERBOSE") != null || args.firstOrNull() == "serve") {
+    if (narrates(args.firstOrNull(), System.getenv("TOTUM_VERBOSE"))) {
         Diag.sink = Diag.Sink { _, tag, message, error ->
             System.err.println("[$tag] $message${error?.let { " — $it" } ?: ""}")
         }
@@ -39,6 +39,9 @@ internal fun main(args: Array<String>) {
     val engine = RescueWatchingEngine.forSystemYtDlp(ProcessYtDlpEngine())
     exitProcess(exitCodeOf { runBlocking { Cli(polite.gated(engine), polite).run(parse(args.toList())) } })
 }
+
+internal fun narrates(command: String?, verbose: String?): Boolean =
+    verbose != null || command == "serve" || command == "ai-serve"
 
 internal fun exitCodeOf(err: (String) -> Unit = System.err::println, command: () -> Int): Int =
     runCatching(command).getOrElse { thrown ->

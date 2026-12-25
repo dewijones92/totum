@@ -2,6 +2,7 @@ package com.dewijones92.totum.cli.serve.tasks
 
 import com.dewijones92.totum.cli.serve.JobBoard
 import com.dewijones92.totum.cli.serve.Routes
+import com.dewijones92.totum.cli.serve.forTheLog
 import com.dewijones92.totum.cli.serve.reply
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.ai.AiJobStatus
@@ -47,12 +48,13 @@ internal class AiTaskRoutes(
                 runCatching { task.run(body) }.fold(
                     onSuccess = { AiJobStatus(id, JobState.DONE, clock() - started, result = it) },
                     onFailure = {
+                        Diag.warn(TAG, "$name job $id failed: ${it.forTheLog()}")
                         AiJobStatus(id, JobState.FAILED, clock() - started, error = it.message ?: "failed")
                     },
                 )
             },
             onSettled = { done ->
-                Diag.log(TAG, "$name job $id ${done.state} in ${done.elapsedMs}ms${done.error?.let { ": $it" } ?: ""}")
+                Diag.log(TAG, "$name job $id ${done.state} in ${done.elapsedMs}ms")
             },
         )
         exchange.reply(ACCEPTED, AskJson.encodeToString(AiJobStatus.serializer(), AiJobStatus(id, JobState.RUNNING)))

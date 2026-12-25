@@ -26,7 +26,8 @@ internal fun claudeCodeBrain(
     run: (List<String>, Long, String) -> ProcessResult = { args, ms, input -> runProcess(args, ms, input = input) },
 ): Brain = PromptBrain(ClaudeCodeCompleter(claude, model, run))
 
-internal class AnswerDidNotFit(message: String, cause: Throwable) : BrainFailure(message, cause)
+internal class AnswerDidNotFit(message: String, cause: Throwable) :
+    BrainFailure(message, cause, logged = "the answer did not fit, ${message.length} characters about it")
 
 internal class PromptBrain(private val completer: Completer, private val service: String = "totum-fetch") : Brain {
     private val runner = AiTaskRunner(completer, service, "ask")

@@ -34,7 +34,10 @@ internal class RemoteCompleter(private val base: String, private val http: OkHtt
                 .getOrElse { throw BrainFailure("the AI service answered something unreadable") }
             NOT_SIGNED_IN -> throw NotSignedIn()
             FORBIDDEN -> throw CallerRefused(refusalIn(body))
-            else -> throw BrainFailure("the AI service said $code: ${body.take(LOGGED)}")
+            else -> throw BrainFailure(
+                "the AI service said $code: ${body.take(QUOTED)}",
+                logged = "the AI service said $code with ${body.length} characters; its own log says why",
+            )
         }
     }
 
@@ -50,13 +53,13 @@ internal class RemoteCompleter(private val base: String, private val http: OkHtt
 
     private fun refusalIn(body: String): String =
         runCatching { AskJson.parseToJsonElement(body).jsonObject["error"]?.jsonPrimitive?.content }.getOrNull()
-            ?: "🚫 the AI service refused this caller: ${body.take(LOGGED)}"
+            ?: "🚫 the AI service refused this caller (${body.length} characters)"
 
     internal companion object {
         const val OK = 200
         const val NOT_SIGNED_IN = 503
         const val FORBIDDEN = 403
-        private const val LOGGED = 300
+        private const val QUOTED = 300
         private val JSON = "application/json".toMediaType()
     }
 }

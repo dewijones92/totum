@@ -342,13 +342,17 @@ this phone" with "⏮️ From the start" beside it (`CarriedOnLine`). The playin
 
 ## Power: how a device comes on and goes off (ADR 177)
 
+- **A cast helper that dies is a lost connection.** Chromecast and AirPlay go through a helper program. When it ends by itself
+  while something is loaded, the target stops and keeps its place, as after a lost connection, and the next Play starts a new
+  helper. Before 25 Dec 2026 the target said "playing" for ever. The TV itself may play on: nobody is left to ask it to stop.
 - **One seam.** A target's way to come on lives in one place on the Pi (`DevicePower`, `cli/.../serve/power/`): wake-on-LAN,
   an Android stick woken and an app started over adb, a display switched on and put on an input, or by hand. The picker's
   "💤 Off · picking it switches it on" and the deck's wake-then-play both ask it. A device that starts an app says "💤 Not
   running · picking it starts it"; what a wake is doing reads in the header ("🔌 Starting Kodi on the Fire Stick…").
 - **LG webOS.** `TOTUM_WEBOS_TARGETS=LG TV=192.168.0.219`, paired once with `totum webos-pair "LG TV"` (the TV shows a
   PIN). A paired LG is on only while its panel says `Active` (port 3001 stays open in standby), can be put on an input and
-  can be switched off. **⏻ Switch off** is on the remote panel and next to the selected chip when the Pi says it can.
+  can be switched off. **⏻ Switch off** is on the remote panel and next to the selected chip when the Pi says it can. A TV that
+  is already in standby is sent nothing, because a second `turnOff` might switch it on.
 - **Sleep timer.** A checkbox under the timer, off by default, switches the device off after the fade, the pause and the
   volume being put back. Since [ADR 246](../adr/0246-switch-off-when-the-timer-ends-is-kept-per-target-and-a-tick-changes-the-armed-timer.md)
   (17 Dec 2026, Dewi: it "doesn't persist when I restart app"): while a timer is armed the box shows what the Pi's timer will

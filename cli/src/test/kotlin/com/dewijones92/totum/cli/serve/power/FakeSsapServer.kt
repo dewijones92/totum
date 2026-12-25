@@ -30,6 +30,8 @@ internal class FakeSsapServer(
 
     @Volatile var powerState: String = "Active"
 
+    @Volatile var refusePowerState: Boolean = false
+
     @Volatile var turnOffAnswer: TurnOff = TurnOff.ANSWER
 
     @Volatile var turnOffErrorText: String? = null
@@ -134,18 +136,11 @@ internal class FakeSsapServer(
             "ssap://system/getSystemInfo" -> answer(webSocket, id, ok())
             "ssap://pairing/setPin" -> setPin(webSocket, id, body)
             "ssap://com.webos.service.tvpower/power/getPowerState" ->
-                answer(webSocket, id, ok { put("state", JsonPrimitive(powerState)) })
+                answer(webSocket, id, powerStateAnswer())
             "ssap://system/turnOff" -> turnOff(webSocket, id)
             "ssap://tv/switchInput" -> answer(webSocket, id, ok())
             "ssap://tv/getExternalInputList" -> answer(webSocket, id, ok { put("devices", devices()) })
-            else -> answer(
-                webSocket,
-                id,
-                buildJsonObject {
-                    put("returnValue", JsonPrimitive(false))
-                    put("errorText", JsonPrimitive("no such service"))
-                }
-            )
+            else -> answer(webSocket, id, no("no such service"))
         }
     }
 
@@ -170,14 +165,7 @@ internal class FakeSsapServer(
                 powerState = "Active Standby"
                 webSocket.close(NORMAL_CLOSE, "going to standby")
             }
-            TurnOff.REFUSE -> answer(
-                webSocket,
-                id,
-                buildJsonObject {
-                    put("returnValue", JsonPrimitive(false))
-                    put("errorText", JsonPrimitive(turnOffErrorText ?: "not allowed"))
-                },
-            )
+            TurnOff.REFUSE -> answer(webSocket, id, no(turnOffErrorText ?: "not allowed"))
         }
     }
 
@@ -195,6 +183,14 @@ internal class FakeSsapServer(
 
     private fun answer(webSocket: WebSocket, id: String, payload: JsonObject) {
         webSocket.send(frame("response", id, payload))
+    }
+
+    private fun powerStateAnswer(): JsonObject =
+        if (refusePowerState) no("no such service") else ok { put("state", JsonPrimitive(powerState)) }
+
+    private fun no(why: String): JsonObject = buildJsonObject {
+        put("returnValue", JsonPrimitive(false))
+        put("errorText", JsonPrimitive(why))
     }
 
     private fun ok(extra: kotlinx.serialization.json.JsonObjectBuilder.() -> Unit = {}): JsonObject = buildJsonObject {

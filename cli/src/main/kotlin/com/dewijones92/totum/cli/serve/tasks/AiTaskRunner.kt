@@ -8,6 +8,7 @@ import com.dewijones92.totum.cli.serve.ai.Completed
 import com.dewijones92.totum.cli.serve.ai.Completer
 import com.dewijones92.totum.cli.serve.ai.Completion
 import com.dewijones92.totum.cli.serve.ai.ProblemReport
+import com.dewijones92.totum.cli.serve.forTheLog
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.ask.AskJson
 import kotlinx.serialization.KSerializer
@@ -38,14 +39,14 @@ internal class AiTaskRunner(
                 val completed = completer.completeDetailed(completion(prompt, attempt))
                 return decoded(serializer, completed.structured) to completed
             } catch (refused: NotRetried) {
-                Diag.warn(tag, "${prompt.what} as ${prompt.caller}: not retrying: ${refused.message}")
+                Diag.warn(tag, "${prompt.what} as ${prompt.caller}: not retrying: ${refused.forTheLog()}")
                 throw refused
             } catch (misfit: AnswerDidNotFit) {
-                Diag.warn(tag, "${prompt.what} attempt $attempt of $ATTEMPTS did not fit: ${misfit.message}")
+                Diag.warn(tag, "${prompt.what} attempt $attempt of $ATTEMPTS did not fit: ${misfit.forTheLog()}")
                 completer.report(ProblemReport(prompt.caller, prompt.what, misfit.message.orEmpty(), BuildInfo.VERSION))
                 failure = misfit
             } catch (broken: BrainFailure) {
-                Diag.warn(tag, "${prompt.what} attempt $attempt of $ATTEMPTS failed: ${broken.message}")
+                Diag.warn(tag, "${prompt.what} attempt $attempt of $ATTEMPTS failed: ${broken.forTheLog()}")
                 failure = broken
             }
         }
@@ -54,7 +55,7 @@ internal class AiTaskRunner(
 
     private fun <T> decoded(serializer: KSerializer<T>, structured: kotlinx.serialization.json.JsonObject): T =
         runCatching { AskJson.decodeFromJsonElement(serializer, structured) }
-            .getOrElse { throw AnswerDidNotFit("answer did not fit: ${it.message?.take(LOGGED)}", it) }
+            .getOrElse { throw AnswerDidNotFit("answer did not fit: ${it.message?.take(QUOTED)}", it) }
 
     private fun completion(prompt: AiPrompt, attempt: Int) = Completion(
         prompt.caller,
@@ -71,6 +72,6 @@ internal class AiTaskRunner(
 
     private companion object {
         const val ATTEMPTS = 2
-        const val LOGGED = 300
+        const val QUOTED = 300
     }
 }
