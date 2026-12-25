@@ -9,19 +9,25 @@ import kotlinx.serialization.Serializable
 import kotlin.math.abs
 
 @Serializable
-internal data class BrokenOffPlace(val itemId: String, val placeMs: Long, val askedMs: Long? = null)
+internal data class BrokenOffPlace(
+    val itemId: String,
+    val placeMs: Long,
+    val askedMs: Long? = null,
+    val silentTries: Int = 0,
+)
 
 internal class SoundBreak(
     val item: PlayableItem,
     val placeMs: Long,
     val lengthMs: Long?,
     val live: Boolean,
+    val heard: Boolean,
     val unreachable: Boolean,
 )
 
 internal class BrokenOffPlaces(private val label: String) {
     private class Asked(val itemId: String, val ms: Long?)
-    private class Playing(val itemId: String, val askedMs: Long?, val triedFromMs: Long?)
+    private class Playing(val itemId: String, val askedMs: Long?, val tried: BrokenOffPlace?)
 
     @Volatile
     private var places = emptyList<BrokenOffPlace>()
@@ -84,23 +90,29 @@ internal class BrokenOffPlaces(private val label: String) {
         playing = Playing(
             itemId,
             askedMs = if (askedNow != null) askedNow.ms else held?.askedMs ?: before?.askedMs,
-            triedFromMs = held?.placeMs?.takeIf { it == fromMs },
+            tried = held?.takeIf { it.placeMs == fromMs },
         )
     }
 
     fun brokeOff(broken: SoundBreak) {
         val itemId = broken.item.item.id.value
         val was = playing?.takeIf { it.itemId == itemId }
-        val whyNot = whyNotKept(broken) ?: whyNotTriedAgain(broken, was?.triedFromMs)
+        val tried = was?.tried?.takeIf { abs(broken.placeMs - it.placeMs) < WORTH_KEEPING_MS }
+        val silentTries = when {
+            tried == null -> 0
+            broken.unreachable -> tried.silentTries
+            else -> tried.silentTries + 1
+        }
+        val whyNot = whyNotKept(broken) ?: whyNotTriedAgain(broken, tried, silentTries)
         Diag.log(
             TAG,
             "dewidebug $label: $itemId broke off at ${broken.placeMs}ms, " +
                 (whyNot?.let { "the place is not kept: $it" } ?: "the place is kept for its next start") +
                 " [length=${broken.lengthMs}ms kind=${broken.item.item.contentKind} pillar=${broken.item.pillar} " +
-                "asked=${was?.askedMs.orNoPlace()} startedWhereItBrokeOff=${was?.triedFromMs != null} " +
-                "unreachable=${broken.unreachable} held=${places.size}]",
+                "asked=${was?.askedMs.orNoPlace()} startedWhereItBrokeOff=${was?.tried != null} " +
+                "heard=${broken.heard} unreachable=${broken.unreachable} silentTries=$silentTries held=${places.size}]",
         )
-        if (whyNot == null) keep(BrokenOffPlace(itemId, broken.placeMs, was?.askedMs))
+        if (whyNot == null) keep(BrokenOffPlace(itemId, broken.placeMs, was?.askedMs, silentTries))
     }
 
     private fun whyNotKept(broken: SoundBreak): String? = when {
@@ -114,12 +126,12 @@ internal class BrokenOffPlaces(private val label: String) {
         else -> null
     }
 
-    private fun whyNotTriedAgain(broken: SoundBreak, triedFromMs: Long?): String? =
-        if (triedFromMs != null && !broken.unreachable && abs(broken.placeMs - triedFromMs) < WORTH_KEEPING_MS) {
-            "it was started from there already and got no further"
-        } else {
-            null
-        }
+    private fun whyNotTriedAgain(broken: SoundBreak, tried: BrokenOffPlace?, silentTries: Int): String? = when {
+        tried == null -> null
+        broken.heard -> "it was started from there already and got no further"
+        silentTries >= MOST_SILENT_TRIES -> "it was started from there $silentTries times and nothing was heard"
+        else -> null
+    }
 
     private fun keep(place: BrokenOffPlace) {
         places = (places.filter { it.itemId != place.itemId } + place).takeLast(MOST_KEPT)
@@ -130,6 +142,7 @@ internal class BrokenOffPlaces(private val label: String) {
     private companion object {
         const val MOST_KEPT = 50
         const val TAG = "targets"
+        const val MOST_SILENT_TRIES = 5
         const val WORTH_KEEPING_MS = 5_000L
         const val SHORT_VIDEO_MS = 600_000L
     }

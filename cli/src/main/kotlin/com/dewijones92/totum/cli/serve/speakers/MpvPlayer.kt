@@ -70,6 +70,10 @@ internal class MpvPlayer(
         private set
 
     @Volatile
+    override var soundCutShort: Boolean = false
+        private set
+
+    @Volatile
     private var lastRequest: PlayRequest? = null
 
     @Volatile
@@ -102,6 +106,7 @@ internal class MpvPlayer(
         pipelineFailed = false
         failure = null
         audioOutputFailed = false
+        soundCutShort = false
         offsetMs = if (piped) request.startAtMs else 0L
         sourceLengthMs = null
         underruns.reset()
@@ -146,6 +151,7 @@ internal class MpvPlayer(
         val failed = code != 0 || pipelineFailed || cut != null
         failure = if (failed) cut ?: failureOf(code, pipelineFailed, tail) else null
         audioOutputFailed = failed && AUDIO_OUTPUT_FAILED in tail
+        soundCutShort = cut != null
         Diag.log(
             "speakers",
             "$id: mpv ${started.pid()} ended, exit $code pipelineFailed=$pipelineFailed cutShort=${cut != null} " +

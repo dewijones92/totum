@@ -71,14 +71,18 @@ deck keeps the place it broke off at (`BrokenOffPlaces`) and starts it there. **
   queue or the sleep timer ended on it, and the phone sending it again.
 - **When the phone sends it, something new wins.** The phone sends its own place, or none. The same as last time says nothing new, so the
   place of the break wins. Another place, or none where there was one, is a change, and the phone wins.
+- **An item that broke off on its turn** was not asked for with a place: the phone sends one only for the item it starts. When it is sent
+  later with a place of the phone's, the phone wins too. The Pi cannot tell an old place from a newer one, and may not pass over a newer one.
 - **From the beginning is always possible.** A 0 from the phone means the beginning and always wins, but today the phone sends it only
   with Send to… at 0:00. An item marked as not played is sent with no place, and the deck cannot tell that from "this phone knows no
-  place"; if the phone sent none last time either, the item starts where it broke off. Then seek back: the
-  item plays, so the bar is there.
+  place"; if the phone sent none last time either, the item starts where it broke off. Then seek back: the item plays, so
+  the bar is there.
 - **Nothing is kept** for music, a live item, the first 5 seconds, an item nearly at its end (`isNearlyFinished`), and a video shorter
   than ten minutes. The deck knows the kind, but a song found as an ordinary video is not marked as music.
 - **A source that breaks at the same place again** within 5 seconds of it is tried from there once. After that the item starts from its
-  beginning, or it could never be heard again. A source that could not be reached at all does not count as a try.
+  beginning, or it could never be heard again. It counts as tried only when something was heard: a place was read, or the relay says the sound was
+  cut short (`soundCutShort`). After starts without a sound, as when the internet is down, the place holds until the fifth. A source that a TV
+  says it could not reach does not count at all.
 - **The place is gone** once the item starts again or somebody seeks in it. The 50 newest are held for each device.
 - **It is saved in the deck's own file only**, as the field `brokenOff` beside the queue. It is not in `TargetState`, so the phone is not sent it
   and an Undo is not spoiled by a changed revision. An older `totum serve` skips the field and keeps the queue. A damaged place is left

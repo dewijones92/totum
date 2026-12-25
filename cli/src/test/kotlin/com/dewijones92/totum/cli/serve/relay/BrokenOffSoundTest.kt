@@ -48,12 +48,20 @@ class BrokenOffSoundTest {
         }
     }
 
-    private class Outcome(val case: Case, val failed: Boolean?, val seconds: Double, val why: String?, val kept: Int) {
-        val right = failed == !case.finished && kept == 0 &&
+    private class Outcome(
+        val case: Case,
+        val failed: Boolean?,
+        val seconds: Double,
+        val player: MpvPlayer,
+        val kept: Int,
+    ) {
+        private val why = player.failure
+        private val cutShort = player.soundCutShort
+        val right = failed == !case.finished && cutShort == failed && kept == 0 &&
             if (case.finished) seconds > SECONDS - SLACK_S else seconds in SLACK_S..SECONDS - SLACK_S
 
         override fun toString() = "${if (right) "ok   " else "WRONG"} ${case.name}: " +
-            "$ending after %.1f s of sound, relay places kept: $kept ($why)".format(seconds)
+            "$ending after %.1f s of sound, cut short: $cutShort, relay places kept: $kept ($why)".format(seconds)
 
         private val ending get() = when (failed) {
             true -> "failed"
@@ -149,7 +157,7 @@ class BrokenOffSoundTest {
         player.play(PlayRequest(host.url("tone.${case.kind}"), "none", sound, 0, picture = false, title = "Tone"))
         try {
             val failed = ended.completeOnTimeout(null, LONGEST_S, TimeUnit.SECONDS).get()
-            Outcome(case, failed, out.length() / BYTES_PER_SECOND, player.failure, streams.relayed())
+            Outcome(case, failed, out.length() / BYTES_PER_SECOND, player, streams.relayed())
         } finally {
             player.stop()
         }

@@ -31,7 +31,7 @@ class BrokenOffPlacesTest {
     ): Long? {
         val id = item.item.id.value
         places.started(id, 0)
-        places.brokeOff(SoundBreak(item, atMs, lengthMs, live, unreachable = false))
+        places.brokeOff(SoundBreak(item, atMs, lengthMs, live, heard = true, unreachable = false))
         return places.placeOf(id)
     }
 

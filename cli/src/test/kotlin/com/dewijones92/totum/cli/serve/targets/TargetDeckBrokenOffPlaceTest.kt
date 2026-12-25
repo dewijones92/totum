@@ -261,6 +261,62 @@ class TargetDeckBrokenOffPlaceTest {
         assertEquals("a" to 2_400_000L, lastStart())
     }
 
+    private suspend fun TargetDeck.failsWithoutASound() {
+        tap(0)
+        player.positionMs = null
+        ended(failed = true)
+    }
+
+    @Test
+    fun `a speaker whose sound does not even begin keeps the place, as when the internet is down`() = runBlocking {
+        val deck = deck()
+        deck.send("a", "b")
+        deck.breaksOffAt(2_400_000)
+        repeat(4) { deck.failsWithoutASound() }
+
+        deck.tap(0)
+
+        assertEquals("a" to 2_400_000L, lastStart())
+    }
+
+    @Test
+    fun `after five starts without a sound it begins at the beginning`() = runBlocking {
+        val deck = deck()
+        deck.send("a", "b")
+        deck.breaksOffAt(2_400_000)
+        repeat(5) { deck.failsWithoutASound() }
+
+        deck.tap(0)
+
+        assertEquals("a" to 0L, lastStart())
+    }
+
+    @Test
+    fun `a sound that is cut short again before the deck read a place counts as heard`() = runBlocking {
+        val deck = deck()
+        deck.send("a", "b")
+        deck.breaksOffAt(2_400_000)
+        player.soundCutShort = true
+        deck.failsWithoutASound()
+
+        deck.tap(0)
+
+        assertEquals("a" to 0L, lastStart())
+    }
+
+    @Test
+    fun `an item that broke off on its turn, and is then sent with a place of the phone's, starts at that`() =
+        runBlocking {
+            val deck = deck()
+            deck.send("b", "a")
+            deck.tap(1)
+            deck.breaksOffAt(2_400_000)
+
+            deck.send("a", startAtMs = 600_000)
+
+            assertEquals("a" to 600_000L, lastStart())
+        }
+
     @Test
     fun `a restart of the Pi keeps the place`() = runBlocking {
         val before = deck()

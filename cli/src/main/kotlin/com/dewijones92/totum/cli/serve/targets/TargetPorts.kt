@@ -56,6 +56,7 @@ internal interface TargetPlayer {
     val failure: String? get() = null
     val sourceUnreachable: Boolean get() = false
     val audioOutputFailed: Boolean get() = false
+    val soundCutShort: Boolean get() = false
     val notice: String? get() = null
     val live: Boolean get() = false
     val power: TargetPower get() = TargetPower.ON
