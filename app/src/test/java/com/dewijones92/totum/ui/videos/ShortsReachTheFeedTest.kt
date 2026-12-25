@@ -245,6 +245,19 @@ class ShortsReachTheFeedTest {
         assertEquals(List(10) { "v$it" } + listOf("s1", "s2"), ids)
     }
 
+    @Test
+    fun `a pull to refresh brings the shorts again`() = runTest(dispatcher) {
+        val model = loadedFeed()
+        advanceUntilIdle()
+        val askedToOpen = shortsAsked
+
+        model.refresh()
+        advanceUntilIdle()
+
+        assertEquals(List(10) { "v$it" } + listOf("s1", "s2"), model.uiState.value.videos.map { it.id.value })
+        assertEquals("one ask for the one channel on the page", askedToOpen + 1, shortsAsked)
+    }
+
     /** Off by default, so previews and every other feed test are unaffected by a second network. */
     @Test
     fun `without a shorts source the feed is exactly as before`() = runTest(dispatcher) {

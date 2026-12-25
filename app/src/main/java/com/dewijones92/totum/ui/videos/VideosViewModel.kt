@@ -356,7 +356,7 @@ class VideosViewModel(
             // does not apply.
             accountSubscriptions.refresh(force = true)
             when (val choice = feedState.value.selected) {
-                is FeedChoice.Account -> refreshAccountFeed(choice.feed)
+                is FeedChoice.Account -> refreshAccountFeed(choice)
                 is FeedChoice.Group -> feedState.update {
                     it.copy(videos = groups.feed.itemsFor(choice.group), error = false)
                 }
@@ -371,14 +371,18 @@ class VideosViewModel(
      * cannot fire overlapping requests, and so it no-ops once the feed is exhausted —
      * the list asks whenever it nears the end, and asking is cheap only if repeats are.
      */
-    private suspend fun refreshAccountFeed(feed: AccountFeed) {
-        when (val result = loadFeed(feed)) {
+    private suspend fun refreshAccountFeed(choice: FeedChoice.Account) {
+        when (val result = loadFeed(choice.feed)) {
             is FeedResult.Success -> {
-                val items = result.page.items.map { it.toMediaItem(feed) }
+                val items = result.page.items.map { it.toMediaItem(choice.feed) }
+                feedCache.save(choice.cacheKey(), items)
                 // A refresh replaces the feed, so paging restarts from this page's token —
                 // keeping the old one would append pages that continue a list the user can
                 // no longer see.
-                feedState.update { it.copy(videos = items, error = false, next = result.page.next) }
+                feedState.update {
+                    it.copy(videos = items, error = false, next = result.page.next, waitingShorts = emptyList())
+                }
+                fetchShortsFor(choice, items)
             }
             FeedResult.SignedOut -> accountSubscriptions.recheckSignedIn()
             is FeedResult.Failure -> Unit // keep what's shown
