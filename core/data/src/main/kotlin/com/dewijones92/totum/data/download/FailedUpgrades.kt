@@ -30,9 +30,10 @@ internal class FailedUpgrades(private val changed: () -> Unit) {
     }
 
     fun read(parts: List<String>) {
-        val (_, id, sound, askedAt, reason) = parts.takeIf { it.size == PARTS } ?: return
-        val asked = askedAt.toLongOrNull() ?: return
-        held.update { it + (MediaItemId(id) to FailedUpgrade(DownloadState.Failed(reason), sound == SOUND, asked)) }
+        if (parts.size != PARTS) return
+        val asked = parts[ASKED_AT].toLongOrNull() ?: return
+        val failed = FailedUpgrade(DownloadState.Failed(parts.last()), soundOnly = parts[SOUND_AT] == SOUND, asked)
+        held.update { it + (MediaItemId(parts[ID_AT]) to failed) }
     }
 
     fun lines(): String = held.value.entries.joinToString("") { (id, failed) ->
@@ -43,6 +44,9 @@ internal class FailedUpgrades(private val changed: () -> Unit) {
     companion object {
         const val MARK = "failedupgrade"
         private const val PARTS = 5
+        private const val ID_AT = 1
+        private const val SOUND_AT = 2
+        private const val ASKED_AT = 3
         private const val SOUND = "1"
         private const val PICTURE = "0"
         private val BREAKS = Regex("[\\t\\r\\n]+")
