@@ -2,7 +2,7 @@
 title: The selected device is a second media session beside the phone's, so the lock screen and the notification control it
 kind: adr
 status: accepted
-updated: 2026-11-27
+updated: 2026-12-25
 ---
 
 # 188. The selected device is a second media session beside the phone's, so the lock screen and the notification control it
@@ -66,7 +66,7 @@ dropped when another session has updated since). That reading of its fields fits
 only one of the two cards was ever posted and which one was not decided by anything we chose.
 Which card won was an accident of timing: the same tie, both playing, gave the phone's card, and a phone that had not posted gave the device's.
 
-**After:** `NotificationCards.choose` (`:core:playback`, pure) decides the one card, and `PlaybackService.onUpdateNotification` posts
+**After:** `NotificationCards.choose` (`:core:playback`, pure) decides the one card, and `PlaybackService.onUpdateNotificationAsync` posts
 only that session's notification, removes the other's by id (at 0, 1.5 and 5 s, each time re-checking that the card still loses, because
 a foreground notification cannot be cancelled until the service has moved its foreground to the winner), and re-runs the decision
 whenever the phone starts or stops playing, its playback state changes, or the device's session opens, changes or closes:
@@ -77,7 +77,12 @@ whenever the phone starts or stops playing, its playback state changes, or the d
 4. Anything else, including both playing and neither playing: the device's, because it is the one chosen.
 
 Every move is logged once with its reason and inputs (`dewidebug the notification card moves from the PHONE to the DEVICE because …
-[…; CardInputs(…)]`), and a removal logs the id it removed.
+[…; CardInputs(…)]`). A removal logs that Android was asked, and 5.5 s later which cards are really up beside the one chosen; when the
+loser is still there it is a warning and counts `playback.wrongCardUp`.
+
+**25 December 2026:** from Media3 1.11.1 on, the override was made on `onUpdateNotification`, which Media3 no longer listens to, so an
+idle device's card replaced the card of the phone that was playing, and "removed the DEVICE card" was logged though it stayed (a
+foreground notification cannot be cancelled). [ADR 14](0014-playback-service-stays-foreground-after-a-pause.md) has the cause and the cure.
 
 ### One rule decides when the second session exists, and it is the dock bar's
 
