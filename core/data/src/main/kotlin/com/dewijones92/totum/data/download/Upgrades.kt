@@ -11,28 +11,35 @@ import kotlinx.coroutines.flow.update
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
-internal class Upgrades(private val downloadDir: File, private val notes: DownloadNotes) {
+internal class Upgrades(
+    private val downloadDir: File,
+    private val notes: DownloadNotes,
+    private val clockMs: () -> Long,
+) {
 
     private val kept = ConcurrentHashMap<MediaItemId, DownloadState.Downloaded>()
-    private val gaveUpOn = ConcurrentHashMap<MediaItemId, Boolean>()
+    private val askedAt = ConcurrentHashMap<MediaItemId, Long>()
     private val waiting = MutableStateFlow(notes.upgradeIds())
 
     val pending: StateFlow<Set<MediaItemId>> = waiting.asStateFlow()
+
+    val failed: StateFlow<Map<MediaItemId, FailedUpgrade>> get() = notes.failedUpgrades.now
 
     fun copyKeptFor(id: MediaItemId): DownloadState.Downloaded? = kept[id]
 
     fun soundOnlyAsked(id: MediaItemId): Boolean? = notes.upgradeSoundOnly(id)
 
-    fun lastAsked(id: MediaItemId): Boolean? = soundOnlyAsked(id) ?: gaveUpOn[id]
+    fun lastAsked(id: MediaItemId): Boolean? = soundOnlyAsked(id) ?: failed.value[id]?.soundOnly
 
     fun begun(id: MediaItemId, copy: DownloadState.Downloaded, audioOnly: Boolean) {
         kept[id] = copy
-        gaveUpOn.remove(id)
+        askedAt[id] = clockMs()
+        notes.failedUpgrades.remove(id)
         remember(id, audioOnly)
     }
 
     fun fetchedAfresh(id: MediaItemId, audioOnly: Boolean) {
-        gaveUpOn.remove(id)
+        notes.failedUpgrades.remove(id)
         if (!audioOnly) ended(id)
     }
 
@@ -50,7 +57,10 @@ internal class Upgrades(private val downloadDir: File, private val notes: Downlo
     }
 
     fun gaveUp(media: MediaItem, copy: DownloadState.Downloaded, why: String) {
-        soundOnlyAsked(media.id)?.let { gaveUpOn[media.id] = it }
+        soundOnlyAsked(media.id)?.let { sound ->
+            val asked = askedAt.remove(media.id) ?: clockMs()
+            notes.failedUpgrades.put(media.id, FailedUpgrade(DownloadState.Failed(why), sound, asked))
+        }
         val dropped = clearFiles(media.id)
         ended(media.id)
         Diag.warn(

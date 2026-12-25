@@ -4,12 +4,14 @@ import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.backup.toBackup
 import com.dewijones92.totum.data.backup.toPlayable
 import com.dewijones92.totum.data.download.DownloadManager
+import com.dewijones92.totum.data.download.FailedUpgrade
 import com.dewijones92.totum.data.download.fake.FakeDownloadManager
 import com.dewijones92.totum.data.home.HomeJob
 import com.dewijones92.totum.data.home.HomeJobState
 import com.dewijones92.totum.data.home.HomeProblem
 import com.dewijones92.totum.data.home.HomeSeverity
 import com.dewijones92.totum.data.home.PhoneDecoder
+import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.DownloadedMedia
 import com.dewijones92.totum.domain.HomeCopy
 import com.dewijones92.totum.domain.MediaItem
@@ -105,6 +107,9 @@ class HomeDownloadsTest {
         api.listed = listOf(job(HomeJobState.DONE))
         home.refresh("test")
         assertEquals(HomeCopy(HttpUrl.of("https://home.test/fetch/files/abcdefghijk"), false), home.atHome(video))
+        api.listed = listOf(job(HomeJobState.DONE).copy(height = 2160))
+        home.refresh("measured")
+        assertEquals(2160, home.atHome(video)?.height)
         assertEquals(listOf("ready A film"), notices.said)
         assertTrue("nothing copied on mobile data", local.requested.isEmpty())
         unmetered = true
@@ -423,6 +428,55 @@ class HomeDownloadsTest {
         home.copyNow(id)
         advanceUntilIdle()
         assertEquals(listOf(id), manager.asked)
+    }
+
+    private fun soundHereVideoAtHome(failure: String, finishedAt: Long): StaysFailed {
+        val id = MediaItemId("abcdefghijk")
+        local.place(DownloadedMedia(video, "/phone/film.media", audioOnly = true))
+        local.upgradesThatFailed.value =
+            mapOf(id to FailedUpgrade(DownloadState.Failed(failure), soundOnly = false, askedAtEpochMs = 1_000))
+        api.listed = listOf(job(HomeJobState.DONE).copy(finishedAtEpochMs = finishedAt))
+        return StaysFailed(local)
+    }
+
+    @Test
+    fun `a video that failed for good over the sound on the phone is not copied again by itself`() = runTest {
+        val manager = soundHereVideoAtHome("ERROR: Video unavailable. This video is private video", finishedAt = 900)
+        val home = copyingHome(manager)
+
+        repeat(3) {
+            home.refresh("again $it")
+            advanceUntilIdle()
+        }
+
+        assertTrue("asked ${manager.asked}", manager.asked.isEmpty())
+        home.copyNow(MediaItemId("abcdefghijk"))
+        advanceUntilIdle()
+        assertEquals("by hand it is", listOf(MediaItemId("abcdefghijk")), manager.asked)
+    }
+
+    @Test
+    fun `a video that failed over the sound is asked for once more a session, like any other copy`() = runTest {
+        val manager = soundHereVideoAtHome("No space left on device", finishedAt = 900)
+        val home = copyingHome(manager)
+
+        repeat(3) {
+            home.refresh("again $it")
+            advanceUntilIdle()
+        }
+
+        assertEquals(listOf(MediaItemId("abcdefghijk")), manager.asked)
+    }
+
+    @Test
+    fun `a file the Pi has finished since the copy failed is a new file, and is copied`() = runTest {
+        val manager = soundHereVideoAtHome("ERROR: Video unavailable. This video is private video", finishedAt = 2_000)
+        val home = copyingHome(manager)
+
+        home.refresh("the Pi has it again")
+        advanceUntilIdle()
+
+        assertEquals(listOf(MediaItemId("abcdefghijk")), manager.asked)
     }
 
     @Test

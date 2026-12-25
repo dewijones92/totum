@@ -146,6 +146,19 @@ class DownloadManagementTest {
     }
 
     @Test
+    fun `a group tried again starts the files it was given and no other`() = runTest(dispatcher) {
+        listOf("ep-6", "ep-7", "ep-8").forEach {
+            downloads.know(item(it, it))
+            downloads.setFailed(MediaItemId(it), "no space")
+        }
+
+        model().retryMany(listOf(MediaItemId("ep-6"), MediaItemId("ep-8")))
+        advanceUntilIdle()
+
+        assertEquals(listOf(MediaItemId("ep-6"), MediaItemId("ep-8")), downloads.retried)
+    }
+
+    @Test
     fun `clear all forgets every failure`() = runTest(dispatcher) {
         listOf("ep-6", "ep-7").forEach {
             downloads.know(item(it, it))

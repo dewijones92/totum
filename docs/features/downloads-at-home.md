@@ -296,6 +296,14 @@ after a start the phone has only the list as last heard; it now asks the Pi firs
 silence. A cancel taken from an old list is sent only if the Pi says that download is still running. Log (`home`): `… at home: No(…)`,
 `dewidebug told that N delete(s) at home did not happen`. Test: `AnUnreachablePiIsSaidTest`.
 
+**The height you asked for, and a copy that failed (2026-12-25, [ADR 281](../adr/0281-what-was-asked-for-is-kept-until-it-is-done-or-said-to-have-failed.md) amended):** a height chosen for a
+download holds for the Pi's file too. A taller file is passed over for YouTube's copy at that height; when there is no other copy to be
+had, the Pi's file comes and a notice gives both heights. "A smaller copy", offered when the phone cannot show the picture, never brings
+the same large file: with nothing smaller it says so and is not offered again. If YouTube has only the sound, the Pi's file comes, and a
+video already on the phone is never replaced by sound alone. A Pi file taken for want of another goes on after a break. A video from the Pi that fails for good over a sound copy
+is no longer started again at each read of the list; a tap, or a newer file on the Pi, still copies it. Tests: `HomeCopyFirstTest`,
+`ACopyFromHomeTakenInsteadGoesOnTest`, `AReplacementThatFailsIsRememberedTest`, `HomeDownloadsTest`, `WayOutTest`.
+
 **A filing that is stopped halfway (2026-12-25, [ADR 280](../adr/0280-a-look-that-failed-is-not-a-look-that-found-nothing-and-work-that-was-done-is-not-forgotten.md)):** the Pi writes a move down (`filing-moves.tsv`) before it makes it and saves the new
 place straight after. A start-up finishes what was left (`CatchUp`), and looks once for a film whose place was lost earlier
 (`LostFilings`: one library video with the same title and year, or show and episode, written about when it was downloaded). Saving that fails is

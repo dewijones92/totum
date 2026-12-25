@@ -527,6 +527,7 @@ class QueueTidyTest {
 
         assertEquals(emptyList<String>(), api.cancelled)
         assertEquals(MediaItemId("film") to false, downloads.requested.last())
+        assertEquals("the copy held stays until it lands", MediaItemId("film") to false, downloads.replaced.last())
         assertEquals(1080, downloads.requestedHeights.last())
     }
 

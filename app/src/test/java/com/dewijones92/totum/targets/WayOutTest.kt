@@ -49,6 +49,9 @@ class WayOutTest {
         downloaded: Boolean = false,
     ) = wayOutOf(problem, item, WayOutFacts(heldAtHome, downloaded, options, reach))
 
+    private val onYouTube =
+        item("vid").copy(handle = PlayHandle.Video(HttpUrl.of("https://www.youtube.com/watch?v=abcdefghijk")))
+
     private val stopped = PlaybackProblem.CannotDecode(
         TrackKind.AUDIO,
         "E-AC-3",
@@ -138,16 +141,31 @@ class WayOutTest {
 
     @Test
     fun `a downloaded video beyond what the device reaches is offered a copy at that height`() {
-        val way = way(tooBig, item("vid"), listOf(phone), reach = 1080, downloaded = true)
+        val way = way(tooBig, onYouTube, listOf(phone), reach = 1080, downloaded = true)
 
         assertEquals(WayOut.FetchCopy(1080), way)
     }
 
     @Test
+    fun `where there is no smaller copy none is offered, and that is what is said`() {
+        val downloaded = WayOutFacts(heldAtHome = false, downloaded = true, options = listOf(phone), reach = 1080)
+        val asked = downloaded.copy(saidNoSmaller = true)
+
+        assertNull("one file, one size", wayOutOf(tooBig, item("episode"), downloaded))
+        assertTrue(lacksASmallerCopy(tooBig, item("episode"), downloaded))
+        assertNull("asked before, and there was none", wayOutOf(tooBig, onYouTube, asked))
+        assertTrue(lacksASmallerCopy(tooBig, onYouTube, asked))
+
+        assertFalse("one can still be asked for", lacksASmallerCopy(tooBig, onYouTube, downloaded))
+        assertFalse("nothing is too large here", lacksASmallerCopy(stopped, item("episode"), downloaded))
+        assertFalse(lacksASmallerCopy(tooBig, item("episode"), downloaded.copy(reach = 2160)))
+    }
+
+    @Test
     fun `no copy is offered when it is not downloaded, not too big or the reach is unknown`() {
-        assertNull(way(tooBig, item("vid"), listOf(phone), reach = 1080))
-        assertNull(way(tooBig, item("vid"), listOf(phone), reach = 2160, downloaded = true))
-        assertNull(way(tooBig, item("vid"), listOf(phone), downloaded = true))
-        assertNull(way(PlaybackProblem.Failed("x"), item("vid"), listOf(phone), reach = 1080, downloaded = true))
+        assertNull(way(tooBig, onYouTube, listOf(phone), reach = 1080))
+        assertNull(way(tooBig, onYouTube, listOf(phone), reach = 2160, downloaded = true))
+        assertNull(way(tooBig, onYouTube, listOf(phone), downloaded = true))
+        assertNull(way(PlaybackProblem.Failed("x"), onYouTube, listOf(phone), reach = 1080, downloaded = true))
     }
 }

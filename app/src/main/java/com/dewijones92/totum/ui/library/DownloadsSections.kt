@@ -45,6 +45,7 @@ class Sections(
     val onRetryAll: () -> Unit = {},
     val onClearFailed: () -> Unit = {},
     val onHandOff: ((LibraryViewModel.Failed) -> Unit)? = null,
+    val onRetryMany: ((Collection<MediaItemId>) -> Unit)? = null,
 )
 
 internal fun handOffTo(container: AppContainer): ((LibraryViewModel.Failed) -> Unit)? =
@@ -113,7 +114,7 @@ internal fun LazyListScope.failedBody(
     onDismiss: (MediaItemId) -> Unit,
 ) {
     failedActions(total, sections.onRetryAll, sections.onClearFailed)
-    failedSection(stopped, onRetry, onDismiss, groups, sections.onHandOff)
+    failedSection(stopped, onRetry, onDismiss, groups, sections.onHandOff, sections.onRetryMany)
 }
 
 class Handlers(

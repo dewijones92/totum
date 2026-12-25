@@ -17,6 +17,10 @@
         <item quantity="one">Cancel the %1$d file</item>
         <item quantity="other">Cancel all %1$d files</item>
     </plurals>
+    <plurals name="download_group_retry">
+        <item quantity="one">🔁 Try the %1$d failed file again</item>
+        <item quantity="other">🔁 Try all %1$d failed files again</item>
+    </plurals>
     <string name="download_group_show">Show the files</string>
     <string name="download_group_hide">Hide the files</string>
 </resources>

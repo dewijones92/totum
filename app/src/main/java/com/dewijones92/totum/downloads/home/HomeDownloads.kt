@@ -487,7 +487,7 @@ class HomeDownloads(
     fun atHome(item: PlayableItem): HomeCopy? {
         val home = client ?: return null
         val job = known.value[item.item.id]?.takeIf { it.state == HomeJobState.DONE } ?: return null
-        return HomeCopy(home.fileUrl(job.id), job.audioOnly)
+        return HomeCopy(home.fileUrl(job.id), job.audioOnly, job.height)
     }
 
     fun heardOf(id: MediaItemId): HomeJob? = acts.heardOf(id)
@@ -581,7 +581,9 @@ class HomeDownloads(
         scope.launch { phoneDownloads.delete(id) }
     }
 
-    fun retry(id: MediaItemId) = acts.retry(id)
+    fun retry(id: MediaItemId) = acts.retry(listOf(id))
+
+    fun retryMany(ids: Collection<MediaItemId>) = acts.retry(ids)
 
     fun forgetAccount() {
         handover.forget()

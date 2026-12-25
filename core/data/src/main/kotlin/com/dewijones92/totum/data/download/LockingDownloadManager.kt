@@ -39,6 +39,7 @@ public sealed interface LockRefusal {
         val item: PlayableItem,
         val audioOnly: Boolean,
         val maxHeight: Int? = null,
+        val firmHeight: Boolean = false,
     ) : LockRefusal {
         override val id: MediaItemId get() = item.item.id
     }
@@ -86,7 +87,7 @@ public class LockingDownloadManager(
                     "(audioOnly=$audioOnly maxHeight=${maxHeight ?: "best"}) would replace it; " +
                     "asking whether to unlock it",
             )
-            refused.emit(LockRefusal.Replace(item, audioOnly, maxHeight))
+            refused.emit(LockRefusal.Replace(item, audioOnly, maxHeight, heightIsFirm()))
             return
         }
         inner.replace(item, audioOnly, maxHeight)

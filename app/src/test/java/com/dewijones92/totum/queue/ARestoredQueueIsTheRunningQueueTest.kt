@@ -3,6 +3,7 @@ package com.dewijones92.totum.queue
 import com.dewijones92.totum.backup.BackupService
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.backup.Backup
+import com.dewijones92.totum.data.backup.BackupQueueGroup
 import com.dewijones92.totum.data.backup.toBackup
 import com.dewijones92.totum.data.download.fake.FakeDownloadManager
 import com.dewijones92.totum.data.history.fake.InMemoryPlayHistoryStore
@@ -242,6 +243,42 @@ class ARestoredQueueIsTheRunningQueueTest {
             assertEquals(emptyList<String>(), sentToWatchLater)
             assertEquals(emptyList<String>(), refreshed)
             assertEquals(setOf(MediaItemId("x")), cancelledWhenTheRowsWentIn)
+            work.cancel()
+        }
+
+    @Test
+    fun `a backup's groups come back round what is playing, an empty one is not made, and Undo takes them away`() =
+        runTest(dispatcher) {
+            val (queue, work) = queueOn(Disk(QueueSnapshot(rows("a", "b"))))
+            runCurrent()
+            queue.playNow(item("b"))
+            advanceUntilIdle()
+            val before = queue.state.value
+
+            val summary = serviceWith(FakeDownloadManager()) { queue.restore(it) }.restore(
+                Backup(
+                    createdAtEpochMs = 0,
+                    appVersion = "test",
+                    queue = listOf("x", "b", "y").map { item(it).toBackup() },
+                    queueGroups = listOf(
+                        BackupQueueGroup("g", "Bluey", listOf("x", "b")),
+                        BackupQueueGroup("gone", "Nothing left", listOf("lost")),
+                    ),
+                ),
+            )
+            advanceUntilIdle()
+
+            val bluey = QueueGroup("g", "Bluey")
+            assertEquals(listOf("x", "b", "y"), queue.state.value.ids())
+            assertEquals(listOf(bluey, bluey, null), queue.state.value.entries.map { it.group })
+            assertEquals("b", queue.state.value.current?.item?.item?.id?.value)
+
+            assertTrue((summary.queue as QueueRestored.Now).undo())
+            advanceUntilIdle()
+
+            assertEquals(before.ids(), queue.state.value.ids())
+            assertTrue(queue.state.value.entries.all { it.group == null })
+            assertEquals(before.currentIndex, queue.state.value.currentIndex)
             work.cancel()
         }
 

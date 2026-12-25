@@ -167,6 +167,7 @@ internal fun activeLists(
             jobs = jobs,
             onCancel = home.onCancel,
             onRetry = home.onRetry,
+            onRetryMany = home.onRetryMany,
             onCopy = home.onCopy,
             onMove = home.onMove,
             onPlay = home.onPlay,

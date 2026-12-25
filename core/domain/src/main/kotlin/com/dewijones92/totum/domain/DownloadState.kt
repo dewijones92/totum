@@ -115,6 +115,12 @@ private val REFUSAL_MARKERS = listOf(
 public val DownloadState.Failed.deservesAnotherRoute: Boolean
     get() = isPermanent || isRefusal
 
+public const val NO_SMALLER_COPY: String = "there is no smaller copy of it"
+
+public const val ONLY_ITS_SOUND: String = "only the sound of it was to be had, not the video"
+
+public val DownloadState.Failed.saysNoSmallerCopy: Boolean get() = NO_SMALLER_COPY in reason
+
 public enum class DownloadFailureCause {
     PERMANENT,
     OUT_OF_SPACE,
@@ -181,6 +187,8 @@ private val NETWORK_MARKERS = listOf(
  * on every queue change.
  */
 private val PERMANENT_MARKERS = listOf(
+    NO_SMALLER_COPY,
+    ONLY_ITS_SOUND,
     "join this channel",
     "members-only",
     "private video",

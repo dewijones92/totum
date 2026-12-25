@@ -37,20 +37,33 @@ internal class HomeActs(
 
     fun delete(id: MediaItemId) {
         val act = if (heardOf(id)?.busy == true) HomeAct.CANCEL else HomeAct.DELETE
-        one(act, id) { client?.cancel(it) }
+        each(act, listOf(id)) { client?.cancel(it) }
     }
 
-    fun retry(id: MediaItemId) = one(HomeAct.RETRY, id) { client?.retry(it) }
+    fun retry(ids: Collection<MediaItemId>) = each(HomeAct.RETRY, ids) { client?.retry(it) }
 
-    private fun one(act: HomeAct, id: MediaItemId, call: suspend (String) -> HomeAnswer<Unit>?) {
-        if (heardOf(id) == null) return
+    private fun each(act: HomeAct, ids: Collection<MediaItemId>, call: suspend (String) -> HomeAnswer<Unit>?) {
+        if (ids.none { heardOf(it) != null }) return
         val what = act.name.lowercase()
         scope.launch {
-            if (id !in live.value) readAgain("$what ${id.value}, known only from the list as last heard")
-            val job = heardOf(id) ?: return@launch Diag.log(TAG, "$what ${id.value}: it is no longer at home")
-            val answer = if (id in live.value) call(id.value) else unreachable
-            Diag.log(TAG, "$what ${id.value} at home: $answer")
-            tell(act, listOf(job to answer))
+            val unread = ids.filter { it !in live.value }
+            if (unread.isNotEmpty()) {
+                readAgain("$what ${unread.joinToString { it.value }}, known only from the list as last heard")
+            }
+            var gone = false
+            val answers = ids.mapNotNull { id ->
+                val job = heardOf(id)
+                if (job == null) {
+                    Diag.log(TAG, "$what ${id.value}: it is no longer at home")
+                    return@mapNotNull null
+                }
+                val answer = if (gone || id !in live.value) unreachable else call(id.value)
+                gone = gone || (answer as? HomeAnswer.No)?.unreachable == true
+                Diag.log(TAG, "$what ${id.value} at home: $answer")
+                job to answer
+            }
+            if (answers.isEmpty()) return@launch
+            tell(act, answers)
             readAgain("after $what")
         }
     }

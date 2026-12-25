@@ -100,6 +100,8 @@ public interface DownloadManager {
      */
     public suspend fun retry(id: MediaItemId)
 
+    public suspend fun retryMany(ids: Collection<MediaItemId>): Unit = ids.forEach { retry(it) }
+
     /** Removes the local file and forgets the download. */
     public suspend fun delete(id: MediaItemId)
 
@@ -115,9 +117,14 @@ public interface DownloadManager {
 
     public val upgradesPending: StateFlow<Set<MediaItemId>> get() = NoItems
 
+    public val failedUpgrades: StateFlow<Map<MediaItemId, FailedUpgrade>> get() = NoFailedUpgrades
+
     public fun forgetCancelled(ids: Collection<MediaItemId>): Unit = Unit
 
     public suspend fun recoverStranded(): StrandedDownloads
 }
+
+private val NoFailedUpgrades: StateFlow<Map<MediaItemId, FailedUpgrade>> =
+    MutableStateFlow(emptyMap<MediaItemId, FailedUpgrade>()).asStateFlow()
 
 private val NoItems: StateFlow<Set<MediaItemId>> = MutableStateFlow(emptySet<MediaItemId>()).asStateFlow()

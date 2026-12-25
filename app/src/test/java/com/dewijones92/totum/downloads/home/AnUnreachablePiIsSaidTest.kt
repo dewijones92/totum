@@ -153,4 +153,33 @@ class AnUnreachablePiIsSaidTest {
             notices.undone,
         )
     }
+
+    @Test
+    fun `a group tried again asks for each file, and reads the list once afterwards`() = runTest {
+        api.listed = listOf(job("a", HomeJobState.FAILED), job("b", HomeJobState.FAILED), job("c"))
+        val home = home()
+        home.refresh("test")
+        val readsBefore = api.jobsAsked
+
+        home.retryMany(listOf(MediaItemId("a"), MediaItemId("b")))
+        runCurrent()
+
+        assertEquals(listOf("a", "b"), api.retryAsked)
+        assertEquals(readsBefore + 1, api.jobsAsked)
+        assertEquals(emptyList<Any>(), notices.undone)
+    }
+
+    @Test
+    fun `a group tried again while the Pi is away asks once and names every file in one notice`() = runTest {
+        api.listed = listOf(job("a", HomeJobState.FAILED), job("b", HomeJobState.FAILED))
+        val home = home()
+        home.refresh("test")
+        api.away = true
+
+        home.retryMany(listOf(MediaItemId("a"), MediaItemId("b")))
+        runCurrent()
+
+        assertEquals(listOf("a"), api.retryAsked)
+        assertEquals(listOf(Triple(HomeAct.RETRY, listOf("Film a", "Film b"), null)), notices.undone)
+    }
 }

@@ -37,6 +37,7 @@ public data class Backup(
     val settings: Map<String, String> = emptyMap(),
     val groups: List<BackupGroup> = emptyList(),
     val cancelledDownloads: List<String> = emptyList(),
+    val queueGroups: List<BackupQueueGroup> = emptyList(),
 ) {
     public companion object {
         /**
@@ -127,6 +128,9 @@ public data class BackupProgress(
     val completedAtEpochMs: Long? = null,
     val updatedAtEpochMs: Long? = null,
 )
+
+@Serializable
+public data class BackupQueueGroup(val id: String, val title: String, val itemIds: List<String>)
 
 @Serializable
 public data class BackupGroup(

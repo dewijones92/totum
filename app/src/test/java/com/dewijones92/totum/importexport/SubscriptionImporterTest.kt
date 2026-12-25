@@ -185,10 +185,11 @@ class SubscriptionImporterTest {
         val cutShort = SubscriptionsResult.Success(listOf(warFronts), complete = false)
         val failed = SubscriptionsResult.Failure("no network")
 
-        listOf(cutShort, failed).forEach { answer ->
+        mapOf(cutShort to "only partly loaded", failed to "no network").forEach { (answer, reason) ->
             val h = harness(signedIn = true, subscriptions = FakeYouTubeSubscriptions(answer))
             val refusal = runCatching { h.importer.exportOpml() }.exceptionOrNull()
             assertTrue("$answer gave $refusal", refusal is SubscriptionsExport.ExportException)
+            assertTrue("$answer gave ${refusal?.message}", reason in refusal?.message.orEmpty())
         }
     }
 

@@ -20,6 +20,7 @@ import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.download.LockRefusal
 import com.dewijones92.totum.data.download.LockingDownloadManager
+import com.dewijones92.totum.data.download.withFirmHeight
 import com.dewijones92.totum.domain.MediaItemId
 import kotlinx.coroutines.launch
 
@@ -88,5 +89,8 @@ private fun lockedBody(asked: List<LockRefusal>): String {
 
 private suspend fun LockingDownloadManager.unlockAndGoAhead(refusal: LockRefusal) = when (refusal) {
     is LockRefusal.Delete -> unlockAndDelete(refusal.id)
-    is LockRefusal.Replace -> unlockAndDownload(refusal.item, refusal.audioOnly, refusal.maxHeight)
+    is LockRefusal.Replace -> {
+        val again = suspend { unlockAndDownload(refusal.item, refusal.audioOnly, refusal.maxHeight) }
+        if (refusal.firmHeight) withFirmHeight(again) else again()
+    }
 }

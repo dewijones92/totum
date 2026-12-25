@@ -5,12 +5,14 @@ import com.dewijones92.totum.domain.MediaItemId
 import java.io.File
 
 internal class DownloadNotes(private val file: File?) {
-    private val heights = mutableMapOf<String, Int>()
+    private val heights = mutableMapOf<String, AskedHeight>()
     private val resumes = mutableMapOf<String, Int>()
     private val automatic = mutableSetOf<String>()
     private val wifiOnly = mutableSetOf<String>()
     private val cancelled = mutableSetOf<String>()
     private val upgrades = mutableMapOf<String, Boolean>()
+
+    val failedUpgrades = FailedUpgrades(::save)
 
     init {
         runCatching {
@@ -18,23 +20,24 @@ internal class DownloadNotes(private val file: File?) {
                 val parts = line.split('\t')
                 val value = parts.getOrNull(2)?.toIntOrNull() ?: return@forEach
                 when (parts[0]) {
-                    HEIGHT -> heights[parts[1]] = value
+                    HEIGHT -> heights[parts[1]] = AskedHeight(value, firm = parts.getOrNull(FIRM_AT) == FIRM)
                     RESUMES -> resumes[parts[1]] = value
                     AUTOMATIC -> automatic += parts[1]
                     WIFI_ONLY -> wifiOnly += parts[1]
                     CANCELLED -> cancelled += parts[1]
                     UPGRADE -> upgrades[parts[1]] = value == SOUND_ONLY
+                    FailedUpgrades.MARK -> failedUpgrades.read(parts)
                 }
             }
         }.onFailure { Diag.warn("download", "download notes unreadable, starting afresh: $it") }
     }
 
     @Synchronized
-    fun height(id: MediaItemId): Int? = heights[id.value]
+    fun height(id: MediaItemId): AskedHeight? = heights[id.value]
 
     @Synchronized
-    fun asked(id: MediaItemId, maxHeight: Int?) {
-        if (maxHeight == null) heights.remove(id.value) else heights[id.value] = maxHeight
+    fun asked(id: MediaItemId, height: AskedHeight?) {
+        if (height == null) heights.remove(id.value) else heights[id.value] = height
         save()
     }
 
@@ -106,28 +109,35 @@ internal class DownloadNotes(private val file: File?) {
         val hadResumes = resumes.remove(id.value) != null
         val hadOrigin = automatic.remove(id.value) or wifiOnly.remove(id.value) or cancelled.remove(id.value)
         val hadNote = hadOrigin or (upgrades.remove(id.value) != null)
+        failedUpgrades.remove(id)
         if (hadHeight || hadResumes || hadNote) save()
     }
 
+    @Synchronized
     private fun save() {
         val target = file ?: return
         runCatching {
             target.parentFile?.mkdirs()
             target.writeText(
-                heights.entries.joinToString("") { (id, h) -> "$HEIGHT\t$id\t$h\n" } +
+                heights.entries.joinToString("") { (id, h) ->
+                    "$HEIGHT\t$id\t${h.most}${if (h.firm) "\t$FIRM" else ""}\n"
+                } +
                     resumes.entries.joinToString("") { (id, n) -> "$RESUMES\t$id\t$n\n" } +
                     automatic.joinToString("") { id -> "$AUTOMATIC\t$id\t1\n" } +
                     wifiOnly.joinToString("") { id -> "$WIFI_ONLY\t$id\t1\n" } +
                     cancelled.joinToString("") { id -> "$CANCELLED\t$id\t1\n" } +
                     upgrades.entries.joinToString("") { (id, sound) ->
                         "$UPGRADE\t$id\t${if (sound) SOUND_ONLY else WITH_PICTURE}\n"
-                    },
+                    } +
+                    failedUpgrades.lines(),
             )
         }.onFailure { Diag.warn("download", "download notes not saved: $it") }
     }
 
     private companion object {
         const val HEIGHT = "height"
+        const val FIRM = "firm"
+        const val FIRM_AT = 3
         const val RESUMES = "resumes"
         const val AUTOMATIC = "automatic"
         const val WIFI_ONLY = "wifionly"

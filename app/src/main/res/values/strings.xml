@@ -969,6 +969,7 @@
     <string name="refused_decoder_stopped_sound">this phone\'s %1$s decoder stopped on this sound</string>
     <string name="refused_beyond_device">%1$s at %2$d×%3$d is beyond this device, which reaches %4$dp</string>
     <string name="beyond_device_warning">⚠️ This may not play here: %1$s</string>
+    <string name="refused_no_smaller_copy">%1$s. There is no smaller copy of it</string>
     <string name="refused_way_play_on">▶️ Play on %1$s</string>
     <string name="refused_way_fetch_copy">⬇️ Get a %1$dp copy</string>
     <string name="refused_player_error">playback failed (%1$s)</string>
@@ -1532,6 +1533,7 @@
     <string name="share_link_not_opened">⚠️ Totum can\'t open that kind of link yet. It opens YouTube videos, channels, playlists and albums</string>
     <string name="share_channel_unnamed">YouTube channel</string>
     <string name="playlist_unnamed">YouTube playlist</string>
+    <string name="home_notice_larger">⚠️ Copied from 🏠 Pi at %1$dp, not %2$dp: there was no smaller one to be had · %3$s</string>
     <string name="home_notice_no_room">⚠️ Not enough space on the phone (needs %1$s, has %2$s) · %3$s</string>
     <string name="ops_home_percent">⏳ %1$d%%</string>
     <string name="ops_retrying">⏳ Retrying %1$d of %2$d at %3$s: %4$s</string>
