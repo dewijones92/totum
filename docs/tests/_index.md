@@ -2251,5 +2251,5 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 | The Pi's look at a device builds one row, asks the player for its place once and for the length only when it does not play, and says the same as the whole state | JVM unit | `:cli` `TargetDeckLookTest` |
 | A device stopped or paused, left alone and started again writes no new play; one that stood at its end does | JVM, the real loop | `:cli` `TargetPlaysRouteTest` (2 new) |
 | The log lines on disk: only new lines are added; killed while the file is made short, half a line at the end, the old form as the released app writes it, a late line, a chatty tag, and the cleaning before a report | JVM unit | `:app` `EventTailTest` (9 new) |
-| Lines read back get the running log's share per tag | JVM unit | `:lib:common` `BreadcrumbsRingShareTest` (1 new) |
+| Lines read back get the running log's share per tag, and a line from a clock that was ahead costs no other line | JVM unit | `:lib:common` `BreadcrumbsRingShareTest` (2 new) |
 | The data counter: once a minute on Wi-Fi, every reading on mobile data, saved first at the change, a big download, a kill between two saves | JVM unit | `:app` `MobileDataMeterTest` (6 new) |

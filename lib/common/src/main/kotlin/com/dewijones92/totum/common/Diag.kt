@@ -125,9 +125,9 @@ public object Breadcrumbs {
         }
     }
 
-    /** The newest [most] of [lines], with every tag given the share it has in the running log. */
+    /** The newest [most] of [lines], whatever their age, with every tag given the share it has in the running log. */
     public fun shared(lines: List<Entry>, most: Int): List<Entry> {
-        val ring = KeptRing(most, KEPT_RETENTION_MS)
+        val ring = KeptRing(most, retentionMs = Long.MAX_VALUE)
         lines.forEach { ring.add(it, it.atEpochMs) }
         return ring.all()
     }

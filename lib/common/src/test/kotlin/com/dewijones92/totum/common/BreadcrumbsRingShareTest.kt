@@ -150,7 +150,16 @@ class BreadcrumbsRingShareTest {
         assertNull(cutShortLine())
     }
 
+    @Test
+    fun `one line from a clock that was a day ahead does not push out the others`() {
+        val lines = List(5) { Breadcrumbs.Entry(1_000L + it, "queue", "q$it") } +
+            Breadcrumbs.Entry(2_000L + DAY_MS, "cast", "from tomorrow")
+
+        assertEquals(lines.toSet(), Breadcrumbs.shared(lines, most = 100).toSet())
+    }
+
     private companion object {
+        const val DAY_MS = 86_400_000L
         const val CHATTY = 5_000
     }
 }
