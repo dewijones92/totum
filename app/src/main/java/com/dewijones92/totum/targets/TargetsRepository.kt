@@ -29,6 +29,7 @@ import com.dewijones92.totum.data.targets.TargetColours
 import com.dewijones92.totum.data.targets.TargetControl
 import com.dewijones92.totum.data.targets.TargetEntry
 import com.dewijones92.totum.data.targets.TargetPlays
+import com.dewijones92.totum.data.targets.TargetPlaysAnswer
 import com.dewijones92.totum.data.targets.TargetPower
 import com.dewijones92.totum.data.targets.TargetQueueRequest
 import com.dewijones92.totum.data.targets.TargetRevisions
@@ -80,6 +81,7 @@ class TargetsRepository(
     playCursor: PlayCursorStore = InMemoryPlayCursor(),
     known: KnownItems = KnownItems.NONE,
     private val skipCategories: () -> Set<SkipCategory>? = { null },
+    val places: PlacesFromDevices? = null,
 ) : QueueDestination, TargetDeck {
 
     val available: Boolean get() = client != null
@@ -89,13 +91,20 @@ class TargetsRepository(
     }
 
     private val collector = client?.let { api ->
-        PiPlayCollector(api::plays, playCursor, recordPlay, nowMs)
+        PiPlayCollector({ after -> playsAndPlaces(api, after) }, playCursor, recordPlay, nowMs)
     }
 
     private val recorder = TargetPlayRecorder(
         scope,
         { item, on -> recordPlay(item, on, null) }
     ) { collector?.piHoldsLog != true }
+
+    private suspend fun playsAndPlaces(api: TargetsApi, after: Long?): HomeAnswer<TargetPlaysAnswer> {
+        val book = places ?: return api.plays(after)
+        val answer = api.playsAndPlaces(after, book.ask(requester().id))
+        if (answer is HomeAnswer.Ok) book.arrived(answer.value.places)
+        return answer
+    }
 
     suspend fun collectPlays(why: String) {
         collector?.collect(why)
@@ -365,6 +374,7 @@ class TargetsRepository(
                 "startAtMs=${request.startAtMs ?: "none, the Pi resumes as usual"} " +
                 "shuffle=${request.shuffle} loop=${request.loop} repeat=${request.repeat}",
         )
+        val asTheyStood = places?.asTheyStand(request.items.map { it.itemId })
         val seq = order.issue()
         val answer = home.queue(
             id,
@@ -373,6 +383,7 @@ class TargetsRepository(
         )
         logAnswer(id, "${request.mode} of ${request.items.size}", answer)
         if (answer is HomeAnswer.Ok) {
+            asTheyStood?.let { places?.sent(it) }
             replace(answer.value, seq)
             markHome("$id answered")
             if (!troubleFromRead) trouble.value = null

@@ -877,8 +877,7 @@ internal class TargetDeck(
         return true
     }
 
-    private fun lengthNow(): Long? =
-        if (isLive()) null else player.durationMs ?: queue.current?.item?.item?.duration?.inWholeMilliseconds
+    private fun lengthNow(): Long? = queue.current?.takeUnless { isLive() }?.let(::lengthOf)
 
     private fun lastReadOf(itemId: String): Long? = lastPlayerRead?.takeIf { it.itemId == itemId }?.placeMs
 

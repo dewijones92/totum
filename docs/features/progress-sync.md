@@ -8,6 +8,10 @@ updated: 2026-12-25
 
 # Two-way progress sync with YouTube
 
+> 🔁 **What YouTube is not told about comes back from a device by itself, 2026-12-25 ([ADR 283](../adr/0283-a-place-reached-on-a-device-comes-back-to-the-phone.md)).** A place reached
+> on a speaker or a TV in a podcast, an audiobook, or a video the Pi does not report, goes to the phone that sent it. See
+> [pi-plays-everywhere.md](pi-plays-everywhere.md).
+
 > 🔧 **Totum's played state is pushed to the account and repaired there, 2026-11-27 ([ADR 193](../adr/0193-totums-played-state-is-pushed-to-and-repaired-on-the-account.md)).**
 > Dewi: *"I don't like any inconsistencies … play status, progress, finished should match YouTube on the web."*
 > Three reports (22, 23 and 27 Nov, v0.1.944) showed videos Played in Totum after listens of 9 to 26 minutes

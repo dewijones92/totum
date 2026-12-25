@@ -60,6 +60,7 @@ internal fun ProvidePlayStates(
         LocalPiKnowledge provides piKnowledge,
         LocalPinHoldings provides remember(container) { pinHoldingsOf(container) },
         LocalDeviceMarks provides deviceMarks,
+        LocalOtherPlaces provides container.targets.places,
         LocalPlayedFrom provides playedFrom,
         LocalLiveStates provides liveStates,
         LocalLiveRefresher provides container.liveRefresher,

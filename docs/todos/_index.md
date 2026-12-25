@@ -84,7 +84,7 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 | [A sound the Pi changes itself can end early and count as finished](a-sound-the-pi-changes-itself-can-end-early.md) | casting/pi | medium | done 2026-12-25 for the Pi's speakers (ADR 282; not seen on a device) |
 | [📺 A cast sound that breaks off counts as finished](a-cast-sound-that-breaks-off-counts-as-finished.md) | casting/pi | medium | open 2026-12-25; waits for a real TV |
 | [🔁 A sound that broke off starts again from its place](a-sound-that-broke-off-starts-again-from-its-place.md) | casting/pi | low | done 2026-12-25 (ADR 282 amended; not seen on a device) |
-| [🎧 A podcast's place on a device does not reach the phone](a-place-reached-on-a-device-does-not-reach-the-phone.md) | casting/pi | medium | open 2026-12-25; for Dewi to decide |
+| [🎧 A podcast's place on a device does not reach the phone](a-place-reached-on-a-device-does-not-reach-the-phone.md) | casting/pi | medium | done 2026-12-25 (ADR 283; not seen on a device) |
 | [A place on YouTube without a time beats a newer one](an-account-mark-without-a-time-beats-a-newer-place.md) | playback | medium | open 2026-12-25; held for Dewi |
 | [A copy from the Pi ignores the height asked for](a-copy-from-the-pi-ignores-the-height-asked-for.md) | downloads | medium | done 2026-12-25 (ADR 281 amended; not seen on a device) |
 | [A better copy from the Pi that fails for good is asked for again](a-better-copy-from-the-pi-that-fails-is-asked-for-again.md) | downloads/home | low | done 2026-12-25 (ADR 281 amended; not seen on a device) |

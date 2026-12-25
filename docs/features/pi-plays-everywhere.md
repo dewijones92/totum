@@ -295,6 +295,11 @@ loopback listener); `PiPlayCollector` in `TargetsRepository` reads it. An older 
 the phone records an item it reads playing (the first read after launch only learns what is already playing). See
 [play-history.md](play-history.md).
 
+**How far it came goes back to the phone too ([ADR 283](../adr/0283-a-place-reached-on-a-device-comes-back-to-the-phone.md)).** The Pi notes the place of a podcast, an audiobook or
+a video it does not report to YouTube (`DevicePlacesKeeper`), and the phone that sent it collects the place with the plays. When only the
+device moved, the phone goes on from there. When both moved, the newer place wins. The other one stands on the item's page, "↩️ Other
+place", and a tap goes there. An item in the phone's player is never moved.
+
 ## Browsers (ADR 170)
 
 - **Open the Pi's address in any browser.** `http://<the Pi's LAN address>:8771` (the address is `TOTUM_CAST_BASE` without its
@@ -469,6 +474,9 @@ ADR 220: `TargetPlacementTest`, `TargetPlayLogTest` (core/data), `DeviceMarksTes
 
 ADR 224: `TargetPlayTrackerTest`, `TargetPlayJournalTest`, `PiPlayCollectorTest`, `TargetsClientTest` (core/data),
 `PlayJournalKeeperTest`, `TargetPlaysRouteTest`, `TargetRoutesTest` (cli), `PiPlaysInHistoryTest` (app).
+
+ADR 283: `DevicePlaceRuleTest` (core/data), `DevicePlacesKeeperTest`, `TargetDeckPlacesForThePhoneTest`, `TargetPlacesRouteTest` (cli),
+`PlacesFromDevicesTest`, `PlacesThroughTheRepositoryTest`, `ItemFactsTest` (app), instrumented `OtherPlaceOnTheItemPageTest`.
 
 ADR 246: `SwitchOffWhenTimerEndsTest` (core/data), `SwitchOffChoiceTest`, `TargetsRepositoryTest`, `PreferenceBackupTest` (app),
 `TargetDeckPowerOffTest` (cli), instrumented `SwitchOffWhenTimerEndsPreferenceTest`.

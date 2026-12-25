@@ -12,6 +12,7 @@ updated: 2026-12-25
 - Amends: [ADR 220](0220-history-and-every-row-say-which-device-an-item-was-played-on-or-is-in-progress-on.md) (its bullet
   "Pi plays are recorded from what the phone reads": the phone is no longer the observer when the Pi offers a log). ADR 220
   stays the authority for the device column, `PlayedOn`, the marks and the words.
+- Extended by: [ADR 283](0283-a-place-reached-on-a-device-comes-back-to-the-phone.md) (the answer also brings how far an item came).
 
 ## Context
 

@@ -20,6 +20,7 @@ import com.dewijones92.totum.domain.picture
 import com.dewijones92.totum.domain.transfer
 import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.targets.DeviceMark
+import com.dewijones92.totum.targets.OtherPlace
 import java.time.Instant
 
 sealed interface ItemFact {
@@ -39,6 +40,7 @@ sealed interface ItemFact {
     data class Downloading(val transfer: Transfer) : ItemFact
     data class Source(val host: String) : ItemFact
     data class Device(val mark: DeviceMark) : ItemFact
+    data class Elsewhere(val place: OtherPlace) : ItemFact
 }
 
 fun KeptCopy.what(): String = listOfNotNull(
@@ -77,7 +79,9 @@ fun itemFacts(
     pagePublished: java.time.Instant? = null,
     pi: PiSays = PiSays.NoPi,
     device: DeviceMark? = null,
-): List<ItemFact> = listOfNotNull(device?.let(ItemFact::Device)) + whenAndHowLong(item, state, pagePublished) +
+    elsewhere: OtherPlace? = null,
+): List<ItemFact> = listOfNotNull(device?.let(ItemFact::Device), elsewhere?.let(ItemFact::Elsewhere)) +
+    whenAndHowLong(item, state, pagePublished) +
     whoAndWhat(item, state) +
     whatPlaybackKnows(
         item,

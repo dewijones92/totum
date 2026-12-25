@@ -18,6 +18,7 @@ import com.dewijones92.totum.domain.transfer
 import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.targets.DeviceMark
 import com.dewijones92.totum.targets.DeviceMarkState
+import com.dewijones92.totum.targets.OtherPlace
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.time.Instant
@@ -117,6 +118,17 @@ class ItemFactsTest {
         assertEquals(ItemFact.Device(mark), with.first())
         assertEquals(without, with.drop(1))
         assertEquals(emptyList<ItemFact>(), without.filterIsInstance<ItemFact.Device>())
+    }
+
+    @Test
+    fun `the other place an item has stands on its page, and without one the page is as it was`() {
+        val place = OtherPlace(2_412_000, 3_600_000, device = "🔈 Soundbar")
+
+        val with = itemFacts(listed, state, DownloadState.NotDownloaded, null, elsewhere = place)
+        val without = itemFacts(listed, state, DownloadState.NotDownloaded, null)
+
+        assertEquals(ItemFact.Elsewhere(place), with.first())
+        assertEquals(without, with.drop(1))
     }
 
     @Test

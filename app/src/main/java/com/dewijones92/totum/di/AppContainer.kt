@@ -418,7 +418,9 @@ import com.dewijones92.totum.stats.PlayedPictures
 import com.dewijones92.totum.stats.StatsLog
 import com.dewijones92.totum.targets.ContextTargetWords
 import com.dewijones92.totum.targets.DeviceMarks
+import com.dewijones92.totum.targets.DevicePlacesProgressStore
 import com.dewijones92.totum.targets.HomeWifiPhoneFiles
+import com.dewijones92.totum.targets.PlacesFromDevices
 import com.dewijones92.totum.targets.PrefsPlayCursor
 import com.dewijones92.totum.targets.PrefsPlayOn
 import com.dewijones92.totum.targets.PrefsTargetColours
@@ -1009,7 +1011,18 @@ class DefaultAppContainer(
         )
     }
 
-    private val accountProgressStore: PlaybackProgressStore get() = jellyfinResumeStore
+    private val accountProgressStore: PlaybackProgressStore by lazy {
+        DevicePlacesProgressStore(jellyfinResumeStore) { placesFromDevices }
+    }
+
+    private val placesFromDevices: PlacesFromDevices by lazy {
+        PlacesFromDevices.saved(
+            context,
+            appPreferences.settings.value.homeServerBase,
+            playbackProgressStore,
+            inThePlayer = { playbackController.state.value?.itemId?.value },
+        )
+    }
 
     private val jellyfinResumeStore: JellyfinResumeStore by lazy {
         JellyfinResumeStore(
@@ -1195,6 +1208,7 @@ class DefaultAppContainer(
                 KnownItems.inHistory(playHistoryStore),
             ),
             skipCategories = { appPreferences.settings.value.skipCategories },
+            places = placesFromDevices,
         )
     }
 

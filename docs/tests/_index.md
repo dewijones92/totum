@@ -2271,3 +2271,15 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 | The log lines on disk: only new lines are added; killed while the file is made short, half a line at the end, the old form as the released app writes it, a late line, a chatty tag, and the cleaning before a report | JVM unit | `:app` `EventTailTest` (9 new) |
 | Lines read back get the running log's share per tag, and a line from a clock that was ahead costs no other line | JVM unit | `:lib:common` `BreadcrumbsRingShareTest` (2 new) |
 | The data counter: once a minute on Wi-Fi, every reading on mobile data, saved first at the change, a big download, a kill between two saves | JVM unit | `:app` `MobileDataMeterTest` (6 new) |
+
+## A place reached on a device comes back (25 Dec 2026, ADR 283)
+
+| What | Kind | Test |
+|---|---|---|
+| Which place wins: only the device moved, both moved, a clock that cannot be believed, a reset, sent again, in the player, within 5 seconds; the Pi's clock a year wrong | JVM unit | `:core:data` `DevicePlaceRuleTest` |
+| The Pi's file: one row for each phone and item, nothing written while the place stands still, 500 rows, 30 days, a restart, a lost file, who may read it | JVM unit | `:cli` `DevicePlacesKeeperTest`, `DeckStoreTest` (2 new) |
+| When a device's place is noted, what takes part, a TV that says finished at 40 of 60 minutes, the last sender, a restart, an older saved queue, the id not in the state | JVM unit | `:cli` `TargetDeckPlacesForThePhoneTest` |
+| From the queue a phone sends to the place it is answered, over the real route with the app's own client: the same item, only its own phone, the id in no log | JVM, real HTTP | `:cli` `TargetPlacesRouteTest` |
+| The phone and the Pi together: both clocks a year wrong, four jumps in between, an item in the player and let go, a reset, a lost file, an old copy, the app starting again, a store that fails, the log and the counts | JVM unit | `:app` `PlacesFromDevicesTest` |
+| The same through `TargetsRepository`: a send noted only when the Pi took it, an older Pi, marked as not played | JVM unit | `:app` `PlacesThroughTheRepositoryTest` |
+| The other place on the item's page, and the tap that goes there and keeps the place one was at | Instrumented | `:app` `OtherPlaceOnTheItemPageTest`; the fact itself `ItemFactsTest` (1 new) |
