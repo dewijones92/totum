@@ -46,6 +46,7 @@ import com.dewijones92.totum.importexport.ImportSummary
 import com.dewijones92.totum.queue.QueueRestored
 import com.dewijones92.totum.ui.common.LocalSnackbarOffers
 import com.dewijones92.totum.ui.common.SnackbarOffers
+import com.dewijones92.totum.ui.importexport.ImportExportViewModel.OpmlExport
 import com.dewijones92.totum.ui.importexport.ImportExportViewModel.State
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -93,11 +94,15 @@ fun ImportExportScreen(container: AppContainer, onBack: () -> Unit, modifier: Mo
         uri ?: return@rememberLauncherForActivityResult
         if (viewModel.busy(EXPORT_KEY)) return@rememberLauncherForActivityResult
         scope.launch {
-            val ok = viewModel.shown(EXPORT_KEY, exporting) {
-                val opml = viewModel.buildOpml()
-                withContext(Dispatchers.IO) { writeText(resolver, uri, opml) }
+            exportMessage = viewModel.shown(EXPORT_KEY, exporting) {
+                when (val opml = viewModel.buildOpml()) {
+                    is OpmlExport.Refused -> resources.getString(R.string.import_export_export_refused, opml.why)
+                    is OpmlExport.Built -> {
+                        val ok = withContext(Dispatchers.IO) { writeText(resolver, uri, opml.text) }
+                        if (ok) exportDone else exportFailed
+                    }
+                }
             }
-            exportMessage = if (ok) exportDone else exportFailed
         }
     }
 

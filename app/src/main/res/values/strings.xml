@@ -614,6 +614,7 @@
     <string name="import_export_export_desc">Save all your podcast and channel subscriptions to an OPML file you can back up or import elsewhere.</string>
     <string name="import_export_export_button">Export to file…</string>
     <string name="import_export_export_done">✅ Subscriptions exported.</string>
+    <string name="import_export_export_refused">❌ Not exported: %1$s</string>
     <string name="import_export_export_failed">❌ Couldn\'t write the file.</string>
     <string name="account_try_again">Try again</string>
     <string name="account_failed_denied">🚫 Sign-in was declined. You can try again whenever you like.</string>

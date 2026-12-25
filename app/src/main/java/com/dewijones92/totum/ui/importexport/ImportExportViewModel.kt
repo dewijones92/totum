@@ -19,6 +19,7 @@ import com.dewijones92.totum.operations.Operations
 import com.dewijones92.totum.operations.showing
 import com.dewijones92.totum.operations.tracking
 import com.dewijones92.totum.queue.QueueRestored
+import com.dewijones92.totum.subscriptions.SubscriptionsExport
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -88,7 +89,18 @@ class ImportExportViewModel(
         }
     }
 
-    suspend fun buildOpml(): String = withContext(Dispatchers.Default) { importer.exportOpml() }
+    sealed interface OpmlExport {
+        data class Built(val text: String) : OpmlExport
+        data class Refused(val why: String) : OpmlExport
+    }
+
+    suspend fun buildOpml(): OpmlExport =
+        try {
+            OpmlExport.Built(importer.exportOpml())
+        } catch (refused: SubscriptionsExport.ExportException) {
+            Diag.warn("subs", "dewidebug OPML export refused", refused)
+            OpmlExport.Refused(refused.message.orEmpty())
+        }
 
     suspend fun buildBackup(): String {
         val made = backup.create()
