@@ -69,3 +69,8 @@ phone unlocked: they read `KidLock.modeOn`, while the stage, the pin and the she
 An alarm that rang under the lock could be heard and not stopped, because Android refuses every other task while the app is pinned. Its ring screen
 and Exsurge's takeover now open inside the pinned task ([ADR 286](0286-what-rings-opens-inside-the-app-that-is-pinned.md)). `KidLockWindow` asks for the pin once
 for each time it is locked, not each time the screen comes back to the front.
+
+## Amended 2026-12-25, the games
+
+The lock is over a video or over the kids' games (`LockedOver`, [ADR 285](0285-the-kids-corner-is-pictures-and-voices-kept-in-the-app-under-the-kid-lock.md)). The pin, the way out and Back are
+the same. The rules for what plays now follow `KidLock.playsForKids` (a locked video, or Kid TV), not `modeOn`.

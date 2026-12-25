@@ -5,9 +5,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+enum class LockedOver { VIDEO, GAMES }
+
 class KidLock {
     private val lockedState = MutableStateFlow(false)
     val locked: StateFlow<Boolean> = lockedState.asStateFlow()
+
+    private val overState = MutableStateFlow(LockedOver.VIDEO)
+    val over: StateFlow<LockedOver> = overState.asStateFlow()
 
     private val pinnedState = MutableStateFlow(false)
     val pinnedBySystem: StateFlow<Boolean> = pinnedState.asStateFlow()
@@ -18,9 +23,17 @@ class KidLock {
     private val modeState = MutableStateFlow(false)
     val modeOn: StateFlow<Boolean> = modeState.asStateFlow()
 
-    fun lock(why: String) {
+    private val playsForKidsState = MutableStateFlow(false)
+    val playsForKids: StateFlow<Boolean> = playsForKidsState.asStateFlow()
+
+    fun lock(why: String, over: LockedOver = LockedOver.VIDEO) {
         if (lockedState.value) return Diag.log(TAG, "already locked; asked again from $why")
-        Diag.log(TAG, "locked from $why: controls hidden, back ignored, asking Android to pin the app")
+        overState.value = over
+        Diag.log(
+            TAG,
+            "locked over ${over.name.lowercase()} from $why: controls hidden, back ignored, " +
+                "asking Android to pin the app",
+        )
         lockedState.value = true
         refresh("locked")
     }
@@ -55,6 +68,7 @@ class KidLock {
 
     private fun refresh(because: String) {
         val on = lockedState.value || tvState.value != null
+        playsForKidsState.value = lockedState.value && overState.value == LockedOver.VIDEO || tvState.value != null
         if (modeState.value == on) return
         Diag.log(
             TAG,

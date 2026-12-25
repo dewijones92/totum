@@ -36,7 +36,9 @@ class KidLockWindow(private val activity: FragmentActivity, private val kidLock:
     }
 
     private suspend fun holdLocked() {
-        activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        if (kidLock.over.value == LockedOver.VIDEO) {
+            activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
         KidModeNotice.show(activity)
         delay(ROTATION_SETTLES_MS)
         if (everPinned) {
@@ -67,7 +69,9 @@ class KidLockWindow(private val activity: FragmentActivity, private val kidLock:
                         TAG,
                         "not pinned after ${PIN_WAIT_MS}ms: app pinning is off, declined, or still being asked"
                     )
-                    Toast.makeText(activity, R.string.kid_lock_pinning_off, Toast.LENGTH_LONG).show()
+                    if (kidLock.over.value == LockedOver.VIDEO) {
+                        Toast.makeText(activity, R.string.kid_lock_pinning_off, Toast.LENGTH_LONG).show()
+                    }
                 }
             }
             delay(CHECK_EVERY_MS)
