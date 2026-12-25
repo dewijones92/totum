@@ -93,5 +93,5 @@ blocks, 176 k characters thinned to 106 k).
 - A job the Pi no longer knows (the Pi restarted; the job store is in memory) answers 404 to the poll; the phone ends the
   call at once with "⚠️ The home server restarted; ask again" instead of polling for five and a half minutes
   (`HttpAiJobs` and `HttpAskService`; tests `a job the Pi no longer knows ends at once`).
-- Amended 2026-12-25 ([ADR 280](0280-a-look-that-failed-is-not-a-look-that-found-nothing-and-work-that-was-done-is-not-forgotten.md)): a summary asked for again and a question finish when the page is left (`DigestRuns`), and the time stamps
-  count towards the size of a transcript sent with a question.
+- Amended 2026-12-25 ([ADR 280](0280-a-look-that-failed-is-not-a-look-that-found-nothing-and-work-that-was-done-is-not-forgotten.md)): a summary asked for again and a question finish when the page is left
+  (`DigestRuns`). Open: a long transcript can lose the parts chosen for a question ([todo](../todos/a-long-transcript-loses-the-parts-chosen-for-a-question.md)).

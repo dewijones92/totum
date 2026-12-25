@@ -16,12 +16,12 @@ updated: 2026-12-25
   [ADR 124](0124-work-apps-are-snoozed-outside-work-hours.md) (Work apps),
   [ADR 262](0262-a-saved-place-a-download-part-and-a-server-job-each-say-what-they-know-so-an-older-or-failed-answer-cannot-replace-a-newer-one.md)
   (an older or failed answer cannot replace a newer one)
-- Source: twelve faults found by reading the code on 24 December 2026, while Dewi is away. None came from a report. The
+- Source: eleven faults found by reading the code on 24 December 2026, while Dewi is away. None came from a report. The
   choices are Claude's.
 
 ## Context
 
-Most of the twelve are one of two mistakes. The app took "I could not look" for "there is nothing", or it did the work and then
+Most of them are one of two mistakes. The app took "I could not look" for "there is nothing", or it did the work and then
 lost it: a restart, a page that closed, a slower answer that arrived later.
 
 ## Decision
@@ -67,8 +67,6 @@ account id has no feed and always uses its page.
 - "Summarise again" and a question belong to the app, not to the page: they finish when the page is left, and the answer is there
   on coming back. A summary that was asked for again and failed says so beside the old one. Cancel says "✋ Stopped".
 - Questions and answers are kept until the app closes: 20 questions each for the last 20 items. They are not written to disk.
-- For a question about a long transcript, the parts chosen for it are sent whole. The time stamps were not counted, so the text was
-  too long and was cut at the end, sometimes through the chosen parts.
 
 ### Ask and For you: "could not look" has words
 
@@ -88,10 +86,10 @@ account id has no feed and always uses its page.
 - The search for a lost film trusts a title, a date and an extension, never a guess between two. A film it does not find has to be
   downloaded again or found by hand.
 - A dead channel's page costs one more call per check than its feed did, for at most 20 channels.
-- Not built: [For you and the digest are given fewer titles than the phone sends](../todos/the-morning-digest-drops-titles.md). It
-  changes what an AI is asked, so it needs dry runs first.
+- Not built, because both change what an AI is given and need dry runs with the real model first:
+  [the morning digest is given fewer titles than the phone sends](../todos/the-morning-digest-drops-titles.md), and
+  [a question about a long transcript can lose the parts chosen for it](../todos/a-long-transcript-loses-the-parts-chosen-for-a-question.md).
 
 ## Checked
 
-By reading and by the tests in [tests/_index.md](../tests/_index.md) ("Bug hunt 6"). Not on a phone, nor with the Pi's real library,
-nor with the real model for the shorter transcript parts.
+By reading and by the tests in [tests/_index.md](../tests/_index.md) ("Bug hunt 6"). Not on a phone, nor with the Pi's real library.

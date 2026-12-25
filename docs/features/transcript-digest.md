@@ -63,5 +63,5 @@ checks kept.
 
 "Summarise again" and a question run in the app's scope (`DigestRuns`, given to the page by `LocalDigests`), so they finish when the page is
 left and the answer is there on coming back. Kept until the app closes: 20 questions each for the last 20 items. A failure stands beside
-the old summary; Cancel says "✋ Stopped". Tests: `DigestRunsTest`, `SummariseAgainSaysHowItWentTest`, `TranscriptTextTest`. The shorter
-question text was not dry-run on the model.
+the old summary; Cancel says "✋ Stopped". Tests: `DigestRunsTest`, `SummariseAgainSaysHowItWentTest`. Open: a long transcript can lose the
+parts chosen for a question ([todo](../todos/a-long-transcript-loses-the-parts-chosen-for-a-question.md)).

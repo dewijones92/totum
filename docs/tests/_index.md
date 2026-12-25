@@ -2162,7 +2162,6 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 | A video on two pages of a channel | JVM unit | `:app` `ChannelTabsReloadTest` |
 | A summary and a question that outlive their page | JVM unit | `:app` `DigestRunsTest` |
 | How "Summarise again" went; pictures `summarise-again-working`, `summarise-again-failed` | instrumented | `:app` `SummariseAgainSaysHowItWentTest` |
-| The chosen parts of a long transcript fit with their time stamps | JVM unit | `:core:data` `TranscriptTextTest` |
 | A failed search is not "nothing found"; For you with no pick found | JVM unit | `:core:data` `AskCopiesTest`, `MorningRunTest`; `:app` `AskTasteTest`, `AskViewModelTest` |
 | A playlist brought back with Undo opens and stays open | instrumented | `:app` `PickSongsAndDownloadPlaylistsTest` |
 | An undone delete is not a new download | JVM unit | `:app` `DownloadStatsTest` |
