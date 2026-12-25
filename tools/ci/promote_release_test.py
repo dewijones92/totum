@@ -20,6 +20,7 @@ GREEN = {
     "verify-mock-youtube": "success",
     "instrumented": "success",
     "build": "success",
+    "signed": "success",
 }
 
 
@@ -64,7 +65,7 @@ class WhenAJobDidNotPassTest(unittest.TestCase):
         self.assertFalse(decision.promote)
 
     def test_a_failed_job_other_than_instrumented_also_blocks(self):
-        for job in ("verify-sponsorblock", "verify-mock-youtube", "build"):
+        for job in ("verify-sponsorblock", "verify-mock-youtube", "build", "signed"):
             with self.subTest(job=job):
                 decision = promote.decide({**GREEN, job: "failure"}, 120, 118)
                 self.assertFalse(decision.promote)
@@ -79,10 +80,20 @@ class WhenAJobDidNotPassTest(unittest.TestCase):
         self.assertFalse(decision.promote)
         self.assertIn("no result for instrumented", decision.reason)
 
+    def test_a_signed_release_that_is_missing_skipped_cancelled_or_red_is_not_a_pass(self):
+        without = {job: result for job, result in GREEN.items() if job != "signed"}
+        self.assertIn("no result for signed", promote.decide(without, 120, 118).reason)
+        self.assertFalse(promote.decide(without, 120, 118).promote)
+        for result in ("skipped", "cancelled", "failure"):
+            with self.subTest(result=result):
+                decision = promote.decide(green_but(signed=result), 120, 118)
+                self.assertFalse(decision.promote)
+                self.assertIn(f"signed={result}", decision.reason)
+
     def test_no_results_at_all_is_not_a_pass(self):
         decision = promote.decide({}, 120, None)
         self.assertFalse(decision.promote)
-        self.assertIn("no result for build, instrumented", decision.reason)
+        self.assertIn("no result for build, signed, instrumented", decision.reason)
 
 
 class WhenLatestMustNotMoveBackwardsTest(unittest.TestCase):

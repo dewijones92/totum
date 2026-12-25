@@ -1,7 +1,7 @@
 ---
 title: Releases, tags, CI cancellation, signing keys and measured performance
 kind: reference
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # Releases and performance
@@ -58,7 +58,8 @@ The rule itself is in `CLAUDE.md` (hard stop 3, the merge rule in Build & test, 
   never changes means an update is only ever detected via non-default
   settings. Now the tag, the release title and the installed app all agree.
 - **Two channels** ([ADR 202](../adr/0202-two-release-channels-canary-prereleases-and-a-stable-latest-promoted-by-the-emulator-tests.md),
-  Dewi, 2026-11-28). The release is published as a **prerelease** (canary) by the `publish` job, about a minute after the build job ends
+  Dewi, 2026-11-28). The release is published as a **prerelease** (canary) by the `publish` job, about a minute after both the gate
+  ("Quality gates + build") and the job that builds and signs it ("Signed release", beside the gate since 25 Dec 2026) are green
   (`gh release create --prerelease --latest=false`). The `promote` job in `ci.yml` makes it the repo's full, non-prerelease
   **"Latest release"** (stable) only when every job in that run has passed, both shards of the emulator job
   (`instrumented`) and the count of their tests (`instrumented-count`) included, and its number is higher than the current Latest's. Promotion PATCHes the existing release (`prerelease=false`,
@@ -77,6 +78,9 @@ The rule itself is in `CLAUDE.md` (hard stop 3, the merge rule in Build & test, 
     push arrives, so a run is promoted only if no push lands before its emulator job ends; frequent pushes keep the
     Pixel 7 on the last stable build. Check which channel a build is on with
     `gh release list --limit 5 --json tagName,isPrerelease,isLatest`.
+  - **"Signed release" red:** nothing is published and Latest stays. If it says the APK "must not be published", it was signed
+    with another key than every release so far, and no phone could install it as an update: find out which key the secrets
+    hold, and never change the fingerprint in `tools/ci/release-signature.py` to get past it.
   - A new CI job must be added to `promote`'s `needs` (preflight check 11 fails otherwise), or it would not gate stable.
   - The in-app out-of-date banner reads Latest (stable): it warns the Pixel 7 about a newer stable build and never warns
     the Pixel 4a about a newer canary.
@@ -91,7 +95,7 @@ The rule itself is in `CLAUDE.md` (hard stop 3, the merge rule in Build & test, 
   instrumented tests and the promotion, not the APK (2026-10-15: two "cancelled" runs had both released; since ADR 202
   such a release stays a prerelease). Check
   `gh release view <tag> --json targetCommitish` before concluding a fix did not ship. **But the build job
-  ("Quality gates + build") takes ~17-19 min and the `publish` job after it needs a minute more, so pushes closer together than that
+  ("Quality gates + build") takes about 15 to 30 min (24 and 25 Dec 2026) and the `publish` job after it needs a minute more, so pushes closer together than that
   release nothing** (2026-10-23: four pushes ~15 min apart, three cancelled builds, no release for an hour while a
   crash fix waited). Leave ~20 min between pushes to main, which since ADR 248 means between merges, or put several commits in one PR. Release signing key lives in
   three places, never this repo: locally at `/home/dewi/code/dewiuniapp-signing/`,
