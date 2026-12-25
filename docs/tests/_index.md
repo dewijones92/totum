@@ -2183,7 +2183,7 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 | A video on two pages of a channel | JVM unit | `:app` `ChannelTabsReloadTest` |
 | A summary and a question that outlive their page | JVM unit | `:app` `DigestRunsTest` |
 | An answer from a transcript too long to send whole says so, one sent whole does not; picture `answer-from-parts-of-a-transcript` | instrumented | `:app` `AnAnswerFromPartsOfATranscriptSaysSoTest` |
-| Where a moment's quote was said: once, twice, not at all, tidied, over two lines | JVM unit | `:core:data` `MomentPlaceTest` |
+| Where a moment's quote was said: once, twice, not at all, tidied (also with its exact words said elsewhere), over two lines | JVM unit | `:core:data` `MomentPlaceTest` |
 | The moments of the dry runs land right or are dropped; the texts sent for invented mornings and programmes hold every title and every fact asked for in its own words, and are written to `cli/build/reports/tests/ai-requests/` for the next dry runs | JVM unit | `:cli` `MomentsOfTheDryRunsTest`, `AiRequestTextsTest` |
 | How "Summarise again" went; pictures `summarise-again-working`, `summarise-again-failed` | instrumented | `:app` `SummariseAgainSaysHowItWentTest` |
 | A failed search is not "nothing found"; For you with no pick found | JVM unit | `:core:data` `AskCopiesTest`, `MorningRunTest`; `:app` `AskTasteTest`, `AskViewModelTest` |

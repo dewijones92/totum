@@ -111,11 +111,13 @@ then cut every line evenly, the chosen ones included, and the answer was lost.
 2. **The phone says when parts were not read.** Under every answer made from a shortened transcript, found or not: "✂️ This transcript
    was too long to send whole, so parts of it were not read". A line that told the model the same was tried and taken out (below).
 3. **A moment is placed by its words, not by the model's second** (`MomentPlace`). The code looks for the quote's words in order.
-   - Said in one place: that place.
-   - Said in several: the one nearest to the second given, or to 60 times that second, because the model often reads `6:31:00` as 6 min
-     31 s (391 for 23,460). The closer of the two readings counts, and it must be within 60 s.
-   - Neither reading near a place: the older check (most of the words within two lines of the second given) may still pick one of
-     those places. Otherwise the moment is dropped. It is never guessed.
+   - Said within 60 s of the second given, or of 60 times that second, because the model often reads `6:31:00` as 6 min 31 s (391 for
+     23,460): that place. The closer of the two readings counts.
+   - Neither reading near a place, but the line at the second given has every word of the quote: that line. The model tidied the
+     quote, and its second was right (found in review).
+   - Otherwise, said in one place: that place.
+   - Otherwise, said in several: the older check (most of the words within two lines of the second given) may still pick one of them.
+     If not, the moment is dropped. It is never guessed.
    - The words not found in order (the model tidied the quote): the older check alone, as before.
    - The log line names the rule that placed or dropped each moment.
 

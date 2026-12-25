@@ -3,9 +3,10 @@ package com.dewijones92.totum.data.digest
 import kotlin.math.abs
 
 internal enum class MomentRule(val says: String) {
-    ONLY_PLACE("the only place that says it"),
-    NEAREST_AS_GIVEN("the place nearest to the second given"),
-    NEAREST_AS_MINUTES("the place nearest to the second given, read as minutes"),
+    NEAR_AS_GIVEN("said in these words near the second given"),
+    NEAR_AS_MINUTES("said in these words near the second given, read as minutes"),
+    HELD_THERE("the line at the second given has all its words"),
+    ONLY_PLACE("the only place that says it in these words"),
     WORDS_NEARBY("most of its words are near the second given"),
     SAID_ELSEWHERE("it is said in several places and none is near"),
     NOT_SAID("it is not in the transcript near the second given"),
@@ -24,16 +25,19 @@ internal data class MomentPlace(val atSec: Int?, val rule: MomentRule, val place
             val quoted = words(moment.quote)
             if (quoted.size < MIN_QUOTE_WORDS || blocks.isEmpty()) return MomentPlace(null, MomentRule.NOT_SAID, 0)
             val places = whereSaid(blocks, quoted)
-            return when (places.size) {
-                0 -> byWordsNearby(nearby(blocks, quoted, moment.atSec), places, MomentRule.NOT_SAID)
-                1 -> MomentPlace(places.single(), MomentRule.ONLY_PLACE, 1)
-                else -> nearest(places, moment.atSec) ?: byWordsNearby(
-                    nearby(blocks, quoted, moment.atSec)?.takeIf { it in places },
-                    places,
-                    MomentRule.SAID_ELSEWHERE,
-                )
-            }
+            return nearest(places, moment.atSec)
+                ?: heldThere(blocks, quoted, moment.atSec)?.let { MomentPlace(it, MomentRule.HELD_THERE, places.size) }
+                ?: whenNoneIsNear(places, nearby(blocks, quoted, moment.atSec))
         }
+
+        private fun whenNoneIsNear(places: List<Int>, nearby: Int?): MomentPlace = when (places.size) {
+            0 -> byWordsNearby(nearby, places, MomentRule.NOT_SAID)
+            1 -> MomentPlace(places.single(), MomentRule.ONLY_PLACE, 1)
+            else -> byWordsNearby(nearby?.takeIf { it in places }, places, MomentRule.SAID_ELSEWHERE)
+        }
+
+        private fun heldThere(blocks: List<TextBlock>, quoted: List<String>, givenSec: Int): Int? =
+            blocks.lastOrNull { it.startSec <= givenSec }?.takeIf { words(it.text).containsAll(quoted) }?.startSec
 
         private fun byWordsNearby(at: Int?, places: List<Int>, otherwise: MomentRule) =
             MomentPlace(at, if (at == null) otherwise else MomentRule.WORDS_NEARBY, places.size)
@@ -46,14 +50,15 @@ internal data class MomentPlace(val atSec: Int?, val rule: MomentRule, val place
         }
 
         private fun nearest(places: List<Int>, givenSec: Int): MomentPlace? {
+            if (places.isEmpty()) return null
             val asGiven = places.minBy { abs(it - givenSec.toLong()) }
             val asMinutes = places.minBy { abs(it - givenSec * SECONDS_PER_MINUTE) }
             val offAsGiven = abs(asGiven - givenSec.toLong())
             val offAsMinutes = abs(asMinutes - givenSec * SECONDS_PER_MINUTE)
             return when {
                 minOf(offAsGiven, offAsMinutes) > NEAR_SEC -> null
-                offAsGiven <= offAsMinutes -> MomentPlace(asGiven, MomentRule.NEAREST_AS_GIVEN, places.size)
-                else -> MomentPlace(asMinutes, MomentRule.NEAREST_AS_MINUTES, places.size)
+                offAsGiven <= offAsMinutes -> MomentPlace(asGiven, MomentRule.NEAR_AS_GIVEN, places.size)
+                else -> MomentPlace(asMinutes, MomentRule.NEAR_AS_MINUTES, places.size)
             }
         }
 

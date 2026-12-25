@@ -19,7 +19,9 @@ class MomentPlaceTest {
     fun `a quote said once is placed where it is said, whatever second the model gave`() {
         val blocks = talk(23_460 to refrain)
 
-        listOf(23_460, 391, 0, 25_000).forEach {
+        assertEquals(MomentPlace(23_460, MomentRule.NEAR_AS_GIVEN, 1), placed(blocks, 23_460))
+        assertEquals(MomentPlace(23_460, MomentRule.NEAR_AS_MINUTES, 1), placed(blocks, 391))
+        listOf(0, 2_880, 25_199).forEach {
             assertEquals(MomentPlace(23_460, MomentRule.ONLY_PLACE, 1), placed(blocks, it))
         }
     }
@@ -28,23 +30,23 @@ class MomentPlaceTest {
     fun `a quote said twice is placed by the second given`() {
         val blocks = talk(1_200 to refrain, 23_460 to refrain)
 
-        assertEquals(MomentPlace(1_200, MomentRule.NEAREST_AS_GIVEN, 2), placed(blocks, 1_210))
-        assertEquals(MomentPlace(23_460, MomentRule.NEAREST_AS_GIVEN, 2), placed(blocks, 23_460))
+        assertEquals(MomentPlace(1_200, MomentRule.NEAR_AS_GIVEN, 2), placed(blocks, 1_210))
+        assertEquals(MomentPlace(23_460, MomentRule.NEAR_AS_GIVEN, 2), placed(blocks, 23_460))
     }
 
     @Test
     fun `hours and minutes read as minutes and seconds find the later of two places`() {
         val blocks = talk(1_200 to refrain, 23_460 to refrain)
 
-        assertEquals(MomentPlace(23_460, MomentRule.NEAREST_AS_MINUTES, 2), placed(blocks, 391))
+        assertEquals(MomentPlace(23_460, MomentRule.NEAR_AS_MINUTES, 2), placed(blocks, 391))
     }
 
     @Test
     fun `of two readings that both come near a place, the closer one counts`() {
         val blocks = talk(420 to refrain, 23_460 to refrain)
 
-        assertEquals(MomentPlace(23_460, MomentRule.NEAREST_AS_MINUTES, 2), placed(blocks, 391))
-        assertEquals(MomentPlace(420, MomentRule.NEAREST_AS_GIVEN, 2), placed(blocks, 420))
+        assertEquals(MomentPlace(23_460, MomentRule.NEAR_AS_MINUTES, 2), placed(blocks, 391))
+        assertEquals(MomentPlace(420, MomentRule.NEAR_AS_GIVEN, 2), placed(blocks, 420))
     }
 
     @Test
@@ -71,6 +73,21 @@ class MomentPlaceTest {
     }
 
     @Test
+    fun `a right second is kept when the quote was tidied and its exact words are said elsewhere`() {
+        val tidied = "we went to paris"
+        val spring = 3_000 to "we, um, went to Paris in spring"
+
+        assertEquals(
+            MomentPlace(3_000, MomentRule.HELD_THERE, 1),
+            placed(talk(500 to "we went to Paris last year", spring), 3_000, tidied),
+        )
+        assertEquals(
+            MomentPlace(3_000, MomentRule.HELD_THERE, 2),
+            placed(talk(500 to "we went to Paris last year", spring, 9_000 to "so we went to Paris"), 3_005, tidied),
+        )
+    }
+
+    @Test
     fun `an earlier line that shares most of the words does not take the moment`() {
         val blocks = talk(1_160 to "a boat is how you sail and that is that", 1_200 to refrain)
 
@@ -85,6 +102,6 @@ class MomentPlaceTest {
             TextBlock(40, "you sail a boat home"),
         )
 
-        assertEquals(MomentPlace(20, MomentRule.ONLY_PLACE, 1), placed(blocks, 40))
+        assertEquals(MomentPlace(20, MomentRule.NEAR_AS_GIVEN, 1), placed(blocks, 40))
     }
 }
