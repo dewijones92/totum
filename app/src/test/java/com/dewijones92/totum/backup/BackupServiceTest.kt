@@ -580,9 +580,7 @@ class BackupServiceTest {
     private companion object {
         const val MINUTE_MS = 60_000L
         const val HOUR_MS = 60 * MINUTE_MS
-    }
 
-    private companion object {
         /** What a history store holds at most. */
         const val HISTORY_HELD = 50
     }
