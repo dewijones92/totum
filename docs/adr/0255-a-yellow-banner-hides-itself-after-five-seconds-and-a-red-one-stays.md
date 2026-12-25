@@ -2,7 +2,7 @@
 title: A yellow banner hides itself after five seconds and a red one stays
 kind: adr
 status: accepted
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # 255. A yellow banner hides itself after five seconds and a red one stays
@@ -108,6 +108,10 @@ up for as long as the problem lasts, as before. Size and look are unchanged.** O
   reads `holdsTheTop`, and both rest on the one hidden state. This also ends a small mismatch: the YouTube banner's padding
   used `Politeness.bannerUp()`, read outside Compose state, while the banner itself read the clock every 15 s; both now read
   the one content, and `bannerUp()` is gone (its test now checks `Politeness.quiet`, which ready-ahead still uses).
+  **Amended 2026-12-25:** when nothing holds the top, `ShellBanners` itself keeps the height of the status bar, not the
+  screen's Scaffold. The device row was drawn under the status bar after the Material3 1.5.0 update: the Scaffold used to
+  treat a top bar of height 0 as no top bar and kept the distance itself, and now does so only when the slot emits
+  nothing. The minimum adds nothing to a banner, which pads the status bar inside its own height.
 - **Motion** is the repo's usual banner/filter motion (`ListFilter`): `AnimatedVisibility` with `expandVertically() +
   fadeIn()` and `shrinkVertically() + fadeOut()`. **The enter animation plays only when a hidden banner shows again** (a new
   problem): a banner's first appearance, and its return after the shell left the screen, start fully shown with no

@@ -1,12 +1,17 @@
 package com.dewijones92.totum.ui.common
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -162,6 +167,12 @@ private fun RecordRoomAndHomeEnds(container: AppContainer, banners: BannerVisibi
     }
 }
 
+/**
+ * Never lower than the status bar, even with nothing to show. Since Material3 1.5.0 the Scaffold keeps its own
+ * distance from the status bar only when its top bar emits nothing at all; an empty Column counts as a top bar of
+ * height 0, and the tab was drawn under the clock. Whatever comes first in here pads the status bar inside its own
+ * height, so this minimum adds nothing to it.
+ */
 @Composable
 fun ShellBanners(
     container: AppContainer,
@@ -180,7 +191,7 @@ fun ShellBanners(
     OperationResultToasts(container.operations)
     WhatsNewCardHost(container.whatsNew)
     CheckForAnUpdateAtTheFront(container)
-    Column {
+    Column(Modifier.heightIn(min = WindowInsets.statusBars.asPaddingValues().calculateTopPadding())) {
         OutOfDateBanner(container.appUpdate, container.appInstaller)
         val first = update !is UpdateStatus.OutOfDate
         OperationsStrip(running, padStatusBar = first, onCancel = container.operations::cancel)

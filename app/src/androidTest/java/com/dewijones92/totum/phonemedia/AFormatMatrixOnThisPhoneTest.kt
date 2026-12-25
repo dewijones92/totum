@@ -32,8 +32,16 @@ class AFormatMatrixOnThisPhoneTest {
     fun everyCorpusFileIsLookedUpThroughTheOnThisPhoneRoute(): Unit = runBlocking {
         val folder = InstrumentationRegistry.getArguments().getString("folder") ?: DEFAULT_FOLDER
         PhoneMediaFixtures.grantMediaPermissions()
+        assumeTrue(
+            "no folder named $folder is on this device: nothing to measure, and no scan to wait for",
+            PhoneMediaFixtures.hasFolder(folder) || listedUnder(folder) > 0,
+        )
         val found = waitForTheScan(folder)
-        assumeTrue("nothing named $folder is in the media store: nothing to measure", found > 0)
+        assumeTrue(
+            "the folder $folder is on this device, but the media store listed nothing in it for " +
+                "${SCAN_MAX_MS / 1_000} s: nothing to measure",
+            found > 0,
+        )
         val rows = JSONArray()
         for (kind in PhoneMediaKind.entries) {
             for (entry in everyEntry(kind, folder)) rows.put(row(entry))
@@ -53,7 +61,7 @@ class AFormatMatrixOnThisPhoneTest {
         var steadySince = System.currentTimeMillis()
         val started = steadySince
         while (System.currentTimeMillis() - started < SCAN_MAX_MS) {
-            val now = PhoneMediaKind.entries.sumOf { everyEntry(it, folder).size }
+            val now = listedUnder(folder)
             if (now != last) {
                 Log.i(TAG, "dewidebug format-matrix phone-route: $now file(s) listed under $folder")
                 last = now
@@ -65,6 +73,8 @@ class AFormatMatrixOnThisPhoneTest {
         }
         return last.coerceAtLeast(0)
     }
+
+    private suspend fun listedUnder(folder: String): Int = PhoneMediaKind.entries.sumOf { everyEntry(it, folder).size }
 
     private suspend fun everyEntry(kind: PhoneMediaKind, folder: String): List<PhoneMediaEntry> {
         val entries = ArrayList<PhoneMediaEntry>()

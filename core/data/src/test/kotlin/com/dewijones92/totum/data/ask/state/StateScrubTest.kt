@@ -3,6 +3,7 @@ package com.dewijones92.totum.data.ask.state
 import com.dewijones92.totum.common.ReportRedactor
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
@@ -24,6 +25,17 @@ class StateScrubTest {
         assertEquals(setOf("title", "nested"), out.keys)
         assertEquals(setOf("keep"), out.getValue("nested").jsonObject.keys)
         assertEquals(7, result.droppedKeys)
+    }
+
+    @Test
+    fun `a name goes through the redactor too, at any depth, and no value is lost to a number already used`() {
+        val feed = "seen_https://feeds.example/p.rss?sig="
+        val result = clean("""{"in":[{"${feed}abcDEF123456":1,"${feed}ghiJKL123456":2,"$feed<redacted> (2)":3}]}""")
+
+        val out = result.element.jsonObject.getValue("in").jsonArray.single().jsonObject
+        assertEquals(setOf("1", "2", "3"), out.values.map { it.jsonPrimitive.content }.toSet())
+        assertFalse("${out.keys}", out.keys.any { "abcDEF" in it || "ghiJKL" in it })
+        assertTrue("${result.redactedValues}", result.redactedValues >= 2)
     }
 
     @Test

@@ -22,16 +22,28 @@ object PhoneMediaFixtures {
 
     const val FOLDER = "totum-phone-media-test"
     const val SCALE_FOLDER = "totum-phone-media-test-scale"
+    internal const val SHARED_STORAGE = "/storage/emulated/0"
+    internal const val APPS_OWN = "$SHARED_STORAGE/Android/data"
 
     fun grantMediaPermissions() {
-        val instrumentation = InstrumentationRegistry.getInstrumentation()
-        val target = instrumentation.targetContext.packageName
+        val target = InstrumentationRegistry.getInstrumentation().targetContext.packageName
         listOf("READ_MEDIA_VIDEO", "READ_MEDIA_AUDIO", "READ_MEDIA_IMAGES").forEach { permission ->
-            ParcelFileDescriptor.AutoCloseInputStream(
-                instrumentation.uiAutomation.executeShellCommand("pm grant $target android.permission.$permission"),
-            ).use { it.readBytes() }
+            shell("pm grant $target android.permission.$permission")
         }
     }
+
+    /**
+     * Whether a folder called [name] is in the phone's shared storage, scanned by the media store or not. The apps' own
+     * folders under Android/data do not count, because the media store never lists them.
+     */
+    fun hasFolder(name: String): Boolean =
+        shell("find $SHARED_STORAGE -path $APPS_OWN -prune -o -type d -name $name -print").isNotBlank()
+
+    /** Runs [command] as the shell, to its end, and returns what it printed. */
+    internal fun shell(command: String): String =
+        ParcelFileDescriptor.AutoCloseInputStream(
+            InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command),
+        ).bufferedReader().use { it.readText() }
 
     fun video(context: Context, name: String): PhoneFixture {
         val bytes = InstrumentationRegistry.getInstrumentation().context.assets.open("clip.mp4").use { it.readBytes() }

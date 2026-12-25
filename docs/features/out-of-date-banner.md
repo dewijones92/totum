@@ -3,7 +3,7 @@ title: Out-of-date banner
 kind: feature
 status: built — banner shipped 2026-10-12; in-app install and What's new built 2026-11-06 (ADR 130), not yet run on a device
 area: ui/diagnostics
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # Out-of-date banner
@@ -43,7 +43,10 @@ seconds. This one does not: it is red and carries an install action, so it stays
   `newerBuildSeen` checks at once when the Pi is seen on a newer build than the phone (`HomeDownloads.onNewerPi`), unless
   GitHub already named that release or a later one.
 - `app/…/ui/common/UpdateBannerSays.kt`: the banner's words and buttons, from the installer's own state.
-- `app/…/ui/common/OutOfDateBanner.kt`: the banner, wired as `AppShell`'s Scaffold `topBar`;
+- `app/…/ui/common/PoliteBanner.kt`: `ShellBanners`, `AppShell`'s Scaffold `topBar`: this banner, the progress strip, the
+  yellow banners and the device row, in that order. The first one showing pads the status bar; with none showing, `ShellBanners` is
+  still as tall as the status bar, so the tab under it starts below the clock (`TheShellStaysClearOfTheStatusBarTest`).
+- `app/…/ui/common/OutOfDateBanner.kt`: the banner itself;
   `app/…/ui/common/WhatsNewCard.kt`: the card, hosted by `ShellBanners`.
 - Started in `TotumApplication.onCreate`; built in `DefaultAppContainer.appUpdate`.
 

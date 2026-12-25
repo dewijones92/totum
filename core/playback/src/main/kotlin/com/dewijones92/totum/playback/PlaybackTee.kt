@@ -149,26 +149,39 @@ public object PlaybackTee : StreamTee {
         val source = sourceOf ?: return TeeOutcome.Failed("no cache source is installed")
         noRoomFor(offer, store, target)?.let { return TeeOutcome.Failed(it) }
         val buffer = ByteArray(BUFFER_BYTES)
-        var teeBytes = 0L
-        val watch = StandstillWatch(STANDSTILL_MS, STANDSTILL_CHECK_MS) { spotOf(itemId)?.playing == true }
+        val fetchedHere = AtomicLong()
+        val counter = networkListener { _, bytes -> fetchedHere.addAndGet(bytes) }
+        val told = CopyProgress(offer.length) { held -> progress(held, offer.length) }
+        val say = { line: String -> Diag.log("tee", "dewidebug $itemId: $line") }
+        val waiting = WaitBehindThePlayer(
+            length = offer.length,
+            heldBytes = { heldBytes(store, offer.key) },
+            spot = { spotOf(itemId) },
+            progress = told::held,
+            log = say,
+        )
+        val watch = StandstillWatch(STANDSTILL_MS, STANDSTILL_CHECK_MS, waiting::still) {
+            spotOf(itemId)?.playing == true
+        }
         val filler = StreamTeeFiller(
             plan = StreamTeePlan(offer.length),
             held = { heldRanges(store, offer.key) },
             spot = { spotOf(itemId) },
-            fetch = { range -> teeBytes += fetchWatched(source(), offer, range, buffer, watch) },
+            fetch = { range ->
+                fetchWatched(source().also { it.addTransferListener(counter) }, offer, range, buffer, watch)
+                waiting.movedOn()
+            },
             wait = { delay(WAIT_MS) },
             mayFetch = mayFetch,
-            log = { Diag.log("tee", "dewidebug $itemId: $it") },
-            progress = { held -> progress(held, offer.length) },
+            log = say,
+            progress = told::held,
         )
-        val paused = {
-            TeeOutcome.NotOnThisNetwork(heldRanges(store, offer.key).sumOf { it.length }, offer.length)
-        }
+        val paused = { TeeOutcome.NotOnThisNetwork(heldBytes(store, offer.key), offer.length) }
         return try {
             when (filler.run().end) {
                 StreamTeeFiller.End.WHOLE -> {
                     copyOut(source(), offer, target)
-                    TeeOutcome.Completed(offer.length, teeBytes, networkBytes[offer.key]?.get() ?: UNKNOWN)
+                    TeeOutcome.Completed(offer.length, fetchedHere.get(), networkBytes[offer.key]?.get() ?: UNKNOWN)
                 }
                 StreamTeeFiller.End.NETWORK_NOT_ALLOWED -> paused()
                 StreamTeeFiller.End.PARTS_KEPT_VANISHING ->
@@ -187,10 +200,12 @@ public object PlaybackTee : StreamTee {
     private fun heldRanges(store: Cache, key: String): List<ByteRange> =
         store.getCachedSpans(key).filter { it.isCached }.map { ByteRange(it.position, it.position + it.length) }
 
+    private fun heldBytes(store: Cache, key: String): Long = heldRanges(store, key).sumOf { it.length }
+
     private fun noRoomFor(offer: Offer, store: Cache, target: File): String? {
         val folder = target.absoluteFile.parentFile?.apply { mkdirs() }
         val free = folder?.let { runCatching { StatFs(it.path).availableBytes }.getOrNull() } ?: 0L
-        return DownloadWorth.roomRefusal(offer.length, heldRanges(store, offer.key).sumOf { it.length }, free)
+        return DownloadWorth.roomRefusal(offer.length, heldBytes(store, offer.key), free)
     }
 
     private suspend fun fetchWatched(
@@ -199,14 +214,13 @@ public object PlaybackTee : StreamTee {
         range: ByteRange,
         buffer: ByteArray,
         watch: StandstillWatch,
-    ): Long {
+    ) {
         val moved = AtomicLong()
         watch.run(moved::get) { runInterruptible { fetchRange(source, offer, range, buffer, moved) } }
             ?: throw IOException(
                 "nothing moved for ${STANDSTILL_MS}ms while it is not playing: the player still holds " +
                     "the rest of the stream open",
             )
-        return moved.get()
     }
 
     private fun fetchRange(
@@ -244,7 +258,11 @@ public object PlaybackTee : StreamTee {
         }
     }
 
-    internal fun countingListener(keyOf: (DataSpec) -> String?): TransferListener = object : TransferListener {
+    internal fun countingListener(keyOf: (DataSpec) -> String?): TransferListener = networkListener { spec, bytes ->
+        keyOf(spec)?.let { networkBytes.getOrPut(it) { AtomicLong() }.addAndGet(bytes) }
+    }
+
+    private fun networkListener(add: (DataSpec, Long) -> Unit): TransferListener = object : TransferListener {
         override fun onTransferInitializing(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) = Unit
 
         override fun onTransferStart(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) = Unit
@@ -255,8 +273,7 @@ public object PlaybackTee : StreamTee {
             isNetwork: Boolean,
             bytesTransferred: Int,
         ) {
-            if (!isNetwork) return
-            keyOf(dataSpec)?.let { networkBytes.getOrPut(it) { AtomicLong() }.addAndGet(bytesTransferred.toLong()) }
+            if (isNetwork) add(dataSpec, bytesTransferred.toLong())
         }
 
         override fun onTransferEnd(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) = Unit
