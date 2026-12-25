@@ -15,13 +15,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,6 +34,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
 import com.dewijones92.totum.reminders.kit.TimeDial
+import com.dewijones92.totum.reminders.kit.rememberPickedTime
 import com.dewijones92.totum.ui.common.growingPill
 import java.time.Duration
 import java.time.LocalDateTime
@@ -60,7 +59,6 @@ private sealed interface Editing {
     data class Existing(val title: String) : Editing
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun QuickAlarmScreen(
     presets: List<String>,
@@ -70,10 +68,7 @@ fun QuickAlarmScreen(
 ) {
     var chosen by rememberSaveable { mutableStateOf(presets.firstOrNull()) }
     var editing by remember { mutableStateOf<Editing?>(null) }
-    val start = now.plusMinutes(START_AHEAD_MINUTES)
-    val dial = rememberTimePickerState(start.hour, start.minute, is24Hour = true)
-    val time = LocalTime.of(dial.hour, dial.minute)
-    val at = OneOffWhen.at(now, time, null)
+    val time = rememberPickedTime(now.plusMinutes(START_AHEAD_MINUTES).toLocalTime())
     val picked = chosen?.takeIf { it in presets } ?: presets.firstOrNull()
     Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()) {
         Column(
@@ -83,28 +78,36 @@ fun QuickAlarmScreen(
         ) {
             Text(stringResource(R.string.quick_alarm), style = MaterialTheme.typography.headlineMedium)
             PresetChips(presets, picked, { chosen = it }, { editing = Editing.Existing(it) }) { editing = Editing.New }
-            TimeDial(dial)
-            Text(
-                stringResource(
-                    R.string.quick_alarm_rings,
-                    DailyAlarmNotifications.hhmm(time),
-                    LocalResources.current.dayPhrase(at.toLocalDate(), now.toLocalDate()),
-                    inWords(Duration.between(now, at)),
-                ),
-                style = MaterialTheme.typography.titleMedium,
-            )
+            TimeDial(time)
+            Text(whenItRings(time.shown, now), style = MaterialTheme.typography.titleMedium)
             Button(
-                onClick = { onSet(picked.orEmpty(), time) },
+                enabled = time.shown != null,
+                onClick = { time.take { onSet(picked.orEmpty(), it) } },
                 shape = growingPill(SET_HEIGHT),
                 modifier = Modifier.fillMaxWidth().heightIn(min = SET_HEIGHT).testTag(QUICK_SET_TAG),
             ) {
-                Text(stringResource(R.string.quick_alarm_set, DailyAlarmNotifications.hhmm(time)))
+                Text(
+                    time.shown?.let { stringResource(R.string.quick_alarm_set, DailyAlarmNotifications.hhmm(it)) }
+                        ?: stringResource(R.string.oneoff_set)
+                )
             }
         }
     }
     editing?.let { edit ->
         PresetDialog(edit, actions, onPicked = { chosen = it }, onDone = { editing = null })
     }
+}
+
+@Composable
+private fun whenItRings(time: LocalTime?, now: LocalDateTime): String {
+    if (time == null) return stringResource(R.string.oneoff_pick_time)
+    val at = OneOffWhen.at(now, time, null)
+    return stringResource(
+        R.string.quick_alarm_rings,
+        DailyAlarmNotifications.hhmm(time),
+        LocalResources.current.dayPhrase(at.toLocalDate(), now.toLocalDate()),
+        inWords(Duration.between(now, at)),
+    )
 }
 
 @OptIn(ExperimentalFoundationApi::class)

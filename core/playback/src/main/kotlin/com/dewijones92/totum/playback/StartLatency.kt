@@ -21,10 +21,12 @@ public object PlaybackIntent {
 
 internal class StartLatency(
     private val clock: () -> Long = PlaybackIntent::nowMs,
+    private val sessionOpens: () -> Long = PlaybackCacheReport::opens,
     private val intentWindowMs: Long = INTENT_WINDOW_MS,
 ) {
     private var itemId: String? = null
     private var playAt = 0L
+    private var opensAtPlay = 0L
     private var intent: Pair<String, Long>? = null
     private var soundSaid = false
     private var pictureSaid = false
@@ -33,6 +35,7 @@ internal class StartLatency(
         val now = clock()
         this.itemId = itemId
         playAt = now
+        opensAtPlay = sessionOpens()
         intent = PlaybackIntent.take(now, intentWindowMs)
         soundSaid = false
         pictureSaid = false
@@ -41,7 +44,8 @@ internal class StartLatency(
     fun playing(itemId: String): String? {
         if (itemId != this.itemId || soundSaid) return null
         soundSaid = true
-        return line("first sound", itemId)
+        val opens = sessionOpens() - opensAtPlay
+        return line("first sound", itemId) + "; the whole session opened $opens stream(s) in that time"
     }
 
     fun firstFrame(itemId: String): String? {
