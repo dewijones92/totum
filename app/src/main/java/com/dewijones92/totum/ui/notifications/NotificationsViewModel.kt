@@ -115,8 +115,8 @@ class NotificationsViewModel(
     private fun append(page: Page<FeedVideo>) {
         val known = inbox.value.mapTo(HashSet()) { it.item.id }
         val added = page.items.map { it.toMediaItem(SUBSCRIPTIONS_SOURCE.id) }.filter { it.id !in known }
-        tracker.markSeen(SUBSCRIPTIONS_SOURCE.id, added)
         lastFeed = lastFeed + added
+        tracker.markSeen(SUBSCRIPTIONS_SOURCE.id, lastFeed)
         inbox.value = inbox.value + added.map { Upload(it, unread = false) }
         nextPage = page.next
         _hasMore.value = page.next != null

@@ -64,4 +64,5 @@ public fun BackupItem.toPlayable(): PlayableItem? {
     )
 }
 
-public fun ItemShield.titleOf(item: BackupItem): String = titleOf(MediaItemId(item.itemId), item.title, item.author)
+public fun ItemShield.titleOf(item: BackupItem): String =
+    item.toPlayable()?.let { titleOf(it.item) } ?: titleOf(MediaItemId(item.itemId), item.title, item.author)

@@ -4,6 +4,7 @@ import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.domain.MediaSource
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.innertube.actions.ActionResult
+import com.dewijones92.totum.innertube.actions.YouTubeActions
 import com.dewijones92.totum.innertube.actions.fake.FakeYouTubeActions
 import com.dewijones92.totum.innertube.auth.AccessToken
 import com.dewijones92.totum.innertube.auth.OAuthTokens
@@ -23,6 +24,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -87,6 +89,90 @@ class SubscriptionsFetchedOnceTest {
         advanceUntilIdle()
 
         assertEquals(1, listCalls)
+    }
+
+    private fun channel(id: String) = SubscribedChannel(
+        channelId = id,
+        title = id,
+        channelUrl = HttpUrl.of("https://www.youtube.com/channel/$id"),
+        avatarUrl = null,
+    )
+
+    private fun answering(actions: YouTubeActions = FakeYouTubeActions(), answer: () -> SubscriptionsResult) =
+        AccountSubscriptions(
+            subscriptions = object : YouTubeSubscriptions {
+                override suspend fun list(): SubscriptionsResult = answer()
+            },
+            actions = actions,
+            account = account,
+            scope = CoroutineScope(dispatcher),
+            now = { clock },
+        )
+
+    private fun AccountSubscriptions.titles() = channels.value.map { it.title }
+
+    @Test
+    fun `a read that was cut short keeps the channels already held, and is still marked as partly read`() =
+        runTest(dispatcher) {
+            var answer = SubscriptionsResult.Success(listOf(channel("UCa"), channel("UCb"), channel("UCc")))
+            val subs = answering { answer }
+            subs.refresh()
+            advanceUntilIdle()
+
+            answer = SubscriptionsResult.Success(listOf(channel("UCnew"), channel("UCb")), complete = false)
+            subs.refresh(force = true)
+            advanceUntilIdle()
+
+            assertEquals(listOf("UCnew", "UCb", "UCa", "UCc"), subs.titles())
+            assertFalse(subs.channelsComplete)
+        }
+
+    @Test
+    fun `a complete read still removes a channel that was unfollowed elsewhere`() = runTest(dispatcher) {
+        var answer = SubscriptionsResult.Success(listOf(channel("UCa"), channel("UCb")))
+        val subs = answering { answer }
+        subs.refresh()
+        advanceUntilIdle()
+
+        answer = SubscriptionsResult.Success(listOf(channel("UCb")), complete = false)
+        subs.refresh(force = true)
+        advanceUntilIdle()
+        assertEquals(listOf("UCb", "UCa"), subs.titles())
+
+        answer = SubscriptionsResult.Success(listOf(channel("UCb")))
+        subs.refresh(force = true)
+        advanceUntilIdle()
+
+        assertEquals(listOf("UCb"), subs.titles())
+        assertTrue(subs.channelsComplete)
+    }
+
+    @Test
+    fun `a channel YouTube has not accepted yet is not kept as one it already had`() = runTest(dispatcher) {
+        val refusal = CompletableDeferred<Unit>()
+        val actions = object : YouTubeActions by FakeYouTubeActions() {
+            override suspend fun setSubscribed(channelId: String, subscribed: Boolean): ActionResult {
+                refusal.await()
+                return ActionResult.Failure("refused")
+            }
+        }
+        var answer = SubscriptionsResult.Success(listOf(channel("UCa")))
+        val subs = answering(actions) { answer }
+        subs.refresh()
+        advanceUntilIdle()
+        val asked = source("UCasked", "Asked")
+        val write = async { subs.setSubscribed(asked, subscribed = true) }
+        runCurrent()
+        assertTrue(subs.isSubscribed(asked.id))
+
+        answer = SubscriptionsResult.Success(listOf(channel("UCb")), complete = false)
+        subs.refresh(force = true)
+        advanceUntilIdle()
+        refusal.complete(Unit)
+        advanceUntilIdle()
+
+        assertFalse(write.await())
+        assertEquals(listOf("UCb", "UCa"), subs.titles())
     }
 
     /** Two callers at the same instant must not both start a fetch either. */

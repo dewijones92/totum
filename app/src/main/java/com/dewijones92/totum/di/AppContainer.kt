@@ -388,6 +388,7 @@ import com.dewijones92.totum.queue.onlyOtherKindAhead
 import com.dewijones92.totum.queue.passOverReason
 import com.dewijones92.totum.queue.playFromTheTop
 import com.dewijones92.totum.queue.repeatGroupAfter
+import com.dewijones92.totum.queue.restore
 import com.dewijones92.totum.queue.startSharedMetadataRepair
 import com.dewijones92.totum.queue.streamHolds
 import com.dewijones92.totum.recorder.RecorderChoiceStore
@@ -1437,6 +1438,7 @@ class DefaultAppContainer(
                 groups = sourceGroupStore,
                 history = playHistoryStore,
                 downloads = downloadManager,
+                runningQueue = { playbackQueue.restore(it) },
                 others = listOf(
                     "not-for-me" to notForMe.items,
                     "moments" to moments.all,

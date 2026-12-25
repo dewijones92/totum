@@ -36,6 +36,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -55,7 +56,8 @@ class SendToTargetTest {
     private class Pi : TargetsApi {
         var queueAnswer: HomeAnswer<TargetState>? = null
         val queued = mutableListOf<Pair<String, TargetQueueRequest>>()
-        override suspend fun targets() = HomeAnswer.Ok(TargetsAnswer(emptyList()))
+        var reads = ArrayDeque<TargetState>()
+        override suspend fun targets() = HomeAnswer.Ok(TargetsAnswer(listOfNotNull(reads.removeFirstOrNull())))
         override suspend fun queue(id: String, request: TargetQueueRequest): HomeAnswer<TargetState> {
             queued += id to request
             return queueAnswer ?: HomeAnswer.Ok(
@@ -176,6 +178,52 @@ class SendToTargetTest {
             assertTrue(controller.state.value?.wantsToPlay == true)
             assertNull(targets.selected.value)
             assertEquals(OperationEnd.Failed("⚠️ Couldn't reach LG TV"), ended.single().end)
+        }
+
+    private fun tv(playing: Boolean = false, starting: Boolean = false, problem: String? = null) = TargetState(
+        Target("lg-tv", "LG TV", TargetKind.TV),
+        at = 0,
+        playing = playing,
+        starting = starting,
+        problem = problem,
+    )
+
+    @Test
+    fun `a target that is still starting is waited for, and the queue moves once it plays`() = runTest(dispatcher) {
+        queue.playAll(listOf(episode("a"), episode("b")), QueueGroup("g", "Bluey"))
+        advanceUntilIdle()
+        pi.queueAnswer = HomeAnswer.Ok(tv(starting = true))
+        pi.reads = ArrayDeque(listOf(tv(starting = true), tv(playing = true)))
+
+        send.send("lg-tv")
+        runCurrent()
+
+        assertEquals("nothing moves while it is starting", listOf("a", "b"), queued())
+        assertTrue(controller.state.value?.wantsToPlay == true)
+        assertTrue(ended.isEmpty())
+
+        advanceUntilIdle()
+
+        assertTrue(queued().isEmpty())
+        assertFalse(controller.state.value?.wantsToPlay == true)
+        assertEquals("lg-tv", targets.selected.value)
+        assertEquals(OperationEnd.Done(2), ended.single().end)
+    }
+
+    @Test
+    fun `a target that was starting and then failed keeps the phone playing and says what was wrong`() =
+        runTest(dispatcher) {
+            queue.playAll(listOf(episode("a")))
+            advanceUntilIdle()
+            pi.queueAnswer = HomeAnswer.Ok(tv(starting = true))
+            pi.reads = ArrayDeque(listOf(tv(problem = "📺 LG TV was switched off")))
+
+            send.send("lg-tv")
+            advanceUntilIdle()
+
+            assertEquals(listOf("a"), queued())
+            assertTrue(controller.state.value?.wantsToPlay == true)
+            assertEquals(OperationEnd.Failed("📺 LG TV was switched off"), ended.single().end)
         }
 
     @Test

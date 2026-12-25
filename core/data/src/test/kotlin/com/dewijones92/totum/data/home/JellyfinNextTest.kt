@@ -35,8 +35,11 @@ class JellyfinNextTest {
         "season02" to listOf(episode("ep0201", 2, 1), episode("ep0202", 2, 2)),
     )
 
+    private var unreadable: String? = null
+
     private val api = object : JellyfinApi {
         override suspend fun browse(parent: String?, start: Int): HomeAnswer<JellyfinListing> {
+            if (parent != null && parent == unreadable) return HomeAnswer.No("no answer", unreachable = true)
             val items = library[parent] ?: return HomeAnswer.No("no such folder")
             return HomeAnswer.Ok(JellyfinListing(parent, "listing", items))
         }
@@ -61,6 +64,18 @@ class JellyfinNextTest {
     @Test
     fun `the last episode of the series has nothing after it`() = runTest {
         assertEquals(emptyList<String>(), after(2, 2))
+    }
+
+    @Test
+    fun `a season that could not be read is unknown, so the next season is not played after episode one`() = runTest {
+        unreadable = "season01"
+        assertNull(after(1, 1))
+    }
+
+    @Test
+    fun `seasons that could not be read are unknown, not the end of the series`() = runTest {
+        unreadable = "series00"
+        assertNull(after(1, 1))
     }
 
     @Test

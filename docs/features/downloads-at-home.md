@@ -289,6 +289,13 @@ shown, every 15 s with no screen shown, and at once when one is shown again. The
 or gives the whole list, as before. A report says how many answers there were and their size (`home.jobListAnswers`), and each side logs one line in 30
 minutes (`[home] dewidebug 📋 …`). Tests: `HomeJobListTest`, `JobChangesTest`, `APhoneFollowsThePisJobsByTheirChangesTest`, `ABusyPiIsAskedLessWithNoScreenShownTest`.
 
+**When the Pi cannot be reached and you delete, cancel or retry (2026-12-25, [ADR 281](../adr/0281-what-was-asked-for-is-kept-until-it-is-done-or-said-to-have-failed.md)):** a notice says it did not
+happen there: `⚠️ 🏠 Pi couldn't be reached, so its copy is still there · title`, and the same for a cancel and a retry, in one notice
+that counts. Nothing is held to be done later: a delete carried out hours afterwards could remove a file fetched again since. Straight
+after a start the phone has only the list as last heard; it now asks the Pi first and then acts, where a delete used to stop at the phone in
+silence. A cancel taken from an old list is sent only if the Pi says that download is still running. Log (`home`): `… at home: No(…)`,
+`dewidebug told that N delete(s) at home did not happen`. Test: `AnUnreachablePiIsSaidTest`.
+
 **A filing that is stopped halfway (2026-12-25, [ADR 280](../adr/0280-a-look-that-failed-is-not-a-look-that-found-nothing-and-work-that-was-done-is-not-forgotten.md)):** the Pi writes a move down (`filing-moves.tsv`) before it makes it and saves the new
 place straight after. A start-up finishes what was left (`CatchUp`), and looks once for a film whose place was lost earlier
 (`LostFilings`: one library video with the same title and year, or show and episode, written about when it was downloaded). Saving that fails is

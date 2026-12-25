@@ -335,7 +335,7 @@ class AccountSubscriptions(
         completionsAtStart: Long,
     ) {
         _channels.value = withCompletedEdits(
-            result.channels.map { it.toSource() },
+            withHeldIfCutShort(result, sessionAtStart),
             completionsAtStart,
             sessionAtStart,
         )
@@ -358,12 +358,36 @@ class AccountSubscriptions(
         channelsComplete = result.complete
         Diag.log(
             "subs",
-            "account channels=${result.channels.size} " +
+            "account channels=${result.channels.size} complete=${result.complete} shown=${_channels.value.size} " +
                 "withAvatar=${result.channels.count { it.avatarUrl != null }}",
         )
         // Stamped only on success, so a transient failure does not buy silence for a
         // minute — the next caller should be allowed to try again straight away.
         loadedAtMs = now()
+    }
+
+    private fun withHeldIfCutShort(
+        result: SubscriptionsResult.Success,
+        sessionAtStart: String?,
+    ): List<MediaSource.VideoChannel> {
+        val read = result.channels.map { it.toSource() }
+        if (result.complete || channelsSession != sessionAtStart) return read
+        val unanswered = editBatches.filterValues { it.sessionAtOpen == sessionAtStart }
+        val held = _channels.value.filterNot { it.id in unanswered } + unanswered.values.mapNotNull { batch ->
+            if (batch.newestSuccessEdit == 0L) {
+                batch.baseline
+            } else {
+                batch.newestSuccessEntry.takeIf { batch.newestSuccessSubscribed }
+            }
+        }
+        val listed = read.mapTo(HashSet()) { it.id }
+        val kept = held.filterNot { it.id in listed }
+        Diag.warn(
+            "subs",
+            "dewidebug the channel list was cut short at ${read.size}; ${kept.size} channel(s) already held are kept " +
+                "and the list stays marked as partly read",
+        )
+        return read + kept
     }
 
     /**
@@ -638,15 +662,15 @@ class AccountSubscriptions(
         return true
     }
 
-    private fun SubscribedChannel.toSource() = MediaSource.VideoChannel(
-        id = SourceId(channelUrl.value),
-        title = title,
-        channelUrl = channelUrl,
-        artworkUrl = avatarUrl,
-    )
-
     private fun MediaSource.VideoChannel.channelId(): String? = youTubeChannelId
 }
+
+private fun SubscribedChannel.toSource() = MediaSource.VideoChannel(
+    id = SourceId(channelUrl.value),
+    title = title,
+    channelUrl = channelUrl,
+    artworkUrl = avatarUrl,
+)
 
 /**
  * How long a fetched list counts as current. Long enough to collapse launch-plus-tab-entry, short

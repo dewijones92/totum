@@ -57,7 +57,6 @@ import com.dewijones92.totum.video.PictureLimit
 import com.dewijones92.totum.video.VideoPlaybackLauncher
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -250,8 +249,6 @@ class PlaybackQueue(
      */
     val freshStarts: SharedFlow<MediaItemId> = _freshStarts.asSharedFlow()
 
-    private val persistRequests = Channel<QueueSnapshot>(Channel.CONFLATED)
-
     private val loadGuard = QueueLoadGuard(
         scope = scope,
         loadWaitMs = loadWaitMs,
@@ -261,24 +258,14 @@ class PlaybackQueue(
         announce = ::announce,
     )
 
+    private val saver = QueueSaver(store, loadGuard, ::announce)
+
     val hydrated: StateFlow<Boolean> get() = loadGuard.hydrated
 
     internal suspend fun awaitLoad(why: String) = loadGuard.awaitLoad(why)
 
     init {
-        scope.launch {
-            for (snapshot in persistRequests) {
-                if (!loadGuard.canPersist) {
-                    Diag.warn(
-                        "queue",
-                        "dewidebug refused to save queue snapshot of ${snapshot.entries.size} entry/entries " +
-                            "(cursor=${snapshot.currentIndex}): ${loadGuard.saveBlockReason}",
-                    )
-                } else {
-                    store.save(snapshot)
-                }
-            }
-        }
+        scope.launch { saver.saveAsAsked() }
         loadGuard.startLoad(
             load = { store.load().deduplicated() },
             applyLoaded = { saved -> _state.value = saved },
@@ -1248,13 +1235,29 @@ class PlaybackQueue(
     }
 
     private fun mutate(why: String, block: (QueueSnapshot) -> QueueSnapshot) {
-        if (loadGuard.deferIfLoading(why) { applyMutation(why, block) }) return
-        applyMutation(why, block)
+        if (loadGuard.deferIfLoading(why) { applyMutation(why, block = block) }) return
+        applyMutation(why, block = block)
     }
 
-    private fun applyMutation(why: String, block: (QueueSnapshot) -> QueueSnapshot) {
+    internal suspend fun replaceOnceLoaded(
+        why: String,
+        block: (QueueSnapshot) -> QueueSnapshot,
+    ): Pair<QueueSnapshot, QueueSnapshot>? {
+        loadGuard.awaitLoad(why)
+        if (!loadGuard.canPersist) return null
+        val before = _state.value
+        applyMutation(why, stampNewRows = false, block)
+        return before to _state.value
+    }
+
+    internal suspend fun writeForTheNextStart(snapshot: QueueSnapshot) = store.replace(snapshot)
+
+    private fun applyMutation(why: String, stampNewRows: Boolean = true, block: (QueueSnapshot) -> QueueSnapshot) {
         val earlier = _state.value.entries.mapTo(HashSet()) { it.item.item.id }
-        _state.update { before -> block(before).stampedSince(before, Instant.ofEpochMilli(clock())) }
+        _state.update { before ->
+            val changed = block(before)
+            if (stampNewRows) changed.stampedSince(before, Instant.ofEpochMilli(clock())) else changed
+        }
         val now = _state.value
         val undated = now.entries.map { it.item.item }.filter { it.id !in earlier && it.saysNoDate }
         if (undated.isNotEmpty()) {
@@ -1280,7 +1283,7 @@ class PlaybackQueue(
                 "playing=${now.current?.item?.item?.title ?: "-"}",
         )
         if (loadGuard.canPersist) {
-            persistRequests.trySend(now)
+            saver.ask(now)
         } else {
             Diag.warn(
                 "queue",
@@ -1844,7 +1847,7 @@ internal fun PlayRoute.describe(): String = when (this) {
  * index to stay unique — which defeated Compose's item identity, so reordering lost per-item
  * state and never animated.
  */
-private fun QueueSnapshot.deduplicated(): QueueSnapshot {
+internal fun QueueSnapshot.deduplicated(): QueueSnapshot {
     val unique = entries.distinctBy { it.item.item.id }
     if (unique.size == entries.size) return this
     Diag.warn("queue", "dropped ${entries.size - unique.size} duplicate entries on load")

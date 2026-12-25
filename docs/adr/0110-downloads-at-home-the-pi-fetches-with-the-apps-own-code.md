@@ -2,7 +2,7 @@
 title: Downloads at home — the Pi fetches with the app's own code
 kind: adr
 status: accepted
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # 110. Downloads at home: the Pi fetches with the app's own code
@@ -123,3 +123,6 @@ running or failed Pi job just because it holds its own copy. Both sides tolerate
 
 Amended 2026-12-24 ([ADR 262](0262-a-saved-place-a-download-part-and-a-server-job-each-say-what-they-know-so-an-older-or-failed-answer-cannot-replace-a-newer-one.md)): the phone asks slowly after three failed reads of the job list, whatever the
 failure, and hardly at all while it is offline.
+
+Amended 2026-12-25 ([ADR 281](0281-what-was-asked-for-is-kept-until-it-is-done-or-said-to-have-failed.md)): clearing a **failed** phone copy never deletes the Pi's file, whichever way it is cleared. Deleting a
+finished download still deletes both. A delete, cancel or retry the Pi never heard is said in a notice and not kept for later.

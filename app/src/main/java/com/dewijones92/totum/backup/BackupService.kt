@@ -25,6 +25,7 @@ import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.Subscription
 import com.dewijones92.totum.domain.canonicalItemId
 import com.dewijones92.totum.playback.PlaybackProgressStore
+import com.dewijones92.totum.queue.QueueRestored
 import com.dewijones92.totum.stars.STARRED_PLAYLIST
 import com.dewijones92.totum.stars.STARRED_PLAYLIST_NAME
 import kotlinx.coroutines.flow.Flow
@@ -56,6 +57,7 @@ class BackupService(
         val groups: SourceGroupStore? = null,
         val history: PlayHistoryStore? = null,
         val downloads: DownloadManager? = null,
+        val runningQueue: (suspend (List<QueueEntry>) -> QueueRestored)? = null,
         val others: List<Pair<String, Flow<*>>> = emptyList(),
     )
 
@@ -141,14 +143,6 @@ class BackupService(
 
         val keptNewer = restoreProgress(backup)
 
-        // Written straight to the store, so the in-memory PlaybackQueue — which hydrates
-        // once at construction — does not see it until the next launch. The restore
-        // message says so rather than leaving an apparently empty queue unexplained.
-        if (backup.queue.isNotEmpty()) {
-            val entries = backup.queue.mapNotNull { it.toPlayable() }.map { QueueEntry(it) }
-            queueStore.replace(QueueSnapshot(entries))
-        }
-
         if (backup.settings.isNotEmpty()) settings.restore(backup.settings)
 
         return RestoreSummary(
@@ -156,11 +150,27 @@ class BackupService(
             playlists = restoredPlaylists,
             progressEntries = backup.progress.size - keptNewer,
             keptNewer = keptNewer,
-            queueEntries = backup.queue.size,
             groupMembers = restoreGroups(backup.groups),
             history = restoreHistory(backup.history),
             cancelledDownloads = restoreCancelled(backup.cancelledDownloads),
+            queue = restoreQueue(backup),
         ).also { Diag.log("backup", "restored: $it") }
+    }
+
+    private suspend fun restoreQueue(backup: Backup): QueueRestored? {
+        if (backup.queue.isEmpty()) return null
+        val entries = backup.queue.mapNotNull { it.toPlayable() }.map { QueueEntry(it) }
+        if (entries.size < backup.queue.size) {
+            Diag.warn(
+                "backup",
+                "dewidebug ${backup.queue.size - entries.size} of the backup's ${backup.queue.size} queue row(s) " +
+                    "cannot be read" + if (entries.isEmpty()) "; the queue is left as it is" else "",
+            )
+        }
+        if (entries.isEmpty()) return null
+        extras.runningQueue?.let { return it(entries) }
+        queueStore.replace(QueueSnapshot(entries))
+        return QueueRestored.AfterARestart(entries.size)
     }
 
     private suspend fun restoreProgress(backup: Backup): Int {
@@ -217,11 +227,11 @@ class BackupService(
         val subscriptions: Int,
         val playlists: Int,
         val progressEntries: Int,
-        val queueEntries: Int,
         val groupMembers: Int = 0,
         val history: Int = 0,
         val cancelledDownloads: Int = 0,
         val keptNewer: Int = 0,
+        val queue: QueueRestored? = null,
     )
 }
 

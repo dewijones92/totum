@@ -3,7 +3,7 @@ title: Playback queue
 kind: feature
 area: playback
 status: shipped
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # Playback queue
@@ -599,3 +599,12 @@ clears completion and so reopened a Played item as in progress at 3 s whenever i
 and the completed-item rule apply (a rewind of an item that has a place still moves the place back). The log line says
 `[chosen=NO]`. Test: `OutgoingPlaceSavesThroughTheStoreTest` (`:core:database`, the verdict fed to the real
 `RoomPlaybackProgressStore` over a fake DAO).
+
+## Saving and restoring (2026-12-25, [ADR 281](../adr/0281-what-was-asked-for-is-kept-until-it-is-done-or-said-to-have-failed.md))
+
+- A save that fails is tried again after 1, 5, 15 and then every 60 seconds, with the queue as it is by then. The first failure in a
+  row is shown, every one is logged. One failed write used to end all saving until the next start. Test:
+  `AFailedQueueSaveIsTriedAgainTest`.
+- Restoring a backup file puts its queue into the running one, with Undo, and the message says how many items the queue has now. What
+  is playing goes on; the restore starts no playback, download or send. The backup holds no groups yet
+  ([todo](../todos/a-backup-keeps-no-queue-groups.md)). Test: `ARestoredQueueIsTheRunningQueueTest`.

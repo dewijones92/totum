@@ -3,7 +3,7 @@ title: Subscriptions export
 kind: feature
 status: built 2026-12-20; device checks owed
 area: subscriptions
-updated: 2026-12-22
+updated: 2026-12-25
 ---
 
 # Subscriptions export
@@ -160,3 +160,12 @@ persisted nor cleared over its successor.
 Not covered: the intents end to end on a device — owed: open
 `totum://subscriptions` from a browser and fire the export action from
 another app, check the share sheet offers the JSON once.
+
+## The OPML file waits for the channels too (2026-12-25, [ADR 281](../adr/0281-what-was-asked-for-is-kept-until-it-is-done-or-said-to-have-failed.md))
+
+Settings → Export asks for the channel list the way the JSON export does. When it cannot be read whole, nothing is written and the
+page says "❌ Not exported: …" with the reason. A file you chose to replace keeps its content; a new one stays empty, because the file
+picker makes it first. Tests: `SubscriptionImporterTest`.
+
+A channel list whose reading was cut short joins the one held, so channels on its later pages no longer look unfollowed. It stays marked as
+partly read, and both exports refuse it. Tests: `SubscriptionsFetchedOnceTest` (3 new).

@@ -34,7 +34,7 @@ public interface DownloadDao {
     public suspend fun putKeepingFacts(entity: DownloadEntity) {
         val existing = get(entity.itemId)
         val held = existing?.let(::playlistItemFrom)?.item
-        val stillDownloaded = existing?.status == entity.status && existing.localPath == entity.localPath
+        val stillDownloaded = existing != null && entity.isTheSameCopyAs(existing)
         val keepingSegments = entity.copy(
             skipSegments = entity.skipSegments ?: existing?.skipSegments,
             downloadedAtEpochMs = existing?.downloadedAtEpochMs?.takeIf { stillDownloaded }
@@ -52,6 +52,13 @@ public interface DownloadDao {
 
     @Query("DELETE FROM downloads WHERE itemId = :id")
     public suspend fun delete(id: String)
+}
+
+private fun DownloadEntity.isTheSameCopyAs(other: DownloadEntity): Boolean {
+    val height = videoHeight?.takeIf { it > 0 }
+    val otherHeight = other.videoHeight?.takeIf { it > 0 }
+    return status == other.status && localPath == other.localPath && audioOnly == other.audioOnly &&
+        (height == null || otherHeight == null || height == otherHeight)
 }
 
 private fun DownloadEntity.learningFactsFrom(resolved: MediaItem): DownloadEntity {

@@ -1,10 +1,10 @@
 ---
 title: The shield knows a stored item by its channel name only
 kind: todo
-status: open
+status: done 2026-12-25 (ADR 281)
 area: ai/video
 priority: low
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # The shield knows a stored item by its channel name only
@@ -20,6 +20,10 @@ goes through `ItemShield.face(item)` with the whole item and is hidden.
 To do: pass the whole item (`item.toPlayable()?.item`, falling back to today's three facts when it cannot be rebuilt), check the
 other callers of the three-fact `titleOf` (stats, Ask's taste, the play log) for a link they could pass too, and pin it with a
 test: a stored item with no author from a shielded channel says the safe title.
+
+**Done on 2026-12-25.** `ItemShield.titleOf(BackupItem)` passes the whole item, with the three facts as the fallback
+(`SpoilerShieldTest`, 2 new). The other callers were read: a stats `Listen` and a played item in Ask's taste keep no link, and what Ask
+sends to the model was left as it is.
 
 ## The treat button names a shielded video too
 

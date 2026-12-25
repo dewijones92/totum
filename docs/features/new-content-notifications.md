@@ -3,7 +3,7 @@ title: New-content notifications
 kind: feature
 area: notifications
 status: shipped
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # 🔔 New-content notifications
@@ -51,3 +51,8 @@ and counted a failure. It now belongs to the app, shows in the progress strip wi
 A stopped check (`NewContentCheck`) is no longer counted in `content.checkFailures` and marks nothing seen. The morning
 job's Run now button also carries on. A check that ends after the page is left says its result in a toast, and one that failed or
 could not notify is recorded as failed, no longer as done. Tests: `NewContentCheckTest` (2 new), `SettingsWorkOutlivesThePageTest`.
+
+**Reading far down New uploads does not make the newest ones new again (2026-12-25, [ADR 281](../adr/0281-what-was-asked-for-is-kept-until-it-is-done-or-said-to-have-failed.md)).** The phone remembers up to 500 seen uploads
+per source, and past that it keeps only the ones it was just given. Loading an older page gave it that page alone, so the newest
+uploads were forgotten and counted as new at the next look. It is now given the whole list on the screen. Test:
+`NotificationsInboxTest`.

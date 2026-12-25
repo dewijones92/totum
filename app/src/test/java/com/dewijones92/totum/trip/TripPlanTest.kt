@@ -195,6 +195,50 @@ class TripPlanTest {
     }
 
     @Test
+    fun `a queued Pi file that does not fit is skipped with its reason, and a smaller one after it is copied`() {
+        val gb = 1024L * 1024 * 1024
+        val pi = listOf(PiFile(MediaItemId("e1"), "film", 6 * gb), PiFile(MediaItemId("e2"), "short", 2 * gb))
+
+        val plan = planTrip(inputs(queue, pi = pi, home = setOf("e1", "e2"), free = 7 * gb))
+
+        assertEquals(listOf("e2"), plan.copyFromPi.map { it.value })
+        val skipped = plan.skipped.single()
+        assertEquals("e1", skipped.item.item.id.value)
+        assertTrue(skipped.why, skipped.why.startsWith("it needs ") && "there is room for" in skipped.why)
+        assertEquals("it is no failure, only too big", 0, plan.failed)
+    }
+
+    @Test
+    fun `queued Pi files share the room there is, they are not each measured against all of it`() {
+        val gb = 1024L * 1024 * 1024
+        val pi = listOf(PiFile(MediaItemId("e1"), "a", 3 * gb), PiFile(MediaItemId("e2"), "b", 3 * gb))
+
+        val plan = planTrip(inputs(queue, pi = pi, home = setOf("e1", "e2"), free = 7 * gb))
+
+        assertEquals(listOf("e1"), plan.copyFromPi.map { it.value })
+        assertEquals(listOf("e2"), plan.skipped.map { it.item.item.id.value })
+    }
+
+    @Test
+    fun `a copy still arriving keeps its room, so the film that did not fit is not asked for at the next look`() {
+        val gb = 1024L * 1024 * 1024
+        val pi = listOf("e1", "e2", "f1").map { PiFile(MediaItemId(it), it, 5 * gb) }
+        val home = setOf("e1", "e2")
+
+        val first = planTrip(inputs(queue, pi = pi, home = home, free = 8 * gb))
+        assertEquals(listOf("e1"), first.copyFromPi.map { it.value })
+
+        listOf(5 * gb, null).forEach { total ->
+            val arriving = mapOf("e1" to DownloadState.Downloading(gb, total))
+            val next = planTrip(inputs(queue, pi = pi, home = home, free = 7 * gb, states = arriving))
+
+            assertEquals(emptyList<MediaItemId>(), next.copyFromPi)
+            assertEquals(listOf("e2"), next.skipped.map { it.item.item.id.value })
+            assertEquals(emptyList<PiFile>(), next.piExtras)
+        }
+    }
+
+    @Test
     fun `a Pi file already on the phone or on its way is not copied again`() {
         val gb = 1024L * 1024 * 1024
         val pi = listOf(PiFile(MediaItemId("f1"), "a", gb), PiFile(MediaItemId("f2"), "b", gb))

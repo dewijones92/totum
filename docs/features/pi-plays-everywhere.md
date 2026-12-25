@@ -3,7 +3,7 @@ title: 📡 The Pi plays to any TV, speaker or browser; the phone is a remote
 kind: feature
 area: casting/pi
 status: built 2026-11-07, Batch A (tests written 2026-11-07; volume rule and the YouTube relay fixed after the first run on the LG; the relay not yet seen on a real TV)
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # 📡 The Pi plays to any TV, speaker or browser
@@ -522,3 +522,8 @@ The adapter that answers HA's `:8099` URLs by asking these targets has been live
 - `SteppedPower.ensureAwake` does not take "still answering" as awake during the 10 s after a switch-off, and a lost
   connection no longer overrides a wake in progress (`SteppedPowerSwitchOffTest`, `SteppedPowerLostDuringWakeTest`).
 - `TargetPlayLog` forgets an item a device played to its end, so playing it again is journaled (`TargetPlayTrackerTest`).
+- **2026-12-25 ([ADR 281](../adr/0281-what-was-asked-for-is-kept-until-it-is-done-or-said-to-have-failed.md)):** Send to… waits for a device that is still starting, so the phone's queue moves only when the device is known
+  to play (`SendToTargetTest`, 2 new). An item starts from its own place, also after one that could not be played and when the device
+  could not be reached (`TargetDeckStartTest`, 3 new). Playing an episode from Jellyfin queues the rest of its series only when every
+  season could be read, and "what comes next" is not guessed past a season that could not (`JellyfinSeriesRunTest`,
+  `JellyfinNextTest`).

@@ -3,7 +3,7 @@ title: Downloads clean-up suggestions
 kind: feature
 status: built 2026-10-13; on main since then and in every release from v0.1.606; whether Dewi has used it on his phone is not recorded here
 area: downloads
-updated: 2026-12-12
+updated: 2026-12-25
 ---
 
 # Downloads clean-up suggestions
@@ -52,3 +52,10 @@ item.
   ticked cannot delete, no suggestions no cards.
 - `DownloadDatesTest` (instrumented, `:core:database`): dated on finishing, kept on rewrite with its open,
   a re-download re-dated, an open of nothing is a no-op, the v26→v27 migration dates existing rows.
+
+## A better copy has its own date (2026-12-25, [ADR 281](../adr/0281-what-was-asked-for-is-kept-until-it-is-done-or-said-to-have-failed.md))
+
+A video that takes its sound copy's place, or a sharper copy that takes a softer one's, is often saved under the same file name. It
+kept the old copy's date, so clean-up could suggest it on the day it was fetched. The date is now kept only for the same copy: the
+same file, sound or video as before, and the same picture height. A height that was unknown and is learned later is still the same
+copy. Tests: `DownloadDatesTest` (2 new).
