@@ -71,7 +71,7 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test:coverage --reporter=default --reporter=junit --outputFile.junit=reports/unit/junit.xml
       - run: pnpm build
-      - run: pnpm exec playwright install --with-deps chromium
+      - run: ../tools/ci/install-chromium.sh pnpm exec playwright
       - run: pnpm e2e
       - name: Keep the tests and pictures as evidence for the pull request
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}

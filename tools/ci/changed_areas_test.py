@@ -70,6 +70,11 @@ class FilesTest(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertEqual({"totum": "true", "aerarium": "true"}, areas_of(path))
 
+    def test_the_scripts_both_apps_checks_install_with_run_both_apps_checks(self):
+        for path in ("tools/ci/apt-install.sh", "tools/ci/install-chromium.sh"):
+            with self.subTest(path=path):
+                self.assertEqual({"totum": "true", "aerarium": "true"}, areas_of(path))
+
     def test_a_path_with_spaces_is_one_path(self):
         self.assertEqual({"totum": "false", "aerarium": "true"}, areas_of("aerarium/docs/a note.md"))
 
