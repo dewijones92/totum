@@ -306,6 +306,11 @@ The screen says where a place came from. Each start at a device's place shows "�
 "↩️ 12:00 instead" (`StartsFromDevices`, `BackToThePhonesPlace`). The item's page has "📍 Your place", the paused player says what Play will do
 (`PlayGoesOnLine`), and the row's device badge says "🔈 Reached 40:12 on Soundbar" (`DeviceMarkBadge`) until the phone plays on.
 
+**Every half-heard item of a queue starts at the phone's place ([ADR 284](../adr/0284-each-half-heard-item-of-a-queue-starts-at-the-phones-place-on-a-device.md)), not only the first.** The
+request carries the places (`PlacesToSend`), the deck keeps them (`StartPlaces`). An item left at 14:00 on the device goes on there when it is
+come back to, and one heard to its end starts over. A row says "▶️ Starts at 12:00", and what plays says "▶️ Carried on from 12:00, your place on
+this phone" with "⏮️ From the start" beside it (`CarriedOnLine`). Music, live items, loops and photos have no place.
+
 ## Browsers (ADR 170)
 
 - **Open the Pi's address in any browser.** `http://<the Pi's LAN address>:8771` (the address is `TOTUM_CAST_BASE` without its
@@ -485,6 +490,10 @@ ADR 283: `DevicePlaceRuleTest` (core/data), `DevicePlacesKeeperTest`, `TargetDec
 `PlacesFromDevicesTest`, `PlacesWhenPlayIsPressedTest`, `PlacesThroughTheRepositoryTest`, `SendToTargetTest`, `CarriedOnNoticeTest`,
 `ItemFactsTest` (app), instrumented `OtherPlaceOnTheItemPageTest`, `ATapStartsWhereTheDeviceWasTest`,
 `BatchAWordsTest`.
+
+ADR 284: `TargetDeckLaterItemsTest`, `DeckStoreTest`, `LoadingPlaceTest` (cli), `DevicePlaceRuleTest`, `TargetQueueRequestWireTest`,
+`TargetStateWireTest` (core/data), `LaterItemsComeBackTest`, `PlacesToSendTest`, `PlacesThroughTheRepositoryTest`, `SendToTargetTest` (app),
+instrumented `ALaterItemSaysWhereItStartsTest`.
 
 ADR 246: `SwitchOffWhenTimerEndsTest` (core/data), `SwitchOffChoiceTest`, `TargetsRepositoryTest`, `PreferenceBackupTest` (app),
 `TargetDeckPowerOffTest` (cli), instrumented `SwitchOffWhenTimerEndsPreferenceTest`.

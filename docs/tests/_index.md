@@ -2301,6 +2301,18 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 | The message with its button, the item's page, the paused player and a row, each also with text twice as large, with pictures; there the message is whole and its button stands under it | Instrumented | `:app` `WhereAPlaceCameFromIsShownTest`; the words of the badge `DeviceMarksTest` |
 | The other place on the item's page, and the tap that goes there and keeps the place one was at | Instrumented | `:app` `OtherPlaceOnTheItemPageTest`; the fact itself `ItemFactsTest` (1 new) |
 
+## Each half-heard item of a queue starts at the phone's place (25 Dec 2026, ADR 284)
+
+| What | Kind | Test |
+|---|---|---|
+| Each way a later item is reached, on a stand-in device that records the start it is given: after an end or a failure, Next, Previous, a tap, "Play instead", a shuffled group, the playing or the paused item removed, one passed over, Play at rest after the sleep timer; left at 14:00 and come back to, an end, a repeat, starting over; sent again with the same, another or no place; added to an empty device; moved to play next; an undo; the Pi started again; an older phone; music, live, a loop; what YouTube is told; a seek that is refused; 7,000 items; the entries' revision unchanged | JVM unit | `:cli` `TargetDeckLaterItemsTest` (19), `TargetDeckBrokenOffPlaceTest` (1 changed: come back to, it goes on where it was left) |
+| The places in the deck's file: they come back, an older server still reads the file, damaged ones leave the queue; where and when the device began goes to the phone; giving up on a place is told once | JVM unit | `:cli` `DeckStoreTest` (2 new), `DevicePlacesKeeperTest` (1 new), `LoadingPlaceTest` (1 new) |
+| The rule: a device that went on from a place the phone had passed; older and unknown clocks; the wire form of the new fields, and left out when empty | JVM unit | `:core:data` `DevicePlaceRuleTest` (7 new), `TargetQueueRequestWireTest`, `TargetStateWireTest` (1 new each) |
+| D1 to D7 of the ADR on the phone, an older Pi, the 13:00, 30:00, 15:00 case, a pause in which nothing moved, a wind-back while it plays, 300 half-heard notes kept among 7,000 | JVM unit | `:app` `LaterItemsComeBackTest` |
+| Which items go with a place: kinds, unplayed and finished, the item it starts with, a random start, a place that waits, before the lists have their states | JVM unit | `:app` `PlacesToSendTest` |
+| Play, Add, Play next, a treat, a row moved on the device and "Send to…", up to the request | JVM unit | `:app` `PlacesThroughTheRepositoryTest` (3 new), `SendToTargetTest` (1 new) |
+| The row, the line for one's own phone, another phone and the device itself, "From the start"; the row and the line also with text twice as large; with pictures | Instrumented | `:app` `ALaterItemSaysWhereItStartsTest` |
+
 ## A download made from the stream says how far it is (25 Dec 2026, ADR 186 amended)
 
 | What | Kind | Test |

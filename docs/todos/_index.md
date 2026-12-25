@@ -19,7 +19,8 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 
 | Item | Area | Priority | Status |
 |---|---|---|---|
-| [🔈 A half-heard item that comes second in a queue starts over on a speaker or TV](a-half-heard-later-item-starts-over-on-a-device.md) | casting/pi | medium | open 2026-12-25, waits for Dewi (it changes what a speaker plays) |
+| [🔈 A half-heard item that comes second in a queue starts over on a speaker or TV](a-half-heard-later-item-starts-over-on-a-device.md) | casting/pi | medium | done 2026-12-25 (ADR 284; not seen on a device) |
+| [🎲 In a shuffle with random starts, only the first item starts at random on a speaker or TV](random-starts-of-later-items-do-not-reach-a-device.md) | casting/pi | low | open 2026-12-25, waits for Dewi (it changes what a speaker plays) |
 | [🎧 Say on the row why the download of a playing item creeps](say-why-a-playing-items-download-creeps.md) | downloads | low | open 2026-12-25 (the words are chosen: "🎧 saved as you play it") |
 | [🐢 The download of a playing item is only whole when the item is nearly over](a-playing-items-download-waits-for-its-end.md) | downloads/playback | medium | open 2026-12-25, waits for Dewi (it changes how the player reads; first a phone report that shows this path runs) |
 | [⏱️ The stall watchdog looks every 5 seconds with nothing playing](the-stall-watchdog-looks-while-nothing-plays.md) | playback | low | open 2026-12-25 (tiny gain, touches the rescue of a stuck play) |
