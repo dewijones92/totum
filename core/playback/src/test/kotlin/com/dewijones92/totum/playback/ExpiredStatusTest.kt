@@ -24,7 +24,9 @@ class ExpiredStatusTest {
     @Test
     fun `a server error is not re-resolved`() {
         assertFalse(isExpiredStatus(500))
+        assertFalse(isExpiredStatus(502))
         assertFalse(isExpiredStatus(503))
+        assertFalse(isExpiredStatus(504))
     }
 
     @Test
