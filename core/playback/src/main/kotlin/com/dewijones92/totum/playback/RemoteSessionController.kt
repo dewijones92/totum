@@ -103,7 +103,7 @@ internal class RemoteSessionController(
         Diag.log(TAG, "dewidebug closed the second session: $why")
     }
 
-    private class RemoteSessionCallback : MediaSession.Callback {
+    internal class RemoteSessionCallback : MediaSession.Callback {
         override fun onPlayerCommandRequest(
             session: MediaSession,
             controller: MediaSession.ControllerInfo,

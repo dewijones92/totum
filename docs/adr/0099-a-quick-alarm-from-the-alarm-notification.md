@@ -2,7 +2,7 @@
 title: A quick alarm from the alarm notification, with saved presets
 kind: adr
 status: accepted
-updated: 2026-10-30
+updated: 2026-12-25
 ---
 
 # 99. A quick alarm from the alarm notification, with saved presets
@@ -30,6 +30,11 @@ used; a full alarm; the clock dial on screen straight away; presets managed on t
 - **The screen**: preset chips (the last one used first and chosen), the shared clock dial (`TimeDial`, now also the
   body of `TimePickDialog`) starting 15 minutes ahead, "⏰ Rings 09:26 today, in 27 min", and ✅ Set. Long-press a
   preset to rename or delete it; ➕ Preset adds one and chooses it.
+- **Amended 2026-12-25: only a time that the screen shows can be set.** Material3 1.5 leaves a typed 25 in the field while the
+  picker keeps the last valid hour, and Set took that one. `PickedTime` now answers "which time is shown?" for this screen and
+  for every time dialog: while the numbers are no time the button is off and names none; an emptied field counts as 00, so
+  the dialog's OK names the time it takes while you type ("OK, 00:30"); a switch to the dial or a rotation starts again from
+  the real time.
 - **Set is a one-off** (`DailyAlarmController.setQuickAlarm`): `addOneOff` at the next occurrence of the time
   (tomorrow if it has gone, `OneOffWhen.at`), kind ALARM, so it rings full screen like every alarm. The preset used
   moves first.
