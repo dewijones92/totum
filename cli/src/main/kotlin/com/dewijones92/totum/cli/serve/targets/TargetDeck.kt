@@ -423,6 +423,7 @@ internal class TargetDeck(
                 if (starts) "the run starts" else "the run only queues",
         )
         val overruled = startPlaces.sent(request.sentPlaces(wanted, goesOnWith = before.current?.takeUnless { starts }))
+        brokenOff.overruled(request.places.orEmpty().filterValues { it == 0L }.mapValues { null })
         if (starts) {
             forgetSeekAsked("a queue was sent to it that starts a new run")
             supersedeStart("a new run was queued to start")

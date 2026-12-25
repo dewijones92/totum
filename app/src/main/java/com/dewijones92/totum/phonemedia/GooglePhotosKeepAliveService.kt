@@ -1,8 +1,6 @@
 package com.dewijones92.totum.phonemedia
 
 import android.Manifest
-import android.app.Activity
-import android.app.Application
 import android.app.Notification
 import android.app.PendingIntent
 import android.app.Service
@@ -10,7 +8,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
-import android.os.Bundle
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -141,56 +138,26 @@ internal class GooglePhotosKeepAliveService : Service() {
     }
 }
 
-internal class AndroidPickKeepAlive(private val context: Context) : PickKeepAlive {
+internal class AndroidPickKeepAlive(context: Context, private val front: InFrontDuringAPick) : PickKeepAlive {
     private val app = context.applicationContext
-    private val foreground = ForegroundTrail()
 
     override fun begin(onCancel: () -> Unit) {
-        Diag.log(GooglePhotosKeepAliveService.TAG, "dewidebug a pick started; holding the process open for it")
-        (app as? Application)?.registerActivityLifecycleCallbacks(foreground)
+        Diag.log(
+            GooglePhotosKeepAliveService.TAG,
+            "dewidebug a pick started; holding the process open for it; ${front.words()}",
+        )
+        front.begin()
         GooglePhotosKeepAliveService.begin(app, onCancel)
     }
 
     override fun update(phase: PickPhase) {
-        Diag.log(GooglePhotosKeepAliveService.TAG, "the pick moved to $phase; ${foreground.words()}")
+        Diag.log(GooglePhotosKeepAliveService.TAG, "the pick moved to $phase; ${front.words()}")
         GooglePhotosKeepAliveService.update(app, phase)
     }
 
     override fun end(why: String) {
-        Diag.log(GooglePhotosKeepAliveService.TAG, "dewidebug the pick ended ($why); ${foreground.words()}")
-        (app as? Application)?.unregisterActivityLifecycleCallbacks(foreground)
+        Diag.log(GooglePhotosKeepAliveService.TAG, "dewidebug the pick ended ($why); ${front.words()}")
+        front.end()
         GooglePhotosKeepAliveService.end(app)
-    }
-
-    private class ForegroundTrail : Application.ActivityLifecycleCallbacks {
-        @Volatile
-        private var started = 1
-
-        fun words(): String = if (started > 0) "the app is in front" else "the app is in the background"
-
-        override fun onActivityStarted(activity: Activity) {
-            started++
-            Diag.log(GooglePhotosKeepAliveService.TAG, "the app came to the front while a pick was running")
-        }
-
-        override fun onActivityStopped(activity: Activity) {
-            started = (started - 1).coerceAtLeast(0)
-            if (started == 0) {
-                Diag.log(
-                    GooglePhotosKeepAliveService.TAG,
-                    "the app went to the background while a pick was running",
-                )
-            }
-        }
-
-        override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
-
-        override fun onActivityResumed(activity: Activity) = Unit
-
-        override fun onActivityPaused(activity: Activity) = Unit
-
-        override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
-
-        override fun onActivityDestroyed(activity: Activity) = Unit
     }
 }

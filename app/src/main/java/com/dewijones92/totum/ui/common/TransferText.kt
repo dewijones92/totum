@@ -47,16 +47,21 @@ internal fun transferText(resources: Resources, transfer: Transfer): String = wh
     )
 }
 
-private fun runningText(resources: Resources, transfer: Transfer): String {
+private fun amountText(resources: Resources, transfer: Transfer): String {
     val route = transferRoute(resources, transfer)
-    return transfer.hold?.let { heldText(resources, route, it) }
-        ?: transfer.percent?.let { resources.getString(R.string.transfer_percent, route, it) }
+    return transfer.percent?.let { resources.getString(R.string.transfer_percent, route, it) }
         ?: transfer.bytes?.let { resources.getString(R.string.transfer_received, route, formatBytes(it)) }
         ?: resources.getString(R.string.transfer_starting, route)
 }
 
-private fun heldText(resources: Resources, route: String, hold: DownloadPhase): String = when (hold) {
-    DownloadPhase.Receiving -> resources.getString(R.string.transfer_starting, route)
+private fun runningText(resources: Resources, transfer: Transfer): String {
+    val amount = amountText(resources, transfer)
+    return transfer.hold?.let { heldText(resources, transferRoute(resources, transfer), amount, it) } ?: amount
+}
+
+private fun heldText(resources: Resources, route: String, amount: String, hold: DownloadPhase): String = when (hold) {
+    DownloadPhase.Receiving -> amount
+    DownloadPhase.BehindThePlayer -> resources.getString(R.string.transfer_saved_as_played, amount)
     is DownloadPhase.LookingUp -> resources.getString(R.string.transfer_looking_up, route)
     is DownloadPhase.WaitingForSlot ->
         if (hold.ahead == 0) {

@@ -1,13 +1,17 @@
 ---
 title: 🏁 An item finished on the phone can still start where it broke off on a speaker or TV
 kind: todo
-status: open 2026-12-25
+status: done 2026-12-25 (ADRs 282 and 284 amended; not seen on a device)
 area: casting/pi
 priority: low
 updated: 2026-12-25
 ---
 
 # 🏁 An item finished on the phone can still start where it broke off on a speaker or TV
+
+**Done.** The phone sends 0 for an item that was finished, or marked as not played, since it was last sent, and the device then forgets
+where it broke off. Not for every finished item, as the outline below says: an item finished long ago and heard again on a speaker is
+still finished on the phone, so a 0 each time would throw away the place where that second hearing broke off.
 
 An item breaks off on a device at 20:00, is heard to its end on the phone, and is sent to that device again. It should start over. It does
 when the device still knows that the phone had sent a place for it, because none any more is a change

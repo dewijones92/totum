@@ -17,9 +17,11 @@ import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.onStart
@@ -173,6 +175,25 @@ class AnOfflineQueueDoesNotParkEveryItemTest {
             "it must not start more than that, but asked for ${downloads.asks}",
             downloads.asks <= PARKED + LANES
         )
+    }
+
+    @Test
+    fun `an item that is saved as it plays keeps its lane, as one that is received does`() = runTest(dispatcher) {
+        val asItPlays = DownloadStrategy { _, _, _ ->
+            flow {
+                emit(DownloadState.Downloading(1_700, 4_000, DownloadPhase.BehindThePlayer))
+                awaitCancellation()
+            }
+        }
+        val downloads = manager(asItPlays, Connectivity.ALWAYS_ONLINE)
+        downloader(downloads).start()
+
+        fill()
+        runCurrent()
+        advanceTimeBy(THIRTY_SECONDS_MS)
+        runCurrent()
+
+        assertEquals("no lane takes it for a pause and goes on to the next item", LANES, downloads.asks)
     }
 
     private companion object {

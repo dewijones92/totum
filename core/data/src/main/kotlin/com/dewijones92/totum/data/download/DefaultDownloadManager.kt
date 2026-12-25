@@ -116,6 +116,7 @@ public class DefaultDownloadManager(
     ): Attempt {
         val media = item.item
         var lastProgressAt = Long.MIN_VALUE
+        var lastPhase: DownloadPhase = DownloadPhase.Receiving
         var heldBack = 0
         var bytesKept = 0L
         val moved = BytesMovedInThisAttempt(media.id)
@@ -129,13 +130,15 @@ public class DefaultDownloadManager(
                 moved.seen(state.downloadedBytes)
                 bytesKept = maxOf(bytesKept, state.downloadedBytes)
                 totalBytes = state.totalBytes ?: totalBytes
-                if (state.downloadedBytes > 0) phases.clear(media.id)
+                phases.heardFrom(media.id, state)
                 val now = nowMs()
-                if (lastProgressAt != Long.MIN_VALUE && now - lastProgressAt < PROGRESS_WRITE_EVERY_MS) {
+                val tooSoon = lastProgressAt != Long.MIN_VALUE && now - lastProgressAt < PROGRESS_WRITE_EVERY_MS
+                if (tooSoon && state.phase == lastPhase) {
                     heldBack++
                     return@collect
                 }
                 lastProgressAt = now
+                lastPhase = state.phase
             } else if (heldBack > 0) {
                 Diag.log("download", "${media.title}: $heldBack progress tick(s) not written, at most one a second")
             }

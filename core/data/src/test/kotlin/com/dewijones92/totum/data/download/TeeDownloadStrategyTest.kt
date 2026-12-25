@@ -2,6 +2,7 @@ package com.dewijones92.totum.data.download
 
 import com.dewijones92.totum.common.Breadcrumbs
 import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.domain.DownloadPhase
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
@@ -10,6 +11,7 @@ import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.StreamTee
 import com.dewijones92.totum.domain.TeeOutcome
+import com.dewijones92.totum.domain.TeeProgress
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
@@ -39,10 +41,11 @@ class TeeDownloadStrategyTest {
             itemId: String,
             target: File,
             mayFetch: () -> Boolean,
-            progress: (Long, Long) -> Unit,
+            progress: TeeProgress,
         ): TeeOutcome {
             completed++
-            progress(10, 100)
+            progress.held(10, 100, behindThePlayer = false)
+            progress.held(43, 100, behindThePlayer = true)
             return outcome
         }
     }
@@ -56,6 +59,10 @@ class TeeDownloadStrategyTest {
         assertEquals(1, tee.completed)
         assertEquals(DownloadState.Downloaded(target.absolutePath, audioOnly = true), states.last())
         assertTrue("progress is reported", states.any { it == DownloadState.Downloading(10, 100) })
+        assertTrue(
+            "and that the rest comes as it plays: $states",
+            DownloadState.Downloading(43, 100, DownloadPhase.BehindThePlayer) in states,
+        )
     }
 
     @Test

@@ -1,13 +1,16 @@
 ---
 title: 🎧 Say on the row why the download of a playing item creeps
 kind: todo
-status: open
+status: done 2026-12-25 (ADR 186 amended)
 priority: low
 area: downloads
 updated: 2026-12-25
 ---
 
 # 🎧 Say on the row why the download of a playing item creeps
+
+> **Built 2026-12-25, [ADR 186](../adr/0186-one-fetch-per-item-a-playing-stream-is-its-own-download.md) amended.** One thing is wider than the outline: the row also
+> says it while the copy leaves the last part to the player on purpose, which is the same wait. Not seen on a phone.
 
 A YouTube sound that plays is its own download, so it fills only as fast as the player reads
 ([ADR 186](../adr/0186-one-fetch-per-item-a-playing-stream-is-its-own-download.md), amended 25 December 2026). Its percentage is true since that day, but

@@ -77,10 +77,10 @@ deck keeps the place it broke off at (`BrokenOffPlaces`) and starts it there. **
   place of the break wins. Another place, or none where there was one, is a change, and the phone wins.
 - **An item that broke off on its turn** was not asked for with a place: the phone sends one only for the item it starts. When it is sent
   later with a place of the phone's, the phone wins too. The Pi cannot tell an old place from a newer one, and may not pass over a newer one.
-- **From the beginning is always possible.** A 0 from the phone means the beginning and always wins, but today the phone sends it only
-  with Send to… at 0:00. An item marked as not played is sent with no place, and the deck cannot tell that from "this phone knows no
-  place"; if the phone sent none last time either, the item starts where it broke off. Then seek back: the item plays, so
-  the bar is there.
+- **From the beginning is always possible.** A 0 from the phone means the beginning and always wins. The phone sends it with Send to… at
+  0:00, and since the same day also for an item that was finished, or marked as not played, on the phone since it was last sent
+  ([ADR 284](0284-each-half-heard-item-of-a-queue-starts-at-the-phones-place-on-a-device.md)). In any other case, seek back: the item
+  plays, so the bar is there.
 - **Nothing is kept** for music, a live item, the first 5 seconds, an item nearly at its end (`isNearlyFinished`), and a video shorter
   than ten minutes of which something was heard. The deck knows the kind, but a song found as an ordinary video is not marked as music.
 - **A source that breaks at the same place again** within 5 seconds of it is tried from there once. After that the item starts from its

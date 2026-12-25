@@ -31,6 +31,7 @@ class APausedDownloadIsNotWaitingForASlotTest {
             "waiting for Wi-Fi" to row(DownloadPhase.WaitingForWifi(sinceMs = 0, bytesKept = 0)),
             "retrying in a while" to row(DownloadPhase.RetryingIn(attempt = 1, atMs = 5_000, bytesKept = 0)),
             "receiving bytes" to row(DownloadPhase.Receiving, bytes = 10),
+            "filled as its item plays" to row(DownloadPhase.BehindThePlayer),
         ).mapValues { it.value.isWaiting() }
 
         assertEquals(
@@ -42,6 +43,7 @@ class APausedDownloadIsNotWaitingForASlotTest {
                 "waiting for Wi-Fi" to false,
                 "retrying in a while" to false,
                 "receiving bytes" to false,
+                "filled as its item plays" to false,
             ),
             waiting,
         )

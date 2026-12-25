@@ -1294,6 +1294,7 @@ class DefaultAppContainer(
             operations,
             applicationScope,
             GooglePhotosConfig(BuildConfig.GOOGLE_PHOTOS_CLIENT_ID, BuildConfig.GOOGLE_PHOTOS_CLIENT_SECRET),
+            screenShown,
         )
     }
 

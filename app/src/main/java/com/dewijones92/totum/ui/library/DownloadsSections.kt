@@ -174,6 +174,7 @@ internal fun defaultSection(running: Int, failed: Int, onThePhone: Int): Downloa
 internal fun LibraryViewModel.InProgress.isWaiting(): Boolean = when (state.phase) {
     DownloadPhase.Receiving -> state.downloadedBytes == 0L && state.totalBytes == null
     is DownloadPhase.WaitingForSlot -> true
+    DownloadPhase.BehindThePlayer,
     is DownloadPhase.LookingUp,
     is DownloadPhase.WaitingForSignal,
     is DownloadPhase.WaitingForWifi,

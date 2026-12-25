@@ -112,9 +112,7 @@ class MeteredAudioSwitchDeviceTest {
      * [goOntoWifi] has made sure of: on mobile data the wait ran out and the test failed (2026-12-24).
      */
     private suspend fun awaitRearmed() {
-        withTimeoutOrNull(REARM_TIMEOUT_MS) {
-            while (Breadcrumbs.snapshot().none { "the switch is re-armed" in it.message }) delay(POLL_MS)
-        }
+        awaitTrail(REARMED, ONE_LOOK_MS)
     }
 
     @After
@@ -171,6 +169,10 @@ class MeteredAudioSwitchDeviceTest {
      * And it holds off first. This is the case that decides whether the feature is tolerable: a
      * lift or a tunnel must not re-prepare the player, and a phone that flaps would otherwise
      * stutter continuously.
+     *
+     * The app has to notice the drop, or this proves nothing. It cannot rightly miss it: the phone is off Wi-Fi for
+     * longer than the 5 s between two looks (about 10 s in nine CI runs, because Wi-Fi needs 4 s to come back). Its
+     * "re-armed" line says that it saw mobile data and then its end. After that comes one more look, for a late switch.
      */
     @Test
     fun `a momentary drop onto mobile data changes nothing`() = runBlocking(Dispatchers.Main) {
@@ -180,8 +182,14 @@ class MeteredAudioSwitchDeviceTest {
         shell("svc wifi disable")
         delay(BLIP_MS)
         shell("svc wifi enable")
-        delay(SETTLE_MS)
+        val noticed = awaitTrail(REARMED, SETTLE_MS)
+        delay(ONE_LOOK_MS)
 
+        assertTrue(
+            "the app never noticed the drop and its end, so this proves nothing about a drop. Trail: " +
+                Breadcrumbs.snapshot().map { it.message }.filter { "data" in it || "metered" in it },
+            noticed,
+        )
         assertEquals(
             "a brief blip must leave the mode alone",
             PlaybackMode.VIDEO,
@@ -209,10 +217,11 @@ class MeteredAudioSwitchDeviceTest {
         )
     }
 
-    private suspend fun awaitTrail(words: String): Boolean = withTimeoutOrNull(SWITCH_TIMEOUT_MS) {
-        while (Breadcrumbs.snapshot().none { words in it.message }) delay(POLL_MS)
-        true
-    } ?: false
+    private suspend fun awaitTrail(words: String, withinMs: Long = SWITCH_TIMEOUT_MS): Boolean =
+        withTimeoutOrNull(withinMs) {
+            while (Breadcrumbs.snapshot().none { words in it.message }) delay(POLL_MS)
+            true
+        } ?: false
 
     private fun streamedClip() =
         clipPlayedBy(PlayHandle.Podcast(), mediaUrl = HttpUrl.of(server.url("/clip.mp4")))
@@ -254,8 +263,13 @@ class MeteredAudioSwitchDeviceTest {
         /** Under the hold with the 4 s or so Wi-Fi needs to come back, so it is a blip by definition. */
         const val BLIP_MS = 6_000L
 
-        /** One 5-second sampling interval plus margin — see [awaitRearmed]. */
-        const val REARM_TIMEOUT_MS = 7_000L
+        /** What the app logs at the first look that finds Wi-Fi again after one that found mobile data. */
+        const val REARMED = "the switch is re-armed"
+
+        /** One 5-second sampling interval plus margin: the app has looked at least once more after this. */
+        const val ONE_LOOK_MS = 7_000L
+
+        /** Wi-Fi's 4 s or so to come back and the next look, with room: it took 4.5 to 9.5 s in nine CI runs. */
         const val SETTLE_MS = 25_000L
         const val POLL_MS = 250L
     }

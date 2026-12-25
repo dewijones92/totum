@@ -29,7 +29,7 @@ The phone and the Pi are updated at different times, so each must work with the 
 
 1. **With no Totum screen shown, a busy Pi is asked every 15 seconds, not every 2** (`HomePace`, `Pacing.offScreenMs`). Showing a screen
    again asks at once. The slower paces of ADR 262 still apply on top. `ScreensShown` is the one count of started activities; the
-   main-thread watch (ADR 100) uses it too and lost its own.
+   main-thread watch (ADR 100) uses it too and lost its own. So does the log of a Google Photos pick (`InFrontDuringAPick`, ADR 176).
 2. **The Pi numbers its list.** `JobChanges` compares each list with the one before. When a job is new, different, moved or gone, the number goes
    up by one. The number is `<list>.<count>`; the first part is new each time the server starts, so a number from before a restart
    is never taken for one from after it.

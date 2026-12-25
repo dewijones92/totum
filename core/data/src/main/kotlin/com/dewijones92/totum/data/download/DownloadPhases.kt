@@ -1,6 +1,7 @@
 package com.dewijones92.totum.data.download
 
 import com.dewijones92.totum.domain.DownloadPhase
+import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.isPaused
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,6 +26,14 @@ internal class DownloadPhases(private val clockMs: () -> Long) {
     fun isHeldUp(id: MediaItemId): Boolean = isPaused(id) || phasesByItem.value[id] is DownloadPhase.WaitingForSlot
 
     fun set(id: MediaItemId, phase: DownloadPhase) = phasesByItem.update { it + (id to phase) }
+
+    fun heardFrom(id: MediaItemId, state: DownloadState.Downloading) {
+        if (state.phase == DownloadPhase.BehindThePlayer) {
+            set(id, state.phase)
+        } else if (state.downloadedBytes > 0 || phasesByItem.value[id] == DownloadPhase.BehindThePlayer) {
+            clear(id)
+        }
+    }
 
     fun clear(id: MediaItemId) {
         if (id in phasesByItem.value) phasesByItem.update { it - id }

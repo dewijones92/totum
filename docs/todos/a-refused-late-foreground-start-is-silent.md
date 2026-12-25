@@ -3,11 +3,14 @@ title: 🔕 A foreground start that Android refuses late is not logged
 kind: todo
 area: playback
 priority: low
-status: open
+status: done 2026-12-25 (ADR 14)
 updated: 2026-12-25
 ---
 
 # 🔕 A foreground start that Android refuses late is not logged
+
+> **Done 2026-12-25, [ADR 14](../adr/0014-playback-service-stays-foreground-after-a-pause.md).** Logged and counted by `ForegroundRefusals`; the dead catch and its test are gone.
+> Media3 calls the listener for every refused start, not only a late one, so an ordinary refusal can now have two lines. Not seen on a phone.
 
 When a notification's picture arrives late, Media3 posts the notification again, and that can need a foreground start. Android may
 refuse it from the background. Until Media3 1.11.1 the refusal reached us: `RefusalTolerantNotificationProvider` caught it and logged a

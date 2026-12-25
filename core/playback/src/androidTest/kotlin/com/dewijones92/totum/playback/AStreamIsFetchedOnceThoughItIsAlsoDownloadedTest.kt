@@ -96,10 +96,15 @@ class AStreamIsFetchedOnceThoughItIsAlsoDownloadedTest {
         }
     }
 
+    private val behindThePlayer = mutableListOf<Boolean>()
+
     private fun completed(id: String, target: File, told: MutableList<Long> = mutableListOf()): TeeOutcome =
         runBlocking {
             withTimeout(COMPLETE_TIMEOUT_MS) {
-                PlaybackTee.complete(id, target, mayFetch = { true }) { held, _ -> told += held }
+                PlaybackTee.complete(id, target, mayFetch = { true }) { held, _, behind ->
+                    told += held
+                    behindThePlayer += behind
+                }
             }
         }
 
@@ -195,6 +200,7 @@ class AStreamIsFetchedOnceThoughItIsAlsoDownloadedTest {
         )
         assertTrue("the progress never goes back: $text", told.zipWithNext().all { (before, after) -> before <= after })
         assertTrue("the progress never says the whole file: $text", told.isNotEmpty() && told.last() < data.size)
+        assertEquals("it is filled as it plays only while it plays: $text", keepPlaying, behindThePlayer.any { it })
         if (keepPlaying) saidThatItWaited(id, text) else fetchedTheRestItself(outcome, upstream, text)
         if (upstream.ranges.size == 1) assertEquals("the player fetched it all: $text", 0L, fetchedByTheCopy(outcome))
     }
@@ -272,6 +278,7 @@ class AStreamIsFetchedOnceThoughItIsAlsoDownloadedTest {
             "it gave up in time, so the ordinary download runs, or it is whole: $outcome",
             outcome is TeeOutcome.Failed || target.readBytes().contentEquals(data),
         )
+        assertEquals("a paused player is never said to fill it: $outcome", listOf(false), behindThePlayer.distinct())
     }
 
     @Test

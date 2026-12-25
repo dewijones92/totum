@@ -21,13 +21,13 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 |---|---|---|---|
 | [🔈 A half-heard item that comes second in a queue starts over on a speaker or TV](a-half-heard-later-item-starts-over-on-a-device.md) | casting/pi | medium | done 2026-12-25 (ADR 284; not seen on a device) |
 | [🎲 In a shuffle with random starts, only the first item starts at random on a speaker or TV](random-starts-of-later-items-do-not-reach-a-device.md) | casting/pi | low | open 2026-12-25, waits for Dewi (it changes what a speaker plays) |
-| [🏁 An item finished on the phone can still start where it broke off on a speaker or TV](a-finished-item-can-start-where-it-broke-off-on-a-device.md) | casting/pi | low | open 2026-12-25 (rare; no place is lost) |
+| [🏁 An item finished on the phone can still start where it broke off on a speaker or TV](a-finished-item-can-start-where-it-broke-off-on-a-device.md) | casting/pi | low | done 2026-12-25 (ADRs 282 and 284 amended; not seen on a device) |
 | [📖 A book with many chapters can start late since Media3 1.11.1](a-book-with-many-chapters-can-start-late.md) | playback | medium | open 2026-12-25 (measured on the emulator; waits for January) |
-| [🎧 Say on the row why the download of a playing item creeps](say-why-a-playing-items-download-creeps.md) | downloads | low | open 2026-12-25 (the words are chosen: "🎧 saved as you play it") |
+| [🎧 Say on the row why the download of a playing item creeps](say-why-a-playing-items-download-creeps.md) | downloads | low | done 2026-12-25 (ADR 186 amended; not seen on a phone) |
 | [🐢 The download of a playing item is only whole when the item is nearly over](a-playing-items-download-waits-for-its-end.md) | downloads/playback | medium | open 2026-12-25, waits for Dewi (it changes how the player reads; first a phone report that shows this path runs) |
 | [⏱️ The stall watchdog looks every 5 seconds with nothing playing](the-stall-watchdog-looks-while-nothing-plays.md) | playback | low | open 2026-12-25 (tiny gain, touches the rescue of a stuck play) |
 | [🔊 The Pi asks for the list of speakers once for each device](the-pi-asks-for-the-speakers-once-for-each-device.md) | performance | low | open 2026-12-25 (small gain; the Bluetooth signal script comes first) |
-| [🔕 A foreground start that Android refuses late is not logged](a-refused-late-foreground-start-is-silent.md) | playback | low | open 2026-12-25 (logging only) |
+| [🔕 A foreground start that Android refuses late is not logged](a-refused-late-foreground-start-is-silent.md) | playback | low | done 2026-12-25 (ADR 14; not seen on a phone) |
 | [🎬 Asking the Pi again for a film whose file has gone does nothing](asking-again-for-a-film-whose-file-went-does-nothing.md) | downloads/home | low | done 2026-12-25 (ADR 208 amended; not run on the real Pi) |
 | [👯 Two Pi records that already name one library file are not repaired](two-records-on-one-library-file-are-not-repaired.md) | downloads/home | low | open 2026-12-25 (new pairs are no longer made; how to look is written down) |
 | [🔌 The Exsurge emulator job does not name a lost emulator](the-exsurge-job-does-not-name-a-lost-emulator.md) | ci | low | done 2026-12-25 (ADR 273; not yet seen in a run of that workflow) |
@@ -37,7 +37,7 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 | [📶 The Pi reads the Bluetooth signal far more often than it uses it](the-pi-reads-bluetooth-signal-more-than-it-uses-it.md) | performance | low | open 2026-12-25 (needs someone at the Pi; the steps are written down) |
 | [🔁 The Pi rebuilds every device's whole queue every two seconds](the-pi-rebuilds-every-queue-every-two-seconds.md) | performance | medium | done 2026-12-25 |
 | [💾 A playing device writes its whole queue to the Pi's disk every 30 seconds](a-playing-deck-writes-its-whole-queue-every-thirty-seconds.md) | performance | low | parked 2026-12-25 (only while playing; losing a place would be worse) |
-| [👀 Two places count whether a Totum screen is shown](two-counts-of-the-screens-shown.md) | platform | low | open 2026-12-25 (`ForegroundTrail` beside `ScreensShown`, logging only) |
+| [👀 Two places count whether a Totum screen is shown](two-counts-of-the-screens-shown.md) | platform | low | done 2026-12-25 (ADR 279) |
 | [🏠 The phone asks the Pi for every job every 2 seconds](the-phone-asks-the-pi-for-every-job-every-2-seconds.md) | downloads/home | medium | done 2026-12-25 (ADR 279; what it saves is still to be read from a report) |
 | [Open a shared channel or playlist link on its page](open-a-shared-channel-or-playlist.md) | app | low | done 2026-12-25 (ADR 274 amended; offering the list beside a video waits for Dewi) |
 | [Listening time is counted on the day a play began, not the day it was heard](listening-time-counted-on-the-day-it-was-heard.md) | stats | low | open 2026-12-24, waits for Dewi (it changes numbers already shown) |

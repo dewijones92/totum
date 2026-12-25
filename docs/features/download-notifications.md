@@ -3,7 +3,7 @@ title: Download notifications
 kind: feature
 status: shipped
 area: downloads
-updated: 2026-12-11
+updated: 2026-12-25
 ---
 
 # Download notifications
@@ -70,6 +70,9 @@ Related choices, same reasoning:
 - **Progress is indeterminate unless every active download reports a size.** Podcast
   enclosures frequently arrive without a content length, and a determinate bar built from
   partial information lies.
+
+- **A notification of a running download says what its row says** (`transferText`), also "🎧 saved as you play it" while it fills from
+  the sound that plays ([ADR 186](../adr/0186-one-fetch-per-item-a-playing-stream-is-its-own-download.md)).
 
 ## Structure
 

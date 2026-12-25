@@ -4,6 +4,9 @@ public sealed interface DownloadPhase {
 
     public data object Receiving : DownloadPhase
 
+    /** The file is made from the sound that plays, and the rest of it comes as the player reads it (ADR 186). */
+    public data object BehindThePlayer : DownloadPhase
+
     public data class WaitingForSlot(val ahead: Int, val sinceMs: Long) : DownloadPhase
 
     public data class LookingUp(val sinceMs: Long) : DownloadPhase
@@ -31,6 +34,7 @@ public val DownloadPhase.isStarting: Boolean
 public val DownloadPhase.diagnosticName: String
     get() = when (this) {
         DownloadPhase.Receiving -> "receiving"
+        DownloadPhase.BehindThePlayer -> "behind-the-player"
         is DownloadPhase.WaitingForSlot -> "waiting-for-slot($ahead ahead)"
         is DownloadPhase.LookingUp -> "looking-up"
         is DownloadPhase.WaitingForSignal -> "waiting-for-signal(${bytesKept}B kept)"

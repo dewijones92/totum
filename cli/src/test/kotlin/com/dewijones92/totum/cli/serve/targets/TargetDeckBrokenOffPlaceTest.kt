@@ -30,9 +30,14 @@ class TargetDeckBrokenOffPlaceTest {
     private fun deck() =
         TargetDeck(speaker(), player, ConnectingLink(), sounds, dir.resolve("target-bar.json"), scope = scope)
 
-    private suspend fun TargetDeck.send(vararg ids: String, startAtMs: Long? = null, shuffle: Boolean = false) {
+    private suspend fun TargetDeck.send(
+        vararg ids: String,
+        startAtMs: Long? = null,
+        shuffle: Boolean = false,
+        places: Map<String, Long>? = null,
+    ) {
         val items = ids.map { podcastItem(it) }
-        enqueue(TargetQueueRequest(items, QueueMode.REPLACE, shuffle = shuffle, startAtMs = startAtMs))
+        enqueue(TargetQueueRequest(items, QueueMode.REPLACE, shuffle = shuffle, startAtMs = startAtMs, places = places))
     }
 
     private suspend fun TargetDeck.breaksOffAt(ms: Long) {
@@ -167,6 +172,56 @@ class TargetDeckBrokenOffPlaceTest {
 
             assertEquals("asked for $first before", "a" to 0L, lastStart())
         }
+    }
+
+    @Test
+    fun `finished on the phone since, it starts over, also with another queue in between`() = runBlocking {
+        val noWord = emptyMap<String, Long>()
+        for ((places, start) in listOf(noWord to 2_400_000L, mapOf("a" to 0L) to 0L)) {
+            for (between in listOf(false, true)) {
+                val first = deck()
+                first.send("a", places = noWord)
+                first.breaksOffAt(2_400_000)
+                if (between) first.send("x")
+                first.send("a", places = places)
+                assertEquals("the first one, sent $places, between=$between", "a" to start, lastStart())
+
+                val later = deck()
+                later.send("b", "a", places = noWord)
+                later.tap(1)
+                later.breaksOffAt(2_400_000)
+                if (between) later.send("x")
+                later.send("b", "a", places = places)
+                assertEquals(mapOf("a" to start).filterValues { it > 0 }, later.state().startsAt)
+                later.tap(1)
+                assertEquals("a later one, sent $places, between=$between", "a" to start, lastStart())
+                later.ended(failed = false)
+            }
+        }
+    }
+
+    @Test
+    fun `finished on the phone since, it starts over as the first of a shuffle too`() = runBlocking {
+        val deck = deck()
+        deck.send("a")
+        deck.breaksOffAt(2_400_000)
+
+        deck.send("a", shuffle = true, places = mapOf("a" to 0L))
+
+        assertEquals("a" to 0L, lastStart())
+    }
+
+    @Test
+    fun `heard again after it was finished and broken off again, it goes on from the new break`() = runBlocking {
+        val deck = deck()
+        deck.send("a")
+        deck.breaksOffAt(2_400_000)
+        deck.send("a", places = mapOf("a" to 0L))
+        deck.breaksOffAt(1_200_000)
+
+        deck.send("a", places = emptyMap())
+
+        assertEquals("a" to 1_200_000L, lastStart())
     }
 
     @Test

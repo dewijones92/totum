@@ -1,6 +1,7 @@
 package com.dewijones92.totum.domain
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Test
@@ -106,11 +107,21 @@ class TransferTest {
             DownloadPhase.WaitingForSignal(sinceMs = 0, bytesKept = 1_700),
             DownloadPhase.WaitingForWifi(sinceMs = 0, bytesKept = 1_700),
             DownloadPhase.RetryingIn(attempt = 1, atMs = 15_000, bytesKept = 1_700),
+            DownloadPhase.BehindThePlayer,
         ).forEach { phase ->
             val state = DownloadState.Downloading(downloadedBytes = 1_700, totalBytes = 4_000, phase = phase)
 
             assertEquals(phase.toString(), phase, state.transfer(fromPi = false).hold)
         }
+    }
+
+    @Test
+    fun `a download that fills as its item plays keeps its percent and is no pause`() {
+        val state = DownloadState.Downloading(430, 1_000, DownloadPhase.BehindThePlayer)
+
+        assertEquals(43, state.transfer(fromPi = false).percent)
+        assertFalse(state.phase.isPaused)
+        assertFalse(state.phase.isStarting)
     }
 
     @Test

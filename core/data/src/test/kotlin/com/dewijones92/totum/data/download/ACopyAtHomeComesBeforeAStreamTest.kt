@@ -10,6 +10,7 @@ import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.StreamTee
 import com.dewijones92.totum.domain.TeeOutcome
+import com.dewijones92.totum.domain.TeeProgress
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
@@ -38,7 +39,7 @@ class ACopyAtHomeComesBeforeAStreamTest {
             itemId: String,
             target: File,
             mayFetch: () -> Boolean,
-            progress: (Long, Long) -> Unit,
+            progress: TeeProgress,
         ): TeeOutcome {
             used += "stream"
             return TeeOutcome.Completed(bytes = 100, teeNetworkBytes = 0, streamNetworkBytes = 100)

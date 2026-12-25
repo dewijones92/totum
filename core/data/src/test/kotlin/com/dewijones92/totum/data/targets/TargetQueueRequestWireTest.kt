@@ -27,12 +27,12 @@ class TargetQueueRequestWireTest {
     fun `an older phone says nothing about places, and that is not the same as having none`() {
         val quiet = wire(TargetQueueRequest(emptyList(), QueueMode.REPLACE))
         val none = wire(TargetQueueRequest(emptyList(), QueueMode.REPLACE, places = emptyMap()))
-        val some = wire(TargetQueueRequest(emptyList(), QueueMode.REPLACE, places = mapOf("b" to 720_000)))
+        val some = wire(TargetQueueRequest(emptyList(), QueueMode.REPLACE, places = mapOf("b" to 720_000, "c" to 0)))
 
         assertFalse(quiet, "places" in quiet)
         assertNull(read(quiet).places)
         assertEquals(emptyMap<String, Long>(), read(none).places)
-        assertEquals(mapOf("b" to 720_000L), read(some).places)
+        assertEquals(mapOf("b" to 720_000L, "c" to 0L), read(some).places)
     }
 
     private fun wire(request: TargetQueueRequest) =
