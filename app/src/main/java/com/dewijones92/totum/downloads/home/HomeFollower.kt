@@ -27,6 +27,8 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import java.util.concurrent.ConcurrentHashMap
 
+private const val FAILURE_CHARS = 120
+
 internal class HomeReporting(
     val operations: Operations,
     val notices: HomeNotices,
@@ -141,7 +143,7 @@ internal class HomeFollower(
     private val announcedFailed = ConcurrentHashMap.newKeySet<String>()
 
     private fun failedBefore(job: HomeJob, onPhone: DownloadState?): Boolean {
-        val failure = onPhone as? DownloadState.Failed ?: return false
+        val failure = onPhone as? DownloadState.Failed ?: failedOverTheSound(job, onPhone) ?: return false
         val skip = failedAsks.skipFor(MediaItemId(job.id), failure) ?: return false
         if (announcedFailed.add("${job.id}/${skip.label}")) {
             Diag.log(
@@ -151,6 +153,19 @@ internal class HomeFollower(
             )
         }
         return true
+    }
+
+    private fun failedOverTheSound(job: HomeJob, onPhone: DownloadState?): DownloadState.Failed? {
+        if (onPhone !is DownloadState.Downloaded) return null
+        val failed = downloads.failedUpgrades.value[MediaItemId(job.id)]?.takeIf { !it.soundOnly } ?: return null
+        val finishedAt = job.finishedAtEpochMs
+        if (finishedAt == null || finishedAt <= failed.askedAtEpochMs) return failed.failure
+        Diag.log(
+            TAG,
+            "dewidebug \"${job.item.title}\": the Pi has finished it again since its copy to the phone failed " +
+                "(${failed.failure.reason.take(FAILURE_CHARS)}), so the new file is copied",
+        )
+        return null
     }
 
     private fun sameFileAlreadyOnPhone(
