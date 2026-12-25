@@ -64,6 +64,7 @@
     <string name="phone_use_stats_nudge_continued">✅ Continued</string>
     <string name="phone_use_stats_nudge_left">🏠 Went home</string>
     <string name="phone_use_stats_nudge_unanswered">🤷 Left without answering</string>
+    <string name="phone_use_stats_read_until">⏸️ Counted until %1$s, usage access is off</string>
     <string name="phone_use_stats_none">📭 No unlocks recorded yet</string>
     <plurals name="phone_use_stats_unlocks_count">
         <item quantity="one">%d unlock</item>

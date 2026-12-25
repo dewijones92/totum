@@ -172,6 +172,20 @@ class PhoneUseHubTest {
     }
 
     @Test
+    fun `with usage access taken away it knows where reading stopped`() = runTest {
+        val rig = rig()
+        assertNull("never read", rig.hub.stoppedReadingAt())
+        advanceTimeBy(60 * minute)
+        rig.hub.sync("the page")
+        assertNull("still reading", rig.hub.stoppedReadingAt())
+
+        rig.ports.granted = false
+        advanceTimeBy(600 * minute)
+
+        assertEquals(Instant.ofEpochMilli(at(60) - 5_000), rig.hub.stoppedReadingAt())
+    }
+
+    @Test
     fun `an unlock soon after the last one shows the nudge, saying how long ago and how many today`() = runTest {
         val rig = rig()
         advanceTimeBy(60 * minute)

@@ -302,6 +302,38 @@ class PhoneUseStatsTest {
     }
 
     @Test
+    fun `a screen that was on when reading stopped is counted no further, for days on end`() {
+        val events = listOf(
+            unlock("2026-11-10T09:00:01Z", "com.whatsapp"),
+            screen("2026-11-10T09:00:00Z", true),
+        )
+        val now = Instant.parse("2026-11-13T12:00:00Z")
+        val stopped = Instant.parse("2026-11-10T09:06:00Z")
+
+        listOf(true, false).forEach { onNow ->
+            val week = phoneTrend(events, 7, now, london, onNow, readUntil = stopped)
+            assertEquals("screen on now: $onNow", 6 * minute, week.screenMs)
+            assertEquals(0L, phoneToday(events, now, london, onNow, readUntil = stopped).screenMs)
+            val row = unlockRows(events, now.toEpochMilli(), onNow, readUntil = stopped.toEpochMilli()).single()
+            assertEquals(6 * minute - 1_000, row.screenMs)
+        }
+    }
+
+    @Test
+    fun `gaps end where reading stopped, and nobody knows the time since the last unlock`() {
+        val events = listOf(unlock("2026-11-13T08:00:00Z"), unlock("2026-11-13T09:00:00Z"))
+        val today = phoneToday(
+            events,
+            Instant.parse("2026-11-13T18:00:00Z"),
+            london,
+            screenOnNow = true,
+            readUntil = Instant.parse("2026-11-13T09:30:00Z"),
+        )
+        assertEquals(hour, today.longestGapMs)
+        assertNull(today.sinceLastUnlockMs)
+    }
+
+    @Test
     fun `the apps opened first after an unlock are ranked by how many times and carry the time that followed`() {
         val events = listOf(
             unlock("2026-11-13T08:00:00Z", "com.whatsapp"),

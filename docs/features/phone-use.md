@@ -28,6 +28,8 @@ many times … maybe lock the phone … not be able to open the phone more than 
   | 📲 First app after an unlock | ranked, with the screen time that followed | tap an app: its unlocks |
   | ⏳ Unlock nudges | shown, continued, went home, left without answering | — |
 
+  With usage access taken away, screen time and gaps end where reading stopped, and the section says
+  "⏸️ Counted until Wed 14 Oct, 10:02, usage access is off" (2026-12-25; before, a screen that was on then counted 24 hours a day).
   Each unlock row says the time, the app it opened to and how long the screen then stayed on.
 - **⏳ Unlock nudge (Settings → 📱 Phone use), off by default.** "Nudge me if I unlock within [2–30, default 10] min of the
   last unlock". When it fires: a full-screen "⏳ You unlocked 3 min ago (14 today). Still want in?" with **Not now** (home
