@@ -277,15 +277,14 @@ public class DefaultDownloadManager(
         // to be retried automatically would only alarm.
         scope.launch {
             downloadDir
-                .listFiles { file ->
-                    file.name.removeSuffix(ORIGIN_SUFFIX).removeSuffix(".part").endsWith(UPGRADE_SUFFIX)
-                }
+                .listFiles { file -> UPGRADE_MARK in file.name }
                 ?.forEach { half ->
                     Diag.warn(
                         "download",
-                        "an upgrade the app died during left ${half.name}; cleared, the old copy is kept"
+                        "an upgrade the app died during left ${half.name} (${half.sizeOfTree()}B); " +
+                            "cleared, the old copy is kept",
                     )
-                    half.delete()
+                    half.deleteRecursively()
                 }
             downloadDir.listFiles { file -> file.name.endsWith(INCOMING_SUFFIX) }?.forEach { half ->
                 Diag.warn("download", "a file being sent in when the process stopped left ${half.name}; cleared")

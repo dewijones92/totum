@@ -102,6 +102,8 @@ class UpgradeKeepsTheOldCopyTest {
         val halfVideo = strategy.videoTarget!!
         val halfFetched = File("${halfVideo.path}.part").apply { writeText("half") }
         val origin = File("${halfFetched.path}.origin").apply { writeText("8\n") }
+        val engineFolder = halfVideo.engineWorkDir().apply { mkdirs() }
+        File(engineFolder, "video.mp4.part").writeText("half")
 
         DefaultDownloadManager(
             temp.root,
@@ -116,6 +118,7 @@ class UpgradeKeepsTheOldCopyTest {
         assertFalse("the half video is cleared at start-up", halfVideo.exists())
         assertFalse(halfFetched.exists())
         assertFalse(origin.exists())
+        assertFalse("the engine's folder of parts is cleared too", engineFolder.exists())
         strategy.videoEnds.complete(null)
     }
 

@@ -4,6 +4,7 @@ import com.dewijones92.totum.domain.MediaItemId
 import java.security.MessageDigest
 
 internal const val MEDIA_SUFFIX = ".media"
+internal const val UPGRADE_MARK = ".upgrade."
 internal const val UPGRADE_SUFFIX = ".upgrade.media"
 internal const val INCOMING_SUFFIX = ".incoming.part"
 internal const val CAPTIONS_SUFFIX = ".captions"
