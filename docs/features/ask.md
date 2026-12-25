@@ -3,7 +3,7 @@ title: ✨ Ask (a chat that finds anything to play or download, knowing your tas
 kind: feature
 status: built — live on the Pi, unit-tested, dry-run against real Haiku; checks on a phone still owed (see the todos)
 area: search
-updated: 2026-11-20
+updated: 2026-12-25
 ---
 
 # ✨ Ask
@@ -107,3 +107,8 @@ matches one is dropped before searching (`AskViewModel`, logged as "left out: no
 ## Tests owed (2026-11-06 consistency sweep)
 
 A video result's Go to channel opening the channel (instrumented).
+
+## A search that failed (2026-12-25, [ADR 280](../adr/0280-a-look-that-failed-is-not-a-look-that-found-nothing-and-work-that-was-done-is-not-forgotten.md))
+
+A card whose searches found nothing, with at least one that failed, says the search failed. "Nothing found" is only for a search that
+worked. Tests: `AskCopiesTest`, `AskTasteTest`, `AskViewModelTest`.

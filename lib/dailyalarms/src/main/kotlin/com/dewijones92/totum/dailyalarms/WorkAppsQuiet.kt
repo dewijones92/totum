@@ -67,8 +67,12 @@ public data class WorkAppsSettings(
     public fun withoutApp(groupId: String, packageName: String): WorkAppsSettings =
         edited(groupId) { it.copy(packages = it.packages - packageName) }
 
-    public fun withDay(groupId: String, day: DayOfWeek, hours: DayHours?): WorkAppsSettings = edited(groupId) {
-        it.copy(window = WeeklyWindow(if (hours == null) it.window.hours - day else it.window.hours + (day to hours)))
+    public fun withDay(groupId: String, day: DayOfWeek, hours: DayHours?): WorkAppsSettings {
+        if (hours != null && !hours.isUsable) return this
+        return edited(groupId) { group ->
+            val held = group.window.hours
+            group.copy(window = WeeklyWindow(if (hours == null) held - day else held + (day to hours)))
+        }
     }
 
     public fun withPause(groupId: String, until: Instant?): WorkAppsSettings =

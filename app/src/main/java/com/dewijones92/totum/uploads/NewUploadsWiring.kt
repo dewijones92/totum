@@ -38,8 +38,26 @@ class LatestUploads(
         source: MediaSource
     ): List<MediaItem>? = listed(source)?.let { notForMe.without(it, "latest of \"${source.title}\"") }
 
+    suspend fun lookAt(source: MediaSource): UploadsLook {
+        val channelId = (source as? MediaSource.VideoChannel)?.youTubeChannelId
+        return when {
+            source !is MediaSource.VideoChannel -> of(source)?.let(UploadsLook::Feed) ?: UploadsLook.NotRead
+            channelId == null -> pageOf(source)
+            else -> when (val look = feed(source, channelId)) {
+                is UploadsLook.Feed -> UploadsLook.Feed(notForMe.without(look.items, "latest of \"${source.title}\""))
+                else -> look
+            }
+        }
+    }
+
+    suspend fun pageOf(source: MediaSource): UploadsLook = page(source)
+        ?.let { UploadsLook.Page(notForMe.without(it, "uploads page of \"${source.title}\"")) }
+        ?: UploadsLook.NotRead
+
+    private suspend fun page(source: MediaSource) = pages.page(source, SourcePart.UPLOADS, after = null)?.items
+
     private suspend fun listed(source: MediaSource): List<MediaItem>? = when (source) {
-        is MediaSource.VideoChannel -> feedOf(source) ?: pages.page(source, SourcePart.UPLOADS, after = null)?.items
+        is MediaSource.VideoChannel -> feedOf(source) ?: page(source)
         is MediaSource.PodcastFeed -> when (val preview = podcasts.preview(source.feedUrl)) {
             is PreviewResult.Loaded -> preview.episodes
             is PreviewResult.Failed -> null.also { Diag.warn(TAG, "\"${source.title}\" feed: ${preview.detail}") }
@@ -47,13 +65,18 @@ class LatestUploads(
     }
 
     suspend fun feedOf(source: MediaSource.VideoChannel): List<MediaItem>? =
-        source.youTubeChannelId?.let { feed(source, it) }
+        source.youTubeChannelId?.let { (feed(source, it) as? UploadsLook.Feed)?.items }
 
-    private suspend fun feed(source: MediaSource.VideoChannel, channelId: String): List<MediaItem>? =
+    private suspend fun feed(source: MediaSource.VideoChannel, channelId: String): UploadsLook =
         when (val fetched = fetcher.fetch(ChannelFeedParser.feedUrlFor(channelId))) {
-            is FetchResult.Failure -> null.also { Diag.warn(TAG, "\"${source.title}\" feed: ${fetched.detail}") }
-            is FetchResult.Success -> ChannelFeedParser.uploads(fetched.body)
-                ?: null.also { Diag.warn(TAG, "\"${source.title}\": the reply was not a channel feed") }
+            is FetchResult.Failure -> {
+                Diag.warn(TAG, "\"${source.title}\" feed: ${fetched.detail}")
+                if (fetched.httpStatus in NO_SUCH_FEED) UploadsLook.FeedGone else UploadsLook.NotRead
+            }
+            is FetchResult.Success -> ChannelFeedParser.uploads(fetched.body)?.let(UploadsLook::Feed)
+                ?: UploadsLook.NotRead.also {
+                    Diag.warn(TAG, "\"${source.title}\": the reply was not a channel feed")
+                }
         }
 }
 
@@ -92,7 +115,8 @@ class FileUploadsStore(private val file: File) : UploadsStore {
 }
 
 fun newUploadsOf(c: AppContainer, latest: LatestUploads, file: File): NewUploads = NewUploads(
-    latest = latest::of,
+    latest = latest::lookAt,
+    page = latest::pageOf,
     queue = QueueForUploads(c.playbackQueue),
     inboxSources = { inboxSourcesOf(c.appPreferences.settings.value, c.podcastRepository, c.accountSubscriptions) },
     store = FileUploadsStore(file),
@@ -138,6 +162,7 @@ internal suspend fun inboxSourcesOf(
 fun inboxKeyOf(source: MediaSource): String =
     (source as? MediaSource.VideoChannel)?.youTubeChannelId?.let { "yt:$it" } ?: source.id.value
 
+private val NO_SUCH_FEED = setOf(404, 410)
 private const val SUBSCRIPTIONS_WAIT_MS = 30_000L
 private const val QUEUE_WAIT_MS = 60_000L
 private const val TAG = "uploads"

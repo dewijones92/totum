@@ -66,7 +66,7 @@ class NewUploadsOverTheQueueTest {
             queue.enqueueAll(listOf(video("p1"), video("p2")), group)
             var saved = UploadsState()
             val uploads = NewUploads(
-                latest = { listOf(video("p1").item, video("new", day = 9).item) },
+                latest = { UploadsLook.Feed(listOf(video("p1").item, video("new", day = 9).item)) },
                 queue = QueueForUploads(queue),
                 inboxSources = { InboxSources(emptyList(), complete = true) },
                 store = object : UploadsStore {

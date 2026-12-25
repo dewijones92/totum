@@ -119,7 +119,7 @@ class TotumApplication : Application(), SingletonImageLoader.Factory {
         FlatPhoneNudge(this, container.exsurge, container.applicationScope, container.statsLog).start()
         startPlayRecorders()
         container.applicationScope.launch {
-            recordFinishedDownloads(container.downloadManager.observeDownloads(), container.statsLog)
+            recordFinishedDownloads(container.downloadManager, container.statsLog)
         }
         container.dailyAlarms.tickAll("startup")
         container.phoneUse.start()

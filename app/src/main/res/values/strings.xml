@@ -1564,6 +1564,7 @@
     <string name="ask_unavailable">📭 Ask needs the home server. Sign in to it in Settings first.</string>
     <string name="ask_already">✅ Already got it</string>
     <string name="ask_no_copy">📭 No copy found</string>
+    <string name="ask_search_failed">⚠️ Couldn\'t search just now, so this may still exist. Ask again in a while</string>
     <string name="ask_none_right">❔ No copy looked right</string>
     <string name="ask_all_copies">🔍 All copies</string>
     <plurals name="ask_skipped">

@@ -2,7 +2,7 @@
 title: Work apps are snoozed outside work hours, by a notification listener
 kind: adr
 status: accepted
-updated: 2026-11-06
+updated: 2026-12-25
 ---
 
 # 124. Work apps are snoozed outside work hours, by a notification listener
@@ -109,3 +109,5 @@ and says the state then). Unverified until a phone run, as before.
 - **A change notice that cannot be shown is recorded.** Without POST_NOTIFICATIONS the notice is not retried (the
   change stays consumed, so no retry storm), but it is counted and logged with its reason (`notifications not allowed`)
   and carried in reports (`workApps.noticesNotShown`, `.lastNoticeNotShown`).
+- **Hours that end at or before their start are refused** (2026-12-25, [ADR 280](0280-a-look-that-failed-is-not-a-look-that-found-nothing-and-work-that-was-done-is-not-forgotten.md)): the day keeps the hours it had and says so. They used to
+  switch the day off.

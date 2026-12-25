@@ -286,3 +286,9 @@ once. The log says each change of pace (`dewidebug asking home at a new pace`). 
 shown, every 15 s with no screen shown, and at once when one is shown again. The phone names the list it holds and gets only what changed; an app or a Pi from before this gets
 or gives the whole list, as before. A report says how many answers there were and their size (`home.jobListAnswers`), and each side logs one line in 30
 minutes (`[home] dewidebug 📋 …`). Tests: `HomeJobListTest`, `JobChangesTest`, `APhoneFollowsThePisJobsByTheirChangesTest`, `ABusyPiIsAskedLessWithNoScreenShownTest`.
+
+**A filing that is stopped halfway (2026-12-25, [ADR 280](../adr/0280-a-look-that-failed-is-not-a-look-that-found-nothing-and-work-that-was-done-is-not-forgotten.md)):** the Pi writes a move down (`filing-moves.tsv`) before it makes it and saves the new
+place straight after. A start-up finishes what was left (`CatchUp`), and looks once for a film whose place was lost earlier
+(`LostFilings`: one library video with the same title and year, or show and episode, written about when it was downloaded). Saving that fails is
+tried again (`FiledPlaces`). Log (`filing`): `the last run stopped while filing …`, `… is missing from the download folder and nothing says
+where it went: N of M library video(s) fit`. Tests: `FilingStoppedHalfwayTest`, `LostFilingsTest`. Not run on the real Pi.

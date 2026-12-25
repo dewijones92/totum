@@ -213,5 +213,10 @@ class VideosFeedCacheTest {
         advanceUntilIdle()
 
         assertEquals(listOf("Video fresh"), model.uiState.value.videos.map { it.title })
+        assertEquals(
+            "what was fetched is what the next opening shows",
+            listOf("fresh"),
+            cache.saved["SUBSCRIPTIONS"]?.map { it.id.value },
+        )
     }
 }

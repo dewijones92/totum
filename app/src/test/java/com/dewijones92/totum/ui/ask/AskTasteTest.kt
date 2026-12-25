@@ -6,6 +6,7 @@ import com.dewijones92.totum.domain.MediaSource
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.stats.ListenKind
 import com.dewijones92.totum.stats.StatEvent
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -50,5 +51,14 @@ class AskTasteTest {
         assertEquals("Bald and Bankrupt Extra", sourceNamed("Bald & Bankrupt Extra", sources)?.title)
         assertEquals("Bald and Bankrupt", sourceNamed("Bald and Bankrupt", sources)?.title)
         assertNull(sourceNamed("Someone else", sources))
+    }
+
+    @Test
+    fun `a channel that could not be read is not one with nothing new`() = runTest {
+        val followed = listOf(channel("Bald and Bankrupt"))
+
+        assertNull(AskLatest({ followed }, { null }).find("Bald and Bankrupt"))
+        assertEquals(emptyList<Any>(), AskLatest({ followed }, { emptyList() }).find("Bald and Bankrupt"))
+        assertEquals(emptyList<Any>(), AskLatest({ followed }, { null }).find("Someone else"))
     }
 }

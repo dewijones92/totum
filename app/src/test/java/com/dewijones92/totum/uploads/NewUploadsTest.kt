@@ -46,6 +46,9 @@ class NewUploadsTest {
     )
 
     private val latest = mutableMapOf<SourceId, List<MediaItem>?>()
+    private val feedGone = mutableSetOf<SourceId>()
+    private val pages = mutableMapOf<SourceId, List<MediaItem>>()
+    private val paged = mutableListOf<SourceId>()
     private val added = mutableListOf<Triple<String, List<String>, GroupSpot>>()
     private val groupsInQueue = mutableSetOf("shuffle:peep")
     private var inbox = listOf<MediaSource>()
@@ -55,7 +58,9 @@ class NewUploadsTest {
     private var adoptable: WatchedGroup? = null
 
     private val uploads = NewUploads(
-        latest = { latest[it.id] },
+        latest = { source ->
+            if (source.id in feedGone) UploadsLook.FeedGone else latest[source.id].asLook(UploadsLook::Feed)
+        },
         queue = object : UploadsQueue {
             override fun groupIds() = groupsInQueue
             override fun add(group: QueueGroup, items: List<PlayableItem>, spot: GroupSpot): Int {
@@ -71,7 +76,14 @@ class NewUploadsTest {
             }
         },
         adopt = { id -> adoptable?.takeIf { it.groupId == id } },
+        page = { source ->
+            paged += source.id
+            pages[source.id].asLook(UploadsLook::Page)
+        },
     )
+
+    private fun List<MediaItem>?.asLook(read: (List<MediaItem>) -> UploadsLook) =
+        this?.let(read) ?: UploadsLook.NotRead
 
     @Test
     fun `a new upload goes next in the shuffled group, newest first, and only once`() = runTest {
@@ -216,7 +228,7 @@ class NewUploadsTest {
             latest = {
                 fetching.complete(Unit)
                 gate.await()
-                listOf(video("new", 9))
+                UploadsLook.Feed(listOf(video("new", 9)))
             },
             queue = object : UploadsQueue {
                 override fun groupIds() = groupsInQueue
@@ -258,5 +270,104 @@ class NewUploadsTest {
         uploads.check("subscriptions back")
 
         assertEquals(listOf(Triple(NewUploads.INBOX.id, listOf("u1"), GroupSpot.END)), added)
+    }
+
+    private fun videos(vararg ids: Int) = ids.map { video("u$it", it.toLong()) }
+
+    private val inboxGot get() = added.flatMap { it.second }
+
+    @Test
+    fun `a feed that fails once adds nothing old, and what came meanwhile arrives when it is back`() = runTest {
+        inbox = listOf(peep)
+        latest[peep.id] = videos(10, 11, 12)
+        uploads.check("first look")
+        latest[peep.id] = null
+        pages[peep.id] = videos(12, 11, 10, 3, 2, 1)
+
+        val report = uploads.check("the feed failed")
+
+        assertEquals(listOf("Peep Show"), report.failed)
+        assertEquals(emptyList<String>(), inboxGot)
+        latest[peep.id] = videos(10, 11, 12, 13)
+        uploads.check("the feed is back")
+        assertEquals(listOf("u13"), inboxGot)
+    }
+
+    @Test
+    fun `a channel whose feed is gone for good is read from its page, with no old videos and no repeats`() = runTest {
+        inbox = listOf(peep)
+        latest[peep.id] = videos(10, 11, 12)
+        uploads.check("first look")
+        feedGone += peep.id
+        pages[peep.id] = videos(12, 11, 10, 3, 2, 1)
+
+        val report = uploads.check("the feed is gone")
+
+        assertEquals(emptyList<String>(), report.failed)
+        assertEquals(emptyList<String>(), inboxGot)
+        pages[peep.id] = videos(13, 12, 11, 10, 3, 2, 1)
+        uploads.check("still gone")
+        uploads.check("still gone, nothing newer")
+        assertEquals(listOf("u13"), inboxGot)
+        feedGone.clear()
+        latest[peep.id] = videos(12, 13, 14)
+        uploads.check("the feed is back after all")
+        assertEquals(listOf("u13", "u14"), inboxGot)
+    }
+
+    @Test
+    fun `a page that loses a video and shows an older one at its end brings nothing old`() = runTest {
+        inbox = listOf(peep)
+        latest[peep.id] = videos(10, 11, 12)
+        uploads.check("first look")
+        feedGone += peep.id
+        pages[peep.id] = videos(12, 11, 10, 3)
+        uploads.check("the feed is gone")
+
+        pages[peep.id] = videos(13, 12, 10, 3, 2)
+        uploads.check("one is deleted, one is new")
+
+        assertEquals(listOf("u13"), inboxGot)
+    }
+
+    @Test
+    fun `a shuffled group takes only what is newer from a page too`() = runTest {
+        uploads.remember("shuffle:peep", shuffle, videos(10, 11, 12))
+        feedGone += peep.id
+        pages[peep.id] = videos(13, 12, 11, 10, 3, 2)
+
+        uploads.check("the feed is gone")
+
+        assertEquals(listOf("u13"), added.flatMap { it.second })
+    }
+
+    @Test
+    fun `a video that came between the last feed and the first page look is not lost`() = runTest {
+        inbox = listOf(peep)
+        latest[peep.id] = videos(10, 11)
+        uploads.check("first look")
+        feedGone += peep.id
+        pages[peep.id] = videos(12, 11, 10, 1)
+
+        uploads.check("the feed is gone")
+
+        assertEquals(listOf("u12"), inboxGot)
+        feedGone.clear()
+        latest[peep.id] = videos(10, 11, 12)
+        uploads.check("the feed is back")
+        assertEquals(listOf("u12"), inboxGot)
+    }
+
+    @Test
+    fun `when very many feeds are gone at once no page is asked for`() = runTest {
+        inbox = (1..21).map { n ->
+            MediaSource.VideoChannel(SourceId("channel$n"), "Channel $n", HttpUrl.of("https://www.youtube.com/c/$n"))
+        }
+        feedGone += inbox.map { it.id }
+
+        val report = uploads.check("YouTube's feeds are down")
+
+        assertEquals(21, report.failed.size)
+        assertEquals(emptyList<SourceId>(), paged)
     }
 }

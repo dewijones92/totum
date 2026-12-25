@@ -19,14 +19,19 @@ class AskLatest(
     private val sources: suspend () -> List<MediaSource>,
     private val latest: suspend (MediaSource) -> List<MediaItem>?,
 ) {
-    suspend fun find(name: String): List<PlayableItem> {
+    suspend fun find(name: String): List<PlayableItem>? {
         val all = sources()
         val source = sourceNamed(name, all)
         if (source == null) {
             Diag.log("ask", "latest from \"$name\": no followed channel or show by that name among ${all.size}")
             return emptyList()
         }
-        val items = latest(source).orEmpty()
+        val read = latest(source)
+        if (read == null) {
+            Diag.warn("ask", "dewidebug latest from \"$name\" -> \"${source.title}\" could not be read")
+            return null
+        }
+        val items = read
             .sortedByDescending { it.publishedAt }
             .take(LATEST_SHOWN)
             .map { it.asPlayable() }

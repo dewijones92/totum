@@ -182,7 +182,14 @@ internal class HomeDownloads(
     private val posters = PosterRepair(store, posterFor)
 
     init {
-        HomeFiling(store, downloadDir, filer, mediaTools, MoveJournal.inDataDir(dataDir))
+        HomeFiling(
+            store,
+            downloadDir,
+            filer,
+            mediaTools,
+            MoveJournal.inDataDir(dataDir),
+            MoveJournal.ofFilings(dataDir),
+        )
             .start(scope, manager.observeRecords())
         scope.launch { posters.repair(manager.observeRecords().first()) }
     }

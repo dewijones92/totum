@@ -464,7 +464,7 @@ class FakeAppContainer(
 
     override val newUploads: NewUploads by lazy {
         NewUploads(
-            latest = { null },
+            latest = { com.dewijones92.totum.uploads.UploadsLook.NotRead },
             queue = QueueForUploads(playbackQueue),
             inboxSources = { InboxSources(emptyList(), complete = true) },
             store = object : UploadsStore {

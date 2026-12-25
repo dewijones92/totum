@@ -3,7 +3,7 @@ title: The Videos tab opens with something on it
 kind: feature
 status: shipped
 area: video
-updated: 2026-07-31
+updated: 2026-12-25
 ---
 
 # A blank tab on every launch
@@ -91,3 +91,9 @@ Writing the middle one surfaced something worth knowing: selecting a feed before
 check settles gets wiped by its signed-out branch, which resets the feed wholesale. The app
 never does that — it only selects once signed in — but a test that does looks like a broken
 cache. The render fix above was caught by a screenshot, not a test.
+
+## Pull to refresh saves too (2026-12-25, [ADR 280](../adr/0280-a-look-that-failed-is-not-a-look-that-found-nothing-and-work-that-was-done-is-not-forgotten.md))
+
+A pull to refresh saves the feed for the next opening and fetches its Shorts, as opening the app does: up to 12 more YouTube calls, through
+the one gate. An answer that arrives after another feed was chosen is dropped. Tests: `VideosFeedCacheTest`, `ShortsReachTheFeedTest`,
+`VideosPagingTest`.

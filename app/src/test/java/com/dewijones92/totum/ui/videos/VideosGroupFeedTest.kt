@@ -71,6 +71,7 @@ class VideosGroupFeedTest {
         HttpUrl.of("https://www.youtube.com/channel/UCaaa"),
     )
     private val group = SourceGroup(SourceGroupId("g"), "Politics", listOf(channel))
+    private var channelReads: () -> List<MediaItem> = { listOf(item("from the group")) }
 
     private fun viewModel(scope: kotlinx.coroutines.CoroutineScope): VideosViewModel {
         val engine = FakeYtDlpEngine()
@@ -103,7 +104,7 @@ class VideosGroupFeedTest {
             youtube = YouTubeAccountServices(account, FakeYouTubeFeeds(), FakeYouTubeActions()),
             groups = GroupServices(
                 FakeSourceGroupStore(listOf(group)),
-                GroupFeed { listOf(item("from the group")) },
+                GroupFeed { channelReads() },
             ),
         )
     }
@@ -158,6 +159,25 @@ class VideosGroupFeedTest {
         assertEquals(false, model.uiState.value.signedIn)
         assertEquals(listOf("from the group"), model.uiState.value.videos.map { it.title })
     }
+
+    @Test
+    fun `a channel that cannot be read keeps the videos it had, on a refresh and on choosing the group again`() =
+        runTest(dispatcher) {
+            val model = viewModel(backgroundScope)
+            backgroundScope.launch { model.uiState.collect {} }
+            testScheduler.advanceUntilIdle()
+            model.select(FeedChoice.Group(group))
+            testScheduler.advanceUntilIdle()
+            channelReads = { error("no network") }
+
+            model.refresh()
+            testScheduler.advanceUntilIdle()
+            assertEquals(listOf("from the group"), model.uiState.value.videos.map { it.title })
+
+            model.select(FeedChoice.Group(group))
+            testScheduler.advanceUntilIdle()
+            assertEquals(listOf("from the group"), model.uiState.value.videos.map { it.title })
+        }
 
     private fun item(title: String) = MediaItem(
         id = MediaItemId(title),

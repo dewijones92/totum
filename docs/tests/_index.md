@@ -2168,3 +2168,22 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 | A playlist opened from a bare link takes the name YouTube gives it | JVM unit | `:app` `PlaylistPagingTest` (1 new); `:lib:innertube` `PlaylistsResponseParserTest` (1 new) |
 | A shared playlist and a shared channel open their page and back closes it; pictures `shared-playlist-page`, `shared-channel-page` | instrumented | `:app` `ASharedLinkOpensItsPageTest` |
 | A countdown that ends between two items pauses the next one only when it started by itself | JVM unit | `:core:playback` `SleepTimerBetweenItemsTest`; with the queue, `:app` `ASleepCountdownBetweenTwoItemsStopsTheNextTest` |
+
+## Bug hunt 6 (25 Dec 2026, ADR 280)
+
+Not run by the builder (no Gradle, no emulator): CI runs them. None has been seen red.
+
+| What | Kind | Test |
+|---|---|---|
+| Filing stopped before the move, between the move and the save, during the subtitles; subtitles that fail; a save that fails and then works; a move that cannot be noted is not made; a film lost earlier is found, an older copy is not taken, two fits change nothing; a start without the media disk keeps the note | JVM unit | `:cli` `FilingStoppedHalfwayTest`, `LostFilingsTest` |
+| New: a feed that fails for now, one that is gone (also when its page loses a video), and an outage of many | JVM unit | `:app` `NewUploadsTest`, `NewUploadsOverTheQueueTest`, `NotForMeSurfacesTest` |
+| Pull to refresh saves the feed and brings its Shorts | JVM unit | `:app` `VideosFeedCacheTest`, `ShortsReachTheFeedTest` |
+| A slow feed, or a page of one, after another was chosen | JVM unit | `:app` `VideosPagingTest` (3 new) |
+| A group whose channel cannot be read keeps its videos, and one that two channels share is listed once | JVM unit | `:app` `VideosGroupFeedTest`; `:core:data` `GroupFeedKeptListsTest` (1 new) |
+| A video on two pages of a channel | JVM unit | `:app` `ChannelTabsReloadTest` |
+| A summary and a question that outlive their page | JVM unit | `:app` `DigestRunsTest` |
+| How "Summarise again" went; pictures `summarise-again-working`, `summarise-again-failed` | instrumented | `:app` `SummariseAgainSaysHowItWentTest` |
+| A failed search is not "nothing found"; For you with no pick found | JVM unit | `:core:data` `AskCopiesTest`, `MorningRunTest`; `:app` `AskTasteTest`, `AskViewModelTest` |
+| A playlist brought back with Undo opens and stays open | instrumented | `:app` `PickSongsAndDownloadPlaylistsTest` |
+| An undone delete is not a new download | JVM unit | `:app` `DownloadStatsTest` |
+| Refused Work apps hours; picture `work-apps-hours-refused` | JVM unit, instrumented | `:lib:dailyalarms` `WorkAppsSettingsTest`, `:app` `WorkAppsHoursRefusedTest` |

@@ -80,6 +80,8 @@ class PendingDownloadDeletes(
         }
     }
 
+    fun observeOnDisk(): Flow<Map<MediaItemId, DownloadState>> = inner.observeDownloads()
+
     override fun observeDownloads(): Flow<Map<MediaItemId, DownloadState>> =
         combine(inner.observeDownloads(), hidden) { states, gone -> states - gone }
 

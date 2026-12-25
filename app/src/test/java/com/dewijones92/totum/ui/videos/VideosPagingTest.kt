@@ -33,6 +33,7 @@ import com.dewijones92.totum.video.AccountSubscriptions
 import com.dewijones92.totum.video.VideoPlaybackLauncher
 import com.dewijones92.totum.video.VideoResolver
 import com.dewijones92.totum.ytdlp.fake.FakeYtDlpEngine
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -355,5 +356,71 @@ class VideosPagingTest {
         advanceUntilIdle()
 
         assertEquals(PageToken("fresh-2"), feeds.requested.last().second)
+    }
+
+    @Test
+    fun `a feed that loads late does not replace the one chosen after it`() = runTest(dispatcher) {
+        val slow = CompletableDeferred<FeedResult>()
+        feeds.deferred[AccountFeed.HISTORY] = slow
+        feeds.results[AccountFeed.WATCH_LATER] = FeedResult.Success(Page.last(listOf(video("chosen"))))
+        val model = viewModel()
+        backgroundScope.launch { model.uiState.collect {} }
+        advanceUntilIdle()
+
+        model.select(FeedChoice.Account(AccountFeed.HISTORY))
+        advanceUntilIdle()
+        model.select(FeedChoice.Account(AccountFeed.WATCH_LATER))
+        advanceUntilIdle()
+        slow.complete(FeedResult.Success(Page.last(listOf(video("late")))))
+        advanceUntilIdle()
+
+        assertEquals(FeedChoice.Account(AccountFeed.WATCH_LATER), model.uiState.value.selected)
+        assertEquals(listOf("chosen"), model.uiState.value.videos.map { it.id.value })
+    }
+
+    @Test
+    fun `a page asked for before a change of feed is not added to the new one`() = runTest(dispatcher) {
+        val slowPage = CompletableDeferred<FeedResult>()
+        feeds.deferredPages["page-2"] = slowPage
+        feeds.results[AccountFeed.HISTORY] = FeedResult.Success(Page(listOf(video("h1")), PageToken("page-2")))
+        feeds.results[AccountFeed.WATCH_LATER] = FeedResult.Success(Page.last(listOf(video("chosen"))))
+        val model = viewModel()
+        backgroundScope.launch { model.uiState.collect {} }
+        advanceUntilIdle()
+        model.select(FeedChoice.Account(AccountFeed.HISTORY))
+        advanceUntilIdle()
+
+        model.loadMore()
+        advanceUntilIdle()
+        model.select(FeedChoice.Account(AccountFeed.WATCH_LATER))
+        advanceUntilIdle()
+        slowPage.complete(FeedResult.Success(Page.last(listOf(video("h2")))))
+        advanceUntilIdle()
+
+        assertEquals(listOf("chosen"), model.uiState.value.videos.map { it.id.value })
+        assertFalse(model.uiState.value.loadingMore)
+    }
+
+    @Test
+    fun `a refresh that ends after a change of feed leaves the new one alone`() = runTest(dispatcher) {
+        feeds.results[AccountFeed.HISTORY] = FeedResult.Success(Page.last(listOf(video("h1"))))
+        feeds.results[AccountFeed.WATCH_LATER] = FeedResult.Success(Page.last(listOf(video("chosen"))))
+        val model = viewModel()
+        backgroundScope.launch { model.uiState.collect {} }
+        advanceUntilIdle()
+        model.select(FeedChoice.Account(AccountFeed.HISTORY))
+        advanceUntilIdle()
+        val slow = CompletableDeferred<FeedResult>()
+        feeds.deferred[AccountFeed.HISTORY] = slow
+
+        model.refresh()
+        advanceUntilIdle()
+        model.select(FeedChoice.Account(AccountFeed.WATCH_LATER))
+        advanceUntilIdle()
+        slow.complete(FeedResult.Success(Page.last(listOf(video("late")))))
+        advanceUntilIdle()
+
+        assertEquals(listOf("chosen"), model.uiState.value.videos.map { it.id.value })
+        assertFalse(model.uiState.value.refreshing)
     }
 }
