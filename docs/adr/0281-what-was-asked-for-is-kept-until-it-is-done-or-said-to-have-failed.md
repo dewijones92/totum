@@ -78,7 +78,8 @@ request, or half of it, and look as if it had worked.
 - When the phone has only the list as last heard, the Pi is asked for the current one first, so a cancel cannot delete a download
   that has finished since.
 - **Trip mode passes over a queued film on the Pi that does not fit**, with its reason. It used to ask for it once a minute. Queued
-  files take the free space first, in queue order, and a smaller one after it still goes.
+  files take the free space first, in queue order, and a smaller one after it still goes. A copy still arriving keeps the room for the
+  bytes it has yet to write.
 - **A season of a series that could not be read is not an empty season.** The episode plays on its own, and nothing is offered as
   next, until the whole list can be read.
 

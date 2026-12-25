@@ -2220,10 +2220,10 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 | Send to… while the device is starting | JVM unit | `:app` `SendToTargetTest` (2 new) |
 | The place an item starts from on a device, after a pass-over and when unreachable | JVM unit | `:cli` `TargetDeckStartTest` (3 new) |
 | An upgrade is paused, survives a restart, gives up, is cancelled while paused, is retried; its leftovers | JVM unit | `:core:data` `UpgradeKeepsTheOldCopyTest` |
-| A video asked for while its sound is fetched; the batch that waits for it | JVM unit | `:core:data` `AVideoAskedForWhileItsSoundIsFetchedTest`; `:app` `EpisodeBatchEndTest` (1 new) |
+| A video asked for while its sound is fetched, or while that job is finishing up, or when the app kept dying during it; the batch that waits for it | JVM unit | `:core:data` `AVideoAskedForWhileItsSoundIsFetchedTest`; `:app` `EpisodeBatchEndTest` (1 new) |
 | A delete, cancel or retry the Pi never heard | JVM unit | `:app` `AnUnreachablePiIsSaidTest` |
 | A season that could not be read | JVM unit | `:core:data` `JellyfinNextTest` (2 new), `JellyfinSeriesRunTest` (1 new) |
-| A queued Pi film that does not fit the trip | JVM unit | `:app` `TripPlanTest` |
+| A queued Pi film that does not fit the trip, also at the next look, while another is still arriving | JVM unit | `:app` `TripPlanTest` |
 | Two episodes with one id | JVM unit | `:core:data` `DefaultPodcastRepositoryTest` (1 new) |
 | An older page of New uploads and the limit of the seen list | JVM unit | `:app` `NotificationsInboxTest` (1 new) |
 | The date of a copy that replaces another under the same name | instrumented | `:core:database` `DownloadDatesTest` (2 new) |
