@@ -135,6 +135,8 @@ Dewi's condition. A person can tell without a report where an item starts, where
   lining up the next item says nothing and no start says it twice. A random start or an explicit one asks no place, so it is no such start.
 - **Its button goes back**: "↩️ 12:00 instead". The device's place is then the other place, and it keeps the device's name. Without another place there
   is no button. When the item has made way for another one, the button does nothing. On a device the button moves that device.
+- **In large text** (1.5 and up) the button of a message stands under its words. Beside them it left room for two letters a line, and the
+  name of the device was cut off. `MessageBar` does this for every message with a button in the app.
 - **The item's page** says "📍 Your place: 40:12, reached on 🔈 Soundbar" above the other place, until the phone is more than 5 seconds away from it.
 - **The paused player**, small and full, says before the press what Play will do: "▶️ Play goes on from 40:12, reached on 🔈 Soundbar". It asks the
   same `DevicePlaceRule` (`playGoesOnFrom`). When the rule would not take the place, within 3 seconds of the pause, or

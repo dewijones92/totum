@@ -8,7 +8,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -30,6 +29,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
 import com.dewijones92.totum.reminders.kit.KeepScreenAwake
 import com.dewijones92.totum.ui.common.BackHeader
+import com.dewijones92.totum.ui.common.MessageBar
 import com.dewijones92.totum.ui.common.rememberRemoveWithUndo
 import com.dewijones92.totum.ui.common.rememberSnackbarOffers
 import com.dewijones92.totum.ui.settings.NavRow
@@ -88,7 +88,7 @@ fun DailyAlarmsScreen(
                     context.startActivity(WorkAppsQuietActivity.intent(context, "alarms page"))
                 }
             }
-            SnackbarHost(snackbar, modifier = Modifier.align(Alignment.BottomCenter))
+            MessageBar(snackbar, modifier = Modifier.align(Alignment.BottomCenter))
         }
     }
 }

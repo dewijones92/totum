@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -54,6 +53,7 @@ import com.dewijones92.totum.ui.common.ItemActionSheet
 import com.dewijones92.totum.ui.common.LocalAnimationsHidden
 import com.dewijones92.totum.ui.common.LocalItemActions
 import com.dewijones92.totum.ui.common.LocalQueueSkip
+import com.dewijones92.totum.ui.common.MessageBar
 import com.dewijones92.totum.ui.common.MusicPage
 import com.dewijones92.totum.ui.common.ProvidePlayStates
 import com.dewijones92.totum.ui.common.RequestNotificationPermissionOnce
@@ -233,7 +233,7 @@ private fun AnswerShellRequests(
 
 @Composable
 private fun SnackbarOverTheShell(snackbar: SnackbarHostState, shellCovered: Boolean, modifier: Modifier) {
-    if (shellCovered) SnackbarHost(snackbar, modifier.navigationBarsPadding())
+    if (shellCovered) MessageBar(snackbar, modifier.navigationBarsPadding())
 }
 
 @Composable
@@ -301,7 +301,7 @@ private fun ShellScaffold(
     CompositionLocalProvider(LocalAnimationsHidden provides covered) {
         Scaffold(
             topBar = { ShellBanners(container, selected, banners) },
-            snackbarHost = { snackbar?.let { SnackbarHost(it) } },
+            snackbarHost = { snackbar?.let { MessageBar(it) } },
             bottomBar = {
                 BottomBar(
                     container,

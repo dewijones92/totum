@@ -16,7 +16,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -47,6 +46,7 @@ import com.dewijones92.totum.domain.SourceGroup
 import com.dewijones92.totum.domain.fuzzyFiltered
 import com.dewijones92.totum.domain.searchableText
 import com.dewijones92.totum.ui.common.LocalSnackbarOffers
+import com.dewijones92.totum.ui.common.MessageBar
 import com.dewijones92.totum.ui.common.SearchBox
 import com.dewijones92.totum.ui.common.SnackbarOffers
 import com.dewijones92.totum.ui.common.rememberRemoveWithUndo
@@ -112,7 +112,7 @@ internal fun GroupEditSheet(container: AppContainer, group: SourceGroup, onDismi
                     }
                 }
             }
-            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+            MessageBar(snackbar, Modifier.align(Alignment.BottomCenter))
         }
     }
     if (confirmingDelete) {

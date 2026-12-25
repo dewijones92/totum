@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -13,12 +12,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import com.dewijones92.totum.data.targets.Begun
 import com.dewijones92.totum.di.fake.FakeAppContainer
@@ -46,6 +48,7 @@ import com.dewijones92.totum.ui.common.LocalPlayStates
 import com.dewijones92.totum.ui.common.LocalReachedOnDevices
 import com.dewijones92.totum.ui.common.LocalSnackbarOffers
 import com.dewijones92.totum.ui.common.MediaItemRow
+import com.dewijones92.totum.ui.common.MessageBar
 import com.dewijones92.totum.ui.common.MiniPlayerBar
 import com.dewijones92.totum.ui.common.PLAY_GOES_ON_TAG
 import com.dewijones92.totum.ui.common.ProvidePlayStates
@@ -54,6 +57,8 @@ import com.dewijones92.totum.ui.common.rememberReachedOnDevices
 import com.dewijones92.totum.ui.common.rememberSnackbarOffers
 import com.dewijones92.totum.ui.player.ItemFactsCard
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -111,7 +116,7 @@ class WhereAPlaceCameFromIsShownTest {
             val host = remember { SnackbarHostState() }
             CompositionLocalProvider(LocalSnackbarOffers provides rememberSnackbarOffers(host)) {
                 QueueNoticeToasts(container.playbackQueue, back)
-                Scaffold(Modifier.fillMaxSize(), snackbarHost = { SnackbarHost(host) }) { room ->
+                Scaffold(Modifier.fillMaxSize(), snackbarHost = { MessageBar(host) }) { room ->
                     Column(Modifier.padding(room)) {}
                 }
             }
@@ -141,10 +146,18 @@ class WhereAPlaceCameFromIsShownTest {
     @Test
     fun theMessageAndItsButtonAreWholeInLargeText() {
         message(fontScale = 2f)
-
-        compose.onNodeWithText(MESSAGE).assertIsDisplayed()
-        compose.onNodeWithText("↩️ 12:00 instead").assertIsDisplayed()
+        compose.waitForIdle()
         TestShots.take("place-message-large")
+
+        val words = compose.onNodeWithText(MESSAGE).assertIsDisplayed()
+        val button = compose.onNodeWithText("↩️ 12:00 instead").assertIsDisplayed()
+        val laidOut = mutableListOf<TextLayoutResult>()
+        words.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(laidOut)
+        assertFalse("the end of the message is cut off", laidOut.single().hasVisualOverflow)
+        assertTrue(
+            "the button is under the message, not beside it",
+            button.getUnclippedBoundsInRoot().top >= words.getUnclippedBoundsInRoot().bottom,
+        )
     }
 
     private fun page(fontScale: Float) = shown(taken, fontScale) {
