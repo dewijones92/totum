@@ -186,7 +186,8 @@ class AStartSaysWhereItsPlaceCameFromTest {
     @Test
     fun `the button does nothing once something else plays`() = runTest {
         heardTo40OnTheSpeaker()
-        controller.play(episode("b").item, MediaKind.PODCAST, startPositionMs = 7 * minute)
+        controller.play(episode("b").item, MediaKind.PODCAST)
+        controller.seekTo(7 * minute)
         val there = fromBar.copy(playsOn = SentTo("lg-tv", "LG TV"))
 
         back.go(QueueNotice.CarriedOn(40 * minute, fromBar))
