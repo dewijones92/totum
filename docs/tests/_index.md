@@ -2235,7 +2235,7 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 
 | What | Kind | Test |
 |---|---|---|
-| Which copy a height gets: the Pi's file, the other source, or none; what is said | JVM unit | `:core:data` `HomeCopyFirstTest` (5 new) |
+| Which copy a height gets: the Pi's file, the other source, or none; what is said | JVM unit | `:core:data` `HomeCopyFirstTest` (6 new, one for an automatic download through the real manager) |
 | A replacement that fails is remembered, also after a restart, and forgotten by a new ask or a landing | JVM unit | `:core:data` `AReplacementThatFailsIsRememberedTest` |
 | A video from the Pi that failed over the sound is not started again; a tap or a newer file still is | JVM unit | `:app` `HomeDownloadsTest` (3 new) |
 | "A smaller copy" is not offered again when there is none | JVM unit | `:app` `WayOutTest` (1 new) |

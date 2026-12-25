@@ -131,6 +131,7 @@ its height.
 | "a smaller copy" (the phone cannot show the picture) | fits | the Pi's file |
 | the same | taller, or its height is not known | the other source; if there is none, "There is no smaller copy of it", and it is not offered again for that file |
 
+- An automatic download names no height, so it still takes the Pi's file and asks YouTube nothing.
 - A smaller copy that turns out taller than asked for is not kept. The copy on the phone stays until a smaller one has landed.
 
 **A replacement that failed is remembered** (`FailedUpgrades`, in the notes beside the downloads, so it holds across a restart). A video
@@ -146,7 +147,8 @@ its groups.
 **A group with failed files can be tried again in one tap**, on the phone and on the Pi. Only its failed files are asked for.
 
 - On the phone each file keeps the network rule it had, so one meant for Wi-Fi waits for Wi-Fi (`DownloadManager.retryMany`). One row's
-  own Try again uses any network, as before, and so does "Try all again" above the list.
+  own Try again uses any network, as before, and so does "Try all again" above the list
+  ([todo](../todos/two-try-again-buttons-two-network-rules.md)).
 - On the Pi the files are asked for one after the other and the list is read once at the end. When the Pi does not answer, the rest are
   not sent, and one notice names them all.
 

@@ -82,6 +82,7 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 | [A copy from the Pi ignores the height asked for](a-copy-from-the-pi-ignores-the-height-asked-for.md) | downloads | medium | done 2026-12-25 (ADR 281 amended; not seen on a device) |
 | [A better copy from the Pi that fails for good is asked for again](a-better-copy-from-the-pi-that-fails-is-asked-for-again.md) | downloads/home | low | done 2026-12-25 (ADR 281 amended; not seen on a device) |
 | [Downloads from dead hosts may hold up the automatic ones](dead-hosts-may-hold-up-automatic-downloads.md) | downloads | low | open 2026-12-25; a test measures it, its numbers are still to be read |
+| [Two "try again" buttons on one page follow different network rules](two-try-again-buttons-two-network-rules.md) | downloads | low | open 2026-12-25, waits for Dewi |
 | [A backup keeps the queue without its groups](a-backup-keeps-no-queue-groups.md) | backup | low | done 2026-12-25 (ADR 281 amended) |
 | [The shield knows a stored item by its channel name only](a-stored-item-is-shielded-by-name-only.md) | ai/video | low | ✅ done 2026-12-25 (ADR 281) |
 | [A spoiler shield for sport](tennis-spoiler-shield.md) | ai/video | medium | built 2026-11-07, Batch A (tests written 2026-11-07; device checks owed) |
