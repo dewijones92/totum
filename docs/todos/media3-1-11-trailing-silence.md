@@ -42,7 +42,9 @@ Also in 1.11: `DefaultAudioTrackBufferSizeProvider` ignores its minimum and maxi
 set, so `SkipSilenceOutputBuffer` asks for its 1 s through `setTargetPcmBufferDurationUs`; it would have become 500 ms unnoticed.
 
 And a `MediaSession` now refuses, off the player's thread, to say who is connected, what its extras are or which player it has
-(`verifyApplicationThread` in ten of its getters), where 1.10 answered from any thread. Every call of ours was traced on
-2026-12-25 and is on the main thread; only a test asked from its own.
+(`verifyApplicationThread` in ten of its getters, eight of them public), where 1.10 answered from any thread. Every call of ours
+was traced on 2026-12-25 and is on the main thread; only a test asked from its own. Preflight check 20 holds the list of places
+with the reason for each and fails on a new one, and `CastNewsIsToldOnTheMainThreadTest` holds the cast news, which starts on other
+threads, to the main one.
 
 `renovate.json` no longer skips 1.11.1.
