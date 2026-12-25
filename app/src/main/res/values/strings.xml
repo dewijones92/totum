@@ -393,6 +393,10 @@
         <item quantity="one">🔔 Notified you about %1$d new item.</item>
         <item quantity="other">🔔 Notified you about %1$d new items.</item>
     </plurals>
+    <plurals name="settings_check_content_alerts_off">
+        <item quantity="one">🔕 %1$d new item found, with no notification: they are switched off for it.</item>
+        <item quantity="other">🔕 %1$d new items found, with no notification: they are switched off for them.</item>
+    </plurals>
     <plurals name="settings_check_content_undelivered">
         <item quantity="one">⚠️ Found %1$d new item but couldn\'t notify you — check notification permission.</item>
         <item quantity="other">⚠️ Found %1$d new items but couldn\'t notify you — check notification permission.</item>

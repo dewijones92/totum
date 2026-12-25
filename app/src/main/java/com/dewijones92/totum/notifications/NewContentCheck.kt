@@ -1,9 +1,12 @@
 package com.dewijones92.totum.notifications
 
+import android.content.Context
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.Vitals
 import com.dewijones92.totum.data.content.ContentRefresher
 import com.dewijones92.totum.data.content.SourceUpdate
+import com.dewijones92.totum.di.AppContainer
+import com.dewijones92.totum.live.LiveNoticeLabels
 import com.dewijones92.totum.operations.OperationEnd
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
@@ -23,20 +26,30 @@ import kotlinx.coroutines.ensureActive
  */
 internal class NewContentCheck(
     private val refresher: ContentRefresher,
+    /** The updates whose alerts are switched on. The rest is marked seen all the same (ADR 118). */
+    private val wanted: (List<SourceUpdate>) -> List<SourceUpdate>,
     /** Returns true when the user was actually shown something. */
     private val notify: suspend (List<SourceUpdate>) -> Boolean,
 ) {
     /**
      * What a check did, in the caller's terms.
      *
-     * Sealed and specific because the four cases mean genuinely different things to a person:
+     * Sealed and specific because the cases mean genuinely different things to a person:
      * nothing new is success, undelivered is usually a permission they can grant, and a throw is
      * a bug. Collapsing them to a boolean is what made "I never get notified" and "there was
      * nothing new" indistinguishable in the first place.
      */
     sealed interface Outcome {
         data class NothingNew(val failedSources: Int = 0) : Outcome
-        data class Notified(val items: Int, val sources: Int, val failedSources: Int = 0) : Outcome
+        data class Notified(
+            val items: Int,
+            val sources: Int,
+            val failedSources: Int = 0,
+            val alertsOff: Int = 0,
+        ) : Outcome
+
+        /** Found things, and alerts are switched off for every one of them. */
+        data class AlertsOff(val items: Int, val failedSources: Int = 0) : Outcome
 
         /** Found things, could not tell anyone — most often `POST_NOTIFICATIONS` is ungranted. */
         data class Undelivered(val items: Int) : Outcome
@@ -61,8 +74,15 @@ internal class NewContentCheck(
             Diag.log("content", "nothing new; seen-state advanced; ${batch.failedSources} source(s) could not be read")
             return Outcome.NothingNew(batch.failedSources)
         }
-        val items = batch.newContent.sumOf { it.items.size }
-        if (!notify(batch.newContent)) {
+        val updates = wanted(batch.newContent)
+        val items = updates.sumOf { it.items.size }
+        val alertsOff = batch.newContent.sumOf { it.items.size } - items
+        if (updates.isEmpty()) {
+            batch.markDelivered()
+            Diag.log("content", "found $alertsOff new item(s), all with their alerts off; seen-state advanced")
+            return Outcome.AlertsOff(alertsOff, batch.failedSources)
+        }
+        if (!notify(updates)) {
             Vitals.add("content.undelivered")
             Diag.warn(
                 "content",
@@ -72,14 +92,29 @@ internal class NewContentCheck(
             return Outcome.Undelivered(items)
         }
         batch.markDelivered()
-        Diag.log("content", "notified about $items new item(s) from ${batch.newContent.size} source(s)")
-        return Outcome.Notified(items, batch.newContent.size, batch.failedSources)
+        Diag.log(
+            "content",
+            "notified about $items new item(s) from ${updates.size} source(s); $alertsOff more have their alerts off",
+        )
+        return Outcome.Notified(items, updates.size, batch.failedSources, alertsOff)
     }
 }
 
 internal fun NewContentCheck.Outcome.end(said: String): OperationEnd = when (this) {
     is NewContentCheck.Outcome.NothingNew ->
         if (failedSources == 0) OperationEnd.Nothing else OperationEnd.NothingBecause(said)
+    is NewContentCheck.Outcome.AlertsOff -> OperationEnd.NothingBecause(said)
     is NewContentCheck.Outcome.Notified -> OperationEnd.Done(items, partial = failedSources > 0)
     is NewContentCheck.Outcome.Undelivered, is NewContentCheck.Outcome.Failed -> OperationEnd.Failed(said)
+}
+
+/** The one check behind the six-hourly job and "Check for new content now". */
+internal fun newContentCheckOf(container: AppContainer, context: Context): NewContentCheck {
+    val notifier =
+        NewContentNotifier(context, LiveNoticeLabels(context, container.liveStates, container.aiFeatures.spoilerShield))
+    return NewContentCheck(
+        refresher = container.contentRefresher,
+        wanted = { it.wanted(container.appPreferences.settings.value) },
+        notify = { notifier.notify(it) },
+    )
 }

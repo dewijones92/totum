@@ -13,7 +13,6 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.MediaSource
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.live.LiveNoticeLabels
-import com.dewijones92.totum.settings.AppPreferences
 import com.dewijones92.totum.video.LiveStates
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -30,7 +29,6 @@ class ANewEpisodeNoticeKeepsTheOnesBeforeItTest {
     private val manager = context.getSystemService(NotificationManager::class.java)
     private val notifier = NewContentNotifier(
         context,
-        { AppPreferences.Settings() },
         LiveNoticeLabels(context, LiveStates()),
     )
     private val first = show("notice-test-first")
