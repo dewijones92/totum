@@ -34,7 +34,7 @@ class KeptStreamsTest {
 
         kept.stoppedByTheNetwork()
         assertTrue(kept.pictureGivenUp)
-        kept.countTriesAfresh()
+        kept.countAfresh()
         assertFalse(kept.pictureGivenUp)
     }
 
@@ -73,6 +73,53 @@ class KeptStreamsTest {
         holds(kept.picture, 5)
         assertFalse(kept.picture.goesOnAs("itag=399&clen=8"))
         assertEquals(0, kept.picture.bytes)
+    }
+
+    @Test
+    fun `another height asked for counts everything afresh, the same height does not`() = runTest {
+        kept.open(asked = 720)
+        kept.picture.goesOnAs("itag=136&clen=9")
+        holds(kept.picture, 5)
+        assertTrue(kept.picture.goesOnAs("itag=136&clen=8"))
+        holds(kept.picture, 5)
+        repeat(5) { kept.stoppedByTheNetwork() }
+        assertTrue(kept.firstRefusal())
+        kept.open(asked = 720)
+        assertTrue(kept.pictureGivenUp)
+        assertFalse(kept.firstRefusal())
+
+        kept.open(asked = 1080)
+
+        assertFalse(kept.pictureGivenUp)
+        assertTrue(kept.firstRefusal())
+        assertTrue("another height is another file, and no restart", kept.picture.goesOnAs("itag=137&clen=20"))
+        holds(kept.picture, 5)
+        assertTrue("the one restart is still to be had", kept.picture.goesOnAs("itag=137&clen=21"))
+        holds(kept.picture, 5)
+        assertFalse("a file that changes by itself is still counted", kept.picture.goesOnAs("itag=399&clen=22"))
+    }
+
+    @Test
+    fun `only the sound from now on holds for the height that was asked for`() {
+        kept.open(asked = 720)
+        kept.dropForItsSoundOnly()
+        kept.open(asked = 720)
+        assertTrue(kept.onlyTheSoundFromNowOn)
+
+        kept.open(asked = 1080)
+
+        assertFalse(kept.onlyTheSoundFromNowOn)
+    }
+
+    @Test
+    fun `the parts that are kept count as space taken by the file they belong to`() {
+        target.writeBytes(ByteArray(7))
+        holds(kept.sound, 7)
+        holds(kept.picture, 90)
+
+        assertEquals(104, target.bytesWithItsKeptParts())
+        kept.drop()
+        assertEquals(7, target.bytesWithItsKeptParts())
     }
 
     @Test

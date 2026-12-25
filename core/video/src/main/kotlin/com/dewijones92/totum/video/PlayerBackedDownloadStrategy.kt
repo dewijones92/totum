@@ -2,6 +2,7 @@ package com.dewijones92.totum.video
 
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.common.YoungStreamUrl
 import com.dewijones92.totum.data.download.DownloadStrategy
 import com.dewijones92.totum.data.download.KeptStreams
 import com.dewijones92.totum.domain.DownloadState
@@ -9,6 +10,7 @@ import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.cause
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
@@ -44,6 +46,7 @@ class PlayerBackedDownloadStrategy(
     private val fetch: RangedFetch? = null,
     private val merge: suspend (File, File, File) -> String? = { _, _, _ -> "no merger" },
     private val sabr: SabrRoute = SabrRoute.NONE,
+    private val forgetAddress: (PlayableItem) -> Unit = {},
 ) : DownloadStrategy {
 
     override fun download(item: PlayableItem, target: File, audioOnly: Boolean): Flow<DownloadState> =
@@ -108,11 +111,13 @@ class PlayerBackedDownloadStrategy(
     ): Ending {
         val title = item.item.title
         val fetch = fetch ?: return Ending.FetchItsSound(null)
-        val quality = resolveVideo(item, maxHeight) ?: run {
-            Diag.log("download", "\"$title\": the signed-in path gave no video stream; fetching the sound only")
-            return Ending.FetchItsSound(null)
+        var quality = pictureOf(item, maxHeight) ?: return Ending.FetchItsSound(null)
+        val streams = PictureAndSound(fetch, merge)
+        var ending = streams.into(target, title, quality, maxHeight, emit)
+        if (ending == Ending.AskForAFreshAddress) {
+            quality = freshPictureOf(item, maxHeight) ?: return Ending.FetchItsSound(null)
+            ending = streams.into(target, title, quality, maxHeight, emit)
         }
-        val ending = PictureAndSound(fetch, merge).into(target, title, quality, emit)
         when (ending) {
             Ending.Whole -> {
                 Diag.log("download", "\"$title\" downloaded as ${quality.label} video + audio (${target.length()}B)")
@@ -127,9 +132,32 @@ class PlayerBackedDownloadStrategy(
                     pictureStoppedAt = ending.pictureStoppedAt,
                 ),
             )
-            is Ending.FetchItsSound -> Unit
+            is Ending.FetchItsSound, Ending.AskForAFreshAddress -> Unit
         }
-        return ending
+        return if (ending == Ending.AskForAFreshAddress) Ending.FetchItsSound(null) else ending
+    }
+
+    private suspend fun pictureOf(item: PlayableItem, maxHeight: Int?): VideoQuality? {
+        val quality = resolveVideo(item, maxHeight)
+        if (quality == null) {
+            Diag.log(
+                "download",
+                "\"${item.item.title}\": the signed-in path gave no video stream; fetching the sound only",
+            )
+        }
+        return quality
+    }
+
+    private suspend fun freshPictureOf(item: PlayableItem, maxHeight: Int?): VideoQuality? {
+        forgetAddress(item)
+        val quality = pictureOf(item, maxHeight) ?: return null
+        val wait = YoungStreamUrl.retryDelayMs(quality.videoUrl.value, System.currentTimeMillis(), errorCount = 1)
+        Diag.log(
+            "download",
+            "dewidebug \"${item.item.title}\": a fresh address as ${quality.label}, young wait ${wait ?: 0}ms",
+        )
+        wait?.let { delay(it) }
+        return quality
     }
 
     private fun rangedSound(ranged: RangedFetch, url: HttpUrl, item: PlayableItem, target: File): Flow<DownloadState> =

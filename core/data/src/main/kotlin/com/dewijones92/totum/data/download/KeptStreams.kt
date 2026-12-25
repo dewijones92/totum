@@ -7,6 +7,7 @@ import java.io.IOException
 public class KeptStream internal constructor(public val file: File) {
 
     private val note = File("${file.path}.of")
+    private var startsAfreshUncounted = false
 
     public val bytes: Long get() = file.length()
 
@@ -14,7 +15,9 @@ public class KeptStream internal constructor(public val file: File) {
         val lines = note.linesOrNone()
         val was = lines.firstOrNull()?.takeIf { it.isNotBlank() }
         if (identity != null && was == identity) return true
-        val restarts = (lines.getOrNull(1)?.toIntOrNull() ?: 0) + if (was != null && bytes > 0) 1 else 0
+        val counts = was != null && bytes > 0 && !startsAfreshUncounted
+        val restarts = (lines.getOrNull(1)?.toIntOrNull() ?: 0) + if (counts) 1 else 0
+        startsAfreshUncounted = false
         if (bytes > 0) {
             Diag.log(
                 "download",
@@ -25,6 +28,16 @@ public class KeptStream internal constructor(public val file: File) {
         file.delete()
         note.writeOrSay("${identity.orEmpty()}\n$restarts")
         return restarts <= MOST_RESTARTS
+    }
+
+    internal fun countRestartsAfresh() {
+        val was = note.linesOrNone().firstOrNull() ?: return
+        note.writeOrSay("$was\n0")
+    }
+
+    internal fun mayBecomeAnotherFile() {
+        countRestartsAfresh()
+        startsAfreshUncounted = true
     }
 
     private companion object {
@@ -38,6 +51,8 @@ public class KeptStreams(public val target: File, private val clockMs: () -> Lon
     private val folder = target.keptStreamsDir()
     private val note = File(folder, "tries")
     private val soundOnlyNote = File(folder, "sound-only")
+    private val askedNote = File(folder, "asked")
+    private val refusedNote = File(folder, "refused")
 
     public val sound: KeptStream = KeptStream(File(folder, "audio"))
     public val picture: KeptStream = KeptStream(File(folder, "video"))
@@ -49,10 +64,23 @@ public class KeptStreams(public val target: File, private val clockMs: () -> Lon
 
     public val pictureGivenUp: Boolean get() = tries().inVain >= TRIES_IN_VAIN
 
-    public fun open() {
+    public fun open(asked: Int? = null) {
         folder.dropIfOutlived(clockMs())
         folder.mkdirs()
         merged.delete()
+        val before = askedNote.linesOrNone().firstOrNull()
+        if (before != null && before != "$asked") askedForAnother(before, "$asked")
+        askedNote.writeOrSay("$asked")
+    }
+
+    private fun askedForAnother(before: String, now: String) {
+        Diag.log(
+            "download",
+            "dewidebug ${folder.name}: asked for height $now now, for $before before, so its tries and restarts are " +
+                "counted afresh [sound=${sound.bytes}B picture=${picture.bytes}B soundOnly=$onlyTheSoundFromNowOn]",
+        )
+        listOf(note, soundOnlyNote, refusedNote).forEach { it.delete() }
+        listOf(sound, picture).forEach { it.mayBecomeAnotherFile() }
     }
 
     public fun drop() {
@@ -60,8 +88,10 @@ public class KeptStreams(public val target: File, private val clockMs: () -> Lon
     }
 
     public fun dropForItsSoundOnly() {
+        val asked = askedNote.linesOrNone().firstOrNull()
         drop()
         folder.mkdirs()
+        asked?.let(askedNote::writeOrSay)
         soundOnlyNote.writeOrSay("")
     }
 
@@ -82,8 +112,16 @@ public class KeptStreams(public val target: File, private val clockMs: () -> Lon
         )
     }
 
-    public fun countTriesAfresh() {
+    public fun firstRefusal(): Boolean {
+        if (refusedNote.exists()) return false
+        refusedNote.writeOrSay("")
+        return refusedNote.exists()
+    }
+
+    public fun countAfresh() {
         note.writeOrSay("0\n${tries().furthest}")
+        refusedNote.delete()
+        listOf(sound, picture).forEach { it.countRestartsAfresh() }
     }
 
     private fun tries(): Tries = note.linesOrNone().let { lines ->

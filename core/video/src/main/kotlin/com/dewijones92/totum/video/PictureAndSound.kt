@@ -4,6 +4,7 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.download.KeptStream
 import com.dewijones92.totum.data.download.KeptStreams
+import com.dewijones92.totum.data.download.downloadFailedBy
 import com.dewijones92.totum.domain.DownloadFailureCause
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.cause
@@ -15,6 +16,7 @@ internal sealed interface Ending {
     data class TryAgain(val failed: DownloadState.Failed) : Ending
     data class ItsSound(val pictureStoppedAt: Int?) : Ending
     data class FetchItsSound(val pictureStoppedAt: Int?) : Ending
+    data object AskForAFreshAddress : Ending
 }
 
 internal class PictureAndSound(
@@ -25,9 +27,22 @@ internal class PictureAndSound(
         target: File,
         title: String,
         quality: VideoQuality,
+        asked: Int?,
+        emit: suspend (DownloadState) -> Unit,
+    ): Ending = try {
+        oneTry(KeptStreams(target).apply { open(asked) }, title, quality, emit)
+    } catch (e: IOException) {
+        target.delete()
+        Diag.warn("download", "dewidebug \"$title\": what was fetched could not be put in its place", e)
+        Ending.TryAgain(downloadFailedBy(e))
+    }
+
+    private suspend fun oneTry(
+        kept: KeptStreams,
+        title: String,
+        quality: VideoQuality,
         emit: suspend (DownloadState) -> Unit,
     ): Ending {
-        val kept = KeptStreams(target).apply { open() }
         if (kept.onlyTheSoundFromNowOn) return Ending.FetchItsSound(null)
         val streams = TwoStreams(quality, kept)
         val sameFiles = streams.goOn()
@@ -49,7 +64,7 @@ internal class PictureAndSound(
         if (stopped != null) return stopped
         val why = if (streams.sound == null) null else merge(kept.picture.file, kept.sound.file, kept.merged)
         if (why != null) return streams.onlyTheSound(why, pictureAgain = true, soundIsHere = true)
-        (if (streams.sound == null) kept.picture.file else kept.merged).movedTo(target)
+        (if (streams.sound == null) kept.picture.file else kept.merged).movedTo(kept.target)
         kept.drop()
         return Ending.Whole
     }
@@ -80,16 +95,30 @@ private class TwoStreams(quality: VideoQuality, private val kept: KeptStreams) {
     fun expected(): Long? = each.sumOf { (url, _) -> RangedFetch.lengthOf(url) ?: 0L }.takeIf { it > 0 }
 
     suspend fun stopped(failed: DownloadState.Failed, soundIsHere: Boolean): Ending {
+        val waitsForTheSound = sound != null && !soundIsHere
+        val stream = if (waitsForTheSound) kept.sound else kept.picture
+        if (refusedHalfway(failed, stream)) return Ending.AskForAFreshAddress
         val passes = failed.cause in CAUSES_THAT_PASS
         if (!passes || !keepable) return onlyTheSound(failed.reason, pictureAgain = !passes, soundIsHere)
         if (failed.cause == DownloadFailureCause.NETWORK) kept.stoppedByTheNetwork()
-        val waitsForTheSound = sound != null && !soundIsHere
         return if (kept.pictureGivenUp && !waitsForTheSound) givesThePictureUp() else Ending.TryAgain(failed)
+    }
+
+    private fun refusedHalfway(failed: DownloadState.Failed, stream: KeptStream): Boolean {
+        if (failed.cause != DownloadFailureCause.REFUSED || !keepable || stream.bytes == 0L) return false
+        val first = kept.firstRefusal()
+        Diag.log(
+            "download",
+            "dewidebug ${target.name}: refused with ${stream.bytes}B of its ${stream.file.name} here, " +
+                "${if (first) "so once more with a fresh address" else "and a fresh address was tried already"} " +
+                "(${failed.reason})",
+        )
+        return first
     }
 
     fun givesThePictureUp(): Ending {
         val percent = percentOfThePicture()
-        kept.countTriesAfresh()
+        kept.countAfresh()
         Diag.warn(
             "download",
             "dewidebug ${target.name}: the picture stopped at $percent % and got no further, so its sound is " +
@@ -117,9 +146,12 @@ private class TwoStreams(quality: VideoQuality, private val kept: KeptStreams) {
     }
 }
 
-private fun File.copiedOrMovedTo(target: File) {
+internal fun File.copiedOrMovedTo(
+    target: File,
+    copy: (File, File) -> Unit = { from, to -> from.copyTo(to, overwrite = true) },
+) {
     try {
-        copyTo(target, overwrite = true)
+        copy(this, target)
     } catch (e: IOException) {
         Diag.warn("download", "dewidebug ${target.name}: no copy of its sound could be kept for later", e)
         movedTo(target)

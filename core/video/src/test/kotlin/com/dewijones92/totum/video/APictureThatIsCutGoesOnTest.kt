@@ -30,6 +30,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.io.IOException
 import java.net.SocketException
 
 private const val MIB = 1024 * 1024
@@ -39,6 +40,7 @@ private class ALineThatCuts : Interceptor {
     val asked = mutableListOf<String>()
     var bytesUntilCut = Long.MAX_VALUE
     var pictureRefused = false
+    var leasesThatRanOut = 0
     var rangesIgnored = false
 
     override fun intercept(chain: Interceptor.Chain): Response {
@@ -48,6 +50,8 @@ private class ALineThatCuts : Interceptor {
         asked += "$path $from"
         val answer = Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).message("")
         if (pictureRefused && path == "/video") return answer.code(403).body(Buffer().asResponseBody()).build()
+        val lease = chain.request().url.queryParameter("lease")!!.toInt()
+        if (lease < leasesThatRanOut) return answer.code(403).body(Buffer().asResponseBody()).build()
         if (rangesIgnored) return answer.code(200).body(cutting(bytes)).build()
         return answer.code(206).header("Content-Range", "bytes $from-$to/${bytes.size}")
             .body(cutting(bytes.copyOfRange(from, to + 1))).build()
@@ -72,6 +76,8 @@ class APictureThatIsCutGoesOnTest {
         files["/video"] = picture
     }
     private var statesItsLength = true
+    private var lease = 0
+    private var itag = 137
 
     private val item = PlayableItem(
         MediaItem(MediaItemId("C6pdB9oikdo"), SourceId("yt"), "Illuminati", publishedAt = null, duration = null),
@@ -83,7 +89,7 @@ class APictureThatIsCutGoesOnTest {
 
     private fun address(path: String, itag: Int): HttpUrl {
         val length = if (statesItsLength) "&clen=${line.files.getValue(path).size}" else ""
-        return HttpUrl.of("https://rr1.example$path?expire=${line.asked.size}&itag=$itag$length")
+        return HttpUrl.of("https://rr1.example$path?lease=$lease&n=${line.asked.size}&itag=$itag$length")
     }
 
     private val nothingElse = object : DownloadStrategy {
@@ -91,18 +97,19 @@ class APictureThatIsCutGoesOnTest {
             flowOf(DownloadState.Failed("must not be asked"))
     }
 
-    private suspend fun tryOnce(bytesUntilCut: Int = Int.MAX_VALUE): DownloadState {
+    private suspend fun tryOnce(bytesUntilCut: Int = Int.MAX_VALUE, maxHeight: Int? = null): DownloadState {
         line.asked.clear()
         line.bytesUntilCut = bytesUntilCut.toLong()
         return PlayerBackedDownloadStrategy(
             resolveAudioUrl = { address("/audio", 251) },
             http = nothingElse,
             resolveVideo = { _, _ ->
-                VideoQuality("1080", "1080p", 1080, address("/video", 137), address("/audio", 251))
+                VideoQuality("1080", "1080p", 1080, address("/video", itag), address("/audio", 251))
             },
             fetch = RangedFetch(OkHttpClient.Builder().addInterceptor(line).build(), chunkBytes = 2L * MIB),
             merge = { video, audio, out -> null.also { out.writeBytes(video.readBytes() + audio.readBytes()) } },
-        ).download(item, target, audioOnly = false).toList().last()
+            forgetAddress = { lease++ },
+        ).download(item, target, audioOnly = false, maxHeight = maxHeight).toList().last()
     }
 
     private fun assertStoppedByTheNetwork(state: DownloadState) =
@@ -163,6 +170,82 @@ class APictureThatIsCutGoesOnTest {
         assertTrue(given.audioOnly)
         assertArrayEquals(sound, target.readBytes())
         assertEquals("nothing is asked for a third time", emptyList<String>(), line.asked)
+    }
+
+    @Test
+    fun `sizes chosen by hand one after the other are no file that changed, so the picture is still had`() = runTest {
+        itag = 136
+        assertStoppedByTheNetwork(tryOnce(bytesUntilCut = 1000 + 2 * MIB, maxHeight = 720))
+        itag = 137
+        assertStoppedByTheNetwork(tryOnce(bytesUntilCut = 2 * MIB, maxHeight = 1080))
+        itag = 136
+
+        val done = tryOnce(maxHeight = 720) as DownloadState.Downloaded
+
+        assertEquals("/video 0", line.asked.first())
+        assertFalse(done.audioOnly)
+        assertArrayEquals(picture + sound, target.readBytes())
+    }
+
+    @Test
+    fun `a size that flips by itself under one ask does not start from zero for ever`() = runTest {
+        assertStoppedByTheNetwork(tryOnce(bytesUntilCut = 1000 + 2 * MIB, maxHeight = 1080))
+        itag = 136
+        assertStoppedByTheNetwork(tryOnce(bytesUntilCut = 2 * MIB, maxHeight = 1080))
+        itag = 137
+
+        val given = tryOnce(maxHeight = 1080) as DownloadState.Downloaded
+
+        assertTrue(given.audioOnly)
+        assertEquals(emptyList<String>(), line.asked)
+    }
+
+    @Test
+    fun `an address that ran out halfway is asked for afresh, and the picture goes on in the same try`() = runTest {
+        assertStoppedByTheNetwork(tryOnce(bytesUntilCut = 1000 + 3 * MIB))
+        line.leasesThatRanOut = 1
+
+        val done = tryOnce() as DownloadState.Downloaded
+
+        assertEquals(listOf("/video ${3 * MIB}", "/video ${3 * MIB}", "/video ${5 * MIB}"), line.asked)
+        assertFalse(done.audioOnly)
+        assertArrayEquals(picture + sound, target.readBytes())
+    }
+
+    @Test
+    fun `a picture refused halfway with a fresh address too is not asked for a third time`() = runTest {
+        assertStoppedByTheNetwork(tryOnce(bytesUntilCut = 1000 + 3 * MIB))
+        line.leasesThatRanOut = Int.MAX_VALUE
+
+        val given = tryOnce() as DownloadState.Downloaded
+
+        assertEquals(listOf("/video ${3 * MIB}", "/video ${3 * MIB}"), line.asked)
+        assertEquals(1, lease)
+        assertTrue(given.audioOnly)
+        assertArrayEquals(sound, target.readBytes())
+    }
+
+    @Test
+    fun `a disk that fills up while the sound is copied never leaves half a sound`() {
+        val kept = temp.newFile("audio").apply { writeBytes(sound) }
+
+        kept.copiedOrMovedTo(target) { from, to ->
+            to.writeBytes(from.readBytes().copyOf(400))
+            throw IOException("write failed: ENOSPC (No space left on device)")
+        }
+
+        assertArrayEquals(sound, target.readBytes())
+        assertFalse(kept.exists())
+    }
+
+    @Test
+    fun `a whole video that cannot be put in its place is a try that failed, and says why`() = runTest {
+        File(target, "in the way").mkdirs()
+
+        val failed = tryOnce() as DownloadState.Failed
+
+        assertTrue("$failed", failed.reason.startsWith("the signed-in video fetch stopped"))
+        assertTrue("what was fetched is still here", File(folder, "merged").exists())
     }
 
     @Test

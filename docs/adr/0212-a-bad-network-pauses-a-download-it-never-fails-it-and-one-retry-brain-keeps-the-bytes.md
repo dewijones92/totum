@@ -303,10 +303,20 @@ the same picture would have been fetched from zero for ever.
   `:core:data`). They go when the video is whole, when the download is cancelled or deleted or fails for good, and after 7 days
   untouched or over 8 GiB, which is now one rule with the engine's own bytes (`dropIfOutlived`). An upgrade has another file
   name, and uses the same folder. They are not kept in the engine's folder: a "members-only" from yt-dlp clears that one.
-- **The same file?** The address changes at every try, so each part has a note of its `itag`, `clen`, `lmt` and `xtags`. The
+- **The same file?** The address can change from one try to the next, so each part has a note of its `itag`, `clen`, `lmt` and `xtags`. The
   same note goes on from the byte it had, and the server's `Content-Range` must agree. Another note starts the part afresh, once;
   a second time only the sound is fetched. `lmt` is optional: no address in our tests has it. Without it a new encoding of
   exactly the same length would not be noticed.
+- **Another height asked for counts afresh.** The parts remember the height they were asked for. When a person asks for another one, the
+  poor tries, the restart, the one fresh address and "only the sound from now on" all start again. Under one ask a file that changes
+  is always counted, even when only its `itag` changed: the height is fixed for all tries of one ask, but the stream is picked again
+  at each try, so it can flip by itself, and not counting that would start from zero for ever.
+- **Refused halfway: one fresh address.** A lookup is remembered until half an hour before it runs out, and an address belongs to
+  the network it was asked from (ADR 189), so a phone that leaves Wi-Fi is refused with most of the film here. The remembered lookup is
+  forgotten, a new one is asked for, a young address is given its few seconds (ADR 13), and the picture goes on in the same try.
+  Once for each ask. A second refusal gives the sound, and a picture refused at its first byte does so at once, as before.
+- **The kept parts count as space taken** by the file they belong to (`bytesWithItsKeptParts`): on its row, in the storage line and in
+  the clean-up suggestions. Deleting the file deletes them.
 - **No `clen`, no repeats.** One try, then the sound, and while that sound is still being fetched the picture is not asked for.
 - **When the sound is given instead:** at once when the picture is refused, as before. On a bad line after four tries in a row
   that each got less than 1 MiB further than any try before. A try that ended with no usable connection, or because YouTube asked
@@ -315,5 +325,5 @@ the same picture would have been fetched from zero for ever.
   a replacement that failed (`FailedUpgrade`), so it is there after a restart. The half picture stays, and asking for the video
   again goes on from it. The Pi's finished copy may still come by itself, unlike after a failure for good.
 - The sound cannot be played while the picture is still tried: a row both ready and coming would need a state of its own.
-- Tested by `APictureThatIsCutGoesOnTest`, `KeptStreamsTest`, `AReplacementThatFailsIsRememberedTest`, `HomeDownloadsTest` and
-  `ASoundWhosePictureStoppedSaysSoTest`.
+- Tested by `APictureThatIsCutGoesOnTest`, `KeptStreamsTest`, `AReplacementThatFailsIsRememberedTest`, `HomeDownloadsTest`,
+  `LibraryViewModelTest` and `ASoundWhosePictureStoppedSaysSoTest`.

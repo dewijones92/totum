@@ -5,6 +5,7 @@ import com.dewijones92.totum.data.download.EngineDownloadStrategy
 import com.dewijones92.totum.data.download.FallbackDownloadStrategy
 import com.dewijones92.totum.data.download.HttpDownloadStrategy
 import com.dewijones92.totum.data.download.RoutedDownloadStrategy
+import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.deservesAnotherRoute
 import com.dewijones92.totum.ytdlp.YtDlpEngine
 import okhttp3.OkHttpClient
@@ -43,6 +44,7 @@ fun videoAndPodcastDownloads(
                 fetch = RangedFetch(transferClient),
                 merge = engine::mergeStreams,
                 sabr = sabr,
+                forgetAddress = { item -> (item.handle as? PlayHandle.Video)?.let { resolver.forget(it.watchUrl) } },
             ),
             // The named domain rule, not a lambda spelled out here. This used to read
             // `{ it.isPermanent }`, which withheld the second route from every 403 — and on

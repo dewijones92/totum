@@ -53,6 +53,8 @@ internal const val STREAMS_SUFFIX: String = ".parts"
 internal fun File.keptStreamsDir(): File =
     File(parentFile, name.substringBefore(UPGRADE_MARK).removeSuffix(MEDIA_SUFFIX) + STREAMS_SUFFIX)
 
+public fun File.bytesWithItsKeptParts(): Long = length() + keptStreamsDir().sizeOfTree()
+
 internal fun File.dropIfOutlived(nowMs: Long): Boolean {
     if (!exists()) return false
     val size = sizeOfTree()
