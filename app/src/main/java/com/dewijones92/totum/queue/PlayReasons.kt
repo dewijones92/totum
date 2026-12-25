@@ -10,7 +10,7 @@ internal fun QueueEntry.arrivedNext(): PlayReason {
     return when {
         from == null -> PlayReason.Next(null)
         from.id == NewUploads.INBOX.id -> PlayReason.NewUpload
-        from.id.startsWith(RADIO_GROUP_PREFIX) -> PlayReason.Radio(from.title)
+        from.id.startsWith(RADIO_GROUP_PREFIX) -> PlayReason.Radio(from.title, carriedOn = true)
         else -> PlayReason.Next(from.title)
     }
 }

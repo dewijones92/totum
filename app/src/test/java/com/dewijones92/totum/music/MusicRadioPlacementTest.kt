@@ -8,6 +8,7 @@ import com.dewijones92.totum.data.sponsorblock.SkipSegmentSource
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayHandle
+import com.dewijones92.totum.domain.PlayReason
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.innertube.history.fake.FakeYouTubeWatchHistory
@@ -102,6 +103,9 @@ class MusicRadioPlacementTest {
 
         fun ids() = queue.state.value.entries.map { it.item.item.id.value.substringAfter("v=") }
 
+        fun reasonFor(id: String) =
+            controller.playReasons.last { it.first.value.substringAfter("v=") == id }.second
+
         fun radioIds() =
             queue.state.value.entries.filter { it.group?.id == radio.activeGroupId }
                 .map { it.item.item.id.value.substringAfter("v=") }
@@ -156,6 +160,23 @@ class MusicRadioPlacementTest {
         assertEquals(listOf("now", "a1", "a2", "a3", "a4", "x"), rig.ids())
         assertEquals(1, rig.queue.state.value.currentIndex)
         rig.work.cancel()
+    }
+
+    @Test
+    fun `the song a started radio opens with is the person's, and the next one is the radio carrying on`() = runTest {
+        PlayPlacement.entries.forEach { placement ->
+            val rig = oneBatchRig(placement)
+
+            rig.radio.start(RadioSeed.forSong("seed"), "Feeling Good", placement)
+            advanceUntilIdle()
+            val station = rig.queue.state.value.current?.group?.title
+            assertEquals("$placement", PlayReason.Radio(station, carriedOn = false), rig.reasonFor("a1"))
+
+            rig.queue.playNextInQueue()
+            advanceUntilIdle()
+            assertEquals("$placement", PlayReason.Radio(station, carriedOn = true), rig.reasonFor("a2"))
+            rig.work.cancel()
+        }
     }
 
     @Test

@@ -74,6 +74,7 @@ class ACommandFromAnotherThreadReachesTheControllerTest {
             PlaybackWaits.awaitStateOf(controller, media.id, TIMEOUT_MS) { it.isPlaying },
         )
 
+        val reasonsBefore = controller.state.value!!.reasonsGiven
         var failure: Throwable? = null
         val worker = thread(name = "not-the-main-thread") {
             try {
@@ -95,6 +96,7 @@ class ACommandFromAnotherThreadReachesTheControllerTest {
             true
         }
         assertEquals("the reason given from the other thread was never recorded", true, recorded)
+        assertEquals("the reason was not counted", reasonsBefore + 1, controller.state.value!!.reasonsGiven)
     }
 
     private companion object {
