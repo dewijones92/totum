@@ -80,14 +80,11 @@ fun LocalPlaylistDetailScreen(
     val name by viewModel.name.collectAsStateWithLifecycle()
     val items by viewModel.items.collectAsStateWithLifecycle()
     val downloadStates by viewModel.downloadStates.collectAsStateWithLifecycle()
-    val deleted by viewModel.deleted.collectAsStateWithLifecycle()
     var renaming by remember { mutableStateOf(false) }
     val listFilter = rememberListFilter("local-playlist")
     val shape = rememberListShape("local-playlist")
     OfferUndoOfRemovals(viewModel)
     val deletePlaylist = rememberDeletePlaylistsWithUndo(viewModel.playlistRemovals)
-
-    if (deleted) onBack()
 
     Surface(modifier = modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
@@ -95,7 +92,10 @@ fun LocalPlaylistDetailScreen(
                 name = name,
                 onBack = onBack,
                 onRename = { renaming = true },
-                onDelete = { viewModel.delete(deletePlaylist) },
+                onDelete = {
+                    viewModel.delete(deletePlaylist)
+                    onBack()
+                },
                 fixed = viewModel.isStarred,
                 filterToggle = {
                     ShapeControl(shape)

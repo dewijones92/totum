@@ -34,7 +34,6 @@ import com.dewijones92.totum.stars.Stars
 import com.dewijones92.totum.stars.starredWithLikes
 import com.dewijones92.totum.ui.common.toMediaItem
 import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -102,9 +101,6 @@ class LocalPlaylistDetailViewModel(
             whole = walk.whole || (walk.items.isEmpty() && pages.state.value.signedOut),
         )
     }
-
-    /** True once the playlist was found empty — so deletion can pop the screen. */
-    val deleted = MutableStateFlow(false)
 
     /** Queues the whole playlist as one removable run, placed where [placement] says. */
     fun playAll(placement: PlayPlacement = PlayPlacement.NOW) {
@@ -175,10 +171,8 @@ class LocalPlaylistDetailViewModel(
         if (trimmed.isNotEmpty()) viewModelScope.launch { store.rename(id, trimmed) }
     }
 
-    fun delete(through: (List<LocalPlaylist>) -> Unit) {
+    fun delete(through: (List<LocalPlaylist>) -> Unit) =
         through(listOf(LocalPlaylist(id, name.value, items.value.size)))
-        deleted.value = true
-    }
 
     companion object {
         private const val STOP_TIMEOUT_MILLIS = 5_000L
