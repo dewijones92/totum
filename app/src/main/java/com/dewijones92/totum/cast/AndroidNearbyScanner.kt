@@ -383,6 +383,8 @@ class AndroidNearbyScanner(
                         }
                     },
                 )
+            }.onFailure {
+                Diag.warn(TAG, "dewidebug nearby AirPlay legacy resolve of \"$serviceName\" did not start", it)
             }
         }
     }

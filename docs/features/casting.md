@@ -3,7 +3,7 @@ title: Casting
 kind: feature
 area: playback
 status: built — in use with the LG and the Chromecast Ultra (fixed from Dewi's diagnostics of 7 to 11 November, ADR 164); the TV volume, the read-ahead, the 12 s step-down, SubRip on the LG, the Pi's casting and casting from a friend's house, to a Chromecast or a PC screen (ADR 182, built 2026-11-27, PC screen 2026-11-28; the Pi side live since 2026-11-28) are not yet seen on a real TV
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # Casting
@@ -266,6 +266,7 @@ loading for ever. ADR 68.
 
 If a VPN on the phone carries your home network, the TV cannot reach the phone. The cast card now says so straight
 away (🔒) instead of waiting for the TV to give up; turn the VPN off, or exclude Totum in the VPN app. ADR 68.
+If the phone will not open its VPN settings from the card, the app says so in a short message and logs it.
 
 ## Surround sound and downloads (2026-10-24)
 

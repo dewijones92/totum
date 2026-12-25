@@ -1,9 +1,17 @@
 package com.dewijones92.totum.cast
 
+import android.content.ActivityNotFoundException
+import android.content.ContextWrapper
+import android.content.Intent
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.test.platform.app.InstrumentationRegistry
+import com.dewijones92.totum.common.Breadcrumbs
 import com.dewijones92.totum.playback.cast.CastVpnCheck
 import com.dewijones92.totum.playback.cast.airplay.AirPlayCrypto
 import com.dewijones92.totum.playback.cast.airplay.HapCredentials
@@ -22,6 +30,7 @@ import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -112,5 +121,28 @@ class NearbyRuntimeSmokeTest {
         }
         composeRule.onNodeWithTag(CAST_VPN_BANNER_TAG).assertIsDisplayed()
         composeRule.onNodeWithTag(CAST_VPN_SETTINGS_TAG).assertIsDisplayed()
+    }
+
+    @Test
+    fun vpnSettingsThatCannotOpenAreLoggedAndTheAppCarriesOn() {
+        Breadcrumbs.clear()
+        composeRule.setContent {
+            val context = LocalContext.current
+            val noSettings = remember(context) {
+                object : ContextWrapper(context) {
+                    override fun startActivity(intent: Intent): Unit = throw ActivityNotFoundException("none here")
+                }
+            }
+            CompositionLocalProvider(LocalContext provides noSettings) {
+                TotumTheme { CastVpnWarningCard(device = "LG TV") }
+            }
+        }
+
+        composeRule.onNodeWithTag(CAST_VPN_SETTINGS_TAG).performClick()
+        composeRule.waitForIdle()
+
+        val said = Breadcrumbs.snapshot().map { it.message }
+        assertTrue("$said", said.any { "the VPN settings could not be opened" in it })
+        composeRule.onNodeWithTag(CAST_VPN_BANNER_TAG).assertIsDisplayed()
     }
 }

@@ -3,7 +3,7 @@ title: Crash and diagnostics reporting
 kind: feature
 status: shipped
 area: infrastructure
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # Crash reporting
@@ -30,7 +30,7 @@ signal (below, ADR 206).
 | `DiagnosticsStore` | `:app` | Pending reports on disk, capped at 50 reports, 40 MB and 14 days; each written under a `.partial` name and renamed into place, so nothing lists a report before it is whole |
 | `DiagnosticsUploader` | `:app` | Sends pending reports at launch, on a tap, in the background and when the network returns; deletes only on success |
 | `tools/crashlog-server` | the Pi | FastAPI sink → files + SQLite index, behind Google auth |
-| `app/…/diagnostics/DiagnosticSnapshot.kt` | the app | the `state` block of every report — playback, queue, disk, settings, account, network, outbound sync — built from cached values only, so it can never hang or throw (moved out of `AppContainer` 2026-09-06; keys unchanged) |
+| `app/…/diagnostics/DiagnosticSnapshot.kt` | the app | the `state` block of every report — playback, queue, disk, settings, account, network, outbound sync — built from cached values only, so it can never hang or throw (moved out of `AppContainer` 2026-09-06; keys unchanged). A block that fails says so under its own name, `failed: ` and the kind of error, never the message; the other blocks are whole |
 
 ### Why the trail lives in `:lib:common`
 
