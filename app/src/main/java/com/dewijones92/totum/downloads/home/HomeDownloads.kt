@@ -227,6 +227,7 @@ class HomeDownloads(
             audioOnly = choice == DownloadChoice.Sound,
             maxHeight = (choice as? DownloadChoice.Video)?.maxHeight,
             decoders = phone.decoders(),
+            byHand = !automatic,
         )
         Diag.log(TAG, "\"${item.item.title}\": sending home as ${choice?.stored ?: "the whole file"}")
         return when (val answer = home.start(request)) {

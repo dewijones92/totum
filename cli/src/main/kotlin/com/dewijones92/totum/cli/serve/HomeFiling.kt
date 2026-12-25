@@ -104,7 +104,7 @@ internal class HomeFiling(
         }
 
         override suspend fun landed(from: File, moved: LibraryFiler.Outcome.Moved) =
-            places.save(id, from, moved.file, moved.note, scope)
+            places.save(setOf(id), from, moved.file, moved.note, scope)
     }
 
     private suspend fun whereItIs(id: MediaItemId, file: File, outcome: LibraryFiler.Outcome): File = when (outcome) {

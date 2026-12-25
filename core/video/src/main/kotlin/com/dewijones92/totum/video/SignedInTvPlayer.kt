@@ -127,8 +127,9 @@ class SignedInTvPlayer(
         if (playable.directlyPlayable.isEmpty()) {
             Diag.log(
                 "resolve",
-                "$videoId as $client -> OK but nothing fetchable; no signed-in answer " +
-                    "(the tracking client's links all 403, ADR 49)",
+                "$videoId as $client -> OK but nothing fetchable: " +
+                    parsed.streaming.whyNothingFetchable(success?.body?.ciphersNamed() ?: 0) +
+                    "; no signed-in answer (the tracking client's links all 403, ADR 49)",
             )
             return null
         }

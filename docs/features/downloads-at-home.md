@@ -73,6 +73,12 @@ phone now, or when you turn on the setting below. ADR 110.
   as an unmounted disk's mount point is, forgets nothing and the log says why) and its file has been missing for 2 minutes of
   reads; asking again for an item the Pi already holds as its own copy leaves that copy tracked, so deleting the job still
   deletes it; and a pointer records whether sound only was asked for.
+- **Asking again for a film whose file has gone fetches it** (2026-12-25,
+  [ADR 208](../adr/0208-a-jellyfin-item-already-on-the-pis-disk-is-never-downloaded-again.md) amended): when a person asks, the Pi
+  looks whether the file is still there. Gone for 2 minutes: it is fetched as new. Missed only now, or the film disk seems to be away: nothing
+  is fetched and the phone says why, by notification if the ask had waited for the Pi. A film that is there is not refused for a full disk.
+  Keep-ahead and older phones are answered from the record as before. Log (`home`): `dewidebug … asked for again by hand, its file … is
+  missing: …`. Test: `AskingAgainForAFilmWhoseFileWentTest`. Not run on the real Pi.
 - **A finished job records the copy that landed as well as the one asked for** (2026-12-09, ADR 226 section 7): the Pi's store
   keeps `audioOnly` (asked for, what a retry and the Jellyfin pointer use) and `landedAudioOnly` (what is on disk, what a
   Downloaded state reads as); a file from before the field reads the landed copy as the asked-for one. Test:
@@ -309,3 +315,9 @@ place straight after. A start-up finishes what was left (`CatchUp`), and looks o
 (`LostFilings`: one library video with the same title and year, or show and episode, written about when it was downloaded). Saving that fails is
 tried again (`FiledPlaces`). Log (`filing`): `the last run stopped while filing …`, `… is missing from the download folder and nothing says
 where it went: N of M library video(s) fit`. Tests: `FilingStoppedHalfwayTest`, `LostFilingsTest`. Not run on the real Pi.
+
+**A film filed where an older one was (2026-12-25, [ADR 111](../adr/0111-finished-torrents-at-home-are-filed-into-jellyfin.md) amended):** when a film's file was removed outside Totum
+and another release of it is filed under the same name, the Pi forgets the older record. Before, both named one file, and deleting the
+older one deleted the newer film. The older one stops showing as "on the Pi"; its copy on the phone stays, and the newer film may now be
+copied to the phone by itself. Log (`filing`): `dewidebug record … is forgotten: its file at … had gone`. Test:
+`AFilmFiledWhereAnOlderOneWasTest`. Not run on the real Pi.

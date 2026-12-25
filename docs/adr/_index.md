@@ -127,7 +127,7 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 108 | [Consistent everywhere, with its exceptions recorded](0108-consistent-everywhere-and-its-recorded-exceptions.md) | Accepted |
 | 109 | [✨ Ask: Haiku picks what, the app finds and ranks which copy](0109-ask-haiku-picks-what-the-app-finds-and-ranks-which-copy.md) | Accepted |
 | 110 | [Downloads at home: the Pi fetches with the app's own code](0110-downloads-at-home-the-pi-fetches-with-the-apps-own-code.md) | Accepted |
-| 111 | [Finished torrents at home are filed into Jellyfin by Haiku](0111-finished-torrents-at-home-are-filed-into-jellyfin.md) | Accepted, amended 2026-12-25 (ADR 280) |
+| 111 | [Finished torrents at home are filed into Jellyfin by Haiku](0111-finished-torrents-at-home-are-filed-into-jellyfin.md) | Accepted, amended 2026-12-25 (ADR 280; a film filed where an older one was) |
 | 112 | [The boost is at full loudness at once, not after it has caught up](0112-the-boost-is-at-full-loudness-at-once.md) | Accepted |
 | 113 | [An AI service on the Pi, and health the Pi judges](0113-an-ai-service-on-the-pi-and-health-the-pi-judges.md) | Accepted |
 | 114 | [Back and forward through what played](0114-back-and-forward-through-what-played.md) | Accepted |
@@ -217,7 +217,7 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 204 | [A picture that stops drawing steps down, frame rate first and then height, on the phone and on the Pi](0204-a-picture-that-stops-drawing-steps-down-its-frame-rate-then-its-height.md) | Accepted |
 | 205 | [Kodi gets VP9 and AV1 pictures over its HLS, cut from the file the way H.264 and HEVC are](0205-kodi-gets-vp9-and-av1-pictures-over-its-hls-by-cutting-them-like-h264-and-hevc.md) | Accepted |
 | 206 | [Diagnostics reach the Pi on their own when there is signal: one drain, gzip, keys and a saved state](0206-diagnostics-reach-the-pi-on-their-own-when-there-is-signal.md) | Accepted |
-| 208 | [A Jellyfin item whose file is already on the Pi's disk is never downloaded again, and two jobs for one file are one row](0208-a-jellyfin-item-already-on-the-pis-disk-is-never-downloaded-again.md) | Accepted |
+| 208 | [A Jellyfin item whose file is already on the Pi's disk is never downloaded again, and two jobs for one file are one row](0208-a-jellyfin-item-already-on-the-pis-disk-is-never-downloaded-again.md) | Accepted, amended 2026-12-25 |
 | 209 | [Every row and the item page say where copies are, what they are and where the sound plays from](0209-every-row-and-the-item-page-say-where-copies-are-and-what-they-are.md) | Accepted |
 | 210 | [A rescue that comes back late is dropped when you have moved on](0210-a-rescue-that-comes-back-late-is-dropped-when-you-have-moved-on.md) | Accepted |
 | 211 | [Every shown or queued video gets a length from one back-fill that reuses the Long ones look-up](0211-every-shown-or-queued-video-gets-a-length-from-one-back-fill-that-reuses-the-long-ones-look-up.md) | Accepted |

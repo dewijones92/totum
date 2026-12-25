@@ -56,7 +56,7 @@ updated: 2026-12-11
     the downloads folder and is a `.media` file, otherwise the new digest name. An upgrade (sound to video) or an adopted
     file therefore never leaves the old copy orphaned and never moves it.
   - **A file another item's record points at is never deleted.** Two ids that already shared an old file (the latent
-    state) both have a record naming it; `deleteIfOurs` and the leftover sweep check the other records' paths first, so
+    state) both have a record naming it; `DownloadFiles.deleteIfOurs` and the leftover sweep check the other records' paths first, so
     deleting one item keeps the file the other still plays from. The record goes, the file stays, and a `dewidebug` line
     says why. This holds only for files in the download folder: a record that points outside it (the Pi's library files,
     ADR 111) is decided by the `mayDelete` owner check alone, because the first version of this guard also protected

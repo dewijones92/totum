@@ -13,7 +13,6 @@ import com.dewijones92.totum.domain.isJellyfin
 import kotlinx.coroutines.flow.first
 import java.io.File
 import java.security.MessageDigest
-import java.util.concurrent.ConcurrentHashMap
 
 internal class JellyfinHolds(
     private val lookup: LibraryLookup?,
@@ -21,7 +20,7 @@ internal class JellyfinHolds(
     private val downloadDir: File,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
-    private val missingSince = ConcurrentHashMap<String, Long>()
+    private val missingFiles = MissingFiles(lookup)
     private val sweepLogs = LogOnChange("home")
 
     suspend fun pointAtLibrary(item: PlayableItem, audioOnly: Boolean): Started.Accepted? {
@@ -79,50 +78,77 @@ internal class JellyfinHolds(
                 !File(state.localPath).isInside(downloadDir)
         }
         val missing = pointers.filter { !File((it.state as DownloadState.Downloaded).localPath).isFile }
-        missingSince.keys.retainAll(missing.map { it.item.item.id.value }.toSet())
+        val filed = records.filterNot { it.item.item.isJellyfin }
+            .mapNotNull { record -> missingFromLibrary(record)?.let { record.item.item.id.value to it } }
+        missingFiles.keepOnly(missing.mapTo(HashSet()) { it.item.item.id.value } + filed.map { it.first })
+        filed.forEach { (id, file) -> missingFiles.judge(id, file, now) }
         val gone = missing.filter { record -> verdictOn(record, now) }
         gone.forEach { record -> store.remove(record.item.item.id) }
         return records - gone.toSet()
     }
 
+    private fun missingFromLibrary(record: DownloadRecord): File? =
+        record.localPath?.let(::File)
+            ?.takeIf { !it.isFile && !it.isInside(downloadDir) && missingFiles.inLibrary(it) }
+
     private fun verdictOn(record: DownloadRecord, now: Long): Boolean {
         val id = record.item.item.id.value
         val file = File((record.state as DownloadState.Downloaded).localPath)
-        val rootProblem = lookup?.rootOf(file)?.let { root -> problemWith(root)?.let { root to it } }
-        if (rootProblem != null) {
-            missingSince.remove(id)
-            val (root, problem) = rootProblem
-            sweepLogs.log(
+        when (val verdict = missingFiles.judge(id, file, now)) {
+            is MissingFiles.Verdict.DiskAway -> sweepLogs.log(
                 id,
-                "root:${root.path}:$problem",
-                "dewidebug home dedupe: $id -> not forgotten: the library folder ${root.path} $problem, " +
-                    "so ${file.path} is missing for a reason that is not the file going [pointer kept]",
+                "root:${verdict.root.path}:${verdict.problem}",
+                "dewidebug home dedupe: $id -> not forgotten: the library folder ${verdict.root.path} " +
+                    "${verdict.problem}, so ${file.path} is missing for a reason that is not the file going " +
+                    "[pointer kept]",
             )
-            return false
-        }
-        val first = missingSince.getOrPut(id) { now }
-        val waited = now - first
-        if (waited < FORGET_AFTER_MISSING_MS) {
-            sweepLogs.log(
+            is MissingFiles.Verdict.JustMissed -> sweepLogs.log(
                 id,
                 "waiting",
-                "dewidebug home dedupe: $id -> not forgotten yet: ${file.path} has been missing for ${waited}ms " +
-                    "of the ${FORGET_AFTER_MISSING_MS}ms it must stay missing [pointer kept]",
+                "dewidebug home dedupe: $id -> not forgotten yet: ${file.path} has been missing for " +
+                    "${verdict.waitedMs}ms of the ${MissingFiles.FORGET_AFTER_MISSING_MS}ms it must stay missing " +
+                    "[pointer kept]",
             )
-            return false
+            is MissingFiles.Verdict.Gone -> {
+                missingFiles.settled(id)
+                log(
+                    "$id -> forgotten: the library file it pointed at has gone " +
+                        "(${file.path}, missing ${verdict.waitedMs}ms)",
+                )
+                return true
+            }
         }
-        missingSince.remove(id)
-        log("$id -> forgotten: the library file it pointed at has gone (${file.path}, missing ${waited}ms)")
-        return true
+        return false
     }
 
-    private fun problemWith(root: File): String? = when {
-        !root.isDirectory -> "is not a folder"
-        else -> when (root.list()?.size) {
-            null -> "cannot be listed"
-            0 -> "is empty"
-            else -> null
+    sealed interface AskedAgain {
+        data object AsEver : AskedAgain
+        data object AlreadyHere : AskedAgain
+        data object Gone : AskedAgain
+        data class Refused(val why: String) : AskedAgain
+    }
+
+    /** What a person's own ask finds. An automatic one never comes here, so a disk that is away starts no download. */
+    suspend fun askedByHand(id: MediaItemId, audioOnly: Boolean): AskedAgain {
+        val records = store.observeRecords().first()
+        val own = records.firstOrNull { it.item.item.id == id } ?: return AskedAgain.AsEver
+        val held = own.state as? DownloadState.Downloaded
+        if (held == null || held.audioOnly && !audioOnly) return AskedAgain.AsEver
+        if (File(held.localPath).isFile) return AskedAgain.AlreadyHere
+        val file = missingFromLibrary(own) ?: return AskedAgain.AsEver
+        val verdict = missingFiles.judgeForAnAsk(own, file, clock(), records)
+        Diag.log("home", "dewidebug ${id.value} asked for again by hand, its file ${file.path} is missing: $verdict")
+        return when (verdict) {
+            is MissingFiles.Verdict.DiskAway -> AskedAgain.Refused(DISK_AWAY)
+            is MissingFiles.Verdict.JustMissed -> AskedAgain.Refused(JUST_MISSED)
+            is MissingFiles.Verdict.Gone -> AskedAgain.Gone
         }
+    }
+
+    suspend fun forgetRow(id: MediaItemId) {
+        store.remove(id)
+        missingFiles.settled(id.value)
+        Diag.log("home", "dewidebug ${id.value}: its file has gone and it is asked for by hand, so it starts afresh")
     }
 
     suspend fun ownsFile(id: MediaItemId, file: File): Boolean {
@@ -167,7 +193,9 @@ internal class JellyfinHolds(
 
     companion object {
         private const val KEY_CHARS = 16
-        private const val FORGET_AFTER_MISSING_MS = 120_000L
+        const val DISK_AWAY = "💽 The Pi's film disk seems to be away, so nothing was fetched. If it isn't, " +
+            "delete this from the Pi and ask again"
+        const val JUST_MISSED = "⏳ Its file went missing a moment ago, so nothing was fetched. Ask again in 2 minutes"
 
         fun fileKeyOf(path: String): String =
             MessageDigest.getInstance("SHA-256").digest(File(path).canonicalPath.toByteArray())

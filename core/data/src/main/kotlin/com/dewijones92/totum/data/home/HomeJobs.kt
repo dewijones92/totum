@@ -17,6 +17,7 @@ public data class HomeJobRequest(
     val audioOnly: Boolean,
     val maxHeight: Int? = null,
     val decoders: List<PhoneDecoder> = emptyList(),
+    val byHand: Boolean = false,
 )
 
 @Serializable
