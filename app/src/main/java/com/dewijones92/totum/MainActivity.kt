@@ -223,32 +223,34 @@ class MainActivity : FragmentActivity() {
 
     private fun handleShareIntent(intent: Intent, via: String, restored: Boolean) {
         if (handledAsNotALink(intent, via, restored)) return
-        val album = sharedAlbumPlaylistId(intent.sharedText())
-        val url = intent.sharedWatchUrl()
+        val link = sharedLinkIn(intent.sharedText())
         val arrival = intent.arrival(restored)
-        if (url == null && album == null) {
+        if (link == null) {
             if (arrival == ShareArrival.FRESH) noteUnplayableShare(intent, via)
             return
         }
         val way = intent.openedFrom()
         val facts = "${arrival.why}; via=$via flags=0x${Integer.toHexString(intent.flags)} restored=$restored"
         if (arrival != ShareArrival.FRESH) {
-            Diag.log("share", "ignored a replayed share, nothing queued [$facts] -> ${url ?: album}")
+            Diag.log("share", "ignored a replayed share, nothing queued [$facts] -> ${link.label}")
             return
         }
-        if (album != null) {
+        link.albumPlaylistId?.let { album ->
             Diag.log("share", "shared link names album playlist $album; opening its album page [$facts]")
             openMusicPage.value = MusicPage.Album(null, album, getString(R.string.music_kind_album))
         }
-        if (url == null) return
-        Diag.log("share", "shared link -> $url [$facts] way=${way.diagName}")
-        val placeholder = placeholderFor(url, SHARED_SOURCE) ?: run {
-            Diag.warn("share", "shared link has no video id, so nothing was queued -> $url")
-            return
+        when (link) {
+            is SharedLink.Video -> container.playSharedVideo(link.url, way, SHARED_SOURCE, facts)
+            is SharedLink.Album -> Unit
+            is SharedLink.Channel -> {
+                Diag.log("share", "shared link names a channel; opening its page [$facts] -> ${link.label}")
+                container.sharedPages.open(link, unnamed = getString(R.string.share_channel_unnamed))
+            }
+            is SharedLink.Playlist -> {
+                Diag.log("share", "shared link names a playlist; opening its page [$facts] -> ${link.label}")
+                container.sharedPages.open(link)
+            }
         }
-        // App-scoped: a resolve can take a minute offline, and one tied to this activity was cancelled
-        // by a rebuild, which now reads the share as a replay, so the link would be lost.
-        SharesInFlight.launch(container.applicationScope) { container.playShared(url, placeholder, way, SHARED_SOURCE) }
     }
 
     private fun handleSharedFiles(intent: Intent, via: String, restored: Boolean): Boolean {
@@ -313,6 +315,17 @@ class MainActivity : FragmentActivity() {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             .putExtra(EXTRA_OPEN_PLAYER, openPlayer)
     }
+}
+
+private fun AppContainer.playSharedVideo(url: HttpUrl, way: ChosenWay, source: SourceId, facts: String) {
+    Diag.log("share", "shared link -> $url [$facts] way=${way.diagName}")
+    val placeholder = placeholderFor(url, source) ?: run {
+        Diag.warn("share", "shared link has no video id, so nothing was queued -> $url")
+        return
+    }
+    // App-scoped: a resolve can take a minute offline, and one tied to this activity was cancelled
+    // by a rebuild, which now reads the share as a replay, so the link would be lost.
+    SharesInFlight.launch(applicationScope) { playShared(url, placeholder, way, source) }
 }
 
 private suspend fun AppContainer.playShared(url: HttpUrl, placeholder: MediaItem, way: ChosenWay, source: SourceId) {

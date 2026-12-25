@@ -6,6 +6,8 @@ import com.dewijones92.totum.domain.ChapterBoundaries
 import com.dewijones92.totum.domain.ChapterEnd
 import com.dewijones92.totum.domain.ChapterStopVerdict
 import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.PlayReason
+import com.dewijones92.totum.domain.describe
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -14,8 +16,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.roundToInt
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -35,6 +39,7 @@ import kotlin.time.Duration.Companion.seconds
 public class SleepTimer(
     private val controller: PlaybackController,
     private val scope: CoroutineScope,
+    private val movesOnByItself: () -> Boolean = { false },
     private val fade: () -> Duration = { Duration.ZERO },
 ) {
     private val _state = MutableStateFlow<SleepTimerState>(SleepTimerState.Off)
@@ -56,18 +61,58 @@ public class SleepTimer(
         ramp = FadeRamp(minOf(fade(), duration))
         job = scope.launch {
             var remaining = duration
+            var endedFor = Duration.ZERO
             _state.value = SleepTimerState.Running(remaining)
             while (isActive && remaining > Duration.ZERO) {
                 val step = if (ramp.length > Duration.ZERO && remaining <= ramp.length) FADE_TICK else TICK
                 delay(step)
                 remaining -= step
+                endedFor = if (controller.state.value?.hasEnded == true) endedFor + step else Duration.ZERO
                 _state.value = SleepTimerState.Running(remaining.coerceAtLeast(Duration.ZERO))
                 fadeTo(remaining)
             }
-            stopPlayback(controller.state.value, "the countdown ended")
+            val atZero = controller.state.value
+            if (atZero?.hasEnded == true && endedFor < BETWEEN_ITEMS && movesOnByItself()) {
+                stopWhatFollows(atZero, within = BETWEEN_ITEMS - endedFor)
+            } else {
+                stopPlayback(atZero, "the countdown ended")
+            }
             restoreVolume("the countdown ended")
             _state.value = SleepTimerState.Off
         }
+    }
+
+    private suspend fun stopWhatFollows(ended: PlaybackState, within: Duration) {
+        Diag.log(
+            "sleep",
+            "dewidebug the countdown ended between two items: ${ended.itemId.value} has ended and auto-play is on, " +
+                "so the timer waits up to $within for what follows [reason=${ended.playReason?.describe()}]",
+        )
+        val settled = withTimeoutOrNull(within) {
+            controller.state.first { it == null || it.itemId != ended.itemId || it.isPlaying }
+        }
+        when {
+            settled == null -> stopPlayback(controller.state.value, "nothing followed ${ended.itemId.value}")
+            settled.itemId != ended.itemId && settled.startedByItselfAfter(ended) ->
+                stopPlayback(settled, "the countdown ended just before this item started by itself")
+            else -> Diag.log(
+                "sleep",
+                "dewidebug sleep timer done, leaving ${settled.itemId.value} alone: a person started it after " +
+                    "${ended.itemId.value} ended [reason=${settled.playReason?.describe()}]",
+            )
+        }
+    }
+
+    private fun PlaybackState.startedByItselfAfter(ended: PlaybackState): Boolean = when (val why = playReason) {
+        is PlayReason.Next,
+        is PlayReason.RepeatGroup,
+        PlayReason.RepeatQueue,
+        is PlayReason.Explore,
+        is PlayReason.RelatedAfterQueue,
+        PlayReason.NewUpload,
+        -> true
+        is PlayReason.Radio -> ended.playReason == why
+        is PlayReason.Chosen, is PlayReason.Previous, PlayReason.RepeatOne, null -> false
     }
 
     /**
@@ -317,6 +362,7 @@ public class SleepTimer(
     private companion object {
         val TICK: Duration = 1.seconds
         val FADE_TICK: Duration = 250.milliseconds
+        val BETWEEN_ITEMS: Duration = 60.seconds
         const val FULL = 1f
         const val PERCENT = 100
         const val MIN_SLACK_MS = 2_000L

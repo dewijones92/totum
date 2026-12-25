@@ -43,4 +43,13 @@ class PlaylistsResponseParserTest {
     fun `unparseable json is no page`() {
         assertNull(PlaylistsResponseParser.parsePage("not json"))
     }
+
+    @Test
+    fun `a playlist's own page says what the playlist is called`() {
+        val page = checkNotNull(javaClass.classLoader?.getResource("music/library-liked-music-tv.json")).readText()
+
+        assertEquals("Liked music", PlaylistsResponseParser.titleOfPage(page))
+        assertNull("a page of tiles has no name of its own", PlaylistsResponseParser.titleOfPage(sample))
+        assertNull(PlaylistsResponseParser.titleOfPage("not json"))
+    }
 }

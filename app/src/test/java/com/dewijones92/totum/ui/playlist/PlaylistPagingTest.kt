@@ -52,9 +52,9 @@ class PlaylistPagingTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun TestScope.viewModel() = PlaylistViewModel(
+    private fun TestScope.viewModel(title: String = "A playlist") = PlaylistViewModel(
         browseId = "PL123",
-        title = "A playlist",
+        title = title,
         playlists = playlists,
         queue = PlaybackQueue(
             FakePlaybackController(),
@@ -64,6 +64,20 @@ class PlaylistPagingTest {
         ),
         downloads = downloads,
     )
+
+    @Test
+    fun `a playlist opened from a bare link takes the name YouTube gives it`() = runTest(dispatcher) {
+        playlists.videos = PlaylistVideosResult.Success(Page.last(listOf(video("a"))), title = "Long walks")
+        val unnamed = viewModel(title = "")
+        val named = viewModel()
+        backgroundScope.launch { unnamed.uiState.collect {} }
+        backgroundScope.launch { named.uiState.collect {} }
+        assertEquals("", unnamed.uiState.value.title)
+        advanceUntilIdle()
+
+        assertEquals("Long walks", unnamed.uiState.value.title)
+        assertEquals("a name it was opened with is kept", "A playlist", named.uiState.value.title)
+    }
 
     @Test
     fun `a playlist with a continuation says it can load more`() = runTest(dispatcher) {

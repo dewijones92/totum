@@ -2,7 +2,7 @@
 title: A move to the Pi sends the file, and every download says what moves where
 kind: adr
 status: accepted
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # 126. A move to the Pi sends the file, and every download says what moves where
@@ -61,7 +61,7 @@ Amended 2026-12-24 ([ADR 262](0262-a-saved-place-a-download-part-and-a-server-jo
 vanished with a job running, because the last list heard still said "busy".
 
 Amended 2026-12-24 ([ADR 271](0271-a-tick-a-poll-and-a-badge-read-only-what-they-use.md)): an answer to that poll no longer runs every health check and hashes
-every file. Its size and its pace are [still open](../todos/the-phone-asks-the-pi-for-every-job-every-2-seconds.md).
+every file. Its size and its pace followed in ADR 279, below.
 
 Amended 2026-12-24, three faults found by writing the owed tests. "Deletes its copy only after the Pi's job list shows the
 file" means a copy at least as full: a sound-only copy on the Pi no longer lets a move delete the phone's video, which waits
@@ -70,3 +70,6 @@ with a message and the phone keeps its video, instead of waiting for ever; the s
 Either is said only if the phone still has the file. And a half-sent upload is deleted from the Pi's disk when its connection
 breaks, not only at the next start. Each sending has a temp file of its own (`<digest>.<uuid>.incoming.part`): the Pi can take a
 minute to notice a broken one, and it must not delete the file its own resend is writing.
+
+Amended 2026-12-25 ([ADR 279](0279-the-phone-names-the-pi-job-list-it-holds-and-is-sent-only-what-changed.md)): every 2 s holds only while a Totum screen is shown; with none it is every 15 s. An answer to a phone
+that names the list it holds carries only what changed since.

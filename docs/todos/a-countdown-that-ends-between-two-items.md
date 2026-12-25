@@ -1,12 +1,15 @@
 ---
 title: A sleep countdown that ends between two items does not stop the next one
 kind: todo
-status: open 2026-12-24 (found by reading the code; not seen in a report)
+status: done 2026-12-25 (ADR 133 amended; not heard on a phone)
 priority: low
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # 😴 A sleep countdown that ends between two items does not stop the next one
+
+> **Built 2026-12-25, [ADR 133](../adr/0133-bedtime-arms-the-sleep-timer-and-every-sleep-timer-fades.md) amended.** The other way round from the fix
+> proposed here: the timer waits for what follows and pauses it if it started by itself, so the way the queue advances did not change.
 
 When an item ends, the queue looks the next one up before it plays it, which can take seconds for a video. A countdown that
 reaches zero in that gap finds an ended item and nothing to pause, turns itself off, and the next item then plays with no

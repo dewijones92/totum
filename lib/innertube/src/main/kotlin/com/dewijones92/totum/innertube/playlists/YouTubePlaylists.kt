@@ -27,7 +27,7 @@ public sealed interface PlaylistsResult {
 }
 
 public sealed interface PlaylistVideosResult {
-    public data class Success(val page: Page<FeedVideo>) : PlaylistVideosResult
+    public data class Success(val page: Page<FeedVideo>, val title: String? = null) : PlaylistVideosResult
     public data object SignedOut : PlaylistVideosResult
     public data class Failure(val detail: String) : PlaylistVideosResult
 }

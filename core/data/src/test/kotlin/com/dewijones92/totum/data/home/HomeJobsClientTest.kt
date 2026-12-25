@@ -103,4 +103,27 @@ class HomeJobsClientTest {
         )
         assertEquals(HomeAnswer.Ok(HomeJobs(emptyList(), 5, true)), client().jobs())
     }
+
+    @Test
+    fun `the number held is named only when there is one to name`() = runTest {
+        val list = """{"jobs":[],"freeBytes":5,"youTubeSignedIn":true}"""
+        val numbered = """{"jobs":[],"freeBytes":5,"youTubeSignedIn":true,"listNumber":"a.2","changesSince":"a.1",""" +
+            """"gone":["x"]}"""
+        repeat(2) { server.enqueue(MockResponse.Builder().code(200).body(list).build()) }
+        server.enqueue(MockResponse.Builder().code(200).body(numbered).build())
+        val client = client()
+
+        client.jobs()
+        client.jobs(since = "")
+        val changes = client.jobs(since = "a.1")
+
+        assertEquals(listOf(null, "", "a.1"), List(3) { server.takeRequest().url.queryParameter("since") })
+        assertEquals(
+            HomeAnswer.Ok(
+                HomeJobs(emptyList(), 5, true, listNumber = "a.2", changesSince = "a.1", gone = listOf("x")),
+            ),
+            changes,
+        )
+        assertTrue(client.listCounts(), "3 answer(s), 2 with the whole list" in client.listCounts())
+    }
 }

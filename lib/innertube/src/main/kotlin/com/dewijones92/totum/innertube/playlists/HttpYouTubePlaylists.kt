@@ -47,7 +47,10 @@ public class HttpYouTubePlaylists(
         val target = after?.let { BrowseTarget.Continuation(it.value) } ?: BrowseTarget.Id(browseId)
         return when (val browsed = innerTube.browse(target, token)) {
             is InnerTubeResponse.Success -> when (val parsed = browsed.parsed { VideoTileParser.parse(it) }) {
-                is FeedResult.Success -> PlaylistVideosResult.Success(parsed.page)
+                is FeedResult.Success -> PlaylistVideosResult.Success(
+                    parsed.page,
+                    title = if (after == null) browsed.parsed(PlaylistsResponseParser::titleOfPage) else null,
+                )
                 FeedResult.SignedOut -> PlaylistVideosResult.SignedOut
                 is FeedResult.Failure -> PlaylistVideosResult.Failure(parsed.detail)
             }

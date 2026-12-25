@@ -1518,7 +1518,9 @@
     <string name="home_notice_ready">✅ On 🏠 Pi · %1$s</string>
     <string name="home_notice_refused">❌ Not sent to 🏠 Pi · %1$s · %2$s</string>
     <string name="share_no_link">⚠️ No link in what was shared</string>
-    <string name="share_link_not_opened">⚠️ Totum can\'t open that kind of link yet. It opens YouTube videos and albums</string>
+    <string name="share_link_not_opened">⚠️ Totum can\'t open that kind of link yet. It opens YouTube videos, channels, playlists and albums</string>
+    <string name="share_channel_unnamed">YouTube channel</string>
+    <string name="playlist_unnamed">YouTube playlist</string>
     <string name="home_notice_no_room">⚠️ Not enough space on the phone (needs %1$s, has %2$s) · %3$s</string>
     <string name="ops_home_percent">⏳ %1$d%%</string>
     <string name="ops_retrying">⏳ Retrying %1$d of %2$d at %3$s: %4$s</string>

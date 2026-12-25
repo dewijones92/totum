@@ -2,7 +2,7 @@
 title: A tick, a poll and a badge read only what they use
 kind: adr
 status: accepted
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # 271. A tick, a poll and a badge read only what they use
@@ -64,8 +64,8 @@ cached flow in front of the store must keep that promise (`TheDownloadsTableIsRe
   never matched a stored episode and is gone. Chapters stay out because the Archive's items carry no date.
   [Knowing them by their feed](../todos/the-podcasts-badge-reads-every-episode.md) is still open.
 - **Left as it is:** a download that replaces a finished copy with a better one saves "Downloaded" on every tick, so the Pi
-  still writes its list each second during one. The [2-second poll](../todos/the-phone-asks-the-pi-for-every-job-every-2-seconds.md)
-  sends every job each time. Long ones and Explore still read every episode, because they use many shows at once.
+  still writes its list each second during one. The 2-second poll sent every job each time; since 25 Dec 2026 it sends what changed
+  ([ADR 279](0279-the-phone-names-the-pi-job-list-it-holds-and-is-sent-only-what-changed.md)). Long ones and Explore still read every episode, because they use many shows at once.
 - Log lines that show it in a report, each counted and none per tick: `the downloads table was read N time(s)`,
   `N progress update(s) held in memory`, `🩺 … answers from … checks`, `🔑 file keys`, `🧮 usage log read whole`,
   `🆕 the Podcasts badge watches`, and `📶 … sorts so far`.

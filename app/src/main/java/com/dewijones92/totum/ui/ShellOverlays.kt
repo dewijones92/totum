@@ -5,15 +5,12 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.MediaSource
 import com.dewijones92.totum.domain.youTubeChannelId
-import com.dewijones92.totum.innertube.playlists.Playlist
 import com.dewijones92.totum.ui.cast.AirPlayPinDialog
 import com.dewijones92.totum.ui.cast.NearbyProtocolChooserDialog
 import com.dewijones92.totum.ui.channel.ChannelScreen
@@ -36,9 +33,10 @@ import com.dewijones92.totum.ui.podcasts.PodcastFeedScreen
 @Composable
 internal fun ShellOverlays(
     container: AppContainer,
-    source: MediaSource?,
-    onCloseSource: () -> Unit,
+    pages: ShellPages,
 ) {
+    val source = pages.source
+    val playlist = pages.playlist
     LockedDownloadAsk(container.lockingDownloads)
     DeletedDownloadsUndo(container.pendingDownloadDeletes)
     DownloadChoiceAsk(container.downloadChooser)
@@ -60,25 +58,20 @@ internal fun ShellOverlays(
         container.downloadChooser::qualityFor,
     )
     CollectionDownloadAsk(container.collectionDownloads)
-    // A playlist opened from the channel overlay. This passed `{}` and swallowed the tap: a
-    // channel reached via "go to channel" listed its playlists and none of them would open.
-    var playlist by remember(source) { mutableStateOf<Playlist?>(null) }
-    val onOpenPlaylist: (Playlist) -> Unit = { playlist = it }
-    val onClosePlaylist = { playlist = null }
-    key(source) { BackHandler(enabled = source != null) { onCloseSource() } }
+    key(source) { BackHandler(enabled = source != null) { pages.closeSource() } }
     when (source) {
         null -> Unit
         is MediaSource.PodcastFeed -> PodcastFeedScreen(
             container,
             source,
-            onBack = { onCloseSource() },
+            onBack = { pages.closeSource() },
             modifier = Modifier.safeDrawingPadding(),
         )
         is MediaSource.VideoChannel -> ChannelScreen(
             container,
             source,
-            onBack = { onCloseSource() },
-            onOpenPlaylist = onOpenPlaylist,
+            onBack = { pages.closeSource() },
+            onOpenPlaylist = pages::openPlaylist,
             // An overlay sits in the Box, OUTSIDE the Scaffold, so it never
             // receives the innerPadding that keeps tab content clear of the
             // system bars — its title and Subscribe button drew underneath the
@@ -90,12 +83,12 @@ internal fun ShellOverlays(
         )
     }
     // A playlist opened from that channel overlay, on top of it. Same shape, same reason.
-    key(playlist) { BackHandler(enabled = playlist != null) { onClosePlaylist() } }
+    key(playlist) { BackHandler(enabled = playlist != null) { pages.closePlaylist() } }
     playlist?.let { open ->
         PlaylistScreen(
             container,
             open,
-            onBack = { onClosePlaylist() },
+            onBack = { pages.closePlaylist() },
             modifier = Modifier.safeDrawingPadding(),
         )
     }
