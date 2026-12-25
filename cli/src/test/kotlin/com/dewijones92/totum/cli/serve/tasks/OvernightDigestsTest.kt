@@ -59,9 +59,10 @@ class OvernightDigestsTest {
         }
     }
     private val fetched = mutableListOf<String>()
+    private var canBeFetched: (String) -> Boolean = { true }
     private val fetcher = HttpTextFetcher { url ->
         fetched += url.value
-        FetchResult.Success(vtt)
+        if (canBeFetched(url.value)) FetchResult.Success(vtt) else FetchResult.Failure("no answer")
     }
     private val track = SubtitleTrack(
         "en",
@@ -81,7 +82,7 @@ class OvernightDigestsTest {
         captionsOf = {
             val id = it.item.id.value
             lookedAt += id
-            if (withCaptions(id)) listOf(track) else emptyList()
+            if (withCaptions(id)) listOf(track.copy(url = HttpUrl.of("https://x/$id.vtt"))) else emptyList()
         },
         clock = { now },
         zone = zone,
@@ -264,6 +265,19 @@ class OvernightDigestsTest {
 
         assertEquals(listOf("v7", "v8", "v1", "v2", "v3", "v4"), lookedAt)
         assertEquals(listOf("v2"), digests().ready().map { it.itemId })
+    }
+
+    @Test
+    fun `transcripts that cannot be fetched go last too, and come back when their turn comes`() = runBlocking {
+        canBeFetched = { "/v7." in it }
+        candidates(digests(), *(1..7).map { video("v$it") }.toTypedArray())
+        repeat(2) { assertEquals(0, digests().tonight()) }
+
+        now += 24 * MS_PER_HOUR
+        canBeFetched = { true }
+
+        assertEquals(3, digests().tonight())
+        assertEquals(listOf("v7", "v1", "v2"), digests().ready().map { it.itemId })
     }
 
     @Test

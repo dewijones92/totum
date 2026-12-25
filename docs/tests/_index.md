@@ -2195,7 +2195,7 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 | What | Kind | Test |
 |---|---|---|
 | A New check the system stopped is not recorded as done; an ordinary failure still is | JVM unit | `:app` `NewUploadsWorkerTest` |
-| Overnight summaries: items without a transcript go last the next night, the longest ago first; a night the model is down keeps the order | JVM unit | `:cli` `OvernightDigestsTest` (3 new) |
+| Overnight summaries: items without a transcript, or with one that cannot be fetched, go last the next night, the longest ago first; a night the model is down keeps the order | JVM unit | `:cli` `OvernightDigestsTest` (4 new) |
 | The cards of a chat opened again share one look at the phone; a missing item is looked for again after a minute | JVM unit | `:app` `AskStateSourceTest` (2 new) |
 | A list of more than 100 sent to another phone says that only the first 100 go; picture `send-to-phone-long-list` | JVM unit, instrumented | `:app` `SendToPhoneOutboxTest` (2 new), `SendToPhonePickerTest` |
 | A kept summary beside another version of the transcript: agrees, just inside and just outside the tolerance, no count kept, transcript loading or failed; picture `summary-from-another-transcript` | JVM unit, instrumented | `:core:data` `DigestFitTest`, `:app` `SummaryFromAnotherTranscriptTest` |

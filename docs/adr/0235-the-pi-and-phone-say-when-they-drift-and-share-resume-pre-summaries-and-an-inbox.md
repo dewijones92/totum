@@ -124,7 +124,9 @@ would be hard to take back it is named in the report's 🚧 section.
   `POST /digest/now` runs one pass outside the window (still obeying both limits) for dry runs.
   **Amended 2026-12-25:** the ledger was new every night, so six items without a transcript at the front used up the six looks
   every night and nothing behind them was ever summarised. It now remembers, from night to night, when it last looked at an item
-  and found no transcript, and those items go last, the one looked at longest ago first. An item the model failed on keeps its
+  and got no transcript, and those items go last, the one looked at longest ago first. That holds for one that could not be
+  fetched as well: a removed video or a dead feed cannot be told from a short outage here, and keeping its place would let it
+  block the others for good. The price is that after a night without internet the first six wait behind the rest once. An item the model failed on keeps its
   place, because that says nothing about the item (the model may be down). Known limit: six items the model fails on every
   night would still use up the six looks and block the ones behind them. The limits, the prompt and what the model is sent are as they were.
 - **Phone:** `PreSummarySync` (about every 3 hours, and once shortly after start) sends the candidates and takes what is

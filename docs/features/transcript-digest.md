@@ -40,7 +40,7 @@ and what is still owed: [tl;dr and chapters](../todos/tldr-and-chapters.md), [as
 Settings → Morning → **🌙 Summaries ready overnight**. The phone gives the Pi up to 30 candidates (queue and Long ones, 10
 minutes or more); between 02:00 and 06:00 the Pi summarises at most three a night with the same prompt (caller
 `presummary`, Haiku, no tools) and the phone takes the results into its digest cache about every three hours, so the Transcript
-tab shows the TL;DR with no wait. An item found without a transcript goes behind the others the next night (since 25 Dec 2026), so it
+tab shows the TL;DR with no wait. An item that gave no transcript (there was none, or it could not be fetched) goes behind the others the next night (since 25 Dec 2026), so it
 cannot use up the six looks a night. Code: `OvernightDigests` (Pi), `PreSummarySync`, `DigestService.adoptFromHome` (`:core:data`).
 **The prompt has not been dry-run on the model**: `tools/ai-dry-runs/presummary_run.py` is the rig and the runs are owed. The
 summary appears when the Transcript tab loads (it does not push into rows).

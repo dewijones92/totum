@@ -182,7 +182,8 @@ internal class OvernightDigests(
         Diag.log(
             TAG,
             "night $night: ${pool.size} candidate(s), ${done.size} already summarised, ${ledger.tried.size} tried " +
-                "tonight, ${ledger.withoutTranscript.size} had no transcript when last looked at and go last; " +
+                "tonight, ${ledger.withoutTranscript.size} gave no transcript at their last look (there was none, or " +
+                "it could not be fetched) and go last; " +
                 "will try ${next.size} (room for $wanted, $looks look(s))",
         )
         var made = 0
