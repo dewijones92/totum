@@ -5,20 +5,27 @@ import com.dewijones92.totum.ytdlp.DownloadEvent
 import com.dewijones92.totum.ytdlp.ExtractionResult
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 internal fun Flow<DownloadEvent>.fetchedOnlyWhileAllowed(
     id: String,
     right: () -> FetchRight,
-): Flow<DownloadEvent> = channelFlow {
+): Flow<DownloadEvent> = channelFlow<Result<DownloadEvent>> {
     var ended = false
     val fetching = launch {
-        collect { event ->
-            ended = event is DownloadEvent.Completed || event is DownloadEvent.Failed
-            send(event)
+        runCatching {
+            collect { event ->
+                ended = event is DownloadEvent.Completed || event is DownloadEvent.Failed
+                send(Result.success(event))
+            }
+        }.onFailure { error ->
+            ensureActive()
+            send(Result.failure(error))
         }
     }
     val watching = launch {
@@ -29,9 +36,9 @@ internal fun Flow<DownloadEvent>.fetchedOnlyWhileAllowed(
     fetching.join()
     watching.cancel()
     if (!ended && fetching.isCancelled) {
-        send(DownloadEvent.Failed(ExtractionResult.Failure.Network(WAITS_FOR_ITS_NETWORK)))
+        send(Result.success(DownloadEvent.Failed(ExtractionResult.Failure.Network(WAITS_FOR_ITS_NETWORK))))
     }
-}.buffer(Channel.UNLIMITED)
+}.buffer(Channel.UNLIMITED).map { it.getOrThrow() }
 
 private suspend fun untilLost(right: () -> FetchRight): FetchRight {
     var looksWithNoSignal = 0
