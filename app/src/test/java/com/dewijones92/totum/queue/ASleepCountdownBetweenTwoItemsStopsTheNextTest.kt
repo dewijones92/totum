@@ -2,11 +2,14 @@ package com.dewijones92.totum.queue
 
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.history.fake.InMemoryPlayHistoryStore
+import com.dewijones92.totum.data.queue.QueueGroup
 import com.dewijones92.totum.data.sponsorblock.SkipSegmentSource
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayHandle
+import com.dewijones92.totum.domain.PlayReason
 import com.dewijones92.totum.domain.PlayableItem
+import com.dewijones92.totum.domain.RepeatMode
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.innertube.history.fake.FakeYouTubeWatchHistory
 import com.dewijones92.totum.playback.AutoAdvancer
@@ -48,7 +51,11 @@ class ASleepCountdownBetweenTwoItemsStopsTheNextTest {
         handle = PlayHandle.Podcast(audioUrl = HttpUrl.of("https://feed.test/$id.mp3")),
     )
 
-    private inner class Playing(scope: TestScope) {
+    private inner class Playing(
+        scope: TestScope,
+        items: List<String> = listOf("one", "two", "three"),
+        repeat: RepeatMode = RepeatMode.OFF,
+    ) {
         val queue = PlaybackQueue(
             controller = controller,
             launcher = VideoPlaybackLauncher(
@@ -71,9 +78,15 @@ class ASleepCountdownBetweenTwoItemsStopsTheNextTest {
                 whenQueueEmpty = {},
                 isEnabled = { true },
                 scope = scope.backgroundScope,
+                repeat = { repeat },
+                fromTheTop = { queue.playFromTheTop() },
+                restartGroup = {
+                    delay(LOOK_UP_MS)
+                    queue.repeatGroupAfter(it)
+                },
                 sleepsAfter = timer::firesAfter,
             ).start()
-            queue.playAll(listOf(episode("one"), episode("two"), episode("three")))
+            queue.playAll(items.map(::episode), QueueGroup("group", "A group"))
         }
     }
 
@@ -113,6 +126,37 @@ class ASleepCountdownBetweenTwoItemsStopsTheNextTest {
         assertEquals("three", current())
         assertTrue("a tapped item was stopped", controller.state.value!!.wantsToPlay)
         assertEquals(SleepTimerState.Off, playing.timer.state.value)
+    }
+
+    private fun TestScope.theOnlyItemRepeats(repeat: RepeatMode, why: PlayReason) {
+        val playing = Playing(this, items = listOf("one"), repeat = repeat)
+        runCurrent()
+        controller.endCurrent()
+        advanceTimeBy(LOOK_UP_MS)
+        runCurrent()
+        assertEquals("the first round did not start by itself", listOf("one", "one"), controller.played)
+        assertEquals(why, controller.state.value!!.playReason)
+        assertTrue(controller.state.value!!.wantsToPlay)
+
+        playing.timer.start(10.seconds)
+        advanceTimeBy(8.seconds)
+        controller.endCurrent()
+        advanceTimeBy(LOOK_UP_MS)
+        runCurrent()
+
+        assertEquals("the second round never started", 3, controller.played.size)
+        assertFalse("the only item went on playing with no timer", controller.state.value!!.wantsToPlay)
+        assertEquals(SleepTimerState.Off, playing.timer.state.value)
+    }
+
+    @Test
+    fun `the only item of a repeated queue is stopped as it starts again`() = runTest(dispatcher) {
+        theOnlyItemRepeats(RepeatMode.QUEUE, PlayReason.RepeatQueue)
+    }
+
+    @Test
+    fun `the only item of a repeated group is stopped as it starts again`() = runTest(dispatcher) {
+        theOnlyItemRepeats(RepeatMode.GROUP, PlayReason.RepeatGroup("A group"))
     }
 
     private companion object {

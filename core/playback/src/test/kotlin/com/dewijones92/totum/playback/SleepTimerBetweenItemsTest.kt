@@ -22,7 +22,7 @@ class SleepTimerBetweenItemsTest {
     private val controller = FakePlaybackController()
     private var autoPlay = true
 
-    private fun playing(id: String, why: PlayReason?) = PlaybackState(
+    private fun playing(id: String, why: PlayReason?, reasonsGiven: Int = 1) = PlaybackState(
         itemId = MediaItemId(id),
         title = id,
         artist = null,
@@ -33,6 +33,7 @@ class SleepTimerBetweenItemsTest {
         speed = 1f,
         wantsToPlay = true,
         playReason = why,
+        reasonsGiven = reasonsGiven,
     )
 
     private fun TestScope.endedAsTheCountdownRanOut(
@@ -106,11 +107,63 @@ class SleepTimerBetweenItemsTest {
     fun `playing the ended item again is the person's act`() = runTest {
         endedAsTheCountdownRanOut()
 
-        controller.emitState(playing("one", PlayReason.Chosen(ChosenWay.TAP)))
+        controller.emitState(playing("one", PlayReason.Chosen(ChosenWay.TAP), reasonsGiven = 2))
         runCurrent()
         advanceTimeBy(120.seconds)
 
         assertTrue(plays())
+    }
+
+    @Test
+    fun `a repeat that starts the same item again is paused, in its first round and in every later one`() {
+        val repeats = listOf(PlayReason.RepeatQueue, PlayReason.RepeatGroup("A series"))
+        val firstReasons = listOf(PlayReason.Chosen(ChosenWay.TAP)) + repeats
+        repeats.forEach { why ->
+            firstReasons.forEach { first ->
+                runTest {
+                    val timer = endedAsTheCountdownRanOut(first = first)
+
+                    controller.emitState(playing("one", why, reasonsGiven = 2))
+                    runCurrent()
+
+                    assertFalse("${why.diagName} after ${first.diagName} went on with no timer", plays())
+                    assertEquals(SleepTimerState.Off, timer.state.value)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `a repeat whose reason came before zero, while it was still looked up, is paused`() = runTest {
+        controller.emitState(playing("one", PlayReason.RepeatQueue))
+        SleepTimer(controller, backgroundScope, movesOnByItself = { true }).start(10.seconds)
+        advanceTimeBy(6.seconds)
+        controller.endCurrent()
+        advanceTimeBy(2.seconds)
+        controller.setPlayReason(MediaItemId("one"), PlayReason.RepeatQueue)
+        controller.setPlayReason(MediaItemId("one"), PlayReason.RepeatQueue)
+        advanceTimeBy(5.seconds)
+
+        controller.emitState(playing("one", PlayReason.RepeatQueue, reasonsGiven = 2))
+        runCurrent()
+
+        assertFalse(plays())
+    }
+
+    @Test
+    fun `a repeated item the person starts again by hand plays on, though its old reason still stands`() {
+        listOf(PlayReason.RepeatQueue, PlayReason.RepeatGroup("A series")).forEach { why ->
+            runTest {
+                val timer = endedAsTheCountdownRanOut(first = why)
+
+                controller.emitState(playing("one", why))
+                runCurrent()
+                advanceTimeBy(120.seconds)
+
+                assertTrue("${why.diagName}: a restart by hand was paused", plays())
+                assertEquals(SleepTimerState.Off, timer.state.value)
+            }
+        }
     }
 
     @Test

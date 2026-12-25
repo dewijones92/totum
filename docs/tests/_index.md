@@ -2163,4 +2163,4 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 | A handle is looked up once, on the strip; a followed channel asks nothing; failed, cancelled, overtaken, and locked for a child | JVM unit | `:app` `SharedPagesTest` |
 | A playlist opened from a bare link takes the name YouTube gives it | JVM unit | `:app` `PlaylistPagingTest` (1 new); `:lib:innertube` `PlaylistsResponseParserTest` (1 new) |
 | A shared playlist and a shared channel open their page and back closes it; pictures `shared-playlist-page`, `shared-channel-page` | instrumented | `:app` `ASharedLinkOpensItsPageTest` |
-| A countdown that ends between two items pauses the next one only when it started by itself | JVM unit | `:core:playback` `SleepTimerBetweenItemsTest`; with the queue, `:app` `ASleepCountdownBetweenTwoItemsStopsTheNextTest` |
+| A countdown that ends between two items pauses the next one only when it started by itself, and the same item again only when a repeat brought it back | JVM unit | `:core:playback` `SleepTimerBetweenItemsTest`; with the queue, `:app` `ASleepCountdownBetweenTwoItemsStopsTheNextTest` |

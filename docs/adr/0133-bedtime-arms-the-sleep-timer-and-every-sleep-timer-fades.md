@@ -113,13 +113,16 @@ answer there stops the queue. This is one method in `SleepTimer`; how the queue 
 
 | What follows the ended item | What happens |
 |---|---|
-| the next in the queue, a repeat of the queue or the group, Explore, a related one, a new upload, the next song of the same radio | paused |
-| something tapped, Previous, another radio, the same item again, a play that gives no reason | left alone |
+| the next in the queue, a repeat of the queue or the group (also when that is the same item again), Explore, a related one, a new upload, the next song of the same radio | paused |
+| something tapped, Previous, another radio, the same item started again by hand, a play that gives no reason | left alone |
 | nothing within the 60 seconds, or auto-play is off | the timer ends as it did |
 
 - While it waits, the timer reads 0:00 and can still be cancelled.
 - The next item can be heard for a moment before it is paused.
 - ⏭ pressed in that gap reads as "the next in the queue", so it is paused too. Starting the same radio again by hand in the gap would be as well.
+- A repeat of a queue or group of one brings the same item back, and "repeat" may already have been its reason, so neither tells it from a restart by
+  hand. `PlaybackState.reasonsGiven` does: it counts the reasons given, an automatic round gives one each time and the play button gives none. The timer
+  compares it with the last moment the item was still playing, because a video's round gives its reason before the look-up, which can be before zero.
 - With "repeat this one" on, the item that starts again is taken for the person's own play and goes on.
 
 `[sleep]` says when it waits, for how long and why, and what it did with what followed. Tests: `SleepTimerBetweenItemsTest`, and with the real queue

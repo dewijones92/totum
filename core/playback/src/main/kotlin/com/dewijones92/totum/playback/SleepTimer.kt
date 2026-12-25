@@ -62,18 +62,25 @@ public class SleepTimer(
         job = scope.launch {
             var remaining = duration
             var endedFor = Duration.ZERO
+            var reasonsWhilePlaying = controller.state.value?.reasonsGiven ?: 0
             _state.value = SleepTimerState.Running(remaining)
             while (isActive && remaining > Duration.ZERO) {
                 val step = if (ramp.length > Duration.ZERO && remaining <= ramp.length) FADE_TICK else TICK
                 delay(step)
                 remaining -= step
-                endedFor = if (controller.state.value?.hasEnded == true) endedFor + step else Duration.ZERO
+                val now = controller.state.value
+                if (now?.hasEnded == true) {
+                    endedFor += step
+                } else {
+                    endedFor = Duration.ZERO
+                    reasonsWhilePlaying = now?.reasonsGiven ?: 0
+                }
                 _state.value = SleepTimerState.Running(remaining.coerceAtLeast(Duration.ZERO))
                 fadeTo(remaining)
             }
             val atZero = controller.state.value
             if (atZero?.hasEnded == true && endedFor < BETWEEN_ITEMS && movesOnByItself()) {
-                stopWhatFollows(atZero, within = BETWEEN_ITEMS - endedFor)
+                stopWhatFollows(atZero, BETWEEN_ITEMS - endedFor, reasonsWhilePlaying)
             } else {
                 stopPlayback(atZero, "the countdown ended")
             }
@@ -82,26 +89,31 @@ public class SleepTimer(
         }
     }
 
-    private suspend fun stopWhatFollows(ended: PlaybackState, within: Duration) {
+    private suspend fun stopWhatFollows(ended: PlaybackState, within: Duration, reasonsWhilePlaying: Int) {
         Diag.log(
             "sleep",
             "dewidebug the countdown ended between two items: ${ended.itemId.value} has ended and auto-play is on, " +
-                "so the timer waits up to $within for what follows [reason=${ended.playReason?.describe()}]",
+                "so the timer waits up to $within for what follows [reason=${ended.playReason?.describe()} " +
+                "reasonsGiven=${ended.reasonsGiven} whilePlaying=$reasonsWhilePlaying]",
         )
         val settled = withTimeoutOrNull(within) {
             controller.state.first { it == null || it.itemId != ended.itemId || it.isPlaying }
         }
         when {
             settled == null -> stopPlayback(controller.state.value, "nothing followed ${ended.itemId.value}")
-            settled.itemId != ended.itemId && settled.startedByItselfAfter(ended) ->
+            settled.isAnotherPlayThan(ended, reasonsWhilePlaying) && settled.startedByItselfAfter(ended) ->
                 stopPlayback(settled, "the countdown ended just before this item started by itself")
             else -> Diag.log(
                 "sleep",
                 "dewidebug sleep timer done, leaving ${settled.itemId.value} alone: a person started it after " +
-                    "${ended.itemId.value} ended [reason=${settled.playReason?.describe()}]",
+                    "${ended.itemId.value} ended [reason=${settled.playReason?.describe()} " +
+                    "reasonsGiven=${settled.reasonsGiven} whilePlaying=$reasonsWhilePlaying]",
             )
         }
     }
+
+    private fun PlaybackState.isAnotherPlayThan(ended: PlaybackState, reasonsWhilePlaying: Int): Boolean =
+        itemId != ended.itemId || reasonsGiven > reasonsWhilePlaying
 
     private fun PlaybackState.startedByItselfAfter(ended: PlaybackState): Boolean = when (val why = playReason) {
         is PlayReason.Next,
