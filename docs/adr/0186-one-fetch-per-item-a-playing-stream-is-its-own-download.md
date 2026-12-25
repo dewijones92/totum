@@ -293,7 +293,8 @@ code and the test, and has not been seen on a phone.
 **One fetch stays, and playback is not touched.** What changes is what the download says:
 
 - **The progress follows the cache while the copy waits** (`WaitBehindThePlayer`, driven by `StandstillWatch`): after 5 s without movement, and
-  every 5 s then, it reads the list of parts the cache holds, and reports only when there is more. Before, the last number stood until the end. The cache
+  every 5 s then, it reads the list of parts the cache holds and reports how much that is, also when it is the same: the download manager takes one
+  report a second and drops the rest, so a number told once can be lost. Before, the last number stood until the end. The cache
   adds a part when it has 5 MB, about five minutes of ordinary sound, or when a read closes, so the number moves in such steps.
 - **It never goes back and never says 100 %** before the file is copied out and checked (`CopyProgress`; it stops at 99 %). When the copy fails and
   the item is downloaded on its own, that download starts from nothing, and says so.

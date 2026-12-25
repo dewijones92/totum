@@ -2285,8 +2285,9 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 
 | What | Kind | Test |
 |---|---|---|
-| The progress grows with the cache, never goes back when a part is dropped, and never says the whole file | JVM unit | `:core:playback` `CopyProgressTest` (4) |
+| A report the download manager drops because it came within a second is made good at the next look | JVM unit | `:core:data` `DefaultDownloadManagerTest` (1 new) |
+| The progress follows the cache, is told again when unchanged, never goes back when a part is dropped, and never says the whole file | JVM unit | `:core:playback` `CopyProgressTest` (4) |
 | A wait behind the player looks at the cache every 5 s and is logged once at each end with what is there and where the player is; a part that comes at once is no wait | JVM unit | `:core:playback` `WaitBehindThePlayerTest` (4) |
 | How long nothing has moved is told at each check, also while the item plays | JVM unit | `:core:playback` `StandstillWatchTest` (1 new) |
 | The completion line tells what the download fetched from what the player had already brought | JVM unit | `:core:data` `TeeDownloadStrategyTest` (1 new) |
-| On a real player: the progress only grows and stays under the whole; the wait is logged once at each end; the bytes the copy says it fetched are the ones it was sent, and none when the player read it all | instrumented | `:core:playback` `AStreamIsFetchedOnceThoughItIsAlsoDownloadedTest` (4 changed) |
+| On a real player: the progress never goes back and stays under the whole; the wait is logged once at each end; the bytes the copy says it fetched are the ones it was sent, and none when the player read it all | instrumented | `:core:playback` `AStreamIsFetchedOnceThoughItIsAlsoDownloadedTest` (4 changed) |

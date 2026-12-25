@@ -193,7 +193,7 @@ class AStreamIsFetchedOnceThoughItIsAlsoDownloadedTest {
             "the counter sees what the upstream served: $text",
             PlaybackTee.networkBytesFor(id) == upstream.networkBytes.get()
         )
-        assertTrue("the progress only grows: $text", told.zipWithNext().all { (before, after) -> before < after })
+        assertTrue("the progress never goes back: $text", told.zipWithNext().all { (before, after) -> before <= after })
         assertTrue("the progress never says the whole file: $text", told.isNotEmpty() && told.last() < data.size)
         if (keepPlaying) saidThatItWaited(id, text) else fetchedTheRestItself(outcome, upstream, text)
         if (upstream.ranges.size == 1) assertEquals("the player fetched it all: $text", 0L, fetchedByTheCopy(outcome))
