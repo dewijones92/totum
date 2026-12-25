@@ -1,13 +1,15 @@
 ---
 title: A half-heard item that comes second in a queue starts over on a speaker or TV
 kind: todo
-status: open 2026-12-25, waits for Dewi (it changes what a speaker plays)
+status: done 2026-12-25 (ADR 284; not seen on a device)
 area: casting/pi
 priority: medium
 updated: 2026-12-25
 ---
 
 # A half-heard item that comes second in a queue starts over on a speaker or TV
+
+> ✅ **Built on 25 December 2026** ([ADR 284](../adr/0284-each-half-heard-item-of-a-queue-starts-at-the-phones-place-on-a-device.md)), after Dewi's yes. What follows is how it was before.
 
 Send two podcasts to a speaker, the second one half heard on the phone. The first goes on from the phone's place. The second starts from
 its beginning. On the phone itself the second one would go on where it was.

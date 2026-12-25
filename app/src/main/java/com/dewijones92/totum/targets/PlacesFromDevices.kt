@@ -11,6 +11,7 @@ import com.dewijones92.totum.data.targets.PhonePlace
 import com.dewijones92.totum.data.targets.PlaceQuestion
 import com.dewijones92.totum.data.targets.PlaceVerdict
 import com.dewijones92.totum.data.targets.SentNote
+import com.dewijones92.totum.data.targets.WentOn
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayState
 import com.dewijones92.totum.playback.PlaybackProgressStore
@@ -149,7 +150,8 @@ class PlacesFromDevices(
                 "${question.device} age=${place.atMs?.let { now - it }}ms phone=${phone.state} " +
                 "age=${phone.savedAtMs?.let { now - it }}ms sentWith=${question.sent?.state} " +
                 "begun=${place.begun} movedBefore=${question.sent?.movedBefore} waiting=${question.waiting} " +
-                "resetAge=${question.resetAtMs?.let { now - it }}ms]",
+                "resetAge=${question.resetAtMs?.let { now - it }}ms wentOnFrom=${place.wentOnFromMs}ms " +
+                "wentOnAge=${place.wentOnAtMs?.let { now - it }}ms]",
         )
         when {
             taken -> change { it.took(id, place, phone) }
@@ -277,6 +279,7 @@ private fun PlaceBook.question(
     inThePlayer = inThePlayer,
     fromBefore = place.fromBefore,
     beforeItWasSentAgain = place.beforeItWasSentAgain,
+    wentOn = place.wentOnFromMs?.let { WentOn(it, place.wentOnAtMs) },
 )
 
 private fun PlaceVerdict.word(): String = when (this) {

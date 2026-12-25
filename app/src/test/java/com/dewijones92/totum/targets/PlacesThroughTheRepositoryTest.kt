@@ -42,18 +42,21 @@ class PlacesThroughTheRepositoryTest {
 
     private inner class FakePi(private val sendsPlaces: Boolean = true) : TargetsApi {
         val asked = mutableListOf<DevicePlacesAsk?>()
+        val requests = mutableListOf<TargetQueueRequest>()
         var place: DevicePlace? = null
         var takesQueues = true
         var loses: HomeAnswer.No? = null
 
         override suspend fun targets() = HomeAnswer.Ok(TargetsAnswer(listOf(TargetState(bar))))
 
-        override suspend fun queue(id: String, request: TargetQueueRequest): HomeAnswer<TargetState> =
-            loses ?: if (takesQueues) {
+        override suspend fun queue(id: String, request: TargetQueueRequest): HomeAnswer<TargetState> {
+            requests += request
+            return loses ?: if (takesQueues) {
                 HomeAnswer.Ok(TargetState(bar, entries = request.items.map { TargetEntry(it) }, at = 0, playing = true))
             } else {
                 HomeAnswer.No("no", 422)
             }
+        }
 
         override suspend fun control(id: String, control: TargetControl): HomeAnswer<TargetState> =
             HomeAnswer.Ok(TargetState(bar))
@@ -84,12 +87,15 @@ class PlacesThroughTheRepositoryTest {
         scope,
         nowMs = { now },
         places = places,
+        placesToSend = PlacesToSend(places, { false }) { emptyMap() },
     )
 
-    private fun episode(id: String): BackupItem = PlayableItem(
+    private fun playable(id: String) = PlayableItem(
         MediaItem(MediaItemId(id), SourceId("feed"), "Episode", publishedAt = null, duration = null),
         PlayHandle.Podcast(),
-    ).toBackup()
+    )
+
+    private fun episode(id: String): BackupItem = playable(id).toBackup()
 
     private val episode = episode("a")
 
@@ -148,6 +154,53 @@ class PlacesThroughTheRepositoryTest {
         phone.read()
 
         assertEquals("a was told its place, so a step back is meant", 600_000L, reached())
+    }
+
+    @Test
+    fun `a play, an add and a play next each bring the places of half-heard items along`() = runTest {
+        val pi = FakePi()
+        val phone = phone(pi)
+        phone.read()
+        phone.select("bar")
+        rows.put("b", PlayState.InProgress(720_000, hour))
+
+        listOf(QueueMode.REPLACE, QueueMode.PLAY, QueueMode.END, QueueMode.NEXT).forEach { mode ->
+            assertTrue("$mode", phone.take(listOf(playable("a"), playable("b")), mode, null, null))
+            assertEquals("$mode", mode to mapOf("b" to 720_000L), pi.requests.last().let { it.mode to it.places })
+        }
+    }
+
+    @Test
+    fun `a play that is a treat says that nothing has a place, and a row moved on the device says nothing`() =
+        runTest {
+            val pi = FakePi()
+            val phone = phone(pi)
+            phone.read()
+            rows.put("a", PlayState.InProgress(720_000, hour))
+
+            phone.playOnly("bar", listOf(playable("a")), null, "a test")
+            assertEquals(emptyMap<String, Long>(), pi.requests.last().places)
+
+            phone.playNextOn("bar", TargetEntry(episode("a")))
+            assertEquals(QueueMode.NEXT, pi.requests.last().mode)
+            assertNull("the device keeps what it has", pi.requests.last().places)
+        }
+
+    @Test
+    fun `a later item the device began at the phone's place comes back, also wound back`() = runTest {
+        val pi = FakePi()
+        val phone = phone(pi)
+        phone.read()
+        phone.select("bar")
+        rows.put("b", PlayState.InProgress(1_800_000, hour))
+        phone.take(listOf(playable("a"), playable("b")), QueueMode.REPLACE, null, null)
+        assertEquals(mapOf("b" to 1_800_000L), pi.requests.single().places)
+
+        pi.place = DevicePlace(1, "b", "🔈 Bar", 1_200_000, hour, atMs = now, beganFromMs = 1_800_000)
+        phone.read()
+
+        assertEquals(1_200_000L, rows.resumePositionMs(MediaItemId("b")))
+        assertEquals(1_800_000L, places.others.value["b"]?.positionMs)
     }
 
     @Test

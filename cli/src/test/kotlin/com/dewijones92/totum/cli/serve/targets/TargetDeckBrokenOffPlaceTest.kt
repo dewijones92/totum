@@ -194,16 +194,18 @@ class TargetDeckBrokenOffPlaceTest {
     }
 
     @Test
-    fun `once it has started from there, a later start is from the beginning as before`() = runBlocking {
+    fun `once it has started from there, a later start is where it was left`() = runBlocking {
         val deck = deck()
         deck.send("a", "b")
         deck.breaksOffAt(2_400_000)
         deck.tap(0)
+        player.positionMs = 2_460_000
+        deck.watch()
         deck.tap(1)
 
         deck.tap(0)
 
-        assertEquals("a" to 0L, lastStart())
+        assertEquals("a" to 2_460_000L, lastStart())
     }
 
     @Test

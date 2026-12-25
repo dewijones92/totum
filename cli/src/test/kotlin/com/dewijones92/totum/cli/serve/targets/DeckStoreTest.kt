@@ -136,6 +136,35 @@ class DeckStoreTest {
         assertEquals(emptyMap<String, String>(), DeckStore(file).extras("bar").phones)
     }
 
+    private val starts = listOf(
+        StartPlace("a", sentMs = 720_000, sentBy = "My phone", nextMs = 840_000, own = true, beganMs = 720_000),
+        StartPlace("b", nextMs = 60_000),
+    )
+
+    @Test
+    fun `the places items start at come back, and an older server still reads the whole queue`() {
+        val file = File(tmp.root, "target-bar.json")
+
+        DeckStore(file).save(state, "bar", DeckExtras(broken, startPlaces = starts))
+
+        assertEquals(starts, DeckStore(file).extras("bar").startPlaces)
+        assertEquals(broken, DeckStore(file).extras("bar").brokenOff)
+        assertEquals(state, TargetsJson.decodeFromString(TargetState.serializer(), file.readText()))
+        DeckStore(file).save(state, "bar")
+        assertEquals(emptyList<StartPlace>(), DeckStore(file).extras("bar").startPlaces)
+    }
+
+    @Test
+    fun `places to start at that cannot be read leave the queue and the rest`() {
+        val file = File(tmp.root, "target-bar.json")
+        val queue = TargetsJson.encodeToString(TargetState.serializer(), state)
+        file.writeText(queue.dropLast(1) + ""","phones":{"a":"phone-1"},"startPlaces":[{"nextMs":"soon"}]}""")
+
+        assertEquals(state, DeckStore(file).restore("bar"))
+        assertEquals(mapOf("a" to "phone-1"), DeckStore(file).extras("bar").phones)
+        assertEquals(emptyList<StartPlace>(), DeckStore(file).extras("bar").startPlaces)
+    }
+
     @Test
     fun `phones that cannot be read leave the queue and the other places`() {
         val file = File(tmp.root, "target-bar.json")

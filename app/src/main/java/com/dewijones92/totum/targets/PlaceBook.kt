@@ -33,6 +33,8 @@ data class NotedPlace(
         movedBefore = if (sent == null || isWhere(sent)) sent?.movedBefore else true,
     )
 
+    fun isWorthMost(): Boolean = positionMs != null || begun != Begun.LATER
+
     private fun isWhere(other: NotedPlace) = DevicePlaceRule.samePlace(other.state(), state())
 
     companion object {
@@ -63,6 +65,8 @@ data class OtherPlace(
     val fromBefore: Boolean = false,
     val beforeItWasSentAgain: Boolean = false,
     val begun: Begun = Begun.LATER,
+    val wentOnFromMs: Long? = null,
+    val wentOnAtMs: Long? = null,
 ) {
     fun state(): PlayState = if (finished || isNearlyFinished(positionMs, durationMs ?: 0)) {
         PlayState.Played
@@ -88,9 +92,11 @@ data class PlaceBook(
         copy(others = if (other == null) others - id else others.newest(id, other, MOST_OTHERS))
 
     fun sent(asTheyStood: Map<String, NotedPlace>, answered: Boolean = true): PlaceBook {
-        val all = sentWith - asTheyStood.keys + asTheyStood.mapValues { (id, note) -> note.after(sentWith[id]) }
+        val notes = asTheyStood.mapValues { (id, note) -> note.after(sentWith[id]) }
+        val (halfHeardOrStarted, unplayed) = notes.entries.partition { it.value.isWorthMost() }
+        val all = (sentWith - asTheyStood.keys).entries.toList() + unplayed + halfHeardOrStarted
         return copy(
-            sentWith = all.entries.toList().takeLast(MOST_SENT).associate { it.toPair() },
+            sentWith = all.takeLast(MOST_SENT).associate { it.toPair() },
             resets = if (answered) resets - asTheyStood.keys else resets,
             others = others.mapValues { (id, other) ->
                 if (id in asTheyStood) other.copy(beforeItWasSentAgain = true) else other
@@ -101,8 +107,17 @@ data class PlaceBook(
     fun paused(id: String, place: NotedPlace): PlaceBook =
         copy(sentWith = sentWith.newest(id, place.insteadOf(sentWith[id]), MOST_SENT))
 
-    fun begunOf(row: DevicePlace): Begun =
-        sentWith[row.itemId]?.begun?.takeUnless { row.beforeItWasSentAgain } ?: Begun.LATER
+    fun begunOf(row: DevicePlace): Begun {
+        if (row.beforeItWasSentAgain) return Begun.LATER
+        val note = sentWith[row.itemId]
+        val beganFromMs = row.beganFromMs
+        return when {
+            beganFromMs != null && beganFromMs > 0 -> Begun.TOLD
+            note == null -> Begun.LATER
+            beganFromMs != null && note.begun == Begun.TOLD && note.from == null -> Begun.LATER
+            else -> note.begun
+        }
+    }
 
     fun startedOver(id: String, place: OtherPlace): PlaceBook = if (isBehindTheOther(id, place)) {
         this
@@ -158,6 +173,8 @@ internal fun DevicePlace.asOther(answer: DevicePlacesAnswer, book: PlaceBook, ph
     fromBefore = book.readingOld,
     beforeItWasSentAgain = beforeItWasSentAgain,
     begun = book.begunOf(this),
+    wentOnFromMs = wentOnFromMs,
+    wentOnAtMs = wentOnAtMs?.let { answer.phoneTimeOf(it, phoneNowMs) },
 )
 
 private fun PhonePlace.asOther(): OtherPlace? = when (val at = state) {

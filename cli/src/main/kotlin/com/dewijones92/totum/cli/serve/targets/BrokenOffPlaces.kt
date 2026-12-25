@@ -71,6 +71,17 @@ internal class BrokenOffPlaces(private val label: String) {
         return askedMs
     }
 
+    fun overruled(by: Map<String, Long?>) {
+        val gone = places.filter { it.itemId in by && (by[it.itemId] == null || by[it.itemId] != it.askedMs) }
+        if (gone.isEmpty()) return
+        places = places - gone.toSet()
+        Diag.log(
+            TAG,
+            "dewidebug $label: the phone sent another place, or none any more, for ${gone.map { it.itemId }}, so " +
+                "they no longer start where they broke off",
+        )
+    }
+
     fun sought(itemId: String, toMs: Long) {
         val held = heldFor(itemId) ?: return
         forget(itemId)
@@ -121,14 +132,14 @@ internal class BrokenOffPlaces(private val label: String) {
         broken.placeMs < WORTH_KEEPING_MS -> "it had hardly begun"
         broken.lengthMs == null -> null
         isNearlyFinished(broken.placeMs, broken.lengthMs) -> "it was nearly at its end"
-        broken.item.pillar == MediaKind.VIDEO && broken.lengthMs < SHORT_VIDEO_MS ->
+        broken.heard && broken.item.pillar == MediaKind.VIDEO && broken.lengthMs < SHORT_VIDEO_MS ->
             "it is a video shorter than ten minutes, so it may be a song"
         else -> null
     }
 
     private fun whyNotTriedAgain(broken: SoundBreak, tried: BrokenOffPlace?, silentTries: Int): String? = when {
         tried == null -> null
-        broken.heard -> "it was started from there already and got no further"
+        broken.heard && !broken.unreachable -> "it was started from there already and got no further"
         silentTries >= MOST_SILENT_TRIES -> "it was started from there $silentTries times and nothing was heard"
         else -> null
     }
