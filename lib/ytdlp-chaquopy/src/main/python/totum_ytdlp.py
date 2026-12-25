@@ -1253,6 +1253,9 @@ def download(url, target_dir, format_id, listener, ffmpeg_location, sponsorblock
                 int(d.get("total_bytes") or d.get("total_bytes_estimate") or 0),
                 int(d.get("eta") or 0),
             )
+        elif d.get("status") == "finished" and d.get("total_bytes"):
+            whole = int(d["total_bytes"])
+            listener.onProgress(whole, whole, 0)
 
     options = {
         "quiet": True,
