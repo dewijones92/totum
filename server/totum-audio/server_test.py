@@ -3,7 +3,11 @@
 Run: python3 server/totum-audio/server_test.py (preflight finds and runs it, so CI does too).
 """
 import os
+import re
 import shutil
+import signal
+import socket
+import subprocess
 import sys
 import tempfile
 import threading
@@ -19,12 +23,17 @@ import server  # noqa: E402
 FAKE_FFMPEG = """#!/bin/sh
 for out; do :; done
 dir=$(dirname "$out")
-echo started >> "$FAKE_FFMPEG_DIR/starts"
+echo $$ >> "$FAKE_FFMPEG_DIR/starts"
 mode=$(cat "$FAKE_FFMPEG_DIR/mode")
 [ "$mode" = fails ] && exit 1
+if [ "$mode" = goes-on ]; then
+  trap 'echo sound > "$dir/index1.ts"; printf "index1.ts\\n#EXT-X-ENDLIST\\n" >> "$out"; exit 255' TERM
+fi
 echo sound > "$dir/index0.ts"
 printf '#EXTM3U\\nindex0.ts\\n' > "$out"
-[ "$mode" = goes-on ] && exec sleep 60
+while [ "$mode" = goes-on ]; do sleep 0.05; done
+[ "$mode" = finds-the-room-full ] && { : > "$out"; exit 0; }
+printf '#EXT-X-ENDLIST\\n' >> "$out"
 [ "$mode" = breaks-off ] && echo '[http @ 0x1] Stream ends prematurely at 100, should be 300' >&2
 [ "$mode" = grumbles ] && echo '[hls @ 0x1] non monotonically increasing dts to muxer' >&2
 exit 0
@@ -70,6 +79,26 @@ class AudioServiceTest(unittest.TestCase):
                 return reply.status, reply.read()
         except urllib.error.HTTPError as e:
             return e.code, e.read()
+
+    def make(self, key, megabytes):
+        """What ffmpeg would have made by now. The room is counted in bytes, so a file with a hole will do."""
+        with open(os.path.join(server.WORK, key, "index9.ts"), "wb") as f:
+            f.truncate(megabytes * server.MB)
+
+    def playing(self, key):
+        self.ffmpeg("goes-on")
+        self.assertEqual(200, self.get(f"{key.replace('-', '/')}/index.m3u8")[0])
+        return server._jobs[key]
+
+    def is_held(self, job):
+        with open(f"/proc/{job.proc.pid}/stat") as f:
+            return f.read().rsplit(")", 1)[1].split()[0] == "T"
+
+    def wait_until(self, what):
+        until = time.time() + 10
+        while not what() and time.time() < until:
+            time.sleep(0.02)
+        self.assertTrue(what())
 
     def play_to_the_end(self, key):
         self.assertEqual(200, self.get(f"{key.replace('-', '/')}/index.m3u8")[0])
@@ -138,7 +167,7 @@ class AudioServiceTest(unittest.TestCase):
         self.play_to_the_end("abc-1")
         self.play_to_the_end("def-2")
 
-        server.reap_once(time.time() + server.IDLE_SECONDS + 60)
+        server.reap_once(time.time() + server.HEARD_SECONDS_WHOLE + 60)
 
         self.assertEqual(["def-2"], list(server._jobs))
         self.assertFalse(os.path.exists(os.path.join(server.WORK, "abc-1")))
@@ -152,6 +181,235 @@ class AudioServiceTest(unittest.TestCase):
         server.reap_once(time.time() + server.IDLE_SECONDS + 60)
 
         self.assertEqual(["abc-1"], list(server._jobs))
+
+    def test_a_sound_that_fills_the_room_is_stopped_and_its_playlist_says_so(self):
+        job = self.playing("abc-1")
+        self.make("abc-1", server.ROOM_BYTES // server.MB - 1)
+        server.keep_room(time.time())
+        self.assertFalse(job.told_to_stop)
+
+        self.make("abc-1", server.ROOM_BYTES // server.MB)
+        server.keep_room(time.time())
+        job.proc.wait(timeout=10)
+
+        playlist = b"#EXTM3U\nindex0.ts\nindex1.ts\n#EXT-X-TOTUM-NO-MORE-ROOM\n"
+        self.assertEqual((200, playlist), self.get("abc/1/index.m3u8"))
+        self.assertEqual(202, self.get("abc/1/start")[0])
+        self.assertEqual((200, b"sound\n"), self.get("abc/1/index1.ts"))
+        self.assertEqual(1, self.starts())
+
+    def test_the_token_goes_on_the_pieces_of_a_sound_that_ran_out_and_not_on_its_last_line(self):
+        job = self.playing("abc-1")
+        self.make("abc-1", server.ROOM_BYTES // server.MB)
+        server.keep_room(time.time())
+        job.proc.wait(timeout=10)
+
+        playlist = b"#EXTM3U\nindex0.ts?t=1\nindex1.ts?t=1\n#EXT-X-TOTUM-NO-MORE-ROOM\n"
+        self.assertEqual((200, playlist), self.get("abc/1/index.m3u8?t=1"))
+
+    def test_a_whole_sound_keeps_its_end_mark_and_says_nothing_of_room(self):
+        self.ffmpeg("finishes")
+        self.play_to_the_end("abc-1")
+        self.make("abc-1", server.ROOM_BYTES // server.MB)
+        server.keep_room(time.time())
+
+        self.assertEqual((200, b"#EXTM3U\nindex0.ts\n#EXT-X-ENDLIST\n"), self.get("abc/1/index.m3u8"))
+
+    def test_an_ffmpeg_that_ended_well_with_an_empty_playlist_did_not_finish(self):
+        self.ffmpeg("finds-the-room-full")
+        self.play_to_the_end("abc-1")
+        self.assertTrue(server._jobs["abc-1"].failed)
+        self.ffmpeg("finishes")
+
+        self.assertIn(b"index0.ts", self.get("abc/1/index.m3u8")[1])
+
+    def test_a_long_pause_keeps_a_sound_that_ran_out(self):
+        job = self.playing("abc-1")
+        self.make("abc-1", server.ROOM_BYTES // server.MB)
+        server.keep_room(time.time())
+        job.proc.wait(timeout=10)
+
+        server.reap_once(time.time() + server.KEEP_SECONDS - 60)
+
+        self.assertEqual(["abc-1"], list(server._jobs))
+
+    def test_one_that_was_only_looked_at_goes_first_when_the_room_is_full(self):
+        heard = self.playing("abc-1")
+        self.assertEqual(202, self.get("def/2/start")[0])
+        self.make("abc-1", server.ROOM_BYTES // server.MB - 10)
+        self.make("def-2", 10)
+
+        server.keep_room(time.time())
+
+        self.assertEqual(["abc-1"], list(server._jobs))
+        self.assertFalse(heard.told_to_stop or self.is_held(heard))
+
+    def test_the_film_listened_to_before_goes_and_the_new_one_goes_on(self):
+        self.playing("abc-1")
+        new = self.playing("def-2")
+        self.make("abc-1", server.ROOM_BYTES // server.MB - 50)
+        self.make("def-2", 50)
+        now = time.time()
+        server.keep_room(now)
+        self.assertEqual(["abc-1", "def-2"], list(server._jobs))
+        self.wait_until(lambda: self.is_held(new))
+
+        new.played = now + server.HEARD_SECONDS_OPEN
+        server.keep_room(now + server.HEARD_SECONDS_OPEN + 1)
+
+        self.assertEqual(["def-2"], list(server._jobs))
+        self.wait_until(lambda: not self.is_held(new))
+        self.assertFalse(new.told_to_stop)
+
+    def test_two_films_heard_at_once_both_keep_every_piece_and_the_new_one_does_not_wait_for_ever(self):
+        first = self.playing("abc-1")
+        self.make("abc-1", server.ROOM_BYTES // server.MB)
+        server.keep_room(time.time())
+        first.proc.wait(timeout=10)
+        second = self.playing("def-2")
+        self.make("def-2", server.START_BYTES // server.MB - 1)
+        now = time.time()
+        server.keep_room(now)
+        self.assertFalse(self.is_held(second), "it may always make its start")
+
+        self.make("def-2", server.START_BYTES // server.MB)
+        for second_on in range(server.HEARD_SECONDS_OPEN + 2):
+            first.played = second.played = now + second_on
+            server.keep_room(now + second_on)
+
+        second.proc.wait(timeout=10)
+        self.assertEqual(["abc-1", "def-2"], list(server._jobs))
+        for key in ("abc/1", "def/2"):
+            self.assertIn(server.NO_MORE_ROOM, self.get(f"{key}/index.m3u8")[1])
+            self.assertEqual((200, b"sound\n"), self.get(f"{key}/index0.ts"))
+
+    def test_the_film_listened_to_first_has_the_whole_room_whatever_the_second_does(self):
+        first = self.playing("abc-1")
+        second = self.playing("def-2")
+        self.make("abc-1", 100)
+        self.make("def-2", server.START_BYTES // server.MB + 10)
+        now = time.time()
+        for megabytes in (100, 300, server.ROOM_BYTES // server.MB - 1):
+            self.make("abc-1", megabytes)
+            for _ in range(server.HEARD_SECONDS_OPEN):
+                now += 1
+                first.played = second.played = now
+                server.keep_room(now)
+                self.assertFalse(first.told_to_stop or first.waiting_since, f"the first at {megabytes} MB")
+        self.assertFalse(self.is_held(first))
+        self.assertTrue(second.told_to_stop)
+
+        self.make("abc-1", server.ROOM_BYTES // server.MB)
+        server.keep_room(now)
+
+        self.assertTrue(first.told_to_stop)
+
+    def test_a_second_film_goes_on_when_the_first_is_whole_and_both_fit(self):
+        self.ffmpeg("finishes")
+        self.play_to_the_end("abc-1")
+        self.make("abc-1", 100)
+        second = self.playing("def-2")
+        self.make("def-2", 300)
+
+        server.keep_room(time.time())
+
+        self.assertEqual(["abc-1", "def-2"], list(server._jobs))
+        self.assertFalse(second.told_to_stop or second.waiting_since)
+
+    def test_the_time_a_film_waited_before_anyone_played_it_does_not_count(self):
+        first = self.playing("abc-1")
+        self.assertEqual(202, self.get("def/2/start")[0])
+        warmed_up = server._jobs["def-2"]
+        self.make("def-2", server.START_BYTES // server.MB)
+        now = time.time()
+        for second_on in range(200):
+            first.played = now + second_on
+            server.keep_room(now + second_on)
+        self.wait_until(lambda: self.is_held(warmed_up))
+
+        warmed_up.played = warmed_up.first_played = now + 200
+        server.keep_room(now + 200)
+
+        self.assertFalse(warmed_up.told_to_stop)
+
+    def test_a_sound_whose_stream_broke_off_is_never_said_to_be_whole(self):
+        self.ffmpeg("breaks-off")
+        self.play_to_the_end("abc-1")
+        job = server._jobs["abc-1"]
+        with open(os.path.join(job.dir, "index.m3u8"), "rb") as f:
+            made = f.read()
+
+        self.assertIn(server.END, made)
+        self.assertEqual(b"#EXTM3U\nindex0.ts\n", job.playlist(made))
+
+    def test_stopping_the_service_leaves_no_held_ffmpeg_behind(self):
+        self.ffmpeg("goes-on")
+        with socket.socket() as free:
+            free.bind(("127.0.0.1", 0))
+            port = free.getsockname()[1]
+        service = subprocess.Popen(
+            [sys.executable, server.__file__],
+            env={**os.environ, "PORT": str(port), "WORK_DIR": server.WORK},
+        )
+        self.addCleanup(service.kill)
+        self.base = f"http://127.0.0.1:{port}/audio"
+        self.wait_until(lambda: self.answers("abc/1/index.m3u8"))
+        with open(os.path.join(self.dir, "starts")) as f:
+            ffmpeg = int(f.read())
+        os.kill(ffmpeg, signal.SIGSTOP)
+
+        service.terminate()
+
+        self.assertEqual(0, service.wait(timeout=10))
+        self.wait_until(lambda: not os.path.exists(f"/proc/{ffmpeg}"))
+
+    def answers(self, path):
+        try:
+            return self.get(path)[0] == 200
+        except OSError:
+            return False
+
+    def test_a_whole_sound_with_minutes_of_it_held_by_the_player_is_still_heard(self):
+        self.ffmpeg("finishes")
+        self.play_to_the_end("abc-1")
+        self.playing("def-2")
+        self.make("def-2", server.ROOM_BYTES // server.MB)
+        now = time.time() + 240
+        server._jobs["def-2"].played = server._jobs["def-2"].touched = now
+
+        server.keep_room(now)
+        server.reap_once(now)
+
+        self.assertEqual(["abc-1", "def-2"], list(server._jobs))
+
+    def test_a_job_that_waits_can_be_stopped(self):
+        self.playing("abc-1")
+        waiting = self.playing("def-2")
+        self.make("abc-1", server.ROOM_BYTES // server.MB)
+        self.make("def-2", server.START_BYTES // server.MB)
+        server.keep_room(time.time())
+        self.wait_until(lambda: self.is_held(waiting))
+
+        before = time.time()
+        waiting.stop()
+
+        self.assertLess(time.time() - before, 4)
+        self.assertFalse(waiting.alive)
+        self.assertFalse(os.path.exists(f"/proc/{waiting.proc.pid}"))
+
+    def test_the_room_is_smaller_than_the_tmpfs_it_is_in(self):
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "docker-compose.yml")) as f:
+            tmpfs = int(re.search(r"/tmp/totum-audio:size=(\d+)m", f.read()).group(1))
+
+        self.assertLessEqual((server.ROOM_BYTES + server.START_BYTES + server.SPARE_BYTES) // server.MB, tmpfs - 16)
+
+    def test_the_phone_reads_the_line_this_service_writes(self):
+        phone = os.path.join(
+            os.path.dirname(os.path.abspath(__file__)), "../../core/playback/src/main/kotlin",
+            "com/dewijones92/totum/playback/SoundOnlyRanOut.kt",
+        )
+        with open(phone) as f:
+            self.assertIn(f'"{server.NO_MORE_ROOM.decode()}"', f.read())
 
 
 if __name__ == "__main__":

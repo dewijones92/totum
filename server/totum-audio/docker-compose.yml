@@ -17,5 +17,7 @@ services:
       # The one played last is kept for half an hour once it is whole, so a pause makes nothing again.
       KEEP_SECONDS: 1800
     tmpfs:
-      # Segments never touch the disk. ~2.1 MB per minute of audio, reaped with the job.
+      # Segments never touch the disk. ~2.1 MB per minute of audio, reaped with the job. server.py stops at 440 MB,
+      # or 496 with a second film beside it (ROOM_MB, START_MB, SPARE_MB): keep this above their sum, ffmpeg does not
+      # notice a full one.
       - /tmp/totum-audio:size=512m

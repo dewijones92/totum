@@ -10,10 +10,15 @@ One ffmpeg per hash:index, started on demand and reaped when nobody is listening
 is the part that matters: an orphaned ffmpeg per abandoned tap would be a slow leak on a Pi
 that is 88% full. What was listened to last is kept longer once it is whole, so a long pause
 does not make it all again.
+
+The pieces live in a room of fixed size. ffmpeg does not notice a full one: it exits 0 and leaves an
+empty playlist. So it is stopped before that, and the playlist then says so in a line of its own.
 """
 import os
 import shutil
+import signal
 import subprocess
+import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -34,6 +39,23 @@ KEEP_SECONDS = int(os.environ.get("KEEP_SECONDS", "1800"))
 # rather than 404s. Beyond this something is genuinely wrong and saying so beats hanging.
 FIRST_SEGMENT_TIMEOUT = int(os.environ.get("FIRST_SEGMENT_TIMEOUT", "60"))
 SEGMENT_SECONDS = "6"
+MB = 1024 * 1024
+# All jobs together, below the 512 MB of the tmpfs in docker-compose.yml: about 87 minutes of a 640 kb/s sound, about
+# 36 of DTS, and more than any film of an ordinary 128 to 224 kb/s one.
+ROOM_BYTES = int(os.environ.get("ROOM_MB", "440")) * MB
+# What the others may make beside the film that was listened to first, about 7 minutes at 640 kb/s, so that a second one
+# starts while the first still has the room.
+START_BYTES = int(os.environ.get("START_MB", "40")) * MB
+# The room is looked at once a second, so the others can be a little over their share. That is not the first one's loss.
+SPARE_BYTES = int(os.environ.get("SPARE_MB", "16")) * MB
+# How long a play may be silent and still be heard. A player asks for a playlist that is still open every few seconds.
+# Its first answer can take FIRST_SEGMENT_TIMEOUT. Of a whole one it asks for pieces only, and it holds up to 4 minutes
+# of them.
+HEARD_SECONDS_OPEN = 90
+HEARD_SECONDS_WHOLE = 300
+END = b"#EXT-X-ENDLIST"
+# Read by the phone (SoundOnlyRanOut.kt). A player that does not know it passes over it.
+NO_MORE_ROOM = b"#EXT-X-TOTUM-NO-MORE-ROOM"
 # ffmpeg exits 0 also when its input broke off half way: it says so on stderr, closes the playlist and
 # calls it done. The first is its http reader's, the second its demuxer's, the third the Matroska
 # reader's, which hides a broken connection from the second (read in ffmpeg's own source, 8.0).
@@ -50,7 +72,12 @@ class Job:
         self.touched = time.time()
         # When it was last PLAYED: a warm-up touches it too, and is no listener.
         self.played = 0
+        self.first_played = 0
         self.cut_short = False
+        self.told_to_stop = False
+        self.waiting_since = None
+        self.size = 0
+        self.measured_whole = False
         os.makedirs(self.dir, exist_ok=True)
         source = f"{TORRSERVER}/stream?link={torrent_hash}&index={index}&play"
         self.proc = subprocess.Popen(
@@ -85,20 +112,82 @@ class Job:
         return self.proc.poll() is None
 
     @property
+    def ran_out(self):
+        """Stopped for want of room. One that came to its own end in the same moment did not run out."""
+        return self.told_to_stop and self.proc.poll() != 0
+
+    @property
     def finished(self):
         if self.proc.poll() != 0:
             return False
         # Its last words may still be on their way when it has just gone.
         self.errors.join(timeout=2)
-        return not self.cut_short
+        return not self.cut_short and self._has_its_end()
 
     @property
     def failed(self):
-        return not self.alive and not self.finished
+        return not self.alive and not self.finished and not self.ran_out
+
+    @property
+    def quiet_limit(self):
+        return HEARD_SECONDS_WHOLE if self.finished else HEARD_SECONDS_OPEN
+
+    def heard(self, now):
+        """The one answer to whether somebody listens to this: what is heard is never dropped for another."""
+        return self.played > 0 and now - self.played <= self.quiet_limit
+
+    def _has_its_end(self):
+        try:
+            with open(os.path.join(self.dir, "index.m3u8"), "rb") as f:
+                return END in f.read()
+        except OSError:
+            return False
+
+    def measure(self):
+        if self.measured_whole:
+            return
+        done = not self.alive
+        total = 0
+        with os.scandir(self.dir) as files:
+            for file in files:
+                try:
+                    total += file.stat().st_size
+                except FileNotFoundError:
+                    pass
+        self.size = total
+        self.measured_whole = done
+
+    def playlist(self, body):
+        """An end mark tells the player that the film is over, so only a whole sound has one. ffmpeg also writes it when its
+        input broke off, or when it was stopped for want of room, and that last one has a line of its own."""
+        if self.finished:
+            return body
+        lines = [line for line in body.splitlines() if line != END]
+        return b"\n".join(lines + ([NO_MORE_ROOM] if self.ran_out else []) + [b""])
+
+    def wait_for_room(self, now):
+        if self.waiting_since is None:
+            self.waiting_since = now
+            self.proc.send_signal(signal.SIGSTOP)
+            log(f"{self.key}: waits at {self.size // MB} MB, the room is taken by another that is heard")
+
+    def go_on(self):
+        if self.waiting_since is not None:
+            self.waiting_since = None
+            self.proc.send_signal(signal.SIGCONT)
+            log(f"{self.key}: goes on, there is room again")
+
+    def run_out(self, why):
+        log(f"{self.key}: stopped at {self.size // MB} MB, {why}; its playlist says there is no more room")
+        self.told_to_stop = True
+        self.proc.terminate()
+        self.proc.send_signal(signal.SIGCONT)
 
     def stop(self):
         if self.alive:
             self.proc.terminate()
+            # A held one gets the first signal only when it goes on.
+            self.proc.send_signal(signal.SIGCONT)
             try:
                 self.proc.wait(timeout=5)
             except subprocess.TimeoutExpired:
@@ -124,6 +213,7 @@ def ensure(torrent_hash, index, playing):
         job.touched = time.time()
         if playing:
             job.played = job.touched
+            job.first_played = job.first_played or job.played
         return job
 
 
@@ -131,22 +221,101 @@ def log(line):
     print(f"[totum-audio] {line}", flush=True)
 
 
+def _drop(job, why):
+    log(f"{job.key}: dropped, {why} (finished={job.finished}, ran out={job.ran_out}, {job.size // MB} MB)")
+    job.stop()
+    del _jobs[job.key]
+
+
 def reap_once(now):
     with _lock:
         last = max((job for job in _jobs.values() if job.played), key=lambda job: job.played, default=None)
-        for key, job in list(_jobs.items()):
+        for job in list(_jobs.values()):
             idle = now - job.touched
-            limit = KEEP_SECONDS if job is last and job.finished else IDLE_SECONDS
-            if idle > limit:
-                log(f"{key}: dropped after {idle:.0f}s idle (finished={job.finished}, last played={job is last})")
-                job.stop()
-                del _jobs[key]
+            limit = KEEP_SECONDS if job is last and (job.finished or job.ran_out) else IDLE_SECONDS
+            if idle > limit and not job.heard(now):
+                _drop(job, f"{idle:.0f}s idle, last played={job is last}")
 
 
-def reap():
+def _used():
+    return sum(job.size for job in _jobs.values())
+
+
+def _first_to_go(now):
+    """One that was only warmed up goes before one that was played, and the oldest first. The only one there stays."""
+    if len(_jobs) < 2:
+        return None
+    unheard = [job for job in _jobs.values() if not job.heard(now)]
+    return min(unheard, key=lambda job: (job.played, job.touched), default=None)
+
+
+def _leader(now):
+    """The film that was listened to first, of those that are heard. It has the room as if it were alone."""
+    return min((job for job in _jobs.values() if job.heard(now)), key=lambda job: job.first_played, default=None)
+
+
+def _may_go_on(job, leader):
+    used = _used()
+    if leader is None:
+        return used < ROOM_BYTES
+    if job is leader:
+        return used < ROOM_BYTES + START_BYTES + SPARE_BYTES
+    if used - leader.size < START_BYTES:
+        return used < ROOM_BYTES + START_BYTES
+    # What the leader will still need is not known until it is made.
+    return not leader.alive and used < ROOM_BYTES
+
+
+def _growing():
+    return [job for job in _jobs.values() if job.alive and not job.told_to_stop]
+
+
+def _short_of_room(now):
+    leader = _leader(now)
+    return _used() >= ROOM_BYTES or any(job.heard(now) and not _may_go_on(job, leader) for job in _growing())
+
+
+def keep_room(now):
+    """Drops what nobody hears when the room is needed. What may not go on is held while another is heard, and stopped
+    when that one has been heard all the while. The film that was listened to first is never held for a later one."""
+    with _lock:
+        for job in _jobs.values():
+            job.measure()
+        while _short_of_room(now) and (unheard := _first_to_go(now)):
+            _drop(unheard, "its room is needed")
+        leader = _leader(now)
+        for job in _growing():
+            if job.size >= ROOM_BYTES:
+                job.run_out("the room is full")
+            elif _may_go_on(job, leader):
+                job.go_on()
+            elif job.waiting_since is None:
+                job.wait_for_room(now)
+            elif not job.heard(now):
+                job.waiting_since = now
+            elif now - job.waiting_since > max(other.quiet_limit for other in _jobs.values() if other is not job):
+                job.run_out("the other is still heard")
+
+
+def stop_all():
+    """A held ffmpeg does not hear that the service stops. The lock is kept, so that no request starts another."""
+    _lock.acquire()
+    for job in _jobs.values():
+        log(f"{job.key}: stopped with the service (waiting={job.waiting_since is not None})")
+        job.stop()
+
+
+def look_after():
+    ticks = 0
     while True:
-        time.sleep(30)
-        reap_once(time.time())
+        time.sleep(1)
+        ticks += 1
+        try:
+            keep_room(time.time())
+            if ticks % 30 == 0:
+                reap_once(time.time())
+        except Exception as e:  # noqa: BLE001 - without this thread nothing is ever stopped again
+            log(f"looking after the jobs failed, tried again in a second: {type(e).__name__}: {e}")
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -193,6 +362,8 @@ class Handler(BaseHTTPRequestHandler):
 
         with open(path, "rb") as f:
             body = f.read()
+        if name == "index.m3u8":
+            body = job.playlist(body)
 
         # The playlist's segment lines are RELATIVE, and a relative URL does NOT inherit the
         # query string it was fetched with — so a player resolving "index0.ts" against
@@ -219,5 +390,9 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     os.makedirs(WORK, exist_ok=True)
-    threading.Thread(target=reap, daemon=True).start()
-    ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    threading.Thread(target=look_after, daemon=True).start()
+    try:
+        ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()
+    finally:
+        stop_all()
