@@ -42,6 +42,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -738,7 +739,7 @@ class VideoResolver(
      * Per ITEM and per session: a stall is about this video's streams right now, not a permanent
      * property, so a fresh launch is free to try again.
      */
-    private val sabrStalledOn = mutableSetOf<String>()
+    private val sabrStalledOn = ConcurrentHashMap.newKeySet<String>()
 
     /** Records that SABR stalled on [id], so this session stops offering it that route. */
     public fun sabrStalled(id: MediaItemId) {

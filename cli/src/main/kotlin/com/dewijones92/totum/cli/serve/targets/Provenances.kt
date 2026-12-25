@@ -4,11 +4,12 @@ import com.dewijones92.totum.data.targets.Requester
 import com.dewijones92.totum.data.targets.TargetEntry
 import com.dewijones92.totum.data.targets.TargetReporting
 import com.dewijones92.totum.domain.PlayableItem
+import java.util.concurrent.ConcurrentHashMap
 
 internal class Provenances {
     private class Who(val addedBy: String?, val reports: Boolean, val loop: Boolean, val phoneId: String?)
 
-    private val byItem = HashMap<String, Who>()
+    private val byItem = ConcurrentHashMap<String, Who>()
 
     fun note(items: List<PlayableItem>, from: Requester?, ownerId: String?, loop: Boolean) {
         val who = Who(from?.label, TargetReporting.reports(from, ownerId), loop, from?.id)

@@ -19,6 +19,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.random.Random
 
 /**
@@ -111,7 +112,7 @@ public class HttpYouTubeWatchHistory(
         }
     }
 
-    private val sessions = mutableMapOf<String, Session>()
+    private val sessions = ConcurrentHashMap<String, Session>()
 
     override suspend fun forgetSessions() {
         if (sessions.isEmpty()) return
