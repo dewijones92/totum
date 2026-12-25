@@ -39,6 +39,7 @@ import com.dewijones92.totum.ui.common.toMediaItem
 import com.dewijones92.totum.video.AccountSubscriptions
 import com.dewijones92.totum.video.SubscriptionShorts
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -125,6 +126,8 @@ class VideosViewModel(
     )
 
     private val feedState = MutableStateFlow(FeedState())
+    private var selectJob: Job? = null
+    private var pageJob: Job? = null
 
     init {
         // React to sign-in state — including signing in mid-session — off the
@@ -205,14 +208,17 @@ class VideosViewModel(
     }
 
     fun select(choice: FeedChoice?) {
-        feedState.update { it.copy(selected = choice, error = false) }
+        selectJob?.cancel()
+        pageJob?.cancel()
+        feedState.update {
+            it.copy(selected = choice, error = false, loading = choice != null, loadingMore = false)
+        }
         if (choice == null) return
         Diag.log("feed", "selected ${choice.describe()}")
         if (choice is FeedChoice.Group) viewModelScope.launch { groups.news?.opened(choice.group.id) }
-        viewModelScope.launch {
-            feedState.update { it.copy(loading = true) }
+        selectJob = viewModelScope.launch {
             showCached(choice)
-            feedState.value = when (choice) {
+            val loaded = when (choice) {
                 is FeedChoice.Account -> accountFeedState(choice)
                 // A group is fetched whole — each member gives what it has, and there is no
                 // continuation to follow — so it lands with no paging token by design.
@@ -222,6 +228,8 @@ class VideosViewModel(
                     FeedState(selected = choice, loading = false, videos = videos)
                 }
             }
+            ensureActive()
+            feedState.value = loaded
         }
     }
 
@@ -357,8 +365,9 @@ class VideosViewModel(
             accountSubscriptions.refresh(force = true)
             when (val choice = feedState.value.selected) {
                 is FeedChoice.Account -> refreshAccountFeed(choice)
-                is FeedChoice.Group -> feedState.update {
-                    it.copy(videos = groups.feed.itemsFor(choice.group), error = false)
+                is FeedChoice.Group -> {
+                    val videos = groups.feed.itemsFor(choice.group)
+                    ifStillShowing(choice) { it.copy(videos = videos, error = false) }
                 }
                 null -> Unit
             }
@@ -379,14 +388,25 @@ class VideosViewModel(
                 // A refresh replaces the feed, so paging restarts from this page's token —
                 // keeping the old one would append pages that continue a list the user can
                 // no longer see.
-                feedState.update {
+                val shown = ifStillShowing(choice) {
                     it.copy(videos = items, error = false, next = result.page.next, waitingShorts = emptyList())
                 }
-                fetchShortsFor(choice, items)
+                if (shown) fetchShortsFor(choice, items)
             }
             FeedResult.SignedOut -> accountSubscriptions.recheckSignedIn()
             is FeedResult.Failure -> Unit // keep what's shown
         }
+    }
+
+    private fun ifStillShowing(choice: FeedChoice, change: (FeedState) -> FeedState): Boolean {
+        if (feedState.value.selected != choice) {
+            Diag.log("feed", "dewidebug ${choice.describe()} was refreshed but is no longer showing; left alone")
+            return false
+        }
+        selectJob?.cancel()
+        pageJob?.cancel()
+        feedState.update { change(it).copy(loading = false, loadingMore = false) }
+        return true
     }
 
     fun loadMore() {
@@ -397,7 +417,7 @@ class VideosViewModel(
         val after = state.next ?: return
         if (state.loadingMore || state.loading) return
         feedState.update { it.copy(loadingMore = true) }
-        viewModelScope.launch {
+        pageJob = viewModelScope.launch {
             when (val result = loadFeed(feed, after)) {
                 is FeedResult.Success -> feedState.update { current ->
                     Diag.log(
