@@ -363,6 +363,50 @@ class TargetDeckStartTest {
     }
 
     @Test
+    fun `an unreachable target holds the place of the item it was asked for, not of the one before`() = runBlocking {
+        val deck = deck()
+        deck.enqueue(send("a"))
+        player.position = 31_000
+        deck.lost("LOST")
+        player.position = null
+        link.sink = null
+
+        deck.enqueue(TargetQueueRequest(listOf(item("b")), QueueMode.REPLACE, startAtMs = 134_221))
+        assertEquals(134_221, deck.state().positionMs)
+
+        deck.enqueue(send("c"))
+        assertEquals(0, deck.state().positionMs)
+
+        link.sink = "bar-sink"
+        deck.control(TargetControl(TargetAction.PLAY))
+
+        assertEquals("c", player.requests.last().itemId)
+        assertEquals(0, player.requests.last().startAtMs)
+    }
+
+    @Test
+    fun `an item passed over does not hand its place to the next one`() = runBlocking {
+        sounds.refuse = setOf("a")
+        val deck = deck()
+
+        deck.enqueue(TargetQueueRequest(listOf(item("a"), item("b")), QueueMode.REPLACE, startAtMs = 134_221))
+
+        assertEquals("b", player.requests.single().itemId)
+        assertEquals(0, player.requests.single().startAtMs)
+    }
+
+    @Test
+    fun `an item after one passed over begins where the account says, when no place was asked for`() = runBlocking {
+        sounds.refuse = setOf("a")
+        sounds.accountPlace["a"] = 115_000
+        sounds.accountPlace["b"] = 50_000
+
+        deck().enqueue(send("a", "b"))
+
+        assertEquals(50_000, player.requests.single().startAtMs)
+    }
+
+    @Test
     fun `a speaker that is switched on by hand says so`() = runBlocking {
         link.sink = null
         link.unreachable = TargetTrouble(TroubleKind.SWITCH_ON)
