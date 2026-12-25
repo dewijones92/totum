@@ -190,7 +190,7 @@ class SendToTargetTest {
 
     @Test
     fun `a target that is still starting is waited for, and the queue moves once it plays`() = runTest(dispatcher) {
-        queue.playAll(listOf(episode("a"), episode("b")))
+        queue.playAll(listOf(episode("a"), episode("b")), QueueGroup("g", "Bluey"))
         advanceUntilIdle()
         pi.queueAnswer = HomeAnswer.Ok(tv(starting = true))
         pi.reads = ArrayDeque(listOf(tv(starting = true), tv(playing = true)))
