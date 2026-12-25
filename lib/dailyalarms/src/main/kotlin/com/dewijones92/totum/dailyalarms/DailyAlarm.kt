@@ -10,6 +10,7 @@ import kotlinx.serialization.UseSerializers
 import java.time.DayOfWeek
 import java.time.Duration
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 
 @Serializable
@@ -35,6 +36,12 @@ public data class DailyAlarm(
     public val isReminder: Boolean get() = kind == AlarmKind.REMINDER
 
     public fun asksOn(day: DayOfWeek): Boolean = !isReminder && askAt.isBefore(timeOn(day))
+
+    /** A last ask that is not after the first leaves one ask, at the first, which stays up until the alarm's time. */
+    public val asksOnce: Boolean get() = !lastAskAt.isAfter(askAt)
+
+    public fun lastAskHasGone(at: LocalDateTime): Boolean =
+        asksOn(at.dayOfWeek) && !asksOnce && !at.toLocalTime().isBefore(lastAskAt)
 
     public fun dayStartsAt(day: DayOfWeek): LocalTime = if (asksOn(day)) askAt else LocalTime.MIDNIGHT
 

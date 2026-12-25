@@ -2396,6 +2396,24 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 | It is no pause: a queue's lane stays with it, it is not listed as waiting for a slot, and a report names it | JVM unit | `:app` `AnOfflineQueueDoesNotParkEveryItemTest`, `ActivitySnapshotterTest` (1 new each), `APausedDownloadIsNotWaitingForASlotTest`; `:core:domain` `TransferTest` (1 new) |
 | The same words after the percentage on a row of each pillar, on the Downloads page and in the notification, whole with letters twice as large, with pictures | Instrumented | `:app` `ADownloadSavedAsYouPlayItSaysSoTest` (3), `TransferTextTest` (1 new) |
 
+## What the phone use, work apps, Kid TV and bedtime pages say is true (25 Dec 2026)
+
+The JVM tests were run by GitHub before the first push. With the old behaviour put back, 10 were red: 3 in `BedtimeSettingsTest`, 2 in
+`PhoneUseStatsTest`, and 1 each in `WorkAppsSettingsTest`, `BedtimeHubTest`, `PhoneUseHubTest`, `TheExportAndTheKidLockTest` and
+`StatsViewModelTest`. The instrumented tests have not been seen red.
+
+| What | Kind | Test |
+|---|---|---|
+| Screen time and gaps end where reading stopped, for days on end; the average counts the days there are records for | JVM unit | `:lib:stats` `PhoneUseStatsTest` (3 new) |
+| With usage access taken away the hub knows where reading stopped, and the Stats page stands still from there | JVM unit | `:app` `PhoneUseHubTest`, `StatsViewModelTest` (1 new each) |
+| "Counted until …, usage access is off" and "over the N days counted"; pictures `phone-use-counted-until`, `phone-use-average` | instrumented | `:app` `PhoneUseStatsWordsTest` |
+| Android takes an ignored unlock nudge out of the shade after 90 s | instrumented | `:app` `AnIgnoredNudgeLeavesTheShadeTest` |
+| A day switched on gets its own last hours, else what most of the group's days have; the switch hands on the hours it is offered | JVM unit, instrumented | `:lib:dailyalarms` `WorkAppsSettingsTest` (1 new), `:app` `WorkAppsHoursRefusedTest` (1 new) |
+| Kid TV holds back neither the unlock nudge nor the subscriptions export; a kid lock on the phone holds back both, also one that comes while the export is built | JVM unit | `:app` `PhoneUseHubTest`, `TheExportAndTheKidLockTest` (2) |
+| The Kid TV and the Treat tile say that what was chosen is no longer pinned before they are tapped | instrumented | `:app` `KidTvWordsTest` (1 new), `TreatWordsTest` (2) |
+| "Not tonight" holds when the hours or the nights change, after midnight and across a restart, and never reaches the next night; a night stored as its end alone is still that night | JVM unit | `:lib:reminders` `BedtimeSettingsTest` (3 new), `:app` `BedtimeHubTest` (1 new) |
+| Bedtime switched on with no night, or with the same start and end, says why it never starts; pictures `bedtime-no-night-chosen`, `bedtime-starts-when-it-ends` | JVM unit, instrumented | `:lib:reminders` `BedtimeSettingsTest` (1 new), `:app` `BedtimeSaysWhyItNeverStartsTest` |
+
 ## An alarm over an app that is pinned (25 Dec 2026, ADR 286)
 
 | What | Kind | Where |
@@ -2445,20 +2463,19 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 | Select all in Search takes the rows of the tab on screen and none behind it, with a picture | Instrumented | `:app` `WhatTheSearchPageShowsTest` (1) |
 | The speed, skip silence and volume boost come along in a backup, each only where the phone has not chosen its own; an unreadable part is left out | JVM unit, instrumented | `:app` `PlayerChoicesBackupTest` (5), `BatchAStoresTest` (1 new, the real stores under names of their own) |
 
-## What the phone use, work apps, Kid TV and bedtime pages say is true (25 Dec 2026)
+## What the alarms page says is what happens (25 Dec 2026, ADR 92 amended)
 
-The JVM tests were run by GitHub before the first push. With the old behaviour put back, 10 were red: 3 in `BedtimeSettingsTest`, 2 in
-`PhoneUseStatsTest`, and 1 each in `WorkAppsSettingsTest`, `BedtimeHubTest`, `PhoneUseHubTest`, `TheExportAndTheKidLockTest` and
-`StatsViewModelTest`. The instrumented tests have not been seen red.
+The JVM tests were run by GitHub before the first push. Against the rules of before, 15 were red: 3 in `AsksAtLeastOnceTest`, 1 in `OneOffAlarmTest`, 11 in
+`AnAlarmRingsWhenThePageSaysTest`. `AnEditReachesTodayTest` does not compile against them, and the instrumented tests have not been seen red.
 
 | What | Kind | Test |
 |---|---|---|
-| Screen time and gaps end where reading stopped, for days on end; the average counts the days there are records for | JVM unit | `:lib:stats` `PhoneUseStatsTest` (3 new) |
-| With usage access taken away the hub knows where reading stopped, and the Stats page stands still from there | JVM unit | `:app` `PhoneUseHubTest`, `StatsViewModelTest` (1 new each) |
-| "Counted until …, usage access is off" and "over the N days counted"; pictures `phone-use-counted-until`, `phone-use-average` | instrumented | `:app` `PhoneUseStatsWordsTest` |
-| Android takes an ignored unlock nudge out of the shade after 90 s | instrumented | `:app` `AnIgnoredNudgeLeavesTheShadeTest` |
-| A day switched on gets its own last hours, else what most of the group's days have; the switch hands on the hours it is offered | JVM unit, instrumented | `:lib:dailyalarms` `WorkAppsSettingsTest` (1 new), `:app` `WorkAppsHoursRefusedTest` (1 new) |
-| Kid TV holds back neither the unlock nudge nor the subscriptions export; a kid lock on the phone holds back both, also one that comes while the export is built | JVM unit | `:app` `PhoneUseHubTest`, `TheExportAndTheKidLockTest` (2) |
-| The Kid TV and the Treat tile say that what was chosen is no longer pinned before they are tapped | instrumented | `:app` `KidTvWordsTest` (1 new), `TreatWordsTest` (2) |
-| "Not tonight" holds when the hours or the nights change, after midnight and across a restart, and never reaches the next night; a night stored as its end alone is still that night | JVM unit | `:lib:reminders` `BedtimeSettingsTest` (3 new), `:app` `BedtimeHubTest` (1 new) |
-| Bedtime switched on with no night, or with the same start and end, says why it never starts; pictures `bedtime-no-night-chosen`, `bedtime-starts-when-it-ends` | JVM unit, instrumented | `:lib:reminders` `BedtimeSettingsTest` (1 new), `:app` `BedtimeSaysWhyItNeverStartsTest` |
+| Whatever the first and last ask are (24 by 24 hours), a day asks before the alarm's time or rings without asking; crossed, it asks once and the question stays | JVM unit | `:lib:dailyalarms` `AsksAtLeastOnceTest` |
+| What an edit does to today: made, switched on, today's day on or off, a new time for today, −15/+15, each by what today was (asked, answered, set by itself, moved by hand, over) and whether the time has gone; a time that had gone, then its day switched off, then a new time; a question that is up says the new time without a sound; taken back; round midnight and on the days the clocks change; stored days from before | JVM unit | `:lib:dailyalarms` `AnEditReachesTodayTest` |
+| A one-off moved while it rings, is snoozed or nags | JVM unit | `:lib:dailyalarms` `OneOffAlarmTest` (2 new) |
+| The same as a person meets it, minute by minute: when it asks, rings, nags and falls silent; a new time while the question is up is what its Yes sets; a phone that slept through the asks still has no alarm; an undone delete, also with the question or the last nag up; a one-off is not called moved when the clock went back past its time | JVM unit | `:app` `AnAlarmRingsWhenThePageSaysTest` |
+| The card's and the editor's new sentences; pictures `alarm-set-without-asking`, `alarm-still-set-on-a-day-switched-off`, `reminder-day-switched-off`, `reminder-still-set-on-a-day-switched-off`, `alarm-new-time-has-gone`, `alarm-asks-once`, `oneoff-moved-while-snoozed` | instrumented | `:app` `TodayFollowsThePageTest` |
+| A question whose time is changed says the new time in its place | instrumented | `:app` `DailyAlarmDeviceTest` (1 new) |
+| An alarm made on the page after its last ask: Android's own alarm clock wakes it, it sounds, and Dismiss on the screen stops it; picture `alarm-made-after-the-last-ask` | instrumented | `:app` `AnAlarmMadeAfterItsLastAskRingsTest` |
+
+Not covered: a real phone asleep (Doze), and an alarm due after a restart before the phone has been unlocked, which does not ring.

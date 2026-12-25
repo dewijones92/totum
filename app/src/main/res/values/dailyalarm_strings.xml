@@ -39,6 +39,12 @@
     <string name="dailyalarm_today_cancelled">✖️ Today: cancelled</string>
     <string name="dailyalarm_today_unanswered">🤷 Today: no answer, so no alarm</string>
     <string name="dailyalarm_today_missed">⚠️ Today: missed</string>
+    <string name="dailyalarm_today_gone">⌛ Today: nothing, because %1$s has already gone</string>
+    <string name="dailyalarm_today_set_no_ask">✅ Today: set for %1$s without asking, because the last ask has gone</string>
+    <string name="dailyalarm_today_set_off_day">✅ Today: set for %1$s, because you chose it for today. %2$s itself is switched off</string>
+    <string name="reminder_today_set_off_day">✅ Today: reminds you at %1$s, because you chose it for today. %2$s itself is switched off</string>
+    <string name="dailyalarm_today_answer_off_day">Tap a time to have it just for today.</string>
+    <string name="dailyalarm_asks_once">❓ The last ask is not after the first, so it asks once, at %1$s. The question stays until the alarm\'s time.</string>
     <string name="dailyalarm_board_next">Next: %1$s %2$s</string>
     <string name="dailyalarm_board_title">Totum alarms</string>
     <string name="dailyalarm_board_nothing_today">🚫 No alarm today</string>

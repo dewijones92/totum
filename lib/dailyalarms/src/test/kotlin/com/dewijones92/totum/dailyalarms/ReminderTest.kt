@@ -36,7 +36,7 @@ class ReminderTest {
     @Test
     fun `a reminder never asks, the day starts with it already set`() {
         val result = run(Idle, AlarmEvent.Tick, at(0, 1))
-        assertEquals(Set(monday, LocalTime.of(21, 0)), result.state)
+        assertEquals(Set(monday, LocalTime.of(21, 0), byItself = true), result.state)
         assertTrue(result.effects.none { it is AlarmEffect.ShowQuestion })
         assertEquals(at(21), result.nextWake)
     }
@@ -71,7 +71,7 @@ class ReminderTest {
         assertEquals(Done(monday, Outcome.RANG), done.state)
         assertEquals(listOf(AlarmEffect.StopReminding("fridge")), done.effects)
         val tuesday = run(done.state, AlarmEvent.Tick, at(0, 0, monday.plusDays(1)))
-        assertEquals(Set(monday.plusDays(1), LocalTime.of(21, 0)), tuesday.state)
+        assertEquals(Set(monday.plusDays(1), LocalTime.of(21, 0), byItself = true), tuesday.state)
     }
 
     @Test
@@ -93,7 +93,7 @@ class ReminderTest {
         val nagging = Reminding(monday, LocalTime.of(21, 0), nudges = 6, next = null)
         val tuesday = run(nagging, AlarmEvent.Tick, at(0, 0, monday.plusDays(1)))
         assertTrue(tuesday.effects.contains(AlarmEffect.StopReminding("fridge")))
-        assertEquals(Set(monday.plusDays(1), LocalTime.of(21, 0)), tuesday.state)
+        assertEquals(Set(monday.plusDays(1), LocalTime.of(21, 0), byItself = true), tuesday.state)
     }
 
     @Test
@@ -142,7 +142,7 @@ class ReminderTest {
             DailyAlarm(id = "fridge", enabled = true).copy(kind = AlarmKind.REMINDER)
         )
         assertTrue(result.effects.contains(AlarmEffect.HideQuestion("fridge")))
-        assertEquals(Set(monday, LocalTime.of(17, 30)), result.state)
+        assertEquals(Set(monday, LocalTime.of(17, 30), byItself = true), result.state)
     }
 
     @Test
@@ -166,7 +166,7 @@ class ReminderTest {
     fun `an alarm earlier than its first ask is set from midnight and rings without asking`() {
         val early = DailyAlarm.repeating("wake", "Wake up", AlarmKind.ALARM, DailyAlarm.WEEKDAYS, LocalTime.of(7, 0))
         val night = run(Idle, AlarmEvent.Tick, at(0, 1), early)
-        assertEquals(Set(monday, LocalTime.of(7, 0)), night.state)
+        assertEquals(Set(monday, LocalTime.of(7, 0), byItself = true), night.state)
         assertTrue(night.effects.none { it is AlarmEffect.ShowQuestion })
         val ring = run(night.state, AlarmEvent.Tick, at(7), early)
         assertTrue(ring.effects.any { it is AlarmEffect.Ring })

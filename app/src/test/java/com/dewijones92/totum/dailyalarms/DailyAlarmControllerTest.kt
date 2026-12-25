@@ -388,7 +388,7 @@ class DailyAlarmControllerTest {
             "sheet"
         )
         assertTrue(bins.enabled)
-        assertEquals(DayState.Set(monday, LocalTime.of(19, 0)), alarms.view.value.state(bins.id))
+        assertEquals(DayState.Set(monday, LocalTime.of(19, 0), byItself = true), alarms.view.value.state(bins.id))
         assertEquals(listOf("Bins out"), alarms.view.value.recentTitles)
     }
 
@@ -416,9 +416,10 @@ class DailyAlarmControllerTest {
         )
         at(10, 53)
         alarms.tickAll("startup")
-        assertEquals(DayState.Set(monday, LocalTime.of(21, 0)), alarms.view.value.state("fridge"))
+        assertEquals(DayState.Set(monday, LocalTime.of(21, 0), byItself = true), alarms.view.value.state("fridge"))
         assertTrue(alarms.retime("fridge", LocalTime.of(10, 5), "page"))
-        assertEquals(DayState.Done(monday, Outcome.CANCELLED), alarms.view.value.state("fridge"))
+        val gone = DayState.Set(monday, LocalTime.of(10, 5), byItself = true)
+        assertEquals(DayState.Done(monday, Outcome.CANCELLED, gone), alarms.view.value.state("fridge"))
         at(21)
         alarms.tickAll("alarm")
         assertTrue("it must not still nag at the old 21:00", ports.nudges.isEmpty())
