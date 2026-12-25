@@ -2,13 +2,13 @@
 title: One fetch per item, a playing stream is its own download, and nothing swaps a healthy stream for a file
 kind: adr
 status: accepted
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # 186. One fetch per item: a playing stream is its own download, and nothing swaps a healthy stream for a file
 
 - Status: Accepted
-- Date: 2026-11-20 (amended 2026-11-27: the cast relay does not block on the cache; a video played as an HLS playlist cannot be teed, and the hold says why; amended 2026-11-28: that video is fetched beside its stream, and the hold starts when the play is decided; amended 2026-12-24: a stream belongs to the item it was handed to the player for)
+- Date: 2026-11-20 (amended 2026-11-27: the cast relay does not block on the cache; a video played as an HLS playlist cannot be teed, and the hold says why; amended 2026-11-28: that video is fetched beside its stream, and the hold starts when the play is decided; amended 2026-12-24: a stream belongs to the item it was handed to the player for; amended 2026-12-25: the download of a playing item ends about when the item does, and says so)
 
 ## Context
 
@@ -70,6 +70,9 @@ fake upstream (`AStreamIsFetchedOnceThoughItIsAlsoDownloadedTest`, 4 cases, all 
 | keeps playing, slow connection (the tee and player race) | 15,876,044 | 15,876,044 (1.000x) | 0 | 262,144 |
 | player left after 4 s | 15,876,044 | 15,876,044 (1.000x) | 0 | 6,350,400 |
 | player left, slow connection | 15,876,044 | 15,893,684 (1.001x) | 17,640 | 13,812,120 |
+
+The last column of the first two rows is wrong: the copy fetched nothing there. It is the last chunk, which it read from the cache once the
+player had fetched it (found 2026-12-25, see the last amendment).
 
 The 17,640 bytes are the unflushed tail of the cache sink when the player is released mid-read (its buffer is 20 KB).
 The JVM model of the planner against a fake upstream that counts bytes per range (`StreamTeeFillerTest`) shows the same
@@ -261,3 +264,42 @@ Matching made point 3 work for the first time, so its limits were read through i
   recorded as not cut, so the player skips them. The file is the stream byte for byte and as long as YouTube says. An ordinary itag 140
   file has its container tidied by yt-dlp and this one does not; the signed-in route has always stored such files as they come. No
   codec, size or duration is stored for a download: they are read from the file. The daily mobile-data limit governs what streams, not downloads.
+
+
+## Amended 2026-12-25: the download of a playing item ends about when the item does, and says so
+
+Found while looking for slow tests: with a fast server the test in which the player keeps playing takes almost as long as with a slow one. The
+logs of four CI runs agree, 34.2 to 34.6 s and 36.5 to 36.9 s from the player's start, for a sound of 90 s.
+
+| | Fast server | Slow server | How it is known |
+|---|---|---|---|
+| Play starts | 0 s | 0 s | log |
+| The download starts | about 4 s | about 4 s | the test's own wait |
+| The player has read by then | 54 s of the 90 s | not known | the test in which the player is released at 4 s |
+| The download asks for the last 256 KB and is blocked | from about 4 s | from about 4 s | code |
+| Whole | 34.6 s | 36.9 s | log of 0.1.1641's run |
+
+**Why.** The player opens the rest of the stream in one read, and the cache locks that whole stretch until the read closes. A full buffer does not
+close it. The copy's first chunk is the far end, inside the lock, so it waits there until the player has read the file to its end. In the test the player
+keeps 50 s ahead and looks again after each 1 MB (5.9 s of this sound): 90 - 50 - 5.9 = 34.1 s. One read reached the network in both cases, so the
+copy fetched nothing.
+
+**What it means for a long item.** The app's player reads about 4 minutes ahead and starts again when 30 s are left (`BufferBudget`). So the
+download of a playing item is whole between about 5 minutes and half a minute before its end, however fast the network is; an item of up to
+about 4 minutes is whole at once. If the signal goes in the middle of an hour, only those minutes are there. A download tapped by hand for the item that
+plays does the same. Filling "from the far end backwards" (point 3) hardly ever happens while the item plays. This is worked out from the
+code and the test, and has not been seen on a phone.
+
+**One fetch stays, and playback is not touched.** What changes is what the download says:
+
+- **The progress follows the cache while the copy waits** (`WaitBehindThePlayer`, driven by `StandstillWatch`): after 5 s without movement, and
+  every 5 s then, it reads the list of parts the cache holds, and reports only when there is more. Before, the last number stood until the end. The cache
+  adds a part when it has 5 MB, about five minutes of ordinary sound, or when a read closes, so the number moves in such steps.
+- **It never goes back and never says 100 %** before the file is copied out and checked (`CopyProgress`; it stops at 99 %). When the copy fails and
+  the item is downloaded on its own, that download starts from nothing, and says so.
+- **Two log lines** under `tee` for a wait of 3 s or more, one at each end: how much is there, where the player is, and how long it took. The `tee` tag
+  is now kept for 12 hours in a report, because the wait can outlast the ordinary half hour.
+- **What the copy fetched is counted at the network**, for its own reads only. The completion line tells it apart from what was already there from the player.
+
+**Not built:** letting the download run ahead of the player. It changes how the player reads, so it waits for Dewi:
+[the todo](../todos/a-playing-items-download-waits-for-its-end.md).

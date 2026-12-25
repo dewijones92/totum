@@ -2032,7 +2032,7 @@ ADR 186 amended. The addresses in these tests carry an `o-…` id, as YouTube's 
 | A sound is offered to the item it was handed to the player for, alone or beside a picture, also when signed again; another stream id, format, length or dubbed track, a stream never handed over and a podcast are not | `:core:playback` `AStreamIsOfferedToTheItemThatPlaysItTest` (8) |
 | The last 128 streams are remembered, one in use is kept, and a stream handed over for a second item says whose it was | `:core:playback` `StreamOwnersTest` (3) |
 | A real player over the real cache, through the app's own source factory: one fetch, and the file is the stream; two streams of the same length and format each become their own item's file | `:core:playback` `AStreamIsFetchedOnceThoughItIsAlsoDownloadedTest` (instrumented; 4 changed, 2 new) |
-| A paused player that keeps the stream open does not hold the download up: the wait ends after a set time with nothing moving, not while bytes arrive or the item plays, and a failure or a cancel passes through | `:core:playback` `StandstillWatchTest` (5), and on a real player in the instrumented test above |
+| A paused player that keeps the stream open does not hold the download up: the wait ends after a set time with nothing moving, not while bytes arrive or the item plays, and a failure or a cancel passes through | `:core:playback` `StandstillWatchTest` (6), and on a real player in the instrumented test above |
 | A half-made copy is cleared at start-up and the finished one stays | `:core:data` `UpgradeKeepsTheOldCopyTest` (1 new) |
 | Only a full-quality, unaltered sound in the language a download looks for, short enough for the cache and with room for the file, becomes a download | `:core:playback` `DownloadWorthTest` (7) |
 | A poorer sound is not offered and the reason is told; the offer follows what plays now | `:core:playback` `AStreamIsOfferedToTheItemThatPlaysItTest` (2 more) |
@@ -2279,3 +2279,13 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 | The log lines on disk: only new lines are added; killed while the file is made short, half a line at the end, the old form as the released app writes it, a late line, a chatty tag, and the cleaning before a report | JVM unit | `:app` `EventTailTest` (9 new) |
 | Lines read back get the running log's share per tag, and a line from a clock that was ahead costs no other line | JVM unit | `:lib:common` `BreadcrumbsRingShareTest` (2 new) |
 | The data counter: once a minute on Wi-Fi, every reading on mobile data, saved first at the change, a big download, a kill between two saves | JVM unit | `:app` `MobileDataMeterTest` (6 new) |
+
+## A download made from the stream says how far it is (25 Dec 2026, ADR 186 amended)
+
+| What | Kind | Test |
+|---|---|---|
+| The progress grows with the cache, never goes back when a part is dropped, and never says the whole file | JVM unit | `:core:playback` `CopyProgressTest` (4) |
+| A wait behind the player looks at the cache every 5 s and is logged once at each end with what is there and where the player is; a part that comes at once is no wait | JVM unit | `:core:playback` `WaitBehindThePlayerTest` (4) |
+| How long nothing has moved is told at each check, also while the item plays | JVM unit | `:core:playback` `StandstillWatchTest` (1 new) |
+| The completion line tells what the download fetched from what the player had already brought | JVM unit | `:core:data` `TeeDownloadStrategyTest` (1 new) |
+| On a real player: the progress only grows and stays under the whole; the wait is logged once at each end; the bytes the copy says it fetched are the ones it was sent, and none when the player read it all | instrumented | `:core:playback` `AStreamIsFetchedOnceThoughItIsAlsoDownloadedTest` (4 changed) |

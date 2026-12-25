@@ -18,10 +18,12 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.dewijones92.totum.common.Breadcrumbs
 import com.dewijones92.totum.domain.PlayerSpot
 import com.dewijones92.totum.domain.TeeOutcome
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -44,6 +46,10 @@ class AStreamIsFetchedOnceThoughItIsAlsoDownloadedTest {
     private class CountingUpstream(private val data: ByteArray, private val paceMs: Long) : DataSource.Factory {
         val networkBytes = AtomicLong()
         val refetchedBytes = AtomicLong()
+        val bytesOfOpensSinceTheDownload = AtomicLong()
+
+        @Volatile
+        var downloading = false
         private val seen = BitSet(data.size)
         val ranges = java.util.concurrent.CopyOnWriteArrayList<String>()
 
@@ -51,8 +57,10 @@ class AStreamIsFetchedOnceThoughItIsAlsoDownloadedTest {
             private var position = 0L
             private var remaining = 0L
             private var opened: Uri? = null
+            private var openedSinceTheDownload = false
 
             override fun open(dataSpec: DataSpec): Long {
+                openedSinceTheDownload = downloading
                 transferInitializing(dataSpec)
                 position = dataSpec.position
                 remaining = if (dataSpec.length == C.LENGTH_UNSET.toLong()) data.size - position else dataSpec.length
@@ -74,6 +82,7 @@ class AStreamIsFetchedOnceThoughItIsAlsoDownloadedTest {
                 position += n
                 remaining -= n
                 networkBytes.addAndGet(n.toLong())
+                if (openedSinceTheDownload) bytesOfOpensSinceTheDownload.addAndGet(n.toLong())
                 bytesTransferred(n)
                 Thread.sleep(paceMs)
                 return n
@@ -87,9 +96,12 @@ class AStreamIsFetchedOnceThoughItIsAlsoDownloadedTest {
         }
     }
 
-    private fun completed(id: String, target: File): TeeOutcome = runBlocking {
-        withTimeout(COMPLETE_TIMEOUT_MS) { PlaybackTee.complete(id, target, mayFetch = { true }) { _, _ -> } }
-    }
+    private fun completed(id: String, target: File, told: MutableList<Long> = mutableListOf()): TeeOutcome =
+        runBlocking {
+            withTimeout(COMPLETE_TIMEOUT_MS) {
+                PlaybackTee.complete(id, target, mayFetch = { true }) { held, _ -> told += held }
+            }
+        }
 
     private fun <T> onMain(block: () -> T): T {
         val result = AtomicReference<T>()
@@ -158,7 +170,9 @@ class AStreamIsFetchedOnceThoughItIsAlsoDownloadedTest {
         }
 
         val target = File(context.cacheDir, "tee-$id.media")
-        val outcome = completed(id, target)
+        val told = mutableListOf<Long>()
+        upstream.downloading = true
+        val outcome = completed(id, target, told)
         if (keepPlaying) {
             onMain {
                 main.removeCallbacks(ticker)
@@ -167,7 +181,7 @@ class AStreamIsFetchedOnceThoughItIsAlsoDownloadedTest {
         }
         val text = "$label: outcome=$outcome network=${upstream.networkBytes.get()} file=${data.size} " +
             "refetched=${upstream.refetchedBytes.get()} counted=${PlaybackTee.networkBytesFor(id)} " +
-            "ranges=${upstream.ranges.size}"
+            "ranges=${upstream.ranges.size} told=$told"
         android.util.Log.i("dewidebug", text)
         println(text)
         store.release()
@@ -179,6 +193,24 @@ class AStreamIsFetchedOnceThoughItIsAlsoDownloadedTest {
             "the counter sees what the upstream served: $text",
             PlaybackTee.networkBytesFor(id) == upstream.networkBytes.get()
         )
+        assertTrue("the progress only grows: $text", told.zipWithNext().all { (before, after) -> before < after })
+        assertTrue("the progress never says the whole file: $text", told.isNotEmpty() && told.last() < data.size)
+        if (keepPlaying) saidThatItWaited(id, text) else fetchedTheRestItself(outcome, upstream, text)
+        if (upstream.ranges.size == 1) assertEquals("the player fetched it all: $text", 0L, fetchedByTheCopy(outcome))
+    }
+
+    private fun fetchedByTheCopy(outcome: TeeOutcome): Long = (outcome as TeeOutcome.Completed).teeNetworkBytes
+
+    private fun fetchedTheRestItself(outcome: TeeOutcome, upstream: CountingUpstream, text: String) = assertEquals(
+        "what the copy says it fetched is what it was sent: $text",
+        upstream.bytesOfOpensSinceTheDownload.get(),
+        fetchedByTheCopy(outcome),
+    )
+
+    private fun saidThatItWaited(id: String, text: String) {
+        val said = Breadcrumbs.snapshot().map { it.message }.filter { id in it }
+        assertEquals("it says once that it waits: $text", 1, said.count { "its download waits" in it })
+        assertEquals("and once that it goes on: $text", 1, said.count { "its download goes on after a wait" in it })
     }
 
     @Test

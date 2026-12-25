@@ -675,7 +675,7 @@ See [ADR 190](../adr/0190-hold-the-top-right-corner-to-send-a-report-and-a-repor
 ## More kept tags, `radio.live`, and a quieter `home jobs` (2026-11-27)
 
 `Breadcrumbs.KEPT_TAGS` now also holds `radio`, `discover`, `download`, `fullscreen`, `codec` and `advance` (12 hours, 1,000
-lines). The state block has `radio.live`. `home jobs (tick)` lines were 29% of one report's ring (a progress change every
+lines), and since 25 Dec 2026 `tee`. The state block has `radio.live`. `home jobs (tick)` lines were 29% of one report's ring (a progress change every
 2 s for 68 minutes); `JobsLog` logs a change of state in full and otherwise one count every 30 quiet reads.
 Tests: `BreadcrumbsKeptLaneTest`, `JobsLogTest`.
 

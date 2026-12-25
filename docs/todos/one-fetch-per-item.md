@@ -4,7 +4,7 @@ kind: todo
 status: built 2026-11-20, matched to the right item 2026-12-24 (ADR 186 amended; not yet seen on the phone)
 area: downloads/playback
 priority: high
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # One fetch per item, the stream is the download
@@ -34,5 +34,6 @@ file"*, one fetch, by default. Decision, design and measurements: [ADR 186](../a
 - A manual **video** download of the playing item still fetches its own bytes (a different format; logged, not held back).
 - Podcast enclosures and SABR/live streams are not teed (per-launch cache key, no length, or bypassing the cache); they only
   avoid the double fetch by waiting for a pause or stop.
-- The tee's download reads as downloading until the player has loaded the whole file; the auto-downloader's lane stops waiting
+- The tee's download reads as downloading until the player has loaded the whole file, which for a long item is a few minutes before its end
+  ([a todo of its own](a-playing-items-download-waits-for-its-end.md)); the auto-downloader's lane stops waiting
   for it after 10 minutes (it logs that) and the download carries on.
