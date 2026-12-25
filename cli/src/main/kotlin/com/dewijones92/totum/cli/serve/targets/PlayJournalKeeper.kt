@@ -3,6 +3,7 @@ package com.dewijones92.totum.cli.serve.targets
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.keepAsideUnreadable
 import com.dewijones92.totum.common.writeTextReplacing
+import com.dewijones92.totum.data.targets.TargetLook
 import com.dewijones92.totum.data.targets.TargetPlayBegan
 import com.dewijones92.totum.data.targets.TargetPlayEntry
 import com.dewijones92.totum.data.targets.TargetPlayJournal
@@ -25,7 +26,7 @@ internal class PlayJournalKeeper private constructor(
     @Serializable
     private data class Header(val epoch: String, val highWater: Long)
 
-    fun noteWholeRead(states: List<TargetState>, why: String) = noted(tracker.noteWholeRead(states, why).began, why)
+    fun noteWholeLook(looks: List<TargetLook>, why: String) = noted(tracker.noteWholeLook(looks, why).began, why)
 
     fun noteOne(state: TargetState) = noted(tracker.noteOne(state).began, "state of ${state.target.label}")
 

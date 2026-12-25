@@ -7,6 +7,7 @@ import com.dewijones92.totum.data.targets.TargetPlayEntry
 import com.dewijones92.totum.data.targets.TargetPlayJournal
 import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.data.targets.TargetsJson
+import com.dewijones92.totum.data.targets.toLook
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -58,9 +59,9 @@ class PlayJournalKeeperTest {
     fun `the first whole read only seeds, so what was already playing is not a new play`() {
         val keeper = open()
 
-        keeper.noteWholeRead(listOf(playing("a")), "first")
-        keeper.noteWholeRead(listOf(playing("a")), "second")
-        keeper.noteWholeRead(listOf(playing("b")), "third")
+        keeper.noteWholeLook(listOf(playing("a").toLook()), "first")
+        keeper.noteWholeLook(listOf(playing("a").toLook()), "second")
+        keeper.noteWholeLook(listOf(playing("b").toLook()), "third")
 
         assertEquals(listOf("b"), ids(keeper))
     }
