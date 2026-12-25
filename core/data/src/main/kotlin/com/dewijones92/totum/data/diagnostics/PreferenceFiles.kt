@@ -37,6 +37,7 @@ public object PreferenceFiles {
         "totum_jellyfin_unsent",
         "totum_kept_at_home",
         "totum_kid_tv",
+        "totum_kids_corner",
         "totum_mobile_data",
         "totum_moving_home",
         "totum_moving_to_phone",

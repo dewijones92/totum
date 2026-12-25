@@ -58,3 +58,62 @@ val Laurel20 = Color(0xFF3F2E00)
 val Red80 = Color(0xFFFFB4AB)
 val Red40 = Color(0xFFBA1A1A)
 val Red20 = Color(0xFF690005)
+
+// The kids' corner — painted landscapes: a meadow, a valley of dinosaurs, a seaside, and all three at night.
+val KidsMeadowSky = listOf(Color(0xFF58C4F6), Color(0xFFA9E4FB), Color(0xFFFFF3D6))
+val KidsMeadowFar = listOf(Color(0xFF9ED9C9), Color(0xFF7CC7B4))
+val KidsMeadowMid = listOf(Color(0xFF8FD46A), Color(0xFF62B94C))
+val KidsMeadowNear = listOf(Color(0xFF6CC644), Color(0xFF3E9E35))
+val KidsMeadowLeaf = listOf(Color(0xFF9BE070), Color(0xFF3F9E3A))
+val KidsMeadowPetals = listOf(Color(0xFFFF8FB1), Color(0xFFFFFFFF), Color(0xFFFFB347), Color(0xFFC79BFF))
+val KidsMeadowTrack = Color(0xFF8C6A4F)
+
+val KidsValleySky = listOf(Color(0xFFFF9E6B), Color(0xFFFFC98A), Color(0xFFFFE9BF))
+val KidsValleyFar = listOf(Color(0xFFC98BA8), Color(0xFFB57595))
+val KidsValleyMid = listOf(Color(0xFF7FC08A), Color(0xFF4F9F77))
+val KidsValleyNear = listOf(Color(0xFF4FB286), Color(0xFF26806A))
+val KidsValleyLeaf = listOf(Color(0xFF7FD39A), Color(0xFF2A7F63))
+val KidsValleyTrack = Color(0xFF7A4B3A)
+
+val KidsSeasideSky = listOf(Color(0xFF4FB9F0), Color(0xFFB4E8FA), Color(0xFFFFF6E0))
+val KidsSeasideSea = listOf(Color(0xFF3FB4D8), Color(0xFF1E86B8))
+val KidsSeasideSand = listOf(Color(0xFFFFE6A8), Color(0xFFF2C879))
+val KidsSeasideNear = listOf(Color(0xFF8AD06A), Color(0xFF4AA84A))
+val KidsSeasideLeaf = listOf(Color(0xFFA6E07A), Color(0xFF4AA04A))
+
+val KidsNightSky = listOf(Color(0xFF1B1F5E), Color(0xFF3B3F94), Color(0xFF7A66B8))
+val KidsNightFar = listOf(Color(0xFF3C4A8C), Color(0xFF333F7C))
+val KidsNightMid = listOf(Color(0xFF2F6B78), Color(0xFF235461))
+val KidsNightNear = listOf(Color(0xFF1F5A56), Color(0xFF123F42))
+val KidsNightLeaf = listOf(Color(0xFF3F8F86), Color(0xFF1B4B55))
+val KidsNightPetals = listOf(Color(0xFF8E86D6), Color(0xFF6FA8D6), Color(0xFFD6A8E8))
+val KidsNightTrack = Color(0xFF3A2E4F)
+
+val KidsSun = Color(0xFFFFD84D)
+val KidsMoon = Color(0xFFFFF6D8)
+val KidsLight = Color(0xFFFFFDF2)
+val KidsCloud = Color(0xFFFFFFFF)
+val KidsNightCloud = Color(0xFF6A6BB5)
+val KidsTrunk = Color(0xFF8A5A3C)
+val KidsStalk = Color(0xFF2F8A3A)
+val KidsInk = Color(0xFF382E26)
+val KidsShade = Color(0xFF321E46)
+val KidsWheel = Color(0xFF3B3148)
+val KidsSpoke = Color(0xFF6A5F7A)
+val KidsSteel = listOf(Color(0xFFF4EEF8), Color(0xFFA79FB5))
+
+val KidsWindows = listOf(
+    listOf(Color(0xFFFFE9A8), Color(0xFFFFC24B)),
+    listOf(Color(0xFFCFF3FF), Color(0xFF6FCBF0)),
+    listOf(Color(0xFFFFD9E6), Color(0xFFFF9DBC)),
+    listOf(Color(0xFFDDF7C8), Color(0xFF8FD46A)),
+    listOf(Color(0xFFE7DBFF), Color(0xFFB79BF5)),
+    listOf(Color(0xFFFFDCC2), Color(0xFFFF9E6B)),
+)
+val KidsCardBack = listOf(Color(0xFF8E7BE8), Color(0xFF5B47C2))
+val KidsWagons = listOf(
+    listOf(Color(0xFFFF9E6B), Color(0xFFE85D04)),
+    listOf(Color(0xFF7FDFFF), Color(0xFF0089B0)),
+    listOf(Color(0xFFFFE27A), Color(0xFFF0A92B)),
+    listOf(Color(0xFFB99BFF), Color(0xFF7A5BD6)),
+)

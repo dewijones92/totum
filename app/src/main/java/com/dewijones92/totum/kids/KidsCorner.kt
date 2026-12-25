@@ -1,0 +1,82 @@
+package com.dewijones92.totum.kids
+
+import android.content.Context
+import com.dewijones92.totum.backup.BackupService
+import com.dewijones92.totum.backup.withExtra
+import com.dewijones92.totum.cast.CastTarget
+import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.di.AppContainer
+import com.dewijones92.totum.kidlock.KidLock
+import com.dewijones92.totum.kidlock.LockedOver
+import com.dewijones92.totum.playback.PlaybackController
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+class KidsCorner(
+    private val store: KidsStore,
+    private val lock: KidLock,
+    val voice: KidsVoice,
+    private val quietenThisPhone: () -> Unit = {},
+) {
+    private val state = MutableStateFlow(store.read())
+    val settings: StateFlow<KidsSettings> = state.asStateFlow()
+
+    val diagnostics: Map<String, String>
+        get() = mapOf(
+            "kidsCorner.languages" to state.value.languages.joinToString { it.code },
+            "kidsCorner.games" to state.value.games.joinToString { it.name.lowercase() },
+            "kidsCorner.clipsLeftOut" to state.value.leftOut.size.toString(),
+        )
+
+    fun change(what: String, by: (KidsSettings) -> KidsSettings) {
+        val next = by(state.value)
+        Diag.log(TAG, "settings: $what")
+        store.write(next)
+        state.value = next
+    }
+
+    fun start(why: String) {
+        if (Rounds(state.value).games.isEmpty()) return Diag.log(TAG, "nothing is left to play; not opened from $why")
+        Diag.log(TAG, "opened from $why")
+        quietenThisPhone()
+        lock.lock("the kids' corner", LockedOver.GAMES)
+    }
+
+    companion object {
+        const val TAG = "kids"
+    }
+}
+
+internal fun quietenThisPhone(controller: PlaybackController, elsewhere: () -> String?) {
+    val state = controller.state.value
+    val where = elsewhere()
+    when {
+        state == null || !state.wantsToPlay -> Diag.log(KidsCorner.TAG, "nothing is playing here; nothing to pause")
+        where != null -> Diag.log(KidsCorner.TAG, "what plays is on $where; it is left alone")
+        else -> {
+            Diag.log(KidsCorner.TAG, "paused ${state.itemId.value} at ${state.positionMs}ms; it stays paused")
+            controller.setPlaying(false)
+        }
+    }
+}
+
+internal fun kidsCornerFor(c: AppContainer, context: Context): KidsCorner = KidsCorner(
+    store = SharedPrefsKidsStore(context),
+    lock = c.kidLock,
+    voice = AssetKidsVoice(context),
+    quietenThisPhone = {
+        quietenThisPhone(c.playbackController) {
+            CastTarget.device.value ?: CastTarget.screen?.label ?: c.kidLock.tv.value
+        }
+    },
+)
+
+internal fun BackupService.BackupSettings.withKidsCorner(corner: KidsCorner): BackupService.BackupSettings =
+    withExtra(
+        key = "kidscorner.v1",
+        tag = KidsCorner.TAG,
+        what = "the kids' corner choices",
+        read = { KidsSettings.encode(corner.settings.value) },
+        apply = { text -> corner.change("restored from a backup") { KidsSettings.decode(text) } },
+    )

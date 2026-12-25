@@ -223,6 +223,12 @@ internal fun rememberHeadersFixed(): Boolean {
         manager?.addTouchExplorationStateChangeListener(listener)
         onDispose { manager?.removeTouchExplorationStateChangeListener(listener) }
     }
+    return headersFixed(touchExploration, rememberAnimatorScale())
+}
+
+@Composable
+internal fun rememberAnimatorScale(): Float {
+    val context = LocalContext.current
     var animatorScale by remember { mutableFloatStateOf(animatorScaleOf(context)) }
     DisposableEffect(context) {
         val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
@@ -237,7 +243,7 @@ internal fun rememberHeadersFixed(): Boolean {
         )
         onDispose { context.contentResolver.unregisterContentObserver(observer) }
     }
-    return headersFixed(touchExploration, animatorScale)
+    return animatorScale
 }
 
 private fun animatorScaleOf(context: Context): Float =
