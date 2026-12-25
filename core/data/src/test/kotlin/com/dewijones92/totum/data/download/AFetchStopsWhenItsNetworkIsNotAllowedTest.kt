@@ -11,6 +11,8 @@ import com.dewijones92.totum.ytdlp.DownloadEvent
 import com.dewijones92.totum.ytdlp.DownloadRequest
 import com.dewijones92.totum.ytdlp.YtDlpEngine
 import com.dewijones92.totum.ytdlp.fake.FakeYtDlpEngine
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -27,6 +29,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.io.IOException
 
 class AFetchStopsWhenItsNetworkIsNotAllowedTest {
 
@@ -87,6 +90,25 @@ class AFetchStopsWhenItsNetworkIsNotAllowedTest {
         val events = landed.fetchedOnlyWhileAllowed("abc") { FetchRight.NOT_THIS_NETWORK }.toList()
 
         assertEquals(1, events.size)
+    }
+
+    @Test
+    fun `an engine that answers the stop with an exception of its own still waits for its network`() = runTest {
+        val breaksWhenStopped = flow<DownloadEvent> {
+            emit(DownloadEvent.Progress(1, SECONDS.toLong(), null))
+            try {
+                awaitCancellation()
+            } catch (_: CancellationException) {
+                throw IOException("the pipe to the engine was closed")
+            }
+        }
+
+        val events = breaksWhenStopped.fetchedOnlyWhileAllowed("abc") {
+            if (currentTime < 5_000) FetchRight.ALLOWED else FetchRight.NOT_THIS_NETWORK
+        }.toList()
+
+        assertEquals("$events", 2, events.size)
+        assertTrue("${events.last()}", waitsForItsNetwork(events.last()))
     }
 
     @Test
