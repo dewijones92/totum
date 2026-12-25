@@ -2297,7 +2297,7 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 | A tap on an item still paused in the real player: the player starts at the device's place | Instrumented, real player | `:app` `ATapStartsWhereTheDeviceWasTest` |
 | The message names the device | JVM unit; instrumented | `:app` `CarriedOnNoticeTest`; the words `BatchAWordsTest` (1 new) |
 | Each start at a device's place says so once, lining up says nothing, a play on another device names both, and the button goes back here or there, or does nothing once something else plays | JVM unit | `:app` `AStartSaysWhereItsPlaceCameFromTest`; "Send to…" in `SendToTargetTest` |
-| What the paused player says before the press is what Play then does, and it is silent when the phone's place stays | JVM unit | `:app` `PlacesWhenPlayIsPressedTest` (3 new) |
+| What the paused player says before the press is what Play then does, and it is silent when the phone's place stays, also after a move while paused; a place that comes for an item already lined up waits | JVM unit | `:app` `PlacesWhenPlayIsPressedTest` (5 new), `MovedWhilePausedTest` |
 | The message with its button, the item's page, the paused player and a row, each also with text twice as large, with pictures | Instrumented | `:app` `WhereAPlaceCameFromIsShownTest`; the words of the badge `DeviceMarksTest` |
 | The other place on the item's page, and the tap that goes there and keeps the place one was at | Instrumented | `:app` `OtherPlaceOnTheItemPageTest`; the fact itself `ItemFactsTest` (1 new) |
 

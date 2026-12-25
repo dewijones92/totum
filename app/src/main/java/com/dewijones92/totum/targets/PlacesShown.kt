@@ -40,7 +40,8 @@ suspend fun PlacesFromDevices.playGoesOnFrom(id: String, pausedAtMs: Long): Othe
         val savedAtMs = store.lastSavedAtEpochMs(MediaItemId(id))
         val justPaused = savedAtMs != null && clock() - savedAtMs in 0 until QUICK_PAUSE_MS
         val phone = PhonePlace(PlayState.InProgress(pausedAtMs, place.durationMs), savedAtMs)
-        place.takeIf { !justPaused && judge(id, place, phone) is PlaceVerdict.Take }
+        val staysHere = justPaused || movedWhilePaused(id, pausedAtMs)
+        place.takeIf { !staysHere && judge(id, place, phone) is PlaceVerdict.Take }
     }
 }
 

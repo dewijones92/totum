@@ -423,6 +423,7 @@ import com.dewijones92.totum.targets.ContextTargetWords
 import com.dewijones92.totum.targets.DeviceMarks
 import com.dewijones92.totum.targets.DevicePlacesProgressStore
 import com.dewijones92.totum.targets.HomeWifiPhoneFiles
+import com.dewijones92.totum.targets.MovedWhilePaused
 import com.dewijones92.totum.targets.PlacesFromDevices
 import com.dewijones92.totum.targets.PrefsPlayCursor
 import com.dewijones92.totum.targets.PrefsPlayOn
@@ -1027,8 +1028,12 @@ class DefaultAppContainer(
             playbackProgressStore,
             inThePlayer = { playbackController.state.value?.itemId?.value },
             playing = { playbackController.state.value?.takeIf { it.wantsToPlay && !it.hasEnded }?.itemId?.value },
+            linedUp = { playbackController.armedNext?.value },
+            movedWhilePaused = { id, atMs -> movedWhilePaused.isMoved(id, atMs) },
         )
     }
+
+    private val movedWhilePaused by lazy { MovedWhilePaused(playbackController.state) }
 
     private val jellyfinResumeStore: JellyfinResumeStore by lazy {
         JellyfinResumeStore(
@@ -2220,6 +2225,7 @@ class DefaultAppContainer(
             it.destination = targets
             it.origins = placesFromDevices.starts
             placesFromDevices.starts.tell = it::announce
+            movedWhilePaused.follow(applicationScope)
         }
     }
 

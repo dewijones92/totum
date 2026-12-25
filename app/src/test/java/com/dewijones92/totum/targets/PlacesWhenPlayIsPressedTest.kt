@@ -10,6 +10,7 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayState
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.playback.PlaybackProgressStore
+import com.dewijones92.totum.queue.QueueNotice
 import com.dewijones92.totum.queue.RandomStarts
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -39,11 +40,20 @@ class PlacesWhenPlayIsPressedTest {
     private var now = 1_700_000_000_000L
     private var loaded: String? = null
     private var playing: String? = null
+    private var linedUp: String? = null
+    private var moved = false
     private var seq = 0L
     private val lines = mutableListOf<String>()
 
     private val rows = RowsInMemory { now }
-    private val places = PlacesFromDevices(rows, { loaded }, { playing }, clock = { now })
+    private val places = PlacesFromDevices(
+        rows,
+        { loaded },
+        { playing },
+        clock = { now },
+        linedUp = { linedUp },
+        movedWhilePaused = { _, _ -> moved },
+    )
 
     private class Account(rows: PlaybackProgressStore) : PlaybackProgressStore by rows {
         var asked = 0
@@ -163,6 +173,39 @@ class PlacesWhenPlayIsPressedTest {
         now += minute
         assertNull("the phone went on last", places.playGoesOnFrom("a", 15 * minute))
         assertNull(pressPlayAt(15 * minute, pausedMs = minute))
+    }
+
+    @Test
+    fun `nothing is said before the press when the item was moved while paused, as Play then does not ask`() =
+        runTest {
+            sentAt12AndHeardTo(40 * minute)
+            moved = true
+
+            assertNull(places.playGoesOnFrom("a", 12 * minute))
+            assertEquals("it is still the other place", bar to 40 * minute, other())
+        }
+
+    @Test
+    fun `a place that comes for an item already lined up waits, and no start names it`() = runTest {
+        val told = mutableListOf<QueueNotice.CarriedOn>()
+        places.starts.tell = { told += it }
+        places.arrived(answer())
+        rows.put("a", PlayState.InProgress(12 * minute, hour))
+        places.sent(places.asTheyStand(listOf("a")) { Begun.TOLD })
+        now += minute
+        assertEquals("lined up here", 12 * minute, store.resumePositionMs(a))
+        linedUp = "a"
+
+        arrives("a", 40 * minute)
+        assertEquals(12 * minute, rows.resumePositionMs(a))
+
+        linedUp = null
+        loaded = "a"
+        playing = "a"
+        places.starts.starting(a)
+        assertEquals("the player is there already", 12 * minute, store.resumePositionMs(a))
+        assertEquals(emptyList<QueueNotice>(), told)
+        assertEquals("the speaker's place is kept", bar to 40 * minute, other())
     }
 
     @Test

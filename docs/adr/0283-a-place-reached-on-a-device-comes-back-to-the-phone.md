@@ -67,7 +67,7 @@ The first row that fits decides. The tests carry the same numbers.
 | 4 | Later, D is not at its end, P is heard to the end | P stays |
 | 5 | Chosen, D is not at its end, P is heard to the end | No answer of its own: row 4 does not hold, so rows 6 to 10 decide |
 | 6 | Later or chosen, D is behind a W from before the last send | W stays, and goes on waiting |
-| 7 | The item is in the phone's player, playing or paused | D waits, in place of W. The same rule decides when play is pressed, when the item is started again, or when the player holds another item |
+| 7 | The item is in the phone's player, playing, paused or lined up as the next one | D waits, in place of W. The same rule decides when play is pressed, when the item is started again, or when the player holds another item |
 | 8 | The phone did not move since the send, and the item was not marked as not played | D is taken. **No clock is asked** |
 | 9 | D is older than the last send, but P was the same at both sends | As row 8 |
 | 10 | The phone moved, or the item was marked as not played | The newer wins, also when it is further back. When a clock cannot be believed, P stays |
@@ -103,8 +103,8 @@ commonest way to use a speaker: phone, speaker, phone.
   The phone's side of the question is where it was paused and when, not what is saved: the small step back on a resume may just have saved
   a newer time. If the device's place is taken, the account is not asked, so there is one jump at most. If not, the account is asked as before.
 - **Starting the item again** (a tap on its row): the waiting place is settled before the start reads where to begin, unless the phone is
-  playing that item. The other reader of that place is the next item lined up behind the one that plays. It is never the item in the
-  player, so it gets what the next read of the Pi would have decided anyway. Sending an item to a device settles nothing.
+  playing that item. The other reader of that place is the next item, just before it is lined up behind the one that plays: a place that
+  waits is settled then. One that comes after that waits, because the player has its start already. Sending an item to a device settles nothing.
 - **Sent to a device again while a place waits:** when the rule would take that place, the device starts there. Nothing is written on the
   phone, so a device's place is never noted as the phone's own on the way out. When the rule keeps the phone's place, that is the start. A
   random start from a shuffle wins over both. "Send to…" on the queue page asks the same, unless the phone is playing the item: then it is
@@ -137,7 +137,8 @@ Dewi's condition. A person can tell without a report where an item starts, where
   is no button. When the item has made way for another one, the button does nothing. On a device the button moves that device.
 - **The item's page** says "📍 Your place: 40:12, reached on 🔈 Soundbar" above the other place, until the phone is more than 5 seconds away from it.
 - **The paused player**, small and full, says before the press what Play will do: "▶️ Play goes on from 40:12, reached on 🔈 Soundbar". It asks the
-  same `DevicePlaceRule` (`playGoesOnFrom`). When the rule would not take the place, or within 3 seconds of the pause, it says nothing.
+  same `DevicePlaceRule` (`playGoesOnFrom`). When the rule would not take the place, within 3 seconds of the pause, or
+  when the item was moved while paused (`MovedWhilePaused`), it says nothing, because then Play stays where it is.
 - **Rows**: the badge "🔈 Played on Soundbar" becomes "🔈 Reached 40:12 on Soundbar" while the row's place is the device's. One badge, not two: it
   is already in every list and names the device. What plays, starts or is paused on a device now is still said first.
 
@@ -154,6 +155,8 @@ account's jumps are logged under `yt-sync` and not in that count. `devicePlaces.
 
 ## Known limits
 
+- An item moved while paused and then sent to a device goes on from the phone's place when play is pressed, because the player asks nobody after
+  such a move. The device's place is its other place, and a tap on the row takes it.
 - An item sent to a device again loses "reached on" on its row and page until a place comes back.
 - When a send started on a device and its button is used, the other place is the phone's own once more, because there is one for each item.
 - Talk that starts after a long pause steps back 2 to 20 s as always, and the message names the place that was reached.

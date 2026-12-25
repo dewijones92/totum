@@ -31,6 +31,8 @@ class PlacesFromDevices(
     load: () -> PlaceBook = { PlaceBook() },
     private val keep: (PlaceBook) -> Unit = {},
     internal val clock: () -> Long = System::currentTimeMillis,
+    private val linedUp: () -> String? = { null },
+    internal val movedWhilePaused: (String, Long) -> Boolean = { _, _ -> false },
 ) {
     private val mutex = Mutex()
 
@@ -71,8 +73,7 @@ class PlacesFromDevices(
             return change { it.copy(seq = 0, readingOld = true) }
         }
         val news = answer.places.mapTo(HashSet()) { it.itemId }
-        val loaded = inThePlayer()
-        was.others.filter { (id, other) -> other.waits && id !in news && id != loaded }
+        was.others.filter { (id, other) -> other.waits && id !in news && !isInThePlayer(id) }
             .forEach { (id, other) -> decide(id, other) }
         answer.places.sortedBy { it.seq }.forEach { decide(it.itemId, it.asOther(answer, was, clock())) }
         if (was.epoch == answer.epoch && was.seq == answer.latest && !was.readingOld) return
@@ -85,6 +86,8 @@ class PlacesFromDevices(
             )
         }
     }
+
+    private fun isInThePlayer(id: String): Boolean = id == inThePlayer() || id == linedUp()
 
     suspend fun aboutToStart(id: String) {
         if (book.others[id]?.waits != true || playing() == id) return
@@ -136,7 +139,7 @@ class PlacesFromDevices(
     ): Boolean {
         val phone = paused ?: store.phonePlaceOf(id)
         val now = clock()
-        val question = book.question(id, place, phone, now, inThePlayer = !letGo && inThePlayer() == id)
+        val question = book.question(id, place, phone, now, inThePlayer = !letGo && isInThePlayer(id))
         val verdict = DevicePlaceRule.decide(question)
         val taken = verdict is PlaceVerdict.Take && store.playedTo(id, place, phone)
         Vitals.add("devicePlaces.${if (taken) "taken" else verdict.word()}", 1)
@@ -208,6 +211,8 @@ class PlacesFromDevices(
             store: PlaybackProgressStore,
             inThePlayer: () -> String?,
             playing: () -> String?,
+            linedUp: () -> String? = { null },
+            movedWhilePaused: (String, Long) -> Boolean = { _, _ -> false },
         ): PlacesFromDevices {
             val prefs = JsonPrefs(context.applicationContext, "totum_device_places", TAG)
             return PlacesFromDevices(
@@ -216,6 +221,8 @@ class PlacesFromDevices(
                 playing,
                 load = { prefs.read(keyOf(home), PlaceBook(), ::decode) },
                 keep = { prefs.write(keyOf(home), encode(it)) },
+                linedUp = linedUp,
+                movedWhilePaused = movedWhilePaused,
             )
         }
     }
