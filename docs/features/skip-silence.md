@@ -3,7 +3,7 @@ title: Skip-silence that actually skips
 kind: feature
 area: playback
 status: shipped
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # Skip-silence that actually skips
