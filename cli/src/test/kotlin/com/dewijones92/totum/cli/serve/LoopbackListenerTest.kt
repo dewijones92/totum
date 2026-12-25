@@ -1,5 +1,6 @@
 package com.dewijones92.totum.cli.serve
 
+import com.dewijones92.totum.cli.serve.power.PhoneLooks
 import com.dewijones92.totum.data.ask.AskAnswer
 import com.dewijones92.totum.data.ask.AskRequest
 import com.dewijones92.totum.data.ask.VetAnswer
@@ -12,6 +13,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.net.URI
@@ -34,7 +36,10 @@ class LoopbackListenerTest {
     }
     private val targets = Fixed("/targets")
     private val everything = Fixed("/jobs")
-    private val ask = AskServer(brain, scope, more = listOf(targets, everything))
+
+    @Volatile private var now = 0L
+    private val phones = PhoneLooks(clock = { now })
+    private val ask = AskServer(brain, scope, more = listOf(phones.hearing(targets), everything))
     private val main = ask.start(0)
     private val loopback = ask.startLoopback(0, targets)
     private val http = HttpClient.newHttpClient()
@@ -70,6 +75,18 @@ class LoopbackListenerTest {
                 assertEquals("$method $path", 404, call(loopback, method, path).first)
             }
         assertEquals("a health check is a GET only", 404, call(loopback, "POST", "/health").first)
+    }
+
+    @Test
+    fun `the Pi asking itself about the targets is not a phone asking`() {
+        now += PhoneLooks.QUIET_AFTER_MS
+
+        assertEquals(200, call(loopback, "GET", "/targets").first)
+        assertEquals(200, call(main, "GET", "/jobs").first)
+        assertTrue(phones.quiet)
+
+        assertEquals(200, call(main, "GET", "/targets").first)
+        assertFalse(phones.quiet)
     }
 
     @Test

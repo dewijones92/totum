@@ -255,7 +255,7 @@ class AccountResumePositions(
 
     companion object {
         /** A watched position moves on the timescale of watching something, not of tapping one. */
-        private const val STALE_AFTER_MS = 5 * 60 * 1_000L
+        const val STALE_AFTER_MS = 5 * 60 * 1_000L
 
         /**
          * How long a play may wait for the account. A healthy `FEhistory` answers in about 300ms

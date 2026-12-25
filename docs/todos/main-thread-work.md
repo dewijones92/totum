@@ -4,7 +4,7 @@ kind: todo
 area: performance
 priority: medium
 status: found 2026-10-30, partly fixed; 2026-11-14 pass blocked (emulator died); 2026-12-12 the home-server request build moved off Main (ADR 240), the rest still open
-updated: 2026-12-12
+updated: 2026-12-25
 ---
 
 # Work still done on the main thread
@@ -38,6 +38,14 @@ before it is worked on.
   `TargetsClient`, `JellyfinClient`, `HomeJobsClient`, `AskService`, `AiJobs`, `PreSummaries`). `HomePiCallTest` pins it.
   Not re-measured on a phone: the cost is a first-use class load, now off Main rather than gone.
 
+## Fixed on 2026-12-25
+
+- **Every save while playing (each 5 s) read the whole progress table three times with the screen off and four with it on**
+  (the queue, the rows, the backup watcher, and the rows' own flow), and merged it with the account's places on Main.
+  `RowPlayStates` reads it once for all of them and merges on `Dispatchers.Default`; the PC screen page's copy of the map
+  moved there too. `RowPlayStatesTest` counts it: 12 reads for a minute of playing, where four followers made 48. The open
+  Library still reads the table for itself.
+
 ## Still open (suspects, not measurements)
 
 - **Every queue emission still does about ten linear passes on Main** at 5,739 items:
@@ -49,7 +57,6 @@ before it is worked on.
 - **Whole-screen state rebuilt per download write**: `VideosViewModel` and `PodcastsViewModel`
   re-sort their whole lists, `LibraryScreen` collects four lists for their sizes, and
   `observeGroups()` is called inline (a new Flow per recomposition).
-- `rowPlayStates` (`AppContainer`) still combines the whole history map on Main per save.
 - Stats drill-down filters the whole event log in the tap; Explore reads every episode with `first()`.
 - `RowFollowing` is a `staticCompositionLocalOf` given a new value when the follow lists change.
 

@@ -3,6 +3,7 @@ package com.dewijones92.totum.diagnostics
 import com.dewijones92.totum.common.Breadcrumbs
 import com.dewijones92.totum.common.Busy
 import com.dewijones92.totum.common.PoliteGate
+import com.dewijones92.totum.data.download.DownloadManager
 import com.dewijones92.totum.data.download.fake.FakeDownloadManager
 import com.dewijones92.totum.data.history.fake.InMemoryPlayHistoryStore
 import com.dewijones92.totum.data.sponsorblock.SkipSegmentSource
@@ -15,6 +16,7 @@ import com.dewijones92.totum.video.VideoPlaybackLauncher
 import com.dewijones92.totum.video.VideoResolver
 import com.dewijones92.totum.ytdlp.fake.FakeYtDlpEngine
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
@@ -23,6 +25,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.io.IOException
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ActivitySnapshotterTest {
@@ -47,6 +50,37 @@ class ActivitySnapshotterTest {
         advanceTimeBy(INTERVAL * 5)
 
         assertEquals(emptyList<String>(), snapshots().map { it.message })
+    }
+
+    @Test
+    fun `an hour of looking opens the downloads table once, where it used to be once a look`() = runTest {
+        var opened = 0
+        val counted = object : DownloadManager by downloads {
+            override fun observeDownloads() = downloads.observeDownloads().onStart { opened++ }
+        }
+        val queue = PlaybackQueue(controller, launcher(), backgroundScope)
+        ActivitySnapshotter(controller, counted, queue, backgroundScope, INTERVAL).start()
+
+        advanceTimeBy(INTERVAL * LOOKS_AN_HOUR + 1)
+
+        assertEquals(1, opened)
+    }
+
+    @Test
+    fun `a downloads table that fails to open is opened again, and followed`() = runTest {
+        var opened = 0
+        val failsOnce = object : DownloadManager by downloads {
+            override fun observeDownloads() = downloads.observeDownloads().onStart {
+                if (opened++ == 0) throw IOException("the disk said no")
+            }
+        }
+        val queue = PlaybackQueue(controller, launcher(), backgroundScope)
+        downloads.setDownloading(MediaItemId("ep-1"), downloadedBytes = 4_000_000, totalBytes = 10_000_000)
+        ActivitySnapshotter(controller, failsOnce, queue, backgroundScope, INTERVAL).start()
+
+        advanceTimeBy(INTERVAL * 2 + 1)
+
+        assertEquals(1, snapshots().count { "downloading=1" in it.message })
     }
 
     /**
@@ -164,5 +198,6 @@ class ActivitySnapshotterTest {
 
     private companion object {
         const val INTERVAL = 1_000L
+        const val LOOKS_AN_HOUR = 120
     }
 }

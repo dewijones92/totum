@@ -3,7 +3,7 @@ title: Google Drive backup
 kind: feature
 status: built 2026-10-15 — verified on the emulator against a local folder, the fresh-phone restore included (2026-12-17); not yet seen with Google Drive on the phone
 area: backup
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # Google Drive backup
@@ -56,7 +56,9 @@ me … be able to restore from it as well."* Decisions in [ADR 53](../adr/0053-g
   `totum-backup-YYYY-MM-DD.json` a day, the newest 7 kept. **One file** (for when Drive will not let a folder be
   chosen) holds the latest, and the 7 daily copies are kept on the phone. Both phones can share one location.
 - **When:** `BackupScheduler` backs up 30 s after changes settle, and at most 5 min after the first unsaved change
-  while things keep changing (playback position). Signals: subscriptions, playlists (a playlist edit that leaves
+  while things keep changing. When **only places** change (listening saves one every 5 s, so it never settles) the longest wait is
+  **30 min** (2026-12-25); a pause or the end still writes 30 s later. An hour of listening is 2 whole backups, not 12. The
+  code does not look at the network: on mobile data a backup is handed to Drive all the same. Signals: subscriptions, playlists (a playlist edit that leaves
   its item count unchanged, such as a reorder, waits for the next change), positions, groups, history, pins,
   Recently and settings. It runs on IO.
 - **The newest place wins (2026-12-24, [ADR 262](../adr/0262-a-saved-place-a-download-part-and-a-server-job-each-say-what-they-know-so-an-older-or-failed-answer-cannot-replace-a-newer-one.md)):** a place or finished mark the phone saved after the file's
