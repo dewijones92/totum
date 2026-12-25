@@ -29,7 +29,7 @@
     <string name="send_cancel">Cancel</string>
     <string name="send_done">✅ Sent to %1$s</string>
     <string name="send_held">⏳ Will send to %1$s when home answers</string>
-    <string name="send_only_first">⚠️ Only the first %1$d of %2$d items: one send takes no more.</string>
+    <string name="send_only_first">⚠️ Only the first %1$d of %2$d: one send takes no more items.</string>
     <string name="send_refused">❌ Not sent to %1$s: %2$s</string>
     <string name="send_strip">Sending to %1$s</string>
     <string name="home_outbox_phone_state">⏳ 📱 Phone → 📲 %1$s · waiting for home to be reachable · asked %2$s</string>
