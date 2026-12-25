@@ -278,6 +278,7 @@ class AStreamIsFetchedOnceThoughItIsAlsoDownloadedTest {
             "it gave up in time, so the ordinary download runs, or it is whole: $outcome",
             outcome is TeeOutcome.Failed || target.readBytes().contentEquals(data),
         )
+        assertEquals("a paused player is never said to fill it: $outcome", listOf(false), behindThePlayer.distinct())
     }
 
     @Test
