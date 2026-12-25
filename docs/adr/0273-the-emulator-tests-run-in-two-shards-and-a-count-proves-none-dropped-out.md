@@ -11,6 +11,7 @@ updated: 2026-12-25
 - Date: 2026-12-24
 - Amends: [ADR 202](0202-two-release-channels-canary-prereleases-and-a-stable-latest-promoted-by-the-emulator-tests.md) (which jobs a promotion needs)
 - Extended: 24 December 2026, [the emulator is checked before the tests](#the-emulator-is-checked-before-the-tests)
+- Extended: 25 December 2026, [an emulator that is lost during the tests](#an-emulator-that-is-lost-during-the-tests)
 - Dewi asked for quicker and less flaky checks with no gate weakened. How it is split and counted is Claude's call.
 
 ## Context
@@ -198,6 +199,41 @@ the second run, and the script since, sends it until Android says that airplane 
 
 `DeviceRadios` no longer switches mobile data off and on, because that cures nothing. It has no airplane mode of its own:
 the fault needs the SIM to be loaded anew, which no test does, so a test cannot bring it back.
+
+## An emulator that is lost during the tests
+
+On 25 Dec 2026 adb lost shard 1's emulator of #137 (run 51732581484) 29 s into the `:app` tests, after 21 of 440. The
+job said "Test failed with status -1" about `aLogcatTailBiggerThanAPipeStillReachesTheReport`, which #137 does not touch,
+and `adb: device offline`. The emulator program still answered its console. Why adb lost it could not be told, because
+the job ended a second later and nothing had been kept. None of the 51 failed emulator jobs in the 400 CI runs before it
+had this.
+
+So:
+
+- **After a shard's first failure `tools/ci/emulator-lost.py` looks whether adb still has the emulator the tests began
+  with.** It is a lost one only if adb does not reach it at that moment, or Android's kernel or adb's service in it is
+  another one than just before the tests (`emulator-lost.py before` writes them down, and the process of `system_server`).
+- **Then the job says "adb lost the emulator while … was running"**, or that the running test is not known, with how many
+  tests had finished, whether the emulator came back within 30 s, and which parts of it had restarted. It does not say
+  who is at fault, because that is not known from this.
+- **It keeps what can explain it** in `build/ci-logs/emulator-lost/`: all of Android's logs, the kernel's, adb's own log,
+  and the memory, disk, load and biggest processes of the computer. The reports are public, so no environment and no
+  command line of a process is in them.
+- **It changes no result and runs nothing again.** A test that takes the emulator down must stay red. Every question to
+  adb has a limit, the whole look takes a minute at most, and the shell stops it after 70 s.
+- **An ordinary failure keeps its message**, and costs a few questions to adb. A crash of our own process is one.
+
+A trial on a real emulator (run 51735567553, 25 Dec 2026), on a temporary branch:
+
+- **Killing adb's service in Android gave the same failure as #137's**: "Test failed with status -1" on the test that was
+  running, a run that "failed to complete", and `adb: device offline` when Gradle took the app off, all within a second.
+  So in #137 that service, or the link to it, most likely went away. What made it go is not known.
+- **The new message was right about it**: the running test by name, back after 1 s, adb's service restarted and Android's
+  kernel not. `kernel.txt` had `Service 'adbd' (pid 437) received signal 9`, and `adb-server.txt` had
+  `connection terminated: read failed`.
+- **The test that was running in #137 was not shown to be the cause.** It writes 900 long log lines at once, and #137's log
+  ends just as they were due. Run 215 times in a row, it never cost the link. That does not rule out a fault that comes
+  once in several hundred times. The test stays as it is; the next one that is lost will say more.
 
 ## Consequences
 

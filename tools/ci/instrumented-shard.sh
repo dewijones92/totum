@@ -38,13 +38,20 @@ connected() {
         -Pandroid.testInstrumentationRunnerArguments.shots=no-heads-ups
 }
 
+# After the first failure, and before anything else touches the emulator: was it still there? It keeps what it finds and
+# names a lost one. It changes no result, and cannot hold the job up: it has a limit of its own and this one.
+look() {
+    timeout -k 5 70 python3 tools/ci/emulator-lost.py after || echo "dewidebug emulator-lost: stopped or could not run"
+}
+
 result=0
+timeout -k 5 30 python3 tools/ci/emulator-lost.py before || echo "dewidebug emulator-lost: stopped or could not run"
 connected connectedDebugAndroidTest -x "$WHOLE" \
     -Pandroid.testInstrumentationRunnerArguments.numShards="$count" \
-    -Pandroid.testInstrumentationRunnerArguments.shardIndex="$index" || result=$?
+    -Pandroid.testInstrumentationRunnerArguments.shardIndex="$index" || { result=$?; look; }
 last=$((count - 1))
 if [ "$index" -eq "$last" ]; then
-    connected "$WHOLE" || result=$?
+    connected "$WHOLE" || { failed=$?; [ "$result" -ne 0 ] || look; result=$failed; }
 fi
 # After a failure there is nothing to count: the job is red already.
 if [ "$result" -ne 0 ]; then
