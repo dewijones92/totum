@@ -3,7 +3,7 @@ title: Exsurge et Disce — stand up and study
 kind: feature
 area: side-quest
 status: built — awaiting a real day on Dewi's phone (the emulator has no step counter)
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # Exsurge et Disce ("rise up and learn")
@@ -338,3 +338,7 @@ each day ([ADR 71](../adr/0071-exsurge-off-stays-off-and-reminds-once-a-day.md))
 
 When the phone's clock or time zone changes, the next start of active hours and the off reminder are worked out again from the
 new clock (`clockMoved`, 2026-12-24). Before, both kept the old zone's nine o'clock until the next one after it.
+
+**While Totum is pinned (2026-12-25).** Under the kid lock the takeover used to speak without coming to the screen, because Android refuses
+every other task while an app is pinned. It now opens inside the pinned one, as the alarm does
+([ADR 286](../adr/0286-what-rings-opens-inside-the-app-that-is-pinned.md)). Test: `ExsurgeTakeoverFlowTest` (1 new).

@@ -291,3 +291,4 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 282 | [A sound that broke off is asked for the rest, and is not called finished](0282-a-sound-that-broke-off-is-asked-for-the-rest-and-is-not-called-finished.md) | Accepted, for the Pi's own speakers |
 | 283 | [A place reached on a device comes back to the phone](0283-a-place-reached-on-a-device-comes-back-to-the-phone.md) | Accepted |
 | 284 | [Each half-heard item of a queue starts at the phone's place on a device](0284-each-half-heard-item-of-a-queue-starts-at-the-phones-place-on-a-device.md) | Accepted |
+| 286 | [What rings opens inside the app that is pinned](0286-what-rings-opens-inside-the-app-that-is-pinned.md) | Accepted |
