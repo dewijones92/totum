@@ -27,6 +27,7 @@ public object PreferenceFiles {
         "totum_alarm_herald",
         "totum_cast_codec_refusals",
         "totum_decode_limits",
+        "totum_device_places",
         "totum_download_locks",
         "totum_exsurge_nudge",
         "totum_gesture_lock",
