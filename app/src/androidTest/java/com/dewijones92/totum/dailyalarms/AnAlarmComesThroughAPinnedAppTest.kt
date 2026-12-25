@@ -2,6 +2,7 @@ package com.dewijones92.totum.dailyalarms
 
 import android.app.Application
 import android.content.Context
+import android.content.ContextWrapper
 import android.util.Log
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -18,6 +19,7 @@ import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.playback.PlaybackInterruption
 import com.dewijones92.totum.playback.fake.FakePlaybackController
 import com.dewijones92.totum.reminders.kit.FirstTouches
+import com.dewijones92.totum.reminders.kit.OverAPin
 import com.dewijones92.totum.settings.PlaybackMode
 import com.dewijones92.totum.support.ActivityWatch
 import com.dewijones92.totum.support.LeavesTheAppAsItFound
@@ -89,6 +91,19 @@ class AnAlarmComesThroughAPinnedAppTest {
         ring { PhoneInHand.sleep() }
         assertItCanBeStopped()
         assertNotEquals("it opened inside the app", app.task, ringScreen.task)
+    }
+
+    @Test
+    fun whenAndroidDoesNotAnswerAboutThePinTheRingScreenIsStartedTheOrdinaryWay() {
+        PhoneInHand.pin(app.task)
+        val silent = object : ContextWrapper(context) {
+            override fun getSystemService(name: String): Any = error("Android does not answer")
+        }
+        assertTrue("the pin itself is seen", OverAPin.pinned(context))
+        assertFalse(OverAPin.pinned(silent))
+        val screen = RingActivity.intent(context, "none")
+        assertFalse(OverAPin.open(silent, "test", DailyAlarmController.TAG, screen) { false })
+        OverAPin.over("test")
     }
 
     @Test

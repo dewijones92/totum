@@ -69,8 +69,7 @@ class RingService : Service() {
         }.isSuccess
         Diag.log(
             tag,
-            "dewidebug dailyalarm ring start ${alarm.id} at $time foreground=$foreground all=$sounding " +
-                "pinned=${OverAPin.pinned(this)}",
+            "dewidebug dailyalarm ring start ${alarm.id} at $time foreground=$foreground all=$sounding"
         )
         tone.start()
         buzzer.buzz("dailyalarm ${alarm.id}", RING_WAVEFORM, repeatFrom = 0)
@@ -84,6 +83,7 @@ class RingService : Service() {
     private fun openTheScreen(id: String) {
         val screen = RingActivity.intent(this, id)
         val alarms = (application as TotumApplication).container.dailyAlarms
+        Diag.log(tag, "dewidebug dailyalarm $id sounds; opening its ring screen, pinned=${OverAPin.pinned(this)}")
         if (OverAPin.open(this, RING_SCREEN, tag, screen) { alarms.ringingNow }) return
         runCatching { startActivity(screen) }
             .onFailure {

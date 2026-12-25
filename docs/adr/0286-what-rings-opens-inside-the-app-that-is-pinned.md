@@ -37,6 +37,8 @@ rest of the phone would be open to the child who holds it.
 
 - **The same page, not a second one.** The other way was to draw `RingPage` in `MainActivity`. That would have been a second host with its own
   buttons, its own rules for the lock screen and its own order above the kid lock's stage. It was not needed.
+- **Nothing here may keep an alarm quiet.** The sound starts first. Only then is Android asked whether an app is pinned. No answer counts as "not
+  pinned", and if anything goes wrong the ring screen is started the ordinary way.
 - **`singleTop` instead of `singleTask`** for `RingActivity` and `TakeoverActivity`. With `singleTask` and a task affinity of its own, Android
   always looks for another task, also when the start does not ask for one. Not pinned, both are started with `FLAG_ACTIVITY_NEW_TASK` as
   before, so they still have their own task, and a second alarm still reaches the page that is open (`onNewIntent`).
@@ -91,7 +93,7 @@ after a pin that takes hold late; the tests were run again after it. No phone wa
 
 ### What is logged
 
-The ring's start says `pinned=`. Then `ringScreen while an app is pinned: … opening it inside ours, from …` or `… no screen of ours is in the
+Each ring says `pinned=` once it sounds. Then `ringScreen while an app is pinned: … opening it inside ours, from …` or `… no screen of ours is in the
 pinned task`, `ringScreen shown inside the pinned task`, a warning when it is not on the screen after 5 s, and
 `ringScreen is still needed and … is in front`. Dismiss and Snooze there come from "ring screen inside the pinned task". A report counts
 `overAPin.ringScreen.whilePinned`, `.shownInside` and `.notShown`, and the same for `takeover`.

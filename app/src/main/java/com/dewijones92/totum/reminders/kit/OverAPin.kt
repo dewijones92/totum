@@ -29,14 +29,15 @@ object OverAPin {
         application.registerActivityLifecycleCallbacks(Screens)
     }
 
-    fun pinned(context: Context): Boolean =
-        context.getSystemService(ActivityManager::class.java)?.lockTaskModeState != ActivityManager.LOCK_TASK_MODE_NONE
+    fun pinned(context: Context): Boolean = runCatching {
+        context.getSystemService(ActivityManager::class.java).lockTaskModeState != ActivityManager.LOCK_TASK_MODE_NONE
+    }.getOrDefault(false)
 
     @Synchronized
-    fun open(context: Context, page: String, tag: String, intent: Intent, still: () -> Boolean): Boolean {
+    fun open(context: Context, page: String, tag: String, intent: Intent, still: () -> Boolean): Boolean = runCatching {
         val asked = Wanted(intent, tag, still)
         wanted[page] = asked
-        if (!pinned(context)) return false
+        if (!pinned(context)) return@runCatching false
         asked.refused = true
         counts?.count("$page.whilePinned")
         val from = front?.get()?.takeIf { frontWasPinned && !it.isDestroyed }
@@ -47,7 +48,10 @@ object OverAPin {
         )
         from?.let { launch(page, it) }
         handler.postDelayed({ sayIfItNeverCame(page) }, COMES_WITHIN_MS)
-        return from != null
+        from != null
+    }.getOrElse {
+        Diag.warn(tag, "dewidebug $page: looking for a pin failed, so it opens the ordinary way", it)
+        false
     }
 
     @Synchronized
