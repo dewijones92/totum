@@ -3,6 +3,9 @@ package com.dewijones92.totum.diagnostics
 import com.dewijones92.totum.common.Breadcrumbs
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.writeTextReplacing
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -160,6 +163,31 @@ class EventTailTest {
 
         assertTrue(EventTail(file).save())
         assertTrue(file.readText(), file.readLines().all { it.startsWith("{") && it.endsWith("}") })
+    }
+
+    @Serializable
+    private class SavedByTheReleasedApp(val atEpochMs: Long, val tag: String, val message: String)
+
+    private fun writtenByTheReleasedApp(lines: List<Breadcrumbs.Entry>): String =
+        Json { ignoreUnknownKeys = true }.encodeToString(
+            ListSerializer(SavedByTheReleasedApp.serializer()),
+            lines.map { SavedByTheReleasedApp(it.atEpochMs, it.tag, it.message) },
+        )
+
+    @Test
+    fun `every line the released app wrote is read, whatever is in it`() {
+        val file = tmp.newFile("tail.json")
+        val odd = listOf("it said \"no\"", "two\nlines", "a \\ and a \t", "🔁 é [1] {2}", "", "[", "null")
+        odd.forEach { Diag.log("home", it) }
+        repeat(200) { Diag.log("update", "notice $it") }
+        val lines = Breadcrumbs.snapshot()
+        file.writeText(writtenByTheReleasedApp(lines))
+
+        val restored = restoredFrom(file)
+
+        assertEquals(lines.map { it.message }.sorted(), restored.sorted())
+        assertTrue(EventTail(file).save())
+        assertTrue("and again once it is written the new way", restoredFrom(file).containsAll(restored))
     }
 
     @Test
