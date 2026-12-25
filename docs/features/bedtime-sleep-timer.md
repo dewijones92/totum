@@ -28,7 +28,8 @@ configurable. Decision: [ADR 133](../adr/0133-bedtime-arms-the-sleep-timer-and-e
   TV's own volume (from where it was, and put back after) when the device reports one; when it does not, the line
   `no fade: casting to <device>` is logged and playback still stops at the end of the item.
 - **Cancelling it sticks for the night.** Tap the moon button to cancel the armed timer and nothing re-arms it until
-  the next night (remembered across a restart). That the cancel lasts until the night ends is the coordinator's call;
+  the next night (remembered across a restart, and when you change the hours or the nights: the night itself is kept, not
+  only when it ended, and new hours that overlap it are the same night; 2026-12-25). That the cancel lasts until the night ends is the coordinator's call;
   Dewi delegated it, 2026-11-06. Only cancelling the timer bedtime armed counts: cancelling a timer you
   set yourself, after bedtime's own has fired or been replaced, does not turn bedtime off.
 - It ships **off**.

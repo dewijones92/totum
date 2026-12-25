@@ -10,6 +10,7 @@ import com.dewijones92.totum.playback.playingItem
 import com.dewijones92.totum.reminders.BedtimeCodec
 import com.dewijones92.totum.reminders.BedtimeContext
 import com.dewijones92.totum.reminders.BedtimeDecision
+import com.dewijones92.totum.reminders.BedtimeNight
 import com.dewijones92.totum.reminders.BedtimeSettings
 import com.dewijones92.totum.reminders.BedtimeStatus
 import com.dewijones92.totum.reminders.kit.JsonPrefs
@@ -32,13 +33,13 @@ import kotlin.time.Duration as KDuration
 interface BedtimeStore {
     fun load(): BedtimeSettings
     fun save(settings: BedtimeSettings)
-    fun loadDeclined(): Instant?
-    fun saveDeclined(runEnd: Instant?)
+    fun loadDeclined(): BedtimeNight?
+    fun saveDeclined(night: BedtimeNight?)
 }
 
 class InMemoryBedtimeStore(
     private var settings: BedtimeSettings = BedtimeSettings(),
-    private var declined: Instant? = null,
+    private var declined: BedtimeNight? = null,
 ) : BedtimeStore {
     override fun load() = settings
     override fun save(settings: BedtimeSettings) {
@@ -46,8 +47,8 @@ class InMemoryBedtimeStore(
     }
 
     override fun loadDeclined() = declined
-    override fun saveDeclined(runEnd: Instant?) {
-        declined = runEnd
+    override fun saveDeclined(night: BedtimeNight?) {
+        declined = night
     }
 }
 
@@ -58,10 +59,10 @@ class SharedPrefsBedtimeStore(context: Context) : BedtimeStore {
 
     override fun save(settings: BedtimeSettings) = prefs.write(KEY, BedtimeCodec.encode(settings))
 
-    override fun loadDeclined(): Instant? =
-        prefs.read(DECLINED_KEY, null) { text -> text.takeIf { it.isNotBlank() }?.let(Instant::parse) }
+    override fun loadDeclined(): BedtimeNight? =
+        prefs.read(DECLINED_KEY, null) { text -> text.takeIf { it.isNotBlank() }?.let(BedtimeNight::decode) }
 
-    override fun saveDeclined(runEnd: Instant?) = prefs.write(DECLINED_KEY, runEnd?.toString().orEmpty())
+    override fun saveDeclined(night: BedtimeNight?) = prefs.write(DECLINED_KEY, night?.encode().orEmpty())
 
     private companion object {
         const val KEY = "settings"
@@ -69,7 +70,7 @@ class SharedPrefsBedtimeStore(context: Context) : BedtimeStore {
     }
 }
 
-data class BedtimeArming(val runEnd: Instant)
+data class BedtimeArming(val night: BedtimeNight)
 
 class Bedtime(
     private val store: BedtimeStore,
@@ -83,8 +84,8 @@ class Bedtime(
     private val _settings = MutableStateFlow(store.load())
     val settings: StateFlow<BedtimeSettings> = _settings.asStateFlow()
 
-    private var armedRunEnd: Instant? = null
-    private var declinedRunEnd: Instant? = store.loadDeclined()?.takeIf { it.isAfter(clock()) }
+    private var armedNight: BedtimeNight? = null
+    private var declined: BedtimeNight? = store.loadDeclined()?.takeIf(::isNotOver)
     private val skipped = Tally()
 
     @Volatile
@@ -95,7 +96,12 @@ class Bedtime(
     val timerState: StateFlow<SleepTimerState> get() = sleepTimer.state
 
     init {
-        Diag.log(TAG, "dewidebug bedtime loaded: ${_settings.value}; turned off for the night ending $declinedRunEnd")
+        Diag.log(TAG, "dewidebug bedtime loaded: ${_settings.value}; turned off for the night ending ${declined?.end}")
+    }
+
+    private fun isNotOver(night: BedtimeNight): Boolean {
+        val now = clock()
+        return night.end.isAfter(now) || _settings.value.nightAt(now, zone())?.isTheSameNightAs(night) == true
     }
 
     fun status(): BedtimeStatus = _settings.value.status(clock(), zone(), context())
@@ -126,23 +132,23 @@ class Bedtime(
                     )
                     return@collect
                 }
-                declinedRunEnd = arming.runEnd
-                store.saveDeclined(arming.runEnd)
+                declined = arming.night
+                store.saveDeclined(arming.night)
                 Diag.log(
                     TAG,
                     "dewidebug bedtime: the person cancelled the timer bedtime armed, so no more tonight " +
-                        "(until ${arming.runEnd}; remembered across restarts)",
+                        "(until ${arming.night.end}; remembered across restarts, and when the hours change)",
                 )
             }
         }
         scope.launch {
             var wasArmed = false
             sleepTimer.state.collect { state ->
-                val run = armedRunEnd
+                val night = armedNight
                 val isArmed = state != SleepTimerState.Off
-                if (wasArmed && !isArmed && run != null) {
-                    armedRunEnd = null
-                    Diag.log(TAG, "dewidebug bedtime: the timer it armed for the night ending $run is gone")
+                if (wasArmed && !isArmed && night != null) {
+                    armedNight = null
+                    Diag.log(TAG, "dewidebug bedtime: the timer it armed for the night ending ${night.end} is gone")
                 }
                 wasArmed = isArmed
             }
@@ -169,7 +175,7 @@ class Bedtime(
             timerArmed = sleepTimer.state.value != SleepTimerState.Off,
             kidLocked = kidLocked(),
             live = state?.live == true,
-            declinedRunEnd = declinedRunEnd,
+            declined = declined,
         )
     }
 
@@ -184,16 +190,16 @@ class Bedtime(
                     noteSkip(trigger, "nothing is playing to put a timer on", context, now)
                     return
                 }
-                lastDecision = "armed at $now for ${state.itemId} until ${decision.runEnd} ($trigger)"
+                lastDecision = "armed at $now for ${state.itemId} until ${decision.night.end} ($trigger)"
                 Diag.log(
                     TAG,
                     "dewidebug bedtime arming the sleep timer to stop after ${state.itemId} " +
                         "(\"${state.title}\", ${state.positionMs}ms of ${state.durationMs}ms) and fade over $fade " +
                         "(casting to ${state.castDeviceName ?: "nothing"}): $trigger; " +
-                        "the night ends ${decision.runEnd}",
+                        "the night ends ${decision.night.end}",
                 )
-                armedRunEnd = decision.runEnd
-                sleepTimer.stopAfterCurrentItem(BedtimeArming(decision.runEnd))
+                armedNight = decision.night
+                sleepTimer.stopAfterCurrentItem(BedtimeArming(decision.night))
             }
         }
     }
@@ -206,7 +212,7 @@ class Bedtime(
                 TAG,
                 "dewidebug bedtime not arming the sleep timer: $why (#$count for this reason; trigger: $trigger; " +
                     "armed=${context.timerArmed} kidLocked=${context.kidLocked} live=${context.live} " +
-                    "declinedUntil=${context.declinedRunEnd}; all: ${skipped.summary()})",
+                    "declinedUntil=${context.declined?.end}; all: ${skipped.summary()})",
             )
         }
     }
@@ -220,8 +226,8 @@ class Bedtime(
             put("bedtime.wakeMinute", settings.wakeMinuteOfDay.toString())
             put("bedtime.fadeSeconds", settings.fadeSeconds.toString())
             put("bedtime.status", status().toString())
-            put("bedtime.armedRunEnd", armedRunEnd?.toString() ?: "-")
-            put("bedtime.declinedRunEnd", declinedRunEnd?.toString() ?: "-")
+            put("bedtime.armedRunEnd", armedNight?.end?.toString() ?: "-")
+            put("bedtime.declinedRunEnd", declined?.end?.toString() ?: "-")
             put("bedtime.skips", skipped.summary())
             put("bedtime.lastDecision", lastDecision)
         }
