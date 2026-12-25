@@ -10,15 +10,28 @@ import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.isPermanent
 import com.dewijones92.totum.domain.saysNoSmallerCopy
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import java.io.File
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class HomeCopyFirstTest {
+
+    @get:Rule
+    val temp: TemporaryFolder = TemporaryFolder()
 
     private val watch = HttpUrl.of("https://www.youtube.com/watch?v=abcdefghijk")
     private val video = PlayableItem(
@@ -88,6 +101,26 @@ class HomeCopyFirstTest {
             assertEquals(fromHome, upTo(1080, held = null))
             assertEquals(fromElsewhere, upTo(1080, held = null, smallerCopy = true))
         }
+
+    @Test
+    fun `an automatic download names no height, so it takes the tallest copy at home and asks nobody else`() = runTest {
+        val scope = CoroutineScope(StandardTestDispatcher(testScheduler) + SupervisorJob())
+        val strategy = HomeCopyFirst({ HomeCopy(homeUrl, audioOnly = false, height = 2160) }, http, next, larger::add)
+
+        listOf(false, true).forEach { audioOnly ->
+            val manager = DefaultDownloadManager(temp.newFolder(), InMemoryDownloadStore(), strategy, scope)
+            withDownloadOrigin(DownloadOrigin.AUTOMATIC) { manager.download(video, audioOnly) }
+            runCurrent()
+
+            val landed = manager.observeDownloads().first()[video.item.id]
+            assertTrue("audioOnly=$audioOnly ended as $landed", landed is DownloadState.Downloaded)
+        }
+
+        assertEquals(listOf(homeUrl, homeUrl), fetched.map { it.item.mediaUrl })
+        assertEquals(emptyList<PlayableItem>(), nextUsed)
+        assertEquals(emptyList<LargerThanAsked>(), larger)
+        scope.cancel()
+    }
 
     @Test
     fun `a taller copy at home is better than nothing when it is the only one there is, and that is said`() = runTest {
