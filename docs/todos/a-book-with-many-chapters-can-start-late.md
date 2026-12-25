@@ -43,6 +43,7 @@ for 4 to 12 s longer. How common spread-out titles are in real books is not know
 So a report shows that a book started late, and not why. **Missing:** the number of opens between play and first sound, on the
 first-sound line. Not added yet.
 
-**The same bump, a fragmented MP4 with no index (`sidx`).** With jumps refused, as by our SABR source, 1.10.1
-took 1 open and 0.2 s to a sound; 1.11.1 took 5 opens and 1.1 s; by the code it lands past the first fragment's header, so the first moment is probably lost.
-YouTube is taken to send the index, because the lengths fit; no `sidx` box itself has been read. Nothing to change for it now.
+**The same bump, a fragmented MP4 with no index (`sidx`).** With jumps refused, as by our SABR source, 1.10.1 took 1 open and
+0.2 s to a sound. 1.11.1 takes 5 opens and 1.1 s, and by the code it lands past the first fragment's header, so the first moment
+is probably lost. YouTube is taken to send the index, because the lengths fit; no `sidx` box itself has been read. Nothing to
+change for it now.
