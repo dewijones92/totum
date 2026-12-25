@@ -8,14 +8,12 @@ import com.dewijones92.totum.ui.inbox.NewFromPhonesTile
 internal fun LibraryTiles(
     container: AppContainer,
     onOpenKidTv: () -> Unit,
-    onOpenKidsCorner: () -> Unit,
     onOpenPhoneMedia: () -> Unit,
     onOpenTrip: () -> Unit,
     onOpenLongOnes: () -> Unit,
     onOpenNewFromPhones: () -> Unit,
 ) {
     KidTvTile(container, onSetUp = onOpenKidTv)
-    KidsCornerTile(onOpen = onOpenKidsCorner)
     TreatTile(container)
     PhoneMediaTile(onOpen = onOpenPhoneMedia)
     TripTile(container, onOpen = onOpenTrip)

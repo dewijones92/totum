@@ -13,7 +13,7 @@ Decision: [ADR 285](../adr/0285-the-kids-corner-is-pictures-and-voices-kept-in-t
 
 ## What a person sees
 
-- **Library → 🧸 Kids' corner** opens the grown-up's page: **🚂 Start and lock the phone to the games**, the languages, the games, **Check the voices**
+- **Library → 🧸 Kids' corner** (below Stats, Downloads and the other everyday tiles) opens the grown-up's page: **🚂 Start and lock the phone to the games**, the languages, the games, **Check the voices**
   (play each one, 🔇 leave out what sounds wrong) and whose voices they are.
 - **Start** pauses what Totum plays on the phone (not another app), asks Android to pin the app and shows four little worlds to touch. To leave: unpin
   the app; when Android did not pin it, hold the top left corner for 3 seconds. Not pinned after 30 seconds, it says so once, as over a video: the only

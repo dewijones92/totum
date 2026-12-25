@@ -58,6 +58,7 @@ internal fun LibraryHub(
     carryOn: LibraryCarryOn = LibraryCarryOn(),
     jellyfin: LibraryJellyfin = LibraryJellyfin(),
     kidTv: @Composable () -> Unit = {},
+    kidsCorner: @Composable () -> Unit = {},
 ) {
     Column(modifier = modifier.fillMaxSize()) {
         ScreenHeader(stringResource(R.string.destination_library))
@@ -81,6 +82,7 @@ internal fun LibraryHub(
                     jellyfin,
                 )
             }
+            item { kidsCorner() }
             phoneAlbumsSection(phoneAlbums)
         }
         BuildInfoFooter()

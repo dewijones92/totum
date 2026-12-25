@@ -2384,7 +2384,8 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 | Every picture a game shows and every clip in the table is a file in the app; every way of moving ends at rest | JVM unit | `:app` `KidsCornerTest`, `MannersTest` |
 | Starting pauses this phone only, and never a speaker or TV; the lock is over the games; nothing in the corner's code can reach the network or open another screen | JVM unit | `:app` `KidsCornerTest` |
 | The real voice: a word and then the one asked for are both played to the end; every clip starts | instrumented | `:app` `AssetKidsVoiceTest` |
-| Android's question about the pin is declined: the games say once that the phone is not pinned, and the corner still lets you out; picture `kids-not-pinned` | instrumented | `:app` `TheGamesSayWhenThePhoneIsNotPinnedTest` |
+| Android's question about the pin is declined: the games say once that the phone is not pinned, and the corner still lets you out; picture `kids-not-pinned`. The test reads the whole text; only the picture shows whether Android cut it, so look at it when the words change | instrumented | `:app` `TheGamesSayWhenThePhoneIsNotPinnedTest` |
+| The top of Library still shows the everyday tiles; the kids' corner is further down and its tile opens the grown-up's page; pictures `library-top`, `library-top-ordinary-phone`, `library-kids-corner` | instrumented | `:app` `TheKidsCornerIsFurtherDownInLibraryTest` |
 | Left alone for two minutes it lets the screen sleep, and a touch wakes it | instrumented | `:app` `KidsGamesTest` |
 | An alarm rings over the games and can be stopped, and the games are back, still locked and pinned; pictures `alarm-over-the-games`, `-afterwards` | instrumented | `:app` `AnAlarmComesThroughAPinnedAppTest` (1) |
 | Each game on the screen, by day and by night, sideways, on a tablet and at the largest letters; big enough to touch; pictures `kids-*` | instrumented | `:app` `KidsGamesTest` |

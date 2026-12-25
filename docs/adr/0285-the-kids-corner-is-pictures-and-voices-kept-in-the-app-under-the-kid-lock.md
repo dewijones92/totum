@@ -93,8 +93,10 @@ in the copy used; both are named.
 
 ## Alternatives not taken
 
+- **The tile at the top of Library**: tried, and on a small phone it pushed Stats and Downloads off the first screen. It stands below the everyday
+  tiles, because those are opened far more often.
 - **The phone's speech engine**: see above.
 - **All three languages for each word**: a child of three hears one word for one thing at a time; the other languages come in the next rounds.
-- **A home-screen shortcut straight into the games**: left out, because the tile in Library is two touches away and a shortcut would be a second way in to
+- **A home-screen shortcut straight into the games**: left out, because Library has a tile for them and a shortcut would be a second way in to
   keep right.
 - **A second lock for the games**: the kid lock has been tried on a phone; a second one would have its own mistakes.
