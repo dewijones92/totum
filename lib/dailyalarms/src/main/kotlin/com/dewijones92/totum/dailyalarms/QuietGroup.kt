@@ -1,8 +1,9 @@
-@file:UseSerializers(InstantSerializer::class)
+@file:UseSerializers(DayOfWeekSerializer::class, InstantSerializer::class)
 
 package com.dewijones92.totum.dailyalarms
 
 import com.dewijones92.totum.reminders.DayHours
+import com.dewijones92.totum.reminders.DayOfWeekSerializer
 import com.dewijones92.totum.reminders.InstantSerializer
 import com.dewijones92.totum.reminders.WeeklyWindow
 import kotlinx.serialization.Serializable
@@ -19,7 +20,17 @@ public data class QuietGroup(
     val packages: List<String> = emptyList(),
     val window: WeeklyWindow = WeeklyWindow(),
     val pausedUntil: Instant? = null,
+    /** The hours a day had when it was switched off, so switching it on again brings them back. */
+    val hoursWhenOff: Map<DayOfWeek, DayHours> = emptyMap(),
 ) {
+    /** What [day] gets when it is switched on: its own last hours, else what most of the group's days have. */
+    public fun hoursWhenOn(day: DayOfWeek): DayHours {
+        val usual = DayOfWeek.entries.mapNotNull(window::hoursOn).groupingBy { it }.eachCount().maxByOrNull { it.value }
+        return hoursWhenOff[day]?.takeIf { it.isUsable }
+            ?: usual?.key
+            ?: if (id == WORK_ID) DEFAULT_DAY else NEW_GROUP_DAY
+    }
+
     public fun isPausedAt(now: Instant): Boolean = pausedUntil?.isAfter(now) == true
 
     public fun state(now: Instant, zone: ZoneId): GroupState {
