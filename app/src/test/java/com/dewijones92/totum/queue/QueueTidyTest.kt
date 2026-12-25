@@ -26,6 +26,7 @@ import com.dewijones92.totum.downloads.home.HomeDownloads
 import com.dewijones92.totum.downloads.home.HomeNotices
 import com.dewijones92.totum.downloads.home.Pacing
 import com.dewijones92.totum.downloads.home.PhoneSide
+import com.dewijones92.totum.downloads.home.fetchSmallerCopy
 import com.dewijones92.totum.innertube.history.fake.FakeYouTubeWatchHistory
 import com.dewijones92.totum.operations.Operations
 import com.dewijones92.totum.playback.Chosen
@@ -512,6 +513,21 @@ class QueueTidyTest {
             assertEquals("way $way", emptyList<String>(), api.cancelled)
             assertNull("way $way", downloads.observeDownloads().first()[MediaItemId("film")])
         }
+    }
+
+    @Test
+    fun `a smaller copy for a phone that cannot show the picture leaves the file at home`() = runTest(dispatcher) {
+        val api = FakeHomeApi()
+        val home = homeWith(api)
+        downloaded("film")
+        listedAtHome(api, home, "film")
+
+        DeletesAtHomeToo(downloads) { home }.fetchSmallerCopy(episode("film"), maxHeight = 1080)
+        testScheduler.runCurrent()
+
+        assertEquals(emptyList<String>(), api.cancelled)
+        assertEquals(MediaItemId("film") to false, downloads.requested.last())
+        assertEquals(1080, downloads.requestedHeights.last())
     }
 
     @Test
