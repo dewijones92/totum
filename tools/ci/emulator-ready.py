@@ -290,7 +290,7 @@ class Emulator:
         """What is wrong with mobile data once it is there, will not come, or has had `INTERNET_S`.
 
         It will not come when the SIM's settings were announced and the part of Android that chooses the SIM did not hear
-        it (ADR 273). A healthy start hears it within 3 s, so `UNHEARD_S` is long enough, however slow the start is
+        it (ADR 273). A healthy start hears it within 4 s, so `UNHEARD_S` is long enough, however slow the start is
         before that. Without that sign the wait stays as long as it was: slow is not broken.
         """
         unheard_since: list[float] = []
