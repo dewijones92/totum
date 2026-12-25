@@ -302,5 +302,19 @@ code and the test, and has not been seen on a phone.
   is now kept for 12 hours in a report, because the wait can outlast the ordinary half hour.
 - **What the copy fetched is counted at the network**, for its own reads only. The completion line tells it apart from what was already there from the player.
 
+**The row says why it creeps** (added later the same day; the words are the coordinator's choice, Dewi was away):
+`⬇️ Web → 📱 Phone · 43% · 🎧 saved as you play it`.
+
+- It is a kind of download state beside "Waiting for Wi-Fi" (`DownloadPhase.BehindThePlayer`), so the one function for these words
+  (`transferText`) says it on every row of either pillar, on the item's page, on the Downloads page and in the notification. The percentage
+  stays; the other kinds of wait replace it.
+- It is said only while the file really fills from the player: the item plays, and either the copy has stood still for 5 s behind
+  the player's own read, or it leaves the last part to the player on purpose. After a pause it goes within about 5 s.
+- It goes at once when the item is downloaded on its own after all, before the first byte of that. A change of kind is never held back
+  by the limit of one report a second.
+- It is not a pause: a lane of the queue's downloads stays with it, and the process is kept alive, as for a download that receives.
+- The half-minute snapshot in a report names it (`43% behind-the-player`), beside the two `tee` lines.
+- **Not told apart:** a copy whose own read hangs on a bad connection while the item plays says the same words.
+
 **Not built:** letting the download run ahead of the player. It changes how the player reads, so it waits for Dewi:
 [the todo](../todos/a-playing-items-download-waits-for-its-end.md).

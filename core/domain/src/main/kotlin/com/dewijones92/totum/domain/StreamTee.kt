@@ -15,6 +15,10 @@ public sealed interface TeeOutcome {
     public data class NotOnThisNetwork(val heldBytes: Long, val totalBytes: Long) : TeeOutcome
 }
 
+public fun interface TeeProgress {
+    public fun held(bytes: Long, ofBytes: Long, behindThePlayer: Boolean)
+}
+
 public interface StreamTee {
 
     public fun canTee(itemId: String): Boolean
@@ -23,6 +27,6 @@ public interface StreamTee {
         itemId: String,
         target: File,
         mayFetch: () -> Boolean,
-        progress: (heldBytes: Long, totalBytes: Long) -> Unit,
+        progress: TeeProgress,
     ): TeeOutcome
 }

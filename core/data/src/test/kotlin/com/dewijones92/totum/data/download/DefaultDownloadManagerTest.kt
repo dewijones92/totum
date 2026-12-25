@@ -10,6 +10,7 @@ import com.dewijones92.totum.domain.SkipSegment
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.StreamTee
 import com.dewijones92.totum.domain.TeeOutcome
+import com.dewijones92.totum.domain.TeeProgress
 import com.dewijones92.totum.domain.asPlayable
 import com.dewijones92.totum.domain.fillingSilenceFrom
 import com.dewijones92.totum.domain.isPermanent
@@ -104,11 +105,11 @@ class DefaultDownloadManagerTest {
                     itemId: String,
                     target: File,
                     mayFetch: () -> Boolean,
-                    progress: (Long, Long) -> Unit,
+                    progress: TeeProgress,
                 ): TeeOutcome {
-                    progress(10, 58)
+                    progress.held(10, 58, behindThePlayer = false)
                     delay(5_000)
-                    progress(10, 58)
+                    progress.held(10, 58, behindThePlayer = false)
                     awaitCancellation()
                 }
             }

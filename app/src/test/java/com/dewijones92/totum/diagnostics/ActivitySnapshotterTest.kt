@@ -101,6 +101,18 @@ class ActivitySnapshotterTest {
     }
 
     @Test
+    fun `a download that is saved as its item plays is recorded as that`() = runTest {
+        val queue = PlaybackQueue(controller, launcher(), backgroundScope)
+        downloads.setDownloading(MediaItemId("ep-1"), 4_000_000, 10_000_000, DownloadPhase.BehindThePlayer)
+        ActivitySnapshotter(controller, downloads, queue, backgroundScope, INTERVAL).start()
+
+        advanceTimeBy(INTERVAL + 1)
+
+        val line = snapshots().firstOrNull()?.message
+        assertTrue("expected why it creeps, got: $line", line?.contains("40% behind-the-player") == true)
+    }
+
+    @Test
     fun `a download paused for signal is recorded as paused, with the bytes it holds`() = runTest {
         val queue = PlaybackQueue(controller, launcher(), backgroundScope)
         downloads.setDownloading(

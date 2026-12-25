@@ -9,8 +9,14 @@ class WaitBehindThePlayerTest {
     private var held = 5_000L
     private var spot: PlayerSpot? = PlayerSpot(positionMs = 62_000, durationMs = 3_600_000, playing = true)
     private val told = mutableListOf<Long>()
+    private val behind = mutableListOf<Boolean>()
     private val lines = mutableListOf<String>()
-    private val waiting = WaitBehindThePlayer(58_000, { held }, { spot }, told::add, lines::add)
+    private val waiting = WaitBehindThePlayer(58_000, { held }, { spot }, ::progress, lines::add)
+
+    private fun progress(heldBytes: Long, behindThePlayer: Boolean) {
+        told += heldBytes
+        behind += behindThePlayer
+    }
 
     private fun stillFor(seconds: Int) = (1..seconds).forEach { waiting.still(it * 1_000L) }
 
@@ -41,6 +47,17 @@ class WaitBehindThePlayerTest {
 
         assertEquals(emptyList<Long>(), told)
         assertEquals(emptyList<String>(), lines)
+    }
+
+    @Test
+    fun `it is behind the player only while that plays`() {
+        stillFor(5)
+        spot = spot?.copy(playing = false)
+        (6..10).forEach { waiting.still(it * 1_000L) }
+        spot = null
+        (11..15).forEach { waiting.still(it * 1_000L) }
+
+        assertEquals(listOf(true, false, false), behind)
     }
 
     @Test

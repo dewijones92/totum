@@ -8,6 +8,7 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.StreamTee
 import com.dewijones92.totum.domain.TeeOutcome
+import com.dewijones92.totum.domain.TeeProgress
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.TestScope
@@ -51,7 +52,7 @@ class ACopyOfAStreamKeepsToItsNetworkTest {
             itemId: String,
             target: File,
             mayFetch: () -> Boolean,
-            progress: (Long, Long) -> Unit,
+            progress: TeeProgress,
         ): TeeOutcome {
             while (held < PARTS) {
                 if (leavesAt.remove(held)) {
@@ -62,7 +63,7 @@ class ACopyOfAStreamKeepsToItsNetworkTest {
                 if (!mayFetch()) return TeeOutcome.NotOnThisNetwork(held.toLong(), PARTS.toLong())
                 held++
                 if (connectivity.now().metered) onMobileData++
-                progress(held.toLong(), PARTS.toLong())
+                progress.held(held.toLong(), PARTS.toLong(), behindThePlayer = false)
             }
             return TeeOutcome.Completed(PARTS.toLong(), PARTS.toLong(), PARTS.toLong())
         }

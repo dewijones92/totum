@@ -5,13 +5,14 @@ import com.dewijones92.totum.domain.PlayerSpot
 /**
  * A download made from a stream stands still while the player reads the rest of that stream in one go (ADR 186), which
  * is most of a long item. This says so once when it starts and once when it is over, and keeps the progress true
- * meanwhile: every [LOOK_EVERY_MS], from what the cache holds, and only while nothing moves.
+ * meanwhile: every [LOOK_EVERY_MS], from what the cache holds, and only while nothing moves. It is behind the player
+ * only while that plays: a paused one is not what fills the file.
  */
 internal class WaitBehindThePlayer(
     private val length: Long,
     private val heldBytes: () -> Long,
     private val spot: () -> PlayerSpot?,
-    private val progress: (heldBytes: Long) -> Unit,
+    private val progress: (heldBytes: Long, behindThePlayer: Boolean) -> Unit,
     private val log: (String) -> Unit,
 ) {
     private var waitedMs = 0L
@@ -23,7 +24,7 @@ internal class WaitBehindThePlayer(
             log("its download waits, most likely for the player, which reads this stream too: ${whereThingsAre()}")
         }
         waitedMs = maxOf(waitedMs, forMs)
-        if (forMs % LOOK_EVERY_MS == 0L) progress(heldBytes())
+        if (forMs % LOOK_EVERY_MS == 0L) progress(heldBytes(), spot()?.playing == true)
     }
 
     /** The part that was waited for is in. */

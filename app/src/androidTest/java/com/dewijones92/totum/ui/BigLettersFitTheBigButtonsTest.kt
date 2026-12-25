@@ -6,14 +6,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.hasAnyAncestor
-import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.dailyalarms.DailyAlarm
@@ -34,7 +29,6 @@ import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.common.HOLD_DIALOG_NO_TAG
 import com.dewijones92.totum.ui.common.HoldToConfirmDialog
 import com.dewijones92.totum.ui.common.HoldToConfirmTexts
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.time.Instant
@@ -53,22 +47,6 @@ class BigLettersFitTheBigButtonsTest {
         val density = LocalDensity.current
         CompositionLocalProvider(LocalDensity provides Density(density.density, LARGEST_LETTERS)) {
             TotumTheme(darkTheme = false) { Box(Modifier.requiredWidth(NARROW)) { content() } }
-        }
-    }
-
-    private fun assertAllItsWordsShow(button: String) {
-        val words = compose.onAllNodes(
-            SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult) and hasAnyAncestor(hasTestTag(button)),
-            useUnmergedTree = true,
-        ).fetchSemanticsNodes()
-        assertTrue("$button has no words", words.isNotEmpty())
-        words.forEach { node ->
-            val layouts = mutableListOf<TextLayoutResult>()
-            node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
-            val layout = layouts.single()
-            val widest = (0 until layout.lineCount).maxOf { layout.getLineRight(it) - layout.getLineLeft(it) }
-            val fits = !layout.didOverflowHeight && widest <= layout.size.width + 1
-            assertTrue("$button cuts off \"${layout.layoutInput.text}\": widest line $widest in ${layout.size}", fits)
         }
     }
 
@@ -93,8 +71,8 @@ class BigLettersFitTheBigButtonsTest {
                 onSkip = {},
             )
         }
-        assertAllItsWordsShow("exsurge-go")
-        assertAllItsWordsShow("exsurge-walk")
+        compose.assertAllItsWordsShow("exsurge-go")
+        compose.assertAllItsWordsShow("exsurge-walk")
         compose.onNodeWithTag("exsurge-go").performScrollTo()
         TestShots.take("takeover-largest-letters")
     }
@@ -102,8 +80,8 @@ class BigLettersFitTheBigButtonsTest {
     @Test
     fun theMorningQuestionShowsBothAnswersWhole() {
         shown { QuestionScreen(DailyAlarm("bins", "Take the bins out"), LocalTime.of(7, 30), onAnswer = {}) {} }
-        assertAllItsWordsShow("dailyalarm-yes")
-        assertAllItsWordsShow("dailyalarm-no")
+        compose.assertAllItsWordsShow("dailyalarm-yes")
+        compose.assertAllItsWordsShow("dailyalarm-no")
     }
 
     @Test
@@ -111,8 +89,8 @@ class BigLettersFitTheBigButtonsTest {
         shown {
             UnlockNudgeScreen(NudgeRequest(60_000, 12, at.toEpochMilli()), at::toEpochMilli, {}, {}, {})
         }
-        assertAllItsWordsShow("unlock-nudge-home")
-        assertAllItsWordsShow("unlock-nudge-continue")
+        compose.assertAllItsWordsShow("unlock-nudge-home")
+        compose.assertAllItsWordsShow("unlock-nudge-continue")
     }
 
     @Test
@@ -124,7 +102,7 @@ class BigLettersFitTheBigButtonsTest {
                 QuickPresetActions({}, { _, _ -> }, {}),
             ) { _, _ -> }
         }
-        assertAllItsWordsShow(QUICK_SET_TAG)
+        compose.assertAllItsWordsShow(QUICK_SET_TAG)
     }
 
     @Test
@@ -141,7 +119,7 @@ class BigLettersFitTheBigButtonsTest {
                 }
             }
         }
-        assertAllItsWordsShow(HOLD_DIALOG_NO_TAG)
+        compose.assertAllItsWordsShow(HOLD_DIALOG_NO_TAG)
     }
 
     private companion object {
