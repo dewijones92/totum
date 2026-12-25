@@ -14,6 +14,7 @@ import com.dewijones92.totum.data.backup.toBackup
 import com.dewijones92.totum.data.backup.toPlayable
 import com.dewijones92.totum.data.download.DownloadManager
 import com.dewijones92.totum.data.group.SourceGroupStore
+import com.dewijones92.totum.data.history.HistoryEntry
 import com.dewijones92.totum.data.history.PlayHistoryStore
 import com.dewijones92.totum.data.playlist.LocalPlaylistStore
 import com.dewijones92.totum.data.queue.QueueEntry
@@ -241,8 +242,11 @@ class BackupService(
         val store = extras.history ?: return 0
         val known = store.observe().first().mapTo(mutableSetOf()) { it.item.id }
         val missing = items.mapNotNull { it.toPlayable() }.filterNot { it.item.id in known }
-        missing.asReversed().forEach { store.record(it) }
-        return missing.size
+        store.restore(missing.map { HistoryEntry(it, on = null) })
+        val held = store.observe().first().mapTo(mutableSetOf()) { it.item.id }
+        val restored = missing.count { it.item.id in held }
+        Diag.log("backup", "history: $restored of ${missing.size} put back, under the ${known.size} of this phone")
+        return restored
     }
 
     data class RestoreSummary(

@@ -150,6 +150,35 @@ class BackupServiceTest {
     }
 
     @Test
+    fun `a restored history goes under what this phone played, in the order it was in`() = runTest {
+        val from = Fixture()
+        listOf("oldest", "older", "both").forEach { from.history.record(playable(it)) }
+
+        val onto = Fixture()
+        listOf("both", "today").forEach { onto.history.record(playable(it)) }
+        onto.service().restore(from.service().create())
+
+        assertEquals(
+            listOf("today", "both", "older", "oldest"),
+            onto.history.observe().first().map { it.item.id.value },
+        )
+    }
+
+    @Test
+    fun `a full history keeps what this phone played and says that nothing was put back`() = runTest {
+        val from = Fixture()
+        from.history.record(playable("from the file"))
+
+        val onto = Fixture()
+        val own = List(HISTORY_HELD) { "own-$it" }
+        own.forEach { onto.history.record(playable(it)) }
+        val summary = onto.service().restore(from.service().create())
+
+        assertEquals(own.toSet(), onto.history.observe().first().mapTo(mutableSetOf()) { it.item.id.value })
+        assertEquals(0, summary.history)
+    }
+
+    @Test
     fun `a silenced group is still silenced on a phone where a restore makes it anew`() = runTest {
         val from = Fixture()
         from.groups.create("Loud")
@@ -551,5 +580,10 @@ class BackupServiceTest {
     private companion object {
         const val MINUTE_MS = 60_000L
         const val HOUR_MS = 60 * MINUTE_MS
+    }
+
+    private companion object {
+        /** What a history store holds at most. */
+        const val HISTORY_HELD = 50
     }
 }

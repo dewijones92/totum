@@ -153,3 +153,6 @@ Found by reading; decided by Claude under Dewi's go-ahead while Dewi is away.
 - **A silenced group stays silent on a new phone.** The bell is kept by the group's id, and a restore gives the group a new one.
   Each group in the file now carries its id (`BackupGroup.id`, optional, so no version bump), and the setting follows it. A file
   from before this still works on the phone that wrote it; on another phone its bells ring, as they did.
+- **A restored history goes under this phone's own.** Each item was recorded as played now, so last week's plays came above
+  today's, and with a full list (50) they pushed today's out. They now go below, in the order they were in, and those that do not
+  fit are left out and not counted.
