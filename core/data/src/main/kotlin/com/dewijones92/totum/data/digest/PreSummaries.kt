@@ -42,8 +42,12 @@ public object PreSummaryRules {
         candidates: List<BackupItem>,
         alreadyDone: Set<String>,
         max: Int = MAX_PER_NIGHT,
+        lookedAtMs: Map<String, Long> = emptyMap(),
     ): List<BackupItem> =
-        candidates.filter { isLong(it) && it.itemId !in alreadyDone }.distinctBy { it.itemId }.take(max)
+        candidates.filter { isLong(it) && it.itemId !in alreadyDone }
+            .distinctBy { it.itemId }
+            .sortedBy { lookedAtMs[it.itemId] ?: Long.MIN_VALUE }
+            .take(max)
 
     public fun blocksAgree(piBlocks: Int, phoneBlocks: Int): Boolean =
         kotlin.math.abs(piBlocks - phoneBlocks) <= maxOf(MIN_SLACK, phoneBlocks * SLACK_PERCENT / PERCENT)

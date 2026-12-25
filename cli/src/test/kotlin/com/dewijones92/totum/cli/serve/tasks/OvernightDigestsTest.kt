@@ -71,11 +71,18 @@ class OvernightDigestsTest {
         format = SubtitleFormat.VTT,
     )
 
+    private var withCaptions: (String) -> Boolean = { true }
+    private val lookedAt = mutableListOf<String>()
+
     private fun digests() = OvernightDigests(
         dir = folder.root,
         runner = AiTaskRunner(completer),
         transcripts = TranscriptLoader(fetcher),
-        captionsOf = { listOf(track) },
+        captionsOf = {
+            val id = it.item.id.value
+            lookedAt += id
+            if (withCaptions(id)) listOf(track) else emptyList()
+        },
         clock = { now },
         zone = zone,
         windowStartHour = 2,
@@ -226,6 +233,50 @@ class OvernightDigestsTest {
         candidates(digests, video("v1"))
         assertEquals(0, digests.tonight())
         assertTrue(calls.isEmpty())
+    }
+
+    @Test
+    fun `items without a transcript do not keep the ones behind them from their turn`() = runBlocking {
+        withCaptions = { it == "v7" }
+        candidates(digests(), *(1..7).map { video("v$it") }.toTypedArray())
+        repeat(3) { assertEquals(0, digests().tonight()) }
+        assertEquals((1..6).map { "v$it" }, lookedAt)
+
+        now += 24 * MS_PER_HOUR
+
+        assertEquals(1, digests().tonight())
+        assertEquals(listOf("v7"), digests().ready().map { it.itemId })
+    }
+
+    @Test
+    fun `an item without a transcript is looked at again after the others, the longest ago first`() = runBlocking {
+        withCaptions = { false }
+        candidates(digests(), *(1..8).map { video("v$it") }.toTypedArray())
+        repeat(2) {
+            digests().tonight()
+            now += MS_PER_MINUTE
+        }
+        now += 24 * MS_PER_HOUR
+        lookedAt.clear()
+        withCaptions = { it == "v2" }
+
+        repeat(2) { digests().tonight() }
+
+        assertEquals(listOf("v7", "v8", "v1", "v2", "v3", "v4"), lookedAt)
+        assertEquals(listOf("v2"), digests().ready().map { it.itemId })
+    }
+
+    @Test
+    fun `a night the model is down leaves the phone's order as it was`() = runBlocking {
+        candidates(digests(), *(1..8).map { video("v$it") }.toTypedArray())
+        modelAnswers = false
+        digests().tonight()
+        now += 24 * MS_PER_HOUR
+        modelAnswers = true
+
+        assertEquals(3, digests().tonight())
+
+        assertEquals(listOf("v1", "v2", "v3"), digests().ready().map { it.itemId })
     }
 
     private companion object {

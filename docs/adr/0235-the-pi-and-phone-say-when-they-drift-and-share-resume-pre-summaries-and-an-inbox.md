@@ -2,7 +2,7 @@
 title: The Pi and the phone say when they drift, share Jellyfin resume points, pre-summarise overnight and pass items between phones
 kind: adr
 status: accepted
-updated: 2026-12-23
+updated: 2026-12-25
 ---
 
 # 235. The Pi and the phone say when they drift, share Jellyfin resume points, pre-summarise overnight and pass items between phones
@@ -121,6 +121,10 @@ would be hard to take back it is named in the report's 🚧 section.
   **Haiku only (ADR 113), no tools**, in the tools-per-caller table (ADR 121). Results are cached in `ready.json`
   (100 kept); a night's ledger stops a restart summarising a fourth. `TOTUM_PRESUMMARY=off` turns the job off on the Pi.
   `POST /digest/now` runs one pass outside the window (still obeying both limits) for dry runs.
+  **Amended 2026-12-25:** the ledger was new every night, so six items without a transcript at the front used up the six looks
+  every night and nothing behind them was ever summarised. It now remembers, from night to night, when it last looked at an item
+  and found no transcript, and those items go last, the one looked at longest ago first. An item the model failed on keeps its
+  place, because that says nothing about the item. The limits, the prompt and what the model is sent are as they were.
 - **Phone:** `PreSummarySync` (about every 3 hours, and once shortly after start) sends the candidates and takes what is
   ready into the digest cache (`DigestService.adoptFromHome`), so the Transcript tab shows the TL;DR with no wait. The home
   summary is kept only if its block count is within about 5 % (at least 2 blocks) of the phone's own transcript, and the
