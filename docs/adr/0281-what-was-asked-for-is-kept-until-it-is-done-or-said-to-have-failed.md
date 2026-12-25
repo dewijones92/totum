@@ -111,11 +111,46 @@ request, or half of it, and look as if it had worked.
   measured first.
 - An old mark on YouTube can win over a newer place: [todo](../todos/an-account-mark-without-a-time-beats-a-newer-place.md), held for
   Dewi.
-- The smaller copy can turn out to be the Pi's own file again: [todo](../todos/a-copy-from-the-pi-ignores-the-height-asked-for.md).
-- A better copy from the Pi that fails for good is asked for again and again:
-  [todo](../todos/a-better-copy-from-the-pi-that-fails-is-asked-for-again.md).
-- Downloads from dead hosts may hold up the others: [todo](../todos/dead-hosts-may-hold-up-automatic-downloads.md).
-- A backup keeps the queue's rows but not its groups: [todo](../todos/a-backup-keeps-no-queue-groups.md).
+- Downloads from dead hosts may hold up the others: [todo](../todos/dead-hosts-may-hold-up-automatic-downloads.md). A test measures
+  it; nothing is changed.
+- A whole group cannot be removed in one tap: [todo](../todos/download-group-remove.md). On the Pi that cannot be undone, so it waits
+  for Dewi.
+
+## Amended 2026-12-25 (bug hunt 9)
+
+Three points this ADR had left open, and one more.
+
+**A copy from the Pi is no larger than what was asked for** (`HomeCopyFirst`, `AskedHeight`). The Pi's finished file was taken whatever
+its height.
+
+| Asked for | The Pi's file | What the phone gets |
+|---|---|---|
+| a height from the download sheet | fits, or its height is not known | the Pi's file |
+| the same | taller | the other source, at the height asked for |
+| the same | taller, and there is no other source, or it refuses or no longer has the video | the Pi's file, and a notice with both heights |
+| "a smaller copy" (the phone cannot show the picture) | fits | the Pi's file |
+| the same | taller, or its height is not known | the other source; if there is none, "There is no smaller copy of it", and it is not offered again for that file |
+
+- A smaller copy that turns out taller than asked for is not kept. The copy on the phone stays until a smaller one has landed.
+
+**A replacement that failed is remembered** (`FailedUpgrades`, in the notes beside the downloads, so it holds across a restart). A video
+from the Pi that fails for good over a sound copy is not started again at each read of the Pi's list. A tap still starts it, and so does
+a file the Pi finished after the failure. The sound copy is not touched. Cancelling a replacement counts as "cancelled by you", as it
+does for any other download.
+
+**A backup keeps the queue's groups** as a section of its own (`Backup.queueGroups`: id, name, the ids of its items). They are not
+fields on `BackupItem`, because that is also what the phone sends to the Pi. The version stays 1: the released app ignores a section it
+does not know, and an old file has none. A group none of whose items is left is not made. The Drive copy leaves the queue out, and so
+its groups.
+
+**A group with failed files can be tried again in one tap**, on the phone and on the Pi. Only its failed files are asked for.
+
+- On the phone each file keeps the network rule it had, so one meant for Wi-Fi waits for Wi-Fi (`DownloadManager.retryMany`). One row's
+  own Try again uses any network, as before, and so does "Try all again" above the list.
+- On the Pi the files are asked for one after the other and the list is read once at the end. When the Pi does not answer, the rest are
+  not sent, and one notice names them all.
+
+What this costs: a Pi whose clock is behind can make a new file look older than the failure, and then only a tap copies it.
 
 ## How to see it in a report
 
@@ -125,7 +160,10 @@ request, or half of it, and look as if it had worked.
 | `queue` | `restore: the queue went from A to B row(s) …`, `restore: the saved queue was never loaded in this run …` |
 | `subs` | `OPML export built: …`, `OPML export refused`, `the channel list was cut short at N; K channel(s) already held are kept …` |
 | `download` | `… the video is asked for while its sound is being fetched …`, `… its new copy was interrupted by the app stopping …`, `… belongs to an upgrade still to be finished; kept`, `… the new download failed (…); the sound copy is kept …` |
-| `backup` | `N of the backup's M queue row(s) cannot be read …` |
+| `backup` | `N of the backup's M queue row(s) cannot be read …`, `the backup's queue: N row(s), M of them in K group(s) …` |
+| `download` | `… [asked=… atHome=… oneSize=…]` for what `HomeCopyFirst` picked, `no copy at … to be had (…)`, `retry of N at once, each by the network rule it had: …` |
+| `home` | `… the Pi has finished it again since its copy to the phone failed (…), so the new file is copied` |
+| `downloads` | `group …: try again asked for N failed file(s) of M` |
 | `home` | `… a failed phone copy was cleared; its copy at home is kept`, `told that N delete(s) at home did not happen: …` |
 | `targets` | `send to …: it is still starting; the phone plays on until it is known to play there` |
 | `jellyfin` | `next after S…E… …: not known, …`, `… could not be read whole …, so it plays on its own` |

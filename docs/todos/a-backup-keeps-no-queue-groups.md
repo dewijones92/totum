@@ -1,13 +1,16 @@
 ---
 title: A backup keeps the queue without its groups
 kind: todo
-status: open
+status: done 2026-12-25 (ADR 281 amended)
 area: backup
 priority: low
 updated: 2026-12-25
 ---
 
 # A backup keeps the queue without its groups
+
+**Done 2026-12-25** ([ADR 281](../adr/0281-what-was-asked-for-is-kept-until-it-is-done-or-said-to-have-failed.md), amended): the groups are a section of their own. The day a row was added is still not in a backup.
+What follows is how it was found.
 
 Found in the bug hunt of 2026-12-25, beside the restored queue that was lost.
 

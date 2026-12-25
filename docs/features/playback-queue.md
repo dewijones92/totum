@@ -606,5 +606,5 @@ and the completed-item rule apply (a rewind of an item that has a place still mo
   row is shown, every one is logged. One failed write used to end all saving until the next start. Test:
   `AFailedQueueSaveIsTriedAgainTest`.
 - Restoring a backup file puts its queue into the running one, with Undo, and the message says how many items the queue has now. What
-  is playing goes on; the restore starts no playback, download or send. The backup holds no groups yet
-  ([todo](../todos/a-backup-keeps-no-queue-groups.md)). Test: `ARestoredQueueIsTheRunningQueueTest`.
+  is playing goes on; the restore starts no playback, download or send. The queue's groups come back with it
+  (a backup from before 25 December 2026 has none). Test: `ARestoredQueueIsTheRunningQueueTest`.

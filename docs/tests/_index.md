@@ -2228,3 +2228,17 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 | An older page of New uploads and the limit of the seen list | JVM unit | `:app` `NotificationsInboxTest` (1 new) |
 | The date of a copy that replaces another under the same name | instrumented | `:core:database` `DownloadDatesTest` (2 new) |
 | A stored item from a shielded channel, without an author, and one that cannot be rebuilt | JVM unit | `:core:data` `SpoilerShieldTest` (2 new) |
+
+## Bug hunt 9 (25 Dec 2026, ADR 281 amended)
+
+Not run by the builder (no Gradle, no emulator): CI runs them. None has been seen red.
+
+| What | Kind | Test |
+|---|---|---|
+| Which copy a height gets: the Pi's file, the other source, or none; what is said | JVM unit | `:core:data` `HomeCopyFirstTest` (5 new) |
+| A replacement that fails is remembered, also after a restart, and forgotten by a new ask or a landing | JVM unit | `:core:data` `AReplacementThatFailsIsRememberedTest` |
+| A video from the Pi that failed over the sound is not started again; a tap or a newer file still is | JVM unit | `:app` `HomeDownloadsTest` (3 new) |
+| "A smaller copy" is not offered again when there is none | JVM unit | `:app` `WayOutTest` (1 new) |
+| A group tried again: failed files only, each by its network rule; one notice when the Pi is away | JVM unit, instrumented | `:core:data` `AGroupTriedAgainKeepsItsNetworkTest`; `:app` `DownloadManagementTest` (1 new), `AnUnreachablePiIsSaidTest` (2 new), `DownloadGroupCardTest` (3 new) |
+| The queue's groups in a backup: round trip, an old file, the Drive copy, an empty group, the cursor and Undo | JVM unit | `:core:data` `BackupCodecTest` (1 new); `:app` `BackupServiceTest` (1 new), `ARestoredQueueIsTheRunningQueueTest` (1 new) |
+| How long dead hosts hold the automatic downloads up (a measurement) | JVM unit | `:app` `DeadHostsAndTheAutomaticDownloadsTest` |

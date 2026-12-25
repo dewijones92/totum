@@ -79,10 +79,10 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 | [A morning digest of what's new](morning-digest.md) | ai | low | built 2026-11-07, Batch A (tests written 2026-11-07; device checks owed) |
 | [A sound the Pi changes itself can end early and count as finished](a-sound-the-pi-changes-itself-can-end-early.md) | casting/pi | medium | open 2026-12-25; first a CI test of what ffmpeg does with half an input |
 | [A place on YouTube without a time beats a newer one](an-account-mark-without-a-time-beats-a-newer-place.md) | playback | medium | open 2026-12-25; held for Dewi |
-| [A copy from the Pi ignores the height asked for](a-copy-from-the-pi-ignores-the-height-asked-for.md) | downloads | medium | open 2026-12-25; next batch |
-| [A better copy from the Pi that fails for good is asked for again](a-better-copy-from-the-pi-that-fails-is-asked-for-again.md) | downloads/home | low | open 2026-12-25; next batch |
-| [Downloads from dead hosts may hold up the automatic ones](dead-hosts-may-hold-up-automatic-downloads.md) | downloads | low | open 2026-12-25; found by reading, measure it first |
-| [A backup keeps the queue without its groups](a-backup-keeps-no-queue-groups.md) | backup | low | open 2026-12-25 |
+| [A copy from the Pi ignores the height asked for](a-copy-from-the-pi-ignores-the-height-asked-for.md) | downloads | medium | done 2026-12-25 (ADR 281 amended; not seen on a device) |
+| [A better copy from the Pi that fails for good is asked for again](a-better-copy-from-the-pi-that-fails-is-asked-for-again.md) | downloads/home | low | done 2026-12-25 (ADR 281 amended; not seen on a device) |
+| [Downloads from dead hosts may hold up the automatic ones](dead-hosts-may-hold-up-automatic-downloads.md) | downloads | low | open 2026-12-25; a test measures it, its numbers are still to be read |
+| [A backup keeps the queue without its groups](a-backup-keeps-no-queue-groups.md) | backup | low | done 2026-12-25 (ADR 281 amended) |
 | [The shield knows a stored item by its channel name only](a-stored-item-is-shielded-by-name-only.md) | ai/video | low | ✅ done 2026-12-25 (ADR 281) |
 | [A spoiler shield for sport](tennis-spoiler-shield.md) | ai/video | medium | built 2026-11-07, Batch A (tests written 2026-11-07; device checks owed) |
 | [Jellyfin's films and series inside Totum](jellyfin-in-totum.md) | home | medium | built 2026-11-07, Batch A (tests written 2026-11-07; device checks owed) |
@@ -147,7 +147,7 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 | [Lock a video for a child; a locked Peppa Pig shortcut](kid-lock-and-shortcut.md) | player/kids | high | ✅ done 2026-10-22 (ADR 76) |
 | [Skip finished items when the queue moves on](skip-finished-on-advance.md) | queue | high | ✅ done 2026-10-22 (ADR 74) |
 | [Download a whole torrent series or a queue group](download-series-and-groups.md) | downloads/torrents | high | done 2026-10-23 (ADR 80) |
-| [Remove a whole finished or failed torrent group in one tap](download-group-remove.md) | downloads | low | open (ADR 219 left it) |
+| [Remove a whole finished or failed torrent group in one tap](download-group-remove.md) | downloads | low | open, waits for Dewi (Try again is built, ADR 281 amended) |
 | [Torrent items have no Watch / Listen](torrent-watch-listen.md) | torrents/player | high | done 2026-10-22 (c7b1967a, ADR 70: Listen/Watch for anything with a picture) |
 | [What the Pi stores for Totum, and what it should](pi-storage-review.md) | pi/infra | medium | 🔍 investigated 2026-10-22: Totum uses ~100 MB; the disk is the media library |
 | [A ⭐ for any item](star-anything.md) | library | medium | done 2026-10-23 (ADR 79) |

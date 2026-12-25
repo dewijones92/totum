@@ -1,13 +1,15 @@
 ---
 title: A better copy from the Pi that fails for good is asked for again
 kind: todo
-status: open
+status: done 2026-12-25 (ADR 281 amended)
 area: downloads/home
 priority: low
 updated: 2026-12-25
 ---
 
 # A better copy from the Pi that fails for good is asked for again
+
+**Done 2026-12-25** ([ADR 281](../adr/0281-what-was-asked-for-is-kept-until-it-is-done-or-said-to-have-failed.md), amended). Not seen on a device. What follows is how it was found.
 
 Found by reading in the bug hunt of 2026-12-25. Not seen on a device. Only with "copy home downloads on Wi-Fi" switched on.
 

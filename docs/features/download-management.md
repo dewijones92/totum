@@ -216,6 +216,9 @@ still show a title.
   strip's Cancel of an episode batch and of a Pi job reaches the Pi; a cancel of a busy Pi job is remembered, so the queue does
   not fetch it to the phone; a group cancel logs one summary line; an item the phone and the Pi both run shows and counts once
   (`runningDownloads`).
+- **A group with failed files has "🔁 Try all N failed files again" (2026-12-25, [ADR 281](../adr/0281-what-was-asked-for-is-kept-until-it-is-done-or-said-to-have-failed.md) amended),** on the phone and on the
+  Pi, for its failed files only. On the phone each keeps its network rule: one meant for Wi-Fi waits for Wi-Fi. Tests:
+  `AGroupTriedAgainKeepsItsNetworkTest`, `DownloadManagementTest`, `AnUnreachablePiIsSaidTest`, `DownloadGroupCardTest`.
 - **Not done:** no group-level remove for finished or failed groups; a Pi-busy item in an ordinary row has Cancel in the sheet and
   item page only (the ring is phone state).
 - **Tests:** `DownloadFoldsTest`, `TorrentIdsTest`, `ActiveDownloadsTest`, `CopyOffersTest`, `TorrentAtHomeTest` (JVM);
