@@ -3,7 +3,7 @@ title: Kid TV: one tap puts the kid playlist on the TV
 kind: feature
 area: casting/kids
 status: built 2026-11-07, Batch A (tests written; not run on a TV)
-updated: 2026-11-07
+updated: 2026-12-25
 ---
 
 # 👶📺 Kid TV

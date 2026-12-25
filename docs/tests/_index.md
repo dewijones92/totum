@@ -2426,3 +2426,21 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 | Left alone for two minutes it lets the screen sleep, and a touch wakes it | instrumented | `:app` `KidsGamesTest` |
 | An alarm rings over the games and can be stopped, and the games are back, still locked and pinned; pictures `alarm-over-the-games`, `-afterwards` | instrumented | `:app` `AnAlarmComesThroughAPinnedAppTest` (1) |
 | Each game on the screen, by day and by night, sideways, on a tablet and at the largest letters; big enough to touch; pictures `kids-*` | instrumented | `:app` `KidsGamesTest` |
+
+## What the phone use, work apps, Kid TV and bedtime pages say is true (25 Dec 2026)
+
+The JVM tests were run by GitHub before the first push. With the old behaviour put back, 10 were red: 3 in `BedtimeSettingsTest`, 2 in
+`PhoneUseStatsTest`, and 1 each in `WorkAppsSettingsTest`, `BedtimeHubTest`, `PhoneUseHubTest`, `TheExportAndTheKidLockTest` and
+`StatsViewModelTest`. The instrumented tests have not been seen red.
+
+| What | Kind | Test |
+|---|---|---|
+| Screen time and gaps end where reading stopped, for days on end; the average counts the days there are records for | JVM unit | `:lib:stats` `PhoneUseStatsTest` (3 new) |
+| With usage access taken away the hub knows where reading stopped, and the Stats page stands still from there | JVM unit | `:app` `PhoneUseHubTest`, `StatsViewModelTest` (1 new each) |
+| "Counted until …, usage access is off" and "over the N days counted"; pictures `phone-use-counted-until`, `phone-use-average` | instrumented | `:app` `PhoneUseStatsWordsTest` |
+| Android takes an ignored unlock nudge out of the shade after 90 s | instrumented | `:app` `AnIgnoredNudgeLeavesTheShadeTest` |
+| A day switched on gets its own last hours, else what most of the group's days have; the switch hands on the hours it is offered | JVM unit, instrumented | `:lib:dailyalarms` `WorkAppsSettingsTest` (1 new), `:app` `WorkAppsHoursRefusedTest` (1 new) |
+| Kid TV holds back neither the unlock nudge nor the subscriptions export; a kid lock on the phone holds back both, also one that comes while the export is built | JVM unit | `:app` `PhoneUseHubTest`, `TheExportAndTheKidLockTest` (2) |
+| The tile says that its playlist is no longer pinned before it is tapped | instrumented | `:app` `KidTvWordsTest` (1 new) |
+| "Not tonight" holds when the hours or the nights change, after midnight and across a restart, and never reaches the next night; a night stored as its end alone is still that night | JVM unit | `:lib:reminders` `BedtimeSettingsTest` (3 new), `:app` `BedtimeHubTest` (1 new) |
+| Bedtime switched on with no night, or with the same start and end, says why it never starts; pictures `bedtime-no-night-chosen`, `bedtime-starts-when-it-ends` | JVM unit, instrumented | `:lib:reminders` `BedtimeSettingsTest` (1 new), `:app` `BedtimeSaysWhyItNeverStartsTest` |

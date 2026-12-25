@@ -3,7 +3,7 @@ title: Phone use — unlocks, screen time and an optional "still want in?" nudge
 kind: feature
 area: library
 status: built 2026-11-13 — checked on totum-api35 (see Verified); not yet on Dewi's phone, which needs Usage access
-updated: 2026-11-14
+updated: 2026-12-25
 ---
 
 # 📱 Phone use
