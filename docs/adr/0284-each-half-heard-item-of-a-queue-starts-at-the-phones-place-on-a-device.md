@@ -38,9 +38,10 @@ What is reported to YouTube and Jellyfin does not change. A later YouTube video 
 | Play, a group, "Send to…", Add, Play next | a place for each half-heard item (`places`, by item id). For one that waits in the phone's player, the waiting place, by the rule of ADR 283 |
 | Add to a device with nothing on it | it starts at once, at its place |
 | Shuffle, "resume as usual" | as above |
-| Shuffle at random or from the top | nothing for an item with a start of its own |
+| Shuffle at random or from the top | nothing for an item with a start of its own, also when it plays first: its start travels as `startAtMs` alone, so it is not called "your place" |
 | "Play next" on a row that is on the device already | nothing: it is a move, and the device keeps what it has |
-| The same item sent again | the phone's place wins, unless it is the same as last time and the device has one of its own: then the device's. `BrokenOffPlaces` has had this rule since [ADR 282](0282-a-sound-that-broke-off-is-asked-for-the-rest-and-is-not-called-finished.md) |
+| A later item sent again | the phone's place wins, unless it is the same as last time and the device has one of its own: then the device's |
+| The item it starts with, sent again | the phone's place, also when it is the same as last time: the person pressed play where the phone shows it. Only a sound that broke off goes on where it broke ([ADR 282](0282-a-sound-that-broke-off-is-asked-for-the-rest-and-is-not-called-finished.md)) |
 | A treat, a photo | none |
 | The Pi starts again | the places come back with the deck's own file |
 | Removed, then undone | its place comes back too |
@@ -99,6 +100,11 @@ last. But the speaker had gone on from a place the phone had left behind. Now 30
 
 - Places are beside the entries (`TargetState.startsAt`), never in `TargetEntry`: a change there makes the phone fetch the whole list again.
 - 7,000 items with 300 half heard add about 18 KB to a request of about 4.2 MB (reckoned from a typical row, not measured).
+- **Known cost:** `startsAt` goes with every `GET /targets`, also when the entries are left out as unchanged. That is every 2 s while a
+  device's page is open. With 300 half heard it is about 18 KB each time before gzip (reckoned, not measured), about 32 MB an hour. The reply is
+  gzipped when the phone accepts that.
+- `StartPlaces` is also changed outside the deck's lock, when a read of the state finds that a seek was refused, so each change of it is
+  synchronized.
 - An older Pi ignores `places` and starts later items at 0. An older phone sends none, and later items start at 0 as before. An older Pi
   still reads a deck file with places in it.
 - The phone keeps 500 notes of a send. Half-heard items are kept first.

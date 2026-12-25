@@ -308,7 +308,7 @@ The screen says where a place came from. Each start at a device's place shows "�
 
 **Every half-heard item of a queue starts at the phone's place ([ADR 284](../adr/0284-each-half-heard-item-of-a-queue-starts-at-the-phones-place-on-a-device.md)), not only the first.** The
 request carries the places (`PlacesToSend`), the deck keeps them (`StartPlaces`). An item left at 14:00 on the device goes on there when it is
-come back to, and one heard to its end starts over. A row says "▶️ Starts at 12:00", and what plays says "▶️ Carried on from 12:00, your place on
+come back to, and one heard to its end starts over. The item a send starts with starts at the phone's place, unless its sound broke off. A row says "▶️ Starts at 12:00", and what plays says "▶️ Carried on from 12:00, your place on
 this phone" with "⏮️ From the start" beside it (`CarriedOnLine`). Music, live items, loops and photos have no place.
 
 ## Browsers (ADR 170)
@@ -491,7 +491,7 @@ ADR 283: `DevicePlaceRuleTest` (core/data), `DevicePlacesKeeperTest`, `TargetDec
 `ItemFactsTest` (app), instrumented `OtherPlaceOnTheItemPageTest`, `ATapStartsWhereTheDeviceWasTest`,
 `BatchAWordsTest`.
 
-ADR 284: `TargetDeckLaterItemsTest`, `DeckStoreTest`, `LoadingPlaceTest` (cli), `DevicePlaceRuleTest`, `TargetQueueRequestWireTest`,
+ADR 284: `TargetDeckLaterItemsTest`, `StartPlacesTest`, `DeckStoreTest`, `LoadingPlaceTest` (cli), `DevicePlaceRuleTest`, `TargetQueueRequestWireTest`,
 `TargetStateWireTest` (core/data), `LaterItemsComeBackTest`, `PlacesToSendTest`, `PlacesThroughTheRepositoryTest`, `SendToTargetTest` (app),
 instrumented `ALaterItemSaysWhereItStartsTest`.
 
