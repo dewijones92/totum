@@ -508,7 +508,7 @@ report ([ADR 56](../adr/0056-player-tabs-and-explore-mode.md), second 2026-11-28
 - `restorePlace` logs when the remembered place is not in the queue any more, or was not restored because the cursor already
   held the place; the pre-load discard hazard noted here on 28 Nov was fixed on 29 Nov (below).
 - **The carried-over log** (`[before restart]` lines) is the last 300 ordinary lines **plus every line of the long-kept lane**
-  (the `queue` tag among them: up to 1,000 lines, 12 hours), written every 10 s; update progress is logged every 10 percent
+  (the `queue` tag among them: up to 1,000 lines, 12 hours), the new ones added every 10 s; update progress is logged every 10 percent
   instead of every one (it had filled the 300). Lines the old process wrote in its last 10 s before an update killed it are
   still lost.
 - Tests: `PlayNowKeepsThePlaceTest` (`:app`, 8: seven plays at #78 with a restored chain, across a restart, after a restored

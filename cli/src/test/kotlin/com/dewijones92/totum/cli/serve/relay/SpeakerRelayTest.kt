@@ -518,6 +518,21 @@ class SpeakerRelayTest {
     }
 
     @Test
+    fun `while YouTube is left alone the relay does not ask by itself, but passes on what the player asks`() {
+        val host = host { BreakingHost.file(bytes, it, breaksAt = if (it.nth <= 2) half else bytes.size) }
+        val s = streams(relay(youTube = true), mayAskYouTubeAgain = { false })
+        val address = s.forSpeaker("bar", host.url("videoplayback"))
+        assertEquals(half, get(address).untilItBreaks())
+        assertEquals(2, host.asked.size)
+        assertNotNull(s.cutShort(address))
+
+        val rest = get(address, "Range" to "bytes=$half-").all()
+
+        assertArrayEquals(bytes.copyOfRange(half, bytes.size), rest)
+        assertNull(s.cutShort(address))
+    }
+
+    @Test
     fun `a YouTube sound for a TV is relayed as before, and its breaks are neither healed nor counted`() {
         val host = host { BreakingHost.file(bytes, it, breaksAt = if (it.nth == 1) bytes.size else half) }
         val s = streams(relay(youTube = true))

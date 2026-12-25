@@ -190,6 +190,121 @@ class MobileDataMeterTest {
         assertEquals(MobileDataSaved(monday, 3 * mb, counter), store.load())
     }
 
+    private class CountingStore(val inner: InMemoryMobileDataStore) : MobileDataStore by inner {
+        val saves = mutableListOf<MobileDataSaved>()
+
+        override fun save(saved: MobileDataSaved) {
+            saves += saved
+            inner.save(saved)
+        }
+    }
+
+    private val counting = CountingStore(store)
+
+    private fun TestScope.countingMeter() = MobileDataMeter(
+        store = counting,
+        scope = backgroundScope,
+        uidBytes = { counter },
+        metered = { onMobile },
+        limitMb = { limit },
+        today = { day },
+    )
+
+    private fun MobileDataMeter.anHourOf(bytesASample: Long) = repeat(SAMPLES_AN_HOUR) {
+        counter = counter!! + bytesASample
+        sample()
+    }
+
+    @Test
+    fun `an hour of light use on wifi is saved once a minute, and on mobile data at every reading`() = runTest {
+        onMobile = false
+        countingMeter().anHourOf(bytesASample = 10_000)
+        val onWifi = counting.saves.size
+        counting.saves.clear()
+
+        onMobile = true
+        countingMeter().anHourOf(bytesASample = 10_000)
+
+        println("QUIETLOOPS counter, $SAMPLES_AN_HOUR reads: saved $onWifi on wifi, ${counting.saves.size} on mobile")
+        assertTrue("$onWifi saves", onWifi in 59..61)
+        assertEquals(SAMPLES_AN_HOUR, counting.saves.size)
+    }
+
+    @Test
+    fun `an hour in which nothing moves is saved once`() = runTest {
+        onMobile = false
+
+        countingMeter().anHourOf(bytesASample = 0)
+
+        assertEquals(1, counting.saves.size)
+    }
+
+    @Test
+    fun `from wifi to mobile data the counter is saved first and the bytes are counted after`() = runTest {
+        onMobile = false
+        val meter = countingMeter()
+        meter.sample()
+        counter = counter!! + 1 * mb
+        meter.sample()
+        val atTheEndOfWifi = counter
+        counting.saves.clear()
+
+        onMobile = true
+        counter = counter!! + 2 * mb
+        meter.sample()
+
+        assertEquals(
+            listOf(MobileDataSaved(monday, 0, atTheEndOfWifi), MobileDataSaved(monday, 2 * mb, counter)),
+            counting.saves,
+        )
+    }
+
+    @Test
+    fun `a big download on wifi is saved as it goes, so a restart on mobile data cannot count it`() = runTest {
+        onMobile = false
+        val meter = countingMeter()
+        meter.sample()
+        repeat(5) {
+            counter = counter!! + 100 * mb
+            meter.sample()
+        }
+
+        onMobile = true
+        counter = counter!! + 1 * mb
+        val restarted = countingMeter()
+        restarted.sample()
+
+        assertEquals(1 * mb, restarted.state.value.bytes)
+    }
+
+    @Test
+    fun `killed on wifi between two saves, what was not saved can only make the limit come sooner`() = runTest {
+        onMobile = false
+        val meter = countingMeter()
+        meter.sample()
+        counter = counter!! + 2 * mb
+        meter.sample()
+
+        onMobile = true
+        counter = counter!! + 1 * mb
+        val restarted = countingMeter()
+        restarted.sample()
+
+        assertEquals(3 * mb, restarted.state.value.bytes)
+    }
+
+    @Test
+    fun `leaving mobile data is saved at once`() = runTest {
+        val meter = countingMeter()
+        meter.sample()
+        onMobile = false
+        counter = counter!! + 1_000
+
+        meter.sample()
+
+        assertEquals(MobileDataSaved(monday, 0, counter), store.load())
+    }
+
     @Test
     fun `started, it reads straight away and then every interval`() = runTest {
         val meter = meter(every = 5_000)
@@ -247,5 +362,9 @@ class MobileDataMeterTest {
 
         assertEquals(monday, meter.state.value.day)
         assertNull(store.load().day)
+    }
+
+    private companion object {
+        const val SAMPLES_AN_HOUR = 720
     }
 }

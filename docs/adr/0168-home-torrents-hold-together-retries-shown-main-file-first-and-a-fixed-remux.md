@@ -2,7 +2,7 @@
 title: Home torrents hold together: retries are shown, the phone's address is kept, a film is its main file, a late-Tracks MKV is remuxed
 kind: adr
 status: accepted
-updated: 2026-11-14
+updated: 2026-12-25
 ---
 
 # 168. Home torrents hold together: retries are shown, the phone's address is kept, a film is its main file, a late-Tracks MKV is remuxed
@@ -97,6 +97,13 @@ otherwise, or said nothing.
 - **The last events survive a restart.** `EventTail` writes the newest 300 events every 10 seconds when they changed;
   at the next start they are restored into the report buffer marked "[before restart]" (`Breadcrumbs.restore`).
   What happened in the last ten seconds before a kill is still lost.
+  *Amended 2026-12-25 (Claude's call while Dewi is away):* the file has one JSON object a line, and a save adds only the lines
+  that are new; it used to write the whole file again, up to 360 times an hour. The first save after a start, and one after
+  every 1,000 added lines, writes the newest lines to a new file and renames it over the old one; the new lines are added first, so a
+  kill at any point loses nothing that was saved. A line cut in half at the end is skipped alone. A file in the old form (one
+  list) is read once and replaced. Lines read back get the same share per tag as the running log (`Breadcrumbs.shared`,
+  [ADR 238](0238-the-kept-log-ring-gives-each-tag-a-share-repeats-are-logged-on-change-and-background-work-has-its-own-tokens.md)).
+  They go into the same buffer as before, so a report cleans them as it cleans every other line.
 
 ## Consequences
 

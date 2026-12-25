@@ -2,7 +2,7 @@
 title: Periodic jobs remember their last run, and mobile data is counted from the app's own byte counters
 kind: adr
 status: accepted
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # 129. Periodic jobs remember their last run, and mobile data is counted from the app's own byte counters
@@ -38,6 +38,12 @@ OkHttp pool (downloads, feeds, the Pi), yt-dlp and ffmpeg inside the embedded Py
   last sample and a process death are not lost). One counter covers every path above, including Python and ffmpeg,
   which no hook inside the app could see; the price is a 5 s attribution error at a Wi-Fi/mobile change, and
   counting traffic that is not Totum's playback (feeds, the Pi) as the person's mobile data, which it is.
+  *Amended 2026-12-25 (Claude's call while Dewi is away):* it still reads every 5 s, so the limit acts as fast as before, but
+  on Wi-Fi the reading is saved once a minute (or once 5 MB has moved, at a new day, or when the counter went back) and not
+  every 5 s, up to 720 times an hour. On mobile data every reading is saved. At the change from Wi-Fi to mobile data the
+  counter reached on Wi-Fi is saved first and the new bytes are counted after. If the app is killed on Wi-Fi and starts again
+  on mobile data, what was not saved yet (under 5 MB, plus what moved after the last reading) is counted as mobile data: the
+  limit can come sooner, never later.
 - **The limit reuses `MeteredAudioSwitch`.** It gains `overLimit` and `announceOverLimit`: when the daily limit is
   reached and the connection is metered, a video that is playing goes to sound, even one the person put the picture
   back on by hand (the once-per-stretch stand-down does not apply over the limit), and the notification says the limit

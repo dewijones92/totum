@@ -89,6 +89,8 @@ class MobileDataMeter(
     val state: StateFlow<MobileDataState> = mutableState.asStateFlow()
 
     private var lastCounter: Long? = saved.counter
+    private var lastSaved = saved
+    private var unsavedSamples = 0
     private var loggedAtBytes = mutableState.value.bytes
     private var unsupportedSaid = false
 
@@ -125,8 +127,26 @@ class MobileDataMeter(
         val bytes = carried + if (isMetered) delta else 0L
         val after = MobileDataState(day, bytes, isMetered)
         mutableState.value = after
-        store.save(MobileDataSaved(day, bytes, counter))
+        if (isMetered && !before.metered) keep(MobileDataSaved(before.day, before.bytes, previous))
+        val reading = MobileDataSaved(day, bytes, counter)
+        if (isMetered || before.metered || isDueOnWifi(day, counter)) keep(reading) else unsavedSamples++
         report(before, after, delta)
+    }
+
+    private fun isDueOnWifi(day: LocalDate, counter: Long): Boolean {
+        val last = lastSaved.counter
+        if (last == null || day != lastSaved.day) return true
+        val moved = counter - last
+        if (moved < 0 || moved >= SAVE_AFTER_BYTES) return true
+        return moved > 0 && unsavedSamples + 1 >= SAVE_EVERY_SAMPLES
+    }
+
+    private fun keep(reading: MobileDataSaved) {
+        unsavedSamples = 0
+        if (reading == lastSaved) return
+        store.save(reading)
+        lastSaved = reading
+        Vitals.add("data.counterSaves")
     }
 
     private fun report(before: MobileDataState, after: MobileDataState, delta: Long) {
@@ -165,6 +185,8 @@ class MobileDataMeter(
 
     private companion object {
         const val SAMPLE_MS = 5_000L
+        const val SAVE_EVERY_SAMPLES = 12
+        const val SAVE_AFTER_BYTES = 5 * BYTES_PER_MB
         const val BYTES_PER_KB = 1024L
         const val LOG_EVERY_BYTES = 25 * BYTES_PER_MB
     }

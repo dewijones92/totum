@@ -7,6 +7,8 @@ import com.dewijones92.totum.data.ask.AskRequest
 import com.dewijones92.totum.data.ask.VetAnswer
 import com.dewijones92.totum.data.ask.VetRequest
 import com.dewijones92.totum.data.targets.QueueMode
+import com.dewijones92.totum.data.targets.TargetAction
+import com.dewijones92.totum.data.targets.TargetControl
 import com.dewijones92.totum.data.targets.TargetPlaysAnswer
 import com.dewijones92.totum.data.targets.TargetQueueRequest
 import com.dewijones92.totum.data.targets.TargetsJson
@@ -155,6 +157,43 @@ class TargetPlaysRouteTest {
         player.onEnded(false)
 
         eventually("the second item to be logged") { keeper.answer(0).plays.map { it.item.itemId } == listOf("a", "b") }
+    }
+
+    private fun logged() = keeper.answer(0).plays.map { it.item.itemId }
+
+    private suspend fun playAndBeLogged(): TargetDeck {
+        val deck = decks.deck("bar") ?: error("no bar")
+        letThePiLookAtTheIdleDeck()
+        deck.enqueue(TargetQueueRequest(listOf(podcastItem("a")), QueueMode.REPLACE))
+        eventually("the play to be logged") { logged() == listOf("a") }
+        return deck
+    }
+
+    @Test
+    fun `a device that was stopped or paused, left alone and started again writes no new play`() = runBlocking {
+        val deck = playAndBeLogged()
+        player.positionMs = 30_000
+
+        listOf(TargetAction.STOP, TargetAction.PAUSE).forEach { halt ->
+            deck.control(TargetControl(halt))
+            letThePiLookAtTheIdleDeck()
+            deck.control(TargetControl(TargetAction.PLAY))
+            letThePiLookAtTheIdleDeck()
+
+            assertEquals("after $halt", listOf("a"), logged())
+        }
+    }
+
+    @Test
+    fun `an item that stood at its end and is started again is a play again`() = runBlocking {
+        val deck = playAndBeLogged()
+        player.positionMs = 59_900
+        deck.control(TargetControl(TargetAction.PAUSE))
+        letThePiLookAtTheIdleDeck()
+
+        deck.control(TargetControl(TargetAction.PLAY))
+
+        eventually("the second play to be logged") { logged() == listOf("a", "a") }
     }
 
     private fun letThePiLookAtTheIdleDeck() = Thread.sleep(LOOKS_TO_SEED * LOOK_EVERY_MS)

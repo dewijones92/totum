@@ -22,6 +22,7 @@ import com.dewijones92.totum.data.targets.TargetAction
 import com.dewijones92.totum.data.targets.TargetCaptions
 import com.dewijones92.totum.data.targets.TargetControl
 import com.dewijones92.totum.data.targets.TargetEntry
+import com.dewijones92.totum.data.targets.TargetLook
 import com.dewijones92.totum.data.targets.TargetPower
 import com.dewijones92.totum.data.targets.TargetQueueRequest
 import com.dewijones92.totum.data.targets.TargetReporting
@@ -61,6 +62,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.time.Instant
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.abs
 import kotlin.random.Random
 
@@ -195,7 +197,26 @@ internal class TargetDeck(
         return shownRevision
     }
 
-    private fun shown(): List<TargetEntry> = queue.entries.map { provenance.stamp(it.toTargetEntry()) }
+    private val builtRows = AtomicLong()
+
+    val rowsBuilt: Long get() = builtRows.get()
+
+    private fun rowOf(entry: QueueEntry): TargetEntry {
+        builtRows.incrementAndGet()
+        return provenance.stamp(entry.toTargetEntry())
+    }
+
+    private fun shown(): List<TargetEntry> = queue.entries.map(::rowOf)
+
+    /** For the plays journal: one row, and the length only when it can say that the item finished. */
+    fun look(): TargetLook {
+        val current = queue.current
+        val look = TargetLook(target, current?.let(::rowOf), playing, starting, positionNow(), live = isLive())
+        if (look.settledPlaying || look.live || look.positionMs <= 0) return look
+        return look.copy(durationMs = current?.let(::lengthOf))
+    }
+
+    private fun lengthOf(entry: QueueEntry): Long? = player.durationMs ?: entry.item.item.duration?.inWholeMilliseconds
 
     fun state(): TargetState {
         val entries = shown()
@@ -209,8 +230,7 @@ internal class TargetDeck(
         at = queue.currentIndex,
         playing = playing,
         positionMs = positionNow(),
-        durationMs = queue.current?.takeUnless { isLive() }
-            ?.let { player.durationMs ?: it.item.item.duration?.inWholeMilliseconds },
+        durationMs = queue.current?.takeUnless { isLive() }?.let(::lengthOf),
         volume = volumeNow(),
         volumeMode = volumeControl?.mode,
         keepAwake = keeper?.state,
@@ -271,9 +291,10 @@ internal class TargetDeck(
     }
 
     private fun playerPlace(): Long? {
-        notePlayerRead(player.positionMs)
+        val read = player.positionMs
+        notePlayerRead(read)
         val wasLoading = loadingPlace.isLoading
-        val place = loadingPlace.place(player.positionMs, playing)
+        val place = loadingPlace.place(read, playing)
         val holdJustEnded = wasLoading && !loadingPlace.isLoading
         if (place != null && !loadingPlace.isLoading) queue.current?.let { startTimes.placeRead(it.itemId(), place) }
         if (place != 0L || placeMs <= 0L || holdJustEnded) {

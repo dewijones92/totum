@@ -13,7 +13,8 @@ sound only on mobile data. Decisions in [ADR 129](../adr/0129-periodic-jobs-reme
 
 - **Counting** (`MobileDataMeter`, `app/.../mobiledata/`): every 5 s, the change in the app UID's
   `TrafficStats` rx + tx bytes is added to today's total when the active connection is metered. Resets at local
-  midnight; persisted with the counter, so a restart loses nothing. Covers playback, downloads, the Pi, yt-dlp and
+  midnight; persisted with the counter, so a restart loses nothing. On mobile data every reading is saved; on Wi-Fi once a
+  minute, or as soon as 5 MB has moved (since 25 Dec 2026; [ADR 129](../adr/0129-periodic-jobs-remember-their-last-run-and-data-is-counted-from-the-uid.md)). Covers playback, downloads, the Pi, yt-dlp and
   ffmpeg alike.
 - **The limit** (Settings → Default video quality, "Daily mobile-data limit"): Off, 500 MB, 1 GB (suggested), 2 GB,
   5 GB. **Off by default.** The row also says today's use ("📶 Today: 312 MB of 1 GB mobile data used", or
@@ -31,7 +32,8 @@ sound only on mobile data. Decisions in [ADR 129](../adr/0129-periodic-jobs-reme
 
 `mobiledata` lines: the start (today's count and the limit), each change between metered and unmetered with the
 day's total, every 25 MB, the moment the limit is reached, a new day, and a warning if the phone reports no byte
-counters; `data` lines from `MeteredAudioSwitch` carry `[dailyLimitReached=…]`; report vital `data.mobileTodayKb`.
+counters; `data` lines from `MeteredAudioSwitch` carry `[dailyLimitReached=…]`; report vitals `data.mobileTodayKb` and
+`data.counterSaves` (how often the counter was written since the app started).
 
 ## Tests still to write (written in part 2026-11-14: see [the tests index](../tests/_index.md))
 
