@@ -80,13 +80,25 @@ class PlacesToSendTest {
             ),
         )
         val ids = places.book.sentWith.keys.toList()
-        shown = ids.associate { MediaItemId(it) to PlayState.Played } +
-            (MediaItemId("nearly") to PlayState.InProgress(hour - 1_000, hour))
+        ids.forEach { rows.put(it, PlayState.Played) }
+        rows.put("nearly", PlayState.InProgress(hour - 1_000, hour))
         val over = listOf("unplayed then", "half heard then", "nearly").associateWith { 0L }
 
         assertEquals(over, toSend.of(ids.map(::item), null))
         val startingWithIt = StartingAt(MediaItemId("half heard then"), null)
         assertEquals("the one it starts with too", over, toSend.of(ids.map(::item), startingWithIt))
+    }
+
+    @Test
+    fun `finished on the YouTube account only never goes with 0, however often it is sent`() = runTest {
+        rows.put("half heard here", PlayState.InProgress(12 * minute, hour))
+        val ids = listOf("not here", "half heard here")
+        shown = ids.associate { MediaItemId(it) to PlayState.Played }
+
+        repeat(2) { send ->
+            assertEquals("send $send", emptyMap<String, Long>(), toSend.of(ids.map(::item), null))
+            places.sent(places.asTheyStand(ids) { Begun.LATER })
+        }
     }
 
     @Test

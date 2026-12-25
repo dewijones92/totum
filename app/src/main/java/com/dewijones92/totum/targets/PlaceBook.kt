@@ -134,7 +134,7 @@ data class PlaceBook(
         }
     }
 
-    /** Finished, or marked as not played, since it was last sent. Sent as finished before, it says nothing new. */
+    /** Finished, or marked as not played, since it was last sent. [now] is this phone's own state, as in the note. */
     fun startsOver(id: String, now: PlayState?): Boolean =
         id in resets || now.isAtItsEnd() && sentWith[id]?.state()?.isAtItsEnd() == false
 

@@ -14,12 +14,13 @@ class PlacesToSend(
     private val shown: () -> Map<MediaItemId, PlayState>,
 ) {
     suspend fun of(items: List<PlayableItem>, starting: StartingAt?): Map<String, Long> {
-        val states = shown().ifEmpty { places?.store?.savedPlaces().orEmpty().mapValues { it.value.state } }
+        val onThisPhone = places?.store?.savedPlaces().orEmpty().mapValues { it.value.state }
+        val states = shown().ifEmpty { onThisPhone }
         return items.filter { it.keepsItsPlace && !hasItsOwnStart(it.item.id) }.mapNotNull { playable ->
             val id = playable.item.id
             val at = if (id == starting?.id) starting.positionMs else laterPlaceOf(id, states[id])
             val place = at?.takeIf { it >= WORTH_SENDING_MS }
-                ?: FROM_THE_START.takeIf { places?.book?.startsOver(id.value, states[id]) == true }
+                ?: FROM_THE_START.takeIf { places?.book?.startsOver(id.value, onThisPhone[id]) == true }
             place?.let { id.value to it }
         }.toMap()
     }

@@ -52,7 +52,8 @@ What is reported to YouTube and Jellyfin does not change. A later YouTube video 
 you still hold" (amended 2026-12-25).
 
 **When the phone says 0.** Finished is the phone's mark, or nearly at its end (`isNearlyFinished`: the last 15 seconds, or the last tenth of a
-short one). The phone compares it with its note of the last send (`PlaceBook.startsOver`):
+short one). The phone compares its own state, not what the YouTube account says, with its note of the last send (`PlaceBook.startsOver`), because the
+note holds only its own. A video finished on the account alone goes with nothing:
 
 | At the last send | Now | What goes along |
 |---|---|---|
