@@ -75,8 +75,11 @@ class AVideoAskedForWhileItsSoundIsFetchedTest {
         }
     }
 
-    private fun manager(strategy: DownloadStrategy, app: CoroutineScope) =
-        DefaultDownloadManager(temp.root, store, strategy, app)
+    private fun manager(
+        strategy: DownloadStrategy,
+        app: CoroutineScope,
+        onDownloaded: suspend (PlayableItem) -> Unit = {},
+    ) = DefaultDownloadManager(temp.root, store, strategy, app, onDownloaded)
 
     private fun TestScope.appOf(job: Job) = CoroutineScope(StandardTestDispatcher(testScheduler) + job)
 
@@ -107,6 +110,28 @@ class AVideoAskedForWhileItsSoundIsFetchedTest {
         assertTheVideoIsHeld()
         assertEquals(emptySet<MediaItemId>(), manager.upgradesPending.value)
     }
+
+    @Test
+    fun `the video asked for when the sound has landed but its job is still finishing up follows too, once`() =
+        runTest {
+            val strategy = HeldSound().apply { soundEnds.complete(null) }
+            val finishingUp = CompletableDeferred<Unit>()
+            val manager = manager(strategy, this) { finishingUp.await() }
+            manager.download(video, audioOnly = true)
+            runCurrent()
+            assertTrue((store.get(id) as DownloadState.Downloaded).audioOnly)
+
+            manager.download(video, audioOnly = false, maxHeight = 720)
+            manager.download(video, audioOnly = false, maxHeight = 720)
+            assertEquals(setOf(id), manager.upgradesPending.value)
+            finishingUp.complete(Unit)
+            advanceUntilIdle()
+
+            assertEquals(listOf("sound", "video"), strategy.fetched)
+            assertEquals(listOf<Int?>(720), strategy.heights)
+            assertTheVideoIsHeld()
+            assertEquals(emptySet<MediaItemId>(), manager.upgradesPending.value)
+        }
 
     @Test
     fun `asking for the sound again while it is fetched does not ask for the video`() = runTest {

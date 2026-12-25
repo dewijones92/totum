@@ -101,4 +101,7 @@ internal class Upgrades(private val downloadDir: File, private val notes: Downlo
     }
 }
 
+internal fun Upgrades.onlyItsSoundLanded(id: MediaItemId, held: DownloadState): Boolean =
+    held is DownloadState.Downloaded && held.audioOnly && soundOnlyAsked(id) == null
+
 internal val DownloadState.Downloaded.word: String get() = if (audioOnly) "sound" else "full"
