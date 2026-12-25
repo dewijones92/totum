@@ -15,15 +15,18 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import java.io.IOException
 import java.util.concurrent.Executors
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -40,10 +43,11 @@ class RowPlayStatesTest {
     private fun TestScope.states(
         saved: Flow<Map<MediaItemId, PlayState>> = table,
         watched: Flow<Map<String, AccountProgress>> = flowOf(emptyMap()),
+        reconciled: Flow<Map<MediaItemId, Long>> = flowOf(emptyMap()),
     ) = RowPlayStates(
         savedHere = saved,
         watched = watched,
-        reconciled = flowOf(emptyMap()),
+        reconciled = reconciled,
         scope = backgroundScope,
         work = StandardTestDispatcher(testScheduler),
     )
@@ -125,6 +129,37 @@ class RowPlayStatesTest {
         assertEquals(1, changes)
     }
 
+    private fun <T> Flow<T>.failingAtRead(vararg failing: Int): Flow<T> {
+        var read = 0
+        return onEach { if (++read in failing) throw IOException("disk I/O error") }
+    }
+
+    @Test
+    fun `a read of the saved places that fails is made again, and the places saved after it arrive`() = runTest {
+        val states = states(saved = table.failingAtRead(1, 3))
+        follow(states.rows)
+        assertEquals("the first read failed", emptyMap<MediaItemId, PlayState>(), states.rowsNow.value)
+
+        advanceTimeBy(READ_AGAIN_MS)
+        assertEquals(PlayState.InProgress(0, LENGTH_MS), states.rowsNow.value[id])
+
+        placeMs.value = SAVE_EVERY_MS
+        advanceTimeBy(READ_AGAIN_MS)
+
+        assertEquals(PlayState.InProgress(SAVE_EVERY_MS, LENGTH_MS), states.savedNow.value[id])
+        assertEquals(PlayState.InProgress(SAVE_EVERY_MS, LENGTH_MS), states.rowsNow.value[id])
+    }
+
+    @Test
+    fun `a failed read of the places used from the account is made again too`() = runTest {
+        val states = states(reconciled = flowOf(emptyMap<MediaItemId, Long>()).failingAtRead(1))
+        follow(states.rows)
+
+        advanceTimeBy(READ_AGAIN_MS)
+
+        assertEquals(PlayState.InProgress(0, LENGTH_MS), states.rowsNow.value[id])
+    }
+
     @Test
     fun `the merge runs on the working thread, not on the one that follows it`() {
         val worker = Executors.newSingleThreadExecutor { Thread(it, "rows-worker") }.asCoroutineDispatcher()
@@ -154,5 +189,6 @@ class RowPlayStatesTest {
         const val SAVES_A_MINUTE = 12
         const val FOLLOWERS_BEFORE = 4
         const val WAIT_MS = 10_000L
+        const val READ_AGAIN_MS = 5_001L
     }
 }
