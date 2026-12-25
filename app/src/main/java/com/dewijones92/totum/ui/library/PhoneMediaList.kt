@@ -32,11 +32,16 @@ import com.dewijones92.totum.ui.common.rowFacts
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun MediaListTab(container: AppContainer, kind: PhoneMediaKind, source: PhoneMediaSource) {
+internal fun MediaListTab(
+    container: AppContainer,
+    kind: PhoneMediaKind,
+    source: PhoneMediaSource,
+    answers: Int = 0,
+) {
     val subject = stringResource(
         if (kind == PhoneMediaKind.VIDEO) R.string.phone_tab_videos else R.string.phone_tab_audio
     )
-    val browse = rememberPhoneBrowse(container, kind, source, subject)
+    val browse = rememberPhoneBrowse(container, kind, source, subject, answers)
     val state = browse.state
     val playables = remember(state.entries) { state.entries.mapNotNull { it.toPlayableOrNull() } }
     val listState = rememberLazyListState()

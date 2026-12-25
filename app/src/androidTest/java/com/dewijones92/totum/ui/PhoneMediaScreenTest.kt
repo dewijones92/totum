@@ -1,5 +1,10 @@
 package com.dewijones92.totum.ui
 
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.activity.result.ActivityResultRegistry
+import androidx.activity.result.ActivityResultRegistryOwner
+import androidx.activity.result.contract.ActivityResultContract
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
@@ -16,11 +21,15 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
+import androidx.core.app.ActivityOptionsCompat
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.R
 import com.dewijones92.totum.data.phone.ImportedPhoneMedia
+import com.dewijones92.totum.data.phone.InMemoryPhoneMedia
 import com.dewijones92.totum.data.phone.PhoneMediaPermissions
 import com.dewijones92.totum.di.fake.FakeAppContainer
+import com.dewijones92.totum.domain.PhoneMediaEntry
+import com.dewijones92.totum.domain.PhoneMediaKind
 import com.dewijones92.totum.phonemedia.MediaStorePhoneSource
 import com.dewijones92.totum.phonemedia.PhoneMediaPermissionState
 import com.dewijones92.totum.phonemedia.PhoneMediaServices
@@ -231,6 +240,57 @@ class PhoneMediaScreenTest {
 
         compose.onNodeWithText(text(R.string.phone_partial_banner)).assertIsDisplayed()
         compose.onNodeWithText(text(R.string.phone_partial_more)).assertIsDisplayed()
+    }
+
+    private class PermissionDialog(private val answer: () -> Map<String, Boolean>) : ActivityResultRegistryOwner {
+        override val activityResultRegistry = object : ActivityResultRegistry() {
+            override fun <I, O> onLaunch(
+                requestCode: Int,
+                contract: ActivityResultContract<I, O>,
+                input: I,
+                options: ActivityOptionsCompat?,
+            ) {
+                dispatchResult(requestCode, answer())
+            }
+        }
+    }
+
+    @Test
+    fun choosingMorePhotosAndVideosShowsThemAndTheirFoldersAtOnce() {
+        fun video(key: String, title: String, folder: String) = PhoneMediaEntry(
+            PhoneMediaKind.VIDEO,
+            key,
+            title,
+            path = "$folder/$title.mp4",
+            uri = "content://test/$key",
+            folder = folder,
+        )
+        val first = video("1", "First chosen", "Camera")
+        val phone = InMemoryPhoneMedia(listOf(first))
+        val dialog = PermissionDialog {
+            phone.set(listOf(first, video("2", "Chosen later", "Holiday")))
+            mapOf(PhoneMediaPermissions.READ_SELECTED to true)
+        }
+        val container = FakeAppContainer(
+            phoneMedia = PhoneMediaServices.inMemory(
+                device = phone,
+                imports = ImportedPhoneMedia(Files.createTempDirectory("phone-test").toFile()),
+                permissions = access(PhoneMediaPermissions.READ_SELECTED, asked = true),
+            ),
+        )
+        compose.setContent {
+            CompositionLocalProvider(LocalActivityResultRegistryOwner provides dialog) {
+                TotumTheme { PhoneMediaScreen(container, onBack = {}) }
+            }
+        }
+        compose.waitUntil(15_000) { compose.onAllNodesWithText("First chosen").fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodesWithText("Chosen later").assertCountEquals(0)
+
+        compose.onNodeWithText(text(R.string.phone_partial_more)).performClick()
+
+        compose.waitUntil(15_000) { compose.onAllNodesWithText("Chosen later").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(15_000) { compose.onAllNodesWithText("Holiday · 1").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("First chosen").assertExists()
     }
 
     @Test

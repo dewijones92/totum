@@ -51,5 +51,3 @@ a speaker refuses). Built and covered by JVM tests only.
 - The first real Google Photos run, after Dewi's Google Cloud client is in a build (steps in
   [phone-media.md](../features/phone-media.md); the consent screen has been in production since 2026-12-04).
 - Play queues only the pages loaded; an "add the whole folder" action would need `WholeSource`-style walking.
-- "➕ Choose more", with only some photos allowed, does not load the list again: the new ones appear after leaving the page
-  (`PhoneBrowse.kt`; found by reading, 24 Dec 2026).
