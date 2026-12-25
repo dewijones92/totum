@@ -54,7 +54,8 @@ rest of the phone would be open to the child who holds it.
   while an app is pinned, also with a PIN set and the screen off; it locks the phone when the pin is left. So `MainActivity` never shows over
   the lock screen, and nothing else of ours does that did not before. `RingActivity` may, as before.
 - **A pin that takes hold while it rings.** Android asks before it pins, so an alarm can come first, in a task of its own, and the pin then
-  hides it. A page is therefore looked for in the pinned task when a screen of ours comes up, and 0.5, 1.5 and 4 s later.
+  hides it. While something rings, the page is therefore looked for in the pinned task when a screen of ours comes up, and every second after that:
+  nobody knows how long a person takes to answer Android's question.
 
 ### Shown with the cure
 
@@ -88,6 +89,7 @@ after a pin that takes hold late; the tests were run again after it. No phone wa
   then; the notification is in the shade, where Dismiss shows once it is opened out.
 - While Android's own question "App is pinned" is open, it lies over the ring screen. The alarm can be stopped once it is answered.
   What to do about it [waits for Dewi](../todos/an-alarm-under-another-pinned-app-cannot-be-stopped-on-screen.md).
+- **Go in Exsurge's takeover, while pinned:** the break begins and the page closes, but Android opens no other app. A short message says so.
 - Totum is pinned but none of its screens is left, for example after Android closed the process: the ring screen comes when Totum's
   screen does.
 

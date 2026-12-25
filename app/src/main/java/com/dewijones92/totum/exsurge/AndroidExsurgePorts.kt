@@ -95,11 +95,18 @@ class AndroidExsurgePorts(
 
     override fun openDestination(settings: ExsurgeSettings): Boolean {
         val launch = destinationIntent(context, settings)
-        if (launch == null) {
-            val message = context.getString(R.string.exsurge_destination_missing, settings.destinationPackage)
-            Handler(Looper.getMainLooper()).post { Toast.makeText(context, message, Toast.LENGTH_LONG).show() }
-            val missing = settings.destinationPackage
-            Diag.log(ExsurgeController.TAG, "dewidebug exsurge destination $missing not installed")
+        val inTheWay = when {
+            launch == null -> context.getString(R.string.exsurge_destination_missing, settings.destinationPackage)
+            settings.destinationPackage != context.packageName && OverAPin.pinned(context) ->
+                context.getString(R.string.exsurge_destination_behind_the_pin)
+            else -> null
+        }
+        if (launch == null || inTheWay != null) {
+            Handler(Looper.getMainLooper()).post { Toast.makeText(context, inTheWay, Toast.LENGTH_LONG).show() }
+            Diag.log(
+                ExsurgeController.TAG,
+                "dewidebug exsurge destination ${settings.destinationPackage} not opened: $inTheWay",
+            )
             return false
         }
         return runCatching { context.startActivity(launch) }

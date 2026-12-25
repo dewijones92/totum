@@ -3,6 +3,7 @@ package com.dewijones92.totum.dailyalarms
 import android.app.Application
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.Intent
 import android.util.Log
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -185,6 +186,21 @@ class AnAlarmComesThroughAPinnedAppTest {
     }
 
     @Test
+    fun whenThePinIsTakenLongAfterTheAppCameToTheFrontTheWayToStopItComesAlongToo() {
+        ring()
+        assertItCanBeStopped()
+        context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        assertTrue("the app is not in front", eventually { app.inFront })
+        Thread.sleep(SOMEBODY_READS_THE_QUESTION_MS)
+        PhoneInHand.pin(app.task)
+        assertTrue("it was left behind the pin", eventually { ringScreen.task == app.task })
+        assertItCanBeStopped()
+        letTheFirstMomentsPass()
+        touchDismiss()
+        assertItStopped()
+    }
+
+    @Test
     fun underTheKidLocksOwnPinItRingsAndTheChildIsBackInTheLock() {
         kidLockWithItsOwnPin()
         ring()
@@ -318,6 +334,7 @@ class AnAlarmComesThroughAPinnedAppTest {
         const val BETWEEN_TAPS_MS = 100L
         const val ANDROIDS_YES = "Got it"
         const val DUE_IN_S = 5L
+        const val SOMEBODY_READS_THE_QUESTION_MS = 6_000L
         const val DUE_WITHIN_MS = 60_000L
     }
 }

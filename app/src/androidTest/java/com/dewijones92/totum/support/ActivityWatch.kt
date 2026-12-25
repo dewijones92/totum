@@ -11,6 +11,10 @@ class ActivityWatch(private val of: Class<out Activity>) : Application.ActivityL
         private set
 
     @Volatile
+    var destroyed = 0
+        private set
+
+    @Volatile
     var inFront = false
         private set
 
@@ -38,5 +42,7 @@ class ActivityWatch(private val of: Class<out Activity>) : Application.ActivityL
 
     override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
 
-    override fun onActivityDestroyed(activity: Activity) = Unit
+    override fun onActivityDestroyed(activity: Activity) {
+        if (of.isInstance(activity)) destroyed++
+    }
 }

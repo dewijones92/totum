@@ -74,7 +74,7 @@ class TakeoverActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         showOverLockScreen()
-        current = WeakReference(this)
+        live += WeakReference(this)
         inside = OverAPin.openedInside(this)
         val goNow = intent.getBooleanExtra(EXTRA_GO, false)
         val state = exsurge.view.value.memory.state.label()
@@ -134,7 +134,7 @@ class TakeoverActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        if (current?.get() === this) current = null
+        live.removeAll { it.get().let { held -> held == null || held === this } }
         super.onDestroy()
     }
 
@@ -174,7 +174,7 @@ class TakeoverActivity : ComponentActivity() {
 
     companion object {
         private const val EXTRA_GO = "exsurge.go"
-        private var current: WeakReference<Activity>? = null
+        private val live = mutableListOf<WeakReference<Activity>>()
 
         @Volatile
         var resumed: Boolean = false
@@ -194,7 +194,7 @@ class TakeoverActivity : ComponentActivity() {
         )
 
         fun finishAll() {
-            current?.get()?.finish()
+            live.toList().forEach { it.get()?.finish() }
         }
 
         private const val REQUEST_SHOW = 7330

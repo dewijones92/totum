@@ -22,7 +22,19 @@ object OverAPin {
     private val open = mutableListOf<WeakReference<Activity>>()
     private var front: WeakReference<Activity>? = null
     private var frontWasPinned = false
+    private var frontIsUp = false
     private var counts: PinCounts? = null
+
+    private val look = object : Runnable {
+        override fun run() = synchronized(OverAPin) {
+            val up = front?.get()?.takeIf { frontIsUp && !it.isDestroyed }
+            if (up != null && wanted.values.any { it.still() }) {
+                bringWhatIsMissing(up)
+                handler.postDelayed(this, LOOKS_EVERY_MS)
+            }
+            Unit
+        }
+    }
 
     fun watch(application: Application) {
         counts = PinCounts(application)
@@ -37,6 +49,8 @@ object OverAPin {
     fun open(context: Context, page: String, tag: String, intent: Intent, still: () -> Boolean): Boolean = runCatching {
         val asked = Wanted(intent, tag, still)
         wanted[page] = asked
+        handler.removeCallbacks(look)
+        handler.postDelayed(look, LOOKS_EVERY_MS)
         if (!pinned(context)) return@runCatching false
         asked.refused = true
         counts?.count("$page.whilePinned")
@@ -118,15 +132,17 @@ object OverAPin {
         override fun onActivityResumed(activity: Activity) = synchronized(OverAPin) {
             front = WeakReference(activity)
             frontWasPinned = true
-            if (wanted.isNotEmpty()) A_PIN_TAKES_HOLD_MS.forEach { handler.postDelayed({ lookAgain(activity) }, it) }
-        }
-
-        private fun lookAgain(activity: Activity) {
-            if (front?.get() === activity && !activity.isDestroyed) bringWhatIsMissing(activity)
+            frontIsUp = true
+            handler.removeCallbacks(look)
+            if (wanted.isNotEmpty()) handler.postDelayed(look, LOOKS_EVERY_MS)
+            Unit
         }
 
         override fun onActivityPaused(activity: Activity) = synchronized(OverAPin) {
-            if (front?.get() === activity) frontWasPinned = pinned(activity)
+            if (front?.get() === activity) {
+                frontWasPinned = pinned(activity)
+                frontIsUp = false
+            }
         }
 
         override fun onActivityStopped(activity: Activity) = Unit
@@ -150,7 +166,7 @@ object OverAPin {
 
     private const val INSIDE = "totum.insideAPinnedTask"
     private const val COMES_WITHIN_MS = 5_000L
-    private val A_PIN_TAKES_HOLD_MS = listOf(500L, 1_500L, 4_000L)
+    private const val LOOKS_EVERY_MS = 1_000L
 }
 
 private class PinCounts(context: Context) {

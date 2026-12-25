@@ -27,6 +27,7 @@ import com.dewijones92.totum.support.SilentWav
 import com.dewijones92.totum.support.keepsScreenOn
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -146,12 +147,20 @@ class ExsurgeTakeoverFlowTest {
         try {
             ActivityScenario.launch(MainActivity::class.java).use {
                 PhoneInHand.pin(app.task)
-                AndroidExsurgePorts(context, { error("nothing plays here") }) { error("nothing is interrupted") }
-                    .showTakeover(TakeoverRequest(summonsId = 1, call = 1, overOtherApps = false, snoozeMinutes = 5))
+                val ports = AndroidExsurgePorts(context, { error("nothing plays here") }) {
+                    error("nothing is interrupted")
+                }
+                ports.showTakeover(TakeoverRequest(summonsId = 1, call = 1, overOtherApps = false, snoozeMinutes = 5))
                 assertTrue("the takeover was held back by the pin", PhoneInHand.eventually { takeover.inFront })
                 assertEquals(app.task, takeover.task)
-                TakeoverActivity.finishAll()
+                val otherApp = ExsurgeSettings(destinationPackage = "com.android.settings")
+                assertFalse("Android opens no other app while one is pinned", ports.openDestination(otherApp))
                 PhoneInHand.leaveThePin()
+
+                context.startActivity(TakeoverActivity.intent(context))
+                assertTrue("no second takeover, in its own task", PhoneInHand.eventually { takeover.created == 2 })
+                TakeoverActivity.finishAll()
+                assertTrue("a takeover was left behind", PhoneInHand.eventually { takeover.destroyed == 2 })
             }
         } finally {
             PhoneInHand.leaveThePin()
