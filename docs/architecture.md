@@ -33,6 +33,7 @@ for a genuinely strong technical reason, which must be surfaced to Dewi.
 | `:lib:innertube` | pure JVM | YouTube InnerTube seams: auth (TV device-code OAuth), feeds, comments, related, actions, playlists, subscriptions, history. `InnerTubeClient`. |
 | `:lib:common` | pure JVM | `HttpUrl` — the one validated URL type; `SafeXml` — the one parser for network XML (ADR 201, amended 2026-12-02); `LabelledText` — bytes to text by the encoding they name (ADR 274). |
 | `:lib:exsurge` | pure JVM | Exsurge et Disce, the side quest: one sealed state machine and the stats. Android adapters in `app/…/exsurge/`. Deliberately not the shared seam in two places (ADRs 2, 3). |
+| `:lib:kids` | pure JVM | The kids' corner: `Round` and its four games, `Rounds`, the words and who made each clip. Screens in `app/…/ui/kids/` (ADR 285). `explicitApi()`. |
 | `:lib:reminders` | pure JVM | The reminder kit shared by the side quests (ADR 17); its Android half is `app/…/reminders/kit/`. |
 | `:lib:dailyalarms` | pure JVM | Daily alarms (ADR 18): `DailyAlarm` and the per-day state machine. Android half in `app/…/dailyalarms/`. |
 | `:lib:stats` | pure JVM | The stats log's events and every aggregation (ADR 44). |

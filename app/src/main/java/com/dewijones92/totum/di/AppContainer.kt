@@ -295,6 +295,9 @@ import com.dewijones92.totum.kidlock.KidRules
 import com.dewijones92.totum.kidlock.KidTv
 import com.dewijones92.totum.kidlock.kidTvFor
 import com.dewijones92.totum.kidlock.withKidTv
+import com.dewijones92.totum.kids.KidsCorner
+import com.dewijones92.totum.kids.kidsCornerFor
+import com.dewijones92.totum.kids.withKidsCorner
 import com.dewijones92.totum.live.LiveNoticeLabels
 import com.dewijones92.totum.live.LiveNotifier
 import com.dewijones92.totum.live.LiveRefresher
@@ -620,6 +623,7 @@ interface AppContainer {
     val kidLock: KidLock
     val gestureLock: GestureLock
     val kidTv: KidTv? get() = null
+    val kidsCorner: KidsCorner
     val treat: Treat? get() = null
     val tripMode: TripMode? get() = null
     val longOnes: LongOnes? get() = null
@@ -995,7 +999,7 @@ class DefaultAppContainer(
     private val autoPlayNextEnabled: () -> Boolean = { appPreferences.settings.value.autoPlayNext }
 
     private fun repeatNow(): RepeatMode = KidRules.repeat(
-        kidLock.modeOn.value,
+        kidLock.playsForKids.value,
         playbackQueue.state.value.current?.group?.id,
         appPreferences.settings.value.repeatMode,
     )
@@ -1449,12 +1453,11 @@ class DefaultAppContainer(
             playlists = localPlaylistStore,
             queueStore = queueStore,
             progress = playbackProgressStore,
-            settings = appPreferences.asBackupSettings().withPins(
-                pinStore
-            ).withRecent(recentActions).withNotForMe(notForMe).withBedtime(bedtime).withWorkApps(workApps)
+            settings = appPreferences.asBackupSettings().withPins(pinStore)
+                .withRecent(recentActions).withNotForMe(notForMe).withBedtime(bedtime).withWorkApps(workApps)
                 .withDailyAlarms(dailyAlarms).withRecorderChoices(RecorderChoiceStore(context))
-                .withKidTv(kidTv).withTreat(treat).withPhoneUse(phoneUse).withPlayOn { targets }
-                .withTargetColours { targets }.withMoments(moments)
+                .withKidTv(kidTv).withKidsCorner(kidsCorner).withTreat(treat).withPhoneUse(phoneUse)
+                .withPlayOn { targets }.withTargetColours { targets }.withMoments(moments)
                 .withPlayerChoices(playbackSpeedStore, volumeBoostStore),
             appVersion = BuildConfig.VERSION_NAME,
             extras = BackupService.Extras(
@@ -1493,6 +1496,8 @@ class DefaultAppContainer(
     override val gestureLock: GestureLock = GestureLock(sharedPrefsGestureLockStore(context))
 
     override val kidTv: KidTv by lazy { kidTvFor(this, context) }
+
+    override val kidsCorner: KidsCorner by lazy { kidsCornerFor(this, context) }
 
     override val treat: Treat by lazy { treatFor(this, context) }
 
@@ -1823,7 +1828,7 @@ class DefaultAppContainer(
         )
     }
 
-    private fun movesOnByItself(): Boolean = KidRules.autoPlay(kidLock.modeOn.value, autoPlayNextEnabled())
+    private fun movesOnByItself(): Boolean = KidRules.autoPlay(kidLock.playsForKids.value, autoPlayNextEnabled())
 
     // Auto-advance is app-scoped for the same reason the recovery is: it must keep
     // working with the screen off. It used to be a composable effect fed by
@@ -1842,7 +1847,7 @@ class DefaultAppContainer(
             fromTheTop = { playbackQueue.playFromTheTop(repeatNow().reshuffles) },
             restartGroup = { ended -> playbackQueue.repeatGroupAfter(ended, repeatNow().reshuffles) },
             sleepsAfter = sleepTimer::firesAfter,
-            explore = { ended -> KidRules.explores(kidLock.modeOn.value) && exploreMode.afterEnded(ended) },
+            explore = { ended -> KidRules.explores(kidLock.playsForKids.value) && exploreMode.afterEnded(ended) },
             otherKindLeft = playbackQueue::onlyOtherKindAhead,
         ).start()
     }
@@ -2010,7 +2015,8 @@ class DefaultAppContainer(
                         OverAPin.diagnostics(context) +
                         workApps.diagnostics + bedtime.diagnostics + phoneUse.diagnostics +
                         RecorderDiagnostics.values(context) +
-                        listCounts() + kidTv.diagnostics + treat.diagnostics + tripMode.diagnostics
+                        listCounts() + kidTv.diagnostics + kidsCorner.diagnostics + treat.diagnostics +
+                        tripMode.diagnostics
                 },
                 appUpdate = { appUpdate.diagnostics() + appInstaller.diagnostics() + whatsNew.diagnostics() },
                 polite = { polite.diagnostics() + ("explore.on" to exploreMode.on.value.toString()) },
@@ -2227,7 +2233,7 @@ class DefaultAppContainer(
             pictureIsElsewhere = { CastTarget.screen != null },
             repeatOneOffForRun = RepeatOneRule(
                 chosen = { appPreferences.settings.value.repeatMode },
-                kidLocked = { kidLock.modeOn.value },
+                kidLocked = { kidLock.playsForKids.value },
                 setMode = appPreferences::setRepeatMode,
             )::switchOffForRunOf,
             shield = aiFeatures.spoilerShield,

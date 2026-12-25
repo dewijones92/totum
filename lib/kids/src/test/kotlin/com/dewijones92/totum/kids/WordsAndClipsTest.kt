@@ -1,0 +1,57 @@
+package com.dewijones92.totum.kids
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class WordsAndClipsTest {
+    @Test
+    fun `every word is there once, with a picture and every language`() {
+        assertEquals(Words.all.map(Word::id).distinct(), Words.all.map(Word::id))
+        Words.all.forEach { word ->
+            assertTrue("${word.id}", word.pictures.all(String::isNotBlank) && word.pinyin.isNotBlank())
+            assertTrue("${word.id}", word.looksLike.isNotBlank())
+            Language.entries.forEach { assertTrue("${word.id} $it", word.written.getValue(it).isNotBlank()) }
+        }
+    }
+
+    @Test
+    fun `the numbers are one to ten, in order`() {
+        assertEquals((1..10).map(Int::toString), Words.numbers.map { it.pictures.single() })
+    }
+
+    @Test
+    fun `every sound is of a word there is, and every credit is used`() {
+        val words = Words.all.map(Word::id).toSet()
+        assertEquals(emptyList<Clip>(), Clips.all.filter { it.word !in words })
+        val credits = Clips.credits.map(Credit::key)
+        assertEquals(credits.distinct(), credits)
+        assertEquals(credits.toSet(), Clips.creditOf.values.toSet())
+    }
+
+    @Test
+    fun `every credit names its author, its licence, its link and what was changed`() {
+        Clips.credits.forEach { credit ->
+            listOf(credit.author, credit.work, credit.licence, credit.changes).forEach {
+                assertTrue(credit.key, it.isNotBlank())
+            }
+            assertTrue(credit.key, credit.link.startsWith("https://"))
+            assertTrue(credit.key, credit.licenceLink.startsWith("https://"))
+        }
+    }
+
+    @Test
+    fun `only licences that let a free app carry the sound`() {
+        val allowed = listOf("CC0", "CC BY ", "CC BY-SA ", "Apache-2.0", "MIT", "Public domain")
+        Clips.credits.forEach { credit ->
+            assertTrue("${credit.key}: ${credit.licence}", allowed.any(credit.licence::startsWith))
+        }
+    }
+
+    @Test
+    fun `each language can say enough for every game`() {
+        Language.entries.forEach { language ->
+            assertEquals("$language", Game.entries, Rounds(KidsSettings(languages = setOf(language))).games)
+        }
+    }
+}

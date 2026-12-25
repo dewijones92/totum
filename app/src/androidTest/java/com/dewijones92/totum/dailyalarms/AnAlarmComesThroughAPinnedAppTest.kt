@@ -2,7 +2,7 @@ package com.dewijones92.totum.dailyalarms
 
 import android.app.Application
 import android.content.Context
-import android.content.ContextWrapper
+import android.os.SystemClock
 import android.util.Log
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -16,6 +16,7 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.kidlock.LockedOver
 import com.dewijones92.totum.playback.PlaybackInterruption
 import com.dewijones92.totum.playback.fake.FakePlaybackController
 import com.dewijones92.totum.reminders.kit.FirstTouches
@@ -94,16 +95,18 @@ class AnAlarmComesThroughAPinnedAppTest {
     }
 
     @Test
-    fun whenAndroidDoesNotAnswerAboutThePinTheRingScreenIsStartedTheOrdinaryWay() {
-        PhoneInHand.pin(app.task)
-        val silent = object : ContextWrapper(context) {
-            override fun getSystemService(name: String): Any = error("Android does not answer")
+    fun whenAndroidDoesNotAnswerAboutThePinTheAlarmStillRingsAndCanBeStopped() {
+        OverAPin.askAndroid = { error("Android does not answer") }
+        try {
+            assertFalse("no answer counts as not pinned", OverAPin.pinned(context))
+            ring()
+            assertItCanBeStopped()
+            assertNotEquals("it did not open the ordinary way", app.task, ringScreen.task)
+            touchDismiss()
+            assertItStopped()
+        } finally {
+            OverAPin.askAndroid = OverAPin.theRealAnswer
         }
-        assertTrue("the pin itself is seen", OverAPin.pinned(context))
-        assertFalse(OverAPin.pinned(silent))
-        val screen = RingActivity.intent(context, "none")
-        assertFalse(OverAPin.open(silent, "test", DailyAlarmController.TAG, screen) { false })
-        OverAPin.over("test")
     }
 
     @Test
@@ -128,6 +131,7 @@ class AnAlarmComesThroughAPinnedAppTest {
         letTheFirstMomentsPass()
         touchDismiss()
         assertItStopped()
+        assertTrue("the app is not back", eventually { app.inFront })
         assertTrue("the pin was lifted", PhoneInHand.pinned)
     }
 
@@ -146,13 +150,14 @@ class AnAlarmComesThroughAPinnedAppTest {
             ringScreen.inFront
         }
         assertTrue("the ring screen did not open", opens)
-        repeat(TAPS_AS_IT_APPEARS) {
+        val tapsUntil = SystemClock.uptimeMillis() + FirstTouches.SETTLES_MS / 2
+        while (SystemClock.uptimeMillis() < tapsUntil) {
             PhoneInHand.touch(button)
             Thread.sleep(BETWEEN_TAPS_MS)
         }
         PhoneInHand.shell("input keyevent KEYCODE_BACK")
-        assertItCanBeStopped()
         assertTrue("a tap as it appeared stopped it", alarms.ringingNow)
+        assertItCanBeStopped()
 
         letTheFirstMomentsPass()
         PhoneInHand.touch(button)
@@ -210,6 +215,21 @@ class AnAlarmComesThroughAPinnedAppTest {
         assertItStopped()
         assertTrue("the app is not back", eventually { app.inFront })
         assertTrue("the lock or its pin is gone", container.kidLock.locked.value && PhoneInHand.pinned)
+    }
+
+    @Test
+    fun overTheKidsGamesItRingsAndTheGamesAreBackAfterwards() {
+        kidLockWithItsOwnPin { onMain { container.kidsCorner.start("test") } }
+        ring()
+        assertItCanBeStopped()
+        TestShots.take("alarm-over-the-games")
+        letTheFirstMomentsPass()
+        touchDismiss()
+        assertItStopped()
+        assertTrue("the app is not back", eventually { app.inFront })
+        assertTrue("the lock or its pin is gone", container.kidLock.locked.value && PhoneInHand.pinned)
+        assertEquals(LockedOver.GAMES, container.kidLock.over.value)
+        TestShots.take("alarm-over-the-games-afterwards")
     }
 
     @Test
@@ -280,8 +300,8 @@ class AnAlarmComesThroughAPinnedAppTest {
 
     private fun onMain(does: suspend () -> Unit) = runBlocking(Dispatchers.Main) { does() }
 
-    private fun kidLockWithItsOwnPin() {
-        container.kidLock.lock("test")
+    private fun kidLockWithItsOwnPin(lock: () -> Unit = { container.kidLock.lock("test") }) {
+        lock()
         assertTrue(
             "Android's own question about pinning was not answered",
             eventually {
@@ -329,8 +349,7 @@ class AnAlarmComesThroughAPinnedAppTest {
     private companion object {
         val VIDEO = MediaItemId("alarm-over-a-video")
         const val LABEL = DailyAlarmController.ONE_OFF_TITLE
-        const val TAPS_AS_IT_APPEARS = 6
-        const val BETWEEN_TAPS_MS = 100L
+        const val BETWEEN_TAPS_MS = 50L
         const val ANDROIDS_YES = "Got it"
         const val DUE_IN_S = 5L
         const val SOMEBODY_READS_THE_QUESTION_MS = 6_000L

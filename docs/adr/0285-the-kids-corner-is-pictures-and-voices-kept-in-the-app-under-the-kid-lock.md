@@ -1,0 +1,102 @@
+---
+title: The kids' corner is pictures and voices kept in the app, under the kid lock
+kind: adr
+status: accepted
+updated: 2026-12-25
+---
+
+# 285. The kids' corner is pictures and voices kept in the app, under the kid lock
+
+- Status: Accepted (Dewi, 25 Dec 2026, asked for it and for it to be "very visually appealing"; the design is Claude's). Nobody has listened to the
+  voices yet.
+- Date: 2026-12-25
+- Extends: [ADR 76](0076-kid-lock-pins-the-app-to-a-bare-video.md) (the kid lock)
+
+## Context
+
+Small games for a young child, about three, to hear words in Mandarin, Welsh and English. The child cannot read. The phone is in the child's
+hands, so nothing on the screen may lead out of the games, and nothing may need the internet.
+
+## Decision
+
+### The games
+
+Four: **Tap and hear**, **Where is…?**, **Count with me** and **Pairs**. All of them are one `Round` in `:lib:kids` (pure JVM): a touch goes in, what
+is to be said comes out. A round is in one language, named on the screen in words, and the next round takes the next language.
+
+- **No score, timer, lives, streak or reward that asks for more.** A wrong touch is answered with the word of what was touched, and then the
+  word that was asked for. No sound says "wrong".
+- **A round is short and ends by itself.** Each word found rides on a little train. When the train is full it leaves, and the four games are back.
+- "Where is…?" offers two pictures, up to four after right answers, and fewer again after a wrong one. That is remembered for the round only.
+- The words are one table, `words.tsv`: id, set, picture, the three languages, pinyin. Animals, vehicles and dinosaurs come up three times as
+  often as the other sets. South Welsh is the default (*llaeth*, *mam-gu*, *tad-cu*). Every word stands in two dictionaries or more. A word whose picture
+  shows something else is not used: the emoji for *station* is a train beside a platform, so a child would say "train".
+
+### The look
+
+A painted landscape that moves a little, not a page with buttons: a meadow, a valley of dinosaurs and a seaside, each by day and, when the
+phone is dark, by night.
+
+- **Drawn in the app** (`Scenery`, `Train`, `Lively`): sky, sun or moon, clouds, hills, trees, flowers, the train and its smoke. No video, no animation
+  library, and the colours are in `theme/Color.kt` like all others.
+- **The pictures are Microsoft's Fluent Emoji** (3D, MIT), 70 of them, about half a megabyte. A phone maker's own emoji differ from phone to phone and are
+  flat. A picture that is missing falls back to the phone's emoji.
+- **Everything touched answers.** A picture moves in its own way (a frog hops, a rocket flies off and comes back) with a few stars; a touch on the
+  landscape grows a flower. The dragon says the word again.
+- **One clock** drives all that moves by itself, about 30 pictures a second, read only while drawing, so nothing is composed again for it. It stops when the
+  screen is not seen. With animations switched off in Android it stands still and every game works the same.
+- **Measured once, on a test phone without a graphics chip** (25 Dec 2026): with the landscape moving, the app's own work for a picture took 2 to 6 ms, of the
+  33 there are. The painting itself cannot be judged there, because a processor does what a graphics chip does on a real phone. Left alone for two
+  minutes, no picture was drawn in 10 seconds and the app used 1% of one processor core; with the screen off, no picture and 0.4%. No real phone has
+  been measured.
+
+### Under the kid lock
+
+`KidLock` now knows what it is locked over: `VIDEO` or `GAMES`. The pin, the way out and the ignored Back are the same code. What only suits a
+video (1x, looping, auto-play) follows `playsForKids`, which is about a video or a TV only.
+
+- Starting the games pauses what **Totum** plays on this phone. What plays on a speaker or a TV is left alone. Leaving the games starts nothing. Another
+  app that plays goes on, and the page says so ([todo](../todos/the-kids-games-leave-other-apps-playing.md)).
+- **One message of Totum's appears over the games**, and no other: when Android has not pinned the phone after 30 seconds, that only Totum is locked and
+  how to leave, once, as over a video. It is short because Android cuts it to two lines; what to do about pinning is on the grown-up's page. Without
+  the message a grown-up may believe that the phone is locked while the Home gesture still leaves the games. It goes away by itself, a touch goes through
+  it, and the corner that is the way out stays free.
+- **Left alone, it rests.** After two minutes without a touch the landscape stands still and the phone may put its screen off as usual; the next touch
+  wakes it. (Over a video the kid lock keeps the screen on, as before.)
+- An alarm rings over the games and can be stopped there ([ADR 286](0286-what-rings-opens-inside-the-app-that-is-pinned.md)).
+- The games have no link, no network, no microphone and no way into the app. Nothing about how a child plays is kept, logged or counted; a log line says
+  that a game opened, closed, or could not play a clip.
+
+### The voices
+
+One sound file for each word and language, in the app. The phone's own speech engine was not used: many phones have no Welsh voice, and a
+Mandarin one can be missing or need the internet.
+
+- **Mandarin:** people for 73 of 77 words (audio-cmn, spoken by Yue Tan, and one Lingua Libre recording); four words are made with Kokoro.
+- **Welsh:** all 77 made with Bangor University's `cy_GB-bu_tts`, its southern voice. It swallowed sounds in some words (the r of *tri*, *trên* and
+  *draig*). For those the sounds were written out for it with that one doubled, and then they were heard right. Eleven Welsh recordings of people exist
+  under a free licence. They are not used: one was misheard, and a word here and there in another voice was not worth it.
+- **English:** made with Kokoro's British voice Emma (64 words). A word said alone came out with a sound added in front or behind, so each is cut out of
+  a longer line. Twelve words that still had something added (*frog* as "froggy", *hen* as "hens") are in a second British voice, Piper's `cori`.
+  `cori` alone was tried first: it does those well and *egg*, *red*, *bread* and *baby* badly. ***Ear*** has no English sound, because neither voice was heard as
+  that word.
+- **Nobody has listened to them.** Two speech recognisers did: one writes letters, one writes words. Each of the 77 Welsh and 76 English clips was nearer to its
+  own word than to any other in the table, and the second recogniser wrote 68 and 74 of them as the word itself or as one that sounds the same. That
+  finds a clip that says something else. It does not say that a word sounds natural.
+- So the grown-up's page says this plainly, plays every clip, and has "🔇 Leave out" for each clip in each language. Every game works with
+  whatever is left, and a game with too little left is not shown.
+- **The build never makes a clip.** The finished files are committed; `tools/kids-voices` made them on GitHub, with every model pinned by its hash.
+
+**Licences.** Pictures and recordings keep their own licences beside the GPL-3.0 code. They are separate files that the app shows and plays. The page
+names the author, licence, link and changes for each voice, and `THIRD-PARTY-NOTICES.md` names all. audio-cmn was first published as CC BY-SA 3.0 US and says 4.0
+in the copy used; both are named.
+
+## Alternatives not taken
+
+- **The tile at the top of Library**: tried, and on a small phone it pushed Stats and Downloads off the first screen. It stands below the everyday
+  tiles, because those are opened far more often.
+- **The phone's speech engine**: see above.
+- **All three languages for each word**: a child of three hears one word for one thing at a time; the other languages come in the next rounds.
+- **A home-screen shortcut straight into the games**: left out, because Library has a tile for them and a shortcut would be a second way in to
+  keep right.
+- **A second lock for the games**: the kid lock has been tried on a phone; a second one would have its own mistakes.

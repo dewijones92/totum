@@ -2396,10 +2396,10 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 
 | What | Kind | Where |
 |---|---|---|
-| An alarm over Totum pinned by Android: it sounds, the ring screen opens in the pinned task, Dismiss stops it, the app is back and still pinned; also with the screen off, with the pin left or first taken while it rings, and at the largest letters. The two plain pinned ones were seen red before the cure | instrumented | `:app` `AnAlarmComesThroughAPinnedAppTest` (7) |
+| An alarm over Totum pinned by Android: it sounds, the ring screen opens in the pinned task, Dismiss stops it, the app is back and still pinned, also with the screen off; and with the pin left or first taken while it rings, and at the largest letters. The two plain pinned ones were seen red before the cure | instrumented | `:app` `AnAlarmComesThroughAPinnedAppTest` (7) |
 | The same over the kid lock's own pin, over a real video that stops for the alarm and goes on afterwards, and a pin left during the ring ends the lock; pictures `alarm-over-a-video-1-before`, `-2-ringing`, `-3-after` | instrumented | `:app` `AnAlarmComesThroughAPinnedAppTest` (3) |
 | Someone who is tapping fast as it appears, and Back, do not stop it | instrumented, JVM unit | `:app` `AnAlarmComesThroughAPinnedAppTest` (1), `FirstTouchesTest` |
-| When Android does not answer about the pin, it counts as not pinned and the ring screen is started the ordinary way | instrumented | `:app` `AnAlarmComesThroughAPinnedAppTest` (1) |
+| When Android does not answer about the pin, it counts as not pinned: the alarm rings, its screen opens the ordinary way and Dismiss stops it | instrumented | `:app` `AnAlarmComesThroughAPinnedAppTest` (1) |
 | Not pinned, screen on and off: a task of its own, and the first touch stops it, as before | instrumented | `:app` `AnAlarmComesThroughAPinnedAppTest` (2) |
 | Exsurge's takeover opens inside the pinned app | instrumented | `:app` `ExsurgeTakeoverFlowTest` (1 new) |
 | A TV that is already off is sent no `turnOff` by the sleep timer or ⏻; one in an unknown state, or that will not say, still is | JVM unit | `:cli` `WebOsTvTest` (3 new, against the fake SSAP server) |
@@ -2407,6 +2407,21 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 | Every service that runs the command-line tool gives Java a time zone with London's winter and summer time | JVM unit | `:cli` `ServicesTimeZoneTest` (starts a Java with each compose file's `TZ`) |
 | The Pi's two services log lengths and kinds, never what was asked or answered, also when a call fails; `ai-serve` has a log at all | JVM unit | `:cli` `NoWordsInTheLogTest` (7, both services over HTTP with a stand-in Claude) |
 | A film's sound-only stream that ran out goes on from the film at the same place, once, with the picture off; a playlist that only stands still never does; an older home server's empty playlist does after one more try (ADR 287) | JVM unit, instrumented | `ASoundThatRanOutGoesOnFromTheWholeFileTest` (the real queue and recovery), `AFilmsSoundThatRanOutGoesOnFromTheFilmTest` (the real player against a stand-in), `:core:playback` `AnyPlayerReadsAPlaylistThatRanOutTest` (the real Media3 parser) |
+
+## The kids' corner (25 Dec 2026, ADR 285)
+
+| What | Kind | Where |
+|---|---|---|
+| The four games: a wrong touch says its own word and then the one asked for, a round ends, more and fewer pictures, counting, pairs | JVM unit | `:lib:kids` `RoundTest`, `RoundsTest` |
+| Every word has its three languages; every sound has a word and a credit with a licence that allows it; each language alone is enough for every game | JVM unit | `:lib:kids` `WordsAndClipsTest`, `KidsSettingsTest` |
+| Every picture a game shows and every clip in the table is a file in the app; every way of moving ends at rest | JVM unit | `:app` `KidsCornerTest`, `MannersTest` |
+| Starting pauses this phone only, and never a speaker or TV; the lock is over the games; nothing in the corner's code can reach the network or open another screen | JVM unit | `:app` `KidsCornerTest` |
+| The real voice: a word and then the one asked for are both played to the end; every clip starts | instrumented | `:app` `AssetKidsVoiceTest` |
+| Android's question about the pin is declined: the games say once that the phone is not pinned, and the corner still lets you out; picture `kids-not-pinned`. The test reads the whole text; only the picture shows whether Android cut it, so look at it when the words change | instrumented | `:app` `TheGamesSayWhenThePhoneIsNotPinnedTest` |
+| The top of Library still shows the everyday tiles; the kids' corner is further down and its tile opens the grown-up's page; pictures `library-top`, `library-top-ordinary-phone`, `library-kids-corner` | instrumented | `:app` `TheKidsCornerIsFurtherDownInLibraryTest` |
+| Left alone for two minutes it lets the screen sleep, and a touch wakes it | instrumented | `:app` `KidsGamesTest` |
+| An alarm rings over the games and can be stopped, and the games are back, still locked and pinned; pictures `alarm-over-the-games`, `-afterwards` | instrumented | `:app` `AnAlarmComesThroughAPinnedAppTest` (1) |
+| Each game on the screen, by day and by night, sideways, on a tablet and at the largest letters; big enough to touch; pictures `kids-*` | instrumented | `:app` `KidsGamesTest` |
 
 ## Search, restore and casting (25 Dec 2026, the seventh bug hunt)
 

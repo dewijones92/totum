@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="kids_title">🧸 Kids’ corner</string>
+    <string name="kids_tile_detail">Four small games to hear words in Mandarin, Welsh and English</string>
+    <string name="kids_intro">Small games for a young child, about three. No reading, no score, no adverts and no internet. A wrong tap is answered kindly.</string>
+    <string name="kids_start">🚂 Start and lock the phone to the games</string>
+    <string name="kids_nothing_left">🧸 Nothing is left to play. Switch on a language and a game below.</string>
+    <string name="kids_way_out">When Android asks, tap Got it. If it never asks, switch on App pinning in Settings. To leave: unpin the app the way Android shows you when the games open. If Android did not pin it, hold the top left corner for 3 seconds.</string>
+    <string name="kids_quiet">Starting pauses what Totum is playing on this phone. It stays paused until you press play. A speaker or TV is left alone. Pause other apps yourself first.</string>
+    <string name="kids_languages">Languages</string>
+    <string name="kids_voiced_mandarin">Mandarin</string>
+    <string name="kids_voiced_welsh">Welsh, with the words and the voice of the south</string>
+    <string name="kids_voiced_english">With two British voices</string>
+    <string name="kids_languages_detail">One language to a round, taking turns</string>
+    <string name="kids_games">Games</string>
+    <string name="kids_game_listen">Tap and hear</string>
+    <string name="kids_game_listen_detail">Touch a picture to hear its word</string>
+    <string name="kids_game_find">Where is…?</string>
+    <string name="kids_game_find_detail">Hear a word and find its picture</string>
+    <string name="kids_game_count">Count with me</string>
+    <string name="kids_game_count_detail">Touch each one as the numbers are said</string>
+    <string name="kids_game_pairs">Pairs</string>
+    <string name="kids_game_pairs_detail">Turn over two cards that match</string>
+    <string name="kids_check">Check the voices</string>
+    <string name="kids_check_detail">⚠️ Nobody has listened to these voices yet. Computers checked that each one says its word, and they can be wrong. Play them here, and leave out any that sounds wrong.</string>
+    <string name="kids_check_family">The Mandarin words for grandma and grandad here, 奶奶 and 爷爷, mean the father’s parents.</string>
+    <string name="kids_play">Play %1$s</string>
+    <string name="kids_leave_out">🔇 Leave out</string>
+    <string name="kids_put_back">🔊 Put back</string>
+    <string name="kids_voice_by">Voice: %1$s</string>
+    <string name="kids_credits">Whose voices these are</string>
+    <string name="kids_credit">%1$s, %2$s. %3$s. Changes: %4$s.\n%5$s\n%6$s</string>
+    <string name="kids_credits_licence">These recordings keep their own licences, which are not the app’s.</string>
+    <string name="kids_pictures">Whose pictures these are</string>
+    <string name="kids_pictures_credit">Fluent Emoji (3D), Copyright Microsoft Corporation. MIT licence. Changes: made smaller, saved as WebP.\nhttps://github.com/microsoft/fluentui-emoji</string>
+    <string name="kids_stage">Kids’ corner</string>
+    <string name="kids_home">Choose another game</string>
+    <string name="kids_say_again">Say it again</string>
+    <string name="kids_card_hidden">A card face down</string>
+</resources>
