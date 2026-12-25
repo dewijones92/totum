@@ -49,8 +49,8 @@ public object PreSummaryRules {
             .sortedBy { lookedAtMs[it.itemId] ?: Long.MIN_VALUE }
             .take(max)
 
-    public fun blocksAgree(piBlocks: Int, phoneBlocks: Int): Boolean =
-        kotlin.math.abs(piBlocks - phoneBlocks) <= maxOf(MIN_SLACK, phoneBlocks * SLACK_PERCENT / PERCENT)
+    public fun blocksAgree(keptBlocks: Int, blocksHere: Int): Boolean =
+        kotlin.math.abs(keptBlocks - blocksHere) <= maxOf(MIN_SLACK, blocksHere * SLACK_PERCENT / PERCENT)
 
     private const val MS = 1000L
     private const val MIN_SLACK = 2

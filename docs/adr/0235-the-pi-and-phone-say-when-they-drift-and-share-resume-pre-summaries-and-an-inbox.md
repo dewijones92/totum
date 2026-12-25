@@ -125,11 +125,16 @@ would be hard to take back it is named in the report's 🚧 section.
   **Amended 2026-12-25:** the ledger was new every night, so six items without a transcript at the front used up the six looks
   every night and nothing behind them was ever summarised. It now remembers, from night to night, when it last looked at an item
   and found no transcript, and those items go last, the one looked at longest ago first. An item the model failed on keeps its
-  place, because that says nothing about the item. The limits, the prompt and what the model is sent are as they were.
+  place, because that says nothing about the item (the model may be down). Known limit: six items the model fails on every
+  night would still use up the six looks and block the ones behind them. The limits, the prompt and what the model is sent are as they were.
 - **Phone:** `PreSummarySync` (about every 3 hours, and once shortly after start) sends the candidates and takes what is
   ready into the digest cache (`DigestService.adoptFromHome`), so the Transcript tab shows the TL;DR with no wait. The home
-  summary is kept only if its block count is within about 5 % (at least 2 blocks) of the phone's own transcript, and the
-  mismatch is logged; a phone summary already there is never replaced.
+  summary agrees with the phone's own transcript when its block count is within about 5 % (at least 2 blocks); a phone summary
+  already there is never replaced. **Corrected 2026-12-25:** this said a summary that did not agree was not kept, but the
+  Transcript tab showed it without a look. It is still shown, now with "⚠️ Made from another version of the transcript, so the
+  times may be off" above 🔄 Summarise again, by the same rule for a summary made on the phone (`StoredDigest.checkAgainst`).
+  It is compared only with a transcript that has loaded, and not when no count was kept; both counts are logged; nothing is
+  asked of the AI by itself.
 - **Setting: `🌙 Summaries ready overnight`, default OFF** until the orchestrator has done the dry runs CLAUDE.md requires
   (*"Anything that asks an AI gets dry runs before it ships"*). `tools/ai-dry-runs/presummary_run.py` is the rig: it puts
   candidates, runs one pass with `/digest/now`, then checks every summary against the prompt's rules (length, openers,

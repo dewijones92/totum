@@ -14,6 +14,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,10 +29,13 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
 import com.dewijones92.totum.ai.DigestRuns
+import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.digest.DigestChapter
+import com.dewijones92.totum.data.digest.DigestFit
 import com.dewijones92.totum.data.digest.DigestSubject
 import com.dewijones92.totum.data.digest.TranscriptDigest
 import com.dewijones92.totum.data.digest.TranscriptText
+import com.dewijones92.totum.data.digest.checkAgainst
 import com.dewijones92.totum.data.transcript.Cue
 import com.dewijones92.totum.playback.PlaybackState
 
@@ -58,13 +62,20 @@ internal fun TranscriptDigestPanel(
     val kept by runs.kept.collectAsStateWithLifecycle()
     val summaries by runs.summaries.collectAsStateWithLifecycle()
     val asked by runs.asked.collectAsStateWithLifecycle()
-    val digest = kept[subject.itemId]?.digest
+    val held = kept[subject.itemId]
+    val check = remember(held, cues) { held?.checkAgainst(cues) }
+    if (held != null && check != null) {
+        LaunchedEffect(subject.itemId, check) {
+            Diag.log("digest", "dewidebug ${subject.itemId}: summary shown [${check.said} fromHome=${held.fromHome}]")
+        }
+    }
     val summary = summaries[subject.itemId]
     val summarising = stringResource(R.string.digest_op_summarise, state.title)
     val asking = stringResource(R.string.digest_op_ask, state.title)
     Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
-        if (digest != null) {
-            DigestCard(digest, summary, positionMs, onSeekTo) {
+        if (held != null) {
+            val otherVersion = check?.fit == DigestFit.ANOTHER_VERSION
+            DigestCard(held.digest, otherVersion, summary, positionMs, onSeekTo) {
                 runs.startSummary(subject, cues, summarising, again = true)
             }
         } else if (seconds >= LONG_ITEM_SECONDS) {
@@ -106,6 +117,7 @@ private fun SummaryFailure(summary: DigestRuns.Summary?) {
 @Composable
 private fun DigestCard(
     digest: TranscriptDigest,
+    otherVersion: Boolean,
     summary: DigestRuns.Summary?,
     positionMs: Long,
     onSeekTo: (SeekAsk) -> Unit,
@@ -129,6 +141,9 @@ private fun DigestCard(
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        if (otherVersion) {
+            Text(stringResource(R.string.digest_other_version), style = MaterialTheme.typography.bodyMedium)
+        }
         val working = summary == DigestRuns.Summary.Working
         TextButton(onClick = onAgain, enabled = !working, modifier = Modifier.testTag(DIGEST_AGAIN_TAG)) {
             Text(stringResource(if (working) R.string.digest_working else R.string.digest_again))
