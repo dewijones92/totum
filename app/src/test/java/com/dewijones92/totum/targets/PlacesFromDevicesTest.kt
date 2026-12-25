@@ -430,6 +430,16 @@ class PlacesFromDevicesTest {
     }
 
     @Test
+    fun `each home has a book of its own, and its address is not in the name`() {
+        val homes = listOf("https://home.example.org", "https://other.example.org")
+
+        val names = homes.map { PlacesFromDevices.keyOf(it) }
+
+        assertEquals(2, names.toSet().size)
+        assertTrue("$names", names.none { "example" in it })
+    }
+
+    @Test
     fun `the book keeps the newest and no more`() {
         var book = PlaceBook()
         repeat(700) {

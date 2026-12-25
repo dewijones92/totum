@@ -189,12 +189,13 @@ class PlacesFromDevices(
     }
 
     companion object {
-        private const val KEY = "book"
         private val json = Json { ignoreUnknownKeys = true }
 
         fun encode(book: PlaceBook): String = json.encodeToString(PlaceBook.serializer(), book)
 
         fun decode(text: String): PlaceBook = json.decodeFromString(PlaceBook.serializer(), text)
+
+        internal fun keyOf(home: String): String = "book:${home.hashCode().toUInt().toString(HEX)}"
 
         fun saved(
             context: Context,
@@ -208,8 +209,8 @@ class PlacesFromDevices(
                 store,
                 inThePlayer,
                 playing,
-                load = { prefs.read("$KEY:$home", PlaceBook(), ::decode) },
-                keep = { prefs.write("$KEY:$home", encode(it)) },
+                load = { prefs.read(keyOf(home), PlaceBook(), ::decode) },
+                keep = { prefs.write(keyOf(home), encode(it)) },
             )
         }
     }
@@ -219,6 +220,7 @@ private const val TAG = "targets"
 private const val LOG = "dewidebug device-place"
 private const val CAME = "devicePlaces.came"
 private const val FAILED = "devicePlaces.failed"
+private const val HEX = 16
 private const val LOCK_TRIES = 15
 private const val LOCK_STEP_MS = 20L
 
