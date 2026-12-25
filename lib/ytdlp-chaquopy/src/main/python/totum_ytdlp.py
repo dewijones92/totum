@@ -1165,13 +1165,37 @@ _FILE_ACCESS_RETRIES = 3
 _DOWNLOAD_SOCKET_TIMEOUT_SECONDS = 45
 _DOWNLOAD_CHUNK_BYTES = 2 * 1024 * 1024
 _RETRY_SLEEP_CAP_SECONDS = 30
+_STOP_LOOK_SECONDS = 0.5
 
 
 def _retry_sleep(n):
     return min(2 ** n, _RETRY_SLEEP_CAP_SECONDS)
 
 
-def _bad_link_options():
+class _StoppableLogger(_CollectingLogger):
+    def __init__(self, listener):
+        super().__init__()
+        self._listener = listener
+
+    def debug(self, message):
+        self.stop_if_told()
+        super().debug(message)
+
+    def stop_if_told(self):
+        if self._listener.stopped():
+            raise yt_dlp.utils.DownloadCancelled("the app stopped this download")
+
+
+def _bad_link_options(stop_if_told):
+    def wait(n):
+        until = time.monotonic() + _retry_sleep(n)
+        while True:
+            stop_if_told()
+            left = until - time.monotonic()
+            if left <= 0:
+                return 0
+            time.sleep(min(left, _STOP_LOOK_SECONDS))
+
     return {
         "retries": _DOWNLOAD_RETRIES,
         "fragment_retries": _DOWNLOAD_RETRIES,
@@ -1180,17 +1204,16 @@ def _bad_link_options():
         "socket_timeout": _DOWNLOAD_SOCKET_TIMEOUT_SECONDS,
         "continuedl": True,
         "http_chunk_size": _DOWNLOAD_CHUNK_BYTES,
-        "retry_sleep_functions": {
-            "http": _retry_sleep,
-            "fragment": _retry_sleep,
-            "extractor": _retry_sleep,
-        },
+        "retry_sleep_functions": {"http": wait, "fragment": wait, "extractor": wait},
     }
 
 
 @_entry
 def download(url, target_dir, format_id, listener, ffmpeg_location, sponsorblock_categories, po_token=None):
+    logger = _StoppableLogger(listener)
+
     def hook(d):
+        logger.stop_if_told()
         if d.get("status") == "downloading":
             listener.onProgress(
                 int(d.get("downloaded_bytes") or 0),
@@ -1198,7 +1221,6 @@ def download(url, target_dir, format_id, listener, ffmpeg_location, sponsorblock
                 int(d.get("eta") or 0),
             )
 
-    logger = _CollectingLogger()
     options = {
         "quiet": True,
         # NOT no_warnings, for the same reason extract() does not suppress them: when a download
@@ -1208,6 +1230,7 @@ def download(url, target_dir, format_id, listener, ffmpeg_location, sponsorblock
         "logger": logger,
         "outtmpl": target_dir + "/%(id)s.%(ext)s",
         "progress_hooks": [hook],
+        "postprocessor_hooks": [lambda _: logger.stop_if_told()],
         # Fetch everything in Python, never through ffmpeg.
         #
         # Our bundled ffmpeg is built --disable-network, so it has NO http/https protocol.
@@ -1225,7 +1248,7 @@ def download(url, target_dir, format_id, listener, ffmpeg_location, sponsorblock
         "external_downloader": "native",
         "extractor_args": _extractor_args(po_token),
         "js_runtimes": _js_runtimes(),
-        **_bad_link_options(),
+        **_bad_link_options(logger.stop_if_told),
     }
     if format_id:
         options["format"] = format_id
@@ -1248,6 +1271,8 @@ def download(url, target_dir, format_id, listener, ffmpeg_location, sponsorblock
             requested = info.get("requested_downloads") or [{}]
             path = requested[0].get("filepath")
             return json.dumps({"ok": True, "filepath": path, "notes": logger.notes()})
+    except yt_dlp.utils.DownloadCancelled as e:
+        return json.dumps({"ok": False, "kind": "stopped", "detail": str(e), "notes": logger.notes()})
     except yt_dlp.utils.DownloadError as e:
         # Notes on the failure path too. `detail` says what yt-dlp gave up with; the notes say what
         # it noticed on the way there, which is often the actual reason -- and a failed extraction is
@@ -1308,6 +1333,9 @@ def _main(argv):
 class _ProgressLines:
     def onProgress(self, downloaded, total, eta):
         print("PROGRESS " + json.dumps([downloaded, total, eta]), flush=True)
+
+    def stopped(self):
+        return False
 
 
 def _configure_from_env():

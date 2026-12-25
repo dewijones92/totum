@@ -180,6 +180,22 @@ only what the code shows by itself was changed, and the rest was made measurable
 
 The look-up itself was not changed: that it explains the soundbar's 25 s is a guess until a report carries these times.
 
+## Amendment, 25 Dec 2026: a stop ends the fetch, on every engine
+
+Cancelling a download ended the Kotlin side only. On the phone Python went on: it fetched the rest of the file, retried it and
+put it together, and the cancel itself waited for all of that before the row and the half file went. For YouTube that is
+traffic nobody wanted.
+
+- `ProgressListener.stopped()` lets the bridge ask whether the app still wants the download. `totum_ytdlp.py` asks at every
+  block of bytes, at every line yt-dlp logs (it logs one before each request of a look-up), every half second of a wait
+  between retries, and before the streams are put together. A yes raises yt-dlp's own `DownloadCancelled`, which it never
+  retries, and `download` answers with `kind: "stopped"`.
+- The process engine of the command line and the Pi already kills its child at the next line it prints. Its listener answers no.
+- `YtDlpEngineContract` pins it for both: a slow file, a stop after the first bytes, then no more bytes and no more requests.
+- **Limit:** a read that gets no bytes at all is not interrupted. It ends with the 45 s socket timeout, and the stop is heard then.
+- **The wait between retries is ours.** yt-dlp calls it with a keyword (`n=`) that our function did not take, so from 4 Dec 2026
+  every retry inside yt-dlp was a `TypeError` that ended the attempt. The retry loop of ADR 212 hid it by starting over.
+
 ## Consequences
 
 - Policy cannot drift between the phone and the Pi without a contract test going red. The suite was seen failing

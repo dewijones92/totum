@@ -80,7 +80,9 @@ did — on a phone, minutes and hundreds of megabytes for a video started by acc
 `DefaultDownloadManager` now holds the job per item behind a mutex, and `cancel(id)`:
 
 - stops the coroutine (`cancelAndJoin`, so the strategy's flow really unwinds rather than being
-  forgotten about);
+  forgotten about). Since 2026-12-25 yt-dlp is told too, on the phone as on the Pi, so a stop ends the fetch from YouTube
+  and does not only stop listening to it (ADR 189; `AStoppedDownloadLetsGoTest`, `AStoppedDownloadTest` in python,
+  `YtDlpEngineContract`);
 - deletes the **partial file**, which otherwise becomes invisible bytes — no record points at it, so
   nothing in the app could show it, play it or delete it;
 - forgets the record and emits so notifications settle.

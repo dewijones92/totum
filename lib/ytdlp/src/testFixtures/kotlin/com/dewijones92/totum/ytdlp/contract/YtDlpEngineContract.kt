@@ -1,6 +1,11 @@
 package com.dewijones92.totum.ytdlp.contract
 
+import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.ytdlp.DownloadEvent
+import com.dewijones92.totum.ytdlp.DownloadRequest
 import com.dewijones92.totum.ytdlp.YtDlpEngine
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -10,6 +15,7 @@ import org.junit.Test
 import java.io.ByteArrayOutputStream
 import java.net.InetAddress
 import java.net.ServerSocket
+import java.nio.file.Files
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.zip.GZIPInputStream
@@ -103,6 +109,30 @@ public abstract class YtDlpEngineContract {
         assertEquals("a restart re-fetched a player the disk held", 1, player.fetches.get())
     }
 
+    @Test
+    public fun aStoppedDownloadEndsAtOnceAndAsksForNothingMore(): Unit = runBlocking {
+        SlowFileServer().use { files ->
+            val dir = Files.createTempDirectory("totum-stopped").toFile()
+            try {
+                newEngine().download(DownloadRequest(HttpUrl.of(files.url), dir, formatId = "b"))
+                    .first { it is DownloadEvent.Progress }
+
+                assertTrue(
+                    "the whole file was sent to a download nobody wanted: ${files.sent.get()} bytes",
+                    files.sent.get() < SlowFileServer.SIZE,
+                )
+                delay(SETTLE_MS)
+                val sent = files.sent.get()
+                val requests = files.requests.get()
+                delay(WATCH_MS)
+                assertEquals("bytes went on after the stop", sent, files.sent.get())
+                assertEquals("the stopped download asked again", requests, files.requests.get())
+            } finally {
+                dir.deleteRecursively()
+            }
+        }
+    }
+
     private class PlayerServer {
         val fetches = AtomicInteger()
         private val socket = ServerSocket(0, BACKLOG, InetAddress.getByName("127.0.0.1"))
@@ -141,5 +171,7 @@ public abstract class YtDlpEngineContract {
         const val FIXTURE = "player-1f293754.js.gz"
         const val CHALLENGE = "Ab1cdEfGhIjKlMn-"
         const val BACKLOG = 16
+        const val SETTLE_MS = 1_000L
+        const val WATCH_MS = 3_000L
     }
 }
