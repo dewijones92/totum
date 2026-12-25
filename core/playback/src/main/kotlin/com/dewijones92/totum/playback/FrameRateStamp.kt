@@ -117,7 +117,7 @@ internal class FrameRateStampingTrack(private val out: TrackOutput) : TrackOutpu
     override fun sampleData(data: ParsableByteArray, length: Int, sampleDataPart: Int) {
         if (held == null) return out.sampleData(data, length, sampleDataPart)
         room(length)
-        data.readBytes(bytes, this.length, length)
+        data.takeInto(bytes, this.length, length)
         this.length += length
     }
 

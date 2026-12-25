@@ -3,7 +3,7 @@ title: Skip-silence that actually skips
 kind: feature
 area: playback
 status: shipped
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # Skip-silence that actually skips
@@ -189,8 +189,12 @@ The cap alone made CI's picture test fail: while the clock owes part of a cut th
 draws frames of the pause that was cut. So the sink tells `SilenceVideoPresence` what is owed, and the video renderer
 (`SilenceCutPauseVideoRenderer`, built in `silenceAwareRenderers`) drops a decoded frame that falls before the end of the
 cut (30 ms tolerance, never the last frame) instead of drawing it (`SilenceCutPauseFrames`). Whether the capped clock stops
-the stall is still open; the renderer repeats Media3 1.10.1's default video renderer settings, so read it again on a Media3
-bump. Details and what was tried: ADR 163.
+the stall is still open; the renderer repeats Media3's default video renderer settings (read against 1.11.1), so read it again on
+a Media3 bump. Details and what was tried: ADR 163.
+
+The end of a stream needs the clock to be asked for the position in its last 100 ms, so `silenceAwarePlayer` keeps ExoPlayer's
+fixed 10 ms work loop. Media3 1.11 sleeps longer by default, and then the last pause plays in full
+([why](../todos/media3-1-11-trailing-silence.md)).
 
 ## A cut must not starve the speaker
 
@@ -239,7 +243,7 @@ item gets the bigger buffer from the next item.
 | JVM | `SmartCutTest` (first 6) | the track says speech in speech and not in hiss, will not guess ahead of what it has heard, reads audio at 48 kHz as it does at 16 kHz; Smart cuts a noisy pause Standard must keep, never cuts a loud stretch that is not speech, and switched on after the cutter was made cuts the same as from the start (red at 0ms vs 1124ms before the fix) |
 | JVM, opt-in | `RealSpeechSmartTest` (6) | on the LibriVox clip: 75%+ of pause time as mastered, 85%+ at 18 dB down, never less than Standard at any level, a quiet guest keeps their words (fails at 956ms lost if the detector is ignored), the noisy demo clip saves 1.5x Standard's time, and a minute of audio is processed in well under 15s |
 | JVM | `LookAheadCutTest` (4) | a quiet guest (700) after a loud host (14000) keeps the start of every turn, and before one keeps the end, within 60ms; a cough in a quiet recording does not cut the words after it; the pauses are still cut. Three fail with the look-ahead off (1051-1303ms lost), and "keeps the end" fails when only the level ahead is used (1362ms) |
-| Device | `SilenceIsReallyCutTest` (9) | WAV, MP3 and stereo AAC podcasts, after a seek, at 2x, a video, and a video whose drawn frames are checked against the sound; a quiet podcast with the boost on is still cut. Time a notification's sound holds the player back is not counted (`SoundInterruptions`), and one case sounds one on purpose: the app's own 21:00 reminder had failed two CI runs that way. Every case also asserts the sound broke up at no more than two separate points. Red on the old code at every case (table above), and the break-up guard fails at 4-5 points with a 250ms buffer |
+| Device | `SilenceIsReallyCutTest` (9) | WAV, MP3 and stereo AAC podcasts, after a seek, at 2x, a video, and a video whose drawn frames are checked against the sound; a quiet podcast with the boost on is still cut. Time a notification's sound holds the player back is not counted (`SoundInterruptions`), and one case sounds one on purpose: the app's own 21:00 reminder had failed two CI runs that way. Every case also asserts the sound broke up at no more than two separate points. At 2x the last pause is also timed by itself, at most 500 ms (24 green runs: 0 to 9 ms; uncut it is 1,000 ms), because the time for the whole item left room for one uncut pause. Red on the old code at every case (table above), and the break-up guard fails at 4-5 points with a 250ms buffer |
 
 ## Two modes: Standard and Smart (2026-09-26)
 

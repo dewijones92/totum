@@ -51,7 +51,6 @@
         "io.github.anilbeesetti:nextlib-media3ext"
       ],
       "groupName": "media3",
-      "allowedVersions": "!/^1\\.11\\.1$/",
       "automerge": false,
       "labels": [
         "dependencies",

@@ -39,7 +39,7 @@ public class SilencePreview(context: Context) {
     @Volatile
     private var skipping = false
 
-    private val player: ExoPlayer = ExoPlayer.Builder(context)
+    private val player: ExoPlayer = silenceAwarePlayer(context)
         .setRenderersFactory(silenceAwareRenderers(context, cutter, booster) { skipping })
         .setAudioAttributes(
             AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_SPEECH).build(),

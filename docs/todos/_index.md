@@ -292,7 +292,7 @@ command).
 | [Does HDR content cast properly?](hdr-casting.md) | casting | medium | open — raised 2026-10-31 to discuss; no facts gathered yet |
 | [Boost by speech: measure (and maybe lift) only detected speech](speech-gated-boost.md) | playback | medium | building 2026-11-01: both variants in Settings with feedback |
 | [A model subscription of Dewi's own for the Pi, and a weekly value check](pi-model-subscription.md) | pi/infra | medium | to discuss 2026-11-01 |
-| [Media3 1.11 plays the silence at the end of an item](media3-1-11-trailing-silence.md) | playback | medium | waiting: rolled back to 1.10.1 on 2026-11-05 |
+| [Media3 1.11 plays the silence at the end of an item](media3-1-11-trailing-silence.md) | playback | medium | fixed 2026-12-24: our players keep the fixed 10 ms work loop; soaked 2026-12-25, nothing worse (only a check by Dewi on the phone is still owed) |
 | [Quick alarm from the alarm notification, with saved presets](quick-alarm-presets.md) | side-quest | high | built 2026-10-30 (ADR 99), awaiting Dewi on the phone |
 | [PO token minting works; it has not lifted the ceiling](po-token-minting.md) | playback | — | superseded 2026-09-06 — the ceiling was the request shape, not attestation; no PO token is minted in the app and none is needed (corrected 2026-11-14) |
 | [Switch the video track off while no picture is on screen](picture-off-screen-video-track.md) | playback | low | built 2026-12-11 (wave E pack M, ADR 204 amendment); battery saving and the on-device re-sync not measured |

@@ -218,7 +218,7 @@ class AFormatMatrixOnThisDeviceTest {
             BoostingAudioProcessor(),
             presence,
         ) { false }
-        return ExoPlayer.Builder(context)
+        return silenceAwarePlayer(context)
             .setRenderersFactory(renderers)
             .setMediaSourceFactory(sources())
             .build().apply {
