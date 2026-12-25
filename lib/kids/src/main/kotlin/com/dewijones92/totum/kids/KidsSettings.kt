@@ -21,9 +21,9 @@ public data class KidsSettings(
 
     public fun with(game: Game, on: Boolean): KidsSettings = copy(games = if (on) games + game else games - game)
 
-    public fun words(language: Language): List<Word> = Words.all.filter { word ->
+    public fun words(language: Language, recorded: Set<Clip> = emptySet()): List<Word> = Words.all.filter { word ->
         val clip = Clip(word.id, language)
-        clip in Clips.all && !leavesOut(clip)
+        clip in recorded || clip in Clips.all && !leavesOut(clip)
     }
 
     public companion object {

@@ -5,6 +5,7 @@ import com.dewijones92.totum.kidlock.KidLock
 import com.dewijones92.totum.kidlock.LockedOver
 import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.playback.fake.FakePlaybackController
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -101,7 +102,7 @@ class KidsCornerTest {
     }
 
     @Test
-    fun `nothing in the corner can reach the network, a link or a microphone`() {
+    fun `nothing in the corner reaches the network or a link, or opens a microphone itself`() {
         val root = listOf(File(".."), File(".")).first { File(it, "lib/kids").isDirectory }
         val code = listOf("lib/kids/src/main", "$APP/kids", "$APP/ui/kids")
             .flatMap { File(root, it).walkTopDown().filter { file -> file.extension == "kt" } }
@@ -111,6 +112,49 @@ class KidsCornerTest {
             "AudioRecord", "MediaRecorder", "StatEvent",
         )
         assertEquals(emptyList<String>(), code.filter { file -> ways.any { it in file.readText() } }.map(File::getPath))
+    }
+
+    @Test
+    fun `the games do not know the recorder`() {
+        val root = listOf(File(".."), File(".")).first { File(it, "lib/kids").isDirectory }
+        val code = listOf("lib/kids/src/main", "$APP/kids", "$APP/ui/kids")
+            .flatMap { File(root, it).walkTopDown().filter { file -> file.extension == "kt" } }
+        val naming = code.filter { "totum.ownvoice" in it.readText() }.map(File::getName)
+        assertEquals("only the grown-up's page has the recorder", listOf("VoiceCheck.kt"), naming)
+        val using = code.filter { "rememberRecorder(" in it.readText() }.map(File::getName).sorted()
+        assertEquals(listOf("KidsCornerScreen.kt", "VoiceCheck.kt"), using)
+    }
+
+    @Test
+    fun `the voices know no speaker or TV`() {
+        val root = listOf(File(".."), File(".")).first { File(it, "lib/kids").isDirectory }
+        val voices = listOf("KidsVoice.kt", "VoiceOfTheGames.kt", "OwnSounds.kt").map { File(root, "$APP/kids/$it") }
+        val elsewhere = listOf("CastTarget", "PlaybackController", "PlaybackQueue", "TargetPlayer")
+        val knowing = voices.filter { file -> elsewhere.any { it in file.readText() } }
+        assertEquals(emptyList<File>(), knowing)
+    }
+
+    @Test
+    fun `while it is locked the page plays nothing`() {
+        val voice = SilentKidsVoice()
+        val dog = Clip(WordId("dog"), Language.WELSH)
+        val page = KidsCorner(store, lock, voice)
+        page.hear(dog)
+        lock.lock("test")
+        page.hear(dog)
+        assertEquals(listOf(listOf(dog)), voice.said)
+    }
+
+    @Test
+    fun `a report has the number of recordings, and the choices for a backup have not even that`() {
+        val own = object : OwnSounds {
+            override val kept = MutableStateFlow(setOf(Clip(WordId("dog"), Language.WELSH)))
+            override fun soundOf(clip: Clip): File? = null
+        }
+        val with = KidsCorner(store, lock, SilentKidsVoice(), own)
+        assertEquals("1", with.diagnostics.getValue("kidsCorner.ownRecordings"))
+        assertFalse("dog" in with.diagnostics.toString())
+        assertEquals(KidsSettings.encode(corner.settings.value), KidsSettings.encode(with.settings.value))
     }
 
     private companion object {

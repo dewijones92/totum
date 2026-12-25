@@ -25,7 +25,7 @@ class SilentKidsVoice : KidsVoice {
     override fun stop() = Unit
 }
 
-class AssetKidsVoice(context: Context) : KidsVoice {
+class AssetKidsVoice(context: Context, private val own: OwnSounds = NoOwnSounds) : KidsVoice {
     private val assets = context.applicationContext.assets
     private val waiting = ArrayDeque<Clip>()
     private var player: MediaPlayer? = null
@@ -60,25 +60,38 @@ class AssetKidsVoice(context: Context) : KidsVoice {
         sounding.value = true
     }
 
-    private fun play(clip: Clip): MediaPlayer? {
+    private fun play(clip: Clip): MediaPlayer? = recorded(clip) ?: fromTheApp(clip)
+
+    private fun recorded(clip: Clip): MediaPlayer? {
+        val file = own.soundOf(clip) ?: return null
+        return started("a recording") { file.inputStream().use { setDataSource(it.fd) } }
+            .onFailure { Diag.warn(KidsCorner.TAG, "could not play a recording: ${it.javaClass.simpleName}") }
+            .getOrNull()
+    }
+
+    private fun fromTheApp(clip: Clip): MediaPlayer? {
+        if (clip !in Clips.all) return null
+        return started("the clip ${clip.key}") {
+            assets.openFd(clip.asset).use { setDataSource(it.fileDescriptor, it.startOffset, it.length) }
+        }.onFailure { Diag.warn(KidsCorner.TAG, "could not play the clip ${clip.key}", it) }.getOrNull()
+    }
+
+    private fun started(what: String, open: MediaPlayer.() -> Unit): Result<MediaPlayer> {
         val made = MediaPlayer()
         return runCatching {
             made.apply {
                 setAudioAttributes(SPOKEN)
-                assets.openFd(clip.asset).use { setDataSource(it.fileDescriptor, it.startOffset, it.length) }
+                open()
                 setOnCompletionListener { next() }
-                setOnErrorListener { _, what, extra ->
-                    Diag.warn(KidsCorner.TAG, "the clip ${clip.key} stopped: what=$what extra=$extra")
+                setOnErrorListener { _, error, extra ->
+                    Diag.warn(KidsCorner.TAG, "$what stopped: what=$error extra=$extra")
                     next()
                     true
                 }
                 prepare()
                 start()
             }
-        }.onFailure {
-            made.release()
-            Diag.warn(KidsCorner.TAG, "could not play the clip ${clip.key}", it)
-        }.getOrNull()
+        }.onFailure { made.release() }
     }
 
     companion object {

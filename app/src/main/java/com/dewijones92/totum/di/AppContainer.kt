@@ -326,6 +326,8 @@ import com.dewijones92.totum.notifications.YouTubeSubscriptionItemsSource
 import com.dewijones92.totum.notifications.endWhatTheLastRunLeftGoing
 import com.dewijones92.totum.notifications.findNotifiedItems
 import com.dewijones92.totum.operations.Operations
+import com.dewijones92.totum.ownvoice.OwnVoice
+import com.dewijones92.totum.ownvoice.ownVoiceFor
 import com.dewijones92.totum.phonemedia.PhoneMediaServices
 import com.dewijones92.totum.phoneuse.AndroidPhoneUsePorts
 import com.dewijones92.totum.phoneuse.PhoneUse
@@ -623,6 +625,7 @@ interface AppContainer {
     val gestureLock: GestureLock
     val kidTv: KidTv? get() = null
     val kidsCorner: KidsCorner
+    val ownVoice: OwnVoice
     val treat: Treat? get() = null
     val tripMode: TripMode? get() = null
     val longOnes: LongOnes? get() = null
@@ -1494,6 +1497,8 @@ class DefaultAppContainer(
     override val kidTv: KidTv by lazy { kidTvFor(this, context) }
 
     override val kidsCorner: KidsCorner by lazy { kidsCornerFor(this, context) }
+
+    override val ownVoice: OwnVoice by lazy { ownVoiceFor(this, context) }
 
     override val treat: Treat by lazy { treatFor(this, context) }
 

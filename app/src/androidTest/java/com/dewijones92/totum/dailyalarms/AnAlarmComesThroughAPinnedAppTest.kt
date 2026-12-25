@@ -19,9 +19,15 @@ import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.kidlock.LockedOver
+import com.dewijones92.totum.kids.AndroidPhoneSound
 import com.dewijones92.totum.kids.Clip
 import com.dewijones92.totum.kids.Language
 import com.dewijones92.totum.kids.WordId
+import com.dewijones92.totum.ownvoice.OwnRecordings
+import com.dewijones92.totum.ownvoice.OwnVoice
+import com.dewijones92.totum.ownvoice.OwnVoiceStep
+import com.dewijones92.totum.ownvoice.StandInMicrophone
+import com.dewijones92.totum.ownvoice.WhyStopped
 import com.dewijones92.totum.playback.PlaybackInterruption
 import com.dewijones92.totum.playback.fake.FakePlaybackController
 import com.dewijones92.totum.reminders.kit.FirstTouches
@@ -33,6 +39,9 @@ import com.dewijones92.totum.support.PhoneInHand
 import com.dewijones92.totum.support.PhoneInHand.eventually
 import com.dewijones92.totum.ui.TestShots
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -261,6 +270,35 @@ class AnAlarmComesThroughAPinnedAppTest {
             assertTrue("the games stay silent after the alarm", eventually { theGamesSpeak() })
         } finally {
             audio.abandonAudioFocusRequest(music)
+        }
+    }
+
+    @Test
+    fun anAlarmEndsARecordingOfOnesOwnVoiceAndNothingIsKept() {
+        val folder = File(context.cacheDir, "own-voice-under-an-alarm")
+        val scope = MainScope()
+        val clip = Clip(WordId("dog"), Language.WELSH)
+        val own = OwnVoice(
+            OwnRecordings(folder),
+            StandInMicrophone(),
+            AndroidPhoneSound(context, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE),
+            container.kidLock.locked,
+            alarms.view.map { it.ringing },
+            scope,
+        )
+        try {
+            onMain { own.record(clip) }
+            assertEquals(OwnVoiceStep.Recording(clip), own.step.value)
+            ring()
+            assertItCanBeStopped()
+            assertEquals(OwnVoiceStep.Stopped(clip, WhyStopped.ALARM), own.step.value)
+            assertEquals("something was kept", emptyList<String>(), folder.list().orEmpty().toList())
+            touchDismiss()
+            assertItStopped()
+        } finally {
+            onMain { own.leave() }
+            scope.cancel()
+            folder.deleteRecursively()
         }
     }
 

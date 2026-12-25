@@ -1,9 +1,6 @@
 package com.dewijones92.totum.ui.kids
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -11,24 +8,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -43,8 +32,6 @@ import com.dewijones92.totum.kids.Game
 import com.dewijones92.totum.kids.KidsCorner
 import com.dewijones92.totum.kids.KidsSettings
 import com.dewijones92.totum.kids.Language
-import com.dewijones92.totum.kids.Rounds
-import com.dewijones92.totum.kids.Word
 import com.dewijones92.totum.kids.Words
 import com.dewijones92.totum.ui.common.BackHeader
 import com.dewijones92.totum.ui.settings.SectionTitle
@@ -56,17 +43,17 @@ fun KidsCornerScreen(container: AppContainer, onBack: () -> Unit, modifier: Modi
     val settings by corner.settings.collectAsStateWithLifecycle()
     val playing by container.kidLock.locked.collectAsStateWithLifecycle()
     var checking by rememberSaveable { mutableStateOf(Language.WELSH) }
-    val clips = remember(checking) { Words.all.map { it to Clip(it.id, checking) }.filter { it.second in Clips.all } }
-    DisposableEffect(Unit) { onDispose { corner.voice.stop() } }
+    val recorder = rememberRecorder(corner, container.ownVoice)
     Surface(modifier = modifier.fillMaxSize()) {
         Column {
             BackHeader(stringResource(R.string.kids_title), onBack, scrollsAway = false)
             LazyColumn(Modifier.weight(1f).testTag(KIDS_PAGE_TAG)) {
                 item { KidsBanner(Modifier.fillMaxWidth().height(200.dp), rememberSceneClock(watched = !playing)) }
-                item { Start(corner, settings) }
+                item { Start(corner, settings, recorder) }
                 choices(corner, settings)
                 item { CheckHeader(checking) { checking = it } }
-                items(clips, key = { it.second.key }) { (word, clip) -> ClipRow(corner, settings, word, clip) }
+                items(Words.all, key = { Clip(it.id, checking).key }) { WordVoice(it, checking, settings, recorder) }
+                item { DeleteAllRecordings(recorder) }
                 item { Heading(R.string.kids_credits) }
                 item { Note(stringResource(R.string.kids_credits_licence)) }
                 items(Clips.credits, key = Credit::key) { CreditText(it) }
@@ -78,8 +65,8 @@ fun KidsCornerScreen(container: AppContainer, onBack: () -> Unit, modifier: Modi
 }
 
 @Composable
-private fun Start(corner: KidsCorner, settings: KidsSettings) {
-    val playable = remember(settings) { Rounds(settings).games.isNotEmpty() }
+private fun Start(corner: KidsCorner, settings: KidsSettings, recorder: Recorder) {
+    val playable = remember(settings, recorder.kept) { corner.rounds().games.isNotEmpty() }
     Column {
         Note(stringResource(R.string.kids_intro))
         Button(
@@ -129,61 +116,6 @@ private fun LazyListScope.choices(corner: KidsCorner, settings: KidsSettings) {
 }
 
 @Composable
-private fun CheckHeader(checking: Language, onCheck: (Language) -> Unit) {
-    Column {
-        Heading(R.string.kids_check)
-        Note(stringResource(R.string.kids_check_detail))
-        if (checking == Language.MANDARIN) Note(stringResource(R.string.kids_check_family))
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.padding(horizontal = 16.dp),
-        ) {
-            Language.entries.forEach { language ->
-                FilterChip(
-                    selected = language == checking,
-                    onClick = { onCheck(language) },
-                    label = { Text(language.ownName) },
-                    modifier = Modifier.testTag("$KIDS_CHECK_TAG${language.code}"),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ClipRow(corner: KidsCorner, settings: KidsSettings, word: Word, clip: Clip) {
-    val out = settings.leavesOut(clip)
-    val said = listOfNotNull(
-        word.written.getValue(clip.language),
-        word.pinyin.takeIf { clip.language == Language.MANDARIN },
-    ).joinToString(" ")
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-    ) {
-        IconButton(onClick = { corner.voice.say(listOf(clip)) }) {
-            Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(R.string.kids_play, said))
-        }
-        Column(Modifier.weight(1f)) {
-            val english = word.written.getValue(Language.ENGLISH)
-            Text(
-                text = if (clip.language == Language.ENGLISH) said else "$said · $english",
-                style = MaterialTheme.typography.bodyLarge,
-            )
-            Text(
-                text = stringResource(R.string.kids_voice_by, Clips.creditFor(clip).author),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        TextButton(
-            onClick = { corner.change("${clip.key} left out=${!out}") { it.leavingOut(clip, !out) } },
-            modifier = Modifier.testTag("$KIDS_LEAVE_OUT_TAG${clip.key}"),
-        ) { Text(stringResource(if (out) R.string.kids_put_back else R.string.kids_leave_out)) }
-    }
-}
-
-@Composable
 private fun CreditText(credit: Credit) = Note(
     stringResource(
         R.string.kids_credit,
@@ -197,10 +129,10 @@ private fun CreditText(credit: Credit) = Note(
 )
 
 @Composable
-private fun Heading(title: Int) = SectionTitle(stringResource(title))
+internal fun Heading(title: Int) = SectionTitle(stringResource(title))
 
 @Composable
-private fun Note(text: String) = Text(
+internal fun Note(text: String) = Text(
     text = text,
     style = MaterialTheme.typography.bodyMedium,
     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -208,5 +140,3 @@ private fun Note(text: String) = Text(
 
 internal const val KIDS_PAGE_TAG = "kids-page"
 internal const val KIDS_START_TAG = "kids-start"
-internal const val KIDS_CHECK_TAG = "kids-check-"
-internal const val KIDS_LEAVE_OUT_TAG = "kids-leave-out-"

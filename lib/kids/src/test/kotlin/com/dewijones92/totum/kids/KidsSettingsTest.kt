@@ -32,4 +32,14 @@ class KidsSettingsTest {
         assertEquals(settings, KidsSettings.decode(KidsSettings.encode(settings)))
         assertEquals(KidsSettings(), KidsSettings.decode("""{"from a later version":1}"""))
     }
+
+    @Test
+    fun `a recording gives a sound to a word that has none, and to one that was left out`() {
+        val ear = Clip(WordId("ear"), Language.ENGLISH)
+        val out = KidsSettings().leavingOut(dog, out = true)
+        assertFalse(ear.word in out.words(Language.ENGLISH).map(Word::id))
+        assertTrue(ear.word in out.words(Language.ENGLISH, recorded = setOf(ear)).map(Word::id))
+        assertTrue(dog.word in out.words(Language.WELSH, recorded = setOf(dog)).map(Word::id))
+        assertFalse(dog.word in out.words(Language.WELSH, recorded = setOf(ear)).map(Word::id))
+    }
 }

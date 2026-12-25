@@ -2415,7 +2415,7 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 | The four games: a wrong touch says its own word and then the one asked for, a round ends, more and fewer pictures, counting, pairs | JVM unit | `:lib:kids` `RoundTest`, `RoundsTest` |
 | Every word has its three languages; every sound has a word and a credit with a licence that allows it; each language alone is enough for every game | JVM unit | `:lib:kids` `WordsAndClipsTest`, `KidsSettingsTest` |
 | Every picture a game shows and every clip in the table is a file in the app; every way of moving ends at rest | JVM unit | `:app` `KidsCornerTest`, `MannersTest` |
-| Starting pauses this phone only, and never a speaker or TV; the lock is over the games; nothing in the corner's code can reach the network or open another screen | JVM unit | `:app` `KidsCornerTest` |
+| Starting pauses this phone only, and never a speaker or TV; the lock is over the games; nothing in the corner's code can reach the network, open another screen or open the microphone itself | JVM unit | `:app` `KidsCornerTest` |
 | The real voice: a word and then the one asked for are both played to the end; every clip starts | instrumented | `:app` `AssetKidsVoiceTest` |
 | Android's question about the pin is declined: the games say once that the phone is not pinned, and the corner still lets you out; pictures `kids-not-pinned`, `-largest-letters`. The test reads the whole text; only the picture shows whether Android cut it, so look at it when the words change | instrumented | `:app` `TheGamesSayWhenThePhoneIsNotPinnedTest` |
 | The top of Library still shows the everyday tiles; the kids' corner is further down and its tile opens the grown-up's page; pictures `library-top`, `library-top-ordinary-phone`, `library-kids-corner` | instrumented | `:app` `TheKidsCornerIsFurtherDownInLibraryTest` |
@@ -2423,3 +2423,17 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 | Left alone for two minutes it lets the screen sleep, and a touch wakes it | instrumented | `:app` `KidsGamesTest` |
 | An alarm rings over the games and can be stopped, and the games are back, still locked and pinned; pictures `alarm-over-the-games`, `-afterwards` | instrumented | `:app` `AnAlarmComesThroughAPinnedAppTest` (1) |
 | Each game on the screen, by day and by night, sideways, on a tablet and at the largest letters; big enough to touch; pictures `kids-*` | instrumented | `:app` `KidsGamesTest` |
+
+## A grown-up's own voice in the kids' corner (25 Dec 2026, ADR 288)
+
+All with made-up tones, never a voice.
+
+| What | Kind | Test |
+|---|---|---|
+| The quiet and a tap on the glass go, a pause inside a word stays; as loud as the app's clips and never above their peak; a room without a word gives nothing | JVM unit | `:lib:kids` `OwnTakeTest` |
+| A recording gives a sound to a word that has none or was left out, and a game can be played with recordings alone | JVM unit | `:lib:kids` `KidsSettingsTest`, `RoundsTest` (1 new each) |
+| Nothing kept before ✅, the old one stays until then, each way a recording ends, one begun while the one before still closes, refusal under the lock, a file left by a crash | JVM unit | `:app` `OwnVoiceTest` |
+| The games do not name the recorder, the voices know no speaker or TV, the page plays nothing under the lock, a report has the number only | JVM unit | `:app` `KidsCornerTest` (4 new) |
+| Say, hear, keep and delete on the page; declined; delete all asks first; the lock ends it; pictures `recorded-word-*`, four of them at the largest letters | instrumented | `:app` `OwnVoiceOnThePageTest` |
+| The real player says the recording, or the app's voice when it cannot; no report, state dump or backup has its bytes or its name; the real microphone opens and is let go. That test grants the microphone to the app for the rest of its shard: the two screen recorder tests do not start a recording or look at the permission, and the page's "declined" test has a stand-in, so none needs it refused | instrumented | `:app` `OwnVoiceOnThePhoneTest` |
+| An alarm during a recording rings, can be stopped, and nothing is kept | instrumented | `:app` `AnAlarmComesThroughAPinnedAppTest` (1 new) |

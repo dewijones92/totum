@@ -82,7 +82,7 @@ fun KidsCornerStage(corner: KidsCorner, kidLock: KidLock) {
     }
     val label = stringResource(R.string.kids_stage)
     Box(Modifier.fillMaxSize().testTag(KIDS_STAGE_TAG).semantics { contentDescription = label }) {
-        KidsGames(remember { Rounds(corner.settings.value) }, corner.inTheGames)
+        KidsGames(remember { corner.rounds() }, corner.inTheGames)
         if (!pinned) UnlockCorner(kidLock, Modifier.align(Alignment.TopStart).safeDrawingPadding())
     }
 }

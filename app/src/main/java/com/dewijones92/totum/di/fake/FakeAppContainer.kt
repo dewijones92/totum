@@ -112,6 +112,7 @@ import com.dewijones92.totum.jobs.LastRuns
 import com.dewijones92.totum.kidlock.KidLock
 import com.dewijones92.totum.kids.InMemoryKidsStore
 import com.dewijones92.totum.kids.KidsCorner
+import com.dewijones92.totum.kids.NobodyElseSounds
 import com.dewijones92.totum.kids.SilentKidsVoice
 import com.dewijones92.totum.live.LiveRefresher
 import com.dewijones92.totum.mobiledata.InMemoryMobileDataStore
@@ -125,6 +126,9 @@ import com.dewijones92.totum.music.MusicRadio
 import com.dewijones92.totum.music.artistShuffle
 import com.dewijones92.totum.music.discoverEngine
 import com.dewijones92.totum.operations.Operations
+import com.dewijones92.totum.ownvoice.NoMicrophone
+import com.dewijones92.totum.ownvoice.OwnRecordings
+import com.dewijones92.totum.ownvoice.OwnVoice
 import com.dewijones92.totum.phoneuse.InMemoryPhoneUseStore
 import com.dewijones92.totum.phoneuse.NoPhoneUsePorts
 import com.dewijones92.totum.phoneuse.PhoneUse
@@ -184,8 +188,10 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import okhttp3.OkHttpClient
+import java.io.File
 
 /** In-memory [AppContainer] for previews and UI tests. */
 class FakeAppContainer(
@@ -266,7 +272,15 @@ class FakeAppContainer(
         latest = { null },
         notify = { _, _ -> false }
     ),
-    override val kidsCorner: KidsCorner = KidsCorner(InMemoryKidsStore(), kidLock, SilentKidsVoice()),
+    override val ownVoice: OwnVoice = OwnVoice(
+        OwnRecordings(File("nowhere")),
+        NoMicrophone,
+        NobodyElseSounds,
+        kidLock.locked,
+        alarmRings = emptyFlow(),
+        scope = applicationScope,
+    ),
+    override val kidsCorner: KidsCorner = KidsCorner(InMemoryKidsStore(), kidLock, SilentKidsVoice(), ownVoice),
     override val dailyAlarms: DailyAlarmController = DailyAlarmController(InMemoryDailyAlarmStore(), NoDailyAlarmPorts),
     override val phoneUse: PhoneUse = PhoneUse(
         InMemoryPhoneUseStore(),

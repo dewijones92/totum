@@ -68,7 +68,8 @@ video (1x, looping, auto-play) follows `playsForKids`, which is about a video or
 - **Left alone, it rests.** After two minutes without a touch the landscape stands still and the phone may put its screen off as usual; the next touch
   wakes it. (Over a video the kid lock keeps the screen on, as before.)
 - An alarm rings over the games and can be stopped there ([ADR 286](0286-what-rings-opens-inside-the-app-that-is-pinned.md)).
-- The games have no link, no network, no microphone and no way into the app. Nothing about how a child plays is kept, logged or counted; a log line says
+- The games have no link, no network, no microphone and no way into the app. (Only the grown-up's page can record a word:
+  [ADR 288](0288-a-grown-up-says-a-word-and-the-recording-stays-on-this-phone.md).) Nothing about how a child plays is kept, logged or counted; a log line says
   that a game opened, closed, or could not play a clip.
 
 ### The voices

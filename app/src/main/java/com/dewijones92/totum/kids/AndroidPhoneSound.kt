@@ -4,13 +4,16 @@ import android.content.Context
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 
-class AndroidPhoneSound(context: Context) : PhoneSound {
+class AndroidPhoneSound(
+    context: Context,
+    private val gain: Int = AudioManager.AUDIOFOCUS_GAIN,
+) : PhoneSound {
     private val audio = context.getSystemService(AudioManager::class.java)
     private var held: AudioFocusRequest? = null
 
     override fun ask(changed: (SoundChange) -> Unit): Boolean {
         giveBack()
-        val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+        val request = AudioFocusRequest.Builder(gain)
             .setAudioAttributes(AssetKidsVoice.SPOKEN)
             .setOnAudioFocusChangeListener { change -> meaningOf(change)?.let(changed) }
             .build()
