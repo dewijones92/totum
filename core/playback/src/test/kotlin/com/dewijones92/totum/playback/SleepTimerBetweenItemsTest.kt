@@ -40,7 +40,7 @@ class SleepTimerBetweenItemsTest {
         first: PlayReason = PlayReason.Chosen(ChosenWay.TAP),
     ): SleepTimer {
         controller.emitState(playing("one", first))
-        val timer = SleepTimer(controller, backgroundScope, { fade }, movesOnByItself = { autoPlay })
+        val timer = SleepTimer(controller, backgroundScope, movesOnByItself = { autoPlay }) { fade }
         timer.start(10.seconds)
         advanceTimeBy(9.seconds)
         controller.endCurrent()

@@ -1627,8 +1627,8 @@ class DefaultAppContainer(
         SleepTimer(
             playbackController,
             applicationScope,
-            fade = { bedtime.fade },
             movesOnByItself = ::movesOnByItself,
+            fade = { bedtime.fade },
         )
     }
 

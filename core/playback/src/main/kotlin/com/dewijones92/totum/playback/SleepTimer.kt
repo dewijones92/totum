@@ -39,8 +39,8 @@ import kotlin.time.Duration.Companion.seconds
 public class SleepTimer(
     private val controller: PlaybackController,
     private val scope: CoroutineScope,
-    private val fade: () -> Duration = { Duration.ZERO },
     private val movesOnByItself: () -> Boolean = { false },
+    private val fade: () -> Duration = { Duration.ZERO },
 ) {
     private val _state = MutableStateFlow<SleepTimerState>(SleepTimerState.Off)
     public val state: StateFlow<SleepTimerState> = _state.asStateFlow()
