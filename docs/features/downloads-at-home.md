@@ -309,3 +309,9 @@ place straight after. A start-up finishes what was left (`CatchUp`), and looks o
 (`LostFilings`: one library video with the same title and year, or show and episode, written about when it was downloaded). Saving that fails is
 tried again (`FiledPlaces`). Log (`filing`): `the last run stopped while filing …`, `… is missing from the download folder and nothing says
 where it went: N of M library video(s) fit`. Tests: `FilingStoppedHalfwayTest`, `LostFilingsTest`. Not run on the real Pi.
+
+**A film filed where an older one was (2026-12-25, [ADR 111](../adr/0111-finished-torrents-at-home-are-filed-into-jellyfin.md) amended):** when a film's file was removed outside Totum
+and another release of it is filed under the same name, the Pi forgets the older record. Before, both named one file, and deleting the
+older one deleted the newer film. The older one stops showing as "on the Pi"; its copy on the phone stays, and the newer film may now be
+copied to the phone by itself. Log (`filing`): `dewidebug record … is forgotten: its file at … had gone`. Test:
+`AFilmFiledWhereAnOlderOneWasTest`. Not run on the real Pi.

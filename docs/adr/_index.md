@@ -127,7 +127,7 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 108 | [Consistent everywhere, with its exceptions recorded](0108-consistent-everywhere-and-its-recorded-exceptions.md) | Accepted |
 | 109 | [✨ Ask: Haiku picks what, the app finds and ranks which copy](0109-ask-haiku-picks-what-the-app-finds-and-ranks-which-copy.md) | Accepted |
 | 110 | [Downloads at home: the Pi fetches with the app's own code](0110-downloads-at-home-the-pi-fetches-with-the-apps-own-code.md) | Accepted |
-| 111 | [Finished torrents at home are filed into Jellyfin by Haiku](0111-finished-torrents-at-home-are-filed-into-jellyfin.md) | Accepted, amended 2026-12-25 (ADR 280) |
+| 111 | [Finished torrents at home are filed into Jellyfin by Haiku](0111-finished-torrents-at-home-are-filed-into-jellyfin.md) | Accepted, amended 2026-12-25 (ADR 280; a film filed where an older one was) |
 | 112 | [The boost is at full loudness at once, not after it has caught up](0112-the-boost-is-at-full-loudness-at-once.md) | Accepted |
 | 113 | [An AI service on the Pi, and health the Pi judges](0113-an-ai-service-on-the-pi-and-health-the-pi-judges.md) | Accepted |
 | 114 | [Back and forward through what played](0114-back-and-forward-through-what-played.md) | Accepted |

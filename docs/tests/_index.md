@@ -2186,6 +2186,7 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 | What | Kind | Test |
 |---|---|---|
 | Filing stopped before the move, between the move and the save, during the subtitles; subtitles that fail; a save that fails and then works; a move that cannot be noted is not made; a film lost earlier is found, an older copy is not taken, two fits change nothing; a start without the media disk keeps the note | JVM unit | `:cli` `FilingStoppedHalfwayTest`, `LostFilingsTest` |
+| A film filed at a path an older record still names: the older row goes, the newer film keeps its bytes and its record, a later delete by the older id takes nothing, a delete of the newer one takes the film; a Jellyfin item there and a record elsewhere stay; stops before and after the row went are finished at the next start; two records that shared the moved file both follow it. The phone asks and says nothing about a copy the Pi has forgotten | JVM unit | `:cli` `AFilmFiledWhereAnOlderOneWasTest`, `:app` `AnUnreachablePiIsSaidTest` |
 | New: a feed that fails for now, one that is gone (also when its page loses a video), and an outage of many | JVM unit | `:app` `NewUploadsTest`, `NewUploadsOverTheQueueTest`, `NotForMeSurfacesTest` |
 | Pull to refresh saves the feed and brings its Shorts | JVM unit | `:app` `VideosFeedCacheTest`, `ShortsReachTheFeedTest` |
 | A slow feed, or a page of one, after another was chosen | JVM unit | `:app` `VideosPagingTest` (3 new) |

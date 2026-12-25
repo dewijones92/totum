@@ -94,3 +94,22 @@ Amended 2026-11-29 (report 20261129T015018-eb628f80): after filing (and on start
 
 Amended 2026-12-25 ([ADR 280](0280-a-look-that-failed-is-not-a-look-that-found-nothing-and-work-that-was-done-is-not-forgotten.md)): the move is noted before it is made and the new place is saved straight after it, before the subtitles. A
 filing that was stopped halfway is finished at the next start, and a film lost earlier is looked for by title, date and extension.
+
+Amended 2026-12-25, a film filed where an older one was: when a filing lands at a path, any other record that names that exact path is
+forgotten (`FiledPlaces`), and only its row goes.
+
+- Why: a film removed outside Totum, in Jellyfin for example, left its record behind. Another release of it was then filed under the
+  freed name, so two records named one file, and deleting the older one, also by deleting its old copy on the phone, deleted the newer film.
+- The path had no file just before the move, so the older record's own file was already gone. No delete rule changed and no file is touched.
+- Refusing to delete a file two records name was not chosen: the phone shows such a pair as one row
+  ([ADR 208](0208-a-jellyfin-item-already-on-the-pis-disk-is-never-downloaded-again.md)), so a delete there would have left the film on
+  the disk, which is what [ADR 226](0226-download-files-are-named-from-a-digest-the-queue-saves-only-what-changed-and-a-cancel-survives-a-restore.md)'s
+  first guard did wrong.
+- A Jellyfin item that names the path is kept: it means whatever film Jellyfin has there.
+- A stop at any point ends, at the next start, with the newer film named and the older record gone, because the note of the move is
+  kept until the new place is saved.
+- If the library's disk is not mounted while a film is filed, an older record at that exact path is forgotten though its film is still on
+  that disk; the film is not deleted, but Totum no longer lists it.
+
+Found by reading. Tests: `AFilmFiledWhereAnOlderOneWasTest`. Not run on the real Pi. Pairs made before this are
+[not repaired](../todos/two-records-on-one-library-file-are-not-repaired.md).
