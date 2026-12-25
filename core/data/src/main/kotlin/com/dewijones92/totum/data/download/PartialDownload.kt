@@ -1,6 +1,8 @@
 package com.dewijones92.totum.data.download
 
+import com.dewijones92.totum.common.Diag
 import java.io.File
+import java.io.IOException
 
 /**
  * Where a part-fetched download lives until it is whole.
@@ -20,6 +22,28 @@ internal fun File.dropPartialDownload() {
     val partial = partialDownload()
     partial.delete()
     partial.originFile().delete()
+    partial.homeMark().delete()
+}
+
+private fun File.homeMark(): File = File("$path.home")
+
+internal fun File.notePartIsFromHome(asked: AskedHeight?) {
+    try {
+        partialDownload().homeMark().writeText("${asked?.most}")
+    } catch (e: IOException) {
+        Diag.warn("download", "dewidebug $name: could not note that its part is from home", e)
+    }
+}
+
+internal fun File.partIsFromHomeFor(asked: AskedHeight?): Boolean {
+    val mark = partialDownload().homeMark()
+    if (asked?.firm != false || partialDownload().length() == 0L || !mark.exists()) return false
+    return try {
+        mark.readText() == "${asked.most}"
+    } catch (e: IOException) {
+        Diag.warn("download", "dewidebug $name: could not read whether its part is from home", e)
+        false
+    }
 }
 
 internal fun File.engineWorkDir(): File = File(parentFile, "$nameWithoutExtension.part")

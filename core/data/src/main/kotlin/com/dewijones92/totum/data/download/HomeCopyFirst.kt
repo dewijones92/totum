@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import java.io.File
 
 public data class LargerThanAsked(val item: PlayableItem, val heldHeight: Int, val askedHeight: Int)
@@ -56,6 +57,15 @@ public class HomeCopyFirst(
         target: File,
         asked: AskedHeight?,
     ) {
+        if (target.partIsFromHomeFor(asked)) {
+            Diag.log(
+                "download",
+                "dewidebug \"${item.item.title}\": going on with the copy at home, " +
+                    "${target.partialDownload().length()}B of it are here; no copy at " +
+                    "${asked ?: "best"} was to be had when it began",
+            )
+            return emitAll(homeInstead(item, home, target, asked))
+        }
         var refusal: DownloadState.Failed? = null
         next.download(item, target, audioOnly = false, maxHeight = asked?.most).collect { got ->
             val state = got.asTheVideoAskedFor()
@@ -74,7 +84,22 @@ public class HomeCopyFirst(
         target.delete()
         target.dropPartialDownload()
         target.engineWorkDir().deleteRecursively()
-        emitAll(fromHome(item, home, target, audioOnly = false, asked))
+        emitAll(homeInstead(item, home, target, asked))
+    }
+
+    private fun homeInstead(
+        item: PlayableItem,
+        home: HomeCopy,
+        target: File,
+        asked: AskedHeight?,
+    ): Flow<DownloadState> {
+        var noted = false
+        return fromHome(item, home, target, audioOnly = false, asked).onEach { state ->
+            if (!noted && state is DownloadState.Downloading) {
+                noted = true
+                target.notePartIsFromHome(asked)
+            }
+        }
     }
 
     private fun fromHome(
