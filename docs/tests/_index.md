@@ -2333,7 +2333,7 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 | D1 to D7 of the ADR on the phone, an older Pi, the 13:00, 30:00, 15:00 case, a pause in which nothing moved, a wind-back while it plays, 300 half-heard notes kept among 7,000 | JVM unit | `:app` `LaterItemsComeBackTest` |
 | Which items go with a place: kinds, unplayed and finished, the item it starts with, a random start, a place that waits, before the lists have their states | JVM unit | `:app` `PlacesToSendTest` |
 | Play, Add, Play next, a treat, a row moved on the device and "Send to…", up to the request | JVM unit | `:app` `PlacesThroughTheRepositoryTest` (3 new), `SendToTargetTest` (1 new) |
-| The row, the line for one's own phone, another phone and the device itself, "From the start"; the row and the line also with text twice as large; on a long queue the playing row says it without scrolling, and no longer once it is over; with pictures | Instrumented | `:app` `ALaterItemSaysWhereItStartsTest` |
+| The row, the line for one's own phone, another phone and the device itself, "From the start"; the row and the line also with text twice as large; far down a queue the playing row says it without scrolling, and no longer once it is over; with pictures | Instrumented | `:app` `ALaterItemSaysWhereItStartsTest` |
 
 ## A download made from the stream says how far it is (25 Dec 2026, ADR 186 amended)
 

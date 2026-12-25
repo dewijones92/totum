@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -50,14 +51,14 @@ class ALaterItemSaysWhereItStartsTest {
         addedBy = MY_PHONE,
     )
 
-    private fun deck(sentBy: String?, more: Int = 0) = TargetState(
+    private fun deck(sentBy: String?, before: Int = 0) = TargetState(
         Target("lg", "Soundbar", TargetKind.SPEAKER),
-        listOf(
+        (1..before).map { entry("before$it", "Letters home, part $it") } + listOf(
             entry("a", "The long walk home"),
             entry("b", "Rivers of the north"),
             entry("c", "A night at the observatory"),
-        ) + (1..more).map { entry("more$it", "Letters home, part $it") },
-        at = 0,
+        ),
+        at = before,
         playing = true,
         positionMs = REACHED_MS,
         durationMs = LENGTH_MS,
@@ -112,11 +113,12 @@ class ALaterItemSaysWhereItStartsTest {
     }
 
     @Test
-    fun onALongQueueThePlayingRowSaysItWithoutScrollingAndNoLongerOnceItIsOver() {
-        val opened = open(deck(MY_PHONE, more = 12))
-        compose.waitUntil(WAIT_MS) { rowsThatSay(CARRIED_ON) > 0 }
+    fun farDownAQueueThePlayingRowSaysItWithoutScrollingAndNoLongerOnceItIsOver() {
+        val opened = open(deck(MY_PHONE, before = 12))
+        compose.waitUntil(WAIT_MS) {
+            compose.onAllNodesWithTag(CARRIED_ON_TAG).fetchSemanticsNodes().isEmpty() && rowsThatSay(CARRIED_ON) == 1
+        }
 
-        compose.onNodeWithTag(CARRIED_ON_TAG).assertDoesNotExist()
         compose.onNodeWithText(CARRIED_ON, useUnmergedTree = true).assertIsDisplayed()
         TestShots.take("later-carried-on-row")
 

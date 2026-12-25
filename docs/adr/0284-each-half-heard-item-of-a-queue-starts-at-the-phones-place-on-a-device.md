@@ -96,8 +96,8 @@ last. But the speaker had gone on from a place the phone had left behind. Now 30
 - **What plays on the device** says for as long as it plays "▶️ Carried on from 12:00, your place on this phone". Another phone's queue: "the
   place on Kitchen phone". A place the device reached itself: "where it was left here". It is a line and not a message, because the item may
   start hours later, with the app closed. It stands on the device's queue page and in its player.
-- **The playing row says it too, in the same words,** where "▶️ Starts at 12:00" stood before its turn. A device's queue page opens at the
-  playing row, so on a longer queue the line above the rows is off the screen. On a short one the words are there twice.
+- **The playing row says it too, in the same words,** where "▶️ Starts at 12:00" stood before its turn. When the playing row is
+  not on the first screen, the page opens scrolled to it, and then the line above the rows is off the screen. Otherwise the words are there twice.
 - **Beside it "⏮️ From the start"**, the seek to 0 that there was already. It asks nothing, as that seek does not.
 
 ### Sizes and versions
