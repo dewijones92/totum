@@ -125,23 +125,12 @@ public class EngineDownloadStrategy(
     }.flowOn(Dispatchers.IO)
 
     private fun dropIfStale(item: PlayableItem, work: File) {
-        if (!work.exists()) return
-        val size = work.sizeOfTree()
-        val idleMs = clockMs() - work.newestModifiedMs()
-        if (idleMs > STALE_AFTER_MS || size > MAX_KEPT_BYTES) {
-            Diag.warn(
-                "download",
-                "${item.item.id.value} dropping ${size}B kept from an earlier attempt: untouched for " +
-                    "${idleMs / MS_PER_HOUR}h (limit ${STALE_AFTER_MS / MS_PER_HOUR}h), cap ${MAX_KEPT_BYTES}B",
-            )
-            work.deleteRecursively()
-        } else {
-            Diag.log(
-                "download",
-                "${item.item.id.value} resuming from ${size}B kept by an earlier attempt, " +
-                    "untouched for ${idleMs / MS_PER_MINUTE} min",
-            )
-        }
+        if (!work.exists() || work.dropIfOutlived(clockMs())) return
+        Diag.log(
+            "download",
+            "${item.item.id.value} resuming from ${work.sizeOfTree()}B kept by an earlier attempt, " +
+                "untouched for ${(clockMs() - work.newestModifiedMs()) / MS_PER_MINUTE} min",
+        )
     }
 
     private fun faultReason(error: Throwable): String =
@@ -183,9 +172,6 @@ public class EngineDownloadStrategy(
         /** Best audio-only stream, no merge needed — small and quick. */
         private const val BEST_AUDIO = "ba/b"
         private const val MS_PER_MINUTE = 60_000L
-        private const val MS_PER_HOUR = 3_600_000L
-        private const val STALE_AFTER_MS = 7 * 24 * MS_PER_HOUR
-        private const val MAX_KEPT_BYTES = 8L * 1024 * 1024 * 1024
         private val CAUSES_THAT_KEEP_NOTHING = setOf(DownloadFailureCause.PERMANENT, DownloadFailureCause.OUT_OF_SPACE)
         private const val FAULT_REASON_CHARS = 300
     }

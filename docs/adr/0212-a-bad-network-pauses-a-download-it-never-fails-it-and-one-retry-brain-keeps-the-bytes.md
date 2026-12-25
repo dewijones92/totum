@@ -291,3 +291,29 @@ Found by reading in bug hunt 8. The cause was read from the failure's text alone
   rate limit for a bot check.
 - Tested by `DownloadFailedByTest`, `DownloadFailureCauseTest`, `ToldToWaitTest`, `RetryPolicyTest`, `FallbackDownloadStrategyTest`,
   `PoliteDownloadTest`, `ABadConnectionPausesADownloadTest` and `AnOfflineQueueDoesNotParkEveryItemTest`.
+
+## Amendment, 25 December 2026: a picture that is cut goes on where it stopped, and after four poor tries its sound is given
+
+The signed-in route fetched the picture first, then the sound, into a folder it deleted at every start and end, and any failure
+ended as a finished copy of the sound only. A cut line lost the picture for good; had the failure only been called the network,
+the same picture would have been fetched from zero for ever.
+
+- **The sound comes first.** It is small, so it is whole early.
+- **The parts stay when what stopped them passes** (the network, the wait YouTube asks for), in `<name>.parts` (`KeptStreams`,
+  `:core:data`). They go when the video is whole, when the download is cancelled or deleted or fails for good, and after 7 days
+  untouched or over 8 GiB, which is now one rule with the engine's own bytes (`dropIfOutlived`). An upgrade has another file
+  name, and uses the same folder. They are not kept in the engine's folder: a "members-only" from yt-dlp clears that one.
+- **The same file?** The address changes at every try, so each part has a note of its `itag`, `clen`, `lmt` and `xtags`. The
+  same note goes on from the byte it had, and the server's `Content-Range` must agree. Another note starts the part afresh, once;
+  a second time only the sound is fetched. `lmt` is optional: no address in our tests has it. Without it a new encoding of
+  exactly the same length would not be noticed.
+- **No `clen`, no repeats.** One try, then the sound, and while that sound is still being fetched the picture is not asked for.
+- **When the sound is given instead:** at once when the picture is refused, as before. On a bad line after four tries in a row
+  that each got less than 1 MiB further than any try before. A try that ended with no usable connection, or because YouTube asked
+  us to wait, does not count. With the ladder that is about 20 minutes, or 5 if not even the first try got anywhere.
+- **The row says it:** "🎧 The sound is here. The picture stopped at 40% because the connection kept dropping". It is remembered as
+  a replacement that failed (`FailedUpgrade`), so it is there after a restart. The half picture stays, and asking for the video
+  again goes on from it. The Pi's finished copy may still come by itself, unlike after a failure for good.
+- The sound cannot be played while the picture is still tried: a row both ready and coming would need a state of its own.
+- Tested by `APictureThatIsCutGoesOnTest`, `KeptStreamsTest`, `AReplacementThatFailsIsRememberedTest`, `HomeDownloadsTest` and
+  `ASoundWhosePictureStoppedSaysSoTest`.

@@ -115,10 +115,20 @@ private fun StatusSignals(
             )
         }
         noCopy.forEach { KeptText(it) }
+        (downloadState as? DownloadState.Downloaded)?.pictureStoppedAt?.let { PictureStoppedText(it) }
         if (playState.isPlayed) {
             StatusIcon(Icons.Filled.Check, R.string.status_played)
         }
     }
+}
+
+@Composable
+private fun PictureStoppedText(percent: Int) {
+    Text(
+        text = stringResource(R.string.status_picture_stopped, percent),
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 @Composable

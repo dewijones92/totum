@@ -177,9 +177,11 @@ public class DefaultDownloadManager(
         audioOnly: Boolean,
     ): DownloadState.Downloaded {
         val kept = upgrades.copyKeptFor(media.id)
-        val recorded = if (kept == null) state else upgrades.landed(media, state, files.finalFile(media.id, kept))
+        val placed = if (kept == null) state else upgrades.landed(media, state, files.finalFile(media.id, kept))
+        val recorded = placed.copy(pictureStoppedAt = null)
         writes.record(state, recorded, audioOnly)
         if (kept != null) upgrades.ended(media.id)
+        state.pictureStoppedAt?.let { upgrades.soundLandedWithout(media.id, it) }
         _events.tryEmit(DownloadEvent(media, recorded))
         return recorded
     }
@@ -190,6 +192,7 @@ public class DefaultDownloadManager(
         // a download that has already finished.
         target.dropPartialDownload()
         target.engineWorkDir().deleteRecursively()
+        if (!state.audioOnly) target.keptStreamsDir().deleteRecursively()
         notes.restarts.forget(item.item.id)
         Diag.log("download", "done ${item.item.title} sponsorSegmentsCut=${state.sponsorSegmentsCut}")
         onDownloaded(item)
@@ -232,15 +235,20 @@ public class DefaultDownloadManager(
     }
 
     override fun observeDownloads(): Flow<Map<MediaItemId, DownloadState>> =
-        combine(store.observeAll(), phases.byItem) { states, phase ->
-            if (phase.isEmpty()) states else states.mapValues { (id, state) -> state.withPhase(phase[id]) }
+        combine(store.observeAll(), phases.byItem, upgrades.failed) { states, phase, failed ->
+            if (phase.isEmpty() && failed.isEmpty()) return@combine states
+            states.mapValues { (id, state) -> state.withPhase(phase[id]).withPictureOf(failed[id]) }
         }
 
     override fun observeDownloaded(): Flow<List<DownloadedMedia>> = store.observeDownloaded()
 
     override fun observeRecords(): Flow<List<DownloadRecord>> =
-        combine(store.observeRecords(), phases.byItem) { rows, phase ->
-            if (phase.isEmpty()) rows else rows.map { it.copy(state = it.state.withPhase(phase[it.item.item.id])) }
+        combine(store.observeRecords(), phases.byItem, upgrades.failed) { rows, phase, failed ->
+            if (phase.isEmpty() && failed.isEmpty()) return@combine rows
+            rows.map { row ->
+                val id = row.item.item.id
+                row.copy(state = row.state.withPhase(phase[id]).withPictureOf(failed[id]))
+            }
         }
 
     override fun observe(id: MediaItemId): Flow<DownloadState> =

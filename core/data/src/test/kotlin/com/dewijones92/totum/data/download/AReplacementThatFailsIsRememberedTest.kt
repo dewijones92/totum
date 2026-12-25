@@ -12,6 +12,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -146,6 +147,55 @@ class AReplacementThatFailsIsRememberedTest {
         assertEquals(held, store.get(id))
         assertEquals("2160p", File((held as DownloadState.Downloaded).localPath).readText())
     }
+
+    private val pictureStopped = DownloadState.Downloaded("put where it goes", audioOnly = true, pictureStoppedAt = 40)
+
+    private fun streamsAreKept() = temp.root.listFiles()!!.any { it.name.endsWith(".parts") }
+
+    private fun keepSomeStreams() = File(temp.root, DownloadFileNames.current(id)).keptStreamsDir().run {
+        mkdirs()
+        File(this, "video").writeText("half")
+    }
+
+    @Test
+    fun `a sound given because its picture stopped says so, also after a restart, and Retry asks for the video`() =
+        runTest {
+            keepSomeStreams()
+            val manager = app(Answers(pictureStopped, 720))
+            manager.download(item, audioOnly = false)
+            advanceUntilIdle()
+
+            assertEquals(40, (manager.observe(id).first() as DownloadState.Downloaded).pictureStoppedAt)
+            assertEquals(40, (app(Answers()).observe(id).first() as DownloadState.Downloaded).pictureStoppedAt)
+            assertTrue("the half picture stays for later", streamsAreKept())
+
+            manager.retry(id)
+            advanceUntilIdle()
+
+            val video = manager.observe(id).first() as DownloadState.Downloaded
+            assertEquals(false, video.audioOnly)
+            assertEquals(null, video.pictureStoppedAt)
+            assertTrue("the whole video needs no half picture", !streamsAreKept())
+        }
+
+    @Test
+    fun `a picture that stops over the sound held leaves the sound and the half picture, a delete neither`() =
+        runTest {
+            keepSomeStreams()
+            val manager = app(Answers(0, pictureStopped.copy(pictureStoppedAt = 60)))
+            manager.download(item, audioOnly = true)
+            advanceUntilIdle()
+            manager.download(item, audioOnly = false)
+            advanceUntilIdle()
+
+            val held = manager.observe(id).first() as DownloadState.Downloaded
+            assertEquals("0p", File(held.localPath).readText())
+            assertEquals(60, held.pictureStoppedAt)
+            assertTrue(streamsAreKept())
+
+            manager.delete(id)
+            assertTrue(!streamsAreKept())
+        }
 
     @Test
     fun `the sound asked for on purpose replaces the video held`() = runTest {

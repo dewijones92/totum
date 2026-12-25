@@ -48,13 +48,38 @@ internal fun File.partIsFromHomeFor(asked: AskedHeight?): Boolean {
 
 internal fun File.engineWorkDir(): File = File(parentFile, "$nameWithoutExtension.part")
 
-internal fun File.scrub(): Long {
+internal const val STREAMS_SUFFIX: String = ".parts"
+
+internal fun File.keptStreamsDir(): File =
+    File(parentFile, name.substringBefore(UPGRADE_MARK).removeSuffix(MEDIA_SUFFIX) + STREAMS_SUFFIX)
+
+internal fun File.dropIfOutlived(nowMs: Long): Boolean {
+    if (!exists()) return false
+    val size = sizeOfTree()
+    val idleMs = nowMs - newestModifiedMs()
+    if (idleMs <= KEPT_FOR_MS && size <= MAX_KEPT_BYTES) return false
+    Diag.warn(
+        "download",
+        "$name dropping ${size}B kept from an earlier attempt: untouched for ${idleMs / MS_PER_HOUR}h " +
+            "(limit ${KEPT_FOR_MS / MS_PER_HOUR}h), cap ${MAX_KEPT_BYTES}B",
+    )
+    deleteRecursively()
+    return true
+}
+
+private const val MS_PER_HOUR = 3_600_000L
+private const val KEPT_FOR_MS = 7 * 24 * MS_PER_HOUR
+private const val MAX_KEPT_BYTES = 8L * 1024 * 1024 * 1024
+
+internal fun File.scrub(streamsToo: Boolean = true): Long {
+    val streams = keptStreamsDir().takeIf { streamsToo }
     val bytes = (takeIf { it.exists() }?.length() ?: 0) +
         (partialDownload().takeIf { it.exists() }?.length() ?: 0) +
-        engineWorkDir().sizeOfTree()
+        engineWorkDir().sizeOfTree() + (streams?.sizeOfTree() ?: 0)
     delete()
     dropPartialDownload()
     engineWorkDir().deleteRecursively()
+    streams?.deleteRecursively()
     return bytes
 }
 
