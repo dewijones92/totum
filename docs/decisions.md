@@ -22,6 +22,7 @@ is not significant.
 
 | Decision | Choice | Why |
 |---|---|---|
+| The coverage bar counts only what ships (25 Dec 2026; the meaning of a gate changed, the bar did not) | `koverVerify` still asks 75% of the lines of every logic module, now of `src/main` only: the root `build.gradle.kts` leaves the source set `testFixtures` out, as Kover does by itself with `test`. No module is left out for it | Fixtures such as `YtDlpEngineContract` are run by other modules, which a module's own count cannot see, so each new contract test lowered `:lib:ytdlp` (71.96% with its product code unchanged; 96.76% without the fixtures); [build and test](how-to/build-and-test.md) |
 | Scope | Both pillars from day one | Unified data model proven early |
 | Stack | Kotlin + Jetpack Compose, single Gradle project | Native fit, strongest type safety |
 | minSdk | **33** (Android 13; was 34 until 2026-10-14) | Personal modern devices, including Dewi's Pixel 4a on stock Android 13; Android-14 calls are guarded in `reminders/kit/ForegroundKind.kt`. [ADR 39](adr/0039-minsdk-33-for-the-pixel-4a.md) |
