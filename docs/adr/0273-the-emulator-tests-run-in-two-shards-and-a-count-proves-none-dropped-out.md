@@ -101,6 +101,12 @@ So:
   the internet while Wi-Fi is still up. It is waited for once, 25 s at most, and the test fails by name without it.
 - **`DeviceRadios` waits for a dead network once.** When every attempt to get it back has failed, later tests look once
   and fail with that reason, instead of waiting for it each time. One that comes back late is waited for as usual again.
+- **The radios' commands wait for each other** (`DeviceRadios.switch`, 2026-12-25). In shard 2 of #137 (run 51741005972)
+  mobile data took over when Wi-Fi went and stayed for all of the 15 s that `goOffline` waits. `goOnline` had started its
+  commands without waiting for them and `goOffline` its own right after, and the two for Wi-Fi arrived 0.1 s apart,
+  against 0.2 to 0.4 s in four healthy runs. That the two for mobile data arrived the wrong way round is likely and not
+  proven: the phone does not log them. Mobile data now goes first, and `goOffline` fails by itself, with the name of the
+  network that is still there.
 - **A test's own player is watched** (`WatchedPlayer`): a player error fails the test, and a missing first frame says the
   player's state, position, buffered time, decoder and error.
 - **No test is run again and no wait is longer.** The check is of the emulator, never of a test.
