@@ -2369,6 +2369,10 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 | When Android does not answer about the pin, it counts as not pinned: the alarm rings, its screen opens the ordinary way and Dismiss stops it | instrumented | `:app` `AnAlarmComesThroughAPinnedAppTest` (1) |
 | Not pinned, screen on and off: a task of its own, and the first touch stops it, as before | instrumented | `:app` `AnAlarmComesThroughAPinnedAppTest` (2) |
 | Exsurge's takeover opens inside the pinned app | instrumented | `:app` `ExsurgeTakeoverFlowTest` (1 new) |
+| A TV that is already off is sent no `turnOff` by the sleep timer or ⏻; one in an unknown state, or that will not say, still is | JVM unit | `:cli` `WebOsTvTest` (3 new, against the fake SSAP server) |
+| A cast helper that dies while it plays is a loss, with the place kept and a new helper next time; one that goes with nothing loaded, or after the device was handed back, is not | JVM unit | `:cli` `CastControlTest` (3 new, with stand-in helpers) |
+| Every service that runs the command-line tool gives Java a time zone with London's winter and summer time | JVM unit | `:cli` `ServicesTimeZoneTest` (starts a Java with each compose file's `TZ`) |
+| The Pi's two services log lengths and kinds, never what was asked or answered, also when a call fails; `ai-serve` has a log at all | JVM unit | `:cli` `NoWordsInTheLogTest` (7, both services over HTTP with a stand-in Claude) |
 
 ## The kids' corner (25 Dec 2026, ADR 285)
 

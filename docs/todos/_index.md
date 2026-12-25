@@ -19,6 +19,7 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 
 | Item | Area | Priority | Status |
 |---|---|---|---|
+| [🎧 Listening to a long torrent film breaks when the room for its sound is full](listening-to-a-long-torrent-film-breaks-when-its-room-is-full.md) | torrents/playback | medium | open 2026-12-25 (measured with the real ffmpeg; the whole-film half waits for January) |
 | [🔈 A half-heard item that comes second in a queue starts over on a speaker or TV](a-half-heard-later-item-starts-over-on-a-device.md) | casting/pi | medium | done 2026-12-25 (ADR 284; not seen on a device) |
 | [🎲 In a shuffle with random starts, only the first item starts at random on a speaker or TV](random-starts-of-later-items-do-not-reach-a-device.md) | casting/pi | low | open 2026-12-25, waits for Dewi (it changes what a speaker plays) |
 | [🏁 An item finished on the phone can still start where it broke off on a speaker or TV](a-finished-item-can-start-where-it-broke-off-on-a-device.md) | casting/pi | low | done 2026-12-25 (ADRs 282 and 284 amended; not seen on a device) |

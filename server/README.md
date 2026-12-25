@@ -86,6 +86,10 @@ cd server/<service> && sudo docker compose up -d --force-recreate    # torrserve
 cd server/totum-audio && sudo docker compose up -d --build --force-recreate   # after changing server.py
 ```
 
+**The time zone of the services that run the command-line tool (`totum-fetch`, `ai-service`) is `TZ: Europe/London`.** Java does
+not know the POSIX form (`GMT0BST,M3.5.0/1,M10.5.0`): it takes the offset of the moment it starts and keeps it, so times were an
+hour out from the next clock change until a restart. `totum-auth` keeps the POSIX form: it is Python, which reads it rightly.
+
 **`totum-fetch` updates itself to each Latest release** ([ADR 250](../docs/adr/0250-the-pi-updates-itself-to-each-latest-release-when-idle.md)).
 `server/systemd/totum-update.timer` runs `totum-update.service` every 15 minutes (plus up to 4 minutes at random; a run missed
 while the Pi was off happens at boot). The service runs `tools/pi/update-to-latest.sh` as `pi`: it reads the Pi's release from

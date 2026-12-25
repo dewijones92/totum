@@ -242,6 +242,97 @@ class CastControlTest {
     }
 
     @Test
+    fun `a helper that dies while it plays is a loss, the place it reached is kept, and a fresh one starts`() {
+        val counter = File(dir, "runs")
+        val control = control(
+            helper(
+                """
+                n=${'$'}(cat "${counter.path}" 2>/dev/null || echo 0); n=${'$'}((n+1)); echo ${'$'}n > "${counter.path}"
+                echo '{"event":"ready","name":"LG TV","model":"webOS"}'
+                if [ "${'$'}n" = 1 ]; then
+                  read line
+                  echo '{"event":"status","state":"PLAYING","idle":null,"positionMs":90000,"durationMs":600000}'
+                  exit 1
+                fi
+                cat > /dev/null
+                """.trimIndent()
+            )
+        )
+        val lost = CopyOnWriteArrayList<String>()
+        val ended = CopyOnWriteArrayList<Boolean>()
+        val latch = CountDownLatch(1)
+        control.onEnded = { ended += it }
+        control.onLost = { reason ->
+            lost += reason
+            latch.countDown()
+        }
+        runBlocking { control.reachable() }
+        control.load("https://new", "audio/mpeg", "New", 0)
+
+        assertTrue("the player was told that the helper died", latch.await(WAIT_S, TimeUnit.SECONDS))
+        assertEquals(1, lost.size)
+        assertTrue(lost.single(), "exit 1" in lost.single())
+        assertEquals("the item did not end", emptyList<Boolean>(), ended.toList())
+        assertEquals(90_000L, control.reading()?.positionMs)
+        assertTrue("a fresh helper connects", runBlocking { control.reachable() })
+        assertEquals("2", counter.readText().trim())
+        control.release()
+    }
+
+    @Test
+    fun `a helper that goes with nothing loaded is no loss`() {
+        val log = File(dir, "sent.log")
+        val lost = CopyOnWriteArrayList<String>()
+        val control = control(
+            helper(
+                """
+                echo '{"event":"ready","name":"LG TV","model":"webOS"}'
+                read line; echo "${'$'}line" >> "${log.path}"
+                read line; echo "${'$'}line" >> "${log.path}"
+                """.trimIndent()
+            )
+        )
+        control.onLost = { lost += it }
+        runBlocking { control.reachable() }
+        control.load("https://new", "audio/mpeg", "New", 0)
+        control.stop()
+
+        waitUntil { sent(log).size == 2 }
+        Thread.sleep(SETTLE_MS)
+
+        assertEquals(listOf("load", "stop"), sent(log))
+        assertEquals(emptyList<String>(), lost.toList())
+    }
+
+    @Test
+    fun `a helper that ends because the device was handed back is no loss, though an item was loaded`() {
+        val log = File(dir, "sent.log")
+        val lost = CopyOnWriteArrayList<String>()
+        val control = control(
+            helper(
+                """
+                echo '{"event":"ready","name":"LG TV","model":"webOS"}'
+                read line; echo "${'$'}line" >> "${log.path}"
+                echo '{"event":"status","state":"PLAYING","idle":null,"positionMs":90000,"durationMs":600000}'
+                read line; echo "${'$'}line" >> "${log.path}"
+                exit 0
+                """.trimIndent()
+            )
+        )
+        control.onLost = { lost += it }
+        runBlocking { control.reachable() }
+        control.load("https://new", "audio/mpeg", "New", 0)
+        waitUntil { control.reading()?.positionMs == 90_000L }
+
+        control.release()
+        waitUntil { sent(log).size == 2 }
+        Thread.sleep(SETTLE_MS)
+
+        assertEquals(listOf("load", "release"), sent(log))
+        assertEquals(emptyList<String>(), lost.toList())
+    }
+
+    @Test
     fun `a connection that comes back or is still connecting is not a loss`() {
         val log = File(dir, "sent.log")
         val control = control(
