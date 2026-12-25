@@ -61,7 +61,7 @@ updated: 2026-12-25
 The message of point 6 now covers other sites and the kinds of YouTube link that have no page here. The details are Claude's call.
 
 - **One answer for a shared text.** `sharedLinkIn` gives a sealed `SharedLink`: a video, an album, a channel or a playlist. A channel is known by
-  `/channel/UC…`, `/@handle`, `/c/…` and `/user/…`; a playlist by `/playlist?list=` with an ordinary list id (`PL`, `UU`, `FL`, `WL`, `LL`), on youtube.com
+  `/channel/UC…`, `/@handle`, `/c/…` and `/user/…`; a playlist by `/playlist?list=` with an ordinary list id (`PL`, `UU`, `FL`, `WL`, `LL`, `LM`), on youtube.com
   and music.youtube.com. A made-up mix (`RD…`) has no page and gets the message.
 - **A video wins.** A link to a video that also names a playlist plays the video, as before. So does a text with a channel and a video in it. The todo
   asked Dewi whether the list should be offered as well; until there is an answer it is not.

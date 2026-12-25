@@ -258,6 +258,14 @@ class SharedLinkTest {
     }
 
     @Test
+    fun `YouTube Music's own Liked Music list is a playlist too`() {
+        assertEquals(
+            SharedLink.Playlist("LM", music = true),
+            sharedLinkIn("https://music.youtube.com/playlist?list=LM&si=Ab12"),
+        )
+    }
+
+    @Test
     fun `a video link that also names a playlist is a video, and nothing else opens`() {
         val shared = "https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PL6VJ2PQw8x0qsMx8GC1cga3zN7k9AVyAE&index=3"
 
