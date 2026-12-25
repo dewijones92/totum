@@ -185,7 +185,14 @@ private fun MainSettings(
         SectionTitle(stringResource(R.string.drive_backup_section))
         AnchoredRow(
             SettingsRow.DRIVE_BACKUP
-        ) { DriveBackupRow(container.driveBackup, container.operations, container.lastRuns) }
+        ) {
+            DriveBackupRow(
+                container.driveBackup,
+                container.operations,
+                container.lastRuns,
+                outlivesThePage = container.applicationScope,
+            )
+        }
         SponsorRow()
     }
 }
