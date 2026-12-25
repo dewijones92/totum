@@ -231,7 +231,7 @@ the phone, done on the Pi in 7 minutes, copied to the phone over Wi-Fi in ~70 s.
   One send carries at most 100 items. Since 25 Dec 2026 the picker and the "✅ Sent" line say so for a longer list ("⚠️ Only the first
   100 of 250"); until then the rest was dropped and only the log knew. Picture `send-to-phone-long-list` (`SendToPhonePickerTest`).
 - **Pi posters**: stored jobs with no picture get one by title and year at start and when a job starts.
-- **The last 300 events** are written every 10 seconds and restored at the next start marked "[before restart]"; since
+- **The last 300 events** are written every 10 seconds (since 25 Dec 2026 only the new lines are added) and restored at the next start marked "[before restart]"; since
   2026-11-28 every line of the long-kept lane (the `queue` tag among them, up to 1,000 lines and 12 hours) is carried too
   ([ADR 56](../adr/0056-player-tabs-and-explore-mode.md), second 2026-11-28 amendment).
 - **Height of a finished video** (2026-12-04, [ADR 209](../adr/0209-every-row-and-the-item-page-say-where-copies-are-and-what-they-are.md)):

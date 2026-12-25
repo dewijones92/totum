@@ -2,7 +2,7 @@
 title: The Pi keeps the play log of its targets and the phone collects it into History
 kind: adr
 status: accepted
-updated: 2026-12-08
+updated: 2026-12-25
 ---
 
 # 224. The Pi keeps the play log of its targets and the phone collects it into History
@@ -30,6 +30,11 @@ looking at.
   `TargetPlayLog.seen` (through `TargetPlayTracker` in `:core:data`, which the phone's `TargetPlayRecorder` now also uses:
   one copy of "what counts as a play", the seeding on the first whole read and the pause-is-not-a-play memory). An item that
   begins playing on a target where it was not already the playing one is a play; the first whole look only seeds.
+  *Amended 2026-12-25 (Claude's call while Dewi is away):* the look reads `TargetDeck.look()`, not `state()`: the one item the
+  device is at, whether it plays and its place, so one row is built and not the whole queue, 1,800 times an hour for each device.
+  Stopped and paused devices are still looked at, or a resume would be a new play. For a speaker "no network call" did not mean
+  free: every place and every length is a question to mpv over its socket. A look now asks one while something plays, and
+  two while it is paused; it was three. Once an hour a line says how many looks there were and how many rows were built.
 - **A bounded, persisted journal.** `TargetPlayJournal` (`:core:data`, pure) holds entries `{seq, targetId, label, item,
   atMs}`: `seq` is monotonic, `label` is `Target.markLabel()` (the label ADR 220 stores, so a device renamed later still
   reads as it did), `item` is the item as the phone sent it (`BackupItem`, so it round-trips into a `PlayableItem`). It
