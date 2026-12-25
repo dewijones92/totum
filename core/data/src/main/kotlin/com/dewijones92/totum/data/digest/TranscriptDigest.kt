@@ -23,7 +23,6 @@ public data class TranscriptAskRequest(
     val durationSec: Int,
     val question: String,
     val transcript: String,
-    val shortened: Boolean = false,
 )
 
 @Serializable
@@ -32,12 +31,15 @@ public data class TranscriptMoment(val atSec: Int, val quote: String)
 @Serializable
 public data class TranscriptAnswer(val found: Boolean, val answer: String, val moments: List<TranscriptMoment>)
 
+public data class TranscriptReply(val answer: TranscriptAnswer, val shortened: Boolean)
+
 public data class TextBlock(val startSec: Int, val text: String)
 
 public object TranscriptText {
     public const val DEFAULT_BUDGET: Int = 100_000
     private const val MIN_WORD = 4
     private const val NEIGHBOURS = 1
+    private const val GLIMPSE = 100
     private const val READABLE = 60
     private const val BLOCK_SECONDS = 20
     private const val BLOCK_CHARS = 420
@@ -91,7 +93,7 @@ public object TranscriptText {
         }
         val others = blocks.indices.filter { it !in chosen }
         val room = (budget - used) / maxOf(1, others.size) - STAMP_ROOM
-        val glimpse = maxOf(room, READABLE)
+        val glimpse = room.coerceIn(READABLE, GLIMPSE)
         val glimpsed = others.evenly((budget - used) / (glimpse + STAMP_ROOM))
         return (chosen + glimpsed).sorted().joinToString("\n") { i ->
             val text = if (i in chosen) blocks[i].text else blocks[i].text.take(glimpse)

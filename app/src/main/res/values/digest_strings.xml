@@ -16,6 +16,7 @@
     <string name="digest_ask_failed">❌ Couldn\'t answer: %1$s</string>
     <string name="digest_ask_not_found">🤷 %1$s</string>
     <string name="digest_ask_no_moment">⚠️ No moment could be confirmed in the transcript, so there is nothing to jump to</string>
+    <string name="digest_ask_shortened">✂️ This transcript was too long to send whole, so parts of it were not read</string>
     <string name="digest_moment">▶️ %1$s · “%2$s”</string>
     <string name="digest_question">❓ %1$s</string>
     <string name="digest_op_summarise">Summarising “%1$s”</string>

@@ -19,7 +19,6 @@ fun main(args: Array<String>) {
     val duration = ((cues.lastOrNull()?.endMs ?: 0L) / MS).toInt()
     val question = args.getOrNull(QUESTION)
     val rendered = question?.let { TranscriptText.forQuestion(blocks, it) } ?: TranscriptText.render(blocks)
-    val shortened = rendered.length < TranscriptText.render(blocks, Int.MAX_VALUE).length
     System.err.println("${cues.size} cues -> ${blocks.size} blocks, ${rendered.length} chars, ${duration}s")
     println(
         if (question == null) {
@@ -30,7 +29,7 @@ fun main(args: Array<String>) {
         } else {
             AskJson.encodeToString(
                 TranscriptAskRequest.serializer(),
-                TranscriptAskRequest(args[1], duration, question, rendered, shortened),
+                TranscriptAskRequest(args[1], duration, question, rendered),
             )
         },
     )
