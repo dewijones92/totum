@@ -38,7 +38,6 @@ internal class SearchRowActions(
 internal class SearchTabView(
     val results: Results.Loaded,
     val state: UiState,
-    val query: String,
     val rows: SearchRowActions,
     val shelf: TorrentShelf,
     val bookShelf: TorrentShelf,
@@ -54,7 +53,7 @@ internal fun LazyListScope.tabSections(tab: SearchTab?, view: SearchTabView) {
             view.rows.onDownloadTorrent,
             view.shelf
         )
-        SearchTab.AUDIOBOOKS -> bookSections(view.results, view.query, view.bookShelf, view.rows.bookActions())
+        SearchTab.AUDIOBOOKS -> bookSections(view.results, view.bookShelf, view.rows.bookActions())
         SearchTab.PODCASTS -> podcastSection(view.results, view.state, view.rows.onSubscribe)
         SearchTab.BBC -> bbcSection(view.results, view.state, view.rows.onSubscribe)
         SearchTab.SONGS -> songSection(
@@ -74,12 +73,12 @@ internal fun LazyListScope.tabFooter(info: SearchTabInfo?, view: SearchTabView) 
         item {
             SectionMessage(
                 when (info.tab) {
-                    SearchTab.YOURS -> stringResource(R.string.search_tab_empty_yours, view.query)
-                    SearchTab.BBC -> stringResource(R.string.search_tab_empty_bbc, view.query)
+                    SearchTab.YOURS -> stringResource(R.string.search_tab_empty_yours, view.results.query)
+                    SearchTab.BBC -> stringResource(R.string.search_tab_empty_bbc, view.results.query)
                     else -> stringResource(
                         R.string.search_tab_empty,
                         stringResource(info.tab.label).lowercase(),
-                        view.query
+                        view.results.query
                     )
                 },
             )

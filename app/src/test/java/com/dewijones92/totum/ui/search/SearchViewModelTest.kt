@@ -232,6 +232,7 @@ class SearchViewModelTest {
         val results = viewModel.uiState.value.results as Results.Loaded
         assertEquals(listOf(podcastHit), results.podcasts.itemsOrNull)
         assertEquals(1, results.videos.itemsOrNull!!.items.size)
+        assertEquals("nothing was submitted, and the results still know their words", "time", results.query)
     }
 
     /** A source that hands out numbered pages, so paging can be driven to exhaustion. */

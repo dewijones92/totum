@@ -297,7 +297,7 @@ internal fun SearchContent(
                 actions,
                 onGoToChannel,
                 more,
-                query = submitted,
+                submitted = submitted,
                 onDownloadTorrent = onDownloadTorrent,
                 onPlayBook = onPlayBook,
                 onPlayYours = onPlayYours,
@@ -408,7 +408,7 @@ private fun ResultsList(
     onGoToChannel: (MediaItem) -> Unit,
     more: SearchMore,
     modifier: Modifier = Modifier,
-    query: String = "",
+    submitted: String = "",
     onDownloadTorrent: (SearchHit.Torrent) -> Unit = {},
     onPlayBook: (SearchHit.Book) -> Unit = {},
     onPlayYours: (SearchHit.Yours) -> Unit = {},
@@ -427,7 +427,8 @@ private fun ResultsList(
         onGoToChannel,
         more,
     )
-    val tabs = remember(results, query) { searchTabsFor(results, query) }
+    val query = results.query
+    val tabs = remember(results) { searchTabsFor(results) }
     var chosen by rememberSaveable { mutableStateOf<SearchTab?>(null) }
     val selected = chosen?.takeIf { pick -> tabs.any { it.tab == pick } } ?: defaultSearchTab(tabs)
     val summary = tabs.joinToString(" ") { it.describe() }
@@ -453,9 +454,16 @@ private fun ResultsList(
                 chosen = tab
             })
         }
-        SelectableMediaList("search", selectable, selectable, { it }, Modifier.weight(1f).fillMaxWidth(), key = query) {
+        SelectableMediaList(
+            "search",
+            selectable,
+            selectable,
+            { it },
+            Modifier.weight(1f).fillMaxWidth(),
+            key = submitted,
+        ) {
             LazyColumn(state = listStates.getValue(selected ?: SearchTab.VIDEOS), modifier = Modifier.fillMaxSize()) {
-                val view = SearchTabView(results, state, query, rows, shelf, bookShelf)
+                val view = SearchTabView(results, state, rows, shelf, bookShelf)
                 tabSections(selected, view)
                 tabFooter(tabs.firstOrNull { it.tab == selected }, view)
             }

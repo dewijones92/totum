@@ -53,6 +53,7 @@ class AudiobookSectionsTest {
         val books = mutableListOf<String>()
         val torrents = mutableListOf<String>()
         val results = SearchViewModel.Results.Loaded(
+            query = "war of the worlds",
             podcasts = SearchSection.Found(emptyList()),
             videos = SearchSection.Absent,
             songs = SearchSection.Absent,
@@ -65,7 +66,6 @@ class AudiobookSectionsTest {
                 LazyColumn {
                     bookSections(
                         results,
-                        "war of the worlds",
                         TorrentShelf(),
                         BookSections({ books += it.title }, { torrents += it.title }, {}),
                     )
@@ -91,6 +91,7 @@ class AudiobookSectionsTest {
             )
         }
         val results = SearchViewModel.Results.Loaded(
+            query = "war of the worlds",
             podcasts = SearchSection.Absent,
             videos = SearchSection.Absent,
             songs = SearchSection.Absent,
@@ -101,7 +102,7 @@ class AudiobookSectionsTest {
         composeTestRule.setContent {
             TotumTheme {
                 LazyColumn(Modifier.testTag(LIST)) {
-                    bookSections(results, "war of the worlds", TorrentShelf(), BookSections({}, {}, {}))
+                    bookSections(results, TorrentShelf(), BookSections({}, {}, {}))
                 }
             }
         }
@@ -127,6 +128,7 @@ class AudiobookSectionsTest {
 
     private fun showFailed(bookTorrents: SearchSection<List<SearchHit.Torrent>>) {
         val results = SearchViewModel.Results.Loaded(
+            query = "war of the worlds",
             podcasts = SearchSection.Absent,
             videos = SearchSection.Absent,
             songs = SearchSection.Absent,
@@ -137,7 +139,7 @@ class AudiobookSectionsTest {
         composeTestRule.setContent {
             TotumTheme {
                 LazyColumn {
-                    bookSections(results, "war of the worlds", TorrentShelf(), BookSections({}, {}, {}))
+                    bookSections(results, TorrentShelf(), BookSections({}, {}, {}))
                 }
             }
         }

@@ -46,8 +46,8 @@ internal class BookSections(
     val onDownloadTorrent: (SearchHit.Torrent) -> Unit,
 )
 
-internal fun LazyListScope.bookSections(results: Results.Loaded, query: String, shelf: TorrentShelf, on: BookSections) {
-    val merged = mergedBooks(results, query)
+internal fun LazyListScope.bookSections(results: Results.Loaded, shelf: TorrentShelf, on: BookSections) {
+    val merged = mergedBooks(results)
     val section = (merged as? SearchSection.Found)?.copy(items = merged.items.take(shelf.shown)) ?: merged
     hitSection(
         title = { stringResource(R.string.search_section_audiobooks) },
@@ -83,11 +83,11 @@ internal fun LazyListScope.bookSections(results: Results.Loaded, query: String, 
     }
 }
 
-internal fun mergedBooks(results: Results.Loaded, query: String): SearchSection<List<SearchHit>> {
+internal fun mergedBooks(results: Results.Loaded): SearchSection<List<SearchHit>> {
     val parts = listOf(results.books, results.bookTorrents).filterNot { it is SearchSection.Absent }
     if (parts.isEmpty()) return SearchSection.Absent
     val items = AudiobookPicks.merged(
-        query,
+        results.query,
         results.books.itemsOrNull.orEmpty(),
         results.bookTorrents.itemsOrNull.orEmpty(),
     )

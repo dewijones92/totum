@@ -146,6 +146,8 @@ class SearchViewModel(
          * the torrent search, which goes through Prowlarr and FlareSolverr and is seconds at best.
          */
         data class Loaded(
+            /** The words that found these. The box may already hold others, typed since. */
+            val query: String = "",
             val podcasts: SearchSection<List<SearchHit.Podcast>>,
             /** Carries its own continuation, so the section knows whether more exists. */
             val videos: SearchSection<Page<SearchHit.Video>>,
@@ -476,6 +478,7 @@ class SearchViewModel(
         Diag.log("search", "search (${query.value.length} chars) scope=$scope")
         fun <T> only(wanted: Boolean): SearchSection<T> = if (wanted) SearchSection.Searching else SearchSection.Absent
         return Results.Loaded(
+            query = query.value,
             podcasts = only(everything),
             videos = only(everything),
             songs = SearchSection.Searching,

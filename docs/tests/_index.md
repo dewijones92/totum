@@ -2420,3 +2420,4 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 | One malformed chapter in an episode's chapter file costs that chapter; it stopped the refresh of every feed after it | JVM unit | `:core:data` `PodcastChaptersJsonTest`, `DefaultPodcastRepositoryTest` (1 new) |
 | An MP4 of 1 to 7.5 GB with its index last is cut for a TV; a layout that cannot be followed is one that cannot be read, so the sound plays on; made-up lengths, no large file | JVM unit | `:core:cast` `VideoProbeTest` (3 new) |
 | An audiobook search that failed blames the home server only where one was asked | Instrumented | `:app` `AudiobookSectionsTest` (2 new) |
+| Results that arrive while typing are named and filtered by the words that found them, not by the last submitted ones | Instrumented, JVM unit | `:app` `WhatTheSearchPageShowsTest` (2), `SearchViewModelTest` |
