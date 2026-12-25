@@ -83,11 +83,12 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 | [A morning digest of what's new](morning-digest.md) | ai | low | built 2026-11-07, Batch A (tests written 2026-11-07; device checks owed) |
 | [A sound the Pi changes itself can end early and count as finished](a-sound-the-pi-changes-itself-can-end-early.md) | casting/pi | medium | done 2026-12-25 for the Pi's speakers (ADR 282; not seen on a device) |
 | [📺 A cast sound that breaks off counts as finished](a-cast-sound-that-breaks-off-counts-as-finished.md) | casting/pi | medium | open 2026-12-25; waits for a real TV |
-| [🔁 A sound that broke off starts again from its place](a-sound-that-broke-off-starts-again-from-its-place.md) | casting/pi | low | open 2026-12-25 |
+| [🔁 A sound that broke off starts again from its place](a-sound-that-broke-off-starts-again-from-its-place.md) | casting/pi | low | done 2026-12-25 (ADR 282 amended; not seen on a device) |
+| [🎧 A podcast's place on a device does not reach the phone](a-place-reached-on-a-device-does-not-reach-the-phone.md) | casting/pi | medium | open 2026-12-25; for Dewi to decide |
 | [A place on YouTube without a time beats a newer one](an-account-mark-without-a-time-beats-a-newer-place.md) | playback | medium | open 2026-12-25; held for Dewi |
 | [A copy from the Pi ignores the height asked for](a-copy-from-the-pi-ignores-the-height-asked-for.md) | downloads | medium | done 2026-12-25 (ADR 281 amended; not seen on a device) |
 | [A better copy from the Pi that fails for good is asked for again](a-better-copy-from-the-pi-that-fails-is-asked-for-again.md) | downloads/home | low | done 2026-12-25 (ADR 281 amended; not seen on a device) |
-| [Downloads from dead hosts may hold up the automatic ones](dead-hosts-may-hold-up-automatic-downloads.md) | downloads | low | open 2026-12-25; measured: seven cost little, eight that refuse at once hold 60 items up for over 8 hours |
+| [Downloads from dead hosts may hold up the automatic ones](dead-hosts-may-hold-up-automatic-downloads.md) | downloads | low | open 2026-12-25; measured: seven cost little, eight that refuse at once hold 60 items up for over 8 hours; no cure now, it is in none of the 12 newest reports |
 | [A video asked for while a newer sound copy is being fetched is dropped](a-video-asked-for-while-a-newer-sound-is-fetched-is-dropped.md) | downloads | low | open 2026-12-25; rare, left alone for now |
 | [DefaultDownloadManager is two lines under its size limit](default-download-manager-is-at-its-size-limit.md) | downloads | low | open 2026-12-25; move something out before the next change to it |
 | [Two "try again" buttons on one page follow different network rules](two-try-again-buttons-two-network-rules.md) | downloads | low | open 2026-12-25, waits for Dewi |

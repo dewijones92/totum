@@ -145,6 +145,7 @@ internal class TargetDeck(
         stop = { lock.withLock { stoppedBySleep() } },
     )
 
+    private val brokenOff = BrokenOffPlaces(target.id)
     private val skips = DeckSkips(target.id, scope, clock, sounds::segmentsFor, ::lookForASkip)
     private val pauses = PauseMirror(clock)
     private val pauseWaits = LogOnChange("targets")
@@ -400,8 +401,9 @@ internal class TargetDeck(
                 it.item.item.id.value == (request.startItemId ?: wanted.first().item.id.value)
             }
             val at = first.coerceAtLeast(0)
-            val startAtMs = if (request.shuffle) 0L else request.startAtMs
-            pending = PendingStart(queue.entries[at].itemId(), at, startAtMs, clock())
+            val startId = queue.entries[at].itemId()
+            val startAtMs = if (request.shuffle) 0L else brokenOff.askedByThePhone(startId, request.startAtMs)
+            pending = PendingStart(startId, at, startAtMs, clock())
             starting = true
         }
         save()
@@ -627,6 +629,7 @@ internal class TargetDeck(
         player.seek(ms)
         lastSeekAskedMs = ms
         placeMs = ms
+        queue.current?.let { brokenOff.sought(it.itemId(), ms) }
         forgetPlayerRead("a seek to ${ms}ms")
         if (loadingPlace.isLoading) loadingPlace.begin(ms, player.positionMs, "a seek while it loaded")
         lastSeenMs = null
@@ -851,6 +854,16 @@ internal class TargetDeck(
         return true
     }
 
+    private fun lengthNow(): Long? =
+        if (isLive()) null else player.durationMs ?: queue.current?.item?.item?.duration?.inWholeMilliseconds
+
+    private fun noteWhereItBrokeOff() {
+        val item = queue.current?.item ?: return
+        val remembered = lastPlayerRead?.takeIf { it.itemId == item.item.id.value }?.placeMs
+        val place = playerPlace() ?: remembered ?: placeMs
+        brokenOff.brokeOff(SoundBreak(item, place, lengthNow(), isLive(), player.sourceUnreachable))
+    }
+
     private fun endIsIgnored(failed: Boolean): Boolean {
         val looking = resolving
         if (looking != null) {
@@ -883,11 +896,7 @@ internal class TargetDeck(
         }
         val remembered = lastPlayerRead?.takeIf { it.itemId == item }?.placeMs
         val lastPlace = player.positionMs?.takeIf { it > 0 } ?: remembered ?: placeMs
-        val length = if (isLive()) {
-            null
-        } else {
-            player.durationMs ?: queue.current?.item?.item?.duration?.inWholeMilliseconds
-        }
+        val length = lengthNow()
         val nearlyFinished = length != null && isNearlyFinished(lastPlace, length)
         val inputs = "[playing=false linked=true failed=$failed lastPlace=${lastPlace}ms length=${length}ms " +
             "nearlyFinished=$nearlyFinished playerNow=${player.positionMs}ms remembered=${remembered}ms " +
@@ -947,6 +956,7 @@ internal class TargetDeck(
         )
         if (failed) {
             problem = couldNotPlay()
+            noteWhereItBrokeOff()
         } else {
             problem = null
             reportProgress(finished = true)
@@ -1592,6 +1602,10 @@ internal class TargetDeck(
 
     private fun startPointFor(item: PlayableItem, asked: Long?): StartPoint {
         if (item.item.contentKind == MediaContentKind.LIVE) return StartPoint(0L, "the live edge")
+        val broke = brokenOff.placeOf(item.item.id.value)
+        if (broke != null && (asked ?: 0L) in setOf(0L, broke)) {
+            return StartPoint(broke, "where it broke off, no other place was asked for")
+        }
         if (asked != null) return StartPoint(asked, "the place it was asked for")
         val account = sounds.resumeFor(item)
             ?: return StartPoint(0L, "the start, no place was asked for or known")
@@ -1696,6 +1710,7 @@ internal class TargetDeck(
             showsPicture = picture
             pictureJudge.loaded(clock(), startAtMs)
             clearReachProblem()
+            brokenOff.started(item.item.id.value, startAtMs)
             skips.begin(item, isLive())
             captions.begin(item.item.id.value, stream, picture, startAtMs)
             player.showCaptions(captionChoice.languageOrNull)
@@ -1818,7 +1833,7 @@ internal class TargetDeck(
         startTimes.end()
         captions.end()
         if (report && playing) reportProgress(finished = false)
-        if (keepPlace) captureThePlace() else placeMs = 0
+        if (keepPlace) captureThePlace() else placeMs = queue.current?.let { brokenOff.placeOf(it.itemId()) } ?: 0
         loadingPlace.clear("playback stopped: $why")
         forgetSeekAsked("playback stopped: $why")
         player.stop()
@@ -1852,7 +1867,8 @@ internal class TargetDeck(
             skips = skips.saved(),
             lastStart = null,
         ),
-        target.id
+        target.id,
+        brokenOff.saved(),
     )
 
     private fun restore() {
@@ -1870,6 +1886,7 @@ internal class TargetDeck(
         captionChoice = CaptionChoice(on = saved.captions.on, language = saved.captions.language)
         provenance.restore(saved.entries)
         skips.restore(saved.skips)
+        brokenOff.restore(store.brokenOff(target.id))
         placeMs = saved.positionMs.takeIf { queue.current != null } ?: 0
         val anchored = saved.anchor?.takeIf { id -> queue.currentIndex < 0 && queue.entries.any { it.itemId() == id } }
         if (anchored != null) queue = queue.copy(anchor = MediaItemId(anchored))

@@ -1,0 +1,129 @@
+package com.dewijones92.totum.cli.serve.targets
+
+import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.domain.MediaContentKind
+import com.dewijones92.totum.domain.MediaKind
+import com.dewijones92.totum.domain.PlayableItem
+import com.dewijones92.totum.domain.isNearlyFinished
+import kotlinx.serialization.Serializable
+import kotlin.math.abs
+
+@Serializable
+internal data class BrokenOffPlace(val itemId: String, val placeMs: Long, val askedMs: Long? = null)
+
+internal class SoundBreak(
+    val item: PlayableItem,
+    val placeMs: Long,
+    val lengthMs: Long?,
+    val live: Boolean,
+    val unreachable: Boolean,
+)
+
+internal class BrokenOffPlaces(private val label: String) {
+    private class Asked(val itemId: String, val ms: Long?)
+    private class Playing(val itemId: String, val askedMs: Long?, val triedFromMs: Long?)
+
+    private val places = LinkedHashMap<String, BrokenOffPlace>()
+    private var asked: Asked? = null
+    private var playing: Playing? = null
+
+    fun saved(): List<BrokenOffPlace> = places.values.toList()
+
+    fun restore(saved: List<BrokenOffPlace>) {
+        saved.filter { it.placeMs > 0 }.forEach(::keep)
+        if (saved.isNotEmpty()) {
+            Diag.log(TAG, "dewidebug $label: ${places.size} place(s) where a sound broke off are held from before")
+        }
+    }
+
+    fun placeOf(itemId: String): Long? = places[itemId]?.placeMs
+
+    fun askedByThePhone(itemId: String, askedMs: Long?): Long? {
+        asked = Asked(itemId, askedMs)
+        val held = places[itemId] ?: return askedMs
+        val fromTheStart = askedMs == 0L
+        val theBreakWins = !fromTheStart && (askedMs ?: 0) == (held.askedMs ?: 0)
+        val why = when {
+            theBreakWins -> "where it broke off wins, the phone asked for the same as last time"
+            fromTheStart -> "the phone wins, it asked for the beginning"
+            else -> "the phone wins, it asked for something else than last time"
+        }
+        Diag.log(
+            TAG,
+            "dewidebug $label: $itemId was sent again: $why [brokeOffAt=${held.placeMs}ms " +
+                "askedNow=${askedMs.orNoPlace()} askedLastTime=${held.askedMs.orNoPlace()}]",
+        )
+        if (theBreakWins) return held.placeMs
+        places.remove(itemId)
+        return askedMs
+    }
+
+    fun sought(itemId: String, toMs: Long) {
+        val held = places.remove(itemId) ?: return
+        Diag.log(
+            TAG,
+            "dewidebug $label: $itemId was sought to ${toMs}ms, so it no longer starts where it broke off, " +
+                "at ${held.placeMs}ms",
+        )
+    }
+
+    fun started(itemId: String, fromMs: Long) {
+        val held = places.remove(itemId)
+        val before = playing?.takeIf { it.itemId == itemId }
+        val askedNow = asked?.takeIf { it.itemId == itemId }
+        asked = null
+        playing = Playing(
+            itemId,
+            askedMs = if (askedNow != null) askedNow.ms else held?.askedMs ?: before?.askedMs,
+            triedFromMs = held?.placeMs?.takeIf { it == fromMs },
+        )
+    }
+
+    fun brokeOff(broken: SoundBreak) {
+        val itemId = broken.item.item.id.value
+        val was = playing?.takeIf { it.itemId == itemId }
+        val whyNot = whyNotKept(broken) ?: whyNotTriedAgain(broken, was?.triedFromMs)
+        Diag.log(
+            TAG,
+            "dewidebug $label: $itemId broke off at ${broken.placeMs}ms, " +
+                (whyNot?.let { "the place is not kept: $it" } ?: "the place is kept for its next start") +
+                " [length=${broken.lengthMs}ms kind=${broken.item.item.contentKind} pillar=${broken.item.pillar} " +
+                "asked=${was?.askedMs.orNoPlace()} startedWhereItBrokeOff=${was?.triedFromMs != null} " +
+                "unreachable=${broken.unreachable} held=${places.size}]",
+        )
+        if (whyNot == null) keep(BrokenOffPlace(itemId, broken.placeMs, was?.askedMs))
+    }
+
+    private fun whyNotKept(broken: SoundBreak): String? = when {
+        broken.live -> "it is live"
+        broken.item.item.contentKind == MediaContentKind.MUSIC -> "it is music"
+        broken.placeMs < WORTH_KEEPING_MS -> "it had hardly begun"
+        broken.lengthMs == null -> null
+        isNearlyFinished(broken.placeMs, broken.lengthMs) -> "it was nearly at its end"
+        broken.item.pillar == MediaKind.VIDEO && broken.lengthMs < SHORT_VIDEO_MS ->
+            "it is a video shorter than ten minutes, so it may be a song"
+        else -> null
+    }
+
+    private fun whyNotTriedAgain(broken: SoundBreak, triedFromMs: Long?): String? =
+        if (triedFromMs != null && !broken.unreachable && abs(broken.placeMs - triedFromMs) < WORTH_KEEPING_MS) {
+            "it was started from there already and got no further"
+        } else {
+            null
+        }
+
+    private fun keep(place: BrokenOffPlace) {
+        places.remove(place.itemId)
+        places[place.itemId] = place
+        while (places.size > MOST_KEPT) places.remove(places.keys.first())
+    }
+
+    private fun Long?.orNoPlace(): String = this?.let { "${it}ms" } ?: "no place"
+
+    private companion object {
+        const val MOST_KEPT = 50
+        const val TAG = "targets"
+        const val WORTH_KEEPING_MS = 5_000L
+        const val SHORT_VIDEO_MS = 600_000L
+    }
+}
