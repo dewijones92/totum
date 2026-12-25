@@ -54,6 +54,23 @@ rest of the phone would be open to the child who holds it.
 - **A pin that takes hold while it rings.** Android asks before it pins, so an alarm can come first, in a task of its own, and the pin then
   hides it. A page is therefore looked for in the pinned task when a screen of ours comes up, and 0.5, 1.5 and 4 s later.
 
+### Shown with the cure
+
+On an Android 15 emulator, 25 Dec 2026. The app itself, set off by a debug alarm and touched only through the screen, no test driving it:
+
+| | Ring screen | Dismiss | Afterwards |
+|---|---|---|---|
+| Not pinned | opens | works | as before |
+| Pinned, screen on or off | opens inside | works | the app is back, still pinned |
+| Pinned, with a PIN, screen off | opens inside | works | the app is back, still pinned; when the pin is left the phone is locked |
+| Pinned, with a PIN, the pin left while it rings | stays, over the lock screen | works | the lock screen, nothing of ours on it |
+| Not pinned, with a PIN, screen off | over the lock screen | works | the lock screen, as before |
+| Pinned, Exsurge's takeover | opens inside | not pressed | |
+
+The kid lock's own pin, with Android's question answered, is shown by the tests (`AnAlarmComesThroughAPinnedAppTest`), not by that walk: there the phone was
+still locked from the case before. The first three rows were walked before the page was also looked for
+after a pin that takes hold late; the tests were run again after it. No phone was used, and nobody has held one while it rang.
+
 ### The others that open by themselves
 
 | What | Sound | While pinned |
