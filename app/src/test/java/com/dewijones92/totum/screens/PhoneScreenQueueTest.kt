@@ -122,7 +122,7 @@ class PhoneScreenQueueTest {
 
     private fun TestScope.waitingToStart(engine: YtDlpEngine): Pair<PlaybackQueue, PhoneScreenQueue> {
         val queue = queue(engine = engine)
-        val screens = PhoneScreenQueue(queue, sources(), CoroutineScope(dispatcher), now = { clock })
+        val screens = PhoneScreenQueue(queue, sources(), CoroutineScope(dispatcher), now = { clock }, work = dispatcher)
         queue.enqueue(video())
         advanceUntilIdle()
         return queue to screens
@@ -143,9 +143,9 @@ class PhoneScreenQueueTest {
     ): Pair<PlaybackQueue, PhoneScreenQueue> {
         val queue = queue()
         val screens = if (shield == null) {
-            PhoneScreenQueue(queue, sources(), CoroutineScope(dispatcher), now = { at })
+            PhoneScreenQueue(queue, sources(), CoroutineScope(dispatcher), now = { at }, work = dispatcher)
         } else {
-            PhoneScreenQueue(queue, sources(), CoroutineScope(dispatcher), shield, now = { at })
+            PhoneScreenQueue(queue, sources(), CoroutineScope(dispatcher), shield, now = { at }, work = dispatcher)
         }
         queue.playAll(items)
         advanceUntilIdle()

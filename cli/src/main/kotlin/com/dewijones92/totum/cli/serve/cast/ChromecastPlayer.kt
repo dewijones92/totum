@@ -105,6 +105,7 @@ internal class ChromecastPlayer(
     @Volatile private var lastSeek: Pair<Long, Long>? = null
 
     init {
+        wake?.usedWhile { lastRequest != null }
         control.onLost = { reason ->
             wake?.markAsleep()
             lostHandler(reason)

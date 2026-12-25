@@ -3,7 +3,7 @@ title: Two-way progress sync with YouTube
 kind: feature
 status: both halves shipped; the app's plays reached YouTube as fully watched until 2026-10-23, fixed
 area: video
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # Two-way progress sync with YouTube
@@ -228,11 +228,18 @@ totum did not reflect this????"*. It did not, because the account's position was
 the moment of resuming a tap; every list drew its progress bars from the phone alone.
 
 `AppContainer.rowPlayStates` now merges this device's `PlaybackProgressStore` with the account's
-`FEhistory` map (`AccountResumePositions.watched`, refreshed on the same five-minute window while any
-list is showing) through **one rule** — `accountAwarePlayState` in `:core:domain`, which maps the
+`FEhistory` map (`AccountResumePositions.watched`, refreshed on the same five-minute window while a
+Totum screen is shown, see below) through **one rule** — `accountAwarePlayState` in `:core:domain`, which maps the
 position `resumeFrom` would choose onto a `PlayState`. Same judgement as resuming, so the bar and
 the tap can never disagree. A local *Played* is final (exact and deliberate); a remote 100% is
 *Played*; otherwise the further position wins by `resumeFrom`'s own one-percent rule.
+
+**The history is read only while a Totum screen is shown (2026-12-25).** `AccountReadsWhileShown` reads it when a screen
+appears and what is held is more than five minutes old, then every five minutes until the last screen goes. From 22 October to
+25 December it was read every five minutes for as long as the process lived, screen off and on mobile data too, because
+`playStatesNow` kept the row flow, and the loop inside it, collected for ever. With the screen off the figures now move only
+when a video starts (`refreshAhead`), so skipping an item finished on the TV may use a figure as old as the last play. Each
+change of pace is a `[yt-sync]` line. `AccountReadsWhileShownTest` counts it: an hour with the screen off, 0 reads (it was 12, of up to 3 requests each).
 
 ## The outbox, in one picture
 

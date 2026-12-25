@@ -27,6 +27,7 @@ import com.dewijones92.totum.cli.serve.filing.Shelf
 import com.dewijones92.totum.cli.serve.filing.SidecarMaker
 import com.dewijones92.totum.cli.serve.jellyfin.jellyfinClientsFrom
 import com.dewijones92.totum.cli.serve.jellyfin.jellyfinSubtitleLookup
+import com.dewijones92.totum.cli.serve.power.PhoneLooks
 import com.dewijones92.totum.cli.serve.speakers.KeepAwakeSettings
 import com.dewijones92.totum.cli.serve.speakers.SpeakerSource
 import com.dewijones92.totum.cli.serve.speakers.SystemShell
@@ -287,7 +288,7 @@ internal suspend fun serveAsk(port: Int, out: (String) -> Unit, polite: Politene
         mediaTools = mediaTools,
     ).also { it.warmUp() }
     val targetsDir = File(home.dataDir, "targets")
-    val shell = SystemShell()
+    val phones = PhoneLooks()
     val audioCacheDir = System.getenv("TOTUM_AUDIO_CACHE_DIR")?.let(::File) ?: File(dataDir, "audio-cache")
     val streams = piStreamsFromEnv(mediaTools, polite, DEFAULT_CAST_PORT, audioCacheDir)
     val keepAwake = keepAwakeFromEnv()
@@ -306,8 +307,8 @@ internal suspend fun serveAsk(port: Int, out: (String) -> Unit, polite: Politene
             skipsFromHome = home::skipsOf,
         ),
         listOf(
-            SpeakerSource(shell, targetsDir, streams::locally, switchedOnByHandFromEnv(), keepAwake),
-            castDevicesFromEnv(streams, targetsDir, File(home.dataDir, "airplay")),
+            SpeakerSource(SystemShell(), targetsDir, streams::locally, switchedOnByHandFromEnv(), keepAwake),
+            castDevicesFromEnv(streams, targetsDir, File(home.dataDir, "airplay"), phones),
             BrowserSource(browsers, streams),
             jellyfinClientsFrom(jellyfin),
         ),
@@ -325,7 +326,7 @@ internal suspend fun serveAsk(port: Int, out: (String) -> Unit, polite: Politene
     val targetRoutes = TargetRoutes(targets, browserAddress = { browserAddress }, acceptHanded = home::acceptHanded)
     val completer = aiCompleterFromEnv()
     val routes = listOfNotNull(
-        targetRoutes,
+        phones.hearing(targetRoutes),
         overnightDigestsFrom(home, completer),
         PhoneInboxRoutes(PhoneInboxStore(File(home.dataDir, "phone-inbox/inbox.json"))),
         castOutFromEnv(this, streams, jellyfin, home::fileOf),
@@ -456,7 +457,12 @@ internal suspend fun aiServe(port: Int, out: (String) -> Unit): Int {
 private const val AI_READ_TIMEOUT_S = 330L
 private const val STATE_SWEEP_MS = 60_000L
 
-private fun castDevicesFromEnv(streams: PiStreams, targetsDir: File, airplayDir: File) = CastDeviceSource(
+private fun castDevicesFromEnv(
+    streams: PiStreams,
+    targetsDir: File,
+    airplayDir: File,
+    phones: PhoneLooks,
+) = CastDeviceSource(
     knownDevicesFrom(
         knownCastsFrom(System.getenv("TOTUM_CAST_TARGETS")),
         knownCastsFrom(System.getenv("TOTUM_AIRPLAY_TARGETS")),
@@ -474,7 +480,8 @@ private fun castDevicesFromEnv(streams: PiStreams, targetsDir: File, airplayDir:
     ),
     PowerConfig.fromEnv(
         System::getenv,
-        File(System.getenv("TOTUM_DATA") ?: "${System.getProperty("user.home")}/.totum")
+        File(System.getenv("TOTUM_DATA") ?: "${System.getProperty("user.home")}/.totum"),
+        phones,
     ),
 )
 

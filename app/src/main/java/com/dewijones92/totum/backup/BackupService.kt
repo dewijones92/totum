@@ -59,9 +59,14 @@ class BackupService(
         val groups: SourceGroupStore? = null,
         val history: PlayHistoryStore? = null,
         val downloads: DownloadManager? = null,
+        val places: Flow<*>? = null,
         val runningQueue: (suspend (List<QueueEntry>) -> QueueRestored)? = null,
         val others: List<Pair<String, Flow<*>>> = emptyList(),
     )
+
+    companion object {
+        const val PLACES = "progress"
+    }
 
     /** Reads and writes the settings a backup carries, without knowing what they mean. */
     interface BackupSettings {
@@ -72,7 +77,7 @@ class BackupService(
     fun changes(): List<Pair<String, Flow<*>>> = listOfNotNull(
         "subscriptions" to subscriptions.observeSubscriptions(),
         "playlists" to playlists.observePlaylists(),
-        "progress" to progress.observeStates(),
+        PLACES to (extras.places ?: progress.observeStates()),
         extras.groups?.let { "groups" to it.observeGroups() },
         extras.history?.let { "history" to it.observe() },
         extras.downloads?.let { "cancelledDownloads" to it.cancelledByUser },

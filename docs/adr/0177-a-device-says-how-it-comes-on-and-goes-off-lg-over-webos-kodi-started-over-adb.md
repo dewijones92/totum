@@ -2,7 +2,7 @@
 title: A device says how it comes on and goes off in one place; the LG is driven over webOS and a Kodi Android has killed is started over adb
 kind: adr
 status: accepted
-updated: 2026-12-17
+updated: 2026-12-25
 ---
 
 # 177. A device says how it comes on and goes off in one place; the LG is driven over webOS and a Kodi Android has killed is started over adb
@@ -319,3 +319,18 @@ unreachable trouble (a speaker or a Jellyfin app that is not there) keeps "Could
 power, which is why the check reads the LINK's power, not the player's. A play still says "Couldn't reach" for a TV that answered
 but has no cast receiver, because there it needs the link. Tests: `WakeThenPlayTest` (the red one first, plus the no-answer
 guard), `TargetDeckSpeakerLinkTest` (a speaker that is not connected).
+
+## Amended 2026-12-25: a TV nobody asks about is checked once a minute
+
+`SteppedPower.watch` asked every TV with a power layer every 5 s, day and night: 720 checks an hour each, most of them in an empty
+room. Now a check waits **60 s when no phone has asked about the targets for 10 minutes and nothing plays or is paused on that
+device**, else 5 s as before (`WatchPace`). (Decided under Dewi's go-ahead while Dewi is away.)
+
+- **The first question from a phone brings the 5 s pace back and starts a check at once** (`PhoneLooks`). That first answer can still
+  show the TV as it was up to 60 s before; the phone's next read has the fresh one. A play or a wake makes its own check, as before.
+- **Only the network listener's `/targets` routes count as a phone asking.** The Pi's update script reads the loopback listener every
+  15 minutes and would otherwise bring the quick pace back for ten minutes each time.
+- **In use** is the player's own word: from a play, through a pause, until the item is stopped or lost. A TV that only shows a stick
+  has its own power layer and is judged by its own use.
+- Each change of pace is logged with its inputs (`dewidebug … its power is now checked every …`).
+- **Tests:** `WatchPaceTest`, `LoopbackListenerTest`, `WakeThenPlayTest`, all against stand-ins. Not yet seen on a real TV.

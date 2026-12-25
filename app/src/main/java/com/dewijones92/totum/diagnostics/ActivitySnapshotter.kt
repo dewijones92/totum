@@ -5,6 +5,7 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.download.DownloadManager
 import com.dewijones92.totum.domain.DownloadPhase
 import com.dewijones92.totum.domain.DownloadState
+import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.diagnosticName
 import com.dewijones92.totum.playback.PlaybackController
 import com.dewijones92.totum.playback.PlaybackVitals
@@ -12,7 +13,7 @@ import com.dewijones92.totum.queue.PlaybackQueue
 import com.dewijones92.totum.ui.common.Recompositions
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.retry
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
@@ -42,7 +43,18 @@ internal class ActivitySnapshotter(
     private val scope: CoroutineScope,
     private val intervalMs: Long = SNAPSHOT_INTERVAL_MS,
 ) {
+    private var downloadStates: Map<MediaItemId, DownloadState> = emptyMap()
+
     fun start() {
+        scope.launch {
+            downloads.observeDownloads()
+                .retry { cause ->
+                    Diag.warn("snapshot", "dewidebug the downloads are not followed; again in ${intervalMs}ms", cause)
+                    delay(intervalMs)
+                    true
+                }
+                .collect { downloadStates = it }
+        }
         scope.launch {
             while (isActive) {
                 delay(intervalMs)
@@ -56,7 +68,7 @@ internal class ActivitySnapshotter(
     private var lastLine: String? = null
     private var repeats = 0
 
-    private suspend fun snapshot() {
+    private fun snapshot() {
         val line = describe() ?: run {
             flushRepeats()
             lastLine = null
@@ -88,10 +100,10 @@ internal class ActivitySnapshotter(
     }
 
     /** Null when there is nothing worth recording, which keeps an idle app quiet. */
-    private suspend fun describe(): String? {
+    private fun describe(): String? {
         val redraws = Recompositions.takeReport(busyAt = BUSY_RECOMPOSITIONS)
         val playing = playback.state.value
-        val states = downloads.observeDownloads().first()
+        val states = downloadStates
         val active = states.values.filterIsInstance<DownloadState.Downloading>()
         val failed = states.values.count { it is DownloadState.Failed }
         val queued = queue.state.value.entries.size
