@@ -2049,6 +2049,7 @@ was:<null>`), and nothing else did. For the slow TV, the old logic was put into 
 | So does tapping a device that asks which protocol to use, as the chooser opens (not seen failing) | `:app` `NearbyDeviceControllerTest` (1 extended) |
 | A look-ahead that fell back to SABR is not kept; an ordinary one is | `:core:video` `ARescueIsNotCachedTest` (2 new) |
 | Whoever waited on a cancelled lookup still gets the video, several share one replacement, and a lookup that found nothing is not repeated | `:core:video` `VideoResolverSharingTest` (3 new) |
+| Many threads resolving different videos at once leave the eight newest held and break nothing; a video thrown out while its cached answer is being read is still answered (25 Dec 2026; not seen failing yet) | `:core:video` `RecentlyResolvedTest` (3), `VideoResolverSharingTest` (1 new) |
 | An empty torrent file list is not kept, never replaces a full one, and does not lengthen the next wait | `:core:data` `TorrentSidecarSubtitlesWaitTest` (3 new) |
 
 Not covered: `NearbyCastSession` itself (it needs Android's main looper), a real slow TV, a real stalled stream and a real torrent.
@@ -2189,6 +2190,7 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 | A recording whose encoder did not stop well is kept when it plays; ten lost minutes are never called too short; one that stopped by itself is never too short; the room left free and when it is reached; which of the encoder's notes mean it stopped | JVM unit | `:app` `RecorderPureRulesTest` (7 new) |
 | The notification for a recording that filled the phone, and for one that was lost, after a Stop or by itself. Not covered: a phone that is really full, and a real encoder error | instrumented | `:app` `ARecordingThatEndsBadlySaysSoTest` |
 | The queue changing while the trip's departure notice is worked out: the notice still comes, once; a trip stopped by hand at that moment says nothing | JVM unit | `:app` `TripModeTest` (2 new) |
+| The 15-minute job's look at a trip is taken on the trip's own thread, where arming it again clears what a look reads (25 Dec 2026; not seen failing yet) | JVM unit | `:app` `TripModeTest` (1 new) |
 | The calendar offers today and later only, and a day survives the trip through its milliseconds | JVM unit | `:app` `DaysFromTest` |
 | A chosen time that has gone, to the minute | JVM unit | `:app` `ATimeThatHasGoneTest` |
 | The ➕ sheet says a time has gone before Set is tapped; the calendar can be left with Cancel; pictures `alarm-time-has-gone`, `alarm-calendar` | instrumented | `:app` `NewAlarmSheetTest` (2 new) |

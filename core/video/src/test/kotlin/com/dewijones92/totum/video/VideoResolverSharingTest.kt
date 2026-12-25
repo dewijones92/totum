@@ -139,6 +139,27 @@ class VideoResolverSharingTest {
         assertEquals("after forgetting, it must extract again", 2, calls.get())
     }
 
+    /** Another device's resolve can push this one out between finding it and reading it. */
+    @Test
+    fun `a video thrown out while its cached answer is being read is still answered`() = runTest {
+        val calls = AtomicInteger()
+        var whenTheTimeIsAsked: () -> Unit = {}
+        val resolver = VideoResolver(
+            SlowEngine(calls),
+            SkipSegmentSource { emptyList() },
+            now = {
+                whenTheTimeIsAsked()
+                0L
+            },
+        )
+        val first = resolver.resolve(url, source)
+        whenTheTimeIsAsked = { resolver.forget(url) }
+
+        assertSame(first, resolver.resolve(url, source))
+
+        assertEquals(1, calls.get())
+    }
+
     /** Forgetting something never resolved is harmless — recovery cannot know either way. */
     @Test
     fun `forgetting an unknown url does nothing`() = runTest {
