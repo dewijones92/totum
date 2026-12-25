@@ -70,6 +70,23 @@ class AForegroundHoldOutlastsMedia3Test {
     }
 
     @Test
+    fun `with nothing to play, media3 takes the card away and leaves, and nobody refused anything`() {
+        hold.startInForeground(mediaWants = true, hasItem = false, stopped = true)
+        assertNull(hold.report(inForeground = false))
+
+        hold.startInForeground(mediaWants = true, hasItem = true, stopped = true)
+        assertNull(hold.report(inForeground = false))
+    }
+
+    @Test
+    fun `a playing item android does not show in the foreground is told as wrong`() {
+        hold.playing(true)
+        hold.startInForeground(mediaWants = true, hasItem = true, stopped = false)
+
+        assertEquals(true, hold.report(inForeground = false)?.wrong)
+    }
+
+    @Test
     fun `leaving after the two hours is told with what android shows`() {
         pausedPastMedia3sLimit()
         hold.report(inForeground = true)

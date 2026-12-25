@@ -13,6 +13,7 @@ internal class ForegroundHold(
     private var lastPlayingAtMs: Long? = null
     private var asked = Asked.TO_LEAVE
     private var told = Told.NOTHING
+    private var readyToPlay = false
     private var facts = ""
 
     fun playing(isPlaying: Boolean) {
@@ -23,9 +24,10 @@ internal class ForegroundHold(
     fun msUntilRelease(): Long = lastPlayingAtMs?.let { (it + windowMs - now()).coerceAtLeast(0) } ?: 0
 
     fun startInForeground(mediaWants: Boolean, hasItem: Boolean, stopped: Boolean): Boolean {
+        readyToPlay = hasItem && !stopped
         asked = when {
             mediaWants -> Asked.BY_MEDIA3
-            hasItem && !stopped && msUntilRelease() > 0 -> Asked.BY_THE_HOLD
+            readyToPlay && msUntilRelease() > 0 -> Asked.BY_THE_HOLD
             else -> Asked.TO_LEAVE
         }
         facts = "item=$hasItem stopped=$stopped " +
@@ -37,7 +39,7 @@ internal class ForegroundHold(
         val before = told
         told = when {
             asked == Asked.TO_LEAVE -> Told.NOTHING
-            !inForeground -> Told.REFUSED
+            !inForeground -> if (readyToPlay) Told.REFUSED else Told.NOTHING
             asked == Asked.BY_THE_HOLD -> Told.KEPT
             else -> Told.NOTHING
         }
