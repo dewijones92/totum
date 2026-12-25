@@ -31,6 +31,9 @@ class DataSaverNotifier(private val context: Context) {
     fun reachedLimit(title: String) =
         tell(title, R.string.data_saver_limit_title, R.string.data_saver_limit_text)
 
+    fun goesOnFromTheWholeFile(title: String) =
+        tell(title, R.string.data_saver_whole_file_title, R.string.data_saver_whole_file_text)
+
     private fun tell(title: String, titleRes: Int, textRes: Int) {
         // Inline rather than behind a helper: lint follows the check only when it can see it here,
         // and the alternative is suppressing a warning that is genuinely about a real crash.
@@ -39,7 +42,7 @@ class DataSaverNotifier(private val context: Context) {
         val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
             PackageManager.PERMISSION_GRANTED
         if (!granted) {
-            Diag.log("data", "switched to audio but cannot say so — notifications are not permitted")
+            Diag.log("data", "cannot say \"${context.getString(titleRes)}\" — notifications are not permitted")
             return
         }
         ensureChannel()
@@ -55,7 +58,7 @@ class DataSaverNotifier(private val context: Context) {
             .setAutoCancel(true)
             .build()
         manager.notify(NOTIFICATION_ID, notification)
-        Diag.log("data", "told the person we switched \"$title\" to audio only")
+        Diag.log("data", "told the person \"${context.getString(titleRes)}\" about \"$title\"")
     }
 
     private fun ensureChannel() {

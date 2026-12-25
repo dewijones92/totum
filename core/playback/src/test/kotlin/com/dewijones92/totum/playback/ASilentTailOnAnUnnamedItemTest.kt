@@ -42,12 +42,12 @@ class ASilentTailOnAnUnnamedItemTest {
             }
         } as Player
 
-    private fun tickOnce(named: ((Player) -> String?)? = null) {
+    private fun tickOnce(stopsEarly: Boolean = false, named: ((Player) -> String?)? = null) {
         val p = player()
         val watch = if (named == null) {
             SilentTailWatch({ p }, { 6_000L }, ticker = ticker)
         } else {
-            SilentTailWatch({ p }, { 6_000L }, null, named, ticker)
+            SilentTailWatch({ p }, { 6_000L }, null, named, ticker) { stopsEarly }
         }
         watch.enabled = true
         watch.start()
@@ -66,5 +66,12 @@ class ASilentTailOnAnUnnamedItemTest {
         tickOnce { "sent-id" }
 
         assertEquals(listOf(100_000L), seeks)
+    }
+
+    @Test
+    fun `a silence where a film's sound-only stream stops early does not end the film`() {
+        tickOnce(stopsEarly = true) { "sent-id" }
+
+        assertTrue("seeked to $seeks", seeks.isEmpty())
     }
 }

@@ -159,6 +159,12 @@ private fun PlayableItem.fileRoute(copy: LocalCopy, audioPreferred: Boolean): Pl
 private fun PlayableItem.hasPictureToPlay(): Boolean =
     handle.pillar == MediaKind.VIDEO || (item.pillar == MediaKind.PODCAST && picture == Picture.YES)
 
+/** The same item without its sound-only address, so that listening to it takes the sound out of the whole file. */
+public fun PlayableItem.fromItsWholeFile(): PlayableItem {
+    val podcast = (handle as? PlayHandle.Podcast)?.takeIf { it.audioUrl != null && item.mediaUrl != null }
+    return if (podcast == null) this else copy(handle = podcast.copy(audioUrl = null))
+}
+
 public data class HomeCopy(public val url: HttpUrl, public val audioOnly: Boolean, public val height: Int? = null)
 
 public fun PlayableItem.playedFromHome(home: HomeCopy): PlayableItem =
