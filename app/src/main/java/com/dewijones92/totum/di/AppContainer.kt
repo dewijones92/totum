@@ -451,6 +451,7 @@ import com.dewijones92.totum.uploads.NewUploads
 import com.dewijones92.totum.uploads.newUploadsOf
 import com.dewijones92.totum.video.AccountChannel
 import com.dewijones92.totum.video.AccountPlaybackProgressStore
+import com.dewijones92.totum.video.AccountReadsWhileShown
 import com.dewijones92.totum.video.AccountResumePositions
 import com.dewijones92.totum.video.AccountSubscriptions
 import com.dewijones92.totum.video.AndroidSabrRoute
@@ -500,7 +501,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
@@ -1060,28 +1060,18 @@ class DefaultAppContainer(
     }
 
     override val rowPlayStates: Flow<Map<MediaItemId, PlayState>> by lazy {
-        channelFlow {
-            // Refreshed for as long as anyone is looking, on the account cache's own staleness
-            // window — a shorter loop would only ever hit the cache.
-            launch {
-                while (true) {
-                    accountResumePositions.refresh()
-                    delay(ACCOUNT_WATCHED_REFRESH_MS)
-                }
-            }
-            combine(
-                playbackProgressStore.observeStates(),
-                accountResumePositions.watched,
-                // The same third input the tap gets, or a bar would still show the stale account
-                // position for an item whose rewind the tap now honours.
-                reconciledAccountProgress.observeReconciled(),
-            ) { local, remote, alreadyUsed ->
-                // One rule, the same one resume uses. Dropping Unplayed keeps the map to items with news.
-                (local.keys + remote.keys.map(::MediaItemId)).associateWith { id ->
-                    val account = remote[id.value]
-                    accountAwarePlayState(local[id], account?.positionMs, account?.durationMs, alreadyUsed[id])
-                }.filterValues { it != PlayState.Unplayed }
-            }.collect { send(it) }
+        combine(
+            playbackProgressStore.observeStates(),
+            accountResumePositions.watched,
+            // The same third input the tap gets, or a bar would still show the stale account
+            // position for an item whose rewind the tap now honours.
+            reconciledAccountProgress.observeReconciled(),
+        ) { local, remote, alreadyUsed ->
+            // One rule, the same one resume uses. Dropping Unplayed keeps the map to items with news.
+            (local.keys + remote.keys.map(::MediaItemId)).associateWith { id ->
+                val account = remote[id.value]
+                accountAwarePlayState(local[id], account?.positionMs, account?.durationMs, alreadyUsed[id])
+            }.filterValues { it != PlayState.Unplayed }
         }
     }
 
@@ -2517,6 +2507,7 @@ class DefaultAppContainer(
         watchHistorySync.start()
         playedStateRepair.start()
         accountReportValues.start(applicationScope)
+        AccountReadsWhileShown(screenShown, accountResumePositions::refresh).start(applicationScope)
         // Whatever the last run could not send goes first; then again whenever the network comes
         // back, which is the moment offline listening can finally be reported. Sampled rather than
         // subscribed because NetworkStatus.awaitOnline returns at once while online, and a kick costs
@@ -2832,9 +2823,6 @@ class DefaultAppContainer(
     private companion object {
         /** How often the network is sampled for an offline-to-online edge; a kick per edge, not per tick. */
         const val NETWORK_EDGE_SAMPLE_MS = 15_000L
-
-        /** Matches AccountResumePositions' staleness window. */
-        const val ACCOUNT_WATCHED_REFRESH_MS = 5 * 60 * 1_000L
 
         const val HTTP_TIMEOUT_SECONDS = 20L
     }

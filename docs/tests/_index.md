@@ -799,6 +799,7 @@ flow with no e2e is a flow whose next regression is found by Dewi on a plane.
 | The channel line is a channel — never the view count, never a separator | `VideoTileParserTest` | every commit |
 | Tapping a Short opens the reel on that Short, with the rest of the feed's Shorts around it | `ShortsReelTest` | every commit |
 | A video watched on another device resumes where you left it, and the watching device keeps its exact position | `ResumeChoiceTest`, `AccountResumePositionsTest`, `VideoTileParserTest` | every commit |
+| The account's watched positions are read only while a Totum screen is shown: 0 reads in an hour with the screen off, 12 with it on, and at once on opening when old | `AccountReadsWhileShownTest` | every commit |
 | A rewind sticks — an account figure that cannot move no longer out-ranks it for ever | `ResumeChoiceTest`, `AccountResumePositionsTest`, `RoomReconciledAccountProgressTest` | every commit — report 0.1.496 "rewind … is not working"; proven to fail with the rule removed, `expected:<0> but was:<77700>` |
 | A rewind reaches the store at once, and below the five-second floor | `RoomPlaybackProgressStoreTest`, `RewindIsRememberedTest` (real player, real Room) | every commit — proven red: `expected:<1144> but was:<11273>`, and `stored position never became at least halfway` with the seek save removed |
 | A chosen position says WHERE, never whether finished — so a seek or an adopted account figure neither creates nor clears Played | `RoomPlaybackProgressStoreTest` | every commit |
