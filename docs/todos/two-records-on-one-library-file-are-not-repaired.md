@@ -13,6 +13,10 @@ Since 25 December 2026 a filing forgets an older record at the same path
 ([ADR 111](../adr/0111-finished-torrents-at-home-are-filed-into-jellyfin.md)). A pair made before that stays as it is: deleting the older
 one, or its old copy on the phone, still deletes the newer film. Nobody has looked whether the real Pi has any.
 
+`totum library tidy-shows` can still make such a pair, when it moves an episode to a path whose own file went earlier: its moves are
+replayed from a journal at the next start (`CatchUp.replayJournal`), which does not forget older records. It cannot simply call the same
+function: with two tidy-ups in one journal, a record at that path may itself be waiting to be moved on, and would be forgotten wrongly.
+
 **How to look, changing nothing:**
 
 - In a report from the phone, find the `home dedupe` line that ends "one file each: …". A group with two ids that do not start with
