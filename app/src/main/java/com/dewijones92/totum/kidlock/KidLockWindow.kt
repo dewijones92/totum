@@ -36,7 +36,9 @@ class KidLockWindow(private val activity: FragmentActivity, private val kidLock:
     }
 
     private suspend fun holdLocked() {
-        activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        if (kidLock.over.value == LockedOver.VIDEO) {
+            activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
         KidModeNotice.show(activity)
         delay(ROTATION_SETTLES_MS)
         if (everPinned) {

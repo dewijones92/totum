@@ -25,6 +25,11 @@ object OverAPin {
     private var frontIsUp = false
     private var counts: PinCounts? = null
 
+    internal val theRealAnswer: (Context) -> Int = {
+        it.getSystemService(ActivityManager::class.java).lockTaskModeState
+    }
+    internal var askAndroid = theRealAnswer
+
     private val look = object : Runnable {
         override fun run() = synchronized(OverAPin) {
             val up = front?.get()?.takeIf { frontIsUp && !it.isDestroyed }
@@ -41,9 +46,8 @@ object OverAPin {
         application.registerActivityLifecycleCallbacks(Screens)
     }
 
-    fun pinned(context: Context): Boolean = runCatching {
-        context.getSystemService(ActivityManager::class.java).lockTaskModeState != ActivityManager.LOCK_TASK_MODE_NONE
-    }.getOrDefault(false)
+    fun pinned(context: Context): Boolean =
+        runCatching { askAndroid(context) != ActivityManager.LOCK_TASK_MODE_NONE }.getOrDefault(false)
 
     @Synchronized
     fun open(context: Context, page: String, tag: String, intent: Intent, still: () -> Boolean): Boolean = runCatching {

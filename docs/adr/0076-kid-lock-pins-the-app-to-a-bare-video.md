@@ -26,8 +26,10 @@ plus Totum's own controls hidden, full screen.
   screen has turned: Android's own "App is pinned" confirmation closes on rotation. It checks the pin every second;
   when a pin that was on goes away (Android's unpin gesture, which asks for the phone's PIN when "Ask for PIN before
   unpinning" is on), the lock lifts by itself.
-- With app pinning off (Android's default) or declined, Totum alone stays locked; after 30 s a hint says how to turn
-  pinning on, and holding the top-left corner for 3 s unlocks. That corner does nothing while Android's pin is on.
+- With app pinning off (Android's default) or declined, Totum alone stays locked; after 30 s a message says so and how to
+  leave: holding the top-left corner for 3 s unlocks. (Until 25 Dec 2026 it also said how to turn pinning on. Android 12
+  and later cut such a message to two lines, so its last sentence, the way out, could be lost. The advice about pinning is
+  now on the grown-up's page of the kids' corner only, ADR 285.) That corner does nothing while Android's pin is on.
 - While locked the shell's "open the player" does nothing, so rotation, the mini player and shortcut requests cannot
   reopen it underneath.
 - Entry points: a 👶 Kid lock tile in the player, and "👶 Add to home screen, locked for a child" on any pin that can
@@ -69,3 +71,8 @@ phone unlocked: they read `KidLock.modeOn`, while the stage, the pin and the she
 An alarm that rang under the lock could be heard and not stopped, because Android refuses every other task while the app is pinned. Its ring screen
 and Exsurge's takeover now open inside the pinned task ([ADR 286](0286-what-rings-opens-inside-the-app-that-is-pinned.md)). `KidLockWindow` asks for the pin once
 for each time it is locked, not each time the screen comes back to the front.
+
+## Amended 2026-12-25, the games
+
+The lock is over a video or over the kids' games (`LockedOver`, [ADR 285](0285-the-kids-corner-is-pictures-and-voices-kept-in-the-app-under-the-kid-lock.md)). The pin, the way out and Back are
+the same. The rules for what plays now follow `KidLock.playsForKids` (a locked video, or Kid TV), not `modeOn`.
