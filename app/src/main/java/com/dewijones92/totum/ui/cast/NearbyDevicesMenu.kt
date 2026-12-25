@@ -1,7 +1,9 @@
 package com.dewijones92.totum.ui.cast
 
+import android.content.Context
 import android.content.Intent
 import android.provider.Settings
+import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -31,8 +33,18 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
 import com.dewijones92.totum.cast.NearbyDeviceController
+import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredProtocol
+
+private fun openVpnSettings(context: Context) {
+    runCatching {
+        context.startActivity(Intent(Settings.ACTION_VPN_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }.onFailure {
+        Diag.warn("nearby-cast", "dewidebug the VPN settings could not be opened", it)
+        Toast.makeText(context, R.string.cast_vpn_settings_failed, Toast.LENGTH_SHORT).show()
+    }
+}
 
 val LocalNearbyDevices = staticCompositionLocalOf<NearbyDeviceController?> { null }
 
@@ -61,13 +73,7 @@ internal fun CastVpnWarningCard(device: String?, modifier: Modifier = Modifier) 
             )
             Text(text = body, style = MaterialTheme.typography.bodySmall)
             FilledTonalButton(
-                onClick = {
-                    runCatching {
-                        context.startActivity(
-                            Intent(Settings.ACTION_VPN_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                        )
-                    }
-                },
+                onClick = { openVpnSettings(context) },
                 colors = ButtonDefaults.filledTonalButtonColors(
                     containerColor = MaterialTheme.colorScheme.error,
                     contentColor = MaterialTheme.colorScheme.onError,

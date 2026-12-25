@@ -365,6 +365,7 @@ internal class CastControlBridge<T>(
             if (pauseNow) {
                 Diag.log(TAG, "dewidebug nearby pausing immediately after load (playWhenReady=false)")
                 runCatching { control.pause(true) }
+                    .onFailure { Diag.warn(TAG, "dewidebug nearby pause right after the load failed: ${it.message}") }
             }
         }
     }
