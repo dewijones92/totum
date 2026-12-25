@@ -193,6 +193,9 @@ traffic nobody wanted.
 - The process engine of the command line and the Pi already kills its child at the next line it prints. Its listener answers no.
 - `YtDlpEngineContract` pins it for both: a slow file, a stop after the first bytes, then no more bytes and no more requests.
 - **Limit:** a read that gets no bytes at all is not interrupted. It ends with the 45 s socket timeout, and the stop is heard then.
+- **Limit on the Pi and the command line:** the child is killed when it prints its next line, and it prints only when bytes come.
+  During a wait between retries (up to 30 s each) or a read with no bytes it prints nothing, so a stop there is late: by one wait
+  at best, and by the whole row of retries when no byte comes again. Before the waits worked, that attempt ended at once.
 - **The wait between retries is ours.** yt-dlp calls it with a keyword (`n=`) that our function did not take, so from 4 Dec 2026
   every retry inside yt-dlp was a `TypeError` that ended the attempt. The retry loop of ADR 212 hid it by starting over.
 
