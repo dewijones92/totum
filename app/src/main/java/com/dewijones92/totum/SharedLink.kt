@@ -1,6 +1,7 @@
 package com.dewijones92.totum
 
 import android.content.Intent
+import androidx.annotation.StringRes
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.common.canonicalWatchUrl
@@ -41,8 +42,12 @@ internal fun describeShare(action: String?, mime: String?, hasStream: Boolean, t
     "${action?.substringAfterLast('.') ?: "no action"} mime=${mime ?: "none"} stream=$hasStream " +
         "textLength=${text?.length ?: 0}"
 
-internal fun sharedWithNoLink(action: String?, text: String?): Boolean =
-    action == Intent.ACTION_SEND && linksIn(text).isEmpty()
+@StringRes
+internal fun unplayableShareNotice(action: String?, text: String?): Int? = when {
+    linksIn(text).isNotEmpty() -> R.string.share_link_not_opened
+    action == Intent.ACTION_SEND -> R.string.share_no_link
+    else -> null
+}
 
 internal fun logUnplayableShare(share: String, text: String?, via: String) {
     Diag.warn("share", "a share reached the app via $via but nothing plays [$share]: ${whyNotPlayable(text)}")

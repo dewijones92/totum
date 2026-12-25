@@ -1,6 +1,7 @@
 package com.dewijones92.totum.downloads.home
 
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.common.LogOnChange
 import com.dewijones92.totum.data.backup.titleOf
 import com.dewijones92.totum.data.backup.toBackup
 import com.dewijones92.totum.data.backup.toPlayable
@@ -18,6 +19,7 @@ import com.dewijones92.totum.data.home.HomeProblem
 import com.dewijones92.totum.data.home.HomeView
 import com.dewijones92.totum.data.home.OutboxEntry
 import com.dewijones92.totum.data.home.PhoneDecoder
+import com.dewijones92.totum.data.home.PiKnowledge
 import com.dewijones92.totum.data.home.PiRouteMisses
 import com.dewijones92.totum.data.home.QueuedJob
 import com.dewijones92.totum.data.home.QueuedPhoneSend
@@ -49,7 +51,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
@@ -140,6 +141,10 @@ class HomeDownloads(
     val jobs: StateFlow<Map<MediaItemId, HomeJob>> = known.asStateFlow()
     private val read = MutableStateFlow<Map<MediaItemId, HomeJob>?>(null)
     val jobsRead: StateFlow<Map<MediaItemId, HomeJob>?> = read.asStateFlow()
+    private val knows = MutableStateFlow<PiKnowledge>(if (client == null) PiKnowledge.NoPi else PiKnowledge.Asking)
+    private var savedListRead = false
+    private var askedInVain = false
+    val knowledge: StateFlow<PiKnowledge> = knows.asStateFlow()
     private val shown = MutableStateFlow<List<HomeJob>>(emptyList())
     val rows: StateFlow<List<HomeJob>> = shown.asStateFlow()
     private val shownRead = MutableStateFlow<List<HomeJob>?>(null)
@@ -165,7 +170,9 @@ class HomeDownloads(
     private val jobsLog = JobsLog()
     private var uploadLimitBytes = 0L
     private val wake = Channel<String>(Channel.CONFLATED)
-    private val moves = HomeMoves(phone.moving) { deleteOnPhoneOnly(it) }
+    private val pace = HomePace(pacing, phone.online, TAG)
+    private val notReadLog = LogOnChange(TAG)
+    private val moves = HomeMoves(phone.moving, notices, downloads) { deleteOnPhoneOnly(it) }
     private val uploader = PhoneUploads(client, operations, notices, moves) { refresh(it) }
     private val phoneMoves = PhoneMoves(phone.movingToPhone, { cancel(it) })
 
@@ -185,15 +192,10 @@ class HomeDownloads(
             var why = "tick"
             while (true) {
                 refresh(why)
-                val pause = when {
-                    known.value.values.any { it.busy } -> pacing.pollMs
-                    outbox.entries.value.isNotEmpty() -> pacing.outboxMs
-                    else -> pacing.idleMs
-                }
-                why = withTimeoutOrNull(pause) { wake.receive() } ?: "tick"
+                why = pace.pause(known.value.values.any { it.busy }, outbox.entries.value.isNotEmpty(), wake)
             }
         }
-        pacing.refreshWhen?.let { changes -> scope.launch { changes.collect { refresh("network changed") } } }
+        pacing.refreshWhen?.let { changes -> scope.launch { changes.collect { wake.trySend("network changed") } } }
         scope.launch {
             misses.routes.collect { if (it.isNotEmpty()) wake.trySend("the Pi did not know a route") }
         }
@@ -605,11 +607,13 @@ class HomeDownloads(
         val home = client ?: return
         when (val answer = home.jobs()) {
             is HomeAnswer.No -> {
-                Diag.log(TAG, "jobs not read ($why): ${answer.reason}")
+                pace.missedOne()
+                notReadLog.log("jobs", answer.reason, "jobs not read ($why): ${answer.reason}")
                 unreachable.value = answer.unreachable
                 notHeard(why, answer)
             }
             is HomeAnswer.Ok -> {
+                if (pace.answeredDuringASlowSleep()) wake.trySend("home answers again ($why)")
                 unreachable.value = false
                 val now = answer.value.jobs.associateBy { MediaItemId(it.id) }
                 val oneRowPerFile = HomeJobFolds.rows(now.values)
@@ -618,13 +622,15 @@ class HomeDownloads(
                 jobsLog.line(why, now.values)?.let { Diag.log(TAG, it) }
                 logFold(now.values)
                 known.value = now
+                knows.value = PiKnowledge.Heard(now, fromDisk = false)
                 read.value = now
                 shown.value = oneRowPerFile
                 shownRead.value = oneRowPerFile
                 uploadLimitBytes = answer.value.uploadLimitBytes
                 status.read(answer.value.copy(jobs = oneRowPerFile))
-                moves.finish(now)
-                phoneMoves.settle(now, phoneDownloads.observeDownloads().first())
+                val onPhone = phoneDownloads.observeDownloads().first()
+                moves.finish(now, onPhone)
+                phoneMoves.settle(now, onPhone)
                 settleHandOffs(now)
                 follower.followAll(now.values, oneRowPerFile)
                 drainOutbox("home answered ($why)")
@@ -636,6 +642,10 @@ class HomeDownloads(
         val saved = withContext(memory.io) { memory.lastHeard.load() }
         if (saved == null) {
             Diag.log(TAG, "dewidebug no saved list of home jobs, so nothing is shown until home answers")
+            viewLock.withLock {
+                savedListRead = true
+                stopWaitingForAnAnswer()
+            }
             return
         }
         viewLock.withLock {
@@ -646,11 +656,26 @@ class HomeDownloads(
             val heard = HomeHeard.LastHeard(saved.atEpochMs, fromDisk = true)
             heardNow.value = heard
             viewing.value = HomeView(HomeJobFolds.rows(saved.jobs), heard)
+            knows.value = PiKnowledge.Heard(
+                saved.jobs.associateBy { MediaItemId(it.id) },
+                fromDisk = true,
+                stillAsking = !askedInVain,
+            )
             Diag.log(
                 TAG,
                 "dewidebug showing the list saved at ${saved.atEpochMs} (${saved.jobs.size} job(s)) as last heard, " +
                     "not live, until home answers",
             )
+        }
+    }
+
+    private fun stopWaitingForAnAnswer() {
+        val asked = knows.value
+        if (!askedInVain) return
+        if (asked is PiKnowledge.Heard) knows.value = asked.copy(stillAsking = false)
+        if (asked == PiKnowledge.Asking && savedListRead) {
+            knows.value = PiKnowledge.NotHeard
+            Diag.log(TAG, "home did not answer and no list is saved, so what is on the Pi is not known")
         }
     }
 
@@ -665,6 +690,8 @@ class HomeDownloads(
 
     private suspend fun notHeard(why: String, answer: HomeAnswer.No) {
         viewLock.withLock {
+            askedInVain = true
+            stopWaitingForAnAnswer()
             val before = heardNow.value
             if (before is HomeHeard.Live) {
                 val last = HomeHeard.LastHeard(before.atEpochMs, fromDisk = false)

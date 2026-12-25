@@ -30,6 +30,7 @@ import com.dewijones92.totum.moments.MomentActions
 import com.dewijones92.totum.music.ArtistCredits
 import com.dewijones92.totum.music.discoverSeed
 import com.dewijones92.totum.notforme.NotForMeRejecter
+import com.dewijones92.totum.pins.PinHoldings
 import com.dewijones92.totum.playback.ItemAction
 import com.dewijones92.totum.settings.DownloadChoice
 import com.dewijones92.totum.targets.TargetsRepository
@@ -304,6 +305,15 @@ private class ContainerItemActions(
 }
 
 internal class ItemLinks(val copy: (String, String) -> Unit, val share: (String, String) -> Unit)
+
+internal fun pinHoldingsOf(container: AppContainer) = PinHoldings(
+    episodes = container.podcastRepository.observeEpisodes(),
+    downloaded = container.downloadManager.observeDownloaded(),
+    downloadStates = container.downloadManager.observeDownloads(),
+    playStates = container.rowPlayStates,
+    knowledge = container.homeDownloads.knowledge,
+    scope = container.applicationScope,
+)
 
 private fun momentsHostOf(container: AppContainer): MomentsHost {
     val moments = MomentActions(container.playbackController, container.playbackQueue, container.playbackProgressStore)

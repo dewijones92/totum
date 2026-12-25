@@ -10,6 +10,7 @@ import com.dewijones92.totum.data.history.PlayedOn
 import com.dewijones92.totum.data.history.recordedAs
 import com.dewijones92.totum.data.home.HomeAnswer
 import com.dewijones92.totum.data.home.TargetsApi
+import com.dewijones92.totum.data.queue.QueueEdit
 import com.dewijones92.totum.data.queue.QueueGroup
 import com.dewijones92.totum.data.targets.HandedResolve
 import com.dewijones92.totum.data.targets.InMemoryPlayCursor
@@ -33,9 +34,11 @@ import com.dewijones92.totum.data.targets.TargetQueueRequest
 import com.dewijones92.totum.data.targets.TargetRevisions
 import com.dewijones92.totum.data.targets.TargetSleepAsk
 import com.dewijones92.totum.data.targets.TargetState
+import com.dewijones92.totum.data.targets.toWire
 import com.dewijones92.totum.domain.ItemShields
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayableItem
+import com.dewijones92.totum.domain.SkipCategory
 import com.dewijones92.totum.operations.OperationEnd
 import com.dewijones92.totum.operations.OperationKind
 import com.dewijones92.totum.operations.Operations
@@ -76,6 +79,7 @@ class TargetsRepository(
     playLog: suspend (PlayableItem, PlayedOn, Long?) -> Unit = { _, _, _ -> },
     playCursor: PlayCursorStore = InMemoryPlayCursor(),
     known: KnownItems = KnownItems.NONE,
+    private val skipCategories: () -> Set<SkipCategory>? = { null },
 ) : QueueDestination, TargetDeck {
 
     val available: Boolean get() = client != null
@@ -98,7 +102,10 @@ class TargetsRepository(
     }
 
     private val live = MutableStateFlow<List<TargetState>>(emptyList())
-    val targets: StateFlow<List<TargetState>> = live.asStateFlow()
+    private val shown = MutableStateFlow<List<TargetState>>(emptyList())
+    val targets: StateFlow<List<TargetState>> = shown.asStateFlow()
+
+    val queues = DeviceQueueEdits(scope, { shown.value }, ::control, ::settleEdit, ::show, nowMs)
 
     private val chosen = MutableStateFlow(playOn.load())
     private val homeNow = MutableStateFlow(false)
@@ -142,6 +149,7 @@ class TargetsRepository(
     private var troubleFromRead = false
     private var failures = 0
     private val changes = LogOnChange("targets")
+    private val answers = TargetAnswerLog()
     val problem: StateFlow<String?> = trouble.asStateFlow()
 
     fun select(id: String?, wake: Boolean = false) {
@@ -305,8 +313,11 @@ class TargetsRepository(
                 noteUnchangedDecks(answer.value.targets, restored, held)
                 val read = order.newestOnly(restored.states, live.value, seq, why)
                 live.value = read
+                queues.piUnderstands(answer.value.queueEdits)
+                show()
                 collector?.collect(why)
                 recorder.noteWholeRead(read, why)
+                read.forEach(answers::note)
                 listedAny.value = read.isNotEmpty()
                 noteAddress(answer.value.browserAddress)
                 markHome(why)
@@ -355,7 +366,11 @@ class TargetsRepository(
                 "shuffle=${request.shuffle} loop=${request.loop} repeat=${request.repeat}",
         )
         val seq = order.issue()
-        val answer = home.queue(id, request.copy(understandsStarting = true))
+        val answer = home.queue(
+            id,
+            request.copy(understandsStarting = true, skipCategories = skipCategories()?.toWire()),
+            heldOf(id),
+        )
         logAnswer(id, "${request.mode} of ${request.items.size}", answer)
         if (answer is HomeAnswer.Ok) {
             replace(answer.value, seq)
@@ -371,10 +386,11 @@ class TargetsRepository(
             "targets",
             "sending to $id: ${control.action} index=${control.index} itemId=${control.itemId} " +
                 "itemIds=${control.itemIds?.size} positionMs=${control.positionMs} volume=${control.volume} " +
-                "repeat=${control.repeat} sound=${control.sound}",
+                "repeat=${control.repeat} sound=${control.sound} edit=${control.edit?.summary} " +
+                "playingId=${control.playingId} revision=${control.revision}",
         )
         val seq = order.issue()
-        val answer = home.control(id, control)
+        val answer = home.control(id, control, heldOf(id))
         logAnswer(id, control.action.name, answer)
         if (answer is HomeAnswer.Ok) {
             replace(answer.value, seq)
@@ -401,13 +417,31 @@ class TargetsRepository(
     override fun act(id: String, control: TargetControl) {
         scope.launch {
             val answer = control(id, control)
-            if (answer is HomeAnswer.No) {
-                trouble.value = describe(answer)
-                troubleFromRead = false
-                Diag.warn("targets", "$id ${control.action} failed: ${answer.reason}")
-                if (answer.httpCode == CONFLICT) refresh("the queue changed under ${control.action}")
+            if (answer is HomeAnswer.No) refused(id, control.action.name, answer)
+        }
+    }
+
+    private suspend fun refused(id: String, what: String, answer: HomeAnswer.No) {
+        trouble.value = describe(answer)
+        troubleFromRead = false
+        Diag.warn("targets", "$id $what failed: ${answer.reason}")
+        if (answer.httpCode == CONFLICT) refresh("the queue changed under $what")
+    }
+
+    private suspend fun settleEdit(id: String, edit: QueueEdit, answer: HomeAnswer<TargetState>) {
+        when (answer) {
+            is HomeAnswer.No -> refused(id, edit.summary, answer)
+            is HomeAnswer.Ok -> if (heldOf(id)?.entries != answer.value.entries) {
+                refresh("a read passed the answer to ${edit.summary}")
             }
         }
+    }
+
+    private fun heldOf(id: String): TargetState? = live.value.firstOrNull { it.target.id == id }
+
+    @Synchronized
+    private fun show() {
+        shown.value = queues.over(live.value)
     }
 
     suspend fun requesterNow(): Requester = requester()
@@ -618,10 +652,12 @@ class TargetsRepository(
         items: List<PlayableItem>,
         group: QueueGroup?,
         why: String,
+        sleep: TargetSleepAsk? = null,
     ): HomeAnswer<TargetState> {
         Diag.log(
             "targets",
-            "$id: ${items.size} item(s) sent to play and nothing else, with no fall back to the phone ($why)",
+            "$id: ${items.size} item(s) sent to play and nothing else, with no fall back to the phone ($why)" +
+                sleep?.let { ", and a ${it.kind} timer of ${it.seconds}s goes with it" }.orEmpty(),
         )
         val request = TargetQueueRequest(
             items = items.map { it.toBackup() },
@@ -630,16 +666,22 @@ class TargetsRepository(
             groupTitle = group?.title,
             from = requester(),
             startItemId = items.firstOrNull()?.item?.id?.value,
+            sleep = sleep,
         )
         return queue(id, request)
     }
 
     suspend fun endPlayback(id: String): HomeAnswer<TargetState> {
-        val cancelled = control(id, TargetControl(TargetAction.SLEEP, sleep = TargetSleepAsk(SleepKind.OFF)))
-        if (cancelled is HomeAnswer.No) {
-            Diag.warn("targets", "$id: its timer could not be cancelled before stopping it: ${cancelled.reason}")
+        val stopped = control(id, TargetControl(TargetAction.STOP))
+        when (stopped) {
+            is HomeAnswer.No ->
+                Diag.warn("targets", "$id could not be stopped (${stopped.reason}); a timer it holds is left to end it")
+            is HomeAnswer.Ok -> if (stopped.value.sleep != null) {
+                val cancelled = control(id, TargetControl(TargetAction.SLEEP, sleep = TargetSleepAsk(SleepKind.OFF)))
+                Diag.log("targets", "$id stopped but still held a timer; cancelled=${cancelled is HomeAnswer.Ok}")
+            }
         }
-        return control(id, TargetControl(TargetAction.STOP))
+        return stopped
     }
 
     private suspend fun fallBack(
@@ -803,7 +845,9 @@ class TargetsRepository(
                 all + state
             }
         }
+        show()
         recorder.noteOne(state)
+        answers.note(state)
         collector?.let { found -> scope.launch { found.collect("an answer for ${state.target.label}") } }
         paint(live.value.map { it.target })
     }

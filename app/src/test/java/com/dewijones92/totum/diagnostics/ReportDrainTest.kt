@@ -1,5 +1,8 @@
 package com.dewijones92.totum.diagnostics
 
+import androidx.work.BackoffPolicy
+import androidx.work.NetworkType
+import com.dewijones92.totum.data.network.LinkQuality
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -19,6 +22,63 @@ class ReportDrainTest {
     @Test
     fun `background work does not retry for ever what a rule is holding back on purpose`() {
         assertEquals(DrainVerdict.DONE, BackgroundDrain.verdictOf(report(kept = 4, suppressed = true)))
+    }
+
+    @Test
+    fun `a pass that got bytes across starts the waits afresh`() {
+        val moved = report(kept = 2).copy(progressed = true)
+
+        assertEquals(DrainVerdict.RETRY_AFRESH, BackgroundDrain.verdictOf(moved))
+        assertEquals(
+            NextDrain(BackgroundDrain.FIRST_WAIT_MS, quietPasses = 1),
+            BackgroundDrain.next(DrainVerdict.RETRY_AFRESH, quietPasses = 9),
+        )
+    }
+
+    @Test
+    fun `quiet passes wait longer each time, but never more than a quarter of an hour, and never stop`() {
+        val waits = mutableListOf<Long>()
+        var quiet = 0
+        repeat(200) {
+            val next = requireNotNull(BackgroundDrain.next(DrainVerdict.RETRY, quiet))
+            waits += next.delayMs / 1000
+            quiet = next.quietPasses
+        }
+
+        assertEquals(listOf(30L, 60L, 120L, 240L, 480L, 900L, 900L), waits.take(7))
+        assertEquals(900L, waits.max())
+        assertEquals(200, quiet)
+    }
+
+    @Test
+    fun `a pass WorkManager stops comes back on a wait that grows slowly, not one that doubles for hours`() {
+        val request = drainRequest("a test", delayMs = 0, quietPasses = 4)
+
+        assertEquals(BackoffPolicy.LINEAR, request.workSpec.backoffPolicy)
+        assertEquals(BackgroundDrain.FIRST_WAIT_MS, request.workSpec.backoffDelayDuration)
+        assertEquals(NetworkType.CONNECTED, request.workSpec.constraints.requiredNetworkType)
+        assertEquals(4, request.workSpec.input.getInt(ReportDrainWorker.QUIET_PASSES, 0))
+    }
+
+    @Test
+    fun `nothing is queued after a pass that finished`() {
+        assertNull(BackgroundDrain.next(DrainVerdict.DONE, quietPasses = 3))
+    }
+
+    @Test
+    fun `a link that goes from weak to good drains, and one that gets worse does not`() {
+        val n = Nudges()
+        n.nudge.onLink(LinkQuality.GOOD)
+
+        n.nudge.onLink(LinkQuality.WEAK)
+        assertEquals(0, n.drained)
+        n.nudge.onLink(LinkQuality.GOOD)
+        assertEquals(1, n.drained)
+
+        n.clock += 60_000
+        n.nudge.onLink(LinkQuality.NONE)
+        n.nudge.onLink(LinkQuality.WEAK)
+        assertEquals("a weak link is better than none", 2, n.drained)
     }
 
     @Test
@@ -51,26 +111,26 @@ class ReportDrainTest {
     fun `the network coming back drains waiting reports, but the first reading is only a baseline`() {
         val n = Nudges()
 
-        n.nudge.onOnline(true)
+        n.nudge.onLink(LinkQuality.GOOD)
         assertEquals(0, n.drained)
 
-        n.nudge.onOnline(false)
+        n.nudge.onLink(LinkQuality.NONE)
         n.clock += 60_000
-        n.nudge.onOnline(true)
+        n.nudge.onLink(LinkQuality.GOOD)
         assertEquals(1, n.drained)
     }
 
     @Test
     fun `a network that comes back with nothing waiting, or with automatic sending off, drains nothing`() {
         val n = Nudges()
-        n.nudge.onOnline(false)
+        n.nudge.onLink(LinkQuality.NONE)
 
         n.waiting = WaitingReports.NONE
-        n.nudge.onOnline(true)
-        n.nudge.onOnline(false)
+        n.nudge.onLink(LinkQuality.GOOD)
+        n.nudge.onLink(LinkQuality.NONE)
         n.waiting = WaitingReports(reports = 1, statesOnly = 0, kb = 1, willSendByItself = false)
         n.clock += 60_000
-        n.nudge.onOnline(true)
+        n.nudge.onLink(LinkQuality.GOOD)
 
         assertEquals(0, n.drained)
     }
@@ -78,33 +138,16 @@ class ReportDrainTest {
     @Test
     fun `a network that flaps does not drain more often than the gap`() {
         val n = Nudges()
-        n.nudge.onOnline(false)
-        n.nudge.onOnline(true)
+        n.nudge.onLink(LinkQuality.NONE)
+        n.nudge.onLink(LinkQuality.GOOD)
         n.clock += 5_000
-        n.nudge.onOnline(false)
-        n.nudge.onOnline(true)
+        n.nudge.onLink(LinkQuality.NONE)
+        n.nudge.onLink(LinkQuality.GOOD)
         assertEquals(1, n.drained)
 
         n.clock += 30_000
-        n.nudge.onOnline(false)
-        n.nudge.onOnline(true)
+        n.nudge.onLink(LinkQuality.NONE)
+        n.nudge.onLink(LinkQuality.GOOD)
         assertEquals(2, n.drained)
-    }
-
-    @Test
-    fun `settings says reports are waiting and whether they will go by themselves`() {
-        val byItself = WaitingReports(reports = 3, statesOnly = 0, kb = 9, willSendByItself = true)
-
-        assertEquals(WaitingLine.REPORTS_BY_ITSELF, byItself.line())
-        assertEquals(WaitingLine.REPORTS_BY_HAND, byItself.copy(willSendByItself = false).line())
-        assertEquals(
-            WaitingLine.STATES_BY_ITSELF,
-            WaitingReports(reports = 0, statesOnly = 2, kb = 9, willSendByItself = true).line(),
-        )
-        assertEquals(
-            WaitingLine.STATES_BY_HAND,
-            WaitingReports(reports = 0, statesOnly = 2, kb = 9, willSendByItself = false).line(),
-        )
-        assertNull(WaitingReports.NONE.line())
     }
 }

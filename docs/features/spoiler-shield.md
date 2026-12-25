@@ -3,7 +3,7 @@ title: Spoiler shield
 kind: feature
 status: built 2026-11-07, Batch A (JVM tests written 2026-11-07; not yet seen on a device)
 area: ai/video
-updated: 2026-11-14
+updated: 2026-12-24
 ---
 
 # 🙈 Spoiler shield
@@ -21,7 +21,8 @@ tests and what is still owed: [the todo](../todos/tennis-spoiler-shield.md).
    alphabetical order joined by "v", the tournament and round kept, every hint at the result removed. The picture is
    blurred and the length is gone.
 3. The playing video's mini player, full player, notification and lock screen say the safe title, with no description
-   and no picture; the Next line, Share, Copy link, Share list and the new-video notifications say it too.
+   and no picture; a home-screen or app icon made for it says the safe title and shows the app's own icon, not the video's
+   picture (2026-12-24; an icon already on the home screen keeps the one it was made with); the Next line, Share, Copy link, Share list and the new-video notifications say it too.
 4. **Show the real title** (action sheet) lifts it for that video; **Hide the title again** puts it back. A video you have
    played shows its real title by itself.
 

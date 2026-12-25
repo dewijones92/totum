@@ -3,7 +3,7 @@ title: Trip mode: fill the phone before you leave
 kind: feature
 area: downloads
 status: built 2026-11-07, Batch A (tests written; not run on a device)
-updated: 2026-12-11
+updated: 2026-12-24
 ---
 
 # 🧳 Trip mode
@@ -63,6 +63,8 @@ has `trip.armed`, `trip.departureAtMs`, `trip.perGroup`, `trip.progress`.
   off Wi-Fi with the app closed across the departure time gets a LATE verdict the next time the app starts (11 Dec 2026:
   `TripMode.start()` used to clear the trip silently): the same notification, worked out from the plan as it is then, and
   logged as `dewidebug trip departure verdict (late: the departure passed while the app was closed)`. Not run on a phone.
+  Since 24 Dec 2026 it waits up to 30 seconds for the saved queue ([ADR 274](../adr/0274-a-found-thing-is-said-in-full-and-text-is-read-as-the-characters-it-was-sent-as.md)):
+  at launch the queue was still empty, so the verdict wanted nothing and was never shown.
 - Everything on the phone with under 2 GB free reads "⚠️ All 12 items are on the phone, but under 2 GB is free"
   (`Readiness.EVERYTHING_BUT_LOW_SPACE`), not "Not all ready: 12 of 12".
 - The hour and count choices, the 2 GB reserve and two attempts per item are the builder's calls. The two attempts apply
@@ -75,5 +77,8 @@ has `trip.armed`, `trip.departureAtMs`, `trip.perGroup`, `trip.progress`.
 item, tracked as a download batch).
 
 `TripVerdictTest` and three `TripModeTest` cases cover the departure verdict (9 December 2026).
+
+**24 December 2026:** a change in the queue or the downloads at the very moment of departure used to end the trip without its notice;
+the notice now comes from the next look, logged as `the verdict was interrupted; the next look gives it` (`TripModeTest`, 2 new).
 
 Still owed: a Compose test of the tile and page, and a live run on a phone and a Pi.

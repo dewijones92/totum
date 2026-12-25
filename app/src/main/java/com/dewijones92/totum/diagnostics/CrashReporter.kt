@@ -30,7 +30,8 @@ import java.time.Instant
  * about PII or data sensitivity … prioritise collecting data"). Titles, URLs, ids,
  * queue contents and settings all go in. The single exception is credentials: the
  * YouTube OAuth tokens are never read here, because a token in a transmitted log is an
- * account-takeover risk rather than a disclosure of viewing habits.
+ * account-takeover risk rather than a disclosure of viewing habits. What is on disk is as it was written; the one
+ * redactor goes over it when [DiagnosticsUploader] sends it, never in the crash handler, which has no memory to spare.
  */
 public class CrashReporter internal constructor(
     private val context: Context,

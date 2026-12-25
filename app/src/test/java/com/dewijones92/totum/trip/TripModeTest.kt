@@ -11,6 +11,7 @@ import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.settings.DownloadChoice
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
@@ -19,6 +20,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -66,11 +68,13 @@ class TripModeTest {
         val store: InMemoryTripStore = InMemoryTripStore(),
     ) {
         val queueState = MutableStateFlow(QueueSnapshot(queue))
+        val queueLoaded = MutableStateFlow(true)
         val changes = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
         val cancelled = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
         var unmetered = true
         var batchRunning = false
         var states: Map<MediaItemId, DownloadState> = emptyMap()
+        var statesWait: CompletableDeferred<Unit>? = null
         var piFiles: List<PiFile> = emptyList()
         var home: Set<String> = emptySet()
         var cancelledByYou: Set<String> = emptySet()
@@ -82,8 +86,12 @@ class TripModeTest {
             store = store,
             ports = TripPorts(
                 queue = queueState,
+                queueLoaded = queueLoaded,
                 changes = changes,
-                states = { states },
+                states = {
+                    statesWait?.await()
+                    states
+                },
                 unmetered = { unmetered },
                 finished = { false },
                 fetchesAudioOnly = { true },
@@ -261,6 +269,44 @@ class TripModeTest {
     }
 
     @Test
+    fun `a change in the queue at the moment of departure does not lose the notice`() = tripTest {
+        val rig = rig("a", "b")
+        rig.trip.arm(START + HOUR, perGroup = 2, why = "test")
+        runCurrent()
+        rig.now.value = START + HOUR
+        rig.statesWait = CompletableDeferred()
+        rig.changes.tryEmit(Unit)
+        runCurrent()
+        assertTrue("still working it out", rig.announced.isEmpty())
+
+        rig.statesWait = null
+        rig.changes.tryEmit(Unit)
+        runCurrent()
+
+        assertEquals(2, rig.announced.single().wanted)
+        assertEquals(TripStatus.Off, rig.trip.status.value)
+    }
+
+    @Test
+    fun `stopping the trip while its notice is worked out says nothing`() = tripTest {
+        val rig = rig("a")
+        rig.trip.arm(START + HOUR, perGroup = 2, why = "test")
+        runCurrent()
+        rig.now.value = START + HOUR
+        val waiting = CompletableDeferred<Unit>()
+        rig.statesWait = waiting
+        rig.changes.tryEmit(Unit)
+        runCurrent()
+
+        rig.trip.disarm("by hand")
+        waiting.complete(Unit)
+        runCurrent()
+
+        assertTrue(rig.announced.isEmpty())
+        assertEquals(TripStatus.Off, rig.trip.status.value)
+    }
+
+    @Test
     fun `at departure with everything on the phone it says ready`() = tripTest {
         val rig = rig("a", "b")
         rig.states = listOf("a", "b").associate { MediaItemId(it) to DownloadState.Downloaded("/f/$it.mp3") }
@@ -378,6 +424,40 @@ class TripModeTest {
     }
 
     @Test
+    fun `the late verdict waits for the saved queue to load`() = tripTest {
+        val stale = InMemoryTripStore().also { it.write(TripSettings(START - HOUR, 4)) }
+        val rig = rig("a", "b", store = stale)
+        val saved = rig.queueState.value
+        rig.queueState.value = QueueSnapshot(emptyList())
+        rig.queueLoaded.value = false
+
+        rig.trip.start()
+        runCurrent()
+        assertTrue("nothing to say about a queue that is not there yet", rig.announced.isEmpty())
+
+        rig.queueState.value = saved
+        rig.queueLoaded.value = true
+        runCurrent()
+
+        assertEquals(2, rig.announced.single().wanted)
+    }
+
+    @Test
+    fun `a saved queue that never loads gives no verdict, even if it loads much later`() = tripTest {
+        val stale = InMemoryTripStore().also { it.write(TripSettings(START - HOUR, 4)) }
+        val rig = rig("a", store = stale)
+        rig.queueLoaded.value = false
+
+        rig.trip.start()
+        advanceTimeBy(30_001)
+        rig.queueLoaded.value = true
+        runCurrent()
+
+        assertTrue(rig.announced.isEmpty())
+        assertFalse(stale.read().armed)
+    }
+
+    @Test
     fun `a departure that passed while the app was closed with nothing wanted announces nothing`() = tripTest {
         val stale = InMemoryTripStore().also { it.write(TripSettings(START - HOUR, 4)) }
         val rig = rig(store = stale)
@@ -391,6 +471,7 @@ class TripModeTest {
 
     private fun resumedPorts(rig: Rig) = TripPorts(
         queue = rig.queueState,
+        queueLoaded = rig.queueLoaded,
         changes = rig.changes,
         states = { emptyMap() },
         unmetered = { true },

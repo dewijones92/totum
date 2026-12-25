@@ -49,7 +49,7 @@ public data class NextRequestPolicy(
         maxTimeSinceLastRequestMs?.let { "maxSinceLastRequest=${it}ms" },
         backoffTimeMs?.let { "backoff=${it}ms" },
         minAudioReadaheadMs?.let { "minAudioReadahead=${it}ms" },
-        playbackCookie?.let { "cookie=${it.size}B" },
+        playbackCookie?.let { "cookie ${it.size}B" },
     ).joinToString(" ").ifEmpty { "empty" }
 
     public companion object {

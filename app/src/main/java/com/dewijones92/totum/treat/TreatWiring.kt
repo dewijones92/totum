@@ -14,10 +14,12 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.targets.TargetAction
 import com.dewijones92.totum.data.targets.TargetControl
 import com.dewijones92.totum.di.AppContainer
+import com.dewijones92.totum.domain.ItemShields
 import com.dewijones92.totum.innertube.playlists.YouTubePlaylists
 import com.dewijones92.totum.pins.Pin
 import com.dewijones92.totum.pins.PinRun
 import com.dewijones92.totum.pins.playlistRun
+import com.dewijones92.totum.pins.titleThrough
 
 internal fun treatFor(c: AppContainer, context: Context): Treat = Treat(
     store = SharedPrefsTreatStore(context),
@@ -26,14 +28,20 @@ internal fun treatFor(c: AppContainer, context: Context): Treat = Treat(
         targets = c.targets.targets,
         fadeSeconds = c.targets::fadeSeconds,
         content = { pin -> treatContentOf(pin, c.youTubePlaylists) },
-        play = { id, content ->
-            c.targets.playOnly(id, content.items, content.group(), "the treat button")
+        play = { id, content, ask ->
+            c.targets.playOnly(id, content.items, content.group(), "the treat button", sleep = ask)
+        },
+        look = { id ->
+            val answered = c.targets.refresh("looking for the treat")
+            TreatLook(answered, c.targets.targets.value.firstOrNull { answered && it.target.id == id })
         },
         awaitStarted = { id -> c.targets.awaitStart(id, c.targets.targetOf(id)?.label ?: id) },
         arm = { id, ask -> c.targets.control(id, TargetControl(TargetAction.SLEEP, sleep = ask)) },
         stopNow = c.targets::endPlayback,
         subject = { title, tv -> context.getString(R.string.treat_subject, title, tv) },
         detail = { minutes, end -> context.getString(treatDetailRes(end), minutes) },
+        checking = { context.getString(R.string.treat_detail_checking) },
+        shown = { it.titleThrough(ItemShields) },
         notice = TreatNotifier(context),
     ),
     operations = c.operations,

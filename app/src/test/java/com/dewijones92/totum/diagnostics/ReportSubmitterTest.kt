@@ -1,9 +1,13 @@
 package com.dewijones92.totum.diagnostics
 
+import com.dewijones92.totum.operations.Operations
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -84,5 +88,63 @@ class ReportSubmitterTest {
         advanceUntilIdle()
         assertEquals(ReportFate.WillRetry(2), submitter.last.value)
         assertEquals(listOf<ReportFate>(ReportFate.WillRetry(2)), announced)
+    }
+
+    private var answerLater: (ReportFate) -> Unit = {}
+
+    private fun TestScope.slow(howFar: MutableStateFlow<String?>, operations: Operations) = ReportSubmitter(
+        scope = this,
+        io = StandardTestDispatcher(testScheduler),
+        send = { _, _, onDone -> answerLater = onDone },
+        operations = operations,
+        announce = { announced += it },
+        howFar = howFar,
+        stillWaiting = { ReportFate.WillRetry(waiting = 1, why = WaitReason.PART_SENT) },
+    )
+
+    @Test fun aSlowSendNeverSaysNothingIsWaitingAndSaysSentWhenItLands() = runTest {
+        val submitter = slow(MutableStateFlow(null), Operations())
+        submitter.submit("slow", emptyList(), "test")
+        advanceTimeBy(91_000)
+        runCurrent()
+        assertEquals(
+            listOf<ReportFate>(ReportFate.WillRetry(waiting = 1, why = WaitReason.PART_SENT)),
+            announced,
+        )
+        assertEquals("the wait is over for the person", 0, submitter.inFlight.value)
+
+        answerLater(ReportFate.Sent)
+        advanceUntilIdle()
+
+        assertEquals(ReportFate.Sent, submitter.last.value)
+        assertEquals(ReportFate.Sent, announced.last())
+        assertEquals(2, announced.size)
+    }
+
+    @Test fun aLateAnswerThatItStillWaitsIsNotSaidTwice() = runTest {
+        val submitter = slow(MutableStateFlow(null), Operations())
+        submitter.submit("slow", emptyList(), "test")
+        advanceTimeBy(91_000)
+        runCurrent()
+
+        answerLater(ReportFate.WillRetry(waiting = 1))
+        advanceUntilIdle()
+
+        assertEquals(1, announced.size)
+    }
+
+    @Test fun theProgressStripSaysHowFarTheReportHasGot() = runTest {
+        val howFar = MutableStateFlow<String?>(null)
+        val operations = Operations()
+        slow(howFar, operations).submit("slow", emptyList(), "test")
+        runCurrent()
+
+        howFar.value = "📤 60% sent"
+        runCurrent()
+
+        assertEquals("📤 60% sent", operations.running.value.single().detail)
+        answerLater(ReportFate.Sent)
+        advanceUntilIdle()
+        assertEquals(0, operations.running.value.size)
     }
 }

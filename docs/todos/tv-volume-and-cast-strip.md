@@ -1,10 +1,10 @@
 ---
 title: TV volume from the phone; the strip says what is cast
 kind: todo
-status: built; tests written in part
+status: built; tests written
 batch: A (2026-11)
 priority: medium
-updated: 2026-12-12
+updated: 2026-12-24
 ---
 
 # TV volume from the phone; the strip says what is cast
@@ -31,4 +31,10 @@ move the TV; unplugging the cast hands the keys back to the phone.
 
 ## Tests written 2026-11-14
 
-`CastVolumeTest`, `VideoGestureTvVolumeTest`, instrumented `CastVolumeRowTest` (the readout, muted, the slider asking the TV). Owed: the `castVolumeOf` mapping from a `MediaController` and the device check on the LG.
+`CastVolumeTest`, `VideoGestureTvVolumeTest`, instrumented `CastVolumeRowTest` (the readout, muted, the slider asking the TV). Owed then: the `castVolumeOf` mapping from a `MediaController` (written below) and the device check on the LG.
+
+## Tests written 2026-12-24
+
+`ReceiverVolumeTest` (`:core:playback`): the TV's level, top and mute; nothing for the phone's own volume, a TV that gives no volume
+or one with no range. The mapping moved to `Player.receiverVolume()` so it can be tested without a `MediaController`. Still owed: the
+device check on the LG.

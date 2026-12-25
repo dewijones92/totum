@@ -15,6 +15,8 @@ import com.dewijones92.totum.innertube.music.MusicAlbumRef
 import com.dewijones92.totum.innertube.music.YouTubeMusicLibrary
 import com.dewijones92.totum.innertube.playlists.Playlist
 import com.dewijones92.totum.music.MusicFavourites
+import com.dewijones92.totum.music.onto
+import com.dewijones92.totum.music.partlyRead
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -83,12 +85,13 @@ class MusicHomeViewModel(
                 signedOut = signedOut,
                 failed = failures.isNotEmpty() && !signedOut,
                 recent = recent.await().orEmpty(),
-                playlists = playlists.await().orEmpty(),
+                playlists = playlists.await().onto(libraryState.value.playlists, Playlist::browseId),
             )
             Diag.log(
                 "music",
                 "library: signedOut=$signedOut recent=${libraryState.value.recent.size} " +
-                    "playlists=${libraryState.value.playlists.size} failures=${failures.map { it.detail }}",
+                    "playlists=${libraryState.value.playlists.size} partlyRead=${playlists.await().partlyRead} " +
+                    "failures=${failures.map { it.detail }}",
             )
         }
     }

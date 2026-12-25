@@ -2,6 +2,7 @@ plugins {
     alias(libs.plugins.kotlin.jvm)
     // The backup file is @Serializable; parsing elsewhere in this module only reads JSON.
     alias(libs.plugins.kotlin.serialization)
+    `java-test-fixtures`
 }
 
 kotlin {
@@ -20,6 +21,8 @@ dependencies {
     implementation(libs.okhttp)
 
     testImplementation(libs.junit)
+    testFixturesImplementation(testFixtures(project(":lib:common")))
+    testFixturesImplementation(libs.kotlinx.serialization.json)
     testImplementation(testFixtures(project(":lib:common")))
   // The home-server client is HTTP-shaped; its credential handling is only meaningfully
   // testable by inspecting the headers that actually go out.

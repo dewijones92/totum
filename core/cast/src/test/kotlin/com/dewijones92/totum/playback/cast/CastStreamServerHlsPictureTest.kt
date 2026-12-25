@@ -12,6 +12,7 @@ import org.junit.Test
 import java.io.File
 import java.net.ServerSocket
 import java.nio.file.Files
+import java.util.concurrent.CopyOnWriteArrayList
 
 class CastStreamServerHlsPictureTest {
 
@@ -298,7 +299,7 @@ class CastStreamServerHlsPictureTest {
             durationMs = 6_000,
         )
 
-        val lines = mutableListOf<String>()
+        val lines = CopyOnWriteArrayList<String>()
         Diag.sink = Diag.Sink { _, _, message, _ -> lines += message }
         val (base, master) = try {
             hls(item)

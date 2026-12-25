@@ -1,9 +1,11 @@
 package com.dewijones92.totum.ui.player
 
+import com.dewijones92.totum.common.Breadcrumbs
 import com.dewijones92.totum.playback.CastVolume
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -125,6 +127,21 @@ class VideoGestureTvVolumeTest {
         state.adjust(VideoAdjustment.VOLUME, -100f, stageHeight = 0f)
 
         assertTrue(sentToTv.isEmpty())
+    }
+
+    @Test
+    fun `a swipe ignored because the swipes are off sends the TV nothing, shows nothing and is counted once`() {
+        Breadcrumbs.clear()
+
+        state.ignore(VideoAdjustment.VOLUME)
+        state.ignore(VideoAdjustment.BRIGHTNESS)
+
+        assertTrue(sentToTv.isEmpty())
+        assertNull(state.feedback)
+        val lines = Breadcrumbs.snapshot().map { it.message }.filter { "swipe ignored" in it }
+        assertEquals(2, lines.size)
+        assertTrue(lines.first(), "VOLUME" in lines.first() && "onTv=true ignoredSoFar=1" in lines.first())
+        assertTrue(lines.last(), "BRIGHTNESS" in lines.last() && "ignoredSoFar=2" in lines.last())
     }
 
     private companion object {

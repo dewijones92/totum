@@ -106,6 +106,16 @@ class TriageConsideredTest(unittest.TestCase):
 
         self.assertIn("19 UNCONSIDERED report(s) are OUTSIDE this window", out)
 
+    def test_a_store_that_is_nearly_full_says_so_and_one_with_room_does_not(self):
+        reply = {"reports": [], "unconsidered": 0, "unconsidered_total": 0, "unconsidered_hidden": 0}
+        mb = 1024 * 1024
+
+        full, _ = self.run_considered({**reply, "reports_bytes": 500 * mb, "reports_limit_bytes": 512 * mb})
+        roomy, _ = self.run_considered({**reply, "reports_bytes": 59 * mb, "reports_limit_bytes": 512 * mb})
+
+        self.assertIn("THE REPORTS TAKE 500 OF 512 MB", full)
+        self.assertNotIn("THE REPORTS TAKE", roomy)
+
     def test_a_server_that_predates_the_total_is_called_out(self):
         reply = {"reports": [report("a", False)], "unconsidered": 1}
 
@@ -224,6 +234,78 @@ class TriageStateTest(unittest.TestCase):
 
         with self.assertRaises(subprocess.CalledProcessError):
             self.run_state()
+
+
+FAKE_SHOW_SSH = """#!/usr/bin/env bash
+shift
+case "$*" in
+  docker*) echo 10.0.0.9 ;;
+  */brief*) cat "$FAKE_BRIEF" ;;
+  *) cat "$FAKE_SHOT" ;;
+esac
+"""
+
+
+@unittest.skipUnless(shutil.which("bash") and shutil.which("python3"), "needs bash and python3")
+class TriageShowTest(unittest.TestCase):
+    REPORT = "20261203T101500-abcdef12"
+
+    def setUp(self):
+        self.work = Path(tempfile.mkdtemp())
+        self.home = self.work / "home"
+        self.cwd = self.work / "repo"
+        self.home.mkdir()
+        self.cwd.mkdir()
+        fake_commands(self.work)
+        (self.work / "ssh").write_text(FAKE_SHOW_SSH)
+
+    def show(self, shot, *args, shots_dir=None):
+        brief = {
+            "id": self.REPORT, "kind": "diagnostics", "app_version": "0.1.1", "device": "d", "android": "16",
+            "received_at": "2026-12-03T10:15:00", "git_commit": "abc", "exception": None, "message": None, "note": "",
+            "screenshots": [{"n": 1, "name": "chosen-by-the-sender.txt"}], "has_state": False, "considered": False,
+            "findings": 0,
+        }
+        (self.work / "brief").write_text(json.dumps(brief))
+        (self.work / "shot").write_bytes(shot)
+        env = dict(
+            os.environ,
+            HOME=str(self.home),
+            PATH=f"{self.work}:{os.environ['PATH']}",
+            FAKE_BRIEF=str(self.work / "brief"),
+            FAKE_SHOT=str(self.work / "shot"),
+        )
+        env.pop("TOTUM_SHOTS_DIR", None)
+        if shots_dir is not None:
+            env["TOTUM_SHOTS_DIR"] = str(shots_dir)
+        subprocess.run(
+            ["bash", str(SCRIPT), "show", self.REPORT, *args],
+            env=env, cwd=self.cwd, capture_output=True, text=True, check=True,
+        )
+
+    def files(self, folder):
+        return {p.name: stat.S_IMODE(p.stat().st_mode) for p in folder.iterdir()}
+
+    def test_with_no_folder_the_screenshots_go_to_a_private_one_and_nothing_lands_in_the_working_directory(self):
+        self.show(b"\xff\xd8\xff-one-")
+
+        shots = self.home / "report-shots"
+        self.assertEqual(0o700, stat.S_IMODE(shots.stat().st_mode))
+        self.assertEqual({"screenshot-1.jpg": 0o600}, self.files(shots / self.REPORT))
+        self.assertEqual([], list(self.cwd.iterdir()))
+
+    def test_the_ending_comes_from_the_bytes_and_never_from_the_name_in_the_report(self):
+        for n, (shot, ending) in enumerate(
+            [(b"\x89PNG\r\n\x1a\n-", "png"), (b"RIFF\x04\x00\x00\x00WEBP", "webp"), (b"only text", "bin")]
+        ):
+            self.show(shot, str(self.work / f"out-{n}"))
+            self.assertEqual([f"screenshot-1.{ending}"], list(self.files(self.work / f"out-{n}")))
+
+    def test_totum_shots_dir_names_the_folder(self):
+        self.show(b"\xff\xd8\xff-one-", shots_dir=self.work / "elsewhere")
+
+        self.assertEqual({"screenshot-1.jpg": 0o600}, self.files(self.work / "elsewhere" / self.REPORT))
+        self.assertFalse((self.home / "report-shots").exists())
 
 
 if __name__ == "__main__":

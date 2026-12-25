@@ -2,7 +2,7 @@
 title: A move to the Pi sends the file, and every download says what moves where
 kind: adr
 status: accepted
-updated: 2026-11-06
+updated: 2026-12-24
 ---
 
 # 126. A move to the Pi sends the file, and every download says what moves where
@@ -56,3 +56,17 @@ each carried their own authed-call shell.
 - Every Pi-bound call that grows from here goes through `HomePiCall`.
 
 Amended 2026-11-13 ([ADR 168](0168-home-torrents-hold-together-retries-shown-main-file-first-and-a-fixed-remux.md)): Move to Phone, the other direction: copy, verify the same kind and size, then delete at home.
+
+Amended 2026-12-24 ([ADR 262](0262-a-saved-place-a-download-part-and-a-server-job-each-say-what-they-know-so-an-older-or-failed-answer-cannot-replace-a-newer-one.md)): the 2 s poll holds only while the Pi answers. It used to go on without end when the Pi
+vanished with a job running, because the last list heard still said "busy".
+
+Amended 2026-12-24 ([ADR 271](0271-a-tick-a-poll-and-a-badge-read-only-what-they-use.md)): an answer to that poll no longer runs every health check and hashes
+every file. Its size and its pace are [still open](../todos/the-phone-asks-the-pi-for-every-job-every-2-seconds.md).
+
+Amended 2026-12-24, three faults found by writing the owed tests. "Deletes its copy only after the Pi's job list shows the
+file" means a copy at least as full: a sound-only copy on the Pi no longer lets a move delete the phone's video, which waits
+and says so in the log. If the app was closed during that upload nothing is sending the picture any more, so the move ends
+with a message and the phone keeps its video, instead of waiting for ever; the same is said when the Pi lists nothing for it.
+Either is said only if the phone still has the file. And a half-sent upload is deleted from the Pi's disk when its connection
+breaks, not only at the next start. Each sending has a temp file of its own (`<digest>.<uuid>.incoming.part`): the Pi can take a
+minute to notice a broken one, and it must not delete the file its own resend is writing.

@@ -15,12 +15,14 @@ import com.dewijones92.totum.data.queue.appendingAll
 import com.dewijones92.totum.data.queue.fake.InMemoryQueueStore
 import com.dewijones92.totum.data.queue.inserted
 import com.dewijones92.totum.data.queue.insertingAllNext
+import com.dewijones92.totum.data.queue.movingBefore
+import com.dewijones92.totum.data.queue.movingTo
 import com.dewijones92.totum.data.queue.placingNext
+import com.dewijones92.totum.data.queue.puttingBack
 import com.dewijones92.totum.data.queue.regrouping
 import com.dewijones92.totum.data.queue.relocatingNext
 import com.dewijones92.totum.data.queue.removing
 import com.dewijones92.totum.data.queue.removingAt
-import com.dewijones92.totum.data.queue.shuffledAfterCurrent
 import com.dewijones92.totum.data.queue.stampedSince
 import com.dewijones92.totum.data.targets.QueueMode
 import com.dewijones92.totum.domain.ChosenWay
@@ -51,6 +53,7 @@ import com.dewijones92.totum.playback.PlayRoutes
 import com.dewijones92.totum.playback.PlaybackController
 import com.dewijones92.totum.playback.PlaybackEvent
 import com.dewijones92.totum.playback.PlaybackState
+import com.dewijones92.totum.video.PictureLimit
 import com.dewijones92.totum.video.VideoPlaybackLauncher
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -71,7 +74,6 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.Instant
-import kotlin.random.Random
 
 /**
  * The app's single queue, unified across both pillars, and the spine of playback:
@@ -163,6 +165,8 @@ class PlaybackQueue(
     private val shield: ItemShield = NoShield,
     private val openExternally: (PlayableItem, HttpUrl) -> Boolean = { _, _ -> false },
     private val markPlayed: suspend (MediaItemId) -> Unit = {},
+    private val limitOf: (MediaItem) -> PictureLimit? = { null },
+    private val pictureIsElsewhere: () -> Boolean = { false },
     seriesRun: suspend (MediaItem) -> JellyfinSeriesRun? = { null },
     operations: Operations? = null,
     loadWaitMs: Long = QueueLoadGuard.DEFAULT_WAIT_MS,
@@ -583,8 +587,6 @@ class PlaybackQueue(
         mirroring.mirrorAll(items)
     }
 
-    fun shuffleUpNext(random: Random = Random.Default) = mutate("shuffle up next") { it.shuffledAfterCurrent(random) }
-
     fun addToGroup(
         group: QueueGroup,
         items: List<PlayableItem>,
@@ -926,6 +928,15 @@ class PlaybackQueue(
         return moved
     }
 
+    fun playInstead(id: MediaItemId) {
+        val entry = _state.value.entries.firstOrNull { it.item.item.id == id }
+        if (entry == null) {
+            Diag.log("queue", "play-instead: ${id.value} has already left the queue — nothing played")
+            return
+        }
+        scope.launch { playInsteadOfCurrent(entry) }
+    }
+
     suspend fun playInsteadOfCurrent(entry: QueueEntry): Boolean = withWaitingAttempt(entry.item.item) { waiting ->
         loadGuard.awaitLoad("play-instead ${entry.item.item.id.value}")
         val id = entry.item.item.id
@@ -1042,50 +1053,17 @@ class PlaybackQueue(
     fun restoreAt(index: Int, entry: QueueEntry) {
         mutate("restore-at-$index") { snapshot ->
             val id = entry.item.item.id
-            if (snapshot.entries.any { it.item.item.id == id }) {
-                Diag.log("queue", "restore ${id.value}: already back in the queue — undo ignored, newer add wins")
-                return@mutate snapshot
-            }
-            val at = index.coerceIn(0, snapshot.entries.size)
-            val stillPlayingIt = snapshot.currentIndex == NOTHING_PLAYING && _nowPlaying.value?.item?.id == id
-            val cursor = when {
-                stillPlayingIt -> at
-                snapshot.currentIndex != NOTHING_PLAYING && at <= snapshot.currentIndex -> snapshot.currentIndex + 1
-                else -> snapshot.currentIndex
-            }
-            if (stillPlayingIt) {
-                Diag.log("queue", "restore ${id.value}: still what is playing, so it is current at $at again")
-            }
-            snapshot.copy(
-                entries = snapshot.entries.take(at) + entry + snapshot.entries.drop(at),
-                currentIndex = cursor,
-                anchor = if (stillPlayingIt) null else snapshot.anchor,
-            )
+            val back = snapshot.puttingBack(entry, index)
+            val stillPlayingIt = back !== snapshot && snapshot.currentIndex == NOTHING_PLAYING &&
+                _nowPlaying.value?.item?.id == id
+            if (!stillPlayingIt) return@mutate back
+            val at = back.entries.indexOfFirst { it.item.item.id == id }
+            Diag.log("queue", "restore ${id.value}: still what is playing, so it is current at $at again")
+            back.copy(currentIndex = at, anchor = null)
         }
-    }
-
-    /** Drops every entry tagged with [groupId] — the batch action a grouped run offers. */
-    fun removeGroup(groupId: String) {
-        mutate("remove-group") { snapshot -> snapshot.removing { it.group?.id == groupId } }
     }
 
     internal fun reorder(why: String, change: (QueueSnapshot) -> QueueSnapshot) = mutate(why, change)
-
-    /** Reorders one entry, carrying the cursor with the entry it points at. */
-    fun move(from: Int, to: Int) {
-        mutate("move $from->$to") { snapshot ->
-            if (from !in snapshot.entries.indices || to !in snapshot.entries.indices) {
-                snapshot
-            } else {
-                val current = snapshot.current
-                val reordered = snapshot.entries.toMutableList().apply { add(to, removeAt(from)) }
-                snapshot.copy(
-                    entries = reordered,
-                    currentIndex = current?.let(reordered::indexOf) ?: snapshot.currentIndex,
-                )
-            }
-        }
-    }
 
     fun clear() {
         mutate("clear") { QueueSnapshot() }
@@ -1417,7 +1395,19 @@ class PlaybackQueue(
         if (retry && !rescueIntent.stillWanted(queued.item.id, playingNow?.item?.id)) return true
         // Recorded before routing, so a peek and a queued play are equally "playing".
         becameCurrent(queued, fresh = !retry, reason = reason)
+        if (!retry && !forceAudio) warnIfBeyondThisDevice(queued)
         return route(queued, startPositionMs, streamRefused, forceAudio)
+    }
+
+    private fun warnIfBeyondThisDevice(queued: PlayableItem) {
+        if (audioPreferred() || pictures.soundOnly(queued)) return
+        val limit = limitOf(queued.item) ?: return
+        if (pictureIsElsewhere()) {
+            Diag.log("queue", "${queued.item.id.value} is beyond this phone ($limit), but a TV shows it; no warning")
+            return
+        }
+        Diag.log("queue", "${queued.item.id.value} starts anyway, though this device cannot show its picture ($limit)")
+        _notices.tryEmit(QueueNotice.BeyondThisDevice(limit))
     }
 
     internal var plays = 0L

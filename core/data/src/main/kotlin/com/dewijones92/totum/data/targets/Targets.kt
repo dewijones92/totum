@@ -6,6 +6,7 @@ import com.dewijones92.totum.data.backup.toPlayable
 import com.dewijones92.totum.data.jellyfin.isJellyfin
 import com.dewijones92.totum.data.jellyfin.jellyfinId
 import com.dewijones92.totum.data.queue.NextStack
+import com.dewijones92.totum.data.queue.QueueEdit
 import com.dewijones92.totum.data.queue.QueueEntry
 import com.dewijones92.totum.data.queue.QueueGroup
 import com.dewijones92.totum.data.queue.QueueSnapshot
@@ -19,6 +20,7 @@ import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import java.time.Instant
 
 @Serializable
 public enum class TargetKind(
@@ -51,17 +53,21 @@ public data class SoundSettings(val skipSilence: Boolean = false, val boost: Vol
     val changesSound: Boolean get() = skipSilence || boost != VolumeBoost.OFF
 }
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 public data class TargetCaptions(
     val on: Boolean = true,
     val language: String = DEFAULT_CAPTION_LANGUAGE,
     val offered: List<String> = emptyList(),
     val shown: String? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val whyNone: String? = null,
 )
 
 @Serializable
 public data class CaptionsAsk(val on: Boolean, val language: String? = null)
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 public data class TargetEntry(
     val item: BackupItem,
@@ -70,6 +76,7 @@ public data class TargetEntry(
     val addedBy: String? = null,
     val reportsToYouTube: Boolean = false,
     val loop: Boolean = false,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val addedAtMs: Long? = null,
 )
 
 @Serializable
@@ -181,12 +188,18 @@ public data class TargetState(
     @EncodeDefault(EncodeDefault.Mode.NEVER) val ranOut: Boolean = false,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val revision: Long = 0,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val entriesUnchanged: Boolean = false,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val skips: TargetSkips? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val lastStart: TargetStartTimes? = null,
 ) {
     val current: TargetEntry? get() = entries.getOrNull(at)
 }
 
 @Serializable
-public data class TargetsAnswer(val targets: List<TargetState>, val browserAddress: String? = null)
+public data class TargetsAnswer(
+    val targets: List<TargetState>,
+    val browserAddress: String? = null,
+    val queueEdits: Int = 0,
+)
 
 @Serializable
 public enum class QueueMode { REPLACE, NEXT, END, PLAY }
@@ -204,6 +217,8 @@ public data class TargetQueueRequest(
     val groupTitle: String? = null,
     val from: Requester? = null,
     @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val sleep: TargetSleepAsk? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
     val startAtMs: Long? = null,
     val startItemId: String? = null,
     val repeat: RepeatMode? = null,
@@ -211,6 +226,8 @@ public data class TargetQueueRequest(
     val understandsStarting: Boolean = false,
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val handed: List<HandedResolve> = emptyList(),
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val skipCategories: List<String>? = null,
 ) {
     val group: QueueGroup? get() = groupOf(groupId, groupTitle)
 }
@@ -235,6 +252,8 @@ public enum class TargetAction {
     PLACE_IN_ORDER,
     RESTORE_ORDER,
     PLACE_CURRENT_AFTER,
+    EDIT,
+    UNDO,
 }
 
 @OptIn(ExperimentalSerializationApi::class)
@@ -252,6 +271,8 @@ public data class TargetControl(
     val stopIfCurrent: Boolean = false,
     val captions: CaptionsAsk? = null,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val playingId: String? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val edit: QueueEdit? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val revision: Long? = null,
 )
 
 public fun QueueEntry.toTargetEntry(from: Requester? = null, ownerId: String? = null): TargetEntry = TargetEntry(
@@ -260,18 +281,27 @@ public fun QueueEntry.toTargetEntry(from: Requester? = null, ownerId: String? = 
     group?.title,
     from?.label,
     TargetReporting.reports(from, ownerId),
+    addedAtMs = addedAt?.toEpochMilli(),
 )
 
 public fun TargetEntry.toQueueEntry(): QueueEntry? =
-    item.toPlayable()?.let { QueueEntry(it, groupOf(groupId, groupTitle)) }
+    item.toPlayable()?.let { QueueEntry(it, groupOf(groupId, groupTitle), addedAtMs?.let(Instant::ofEpochMilli)) }
 
 public fun QueueSnapshot.toTargetEntries(): List<TargetEntry> = entries.map { it.toTargetEntry() }
 
-public fun List<TargetEntry>.toSnapshot(at: Int, nextStack: TargetNextStack? = null): QueueSnapshot {
-    val kept = mapNotNull { it.toQueueEntry() }
+public fun TargetState.toSnapshot(): QueueSnapshot = entries.toSnapshot(at, nextStack, anchor)
+
+public fun List<TargetEntry>.toSnapshot(
+    at: Int,
+    nextStack: TargetNextStack? = null,
+    anchor: String? = null,
+): QueueSnapshot {
+    val kept = mapNotNull { it.toQueueEntry() }.distinctBy { it.item.item.id }
+    val playing = getOrNull(at)?.toQueueEntry()?.item?.item?.id
     return QueueSnapshot(
         kept,
-        if (at in kept.indices) at else QueueSnapshot.NOTHING_PLAYING,
+        currentIndex = kept.indexOfFirst { it.item.item.id == playing },
+        anchor = anchor?.let(::MediaItemId),
         nextStack = nextStack?.let { NextStack(MediaItemId(it.tail), it.behind?.let(::MediaItemId)) },
     )
 }

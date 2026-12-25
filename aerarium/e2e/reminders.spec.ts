@@ -1,10 +1,11 @@
 import { expect, test } from '@playwright/test';
+import { addDays, londonDay } from '../packages/shared/src/index.ts';
 import { strings } from '../apps/web/src/strings.ts';
 
 test('a key date shows as coming up, and a typed-in ISA payment counts toward the allowance', async ({
   page,
 }) => {
-  const soon = new Date(Date.now() + 10 * 86_400_000).toISOString().slice(0, 10);
+  const soon = addDays(londonDay(new Date()), 10);
   await page.goto('/reminders');
   await page.getByLabel(strings.reminders.dateTitle).fill('E2E policy renews');
   await page.getByLabel(strings.reminders.dateKind).selectOption('renewal');

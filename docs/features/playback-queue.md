@@ -3,7 +3,7 @@ title: Playback queue
 kind: feature
 area: playback
 status: shipped
-updated: 2026-12-22
+updated: 2026-12-24
 ---
 
 # Playback queue
@@ -11,6 +11,36 @@ updated: 2026-12-22
 One up-next list for both pillars (`app/…/queue/PlaybackQueue.kt`), persisted and restored at
 launch. This doc started on 2026-09-26 with the row actions; the rest of the queue's behaviour is
 still described in the code and in `offline-queue.md`.
+
+## One queue page, for the phone and every device (ADR 260, 24 Dec 2026)
+
+Dewi: *"I want the queue to have exactly the same functionality, moving items, groups etc, working exactly the same but just a
+different colour."*
+
+- The Queue tab shows one page (`QueuePage`) whichever device is chosen, in that device's colour. On a TV, a speaker or a browser
+  you can drag a row or a group, move to the top or bottom, play instead, shuffle, sort, filter, select several, fold groups,
+  put in order, clear all, and undo.
+- A change to a device shows at once, then goes to the Pi. If the Pi refuses it, the row goes back and a message says why.
+- Every change is one `QueueEdit`, made by the same code on the phone and on the Pi.
+- Not on a device: auto-download, Keep at home, Pull new, Send to phone, Send to, Tune, random starts, Explore, Listen/Watch.
+- Removing what a device is playing starts its next item. Clear all stops the device.
+- With a Pi not yet updated, order changes and removals work and the rest says "⚠️ The home server needs updating for this".
+
+## A group looks like one thing, 24 Dec 2026 (ADR 268)
+
+Dewi: *"I think this song is in the group but it doesn't look like it"*. Every queue group is one tinted panel with a bar down its
+start edge, from its header to its last row on screen, with a gap before the next one. The group that is playing is orange (on a
+device, that device's colour), the others are neutral, and songs in no group sit on the plain background.
+
+- **Folded and playing:** the song is inside the panel, straight under the header, labelled "▶️ Now playing from this group".
+  "🙈 N items hidden" counts the group's songs that are not on screen.
+- **The same everywhere:** the phone's queue, a device's queue and Up next in the player (which now has group headings) share one rule
+  (`groupPlaces`) and one look (`Modifier.groupPanel`).
+- **A filtered row** has no header above it, so it says "📂 In <group>". TalkBack hears the group on every row of a panel.
+- **Dragging:** a lifted row leaves the panel until it is dropped. The panel never changes a row's height.
+  The lifted row's shadow is its card's shape, not the width of the screen.
+- Logged: `dewidebug the queue draws N group panel(s), N group(s) folded; what is playing is in <group id>, which hides N`.
+- Tests: `GroupPlacesTest` (JVM), `WhatIsInAGroupLooksInItTest` (instrumented, with pictures).
 
 ## Queue placement, 12 Dec 2026 (ADR 243)
 
@@ -20,9 +50,8 @@ Dewi's morning workflow, four changes that share one idea: the person says where
   Up next, has "Put what's playing after this one" on every row that is not the playing one. The playing entry moves to
   directly behind that row (a row above it takes it up, a row below takes it down), stays the playing entry and keeps its
   position, so playback is untouched. A group the move splits keeps its entries and labels. A snackbar offers Undo. The rule is
-  `QueueSnapshot.placingCurrentAfter` (`:core:data`), applied by the phone (`PlaybackQueue.placeCurrentAfter`) and by a Pi
-  deck (`TargetAction.PLACE_CURRENT_AFTER`, anchor in `itemId`, the playing item the phone saw in `playingId`; stale means a
-  409 and nothing moves). Seen only in tests so far (no emulator for this pack).
+  `QueueSnapshot.placingCurrentAfter` (`:core:data`), sent as `QueueEdit.CurrentAfter` on the phone and to a Pi deck alike
+  (the playing item the phone saw goes with it; stale means a 409 and nothing moves). Seen only in tests so far (no emulator for this pack).
 - **Play next moves what is already queued.** Play next on an item that is already in the queue (and not the playing one)
   moves it into the Play next chain and says "moved up to play next, was #5, now #2", from every entry point (row menu, item
   page, notification action, pin tile) and on a device. It used to toast "already queued" and offer Move up (the section
@@ -37,8 +66,8 @@ Dewi's morning workflow, four changes that share one idea: the person says where
 - Logged: `dewidebug current placed after`, `dewidebug put the playing item after`, `dewidebug play-next of <id>: already
   queued, moved from #a to #b`, `dewidebug play-from-here <entry point>`, `dewidebug the jump on open for <queue> waits`.
 - Tests: `PlacingCurrentAfterTest`, `PlaceCurrentAfterOnThePhoneTest`, `PlayNextMovesWhatIsQueuedTest`, `PlayFromHereTest`,
-  `RemoteQueueOpensOnPlayingTest`, `TargetDeckPlaceCurrentAfterTest`, `TargetDeckPlayNextStackTest`; instrumented
-  `RemoteQueueTest` (opens on the playing row, the row menu sends `PLACE_CURRENT_AFTER`).
+  `TargetDeckPlaceCurrentAfterTest`, `TargetDeckPlayNextStackTest`; instrumented
+  `RemoteQueueTest` (opens on the playing row, the row menu sends the edit).
 
 ## Play next stacks (ADR 195)
 
@@ -322,7 +351,7 @@ every 2 hours on Wi-Fi, on opening, or by ⋮ → 🔄 Pull new uploads. See [AD
 ## Headings, sorting and staying in kind (2026-10-16)
 
 - A run of items you added yourself, in a queue that has groups, sits under "➕ Added by you · N"; the group holding the
-  playing item is tinted, titled "▶️ <group>", and says "🔊 Playing now" or "⏸️ Paused here" ([ADR 63](../adr/0063-the-queue-says-whose-each-run-is.md)).
+  playing item is tinted (since 24 Dec 2026 down to its last row, ADR 268), titled "▶️ <group>", and says "🔊 Playing now" or "⏸️ Paused here" ([ADR 63](../adr/0063-the-queue-says-whose-each-run-is.md)).
 - Auto-play and gapless arming stay in music or in talk; the other kind is passed over and stays queued; with only the
   other kind left, Explore takes over if on, else the queue stops ([ADR 64](../adr/0064-auto-play-stays-in-music-or-talk.md)).
 - The header's sort sheet sorts every group within itself; a group's ⋮ sorts that group. Both change the play order

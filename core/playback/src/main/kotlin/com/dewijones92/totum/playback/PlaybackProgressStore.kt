@@ -3,7 +3,10 @@ package com.dewijones92.totum.playback
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayState
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+
+public data class StoredPlace(public val state: PlayState, public val savedAtEpochMs: Long?)
 
 /**
  * Remembers how far into each item playback reached, so anything — a podcast
@@ -11,12 +14,21 @@ import kotlinx.coroutines.flow.flowOf
  * an item is unplayed, part-way or finished. One seam for both pillars; the
  * controller saves as it plays and restores on the next play.
  */
+@Suppress("TooManyFunctions")
 public interface PlaybackProgressStore {
 
     /** Position to resume [itemId] at, or null to start from the beginning. */
     public suspend fun resumePositionMs(itemId: MediaItemId): Long?
 
     public suspend fun lastSavedAtEpochMs(itemId: MediaItemId): Long? = null
+
+    public suspend fun savedTimes(): Map<MediaItemId, Long> = emptyMap()
+
+    /** Every place this device has saved, and when, in one read where the store can. */
+    public suspend fun savedPlaces(): Map<MediaItemId, StoredPlace> {
+        val times = savedTimes()
+        return observeStates().first().mapValues { (id, state) -> StoredPlace(state, times[id]) }
+    }
 
     public suspend fun startOnceLengthKnown(itemId: MediaItemId, durationMs: Long): Long? = null
 
@@ -61,6 +73,8 @@ public interface PlaybackProgressStore {
      * Marking unplayed clears any resume point, so the item starts clean.
      */
     public suspend fun setPlayed(itemId: MediaItemId, played: Boolean)
+
+    public suspend fun restore(itemId: MediaItemId, state: PlayState, savedAtEpochMs: Long): Boolean
 }
 
 /** Default store that remembers nothing — playback still works, resume just no-ops. */
@@ -75,6 +89,7 @@ public object NoOpPlaybackProgressStore : PlaybackProgressStore {
     ): Unit = Unit
     override fun observeStates(): Flow<Map<MediaItemId, PlayState>> = flowOf(emptyMap())
     override suspend fun setPlayed(itemId: MediaItemId, played: Boolean): Unit = Unit
+    override suspend fun restore(itemId: MediaItemId, state: PlayState, savedAtEpochMs: Long): Boolean = true
 }
 
 /**
@@ -101,8 +116,9 @@ public enum class Chosen {
     BY_SEEKING,
 
     /**
-     * A position being REINSTATED rather than reached: adopted from the account, or restored from
-     * a backup. No floor, and completion is left exactly as it is — YouTube being 30% through
+     * A position being REINSTATED rather than reached: adopted from the account
+     * (a backup comes back through [PlaybackProgressStore.restore]). No floor, and completion is
+     * left exactly as it is — YouTube being 30% through
      * something you finished here is not a reason to un-finish it, and its 99% is not a reason to
      * mark something played before a frame has run.
      */

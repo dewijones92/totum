@@ -70,6 +70,7 @@ class QueueTidyTest {
         override suspend fun save(itemId: MediaItemId, positionMs: Long, durationMs: Long?, chosen: Chosen) = Unit
         override fun observeStates(): Flow<Map<MediaItemId, PlayState>> = states
         override suspend fun setPlayed(itemId: MediaItemId, played: Boolean) = Unit
+        override suspend fun restore(itemId: MediaItemId, state: PlayState, savedAtEpochMs: Long) = true
     }
 
     private val controller = FakePlaybackController()

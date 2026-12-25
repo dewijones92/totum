@@ -4,6 +4,7 @@ import sqlite3
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 DATA = tempfile.mkdtemp()
@@ -127,20 +128,34 @@ class FindingsTest(unittest.TestCase):
         self.assertEqual(0, narrow["unconsidered"])
         self.assertEqual(narrow["unconsidered_total"], narrow["unconsidered_hidden"])
 
-    def test_pruning_a_report_takes_its_findings_with_it(self):
-        report = add_report("r-pruned")
-        add(report, title="t")
+    def test_a_judged_report_that_makes_room_takes_its_findings_with_it(self):
+        report = add_report("r-pruned", received_at="1999-01-01T00:00:00+00:00")
+        add(report, title="t", state="noise")
         path = Path(DATA) / "reports" / f"{report}.json"
         path.write_bytes(b"x" * 2048)
-        limit = main.MAX_TOTAL_MB
-        main.MAX_TOTAL_MB = 0
-        try:
-            main._prune()
-        finally:
-            main.MAX_TOTAL_MB = limit
+        with mock.patch.object(main, "_reports_limit", lambda: main._reports_bytes() - 1):
+            self.assertTrue(main._make_room(0))
+        self.assertFalse(path.exists())
         with sqlite3.connect(main.DB_PATH) as connection:
             left = connection.execute("SELECT COUNT(*) FROM findings WHERE report_id = ?", (report,)).fetchone()[0]
         self.assertEqual(0, left)
+
+    def test_when_only_unjudged_reports_are_left_nothing_is_deleted_and_there_is_no_room(self):
+        report = add_report("r-nobody-has-judged")
+        half_judged = add_report("r-half-judged")
+        add(half_judged, title="one", state="noise")
+        add(half_judged, title="two")
+        paths = [Path(DATA) / "reports" / f"{r}.json" for r in (report, half_judged)]
+        for path in paths:
+            path.write_bytes(b"x" * 2048)
+
+        with mock.patch.object(main, "_reports_limit", lambda: 0):
+            self.assertFalse(main._make_room(1))
+
+        self.assertTrue(all(path.exists() for path in paths))
+        with sqlite3.connect(main.DB_PATH) as connection:
+            left = connection.execute("SELECT COUNT(*) FROM findings WHERE report_id = ?", (half_judged,)).fetchone()[0]
+        self.assertEqual(2, left)
 
 
 if __name__ == "__main__":

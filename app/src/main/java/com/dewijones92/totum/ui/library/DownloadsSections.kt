@@ -28,10 +28,13 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.withArtworkFrom
 import com.dewijones92.totum.downloads.DownloadsSection
 import com.dewijones92.totum.downloads.home.chosenForHome
+import com.dewijones92.totum.ui.common.KeptLines
 import com.dewijones92.totum.ui.common.LengthChipStyle
 import com.dewijones92.totum.ui.common.LocalSourceArtwork
 import com.dewijones92.totum.ui.common.MediaThumbnail
+import com.dewijones92.totum.ui.common.ShownOn
 import com.dewijones92.totum.ui.common.clockTime
+import com.dewijones92.totum.ui.common.downloadStateOf
 import com.dewijones92.totum.ui.common.lengthChipLabel
 import com.dewijones92.totum.ui.common.rowCard
 import com.dewijones92.totum.ui.common.rowFace
@@ -322,6 +325,7 @@ internal fun DownloadCardHeader(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+                KeptLines(item, downloadStateOf(item.id), ShownOn.DOWNLOADS)
             }
             trailing()
         }

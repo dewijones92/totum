@@ -1,7 +1,7 @@
 ---
 title: Aerarium backlog
 kind: index
-updated: 2026-11-04
+updated: 2026-12-24
 ---
 
 # Backlog
@@ -48,6 +48,20 @@ Later, not v1: a bank's own read-scoped token as a fallback for one the aggregat
   smart-meter bridge (electricity every ~10 s, gas every 30 min, since gas meters report half-hourly) or free
   next-day data from the national smart-meter system. If revived: Home Assistant collects, Aerarium reads with a
   read-only token and adds cost and tariff; phase 2 or later. The deal scout's next-day usage feed is unaffected.
+
+## For Dewi to choose
+
+- **Should an account set to 🚫 Not counted still count as spending?** Today it does: payments from it are in the weekly
+  report's spending, income and interest, and its bills are in 📤 Outgoings. Only net worth, markets and debt leave it
+  out. The other way would leave the account out of everything. Nothing changes until Dewi picks one.
+
+## Known limits, found 2026-12-24
+
+- Trading 212 history is read from the newest 1,000 deposits and withdrawals down. More than that turns the source amber,
+  and older ones are never read. Reading on from where it stopped needs care with Trading 212's rate limit.
+- The first Monzo sync brings in up to three years, but not pots deleted before it. Money moved to and from those counts
+  as spending and income in that old history.
+- Making last week's report by hand between midnight and 7 am on a Monday means no Matrix message for that week.
 
 ## Waiting on others
 

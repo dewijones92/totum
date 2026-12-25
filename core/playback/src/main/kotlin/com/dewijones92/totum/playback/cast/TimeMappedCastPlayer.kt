@@ -1,39 +1,39 @@
 package com.dewijones92.totum.playback.cast
 
-import android.os.Handler
-import android.os.Looper
 import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.playback.HandlerTicker
+import com.dewijones92.totum.playback.Ticker
 
 @UnstableApi
 @Suppress("TooManyFunctions")
 internal class TimeMappedCastPlayer(
     private val cast: Player,
     private val timelineFor: (String) -> CastTimeline?,
+    private val ticker: Ticker = HandlerTicker(),
 ) : ForwardingPlayer(cast) {
 
-    private val handler = Handler(Looper.getMainLooper())
     private var nudged: String? = null
 
     private val endWatch = object : Runnable {
         override fun run() {
             nudgeAtTheRealEnd()
-            if (cast.isPlaying) handler.postDelayed(this, WATCH_MS)
+            if (cast.isPlaying) ticker.later(this, WATCH_MS)
         }
     }
 
     private val watchWhilePlaying = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
-            handler.removeCallbacks(endWatch)
-            if (isPlaying) handler.postDelayed(endWatch, WATCH_MS)
+            ticker.cancel(endWatch)
+            if (isPlaying) ticker.later(endWatch, WATCH_MS)
         }
     }
 
     init {
         cast.addListener(watchWhilePlaying)
-        if (cast.isPlaying) handler.postDelayed(endWatch, WATCH_MS)
+        if (cast.isPlaying) ticker.later(endWatch, WATCH_MS)
     }
 
     private fun timeline(): CastTimeline? =
@@ -77,7 +77,12 @@ internal class TimeMappedCastPlayer(
         val id = cast.currentMediaItem?.mediaId ?: return
         val end = timeline()?.endTvUs ?: return
         val tvMs = super.getCurrentPosition()
-        if (nudged == id || !cast.isPlaying || tvMs * MICROS_PER_MS < end - SLACK_US) return
+        if (!cast.isPlaying) return
+        if (tvMs * MICROS_PER_MS < end - SLACK_US) {
+            nudged = null
+            return
+        }
+        if (nudged == id) return
         nudged = id
         val next = cast.hasNextMediaItem()
         Diag.log(
@@ -90,7 +95,7 @@ internal class TimeMappedCastPlayer(
 
     fun stopWatching() {
         cast.removeListener(watchWhilePlaying)
-        handler.removeCallbacksAndMessages(null)
+        ticker.cancel(endWatch)
     }
 
     private companion object {

@@ -6,6 +6,7 @@ import com.dewijones92.totum.data.download.DownloadRecord
 import com.dewijones92.totum.data.download.JsonDownloadStore
 import com.dewijones92.totum.domain.isTorrent
 import kotlinx.coroutines.CancellationException
+import java.io.IOException
 
 internal class PosterRepair(
     private val store: JsonDownloadStore,
@@ -32,7 +33,15 @@ internal class PosterRepair(
                 "home",
                 "poster for \"$name\" (${rows.size} job(s)): ${found ?: "none found by title and year"}",
             )
-            found?.let { poster -> rows.forEach { store.learnFacts(it.item.item.copy(thumbnailUrl = poster)) } }
+            found?.let { poster -> keep(name, rows, poster) }
+        }
+    }
+
+    private suspend fun keep(name: String, rows: List<DownloadRecord>, poster: HttpUrl) {
+        try {
+            rows.forEach { store.learnFacts(it.item.item.copy(thumbnailUrl = poster)) }
+        } catch (failure: IOException) {
+            Diag.warn("home", "dewidebug the poster for \"$name\" was found but could not be saved", failure)
         }
     }
 }

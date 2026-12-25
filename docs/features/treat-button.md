@@ -3,7 +3,7 @@ title: The treat button, a film or playlist on the TV for a while, then off
 kind: feature
 area: casting/pi
 status: built 2026-11-27, Batch C task V (unit tests; not run on a real TV)
-updated: 2026-11-27
+updated: 2026-12-24
 ---
 
 # 🧸 The treat button
@@ -33,6 +33,13 @@ Decision: [ADR 196](../adr/0196-the-treat-button-puts-a-film-on-the-tv-for-a-whi
 - **The app-icon shortcut "🧸 Treat on the TV"** does what a tap on the tile does.
 - **Locking the phone or closing the app changes nothing:** the timer runs on the home server. Reopening the app finds the
   treat again and shows it.
+- **A lost message does not leave the TV running.** The timer goes in the same request as the film, so the home server holds it before
+  anything plays, and the treat is saved on the phone first. If the answer is lost the tile says "⚠️ No clear answer … Still
+  looking" and the phone keeps looking, also after a restart; a treat it finds playing gets its timer. The progress strip shows it as
+  "🔎 Checking whether it is playing" and the same entry counts down once the treat is found; **Stop** there tries once to stop
+  the treat and then stops looking. Another start while one is still looked for settles that one first, on whichever TV it was: it
+  gets its timer, or is stopped if Stop was asked. If that can't be done the new one is not sent, and the tile says so. A treat found not to have
+  started has its timer taken off the home server, so the TV is not switched off later for nothing.
 - Failures are said in the tile and a toast: ❌ no longer pinned, ❌ the TV isn't listed (with what is), ❌ the TV wouldn't play
   it, ❌ nothing to play, ❌ the timer couldn't be set so it was stopped.
 
@@ -50,9 +57,14 @@ phone), `awaitStart` and `endPlayback`; `OperationKind.TREAT` and `Operation.det
 `treat` lines: `treat loaded: …`, `treat start from <why>: "<title>" on <TV> for N min, end=… fade=… (this time only | the saved
 defaults)`, `treat plan for …: … end asked=… effective=… fellBack=… canSwitchOff=… ask=…`, `treat is on: … until <ms>`, `treat
 "<title>" on <TV>: N min left`, `treat refused the play, nothing is stopped on it`, `treat stopped <id> (<why>)`,
-`treat defaults saved from …`, `treat notification posted/cleared`. The home server logs `sleep timer armed on …` and `sleep
-timer on … fires`. The report's state block carries `treat.pin`, `treat.tv`, `treat.minutes`, `treat.end`, `treat.fade`,
+`treat defaults saved from …`, `treat: no clear answer to the play on …, look n of 3: …`, `treat "<title>" on <id> may be
+playing with no end known here; looking every 30s …`, `treat found playing on <id>: timer held=… …s left`, `treat … is no longer
+looked for: <why>`, `treat notification posted/cleared`. The home server logs `sleep timer armed on …` and `sleep
+timer on … fires`, and `the queue came with its own timer` when it did. The report's state block carries `treat.pin`, `treat.tv`, `treat.minutes`, `treat.end`, `treat.fade`,
 `treat.status`.
+
+**Shielded titles (2026-12-24).** The tile, the progress strip, the notification and "nothing to play" name the video as the spoiler
+shield does (`TreatPorts.shown`, `TreatRunning.shownTitle`, so also after a restart). The log keeps the real title.
 
 ## Not done / needs a TV
 
@@ -72,4 +84,4 @@ and the two buttons; at 320x640 the sheet scrolls and nothing is cut off. Screen
 
 ## Tests
 
-`TreatRulesTest`, `TreatTest` (`:app`), `TargetDeckStopTimerTest` (`:cli`). See [ADR 196](../adr/0196-the-treat-button-puts-a-film-on-the-tv-for-a-while-and-the-pi-ends-it.md).
+`TreatRulesTest`, `TreatTest` (`:app`), `TargetDeckStopTimerTest`, `TargetDeckTreatEndsEarlyTest` (`:cli`). See [ADR 196](../adr/0196-the-treat-button-puts-a-film-on-the-tv-for-a-while-and-the-pi-ends-it.md).

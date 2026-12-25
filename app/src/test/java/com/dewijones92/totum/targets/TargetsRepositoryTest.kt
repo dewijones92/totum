@@ -35,6 +35,7 @@ import com.dewijones92.totum.domain.PhoneMediaIds
 import com.dewijones92.totum.domain.PhoneMediaKind
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
+import com.dewijones92.totum.domain.SkipCategory
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.toPlayableOrNull
 import com.dewijones92.totum.operations.Ended
@@ -440,6 +441,26 @@ class TargetsRepositoryTest {
         assertEquals(HomeAnswer.No(PhoneFiles.HOME_WIFI_ONLY, 412), answer)
         assertTrue(api.queued.isEmpty())
         assertTrue(playedHere.isEmpty())
+    }
+
+    @Test
+    fun `a timer asked for with a play goes in the same request`() = runTest {
+        selectTv()
+        val ask = TargetSleepAsk(SleepKind.AFTER_TIME, seconds = 900, treat = true)
+
+        repository.playOnly("lg-tv", listOf(item("a")), null, "a test", sleep = ask)
+
+        assertEquals(ask, api.queued.single().second.sleep)
+    }
+
+    @Test
+    fun `a stop that is lost leaves the target's timer alone, so something still ends it`() = runTest {
+        selectTv()
+        api.controlAnswer = HomeAnswer.No("no answer", unreachable = true)
+
+        repository.endPlayback("lg-tv")
+
+        assertEquals(listOf(TargetAction.STOP), api.controlled.map { it.second.action })
     }
 
     @Test
@@ -1516,5 +1537,20 @@ class TargetsRepositoryTest {
         repository.refresh("second")
 
         assertTrue(recorded.isEmpty())
+    }
+
+    @Test
+    fun `everything sent to a device says which segments this phone skips`() = runTest {
+        val choosy = TargetsRepository(
+            api,
+            { Requester("me", "My phone") },
+            colours,
+            scope,
+            skipCategories = { setOf(SkipCategory.SPONSOR, SkipCategory.INTRO) },
+        )
+
+        choosy.queue("tv", TargetQueueRequest(emptyList(), QueueMode.PLAY))
+
+        assertEquals(listOf("intro", "sponsor"), api.queued.single().second.skipCategories)
     }
 }

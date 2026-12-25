@@ -126,6 +126,7 @@ class NearbyDeviceController(
                 "dewidebug nearby opening protocol chooser for \"${device.name}\": " +
                     options.joinToString { it.protocol.name },
             )
+            playbackController.abandonNearbyConnect("\"${device.name}\" was tapped, which asks how to connect")
             _protocolChoiceState.value = NearbyProtocolChoice(
                 device = device,
                 options = options,
@@ -196,6 +197,7 @@ class NearbyDeviceController(
             "dewidebug nearby tap: name=\"${device.name}\" protocol=${device.protocol} " +
                 "host=${device.host}:${device.port} pendingItem=${pendingItem?.item?.id?.value ?: "none"}",
         )
+        playbackController.abandonNearbyConnect("\"${device.name}\" was chosen")
         selectPhoneTarget()
         when (device.protocol) {
             DiscoveredProtocol.CHROMECAST -> {

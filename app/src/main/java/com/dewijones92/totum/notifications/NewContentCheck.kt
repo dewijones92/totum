@@ -4,6 +4,10 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.Vitals
 import com.dewijones92.totum.data.content.ContentRefresher
 import com.dewijones92.totum.data.content.SourceUpdate
+import com.dewijones92.totum.operations.OperationEnd
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 /**
  * One check for new content, shared by the background worker and the "check now" action.
@@ -31,8 +35,8 @@ internal class NewContentCheck(
      * nothing new" indistinguishable in the first place.
      */
     sealed interface Outcome {
-        data object NothingNew : Outcome
-        data class Notified(val items: Int, val sources: Int) : Outcome
+        data class NothingNew(val failedSources: Int = 0) : Outcome
+        data class Notified(val items: Int, val sources: Int, val failedSources: Int = 0) : Outcome
 
         /** Found things, could not tell anyone — most often `POST_NOTIFICATIONS` is ungranted. */
         data class Undelivered(val items: Int) : Outcome
@@ -40,6 +44,7 @@ internal class NewContentCheck(
     }
 
     suspend fun run(): Outcome = runCatching { check() }.getOrElse { error ->
+        if (error is CancellationException) throw error
         // The throwable, kept. This used to be discarded into a bare retry, so a job failing
         // every six hours for weeks left nothing to diagnose it with.
         Vitals.add("content.checkFailures")
@@ -49,11 +54,12 @@ internal class NewContentCheck(
 
     private suspend fun check(): Outcome {
         val batch = refresher.findNewContent()
+        currentCoroutineContext().ensureActive()
         if (batch.newContent.isEmpty()) {
             // Still advance the seen-state: this is the bootstrap and steady-state path.
             batch.markDelivered()
-            Diag.log("content", "nothing new; seen-state advanced")
-            return Outcome.NothingNew
+            Diag.log("content", "nothing new; seen-state advanced; ${batch.failedSources} source(s) could not be read")
+            return Outcome.NothingNew(batch.failedSources)
         }
         val items = batch.newContent.sumOf { it.items.size }
         if (!notify(batch.newContent)) {
@@ -67,6 +73,13 @@ internal class NewContentCheck(
         }
         batch.markDelivered()
         Diag.log("content", "notified about $items new item(s) from ${batch.newContent.size} source(s)")
-        return Outcome.Notified(items, batch.newContent.size)
+        return Outcome.Notified(items, batch.newContent.size, batch.failedSources)
     }
+}
+
+internal fun NewContentCheck.Outcome.end(said: String): OperationEnd = when (this) {
+    is NewContentCheck.Outcome.NothingNew ->
+        if (failedSources == 0) OperationEnd.Nothing else OperationEnd.NothingBecause(said)
+    is NewContentCheck.Outcome.Notified -> OperationEnd.Done(items, partial = failedSources > 0)
+    is NewContentCheck.Outcome.Undelivered, is NewContentCheck.Outcome.Failed -> OperationEnd.Failed(said)
 }

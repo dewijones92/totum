@@ -3,16 +3,21 @@ package com.dewijones92.totum.diagnostics
 import android.os.Build
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HomeServerAuth
+import com.dewijones92.totum.common.ReportRedactor
+import com.dewijones92.totum.data.ask.state.StateScrub
+import com.dewijones92.totum.data.diagnostics.ReportCleaner
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import okhttp3.OkHttpClient
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Sends pending reports to the sink and deletes them once accepted.
@@ -22,6 +27,9 @@ import java.io.File
  * disk and a later drain does the sending. A drain that cannot finish asks [scheduler] for
  * background work that runs once there is signal (ADR 0206), so a report no longer waits for
  * the next launch or a tap.
+ *
+ * Reports and states have a lock each (ADR 0263): a new report never waits behind a state, and a state
+ * being sent in parts lets it go first between two of them.
  *
  * **Nothing is uploaded from a test run.** Of 106 reports on the sink in September, **100 came
  * from an emulator and six from Dewi's phone** — the "26 unread reports" failure the triage
@@ -54,7 +62,9 @@ public class DiagnosticsUploader(
     private val underInstrumentation: () -> Boolean = ::runningUnderInstrumentation,
     private val signedIn: () -> Boolean = HomeServerAuth::signedIn,
     private val sendToHome: () -> Boolean = { true },
-    private val dump: suspend () -> ByteArray? = { null },
+    private val dump: suspend (BuildFor) -> ByteArray? = { null },
+    private val unfinishedBuildFor: () -> List<String> = { emptyList() },
+    private val wentWithoutState: (String) -> Unit = {},
     private val stateLimitBytes: Long = DEFAULT_STATE_LIMIT_BYTES,
     private val hasNetwork: () -> Boolean = { true },
     stateCacheFile: File? = null,
@@ -64,21 +74,30 @@ public class DiagnosticsUploader(
     sendBudget: SendBudget = SendBudget.DEFAULT,
     private val announceDelivery: (Int) -> Unit = {},
     private val tidy: () -> Unit = {},
+    partSentFile: File? = null,
+    weakLink: () -> Boolean = { false },
+    pause: suspend (Long) -> Unit = { delay(it) },
+    private val redactor: () -> ReportRedactor = { StateScrub.IDENTIFIERS },
 ) {
-    private val sink = ReportSink(client, endpoint, sendBudget)
-    private val stateCache = StateCache(stateCacheFile, now)
-    private val uploadLock = Mutex()
-    private val waitingNow = MutableStateFlow(WaitingReports.NONE)
-    private var lastWait: WaitReason? = null
+    private val partSent = PartSentLog(partSentFile, now)
+    private val sink = ReportSink(client, endpoint, sendBudget, now, partSent, weakLink = weakLink, pause = pause)
+    private val stateCache = StateCache(stateCacheFile, now) { bytes ->
+        partSent.of(PartSentLog.STATE)?.let { it.unfinished && it.total == bytes } == true
+    }
+    private val stateBuild = SharedBuild<StateCache.Held?>(scope, BUILD_GRACE_MS)
+    private val reportLock = Mutex()
+    private val stateLock = Mutex()
+
+    /** Who is waiting to hear about a report by name; each answers whether it was still waiting. */
+    private val tellWhenSettled = ConcurrentHashMap<String, (UploadOutcome) -> Boolean>()
+    private val standing = ReportStanding(pending, signedIn, ::canSendByItself, partSent, now)
     private var gatherFailure: Throwable? = null
-    public val waiting: StateFlow<WaitingReports> = waitingNow.asStateFlow()
+    public val waiting: StateFlow<WaitingReports> = standing.waiting
 
     /** Whether a report that cannot go now will be tried again without anyone asking. */
     public fun retriesByItself(): Boolean = canSendByItself()
 
-    public fun refreshWaiting() {
-        waitingNow.value = waitingFrom(pending())
-    }
+    public fun refreshWaiting(): Unit = standing.refresh()
 
     /** A new report is on disk: shows it in Settings and asks for background work to send it. */
     public fun reportWritten(kind: String) {
@@ -99,14 +118,31 @@ public class DiagnosticsUploader(
     }
 
     /** The automatic upload at launch — suppressed on an emulator. See the class note. */
-    public fun uploadPending(): Unit = launchUpload(becauseSomeoneAsked = false) {}
+    public fun uploadPending(): Unit = drainNow(DrainTrigger.LAUNCH)
 
     /**
      * A person tapped "Send diagnostics". Goes from an emulator as well as a phone — but still not
      * from a test run, because the tests that flooded the sink drove this very method.
+     *
+     * [onDone] is called once, as soon as the reports have been tried: with what became of [report] when one is
+     * named, whichever pass carried it, and otherwise of every waiting report. The state follows on its own.
      */
-    public fun sendDiagnosticsNow(onDone: (UploadOutcome) -> Unit = {}): Unit =
-        launchUpload(becauseSomeoneAsked = true, onDone)
+    public fun sendDiagnosticsNow(report: File? = null, onDone: (UploadOutcome) -> Unit = {}) {
+        val told = AtomicBoolean()
+        val tell: (UploadOutcome) -> Boolean = { outcome ->
+            told.compareAndSet(false, true).also { first -> if (first) onDone(outcome) }
+        }
+        report?.let { tellWhenSettled[it.name] = tell }
+        scope.launch(Dispatchers.IO) {
+            try {
+                drain(DrainTrigger.TAP, answersForAll = report == null) { all ->
+                    tell(if (report == null) all else outcomeOf(report, all.why))
+                }
+            } finally {
+                report?.let { tellWhenSettled.remove(it.name) }
+            }
+        }
+    }
 
     public fun sendStateNow(onDone: (StateSend) -> Unit = {}) {
         scope.launch(Dispatchers.IO) { onDone(sendState()) }
@@ -116,47 +152,48 @@ public class DiagnosticsUploader(
         scope.launch(Dispatchers.IO) { drain(trigger) }
     }
 
-    private fun launchUpload(becauseSomeoneAsked: Boolean, onDone: (UploadOutcome) -> Unit) {
-        scope.launch(Dispatchers.IO) { onDone(upload(becauseSomeoneAsked)) }
-    }
-
     internal suspend fun upload(
         becauseSomeoneAsked: Boolean,
         trigger: DrainTrigger = if (becauseSomeoneAsked) DrainTrigger.TAP else DrainTrigger.LAUNCH,
     ): UploadOutcome = drain(trigger).outcome
 
-    internal suspend fun drain(trigger: DrainTrigger): DrainReport = uploadLock.withLock {
-        val report = drainLocked(trigger, becauseSomeoneAsked = trigger == DrainTrigger.TAP)
-        refreshWaiting()
-        report
+    /** [answersForAll]: whoever started this hears about every report on their screen, so no notice is needed. */
+    internal suspend fun drain(
+        trigger: DrainTrigger,
+        answersForAll: Boolean = trigger == DrainTrigger.TAP,
+        afterReports: (UploadOutcome) -> Unit = {},
+    ): DrainReport = try {
+        standing.passBegins()
+        drainOnce(trigger, answersForAll, afterReports)
+    } finally {
+        standing.passEnds()
     }
 
     private fun canSendByItself(): Boolean =
         signedIn() && sendToHome() && !underInstrumentation() && !onAnEmulator()
 
-    private fun waitingFrom(files: List<File>): WaitingReports {
-        if (files.isEmpty() || !signedIn()) return WaitingReports.NONE
-        val owed = files.count { ReportReceipt(it).read() != null }
-        return WaitingReports(
-            reports = files.size - owed,
-            statesOnly = owed,
-            kb = files.sumOf { it.length() } / BYTES_PER_KB,
-            willSendByItself = canSendByItself(),
-            why = lastWait,
-        )
-    }
+    /** For the state block of a report: what waits, and how far a part-sent one has got. */
+    public fun diagnostics(): Map<String, String> = standing.diagnostics()
 
-    private suspend fun drainLocked(trigger: DrainTrigger, becauseSomeoneAsked: Boolean): DrainReport {
-        runCatching { tidy() }.warnOnFailure("waiting reports could not be tidied")
+    private suspend fun drainOnce(
+        trigger: DrainTrigger,
+        answersForAll: Boolean,
+        afterReports: (UploadOutcome) -> Unit,
+    ): DrainReport {
+        val becauseSomeoneAsked = trigger == DrainTrigger.TAP
+        reportLock.withLock { runCatching { tidy() }.warnOnFailure("waiting reports could not be tidied") }
         val waiting = pending()
+        fun over(outcome: UploadOutcome, suppressed: Boolean): DrainReport {
+            afterReports(outcome)
+            return DrainReport(outcome, delivered = 0, suppressed = suppressed)
+        }
         if (waiting.isEmpty()) {
             Diag.log("diagnostics", "nothing pending to upload (${trigger.label})")
-            stateCache.clear()
-            return DrainReport(UploadOutcome(sent = 0, kept = 0), delivered = 0, suppressed = false)
+            stateLock.withLock { forgetSettled(emptyList()) }
+            return over(UploadOutcome(sent = 0, kept = 0), suppressed = false)
         }
         val kept = UploadOutcome(sent = 0, kept = waiting.size)
-        val heldBack = whyHeldBack(waiting.size, becauseSomeoneAsked)
-        if (heldBack) return DrainReport(kept, delivered = 0, suppressed = true)
+        if (whyHeldBack(waiting.size, becauseSomeoneAsked)) return over(kept, suppressed = true)
         val waitingKb = waiting.sumOf { it.length() } / BYTES_PER_KB
         val owed = waiting.count { ReportReceipt(it).read() != null }
         if (!becauseSomeoneAsked && !hasNetwork()) {
@@ -165,25 +202,41 @@ public class DiagnosticsUploader(
                 "${trigger.label}: ${waiting.size} item(s), $waitingKb KB waiting ($owed owed a state); " +
                     "the phone has no network, so nothing is posted now",
             )
-            lastWait = WaitReason.NO_NETWORK
+            standing.why = WaitReason.NO_NETWORK
+            standing.detailsWhy = WaitReason.NO_NETWORK
             Diag.log("diagnostics", "dewidebug ${trigger.label}: waiting because ${WaitReason.NO_NETWORK.logWords}")
             if (trigger != DrainTrigger.BACKGROUND) {
                 askForRetry(trigger, "no network", delayMs = 0, WaitReason.NO_NETWORK)
             }
-            return DrainReport(kept.copy(why = WaitReason.NO_NETWORK), delivered = 0, suppressed = false)
+            return over(kept.copy(why = WaitReason.NO_NETWORK), suppressed = false)
         }
         Diag.log(
             "diagnostics",
             "${trigger.label}: uploading ${waiting.size} item(s), $waitingKb KB on the phone " +
                 "(${waiting.size - owed} report(s) to send, $owed owed a state)",
         )
-        val pass = Pass(trigger, now())
-        sendFreshReports(pass)
-        sendOwedStates(pass)
+        val pass = Pass(trigger, now(), answersForAll)
+        reportLock.withLock { sendFreshReports(pass) }
+        standing.why = pass.why
+        standing.detailsWhy = null
+        refreshWaiting()
+        announceNew(pass)
+        afterReports(
+            UploadOutcome(sent = owed + pass.delivered, kept = fresh().size, refused = pass.refused, why = pass.why),
+        )
+        stateLock.withLock {
+            sendOwedStates(pass)
+            forgetSettled(pending())
+        }
+        return passOver(pass)
+    }
+
+    private fun passOver(pass: Pass): DrainReport {
+        val trigger = pass.trigger
         val left = pending()
-        if (left.none { ReportReceipt(it).read() != null }) stateCache.clear()
-        val why = pass.why.takeIf { left.isNotEmpty() }
-        lastWait = why
+        val why = (pass.detailsWhy ?: pass.why).takeIf { left.isNotEmpty() }
+        standing.why = pass.why.takeIf { left.isNotEmpty() }
+        standing.detailsWhy = pass.detailsWhy.takeIf { left.isNotEmpty() }
         val outcome = UploadOutcome(sent = pass.settled, kept = left.size, refused = pass.refused, why = why)
         if (why != null) {
             Diag.log(
@@ -194,21 +247,42 @@ public class DiagnosticsUploader(
         Diag.log(
             "diagnostics",
             "${trigger.label}: pass over, ${pass.delivered} report(s) newly accepted, ${pass.settled} settled, " +
-                "${pass.refused} refused and set aside, ${left.size} still waiting, ${now() - pass.startedMs} ms",
+                "${pass.refused} refused and set aside, ${left.size} still waiting, " +
+                "bytes moved forward=${pass.moved}, ${now() - pass.startedMs} ms",
         )
-        if (pass.delivered > 0 && trigger != DrainTrigger.TAP) {
-            runCatching { announceDelivery(pass.delivered) }.onFailure { error ->
-                Diag.warn(
-                    "diagnostics",
-                    "the delivery notice for ${pass.delivered} report(s) could not be shown",
-                    error
-                )
-            }
-        }
+        announceNew(pass)
         if (left.isNotEmpty() && trigger != DrainTrigger.BACKGROUND) {
-            askForRetry(trigger, "${left.size} left", RETRY_DELAY_MS, why)
+            askForRetry(trigger, "${left.size} left", RETRY_DELAY_MS, why, startAfresh = pass.progressed)
         }
-        return DrainReport(outcome, pass.delivered, suppressed = false)
+        return DrainReport(outcome, pass.delivered, suppressed = false, progressed = pass.progressed)
+    }
+
+    /**
+     * A person who is told by their own screen is not told by a notification as well. A tap that sends one report
+     * tells them about that one only, so older reports that go out with it still get the notice.
+     */
+    private fun announceNew(pass: Pass) {
+        val news = pass.delivered - pass.announced
+        pass.announced = pass.delivered
+        if (news <= 0 || pass.answersForAll) return
+        Diag.log("diagnostics", "dewidebug ${pass.trigger.label}: showing a notice for $news delivered report(s)")
+        runCatching { announceDelivery(news) }
+            .warnOnFailure("the delivery notice for $news report(s) could not be shown")
+    }
+
+    private fun forgetSettled(left: List<File>) {
+        val stateOwed = left.any { ReportReceipt(it).read() != null }
+        if (!stateOwed) stateCache.clear()
+        partSent.keepOnly(left.map { it.name }.toSet() + if (stateOwed) setOf(PartSentLog.STATE) else emptySet())
+    }
+
+    private fun fresh(): List<File> = pending().filter { ReportReceipt(it).read() == null }
+
+    private fun outcomeOf(report: File, why: WaitReason?): UploadOutcome = when {
+        File(File(report.parentFile, DiagnosticsStore.REFUSED_DIR), report.name).exists() ->
+            UploadOutcome(sent = 0, kept = 0, refused = 1)
+        !report.exists() || ReportReceipt(report).read() != null -> UploadOutcome(sent = 1, kept = 0)
+        else -> UploadOutcome(sent = 0, kept = 1, why = why)
     }
 
     private fun whyHeldBack(count: Int, becauseSomeoneAsked: Boolean): Boolean {
@@ -243,12 +317,18 @@ public class DiagnosticsUploader(
         return false
     }
 
-    private fun askForRetry(trigger: DrainTrigger, why: String, delayMs: Long, reason: WaitReason?) {
+    private fun askForRetry(
+        trigger: DrainTrigger,
+        why: String,
+        delayMs: Long,
+        reason: WaitReason?,
+        startAfresh: Boolean = false,
+    ) {
         if (!canSendByItself()) {
             Diag.log("diagnostics", "no retry queued after ${trigger.label} ($why): sending by itself is off here")
             return
         }
-        runCatching { scheduler.schedule("${trigger.label}: $why", delayMs, replaceWaiting = false) }
+        runCatching { scheduler.schedule("${trigger.label}: $why", delayMs, replaceWaiting = startAfresh) }
             .onSuccess {
                 Diag.log(
                     "diagnostics",
@@ -259,8 +339,13 @@ public class DiagnosticsUploader(
             .warnOnFailure("a retry could not be queued after ${trigger.label} ($why)")
     }
 
-    private class Pass(val trigger: DrainTrigger, val startedMs: Long) {
+    private class Pass(val trigger: DrainTrigger, val startedMs: Long, val answersForAll: Boolean) {
+        val handled = mutableSetOf<String>()
+        var announced = 0
+        var moved = false
+        val progressed: Boolean get() = moved || delivered > 0 || settled > 0
         var why: WaitReason? = null
+        var detailsWhy: WaitReason? = null
         var settled = 0
         var delivered = 0
         var attempted = 0
@@ -268,8 +353,27 @@ public class DiagnosticsUploader(
         var refused = 0
     }
 
+    private fun leftMs(startedMs: Long): Long = passBudgetMs - (now() - startedMs)
+
+    private fun trip(pass: Pass, betweenParts: suspend () -> Unit = {}) = Trip(
+        leftMs = { leftMs(pass.startedMs) },
+        online = hasNetwork,
+        betweenParts = betweenParts,
+        moved = {
+            pass.moved = true
+            refreshWaiting()
+        },
+    )
+
+    private inline fun replyOr(failure: String, post: () -> SinkReply): SinkReply = runCatching { post() }
+        .getOrElse { error ->
+            if (error is CancellationException) throw error
+            Diag.warn("diagnostics", failure, error)
+            SinkReply.NOT_POSTED
+        }
+
     private fun outOfTime(pass: Pass, handled: Set<String>): Boolean {
-        if (now() - pass.startedMs <= passBudgetMs) return false
+        if (leftMs(pass.startedMs) >= 0) return false
         val left = pending().count { it.name !in handled }
         Diag.log(
             "diagnostics",
@@ -279,25 +383,40 @@ public class DiagnosticsUploader(
         return true
     }
 
-    private fun sendFreshReports(pass: Pass) {
-        val handled = mutableSetOf<String>()
+    private suspend fun sendFreshReports(pass: Pass) {
         while (true) {
-            if (outOfTime(pass, handled)) return
-            val file = pending()
-                .filter { it.name !in handled && ReportReceipt(it).read() == null }
-                .maxByOrNull { it.name } ?: return
-            handled += file.name
+            if (outOfTime(pass, pass.handled)) return
+            val file = fresh().filter { it.name !in pass.handled }.maxByOrNull { it.name } ?: return
+            pass.handled += file.name
             if (uploadFresh(file, pass)) pass.settled++
         }
     }
 
-    private fun uploadFresh(file: File, pass: Pass): Boolean {
+    private suspend fun letReportsGoFirst(pass: Pass) {
+        val new = fresh().count { it.name !in pass.handled }
+        if (new == 0) return
+        Diag.log("diagnostics", "${pass.trigger.label}: $new new report(s) go ahead of the state being sent")
+        reportLock.withLock { sendFreshReports(pass) }
+        announceNew(pass)
+    }
+
+    private fun cleaned(file: File): String {
+        val rules = runCatching { redactor() }
+        val report = ReportCleaner { text -> rules.getOrThrow().redact(text) }.clean(file.readText())
+        Diag.log(
+            "diagnostics",
+            "report ${file.name}: ${report.changedValues} value(s) redacted on the way out, " +
+                "${report.uncheckedValues} left out because they could not be checked",
+        )
+        return report.text
+    }
+
+    private suspend fun uploadFresh(file: File, pass: Pass): Boolean {
         val kind = reportKind(file)
         val bytes = file.length()
         pass.attempted++
-        val reply = runCatching { sink.postReport(file.readText(), "report", key = file.name) }.getOrElse { error ->
-            Diag.warn("diagnostics", "upload failed, keeping ${file.name}", error)
-            SinkReply.NOT_POSTED
+        val reply = replyOr("upload failed, keeping ${file.name}") {
+            sink.postReport(cleaned(file), "report", key = file.name, trip = trip(pass))
         }
         if (reply.code != null) pass.answered++
         Diag.log(
@@ -309,16 +428,26 @@ public class DiagnosticsUploader(
             if (!reply.refusesThisReport) pass.why = waitReasonFor(reply)
             if (reply.refusesThisReport) {
                 val why = "the sink refused it with HTTP ${reply.code}, which it would refuse again"
-                if (DiagnosticsStore.setAside(file, why) != null) pass.refused++
+                val aside = DiagnosticsStore.setAside(file, why) != null
+                if (aside && kind in STATE_KINDS) standing.ended(file.name, ReportEnd.REFUSED)
+                if (aside) {
+                    pass.refused++
+                    tellWhenSettled.remove(file.name)?.invoke(UploadOutcome(sent = 0, kept = 0, refused = 1))
+                }
             }
             return false
         }
         pass.delivered++
+        partSent.forget(file.name)
+        // Somebody told "will retry" already gets the ordinary notice now that it has gone.
+        val toldNow = tellWhenSettled.remove(file.name)?.invoke(UploadOutcome(sent = 1, kept = 0)) == true
+        if (toldNow) pass.announced++
         if (kind !in STATE_KINDS) {
             file.delete()
             Diag.log("diagnostics", "no state sent for ${file.name}: a $kind report brings none")
             return true
         }
+        standing.ended(file.name, ReportEnd.SENT)
         val accepted = Receipt(reply.reportId(), stateAttempts = 0)
         Diag.log(
             "diagnostics",
@@ -350,17 +479,21 @@ public class DiagnosticsUploader(
             )
             return
         }
+        countUnfinishedBuild()
         val handled = mutableSetOf<String>()
         var silent = 0
         while (true) {
+            letReportsGoFirst(pass)
             if (outOfTime(pass, handled)) return
             val file = pending()
                 .filter { it.name !in handled && ReportReceipt(it).read() != null }
-                .maxByOrNull { it.name } ?: return
+                .maxWithOrNull(compareBy<File> { isAPersons(it) }.thenBy { it.name }) ?: return
             handled += file.name
-            val outcome = settleState(file)
-            outcome.why?.let { pass.why = it }
+            val outcome = settleState(file, pass)
+            outcome.why?.let { pass.detailsWhy = it }
             if (outcome.settled) pass.settled++
+            refreshWaiting()
+            if (outcome.why == WaitReason.LOW_MEMORY) return
             silent = if (outcome.noReply) silent + 1 else 0
             if (silent >= MAX_SILENT_STATES) {
                 Diag.log(
@@ -372,15 +505,24 @@ public class DiagnosticsUploader(
         }
     }
 
+    private fun isAPersons(file: File): Boolean = reportKind(file) == HAND_SENT_KIND
+
+    private fun builtFor(file: File, pass: Pass): BuildFor = when {
+        pass.trigger == DrainTrigger.TAP -> BuildFor.A_TAP
+        isAPersons(file) -> BuildFor.A_PERSONS_REPORT
+        else -> BuildFor.THE_BACKGROUND
+    }
+
     private class Settled(val settled: Boolean, val noReply: Boolean, val why: WaitReason? = null)
 
     private fun waitReasonFor(reply: SinkReply): WaitReason = when {
         !hasNetwork() -> WaitReason.NO_NETWORK
+        reply.moved -> WaitReason.PART_SENT
         reply.code == null -> WaitReason.PI_NO_REPLY
         else -> WaitReason.PI_ERROR
     }
 
-    private suspend fun settleState(file: File): Settled {
+    private suspend fun settleState(file: File, pass: Pass): Settled {
         val receipt = ReportReceipt(file)
         val held = receipt.read() ?: return Settled(settled = false, noReply = false)
         val label = held.reportId ?: "no id"
@@ -394,18 +536,26 @@ public class DiagnosticsUploader(
             )
             file.delete()
             receipt.delete()
+            standing.ended(file.name, ReportEnd.SENT_WITHOUT_DETAILS)
             return Settled(settled = true, noReply = false)
         }
         Diag.log(
             "diagnostics",
-            "report ${file.name} was accepted as $label; sending its state (attempt $attempt of $MAX_STATE_ATTEMPTS)",
+            "report ${file.name} was accepted as $label; sending its state " +
+                "(gathering it has failed ${held.stateAttempts} of $MAX_STATE_ATTEMPTS times)",
         )
-        when (val verdict = tryState(file, held.reportId)) {
-            is StateVerdict.Sent -> Diag.log("diagnostics", "state ${verdict.bytes} bytes sent for report $label")
-            is StateVerdict.GiveUp -> Diag.warn(
-                "diagnostics",
-                "state for report $label: ${verdict.why}; the report stays without its state",
-            )
+        when (val verdict = tryState(file, held, pass)) {
+            is StateVerdict.Sent -> {
+                standing.ended(file.name, ReportEnd.SENT_WITH_DETAILS)
+                Diag.log("diagnostics", "state ${verdict.bytes} bytes sent for report $label")
+            }
+            is StateVerdict.GiveUp -> {
+                standing.ended(file.name, ReportEnd.SENT_WITHOUT_DETAILS)
+                Diag.warn(
+                    "diagnostics",
+                    "state for report $label: ${verdict.why}; the report stays without its state",
+                )
+            }
             is StateVerdict.Retry -> return retryState(file, receipt, held, verdict, attempt)
         }
         file.delete()
@@ -429,6 +579,15 @@ public class DiagnosticsUploader(
             )
             return Settled(settled = false, noReply = verdict.noReply, why = WaitReason.NO_NETWORK)
         }
+        if (!verdict.counts) {
+            Diag.log(
+                "diagnostics",
+                "state for report $label failed (${verdict.why}); not counted against its $MAX_STATE_ATTEMPTS " +
+                    "attempts, because only a failure to gather it counts; kept pending with its report; " +
+                    "waiting because ${verdict.reason.logWords}",
+            )
+            return Settled(settled = false, noReply = verdict.noReply, why = verdict.reason)
+        }
         if (attempt < MAX_STATE_ATTEMPTS) {
             runCatching { receipt.write(held.copy(stateAttempts = attempt)) }.onFailure { error ->
                 Diag.warn("diagnostics", "the attempt count for report $label could not be kept", error)
@@ -440,6 +599,8 @@ public class DiagnosticsUploader(
             )
             return Settled(settled = false, noReply = verdict.noReply, why = verdict.reason)
         }
+        wentWithoutState(file.name)
+        standing.ended(file.name, ReportEnd.SENT_WITHOUT_DETAILS)
         Diag.warn(
             "diagnostics",
             "giving up on the state for report $label after $attempt attempts (last: ${verdict.why}); " +
@@ -450,9 +611,10 @@ public class DiagnosticsUploader(
         return Settled(settled = true, noReply = false)
     }
 
-    private suspend fun tryState(file: File, reportId: String?): StateVerdict {
-        val held = stateCache.bytes { gather() }
-            ?: return StateVerdict.Retry("the dump could not be gathered", noReply = false, gatherFailureReason())
+    private suspend fun tryState(file: File, receipt: Receipt, pass: Pass): StateVerdict {
+        val usedUp = receipt.stateAttempts >= MAX_STATE_ATTEMPTS
+        val held = stateBuild.await { stateCache.bytes { if (usedUp) null else gather(builtFor(file, pass)) } }
+            ?: return if (usedUp) noMoreBuilds(file) else notGathered()
         val bytes = held.bytes
         if (bytes.size > stateLimitBytes) {
             return StateVerdict.GiveUp(
@@ -461,19 +623,24 @@ public class DiagnosticsUploader(
         }
         val age = StateAge.words(held.ageMs)
         Diag.log("diagnostics", "dewidebug report ${file.name}: $age (reused=${held.reused}, ageMs=${held.ageMs})")
-        val reply = runCatching {
-            sink.postState(bytes, "state", reportId, key = file.name + STATE_KEY_SUFFIX, age = age)
+        val reply = replyOr("state upload failed") {
+            sink.postState(
+                bytes,
+                "state",
+                receipt.reportId,
+                key = file.name + STATE_KEY_SUFFIX,
+                age = age,
+                savedAs = PartSentLog.STATE,
+                trip = trip(pass) { letReportsGoFirst(pass) },
+            )
         }
-            .getOrElse { error ->
-                Diag.warn("diagnostics", "state upload failed", error)
-                SinkReply.NOT_POSTED
-            }
         return when {
             reply.accepted -> StateVerdict.Sent(bytes.size)
             reply.retryable -> StateVerdict.Retry(
                 reply.code?.let { "HTTP $it" } ?: "no reply",
-                noReply = reply.code == null,
+                noReply = reply.code == null && !reply.moved,
                 waitReasonFor(reply),
+                counts = false,
             )
             else -> StateVerdict.GiveUp(
                 "refused with HTTP ${reply.code}${if (reply.code == HTTP_TOO_LARGE) " (state too large)" else ""}, " +
@@ -485,36 +652,70 @@ public class DiagnosticsUploader(
     internal suspend fun sendState(): StateSend {
         if (underInstrumentation()) return refused(StateSend.TestRun, "this is a test run")
         if (!signedIn()) return refused(StateSend.NotSignedIn, "not signed in to a home server")
-        val bytes = gather() ?: return refused(StateSend.NotGathered, "nothing was gathered")
+        val bytes = gather(BuildFor.A_TAP) ?: return when (gatherFailure) {
+            is MemoryIsLow -> refused(StateSend.LowMemory, "the phone is low on memory")
+            else -> refused(StateSend.NotGathered, "nothing was gathered")
+        }
         if (bytes.size > stateLimitBytes) {
             return refused(
                 StateSend.Refused,
                 "state too large, ${bytes.size} bytes against the limit of $stateLimitBytes bytes, not sent",
             )
         }
-        val reply = runCatching { sink.postState(bytes, "state", null) }.getOrElse { error ->
-            Diag.warn("diagnostics", "state upload failed", error)
-            SinkReply.NOT_POSTED
+        val startedMs = now()
+        val reply = replyOr("state upload failed") {
+            sink.postState(bytes, "state", null, trip = Trip(leftMs = { leftMs(startedMs) }, online = hasNetwork))
         }
         Diag.log("diagnostics", "state ${bytes.size} bytes gzipped, sent=${reply.accepted} http=${reply.code}")
         return if (reply.accepted) StateSend.Sent(bytes.size) else StateSend.Refused
     }
 
-    private suspend fun gather(): ByteArray? {
+    private suspend fun gather(who: BuildFor): ByteArray? {
         gatherFailure = null
-        return runCatching { dump() }.getOrElse { error ->
+        return runCatching { dump(who) }.getOrElse { error ->
+            if (error is CancellationException) throw error
             gatherFailure = error
             Diag.warn("diagnostics", "state not sent: the dump could not be gathered", error)
             null
         }
     }
 
-    private fun gatherFailureReason(): WaitReason =
-        if (gatherFailure is OutOfMemoryError) WaitReason.OUT_OF_MEMORY else WaitReason.STATE_NOT_GATHERED
+    private fun noMoreBuilds(file: File): StateVerdict {
+        wentWithoutState(file.name)
+        return StateVerdict.GiveUp("its $MAX_STATE_ATTEMPTS attempts to gather it are used up")
+    }
+
+    private fun notGathered(): StateVerdict {
+        val reason = when (gatherFailure) {
+            is OutOfMemoryError -> WaitReason.OUT_OF_MEMORY
+            is MemoryIsLow -> WaitReason.LOW_MEMORY
+            else -> WaitReason.STATE_NOT_GATHERED
+        }
+        val counts = reason != WaitReason.LOW_MEMORY
+        return StateVerdict.Retry("the dump could not be gathered", noReply = false, reason, counts)
+    }
+
+    /** The app did not live through the last build, so each report it was for has fewer attempts left. */
+    private fun countUnfinishedBuild() {
+        val reports = unfinishedBuildFor().toSet()
+        pending().filter { it.name in reports }.forEach { file ->
+            val receipt = ReportReceipt(file)
+            val held = receipt.read() ?: return@forEach
+            val attempts = held.stateAttempts + UNFINISHED_COSTS
+            runCatching { receipt.write(held.copy(stateAttempts = attempts)) }
+                .warnOnFailure("the unfinished state build for ${file.name} could not be counted")
+            Diag.warn(
+                "diagnostics",
+                "dewidebug the app ended while the state for ${file.name} was being built; that counts as " +
+                    "$UNFINISHED_COSTS of its $MAX_STATE_ATTEMPTS attempts, $attempts now used",
+            )
+        }
+    }
 
     private sealed interface StateVerdict {
         data class Sent(val bytes: Int) : StateVerdict
-        data class Retry(val why: String, val noReply: Boolean, val reason: WaitReason) : StateVerdict
+        data class Retry(val why: String, val noReply: Boolean, val reason: WaitReason, val counts: Boolean) :
+            StateVerdict
         data class GiveUp(val why: String) : StateVerdict
     }
 
@@ -533,7 +734,11 @@ public class DiagnosticsUploader(
 
     internal companion object {
         const val MAX_STATE_ATTEMPTS = 5
+
+        /** Two builds that the app did not live through use up all the attempts. */
+        const val UNFINISHED_COSTS = 3
         const val MAX_SILENT_STATES = 2
+        const val BUILD_GRACE_MS = 10_000L
         const val DEFAULT_PASS_BUDGET_MS = 8L * 60 * 1000
         const val RETRY_DELAY_MS = 30_000L
         const val STATE_EXPIRES_AFTER_MS = 7L * 24 * 60 * 60 * 1000
@@ -559,10 +764,15 @@ public enum class DrainTrigger(val label: String) {
     LAUNCH("app launch"),
     TAP("a person asked"),
     BACKGROUND("background work"),
-    NETWORK_BACK("network came back"),
+    NETWORK_BACK("the network came back or got better"),
 }
 
-internal data class DrainReport(val outcome: UploadOutcome, val delivered: Int, val suppressed: Boolean)
+internal data class DrainReport(
+    val outcome: UploadOutcome,
+    val delivered: Int,
+    val suppressed: Boolean,
+    val progressed: Boolean = false,
+)
 
 public data class UploadOutcome(
     val sent: Int,
@@ -576,6 +786,7 @@ public sealed interface StateSend {
     public data object NotSignedIn : StateSend
     public data object TestRun : StateSend
     public data object NotGathered : StateSend
+    public data object LowMemory : StateSend
     public data object Refused : StateSend
 }
 

@@ -13,7 +13,7 @@ class RadioRecoveryTest {
         var clockMs = 0L
         val log = mutableListOf<String>()
 
-        private var online = false
+        var online = false
 
         fun recovery() = RadioRecovery(
             enable = {
@@ -67,5 +67,58 @@ class RadioRecoveryTest {
             "it waited for the whole of every attempt, in the fake clock",
             device.clockMs >= RadioRecovery.ATTEMPTS * RadioRecovery.WAIT_MS,
         )
+    }
+
+    @Test
+    fun afterGivingUpALaterCallFailsAtOnce() {
+        val device = Device(comesBackOnEnableNumber = null)
+        val recovery = device.recovery()
+        recovery.bringBack()
+        val waitedMs = device.clockMs
+
+        assertFalse(recovery.bringBack())
+
+        assertEquals("a later test must not wait for a network that is known to be gone", waitedMs, device.clockMs)
+    }
+
+    @Test
+    fun aNetworkThatComesBackAfterGivingUpIsNoticedAndWaitedForAgainNextTime() {
+        val device = Device(comesBackOnEnableNumber = null)
+        val recovery = device.recovery()
+        recovery.bringBack()
+        device.online = true
+
+        assertTrue(recovery.bringBack())
+
+        device.online = false
+        val waitedMs = device.clockMs
+        assertFalse(recovery.bringBack())
+        assertTrue("it gave up only for as long as the network was gone", device.clockMs > waitedMs)
+    }
+
+    @Test
+    fun aNetworkSeenWorkingBeforeItIsSwitchedOffIsWaitedForAgain() {
+        val device = Device(comesBackOnEnableNumber = RadioRecovery.ATTEMPTS + 2)
+        val recovery = device.recovery()
+        recovery.bringBack()
+        device.online = true
+
+        recovery.noticeNetwork()
+        device.online = false
+
+        assertTrue("it came back late, and a test that switches it off needs the usual wait", recovery.bringBack())
+    }
+
+    @Test
+    fun aNetworkThatIsStillGoneBeforeTheRadiosGoOffIsNotWaitedForAgain() {
+        val device = Device(comesBackOnEnableNumber = null)
+        val recovery = device.recovery()
+        recovery.bringBack()
+        val waitedMs = device.clockMs
+
+        recovery.noticeNetwork()
+
+        assertFalse(recovery.bringBack())
+        assertEquals(waitedMs, device.clockMs)
     }
 }

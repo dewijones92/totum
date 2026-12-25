@@ -29,8 +29,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -40,11 +40,10 @@ import com.dewijones92.totum.bedtime.BedtimeScreen
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.dailyalarms.DailyAlarmsScreen
 import com.dewijones92.totum.di.AppContainer
-import com.dewijones92.totum.diagnostics.WaitingLine
+import com.dewijones92.totum.diagnostics.ReportFate
+import com.dewijones92.totum.diagnostics.ReportStatus
 import com.dewijones92.totum.diagnostics.WaitingReports
 import com.dewijones92.totum.diagnostics.diagnosticsNote
-import com.dewijones92.totum.diagnostics.rowText
-import com.dewijones92.totum.diagnostics.waitingText
 import com.dewijones92.totum.phoneuse.PhoneUseScreen
 import com.dewijones92.totum.settings.AppPreferences
 import com.dewijones92.totum.ui.common.BackHeader
@@ -363,7 +362,6 @@ private fun DiagnosticsRow(container: AppContainer) {
                 text = stringResource(
                     when {
                         saving > 0 -> R.string.settings_diagnostics_saving
-                        reportedHere && !toGitHub -> last?.rowText() ?: R.string.settings_diagnostics_send
                         toGitHub -> R.string.report_github_row
                         else -> R.string.settings_diagnostics_send
                     },
@@ -377,39 +375,22 @@ private fun DiagnosticsRow(container: AppContainer) {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            if (!toGitHub) {
-                waiting.line()?.let { line ->
-                    Text(
-                        text = waitingText(line, waiting),
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.testTag(WAITING_REPORTS_TAG),
-                    )
-                    waiting.why?.takeIf { waiting.willSendByItself }?.let { why ->
-                        Text(
-                            text = stringResource(why.waitingText()),
-                            style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier.testTag(WAITING_WHY_TAG),
-                        )
-                    }
-                }
-            }
+            if (!toGitHub) ReportStatusLine(last.takeIf { reportedHere }, waiting)
         }
     }
 }
 
 internal const val WAITING_REPORTS_TAG = "diagnostics-waiting"
-internal const val WAITING_WHY_TAG = "diagnostics-waiting-why"
 
+/** The one line about how reports stand, on every screen that sends them. */
 @Composable
-private fun waitingText(line: WaitingLine, waiting: WaitingReports): String = when (line) {
-    WaitingLine.REPORTS_BY_ITSELF ->
-        pluralStringResource(R.plurals.settings_waiting_reports_by_itself, waiting.reports, waiting.reports, waiting.kb)
-    WaitingLine.REPORTS_BY_HAND ->
-        pluralStringResource(R.plurals.settings_waiting_reports_by_hand, waiting.reports, waiting.reports, waiting.kb)
-    WaitingLine.STATES_BY_ITSELF ->
-        pluralStringResource(R.plurals.settings_waiting_states_by_itself, waiting.statesOnly, waiting.statesOnly)
-    WaitingLine.STATES_BY_HAND ->
-        pluralStringResource(R.plurals.settings_waiting_states_by_hand, waiting.statesOnly, waiting.statesOnly)
+internal fun ReportStatusLine(last: ReportFate?, waiting: WaitingReports) {
+    val status = ReportStatus.of(last, waiting) ?: return
+    Text(
+        text = status.words(LocalResources.current),
+        style = MaterialTheme.typography.bodySmall,
+        modifier = Modifier.testTag(WAITING_REPORTS_TAG),
+    )
 }
 
 @Composable

@@ -2,7 +2,7 @@
 title: One seam for notification and intent identity, one for feed dates, validated podcast refreshes, one state for a Pi too old, an honest morning job and a Pi banner that is not always on
 kind: adr
 status: accepted
-updated: 2026-12-23
+updated: 2026-12-24
 ---
 
 # 240. One seam for notification and intent identity, one for feed dates, validated podcast refreshes, one state for a Pi too old, an honest morning job and a Pi banner that is not always on
@@ -166,6 +166,11 @@ in the zone, then the gap between the two instants. Each arming logs the local t
 
 - Tests: `MorningWorkerTest` has both Europe/London change dates for a re-arm and for a first run, and one armed inside the
   repeated hour; the three change-night tests were seen failing first (`08:30` and `06:30`).
+- **Amended 2026-12-24:** re-arming asked for an initial delay, which WorkManager counts only before a periodic job's first
+  run; after it the next run is the last one plus the interval, so a job that ran late stayed late. `PeriodicJob.rearm` now
+  sets [`setNextScheduleTimeOverride`](https://developer.android.com/reference/androidx/work/PeriodicWorkRequest.Builder),
+  which overrides the interval for the one next run and may be called while the job runs. `RearmedJobTest` (a device) checks
+  the time WorkManager itself reports. A morning job already late is right again after its next run.
 - Not seen on a phone. A zone whose clocks change at 07:30 would have that morning's 07:30 moved by `ZonedDateTime`'s gap rule.
 
 ## 6. One state for "the Pi is too old"

@@ -3,13 +3,17 @@ package com.dewijones92.totum.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.dewijones92.totum.data.queue.QueueEdit
 import com.dewijones92.totum.data.queue.QueueEntry
 import com.dewijones92.totum.di.AppContainer
+import com.dewijones92.totum.domain.MediaItem
+import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.RepeatMode
 import com.dewijones92.totum.playback.PlaybackState
+import com.dewijones92.totum.queue.PhoneQueueEdits
 import com.dewijones92.totum.queue.PlaybackQueue
+import com.dewijones92.totum.queue.SkipWhy
 import com.dewijones92.totum.queue.watchUpNextSkips
 import com.dewijones92.totum.settings.AppPreferences
 import com.dewijones92.totum.ui.common.LocalSnackbarOffers
@@ -18,38 +22,36 @@ import com.dewijones92.totum.ui.player.PlayerActions
 import com.dewijones92.totum.ui.player.QualityControl
 import com.dewijones92.totum.ui.player.QueueControls
 import com.dewijones92.totum.ui.player.WatchViewModel
-import com.dewijones92.totum.ui.queue.rememberPlayingAfterThisOnPhone
-import com.dewijones92.totum.ui.queue.rememberQueueRemoveWithUndo
+import com.dewijones92.totum.ui.queue.QueueChanges
+import com.dewijones92.totum.ui.queue.rememberQueueChanges
 import com.dewijones92.totum.video.VideoPlaybackLauncher
-import kotlinx.coroutines.launch
 
-/**
- * The player's up-next list shows what follows the cursor, so its indices are offset from
- * the queue's own — done here once rather than inline at the call site.
- */
 @Composable
 internal fun upNextControls(queue: PlaybackQueue, upNext: List<QueueEntry>): QueueControls {
-    val removeWithUndo = rememberQueueRemoveWithUndo(queue, LocalSnackbarOffers.current)
-    val scope = rememberCoroutineScope()
-    val playingAfterThis = rememberPlayingAfterThisOnPhone(queue, LocalSnackbarOffers.current)
+    val edits = remember(queue) { PhoneQueueEdits(queue) }
+    val changes = rememberQueueChanges(edits, LocalSnackbarOffers.current)
     val skips by remember(queue) { queue.watchUpNextSkips() }.collectAsStateWithLifecycle(emptyMap())
-    val indexNow = { entry: QueueEntry ->
-        queue.state.value.entries.indexOfFirst { it.item.item.id == entry.item.item.id }.takeIf { it >= 0 }
+    return queueControls(upNext, changes, skips) { entry ->
+        val at = queue.state.value.entries.indexOfFirst { it.item.item.id == entry.item.item.id }
+        if (at >= 0) queue.jumpTo(at)
     }
+}
+
+internal fun queueControls(
+    upNext: List<QueueEntry>,
+    changes: QueueChanges,
+    skips: Map<MediaItemId, SkipWhy> = emptyMap(),
+    onPlay: (QueueEntry) -> Unit,
+): QueueControls {
+    fun with(act: (MediaItem) -> Unit): (Int) -> Unit = { i -> upNext.getOrNull(i)?.let { act(it.item.item) } }
     return QueueControls(
         upNext = upNext,
-        onPlay = { i -> upNext.getOrNull(i)?.let(indexNow)?.let(queue::jumpTo) },
-        onRemove = { i -> upNext.getOrNull(i)?.let(removeWithUndo) },
-        onPlayInstead = { i ->
-            upNext.getOrNull(i)?.let { entry -> scope.launch { queue.playInsteadOfCurrent(entry) } }
-        },
-        onPlayingAfterThis = { i -> upNext.getOrNull(i)?.item?.item?.let(playingAfterThis) },
+        onPlay = { i -> upNext.getOrNull(i)?.let(onPlay) },
+        onRemove = with { changes.remove(it.id) },
+        onPlayInstead = with { changes.send(QueueEdit.PlayInstead(it.id.value)) },
+        onPlayingAfterThis = with { changes.putPlayingAfter(it) },
         skips = skips,
-        onMoveToEdge = { i, top ->
-            upNext.getOrNull(i)?.let(indexNow)?.let { from ->
-                queue.move(from, if (top) 0 else queue.state.value.entries.lastIndex)
-            }
-        },
+        onMoveToEdge = { i, top -> with { changes.send(QueueEdit.MoveToEdge(listOf(it.id.value), top)) }(i) },
     )
 }
 

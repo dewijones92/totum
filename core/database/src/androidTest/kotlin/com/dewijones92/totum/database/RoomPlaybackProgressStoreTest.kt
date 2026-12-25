@@ -38,6 +38,25 @@ class RoomPlaybackProgressStoreTest {
     }
 
     @Test
+    fun aRestoreKeepsTheNewerPlaceAndTheFilesOwnTime() = runTest {
+        val phone = RoomPlaybackProgressStore(database.playbackProgressDao()) { 5_000L }
+        val finished = MediaItemId("vid-2")
+        phone.save(id, positionMs = 400_000, durationMs = 600_000)
+        phone.setPlayed(finished, true)
+
+        assertEquals(false, phone.restore(id, PlayState.InProgress(60_000, 600_000), savedAtEpochMs = 4_000))
+        assertEquals(false, phone.restore(finished, PlayState.InProgress(60_000, 600_000), savedAtEpochMs = 4_000))
+        assertEquals(400_000L, phone.resumePositionMs(id))
+        assertEquals(PlayState.Played, phone.playState(finished))
+
+        val fresh = MediaItemId("vid-3")
+        assertEquals(true, phone.restore(fresh, PlayState.InProgress(60_000, 600_000), savedAtEpochMs = 1_000))
+        assertEquals(true, phone.restore(fresh, PlayState.InProgress(300_000, 600_000), savedAtEpochMs = 2_000))
+        assertEquals(300_000L, phone.resumePositionMs(fresh))
+        assertEquals(mapOf(id to 5_000L, finished to 5_000L, fresh to 2_000L), phone.savedTimes())
+    }
+
+    @Test
     fun ignoresTrivialPositionsSoAQuickTapLeavesNoResumePoint() = runTest {
         store.save(id, positionMs = 1_000, durationMs = 600_000)
         assertNull(store.resumePositionMs(id))

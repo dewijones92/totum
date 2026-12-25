@@ -36,7 +36,9 @@ internal fun reportRedactorFor(
     homeServerToken: String,
     prowlarrKey: String,
     builtInBase: String = BuildConfig.HOME_SERVER,
+    keepIdentifiers: Boolean = false,
 ): ReportRedactor = ReportRedactor(
     secrets = reportSecrets(homeServerToken, prowlarrKey),
     hosts = knownHomeHosts(homeServerBase, builtInBase),
+    keepIdentifiers = keepIdentifiers,
 )

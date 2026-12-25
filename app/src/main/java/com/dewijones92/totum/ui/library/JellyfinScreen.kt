@@ -41,6 +41,8 @@ import com.dewijones92.totum.ui.common.MediaItemRow
 import com.dewijones92.totum.ui.common.NameSort
 import com.dewijones92.totum.ui.common.NamedListTools
 import com.dewijones92.totum.ui.common.NamedListToolsActions
+import com.dewijones92.totum.ui.common.OnThePiLine
+import com.dewijones92.totum.ui.common.ShownOn
 import com.dewijones92.totum.ui.common.applyTo
 import com.dewijones92.totum.ui.common.namedListToolsField
 import com.dewijones92.totum.ui.common.rememberNamedListTools
@@ -97,21 +99,34 @@ private fun Listing(
             null -> Unit
             is HomeAnswer.No -> Failed(shown.reason) { attempt++ }
             is HomeAnswer.Ok -> Items(container, api, shown.value, tools, loadingMore, onMore = {
-                val next = shown.value.next ?: return@Items
                 loadingMore = true
                 scope.launch {
-                    when (val more = readPage(container, api, parent, next, subject)) {
-                        is HomeAnswer.Ok -> answer = HomeAnswer.Ok(
-                            shown.value.copy(items = shown.value.items + more.value.items, next = more.value.next),
-                        )
-                        is HomeAnswer.No -> Diag.warn(
-                            "jellyfin",
-                            "more of ${parent ?: "top"} from $next: ${more.reason}"
-                        )
-                    }
+                    withNextPage(container, api, parent, shown.value, subject)?.let { answer = HomeAnswer.Ok(it) }
                     loadingMore = false
                 }
             }) { open(it) }
+        }
+    }
+}
+
+private suspend fun withNextPage(
+    container: AppContainer,
+    api: JellyfinApi,
+    parent: String?,
+    shown: JellyfinListing,
+    subject: String,
+): JellyfinListing? {
+    val next = shown.next ?: return null
+    return when (val more = readPage(container, api, parent, next, subject)) {
+        is HomeAnswer.Ok -> {
+            val items = (shown.items + more.value.items).distinctBy { it.id }
+            val repeated = shown.items.size + more.value.items.size - items.size
+            Diag.log("jellyfin", "dewidebug more of ${parent ?: "top"} from $next: $repeated repeated")
+            shown.copy(items = items, next = more.value.next)
+        }
+        is HomeAnswer.No -> {
+            Diag.warn("jellyfin", "more of ${parent ?: "top"} from $next: ${more.reason}")
+            null
         }
     }
 }
@@ -210,6 +225,7 @@ private fun Folder(item: JellyfinItem, open: () -> Unit) {
     Column(Modifier.fillMaxWidth().clickable(onClick = open).padding(horizontal = 20.dp, vertical = 12.dp)) {
         Text("${item.kind.emoji} ${item.name}", style = MaterialTheme.typography.titleMedium)
         if (item.facts.isNotEmpty()) Text(item.facts.joinToString(" · "), style = MaterialTheme.typography.bodySmall)
+        OnThePiLine("folder:${item.id}", ShownOn.COLLECTION, style = MaterialTheme.typography.bodySmall)
     }
 }
 

@@ -4,7 +4,7 @@ kind: todo
 status: built; tests written in part
 batch: A (2026-11)
 priority: high
-updated: 2026-11-14
+updated: 2026-12-24
 ---
 
 # Update straight from the banner
@@ -18,4 +18,10 @@ Built 2026-11-06: see [out-of-date banner](../features/out-of-date-banner.md) an
 
 ## Tests written 2026-11-14
 
-`ApkCheckTest` (every refusal of `judgeApk` and the first one wins; the APK becoming a download item). Still owed: `AppUpdateInstaller` (needs a `Context`), a banner test per install state and the instrumented install of a re-signed APK, which must be refused.
+`ApkCheckTest` (every refusal of `judgeApk` and the first one wins; the APK becoming a download item). Still owed: the instrumented install of a re-signed APK, which must be refused.
+
+## A tap fetches the newest (24 Dec 2026)
+
+Dewi: a tap must fetch the version newest at that moment. Built with the update flow split out of `AppUpdateInstaller` so it is
+tested on the JVM (`UpdateFetcherTest`, `UpdateBannerSaysTest`); see the amendment in
+[ADR 130](../adr/0130-update-from-the-banner-and-say-whats-new.md). Not yet run on a phone.

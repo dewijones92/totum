@@ -1,13 +1,19 @@
 package com.dewijones92.totum.diagnostics
 
+import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HomeServerAuth
+import com.dewijones92.totum.common.ReportRedactor
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -25,6 +31,7 @@ import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.time.Duration
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
 import java.util.zip.GZIPInputStream
 
 @Suppress("LargeClass")
@@ -39,6 +46,7 @@ class DiagnosticsUploaderTest {
     private var sinkBefore: Diag.Sink? = null
     private val scheduled = mutableListOf<Scheduled>()
     private val announced = mutableListOf<Int>()
+    private val wentWithout = mutableListOf<String>()
 
     private data class Scheduled(
         val reason: String,
@@ -113,7 +121,11 @@ class DiagnosticsUploaderTest {
         now: () -> Long = System::currentTimeMillis,
         passBudgetMs: Long = 60_000,
         sendBudget: SendBudget = SendBudget.DEFAULT,
-        dump: suspend () -> ByteArray? = {
+        unfinishedBuildFor: () -> List<String> = { emptyList() },
+        redactor: () -> ReportRedactor = {
+            ReportRedactor(listOf("made-up-home-token"), listOf("home.test"), keepIdentifiers = true)
+        },
+        dump: suspend (BuildFor) -> ByteArray? = {
             dumpAsked++
             dumpBytes
         },
@@ -127,6 +139,8 @@ class DiagnosticsUploaderTest {
         signedIn = { signedIn },
         sendToHome = { sendToHome },
         dump = dump,
+        unfinishedBuildFor = unfinishedBuildFor,
+        wentWithoutState = { wentWithout += it },
         stateLimitBytes = stateLimitBytes,
         hasNetwork = hasNetwork,
         stateCacheFile = stateCacheFile,
@@ -135,6 +149,7 @@ class DiagnosticsUploaderTest {
         passBudgetMs = passBudgetMs,
         sendBudget = sendBudget,
         announceDelivery = { announced += it },
+        redactor = redactor,
     )
 
     private val quickTimeouts = SendBudget { Duration.ofMillis(400) }
@@ -251,7 +266,7 @@ class DiagnosticsUploaderTest {
         val outcome = uploader(listOf(file)).upload(becauseSomeoneAsked = false)
 
         assertTrue(file.exists())
-        assertEquals(Receipt(REPORT_ID, stateAttempts = 1), receipt(file))
+        assertEquals(Receipt(REPORT_ID, stateAttempts = 0), receipt(file))
         assertEquals(UploadOutcome(sent = 0, kept = 1, why = WaitReason.PI_ERROR), outcome)
         assertTrue(logged.any { "HTTP 503" in it && REPORT_ID in it && "kept pending" in it })
     }
@@ -327,6 +342,162 @@ class DiagnosticsUploaderTest {
     }
 
     @Test
+    fun `a phone low on memory keeps the state owed for as long as it takes, and asks once a pass`() = runBlocking {
+        val files = listOf(report("diagnostics"), report("crash"))
+        files.forEach { ReportReceipt(it).write(Receipt(REPORT_ID, stateAttempts = 0)) }
+        var asked = 0
+        val low: suspend (BuildFor) -> ByteArray? = {
+            asked++
+            throw MemoryIsLow("Android says so")
+        }
+
+        repeat(DiagnosticsUploader.MAX_STATE_ATTEMPTS + 1) {
+            val outcome = uploader(files, dump = low).upload(becauseSomeoneAsked = false)
+            assertEquals(UploadOutcome(sent = 0, kept = 2, why = WaitReason.LOW_MEMORY), outcome)
+        }
+
+        assertEquals(DiagnosticsUploader.MAX_STATE_ATTEMPTS + 1, asked)
+        assertEquals(List(2) { Receipt(REPORT_ID, stateAttempts = 0) }, files.map(::receipt))
+        repeat(2) { answer(202) }
+        assertEquals(2, uploader(files).upload(becauseSomeoneAsked = false).sent)
+    }
+
+    @Test
+    fun `details that wait for memory are never given as a reason that a report waits`() = runBlocking {
+        acceptReport()
+        val phone = uploader(listOf(report("diagnostics")), dump = { throw MemoryIsLow("a full phone") })
+
+        phone.upload(becauseSomeoneAsked = true)
+
+        val waiting = phone.waiting.value
+        assertEquals(0 to 1, waiting.reports to waiting.statesOnly)
+        assertNull(waiting.why)
+        assertEquals(WaitReason.LOW_MEMORY, waiting.detailsWhy)
+        assertFalse(waiting.sendingNow)
+    }
+
+    @Test
+    fun `a person's own report gets its state before a newer crash, and is asked for as a person's`() = runBlocking {
+        val files = listOf(report("diagnostics"), report("crash"))
+        files.forEach { ReportReceipt(it).write(Receipt(REPORT_ID, stateAttempts = 0)) }
+        val askedFor = mutableListOf<BuildFor>()
+
+        uploader(files, dump = {
+            askedFor += it
+            error("not now")
+        }).upload(becauseSomeoneAsked = false)
+
+        assertEquals(listOf(BuildFor.A_PERSONS_REPORT, BuildFor.THE_BACKGROUND), askedFor)
+    }
+
+    @Test
+    fun `a build that grew too big uses up an attempt, a phone with no room does not`() = runBlocking {
+        val file = report("diagnostics")
+        ReportReceipt(file).write(Receipt(REPORT_ID, stateAttempts = 0))
+
+        uploader(listOf(file), dump = { throw MemoryIsLow("") }).upload(becauseSomeoneAsked = false)
+        assertEquals(0, receipt(file)?.stateAttempts)
+
+        uploader(listOf(file), dump = { throw BuildGrewTooBig("756 MB") }).upload(becauseSomeoneAsked = false)
+        assertEquals(1, receipt(file)?.stateAttempts)
+    }
+
+    private fun appStarts(notes: File, failing: Boolean = false): Pair<StateBuildJournal, DiagnosticsUploader> {
+        val journal = StateBuildJournal(notes)
+        val uploader = uploader(
+            folder.root.listFiles { file -> file.extension == "json" }.orEmpty().toList(),
+            unfinishedBuildFor = journal::takeUnfinished,
+            dump = {
+                dumpAsked++
+                if (failing) error("the database is closed") else dumpBytes
+            },
+        )
+        return journal to uploader
+    }
+
+    @Test
+    fun `after two builds the app did not live through a report goes without its state, and no third is tried`() =
+        runBlocking {
+            val file = report("crash")
+            val notes = File(folder.root, DiagnosticsStore.STATE_BUILDS_NAME)
+            ReportReceipt(file).write(Receipt(REPORT_ID, stateAttempts = 0))
+            StateBuildJournal(notes).begin(listOf(file.name), "")
+            val (secondRun, uploader) = appStarts(notes, failing = true)
+            uploader.upload(becauseSomeoneAsked = false)
+            assertEquals(Receipt(REPORT_ID, stateAttempts = 4), receipt(file))
+            ReportReceipt(file).write(Receipt(REPORT_ID, stateAttempts = 3))
+            secondRun.begin(listOf(file.name), "")
+            dumpAsked = 0
+
+            val outcome = appStarts(notes).second.upload(becauseSomeoneAsked = false)
+
+            assertEquals(UploadOutcome(sent = 1, kept = 0), outcome)
+            assertEquals(0, dumpAsked)
+            assertEquals(0, server.requestCount)
+            assertFalse(file.exists())
+            assertEquals(listOf(file.name), wentWithout)
+        }
+
+    @Test
+    fun `failed gathers and one the app did not live through share the same five attempts`() = runBlocking {
+        val file = report("crash")
+        ReportReceipt(file).write(Receipt(REPORT_ID, stateAttempts = 1))
+
+        val outcome = uploader(
+            listOf(file),
+            unfinishedBuildFor = { listOf(file.name) },
+            dump = { error("the database is closed") },
+        ).upload(becauseSomeoneAsked = false)
+
+        assertEquals(1, outcome.sent)
+        assertFalse(file.exists())
+        assertEquals(listOf(file.name), wentWithout)
+    }
+
+    @Test
+    fun `a state already saved is sent even when every attempt to gather one is used up`() = runBlocking {
+        val saved = File(folder.root, "state-cache.gz").apply { writeBytes(dumpBytes) }
+        val file = report("crash")
+        ReportReceipt(file).write(Receipt(REPORT_ID, stateAttempts = 6))
+        answer(202)
+
+        uploader(listOf(file), stateCacheFile = saved).upload(becauseSomeoneAsked = false)
+
+        assertEquals(dumpBytes.toList(), next().body?.toByteArray()?.toList())
+        assertEquals(emptyList<String>(), wentWithout)
+    }
+
+    @Test
+    fun `a state that is finished after its pass was stopped is saved, and the next pass sends it`() = runBlocking {
+        val saved = File(folder.root, "state-cache.gz")
+        val file = report("diagnostics")
+        ReportReceipt(file).write(Receipt(REPORT_ID, stateAttempts = 0))
+        val begun = CompletableDeferred<Unit>()
+        val finish = CompletableDeferred<Unit>()
+        val uploader = uploader(
+            listOf(file),
+            stateCacheFile = saved,
+            dump = {
+                dumpAsked++
+                begun.complete(Unit)
+                finish.await()
+                dumpBytes
+            },
+        )
+        val pass = launch(Dispatchers.Default) { uploader.drain(DrainTrigger.BACKGROUND) }
+        begun.await()
+        pass.cancelAndJoin()
+        assertEquals(Receipt(REPORT_ID, stateAttempts = 0), receipt(file))
+        answer(202)
+        val nextPass = async(Dispatchers.Default) { uploader.drain(DrainTrigger.BACKGROUND) }
+        finish.complete(Unit)
+
+        assertEquals(1, nextPass.await().outcome.sent)
+        assertEquals(1, dumpAsked)
+        assertEquals(dumpBytes.toList(), next().body?.toByteArray()?.toList())
+    }
+
+    @Test
     fun `a dump that fails for another reason is not called out of memory`() = runBlocking {
         acceptReport()
         val file = report("diagnostics")
@@ -367,7 +538,7 @@ class DiagnosticsUploaderTest {
     }
 
     @Test
-    fun `every report goes before any state, newest first, and the states then go newest first too`() = runBlocking {
+    fun `every report goes before any state, newest first, and a person's state before the others`() = runBlocking {
         val oldest = report("crash", note = "oldest")
         ReportReceipt(oldest).write(Receipt(ID_OLDEST, stateAttempts = 0))
         val middle = report("diagnostics", note = "middle")
@@ -384,7 +555,7 @@ class DiagnosticsUploaderTest {
         assertTrue(""""middle"""" in posted[1].unzipped())
         assertEquals(List(3) { "/ingest/state" }, posted.drop(2).map { it.url.encodedPath })
         assertEquals(
-            listOf(ID_NEWEST, ID_MIDDLE, ID_OLDEST),
+            listOf(ID_MIDDLE, ID_NEWEST, ID_OLDEST),
             posted.drop(2).map { it.headers[ReportSink.REPORT_ID_HEADER] },
         )
         assertEquals(UploadOutcome(sent = 3, kept = 0), outcome)
@@ -474,25 +645,44 @@ class DiagnosticsUploaderTest {
     }
 
     @Test
-    fun `a state that keeps failing while the phone is online is given up on after its attempts, loudly`() =
-        runBlocking {
-            acceptReport()
-            val file = report("diagnostics")
-            repeat(DiagnosticsUploader.MAX_STATE_ATTEMPTS) { attempt ->
-                if (attempt > 0) assertTrue("still pending before attempt ${attempt + 1}", file.exists())
-                if (attempt == 0) answer(503) else answer(502)
-                uploader(listOf(file)).upload(becauseSomeoneAsked = false)
-            }
-
-            assertFalse(file.exists())
-            assertNull(receipt(file))
-            assertTrue(
-                logged.any {
-                    "giving up" in it && REPORT_ID in it && "${DiagnosticsUploader.MAX_STATE_ATTEMPTS} attempts" in it
-                },
-            )
-            assertEquals(1 + DiagnosticsUploader.MAX_STATE_ATTEMPTS, server.requestCount)
+    fun `a state that keeps failing to be gathered is given up on after its attempts, loudly`() = runBlocking {
+        acceptReport()
+        val file = report("diagnostics")
+        repeat(DiagnosticsUploader.MAX_STATE_ATTEMPTS) { attempt ->
+            assertTrue("still pending before attempt ${attempt + 1}", file.exists())
+            uploader(listOf(file), dump = { error("the database is closed") }).upload(becauseSomeoneAsked = false)
         }
+
+        assertFalse(file.exists())
+        assertNull(receipt(file))
+        assertTrue(
+            logged.any {
+                "giving up" in it && REPORT_ID in it && "${DiagnosticsUploader.MAX_STATE_ATTEMPTS} attempts" in it
+            },
+        )
+        assertEquals("only the report was ever posted", 1, server.requestCount)
+    }
+
+    @Test
+    fun `a state is never given up on because the Pi is busy, broken or silent`() = runBlocking {
+        acceptReport()
+        val file = report("diagnostics")
+        val codes = listOf(503, 502, 429, 500, 504)
+        codes.forEach { code ->
+            answer(code)
+            uploader(listOf(file)).upload(becauseSomeoneAsked = false)
+        }
+        server.enqueue(MockResponse.Builder().code(202).headersDelay(3, TimeUnit.SECONDS).build())
+        uploader(listOf(file), sendBudget = quickTimeouts).upload(becauseSomeoneAsked = false)
+
+        assertTrue(file.exists())
+        assertEquals(Receipt(REPORT_ID, stateAttempts = 0), receipt(file))
+        assertEquals(2 + codes.size, server.requestCount)
+
+        answer(202)
+        uploader(listOf(file)).upload(becauseSomeoneAsked = false)
+        assertFalse(file.exists())
+    }
 
     @Test
     fun `attempts made while the phone has no network do not use up the cap on a state`() = runBlocking {
@@ -578,7 +768,7 @@ class DiagnosticsUploaderTest {
         uploader(listOf(file), signedIn = false).upload(becauseSomeoneAsked = true)
 
         assertEquals(2, server.requestCount)
-        assertEquals(Receipt(REPORT_ID, stateAttempts = 1), receipt(file))
+        assertEquals(Receipt(REPORT_ID, stateAttempts = 0), receipt(file))
     }
 
     @Test
@@ -613,15 +803,19 @@ class DiagnosticsUploaderTest {
 
     @Test
     fun `a pass that has used up its time stops and says how many it left`() = runBlocking {
-        var clock = 0L
-        repeat(4) { acceptReport() }
+        val clock = AtomicLong(1_000_000)
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                clock.addAndGet(100)
+                return MockResponse.Builder().code(202).body("""{"id":"$REPORT_ID"}""").build()
+            }
+        }
         val files = List(4) { report("non-fatal") }
 
-        val outcome = uploader(files, passBudgetMs = 250, now = { clock.also { clock += 100 } })
-            .upload(becauseSomeoneAsked = false)
+        val outcome = uploader(files, passBudgetMs = 150, now = clock::get).upload(becauseSomeoneAsked = false)
 
-        assertTrue("some went", outcome.sent in 1..3)
-        assertEquals(4, outcome.sent + outcome.kept)
+        assertEquals("two were posted before the time was up", 2, outcome.sent)
+        assertEquals(2, outcome.kept)
         assertTrue(logged.any { "time budget" in it && "left" in it })
     }
 
@@ -715,7 +909,9 @@ class DiagnosticsUploaderTest {
     @Test
     fun `a delivery from a retry is announced, one made by a person's own tap is not`() = runBlocking {
         acceptReport()
-        uploader(listOf(report("non-fatal"))).drain(DrainTrigger.TAP)
+        val told = CompletableDeferred<UploadOutcome>()
+        uploader(listOf(report("non-fatal"))).sendDiagnosticsNow { told.complete(it) }
+        assertEquals(1, withTimeout(ANSWER_WAIT_MS) { told.await() }.sent)
         assertEquals(emptyList<Int>(), announced)
 
         repeat(2) { acceptReport() }
@@ -763,8 +959,63 @@ class DiagnosticsUploaderTest {
             repeat(2) { answer(202) }
             phone.drain(DrainTrigger.TAP)
 
-            assertEquals(WaitingReports.NONE, phone.waiting.value)
+            assertFalse(phone.waiting.value.any)
+            assertEquals(ReportEnd.SENT_WITH_DETAILS, phone.waiting.value.newest)
         }
+
+    @Test
+    fun `an older report whose details are given up, or a later one that brings none, does not speak for the newest`() =
+        runBlocking {
+            val expired = report("crash").also { it.setLastModified(1) }
+            ReportReceipt(expired).write(Receipt(ID_OLDEST, stateAttempts = 0))
+            val persons = report("diagnostics")
+            val files = mutableListOf(expired, persons)
+            val phone = uploader(files)
+            acceptReport()
+            answer(202)
+
+            phone.drain(DrainTrigger.TAP)
+
+            assertFalse("the old one was given up", expired.exists())
+            assertEquals(ReportEnd.SENT_WITH_DETAILS, phone.waiting.value.newest)
+            files += report("non-fatal")
+            acceptReport()
+            phone.drain(DrainTrigger.TAP)
+            assertFalse(phone.waiting.value.any)
+            assertEquals(ReportEnd.SENT_WITH_DETAILS, phone.waiting.value.newest)
+        }
+
+    @Test
+    fun `a report refused at launch is still called refused when a later tap finds nothing left to send`() =
+        runBlocking {
+            answer(413)
+            val phone = uploader(listOf(report("crash")))
+
+            phone.drain(DrainTrigger.LAUNCH)
+            val tapped = phone.drain(DrainTrigger.TAP).outcome.fate()
+
+            assertEquals(ReportFate.NothingLeft, tapped)
+            assertEquals(
+                ReportStatus.Line(R.string.report_refused),
+                ReportStatus.of(tapped, phone.waiting.value),
+            )
+        }
+
+    @Test
+    fun `a report refused at launch is still called refused while an older one waits for its details`() = runBlocking {
+        val older = report("diagnostics")
+        ReportReceipt(older).write(Receipt(ID_OLDEST, stateAttempts = 0))
+        answer(413)
+        val phone = uploader(listOf(older, report("crash")), dump = { throw MemoryIsLow("a full phone") })
+        phone.drain(DrainTrigger.LAUNCH)
+        lateinit var tapped: ReportFate
+
+        phone.drain(DrainTrigger.TAP) { tapped = it.fate() }
+
+        assertEquals(ReportFate.Sent, tapped)
+        assertEquals(1, phone.waiting.value.statesOnly)
+        assertEquals(ReportStatus.Line(R.string.report_refused), ReportStatus.of(tapped, phone.waiting.value))
+    }
 
     @Test
     fun `waiting reports say when nothing will send them by itself`() = runBlocking {
@@ -799,6 +1050,14 @@ class DiagnosticsUploaderTest {
     fun `send my state is refused when not signed in, in a test run, and says why`() = runBlocking {
         assertEquals(StateSend.NotSignedIn, uploader(emptyList(), signedIn = false).sendState())
         assertEquals(StateSend.TestRun, uploader(emptyList(), underInstrumentation = true).sendState())
+        assertEquals(0, server.requestCount)
+    }
+
+    @Test
+    fun `send my state says when low memory is why nothing was gathered`() = runBlocking {
+        val lowOnMemory = uploader(emptyList(), dump = { throw MemoryIsLow("Android says so") })
+
+        assertEquals(StateSend.LowMemory, lowOnMemory.sendState())
         assertEquals(0, server.requestCount)
     }
 
@@ -855,6 +1114,39 @@ class DiagnosticsUploaderTest {
     }
 
     @Test
+    fun `a report goes through the redactor on its way out and says how much changed`() = runBlocking {
+        acceptReport()
+        answer(202)
+        val note = "made-up-home-token at https://totum.home.test/fetch from 192.0.2.9"
+
+        uploader(listOf(report("diagnostics", note))).upload(becauseSomeoneAsked = false)
+
+        val (sent, _) = requests(2)
+        assertEquals(
+            """{"kind":"diagnostics","note":"<secret> at https://totum.<home-server>/fetch from <address>"}""",
+            sent.unzipped(),
+        )
+        assertTrue(logged.any { "1 value(s) redacted on the way out" in it })
+    }
+
+    @Test
+    fun `a report the redactor fails on still arrives, with nothing unchecked in it`() = runBlocking {
+        listOf("""{"kind":"handled","note":"made-up words"}""", "made-up words that are not JSON").forEach { written ->
+            acceptReport()
+            val file = report("handled").apply { writeText(written) }
+
+            val outcome = uploader(listOf(file), redactor = { error("made-up words") })
+                .upload(becauseSomeoneAsked = false)
+
+            val sent = next().unzipped()
+            assertTrue(sent, sent.startsWith("{") && "could not be checked" in sent)
+            assertFalse(sent, "made-up words" in sent)
+            assertEquals(1, outcome.sent)
+        }
+        assertFalse(logged.any { "made-up words" in it })
+    }
+
+    @Test
     fun `the state says how old it was, fresh or reused from the saved copy`() = runBlocking {
         val clock = 10_000_000_000L
         val saved = folder.newFile("state-cache.gz").also {
@@ -888,5 +1180,6 @@ class DiagnosticsUploaderTest {
         const val ID_OLDEST = "20261114T110000-00000001"
         const val ID_MIDDLE = "20261114T110001-00000002"
         const val ID_NEWEST = "20261114T110002-00000003"
+        const val ANSWER_WAIT_MS = 10_000L
     }
 }

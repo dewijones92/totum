@@ -3,7 +3,7 @@ title: Offline queue
 kind: feature
 status: shipped
 area: downloads
-updated: 2026-12-18
+updated: 2026-12-24
 ---
 
 # Offline queue
@@ -29,7 +29,9 @@ summary line "⚠️ Paused for space: N items not downloaded yet"). The shell b
 seconds on screen** ([ADR 255](../adr/0255-a-yellow-banner-hides-itself-after-five-seconds-and-a-red-one-stays.md); it
 stays hidden while downloads stay paused, even as the free space it quotes changes, until the pause ends and comes back or
 the app is reopened; the queue summary line stays). Space is read once a minute; when it is back over the floor
-the `FetchWindow` flow (ADR 237) opens and the pass runs by itself. A reading that fails never pauses. The refusal line and the
+the `FetchWindow` flow (ADR 237) opens and the pass runs by itself. A reading that fails never pauses.
+Until 24 Dec 2026 the reading failed on every phone that had not downloaded anything yet, because it asked the downloads folder,
+which the first download makes; it now asks the app's own folder on the same disk (`freeSpaceForDownloads`). The refusal line and the
 `pass over` / `pass done` lines carry `free=… floor=…`.
 
 **One fetch per item (2026-11-20, [ADR 186](../adr/0186-one-fetch-per-item-a-playing-stream-is-its-own-download.md)).**
@@ -39,7 +41,11 @@ with no player swap. An item that streams and cannot be teed is left alone until
 and is then fetched if it is still queued. A finished download never replaces a healthy stream: the switch waits for a pause, a
 stall or a seek. The log says which (`tee`, `download`, `playback` lines) and the completion line gives the network bytes as a
 multiple of the file. Podcast enclosures, SABR, live streams and torrents that cannot be teed are still held, and the hold line says why
-(`TeeVerdict`: SABR, live, torrent, local file, or no audio stream opened through the cache).
+(`TeeVerdict`: SABR, live, torrent, local file, or no audio stream opened through the cache). Until 24 December 2026, as far as reports show, this did not work on
+a phone: the stream was filed under YouTube's own `o-…` id instead of the video's, so the sound was fetched again. It is now matched by the
+exact stream the player was handed for the item (ADR 186 amended). Not yet seen on a phone. The copy is made only from a sound a download
+would choose (full quality, not volume-levelled, the language downloads look for), only with room for it, and only over a network that
+download may use: an automatic one that leaves Wi-Fi half way waits for it and goes on from there.
 
 **A video playing over HLS gets its audio while it plays (2026-11-28, ADR 186 amended).** A YouTube video that plays as one HLS playlist
 (`route=hls`, the default for a shared link that opens as a video) has no audio stream to copy, so by Dewi's decision its audio is

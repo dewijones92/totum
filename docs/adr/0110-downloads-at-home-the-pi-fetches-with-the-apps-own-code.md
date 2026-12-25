@@ -2,7 +2,7 @@
 title: Downloads at home — the Pi fetches with the app's own code
 kind: adr
 status: accepted
-updated: 2026-12-04
+updated: 2026-12-24
 ---
 
 # 110. Downloads at home: the Pi fetches with the app's own code
@@ -42,6 +42,17 @@ bot"), while the signed-in TV request answered with 40 fetchable formats and ser
   (`selectorFor`). From home yt-dlp is bot-checked, so in practice the signed-in route answers.
 - **Torrents are read from TorrServer directly** (`TOTUM_REWRITE`, the public `/ts/` address rewritten to
   `gluetun:8090` on the compose network), so the Pi needs no device token for its own server.
+- **A feed's address is fetched from outside the home only** (amended 2026-12-24, `NotOutside.kt`). An address that comes from
+  a feed is asked for only when the machine it reaches is on the public internet, looked at after the name is resolved and again
+  at every redirect, before the request is sent. Otherwise the job fails, and is not retried, with "🏠 … is on the home network,
+  so it is not fetched for a feed". `TOTUM_REWRITE` names the exceptions: an address it covers is fetched as before, and a feed
+  that really is served at home can be named to stay as it is (`https://feeds.home/=https://feeds.home/`). TorrServer is reset
+  before a torrent's retry only for an address it covers. A sound played on a target is handed to the player as an address, and
+  the player asks for itself, so the Pi asks first and hands over nothing that leads home, also when the machine
+  at home does not answer or no secure connection to it can be made; that is a look beforehand, not a hold on what the player
+  then does. A phone file sent to a target (ADR 215) is handed over at the phone's own address, known by
+  its item and by its shape (`SharedAddress`). An item at the home server's `/fetch/files` plays from the copy here. A device at
+  home reached by a public address of its own (IPv6) counts as outside.
 - **Space:** files land in `/home/pi/ext_files/media/totum`; a job is refused with "❌ Not enough space at home"
   under 20 GB free; nothing is deleted except by the phone.
 - **🏠 Send home from any app** (2026-11-01, Dewi's pick from the home use cases): a second entry in Android's share
@@ -109,3 +120,6 @@ Amended 2026-11-13 ([ADR 168](0168-home-torrents-hold-together-retries-shown-mai
 Amended 2026-12-04 ([ADR 209](0209-every-row-and-the-item-page-say-where-copies-are-and-what-they-are.md)): `HomeJob`
 carries an optional `height`, the height of the finished video copy measured by ffprobe, and the phone no longer hides a
 running or failed Pi job just because it holds its own copy. Both sides tolerate the field's absence, so deploy order is any.
+
+Amended 2026-12-24 ([ADR 262](0262-a-saved-place-a-download-part-and-a-server-job-each-say-what-they-know-so-an-older-or-failed-answer-cannot-replace-a-newer-one.md)): the phone asks slowly after three failed reads of the job list, whatever the
+failure, and hardly at all while it is offline.

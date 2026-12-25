@@ -3,7 +3,7 @@ title: Daily alarms and reminders — asked each morning or nagging until done, 
 kind: feature
 area: side-quest
 status: built 2026-10-07 — ships switched off; reminders and the one-tap page built 2026-10-29, the fridge reminder on by default
-updated: 2026-10-31
+updated: 2026-12-24
 ---
 
 # Daily alarms
@@ -22,6 +22,8 @@ my toddler?"* Decisions: [ADR 18](../adr/0018-daily-alarms.md), built on the rem
 | Other time | A screen with the time chips (17:00 · 17:15 · 17:30 · 17:45 · 18:00, editable) and a clock for any time |
 | Set | One pinned board for all alarms, soonest first (*Next: Pick up time 17:30 · in 6h*), each alarm's next occurrence as a row (set, asking, skipped, or its next day), **Change · Cancel** for the soonest set alarm, **Set it after all** for a skipped one, **Open**; swiping it puts it back; **always pinned**, saying *No alarm today*, *Alarms off* (with **Turn on**) or *No alarms* when nothing is set, redrawn at midnight, and shown on the lock screen ([ADR 21](../adr/0021-alarm-board.md), [ADR 23](../adr/0023-pinned-notifications-alert-silently.md)) |
 | 17:30 | Full screen over the lock screen: the phone's alarm tone, *"Pick up time. It's half five."* every 9 s, vibration — until **Dismiss**; **Snooze 5 min** as often as needed. Totum's playback pauses and resumes after |
+| The phone dies, restarts or updates Totum while ringing or snoozed | It rings again if that is under 30 minutes after it was due (its time, or the end of the last snooze); later, or on a later day, it is ⚠️ missed, and the next day goes on as usual ([ADR 18](../adr/0018-daily-alarms.md), 2026-12-24) |
+| Two alarms at once | Both ring; the screen and the voice are the newest one's. Dismiss or snooze one and the other goes on, now with the screen |
 | From the alarms page, any time | **Set for today**: tap a time chip (the day's time and the choices; times already gone are greyed out) or **Other time…**, and today's alarm is set; **Cancel today** undoes it. Works on any day, before the 08:00 question (which then never comes), and again after it has rung. Tapping a time on an alarm that is off switches it on, without the in-between tick that would sound the morning question; a time already gone says so and leaves the alarm as it was. Event `SetToday`, logged `from page` (2026-10-12, [ADR 18](../adr/0018-daily-alarms.md)) |
 | Exsurge at the same time | The alarm wins; Exsurge holds its takeover and voice until it is dismissed |
 
@@ -36,6 +38,9 @@ settings, at the phone's normal brightness, through the kit's `KeepScreenAwake`.
 ## Where it lives
 
 - `lib/dailyalarms/` — `DailyAlarm`, `DailyAlarmMachine` (per-day states), `spokenLine`, `AlarmCodec`.
+- `reminders/kit/AlarmVoice.kt` — the clips and the spoken line; `AlarmSpeech` holds the one line that is wanted while the
+  phone's speech engine starts, so an alarm dismissed in that moment stays silent (2026-12-24), and the engine is let go when
+  the ringer ends.
 - `app/…/dailyalarms/` — `DailyAlarmController`, `AndroidDailyAlarmPorts`, `RingService`, `QuestionActivity`,
   `RingActivity`, `DailyAlarmNotifications`, `DailyAlarmReceiver`, `DailyAlarmTileService`,
   `DailyAlarmsScreen` / `DailyAlarmsActivity`, `AlarmCard`, `AlarmEditor`, `OneOffSection`, `NewAlarmSheet`,
@@ -44,8 +49,8 @@ settings, at the phone's normal brightness, through the kit's `KeepScreenAwake`.
 
 ## Diagnostics
 
-Every event is logged under `dewidebug dailyalarm <id> <event> from <source>: <before> -> <after>; notes=…;
-effects=…; nextWake=…`; ringing logs the tone, voice and foreground start. Reports carry
+Every event is logged under `dewidebug dailyalarm <id> <event> from <source>: <before> -> <after>; sounding=…; notes=…;
+effects=…; nextWake=…` (the notes say `recovered: …`, `missed: … min late` or `waiting for …`, each with why); ringing logs the tone, voice and foreground start. Reports carry
 `dailyAlarms.<id>.state / .nextWake / .settings` and `dailyAlarms.lastEvent`.
 
 ## Verified (2026-10-07, totum-api35)
@@ -96,6 +101,8 @@ adding a time without the five-tap trip through Edit.
   it still nags within that hour. On the board: *21:00 Close the fridge · today · 📌 reminder*, then *🔔 now, until done* with
   **✅ Close the fridge: done**; while set, **Skip 21:00**. No status-bar alarm-clock icon and no ten-minute herald.
 - **Close the fridge** at 21:00 every day is added once, switched on. Delete it and it stays deleted.
+- **In an instrumented test run no alarm or reminder sounds by itself** (`AndroidDailyAlarmPorts`, 2026-12-24): the
+  fridge reminder paused the podcast a CI test was timing. A test that wants one asks for it.
 - **An alarm earlier than its first ask** (say 07:00 with the 08:00 ask) rings without asking, set from midnight;
   the board says *⏰ rings, no question*.
 - **The board heading** stays on an asking or set alarm; a reminder set for tonight only heads it when nothing else
@@ -133,3 +140,20 @@ stairs ×5 to start; the last one used is chosen; long-press to rename or delete
 minutes ahead. ✅ Set makes a one-off alarm at that time (tomorrow if it has gone) that rings full screen.
 [ADR 99](../adr/0099-a-quick-alarm-from-the-alarm-notification.md).
 
+## The ring screen fits any screen (2026-12-24)
+
+Sideways, the clock took the whole height, so Dismiss and Snooze had none and the page could not scroll. `RingPage` now puts the
+clock beside the buttons when the screen is wider than it is tall, caps it at 60% of the height (40% upright), and scrolls if
+the letters are too big for the page. Test: `TheRingScreenHasRoomForItsButtonsTest`.
+
+**The editor (2026-12-24).** Tapping the kind an alarm already is used to put its snooze or reminder minutes back to the
+usual ones; it now does nothing. The seven day circles on a card say their whole name and whether they are on to
+TalkBack. Tests: `AlarmPageEditTest` (2 new).
+
+**The calendar (2026-12-24).** "Pick a date" offered days and years that have gone, the sheet then said "⏰ 08:00 Wed 23 Dec" as if all
+were well, and only Set said the time had gone. `DayPickDialog` (the reminder kit, beside `TimePickDialog`) now offers today and
+later only and has a Cancel, and the sheet says "⌛ That time has already gone" as soon as it is true. Tests: `DaysFromTest`,
+`ATimeThatHasGoneTest`, `NewAlarmSheetTest` (2 new).
+
+**The board's day (2026-12-24).** A one-off alarm three weeks away stood on the board as just "Fri", like this Friday's. From a week
+ahead the board says the date too ("Fri 23 Oct"). Test: `DailyAlarmDeviceTest` (1 new).

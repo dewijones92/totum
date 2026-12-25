@@ -13,13 +13,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
@@ -32,8 +29,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -45,14 +42,16 @@ import com.dewijones92.totum.domain.MediaKind
 import com.dewijones92.totum.domain.MediaSource
 import com.dewijones92.totum.domain.searchableText
 import com.dewijones92.totum.innertube.playlists.Playlist
+import com.dewijones92.totum.pins.Pin
 import com.dewijones92.totum.shuffle.ShuffleTarget
 import com.dewijones92.totum.shuffle.singleSourceKey
 import com.dewijones92.totum.ui.channel.ChannelViewModel.TabState
 import com.dewijones92.totum.ui.common.FilterField
 import com.dewijones92.totum.ui.common.FilterToggle
+import com.dewijones92.totum.ui.common.HoldingLines
 import com.dewijones92.totum.ui.common.InboxToggle
-import com.dewijones92.totum.ui.common.KeepWhenSettled
 import com.dewijones92.totum.ui.common.KeepsEachPlace
+import com.dewijones92.totum.ui.common.ListFailed
 import com.dewijones92.totum.ui.common.ListFilter
 import com.dewijones92.totum.ui.common.ListMessage
 import com.dewijones92.totum.ui.common.ListShape
@@ -61,9 +60,10 @@ import com.dewijones92.totum.ui.common.LoadingMoreFooter
 import com.dewijones92.totum.ui.common.MediaItemRow
 import com.dewijones92.totum.ui.common.MediaListSkeleton
 import com.dewijones92.totum.ui.common.MediaThumbnail
-import com.dewijones92.totum.ui.common.RecentSearchChips
+import com.dewijones92.totum.ui.common.SearchBox
 import com.dewijones92.totum.ui.common.SelectableMediaList
 import com.dewijones92.totum.ui.common.ShapeControl
+import com.dewijones92.totum.ui.common.ShownOn
 import com.dewijones92.totum.ui.common.ShuffleAllAction
 import com.dewijones92.totum.ui.common.SourceHeader
 import com.dewijones92.totum.ui.common.SpoilerShieldToggle
@@ -72,7 +72,6 @@ import com.dewijones92.totum.ui.common.filterOutcome
 import com.dewijones92.totum.ui.common.rememberChooseDownload
 import com.dewijones92.totum.ui.common.rememberListFilter
 import com.dewijones92.totum.ui.common.rememberListShape
-import com.dewijones92.totum.ui.common.rememberRecentSearches
 import com.dewijones92.totum.ui.common.rowFacts
 import com.dewijones92.totum.ui.common.shapedBy
 import com.dewijones92.totum.ui.group.GroupPicker
@@ -134,6 +133,7 @@ fun ChannelScreen(
         onAddToPlaylist = addToPlaylist,
         onOpenPlaylist = onOpenPlaylist,
         onLoadMore = viewModel::loadMore,
+        onRetry = viewModel::retry,
         modifier = modifier,
         sourceKey = source.id.value,
     )
@@ -174,6 +174,7 @@ internal fun ChannelContent(
     onAddToPlaylist: (MediaItem) -> Unit,
     onOpenPlaylist: (Playlist) -> Unit,
     onLoadMore: () -> Unit,
+    onRetry: () -> Unit,
     modifier: Modifier = Modifier,
     sourceKey: String = state.title,
     headerAction: @Composable () -> Unit = {},
@@ -220,9 +221,16 @@ internal fun ChannelContent(
                         onDeleteDownload,
                         onAddToPlaylist,
                         onLoadMore,
+                        onRetry,
                         place = "channel ${state.tab.name.lowercase()}", sourceKey = sourceKey, shape = shape,
                     )
-                    ChannelTab.PLAYLISTS -> PlaylistTab(playlistsFilter, state.playlists, onOpenPlaylist, onLoadMore)
+                    ChannelTab.PLAYLISTS -> PlaylistTab(
+                        playlistsFilter,
+                        state.playlists,
+                        onOpenPlaylist,
+                        onLoadMore,
+                        onRetry,
+                    )
                     ChannelTab.SEARCH -> SearchTab(
                         state,
                         onSearch,
@@ -231,6 +239,7 @@ internal fun ChannelContent(
                         onDeleteDownload,
                         onAddToPlaylist,
                         onLoadMore,
+                        onRetry,
                         sourceKey,
                     )
                 }
@@ -249,30 +258,19 @@ private fun SearchTab(
     onDeleteDownload: (MediaItem) -> Unit,
     onAddToPlaylist: (MediaItem) -> Unit,
     onLoadMore: () -> Unit,
+    onRetry: () -> Unit,
     sourceKey: String,
 ) {
-    val recents = rememberRecentSearches("channel-search")
-    KeepWhenSettled(
-        recents,
-        state.searchQuery,
-        worthKeeping = state.searchResults.foundSomething,
-        why = "${state.searchResults.items.size} found",
-    )
     Column {
-        OutlinedTextField(
-            value = state.searchQuery,
-            onValueChange = onSearch,
-            singleLine = true,
-            label = { Text(stringResource(R.string.channel_search_hint)) },
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(
-                onSearch = { recents?.record(state.searchQuery, "the keyboard's search key") }
-            ),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
+        SearchBox(
+            query = state.searchQuery,
+            onQueryChange = onSearch,
+            hint = stringResource(R.string.channel_search_hint),
+            recentsScope = "channel-search",
+            worthKeeping = state.searchResults.foundSomething,
+            why = "${state.searchResults.items.size} found",
+            modifier = Modifier.testTag(CHANNEL_SEARCH_TAG),
         )
-        if (state.searchQuery.isEmpty()) RecentSearchChips(recents, onPick = onSearch)
         MediaItemTab(
             null,
             state.searchResults,
@@ -282,6 +280,7 @@ private fun SearchTab(
             onDeleteDownload,
             onAddToPlaylist,
             onLoadMore,
+            onRetry,
             place = "channel search", sourceKey = "$sourceKey/${state.searchQuery}",
         )
     }
@@ -304,6 +303,8 @@ private fun ChannelFilterToggle(
     }
 }
 
+internal const val CHANNEL_SEARCH_TAG = "channel-search-field"
+
 private val MEDIA_TABS = setOf(ChannelTab.VIDEOS, ChannelTab.SHORTS, ChannelTab.LIVE)
 
 private fun ChannelTab.labelRes(): Int = when (this) {
@@ -324,6 +325,7 @@ private fun MediaItemTab(
     onDeleteDownload: (MediaItem) -> Unit,
     onAddToPlaylist: (MediaItem) -> Unit,
     onLoadMore: () -> Unit,
+    onRetry: () -> Unit,
     place: String = "channel tab",
     sourceKey: String? = null,
     shape: ListShape? = null,
@@ -334,7 +336,7 @@ private fun MediaItemTab(
     LoadMoreUnlessFiltered(listFilter, listState, tab.canLoadMore, shown.size, onLoadMore)
     when {
         tab.loading && tab.items.isEmpty() -> CenteredProgress()
-        tab.error -> ListMessage(stringResource(R.string.feed_error))
+        tab.error -> ListFailed(stringResource(R.string.feed_error), onRetry)
         tab.loaded && tab.items.isEmpty() -> ListMessage(stringResource(R.string.feed_empty))
         else -> SelectableMediaList(place, tab.items, shown, { it }, key = sourceKey) {
             Column {
@@ -368,13 +370,14 @@ private fun PlaylistTab(
     tab: TabState<Playlist>,
     onOpen: (Playlist) -> Unit,
     onLoadMore: () -> Unit,
+    onRetry: () -> Unit,
 ) {
     val listState = rememberLazyListState()
     val shown = listFilter.filter(tab.items, { listOf(it.title) }, pausesPaging = tab.canLoadMore)
     LoadMoreUnlessFiltered(listFilter, listState, tab.canLoadMore, tab.items.size, onLoadMore)
     when {
         tab.loading && tab.items.isEmpty() -> CenteredProgress()
-        tab.error -> ListMessage(stringResource(R.string.feed_error))
+        tab.error -> ListFailed(stringResource(R.string.feed_error), onRetry)
         tab.loaded && tab.items.isEmpty() -> ListMessage(stringResource(R.string.feed_empty))
         else -> Column {
             FilterField(listFilter, shown.size, tab.items.size, hosted = true)
@@ -428,6 +431,7 @@ private fun PlaylistRow(playlist: Playlist, onClick: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            HoldingLines(Pin.of(playlist), ShownOn.COLLECTION, style = MaterialTheme.typography.bodySmall)
         }
     }
 }

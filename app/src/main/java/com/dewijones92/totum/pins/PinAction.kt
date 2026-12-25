@@ -23,6 +23,7 @@ enum class PinAction(@param:StringRes val label: Int) {
     RESTART_DISCOVER(R.string.pin_menu_restart_discover),
     SHUFFLE_AGAIN(R.string.pin_menu_shuffle_again),
     TOGGLE_PIN(R.string.pin_pin),
+    REARRANGE(R.string.pin_rearrange),
     ADD_TO_HOME(R.string.pin_home),
     ADD_TO_HOME_LOCKED(R.string.pin_home_locked),
     REMOVE_FROM_RECENT(R.string.pin_menu_forget),
@@ -40,7 +41,7 @@ fun PinAction.asksWhereItGoes(pin: Pin): Boolean = when (this) {
     else -> false
 }
 
-fun pinMenuFor(pin: Pin, inRecent: Boolean): List<PinAction> {
+fun pinMenuFor(pin: Pin, inRecent: Boolean, canRearrange: Boolean = false): List<PinAction> {
     val own = when (pin) {
         is Pin.Item -> emptyList()
         is Pin.Album -> listOf(
@@ -88,6 +89,7 @@ fun pinMenuFor(pin: Pin, inRecent: Boolean): List<PinAction> {
     val replayable = pin !is Pin.Artist || pin.browseId != null || pin.radioPlaylistId != null
     val common = listOfNotNull(
         PinAction.TOGGLE_PIN.takeIf { replayable },
+        PinAction.REARRANGE.takeIf { canRearrange },
         PinAction.ADD_TO_HOME.takeIf { replayable },
         PinAction.ADD_TO_HOME_LOCKED.takeIf { replayable && pin.mayShowPicture },
         PinAction.REMOVE_FROM_RECENT.takeIf { inRecent },

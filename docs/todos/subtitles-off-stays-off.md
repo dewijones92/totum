@@ -1,10 +1,10 @@
 ---
 title: Subtitles off stays off until turned on
 kind: todo
-status: built 2026-11-06, Batch A (ADR 123; CaptionPreferenceTest inverted and extended in the same commit; the settings round trip, the backup restore of the two keys and a device check are still owed)
+status: built 2026-11-06, Batch A (ADR 123; CaptionPreferenceTest inverted and extended in the same commit; tests written; a device check is still owed)
 batch: A (2026-11)
 priority: medium
-updated: 2026-11-14
+updated: 2026-12-24
 ---
 
 # Subtitles off stays off until turned on
@@ -20,3 +20,9 @@ Status check (2026-11-14): the index said "tests to follow". `CaptionPreferenceT
 them on brings back the last language" and "a chosen language carries on" cases. What the ADR lists under "Tests still to
 write" (the `SharedPrefsAppPreferences` round trip of `captions`, the backup export and restore of the two keys, and a device
 check across a restart and a gapless hand-over) has no test in the tree.
+
+## Tests written 2026-12-24
+
+`SubtitlesOffSurvivesARestartTest` (instrumented: written by one `SharedPrefsAppPreferences`, read by another) and
+`PreferenceBackupTest` (off and its language through a backup; half a choice keeps this phone's other half). Owed: a device
+check across a gapless hand-over.

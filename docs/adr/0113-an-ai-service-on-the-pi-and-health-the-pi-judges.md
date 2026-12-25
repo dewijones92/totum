@@ -2,7 +2,7 @@
 title: An AI service on the Pi, and health the Pi judges
 kind: adr
 status: accepted
-updated: 2026-11-01
+updated: 2026-12-24
 ---
 
 # 113. An AI service on the Pi, and health the Pi judges
@@ -60,3 +60,6 @@ Pi; Matrix and a phone banner when something breaks.
 - The dashboard (dot-files) only reads: totum-fetch's `/health`, the AI service's `/health` and `/usage`, and
   Aerarium's `/api/health`; none of the rules are written twice.
 - A Pi without Claude's sign-in is now visible on the phone, as a warning, rather than only in a log.
+
+Amended 2026-12-24 ([ADR 271](0271-a-tick-a-poll-and-a-badge-read-only-what-they-use.md)): `HomeHealth` keeps the AI service's and Jellyfin's answers for 15
+seconds, a failed or hung check included, and the AI service's own health reads today's tally from memory.

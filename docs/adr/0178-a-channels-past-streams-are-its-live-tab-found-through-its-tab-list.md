@@ -2,7 +2,7 @@
 title: A channel's past live streams are its Live tab, found through the channel's own tab list, and shuffle all walks them
 kind: adr
 status: accepted
-updated: 2026-11-20
+updated: 2026-12-24
 ---
 
 # 178. A channel's past live streams are its Live tab, found through the channel's own tab list, and shuffle all walks them
@@ -49,8 +49,9 @@ Two things measured on 2026-11-20 (anonymous WEB `browse`, nothing sent but a pu
   already carries the newest 15 lives; a group's older lives appear through its Shuffle all, which walks them. Adding a
   streams request to every group read would have cost a request per member per open for the sake of lives older than the
   feed.
-- A handle-only channel (no `UC…` id) gets no Live tab, exactly as it gets no Shorts today
-  ([consistency leftovers](../todos/consistency-leftovers.md)).
+- A handle-only channel (no `UC…` id) got no Live tab, exactly as it got no Shorts. **Changed 2026-12-24:** its page
+  resolves the id through yt-dlp, reads its Videos page from InnerTube (so its tab list is known), then asks for Live like
+  any other channel ([channel-browse](../features/channel-browse.md)).
 
 ## Consequences
 

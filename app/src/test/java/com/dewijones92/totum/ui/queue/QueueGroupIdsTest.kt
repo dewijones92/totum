@@ -2,6 +2,7 @@ package com.dewijones92.totum.ui.queue
 
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.history.fake.InMemoryPlayHistoryStore
+import com.dewijones92.totum.data.queue.QueueEdit
 import com.dewijones92.totum.data.queue.QueueGroup
 import com.dewijones92.totum.data.sponsorblock.SkipSegmentSource
 import com.dewijones92.totum.domain.MediaItem
@@ -12,6 +13,7 @@ import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.innertube.history.fake.FakeYouTubeWatchHistory
 import com.dewijones92.totum.playback.fake.FakePlaybackController
 import com.dewijones92.totum.queue.PlaybackQueue
+import com.dewijones92.totum.queue.edit
 import com.dewijones92.totum.video.VideoPlaybackLauncher
 import com.dewijones92.totum.video.VideoResolver
 import com.dewijones92.totum.ytdlp.fake.FakeYtDlpEngine
@@ -62,8 +64,8 @@ class QueueGroupIdsTest {
         queue.enqueueAll(listOf("b1", "b2").map(::track), other)
         advanceUntilIdle()
 
-        assertEquals(listOf("a1", "a2", "a3"), queue.idsIn(album.id))
-        assertEquals(listOf("b1", "b2"), queue.idsIn(other.id))
+        assertEquals(listOf("a1", "a2", "a3"), queue.state.value.idsIn(album.id))
+        assertEquals(listOf("b1", "b2"), queue.state.value.idsIn(other.id))
     }
 
     @Test
@@ -71,18 +73,18 @@ class QueueGroupIdsTest {
         queue.enqueue(track("loose"))
         advanceUntilIdle()
 
-        assertEquals(emptyList<String>(), queue.idsIn("album:gone"))
-        assertEquals(emptyList<String>(), queue.idsIn(""))
+        assertEquals(emptyList<String>(), queue.state.value.idsIn("album:gone"))
+        assertEquals(emptyList<String>(), queue.state.value.idsIn(""))
     }
 
     @Test
     fun `the ids follow a reorder, so start again walks the group as it now is`() = runTest(dispatcher) {
         queue.enqueueAll(listOf("a1", "a2", "a3").map(::track), album)
         advanceUntilIdle()
-        queue.move(2, 0)
+        queue.edit(QueueEdit.MoveToEdge(listOf("a3"), top = true))
         advanceUntilIdle()
 
-        assertEquals(listOf("a3", "a1", "a2"), queue.idsIn(album.id))
+        assertEquals(listOf("a3", "a1", "a2"), queue.state.value.idsIn(album.id))
     }
 
     @Test
@@ -95,7 +97,7 @@ class QueueGroupIdsTest {
             queue.enqueueAll(loose.drop(2_000))
             advanceUntilIdle()
 
-            val ids = queue.idsIn(album.id)
+            val ids = queue.state.value.idsIn(album.id)
 
             assertEquals(5_800, queue.state.value.entries.size)
             assertEquals(members.map { it.item.id.value }, ids)

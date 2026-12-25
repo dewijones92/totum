@@ -77,8 +77,8 @@ internal class FrameRateStampingTrack(private val out: TrackOutput) : TrackOutpu
     private class Held(
         val timeUs: Long,
         val flags: Int,
-        val start: Int,
         val size: Int,
+        val end: Int,
         val crypto: TrackOutput.CryptoData?
     )
 
@@ -129,7 +129,7 @@ internal class FrameRateStampingTrack(private val out: TrackOutput) : TrackOutpu
         cryptoData: TrackOutput.CryptoData?,
     ) {
         if (held == null) return out.sampleMetadata(timeUs, flags, size, offset, cryptoData)
-        samples += Held(timeUs, flags, length - offset - size, size, cryptoData)
+        samples += Held(timeUs, flags, size, length - offset, cryptoData)
         if (samples.size < FRAMES_TO_JUDGE) return
         val fps = frameRateFrom(samples.map { it.timeUs })
         release(fps, if (fps == null) "sample times too uneven" else null)
@@ -165,13 +165,16 @@ internal class FrameRateStampingTrack(private val out: TrackOutput) : TrackOutpu
             )
         }
         out.format(if (fps == null) format else format.buildUpon().setFrameRate(fps).build())
-        var end = 0
-        samples.forEach { sample ->
-            out.sampleData(ParsableByteArray(bytes.copyOfRange(sample.start, sample.start + sample.size)), sample.size)
-            out.sampleMetadata(sample.timeUs, sample.flags, sample.size, 0, sample.crypto)
-            end = sample.start + sample.size
+        val begunBefore = samples.count { it.end < it.size }
+        if (begunBefore > 0) {
+            Diag.log(
+                "video",
+                "dewidebug $begunBefore of ${samples.size} held frame(s) of ${format.describeVideo()} began before " +
+                    "the format was known (a transport stream does that); their first bytes were already passed on",
+            )
         }
-        if (length > end) out.sampleData(ParsableByteArray(bytes.copyOfRange(end, length)), length - end)
+        if (length > 0) out.sampleData(ParsableByteArray(bytes, length), length)
+        samples.forEach { out.sampleMetadata(it.timeUs, it.flags, it.size, length - it.end, it.crypto) }
         samples.clear()
         length = 0
         bytes = ByteArray(INITIAL_BYTES)

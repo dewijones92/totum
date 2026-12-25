@@ -6,6 +6,7 @@ import com.dewijones92.totum.dailyalarms.Tally
 import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.playback.SleepTimer
 import com.dewijones92.totum.playback.SleepTimerState
+import com.dewijones92.totum.playback.playingItem
 import com.dewijones92.totum.reminders.BedtimeCodec
 import com.dewijones92.totum.reminders.BedtimeContext
 import com.dewijones92.totum.reminders.BedtimeDecision
@@ -18,9 +19,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.time.Duration
@@ -111,7 +111,7 @@ class Bedtime(
 
     fun start() {
         scope.launch {
-            playback.map { state -> state?.takeIf { it.isPlaying }?.itemId }.distinctUntilChanged().collect { id ->
+            playback.playingItem().collect { id ->
                 if (id != null) evaluate("playback started or moved on to $id")
             }
         }
@@ -148,7 +148,9 @@ class Bedtime(
             }
         }
         scope.launch { _settings.drop(1).collect { evaluate("settings changed") } }
-        scope.launch { _settings.collectLatest { settings -> waitForBedtimes(settings) } }
+        scope.launch {
+            combine(_settings, playback.playingItem()) { settings, _ -> settings }.collectLatest(::waitForBedtimes)
+        }
     }
 
     private suspend fun waitForBedtimes(settings: BedtimeSettings) {

@@ -4,7 +4,7 @@ kind: todo
 status: built; tests written in part
 batch: A (2026-11)
 priority: medium
-updated: 2026-12-12
+updated: 2026-12-24
 ---
 
 # A group page shows its last list while refreshing
@@ -25,4 +25,9 @@ See [group-page](../features/group-page.md). Also changed, because it would have
 
 ## Tests written 2026-11-14
 
-`GroupFeedKeptListsTest` (a list surviving a restart, a removed member not shown from it, a corrupt file starting empty, a failed member keeping its rows while one that reads fine and is empty does not, every member failing keeping the whole list, two groups loading together, a file that cannot be written, 300 channels of 15 videos), `FileGroupNewsStoreTest`. Owed: the "Refreshing" line (Compose) and a cold start on a device.
+`GroupFeedKeptListsTest` (a list surviving a restart, a removed member not shown from it, a corrupt file starting empty, a failed member keeping its rows while one that reads fine and is empty does not, every member failing keeping the whole list, two groups loading together, a file that cannot be written, 300 channels of 15 videos), `FileGroupNewsStoreTest`. Owed then: the "Refreshing" line (Compose) and a cold start on a device.
+
+## Tests written 2026-12-24
+
+Instrumented `AGroupPageKeepsItsLastListWhileRefreshingTest`: the last list stays under the "Refreshing" line until the new one arrives.
+Still owed: a cold start on a device.

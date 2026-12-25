@@ -3,7 +3,7 @@ title: The player screen — tinted by what is playing
 kind: feature
 status: shipped
 area: player
-updated: 2026-12-04
+updated: 2026-12-24
 ---
 
 # The player screen
@@ -127,7 +127,9 @@ entry/exit and explicit exit, alongside its existing recovery cases.
 `RotationOpensTheVideoFromTheShellTest` rotates the actual activity around a locally played video,
 checks entry from the mini player and return to portrait, and checks that a podcast stays in the
 shell. It loops the standard local clip (`androidTest/assets/clip.mp4`), waits for a rendered-frame
-callback, and captures the changed screen in both orientations. The clip is deliberately black.
+callback, and captures the changed screen in both orientations. It also turns the phone while the clip's frames are
+held back, so the decoder has drawn nothing yet, and expects the first frame on the full-screen player. The clip is
+deliberately black.
 A separate [colour-pixel probe](../../dev/diagnostics/2026-10-05-video-pixels/README.md) also failed
 with Totum’s layout removed; colour-picture validation on this emulator remains unconfirmed.
 

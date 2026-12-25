@@ -32,6 +32,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.dewijones92.totum.R
 import com.dewijones92.totum.cast.CastTarget
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.data.subscription.PublishedItem
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.di.fake.FakeAppContainer
 import com.dewijones92.totum.domain.MediaKind
@@ -67,7 +68,6 @@ import com.dewijones92.totum.ui.motion.sharedXAxis
 import com.dewijones92.totum.ui.music.MusicScreen
 import com.dewijones92.totum.ui.player.CommentReplies
 import com.dewijones92.totum.ui.player.FullPlayerOverlay
-import com.dewijones92.totum.ui.player.GestureLockControls
 import com.dewijones92.totum.ui.player.LocalPlayerLinks
 import com.dewijones92.totum.ui.player.LocalPlayingItem
 import com.dewijones92.totum.ui.player.OpenVideoOnLandscape
@@ -76,6 +76,7 @@ import com.dewijones92.totum.ui.player.PhoneSleep
 import com.dewijones92.totum.ui.player.VideoBounds
 import com.dewijones92.totum.ui.player.WatchViewModel
 import com.dewijones92.totum.ui.player.playerLinksFor
+import com.dewijones92.totum.ui.player.rememberGestureLockControls
 import com.dewijones92.totum.ui.player.rememberWatchActions
 import com.dewijones92.totum.ui.playlist.AnswerLibraryRequests
 import com.dewijones92.totum.ui.podcasts.PodcastsScreen
@@ -304,8 +305,8 @@ private fun rememberNewEpisodes(container: AppContainer, selected: TopLevelDesti
     val context = LocalContext.current
     val store = remember { TabSeenStore(context.applicationContext) }
     val seen by store.seen.collectAsStateWithLifecycle()
-    val loaded by container.podcastRepository.observeEpisodes()
-        .collectAsStateWithLifecycle<List<com.dewijones92.totum.domain.MediaItem>?>(initialValue = null)
+    val loaded by remember(container) { TabNews.recent(container.podcastRepository) }
+        .collectAsStateWithLifecycle<List<PublishedItem>?>(initialValue = null)
     val episodes = loaded
     val current by rememberUpdatedState(episodes)
     val podcastsSeen = seen[TopLevelDestination.Podcasts]
@@ -333,7 +334,9 @@ private fun rememberNewEpisodes(container: AppContainer, selected: TopLevelDesti
         look("tab opened")
         onDispose { look("tab left") }
     }
-    val count = TabNews.newEpisodes(episodes.orEmpty(), podcastsSeen, Instant.now())
+    val count = remember(episodes, podcastsSeen, selected) {
+        TabNews.newEpisodes(episodes.orEmpty(), podcastsSeen, Instant.now())
+    }
     LaunchedEffect(
         count
     ) { if (count > 0) Diag.log("nav", "Podcasts badge: $count episode(s) arrived since last looked") }
@@ -352,7 +355,8 @@ private fun BottomBar(
 ) {
     val starting by container.playbackQueue.starting.collectAsStateWithLifecycle()
     val news by container.groupNews.states.collectAsStateWithLifecycle()
-    val groups by container.sourceGroupStore.observeGroups().collectAsStateWithLifecycle(initialValue = emptyList())
+    val groups by remember(container) { container.sourceGroupStore.observeGroups() }
+        .collectAsStateWithLifecycle(initialValue = emptyList())
     val fresh = groups.sumOf { news[it.id.value]?.fresh?.size ?: 0 }
     val newEpisodes = rememberNewEpisodes(container, selected)
     val badges = TabNews.badges(
@@ -472,10 +476,7 @@ private fun FullPlayerFor(
     val playing = nowPlaying ?: queueState.current?.item
     val currentIndex = queueState.currentIndex
     val settings by container.appPreferences.settings.collectAsStateWithLifecycle()
-    val gestureLocked by container.gestureLock.locked.collectAsStateWithLifecycle()
-    val lock = remember(gestureLocked, container) {
-        GestureLockControls(gestureLocked, container.gestureLock::toggle, container.gestureLock::takeTip)
-    }
+    val lock = rememberGestureLockControls(container.gestureLock)
     val actions = remember(controller, container) {
         PhonePlayerActions(
             controller = controller,

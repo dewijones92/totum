@@ -2,6 +2,7 @@ package com.dewijones92.totum.queue
 
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.history.fake.InMemoryPlayHistoryStore
+import com.dewijones92.totum.data.queue.QueueEdit
 import com.dewijones92.totum.data.queue.QueueSnapshot
 import com.dewijones92.totum.data.queue.fake.InMemoryQueueStore
 import com.dewijones92.totum.data.sponsorblock.SkipSegmentSource
@@ -147,7 +148,7 @@ class RemovingThePlayingEntryTest {
             q.jumpTo(2)
             advanceUntilIdle()
 
-            q.removeAll(setOf(MediaItemId("a"), MediaItemId("c")))
+            q.edit(QueueEdit.Remove(listOf("a", "c")))
             advanceUntilIdle()
 
             assertEquals(listOf("b", "d"), q.state.value.entries.map { it.item.item.id.value })

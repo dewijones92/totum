@@ -51,7 +51,7 @@ jobs:
           python-version: "3.12"
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v6
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
       - name: Run the Exsurge suite
         run: ./gradlew :lib:exsurge:test :lib:exsurge:koverVerify :app:testDebugUnitTest -Ptotum.exsurgeTests --no-daemon
@@ -69,6 +69,9 @@ jobs:
   instrumented:
     name: Exsurge instrumented tests (emulator)
     runs-on: ubuntu-26.04
+    env:
+      # Named once: tools/ci/emulator-ready.py starts a broken emulator again with the same ones.
+      EMULATOR_OPTIONS: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
     steps:
       - uses: actions/checkout@v7
 
@@ -84,7 +87,7 @@ jobs:
           python-version: "3.12"
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v6
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
       - name: Enable KVM
         run: |
@@ -93,18 +96,24 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      # The same level, target and arch as the emulator step below, which then finds them installed.
+      - name: Download the emulator (retried, a download can arrive corrupt)
+        timeout-minutes: 17
+        run: tools/ci/install-emulator-sdk.sh 35 google_apis x86_64
+
       - name: Run the Exsurge instrumented tests
-        uses: reactivecircus/android-emulator-runner@v2
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 35
           target: google_apis
           arch: x86_64
+          emulator-options: ${{ env.EMULATOR_OPTIONS }}
           script: |
-            adb shell input keyevent 82
-            adb shell svc power stayon true
-            adb shell settings put global window_animation_scale 0
-            adb shell settings put global transition_animation_scale 0
-            adb shell settings put global animator_duration_scale 0
+            # Sets the emulator up and checks it before any test, as in ci.yml (ADR 273).
+            tools/ci/emulator-ready.py
+            # That turns heads-up notifications off, to keep them out of ci.yml's screenshots. Notifications are what
+            # these tests are about, so here they are on, as on a phone.
+            adb shell settings put global heads_up_notifications_enabled 1
             sh -c './gradlew :app:connectedDebugAndroidTest --no-daemon -Ptotum.exsurgeTests -Pandroid.testInstrumentationRunnerArguments.package=com.dewijones92.totum.exsurge; rc=$?; mkdir -p build/ci-logs; adb logcat -d > build/ci-logs/logcat.txt 2>/dev/null || true; exit $rc'
 
       - name: Summarise

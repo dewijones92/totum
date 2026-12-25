@@ -1,6 +1,8 @@
 package com.dewijones92.totum.domain
 
 import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.common.isYouTubeChannelId
+import com.dewijones92.totum.common.youTubeChannelUrl
 
 /** Stable identity of a [MediaSource]; never blank. */
 @JvmInline
@@ -88,6 +90,11 @@ public val HttpUrl.youTubeChannelId: String?
         .substringBefore('/')
         .substringBefore('?')
         .ifBlank { null }
+
+public fun MediaSource.VideoChannel.atChannelId(resolvedId: String?): MediaSource.VideoChannel {
+    if (youTubeChannelId != null || resolvedId?.isYouTubeChannelId() != true) return this
+    return youTubeChannelUrl(resolvedId)?.let { copy(channelUrl = it) } ?: this
+}
 
 /**
  * Whether these two references point at the same channel.

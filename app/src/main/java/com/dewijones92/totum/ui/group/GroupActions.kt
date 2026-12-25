@@ -7,6 +7,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.data.group.MemberSlot
 import com.dewijones92.totum.data.group.SourceGroupStore
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.MediaSource
@@ -18,6 +19,18 @@ internal class GroupActions(private val store: SourceGroupStore) {
     suspend fun toggle(group: SourceGroup, source: MediaSource) {
         val added = store.toggleMember(group.id, source)
         Diag.log("group", "\"${source.title}\" ${if (added) "added to" else "removed from"} \"${group.name}\"")
+    }
+
+    suspend fun remove(group: SourceGroup, source: MediaSource): MemberSlot? {
+        val slot = store.removeMember(group.id, source.id)
+        val outcome = slot?.let { "removed from slot ${it.position} of" } ?: "was not in"
+        Diag.log("group", "\"${source.title}\" $outcome \"${group.name}\"")
+        return slot
+    }
+
+    suspend fun putBack(group: SourceGroup, source: MediaSource, slot: MemberSlot) {
+        store.restoreMember(group.id, source, slot)
+        Diag.log("group", "\"${source.title}\" put back in slot ${slot.position} of \"${group.name}\" (undo)")
     }
 
     suspend fun rename(group: SourceGroup, name: String) {

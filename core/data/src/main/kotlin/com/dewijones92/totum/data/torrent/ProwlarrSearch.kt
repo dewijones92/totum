@@ -1,6 +1,7 @@
 package com.dewijones92.totum.data.torrent
 
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.data.network.await
 import com.dewijones92.totum.data.torrent.HttpHomeTorrentServer.Companion.HTTP_GATEWAY_TIMEOUT
 import com.dewijones92.totum.data.torrent.HttpHomeTorrentServer.Companion.HTTP_UNAUTHORIZED
 import com.dewijones92.totum.data.torrent.HttpHomeTorrentServer.Companion.TOKEN_HEADER
@@ -17,6 +18,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import java.io.IOException
+import java.net.URLEncoder
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.time.TimeSource
 
@@ -164,7 +166,7 @@ internal class ProwlarrSearch(
         indexer: Indexer?,
         category: TorrentCategory = TorrentCategory.ANY,
     ): TorrentSearchResult {
-        val encoded = query.replace(" ", "+")
+        val encoded = URLEncoder.encode(query, Charsets.UTF_8)
         val only = indexer?.let { "&indexerIds=${it.id}" }.orEmpty()
         val ofCategory = category.newznab?.let { "&categories=$it" }.orEmpty()
         val request = Request.Builder()

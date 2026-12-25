@@ -3,7 +3,7 @@ title: Exsurge et Disce — stand up and study
 kind: feature
 area: side-quest
 status: built — awaiting a real day on Dewi's phone (the emulator has no step counter)
-updated: 2026-12-08
+updated: 2026-12-24
 ---
 
 # Exsurge et Disce ("rise up and learn")
@@ -172,11 +172,18 @@ the walk's clock).
   on the Exsurge page hero and the banner, and the banner's small status-bar / lock-screen icon becomes the
   glyph 泣 ("weep"). Outside active hours he still sleeps. `moodOf` decides it; `ExsurgeSupportTest` pins it.
 - **Settings → Exsurge et Disce:** the live status card (above), a stats card with Surgius in his
-  current mood, every setting, and a permissions checklist with Grant buttons.
+  current mood, every setting, and a permissions checklist with Grant buttons. After two refusals Android says no by itself and shows
+  nothing, so Grant did nothing; since 2026-12-24 it opens Totum's page in the phone's settings then (`rememberAskOrOpenSettings`,
+  also used by the Cast button and Kid TV's search for TVs). Logged as `[permissions] … opensSettings=…`.
 
 **The screen stays awake** (Dewi, 2026-10-08: *"I don't want the brightness to go down"*) on the takeover and
 on the Exsurge page, at the phone's normal brightness, through the kit's `KeepScreenAwake`; leaving the screen
 lets it sleep again. Logged as `[reminders] … keeps the screen awake` / `… left`.
+
+- **Hours that are over (2026-12-24):** a sitting or a snooze belongs to the run of active hours it happened in. If the phone was off
+  when those hours ended, the next check starts a new clock instead of summoning (switched off at 17:50 on Friday, it used to summon
+  on Monday for a sitting of 3,800 minutes, and an ignored summons broke the streak). A dropped snooze is not counted. The same goes
+  for a one-off that fell due while the phone was off, once ordinary hours begin.
 
 ## Where it lives
 
@@ -328,3 +335,6 @@ heads-up with **Turn on** and **Not today**, one short buzz, at most hourly (`Fl
 emulator with a faked accelerometer: posted after 60 s). ~~Off means off for today~~ (ADR 38, superseded 2026-10-22): off now **stays off** and
 never summons; while off, one silent "🏛️ Exsurge is off" reminder with **Turn on** comes when active hours start
 each day ([ADR 71](../adr/0071-exsurge-off-stays-off-and-reminds-once-a-day.md)).
+
+When the phone's clock or time zone changes, the next start of active hours and the off reminder are worked out again from the
+new clock (`clockMoved`, 2026-12-24). Before, both kept the old zone's nine o'clock until the next one after it.

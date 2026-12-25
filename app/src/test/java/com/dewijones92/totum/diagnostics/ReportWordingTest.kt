@@ -26,22 +26,29 @@ class ReportWordingTest {
 
     @Test
     fun `each reason a report waits has its own wording and only a missing network talks about signal`() {
-        val wording = WaitReason.entries.associateWith {
-            ReportFate.WillRetry(
-                1,
-                byItself = true,
-                why = it
-            ).toastText()
-        }
+        val wording = listOf(
+            WaitReason.NO_NETWORK,
+            WaitReason.PART_SENT,
+            WaitReason.PI_NO_REPLY,
+            WaitReason.PI_ERROR,
+        ).map { ReportFate.WillRetry(1, byItself = true, why = it) }
 
-        assertEquals(R.string.report_waiting_no_network, wording.getValue(WaitReason.NO_NETWORK))
-        assertEquals(R.string.report_waiting_out_of_memory, wording.getValue(WaitReason.OUT_OF_MEMORY))
-        assertEquals(R.string.report_waiting_state_not_gathered, wording.getValue(WaitReason.STATE_NOT_GATHERED))
-        assertEquals(R.string.report_waiting_pi_no_reply, wording.getValue(WaitReason.PI_NO_REPLY))
-        assertEquals(R.string.report_waiting_pi_error, wording.getValue(WaitReason.PI_ERROR))
-        assertEquals(WaitReason.entries.size, wording.values.toSet().size)
-        WaitReason.entries.forEach { reason ->
-            assertEquals(wording.getValue(reason), ReportFate.WillRetry(1, byItself = true, why = reason).rowText())
+        assertEquals(
+            listOf(
+                R.string.report_waiting_no_network,
+                R.string.report_waiting_part_sent,
+                R.string.report_waiting_pi_no_reply,
+                R.string.report_waiting_pi_error,
+            ),
+            wording.map { it.toastText() },
+        )
+        assertEquals(wording.map { it.toastText() }, wording.map { it.rowText() })
+    }
+
+    @Test
+    fun `a reason about the extra details is never given for a report that waits`() {
+        listOf(WaitReason.OUT_OF_MEMORY, WaitReason.LOW_MEMORY, WaitReason.STATE_NOT_GATHERED).forEach {
+            assertEquals(R.string.report_waiting_by_itself, ReportFate.WillRetry(1, why = it).toastText())
         }
     }
 

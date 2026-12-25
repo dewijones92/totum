@@ -33,7 +33,6 @@ import com.dewijones92.totum.stats.StatsLog
 import com.dewijones92.totum.stats.UseKind
 import com.dewijones92.totum.ui.common.toMediaItemPage
 import com.dewijones92.totum.uploads.NewUploads
-import kotlinx.coroutines.flow.first
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.TimeSource
 
@@ -80,7 +79,7 @@ class AppSourcePages(
     }
 
     private suspend fun feed(source: MediaSource.PodcastFeed): Page<MediaItem>? {
-        val stored = podcasts.observeEpisodes().first().filter { it.sourceId == source.id }
+        val stored = podcasts.episodesOf(source.id)
         if (stored.isNotEmpty()) return Page.last(stored)
         return when (val preview = podcasts.preview(source.feedUrl)) {
             is PreviewResult.Loaded -> Page.last(preview.episodes)

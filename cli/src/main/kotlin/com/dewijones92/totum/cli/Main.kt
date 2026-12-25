@@ -37,9 +37,16 @@ internal fun main(args: Array<String>) {
     }
     val polite = Politeness()
     val engine = RescueWatchingEngine.forSystemYtDlp(ProcessYtDlpEngine())
-    val outcome = runBlocking { Cli(polite.gated(engine), polite).run(parse(args.toList())) }
-    exitProcess(outcome)
+    exitProcess(exitCodeOf { runBlocking { Cli(polite.gated(engine), polite).run(parse(args.toList())) } })
 }
+
+internal fun exitCodeOf(err: (String) -> Unit = System.err::println, command: () -> Int): Int =
+    runCatching(command).getOrElse { thrown ->
+        err("totum stopped: ${thrown.stackTraceToString()}")
+        CRASHED
+    }
+
+private const val CRASHED = 1
 
 /** The commands themselves, with the engine and the terminal injected so they can be tested. */
 internal class Cli(

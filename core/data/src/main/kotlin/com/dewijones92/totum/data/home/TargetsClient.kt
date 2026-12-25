@@ -23,6 +23,12 @@ public interface TargetsApi {
     public suspend fun queue(id: String, request: TargetQueueRequest): HomeAnswer<TargetState>
     public suspend fun control(id: String, control: TargetControl): HomeAnswer<TargetState>
 
+    public suspend fun queue(id: String, request: TargetQueueRequest, held: TargetState?): HomeAnswer<TargetState> =
+        queue(id, request)
+
+    public suspend fun control(id: String, control: TargetControl, held: TargetState?): HomeAnswer<TargetState> =
+        control(id, control)
+
     public suspend fun plays(after: Long?): HomeAnswer<TargetPlaysAnswer> =
         HomeAnswer.No(HomePiCall.NEEDS_UPDATING, TargetsClient.NOT_FOUND)
 }
@@ -54,18 +60,34 @@ public class TargetsClient(
         }
     }
 
-    override suspend fun queue(id: String, request: TargetQueueRequest): HomeAnswer<TargetState> = post(
+    override suspend fun queue(id: String, request: TargetQueueRequest): HomeAnswer<TargetState> =
+        queue(id, request, held = null)
+
+    override suspend fun control(id: String, control: TargetControl): HomeAnswer<TargetState> =
+        control(id, control, held = null)
+
+    override suspend fun queue(
+        id: String,
+        request: TargetQueueRequest,
+        held: TargetState?,
+    ): HomeAnswer<TargetState> = post(
         "POST /targets/queue?id=$id (${request.mode} ${request.items.size})",
         "targets/queue?id=${encoded(id)}",
         TargetQueueRequest.serializer(),
         request,
+        held,
     )
 
-    override suspend fun control(id: String, control: TargetControl): HomeAnswer<TargetState> = post(
+    override suspend fun control(
+        id: String,
+        control: TargetControl,
+        held: TargetState?,
+    ): HomeAnswer<TargetState> = post(
         "POST /targets/control?id=$id (${control.action})",
         "targets/control?id=${encoded(id)}",
         TargetControl.serializer(),
         control,
+        held,
     )
 
     override suspend fun plays(after: Long?): HomeAnswer<TargetPlaysAnswer> {
@@ -80,10 +102,14 @@ public class TargetsClient(
         path: String,
         serializer: KSerializer<T>,
         body: T,
+        held: TargetState?,
     ): HomeAnswer<TargetState> {
         val json = TargetsJson.encodeToString(serializer, body).toRequestBody(JSON)
-        return patient.call(what, { Request.Builder().url("$base/$path").post(json) }) {
-            TargetsJson.decodeFromString(TargetState.serializer(), it)
+        val kept = listOfNotNull(held)
+        val have = TargetRevisions.encodeHave(kept).joinToString("") { "&have=${encoded(it)}" }
+        return patient.call(what, { Request.Builder().url("$base/$path$have").post(json) }) {
+            val answered = TargetsJson.decodeFromString(TargetState.serializer(), it)
+            TargetRevisions.restore(listOf(answered), kept).states.firstOrNull() ?: answered
         }
     }
 

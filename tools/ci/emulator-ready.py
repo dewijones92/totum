@@ -1,0 +1,334 @@
+#!/usr/bin/env python3
+"""Gets CI's emulator ready for the instrumented tests, and stops the job when the emulator itself is broken.
+
+On 24 Dec 2026 one emulator started with no internet and another with an Android Settings window holding the focus. The
+tests that needed those things failed one by one, half an hour later, as if the change under test were at fault. So this
+looks once, before any test: internet over Wi-Fi, and the home screen in front. Mobile data is not enough: it hid broken
+Wi-Fi on three more emulators that day, where a test of leaving Wi-Fi failed, or passed for nothing. What is missing is
+repaired once: Wi-Fi is joined anew when it does not work, the emulator is started again when it has no network at all,
+and Home is pressed. If that does not help, the job stops here and says why.
+
+It checks the emulator and never a test: nothing here runs a test again. When Android's answer cannot be read, that is a
+warning, not a broken emulator, and the tests run.
+
+    emulator-ready.py        CI only, first line of android-emulator-runner's `script:`
+
+EMULATOR_OPTIONS holds the options the emulator was started with, for starting it again. Every repair is a warning on the
+run and a line in the job summary, so they can be counted. One line says how long each part took. The log of the
+start is kept in build/ci-logs/, and with a repair or a stop also what Android says of its networks and windows. Anyone
+can read those: they are of an emulator that was made for this job and has none of our apps, accounts or secrets on it
+yet.
+"""
+import os
+import pathlib
+import re
+import subprocess
+import sys
+import time
+from typing import NamedTuple
+
+OUT = pathlib.Path("build/ci-logs")
+SERIAL = "emulator-5554"
+PORT = "5554"
+POLL_S = 1
+INTERNET_S = 60
+HOME_S = 20
+GONE_S = 60
+BOOT_S = 300
+ADB_S = 30
+REPAIRED = "Emulator repaired"
+AT_FAULT = "The emulator is at fault, not this change"
+UNREAD = "Emulator not checked"
+
+# The name android-emulator-runner gives the emulator it makes. The signed-in one on the laptop has another, and its
+# saved networks are never touched.
+CI_AVD = "test"
+WIFI = "AndroidWifi"
+# The emulator image's own DHCP client for Wi-Fi, which runs beside Android's.
+SECOND_DHCP = "dhcpclient_wifi"
+SHELL_USER = "2000"
+ROOT_USER = "0"
+
+# What is kept with a repair or a stop: the file, and the command that fills it.
+STATE = {
+    "dumpsys-connectivity": "dumpsys connectivity",
+    "dumpsys-wifi": "dumpsys wifi",
+    "dumpsys-input": "dumpsys input",
+    "ip-addresses": "ip address",
+    "ip-routes": "ip route show table all",
+}
+
+# The loop test needs audio focus, which the platform refuses to a background app or a locked screen, and a suppressed
+# player never ends, so the test would measure nothing while appearing to run. `stayon` matters as much as the unlock:
+# the build takes minutes, and a screen that slept meanwhile is locked again. Animations are off so Compose's idling
+# resource does not wait for them.
+SETUP = (
+    "input keyevent 82",
+    "svc power stayon true",
+    "settings put global window_animation_scale 0",
+    "settings put global transition_animation_scale 0",
+    "settings put global animator_duration_scale 0",
+    "settings put global heads_up_notifications_enabled 0",
+)
+
+
+class Machine:
+    """The emulator and the computer it runs on. The tests of this script use a stand-in."""
+
+    def adb(self, *arguments: str) -> str:
+        """What adb printed, or nothing when it failed or hung: either way there is no answer to go on."""
+        try:
+            done = subprocess.run(
+                ["adb", "-s", SERIAL, *arguments], capture_output=True, text=True, errors="replace", timeout=ADB_S,
+            )
+        except subprocess.TimeoutExpired:
+            print(f"dewidebug emulator-ready: adb {' '.join(arguments[:3])} gave no answer in {ADB_S} s")
+            return ""
+        if done.returncode != 0:
+            # In a file, because asking until something is there fails many times while the emulator starts.
+            OUT.mkdir(parents=True, exist_ok=True)
+            with (OUT / "adb-errors.txt").open("a", encoding="utf-8") as errors:
+                at = time.strftime("%H:%M:%S", time.gmtime())
+                errors.write(f"{at} adb {' '.join(arguments[:3])}: {done.returncode} {done.stderr.strip()[-200:]}\n")
+            return ""
+        return done.stdout
+
+    def is_running(self) -> bool:
+        # Only processes that still run: one that ended and was not cleared up yet keeps its name in the list.
+        found = subprocess.run(["pgrep", "--runstates", "D,R,S", "qemu-system"], stdout=subprocess.DEVNULL, check=False)
+        return found.returncode == 0
+
+    def start(self, avd: str) -> None:
+        emulator = pathlib.Path(os.environ["ANDROID_HOME"]) / "emulator/emulator"
+        OUT.mkdir(parents=True, exist_ok=True)
+        with (OUT / "emulator-started-again.txt").open("wb") as log:
+            subprocess.Popen(
+                [str(emulator), "-port", PORT, "-avd", avd, *os.environ["EMULATOR_OPTIONS"].split()],
+                stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
+            )
+
+    def now(self) -> float:
+        return time.monotonic()
+
+    def sleep(self, seconds: float) -> None:
+        time.sleep(seconds)
+
+
+class Wrong(NamedTuple):
+    """Something that keeps the emulator from being ready. `unread` when Android's answer was not in the form expected
+    here: that says nothing about the emulator, so it is a warning and the tests run. `no_network` when Android
+    is on no network of any kind."""
+
+    what: str
+    unread: bool = False
+    no_network: bool = False
+
+
+def check_internet(connectivity: str) -> Wrong | None:
+    """What `dumpsys connectivity` says: no default network, one Android could not reach the internet by, or a metered
+    one, which on this emulator is the mobile data that stands in when Wi-Fi does not work."""
+    default = re.search(r"^\s*Active default network: (none|\d+)\s*$", connectivity, re.MULTILINE)
+    if default is None:
+        return Wrong("which network Android uses", unread=True)
+    if default.group(1) == "none":
+        return Wrong("no working internet: it has no network at all", no_network=True)
+    network = f"network{{{default.group(1)}}}"
+    for line in connectivity.splitlines():
+        if "NetworkAgentInfo{" in line and network in line:
+            capabilities = re.search(r" nc\{.*?Capabilities: ([A-Z0-9_&]+)", line)
+            if capabilities is None:
+                break
+            # Words of their own: the network's score has EVER_VALIDATED and IS_VALIDATED as well.
+            words = capabilities.group(1).split("&")
+            if "VALIDATED" not in words:
+                return Wrong(f"no working internet: Android's own check could not reach it over network {default.group(1)}")
+            if "NOT_METERED" not in words:
+                return Wrong(f"no working Wi-Fi: Android uses network {default.group(1)}, which is metered, so mobile data")
+            return None
+    return Wrong(f"what network {default.group(1)} can do", unread=True)
+
+
+def check_focus(home: str, input_state: str) -> Wrong | None:
+    """Whether the home screen's app has the window that gets key presses, from `dumpsys input`."""
+    focused = re.search(r"FocusedWindows:(?: (<none>)|\s*\n\s*displayId=0, name='([^']*)')", input_state)
+    if focused is None:
+        return Wrong("which window has the focus", unread=True)
+    if not home:
+        return Wrong("which app is the home screen", unread=True)
+    window = focused.group(2) or "no window"
+    if f" {home}/" in f" {window}":
+        return None
+    return Wrong(f"the home screen ({home}) is not in front: {window} has the focus")
+
+
+def saved_wifi(networks: str) -> list[str]:
+    """The numbers `cmd wifi list-networks` gives the emulator's own Wi-Fi. One network can be on several lines."""
+    return sorted(set(re.findall(rf'^(\d+)\s+"?{WIFI}"?\s', networks, re.MULTILINE)))
+
+
+class Emulator:
+    def __init__(self, machine: Machine):
+        self.machine = machine
+        self.repairs: list[str] = []
+        self.unread: list[str] = []
+        self.took: list[str] = []
+
+    def timed(self, part: str, work):
+        """What `work` returns. How long it took is kept for the line that says so."""
+        began = self.machine.now()
+        result = work()
+        self.took.append(f"{part} {self.machine.now() - began:.1f} s")
+        return result
+
+    def shell(self, command: str) -> str:
+        return self.machine.adb("shell", *command.split())
+
+    def set_up(self) -> None:
+        for command in SETUP:
+            self.shell(command)
+
+    def internet(self) -> Wrong | None:
+        return check_internet(self.shell("dumpsys connectivity"))
+
+    def focus(self) -> Wrong | None:
+        home = self.shell("cmd role get-role-holders android.app.role.HOME").split()
+        return check_focus(home[0] if home else "", self.shell("dumpsys input"))
+
+    def wait_until(self, seconds: float, done) -> bool:
+        """Whether `done` came true within `seconds`."""
+        end = self.machine.now() + seconds
+        while not done():
+            if self.machine.now() >= end:
+                return False
+            self.machine.sleep(POLL_S)
+        return True
+
+    def broken(self, check, seconds: float) -> Wrong | None:
+        """What `check` finds wrong after `seconds`. An answer it cannot read is kept for a warning, and is not wrong."""
+        self.wait_until(seconds, lambda: check() is None)
+        wrong = check()
+        if wrong is None:
+            return None
+        if wrong.unread:
+            self.unread.append(wrong.what)
+            return None
+        return wrong
+
+    def keep_log(self, name: str) -> None:
+        OUT.mkdir(parents=True, exist_ok=True)
+        (OUT / name).write_text(self.machine.adb("logcat", "-d"), encoding="utf-8")
+
+    def keep_state(self, when: str = "") -> None:
+        OUT.mkdir(parents=True, exist_ok=True)
+        for name, command in STATE.items():
+            (OUT / f"{name}{when}.txt").write_text(self.shell(command), encoding="utf-8")
+
+    def avd(self) -> str:
+        return (self.machine.adb("emu", "avd", "name").split() or [""])[0]
+
+    def start_again(self) -> str | None:
+        """Why the emulator could not be started again, or None when it is up."""
+        avd = self.avd()
+        if not avd:
+            return "the emulator did not give its name, so it could not be started again"
+        self.machine.adb("emu", "kill")
+        if not self.wait_until(GONE_S, lambda: not self.machine.is_running()):
+            return f"the emulator had not stopped {GONE_S} s after being told to"
+        self.machine.start(avd)
+        if not self.wait_until(BOOT_S, lambda: self.shell("getprop sys.boot_completed").strip() == "1"):
+            return f"the emulator was started again and had not finished starting after {BOOT_S} s"
+        self.set_up()
+        return None
+
+    def is_user(self, user: str) -> bool:
+        return self.shell("id -u").strip() == user
+
+    def join_wifi_anew(self) -> str | None:
+        """Why Wi-Fi could not be joined anew, or None when Android has been told to. Whether it works is for the check.
+
+        Forgetting comes first, because Android can remember of a saved network that it has no internet, and then never
+        joins it by itself again: not after Wi-Fi is switched off and on, and not after a restart. The image's own DHCP
+        client is stopped, because an address from it while Android sets the network up may cost Wi-Fi its default
+        route (suspected, ADR 273).
+        """
+        avd = self.avd()
+        if avd != CI_AVD:
+            return f"this emulator is '{avd}' and not CI's own, '{CI_AVD}', so its saved Wi-Fi was left alone"
+        self.machine.adb("root")
+        if self.wait_until(ADB_S, lambda: self.is_user(ROOT_USER)):
+            self.shell(f"setprop ctl.stop {SECOND_DHCP}")
+        else:
+            print(f"dewidebug emulator-ready: adb did not get root, so {SECOND_DHCP} was not stopped")
+        self.machine.adb("unroot")
+        if not self.wait_until(ADB_S, lambda: self.is_user(SHELL_USER)):
+            return f"adb still had root {ADB_S} s after giving it up, and the tests must not run with it"
+        for network in saved_wifi(self.shell("cmd wifi list-networks")):
+            self.shell(f"cmd wifi forget-network {network}")
+        self.shell(f"cmd wifi connect-network {WIFI} open")
+        return None
+
+    def make_ready(self) -> list[str]:
+        """What is still wrong with the emulator after one repair for each thing, or nothing."""
+        self.timed("setting up", self.set_up)
+        if wrong := self.timed("internet over Wi-Fi", lambda: self.broken(self.internet, INTERNET_S)):
+            # A restart cannot help Wi-Fi that was joined and had no internet: Android still remembers that afterwards.
+            repair, doing = (
+                (self.start_again, "starting the emulator again") if wrong.no_network
+                else (self.join_wifi_anew, "joining Wi-Fi anew")
+            )
+            print(f"dewidebug emulator-ready: after {INTERNET_S} s, {wrong.what}; {doing}")
+            self.keep_log("logcat-start-before-repair.txt")
+            self.keep_state("-before-repair")
+            if failure := self.timed(doing, repair):
+                return [wrong.what, failure]
+            if still := self.timed("internet after that", lambda: self.broken(self.internet, INTERNET_S)):
+                return [f"{still.what}, also after {doing}"]
+            self.repairs.append(f"{wrong.what}, cured by {doing}")
+        if wrong := self.timed("home screen", lambda: self.broken(self.focus, HOME_S)):
+            print(f"dewidebug emulator-ready: after {HOME_S} s, {wrong.what}; pressing Home")
+            self.keep_state("-before-home")
+            self.shell("input keyevent 3")
+            if self.timed("home screen after Home", lambda: self.broken(self.focus, HOME_S)):
+                return [f"{wrong.what}, also after pressing Home"]
+            self.repairs.append(f"{wrong.what}, cured by pressing Home")
+        return []
+
+
+def summarise(text: str) -> None:
+    if path := os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(path, "a", encoding="utf-8") as summary:
+            summary.write(f"{text}\n")
+
+
+def main(machine: Machine) -> int:
+    started = machine.now()
+    emulator = Emulator(machine)
+    problems = emulator.make_ready()
+    emulator.timed("keeping the log", lambda: emulator.keep_log("logcat-start.txt"))
+    print(f"dewidebug emulator-ready: {'not ready' if problems else 'ready'} after {machine.now() - started:.1f} s "
+          f"({', '.join(emulator.took)}), {len(emulator.repairs)} repair(s), {len(emulator.unread)} check(s) not read")
+    for repair in emulator.repairs:
+        print(f"::warning title={REPAIRED}::{repair}")
+        summarise(f"🔧 **{REPAIRED}** before the tests: {repair}.")
+    for unread in emulator.unread:
+        said = f"could not read {unread} from what Android printed, so the tests run without that check"
+        print(f"::warning title={UNREAD}::{said}")
+        summarise(f"❔ **{UNREAD}** before the tests: {said}.")
+    if emulator.unread or emulator.repairs or problems:
+        emulator.keep_state()
+    if problems:
+        why = "; ".join(problems)
+        advice = "No test has run. Nothing in the change caused this: run this job again."
+        print(f"::error title={AT_FAULT}::{why}. {advice}")
+        summarise(f"🛑 **{AT_FAULT}.** {why}. {advice}")
+        return 1
+    # So the log Gradle and the live phase keep holds the tests, and not the start, which has its own file now.
+    machine.adb("logcat", "-c")
+    return 0
+
+
+if __name__ == "__main__":
+    if os.environ.get("GITHUB_ACTIONS") != "true":
+        print("emulator-ready.py runs on GitHub Actions only: it may stop the emulator", file=sys.stderr)
+        sys.exit(2)
+    sys.exit(main(Machine()))

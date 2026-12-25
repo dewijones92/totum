@@ -271,7 +271,9 @@ class YouTubeGateTest {
         val url = runBlocking { home().soundOf(station) }
 
         assertEquals(radio, url)
-        assertEquals("nothing reached YouTube or yt-dlp for a radio station", 0, reachedYouTube())
+        val asked = network.map { it.what }
+        assertEquals("only the station was asked", listOf("ice1.somafm.com/sonicuniverse-128-mp3"), asked)
+        assertEquals("nor was yt-dlp, for a radio station", 0, extractions.size + downloads.size + liveLookups.size)
     }
 
     private companion object {

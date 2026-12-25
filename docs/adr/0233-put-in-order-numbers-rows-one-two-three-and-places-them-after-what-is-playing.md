@@ -38,7 +38,7 @@ orchestrator's design with Dewi's "sensible decisions" as the brief; none of the
 - **Undo restores the exact previous order, through the one undo snackbar (`SnackbarOffers`, ADR 128).** On the phone the
   undo is `undoSort` over a `SortUndo` that now carries a name (`what`), and is refused, with a message, once the queue has
   changed since (as the sort's is). On a device the phone sends `TargetAction.RESTORE_ORDER` with the ids it held before, and
-  the deck applies `QueueSnapshot.restoringOrder` (entries named go back in that order, entries added since follow, ids that
+  the deck puts them back (since [ADR 260](0260-one-queue-page-and-one-set-of-edits-for-the-phone-and-every-device.md), `QueueEdit.SetOrder`; entries named go back in that order, entries added since follow, ids that
   have gone are skipped, the playing entry is followed by identity). That second operation exists only because the phone
   cannot hand a device a snapshot.
 - **The mode, on the Queue tab only.** The header (`TitleAndActions`) gains a "Put in order" icon button when the list has two or

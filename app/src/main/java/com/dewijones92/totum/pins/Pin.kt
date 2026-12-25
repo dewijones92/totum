@@ -18,6 +18,7 @@ import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonArray
+import com.dewijones92.totum.innertube.playlists.Playlist as AccountPlaylist
 
 @Serializable
 sealed interface Pin {
@@ -138,6 +139,9 @@ sealed interface Pin {
 
         fun of(show: MediaSource.PodcastFeed): Pin =
             Show(show.id.value, show.feedUrl.value, show.title, show.artworkUrl?.value)
+
+        fun of(playlist: AccountPlaylist): Pin =
+            Playlist(playlist.browseId, playlist.title, playlist.thumbnailUrl?.value, music = false)
     }
 }
 
@@ -197,3 +201,8 @@ fun canonicalPinKey(key: String): String =
     if (key.startsWith(ITEM_PREFIX)) ITEM_PREFIX + canonicalItemId(key.removePrefix(ITEM_PREFIX)) else key
 
 fun Pin.titleThrough(shield: ItemShield): String = if (this is Pin.Item) shield.titleOf(item) else title
+
+fun Pin.artUrlThrough(shield: ItemShield): String? {
+    val item = (this as? Pin.Item)?.playable()?.item ?: return artUrl
+    return shield.face(item).artworkUrl?.value
+}

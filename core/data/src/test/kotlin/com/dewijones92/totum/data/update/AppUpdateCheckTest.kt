@@ -2,12 +2,18 @@ package com.dewijones92.totum.data.update
 
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.net.FetchResult
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.time.Duration.Companion.minutes
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class AppUpdateCheckTest {
 
     private fun release(tag: String) = Release(
@@ -126,6 +132,130 @@ class AppUpdateCheckTest {
         assertEquals("0.1.602", report["update.installed"])
         assertTrue(report["update.status"]!!.startsWith("OUT OF DATE: v0.1.603 is out"))
         assertEquals("42", report["update.checkedAtMs"])
+    }
+
+    @Test
+    fun `an answer that arrives after a later check's answer is ignored`() = runTest {
+        val slow = CompletableDeferred<ReleaseLookup>()
+        var asked = 0
+        val check = AppUpdateCheck("0.1.602", {
+            if (asked++ == 0) slow.await() else ReleaseLookup.Found(release("v0.1.610"))
+        })
+        val first = async { check.lookUp("the slow one") }
+        runCurrent()
+        check.checkNow("the later one")
+
+        slow.complete(ReleaseLookup.Found(release("v0.1.605")))
+
+        val newest = UpdateStatus.OutOfDate(AppVersion.parse("0.1.602")!!, release("v0.1.610"))
+        assertEquals(Checked(newest, null), first.await())
+        assertEquals(newest, check.status.value)
+    }
+
+    @Test
+    fun `a failure that arrives after a later check's answer changes nothing`() = runTest {
+        val slow = CompletableDeferred<ReleaseLookup>()
+        var asked = 0
+        val check = AppUpdateCheck("0.1.602", {
+            if (asked++ == 0) slow.await() else ReleaseLookup.Found(release("v0.1.610"))
+        })
+        val first = async { check.lookUp("the slow one") }
+        runCurrent()
+        check.checkNow("the later one")
+
+        slow.complete(ReleaseLookup.Unavailable("timed out"))
+
+        assertNull(first.await().problem)
+        assertEquals("none", check.diagnostics()["update.lastProblem"])
+    }
+
+    @Test
+    fun `a late answer still counts when only a failure came after it`() = runTest {
+        val slow = CompletableDeferred<ReleaseLookup>()
+        var asked = 0
+        val check = AppUpdateCheck("0.1.602", {
+            if (asked++ == 0) slow.await() else ReleaseLookup.Unavailable("offline")
+        })
+        val first = async { check.lookUp("the slow one") }
+        runCurrent()
+        check.checkNow("the one that failed")
+
+        slow.complete(ReleaseLookup.Found(release("v0.1.605")))
+
+        assertEquals(AppVersion.parse("0.1.605"), first.await().status.latestKnown)
+        assertEquals("none", check.diagnostics()["update.lastProblem"])
+    }
+
+    @Test
+    fun `a lookup says whether GitHub answered`() = runTest {
+        var answer: ReleaseLookup = ReleaseLookup.Found(release("v0.1.603"))
+        val check = AppUpdateCheck("0.1.602", { answer })
+        assertNull(check.lookUp("first").problem)
+
+        answer = ReleaseLookup.Unavailable("rate limited (http 403)")
+
+        assertEquals("rate limited (http 403)", check.lookUp("second").problem)
+    }
+
+    @Test
+    fun `coming to the front asks again only once the last answer is a quarter of an hour old`() = runTest {
+        var clock = 0L
+        var asked = 0
+        val check = AppUpdateCheck(
+            "0.1.602",
+            {
+                asked++
+                ReleaseLookup.Found(release("v0.1.603"))
+            },
+            now = { clock },
+        )
+        check.checkAtTheFront()
+        assertEquals("the check at launch comes first", 0, asked)
+        check.checkNow("at launch")
+
+        clock = 14.minutes.inWholeMilliseconds
+        check.checkAtTheFront()
+        assertEquals(1, asked)
+
+        clock = 15.minutes.inWholeMilliseconds
+        check.checkAtTheFront()
+        assertEquals(2, asked)
+    }
+
+    @Test
+    fun `coming to the front after a failed check waits five minutes, so an hour of failures stays few`() = runTest {
+        var clock = 0L
+        var asked = 0
+        val check = AppUpdateCheck(
+            "0.1.602",
+            {
+                asked++
+                ReleaseLookup.Unavailable("offline")
+            },
+            now = { clock },
+        )
+        check.checkNow("at launch")
+
+        repeat(60) {
+            clock += 1.minutes.inWholeMilliseconds
+            check.checkAtTheFront()
+        }
+
+        assertEquals(13, asked)
+    }
+
+    @Test
+    fun `a dev build coming to the front never asks GitHub`() = runTest {
+        var asked = 0
+        val check = AppUpdateCheck("0.1.0-dev", {
+            asked++
+            ReleaseLookup.Found(release("v0.1.603"))
+        })
+        check.checkNow("at launch")
+
+        check.checkAtTheFront()
+
+        assertEquals(0, asked)
     }
 
     @Test

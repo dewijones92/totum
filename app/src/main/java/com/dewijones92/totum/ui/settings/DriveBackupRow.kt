@@ -25,10 +25,13 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
 import com.dewijones92.totum.backup.BackupService
-import com.dewijones92.totum.backup.drive.BackupCopy
-import com.dewijones92.totum.backup.drive.BackupFolder
+import com.dewijones92.totum.backup.drive.BackupCopies
+import com.dewijones92.totum.backup.drive.DRIVE_BACKUP_KEY
+import com.dewijones92.totum.backup.drive.DRIVE_RESTORE_KEY
 import com.dewijones92.totum.backup.drive.DriveBackup
 import com.dewijones92.totum.backup.drive.DriveBackupStatus
+import com.dewijones92.totum.backup.drive.RestoreResult
+import com.dewijones92.totum.backup.drive.backUpEnd
 import com.dewijones92.totum.jobs.BackupCheckWorker
 import com.dewijones92.totum.jobs.LastRun
 import com.dewijones92.totum.jobs.LastRuns
@@ -47,6 +50,9 @@ import java.time.format.DateTimeFormatter
 @Composable
 fun DriveBackupRow(drive: DriveBackup, operations: Operations? = null, lastRuns: LastRuns? = null) {
     val status by drive.status.collectAsStateWithLifecycle()
+    val place by drive.place.collectAsStateWithLifecycle()
+    val notSetUp = status is DriveBackupStatus.NotSetUp || status is DriveBackupStatus.Refused
+    val onlyHere = place?.onlyOnThisPhone == true
     val checked by (lastRuns?.observe(BackupCheckWorker.JOB_NAME) ?: flowOf(null)).collectAsStateWithLifecycle(null)
     val context = LocalContext.current
     val checkedAt = LocalNow.current.toEpochMilli()
@@ -56,7 +62,7 @@ fun DriveBackupRow(drive: DriveBackup, operations: Operations? = null, lastRuns:
         if (operations?.isRunning(DRIVE_BACKUP_KEY) != true) {
             scope.launch {
                 operations.tracking(DRIVE_BACKUP_KEY, OperationKind.TASK, backingUp) {
-                    if (drive.backUpNow(why)) OperationEnd.Done(1) else OperationEnd.Failed(why)
+                    drive.backUpEnd(why)
                 }
             }
         }
@@ -74,7 +80,7 @@ fun DriveBackupRow(drive: DriveBackup, operations: Operations? = null, lastRuns:
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        if (status !is DriveBackupStatus.NotSetUp) {
+        if (!notSetUp) {
             checked?.let { run ->
                 Text(
                     backupCheckText(context, run) { then -> context.agoText(then, checkedAt) },
@@ -83,12 +89,22 @@ fun DriveBackupRow(drive: DriveBackup, operations: Operations? = null, lastRuns:
                 )
             }
         }
+        if (onlyHere) {
+            Text(
+                stringResource(R.string.drive_backup_only_on_this_phone),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
         restored?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         FlowRow {
-            if (status is DriveBackupStatus.NotSetUp) {
+            if (notSetUp) {
                 TextButton(onClick = pickers.folder) { Text(stringResource(R.string.drive_backup_choose_folder)) }
                 TextButton(onClick = pickers.file) { Text(stringResource(R.string.drive_backup_choose_file)) }
             } else {
+                if (onlyHere) {
+                    TextButton(onClick = pickers.file) { Text(stringResource(R.string.drive_backup_choose_file)) }
+                }
                 TextButton(onClick = { backUp("Back up now") }) {
                     Text(stringResource(R.string.drive_backup_now))
                 }
@@ -109,9 +125,10 @@ fun DriveBackupRow(drive: DriveBackup, operations: Operations? = null, lastRuns:
 private fun RestoreDialog(drive: DriveBackup, operations: Operations?, onDone: (String?) -> Unit) {
     val scope = rememberCoroutineScope()
     val restoringText = stringResource(R.string.drive_backup_restoring)
-    var copies by remember { mutableStateOf<List<Pair<BackupCopy, BackupFolder>>?>(null) }
+    var copies by remember { mutableStateOf<BackupCopies?>(null) }
     val restoredText = stringResource(R.string.drive_backup_restored)
     val failedText = stringResource(R.string.drive_backup_restore_failed)
+    val failedWhyText = stringResource(R.string.drive_backup_restore_failed_why)
     LaunchedEffect(Unit) { copies = drive.copies() }
     AlertDialog(
         onDismissRequest = { onDone(null) },
@@ -119,26 +136,34 @@ private fun RestoreDialog(drive: DriveBackup, operations: Operations?, onDone: (
         text = {
             Column {
                 Text(stringResource(R.string.drive_backup_restore_merges), style = MaterialTheme.typography.bodySmall)
-                when (val list = copies) {
-                    null -> Text(stringResource(R.string.drive_backup_loading))
-                    emptyList<Pair<BackupCopy, BackupFolder>>() -> Text(stringResource(R.string.drive_backup_no_copies))
-                    else -> list.forEach { (copy, folder) ->
-                        Text(
-                            "${copy.name} · ${clock(copy.modifiedAtMs, "d MMM HH:mm")} · ${folder.where}",
-                            modifier = Modifier.fillMaxWidth().clickable(
-                                enabled = operations?.isRunning(DRIVE_RESTORE_KEY) != true,
-                            ) {
-                                scope.launch {
-                                    var summary: BackupService.RestoreSummary? = null
-                                    operations.tracking(DRIVE_RESTORE_KEY, OperationKind.TASK, restoringText) {
-                                        summary = drive.restore(copy, folder)
-                                        if (summary != null) OperationEnd.Done(1) else OperationEnd.Failed(failedText)
+                val listed = copies
+                when {
+                    listed == null -> Text(stringResource(R.string.drive_backup_loading))
+                    listed is BackupCopies.Unlisted -> Text(stringResource(R.string.drive_backup_unlisted, listed.why))
+                    listed.usable.isEmpty() -> Text(stringResource(R.string.drive_backup_no_copies))
+                }
+                listed?.usable.orEmpty().forEach { (copy, folder) ->
+                    Text(
+                        "${copy.name} · ${clock(copy.modifiedAtMs, "d MMM HH:mm")} · ${folder.where}",
+                        modifier = Modifier.fillMaxWidth().clickable(
+                            enabled = operations?.isRunning(DRIVE_RESTORE_KEY) != true,
+                        ) {
+                            scope.launch {
+                                var said = failedText
+                                operations.tracking(DRIVE_RESTORE_KEY, OperationKind.TASK, restoringText) {
+                                    when (val result = drive.restore(copy, folder)) {
+                                        is RestoreResult.Restored -> OperationEnd.Done(1).also {
+                                            said = String.format(restoredText, result.summary.readable())
+                                        }
+                                        is RestoreResult.Failed -> OperationEnd.Failed(result.why).also {
+                                            said = String.format(failedWhyText, result.why)
+                                        }
                                     }
-                                    onDone(summary?.let { String.format(restoredText, it.readable()) } ?: failedText)
                                 }
-                            }.padding(vertical = 10.dp),
-                        )
-                    }
+                                onDone(said)
+                            }
+                        }.padding(vertical = 10.dp),
+                    )
                 }
             }
         },
@@ -151,6 +176,7 @@ private fun statusText(status: DriveBackupStatus): String = when (status) {
     DriveBackupStatus.NotSetUp -> stringResource(R.string.drive_backup_not_set_up)
     DriveBackupStatus.Waiting -> stringResource(R.string.drive_backup_waiting)
     is DriveBackupStatus.Done -> stringResource(R.string.drive_backup_done, clock(status.atMs, "HH:mm"), status.where)
+    is DriveBackupStatus.Refused -> stringResource(R.string.drive_backup_refused, status.where)
     is DriveBackupStatus.Failed -> stringResource(
         R.string.drive_backup_failed,
         clock(status.atMs, "HH:mm"),
@@ -174,7 +200,4 @@ const val DRIVE_BACKUP_TAG = "drive-backup"
 
 internal fun BackupService.RestoreSummary.readable(): String =
     "$subscriptions subscriptions, $playlists playlists, $groupMembers group members, " +
-        "$history history items, $progressEntries positions"
-
-private const val DRIVE_BACKUP_KEY = "drive-backup"
-private const val DRIVE_RESTORE_KEY = "drive-restore"
+        "$history history items, $progressEntries positions, kept $keptNewer newer places"

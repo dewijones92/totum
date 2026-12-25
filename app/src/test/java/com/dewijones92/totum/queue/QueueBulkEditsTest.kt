@@ -2,6 +2,7 @@ package com.dewijones92.totum.queue
 
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.history.fake.InMemoryPlayHistoryStore
+import com.dewijones92.totum.data.queue.QueueEdit
 import com.dewijones92.totum.data.queue.QueueEntry
 import com.dewijones92.totum.data.queue.QueueGroup
 import com.dewijones92.totum.data.queue.QueueSnapshot
@@ -101,10 +102,9 @@ class QueueBulkEditsTest {
             val bulk = queue(InMemoryQueueStore().also { it.save(seed) })
             val single = queue(InMemoryQueueStore().also { it.save(seed) })
             advanceUntilIdle()
-            fun indexOf(id: MediaItemId) = single.state.value.entries.indexOfFirst { it.item.item.id == id }
             when (random.nextInt(3)) {
                 0 -> {
-                    bulk.removeAll(chosen.toSet())
+                    bulk.edit(QueueEdit.Remove(chosen.map { it.value }))
                     chosen.forEach { id ->
                         single.state.value.entries.firstOrNull { it.item.item.id == id }?.let(
                             single::remove
@@ -112,15 +112,12 @@ class QueueBulkEditsTest {
                     }
                 }
                 1 -> {
-                    bulk.moveAll(chosen, toTop = true)
-                    chosen.asReversed().forEach { id -> indexOf(id).takeIf { it > 0 }?.let { single.move(it, 0) } }
+                    bulk.edit(QueueEdit.MoveToEdge(chosen.map { it.value }, top = true))
+                    chosen.asReversed().forEach { id -> single.moveOne(id, top = true) }
                 }
                 else -> {
-                    bulk.moveAll(chosen, toTop = false)
-                    chosen.forEach { id ->
-                        val last = single.state.value.entries.lastIndex
-                        indexOf(id).takeIf { it in 0 until last }?.let { single.move(it, last) }
-                    }
+                    bulk.edit(QueueEdit.MoveToEdge(chosen.map { it.value }, top = false))
+                    chosen.forEach { id -> single.moveOne(id, top = false) }
                 }
             }
             advanceUntilIdle()
@@ -128,6 +125,9 @@ class QueueBulkEditsTest {
             assertEquals("round $round cursor", single.state.value.currentIndex, bulk.state.value.currentIndex)
         }
     }
+
+    private fun PlaybackQueue.moveOne(id: MediaItemId, top: Boolean) =
+        edit(QueueEdit.MoveToEdge(listOf(id.value), top))
 
     private fun podcast(id: String) = PlayableItem(
         MediaItem(

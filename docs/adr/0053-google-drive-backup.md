@@ -2,7 +2,7 @@
 title: Google Drive backup through the system picker, merged on restore
 kind: adr
 status: accepted
-updated: 2026-12-17
+updated: 2026-12-24
 ---
 
 # 53. Google Drive backup through the system picker, merged on restore
@@ -80,3 +80,49 @@ Dewi decided (17 Dec) which go in.
   one line lists the settings restored, those not in the backup and those skipped.
 - **A test pins the decision**: every `Settings` field must be in the backup or one of the three left out, so the next
   setting added without a decision fails `PreferenceBackupTest`.
+
+## Amendment 2026-12-24: the row names the real place, and Android's own backup leaves the credentials out
+
+The row and the logs said "Drive folder" for whatever folder was picked. Android's picker opens on the phone's own storage as
+readily as on Drive, so a backup that would be lost with the phone could look safe.
+
+- **The place comes from the address's provider** (`BackupPlace.of`), never from which button was pressed: Google Drive, this
+  phone (its storage, Downloads or media), a memory card or USB drive, or another app, named by its provider.
+- **On this phone, the row warns** ("⚠️ This backup is only on this phone") and offers "Use one Drive file". It still backs up
+  there: a local copy is better than none, and the choice is the person's. A memory card is named, not warned about, because the
+  provider does not say whether it is a card in the phone or a stick in a drawer.
+- **Logs and reports name the provider, not the address.** An address holds folder names and Drive's own ids. Errors from
+  Android quote it, so they pass through `BackupPlace.withoutAddresses`.
+- **Android's own cloud backup and move to a new phone** (`data_extraction_rules.xml`) were on with the empty sample rules, so
+  they could carry what this ADR keeps out of a backup. Every credential store is now left out of both: the files of
+  `PreferenceFiles.CREDENTIALS` (the one list, which now has the AirPlay pairing too) and `totum_settings`, which holds the
+  home server's token and the Prowlarr key beside the ordinary settings. The phone's identity and the picked backup address are
+  left out as well, since both belong to one phone.
+- **What that costs:** a phone set up from Android's own backup starts with default settings and signed out. The backup of
+  this ADR carries the settings.
+- **A test pins it:** `CredentialsStayOutOfAndroidsOwnBackupTest` fails when a listed store is not excluded, and when a class
+  that opens a preferences file and speaks of tokens, credentials, secrets, passwords, API keys or visitor ids has no excluded
+  file. A store that uses none of those words is not caught, so it must be added to `CREDENTIALS` by hand.
+
+## Amendment 2026-12-24: the newest place wins
+
+A restore wrote every place and every finished mark in the file over the phone's own, so restoring last week's backup moved
+an episode played yesterday back to last week. The rule is now **newest wins** (decided by Claude under Dewi's go-ahead):
+
+- Each progress entry carries `updatedAtEpochMs`, when the device saved it. It is optional, so there is no version bump; an
+  entry without one is judged by the backup's own `createdAtEpochMs`.
+- A place the phone saved after that time stays. Otherwise the file wins, so going back on purpose still works for anything
+  not played since. Finished entries follow the same rule, both ways.
+- A restored row keeps the file's time, never "now" (a time in the future is kept as now). Stamping "now" would make a second,
+  newer backup lose to the first.
+- The result says how many newer places were kept, and the log how many entries had no time of their own.
+- **Limit:** marking an item unplayed deletes its row, so there is no time to compare, and a restore brings the file's place
+  back.
+
+Part of [ADR 262](0262-a-saved-place-a-download-part-and-a-server-job-each-say-what-they-know-so-an-older-or-failed-answer-cannot-replace-a-newer-one.md).
+
+## Amendment 2026-12-24: a failed restore writes nothing
+
+A place is set up only after its restore succeeds or it is known to be empty, and a backup this phone never restored or wrote is kept
+before the first write there. See
+[ADR 277](0277-a-place-that-already-holds-a-backup-is-never-written-over-by-a-phone-that-did-not-restore-it.md).

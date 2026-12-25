@@ -11,8 +11,12 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 public interface DownloadDao {
 
+    /** Emits once when collected and again after every change to the table; the number is not the point. */
+    @Query("SELECT COUNT(*) FROM downloads")
+    public fun changes(): Flow<Int>
+
     @Query("SELECT * FROM downloads")
-    public fun observeAll(): Flow<List<DownloadEntity>>
+    public suspend fun all(): List<DownloadEntity>
 
     @Query("SELECT * FROM downloads WHERE itemId = :id")
     public suspend fun get(id: String): DownloadEntity?

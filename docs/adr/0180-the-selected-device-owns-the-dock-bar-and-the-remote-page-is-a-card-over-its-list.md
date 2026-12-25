@@ -186,7 +186,8 @@ had none, so on a long queue the playing item was a scroll away with no way back
   latest state through `rememberUpdatedState`, and nothing is keyed on the position.
 - **Not built, for Dewi to say:** the phone also jumps by itself each time the Queue tab opens. The remote page does not: it opens on
   its card, which is what this ADR designed it to show first. Recorded in [ADR 108](0108-consistent-everywhere-and-its-recorded-exceptions.md).
-- Tests: `RemotePlayingSpotTest` (the row arithmetic and the key, seen red against a zero offset), instrumented `RemoteQueueTest`
+- **Since 2026-12-24 a device's queue is the phone's own page** ([ADR 260](0260-one-queue-page-and-one-set-of-edits-for-the-phone-and-every-device.md)), so its separate list and jump are gone.
+- Tests: instrumented `RemoteQueueTest`
   (the button lands the playing row on screen from far down a long grouped queue and sends the target no action, works again after
   scrolling away, follows the target's new playing item after a poll, and is absent with an empty queue or no cursor).
 

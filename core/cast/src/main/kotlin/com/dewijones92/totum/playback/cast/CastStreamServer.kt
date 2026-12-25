@@ -17,6 +17,7 @@ import java.security.SecureRandom
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedDeque
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.concurrent.thread
 
 public class CastSubtitleSource(
     public val location: String,
@@ -62,6 +63,8 @@ public class CastStreamServer(
     private val later: (Long, () -> Unit) -> Unit = castLater("cast-server"),
     startWaitMs: Long = TvStartWatch.WAIT_MS,
     private val now: () -> Long = System::currentTimeMillis,
+    sharesFrom: List<File> = emptyList(),
+    private val ahead: (() -> Unit) -> Unit = { work -> thread(name = "cast-ahead", isDaemon = true) { work() } },
 ) {
     private val videos = TvVideos(tvs)
 
@@ -81,6 +84,7 @@ public class CastStreamServer(
             alsoServes(request) ?: live.replyTo(request) ?: relayedHls(request) ?: sharedFile(request)
                 ?: screens?.replyTo(request) ?: handle(request)
         },
+        ownPageOnly = { request -> screens?.owns(request.path) == true },
     )
 
     public fun start(): Int = server.start(port)
@@ -94,7 +98,7 @@ public class CastStreamServer(
     private val latest = ConcurrentHashMap<String, Session>()
     private val live = LiveCasts()
     private val hlsCasts = HlsCasts(upstream)
-    private val files = SharedFiles(now)
+    private val files = SharedFiles(sharesFrom, now)
     private val holdingForFiles = AtomicBoolean(false)
 
     private fun sharedFile(request: HttpRequest): HttpReply? =
@@ -318,13 +322,33 @@ public class CastStreamServer(
 
         @Volatile private var unreachable: SourceUnreachable? = null
 
+        @Volatile private var letGo = false
+
+        fun readyAhead() {
+            if (letGo || prepared) return
+            val began = now()
+            runCatching { ready() }.fold(
+                onSuccess = {
+                    Diag.log("cast", "session $token: ready ${now() - began}ms after it was opened, before being asked")
+                },
+                onFailure = {
+                    Diag.log(
+                        "cast",
+                        "session $token: not ready ahead of the first request (${it.message}) " +
+                            "[after=${now() - began}ms letGo=$letGo]; the request tries again and says so if it fails",
+                    )
+                },
+            )
+        }
+
         @Synchronized
         fun ready() {
             if (prepared) return
-            unreachable?.let { throw it }
+            refuseIfUnreachable()
             audio.prepare()
+            if (letGo) throw IOException("${item.mediaId} was let go while it was being made ready")
             videoUrl?.let(::pickVideo)
-            unreachable?.let { throw it }
+            refuseIfUnreachable()
             prepared = true
             Diag.log(
                 "cast",
@@ -332,6 +356,10 @@ public class CastStreamServer(
                     "video=${rungs.describe() ?: layout?.describe() ?: remuxed?.describe ?: "none"} " +
                     "audio=processed ${audio.format.sampleRate}Hz ${audio.summary}",
             )
+        }
+
+        private fun refuseIfUnreachable() {
+            unreachable?.let { throw it }
         }
 
         private fun pickVideo(url: String) {
@@ -392,10 +420,14 @@ public class CastStreamServer(
             videoReader = RangeReader { span -> LocalRanges.bytes(source, span) }
             try {
                 use(VideoProbe.of(videoReader, item.mediaId), file = source)
+                val answer = if (remuxed == null && layout == null) {
+                    "the downloaded file gives the TV no picture"
+                } else {
+                    "the downloaded file is cut for the TV as it asks, no repackaging first"
+                }
                 Diag.log(
                     "cast",
-                    "${item.mediaId}: the downloaded file is cut for the TV as it asks, no repackaging first " +
-                        "(read in ${System.currentTimeMillis() - started}ms)",
+                    "${item.mediaId}: $answer (read in ${System.currentTimeMillis() - started}ms)",
                 )
             } catch (e: UnreadableLayout) {
                 Diag.warn(
@@ -431,6 +463,10 @@ public class CastStreamServer(
                     layout = found.layout
                         .takeIf { shows(it.codecs, it.height, it.container, forFile = true) }
                         ?.also { videoFile = file }
+                is FoundVideo.Unsendable -> refuse(
+                    "in the ${found.container} container, which Totum can't send",
+                    "its bytes say ${found.container} with a video track; only a WebM, MP4 or MKV can be cut",
+                )
                 is FoundVideo.NoPicture -> noteNoPicture(found.why)
             }
         }
@@ -479,6 +515,7 @@ public class CastStreamServer(
         }
 
         fun close() {
+            letGo = true
             startWatch.forget(token)
             audio.close()
             relay.close()
@@ -861,6 +898,7 @@ public class CastStreamServer(
                 "listening=${sources.listening}, " +
                 "silences ${if (session.audio.timeline.cutsSilences) "cut" else "kept"})",
         )
+        ahead(session::readyAhead)
         return token
     }
 

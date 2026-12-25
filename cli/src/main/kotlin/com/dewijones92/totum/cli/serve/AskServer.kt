@@ -36,6 +36,7 @@ import com.dewijones92.totum.cli.serve.targets.TargetDecks
 import com.dewijones92.totum.cli.serve.targets.TargetRoutes
 import com.dewijones92.totum.cli.serve.targets.TargetStreams
 import com.dewijones92.totum.cli.serve.targets.YouTubeProgress
+import com.dewijones92.totum.cli.serve.targets.withGuardedWork
 import com.dewijones92.totum.cli.serve.tasks.aiCompleterFromEnv
 import com.dewijones92.totum.cli.serve.tasks.aiTaskRoutesFrom
 import com.dewijones92.totum.common.Diag
@@ -54,8 +55,8 @@ import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -106,13 +107,24 @@ internal class AskServer(
         val path = exchange.requestURI.path.trimEnd('/')
         val method = exchange.requestMethod
         when {
-            method == "GET" && path == "/health" -> exchange.reply(OK, healthJson())
+            method == "GET" && path == "/health" -> health(exchange)
             routes.handles(path) -> routes.handle(exchange, method, path)
             else -> {
                 Diag.warn("serve", "loopback listener refused $method $path: it answers /health and the targets only")
                 exchange.reply(NOT_FOUND, """{"error":"no such route: $method $path"}""")
             }
         }
+    }
+
+    private fun health(exchange: HttpExchange) {
+        if (scope.isActive) return exchange.reply(OK, healthJson())
+        Diag.warn("serve", "dewidebug /health fails: the scope every background job runs in has ended")
+        val dead = buildJsonObject {
+            put("ok", false)
+            put("version", BuildInfo.VERSION)
+            put("error", "the server's background work has stopped")
+        }
+        exchange.reply(UNAVAILABLE, dead.toString())
     }
 
     private fun healthJson(): String {
@@ -149,7 +161,7 @@ internal class AskServer(
         val path = exchange.requestURI.path.trimEnd('/')
         val method = exchange.requestMethod
         when {
-            method == "GET" && path == "/health" -> exchange.reply(OK, healthJson())
+            method == "GET" && path == "/health" -> health(exchange)
             method == "POST" && path == "/ask" -> start(exchange, "ask", AskRequest.serializer()) { ask(it) }
             method == "POST" && path == "/vet" -> start(exchange, "vet", VetRequest.serializer()) { brain.vet(it) }
             method == "GET" && path.startsWith("/job/") -> job(exchange, path.removePrefix("/job/"))
@@ -213,6 +225,7 @@ internal class AskServer(
         const val ACCEPTED = 202
         const val BAD_REQUEST = 400
         const val NOT_FOUND = 404
+        const val UNAVAILABLE = 503
         const val THREADS = 16
         const val LOOPBACK_THREADS = 4
         const val LOGGED = 300
@@ -247,19 +260,20 @@ private fun CoroutineScope.sweepEvery(states: AskStates) = launch {
     }
 }
 
-internal suspend fun serveAsk(port: Int, out: (String) -> Unit, polite: Politeness): Int = coroutineScope {
+internal suspend fun serveAsk(port: Int, out: (String) -> Unit, polite: Politeness): Int = withGuardedWork("serve") {
     val brain = brainFromEnv()
     val jellyfin = jellyfinFromEnv()
     val downloadDir = File(System.getenv("TOTUM_DOWNLOADS") ?: "${System.getProperty("user.home")}/totum-downloads")
+    val dataDir = File(System.getenv("TOTUM_DATA") ?: "${System.getProperty("user.home")}/.totum")
     val health = HomeHealth(
         HomeHealth.Probes(
             freeBytes = { downloadDir.apply { mkdirs() }.usableSpace },
             ai = aiStateProbe(),
             jellyfin = jellyfin?.let { j -> { withContext(Dispatchers.IO) { j.reachable() } } },
             youTube = polite,
+            wentBack = PiWentBack(File(dataDir, PiWentBack.NOTE), BuildInfo.VERSION)::current,
         ),
     )
-    val dataDir = File(System.getenv("TOTUM_DATA") ?: "${System.getProperty("user.home")}/.totum")
     val mediaTools = piMediaTools(File(dataDir, "cast"))
     val home = HomeDownloads(
         dataDir = dataDir,
@@ -289,6 +303,7 @@ internal suspend fun serveAsk(port: Int, out: (String) -> Unit, polite: Politene
             liveRefusedUntil = { polite.botBackOff.until.value?.takeIf { it > System.currentTimeMillis() } },
             jellyfinSubtitles = jellyfinSubtitleLookup(jellyfin),
             castFromHome = home::castOf,
+            skipsFromHome = home::skipsOf,
         ),
         listOf(
             SpeakerSource(shell, targetsDir, streams::locally, switchedOnByHandFromEnv(), keepAwake),
