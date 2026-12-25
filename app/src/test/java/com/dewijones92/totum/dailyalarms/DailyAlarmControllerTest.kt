@@ -386,6 +386,25 @@ class DailyAlarmControllerTest {
     }
 
     @Test
+    fun `a one-off that comes back from a backup is set again, a reminder too, and one that has gone is not`() {
+        val alarms = controller()
+        val tomorrow = monday.plusDays(1)
+        val bins = DailyAlarm.oneOff("once-bins", "Bins", tomorrow, LocalTime.of(7, 0))
+        val pills = DailyAlarm.oneOff("once-pills", "Pills", monday, LocalTime.of(20, 0), AlarmKind.REMINDER)
+        val gone = DailyAlarm.oneOff("once-gone", "Gone", monday, LocalTime.of(6, 0))
+
+        alarms.update("backup restore") { it + listOf(bins, pills, gone) }
+
+        val view = alarms.view.value
+        assertEquals(setOf("once-bins", "once-pills"), view.oneOffs.map { it.id }.toSet())
+        assertEquals(DayState.Set(tomorrow, LocalTime.of(7, 0)), view.state("once-bins"))
+        assertEquals(DayState.Set(monday, LocalTime.of(20, 0)), view.state("once-pills"))
+        assertTrue("it is on disk too", store.alarms.any { it.id == "once-bins" })
+        val wake = tomorrow.atTime(7, 0).atZone(zone).toInstant()
+        assertEquals("once-bins" to wake, ports.schedules.last { it.first == "once-bins" })
+    }
+
+    @Test
     fun `an undone delete brings the alarm back as it was`() {
         val alarms = controller()
         val removed = alarms.remove("pickup", "page")!!

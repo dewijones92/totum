@@ -179,7 +179,7 @@ class DailyAlarmController(
     @Synchronized
     fun tickAll(source: String) {
         lastEvent = "tick all from $source at ${clock()}"
-        alarms.forEach { run(it, AlarmEvent.Tick, source) }
+        alarms.forEach { run(it, it.nextLook(), source) }
         publish()
         onTick(source)
     }
@@ -198,9 +198,12 @@ class DailyAlarmController(
             states = states - removed
             wakes.remove(removed)
         }
-        alarms.forEach { run(it, AlarmEvent.Tick, "settings") }
+        alarms.forEach { run(it, it.nextLook(), "settings") }
         publish()
     }
+
+    private fun DailyAlarm.nextLook(): AlarmEvent =
+        once?.takeIf { states[id] == null }?.let { AlarmEvent.SetOn(it, defaultTime) } ?: AlarmEvent.Tick
 
     private fun run(alarm: DailyAlarm, event: AlarmEvent, source: String) {
         val before = states[alarm.id] ?: DayState.Idle

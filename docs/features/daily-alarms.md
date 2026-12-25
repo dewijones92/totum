@@ -89,6 +89,10 @@ a recent. Also reachable from the app icon's long-press menu (**New alarm**), a 
 an **Alarms** tile on the Library tab showing what rings next. Logged `dewidebug dailyalarm once-… one-off …`; reports
 carry `dailyAlarms.oneOffs` and `dailyAlarms.recentTitles` (counts only).
 
+**A one-off that comes back from a backup is set again (2026-12-25).** The backup holds the alarms, not their day. A one-off
+with no day looked finished, so a restore added it and deleted it in the same moment, unsaid. It is now set for its own date and
+time, unless that has gone. Test: `DailyAlarmControllerTest`.
+
 ## Reminders and the one-tap page (2026-10-29, ADR 92)
 
 **Ask (Dewi):** a nightly *close the fridge* at 21:00, on the same board as the alarms, configurable; and changing or
