@@ -9,9 +9,9 @@ public sealed interface FoundVideo {
 
 public object VideoProbe {
 
-    public fun of(read: RangeReader, label: String): FoundVideo {
+    public fun of(read: RangeReader, label: String): FoundVideo = readingLayout {
         val head = read.read(ByteSpan(0, StreamLayouts.HEAD_BYTES - 1))
-        return when {
+        when {
             Ebml.isEbml(head) ->
                 MkvVideo.probe(head, read, label)?.let(FoundVideo::Remuxed)
                     ?: FoundVideo.NoPicture("an MKV with no video track")
