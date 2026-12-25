@@ -3,6 +3,7 @@ package com.dewijones92.totum.cli.serve.filing
 import com.dewijones92.totum.cli.serve.FilingProblems
 import com.dewijones92.totum.common.Diag
 import java.io.File
+import java.io.IOException
 import java.nio.file.Files
 
 class LibraryFiler(
@@ -19,11 +20,29 @@ class LibraryFiler(
         data class Left(val why: String) : Outcome
     }
 
+    interface Following {
+        fun starting(from: File, to: File)
+
+        suspend fun landed(from: File, moved: Outcome.Moved)
+
+        object Nobody : Following {
+            override fun starting(from: File, to: File) = Unit
+            override suspend fun landed(from: File, moved: Outcome.Moved) = Unit
+        }
+    }
+
     private val placer = FolderPlacer(library)
+
+    fun lost(): LostFilings = LostFilings(library)
 
     fun lookup(): LibraryLookup? = jellyfin?.let { LibraryLookup(it, library) }
 
-    suspend fun file(source: File, name: String, from: String?): Outcome {
+    suspend fun file(
+        source: File,
+        name: String,
+        from: String?,
+        following: Following = Following.Nobody,
+    ): Outcome {
         val unfit = when {
             name.substringAfterLast('.', "").lowercase() !in FileCheck.VIDEO -> "not a video file"
             !source.isFile -> "the downloaded file is missing"
@@ -40,10 +59,16 @@ class LibraryFiler(
         }
         val plan = planFor(FileRequest(name, source.length(), Filing.context(name, library, from), from))
         if (plan.action == FilePlan.Action.LEAVE) return left(name, "the brain said leave it: ${plan.reason}")
-        return move(source, name, plan, from)
+        return move(source, name, plan, from, following)
     }
 
-    private fun move(source: File, name: String, plan: FilePlan, from: String?): Outcome {
+    private suspend fun move(
+        source: File,
+        name: String,
+        plan: FilePlan,
+        from: String?,
+        following: Following,
+    ): Outcome {
         val shelf = Shelf.entries.first { it.folder == plan.shelf }
         val root = library.root(shelf).canonicalFile
         val wanted = File(root, plan.folder).canonicalFile
@@ -60,18 +85,26 @@ class LibraryFiler(
             )
         }
         val target = unused(File(placed.dir, placed.fileName))
-        return runCatching { Files.move(source.toPath(), target.toPath()).toFile() }.fold(
-            onSuccess = { moved ->
-                problems?.clear(name)
-                val note = filingNote(plan, placed.fallback)
-                placed.fallback?.let { warnTwice(name, plan, moved.relativeTo(root).path, it) }
-                Diag.log("filing", "filed \"$name\" -> ${moved.path} ($note)")
-                sidecars?.invoke(moved)
-                jellyfin?.created(shelf, moved.relativeTo(root).path)
-                Outcome.Moved(moved, plan, note)
-            },
-            onFailure = { left(name, "the move to ${target.path} failed: ${it.message}") },
-        )
+        val moved = runCatching {
+            following.starting(source, target)
+            Files.move(source.toPath(), target.toPath()).toFile()
+        }.getOrElse { return left(name, "the move to ${target.path} failed: ${it.message}") }
+        problems?.clear(name)
+        val outcome = Outcome.Moved(moved, plan, filingNote(plan, placed.fallback))
+        Diag.log("filing", "filed \"$name\" -> ${moved.path} (${outcome.note})")
+        following.landed(source, outcome)
+        placed.fallback?.let { warnTwice(name, plan, moved.relativeTo(root).path, it) }
+        makeSidecars(moved)
+        jellyfin?.created(shelf, moved.relativeTo(root).path)
+        return outcome
+    }
+
+    private fun makeSidecars(moved: File) {
+        try {
+            sidecars?.invoke(moved)
+        } catch (failed: IOException) {
+            Diag.warn("filing", "dewidebug no subtitle files made beside ${moved.name}; it stays filed", failed)
+        }
     }
 
     private fun filingNote(plan: FilePlan, fallback: String?): String =

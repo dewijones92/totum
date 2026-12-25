@@ -41,7 +41,7 @@ internal class DownloadWrites(private val store: DownloadStore, private val item
     }
 }
 
-internal suspend fun <T> untilWritten(what: String, write: suspend () -> T): T {
+public suspend fun <T> untilWritten(what: String, write: suspend () -> T): T {
     var failures = 0
     while (true) {
         try {
