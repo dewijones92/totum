@@ -89,7 +89,7 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 | [A better copy from the Pi that fails for good is asked for again](a-better-copy-from-the-pi-that-fails-is-asked-for-again.md) | downloads/home | low | done 2026-12-25 (ADR 281 amended; not seen on a device) |
 | [Downloads from dead hosts may hold up the automatic ones](dead-hosts-may-hold-up-automatic-downloads.md) | downloads | low | open 2026-12-25; measured: seven cost little, eight that refuse at once hold 60 items up for over 8 hours |
 | [A video asked for while a newer sound copy is being fetched is dropped](a-video-asked-for-while-a-newer-sound-is-fetched-is-dropped.md) | downloads | low | open 2026-12-25; rare, left alone for now |
-| [DefaultDownloadManager is two lines under its size limit](default-download-manager-is-at-its-size-limit.md) | downloads | low | open 2026-12-25; move something out before the next change to it |
+| [DefaultDownloadManager is two lines under its size limit](default-download-manager-is-at-its-size-limit.md) | downloads | low | done 2026-12-25 (`DownloadFiles` moved out; about 40 lines free) |
 | [Two "try again" buttons on one page follow different network rules](two-try-again-buttons-two-network-rules.md) | downloads | low | open 2026-12-25, waits for Dewi |
 | [A backup keeps the queue without its groups](a-backup-keeps-no-queue-groups.md) | backup | low | done 2026-12-25 (ADR 281 amended) |
 | [The shield knows a stored item by its channel name only](a-stored-item-is-shielded-by-name-only.md) | ai/video | low | ✅ done 2026-12-25 (ADR 281) |
