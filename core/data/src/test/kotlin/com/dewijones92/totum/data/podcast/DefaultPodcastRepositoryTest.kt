@@ -335,6 +335,22 @@ class DefaultPodcastRepositoryTest {
     }
 
     @Test
+    fun `a feed that gives two episodes one guid shows the first of them, once`() = runTest {
+        val feed = """
+            <rss version="2.0"><channel><title>Doubled</title>
+              <item><title>One</title><guid>same</guid><enclosure url="https://cdn.example.com/1.mp3"/></item>
+              <item><title>Again</title><guid>same</guid><enclosure url="https://cdn.example.com/2.mp3"/></item>
+              <item><title>Two</title><guid>other</guid><enclosure url="https://cdn.example.com/3.mp3"/></item>
+            </channel></rss>
+        """.trimIndent()
+
+        val preview = repository(FetchResult.Success(feed)).preview(feedUrl) as PreviewResult.Loaded
+
+        assertEquals(listOf("One", "Two"), preview.episodes.map { it.title })
+        assertEquals(2, preview.episodes.map { it.id }.toSet().size)
+    }
+
+    @Test
     fun `a preview of an unreachable feed says why`() = runTest {
         val preview = repository(FetchResult.Failure("offline")).preview(feedUrl)
 
