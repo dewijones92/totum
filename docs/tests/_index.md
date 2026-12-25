@@ -2413,3 +2413,4 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 | What | Kind | Test |
 |---|---|---|
 | A torrent filter that hides every result keeps its chips and says so, and undoing it brings them back; with a picture | Instrumented | `:app` `TorrentControlsTest` (1 new) |
+| Back up, Restore and Export go on when their page is left and say how they ended; a restore that fails says why; an import file that cannot be read says so; a file written over a longer one is whole | Instrumented | `:app` `APickedFileIsSeenThroughTest` (5) |

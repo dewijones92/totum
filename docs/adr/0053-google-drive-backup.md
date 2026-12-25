@@ -140,3 +140,13 @@ listening is 2 backups. (Decided under Dewi's go-ahead while Dewi is away.)
 - **Not changed, and worth a decision:** nothing here looks at the network. A backup is the whole file each time, handed to the
   provider the person picked; when it is sent, and whether over mobile data, is that app's own setting.
 - `BackupSchedulerTest` counts it both ways.
+
+## Amendment 2026-12-25: what a backup or a restore still lost
+
+Found by reading; decided by Claude under Dewi's go-ahead while Dewi is away.
+
+- **A file you pick is seen through.** "Full backup" (Back up and Restore) and the OPML export ran as long as their page was open,
+  so leaving the page left half a restore or an empty file. They now go on, as a Drive restore does, through one helper for both
+  pages (`WorkThatOutlivesThePage`): the page says how it ended, or a short message at the bottom of the screen once the page is
+  left. An error in one is said with its reason and no longer closes the app, an import file that cannot be read says so, and a
+  file written over a longer one keeps nothing of the old one.

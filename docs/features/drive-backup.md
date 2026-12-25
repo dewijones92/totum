@@ -112,6 +112,12 @@ logged, an unreadable value logged not thrown, the log lines read whatever the e
 `AlarmsAndQuietHoursMergeOnARestoreTest` (2026-12-24): what `mergedWorkApps` and `mergedAlarms` take from a backup and what they
 leave alone. Not tested: the recorder's three switches, and the alarm service re-scheduling after a restore.
 
+## The backup file and the OPML file (Settings → Import / export)
+
+Back up, Restore and Export go on when the page is left, and then say how they ended in a short message (2026-12-25,
+[ADR 53](../adr/0053-google-drive-backup.md)). An error is said with its reason. Tests: `APickedFileIsSeenThroughTest`
+(instrumented), `ARestoreOutlivesThePageTest` (the same for Drive).
+
 ## Links carry no token
 
 `BackupCodec` strips the retired shared home-server `totumToken` parameter from every link when it writes a backup and
