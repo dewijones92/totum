@@ -93,6 +93,35 @@ class AFetchStopsWhenItsNetworkIsNotAllowedTest {
     }
 
     @Test
+    fun `a film whose bytes are all in is put together to the end, whatever the network does`() = runTest {
+        for (lost in listOf(FetchRight.NOT_THIS_NETWORK, FetchRight.NO_SIGNAL)) {
+            val events = flow<DownloadEvent> {
+                emit(DownloadEvent.Progress(900, 900, null))
+                delay(PUTTING_TOGETHER_MS)
+                emit(DownloadEvent.Completed(File("abc.mp4")))
+            }.fetchedOnlyWhileAllowed("abc") { lost }.toList()
+
+            assertTrue("$lost: ${events.last()}", events.last() is DownloadEvent.Completed)
+        }
+    }
+
+    @Test
+    fun `the sound that comes after the whole picture is stopped on a network it may not use`() = runTest {
+        var soundBegan = 0L
+        val events = flow<DownloadEvent> {
+            emit(DownloadEvent.Progress(900, 900, null))
+            delay(5_000)
+            soundBegan = currentTime
+            aMinuteOfBytes().collect { emit(it) }
+        }.fetchedOnlyWhileAllowed("abc") {
+            if (currentTime < 2_000) FetchRight.ALLOWED else FetchRight.NOT_THIS_NETWORK
+        }.toList()
+
+        assertTrue("${events.last()}", waitsForItsNetwork(events.last()))
+        assertTrue("the sound went on for ${currentTime - soundBegan}ms", currentTime - soundBegan <= 2_000)
+    }
+
+    @Test
     fun `an engine that answers the stop with an exception of its own still waits for its network`() = runTest {
         val breaksWhenStopped = flow<DownloadEvent> {
             emit(DownloadEvent.Progress(1, SECONDS.toLong(), null))
@@ -153,5 +182,6 @@ class AFetchStopsWhenItsNetworkIsNotAllowedTest {
     private companion object {
         const val SECONDS = 60
         const val TIMES_AWAY = 10
+        const val PUTTING_TOGETHER_MS = 60_000L
     }
 }

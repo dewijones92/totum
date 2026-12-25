@@ -207,6 +207,9 @@ have carried an automatic download over from Wi-Fi to mobile data.
   after ten seconds, so a short gap costs no new look-up and a long one shows ⏸️ on the row.
 - The bytes are kept, and the row waits as it does after any network failure. Such a stop is a pause and uses up no try, also
   for the copy of a playing stream (`TeeDownloadStrategy`), and is not reported to the network health.
+- Once all bytes of a file are in, the network is not asked about until more bytes come: joining picture and sound and cutting
+  out sponsors need none. When the sound's bytes begin after the picture, the watch goes on. It goes by yt-dlp's own count,
+  which is exact for a file and an estimate for a stream in fragments, so there the joining can still be stopped and done again.
 - Tested by `AFetchStopsWhenItsNetworkIsNotAllowedTest`.
 
 ## Amendment, 25 December 2026: a restart counts only if the download got leave to fetch
