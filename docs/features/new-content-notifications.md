@@ -56,3 +56,8 @@ could not notify is recorded as failed, no longer as done. Tests: `NewContentChe
 per source, and past that it keeps only the ones it was just given. Loading an older page gave it that page alone, so the newest
 uploads were forgotten and counted as new at the next look. It is now given the whole list on the screen. Test:
 `NotificationsInboxTest`.
+
+**A check says what it told you, not what it found (2026-12-25).** With a kind switched off, "Check for new content now" still said
+"🔔 Notified you about 3 new items" and nothing was shown. It now counts only what it notified about and says of the rest
+"🔕 3 new items found, with no notification: they are switched off for them". Those are still marked seen, as ADR 118 has it. The job
+and the button build the check in one place (`newContentCheckOf`). Tests: `NewContentCheckTest`.

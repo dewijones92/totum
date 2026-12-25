@@ -91,11 +91,11 @@ private fun Results.Loaded.yoursWorthATab(): SearchSection<List<SearchHit.YoursH
     else -> section
 }
 
-internal fun searchTabsFor(results: Results.Loaded, query: String): List<SearchTabInfo> = listOfNotNull(
+internal fun searchTabsFor(results: Results.Loaded): List<SearchTabInfo> = listOfNotNull(
     listOf(results.yoursWorthATab().facts({ it.size }, { false })).together(SearchTab.YOURS),
     listOf(results.videos.facts({ it.items.size }, { it.hasMore })).together(SearchTab.VIDEOS),
     listOf(results.torrents.facts({ it.size }, { false })).together(SearchTab.TORRENTS),
-    listOf(mergedBooks(results, query).facts({ it.size }, { false })).together(SearchTab.AUDIOBOOKS),
+    listOf(mergedBooks(results).facts({ it.size }, { false })).together(SearchTab.AUDIOBOOKS),
     listOf(results.podcasts.facts({ it.size }, { false })).together(SearchTab.PODCASTS),
     listOf(results.programmes.facts({ it.size }, { false })).together(SearchTab.BBC),
     listOf(results.songs.facts({ it.items.size }, { it.hasMore })).together(SearchTab.SONGS),

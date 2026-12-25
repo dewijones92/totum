@@ -97,6 +97,7 @@ class HttpTest(unittest.TestCase):
 
     def tearDown(self):
         self.httpd.shutdown()
+        self.httpd.server_close()
 
     def call(self, path, method="GET", headers=None, form=None):
         data = urllib.parse.urlencode(form).encode() if form is not None else None
@@ -214,6 +215,7 @@ class OldAppSignInTest(unittest.TestCase):
             self.assertEqual([], devices.listing())
         finally:
             httpd.shutdown()
+            httpd.server_close()
 
 
 if __name__ == "__main__":

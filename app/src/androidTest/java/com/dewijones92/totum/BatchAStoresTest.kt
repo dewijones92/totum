@@ -1,8 +1,15 @@
 package com.dewijones92.totum
 
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.SharedPreferences
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.dewijones92.totum.backup.BackupService
 import com.dewijones92.totum.playback.SharedPrefsPlaybackSpeedStore
+import com.dewijones92.totum.playback.SharedPrefsVolumeBoostStore
+import com.dewijones92.totum.playback.VolumeBoost
+import com.dewijones92.totum.playback.withPlayerChoices
 import com.dewijones92.totum.recorder.RecorderChoiceStore
 import com.dewijones92.totum.recorder.RecorderChoices
 import com.dewijones92.totum.workapps.SnoozedKeys
@@ -55,6 +62,45 @@ class BatchAStoresTest {
         assertEquals("a store that has not been asked yet shows the default", 1f, fresh.chosen.value, 0f)
         assertEquals(1.75f, runBlocking { fresh.speed() }, 0f)
         assertEquals("and learns the saved speed once asked", 1.75f, fresh.chosen.value, 0f)
+    }
+
+    @Test
+    fun aRestoreGivesTheSpeedAndBoostToAPhoneThatChoseNoneAndLeavesItsOwn() {
+        val old = PrefsOfTheirOwn(context, "old")
+        val new = PrefsOfTheirOwn(context, "new")
+        try {
+            runBlocking {
+                SharedPrefsPlaybackSpeedStore(old).save(1.5f)
+                SharedPrefsVolumeBoostStore(old).save(VolumeBoost.AUTO)
+                SharedPrefsPlaybackSpeedStore(new).saveSkipSilence(false)
+                SharedPrefsPlaybackSpeedStore(old).saveSkipSilence(true)
+            }
+            val saved = playerChoicesOf(old).export()
+
+            playerChoicesOf(new).restore(saved)
+
+            val speeds = SharedPrefsPlaybackSpeedStore(new)
+            assertEquals(1.5f, runBlocking { speeds.speed() }, 0f)
+            assertFalse("chosen on this phone, so it stays", runBlocking { speeds.skipSilence() })
+            assertEquals(VolumeBoost.AUTO, runBlocking { SharedPrefsVolumeBoostStore(new).boost() })
+        } finally {
+            old.clear()
+            new.clear()
+        }
+    }
+
+    private fun playerChoicesOf(phone: Context) = object : BackupService.BackupSettings {
+        override fun export(): Map<String, String> = emptyMap()
+        override fun restore(values: Map<String, String>) = Unit
+    }.withPlayerChoices(SharedPrefsPlaybackSpeedStore(phone), SharedPrefsVolumeBoostStore(phone))
+
+    private class PrefsOfTheirOwn(base: Context, private val phone: String) : ContextWrapper(base) {
+        private val used = mutableSetOf<String>()
+
+        override fun getSharedPreferences(name: String, mode: Int): SharedPreferences =
+            super.getSharedPreferences("test-$phone-$name".also(used::add), mode)
+
+        fun clear() = used.forEach { baseContext.deleteSharedPreferences(it) }
     }
 
     @Test

@@ -69,7 +69,7 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 50 | [Signed in, the account answers first and yt-dlp is the backup](0050-signed-in-first-yt-dlp-as-backup.md) | Accepted |
 | 51 | [A polite YouTube client](0051-a-polite-youtube-client.md) | Accepted |
 | 52 | [Blocked videos download with picture, through the signed-in path](0052-blocked-videos-download-with-picture.md) | Accepted |
-| 53 | [Google Drive backup through the system picker, merged on restore](0053-google-drive-backup.md) | Accepted, amended 2026-11-06 (side quests, recorder) and 2026-12-17 (every setting decided: 12 more in, two secrets and SABR out) and 2026-12-24 (the newest place wins; ADR 277: a failed restore writes nothing) and 2026-12-25 (listening alone waits up to 30 min) |
+| 53 | [Google Drive backup through the system picker, merged on restore](0053-google-drive-backup.md) | Accepted, amended 2026-11-06 (side quests, recorder) and 2026-12-17 (every setting decided: 12 more in, two secrets and SABR out) and 2026-12-24 (the newest place wins; ADR 277: a failed restore writes nothing) and 2026-12-25 (listening alone waits up to 30 min; what a backup or a restore still lost, the speed among it) |
 | 54 | [The side-quest cards sit at the top and pop down on events](0054-side-quest-cards-sit-at-the-top-and-pop-on-events.md) | Accepted |
 | 55 | [Every collection tile has a long-press menu](0055-every-collection-tile-has-a-long-press-menu.md) | Accepted |
 | 56 | [Player tabs, and Explore mode](0056-player-tabs-and-explore-mode.md) | Accepted |
@@ -84,7 +84,7 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 65 | [The player says everything about the item](0065-the-player-says-everything-about-the-item.md) | Accepted |
 | 66 | [One sort and filter menu everywhere; a queue sort changes the play order](0066-one-sort-and-filter-menu-everywhere.md) | Accepted |
 | 67 | [The player's title has the whole width; the menu and Cast are in the top bar](0067-the-title-has-the-whole-width.md) | Accepted |
-| 68 | [Casting plays a stream the phone serves, with Totum's own audio and the original video packets](0068-cast-a-stream-the-phone-serves.md) | Accepted |
+| 68 | [Casting plays a stream the phone serves, with Totum's own audio and the original video packets](0068-cast-a-stream-the-phone-serves.md) | Accepted, amended 2026-12-25 (a film of more than 2 GB with its index last) |
 | 69 | [Live streams play a manifest Totum builds from the live head](0069-live-streams-play-a-manifest-totum-builds.md) | Accepted |
 | 70 | [Listen and Watch follow the picture, not the pillar](0070-listen-and-watch-follow-the-picture-not-the-pillar.md) | Accepted |
 | 71 | [Exsurge switched off stays off, and reminds once a day](0071-exsurge-off-stays-off-and-reminds-once-a-day.md) | Accepted |

@@ -1,7 +1,6 @@
 package com.dewijones92.totum.ui.settings
 
 import android.content.Context
-import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,7 +12,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -23,13 +21,13 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
 import com.dewijones92.totum.di.AppContainer
-import com.dewijones92.totum.live.LiveNoticeLabels
 import com.dewijones92.totum.notifications.NewContentCheck
-import com.dewijones92.totum.notifications.NewContentNotifier
 import com.dewijones92.totum.notifications.end
+import com.dewijones92.totum.notifications.newContentCheckOf
 import com.dewijones92.totum.operations.OperationKind
 import com.dewijones92.totum.operations.tracking
-import kotlinx.coroutines.isActive
+import com.dewijones92.totum.ui.common.asAToast
+import com.dewijones92.totum.ui.common.rememberWorkThatOutlivesThePage
 import kotlinx.coroutines.launch
 
 internal const val CHECK_CONTENT_KEY = "check-content"
@@ -49,9 +47,9 @@ internal const val CHECK_CONTENT_KEY = "check-content"
 @Composable
 internal fun CheckForContentRow(
     container: AppContainer,
-    tell: Context.(String) -> Unit = { Toast.makeText(this, it, Toast.LENGTH_LONG).show() },
+    tell: Context.(String) -> Unit = asAToast,
 ) {
-    val page = rememberCoroutineScope()
+    val work = rememberWorkThatOutlivesThePage(container.applicationScope, tell)
     val context = LocalContext.current.applicationContext
     val label = stringResource(R.string.settings_check_content)
     val operations by container.operations.running.collectAsStateWithLifecycle()
@@ -64,17 +62,8 @@ internal fun CheckForContentRow(
             .fillMaxWidth()
             .clickable(enabled = !running) {
                 result = null
-                container.applicationScope.launch {
-                    val check = NewContentCheck(
-                        refresher = container.contentRefresher,
-                        notify = {
-                            NewContentNotifier(
-                                context,
-                                { container.appPreferences.settings.value },
-                                LiveNoticeLabels(context, container.liveStates, container.aiFeatures.spoilerShield),
-                            ).notify(it)
-                        },
-                    )
+                work.scope.launch {
+                    val check = newContentCheckOf(container, context)
                     var said = ""
                     container.operations.tracking(CHECK_CONTENT_KEY, OperationKind.TASK, label) {
                         val outcome = check.run()
@@ -82,7 +71,7 @@ internal fun CheckForContentRow(
                         outcome.end(said)
                     }
                     result = said
-                    if (!page.isActive) context.tell(said)
+                    work.sayIfThePageIsLeft(said)
                 }
             }
             .padding(horizontal = 16.dp, vertical = 12.dp),
@@ -114,6 +103,12 @@ private fun Context.describe(outcome: NewContentCheck.Outcome): String = when (o
     is NewContentCheck.Outcome.Notified ->
         listOfNotNull(
             resources.getQuantityString(R.plurals.settings_check_content_found, outcome.items, outcome.items),
+            outcome.alertsOff.takeIf { it > 0 }?.let(::alertsOff),
+            outcome.failedSources.takeIf { it > 0 }?.let(::unread),
+        ).joinToString("\n")
+    is NewContentCheck.Outcome.AlertsOff ->
+        listOfNotNull(
+            alertsOff(outcome.items),
             outcome.failedSources.takeIf { it > 0 }?.let(::unread),
         ).joinToString("\n")
     is NewContentCheck.Outcome.Undelivered ->
@@ -128,3 +123,6 @@ private fun Context.describe(outcome: NewContentCheck.Outcome): String = when (o
 
 private fun Context.unread(sources: Int): String =
     resources.getQuantityString(R.plurals.settings_check_content_unread, sources, sources)
+
+private fun Context.alertsOff(items: Int): String =
+    resources.getQuantityString(R.plurals.settings_check_content_alerts_off, items, items)

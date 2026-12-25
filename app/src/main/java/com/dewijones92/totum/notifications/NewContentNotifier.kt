@@ -24,7 +24,6 @@ import com.dewijones92.totum.settings.AppPreferences
  */
 public class NewContentNotifier(
     private val context: Context,
-    private val settings: () -> AppPreferences.Settings,
     private val labels: LiveNoticeLabels,
 ) {
 
@@ -36,9 +35,7 @@ public class NewContentNotifier(
      * isn't granted or the post fails — so the caller only advances its
      * seen-state on a real delivery (else the items are found again next run).
      */
-    public fun notify(found: List<SourceUpdate>): Boolean {
-        val updates = found.wanted(settings())
-        if (updates.isEmpty()) return true
+    public fun notify(updates: List<SourceUpdate>): Boolean {
         if (ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) !=
             PackageManager.PERMISSION_GRANTED
         ) {

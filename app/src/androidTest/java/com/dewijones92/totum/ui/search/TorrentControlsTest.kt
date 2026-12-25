@@ -1,16 +1,26 @@
 package com.dewijones92.totum.ui.search
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.test.platform.app.InstrumentationRegistry
+import com.dewijones92.totum.R
 import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.common.Page
 import com.dewijones92.totum.data.search.SearchHit
+import com.dewijones92.totum.data.search.SearchSection
 import com.dewijones92.totum.data.torrent.TorrentLink
 import com.dewijones92.totum.theme.TotumTheme
+import com.dewijones92.totum.ui.TestShots
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -19,6 +29,8 @@ class TorrentControlsTest {
 
     @get:Rule
     val composeTestRule = createComposeRule()
+
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
     private fun hit(title: String, seeders: Int, resolution: String, trusted: Boolean) = SearchHit.Torrent(
         title = title,
@@ -48,6 +60,36 @@ class TorrentControlsTest {
 
         assertEquals(listOf("Public Domain Film 1968 1080p", "Public Domain Film 1968 720p"), played)
         assertEquals("720p", shelf.resolution)
+    }
+
+    @Test
+    fun aFilterThatHidesEveryTorrentKeepsItsChipsAndSaysSo() {
+        val hits = listOf(
+            hit("Public Domain Film 1968 1080p", 60, "1080p", trusted = false),
+            hit("Public Domain Film 1968 720p", 300, "720p", trusted = false),
+        )
+        val results = SearchViewModel.Results.Loaded(
+            podcasts = SearchSection.Found(emptyList()),
+            videos = SearchSection.Found(Page.last(emptyList())),
+            torrents = SearchSection.Found(hits),
+        )
+        val shelf = TorrentShelf()
+        composeTestRule.setContent {
+            TotumTheme {
+                Surface(Modifier.fillMaxSize()) {
+                    LazyColumn { torrentSection(results, onPlayTorrent = {}, shelf = shelf) }
+                }
+            }
+        }
+
+        composeTestRule.onNodeWithTag(TORRENT_TRUSTED_TAG).performClick()
+
+        composeTestRule.onNodeWithText("Public Domain Film 1968 1080p", substring = true).assertDoesNotExist()
+        composeTestRule.onNodeWithText(context.getString(R.string.filter_hides_everything)).assertIsDisplayed()
+        TestShots.take("torrents-filter-hides-everything", withoutToasts = true)
+
+        composeTestRule.onNodeWithTag(TORRENT_TRUSTED_TAG).performClick()
+        composeTestRule.onNodeWithText("Public Domain Film 1968 1080p", substring = true).assertIsDisplayed()
     }
 
     @Test

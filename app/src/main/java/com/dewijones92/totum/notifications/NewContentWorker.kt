@@ -7,7 +7,6 @@ import androidx.work.WorkerParameters
 import com.dewijones92.totum.TotumApplication
 import com.dewijones92.totum.jobs.JobOutcome
 import com.dewijones92.totum.jobs.PeriodicJob
-import com.dewijones92.totum.live.LiveNoticeLabels
 import java.time.Duration
 
 /**
@@ -24,22 +23,17 @@ public class NewContentWorker(
     override suspend fun doWork(): Result {
         val container = (applicationContext as TotumApplication).container
         return JOB.run(container.lastRuns) {
-            val check = NewContentCheck(
-                refresher = container.contentRefresher,
-                notify = { updates ->
-                    val notifier = NewContentNotifier(
-                        applicationContext,
-                        { container.appPreferences.settings.value },
-                        LiveNoticeLabels(applicationContext, container.liveStates, container.aiFeatures.spoilerShield),
-                    )
-                    notifier.notify(updates)
-                },
-            )
+            val check = newContentCheckOf(container, applicationContext)
             // Both leave the items unseen deliberately, so the next run finds them again.
             when (val outcome = check.run()) {
                 is NewContentCheck.Outcome.NothingNew -> JobOutcome.Done("nothing new" + unread(outcome.failedSources))
-                is NewContentCheck.Outcome.Notified ->
-                    JobOutcome.Done("${outcome.items} new item(s) notified" + unread(outcome.failedSources))
+                is NewContentCheck.Outcome.AlertsOff ->
+                    JobOutcome.Done("${outcome.items} new item(s), alerts off" + unread(outcome.failedSources))
+                is NewContentCheck.Outcome.Notified -> JobOutcome.Done(
+                    "${outcome.items} new item(s) notified" +
+                        (if (outcome.alertsOff == 0) "" else ", ${outcome.alertsOff} more with alerts off") +
+                        unread(outcome.failedSources),
+                )
                 is NewContentCheck.Outcome.Undelivered ->
                     JobOutcome.Failed("${outcome.items} new item(s) could not be notified", retry = true)
                 is NewContentCheck.Outcome.Failed ->
