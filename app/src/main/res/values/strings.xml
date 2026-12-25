@@ -859,6 +859,14 @@
     <string name="data_saver_switched_title">🎧 Switched to listening only</string>
     <string name="data_saver_switched_text">📶 You are on mobile data, so “%1$s” is playing as audio to save data. Turn video back on in the player.</string>
     <string name="queue_unavailable_offline">☁️ Not on the phone, so not playable offline</string>
+    <plurals name="queue_offline_ready_some">
+        <item quantity="one">📥 %1$d ready offline</item>
+        <item quantity="other">📥 %1$d ready offline</item>
+    </plurals>
+    <plurals name="queue_offline_stream_only">
+        <item quantity="one">📡 1 can only be streamed</item>
+        <item quantity="other">📡 %1$d can only be streamed</item>
+    </plurals>
     <plurals name="queue_offline_in_progress">
         <item quantity="one">⬇️ %1$d of %2$d ready offline · 1 still to fetch</item>
         <item quantity="other">⬇️ %1$d of %2$d ready offline · %3$d still to fetch</item>

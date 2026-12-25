@@ -66,6 +66,30 @@ class OfflineSummaryTest {
     }
 
     @Test
+    fun whatCanOnlyBeStreamedIsNamedApartSoTheNumbersAddUp() {
+        show(OfflineReadiness(ready = 60, downloading = 1, waiting = 16, unavailableOffline = 0, streamOnly = 2))
+
+        composeTestRule
+            .onNodeWithText("⬇️ 60 of 77 ready offline · 17 still to fetch · 📡 2 can only be streamed")
+            .assertIsDisplayed()
+        TestShots.take("queue-offline-line-with-stream-only")
+    }
+
+    @Test
+    fun aQueueThatIsReadyButForWhatCanOnlyBeStreamedDoesNotSayAll() {
+        show(OfflineReadiness(ready = 12, downloading = 0, waiting = 0, unavailableOffline = 0, streamOnly = 1))
+
+        composeTestRule.onNodeWithText("📥 12 ready offline · 📡 1 can only be streamed").assertIsDisplayed()
+    }
+
+    @Test
+    fun aQueueOfNothingButStreamsSaysOnlyThat() {
+        show(OfflineReadiness(ready = 0, downloading = 0, waiting = 0, unavailableOffline = 0, streamOnly = 3))
+
+        composeTestRule.onNodeWithText("📡 3 can only be streamed").assertIsDisplayed()
+    }
+
+    @Test
     fun downloadsPausedForSignalAreNamedNotCountedAsFetching() {
         show(OfflineReadiness(ready = 60, downloading = 0, waiting = 0, unavailableOffline = 0, pausedForSignal = 3))
 

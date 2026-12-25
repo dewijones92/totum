@@ -9,7 +9,6 @@ import com.dewijones92.totum.domain.DownloadPhase
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
-import com.dewijones92.totum.domain.OfflineReadiness
 import com.dewijones92.totum.domain.RepeatMode
 import com.dewijones92.totum.domain.describe
 import com.dewijones92.totum.domain.diagnosticName
@@ -24,6 +23,7 @@ import com.dewijones92.totum.playback.pathTaken
 import com.dewijones92.totum.queue.GroupDownloads
 import com.dewijones92.totum.queue.PlaybackQueue
 import com.dewijones92.totum.queue.QueueAutoDownloader
+import com.dewijones92.totum.queue.queueReadiness
 import com.dewijones92.totum.settings.AppPreferences
 import com.dewijones92.totum.video.AccountSubscriptions
 import com.dewijones92.totum.video.OutboundSyncStatus
@@ -236,16 +236,10 @@ internal class DiagnosticSnapshot(
         val states = live.downloadStates()
         val byId = entries.associateBy { it.item.item.id }
         val cancelled = live.cancelledDownloads()
-        val readiness = OfflineReadiness.of(
-            entries.map { it.item.item.id },
-            stateOf = { id -> states[id] ?: DownloadState.NotDownloaded },
-            fetchedAutomatically = { id ->
-                byId[id]?.let { entry ->
-                    live.groupDownloads()?.fetchesAutomatically(entry, cancelled)
-                        ?: (entry.item.hasAudioOnlyFetch && id !in cancelled)
-                } ?: true
-            },
-        )
+        val readiness = queueReadiness(entries, states) { entry ->
+            live.groupDownloads()?.fetchesAutomatically(entry, cancelled)
+                ?: (entry.item.hasAudioOnlyFetch && entry.item.item.id !in cancelled)
+        }
         put(
             "downloads.cancelledByYou",
             "${cancelled.size} (${cancelled.count { id -> id in byId }} still queued, so not fetched by the queue " +
@@ -264,6 +258,7 @@ internal class DiagnosticSnapshot(
         put("downloads.queueWaiting", readiness.waiting.toString())
         put("downloads.queueUnavailableOffline", readiness.unavailableOffline.toString())
         put("downloads.queueNotAutomatic", readiness.notAutomatic.toString())
+        put("downloads.queueStreamOnly", readiness.streamOnly.toString())
         put(
             "downloads.queuePlaysWithNoSignal",
             entries.count { it.item.playsWithNoSignal(states[it.item.item.id] ?: DownloadState.NotDownloaded) }

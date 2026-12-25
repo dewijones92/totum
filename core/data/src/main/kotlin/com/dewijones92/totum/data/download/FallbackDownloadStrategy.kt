@@ -68,8 +68,8 @@ public class FallbackDownloadStrategy(
         val passes = second.cause in CAUSES_THAT_PASS
         Diag.log(
             "download",
-            "dewidebug \"${item.item.title}\" failed on both routes; the ${if (passes) "second" else "first"} decides " +
-                "[first=${refused.cause} second=${second.cause}: ${second.reason.take(REASON_CHARS)}]",
+            "dewidebug \"${item.item.title}\" failed on both routes; the ${if (passes) "second" else "first"} " +
+                "decides [first=${refused.cause} second=${second.cause}: ${second.reason.take(REASON_CHARS)}]",
         )
         if (passes) return second
         return refused.copy(

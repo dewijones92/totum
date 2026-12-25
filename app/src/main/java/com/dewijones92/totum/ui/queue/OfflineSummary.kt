@@ -49,7 +49,13 @@ internal fun OfflineSummary(
     /** True when automatic downloads are held because free space is under the floor. */
     pausedForRoom: Boolean = false,
 ) {
-    if (readiness.total == 0) return
+    if (readiness.total + readiness.streamOnly == 0) return
+
+    val streamOnly = readiness.streamOnly.takeIf { it > 0 }
+        ?.let { pluralStringResource(R.plurals.queue_offline_stream_only, it, it) }
+    if (readiness.total == 0 && streamOnly != null) {
+        return Banner(icon = Icons.Filled.CloudOff, text = streamOnly, playable = playable, modifier = modifier)
+    }
 
     val (icon, text) = when {
         // Named first and plainly: this is the one state where nothing will improve on its own,
@@ -102,12 +108,17 @@ internal fun OfflineSummary(
             readiness.unavailableOffline,
         )
 
+        streamOnly != null ->
+            Icons.Filled.OfflinePin to
+                pluralStringResource(R.plurals.queue_offline_ready_some, readiness.ready, readiness.ready)
+
         else ->
             Icons.Filled.OfflinePin to
                 pluralStringResource(R.plurals.queue_offline_ready_all, readiness.ready, readiness.ready)
     }
 
-    Banner(icon = icon, text = text, playable = playable, modifier = modifier)
+    val line = listOfNotNull(text, streamOnly).joinToString(" · ")
+    Banner(icon = icon, text = line, playable = playable, modifier = modifier)
 }
 
 internal data class OfflinePlayable(
