@@ -3,7 +3,7 @@ title: Fuzzy filter on every list
 kind: feature
 status: shipped
 area: ui
-updated: 2026-11-13
+updated: 2026-12-24
 ---
 
 # Fuzzy filter on every list
@@ -86,6 +86,10 @@ create field (checked on the emulator: it does not, now it cannot).
 `QueueGroupCollapseTest` failed there only (it passed at 1080×2400 and at 1080×1920 @ 480). The count
 line moved inside the field; the whole instrumented suite (156 tests) now passes at `wm size 320x640`,
 `wm density 160`.
+
+The count ("2 of 3") is the field's suffix, and the suffix is always given, empty while nothing is typed. Material 1.5.0 shows
+a suffix only if the field had one when it was first drawn, so one that arrives with the first letter never appears (fixed in
+1.6.0-alpha02).
 
 ## Two rules that are not obvious
 

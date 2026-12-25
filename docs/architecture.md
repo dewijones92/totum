@@ -168,7 +168,7 @@ Chaquopy and Exsurge exceptions) and wins if the two ever disagree.
   video but queued as a podcast enclosure. Anything holding a `PlayHandle`
   reads `PlayHandle.pillar` instead — it knows exactly rather than guessing.
 - **ffmpeg IS bundled** as a minimal static binary (`libffmpeg.so` in
-  `app/src/main/jniLibs/<abi>`, ~7MB; built from FFmpeg 7.1.1 by
+  `app/src/main/jniLibs/<abi>`, ~7MB; built from FFmpeg 7.1.6 by
   `tools/ffmpeg/build-ffmpeg-android.sh`, remux-only — no decoders/encoders).
   **ffprobe is bundled too** (`libffprobe.so`, another ~7MB per ABI): yt-dlp's
   ModifyChapters postprocessor — the one that cut SponsorBlock segments out of
@@ -239,7 +239,7 @@ Chaquopy and Exsurge exceptions) and wins if the two ever disagree.
   `BridgeJson.kt` parses it (JVM unit-tested); `ChaquopyYtDlpEngine`
   implements the API. Chaquopy constraints: exactly ONE module per app may
   apply the plugin; build-host Python minor version must match the target
-  (3.12 here); NOT configuration-cache compatible (config cache disabled in
+  (3.12 here; CI installs it with `setup-python`, because the runner's own is newer); NOT configuration-cache compatible (config cache disabled in
   gradle.properties because of this). ABIs: arm64-v8a + x86_64. Adds ~80MB
   to the APK (Python runtime per ABI). **The bundled yt-dlp and yt-dlp-ejs run
   first** (pinned together in `libs.versions.toml`, ADR 216); a downloaded yt-dlp

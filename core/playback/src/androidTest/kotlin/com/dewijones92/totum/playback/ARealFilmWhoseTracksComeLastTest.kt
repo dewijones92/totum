@@ -53,37 +53,39 @@ class ARealFilmWhoseTracksComeLastTest {
             }
         }
 
-        private fun serve(client: Socket) = client.use {
-            val head = StringBuilder()
-            val input = client.getInputStream()
-            while (!head.endsWith("\r\n\r\n")) {
-                val byte = input.read()
-                if (byte < 0) return
-                head.append(byte.toChar())
-            }
-            val range = RANGE.find(head)
-            val start = range?.groupValues?.get(1)?.toLong() ?: 0L
-            requests += "from $start"
-            val out = client.getOutputStream()
-            val status = if (range == null) "200 OK" else "206 Partial Content"
-            out.write(
-                (
-                    "HTTP/1.1 $status\r\nAccept-Ranges: bytes\r\nContent-Length: ${size - start}\r\n" +
-                        "Content-Range: bytes $start-${size - 1}/$size\r\nConnection: close\r\n\r\n"
-                    ).toByteArray(),
-            )
-            var at = start
-            val chunk = ByteArray(CHUNK)
-            try {
-                while (at < size) {
-                    val count = minOf(CHUNK.toLong(), size - at).toInt()
-                    fill(chunk, at, count)
-                    out.write(chunk, 0, count)
-                    out.flush()
-                    at += count
+        private fun serve(client: Socket) {
+            client.use {
+                val head = StringBuilder()
+                val input = client.getInputStream()
+                while (!head.endsWith("\r\n\r\n")) {
+                    val byte = input.read()
+                    if (byte < 0) return
+                    head.append(byte.toChar())
                 }
-            } catch (_: IOException) {
-                requests += "closed by the client at $at"
+                val range = RANGE.find(head)
+                val start = range?.groupValues?.get(1)?.toLong() ?: 0L
+                requests += "from $start"
+                val out = client.getOutputStream()
+                val status = if (range == null) "200 OK" else "206 Partial Content"
+                out.write(
+                    (
+                        "HTTP/1.1 $status\r\nAccept-Ranges: bytes\r\nContent-Length: ${size - start}\r\n" +
+                            "Content-Range: bytes $start-${size - 1}/$size\r\nConnection: close\r\n\r\n"
+                        ).toByteArray(),
+                )
+                var at = start
+                val chunk = ByteArray(CHUNK)
+                try {
+                    while (at < size) {
+                        val count = minOf(CHUNK.toLong(), size - at).toInt()
+                        fill(chunk, at, count)
+                        out.write(chunk, 0, count)
+                        out.flush()
+                        at += count
+                    }
+                } catch (_: IOException) {
+                    requests += "closed by the client at $at"
+                }
             }
         }
 

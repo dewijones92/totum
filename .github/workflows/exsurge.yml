@@ -35,15 +35,20 @@ concurrency:
 jobs:
   unit:
     name: Exsurge unit tests + coverage
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 21
+
+      - name: Set up the Python 3.12 that Chaquopy builds with
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
@@ -63,7 +68,7 @@ jobs:
 
   instrumented:
     name: Exsurge instrumented tests (emulator)
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     env:
       # Named once: tools/ci/emulator-ready.py starts a broken emulator again with the same ones.
       EMULATOR_OPTIONS: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
@@ -71,10 +76,15 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 21
+
+      - name: Set up the Python 3.12 that Chaquopy builds with
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0

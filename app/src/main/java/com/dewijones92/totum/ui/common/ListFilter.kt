@@ -175,11 +175,7 @@ private fun FilterTextField(filter: ListFilter, shown: Int, total: Int, modifier
         why = "left in place, $shown of $total shown",
         modifier = modifier.testTag(FILTER_FIELD_TAG),
         inset = inset,
-        suffix = if (filter.filtering) {
-            { Text(stringResource(R.string.filter_count, shown, total)) }
-        } else {
-            null
-        },
+        suffix = { if (filter.filtering) Text(stringResource(R.string.filter_count, shown, total)) },
         onClear = {
             filter.query = ""
             filter.open = false

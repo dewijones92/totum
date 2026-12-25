@@ -15,21 +15,22 @@ downloads. PyPI has no `aarch64-linux-android` ffmpeg wheel, so Chaquopy can't
 
 ## Provenance
 
-- Source: **FFmpeg 7.1.1**, `https://ffmpeg.org/releases/ffmpeg-7.1.1.tar.xz`,
+- Source: **FFmpeg 7.1.6**, `https://ffmpeg.org/releases/ffmpeg-7.1.6.tar.xz`,
   GPG-verified against the FFmpeg release signing key
   (`FCF986EA 15E6E293 A5644F10 B4322F04 D67658D8`).
 - Toolchain: Android NDK 28.2.13676358 clang, API 34.
-- Built by `build-ffmpeg-android.sh` (adjust the hard-coded `WORK`/`NDK` paths
-  for another machine).
+- Built by `build-ffmpeg-android.sh`, on a GitHub runner on 2026-12-24. On another
+  machine set `FFMPEG_WORK` (it holds the unpacked source) and `FFMPEG_NDK`.
 
 ## Build config (remux-only, deliberately minimal)
 
 `--disable-decoders --disable-encoders` — yt-dlp merges and cuts with `-c copy`,
 so no codecs are needed; demuxers, muxers, parsers, bitstream filters and the
 file protocol are kept so every real YouTube container/codec can be remuxed.
-`--disable-ffprobe --disable-network --disable-doc --enable-small` trim the
-rest. Result: ~6.9 MB (arm64), ~7.6 MB (x86_64), vs ~27 MB for a stock build
-with ffprobe. ffprobe is not shipped; yt-dlp degrades gracefully without it.
+`--disable-network --disable-doc --enable-small` trim the rest. Each binary is
+about 7 MB (arm64) or 7.8 MB (x86_64). ffprobe is shipped too: yt-dlp asks it for
+the media duration, and without it audio downloads failed (2026-07-25).
 
 To rebuild: run `build-ffmpeg-android.sh`, then copy
-`out/<abi>/bin/ffmpeg` → `app/src/main/jniLibs/<abi>/libffmpeg.so`.
+`out/<abi>/bin/ffmpeg` → `app/src/main/jniLibs/<abi>/libffmpeg.so` and
+`out/<abi>/bin/ffprobe` → `app/src/main/jniLibs/<abi>/libffprobe.so`.

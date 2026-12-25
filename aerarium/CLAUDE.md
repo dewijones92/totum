@@ -42,7 +42,7 @@ Aerarium, this file wins.
 | Path              | What                                                                                |
 | ----------------- | ----------------------------------------------------------------------------------- |
 | `packages/shared` | zod schemas and pure domain logic shared by server and web                          |
-| `apps/server`     | Hono on Node 24, `node:sqlite`, connectors, scheduler, analysis; bundled by esbuild |
+| `apps/server`     | Hono on Node 26, `node:sqlite`, connectors, scheduler, analysis; bundled by esbuild |
 | `apps/web`        | React 19 + Vite, `wouter` routing, all UI strings in `src/strings.ts`               |
 | `tools/`          | `preflight.mjs` (docs, versions), `privacy-guard.mjs` (the public-repo guard)       |
 | `e2e/`            | Playwright against the built server with fake providers                             |
