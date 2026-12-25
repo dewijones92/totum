@@ -44,8 +44,8 @@ class FakeMachine:
     """An emulator adb reaches from `back_at` seconds on, or never when None. With `hangs`, adb gives no answer at all and
     takes as long over it as it is let."""
 
-    def __init__(self, back_at=0.0, boot=BOOT, service="345", hangs=False):
-        self.back_at, self.boot, self.service, self.hangs = back_at, boot, service, hangs
+    def __init__(self, back_at=0.0, boot=BOOT, system="551", service="345", hangs=False):
+        self.back_at, self.boot, self.system, self.service, self.hangs = back_at, boot, system, service, hangs
         self.time = 0.0
         self.asked = []
 
@@ -57,9 +57,13 @@ class FakeMachine:
         return {
             "get-state": "device\n",
             "shell cat /proc/sys/kernel/random/boot_id": f"{self.boot}\n",
+            "shell pidof system_server": f"{self.system}\n",
             "shell pidof adbd": f"{self.service}\n",
             "logcat -b all -d": "the device log\n",
         }.get(" ".join(arguments), "something\n")
+
+    def save(self, path, *arguments, seconds):
+        path.write_text(self.adb(*arguments, seconds=seconds), encoding="utf-8")
 
     def host(self, *command, seconds):
         self.time += seconds if self.hangs else 0
@@ -113,8 +117,9 @@ class LostTest(unittest.TestCase):
         said = self.run_it(FakeMachine(back_at=3, service="9120"))
         self.assertEqual(
             ["::error title=adb lost the emulator::adb lost the emulator while DiagnosticsContentTest.aLogcatTail was running. "
-             "21 of 440 tests had finished. It came back after 3 s. Android had not restarted, but adb's service in it had. "
-             "This does not say whether the change or the machine did it: see build/ci-logs/emulator-lost in the reports."],
+             "21 of 440 tests had finished. It came back after 3 s. Restarted: adb's service. Not restarted: "
+             "Android's kernel, system_server. This does not say whether the change or the machine did it: "
+             "see build/ci-logs/emulator-lost in the reports."],
             self.errors(said),
         )
         self.assertIn("🔌 **adb lost the emulator** while DiagnosticsContentTest.aLogcatTail was running", self.summarised())
@@ -130,7 +135,7 @@ class LostTest(unittest.TestCase):
                 said, = self.errors(self.run_it(FakeMachine(back_at=None)))
                 self.assertIn("::adb lost the emulator, and which test was running is not known.", said)
                 self.assertIn("It did not come back in the time it was given.", said)
-                self.assertIn("Whether Android had restarted is not known.", said)
+                self.assertIn("Not known: Android's kernel, system_server, adb's service.", said)
 
     def test_an_ordinary_failure_before_the_cut_does_not_get_the_blame(self):
         self.before()
@@ -156,9 +161,11 @@ class LostTest(unittest.TestCase):
         self.before()
         self.results(RUNNING, STOPPED)
         for machine, expected in (
-            (FakeMachine(boot=OTHER_BOOT, service="9120"), "It was back when Gradle had ended. Android itself had restarted."),
-            (FakeMachine(service="9120"), "It was back when Gradle had ended. Android had not restarted, but adb's service"),
-            (FakeMachine(back_at=2), "Neither Android nor adb's service in it had restarted."),
+            (FakeMachine(boot=OTHER_BOOT, service="9120"), "It was back when Gradle had ended. Restarted: all of Android."),
+            (FakeMachine(service="9120"), "It was back when Gradle had ended. Restarted: adb's service. Not restarted: A"),
+            (FakeMachine(system="7001", service="9120"),
+             "Restarted: system_server, adb's service. Not restarted: Android's kernel."),
+            (FakeMachine(back_at=2), "Not restarted: Android's kernel, system_server, adb's service."),
         ):
             with self.subTest(expected=expected):
                 self.assertIn(expected, self.errors(self.run_it(machine))[0])
@@ -171,11 +178,17 @@ class LostTest(unittest.TestCase):
         self.assertIn("the run stopped after 21 of 440 tests, and adb has the emulator", said)
         self.assertEqual("the device log\n", self.kept("logcat.txt"))
 
+    def test_an_android_that_restarted_all_but_its_kernel_is_not_said_to_have_stayed(self):
+        self.before()
+        self.results(RUNNING, STOPPED)
+        said = self.run_it(FakeMachine(system="7001"))
+        self.assertIn("Restarted: system_server. Not restarted: Android's kernel, adb's service.", said)
+
     def test_without_the_look_before_the_tests_only_what_is_seen_now_counts(self):
         self.results(RUNNING, STOPPED)
         self.assertEqual([], self.errors(self.run_it(FakeMachine(service="9120"))))
         said, = self.errors(self.run_it(FakeMachine(back_at=2)))
-        self.assertIn("Whether Android had restarted is not known.", said)
+        self.assertIn("Not known: Android's kernel, system_server, adb's service.", said)
 
     def test_an_adb_that_hangs_is_left_within_the_limit_and_the_loss_is_still_said(self):
         self.before()
@@ -188,9 +201,25 @@ class LostTest(unittest.TestCase):
     def test_of_a_very_long_log_the_end_is_kept(self):
         self.before()
         self.results(RUNNING, STOPPED)
-        with mock.patch.object(emulator_lost, "LOG_CHARS", 4):
+        with mock.patch.object(emulator_lost, "LOG_BYTES", 4):
             self.run_it(FakeMachine(back_at=2))
         self.assertEqual("log\n", self.kept("logcat.txt"))
+
+    def test_a_log_that_is_cut_off_part_way_keeps_what_had_arrived(self):
+        self.before()
+        self.results(RUNNING, STOPPED)
+        adb = pathlib.Path("bin/adb")
+        adb.parent.mkdir()
+        path = f"{adb.parent.resolve()}{os.pathsep}{os.environ['PATH']}"
+        for ending in ("exec sleep 30", "exit 1"):
+            with self.subTest(ending=ending):
+                adb.write_text(f"#!/bin/sh\necho the first half\n{ending}\n", encoding="utf-8")
+                adb.chmod(0o755)
+                machine = FakeMachine(back_at=2)
+                machine.save = lambda file, *arguments, seconds: emulator_lost.Machine().save(file, *arguments, seconds=1)
+                with mock.patch.dict(os.environ, {"PATH": path}):
+                    self.run_it(machine)
+                self.assertEqual("the first half\n", self.kept("logcat.txt"))
 
     def test_whatever_goes_wrong_in_it_is_one_line_and_no_failure(self):
         machine = FakeMachine()

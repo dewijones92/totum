@@ -211,11 +211,11 @@ had this.
 So:
 
 - **After a shard's first failure `tools/ci/emulator-lost.py` looks whether adb still has the emulator the tests began
-  with.** It is a lost one only if adb does not reach it at that moment, or Android or adb's service in it is another one
-  than just before the tests (`emulator-lost.py before` writes those two down).
+  with.** It is a lost one only if adb does not reach it at that moment, or Android's kernel or adb's service in it is
+  another one than just before the tests (`emulator-lost.py before` writes them down, and the process of `system_server`).
 - **Then the job says "adb lost the emulator while … was running"**, or that the running test is not known, with how many
-  tests had finished, whether the emulator came back within 30 s, and what had restarted. It does not say who is at
-  fault, because that is not known from this.
+  tests had finished, whether the emulator came back within 30 s, and which parts of it had restarted. It does not say
+  who is at fault, because that is not known from this.
 - **It keeps what can explain it** in `build/ci-logs/emulator-lost/`: all of Android's logs, the kernel's, adb's own log,
   and the memory, disk, load and biggest processes of the computer. The reports are public, so no environment and no
   command line of a process is in them.
@@ -228,8 +228,8 @@ A trial on a real emulator (run 51735567553, 25 Dec 2026), on a temporary branch
 - **Killing adb's service in Android gave the same failure as #137's**: "Test failed with status -1" on the test that was
   running, a run that "failed to complete", and `adb: device offline` when Gradle took the app off, all within a second.
   So in #137 that service, or the link to it, most likely went away. What made it go is not known.
-- **The new message was right about it**: the running test by name, back after 1 s, Android not restarted but adb's service
-  in it was. `kernel.txt` had `Service 'adbd' (pid 437) received signal 9`, and `adb-server.txt` had
+- **The new message was right about it**: the running test by name, back after 1 s, adb's service restarted and Android's
+  kernel not. `kernel.txt` had `Service 'adbd' (pid 437) received signal 9`, and `adb-server.txt` had
   `connection terminated: read failed`.
 - **The test that was running in #137 was not shown to be the cause.** It writes 900 long log lines at once, and #137's log
   ends just as they were due. Run 215 times in a row, it never cost the link. That does not rule out a fault that comes

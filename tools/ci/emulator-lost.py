@@ -7,8 +7,8 @@ status -1" about a test that had done nothing wrong, and a second later the emul
     emulator-lost.py before    just before the tests: which Android and which adb service they start with
     emulator-lost.py after     when Gradle has failed, while the emulator still runs
 
-`after` calls the emulator lost only when it saw that: adb does not reach it now, or Android or adb's service in it is
-another one than before the tests. Then it gives it 30 s to come back, for the record. It runs no test again, its exit
+`after` calls the emulator lost only when it saw that: adb does not reach it now, or Android's kernel or adb's service in
+it is another one than before the tests. Then it gives it 30 s to come back, for the record. It runs no test again, its exit
 code is always 0, and the job stays red with the exit code Gradle gave. instrumented-shard.sh puts a limit on the whole
 script as well. An ordinary failure is left as it is: one line in the log, no message and no wait.
 
@@ -51,7 +51,7 @@ ASK_S = 5
 LOG_S = 15
 ADB_LOG_BYTES = 200_000
 # The end of a log is the part that counts. After a long run Android gave 43 MB of it (run 51735567553).
-LOG_CHARS = 10_000_000
+LOG_BYTES = 10_000_000
 
 # How Gradle writes down a test it never heard the end of, and a run that stopped before its last test. When our own
 # process crashed it says so in place of the count, and that is not this.
@@ -77,6 +77,17 @@ class Machine(emulator_ready.Machine):
             return f"no answer: {type(problem).__name__}\n"
         return done.stdout
 
+    def save(self, path: pathlib.Path, *arguments: str, seconds: float) -> None:
+        """What adb prints goes straight into the file, so an adb that is cut off part way leaves what had arrived."""
+        with path.open("wb") as out:
+            try:
+                subprocess.run(
+                    ["adb", "-s", emulator_ready.SERIAL, *arguments],
+                    stdout=out, stderr=subprocess.DEVNULL, timeout=seconds, check=False,
+                )
+            except subprocess.TimeoutExpired:
+                print(f"dewidebug emulator-lost: {path.name} was cut off after {seconds:.0f} s")
+
     def adb_log(self) -> str:
         """The end of the adb server's own log, which says why it called a device offline."""
         path = pathlib.Path(tempfile.gettempdir()) / f"adb.{os.getuid()}.log"
@@ -87,10 +98,14 @@ class Machine(emulator_ready.Machine):
 
 
 class Alive(NamedTuple):
-    """Which Android, and which adb service in it. Empty for what did not answer."""
+    """Which start of Android's kernel, and the process of its system_server and of adb's service. Empty for no answer."""
 
     boot: str
+    system: str
     service: str
+
+
+UNKNOWN = Alive("", "", "")
 
 
 class Cut(NamedTuple):
@@ -116,15 +131,13 @@ def results() -> list:
 
 
 def restarted(before: Alive, after: Alive) -> str:
-    if not before.boot or not after.boot:
-        return "Whether Android had restarted is not known"
-    if before.boot != after.boot:
-        return "Android itself had restarted"
-    if not before.service or not after.service:
-        return "Android had not restarted; whether adb's service in it had is not known"
-    if before.service != after.service:
-        return "Android had not restarted, but adb's service in it had"
-    return "Neither Android nor adb's service in it had restarted"
+    """Each part by name. Android's apps and services can all restart, with system_server, under a kernel that does not."""
+    if another(before.boot, after.boot):
+        return "Restarted: all of Android."
+    said = {"Restarted": [], "Not restarted": [], "Not known": []}
+    for part, old, new in zip(("Android's kernel", "system_server", "adb's service"), before, after):
+        said["Not known" if not old or not new else "Restarted" if old != new else "Not restarted"].append(part)
+    return " ".join(f"{what}: {', '.join(parts)}." for what, parts in said.items() if parts)
 
 
 class Look:
@@ -145,7 +158,9 @@ class Look:
 
     def alive(self) -> Alive:
         return Alive(
-            self.ask("shell", "cat", "/proc/sys/kernel/random/boot_id").strip(), self.ask("shell", "pidof", "adbd").strip(),
+            boot=self.ask("shell", "cat", "/proc/sys/kernel/random/boot_id").strip(),
+            system=self.ask("shell", "pidof", "system_server").strip(),
+            service=self.ask("shell", "pidof", "adbd").strip(),
         )
 
     def back_after(self) -> float | None:
@@ -159,7 +174,15 @@ class Look:
 
     def keep(self, name: str, text: str) -> None:
         OUT.mkdir(parents=True, exist_ok=True)
-        (OUT / name).write_text(text[-LOG_CHARS:] or "no answer\n", encoding="utf-8")
+        (OUT / name).write_text(text or "no answer\n", encoding="utf-8")
+
+    def keep_log(self, name: str, *arguments: str) -> None:
+        OUT.mkdir(parents=True, exist_ok=True)
+        path = OUT / name
+        if (limit := self.left(LOG_S)) > 0:
+            self.machine.save(path, *arguments, seconds=limit)
+        arrived = path.read_bytes() if path.exists() else b""
+        path.write_bytes(arrived[-LOG_BYTES:] or b"no answer\n")
 
     def keep_host(self) -> None:
         said = ""
@@ -169,7 +192,7 @@ class Look:
         self.keep("adb-server.txt", self.machine.adb_log())
 
     def keep_android(self) -> None:
-        self.keep("logcat.txt", self.ask("logcat", "-b", "all", "-d", seconds=LOG_S))
+        self.keep_log("logcat.txt", "logcat", "-b", "all", "-d")
         self.keep("kernel.txt", self.ask("shell", "su", "0", "dmesg"))
         self.keep("memory.txt", self.ask("shell", "cat", "/proc/meminfo"))
 
@@ -178,14 +201,15 @@ def before(machine: Machine) -> None:
     alive = Look(machine).alive()
     BEFORE.parent.mkdir(parents=True, exist_ok=True)
     BEFORE.write_text(json.dumps(alive._asdict()), encoding="utf-8")
-    print(f"dewidebug emulator-lost: before the tests, Android is {alive.boot or 'unread'}, adb's service {alive.service or 'unread'}")
+    print("dewidebug emulator-lost: before the tests, "
+          + ", ".join(f"{part} {answer or 'unread'}" for part, answer in alive._asdict().items()))
 
 
 def was_before() -> Alive:
     try:
         return Alive(**json.loads(BEFORE.read_text(encoding="utf-8")))
     except (OSError, ValueError, TypeError):
-        return Alive("", "")
+        return UNKNOWN
 
 
 def another(old: str, new: str) -> bool:
@@ -196,7 +220,7 @@ def after(machine: Machine) -> None:
     look = Look(machine)
     old = was_before()
     reached = look.reached()
-    new = look.alive() if reached else Alive("", "")
+    new = look.alive() if reached else UNKNOWN
     cut = cut_run(results())
     lost = not reached or another(old.boot, new.boot) or another(old.service, new.service)
     if not lost and not cut:
@@ -207,7 +231,7 @@ def after(machine: Machine) -> None:
     if back is not None and not reached:
         new = look.alive()
     # Said before Android's logs are fetched, which takes longest: a script that is stopped has said it by then.
-    state = f"{restarted(old, new)}."
+    state = restarted(old, new)
     if lost:
         say_lost(cut, reached, back, state)
     else:
