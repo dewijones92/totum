@@ -44,7 +44,7 @@ class AskViewModel(
     private val have: suspend () -> List<String>,
     private val operations: Operations,
     private val taste: suspend () -> Taste = { Taste() },
-    private val latest: suspend (String) -> List<PlayableItem> = { emptyList() },
+    private val latest: suspend (String) -> List<PlayableItem>? = { emptyList() },
     private val chats: AskChatStore = InMemoryAskChats(),
     private val notForMe: NotForMe = NotForMe(),
     private val appState: AskStateSource? = null,
@@ -258,10 +258,14 @@ class AskViewModel(
                         updateCard(turn, index) { it.copy(items = items, searched = true) }
                     } else if (card.suggestion.kind == AskKind.LATEST) {
                         val items = latest(card.suggestion.searchWords.ifBlank { card.suggestion.title })
-                        updateCard(turn, index) { it.copy(items = items, searched = true) }
+                        updateCard(turn, index) {
+                            it.copy(items = items.orEmpty(), searched = true, searchFailed = items == null)
+                        }
                     } else {
                         val found = copies.find(card.suggestion)
-                        updateCard(turn, index) { it.copy(copies = found, searched = true) }
+                        updateCard(turn, index) {
+                            it.copy(copies = found.orEmpty(), searched = true, searchFailed = found == null)
+                        }
                     }
                 }
             }.awaitAll()

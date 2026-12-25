@@ -12,34 +12,41 @@ import kotlinx.coroutines.coroutineScope
 
 public class AskCopies(private val sources: (AskKind) -> List<SearchSource>, private val perSuggestion: Int = VETTED) {
 
-    public suspend fun find(suggestion: Suggestion): List<SearchHit> = coroutineScope {
+    public suspend fun find(suggestion: Suggestion): List<SearchHit>? = coroutineScope {
         val query = suggestion.searchWords.ifBlank { suggestion.label }
-        val found = if (suggestion.kind == AskKind.RADIO) {
+        val looks = if (suggestion.kind == AskKind.RADIO) {
             query.split(';').map(String::trim).filter(String::isNotEmpty)
-                .map { seed -> async { search(suggestion.kind, seed, 1).firstOrNull() } }
-                .awaitAll().filterNotNull()
+                .map { seed -> async { search(suggestion.kind, seed, 1).atMost(1) } }.awaitAll()
         } else {
-            search(suggestion.kind, query, perSuggestion).take(perSuggestion)
+            listOf(search(suggestion.kind, query, perSuggestion).atMost(perSuggestion))
         }
+        val found = looks.flatMap { it.hits }
+        val failed = looks.sumOf { it.failed }
         Diag.log(
             "ask",
-            "\"$query\" (${suggestion.kind}) -> ${found.size} copies: ${found.joinToString("; ") { it.title }}"
+            "\"$query\" (${suggestion.kind}) -> ${found.size} copies, $failed search(es) failed: " +
+                found.joinToString("; ") { it.title },
         )
-        found
+        found.takeUnless { it.isEmpty() && failed > 0 }
     }
 
-    private suspend fun search(kind: AskKind, query: String, limit: Int): List<SearchHit> = coroutineScope {
-        sources(kind).map { source ->
+    private class Look(val hits: List<SearchHit>, val failed: Int) {
+        fun atMost(count: Int) = Look(hits.take(count), failed)
+    }
+
+    private suspend fun search(kind: AskKind, query: String, limit: Int): Look = coroutineScope {
+        val answers = sources(kind).map { source ->
             async {
                 when (val outcome = source.search(SearchQuery(query), limit, null)) {
                     is SearchOutcome.Success -> outcome.page.items
                     is SearchOutcome.Failure -> {
                         Diag.warn("ask", "search \"$query\" for $kind failed: ${outcome.detail}")
-                        emptyList()
+                        null
                     }
                 }
             }
-        }.awaitAll().flatten()
+        }.awaitAll()
+        Look(answers.filterNotNull().flatten(), answers.count { it == null })
     }
 
     public companion object {
@@ -58,6 +65,7 @@ public data class AskCard(
     val items: List<PlayableItem> = emptyList(),
     val verdicts: Map<Int, Verdict> = emptyMap(),
     val searched: Boolean = false,
+    val searchFailed: Boolean = false,
     val vetted: Boolean = false,
 ) {
     public val best: SearchHit? get() = copies.indices.firstOrNull { verdicts[it]?.ok != false }?.let(copies::get)

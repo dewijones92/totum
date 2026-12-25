@@ -168,6 +168,7 @@ class MorningRunTest {
         server.enqueue(job("done", ""","result":{"picks":[${pick("youtube", "X")}]}"""))
         val result = run(find = { null }).run()
         assertEquals(0, result.picks)
+        assertEquals("❌ Nothing it picked could be found (1 looked for)", result.picksFailed)
         assertTrue(replaced.isEmpty())
     }
 

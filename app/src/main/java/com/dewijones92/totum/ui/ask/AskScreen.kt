@@ -448,7 +448,10 @@ private fun SuggestionCard(
             when {
                 !card.searched -> Unit
                 best != null -> row(best)
-                card.copies.isEmpty() -> Text(stringResource(R.string.ask_no_copy), modifier = Modifier.padding(16.dp))
+                card.copies.isEmpty() -> Text(
+                    stringResource(card.nothingHere(R.string.ask_no_copy)),
+                    modifier = Modifier.padding(16.dp),
+                )
                 else -> Text(stringResource(R.string.ask_none_right), modifier = Modifier.padding(16.dp))
             }
             if (stage == AskViewModel.Stage.VETTING && card.copies.isNotEmpty()) {

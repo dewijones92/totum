@@ -72,7 +72,10 @@ public class MorningRun(
             replaceForYou(items)
             store.picked(found, clock())
         }
-        return items.size to null
+        val noneFound = "❌ Nothing it picked could be found (${tidy.picks.size} looked for)".takeIf {
+            items.isEmpty() && tidy.picks.isNotEmpty()
+        }
+        return items.size to noneFound
     }
 
     private fun describe(request: ForYouRequest): String =
