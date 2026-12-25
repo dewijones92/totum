@@ -21,7 +21,6 @@ interface PhoneUsePorts {
     fun appBlock(packageName: String?): NudgeBlock?
     fun listenForUnlocks(onUnlock: () -> Unit): AutoCloseable
     fun showNudge(request: NudgeRequest)
-    fun hideNudge()
 }
 
 object NoPhoneUsePorts : PhoneUsePorts {
@@ -32,5 +31,4 @@ object NoPhoneUsePorts : PhoneUsePorts {
     override fun appBlock(packageName: String?): NudgeBlock? = null
     override fun listenForUnlocks(onUnlock: () -> Unit) = AutoCloseable { }
     override fun showNudge(request: NudgeRequest) = Unit
-    override fun hideNudge() = Unit
 }

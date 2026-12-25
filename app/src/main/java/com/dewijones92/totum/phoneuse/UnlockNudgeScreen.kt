@@ -62,7 +62,7 @@ fun UnlockNudgeScreen(
         }
     }
     LaunchedEffect(request) {
-        delay(IDLE_CLOSE_MS)
+        delay(NUDGE_LASTS_MS)
         onIdle()
     }
     val waitSeconds = continueInSeconds(request.shownAt, clock)
@@ -157,7 +157,6 @@ private fun Medallion() {
 }
 
 private const val TICK_MS = 250L
-private const val IDLE_CLOSE_MS = 90_000L
 private val MEDALLION_SIZE = 160.dp
 private val MEDALLION_STROKE = 4.dp
 private val HOME_HEIGHT = 72.dp

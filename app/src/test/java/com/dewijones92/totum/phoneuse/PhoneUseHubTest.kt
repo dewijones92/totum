@@ -59,7 +59,6 @@ class PhoneUseHubTest {
         override fun showNudge(request: NudgeRequest) {
             shown += request
         }
-        override fun hideNudge() = Unit
 
         fun unlock() = callback?.invoke()
         val listening get() = callback != null

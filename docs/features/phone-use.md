@@ -34,7 +34,8 @@ many times … maybe lock the phone … not be able to open the phone more than 
 - **⏳ Unlock nudge (Settings → 📱 Phone use), off by default.** "Nudge me if I unlock within [2–30, default 10] min of the
   last unlock". When it fires: a full-screen "⏳ You unlocked 3 min ago (14 today). Still want in?" with **Not now** (home
   screen) and **Continue**, enabled after 5 s with a countdown. **It never blocks the phone**: Back and Home work, and it
-  closes itself if it is left or alone for 90 s. Android does not let an app lock a phone, and the page says so.
+  closes itself if it is left or alone for 90 s; its notification goes from the shade after 90 s too (2026-12-25; before, one
+  nobody answered stayed there with old words). Android does not let an app lock a phone, and the page says so.
 - **Stays out of the way** of a call, the camera, navigation, Exsurge, a ringing alarm, the kid lock and a video playing
   with Totum in front; the log says which.
 - The nudge starts directly over other apps when "Display over other apps" is granted (as Exsurge's takeover); otherwise
