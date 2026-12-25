@@ -64,7 +64,9 @@ public class FakePlaybackController(override val player: Player? = null) : Playb
 
     override fun setPlayReason(itemId: MediaItemId, reason: PlayReason) {
         playReasons += itemId to reason
-        _state.update { if (it?.itemId == itemId) it.copy(playReason = reason) else it }
+        _state.update {
+            if (it?.itemId == itemId) it.copy(playReason = reason, reasonsGiven = playReasons.size) else it
+        }
     }
 
     public fun tapSwitchInNotification() {
@@ -277,6 +279,7 @@ public class FakePlaybackController(override val player: Player? = null) : Playb
             subtitles = subtitles,
             subtitleLanguage = subtitleLanguage,
             playReason = playReasons.lastOrNull { it.first == item.id }?.second,
+            reasonsGiven = playReasons.size,
         )
     }
 

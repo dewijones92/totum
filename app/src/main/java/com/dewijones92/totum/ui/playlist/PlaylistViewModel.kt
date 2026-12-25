@@ -61,7 +61,9 @@ class PlaylistViewModel(
         /** A further page is in flight — drives the footer spinner and blocks re-asking. */
         val loadingMore: Boolean = false,
         val offline: OfflineCount = OfflineCount.NONE,
-    )
+    ) {
+        val nameSettled: Boolean get() = title.isNotBlank() || (!loading && !error)
+    }
 
     private val pages = PlaylistPages(playlists, browseId, viewModelScope) { it.listed() }
     private val refreshing = MutableStateFlow(false)

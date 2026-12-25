@@ -7,15 +7,24 @@ import com.dewijones92.totum.data.home.HomeAnswer.No
 import com.dewijones92.totum.data.home.InMemoryOutbox
 import com.dewijones92.totum.data.home.PhoneDecoder
 import com.dewijones92.totum.data.home.QueuedPhoneSend
+import com.dewijones92.totum.data.inbox.InMemoryNewFromPhones
 import com.dewijones92.totum.data.inbox.InboxAnswer
 import com.dewijones92.totum.data.inbox.InboxPhone
 import com.dewijones92.totum.data.inbox.InboxSend
+import com.dewijones92.totum.data.inbox.NewFromPhones
 import com.dewijones92.totum.data.inbox.PhoneInboxApi
 import com.dewijones92.totum.data.inbox.PhoneInboxRules
+import com.dewijones92.totum.data.inbox.PhoneInboxSync
 import com.dewijones92.totum.data.targets.Requester
+import com.dewijones92.totum.domain.MediaItem
+import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.domain.asPlayable
+import com.dewijones92.totum.inbox.PhoneInboxHub
 import com.dewijones92.totum.innertube.auth.AccessToken
 import com.dewijones92.totum.innertube.auth.OAuthTokens
 import com.dewijones92.totum.innertube.auth.RefreshToken
+import com.dewijones92.totum.operations.OperationEnd
 import com.dewijones92.totum.operations.Operations
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.test.runTest
@@ -138,6 +147,47 @@ class SendToPhoneOutboxTest {
 
         assertTrue(store.load().isEmpty())
         assertTrue(said.last(), said.last().startsWith("refused A film"))
+    }
+
+    private suspend fun noteOfSending(count: Int, home: HomeDownloads): String? {
+        val hub = PhoneInboxHub(
+            NewFromPhones(InMemoryNewFromPhones()),
+            PhoneInboxSync({ inbox }, { me }, NewFromPhones(InMemoryNewFromPhones())),
+            { home },
+            { me },
+            Operations(),
+            clock = { NOW },
+            newId = { "send-1" },
+        )
+        val items = (1..count).map {
+            MediaItem(MediaItemId("v$it"), SourceId("src"), "Item $it", publishedAt = null, duration = null)
+                .asPlayable()
+        }
+        val words = PhoneInboxHub.SendWords(
+            done = { "sent to $it" },
+            held = { "held for $it" },
+            refused = { who, why -> "refused by $who: $why" },
+            onlyFirst = { going, asked -> "only $going of $asked" },
+        )
+        return (hub.send(PhoneInboxHub.Ask("A list", items), target, { it }, words) as OperationEnd.Done).note
+    }
+
+    @Test
+    fun `a list longer than one send says that only its first hundred went`() = runTest {
+        val note = noteOfSending(250, home(backgroundScope))
+
+        assertEquals((1..100).map { "v$it" }, sent.single().items.map { it.itemId })
+        assertEquals("sent to Pixel 7 (bbbb) only 100 of 250", note)
+    }
+
+    @Test
+    fun `a long list held for later says the same, and a list of a hundred says nothing of it`() = runTest {
+        val home = home(backgroundScope)
+        assertEquals("sent to Pixel 7 (bbbb)", noteOfSending(100, home))
+
+        answer = No("❌ The home server didn't answer", unreachable = true)
+
+        assertEquals("held for Pixel 7 (bbbb) only 100 of 101", noteOfSending(101, home))
     }
 
     @Test

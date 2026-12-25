@@ -2167,7 +2167,7 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 | A handle is looked up once, on the strip; a followed channel asks nothing; failed, cancelled, overtaken, and locked for a child | JVM unit | `:app` `SharedPagesTest` |
 | A playlist opened from a bare link takes the name YouTube gives it | JVM unit | `:app` `PlaylistPagingTest` (1 new); `:lib:innertube` `PlaylistsResponseParserTest` (1 new) |
 | A shared playlist and a shared channel open their page and back closes it; pictures `shared-playlist-page`, `shared-channel-page` | instrumented | `:app` `ASharedLinkOpensItsPageTest` |
-| A countdown that ends between two items pauses the next one only when it started by itself | JVM unit | `:core:playback` `SleepTimerBetweenItemsTest`; with the queue, `:app` `ASleepCountdownBetweenTwoItemsStopsTheNextTest` |
+| A countdown that ends between two items pauses the next one only when it started by itself, and the same item again only when a repeat brought it back | JVM unit | `:core:playback` `SleepTimerBetweenItemsTest`; with the queue, `:app` `ASleepCountdownBetweenTwoItemsStopsTheNextTest` |
 
 ## Bug hunt 6 (25 Dec 2026, ADR 280)
 
@@ -2187,3 +2187,16 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 | A playlist brought back with Undo opens and stays open | instrumented | `:app` `PickSongsAndDownloadPlaylistsTest` |
 | An undone delete is not a new download | JVM unit | `:app` `DownloadStatsTest` |
 | Refused Work apps hours; picture `work-apps-hours-refused` | JVM unit, instrumented | `:lib:dailyalarms` `WorkAppsSettingsTest`, `:app` `WorkAppsHoursRefusedTest` |
+
+## Bug hunt 7 (25 Dec 2026, no new ADR: 142, 176 and 235 amended)
+
+Not run by the builder (no Gradle, no emulator): CI runs them. None has been seen red.
+
+| What | Kind | Test |
+|---|---|---|
+| A New check the system stopped is not recorded as done; an ordinary failure still is | JVM unit | `:app` `NewUploadsWorkerTest` |
+| Overnight summaries: items without a transcript, or with one that cannot be fetched, go last the next night, the longest ago first; a night the model is down keeps the order | JVM unit | `:cli` `OvernightDigestsTest` (4 new) |
+| The cards of a chat opened again share one look at the phone; a missing item is looked for again after a minute | JVM unit | `:app` `AskStateSourceTest` (2 new) |
+| A list of more than 100 sent to another phone says that only the first 100 go; picture `send-to-phone-long-list` | JVM unit, instrumented | `:app` `SendToPhoneOutboxTest` (2 new), `SendToPhonePickerTest` |
+| A kept summary beside another version of the transcript: agrees, just inside and just outside the tolerance, no count kept, transcript loading or failed; picture `summary-from-another-transcript` | JVM unit, instrumented | `:core:data` `DigestFitTest`, `:app` `SummaryFromAnotherTranscriptTest` |
+| ➕ Choose more shows the new videos and their folders at once | instrumented | `:app` `PhoneMediaScreenTest` (1 new) |

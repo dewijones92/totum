@@ -129,3 +129,5 @@ internal class AutoAdvancer(
         }
     }
 }
+
+internal fun followsByItself(autoPlay: Boolean, repeat: RepeatMode): Boolean = autoPlay || repeat == RepeatMode.ONE

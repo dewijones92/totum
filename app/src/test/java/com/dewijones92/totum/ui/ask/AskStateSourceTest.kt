@@ -16,8 +16,11 @@ import com.dewijones92.totum.stats.ListenKind
 import com.dewijones92.totum.stats.StatEvent
 import com.dewijones92.totum.stats.UseKind
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -35,6 +38,7 @@ class AskStateSourceTest {
 
     private var queue = listOf(video("v1", "A video"), video("v2", "Another"))
     private var queueReads = 0
+    private var clock = 1_793_000_000_000L
     private var stats: List<StatEvent> = emptyList()
     private var secrets: List<String> = emptyList()
     private var hosts: List<String> = emptyList()
@@ -50,6 +54,7 @@ class AskStateSourceTest {
             backup = { backup },
             queue = {
                 queueReads++
+                yield()
                 QueueSnapshot(queue.map { QueueEntry(it) })
             },
             downloaded = { emptyList() },
@@ -67,7 +72,7 @@ class AskStateSourceTest {
                 if (id == "v2") "🙈 Title hidden" else title
             },
         ),
-        now = { 1_793_000_000_000L },
+        now = { clock },
         zone = { ZoneId.of("UTC") },
         work = dispatcher,
     )
@@ -166,6 +171,38 @@ class AskStateSourceTest {
             assertNotEquals(before, queueReads)
             assertEquals(listOf("v3"), found.map { it.item.id.value })
         }
+
+    @Test
+    fun `the cards of a chat opened after a restart share one look at the phone, also with an item that is gone`() =
+        runTest(dispatcher) {
+            val source = source()
+
+            val cards = listOf(listOf("v1"), listOf("v2", "ghost"), listOf("ghost"))
+                .map { ids -> async { source.resolve(ids) } }
+                .awaitAll()
+
+            assertEquals(1, queueReads)
+            assertEquals(
+                listOf(listOf("v1"), listOf("v2"), emptyList()),
+                cards.map { card -> card.map { it.item.id.value } },
+            )
+        }
+
+    @Test
+    fun `an item missing at the last look is looked for again after a minute`() = runTest(dispatcher) {
+        val source = source()
+        source.resolve(listOf("v3"))
+        queue = queue + video("v3", "Added since")
+
+        clock += 59_999
+        val early = source.resolve(listOf("v3"))
+        clock += 1
+        val later = source.resolve(listOf("v3"))
+
+        assertEquals(emptyList<PlayableItem>(), early)
+        assertEquals(listOf("v3"), later.map { it.item.id.value })
+        assertEquals(2, queueReads)
+    }
 
     @Test
     fun `the trail and its place are read from the port`() = runTest(dispatcher) {

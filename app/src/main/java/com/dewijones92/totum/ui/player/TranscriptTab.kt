@@ -25,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -93,17 +94,18 @@ internal fun TranscriptSection(state: PlaybackState, onSeekTo: (SeekAsk) -> Unit
         HiddenUntilWatched(state)
         return
     }
-    val result by produceState<TranscriptResult?>(null, state.itemId) {
-        value = null
-        val saved = loader.savedAvailability(state.subtitles, language)
-        value = when {
-            saved.available -> loader.forSaved(state.itemId.value, state.subtitles, language)
-            state.kind == MediaKind.VIDEO -> loader.forVideo(state.itemId.value, state.subtitles, language)
-            else -> state.showKey?.value?.let(HttpUrl::parse)
-                ?.let { loader.forEpisode(state.itemId.value, it) }
-                ?: TranscriptResult.None("the episode names no feed")
+    val result by key(state.itemId) {
+        produceState<TranscriptResult?>(null) {
+            val saved = loader.savedAvailability(state.subtitles, language)
+            value = when {
+                saved.available -> loader.forSaved(state.itemId.value, state.subtitles, language)
+                state.kind == MediaKind.VIDEO -> loader.forVideo(state.itemId.value, state.subtitles, language)
+                else -> state.showKey?.value?.let(HttpUrl::parse)
+                    ?.let { loader.forEpisode(state.itemId.value, it) }
+                    ?: TranscriptResult.None("the episode names no feed")
+            }
+            Diag.log("transcript", "${state.itemId.value}: tab opened -> ${value?.let { it::class.simpleName }}")
         }
-        Diag.log("transcript", "${state.itemId.value}: tab opened -> ${value?.let { it::class.simpleName }}")
     }
     when (val shown = result) {
         null -> Text(stringResource(R.string.transcript_loading))

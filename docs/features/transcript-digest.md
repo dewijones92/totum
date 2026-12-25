@@ -40,10 +40,16 @@ and what is still owed: [tl;dr and chapters](../todos/tldr-and-chapters.md), [as
 Settings → Morning → **🌙 Summaries ready overnight**. The phone gives the Pi up to 30 candidates (queue and Long ones, 10
 minutes or more); between 02:00 and 06:00 the Pi summarises at most three a night with the same prompt (caller
 `presummary`, Haiku, no tools) and the phone takes the results into its digest cache about every three hours, so the Transcript
-tab shows the TL;DR with no wait. Code: `OvernightDigests` (Pi), `PreSummarySync`, `DigestService.adoptFromHome` (`:core:data`).
+tab shows the TL;DR with no wait. An item that gave no transcript (there was none, or it could not be fetched) goes behind the others the next night (since 25 Dec 2026), so it
+cannot use up the six looks a night. Code: `OvernightDigests` (Pi), `PreSummarySync`, `DigestService.adoptFromHome` (`:core:data`).
 **The prompt has not been dry-run on the model**: `tools/ai-dry-runs/presummary_run.py` is the rig and the runs are owed. The
-summary appears when the Transcript tab loads (it does not push into rows), and only if its block count agrees with the
-phone's own transcript to within about 5 %.
+summary appears when the Transcript tab loads (it does not push into rows).
+
+**Is it about this transcript?** (since 25 Dec 2026) A kept summary, from home or made here, whose block count is more than about 5 %
+(at least 2 blocks) away from the loaded transcript's is shown with "⚠️ Made from another version of the transcript, so the times may be
+off". It is not hidden and not made again by itself. One kept without a count is not compared. Log: `summary shown [AGREES |
+ANOTHER_VERSION | NOT_COMPARED: made from N block(s), this transcript has M …]`. Tests: `DigestFitTest`,
+`SummaryFromAnotherTranscriptTest`.
 
 ## Limits, honestly
 

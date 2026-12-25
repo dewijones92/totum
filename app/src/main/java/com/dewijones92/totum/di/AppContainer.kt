@@ -356,6 +356,7 @@ import com.dewijones92.totum.playback.cast.ScreenQueues
 import com.dewijones92.totum.playback.cast.VideoHeightProbe
 import com.dewijones92.totum.playback.cast.castTools
 import com.dewijones92.totum.playback.exploreModeFor
+import com.dewijones92.totum.playback.followsByItself
 import com.dewijones92.totum.playback.handOverFinishedDownloads
 import com.dewijones92.totum.playback.preloadableUrl
 import com.dewijones92.totum.playback.startActiveModes
@@ -1627,7 +1628,7 @@ class DefaultAppContainer(
         SleepTimer(
             playbackController,
             applicationScope,
-            movesOnByItself = ::movesOnByItself,
+            movesOnByItself = { followsByItself(movesOnByItself(), repeatNow()) },
             fade = { bedtime.fade },
         )
     }
