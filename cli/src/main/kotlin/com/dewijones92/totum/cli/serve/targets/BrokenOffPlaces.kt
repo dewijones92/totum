@@ -71,6 +71,17 @@ internal class BrokenOffPlaces(private val label: String) {
         return askedMs
     }
 
+    fun overruled(by: Map<String, Long>) {
+        val gone = places.filter { it.itemId in by && by[it.itemId] != it.askedMs }
+        if (gone.isEmpty()) return
+        places = places - gone.toSet()
+        Diag.log(
+            TAG,
+            "dewidebug $label: the phone sent another place for ${gone.map { it.itemId }}, so they no longer start " +
+                "where they broke off",
+        )
+    }
+
     fun sought(itemId: String, toMs: Long) {
         val held = heldFor(itemId) ?: return
         forget(itemId)

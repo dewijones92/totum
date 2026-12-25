@@ -17,6 +17,7 @@ internal data class PlaceReached(
     val positionMs: Long,
     val durationMs: Long?,
     val finished: Boolean,
+    val start: ItemStart? = null,
 )
 
 internal class DevicePlacesKeeper private constructor(
@@ -46,6 +47,9 @@ internal class DevicePlacesKeeper private constructor(
             durationMs = now.durationMs,
             finished = now.finished,
             atMs = clock(),
+            beganFromMs = now.start?.beganMs,
+            wentOnFromMs = now.start?.wentOnFromMs,
+            wentOnAtMs = now.start?.wentOnAtMs,
         )
         write(listOf(HeldDevicePlace(phoneId, place)))
         if (before == null || before.beforeItWasSentAgain || now.finished) {
@@ -53,7 +57,8 @@ internal class DevicePlacesKeeper private constructor(
                 TAG,
                 "dewidebug device places: #${place.seq} ${now.itemId} on ${now.label} is at ${now.positionMs}ms of " +
                     "${now.durationMs}ms finished=${now.finished} for the phone that sent it " +
-                    "[before=${before?.positionMs}ms, holds ${held.size}]",
+                    "[before=${before?.positionMs}ms, began at ${place.beganFromMs}ms, went on at " +
+                    "${place.wentOnFromMs}ms, holds ${held.size}]",
             )
         }
     }
