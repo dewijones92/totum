@@ -3,7 +3,7 @@ title: Trip mode: fill the phone before you leave
 kind: feature
 area: downloads
 status: built 2026-11-07, Batch A (tests written; not run on a device)
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # 🧳 Trip mode
@@ -80,5 +80,10 @@ item, tracked as a download batch).
 
 **24 December 2026:** a change in the queue or the downloads at the very moment of departure used to end the trip without its notice;
 the notice now comes from the next look, logged as `the verdict was interrupted; the next look gives it` (`TripModeTest`, 2 new).
+
+**25 December 2026 ([ADR 281](../adr/0281-what-was-asked-for-is-kept-until-it-is-done-or-said-to-have-failed.md)):** a queued film that
+is on the Pi and does not fit beside the 2 GB reserve is passed over with its reason ("it needs 6.0 GB and there is room for 5.0 GB"). It
+used to be asked for at every look, once a minute, each time with a notice. Queued files share the room
+in queue order, and other Pi files get what is left (`TripPlanTest`).
 
 Still owed: a Compose test of the tile and page, and a live run on a phone and a Pi.

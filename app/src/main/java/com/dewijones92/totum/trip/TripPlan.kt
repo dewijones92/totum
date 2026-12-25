@@ -6,6 +6,7 @@ import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
+import com.dewijones92.totum.domain.formatBytes
 import com.dewijones92.totum.domain.isPermanent
 import com.dewijones92.totum.downloads.home.aheadFor
 
@@ -51,11 +52,34 @@ fun planTrip(inputs: TripInputs): TripPlan {
     val fetching = missing.count { inputs.states[it.item.id] is DownloadState.Downloading }
     val idle = missing.filter { inputs.states[it.item.id] !is DownloadState.Downloading }
 
-    val skipped = mutableListOf<Skipped>()
-    var failed = 0
+    val lowSpace = inputs.freeBytes?.let { it < inputs.reserveBytes } == true
+    val room = Room(inputs.freeBytes?.takeUnless { lowSpace }?.let { it - inputs.reserveBytes })
+    val sorted = Sorted(inputs, room)
+    idle.forEach(sorted::place)
+
+    val queuedIds = wanted.map { it.item.id }.toSet()
+    val extras = if (lowSpace) emptyList() else piExtras(inputs, queuedIds, room)
+    return TripPlan(
+        wanted = wanted,
+        onPhone = onPhone,
+        fetching = fetching,
+        fetch = if (lowSpace) emptyList() else sorted.fetch.toList(),
+        copyFromPi = if (lowSpace) emptyList() else sorted.copy.toList(),
+        piExtras = extras,
+        skipped = sorted.skipped.toList(),
+        failed = sorted.failed,
+        lowSpace = lowSpace,
+    )
+}
+
+private class Sorted(private val inputs: TripInputs, private val room: Room) {
     val fetch = mutableListOf<PlayableItem>()
     val copy = mutableListOf<MediaItemId>()
-    idle.forEach { item ->
+    val skipped = mutableListOf<Skipped>()
+    var failed = 0
+        private set
+
+    fun place(item: PlayableItem) {
         val state = inputs.states[item.item.id]
         val why = skipReason(item, state, inputs)
         when {
@@ -63,25 +87,15 @@ fun planTrip(inputs: TripInputs): TripPlan {
                 skipped += Skipped(item, why)
                 if (state is DownloadState.Failed) failed++
             }
-            inputs.atHome(item) -> copy += item.item.id
+            inputs.atHome(item) -> copyIfThereIsRoom(item)
             else -> fetch += item
         }
     }
 
-    val lowSpace = inputs.freeBytes?.let { it < inputs.reserveBytes } == true
-    val queuedIds = wanted.map { it.item.id }.toSet()
-    val extras = if (lowSpace) emptyList() else piExtras(inputs, queuedIds, copy)
-    return TripPlan(
-        wanted = wanted,
-        onPhone = onPhone,
-        fetching = fetching,
-        fetch = if (lowSpace) emptyList() else fetch.toList(),
-        copyFromPi = if (lowSpace) emptyList() else copy.toList(),
-        piExtras = extras,
-        skipped = skipped,
-        failed = failed,
-        lowSpace = lowSpace,
-    )
+    private fun copyIfThereIsRoom(item: PlayableItem) {
+        val tooBig = room.reserve(inputs.piFiles.firstOrNull { it.id == item.item.id }?.bytes)
+        if (tooBig == null) copy += item.item.id else skipped += Skipped(item, tooBig)
+    }
 }
 
 private fun skipReason(item: PlayableItem, state: DownloadState?, inputs: TripInputs): String? = when {
@@ -100,24 +114,20 @@ private fun givenUpReason(id: MediaItemId, state: DownloadState?, inputs: TripIn
     else -> null
 }
 
-private fun piExtras(inputs: TripInputs, queued: Set<MediaItemId>, alreadyCopying: List<MediaItemId>): List<PiFile> {
-    val taken = queued + alreadyCopying
-    val copying = inputs.piFiles.filter { it.id in alreadyCopying }.sumOf { it.bytes }
-    var room = inputs.freeBytes?.let { it - inputs.reserveBytes - copying }
-    val chosen = mutableListOf<PiFile>()
-    inputs.piFiles.filter {
-        val state = inputs.states[it.id]
-        it.id !in taken && !onPhoneOrComing(state) && givenUpReason(it.id, state, inputs) == null
-    }.forEach { file ->
-        val left = room
-        if (left == null) {
-            chosen += file
-        } else if (file.bytes <= left) {
-            chosen += file
-            room = left - file.bytes
-        }
+private fun piExtras(inputs: TripInputs, queued: Set<MediaItemId>, room: Room): List<PiFile> = inputs.piFiles.filter {
+    val state = inputs.states[it.id]
+    it.id !in queued && !onPhoneOrComing(state) && givenUpReason(it.id, state, inputs) == null &&
+        room.reserve(it.bytes) == null
+}
+
+private class Room(private var left: Long?) {
+    fun reserve(bytes: Long?): String? {
+        val has = left ?: return null
+        val needs = bytes ?: return null
+        if (needs > has) return "it needs ${formatBytes(needs)} and there is room for ${formatBytes(has)}"
+        left = has - needs
+        return null
     }
-    return chosen
 }
 
 private fun onPhoneOrComing(state: DownloadState?): Boolean =
