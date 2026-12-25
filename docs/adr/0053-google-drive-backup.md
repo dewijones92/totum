@@ -160,5 +160,6 @@ Found by reading; decided by Claude under Dewi's go-ahead while Dewi is away.
   are kept by the player's own stores, not with the other settings, so they were never in it, and a new phone played everything at
   the ordinary speed. **A phone that has chosen its own keeps it**, each of the three by itself, also when that is the ordinary
   speed or "off": a restore only adds, and a speed changes when Dewi changes it and never else. What is playing goes on as it is;
-  the speed and the boost hold from the next item, skip silence from the next start of the app. Changing one is a change that a
-  backup follows. The restore logs what the file had, what this phone had and what was added.
+  the speed and the boost hold from the next item you start, and skip silence from the next start of the app. An item that follows by
+  itself without a gap goes on as the one before it, as playback was not changed for this. Changing one is a change that a backup
+  follows. The restore logs what the file had, what this phone had and what was added.

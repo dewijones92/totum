@@ -396,17 +396,28 @@ class DefaultPodcastRepositoryTest {
             </channel></rss>
         """.trimIndent()
         val chaptersJson = """{"chapters":[{"startTime":0,"title":{"en":"Intro"}},{"startTime":30,"title":"Main"}]}"""
+        val nextUrl = HttpUrl.of("https://podcast.example.com/the-next-feed.xml")
+        val nextXml = checkNotNull(javaClass.getResource("/sample-feed.xml")).readText()
         val repository = DefaultPodcastRepository(
-            fetcher = { url -> FetchResult.Success(if (url == feedUrl) feedXml else chaptersJson) },
+            fetcher = { url ->
+                FetchResult.Success(
+                    when (url) {
+                        feedUrl -> feedXml
+                        nextUrl -> nextXml
+                        else -> chaptersJson
+                    },
+                )
+            },
             store = store,
             clock = Clock.fixed(now, ZoneOffset.UTC),
         )
         repository.subscribe(feedUrl)
+        assertEquals(listOf("Main"), checkNotNull(store.saved).second.single().chapters.map { it.title })
+        repository.subscribe(nextUrl)
 
         val report = repository.refresh()
 
-        assertEquals(listOf(SourceId(feedUrl.value)), report.updated)
-        assertEquals(listOf("Main"), checkNotNull(store.saved).second.single().chapters.map { it.title })
+        assertEquals(listOf(SourceId(feedUrl.value), SourceId(nextUrl.value)), report.updated)
     }
 
     @Test
