@@ -57,6 +57,7 @@ class PicturesOnThisPhone(
         prepared = ::pictureReadyToSave,
         alreadyHeld = { url -> fromTheImageCache(context, url) },
         holdOff = holdOff,
+        meteredNow = { health.now().metered },
         drawn = loads::summary,
     )
 

@@ -22,7 +22,8 @@ class JudgedNetworkHealthTest {
     private fun TestScope.health(connectivity: ControllableConnectivity = ControllableConnectivity()) =
         JudgedNetworkHealth(
             connectivity = connectivity,
-            downstreamKbps = { kbps },
+            look = { connectivity.now().let { LinkObservation(it.online, it.metered, kbps) } },
+            scope = backgroundScope,
             clockMs = { testScheduler.currentTime },
             recheckMs = 15_000,
         )
@@ -50,7 +51,7 @@ class JudgedNetworkHealthTest {
     }
 
     @Test
-    fun `the estimate is not read while offline`() = runTest {
+    fun `the estimate counts for nothing while offline`() = runTest {
         kbps = 700
         val offline = health(ControllableConnectivity(Signal(online = false, metered = false)))
 

@@ -263,11 +263,19 @@ class InnerTubePlayerStreams(
         // direct URLs at all, which is the whole reason the SABR path was built -- were discarded here
         // and `overSabr` never got to ask. See StreamingData.playableSomehow.
         if (!solved.streaming.playableSomehow) {
-            Diag.log("resolve", "the fast player response had nothing fetchable after solving n, and no SABR endpoint")
+            Diag.log(
+                "resolve",
+                "the fast player response had nothing fetchable after solving n, and no SABR endpoint " +
+                    "[as $client: ${streaming.whyNothingFetchable()}]",
+            )
             return null
         }
         if (solved.streaming.directlyPlayable.isEmpty()) {
-            Diag.log("resolve", "nothing directly fetchable after solving n, but a SABR session is offered")
+            Diag.log(
+                "resolve",
+                "nothing directly fetchable after solving n, but a SABR session is offered " +
+                    "[as $client: ${streaming.whyNothingFetchable()}]",
+            )
         }
         return solved
     }

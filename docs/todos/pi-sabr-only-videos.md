@@ -3,8 +3,8 @@ title: 🏠 The Pi cannot play or download YouTube videos that are only offered 
 kind: todo
 area: pi/video
 priority: medium
-status: open 2026-11-28 (found in the real-device run of that day; not built, not started)
-updated: 2026-11-28
+status: open 2026-11-28 (found in the real-device run of that day; not built; the log line it needs first is in, 2026-12-25)
+updated: 2026-12-25
 ---
 
 # 🏠 The Pi cannot play or download YouTube videos that are only offered over SABR
@@ -24,7 +24,7 @@ but it is the slower, lower-quality, yt-dlp-shaped route, and a video that yt-dl
   (`HomeDownloads.kt:175-190`), so `VideoResolver`'s default `{ false }` (`core/video/.../VideoResolver.kt:65`) holds and
   `overSabr` returns null at its first line.
 - With the account's TV answer stripped of direct URLs, `SignedInTvPlayer` logs
-  `<id> as <client> -> OK but nothing fetchable; no signed-in answer` and returns null, which is the line seen on the Pi
+  `<id> as <client> -> OK but nothing fetchable: <why>; no signed-in answer` and returns null, which is the line seen on the Pi
   as `as downgraded TV -> OK but nothing fetchable`. The resolve then drops to yt-dlp.
 
 ## What a fix would take
@@ -46,20 +46,25 @@ Not built; this is the shape, to be refined before any code.
    client builder, and the SABR route has to be given it too.
 5. **The Pi's dry run on real videos** that are SABR-only today, signed in through the phone's hand-over, before any default is set.
 
-## What the log must say first
+## What the log says (built 2026-12-25)
 
-The Pi's line does not say **why** the signed-in answer had no URLs. Two causes look the same in it and want opposite fixes:
+The Pi's line did not say **why** the signed-in answer had no URLs. Two causes looked the same and want opposite fixes, so the line now
+names which it was, with counts, and never a link, a token or a title. Nothing more is asked of YouTube: it reads the answer already here.
 
-- **Stripped:** YouTube sent a `/player` answer with `serverAbrStreamingUrl` and no `url` or `signatureCipher` on the formats (the
-  SABR-only experiment). SABR is the answer.
-- **Unsolved:** the formats carried a `signatureCipher` or an `n` parameter that Totum failed to solve, so
-  `withSolvedChallenges` left nothing in `directlyPlayable`. A SABR route would hide a solver defect rather than fix it
-  (see the yt-dlp engine and solver policy, ADR 189, written in the same batch and not in this change).
+| The line says | What happened | What it asks for |
+|---|---|---|
+| `SABR only, YouTube sent no links` | the formats came with no `url` and no `signatureCipher`, and there is a SABR address | a SABR route, this item |
+| `links came, but none could be solved` | formats had a `url` or a `signatureCipher`, and the signature or the `n` was not solved | a solver fix (ADR 189); a SABR route would only hide it |
+| `YouTube sent no links and no SABR address` | nothing Totum could use either way | neither |
+| `the answer listed no formats` | an answer that says OK and is empty | neither |
 
-So a resolve log line is wanted, before any of the above: for each answer that ends in "nothing fetchable", the counts of formats
-that had a direct `url`, a `signatureCipher`, an unsolved `n`, and only a SABR address, and whether the answer carried a SABR
-address at all. That settles which videos on the Pi are actually in this state and how many, from a report, without a guess. It
-belongs in `:core:video` with the other resolve lines and is a separate change from this item.
+- The line: `[resolve] <id> as downgraded TV -> OK but nothing fetchable: <why> (formats= withUrl= ciphered= unreadableCiphers= withN=
+  noLink= sabrAddress= sabrConfig= liveManifest=)`. The two lines of the anonymous and the embedded player end with the same words, after
+  `[as ANDROID: …]` or `[as EMBEDDED: …]`. All of them count the answer as it came, before solving.
+- When links came, the `solved x/y signature(s)` and `solved x/y n parameter(s)` lines just before it say which step failed.
+- It is one function, `StreamingData.whyNothingFetchable` in `:core:video`, so the phone says it too. Tests: `SignedInTvPlayerTest`.
+
+**Next:** read these lines in a report from the Pi, and count which of the first two it is, before anything above is built.
 
 ## Not decided
 

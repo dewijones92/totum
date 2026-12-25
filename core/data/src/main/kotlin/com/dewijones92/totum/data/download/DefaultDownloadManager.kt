@@ -28,7 +28,6 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -53,7 +52,7 @@ public class DefaultDownloadManager(
     private val scope: CoroutineScope,
     private val onDownloaded: suspend (PlayableItem) -> Unit = {},
     private val nowMs: () -> Long = { System.nanoTime() / NANOS_PER_MS },
-    private val mayDelete: suspend (MediaItemId, File) -> Boolean = { _, _ -> true },
+    mayDelete: suspend (MediaItemId, File) -> Boolean = { _, _ -> true },
     private val heightOf: suspend (File) -> Int? = { null },
     private val connectivity: Connectivity = Connectivity.ALWAYS_ONLINE,
     private val automaticMayUse: (Signal) -> Boolean = { true },
@@ -65,6 +64,8 @@ public class DefaultDownloadManager(
     private val notes = DownloadNotes(File(downloadDir, NOTES_FILE))
 
     private val upgrades = Upgrades(downloadDir, notes, clockMs)
+
+    private val files = DownloadFiles(downloadDir, store, mayDelete)
 
     override val upgradesPending: StateFlow<Set<MediaItemId>> get() = upgrades.pending
 
@@ -176,7 +177,7 @@ public class DefaultDownloadManager(
         audioOnly: Boolean,
     ): DownloadState.Downloaded {
         val kept = upgrades.copyKeptFor(media.id)
-        val recorded = if (kept == null) state else upgrades.landed(media, state, finalFile(media.id, kept))
+        val recorded = if (kept == null) state else upgrades.landed(media, state, files.finalFile(media.id, kept))
         writes.record(state, recorded, audioOnly)
         if (kept != null) upgrades.ended(media.id)
         _events.tryEmit(DownloadEvent(media, recorded))
@@ -380,7 +381,7 @@ public class DefaultDownloadManager(
         if (!heldUp) return true
         stopWaiting(id, "the video is asked for while its sound was waiting; the video is fetched instead")
         if (store.get(id) is DownloadState.Downloading) {
-            leftoversOf(id).forEach { it.scrub() }
+            files.leftoversOf(id).forEach { it.scrub() }
             store.remove(id)
         }
         return false
@@ -568,7 +569,7 @@ public class DefaultDownloadManager(
         cancelledMemory.value = notes.cancelledIds()
         // The partial file goes too. Leaving it would be invisible bytes: no record points at it,
         // so nothing in the app could ever show it or delete it.
-        val removedBytes = leftoversOf(id).sumOf { it.scrub() }
+        val removedBytes = files.leftoversOf(id).sumOf { it.scrub() }
         store.remove(id)
         cancelled?.let { _events.tryEmit(DownloadEvent(it, DownloadState.NotDownloaded)) }
         Diag.log(
@@ -594,7 +595,7 @@ public class DefaultDownloadManager(
             Diag.log("download", "dewidebug ${id.value}: a copy is held, so it stays until the new one lands")
             return start(request.item, audioOnly, height, replacing = true)
         }
-        if (audioOnly != request.audioOnly) leftoversOf(id).forEach { it.scrub() }
+        if (audioOnly != request.audioOnly) files.leftoversOf(id).forEach { it.scrub() }
         // Cleared first, or `download` sees a record and decides the request is already satisfied.
         store.remove(id)
         start(request.item, audioOnly, height, replacing = false)
@@ -642,70 +643,17 @@ public class DefaultDownloadManager(
         // wrote its next progress update straight back, so the row reappeared seconds later and the
         // bytes kept arriving — a deletion that undid itself.
         job?.cancelAndJoin()
-        (store.get(id) as? DownloadState.Downloaded)?.let { deleteIfOurs(id, File(it.localPath)) }
+        (store.get(id) as? DownloadState.Downloaded)?.let { files.deleteIfOurs(id, File(it.localPath)) }
         // Also whatever a cancelled-mid-flight download left behind, which has no record naming it —
         // including the part-fetched file, which would otherwise be resumed by a later download of
         // the same item long after this one was deleted.
         upgrades.ended(id)
-        leftoversOf(id).forEach { it.scrub() }
+        files.leftoversOf(id).forEach { it.scrub() }
         captions.forget(id)
         store.remove(id)
         notes.forget(id)
         cancelledMemory.value = notes.cancelledIds()
     }
-
-    private suspend fun deleteIfOurs(id: MediaItemId, file: File) {
-        val inOurFolder = file.absoluteFile.parentFile == downloadDir.absoluteFile
-        if (inOurFolder && claimedPaths(except = id).contains(file.absolutePath)) {
-            Diag.warn(
-                "download",
-                "dewidebug ${id.value}: ${file.name} is also the file another item's record points at; " +
-                    "its record goes but the file stays",
-            )
-            return
-        }
-        if (mayDelete(id, file)) file.delete()
-    }
-
-    private suspend fun claimedPaths(except: MediaItemId): Set<String> =
-        store.observeAll().first()
-            .filterKeys { it != except }
-            .values.filterIsInstance<DownloadState.Downloaded>()
-            .mapTo(mutableSetOf()) { File(it.localPath).absolutePath }
-
-    /**
-     * Every name this item's files could have, new and pre-ADR 226, minus any file another item's record
-     * holds: with the old hash-code names two ids could share a leftover, and deleting one must not take the
-     * other's file.
-     */
-    private suspend fun leftoversOf(id: MediaItemId): List<File> {
-        val claimed = claimedPaths(except = id)
-        val names = listOf(
-            DownloadFileNames.current(id),
-            DownloadFileNames.currentUpgrade(id),
-            DownloadFileNames.legacy(id),
-            DownloadFileNames.legacyUpgrade(id),
-        )
-        return names.map { File(downloadDir, it) }.filter { file ->
-            (file.absolutePath !in claimed).also { free ->
-                if (!free) {
-                    Diag.warn(
-                        "download",
-                        "dewidebug ${id.value}: left ${file.name} alone, another item's record holds it"
-                    )
-                }
-            }
-        }
-    }
-
-    private fun finalFile(id: MediaItemId, held: DownloadState.Downloaded?): File {
-        val own = held?.let { File(it.localPath) }?.takeIf { it.isOurMediaFile() }
-        return own ?: File(downloadDir, DownloadFileNames.current(id))
-    }
-
-    private fun File.isOurMediaFile(): Boolean =
-        absoluteFile.parentFile == downloadDir.absoluteFile && name.endsWith(MEDIA_SUFFIX) &&
-            !name.endsWith(UPGRADE_SUFFIX)
 
     /** A new file at every call, so whoever is given one may delete it without looking who else is sending the item. */
     public fun incomingFile(id: MediaItemId): File =
@@ -725,9 +673,9 @@ public class DefaultDownloadManager(
             return Adopted.FULLER_COPY_KEPT
         }
         notes.failedUpgrades.remove(media.id)
-        val final = finalFile(media.id, existing)
+        val final = files.finalFile(media.id, existing)
         existing?.let { File(it.localPath) }?.takeIf { old -> old.path != final.path }
-            ?.let { old -> deleteIfOurs(media.id, old) }
+            ?.let { old -> files.deleteIfOurs(media.id, old) }
         final.delete()
         if (!received.renameTo(final)) received.copyTo(final, overwrite = true).also { received.delete() }
         val state = DownloadState.Downloaded(final.path, audioOnly).measured(media)
@@ -749,7 +697,7 @@ public class DefaultDownloadManager(
             ?: return Diag.warn("download", "${id.value} unreadable, but there is no record")
         val file = (store.get(id) as? DownloadState.Downloaded)?.localPath?.let(::File)
         val bytes = file?.length() ?: 0L
-        file?.let { deleteIfOurs(id, it) }
+        file?.let { files.deleteIfOurs(id, it) }
         captions.forget(id)
         store.put(request.item, DownloadState.Failed(why), request.audioOnly)
         Diag.warn(

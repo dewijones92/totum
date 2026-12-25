@@ -33,7 +33,7 @@ through its saved outcomes.
 
 - `lib/stats/` — `StatEvent`, `StatsCodec`, `ListenStats.kt`, `Bar.kt`, `SideQuestStats.kt`, `DayQuality.kt`
   (`playQuality`), `TargetMinutes.kt` (`targetTime`) (pure, unit-tested).
-- `app/…/stats/` — `StatsLog` (file log), `ListenRecorder`, `DownloadStats.kt`; `PlayStatsRecorder` (started in
+- `app/…/stats/` — `StatsLog` (file log), `ListenRecorder` (looks once a second, only while something plays), `DownloadStats.kt`; `PlayStatsRecorder` (started in
   `TotumApplication`) drives `PlayQualityTracker` (one `PlayQuality` per play, recorded when it ends, a never-started
   play included), `LinkWeakTracker` (`NetworkHealth` WEAK spans) and `TargetTimeTracker` (phone cast plus the Pi's TV and
   Chromecast targets, sampled every 15 s). `PlayedPictures` holds the height the launcher chose and the height
@@ -54,7 +54,8 @@ unreadable lines: U`, `showing WEEK: …`, `drill into "…": N listen(s)`.
 ## Tests
 
 `:lib:stats` `ListenStatsTest`, `SideQuestStatsTest`, `PlayQualityStatsTest` (per-day numbers, midnight split, codec
-round trip), `TargetTimeStatsTest`; `:app` `ListenRecorderTest` (heard time, pauses, recovery after the process dies),
+round trip), `TargetTimeStatsTest`; `:app` `ListenRecorderTest` (heard time, pauses, recovery after the process dies,
+how a paused play closes, no look while nothing plays),
 `StatsViewModelTest` (periods, both drill-downs, the play-quality and TV cards), `PlayQualityTrackerTest`,
 `LinkWeakTrackerTest`, `TargetTimeTrackerTest`, `ChoicesSurviveTheNextVideoTest` (the launcher reports played and
 remembered heights).

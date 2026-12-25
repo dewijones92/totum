@@ -105,6 +105,34 @@ class SendHomeOutboxTest {
     }
 
     @Test
+    fun `the Pi hears whether a person asked, also when the ask had to wait`() = runTest {
+        val home = home(backgroundScope)
+
+        home.startNow(video, null)
+        home.startNow(video, null, automatic = true)
+        api.away = true
+        home.startNow(video, null)
+        api.away = false
+        home.refresh("back")
+
+        assertEquals(listOf(true, false, true), api.started.map { it.byHand })
+    }
+
+    @Test
+    fun `a held ask for a film whose disk is away is answered aloud when it arrives`() = runTest {
+        val home = home(backgroundScope)
+        api.away = true
+        home.startNow(video, null)
+
+        api.away = false
+        api.refuse = "💽 The Pi's film disk seems to be away, so nothing was fetched."
+        home.refresh("hours later")
+
+        assertTrue(said.toString(), "refused A film: ${api.refuse}" in said)
+        assertTrue(home.waiting.value.isEmpty())
+    }
+
+    @Test
     fun `an answer lost on the way back and a resend still make one job on the Pi`() = runTest {
         val home = home(backgroundScope)
         api.loseNextAnswer = true

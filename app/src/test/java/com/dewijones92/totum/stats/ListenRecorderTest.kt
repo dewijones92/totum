@@ -1,5 +1,6 @@
 package com.dewijones92.totum.stats
 
+import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.history.fake.InMemoryPlayHistoryStore
 import com.dewijones92.totum.data.sponsorblock.SkipSegmentSource
 import com.dewijones92.totum.domain.MediaItemId
@@ -20,8 +21,10 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -33,6 +36,27 @@ class ListenRecorderTest {
     val folder = TemporaryFolder()
 
     private val controller = FakePlaybackController()
+
+    private var looks = 0
+    private var lateAtLook = 0
+    private var lateMs = 0L
+
+    private val said = mutableListOf<String>()
+    private val sinkBefore = Diag.sink
+
+    @Before
+    fun hearTheLog() {
+        Diag.sink = Diag.Sink { _, tag, message, _ -> if (tag == "stats") said += message }
+    }
+
+    @After
+    fun putTheLogBack() {
+        Diag.sink = sinkBefore
+    }
+
+    private fun endings() = said.filter { it.startsWith("listen ended") }.map { it.substringBefore(":") }
+
+    private suspend fun StatsLog.listens() = all("a test").filterIsInstance<StatEvent.Listen>()
 
     private fun state(
         id: String,
@@ -64,9 +88,18 @@ class ListenRecorderTest {
             ),
             scope = work,
         )
-        return ListenRecorder(controller, queue, log, work, now = {
-            testScheduler.currentTime
-        }, ticks = { testScheduler.currentTime })
+        return ListenRecorder(
+            controller,
+            queue,
+            log,
+            work,
+            now = { testScheduler.currentTime },
+            ticks = {
+                looks++
+                if (looks == lateAtLook) lateMs += 3_000
+                testScheduler.currentTime + lateMs
+            },
+        )
     }
 
     @Test
@@ -127,5 +160,145 @@ class ListenRecorderTest {
 
         val listen = log.all("a test").filterIsInstance<StatEvent.Listen>().single()
         assertEquals("A beat B in the final", listen.title)
+    }
+
+    @Test
+    fun `a pause in the middle of a second costs and adds nothing to the time heard`() = runTest {
+        val work = backgroundScope
+        val log = StatsLog(null, work, StandardTestDispatcher(testScheduler))
+        recorder(log, work).start()
+        runCurrent()
+
+        controller.emitState(state("ep1", playing = true))
+        advanceTimeBy(40_300)
+        controller.emitState(state("ep1", playing = false))
+        advanceTimeBy(57_400)
+        controller.emitState(state("ep1", playing = true))
+        advanceTimeBy(32_300)
+        controller.emitState(state("ep2", playing = true))
+        advanceTimeBy(2_000)
+
+        assertEquals(listOf("ep1" to 71_000L), log.listens().map { it.itemId to it.heardMs })
+    }
+
+    @Test
+    fun `a paused play closes when another item takes its place, playing or not`() = runTest {
+        val work = backgroundScope
+        val log = StatsLog(null, work, StandardTestDispatcher(testScheduler))
+        recorder(log, work).start()
+        runCurrent()
+
+        controller.emitState(state("ep1", playing = true))
+        advanceTimeBy(40_000)
+        controller.emitState(state("ep1", playing = false))
+        advanceTimeBy(3_600_000)
+        controller.emitState(state("ep2", playing = false))
+        advanceTimeBy(1_001)
+
+        assertEquals(listOf("ep1" to 38_000L), log.listens().map { it.itemId to it.heardMs })
+        assertEquals(listOf("listen ended (the item changed)"), endings())
+
+        advanceTimeBy(3_600_000)
+        controller.emitState(state("ep2", playing = true))
+        advanceTimeBy(10_000)
+        controller.emitState(state("ep3", playing = false))
+        advanceTimeBy(1_001)
+
+        assertEquals(listOf("ep1", "ep2"), log.listens().map { it.itemId })
+    }
+
+    @Test
+    fun `a play that ends while paused closes once, and playing it again is a new play`() = runTest {
+        val work = backgroundScope
+        val log = StatsLog(null, work, StandardTestDispatcher(testScheduler))
+        recorder(log, work).start()
+        runCurrent()
+
+        controller.emitState(state("ep1", playing = true))
+        advanceTimeBy(40_000)
+        controller.emitState(state("ep1", playing = false))
+        advanceTimeBy(600_000)
+        controller.endCurrent()
+        runCurrent()
+
+        assertEquals(listOf("ep1" to 38_000L), log.listens().map { it.itemId to it.heardMs })
+        assertEquals(listOf("listen ended (it ended)"), endings())
+
+        advanceTimeBy(600_000)
+        controller.emitState(state("ep1", playing = true))
+        advanceTimeBy(20_000)
+        controller.emitState(state("ep2", playing = false))
+        advanceTimeBy(1_001)
+
+        val listens = log.listens()
+        assertEquals(listOf("ep1", "ep1"), listens.map { it.itemId })
+        assertEquals(2, listens.map { it.playId }.distinct().size)
+    }
+
+    @Test
+    fun `the app killed during a pause gives back the play as it was last saved`() = runTest {
+        val work = CoroutineScope(coroutineContext + SupervisorJob())
+        val dir = folder.newFolder("stats")
+        val first = StatsLog(dir, work, StandardTestDispatcher(testScheduler))
+        recorder(first, work).start()
+        runCurrent()
+        controller.emitState(state("ep1", playing = true))
+        advanceTimeBy(45_000)
+        controller.emitState(state("ep1", playing = false))
+        advanceTimeBy(3_600_000)
+        work.cancel()
+
+        val again = backgroundScope
+        val second = StatsLog(dir, again, StandardTestDispatcher(testScheduler))
+        recorder(second, again).start()
+        advanceTimeBy(3_600_000)
+
+        assertEquals(listOf("ep1" to 30_000L), second.listens().map { it.itemId to it.heardMs })
+        assertEquals(1, said.count { it.startsWith("recovered a play cut off") })
+    }
+
+    @Test
+    fun `a look that comes three seconds late during play still counts them`() = heardWhenLateAt(look = 10)
+
+    @Test
+    fun `and so does the look after it`() = heardWhenLateAt(look = 11)
+
+    private fun heardWhenLateAt(look: Int) = runTest {
+        val work = backgroundScope
+        val log = StatsLog(null, work, StandardTestDispatcher(testScheduler))
+        lateAtLook = look
+        recorder(log, work).start()
+        runCurrent()
+
+        controller.emitState(state("ep1", playing = true))
+        advanceTimeBy(40_000)
+        controller.emitState(state("ep2", playing = true))
+        advanceTimeBy(1_001)
+
+        assertEquals(listOf("ep1" to 41_000L), log.listens().map { it.itemId to it.heardMs })
+    }
+
+    @Test
+    fun `nothing is looked at while nothing plays, whether paused, ended or never started`() = runTest {
+        val work = backgroundScope
+        recorder(StatsLog(null, work, StandardTestDispatcher(testScheduler)), work).start()
+        advanceTimeBy(5_000)
+        assertEquals("never started", 0, looksInAnHour())
+
+        controller.emitState(state("ep1", playing = true))
+        advanceTimeBy(40_000)
+        controller.emitState(state("ep1", playing = false))
+        advanceTimeBy(5_000)
+        assertEquals("paused", 0, looksInAnHour())
+
+        controller.endCurrent()
+        advanceTimeBy(5_000)
+        assertEquals("ended", 0, looksInAnHour())
+    }
+
+    private fun TestScope.looksInAnHour(): Int {
+        val before = looks
+        advanceTimeBy(3_600_000)
+        return looks - before
     }
 }

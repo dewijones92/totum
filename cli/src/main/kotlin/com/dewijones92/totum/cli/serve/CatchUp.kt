@@ -79,7 +79,10 @@ internal class CatchUp(
             )
             when {
                 held.isEmpty() || from.isFile -> places.forget(from)
-                to.isFile -> held.forEach { places.save(it.item.item.id, from, to, "filed before a restart", scope) }
+                to.isFile -> {
+                    val ids = held.mapTo(LinkedHashSet()) { it.item.item.id }
+                    places.save(ids, from, to, "filed before a restart", scope)
+                }
                 else -> Diag.warn("filing", "dewidebug neither $from nor $to is there, so the note of it is kept")
             }
         }
@@ -109,9 +112,9 @@ internal class CatchUp(
     }
 }
 
-private val DownloadRecord.localPath: String? get() = (state as? DownloadState.Downloaded)?.localPath
+internal val DownloadRecord.localPath: String? get() = (state as? DownloadState.Downloaded)?.localPath
 
-private fun canonical(path: String): String = runCatching { File(path).canonicalPath }.getOrDefault(path)
+internal fun canonical(path: String): String = runCatching { File(path).canonicalPath }.getOrDefault(path)
 
 private val DownloadRecord.isTorrentFile: Boolean get() = item.item.sourceId == TorrentPlayables.SOURCE
 

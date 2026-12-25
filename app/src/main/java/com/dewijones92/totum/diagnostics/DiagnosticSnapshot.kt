@@ -53,6 +53,7 @@ internal class DiagnosticSnapshot(
         val refusedAccountVideos: () -> String = { "" },
         val isMetered: () -> Boolean,
         val networkHealth: () -> LinkHealth = { LinkHealth(LinkQuality.GOOD, metered = false) },
+        val networkLooks: () -> String = { "unavailable" },
         val exsurge: () -> Map<String, String> = { emptyMap() },
         val appUpdate: () -> Map<String, String> = { emptyMap() },
         val polite: () -> Map<String, String> = { emptyMap() },
@@ -128,6 +129,7 @@ internal class DiagnosticSnapshot(
         block("playback.decodeLimits") { put("playback.decodeLimits", live.decodeLimits()) }
         block("network.metered") { put("network.metered", live.isMetered().toString()) }
         block("network.health") { put("network.health", live.networkHealth().quality.name) }
+        block("network.looks") { put("network.looks", live.networkLooks()) }
         block("exsurge") { putAll(live.exsurge()) }
         block("appUpdate") { putAll(live.appUpdate()) }
         block("polite") { putAll(live.polite()) }

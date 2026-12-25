@@ -1,6 +1,8 @@
 package com.dewijones92.totum.di
 
 import android.content.Context
+import android.os.Process
+import android.os.SystemClock
 import androidx.core.os.LocaleListCompat
 import com.dewijones92.totum.BuildConfig
 import com.dewijones92.totum.R
@@ -99,6 +101,7 @@ import com.dewijones92.totum.data.net.TimedCacheFetcher
 import com.dewijones92.totum.data.network.JudgedNetworkHealth
 import com.dewijones92.totum.data.network.LinkTrouble
 import com.dewijones92.totum.data.network.NetworkHealth
+import com.dewijones92.totum.data.network.linkLooksSoFar
 import com.dewijones92.totum.data.notforme.FileNotForMeStore
 import com.dewijones92.totum.data.notforme.NotForMe
 import com.dewijones92.totum.data.phone.google.GooglePhotosConfig
@@ -518,6 +521,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.plus
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import java.io.File
@@ -1978,6 +1982,9 @@ class DefaultAppContainer(
                 refusedAccountVideos = progressOutboxDrain::refusedVideos,
                 isMetered = { networkHealth.now().metered },
                 networkHealth = { networkHealth.now() },
+                networkLooks = {
+                    linkLooksSoFar(SystemClock.elapsedRealtime() - Process.getStartElapsedRealtime())
+                },
                 exsurge = {
                     exsurge.diagnostics + ExsurgeLiveUpdate.diagnostics(context) + dailyAlarms.diagnostics +
                         workApps.diagnostics + bedtime.diagnostics + phoneUse.diagnostics +
@@ -2301,7 +2308,8 @@ class DefaultAppContainer(
     override val networkHealth: NetworkHealth by lazy {
         JudgedNetworkHealth(
             NetworkConnectivity(networkStatus),
-            networkStatus::downstreamKbps,
+            networkStatus::look,
+            scope = applicationScope + Dispatchers.Default,
             serverBlamed = { ThrottleLedger.shared.blamedWithin() },
         )
     }
@@ -2426,7 +2434,7 @@ class DefaultAppContainer(
      * in TIME and eight times apart in BYTES across the pillars — roughly 0.5MB for a podcast, 8MB
      * for 1080p video — so it is spent only where it is free.
      *
-     * `isMetered()` errs toward metered when it cannot tell, which is the right way to be wrong for
+     * `NetworkStatus.look()` errs toward metered when it cannot tell, which is the right way to be wrong for
      * something that spends data.
      */
     private fun preloadBytesOf(item: PlayableItem) {

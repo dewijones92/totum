@@ -2,7 +2,7 @@
 title: Stats are an append-only event log, aggregated when the page opens
 kind: adr
 status: accepted
-updated: 2026-10-14
+updated: 2026-12-25
 ---
 
 # 44. Stats are an append-only event log, aggregated when the page opens
@@ -28,7 +28,9 @@ kept only today; searches only the last 10. Exsurge kept its last 5,000 outcomes
 - **A listen** is one record per play (`ListenRecorder`, sampling the player once a second): time heard while
   playing, whether a picture was shown, and its kind (music by `MediaContentKind.MUSIC`, else podcast or video
   by pillar). It **counts** at 30 s or half the item, whichever is first (Dewi's choice). The play in progress
-  is saved every 30 s and recovered on the next start, so a killed process loses at most 30 s.
+  is saved every 30 s and recovered on the next start, so a killed process loses at most 30 s. Amended 25 December
+  2026: the player is sampled only while something plays. Paused, ended or idle, the recorder waits for the player to
+  play or to change its item, and then keeps to the same whole seconds, so no play closes later or with another time.
 - **Exsurge outcomes back-fill** from its stored 5,000; presses, nudges, off time, alarm changes, searches,
   finished downloads, pins, shuffles and "Show videos" are recorded from this release on.
 - **The page** (Library → 📊 Stats): Today / Week / Month / Year / All time; plays and time by kind, watched
