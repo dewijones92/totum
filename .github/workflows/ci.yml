@@ -94,6 +94,7 @@ jobs:
         run: |
           python3 -m pip install "playwright==1.66.1"
           tools/ci/install-chromium.sh python3 -m playwright
+          dpkg-query -W -f='${Package} ${Version}: ${Status}\n' fonts-noto-color-emoji
 
       - name: Drive the page's queue and play controls against a stand-in phone
         shell: bash
