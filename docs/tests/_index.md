@@ -2459,6 +2459,6 @@ The JVM tests were run by GitHub before the first push. With the old behaviour p
 | Android takes an ignored unlock nudge out of the shade after 90 s | instrumented | `:app` `AnIgnoredNudgeLeavesTheShadeTest` |
 | A day switched on gets its own last hours, else what most of the group's days have; the switch hands on the hours it is offered | JVM unit, instrumented | `:lib:dailyalarms` `WorkAppsSettingsTest` (1 new), `:app` `WorkAppsHoursRefusedTest` (1 new) |
 | Kid TV holds back neither the unlock nudge nor the subscriptions export; a kid lock on the phone holds back both, also one that comes while the export is built | JVM unit | `:app` `PhoneUseHubTest`, `TheExportAndTheKidLockTest` (2) |
-| The tile says that its playlist is no longer pinned before it is tapped | instrumented | `:app` `KidTvWordsTest` (1 new) |
+| The Kid TV and the Treat tile say that what was chosen is no longer pinned before they are tapped | instrumented | `:app` `KidTvWordsTest` (1 new), `TreatWordsTest` (2) |
 | "Not tonight" holds when the hours or the nights change, after midnight and across a restart, and never reaches the next night; a night stored as its end alone is still that night | JVM unit | `:lib:reminders` `BedtimeSettingsTest` (3 new), `:app` `BedtimeHubTest` (1 new) |
 | Bedtime switched on with no night, or with the same start and end, says why it never starts; pictures `bedtime-no-night-chosen`, `bedtime-starts-when-it-ends` | JVM unit, instrumented | `:lib:reminders` `BedtimeSettingsTest` (1 new), `:app` `BedtimeSaysWhyItNeverStartsTest` |
