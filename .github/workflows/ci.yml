@@ -333,9 +333,8 @@ jobs:
       - name: Duplicate code (CPD)
         run: ./gradlew cpdCheck --no-daemon
 
-      - name: Android Lint
-        run: ./gradlew lint --no-daemon
-
+      # Before lint, which takes about as long and is red a third as often (9 against 29 of the 92 red gates on pull
+      # requests from 22 to 25 Dec 2026), so that a red test is known sooner. The first red step still stops the job.
       - name: Unit tests
         run: ./gradlew test --no-daemon --continue
 
@@ -356,6 +355,9 @@ jobs:
 
       - name: Coverage gate (logic modules)
         run: ./gradlew koverVerify --no-daemon
+
+      - name: Android Lint
+        run: ./gradlew lint --no-daemon
 
       # Instrumented tests need a device to RUN, but they compile without one — and until
       # 2026-08-01 nothing compiled them at all, so AppShellTest sat red for an unknown time

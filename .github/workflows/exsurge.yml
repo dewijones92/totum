@@ -114,7 +114,10 @@ jobs:
             # That turns heads-up notifications off, to keep them out of ci.yml's screenshots. Notifications are what
             # these tests are about, so here they are on, as on a phone.
             adb shell settings put global heads_up_notifications_enabled 1
-            sh -c './gradlew :app:connectedDebugAndroidTest --no-daemon -Ptotum.exsurgeTests -Pandroid.testInstrumentationRunnerArguments.package=com.dewijones92.totum.exsurge; rc=$?; mkdir -p build/ci-logs; adb logcat -d > build/ci-logs/logcat.txt 2>/dev/null || true; exit $rc'
+            # Which emulator the tests start with. After a failure, whether adb still has it, as in ci.yml's shards: it
+            # keeps what can explain a lost one and changes no result.
+            timeout -k 5 30 python3 tools/ci/emulator-lost.py before || true
+            sh -c './gradlew :app:connectedDebugAndroidTest --no-daemon -Ptotum.exsurgeTests -Pandroid.testInstrumentationRunnerArguments.package=com.dewijones92.totum.exsurge; rc=$?; [ "$rc" -eq 0 ] || timeout -k 5 70 python3 tools/ci/emulator-lost.py after || true; mkdir -p build/ci-logs; adb logcat -d > build/ci-logs/logcat.txt 2>/dev/null || true; exit $rc'
 
       - name: Summarise
         if: always()
