@@ -61,7 +61,7 @@ class PhoneUseStatsWordsTest {
         val said = "⏸️ Counted until Wed 14 Oct, 10:02, usage access is off"
         compose.onNodeWithTag(LIST).performScrollToNode(hasText(said))
         compose.onNodeWithText(said).assertIsDisplayed()
-        TestShots.take("phone-use-counted-until")
+        TestShots.take("phone-use-counted-until", withoutToasts = true)
     }
 
     @Test
@@ -71,7 +71,7 @@ class PhoneUseStatsWordsTest {
         val said = "📊 Average a day, over the 1 day counted"
         compose.onNodeWithTag(LIST).performScrollToNode(hasText(said))
         compose.onNodeWithText(said).assertIsDisplayed()
-        TestShots.take("phone-use-average")
+        TestShots.take("phone-use-average", withoutToasts = true)
     }
 
     private companion object {
