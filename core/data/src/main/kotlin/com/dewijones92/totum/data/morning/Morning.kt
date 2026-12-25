@@ -34,6 +34,7 @@ public data class MorningDigestAnswer(val lines: List<String>)
 
 public object MorningRules {
     public const val MAX_LINES: Int = 2
+    public const val MAX_TITLES: Int = 40
     private const val MAX_LINE = 150
     private const val MAX_WHY = 160
     private const val MIN_WORD = 4
@@ -80,7 +81,8 @@ public object MorningRules {
         val lines = busy.take(MAX_LINES).map { group ->
             val first = group.titles.first()
             val more = group.titles.size - 1
-            "🆕 ${group.group}: $first" + if (more > 0) " and $more more" else ""
+            val atLeast = if (group.titles.size >= MAX_TITLES) "at least " else ""
+            "🆕 ${group.group}: $first" + if (more > 0) " and $atLeast$more more" else ""
         }
         return MorningDigestAnswer(lines)
     }

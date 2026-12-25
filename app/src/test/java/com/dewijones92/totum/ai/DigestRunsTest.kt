@@ -4,6 +4,7 @@ import com.dewijones92.totum.data.ask.AskOutcome
 import com.dewijones92.totum.data.digest.DigestSubject
 import com.dewijones92.totum.data.digest.TranscriptAnswer
 import com.dewijones92.totum.data.digest.TranscriptDigest
+import com.dewijones92.totum.data.digest.TranscriptReply
 import com.dewijones92.totum.operations.Operations
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -21,7 +22,7 @@ class DigestRunsTest {
     private val other = DigestSubject("other", "Another", "Someone", 1200)
     private val operations = Operations()
     private var summary = CompletableDeferred<AskOutcome<TranscriptDigest>>()
-    private val answers = mutableMapOf<String, CompletableDeferred<AskOutcome<TranscriptAnswer>>>()
+    private val answers = mutableMapOf<String, CompletableDeferred<AskOutcome<TranscriptReply>>>()
     private var summariesAsked = 0
 
     private fun TestScope.runs() = DigestRuns(
@@ -84,12 +85,12 @@ class DigestRunsTest {
         testScheduler.runCurrent()
         val given = TranscriptAnswer(found = true, answer = "Yes", moments = emptyList())
 
-        answers.getValue("second?").complete(AskOutcome.Answered(given, 1))
+        answers.getValue("second?").complete(AskOutcome.Answered(TranscriptReply(given, shortened = true), 1))
         answers.getValue("first?").complete(AskOutcome.Failed("❌ No answer"))
         testScheduler.runCurrent()
 
         assertEquals(
-            listOf(DigestRuns.Answer.Failed("❌ No answer"), DigestRuns.Answer.Given(given)),
+            listOf(DigestRuns.Answer.Failed("❌ No answer"), DigestRuns.Answer.Given(given, shortened = true)),
             runs.answersFor(talk),
         )
         assertEquals(listOf(DigestRuns.Answer.Working), runs.answersFor(other))

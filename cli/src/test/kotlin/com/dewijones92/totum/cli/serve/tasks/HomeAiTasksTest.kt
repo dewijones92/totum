@@ -165,6 +165,18 @@ class HomeAiTasksTest {
     }
 
     @Test
+    fun `the digest prompt holds every title and counts them, and a full group reads as that many or more`() {
+        fun told(count: Int) = MorningPrompts.digestMessage(
+            MorningDigestRequest(listOf(GroupHeadlines("Tennis", (1..count).map { "Match $it" }))),
+        ).trim()
+
+        assertEquals("Tennis (1 new): Match 1", told(1))
+        assertTrue(told(23), told(23).startsWith("Tennis (23 new): Match 1; ") && told(23).endsWith("; Match 23"))
+        assertTrue(told(40), told(40).startsWith("Tennis (40 or more new): ") && told(40).endsWith("; Match 40"))
+        assertEquals("an older phone may send more", told(40), told(55))
+    }
+
+    @Test
     fun `a failing model makes the job fail with its reason and an unknown task is a 404`() {
         failure = BrainFailure("claude said no")
         val request = SpoilerRequest(listOf(SpoilerQuery("a", "t")))

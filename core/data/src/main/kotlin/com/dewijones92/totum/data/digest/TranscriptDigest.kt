@@ -31,6 +31,8 @@ public data class TranscriptMoment(val atSec: Int, val quote: String)
 @Serializable
 public data class TranscriptAnswer(val found: Boolean, val answer: String, val moments: List<TranscriptMoment>)
 
+public data class TranscriptReply(val answer: TranscriptAnswer, val shortened: Boolean)
+
 public data class TextBlock(val startSec: Int, val text: String)
 
 public object TranscriptText {
@@ -38,6 +40,7 @@ public object TranscriptText {
     private const val MIN_WORD = 4
     private const val NEIGHBOURS = 1
     private const val GLIMPSE = 100
+    private const val READABLE = 60
     private const val BLOCK_SECONDS = 20
     private const val BLOCK_CHARS = 420
     private const val MIN_PER_BLOCK = 80
@@ -88,12 +91,18 @@ public object TranscriptText {
             chosen += group
             used += cost
         }
-        val room = ((budget - used) / maxOf(1, blocks.size - chosen.size)).coerceAtMost(GLIMPSE)
-        return blocks.indices.joinToString("\n") { i ->
-            val text = if (i in chosen) blocks[i].text else blocks[i].text.take(maxOf(room, 0))
+        val others = blocks.indices.filter { it !in chosen }
+        val room = (budget - used) / maxOf(1, others.size) - STAMP_ROOM
+        val glimpse = room.coerceIn(READABLE, GLIMPSE)
+        val glimpsed = others.evenly((budget - used) / (glimpse + STAMP_ROOM))
+        return (chosen + glimpsed).sorted().joinToString("\n") { i ->
+            val text = if (i in chosen) blocks[i].text else blocks[i].text.take(glimpse)
             "[${stamp(blocks[i].startSec)}] $text"
         }
     }
+
+    private fun List<Int>.evenly(count: Int): List<Int> =
+        if (count >= size) this else List(count) { this[(it.toLong() * size / count).toInt()] }
 
     public fun stamp(seconds: Int): String {
         val h = seconds / SECONDS_PER_HOUR

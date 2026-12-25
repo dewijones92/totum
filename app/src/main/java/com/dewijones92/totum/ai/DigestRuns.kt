@@ -7,6 +7,7 @@ import com.dewijones92.totum.data.digest.DigestSubject
 import com.dewijones92.totum.data.digest.StoredDigest
 import com.dewijones92.totum.data.digest.TranscriptAnswer
 import com.dewijones92.totum.data.digest.TranscriptDigest
+import com.dewijones92.totum.data.digest.TranscriptReply
 import com.dewijones92.totum.data.transcript.Cue
 import com.dewijones92.totum.operations.OperationEnd
 import com.dewijones92.totum.operations.OperationKind
@@ -23,7 +24,7 @@ import java.util.concurrent.atomic.AtomicLong
 class DigestRuns(
     val kept: StateFlow<Map<String, StoredDigest>>,
     private val summarise: suspend (DigestSubject, List<Cue>, Boolean) -> AskOutcome<TranscriptDigest>,
-    private val ask: suspend (DigestSubject, List<Cue>, String) -> AskOutcome<TranscriptAnswer>,
+    private val ask: suspend (DigestSubject, List<Cue>, String) -> AskOutcome<TranscriptReply>,
     private val operations: Operations?,
     private val scope: CoroutineScope,
 ) {
@@ -40,7 +41,7 @@ class DigestRuns(
     sealed interface Answer {
         data object Working : Answer
         data object Stopped : Answer
-        data class Given(val answer: TranscriptAnswer) : Answer
+        data class Given(val answer: TranscriptAnswer, val shortened: Boolean) : Answer
         data class Failed(val why: String) : Answer
     }
 
@@ -85,8 +86,8 @@ class DigestRuns(
                 val end = operations.tracking("digest-ask:$id:$question", OperationKind.TASK, label) {
                     when (val outcome = ask(subject, cues, question)) {
                         is AskOutcome.Answered -> {
-                            answer = Answer.Given(outcome.value)
-                            OperationEnd.Done(outcome.value.moments.size)
+                            answer = Answer.Given(outcome.value.answer, outcome.value.shortened)
+                            OperationEnd.Done(outcome.value.answer.moments.size)
                         }
                         is AskOutcome.Failed -> OperationEnd.Failed(outcome.reason)
                     }

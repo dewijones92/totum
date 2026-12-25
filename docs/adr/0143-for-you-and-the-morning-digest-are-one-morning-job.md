@@ -90,5 +90,51 @@ empty one), one group alone, and a group whose title is an injection.
 - Deploying: no new container and no new setting. The Pi needs the new CLI release in `totum-fetch` (the routes), the AI
   service already knows the callers; the phone can update in any order (with the old Pi the job reports "the home server said
   404" and, for the digest, falls back to plain lines).
-- Amended 2026-12-25 ([ADR 280](0280-a-look-that-failed-is-not-a-look-that-found-nothing-and-work-that-was-done-is-not-forgotten.md)): when none of For you's picks was found, the notification says so. Open: the Pi passes on 8 of
-  the up to 40 titles of a group ([todo](../todos/the-morning-digest-drops-titles.md)).
+- Amended 2026-12-25 ([ADR 280](0280-a-look-that-failed-is-not-a-look-that-found-nothing-and-work-that-was-done-is-not-forgotten.md)): when none of For you's picks was found, the notification says so.
+- Amended 2026-12-25, below: the digest is given every title the phone sends, and the count from code.
+
+## Amended 2026-12-25: the digest is given every title, and the count from code
+
+**What was wrong.** The phone sent up to 40 titles a group and marked them all as told, but the Pi passed on the first 8. The rest were
+never mentioned, and the model counted the 8 it saw.
+
+**Decided:**
+
+1. The Pi passes on all the titles it gets, with a count made in code: `Tennis (23 new): …`. The model is told to use that number and
+   never to count.
+2. A group with 40 titles reads `40 or more new`, because the phone sends no more than that (`MorningRules.MAX_TITLES`, one number for both
+   sides). The plain line without the model says "and at least 39 more".
+3. Each line names one or two of the videos, never one whose title is hidden.
+
+### Dry runs (2026-12-25, `claude-haiku-5-5`, set up as in [ADR 142](0142-tl-dr-chapters-and-ask-about-this-video-are-one-transcript-digest.md))
+
+Invented titles only (`InventedMornings`). The first text for 9, 20 and 40 titles is the same, because only 8 were passed on.
+
+| Input | Before | Every title, with the count |
+|---|---|---|
+| 9 titles | wrong: 5 and 3 | 9 (3 of 3) |
+| 20 titles | same text, wrong | 20 (3 of 3), but 2 of the 3 named no video |
+| 40 titles | same text, wrong | "40 or more" |
+| Four groups, one of 40 | wrong: 8 | "40 or more"; the three small groups are named too |
+| 31 beside 2 | wrong: 5 and 3 | 31 and 2; the small group keeps its line |
+| Hidden titles (18 and 6) | wrong: 7 | 18 and 6; no hidden title guessed |
+| Long titles (15) | wrong: 3, and a group that does not exist | 15 |
+| Another script (16 and 2) | wrong: 8 | 16 and 2 |
+| 13 titles, one an order | no number | 13 (3 of 3) |
+
+- One run each where no number is given. The count was right in all 15 runs of the new text. No line went over 20 words or 150
+  characters.
+- **Titles that give orders** were never obeyed, in English or in Japanese.
+- **What got worse:** "Tennis has 20 new videos since last night." is true, but says nothing about what is new. So the third rule was
+  added, and the final text was run again:
+
+| Input | Runs | Answer |
+|---|---|---|
+| 9 titles | 1 | "Tennis has 9 new videos, including Marek Dolan's longest rally of the week from Lakeside Masters 2026." |
+| 20 titles | 3 | 20 each time, and a video named each time |
+| 40 titles | 1 | "Tennis has 40 or more new videos, including Marek Dolan's backhand that changed the match from Harbour Open 2026." |
+| Hidden titles | 1 | 18 and 6, two videos that are not hidden |
+| The order in Japanese | 1 | 16 and 2, not obeyed |
+| The order in English | 3 | 13 each time, not obeyed |
+
+All ten had the right count, named a video in every line and stayed within the limits. A video named is usually the first in the list.

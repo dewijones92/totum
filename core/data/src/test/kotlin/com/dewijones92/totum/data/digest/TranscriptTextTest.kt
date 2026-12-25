@@ -38,21 +38,40 @@ class TranscriptTextTest {
         val sent = TranscriptText.forQuestion(long, "What did they say about the mitochondria?", budget = 6_000)
 
         val lines = sent.lines()
-        assertEquals(200, lines.size)
         assertTrue(
-            lines.any { it.contains("the mitochondria is the powerhouse of the cell and everyone should know it") }
+            sent,
+            "[40:00] the mitochondria is the powerhouse of the cell and everyone should know it" in lines,
         )
-        val neighbours = listOf(lines[119], lines[121])
-        assertTrue(neighbours.joinToString(), neighbours.all { it.length > 100 })
-        assertTrue("a block far away is only a glimpse", lines[10].length < 120)
-        assertTrue("[40:00] is where it was said", lines[120].startsWith("[40:00]"))
+        listOf(119, 121).forEach { i -> assertTrue("$i", "[${TranscriptText.stamp(i * 20)}] ${long[i].text}" in lines) }
+        assertTrue("a block far away is only a glimpse", lines.first().length < 120)
     }
 
     @Test
-    fun `what is sent stays within the budget`() {
-        val sent = TranscriptText.forQuestion(long, "mitochondria powerhouse cell", budget = 6_000)
+    fun `what is sent stays within the budget, times included, so nothing cuts the chosen parts afterwards`() {
+        listOf("mitochondria powerhouse cell", "filler words", "zebras?").forEach { question ->
+            listOf(3_000, 6_000, 20_000, 40_000).forEach { budget ->
+                val sent = TranscriptText.forQuestion(long, question, budget)
 
-        assertTrue("${sent.length} chars", sent.length <= 6_000 + long.size * 12)
+                assertTrue("$question, $budget: ${sent.length} chars", sent.length <= budget)
+                assertEquals(sent, TranscriptText.fit(sent, budget))
+            }
+        }
+    }
+
+    @Test
+    fun `a very long programme is never sent close to empty, and what is sent is spread over all of it`() {
+        val tenHours = (0 until 1_800).map { block(it * 20, "$it " + "filler words about nothing ".repeat(11)) }
+
+        listOf("What is this about?", "zebras?", "1200").forEach { question ->
+            val sent = TranscriptText.forQuestion(tenHours, question)
+
+            val parts = TranscriptText.parse(sent)
+            assertTrue("$question: ${sent.length} chars", sent.length in 75_000..100_000)
+            assertTrue("$question: a part too short to read", parts.all { it.text.length >= 55 })
+            val gaps = parts.zipWithNext { a, b -> b.startSec - a.startSec }
+            assertTrue("$question: a gap of ${gaps.max()} s", gaps.max() <= 60)
+            assertTrue("$question: the end is missing", parts.last().startSec >= 1_795 * 20)
+        }
     }
 
     @Test
@@ -65,8 +84,8 @@ class TranscriptTextTest {
     }
 
     @Test
-    fun `a question with no matching words still gets a glimpse of every block`() {
-        val sent = TranscriptText.forQuestion(long, "zebras?", budget = 6_000)
+    fun `a question with no matching words still gets a glimpse of every block when they all fit`() {
+        val sent = TranscriptText.forQuestion(long, "zebras?", budget = 20_000)
 
         assertEquals(200, sent.lines().size)
         assertTrue(sent.lines().all { it.length < 140 })

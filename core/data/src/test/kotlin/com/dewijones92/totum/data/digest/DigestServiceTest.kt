@@ -85,9 +85,19 @@ class DigestServiceTest {
         val long = (0 until 400).map { Cue(it * 25_000L, it * 25_000L + 4000, filler(it)) } +
             Cue(10_000_000, 10_004_000, "and the lobotomy was introduced by Freeman in the thirties")
         server.enqueue(done("""{"found":true,"answer":"Freeman did.","moments":[]}"""))
-        service().ask(subject, long, "Who introduced the lobotomy?")
+        val reply = service().ask(subject, long, "Who introduced the lobotomy?")
         val sent = server.takeRequest().body!!.utf8()
         assertTrue(sent, "introduced by Freeman" in sent)
         assertTrue(sent.length < 140_000)
+        assertTrue("the reply says parts were not read", (reply as AskOutcome.Answered).value.shortened)
+    }
+
+    @Test
+    fun `an answer from a transcript that was sent whole does not say that parts were not read`() = runTest {
+        server.enqueue(done("""{"found":false,"answer":"They do not say.","moments":[]}"""))
+        val reply = service().ask(subject, cues, "Who introduced the lobotomy?")
+        val answered = (reply as AskOutcome.Answered).value
+        assertEquals("They do not say.", answered.answer.answer)
+        assertTrue(!answered.shortened)
     }
 }

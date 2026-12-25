@@ -133,6 +133,16 @@ class MorningRulesTest {
     }
 
     @Test
+    fun `a group with as many titles as are ever sent is told as at least that many`() {
+        fun told(count: Int) = MorningRules.fallbackDigest(
+            MorningDigestRequest(listOf(GroupHeadlines("Busy", (1..count).map { "Title $it" }))),
+        ).lines.single()
+
+        assertEquals("🆕 Busy: Title 1 and 38 more", told(MorningRules.MAX_TITLES - 1))
+        assertEquals("🆕 Busy: Title 1 and at least 39 more", told(MorningRules.MAX_TITLES))
+    }
+
+    @Test
     fun `an inbox entry told is gone and the clock moves, and picks are remembered for two weeks`() {
         var now = 100L * DAY
         val store = MorningStore(InMemoryMorningFile(), clock = { now })
