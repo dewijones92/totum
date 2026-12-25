@@ -112,9 +112,9 @@ class AnEngineDownloadKeepsItsBytesTest {
                 "Video unavailable. This content isn't available, try again later. " +
                     "The current session has been rate-limited by YouTube for up to an hour.",
             )
-            val engine = failing(told, askAgainAtMs = 60_000)
+            val strategy = EngineDownloadStrategy(failing(told, askAgainAtMs = 60_000))
 
-            val last = EngineDownloadStrategy(engine).download(item, File(temp.root, "out.media"), false).toList().last()
+            val last = strategy.download(item, File(temp.root, "out.media"), false).toList().last()
 
             assertEquals(60_000L, (last as DownloadState.Failed).askAgainAtMs)
             assertEquals(DownloadFailureCause.TOLD_TO_WAIT, last.cause)
