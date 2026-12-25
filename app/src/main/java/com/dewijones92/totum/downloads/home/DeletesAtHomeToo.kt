@@ -24,6 +24,7 @@ class DeletesAtHomeToo(
     override suspend fun deleteSoon(id: MediaItemId): Unit = delete(id)
 
     override suspend fun delete(id: MediaItemId) {
+        val nothingLandedHere = inner.observe(id).first() is DownloadState.Failed
         inner.delete(id)
         val kept = inner.observe(id).first() is DownloadState.Downloaded
         if (kept) {
@@ -32,6 +33,12 @@ class DeletesAtHomeToo(
         }
         if (coroutineContext[KeepsHomeCopy.Key] != null) {
             Diag.log("home", "${id.value} deleted on the phone only, as asked; its copy at home is kept")
+            return
+        }
+        if (nothingLandedHere) {
+            if (home().jobs.value[id] != null) {
+                Diag.log("home", "dewidebug ${id.value}: a failed phone copy was cleared; its copy at home is kept")
+            }
             return
         }
         if (home().jobs.value[id] != null) {

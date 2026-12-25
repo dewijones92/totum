@@ -2,6 +2,8 @@ package com.dewijones92.totum.queue
 
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.backup.toBackup
+import com.dewijones92.totum.data.download.DownloadManager
+import com.dewijones92.totum.data.download.clearFailed
 import com.dewijones92.totum.data.download.fake.FakeDownloadManager
 import com.dewijones92.totum.data.history.fake.InMemoryPlayHistoryStore
 import com.dewijones92.totum.data.home.HomeJob
@@ -491,6 +493,26 @@ class QueueTidyTest {
 
             assertEquals(listOf("gone"), api.cancelled)
         }
+
+    @Test
+    fun `no way of clearing a failed phone copy reaches the file at home`() = runTest(dispatcher) {
+        val tidyOrClearAll: suspend (DownloadManager) -> Unit = { it.clearFailed("test") }
+        val dismissedOnItsRow: suspend (DownloadManager) -> Unit = { it.delete(MediaItemId("film")) }
+        val deletedWithAnUndo: suspend (DownloadManager) -> Unit = { it.deleteSoon(MediaItemId("film")) }
+        listOf(tidyOrClearAll, dismissedOnItsRow, deletedWithAnUndo).forEachIndexed { way, clear ->
+            val api = FakeHomeApi()
+            val home = homeWith(api)
+            downloads.know(episode("film"))
+            downloads.setFailed(MediaItemId("film"), "timed out")
+            listedAtHome(api, home, "film")
+
+            clear(DeletesAtHomeToo(downloads) { home })
+            testScheduler.runCurrent()
+
+            assertEquals("way $way", emptyList<String>(), api.cancelled)
+            assertNull("way $way", downloads.observeDownloads().first()[MediaItemId("film")])
+        }
+    }
 
     @Test
     fun `a tidy free deletes the phone's copy and leaves the copy at home`() = runTest(dispatcher) {
