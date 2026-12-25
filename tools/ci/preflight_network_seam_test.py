@@ -19,12 +19,16 @@ class MeteredReadsGoThroughNetworkHealthTest(unittest.TestCase):
         source = "val m = networkStatus.isMetered()\n"
         self.assertEqual([1], preflight.direct_metered_reads(source))
 
+    def test_the_whole_look_is_not_a_way_round_it(self):
+        source = "val m = networkStatus.look().metered\nval s = networkStatus.signal().metered\n"
+        self.assertEqual([1, 2], preflight.direct_metered_reads(source))
+
     def test_the_health_seam_passes(self):
         source = "ReadyAhead({ networkHealth.now().metered }, x)\n"
         self.assertEqual([], preflight.direct_metered_reads(source))
 
     def test_the_status_may_still_feed_the_seam_itself(self):
-        source = "JudgedNetworkHealth(NetworkConnectivity(networkStatus), networkStatus::downstreamKbps)\n"
+        source = "JudgedNetworkHealth(NetworkConnectivity(networkStatus), networkStatus::look, scope = s)\n"
         self.assertEqual([], preflight.direct_metered_reads(source))
 
     def test_a_mention_in_a_comment_is_not_a_read(self):

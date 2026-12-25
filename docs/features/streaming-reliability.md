@@ -516,7 +516,8 @@ failed on the network), and released only above 2500 kbps once no trouble has be
 let one trouble noted during the calm pass unnoticed, so a link could leave `WEAK` 30 s after a trouble; any trouble now
 restarts the minute), so it does not flap. An estimate
 the system does not report counts for nothing. Each change is logged as `dewidebug network health GOOD -> WEAK: [online=
-metered= linkKbps= troubles= held= at=]`, and the diagnostics report carries `network.health`. The rescue, the downloader and
+metered= linkKbps= troubles= held= at=]`, and the diagnostics report carries `network.health`. Everybody who listens shares one
+look every 15 s and at each change, and `network.looks` in a report says how many looks there were an hour (25 Dec 2026). The rescue, the downloader and
 the stream message below read it; nothing else decides "weak".
 
 **The rescue steps one height down on a weak link.** The ladder after the retries is now: the copy on the disk, **one height

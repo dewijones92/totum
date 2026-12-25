@@ -18,7 +18,12 @@ public enum class LinkTrouble {
     DOWNLOAD_NETWORK_FAILURE,
 }
 
-public data class LinkObservation(val online: Boolean, val metered: Boolean, val downstreamKbps: Int?)
+public data class LinkObservation(val online: Boolean, val metered: Boolean, val downstreamKbps: Int?) {
+    public companion object {
+        /** Metered, because not knowing must never spend mobile data. */
+        public val NO_LINK: LinkObservation = LinkObservation(online = false, metered = true, downstreamKbps = null)
+    }
+}
 
 /**
  * How good the connection is right now, in one place, for every pillar and every caller.
@@ -30,8 +35,10 @@ public data class LinkObservation(val online: Boolean, val metered: Boolean, val
  */
 public interface NetworkHealth {
 
+    /** A fresh look at the connection. Whatever spends or saves mobile data asks this at the moment it decides. */
     public fun now(): LinkHealth
 
+    /** A fresh look first, then each change. The looks after the first are shared by everybody who listens. */
     public fun changes(): Flow<LinkHealth>
 
     public fun noteTrouble(trouble: LinkTrouble)

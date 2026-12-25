@@ -17,7 +17,8 @@ class AThrottledStreamIsNotAWeakLinkTest {
 
     private fun TestScope.health() = JudgedNetworkHealth(
         connectivity = ControllableConnectivity(),
-        downstreamKbps = { kbps },
+        look = { LinkObservation(online = true, metered = false, kbps) },
+        scope = backgroundScope,
         clockMs = { testScheduler.currentTime },
         recheckMs = 15_000,
         serverBlamed = { serverBlamed },

@@ -120,6 +120,22 @@ class AnUnreachablePiIsSaidTest {
     }
 
     @Test
+    fun `a delete of a copy the Pi has forgotten since asks nothing of it and says nothing`() = runTest {
+        api.listed = listOf(job("older"), job("newer"))
+        val home = home()
+        home.refresh("test")
+        onThePhone("older")
+        api.listed = listOf(job("newer"))
+        home.refresh("the older one was forgotten")
+
+        DeletesAtHomeToo(phone) { home }.delete(MediaItemId("older"))
+        runCurrent()
+
+        assertEquals(emptyList<String>(), api.cancelled)
+        assertEquals(emptyList<Any>(), notices.undone)
+    }
+
+    @Test
     fun `a cancel from an old list never deletes a download that has finished since`() = runTest {
         saved.save(LastHeardJobs(1_000, listOf(job("a", HomeJobState.DOWNLOADING))))
         api.listed = listOf(job("a", HomeJobState.DONE))

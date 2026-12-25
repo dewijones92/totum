@@ -19,7 +19,11 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 
 | Item | Area | Priority | Status |
 |---|---|---|---|
+| [⏱️ The stall watchdog looks every 5 seconds with nothing playing](the-stall-watchdog-looks-while-nothing-plays.md) | playback | low | open 2026-12-25 (tiny gain, touches the rescue of a stuck play) |
+| [🔊 The Pi asks for the list of speakers once for each device](the-pi-asks-for-the-speakers-once-for-each-device.md) | performance | low | open 2026-12-25 (small gain; the Bluetooth signal script comes first) |
 | [🔕 A foreground start that Android refuses late is not logged](a-refused-late-foreground-start-is-silent.md) | playback | low | open 2026-12-25 (logging only) |
+| [🎬 Asking the Pi again for a film whose file has gone does nothing](asking-again-for-a-film-whose-file-went-does-nothing.md) | downloads/home | low | done 2026-12-25 (ADR 208 amended; not run on the real Pi) |
+| [👯 Two Pi records that already name one library file are not repaired](two-records-on-one-library-file-are-not-repaired.md) | downloads/home | low | open 2026-12-25 (new pairs are no longer made; how to look is written down) |
 | [🔌 The Exsurge emulator job does not name a lost emulator](the-exsurge-job-does-not-name-a-lost-emulator.md) | ci | low | done 2026-12-25 (ADR 273; not yet seen in a run of that workflow) |
 | [🌅 The morning digest marks titles as told that Haiku never saw](the-morning-digest-drops-titles.md) | ai | medium | done 2026-12-25 (ADR 143 amended, with the dry runs; not seen in a real morning) |
 | [📲 Send more than 100 items to another phone](send-more-than-100-items-to-another-phone.md) | downloads/home | low | open 2026-12-25 (batches would work; the drop at 500 on the other phone has to be said first) |
@@ -54,7 +58,7 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 | [🔁 Two quick sound changes on a device make two reloads](coalesce-quick-sound-changes.md) | casting/pi | low | not built 2026-12-09 (wave E pack G: a settle delay is not clean, 18 test calls in 7 real-clock classes pin an immediate reload; the phone-side debounce is the cheaper option; ADR 225 section 12) |
 | [📡 A Pi target says playing, with no problem, when it cannot reach the source](pi-target-silent-when-source-unreachable.md) | casting/pi | high | built 2026-12-11 (wave F pack F1, ADR 237; JVM tests, seen red first, not seen on a real TV; an audio-only dead host is still found at 45 s; the brake that stops a long queue from a dead host is built, wave F pack F4, ADR 239) |
 | [🔴 An infrared blaster so Totum can act as a remote, and more Bluetooth around the house](ir-blaster-and-home-bluetooth.md) | casting/pi | high | idea 2026-11-27 (Dewi: top of the next backlog, refine later; the LG in deep standby answered neither wake-on-LAN nor CEC) |
-| [🏠 The Pi cannot play or download SABR-only YouTube videos](pi-sabr-only-videos.md) | pi/video | medium | open 2026-11-28 (the Pi has no SABR route and falls back to yt-dlp's HLS through the relay; a resolve log line saying why the signed-in answer had no URLs is wanted first) |
+| [🏠 The Pi cannot play or download SABR-only YouTube videos](pi-sabr-only-videos.md) | pi/video | medium | open 2026-11-28 (the Pi has no SABR route and falls back to yt-dlp's HLS through the relay; the log line saying why the signed-in answer had no URLs is in since 2026-12-25; read it in a report from the Pi first) |
 | [🧸 The treat button: a film on the TV for a while, then off](treat-button.md) | casting/pi | medium | built 2026-11-27, Batch C task V (ADR 196; unit tests; not run on a real TV) |
 | [Play next stacks in the order you chose it](play-next-stacks.md) | queue | medium | built 2026-11-27, Batch C task V (ADR 195; unit tests on the phone queue and a Pi target) |
 | [Playback and queue fixes from the reports of 21-24 Nov](batch-c-playback-and-queue-fixes.md) | playback/queue | high | built 2026-11-27, Batch C task U (ADR 194; unit tests; emulator screenshots; Fire tablet and Pixel 4a checks owed) |
@@ -91,7 +95,7 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 | [A better copy from the Pi that fails for good is asked for again](a-better-copy-from-the-pi-that-fails-is-asked-for-again.md) | downloads/home | low | done 2026-12-25 (ADR 281 amended; not seen on a device) |
 | [Downloads from dead hosts may hold up the automatic ones](dead-hosts-may-hold-up-automatic-downloads.md) | downloads | low | open 2026-12-25; measured: seven cost little, eight that refuse at once hold 60 items up for over 8 hours; no cure now, it is in none of the 12 newest reports |
 | [A video asked for while a newer sound copy is being fetched is dropped](a-video-asked-for-while-a-newer-sound-is-fetched-is-dropped.md) | downloads | low | open 2026-12-25; rare, left alone for now |
-| [DefaultDownloadManager is two lines under its size limit](default-download-manager-is-at-its-size-limit.md) | downloads | low | open 2026-12-25; move something out before the next change to it |
+| [DefaultDownloadManager is two lines under its size limit](default-download-manager-is-at-its-size-limit.md) | downloads | low | done 2026-12-25 (`DownloadFiles` moved out; about 40 lines free) |
 | [Two "try again" buttons on one page follow different network rules](two-try-again-buttons-two-network-rules.md) | downloads | low | open 2026-12-25, waits for Dewi |
 | [A backup keeps the queue without its groups](a-backup-keeps-no-queue-groups.md) | backup | low | done 2026-12-25 (ADR 281 amended) |
 | [The shield knows a stored item by its channel name only](a-stored-item-is-shielded-by-name-only.md) | ai/video | low | ✅ done 2026-12-25 (ADR 281) |
