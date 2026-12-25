@@ -15,6 +15,7 @@ import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import java.util.Collections
+import java.util.concurrent.CopyOnWriteArrayList
 
 internal class FakeSsapServer(
     val clientKey: String = "CLIENT-KEY-SECRET-0123456789",
@@ -42,8 +43,8 @@ internal class FakeSsapServer(
 
     enum class TurnOff { ANSWER, CLOSE_WITHOUT_ANSWER, REFUSE }
 
-    val requests: MutableList<JsonObject> = Collections.synchronizedList(mutableListOf())
-    val registrations: MutableList<JsonObject> = Collections.synchronizedList(mutableListOf())
+    val requests: MutableList<JsonObject> = CopyOnWriteArrayList()
+    val registrations: MutableList<JsonObject> = CopyOnWriteArrayList()
     val connections: MutableList<WebSocket> = Collections.synchronizedList(mutableListOf())
 
     private val server = MockWebServer()

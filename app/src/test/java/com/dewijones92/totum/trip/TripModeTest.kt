@@ -13,11 +13,14 @@ import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.settings.DownloadChoice
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
@@ -28,6 +31,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.Executors
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class TripModeTest {
@@ -75,6 +80,7 @@ class TripModeTest {
         var batchRunning = false
         var states: Map<MediaItemId, DownloadState> = emptyMap()
         var statesWait: CompletableDeferred<Unit>? = null
+        var whenLooking: () -> Unit = {}
         var piFiles: List<PiFile> = emptyList()
         var home: Set<String> = emptySet()
         var cancelledByYou: Set<String> = emptySet()
@@ -89,6 +95,7 @@ class TripModeTest {
                 queueLoaded = queueLoaded,
                 changes = changes,
                 states = {
+                    whenLooking()
                     statesWait?.await()
                     states
                 },
@@ -248,6 +255,23 @@ class TripModeTest {
         assertEquals("departure time came", answer)
         assertEquals(TripStatus.Off, rig.trip.status.value)
         assertFalse(rig.store.read().armed)
+    }
+
+    @Test
+    fun `the 15-minute job's look is taken on the trip's own thread, where arming clears what a look reads`() {
+        val own = Executors.newSingleThreadExecutor { Thread(it, "trip-thread") }.asCoroutineDispatcher()
+        val lookedOn = CopyOnWriteArrayList<String>()
+        own.use {
+            val scope = CoroutineScope(own + SupervisorJob()).also { scopes += it }
+            val armed = InMemoryTripStore(TripSettings(START + HOUR, 2))
+            val rig = Rig(scope, listOf(entry("a")), MutableStateFlow(START), armed)
+            rig.whenLooking = { lookedOn += Thread.currentThread().name.substringBefore(" @") }
+
+            val answer = runBlocking(Dispatchers.Default) { rig.trip.passNow("test") }
+
+            assertEquals("0 of 1 on the phone", answer)
+        }
+        assertEquals(listOf("trip-thread"), lookedOn)
     }
 
     @Test

@@ -4,13 +4,13 @@ import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
-import java.util.Collections
+import java.util.concurrent.CopyOnWriteArrayList
 
 internal class FakeJellyfinSessions : AutoCloseable {
 
     class Call(val method: String, val target: String, val authorization: String?, val body: String)
 
-    val calls: MutableList<Call> = Collections.synchronizedList(mutableListOf())
+    val calls: MutableList<Call> = CopyOnWriteArrayList()
 
     @Volatile var sessions: String = "[]"
 

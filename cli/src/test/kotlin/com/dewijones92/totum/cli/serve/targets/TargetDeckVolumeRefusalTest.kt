@@ -24,12 +24,12 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.nio.file.Files
-import java.util.Collections
+import java.util.concurrent.CopyOnWriteArrayList
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class TargetDeckVolumeRefusalTest {
 
-    private val logged = Collections.synchronizedList(mutableListOf<String>())
+    private val logged = CopyOnWriteArrayList<String>()
     private val dir = Files.createTempDirectory("deck-volume-refusal").toFile()
     private val tv = Target("lg-tv", "LG TV", TargetKind.TV)
 

@@ -9,6 +9,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalTime
+import java.util.concurrent.CopyOnWriteArrayList
 
 class KeepAwakeTest {
 
@@ -135,7 +136,7 @@ class KeepAwakeTest {
     @Test
     fun `a speaker that says Host is down is retried less and less often, up to an hour, with one line saying so`() =
         runBlocking {
-            val logged = mutableListOf<String>()
+            val logged = CopyOnWriteArrayList<String>()
             Diag.sink = Diag.Sink { _, _, message, _ -> logged += message }
             try {
                 transport.isLinked = false

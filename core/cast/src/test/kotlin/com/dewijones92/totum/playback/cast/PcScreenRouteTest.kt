@@ -9,6 +9,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.util.concurrent.CopyOnWriteArrayList
 
 class PcScreenRouteTest {
 
@@ -30,7 +31,7 @@ class PcScreenRouteTest {
 
     private val pi = FakePi()
     private var onHomeLan: Boolean? = false
-    private val lines = mutableListOf<String>()
+    private val lines = CopyOnWriteArrayList<String>()
     private var before: Diag.Sink? = null
 
     private val route = PublicCastRoute(

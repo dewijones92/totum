@@ -16,15 +16,15 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.nio.file.Files
 import java.nio.file.attribute.PosixFilePermission
-import java.util.Collections
+import java.util.concurrent.CopyOnWriteArrayList
 
 class WebOsTvTest {
 
     @get:Rule val tmp = TemporaryFolder()
 
     private val tv = FakeSsapServer()
-    private val logged = Collections.synchronizedList(mutableListOf<String>())
-    private val warned = Collections.synchronizedList(mutableListOf<String>())
+    private val logged = CopyOnWriteArrayList<String>()
+    private val warned = CopyOnWriteArrayList<String>()
     private lateinit var keyFile: java.io.File
 
     @Before

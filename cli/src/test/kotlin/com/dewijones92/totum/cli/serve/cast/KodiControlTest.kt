@@ -14,6 +14,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.CopyOnWriteArrayList
 
 class KodiControlTest {
 
@@ -21,7 +22,7 @@ class KodiControlTest {
     private var now = 100_000L
     private val ended = mutableListOf<Boolean>()
     private val lost = mutableListOf<String>()
-    private val logged = mutableListOf<String>()
+    private val logged = CopyOnWriteArrayList<String>()
 
     @After
     fun tidy() {

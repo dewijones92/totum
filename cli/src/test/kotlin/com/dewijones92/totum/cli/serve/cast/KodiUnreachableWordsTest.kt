@@ -18,12 +18,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 import java.nio.file.Files
+import java.util.concurrent.CopyOnWriteArrayList
 
 class KodiUnreachableWordsTest {
 
     private val kodi = FakeKodi()
     private val dir = Files.createTempDirectory("kodi-words").toFile()
-    private val logged = java.util.Collections.synchronizedList(mutableListOf<String>())
+    private val logged = CopyOnWriteArrayList<String>()
 
     init {
         Diag.sink = Diag.Sink { _, _, message, _ -> logged += message }

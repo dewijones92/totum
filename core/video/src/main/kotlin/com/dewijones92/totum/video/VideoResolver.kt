@@ -42,6 +42,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -99,37 +100,7 @@ class VideoResolver(
 
     private val routes = ThrottledRoutes(throttles, linkKbps, now)
 
-    /**
-     * The most recently resolved video, reused until it goes stale.
-     *
-     * Extraction measured 7.2 SECONDS on a real device, and because videos resolve
-     * just-in-time that was seven seconds of silence between every track. Prefetching only
-     * helps if the answer survives to be used, hence this.
-     *
-     * Exactly one entry: what is being prefetched is the ONE item playing next, and a larger
-     * cache would hold URLs long enough to expire — which is the failure this must not cause.
-     * The single entry is also why the TTL stays short: a stale URL 403s, and
-     * ExpiredStreamRecovery only re-resolves, so serving one from here would loop.
-     */
-    private data class Cached(
-        val resolved: Resolved,
-        val at: Long,
-        /** Kept so switching audio track re-picks streams without paying for another extraction. */
-        val metadata: MediaMetadata? = null,
-        val sourceId: SourceId? = null,
-        val screen: String = "phone",
-    )
-
-    /**
-     * Recently resolved videos, least-recently-resolved first, [CACHE_SIZE] at most.
-     *
-     * It held exactly ONE, which was enough when it only handed a prefetched result to the
-     * next play. Tapping through a few videos then evicted each on the next, so going back to
-     * one just played re-extracted it: a real report (0.1.227) shows the same video extracted
-     * three times in under a minute at 20-26s each. The TTL is what keeps a URL from going
-     * stale, not the count, so holding a handful is no less safe than holding one.
-     */
-    private val cache = LinkedHashMap<HttpUrl, Cached>()
+    private val cache = RecentlyResolved()
 
     /**
      * The extraction currently running, if any, and what it is for. Concurrent callers for
@@ -289,22 +260,21 @@ class VideoResolver(
     ): Resolved? {
         val videoId = watchUrl.youTubeVideoId()
         val blocked = videoId?.let(routes::blocked).orEmpty()
-        fresh(watchUrl)?.takeIf {
-            (titleKnown || it.item.titleIsKnown) && !routes.holdsBlocked(videoId, blocked)
-        }?.let { hit ->
+        freshEntry(watchUrl)?.takeIf {
+            (titleKnown || it.resolved.item.titleIsKnown) && !routes.holdsBlocked(videoId, blocked)
+        }?.let { entry ->
             // Kept, not consumed. It used to be cleared on first use, which was right when an
             // extraction cost ~1.7s and the cache existed only to hand a prefetched result to
             // the next play. With a JS runtime an extraction costs 10-14s on a real phone, so
             // every replay, seek-triggered re-resolve and quality change was paying it again:
             // one video was extracted FOUR times in 30 seconds on Dewi's Pixel.
-            val entry = cache.getValue(watchUrl)
             Diag.log(
                 "resolve",
                 "cache hit for ${watchUrl.value.takeLast(ID_CHARS)} ($asked), skipped extraction — resolved " +
                     "${(now() - entry.at) / MILLIS_PER_MINUTE}m ago, trusted for " +
                     "${(freshUntil(entry) - now()) / MILLIS_PER_MINUTE}m more",
             )
-            return hit
+            return entry.resolved
         }
         storedAnswer(watchUrl, asked, titleKnown, blocked)?.let { return routes.servedBy(videoId, EXTRACTION, it) }
         val startedAt = now()
@@ -460,7 +430,7 @@ class VideoResolver(
      * current track alone rather than restarting playback for nothing.
      */
     suspend fun selectAudioLanguage(watchUrl: HttpUrl, languageCode: String): Resolved? {
-        val cached = cache[watchUrl]
+        val cached = cache.of(watchUrl)
         val metadata = cached?.metadata ?: run {
             Diag.log("resolve", "no formats held for ${watchUrl.value.takeLast(ID_CHARS)}; cannot switch audio track")
             return null
@@ -769,7 +739,7 @@ class VideoResolver(
      * Per ITEM and per session: a stall is about this video's streams right now, not a permanent
      * property, so a fresh launch is free to try again.
      */
-    private val sabrStalledOn = mutableSetOf<String>()
+    private val sabrStalledOn = ConcurrentHashMap.newKeySet<String>()
 
     /** Records that SABR stalled on [id], so this session stops offering it that route. */
     public fun sabrStalled(id: MediaItemId) {
@@ -902,7 +872,7 @@ class VideoResolver(
      * because ten minutes is far longer than a stream takes to die.
      */
     fun forget(watchUrl: HttpUrl) {
-        val inMemory = cache.remove(watchUrl) != null
+        val inMemory = cache.forget(watchUrl)
         val stored = lookupStore?.forget(watchUrl) == true
         if (inMemory || stored) {
             Diag.log(
@@ -921,18 +891,20 @@ class VideoResolver(
     fun knownLength(watchUrl: HttpUrl): kotlin.time.Duration? =
         lookupStore?.load(watchUrl)?.metadata?.durationSeconds?.takeIf { it > 0 }?.seconds
 
+    private fun fresh(watchUrl: HttpUrl): Resolved? = freshEntry(watchUrl)?.resolved
+
     /** A cached entry still inside its TTL, or null. */
-    private fun fresh(watchUrl: HttpUrl): Resolved? {
-        val entry = cache[watchUrl]?.takeIf { now() < freshUntil(it) } ?: return null
+    private fun freshEntry(watchUrl: HttpUrl): RecentlyResolved.Entry? {
+        val entry = cache.of(watchUrl)?.takeIf { now() < freshUntil(it) } ?: return null
         if (entry.screen != codecSupport.screen) {
             val id = watchUrl.value.takeLast(ID_CHARS)
             Diag.log("resolve", "cached streams for $id were for ${entry.screen}, now ${codecSupport.screen}")
             return null
         }
-        return entry.resolved
+        return entry
     }
 
-    private fun freshUntil(entry: Cached): Long = freshUntil(entry.resolved.streamUrls(), entry.at)
+    private fun freshUntil(entry: RecentlyResolved.Entry): Long = freshUntil(entry.resolved.streamUrls(), entry.at)
 
     private fun freshUntil(urls: List<String>, at: Long): Long =
         urls.mapNotNull(::signedUrlExpiryMs).minOrNull()
@@ -971,12 +943,16 @@ class VideoResolver(
         metadata: MediaMetadata? = null,
         sourceId: SourceId? = null,
     ) {
-        // Re-inserting makes a re-resolved video the newest, so LinkedHashMap's insertion
-        // order is a least-recently-resolved order and the first key is the one to drop.
-        val kept = metadata ?: cache[watchUrl]?.metadata
-        cache.remove(watchUrl)
-        cache[watchUrl] = Cached(resolved, now(), kept, sourceId ?: resolved.item.sourceId, codecSupport.screen)
-        while (cache.size > CACHE_SIZE) cache.remove(cache.keys.first())
+        cache.keep(
+            watchUrl,
+            RecentlyResolved.Entry(
+                resolved,
+                now(),
+                metadata,
+                sourceId ?: resolved.item.sourceId,
+                codecSupport.screen,
+            ),
+        )
     }
 
     /**
@@ -1047,12 +1023,6 @@ class VideoResolver(
         /** Enough of a watch URL to recognise the video in a log line. */
         const val ID_CHARS = 11
         const val UPCOMING_SAID_CHARS = 200
-
-        /**
-         * Enough to cover flicking between a few videos without holding URLs so long that
-         * the TTL stops being the thing that governs staleness.
-         */
-        const val CACHE_SIZE = 8
 
         /** Format 18's height — the only stream that survives a SABR-only response. */
         const val DEGRADED_HEIGHT = 360

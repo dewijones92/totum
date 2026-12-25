@@ -20,12 +20,13 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.CopyOnWriteArrayList
 
 class JellyfinClientTargetTest {
 
     private val jellyfin = FakeJellyfinSessions()
     private var now = 1_000_000L
-    private val logged = mutableListOf<String>()
+    private val logged = CopyOnWriteArrayList<String>()
     private val ended = mutableListOf<Boolean>()
     private val lost = mutableListOf<String>()
 

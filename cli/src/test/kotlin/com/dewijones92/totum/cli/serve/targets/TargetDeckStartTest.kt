@@ -32,6 +32,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.nio.file.Files
+import java.util.concurrent.CopyOnWriteArrayList
 
 class TargetDeckStartTest {
 
@@ -769,7 +770,7 @@ class TargetDeckStartTest {
         val deck = deck()
         deck.enqueue(send("a"))
         player.link = "rssi=-13 lq=255 tx=12 (host sample 3s old), underruns=0 since the last line (0 in this play)"
-        val lines = mutableListOf<String>()
+        val lines = CopyOnWriteArrayList<String>()
         val before = Diag.sink
         Diag.sink = Diag.Sink { _, _, message, _ -> lines += message }
         try {
@@ -790,7 +791,7 @@ class TargetDeckStartTest {
         deck.lost("it went out of range")
         deck.enqueue(send("b"))
         player.link = "rssi=-60"
-        val lines = mutableListOf<String>()
+        val lines = CopyOnWriteArrayList<String>()
         val before = Diag.sink
         Diag.sink = Diag.Sink { _, _, message, _ -> lines += message }
         try {

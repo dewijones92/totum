@@ -16,6 +16,7 @@ import java.io.File
 import java.nio.file.Files
 import java.nio.file.attribute.BasicFileAttributes
 import java.nio.file.attribute.PosixFilePermissions
+import java.util.concurrent.CopyOnWriteArrayList
 
 class FileTokenStoreTest {
 
@@ -69,7 +70,7 @@ class FileTokenStoreTest {
     fun `a token file that cannot be read is no sign-in, and its text never reaches the log`() = runBlocking {
         val secret = "ya29.SECRET-TOKEN-TEXT"
         val file = File(tmp.root, "youtube.json").apply { writeText("{\"access\":\"$secret\",") }
-        val logged = mutableListOf<String>()
+        val logged = CopyOnWriteArrayList<String>()
         val before = Diag.sink
         Diag.sink = Diag.Sink { _, _, message, error -> logged += "$message ${error?.message}" }
         try {

@@ -1,7 +1,7 @@
 package com.dewijones92.totum.cli.serve.power
 
 import com.dewijones92.totum.cli.serve.speakers.Shell
-import java.util.Collections
+import java.util.concurrent.CopyOnWriteArrayList
 
 internal class FakeAdb(private val address: String = "192.168.0.211:5555") : Shell {
 
@@ -21,7 +21,7 @@ internal class FakeAdb(private val address: String = "192.168.0.211:5555") : She
 
     @Volatile var onStart: () -> Unit = {}
 
-    val commands: MutableList<List<String>> = Collections.synchronizedList(mutableListOf())
+    val commands: MutableList<List<String>> = CopyOnWriteArrayList()
 
     val shellLines: List<String>
         get() = commands.filter { it.getOrNull(1) == "-s" }.map { it.last() }
