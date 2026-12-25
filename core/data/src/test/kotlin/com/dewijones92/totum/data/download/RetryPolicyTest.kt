@@ -66,6 +66,72 @@ class RetryPolicyTest {
         assertTrue(decisions.last() is RetryDecision.GiveUp)
     }
 
+    private fun waitAfter(tally: AttemptTally, reason: String, moved: Long, reached: Long): Long {
+        val failure = DownloadState.Failed(reason)
+        tally.after(Attempt.Failed(failure, bytesKept = 0, totalBytes = null, moved, reached))
+        return (policy.decide(failure, online = true, tally = tally) as RetryDecision.WaitThenRetry).delayMs
+    }
+
+    @Test
+    fun `an attempt that got somewhere starts the network ladder again, and the log still counts them all`() {
+        val tally = AttemptTally()
+        val (first, second, third) = RetryPolicy.NETWORK_LADDER_MS
+
+        val waits = listOf(0L, 0L, 0L, A_STEP_FORWARD_BYTES, 0L).map { waitAfter(tally, timeout.reason, it, it) }
+
+        assertEquals(listOf(first, second, third, first, second), waits)
+        assertEquals(5, tally.withNetwork)
+    }
+
+    @Test
+    fun `a trickle, or a server that asks for fewer requests, does not start the ladder again`() {
+        val slowDown = "HTTP Error 429: Too Many Requests"
+        for ((reason, moved) in listOf(timeout.reason to A_STEP_FORWARD_BYTES - 1, slowDown to A_STEP_FORWARD_BYTES)) {
+            val tally = AttemptTally()
+
+            val waits = List(3) { waitAfter(tally, reason, moved, reached = moved * (it + 1)) }
+
+            assertEquals(reason, RetryPolicy.NETWORK_LADDER_MS.take(3), waits)
+        }
+    }
+
+    @Test
+    fun `the same bytes fetched again do not start the ladder again, and bytes beyond them do`() {
+        val tally = AttemptTally()
+        val (first, second, third) = RetryPolicy.NETWORK_LADDER_MS
+        val most = 40 * A_STEP_FORWARD_BYTES
+
+        val waits = listOf(most, most, most - 1, most + A_STEP_FORWARD_BYTES).map {
+            waitAfter(tally, timeout.reason, moved = it, reached = it)
+        }
+
+        assertEquals(listOf(first, second, third, first), waits)
+    }
+
+    @Test
+    fun `a try that never began does not make the bytes that were here count as new`() {
+        val tally = AttemptTally()
+        val here = 40 * A_STEP_FORWARD_BYTES
+
+        val waits = listOf(0L to 0L, 1L to here + 1).map { (moved, reached) ->
+            waitAfter(tally, timeout.reason, moved, reached)
+        }
+
+        assertEquals(RetryPolicy.NETWORK_LADDER_MS.take(2), waits)
+    }
+
+    @Test
+    fun `bytes that moved do not buy more tries for a failure that is not the network`() {
+        val tally = AttemptTally()
+
+        val waits = RetryPolicy.OTHER_LADDER_MS.map {
+            waitAfter(tally, odd.reason, moved = A_STEP_FORWARD_BYTES, reached = A_STEP_FORWARD_BYTES)
+        }
+
+        assertEquals(RetryPolicy.OTHER_LADDER_MS, waits)
+        assertTrue(policy.decide(odd, online = true, tally = tally) is RetryDecision.GiveUp)
+    }
+
     @Test
     fun `the two ladders are counted apart, and pauses for signal are counted in neither`() {
         val tally = AttemptTally()

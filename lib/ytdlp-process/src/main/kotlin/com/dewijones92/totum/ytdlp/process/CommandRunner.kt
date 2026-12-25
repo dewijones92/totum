@@ -1,10 +1,15 @@
 package com.dewijones92.totum.ytdlp.process
 
 import com.dewijones92.totum.common.Diag
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -76,23 +81,41 @@ public class SystemCommandRunner(
         }
     }
 
-    override fun lines(args: List<String>): Flow<String> = flow {
+    override fun lines(args: List<String>): Flow<String> = channelFlow {
         val command = listOf(python, script.absolutePath) + args
         Diag.log("engine", "streaming ${command.take(COMMAND_CHARS).joinToString(" ")}")
         val err = File.createTempFile("totum-err", ".txt")
-        val process = ProcessBuilder(command).redirectError(err).start()
         try {
-            process.inputStream.bufferedReader().useLines { all -> all.forEach { emit(it) } }
-            process.waitFor()
-            if (process.exitValue() != 0) {
+            val process = ProcessBuilder(command).redirectError(err).start()
+            val ending = launch(start = CoroutineStart.UNDISPATCHED) {
+                try {
+                    awaitCancellation()
+                } finally {
+                    process.endWithAllItStarted()
+                }
+            }
+            val exit = runCatching {
+                process.inputStream.bufferedReader().useLines { all -> all.forEach { send(it) } }
+                process.waitFor()
+            }
+            ending.cancel()
+            ensureActive()
+            if (exit.getOrThrow() != 0) {
                 val said = err.readText().trim().takeLast(ERROR_CHARS)
                 error("the extractor failed (exit ${process.exitValue()}): $said")
             }
         } finally {
-            if (process.isAlive) process.destroyForcibly()
             err.delete()
         }
     }.flowOn(Dispatchers.IO)
+
+    private fun Process.endWithAllItStarted() {
+        if (!isAlive) return
+        val started = descendants().toList()
+        destroyForcibly()
+        started.forEach { it.destroyForcibly() }
+        Diag.log("engine", "dewidebug the stopped yt-dlp child was ended, and ${started.size} it had started")
+    }
 
     private companion object {
         /** Long enough for a slow extraction on a bad connection, short enough not to hang a shell. */

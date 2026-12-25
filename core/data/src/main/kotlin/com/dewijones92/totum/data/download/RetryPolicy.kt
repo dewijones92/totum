@@ -10,6 +10,19 @@ internal class AttemptTally {
     var withNetwork: Int = 0
     var other: Int = 0
     var pausedForSignal: Int = 0
+    private var networkSteps = 0
+    private var furthest = 0L
+
+    fun after(failed: Attempt.Failed) {
+        val gained = minOf(failed.bytesMoved, failed.bytesReached - furthest)
+        furthest = maxOf(furthest, failed.bytesReached)
+        if (gained >= A_STEP_FORWARD_BYTES && !failed.askedToSlowDown) networkSteps = 0
+    }
+
+    fun nextNetworkStep(): Int {
+        withNetwork++
+        return ++networkSteps
+    }
 }
 
 internal sealed interface RetryDecision {
@@ -31,7 +44,7 @@ internal class RetryPolicy(
             cause == DownloadFailureCause.OUT_OF_SPACE -> RetryDecision.GiveUp("the phone is out of space")
             !online -> RetryDecision.PauseForSignal(++tally.pausedForSignal)
             cause == DownloadFailureCause.NETWORK -> {
-                val attempt = ++tally.withNetwork
+                val attempt = tally.nextNetworkStep()
                 val delayMs = networkLadderMs[minOf(attempt, networkLadderMs.size) - 1]
                 RetryDecision.WaitThenRetry(delayMs, attempt, networkLadderMs.size)
             }

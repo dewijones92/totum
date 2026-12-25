@@ -122,7 +122,7 @@ public class DefaultDownloadManager(
         var lastPhase: DownloadPhase = DownloadPhase.Receiving
         var heldBack = 0
         var bytesKept = 0L
-        val moved = BytesMovedInThisAttempt(media.id)
+        val moved = BytesMoved { from, to -> beganToMove(media.id, from, to) }
         var totalBytes: Long? = null
         var retryable: DownloadState.Failed? = null
         val writes = DownloadWrites(store, item)
@@ -131,7 +131,7 @@ public class DefaultDownloadManager(
         strategy.download(item, target, audioOnly, height?.most).flowOn(context).collect { emitted ->
             val state = emitted.measured(media).within(height).over(upgrades.copyKeptFor(media.id), audioOnly)
             if (state is DownloadState.Downloading) {
-                moved.seen(state.downloadedBytes)
+                moved.seen(state)
                 bytesKept = maxOf(bytesKept, state.downloadedBytes)
                 totalBytes = state.totalBytes ?: totalBytes
                 phases.heardFrom(media.id, state)
@@ -157,24 +157,17 @@ public class DefaultDownloadManager(
                 _events.tryEmit(DownloadEvent(media, state))
             }
         }
-        return retryable?.let { Attempt.Failed(it, bytesKept, totalBytes) } ?: Attempt.Finished
+        return retryable?.let { Attempt.Failed(it, bytesKept, totalBytes, moved.inAll, moved.reached) }
+            ?: Attempt.Finished
     }
 
-    private inner class BytesMovedInThisAttempt(private val id: MediaItemId) {
-        private var first: Long? = null
-        private var noted = false
-
-        fun seen(bytes: Long) {
-            val started = first ?: bytes.also { first = it }
-            if (noted || bytes <= started) return
-            noted = true
-            notes.restarts.forget(id)
-            Diag.log(
-                "download",
-                "dewidebug ${id.value} moved bytes in this attempt ($started -> $bytes); " +
-                    "its count of restarts that moved nothing starts again from zero",
-            )
-        }
+    private fun beganToMove(id: MediaItemId, from: Long, to: Long) {
+        notes.restarts.forget(id)
+        Diag.log(
+            "download",
+            "dewidebug ${id.value} moved bytes in this attempt ($from -> $to); " +
+                "its count of restarts that moved nothing starts again from zero",
+        )
     }
 
     private suspend fun landed(

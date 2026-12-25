@@ -183,6 +183,35 @@ public abstract class YtDlpEngineContract {
             }
         }
 
+    @Test
+    public fun aFileThatIsHereAlreadyIsReportedWholeAndNotFetchedAgain(): Unit =
+        WeakLinkServer { WeakLinkServer.SIZE }.use { server ->
+            inAFolder { dir ->
+                val engine = newEngine()
+                val url = server.url(WeakLinkServer.WEAK)
+                val first = engine.eventsOf(url, dir)
+                assertTrue("ended by ${first.last()}", first.last() is DownloadEvent.Completed)
+                val fetches = server.weakFetches.get()
+
+                val again = engine.eventsOf(url, dir)
+
+                assertTrue("ended by ${again.last()}", again.last() is DownloadEvent.Completed)
+                assertEndsWhole(WeakLinkServer.SIZE, again)
+                assertEquals("it was fetched again", fetches, server.weakFetches.get())
+            }
+        }
+
+    @Test
+    public fun aStreamInFragmentsIsReportedWholeWhenItsLastByteIsIn(): Unit =
+        WeakLinkServer { WeakLinkServer.SIZE }.use { server ->
+            inAFolder { dir ->
+                val events = newEngine().eventsOf(server.url("${WeakLinkServer.WEAK}.m3u8"), dir)
+
+                assertTrue("the last fragment was not asked for", WeakLinkServer.LAST in server.asked)
+                assertEndsWhole(FRAGMENTS * WeakLinkServer.SIZE, events)
+            }
+        }
+
     private class PlayerServer {
         val fetches = AtomicInteger()
         private val socket = ServerSocket(0, BACKLOG, InetAddress.getByName("127.0.0.1"))
@@ -225,5 +254,6 @@ public abstract class YtDlpEngineContract {
         const val WATCH_MS = 3_000L
         const val CUT_AFTER = 60_000
         const val TRIES = 4
+        const val FRAGMENTS = 3
     }
 }

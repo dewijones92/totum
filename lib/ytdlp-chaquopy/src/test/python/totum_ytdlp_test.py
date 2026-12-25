@@ -647,6 +647,46 @@ class OnlyTriesWithoutANewByteAreCountedTest(unittest.TestCase):
         self.assertTrue(self._download(steps)["ok"])
 
 
+class AWholeFileIsReportedWholeTest(unittest.TestCase):
+    def _reported(self, *steps):
+        module, stub = _bridge_with_stubbed_ytdlp()
+        reported = []
+
+        class Listener:
+            def onProgress(self, done, total, eta):
+                reported.append((done, total, eta))
+
+            def stopped(self):
+                return False
+
+        def extract_info(ydl, url, download=False):
+            for step in steps:
+                ydl.options["progress_hooks"][0](step)
+            return {"id": "x", "requested_downloads": [{"filepath": "/tmp/x.webm"}]}
+
+        stub.YoutubeDL.extract_info = extract_info
+        module.download("https://www.youtube.com/watch?v=jNQXAC9IVRw", "/tmp", None, Listener(), None, "")
+        return reported
+
+    def test_a_file_that_was_here_already_is_reported_whole(self):
+        self.assertEqual(
+            [(900, 900, 0)],
+            self._reported({"status": "finished", "filename": "film", "total_bytes": 900}),
+        )
+
+    def test_a_stream_whose_size_was_only_guessed_ends_with_its_real_size(self):
+        self.assertEqual(
+            [(300, 400, 0), (300, 300, 0)],
+            self._reported(
+                {"status": "downloading", "downloaded_bytes": 300, "total_bytes_estimate": 400.0},
+                {"status": "finished", "downloaded_bytes": 300, "total_bytes": 300},
+            ),
+        )
+
+    def test_an_end_without_a_size_reports_nothing(self):
+        self.assertEqual([], self._reported({"status": "finished", "filename": "film"}))
+
+
 class AStoppedDownloadTest(unittest.TestCase):
     class Listener:
         def __init__(self):
