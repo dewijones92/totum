@@ -1,5 +1,6 @@
 package com.dewijones92.totum.durations
 
+import com.dewijones92.totum.common.Breadcrumbs
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.common.Vitals
 import com.dewijones92.totum.domain.MediaContentKind
@@ -162,6 +163,21 @@ class LengthBackfillTest {
         clock += 11.minutes.inWholeMilliseconds
         fill.rowShown(item(10))
         eventually("asks in the next window") { asked.size > 5 }
+    }
+
+    @Test
+    fun `stopping at the cap is logged once in a window`() {
+        Breadcrumbs.clear()
+        val window = AskWindow(BackfillLimits(windowMs = 1_000), { true }, { clock })
+        fun lines() = Breadcrumbs.snapshot().count { "not asking for" in it.message }
+
+        window.logOver(waiting = 3)
+        window.logOver(waiting = 4)
+        assertEquals("the first time it stops is the one worth reading", 1, lines())
+
+        clock += 1_000
+        window.logOver(waiting = 5)
+        assertEquals(2, lines())
     }
 
     @Test
