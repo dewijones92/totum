@@ -1,12 +1,7 @@
 package com.dewijones92.totum.ui.search
 
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
 import com.dewijones92.totum.data.search.SearchHit
 import com.dewijones92.totum.data.search.asPodcast
@@ -89,16 +84,6 @@ internal fun LazyListScope.tabFooter(info: SearchTabInfo?, view: SearchTabView) 
         failed = view.results.nextPageFailed && info?.tab == SearchTab.VIDEOS,
         onRetry = view.rows.more.videos,
     )
-    if (view.state.resolveFailed) {
-        item {
-            Text(
-                text = stringResource(R.string.error_extraction),
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(16.dp),
-            )
-        }
-    }
 }
 
 private fun LazyListScope.videoSection(results: Results.Loaded, state: UiState, rows: SearchRowActions) {

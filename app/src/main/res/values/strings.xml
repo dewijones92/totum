@@ -458,7 +458,6 @@
         <item quantity="other">%1$d items</item>
     </plurals>
     <string name="channel_unsubscribe">Unsubscribe</string>
-    <string name="error_extraction">❌ That link was recognised but couldn\'t be read (it may be private, removed or geo-blocked).</string>
 
     <string name="play">Play</string>
     <string name="buffering">Buffering</string>

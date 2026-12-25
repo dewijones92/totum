@@ -7,21 +7,30 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Page
+import com.dewijones92.totum.common.PageToken
 import com.dewijones92.totum.data.search.SearchHit
 import com.dewijones92.totum.data.search.SearchSection
 import com.dewijones92.totum.data.torrent.TorrentLink
 import com.dewijones92.totum.di.fake.FakeAppContainer
+import com.dewijones92.totum.innertube.music.MusicAlbumRef
+import com.dewijones92.totum.innertube.music.MusicReleaseKind
 import com.dewijones92.totum.theme.TotumTheme
+import com.dewijones92.totum.ui.TestShots
 import com.dewijones92.totum.ui.common.rememberMediaItemActions
 import com.dewijones92.totum.ui.search.SearchViewModel.Results
 import com.dewijones92.totum.ui.search.SearchViewModel.UiState
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 
@@ -42,6 +51,8 @@ class WhatTheSearchPageShowsTest {
 
     private var results by mutableStateOf(nothingFound)
 
+    private val askedForMore = mutableListOf<MusicShelf>()
+
     private fun show(first: Results.Loaded) {
         results = first
         composeTestRule.setContent {
@@ -59,7 +70,7 @@ class WhatTheSearchPageShowsTest {
                         onClearHistory = {},
                         actions = rememberMediaItemActions(FakeAppContainer()),
                         onGoToChannel = {},
-                        more = SearchMore(),
+                        more = SearchMore(music = { askedForMore += it }),
                     )
                 }
             }
@@ -105,5 +116,27 @@ class WhatTheSearchPageShowsTest {
         }
 
         composeTestRule.onNodeWithText("Another Old Film 1080p", substring = true).assertExists()
+    }
+
+    @Test
+    fun moreAlbumsThatDidNotArriveSaySoWhereTheyWereAskedForAndOfferAnotherTry() {
+        val albums = (1..8).map { n ->
+            SearchHit.Album(MusicAlbumRef("MPREb_$n", "Album $n", "Someone", null, MusicReleaseKind.ALBUM, null))
+        }
+        show(
+            nothingFound.copy(
+                query = "flamenco",
+                albums = SearchSection.Found(Page(albums, PageToken("p2"))),
+                moreFailed = MusicShelf.ALBUMS,
+            ),
+        )
+        val failed = context.getString(R.string.next_page_failed)
+        composeTestRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(failed))
+        composeTestRule.onNodeWithText(failed).assertIsDisplayed()
+        TestShots.take("search-more-albums-did-not-arrive")
+
+        composeTestRule.onNodeWithText(context.getString(R.string.list_retry)).performScrollTo().performClick()
+
+        assertEquals(listOf(MusicShelf.ALBUMS), askedForMore)
     }
 }

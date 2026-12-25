@@ -64,6 +64,22 @@ class SearchViewModelTest {
 
     private var cannedSegments: List<SkipSegment> = emptyList()
 
+    // Search plays through the queue like every other screen now, so the test wires the
+    // real queue (over a fake controller) instead of reaching for the launcher directly.
+    private val queue by lazy {
+        PlaybackQueue(
+            playback,
+            VideoPlaybackLauncher(
+                VideoResolver(engine, SkipSegmentSource { cannedSegments }),
+                playback,
+                FakeYouTubeWatchHistory(),
+                InMemoryPlayHistoryStore(),
+            ),
+            CoroutineScope(dispatcher),
+            InMemoryQueueStore(),
+        )
+    }
+
     private fun viewModel(
         podcastSearch: SearchSource = SearchSource { _, _, _ -> SearchOutcome.Success(Page.last(listOf(podcastHit))) },
         videoSearch: SearchSource = YtDlpVideoSearchSource(engine),
@@ -86,19 +102,7 @@ class SearchViewModelTest {
         // No home server in these tests: the section is simply absent, which is the common case.
         torrents = null,
         podcastRepository = repository,
-        // Search plays through the queue like every other screen now, so the test wires the
-        // real queue (over a fake controller) instead of reaching for the launcher directly.
-        queue = PlaybackQueue(
-            playback,
-            VideoPlaybackLauncher(
-                VideoResolver(engine, SkipSegmentSource { cannedSegments }),
-                playback,
-                FakeYouTubeWatchHistory(),
-                InMemoryPlayHistoryStore(),
-            ),
-            CoroutineScope(dispatcher),
-            InMemoryQueueStore(),
-        ),
+        queue = queue,
         history = history,
     )
 
@@ -180,6 +184,39 @@ class SearchViewModelTest {
         assertEquals(listOf(null, "p2"), asked)
         assertEquals(15, loaded().albums.itemsOrNull?.items?.size)
         assertFalse(loaded().hasMore(MusicShelf.ALBUMS))
+    }
+
+    @Test
+    fun `more albums that do not arrive offer another try`() = runTest(dispatcher) {
+        fun album(n: Int) = SearchHit.Album(
+            MusicAlbumRef("MPREb_$n", "Album $n", "Someone", null, MusicReleaseKind.ALBUM, null)
+        )
+        var offline = true
+        val viewModel = viewModel(
+            albumSearch = SearchSource { _, _, after ->
+                when {
+                    after == null -> SearchOutcome.Success(Page((1..8).map(::album), PageToken("p2")))
+                    offline -> SearchOutcome.Failure("offline")
+                    else -> SearchOutcome.Success(Page.last((9..12).map(::album)))
+                }
+            },
+            scope = SearchScope.MUSIC,
+        )
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        viewModel.search("flamenco")
+        advanceUntilIdle()
+        fun loaded() = viewModel.uiState.value.results as Results.Loaded
+
+        viewModel.moreMusic(MusicShelf.ALBUMS)
+        advanceUntilIdle()
+        assertEquals(MusicShelf.ALBUMS, loaded().moreFailed)
+        assertTrue("there is more, it only did not arrive", loaded().hasMore(MusicShelf.ALBUMS))
+
+        offline = false
+        viewModel.moreMusic(MusicShelf.ALBUMS)
+        advanceUntilIdle()
+        assertEquals(null, loaded().moreFailed)
+        assertEquals(12, loaded().albums.itemsOrNull?.items?.size)
     }
 
     @Test
@@ -460,13 +497,16 @@ class SearchViewModelTest {
         assertNotNull(playing)
         assertEquals("Sample video", playing?.title)
         assertEquals(cannedSegments, playback.lastSkipSegments)
-        assertEquals(false, viewModel.uiState.value.resolveFailed)
+        assertEquals("nothing is left spinning", null, viewModel.uiState.value.resolving)
     }
 
     @Test
-    fun `unresolvable video surfaces a failure flag`() = runTest(dispatcher) {
+    fun `a video that will not play is told as in every other list, by its name`() = runTest(dispatcher) {
         val viewModel = viewModel()
         backgroundScope.launch { viewModel.uiState.collect {} }
+        val told = mutableListOf<String>()
+        backgroundScope.launch { queue.refusedTaps.collect { told += it.title } }
+        runCurrent()
 
         viewModel.playVideo(
             SearchHit.Video(
@@ -479,7 +519,8 @@ class SearchViewModelTest {
         )
         advanceUntilIdle()
 
-        assertTrue(viewModel.uiState.value.resolveFailed)
+        assertEquals(listOf("Gone"), told)
+        assertEquals("nothing is left spinning", null, viewModel.uiState.value.resolving)
     }
 
     @Test
