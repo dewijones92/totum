@@ -70,4 +70,7 @@ Two things to know:
 
 Not measured: YouTube, a phone's own decoders, Bluetooth, a real TV, sound as it is heard, and the picture against the sound at 2x.
 
+**1.11.2 is left alone** (2026-12-25): it only corrects the reported position when one *offloaded* track follows another, and we never
+turn offload on, so it does not touch us; there is no nextlib build for it, and 1.12.0 (at rc02) may cover both in one soak.
+
 **Owed, Dewi on the phone**, with skip-silence on: a podcast to its very end, and a film with Dolby or DTS sound.
