@@ -190,7 +190,6 @@ import com.dewijones92.totum.diagnostics.thisDevice
 import com.dewijones92.totum.domain.AccountProgressOutbox
 import com.dewijones92.totum.domain.ChosenWay
 import com.dewijones92.totum.domain.DownloadState
-import com.dewijones92.totum.domain.ItemShields
 import com.dewijones92.totum.domain.Listening
 import com.dewijones92.totum.domain.LocalCopy
 import com.dewijones92.totum.domain.MediaItem
@@ -232,6 +231,7 @@ import com.dewijones92.totum.downloads.home.PhoneSide
 import com.dewijones92.totum.downloads.home.PrefsKeptAtHome
 import com.dewijones92.totum.downloads.home.chosenForHome
 import com.dewijones92.totum.downloads.home.sendHome
+import com.dewijones92.totum.downloads.home.tellLargerThanAsked
 import com.dewijones92.totum.durations.LengthBackfill
 import com.dewijones92.totum.durations.lengthBackfillOf
 import com.dewijones92.totum.durations.startLearningLengthsFromPlayback
@@ -1542,10 +1542,7 @@ class DefaultAppContainer(
                     sabr = AndroidSabrRoute,
                     codecs = phoneCodecs,
                 ),
-                tellLarger = { taken ->
-                    HomeNotifications(context)
-                        .largerThanAsked(ItemShields.titleOf(taken.item.item), taken.heldHeight, taken.askedHeight)
-                },
+                tellLarger = { tellLargerThanAsked(context, it) },
             ),
             scope = applicationScope,
             onDownloaded = { item -> skipSegmentsOnDisk.refresh(item.item.id) },

@@ -65,7 +65,6 @@ interface HomeNotices : HomeActNotices {
     fun uploading(title: String, percent: Int?) = Unit
     fun uploadStopped(title: String) = Unit
     fun noRoomOnPhone(title: String, needsBytes: Long, hasBytes: Long) = Unit
-    fun largerThanAsked(title: String, heldHeight: Int, askedHeight: Int) = Unit
     fun waiting(title: String, online: Boolean) = Unit
     fun waitingWords(title: String): String = "⏳ Waiting for home · $title"
 }

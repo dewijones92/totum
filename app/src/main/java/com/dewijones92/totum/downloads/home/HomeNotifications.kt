@@ -8,6 +8,8 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.data.download.LargerThanAsked
+import com.dewijones92.totum.domain.ItemShields
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.TransferPlace
 import com.dewijones92.totum.domain.formatBytes
@@ -53,11 +55,6 @@ class HomeNotifications(private val context: Context) : HomeNotices {
     override fun noRoomOnPhone(title: String, needsBytes: Long, hasBytes: Long) = post(
         title,
         context.getString(R.string.home_notice_no_room, formatBytes(needsBytes), formatBytes(hasBytes), title),
-    )
-
-    override fun largerThanAsked(title: String, heldHeight: Int, askedHeight: Int) = post(
-        title,
-        context.getString(R.string.home_notice_larger, heldHeight, askedHeight, title),
     )
 
     override fun notDone(act: HomeAct, titles: List<String>, refusal: String?) {
@@ -138,6 +135,12 @@ class HomeNotifications(private val context: Context) : HomeNotices {
     private companion object {
         const val PROGRESS_MAX = 100
     }
+}
+
+internal fun tellLargerThanAsked(context: Context, taken: LargerThanAsked) {
+    val title = ItemShields.titleOf(taken.item.item)
+    val text = context.getString(R.string.home_notice_larger, taken.heldHeight, taken.askedHeight, title)
+    HomeNotifications(context).problem(title, text)
 }
 
 private fun keyOf(title: String) = NoticeKey(NoticeKind.HOME_NOTICE, title)
