@@ -18,7 +18,7 @@ procedures and the detail, and keep them current.
 | [`spec.md`](spec.md) | What Totum IS, and the invariants of its core loop | one file |
 | [`architecture.md`](architecture.md) | The unified seams + module map | one file |
 | [`decisions.md`](decisions.md) | Every standing decision, one row each (the table that was in `CLAUDE.md`) | one file; a new row per decision, linking its ADR |
-| `how-to/` | Procedures, numbers and the incidents behind a `CLAUDE.md` rule (emulator, soak, Room schema, batch, logging, build and test, releases, a Media3 bump) | `<subject>.md`; `CLAUDE.md` holds the rule and wins |
+| `how-to/` | Procedures, numbers and the incidents behind a `CLAUDE.md` rule (emulator, soak, Room schema, batch, logging, build and test, releases, a Media3 bump, a Material3 bump) | `<subject>.md`; `CLAUDE.md` holds the rule and wins |
 | [`features/`](features/_index.md) | One doc per feature — status, seam, files, tests | `<feature>.md` + `_index.md` |
 | [`todos/`](todos/_index.md) | The live backlog — one file per item | `<slug>.md` + `_index.md` |
 | [`tests/`](tests/_index.md) | Testing strategy + coverage map | one file |

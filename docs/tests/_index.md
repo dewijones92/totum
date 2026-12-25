@@ -37,6 +37,15 @@ not what we want.
 | What a trusted and an untrusted app may do on the phone's card and on the device's | `WhatAnUntrustedAppMayDoOnEachCardTest` (3) |
 | The stream type a Chromecast is sent | `WhatATvIsToldAboutTheStreamTest`. Not covered: what a TV does with it |
 
+## A typed time that is no time (25 Dec 2026)
+
+Material3 1.5 leaves a typed 25 in the field, where 1.4 refused it ([before a Material3 bump](../how-to/material3-bump.md)).
+
+| What | Test |
+|---|---|
+| In the time dialog: 25 hours or 75 minutes cannot be picked and OK names no time; an emptied field counts as 00 and OK says so; after 25 the dial and OK agree; a good time is named and picked | instrumented `:app` `OnlyATimeOnTheScreenCanBePickedTest` (5) |
+| The same on the one-tap alarm, and a 25 does not come back beside another hour after a rotation | instrumented `:app` `QuickAlarmScreenTest` (6 new) |
+
 ## A queue group is one panel (24 Dec 2026, ADR 268)
 
 | What | Test |
