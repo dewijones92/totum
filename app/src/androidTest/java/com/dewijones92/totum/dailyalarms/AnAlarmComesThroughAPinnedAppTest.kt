@@ -3,7 +3,6 @@ package com.dewijones92.totum.dailyalarms
 import android.app.Application
 import android.content.Context
 import android.content.ContextWrapper
-import android.content.Intent
 import android.util.Log
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -189,7 +188,7 @@ class AnAlarmComesThroughAPinnedAppTest {
     fun whenThePinIsTakenLongAfterTheAppCameToTheFrontTheWayToStopItComesAlongToo() {
         ring()
         assertItCanBeStopped()
-        context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        PhoneInHand.bringForward(app.task)
         assertTrue("the app is not in front", eventually { app.inFront })
         Thread.sleep(SOMEBODY_READS_THE_QUESTION_MS)
         PhoneInHand.pin(app.task)
