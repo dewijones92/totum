@@ -53,6 +53,15 @@ class AndroidDailyAlarmPorts(
         if (!keptQuiet(alarm)) notifications.remind(alarm, time, nudge)
     }
 
+    override fun putBack(alarm: DailyAlarm, shown: AlarmEffect.Notice) {
+        when (shown) {
+            is AlarmEffect.ShowQuestion ->
+                notifications.showQuestion(alarm, shown.defaultTime, shown.last, quietly = true)
+            is AlarmEffect.Remind ->
+                if (!keptQuiet(alarm)) notifications.remind(alarm, shown.time, shown.nudge, quietly = true)
+        }
+    }
+
     /** The fridge reminder is on by default, and its sound pauses whatever a test is playing at 21:00. */
     private fun keptQuiet(alarm: DailyAlarm): Boolean = underInstrumentation().also { quiet ->
         if (quiet) Diag.log(DailyAlarmController.TAG, "dewidebug dailyalarm ${alarm.id} kept quiet: a test run")

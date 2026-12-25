@@ -23,6 +23,10 @@ class DailyAlarmReceiver : BroadcastReceiver() {
         when (action) {
             Intent.ACTION_BOOT_COMPLETED,
             Intent.ACTION_MY_PACKAGE_REPLACED,
+            -> {
+                alarms.tickAll("system:$action")
+                alarms.putBackWhatWasShown("system:$action")
+            }
             Intent.ACTION_TIME_CHANGED,
             Intent.ACTION_TIMEZONE_CHANGED,
             -> alarms.tickAll("system:$action")

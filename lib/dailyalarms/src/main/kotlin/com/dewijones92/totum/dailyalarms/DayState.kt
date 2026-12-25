@@ -85,12 +85,14 @@ public sealed interface AlarmEvent {
 }
 
 public sealed interface AlarmEffect {
+    public sealed interface Notice : AlarmEffect
+
     public data class ShowQuestion(
         val alarmId: String,
         val defaultTime: LocalTime,
         val choices: List<LocalTime>,
         val last: Boolean,
-    ) : AlarmEffect
+    ) : Notice
 
     public data class HideQuestion(val alarmId: String) : AlarmEffect
 
@@ -102,7 +104,7 @@ public sealed interface AlarmEffect {
 
     public data class StopRinging(val alarmId: String) : AlarmEffect
 
-    public data class Remind(val alarmId: String, val label: String, val time: LocalTime, val nudge: Int) : AlarmEffect
+    public data class Remind(val alarmId: String, val label: String, val time: LocalTime, val nudge: Int) : Notice
 
     public data class StopReminding(val alarmId: String) : AlarmEffect
 }

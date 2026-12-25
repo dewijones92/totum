@@ -66,7 +66,7 @@ class DailyAlarmNotifications(private val context: Context) {
         )
     }
 
-    fun remind(alarm: DailyAlarm, time: LocalTime, nudge: Int) {
+    fun remind(alarm: DailyAlarm, time: LocalTime, nudge: Int, quietly: Boolean = false) {
         ensureChannels()
         val detail = context.getString(R.string.reminder_detail, hhmm(time), nudge, DailyAlarm.REMINDER_NUDGES)
         val notification = Notification.Builder(context, REMINDER)
@@ -78,6 +78,7 @@ class DailyAlarmNotifications(private val context: Context) {
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setOnlyAlertOnce(false)
             .setAutoCancel(false)
+            .quiet(quietly)
             .setContentIntent(context.openAlarmSettings())
             .addAction(
                 context.alarmAction(
@@ -95,14 +96,14 @@ class DailyAlarmNotifications(private val context: Context) {
         Diag.log(
             DailyAlarmController.TAG,
             "dewidebug dailyalarm reminder ${alarm.id} \"${alarm.label}\" for $time: nudge $nudge of " +
-                "${DailyAlarm.REMINDER_NUDGES}, posted=${manager.areNotificationsEnabled()}",
+                "${DailyAlarm.REMINDER_NUDGES}, quietly=$quietly, posted=${manager.areNotificationsEnabled()}",
         )
         manager.post(reminderKey(alarm.id), notification)
     }
 
     fun hideReminder(alarmId: String) = manager.clear(reminderKey(alarmId))
 
-    fun showQuestion(alarm: DailyAlarm, defaultTime: LocalTime, last: Boolean) {
+    fun showQuestion(alarm: DailyAlarm, defaultTime: LocalTime, last: Boolean, quietly: Boolean = false) {
         ensureChannels()
         val title = context.getString(
             if (last) R.string.dailyalarm_question_last else R.string.dailyalarm_question,
@@ -118,6 +119,7 @@ class DailyAlarmNotifications(private val context: Context) {
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setContentIntent(other)
             .setAutoCancel(false)
+            .quiet(quietly)
             .addAction(
                 context.alarmAction(
                     context.getString(R.string.dailyalarm_yes_at, hhmm(defaultTime)),
@@ -338,10 +340,14 @@ private fun Context.boardActions(board: AlarmBoard): List<Notification.Action> =
     add(alarmAction(getString(R.string.quick_alarm), QuickAlarmActivity.pending(this@boardActions)))
 }
 
+private fun Notification.Builder.quiet(quietly: Boolean) =
+    if (quietly) setGroup(QUIET_GROUP).setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY) else this
+
 private fun Context.alarmIcon(): Icon = Icon.createWithResource(this, R.drawable.ic_dailyalarm)
 
 private fun Context.alarmAction(label: String, intent: PendingIntent): Notification.Action =
     Notification.Action.Builder(alarmIcon(), label, intent).build()
 
 private const val MAX_ACTIONS_SHOWN = 3
+private const val QUIET_GROUP = "dailyalarm_put_back"
 private const val DAYS_A_WEEK = 7L

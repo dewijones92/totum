@@ -191,6 +191,18 @@ class DailyAlarmDeviceTest {
     }
 
     @Test
+    fun aQuestionPutBackAfterAnUpdateLooksTheSameAndMakesNoSound() {
+        val last = AlarmEffect.ShowQuestion(alarm.id, LocalTime.of(17, 30), alarm.choices, last = true)
+
+        AndroidDailyAlarmPorts(context, interruption = { error("a question pauses nothing") }).putBack(alarm, last)
+
+        val posted = waitFor(DailyAlarmNotifications.questionKey(alarm.id))!!
+        assertEquals(listOf("Yes, 17:30", "Other time", "No"), posted.actions.map { it.title.toString() })
+        assertNotNull("only a notification in a group can be told to keep quiet", posted.group)
+        assertEquals(Notification.GROUP_ALERT_SUMMARY, posted.groupAlertBehavior)
+    }
+
+    @Test
     fun stoppingOneOfTwoRingsLeavesTheOtherRinging() {
         RingService.start(context, alarm.id, LocalTime.of(17, 30))
         assertNotNull(waitFor(DailyAlarmNotifications.RING_ID, titled = labelOf(alarm.id)))

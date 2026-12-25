@@ -27,6 +27,7 @@ interface DailyAlarmPorts {
     fun isSounding(alarmId: String): Boolean
     fun remind(alarm: DailyAlarm, time: LocalTime, nudge: Int)
     fun stopReminding(alarmId: String)
+    fun putBack(alarm: DailyAlarm, shown: AlarmEffect.Notice) = Unit
 }
 
 object NoDailyAlarmPorts : DailyAlarmPorts {
@@ -119,6 +120,7 @@ class DailyAlarmController(
     private var presets = seededPresets()
     private val wakes = mutableMapOf<String, Instant?>()
     private val removedStates = mutableMapOf<String, DayState>()
+    private val postedHere = mutableSetOf<String>()
     private var lastEvent = "none"
     private val _view = MutableStateFlow(DailyAlarmsView(alarms, states, wakes.toMap(), recentTitles, presets))
     val view: StateFlow<DailyAlarmsView> = _view.asStateFlow()
@@ -182,6 +184,16 @@ class DailyAlarmController(
         alarms.forEach { run(it, it.nextLook(), source) }
         publish()
         onTick(source)
+    }
+
+    @Synchronized
+    fun putBackWhatWasShown(source: String) {
+        alarms.filterNot { it.id in postedHere }.forEach { alarm ->
+            val shown = DailyAlarmMachine.stillShown(alarm, states[alarm.id] ?: DayState.Idle) ?: return@forEach
+            Diag.log(TAG, "dewidebug dailyalarm ${alarm.id} put back without a sound from $source: $shown")
+            postedHere += alarm.id
+            ports.putBack(alarm, shown)
+        }
     }
 
     @Synchronized
@@ -334,6 +346,7 @@ class DailyAlarmController(
     }
 
     private fun execute(alarm: DailyAlarm, effect: AlarmEffect) {
+        if (effect is AlarmEffect.Notice) postedHere += alarm.id
         when (effect) {
             is AlarmEffect.ShowQuestion -> ports.showQuestion(alarm, effect)
             is AlarmEffect.HideQuestion -> ports.hideQuestion(effect.alarmId)

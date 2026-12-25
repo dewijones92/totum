@@ -85,6 +85,55 @@ class DailyAlarmControllerTest {
     }
 
     @Test
+    fun `an update puts back the last question and the last nudge without a second ask`() {
+        val fridge = DailyAlarm.FRIDGE.copy(enabled = true)
+        store.alarms = listOf(DailyAlarm(id = "pickup", enabled = true), fridge)
+        store.states = mapOf(
+            "pickup" to DayState.Asking(monday, asks = 7, last = true),
+            fridge.id to DayState.Reminding(monday, LocalTime.of(9, 0), nudges = 6, next = null),
+        )
+        at(17, 5)
+        val alarms = controller()
+
+        alarms.tickAll("startup")
+        alarms.putBackWhatWasShown("system:MY_PACKAGE_REPLACED")
+        alarms.putBackWhatWasShown("system:BOOT_COMPLETED")
+
+        assertEquals(listOf("pickup", fridge.id), ports.putBack.map { it.first })
+        assertTrue("nothing asks out loud", ports.questions.isEmpty())
+        assertEquals(DayState.Asking(monday, asks = 7, last = true), alarms.view.value.state("pickup"))
+    }
+
+    @Test
+    fun `a question asked out loud since the restart is not put over again`() {
+        store.alarms = listOf(DailyAlarm(id = "pickup", enabled = true))
+        at(8)
+        val alarms = controller()
+
+        alarms.tickAll("startup")
+        alarms.putBackWhatWasShown("system:BOOT_COMPLETED")
+
+        assertEquals(1, ports.questions.size)
+        assertTrue(ports.putBack.isEmpty())
+    }
+
+    @Test
+    fun `a snoozed reminder and an answered question are not put back`() {
+        val fridge = DailyAlarm.FRIDGE.copy(enabled = true)
+        store.alarms = listOf(DailyAlarm(id = "pickup", enabled = true), fridge)
+        store.states = mapOf(
+            "pickup" to DayState.Set(monday, LocalTime.of(17, 30)),
+            fridge.id to DayState.Reminding(monday, LocalTime.of(9, 0), 2, next = now + Duration.ofMinutes(5)),
+        )
+        val alarms = controller()
+
+        alarms.tickAll("startup")
+        alarms.putBackWhatWasShown("system:BOOT_COMPLETED")
+
+        assertTrue(ports.putBack.isEmpty())
+    }
+
+    @Test
     fun `dismissing one of two alarms leaves the other sounding, and the screen moves to it`() {
         val alarms = controller()
         alarms.update("test") { emptyList() }
@@ -495,6 +544,10 @@ class DailyAlarmControllerTest {
         }
         override fun stopReminding(alarmId: String) {
             reminderStops += alarmId
+        }
+        val putBack = mutableListOf<Pair<String, AlarmEffect.Notice>>()
+        override fun putBack(alarm: DailyAlarm, shown: AlarmEffect.Notice) {
+            putBack += alarm.id to shown
         }
     }
 
