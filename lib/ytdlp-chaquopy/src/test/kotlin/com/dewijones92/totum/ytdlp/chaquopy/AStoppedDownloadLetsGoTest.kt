@@ -30,7 +30,11 @@ class AStoppedDownloadLetsGoTest {
                 listener.onProgress(block * BLOCK, blocks * BLOCK, 1)
                 Thread.sleep(BLOCK_MS)
             }
-            if (toldToStop) """{"ok":false,"kind":"stopped","detail":"d"}""" else """{"ok":true,"filepath":"work/a.mp4"}"""
+            if (toldToStop) {
+                """{"ok":false,"kind":"stopped","detail":"d"}"""
+            } else {
+                """{"ok":true,"filepath":"work/a.mp4"}"""
+            }
         },
     )
 

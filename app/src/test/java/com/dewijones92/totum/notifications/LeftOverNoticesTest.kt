@@ -7,7 +7,13 @@ import org.junit.Test
 
 class LeftOverNoticesTest {
 
-    private val update = PostedNotice(null, 7_800_001, DownloadNotifications.CHANNEL_ID, ongoing = true, postedAtMs = 1_000)
+    private val update = PostedNotice(
+        tag = null,
+        id = 7_800_001,
+        channelId = DownloadNotifications.CHANNEL_ID,
+        ongoing = true,
+        postedAtMs = 1_000,
+    )
 
     @Test
     fun `a progress notice from before this run is left over, whatever its number`() {

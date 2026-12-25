@@ -38,8 +38,6 @@ class HomeNotifications(private val context: Context) : HomeNotices {
         context.getString(R.string.home_notice_refused, title, why)
     )
 
-    fun cutOff(title: String) = post(title, context.getString(R.string.home_notice_cut_off, title))
-
     override fun problem(key: String, text: String) = post(key, text)
 
     override fun waiting(title: String, online: Boolean) = post(
@@ -142,5 +140,8 @@ internal fun tellLargerThanAsked(context: Context, taken: LargerThanAsked) {
     val text = context.getString(R.string.home_notice_larger, taken.heldHeight, taken.askedHeight, title)
     HomeNotifications(context).problem(title, text)
 }
+
+internal fun tellCutOff(context: Context, title: String) =
+    HomeNotifications(context).problem(title, context.getString(R.string.home_notice_cut_off, title))
 
 private fun keyOf(title: String) = NoticeKey(NoticeKind.HOME_NOTICE, title)

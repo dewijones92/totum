@@ -5,7 +5,7 @@ import android.content.Context
 import android.service.notification.StatusBarNotification
 import androidx.core.app.NotificationManagerCompat
 import com.dewijones92.totum.common.Diag
-import com.dewijones92.totum.downloads.home.HomeNotifications
+import com.dewijones92.totum.downloads.home.tellCutOff
 
 internal data class PostedNotice(
     val tag: String?,
@@ -39,7 +39,7 @@ internal fun endWhatTheLastRunLeftGoing(context: Context, startedAtMs: Long) {
     }
     leftOver.forEach { notice ->
         val copy = notice.copyBeingSent
-        if (copy != null) HomeNotifications(context).cutOff(copy) else manager.cancel(notice.tag, notice.id)
+        if (copy != null) tellCutOff(context, copy) else manager.cancel(notice.tag, notice.id)
     }
     Diag.log(
         "notices",
