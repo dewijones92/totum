@@ -7,7 +7,6 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -25,6 +24,7 @@ import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.di.fake.FakeAppContainer
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.TestShots
+import com.dewijones92.totum.ui.scrollListTo
 import com.dewijones92.totum.ui.scrollListToText
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -74,7 +74,8 @@ class ALaterItemSaysWhereItStartsTest {
                 TotumTheme { QueueScreen(container) }
             }
         }
-        compose.waitUntil(WAIT_MS) { compose.onAllNodesWithTag(CARRIED_ON_TAG).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitForIdle()
+        compose.scrollListTo(hasTestTag(CARRIED_ON_TAG), hasTestTag(QUEUE_LIST_TAG))
         compose.waitForIdle()
         return pi
     }
@@ -123,10 +124,11 @@ class ALaterItemSaysWhereItStartsTest {
     @Test
     fun inLargeTextTheLineAndItsButtonAreWhole() {
         show(fontScale = 2f)
+        compose.onNodeWithText(FROM_THE_START).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag(CARRIED_ON_TAG).assertIsDisplayed()
         TestShots.take("later-carried-on-large")
 
         assertWhole(CARRIED_ON_TAG)
-        compose.onNodeWithText(FROM_THE_START).performScrollTo().assertIsDisplayed()
     }
 
     @Test
