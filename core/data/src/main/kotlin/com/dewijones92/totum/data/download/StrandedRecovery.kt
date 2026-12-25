@@ -2,6 +2,7 @@ package com.dewijones92.totum.data.download
 
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.domain.DownloadState
+import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
@@ -16,6 +17,7 @@ internal class StrandedRecovery(
     private val tell: (DownloadEvent) -> Unit,
 ) {
     private val oneAtATime = Mutex()
+    private val givenUp = mutableListOf<MediaItem>()
 
     suspend fun run(): StrandedDownloads = oneAtATime.withLock {
         val restarted = mutableListOf<MediaItemId>()
@@ -40,6 +42,8 @@ internal class StrandedRecovery(
                 }
             }
         upgrades.pending.value.forEach { id -> ifIdle(id) { if (upgradeAgain(id)) restarted += id } }
+        givenUp.forEach { tell(DownloadEvent(it, DownloadState.Failed(INTERRUPTED))) }
+        givenUp.clear()
         StrandedDownloads(restarted, failed, dropped, withdrawn)
     }
 
@@ -63,10 +67,10 @@ internal class StrandedRecovery(
             return false
         }
         val media = request.item.item
-        val attempt = notes.resumedOnceMore(id)
+        val attempt = notes.restarts.of(id) + 1
         if (attempt > MAX_RESUMES) {
             upgrades.gaveUp(media, state, INTERRUPTED)
-            tell(DownloadEvent(media, DownloadState.Failed(INTERRUPTED)))
+            gaveUp(media)
             return false
         }
         val height = notes.height(id)
@@ -76,6 +80,7 @@ internal class StrandedRecovery(
                 "(fresh start $attempt of $MAX_RESUMES) audioOnly=$audioOnly maxHeight=${height ?: "best"}; " +
                 "the ${state.word} copy stays until it lands",
         )
+        notes.restarts.startedAgain(id)
         startAgain(request.copy(audioOnly = audioOnly), height, notes.originOf(id))
         return true
     }
@@ -85,11 +90,12 @@ internal class StrandedRecovery(
     private suspend fun resumeOrFail(request: DownloadRequest): Recovered {
         val id = request.item.item.id
         val title = request.item.item.title
-        val attempt = notes.resumedOnceMore(id)
+        val attempt = notes.restarts.of(id) + 1
         if (attempt > MAX_RESUMES) {
             Diag.warn(
                 "download",
-                "\"$title\" was interrupted by the app stopping again (fresh start $attempt); left for Retry",
+                "\"$title\" was interrupted by the app stopping again: $MAX_RESUMES fresh starts began to fetch " +
+                    "and moved nothing; left for Retry",
             )
             val audioOnly = upgrades.soundIsAllThatIsWanted(id, request.audioOnly)
             val written = untilWritten("the interruption of \"$title\"") {
@@ -99,6 +105,7 @@ internal class StrandedRecovery(
                     upgrades.ended(id)
                 }
             }
+            if (written) gaveUp(request.item.item)
             return if (written) Recovered.LEFT_FAILED else withdrawn(title)
         }
         val height = notes.height(id)
@@ -109,9 +116,17 @@ internal class StrandedRecovery(
         )
         val origin = notes.originOf(id)
         val started = untilWritten("the fresh start of \"$title\"") {
-            ifStranded(id) { startAgain(request, height, origin) }
+            ifStranded(id) {
+                notes.restarts.startedAgain(id)
+                startAgain(request, height, origin)
+            }
         }
         return if (started) Recovered.RESTARTED else withdrawn(title)
+    }
+
+    private fun gaveUp(media: MediaItem) {
+        notes.restarts.forget(media.id)
+        givenUp += media
     }
 
     private fun withdrawn(title: String): Recovered {

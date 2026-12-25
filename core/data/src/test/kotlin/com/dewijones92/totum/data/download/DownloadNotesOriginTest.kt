@@ -45,11 +45,14 @@ class DownloadNotesOriginTest {
     @Test
     fun `restarts that moved bytes are forgotten, so only fruitless restarts count`() {
         val first = notes()
-        first.resumedOnceMore(id)
-        first.resumedOnceMore(id)
+        repeat(2) {
+            first.restarts.startedAgain(id)
+            first.restarts.beganToFetch(id)
+        }
+        assertEquals(2, notes().restarts.of(id))
 
-        first.madeProgress(id)
+        first.restarts.forget(id)
 
-        assertEquals(1, notes().resumedOnceMore(id))
+        assertEquals(0, notes().restarts.of(id))
     }
 }

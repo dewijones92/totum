@@ -208,3 +208,18 @@ have carried an automatic download over from Wi-Fi to mobile data.
 - The bytes are kept, and the row waits as it does after any network failure. Such a stop is a pause and uses up no try, also
   for the copy of a playing stream (`TeeDownloadStrategy`), and is not reported to the network health.
 - Tested by `AFetchStopsWhenItsNetworkIsNotAllowedTest`.
+
+## Amendment, 25 December 2026: a restart counts only if the download got leave to fetch
+
+I2 above stopped counting restarts that moved bytes. It still counted a restart in which the download was never allowed to
+begin. A row that waited for Wi-Fi, for a signal or for a slot through three restarts of the app was given up as "the app
+stopped before the download finished", without one request sent. Android stops a background app often, so a trip with no Wi-Fi
+was enough.
+
+- `FruitlessRestarts` counts a restart when its fetch begins on a network it may use, not when the row is found stranded.
+- A download that did begin and moved nothing, its first time and in two fresh starts, is still given up.
+- Giving one up is now told as an event, so the failure notification says it. It is also told to a listener that comes a moment
+  later, because the recovery runs while the app is still being put together. A download that starts right after clears that
+  notification, as it does for every failure; the row on the Downloads page stays.
+- Retry on a row that was given up gives it its two fresh starts again. Before, the next restart gave it up at once.
+- Tested by `ARestartedDownloadThatMadeProgressIsNotGivenUpOnTest` and `DownloadNotesOriginTest`.

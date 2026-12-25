@@ -6,13 +6,13 @@ import java.io.File
 
 internal class DownloadNotes(private val file: File?) {
     private val heights = mutableMapOf<String, AskedHeight>()
-    private val resumes = mutableMapOf<String, Int>()
     private val automatic = mutableSetOf<String>()
     private val wifiOnly = mutableSetOf<String>()
     private val cancelled = mutableSetOf<String>()
     private val upgrades = mutableMapOf<String, Boolean>()
 
     val failedUpgrades = FailedUpgrades(::save)
+    val restarts = FruitlessRestarts(::save)
 
     init {
         runCatching {
@@ -21,7 +21,7 @@ internal class DownloadNotes(private val file: File?) {
                 val value = parts.getOrNull(2)?.toIntOrNull() ?: return@forEach
                 when (parts[0]) {
                     HEIGHT -> heights[parts[1]] = AskedHeight(value, firm = parts.getOrNull(FIRM_AT) == FIRM)
-                    RESUMES -> resumes[parts[1]] = value
+                    FruitlessRestarts.MARK -> restarts.read(parts[1], value)
                     AUTOMATIC -> automatic += parts[1]
                     WIFI_ONLY -> wifiOnly += parts[1]
                     CANCELLED -> cancelled += parts[1]
@@ -93,24 +93,13 @@ internal class DownloadNotes(private val file: File?) {
     }
 
     @Synchronized
-    fun resumedOnceMore(id: MediaItemId): Int = (resumes.getOrDefault(id.value, 0) + 1).also {
-        resumes[id.value] = it
-        save()
-    }
-
-    @Synchronized
-    fun madeProgress(id: MediaItemId) {
-        if (resumes.remove(id.value) != null) save()
-    }
-
-    @Synchronized
     fun forget(id: MediaItemId) {
         val hadHeight = heights.remove(id.value) != null
-        val hadResumes = resumes.remove(id.value) != null
         val hadOrigin = automatic.remove(id.value) or wifiOnly.remove(id.value) or cancelled.remove(id.value)
         val hadNote = hadOrigin or (upgrades.remove(id.value) != null)
         failedUpgrades.remove(id)
-        if (hadHeight || hadResumes || hadNote) save()
+        restarts.forget(id)
+        if (hadHeight || hadNote) save()
     }
 
     @Synchronized
@@ -122,7 +111,7 @@ internal class DownloadNotes(private val file: File?) {
                 heights.entries.joinToString("") { (id, h) ->
                     "$HEIGHT\t$id\t${h.most}${if (h.firm) "\t$FIRM" else ""}\n"
                 } +
-                    resumes.entries.joinToString("") { (id, n) -> "$RESUMES\t$id\t$n\n" } +
+                    restarts.lines() +
                     automatic.joinToString("") { id -> "$AUTOMATIC\t$id\t1\n" } +
                     wifiOnly.joinToString("") { id -> "$WIFI_ONLY\t$id\t1\n" } +
                     cancelled.joinToString("") { id -> "$CANCELLED\t$id\t1\n" } +
@@ -138,7 +127,6 @@ internal class DownloadNotes(private val file: File?) {
         const val HEIGHT = "height"
         const val FIRM = "firm"
         const val FIRM_AT = 3
-        const val RESUMES = "resumes"
         const val AUTOMATIC = "automatic"
         const val WIFI_ONLY = "wifionly"
         const val CANCELLED = "cancelled"
