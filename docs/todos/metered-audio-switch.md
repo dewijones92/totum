@@ -104,3 +104,6 @@ machinery, and that is what runs here.
 - A **"keep video"** action on the notification itself. `MeteredAudioSwitch.keepVideo` exists and is
   tested; nothing calls it yet, because switching back through the player's toggle already prevents
   a re-downgrade (the item is marked switched until Wi-Fi returns).
+- **For Dewi: a switch that never worked leaves the app on Listen** (found 2026-12-25, not changed). Nobody is told, and if
+  Wi-Fi returns before a try works, the next video plays as sound only. Left as it is, because after a switch that worked
+  the app stays on Listen on Wi-Fi too, and one tap changes it.
