@@ -10,6 +10,7 @@ internal class DownloadNotes(private val file: File?) {
     private val automatic = mutableSetOf<String>()
     private val wifiOnly = mutableSetOf<String>()
     private val cancelled = mutableSetOf<String>()
+    private val upgrades = mutableMapOf<String, Boolean>()
 
     init {
         runCatching {
@@ -22,6 +23,7 @@ internal class DownloadNotes(private val file: File?) {
                     AUTOMATIC -> automatic += parts[1]
                     WIFI_ONLY -> wifiOnly += parts[1]
                     CANCELLED -> cancelled += parts[1]
+                    UPGRADE -> upgrades[parts[1]] = value == SOUND_ONLY
                 }
             }
         }.onFailure { Diag.warn("download", "download notes unreadable, starting afresh: $it") }
@@ -76,6 +78,22 @@ internal class DownloadNotes(private val file: File?) {
     }
 
     @Synchronized
+    fun upgradeIds(): Set<MediaItemId> = upgrades.keys.mapTo(HashSet(), ::MediaItemId)
+
+    @Synchronized
+    fun upgradeSoundOnly(id: MediaItemId): Boolean? = upgrades[id.value]
+
+    @Synchronized
+    fun upgradeAsked(id: MediaItemId, audioOnly: Boolean) {
+        if (upgrades.put(id.value, audioOnly) != audioOnly) save()
+    }
+
+    @Synchronized
+    fun upgradeEnded(id: MediaItemId) {
+        if (upgrades.remove(id.value) != null) save()
+    }
+
+    @Synchronized
     fun resumedOnceMore(id: MediaItemId): Int = (resumes.getOrDefault(id.value, 0) + 1).also {
         resumes[id.value] = it
         save()
@@ -91,7 +109,8 @@ internal class DownloadNotes(private val file: File?) {
         val hadHeight = heights.remove(id.value) != null
         val hadResumes = resumes.remove(id.value) != null
         val hadOrigin = automatic.remove(id.value) or wifiOnly.remove(id.value) or cancelled.remove(id.value)
-        if (hadHeight || hadResumes || hadOrigin) save()
+        val hadUpgrade = upgrades.remove(id.value) != null
+        if (hadHeight || hadResumes || hadOrigin || hadUpgrade) save()
     }
 
     private fun save() {
@@ -103,7 +122,10 @@ internal class DownloadNotes(private val file: File?) {
                     resumes.entries.joinToString("") { (id, n) -> "$RESUMES\t$id\t$n\n" } +
                     automatic.joinToString("") { id -> "$AUTOMATIC\t$id\t1\n" } +
                     wifiOnly.joinToString("") { id -> "$WIFI_ONLY\t$id\t1\n" } +
-                    cancelled.joinToString("") { id -> "$CANCELLED\t$id\t1\n" },
+                    cancelled.joinToString("") { id -> "$CANCELLED\t$id\t1\n" } +
+                    upgrades.entries.joinToString("") { (id, sound) ->
+                        "$UPGRADE\t$id\t${if (sound) SOUND_ONLY else WITH_PICTURE}\n"
+                    },
             )
         }.onFailure { Diag.warn("download", "download notes not saved: $it") }
     }
@@ -114,5 +136,8 @@ internal class DownloadNotes(private val file: File?) {
         const val AUTOMATIC = "automatic"
         const val WIFI_ONLY = "wifionly"
         const val CANCELLED = "cancelled"
+        const val UPGRADE = "upgrade"
+        const val SOUND_ONLY = 1
+        const val WITH_PICTURE = 0
     }
 }

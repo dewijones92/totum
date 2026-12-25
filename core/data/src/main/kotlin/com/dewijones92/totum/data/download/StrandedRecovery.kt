@@ -10,8 +10,10 @@ import kotlinx.coroutines.sync.withLock
 internal class StrandedRecovery(
     private val store: DownloadStore,
     private val notes: DownloadNotes,
-    private val ifStranded: suspend (MediaItemId, suspend () -> Unit) -> Boolean,
+    private val upgrades: Upgrades,
+    private val ifIdle: suspend (MediaItemId, suspend () -> Unit) -> Boolean,
     private val startAgain: suspend (DownloadRequest, Int?, DownloadOrigin) -> Unit,
+    private val tell: (DownloadEvent) -> Unit,
 ) {
     private val oneAtATime = Mutex()
 
@@ -37,7 +39,45 @@ internal class StrandedRecovery(
                     }
                 }
             }
+        upgrades.pending.value.forEach { id -> ifIdle(id) { if (upgradeAgain(id)) restarted += id } }
         StrandedDownloads(restarted, failed, dropped, withdrawn)
+    }
+
+    private suspend fun ifStranded(id: MediaItemId, act: suspend () -> Unit): Boolean {
+        var stranded = false
+        ifIdle(id) {
+            stranded = store.get(id) is DownloadState.Downloading
+            if (stranded) act()
+        }
+        return stranded
+    }
+
+    private suspend fun upgradeAgain(id: MediaItemId): Boolean {
+        val audioOnly = upgrades.soundOnlyAsked(id) ?: return false
+        val state = store.get(id)
+        val request = store.request(id)
+        if (state !is DownloadState.Downloaded || request == null) {
+            Diag.log("download", "dewidebug ${id.value}: the copy to be replaced is gone, so its new download ends")
+            upgrades.clearFiles(id)
+            upgrades.ended(id)
+            return false
+        }
+        val media = request.item.item
+        val attempt = notes.resumedOnceMore(id)
+        if (attempt > MAX_RESUMES) {
+            upgrades.gaveUp(media, INTERRUPTED)
+            tell(DownloadEvent(media, DownloadState.Failed(INTERRUPTED)))
+            return false
+        }
+        val height = notes.height(id)
+        Diag.log(
+            "download",
+            "dewidebug \"${media.title}\": its new copy was interrupted by the app stopping; fetching it again " +
+                "(fresh start $attempt of $MAX_RESUMES) audioOnly=$audioOnly maxHeight=${height ?: "best"}; " +
+                "the ${state.word} copy stays until it lands",
+        )
+        startAgain(request.copy(audioOnly = audioOnly), height, notes.originOf(id))
+        return true
     }
 
     private enum class Recovered { RESTARTED, LEFT_FAILED, WITHDRAWN }

@@ -2,7 +2,7 @@
 title: Choose episodes to download, and an interrupted download starts again by itself
 kind: adr
 status: accepted
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # 80. Choose episodes to download, and an interrupted download starts again by itself
@@ -53,3 +53,7 @@ quality: the stored request only says sound or video.
 
 Amended 2026-12-24 ([ADR 262](0262-a-saved-place-a-download-part-and-a-server-job-each-say-what-they-know-so-an-older-or-failed-answer-cannot-replace-a-newer-one.md)): a resumed file is checked against the file its part was cut from, because an address does not
 promise the same bytes twice.
+
+Amended 2026-12-25 ([ADR 281](0281-what-was-asked-for-is-kept-until-it-is-done-or-said-to-have-failed.md)): an upgrade the app died
+during is no longer cleared at start-up. It is remembered in `download-notes.txt` and fetched again from the bytes it had,
+under the same allowance of two fresh starts that move nothing. Only parts that belong to no upgrade are cleared.

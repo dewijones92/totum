@@ -2,7 +2,7 @@
 title: A bad network pauses a download and never fails it, and one retry brain keeps the bytes
 kind: adr
 status: accepted
-updated: 2026-12-08
+updated: 2026-12-25
 ---
 
 # 212. A bad network pauses a download and never fails it, and one retry brain keeps the bytes
@@ -178,3 +178,20 @@ that is cancelled gives nothing away. Every change is logged (`dewidebug downloa
 [running= metered=]`) and the *waiting for a free slot* line now says the limit and the link in force. A network failure
 that happens **with** a connection is reported to the health (`DOWNLOAD_NETWORK_FAILURE`), one with no connection is not,
 because that is `NONE`, not weak. Tested by `AdjustableSlotsTest` and `ADownloadOnAWeakLinkTakesFewerAtOnceTest`.
+
+## Amendment, 25 December 2026: an upgrade is paused too ([ADR 281](0281-what-was-asked-for-is-kept-until-it-is-done-or-said-to-have-failed.md))
+
+"A bad network pauses a download and never fails it" was not true of one kind of download: the video fetched over a sound
+copy (or any "Download again"). `fetchIn` settled the failure of an upgrade itself, put the old copy back and returned
+*finished*, so the retry loop never saw it. One timeout ended the upgrade for good and deleted its bytes. It was written
+that way before this decision existed and was missed when the loop moved into `carryOn`.
+
+- Every failed attempt now goes to the retry loop, an upgrade's too, and only `giveUp` ends one.
+- The old copy's row is not written at all while the new one is fetched. It stays the finished copy it was, playable through
+  a pause and through a restart of the app.
+- An upgrade is kept in `DownloadNotes` (`upgrade`, the item, sound only or not) from its start until it lands, is cancelled,
+  is deleted or is given up. `StrandedRecovery` starts it again after a restart. A row alone could not say it: the row says
+  *downloaded*.
+- `DownloadManager.upgradesPending` says which items have one, because the row cannot.
+- `UpgradeKeepsTheOldCopyTest` pinned the old behaviour in two places and was changed with this: a "timeout" that was
+  reported as a failure is now a pause, and the half video of an app that died is now gone on with.

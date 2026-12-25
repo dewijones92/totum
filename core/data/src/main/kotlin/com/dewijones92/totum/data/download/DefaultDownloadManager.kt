@@ -35,7 +35,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.UUID
-import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Routes every download through one [strategy] and records progress in the
@@ -62,6 +61,10 @@ public class DefaultDownloadManager(
 ) : DownloadManager {
 
     private val notes = DownloadNotes(File(downloadDir, NOTES_FILE))
+
+    private val upgrades = Upgrades(downloadDir, notes)
+
+    override val upgradesPending: StateFlow<Set<MediaItemId>> get() = upgrades.pending
 
     private val phases = DownloadPhases(clockMs)
 
@@ -131,16 +134,16 @@ public class DefaultDownloadManager(
             } else if (heldBack > 0) {
                 Diag.log("download", "${media.title}: $heldBack progress tick(s) not written, at most one a second")
             }
-            val recorded = settledUpgrade(media, state)
-            if (state is DownloadState.Failed && recorded.first is DownloadState.Failed) {
+            if (state is DownloadState.Failed) {
                 retryable = state
                 return@collect
             }
-            writes.record(state, recorded.first, recorded.second ?: audioOnly)
-            val passesThrough = state is DownloadState.Failed || state is DownloadState.Downloading
-            val told = if (passesThrough) state else recorded.first
-            _events.tryEmit(DownloadEvent(media, told))
-            reportOutcome(item, media, target, state)
+            if (state is DownloadState.Downloaded) {
+                finished(item, target, landed(media, state, writes, audioOnly))
+            } else {
+                if (upgrades.copyKeptFor(media.id) == null) writes.record(state, state, audioOnly)
+                _events.tryEmit(DownloadEvent(media, state))
+            }
         }
         return retryable?.let { Attempt.Failed(it, bytesKept, totalBytes) } ?: Attempt.Finished
     }
@@ -162,29 +165,30 @@ public class DefaultDownloadManager(
         }
     }
 
-    private suspend fun reportOutcome(item: PlayableItem, media: MediaItem, target: File, state: DownloadState) {
-        when (state) {
-            is DownloadState.Failed -> {
-                Diag.warn("download", "failed ${media.title}: ${state.reason}")
-                Diag.log(
-                    "download",
-                    "${media.title}: the upgrade failed; the copy on the phone stays " +
-                        "and it is not retried by itself",
-                )
-            }
-            is DownloadState.Downloaded -> {
-                // Whatever produced the finished file, no part-fetched copy of it may
-                // survive: the next fetch of this id would resume from bytes belonging to
-                // a download that has already finished.
-                target.dropPartialDownload()
-                target.engineWorkDir().deleteRecursively()
-                notes.madeProgress(media.id)
-                Diag.log("download", "done ${media.title} sponsorSegmentsCut=${state.sponsorSegmentsCut}")
-                onDownloaded(item)
-                keepCaptionsInTheBackground(item, state.audioOnly)
-            }
-            else -> Unit
-        }
+    private suspend fun landed(
+        media: MediaItem,
+        state: DownloadState.Downloaded,
+        writes: DownloadWrites,
+        audioOnly: Boolean,
+    ): DownloadState.Downloaded {
+        val kept = upgrades.copyKeptFor(media.id)
+        val recorded = if (kept == null) state else upgrades.landed(media, state, finalFile(media.id, kept))
+        writes.record(state, recorded, audioOnly)
+        if (kept != null) upgrades.ended(media.id)
+        _events.tryEmit(DownloadEvent(media, recorded))
+        return recorded
+    }
+
+    private suspend fun finished(item: PlayableItem, target: File, state: DownloadState.Downloaded) {
+        // Whatever produced the finished file, no part-fetched copy of it may
+        // survive: the next fetch of this id would resume from bytes belonging to
+        // a download that has already finished.
+        target.dropPartialDownload()
+        target.engineWorkDir().deleteRecursively()
+        notes.madeProgress(item.item.id)
+        Diag.log("download", "done ${item.item.title} sponsorSegmentsCut=${state.sponsorSegmentsCut}")
+        onDownloaded(item)
+        keepCaptionsInTheBackground(item, state.audioOnly)
     }
 
     private fun keepCaptionsInTheBackground(item: PlayableItem, audioOnly: Boolean) {
@@ -250,18 +254,15 @@ public class DefaultDownloadManager(
      */
     private val running = mutableMapOf<MediaItemId, Job>()
 
-    private data class Kept(val copy: DownloadState.Downloaded, val audioOnly: Boolean) {
-        val word: String get() = if (copy.audioOnly) "sound" else "full"
-    }
-
-    private val upgrading = ConcurrentHashMap<MediaItemId, Kept>()
     private val runningLock = Mutex()
 
     private val recovery = StrandedRecovery(
         store,
         notes,
-        ifStranded = { id, act -> ifStranded(id, act) },
+        upgrades,
+        ifIdle = { id, act -> ifIdle(id, act) },
         startAgain = { request, height, origin -> claim(request.item, request.audioOnly, height, origin) },
+        tell = { _events.tryEmit(it) },
     )
 
     private val stopping = mutableSetOf<MediaItemId>()
@@ -276,16 +277,7 @@ public class DefaultDownloadManager(
         // emitted: the row is the surface for this, and a failure notification for something about
         // to be retried automatically would only alarm.
         scope.launch {
-            downloadDir
-                .listFiles { file -> UPGRADE_MARK in file.name }
-                ?.forEach { half ->
-                    Diag.warn(
-                        "download",
-                        "an upgrade the app died during left ${half.name} (${half.sizeOfTree()}B); " +
-                            "cleared, the old copy is kept",
-                    )
-                    half.deleteRecursively()
-                }
+            upgrades.clearLeftovers()
             downloadDir.listFiles { file -> file.name.endsWith(INCOMING_SUFFIX) }?.forEach { half ->
                 Diag.warn("download", "a file being sent in when the process stopped left ${half.name}; cleared")
                 half.delete()
@@ -303,11 +295,10 @@ public class DefaultDownloadManager(
 
     override suspend fun recoverStranded(): StrandedDownloads = recovery.run()
 
-    private suspend fun ifStranded(id: MediaItemId, act: suspend () -> Unit): Boolean = runningLock.withLock {
-        val stranded =
-            id !in stopping && !running.containsKey(id) && store.get(id) is DownloadState.Downloading
-        if (stranded) act()
-        stranded
+    private suspend fun ifIdle(id: MediaItemId, act: suspend () -> Unit): Boolean = runningLock.withLock {
+        val idle = id !in stopping && !running.containsKey(id)
+        if (idle) act()
+        idle
     }
 
     private suspend fun takeRunning(id: MediaItemId): Job? = runningLock.withLock {
@@ -384,11 +375,13 @@ public class DefaultDownloadManager(
         origin: DownloadOrigin = DownloadOrigin.HAND,
     ): Job {
         val media = item.item
-        val kept = (store.get(media.id) as? DownloadState.Downloaded)?.let { copy ->
-            Kept(copy, store.request(media.id)?.audioOnly ?: copy.audioOnly)
+        val kept = store.get(media.id) as? DownloadState.Downloaded
+        if (kept != null) {
+            upgrades.begun(media.id, kept, audioOnly)
+        } else {
+            upgrades.ended(media.id)
+            store.put(item, DownloadState.Downloading(0, null), audioOnly)
         }
-        kept?.let { upgrading[media.id] = it } ?: upgrading.remove(media.id)
-        if (kept == null) store.put(item, DownloadState.Downloading(0, null), audioOnly)
         _events.tryEmit(DownloadEvent(media, DownloadState.Downloading(0, null)))
         val name = if (kept != null) {
             DownloadFileNames.currentUpgrade(media.id)
@@ -439,54 +432,18 @@ public class DefaultDownloadManager(
     }
 
     private suspend fun giveUp(item: PlayableItem, media: MediaItem, audioOnly: Boolean, failed: Attempt.Failed) {
-        if (failed.failure.cause in CAUSES_THAT_KEEP_NOTHING) {
-            File(downloadDir, DownloadFileNames.current(media.id)).let {
-                it.dropPartialDownload()
-                it.engineWorkDir().deleteRecursively()
-            }
-        }
-        untilWritten("the failure of \"${media.title}\"") { store.put(item, failed.failure, audioOnly) }
-        _events.tryEmit(DownloadEvent(media, failed.failure))
-    }
-
-    private fun settledUpgrade(media: MediaItem, state: DownloadState): Pair<DownloadState, Boolean?> {
-        val kept = upgrading[media.id] ?: return state to null
-        return when (state) {
-            is DownloadState.Downloaded -> {
-                upgrading.remove(media.id)
-                val final = finalFile(media.id, kept.copy)
-                val fetched = File(state.localPath)
-                when {
-                    fetched.path == final.path -> state to null
-                    !fetched.exists() -> state.also {
-                        Diag.warn(
-                            "download",
-                            "${media.title}: finished, but ${fetched.name} is not on the disk; left as reported",
-                        )
-                    } to null
-                    else -> {
-                        final.delete()
-                        if (!fetched.renameTo(final)) fetched.copyTo(final, overwrite = true).also { fetched.delete() }
-                        Diag.log("download", "${media.title}: the new copy replaced the old one at ${final.name}")
-                        state.copy(localPath = final.path) to null
-                    }
-                }
-            }
-            is DownloadState.Failed -> {
-                upgrading.remove(media.id)
-                File(downloadDir, DownloadFileNames.currentUpgrade(media.id)).let {
-                    it.delete()
+        if (upgrades.copyKeptFor(media.id) != null) {
+            upgrades.gaveUp(media, failed.failure.reason)
+        } else {
+            if (failed.failure.cause in CAUSES_THAT_KEEP_NOTHING) {
+                File(downloadDir, DownloadFileNames.current(media.id)).let {
                     it.dropPartialDownload()
+                    it.engineWorkDir().deleteRecursively()
                 }
-                Diag.warn(
-                    "download",
-                    "${media.title}: the new download failed (${state.reason}); the ${kept.word} copy is kept",
-                )
-                kept.copy to kept.audioOnly
             }
-            is DownloadState.Downloading -> kept.copy to kept.audioOnly
-            else -> state to null
+            untilWritten("the failure of \"${media.title}\"") { store.put(item, failed.failure, audioOnly) }
         }
+        _events.tryEmit(DownloadEvent(media, failed.failure))
     }
 
     override suspend fun cancel(id: MediaItemId) {
@@ -524,19 +481,16 @@ public class DefaultDownloadManager(
     }
 
     private suspend fun cancelStopped(id: MediaItemId, job: Job?): Boolean {
-        upgrading.remove(id)?.let { kept ->
+        val held = store.get(id) as? DownloadState.Downloaded
+        if (held != null && upgrades.soundOnlyAsked(id) != null) {
             job?.cancelAndJoin()
-            File(downloadDir, DownloadFileNames.currentUpgrade(id)).let {
-                it.delete()
-                it.dropPartialDownload()
-                it.engineWorkDir().deleteRecursively()
-            }
-            val request = store.request(id)
-            request?.let { store.put(it.item, kept.copy, kept.audioOnly) }
-            request?.let { _events.tryEmit(DownloadEvent(it.item.item, kept.copy)) }
+            val dropped = upgrades.clearFiles(id)
+            upgrades.ended(id)
+            val media = store.request(id)?.item?.item
+            media?.let { _events.tryEmit(DownloadEvent(it, store.get(id))) }
             Diag.log(
                 "download",
-                "cancelled the new download of ${request?.item?.item?.title ?: id.value}; the old copy is kept"
+                "cancelled the new download of ${media?.title ?: id.value}, dropped ${dropped}B; the old copy is kept",
             )
             return true
         }
@@ -547,6 +501,7 @@ public class DefaultDownloadManager(
         // download may have finished, and that race must not throw at the person who tapped.
         if (job == null && store.get(id) !is DownloadState.Downloading) return false
         job?.cancelAndJoin()
+        upgrades.ended(id)
         notes.cancelledNow(id)
         cancelledMemory.value = notes.cancelledIds()
         // The partial file goes too. Leaving it would be invisible bytes: no record points at it,
@@ -572,6 +527,11 @@ public class DefaultDownloadManager(
             "retry audioOnly=${request.audioOnly} maxHeight=${height ?: "best"} ${request.item.item.title}"
         )
         if (phases.isPaused(id)) stopWaiting(id)
+        if (store.get(id) is DownloadState.Downloaded) {
+            val audioOnly = upgrades.lastAsked(id) ?: request.audioOnly
+            Diag.log("download", "dewidebug ${id.value}: a copy is held, so it stays until the new one lands")
+            return start(request.item, audioOnly, height, replacing = true)
+        }
         // Cleared first, or `download` sees a record and decides the request is already satisfied.
         store.remove(id)
         download(request.item, request.audioOnly, height)
@@ -616,7 +576,7 @@ public class DefaultDownloadManager(
         // Also whatever a cancelled-mid-flight download left behind, which has no record naming it —
         // including the part-fetched file, which would otherwise be resumed by a later download of
         // the same item long after this one was deleted.
-        upgrading.remove(id)
+        upgrades.ended(id)
         leftoversOf(id).forEach { it.scrub() }
         captions.forget(id)
         store.remove(id)
@@ -666,16 +626,6 @@ public class DefaultDownloadManager(
                 }
             }
         }
-    }
-
-    private fun File.scrub(): Long {
-        val bytes = (takeIf { it.exists() }?.length() ?: 0) +
-            (partialDownload().takeIf { it.exists() }?.length() ?: 0) +
-            engineWorkDir().sizeOfTree()
-        delete()
-        dropPartialDownload()
-        engineWorkDir().deleteRecursively()
-        return bytes
     }
 
     private fun finalFile(id: MediaItemId, held: DownloadState.Downloaded?): File {
