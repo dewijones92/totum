@@ -59,7 +59,7 @@ internal object WebOsWire {
     const val SET_PIN = "ssap://pairing/setPin"
     const val SYSTEM_INFO = "ssap://system/getSystemInfo"
     const val ACTIVE = "Active"
-    val OFF = setOf("Active Standby", "Suspend")
+    val OFF = setOf("Active Standby", "Suspend", "Power Off")
 
     fun hello(): JsonObject = buildJsonObject {
         put("id", JsonPrimitive("hello"))

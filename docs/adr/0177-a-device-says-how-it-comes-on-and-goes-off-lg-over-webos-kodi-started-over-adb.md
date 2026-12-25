@@ -341,8 +341,9 @@ device**, else 5 s as before (`WatchPace`). (Decided under Dewi's go-ahead while
 runs, and when the timer ends the TV, which still answers on 3001 in standby, was told to turn off again. On an LG that may
 switch it back **on**; that is from memory and was not tried on the real TV. Sending nothing is right either way.
 
-- **It asks first, on the same connection.** `"Active Standby"` or `"Suspend"`: nothing is sent, the answer is "it is off", and
-  the log says `dewidebug … it is already off, so no turnOff is sent`.
+- **It asks first, on the same connection.** `"Active Standby"`, `"Suspend"` or `"Power Off"` (the three that Home Assistant's
+  LG client counts as off): nothing is sent, the answer is "it is off", and the log says
+  `dewidebug … it is already off, so no turnOff is sent`.
 - **Any other state, or none, is as before:** `turnOff` is sent. A TV that does not answer the question costs up to 8 s more.
 - **It covers every device that can be switched off**: a Kodi shown on that TV switches the same `DevicePower` off.
 - **Tests:** `WebOsTvTest` against the fake SSAP server. Not yet seen on a real TV.

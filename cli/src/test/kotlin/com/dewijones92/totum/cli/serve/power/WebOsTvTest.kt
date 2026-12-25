@@ -86,7 +86,7 @@ class WebOsTvTest {
 
     @Test
     fun `a TV that is already off is sent no turnOff, which might switch it on, and the log says so`() = runBlocking {
-        listOf("Active Standby", "Suspend").forEach { state ->
+        listOf("Active Standby", "Suspend", "Power Off").forEach { state ->
             tv.powerState = state
             logged.clear()
 

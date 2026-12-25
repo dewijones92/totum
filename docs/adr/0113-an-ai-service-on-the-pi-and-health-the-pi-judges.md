@@ -75,7 +75,9 @@ inside a failure.
 - **Lengths, never words, in both services.** `BrainFailure.logged` is what a log may hold when the message quotes a question or an
   answer (`Throwable.forTheLog()`); its `toString()` uses it too, so a logged exception cannot tell more. The person still gets the
   full message in the app, and the usage file on the Pi still holds the failure text, as before.
-- **Titles stay** where `serve` logged them already: what was filed, a spoiler verdict, the morning picks.
+- **Titles stay** where `serve` logged them already: what was filed, a spoiler verdict, the morning picks. So does the AI's one
+  sentence on why a file was put on a shelf or left (`LibraryFiler`): it is about the file named on the same line, nobody asked it
+  anything, and it is how a wrongly filed one is explained.
 - **Given up:** why a question went to the app or the web can no longer be read in `docker logs totum-fetch`; the trace in the answer
   still says which way it went and what it cost.
 - **Tests:** `NoWordsInTheLogTest` drives both services over HTTP with a stand-in Claude and looks for the words in every line.
