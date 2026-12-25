@@ -32,6 +32,8 @@ internal interface DevicePower {
 
     fun watch(everyMs: Long = WATCH_MS)
 
+    fun usedWhile(playingOrPaused: () -> Boolean) = Unit
+
     companion object {
         const val WATCH_MS = 5_000L
     }
@@ -67,6 +69,7 @@ internal class SteppedPower(
     private val timeoutMs: Long = WAKE_TIMEOUT_MS,
     private val pause: suspend (Long) -> Unit = { delay(it) },
     private val clock: () -> Long = System::currentTimeMillis,
+    phones: PhoneLooks = PhoneLooks(),
 ) : DevicePower {
     @Volatile override var power: TargetPower = TargetPower.ON
         private set
@@ -84,6 +87,7 @@ internal class SteppedPower(
 
     private val lock = Mutex()
     private val watching = AtomicBoolean(false)
+    private val pace = WatchPace(label, phones)
 
     @Volatile private var offSettledUntil = 0L
 
@@ -232,9 +236,13 @@ internal class SteppedPower(
             while (true) {
                 runCatching { runBlocking { refresh() } }
                     .onFailure { Diag.warn("cast-target", "$label: power check failed", it) }
-                Thread.sleep(everyMs)
+                pace.rest(everyMs)
             }
         }
+    }
+
+    override fun usedWhile(playingOrPaused: () -> Boolean) {
+        pace.inUse = playingOrPaused
     }
 
     private suspend fun withoutWaiting(): Boolean? {

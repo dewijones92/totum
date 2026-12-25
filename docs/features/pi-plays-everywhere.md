@@ -3,7 +3,7 @@ title: 📡 The Pi plays to any TV, speaker or browser; the phone is a remote
 kind: feature
 area: casting/pi
 status: built 2026-11-07, Batch A (tests written 2026-11-07; volume rule and the YouTube relay fixed after the first run on the LG; the relay not yet seen on a real TV)
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # 📡 The Pi plays to any TV, speaker or browser
@@ -521,4 +521,8 @@ The adapter that answers HA's `:8099` URLs by asking these targets has been live
   (`FeatureDiagnosticsTest`, `TargetsRepositoryTest`).
 - `SteppedPower.ensureAwake` does not take "still answering" as awake during the 10 s after a switch-off, and a lost
   connection no longer overrides a wake in progress (`SteppedPowerSwitchOffTest`, `SteppedPowerLostDuringWakeTest`).
+- **2026-12-25:** a TV's power is checked every 60 s, not every 5 s, once no phone has asked about the targets for 10 minutes and
+  nothing plays or is paused on that TV. The first question from a phone starts a check at once and brings 5 s back
+  ([ADR 177](../adr/0177-a-device-says-how-it-comes-on-and-goes-off-lg-over-webos-kodi-started-over-adb.md), amended;
+  `WatchPaceTest`).
 - `TargetPlayLog` forgets an item a device played to its end, so playing it again is journaled (`TargetPlayTrackerTest`).

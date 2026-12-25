@@ -7,6 +7,7 @@ import com.dewijones92.totum.cli.serve.power.CecNudge
 import com.dewijones92.totum.cli.serve.power.CecWakeStep
 import com.dewijones92.totum.cli.serve.power.DevicePower
 import com.dewijones92.totum.cli.serve.power.OkWebOsDial
+import com.dewijones92.totum.cli.serve.power.PhoneLooks
 import com.dewijones92.totum.cli.serve.power.PowerOff
 import com.dewijones92.totum.cli.serve.power.ShownOnStep
 import com.dewijones92.totum.cli.serve.power.ShownTv
@@ -62,6 +63,7 @@ internal class PowerTiming(
     val pause: suspend (Long) -> Unit = { delay(it) },
     val clock: () -> Long = System::currentTimeMillis,
     val watches: Boolean = true,
+    val phones: PhoneLooks = PhoneLooks(),
 ) {
     companion object {
         const val CEC_AFTER_WOL_MS = 5_000L
@@ -84,13 +86,14 @@ internal class PowerConfig(
     fun webosKeyFile(id: String): File? = webosDir?.let { File(it, "webos-$id.json") }
 
     companion object {
-        fun fromEnv(env: (String) -> String?, dataDir: File): PowerConfig = PowerConfig(
+        fun fromEnv(env: (String) -> String?, dataDir: File, phones: PhoneLooks = PhoneLooks()) = PowerConfig(
             webos = knownCastsFrom(env("TOTUM_WEBOS_TARGETS")).associateBy { castIdOf(it.name) },
             adb = adbTargetsFrom(env("TOTUM_ADB_TARGETS")),
             startApps = startAppsFrom(env("TOTUM_START_APPS")),
             shownOn = shownOnFrom(env("TOTUM_SHOWN_ON")),
             webosDir = File(dataDir, "webos"),
             adbBinary = env("TOTUM_ADB")?.takeIf { it.isNotBlank() } ?: "adb",
+            timing = PowerTiming(phones = phones),
         )
     }
 }
@@ -211,6 +214,7 @@ internal class DevicePowers(
             },
             pause = config.timing.pause,
             clock = config.timing.clock,
+            phones = config.timing.phones,
         ).also { if (config.timing.watches) it.watch() }
     }
 

@@ -19,6 +19,7 @@ import com.dewijones92.totum.playback.cast.control.CastReading
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -242,5 +243,25 @@ class WakeThenPlayTest {
 
         assertEquals("❌ LG TV didn't wake: check 'Turn on via Wi-Fi' in its settings", state.problem)
         assertEquals(TargetPower.ASLEEP, state.power)
+    }
+
+    @Test
+    fun `the TV counts as in use from the play, through a pause, until the stop`() = runBlocking {
+        answersFromProbe = 0
+        var inUse: () -> Boolean = { error("the player never said when the TV is in use") }
+        val told = object : DevicePower by wake() {
+            override fun usedWhile(playingOrPaused: () -> Boolean) {
+                inUse = playingOrPaused
+            }
+        }
+        deckWith(told)
+        assertFalse(inUse())
+
+        play()
+        assertTrue(inUse())
+        deck.control(TargetControl(TargetAction.PAUSE))
+        assertTrue(inUse())
+        deck.control(TargetControl(TargetAction.STOP))
+        assertFalse(inUse())
     }
 }
