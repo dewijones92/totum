@@ -60,6 +60,10 @@ class BackupService(
         val others: List<Pair<String, Flow<*>>> = emptyList(),
     )
 
+    companion object {
+        const val PLACES = "progress"
+    }
+
     /** Reads and writes the settings a backup carries, without knowing what they mean. */
     interface BackupSettings {
         fun export(): Map<String, String>
@@ -69,7 +73,7 @@ class BackupService(
     fun changes(): List<Pair<String, Flow<*>>> = listOfNotNull(
         "subscriptions" to subscriptions.observeSubscriptions(),
         "playlists" to playlists.observePlaylists(),
-        "progress" to (extras.places ?: progress.observeStates()),
+        PLACES to (extras.places ?: progress.observeStates()),
         extras.groups?.let { "groups" to it.observeGroups() },
         extras.history?.let { "history" to it.observe() },
         extras.downloads?.let { "cancelledDownloads" to it.cancelledByUser },

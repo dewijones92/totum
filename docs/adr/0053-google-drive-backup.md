@@ -2,7 +2,7 @@
 title: Google Drive backup through the system picker, merged on restore
 kind: adr
 status: accepted
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # 53. Google Drive backup through the system picker, merged on restore
@@ -22,7 +22,8 @@ queue, with a prompt to set it up and a way to restore.
   provider will not let a folder be chosen, one file holds the latest and the daily copies stay on the phone.
 - **One shared backup** for both phones. Restore **merges**: a restore that removed anything would be
   unforgivable with the wrong file.
-- **Latest + 7 dailies**; **on every change**, settled 30 s, at most every 5 min while changes keep coming.
+- **Latest + 7 dailies**; **on every change**, settled 30 s, at most every 5 min while changes keep coming
+  (30 min when only places changed, amended 2026-12-25).
 - **Extras: groups, pins, Recently** (and history). **Not** stats, Exsurge or the YouTube token.
 - **Prompt at every launch** with Not now and Don't ask again; **offer a restore** on a fresh phone; hidden under
   tests.
@@ -126,3 +127,16 @@ Part of [ADR 262](0262-a-saved-place-a-download-part-and-a-server-job-each-say-w
 A place is set up only after its restore succeeds or it is known to be empty, and a backup this phone never restored or wrote is kept
 before the first write there. See
 [ADR 277](0277-a-place-that-already-holds-a-backup-is-never-written-over-by-a-phone-that-did-not-restore-it.md).
+
+## Amendment 2026-12-25: listening alone waits up to 30 minutes
+
+A place is saved every 5 s while something plays, so the 30 s settle never came and the 5 minute limit wrote the whole backup
+12 times an hour, on mobile data too. Now, **while nothing but places changed, the longest wait is 30 minutes**, so an hour of
+listening is 2 backups. (Decided under Dewi's go-ahead while Dewi is away.)
+
+- **Unchanged:** the 30 s settle, so a pause or the end of listening still writes a backup at once; and at most 5 minutes after any
+  other change, also one made while listening. Starting an item is such a change (it goes into the history).
+- **The price:** a phone lost while it plays can lose up to 30 minutes of places, and of played marks made in that time, not 5.
+- **Not changed, and worth a decision:** nothing here looks at the network. A backup is the whole file each time, handed to the
+  provider the person picked; when it is sent, and whether over mobile data, is that app's own setting.
+- `BackupSchedulerTest` counts it both ways.
