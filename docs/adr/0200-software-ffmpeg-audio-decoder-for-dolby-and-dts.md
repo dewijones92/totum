@@ -2,7 +2,7 @@
 title: Dolby and DTS audio decode in software through FFmpeg on the phone
 kind: adr
 status: accepted
-updated: 2026-11-29
+updated: 2026-12-24
 ---
 
 # 200. Dolby and DTS audio decode in software through FFmpeg on the phone
@@ -87,3 +87,12 @@ audio decoding at runtime.
   `audio decoder ffmpeg…-eac3 (ffmpeg) ready in …ms`.
 - Tests: `:core:playback` `AudioDecoderRoutingTest` (7 JVM cases, two observed failing against the pre-fix stub before
   implementation). Not yet verified on a physical Pixel 7 with a real E-AC-3 Atmos MKV.
+
+## Amendment (2026-12-24, `1.11.1-0.19.0` with Media3 1.11.1)
+
+- `FfmpegAudioDecoder` and `FfmpegAudioRenderer` are the same source as in 0.13.0; the FFmpeg under them went to 9.0.1.
+- The AAR now also carries `libass.so`, `libavformat.so` and dav1d for its own subtitle, container and AV1 features. Totum uses
+  none of them, but `libmedia3ext.so` links against them, so they cannot be left out: the `arm64-v8a` libraries go from 2.6 MB to
+  5.9 MB compressed.
+- `consumer-rules.pro` is still needed: upstream ships the `growOutputBuffer` rule only from 0.20.0 (nextlib #249). The other
+  callbacks that change protects belong to its progressive extractor, which Totum never builds, and `JNI_OnLoad` looks nothing up.

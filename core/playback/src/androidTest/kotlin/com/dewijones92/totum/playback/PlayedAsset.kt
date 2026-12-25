@@ -11,21 +11,27 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
 @UnstableApi
 internal class PlayedAsset(
     val error: String?,
+    val ended: Boolean,
     val positionMs: Long,
-    val soundDecoded: String?,
+    val sound: Sound,
     val framesShown: Int,
 ) {
+    class Sound(val format: String?, val decoder: String?, val buffers: Int)
+
     override fun toString(): String =
-        "error=$error positionMs=$positionMs soundDecoded=$soundDecoded framesShown=$framesShown"
+        "error=$error ended=$ended positionMs=$positionMs sound=${sound.format} decoder=${sound.decoder} " +
+            "soundBuffers=${sound.buffers} framesShown=$framesShown"
 
     companion object {
         private const val WATCH_MS = 25_000L
@@ -54,6 +60,8 @@ internal class PlayedAsset(
             val screen = ImageReader.newInstance(WIDTH, HEIGHT, ImageFormat.PRIVATE, IMAGES)
             screen.setOnImageAvailableListener({ it.acquireLatestImage()?.close() }, main)
             val error = AtomicReference<PlaybackException?>(null)
+            val decoder = AtomicReference<String?>(null)
+            val ended = AtomicBoolean(false)
             val over = CountDownLatch(1)
             val player = onMain {
                 build().apply {
@@ -65,8 +73,20 @@ internal class PlayedAsset(
                             }
 
                             override fun onPlaybackStateChanged(state: Int) {
-                                if (state == Player.STATE_ENDED) over.countDown()
+                                if (state != Player.STATE_ENDED) return
+                                ended.set(true)
+                                over.countDown()
                             }
+                        },
+                    )
+                    addAnalyticsListener(
+                        object : AnalyticsListener {
+                            override fun onAudioDecoderInitialized(
+                                eventTime: AnalyticsListener.EventTime,
+                                decoderName: String,
+                                initializedTimestampMs: Long,
+                                initializationDurationMs: Long,
+                            ) = decoder.set(decoderName)
                         },
                     )
                     alsoTell(this).forEach(::addListener)
@@ -78,7 +98,7 @@ internal class PlayedAsset(
                 }
             }
             over.await(WATCH_MS, TimeUnit.MILLISECONDS)
-            val played = onMain { player.whatPlayed(error.get()).also { player.release() } }
+            val played = onMain { player.whatPlayed(error.get(), ended.get(), decoder.get()).also { player.release() } }
             screen.close()
             file.delete()
             Log.i("dewidebug", "played $name: $played")
@@ -92,16 +112,21 @@ internal class PlayedAsset(
                 SilenceCuttingAudioProcessor(),
                 BoostingAudioProcessor(),
             ) { false }
-            return ExoPlayer.Builder(context)
+            return silenceAwarePlayer(context)
                 .setRenderersFactory(renderers)
                 .setMediaSourceFactory(playbackSources(context))
                 .build()
         }
 
-        private fun ExoPlayer.whatPlayed(error: PlaybackException?) = PlayedAsset(
+        private fun ExoPlayer.whatPlayed(error: PlaybackException?, ended: Boolean, decoder: String?) = PlayedAsset(
             error = error?.let { "${it.errorCodeName}: ${it.cause} <- ${it.cause?.cause}" },
+            ended = ended,
             positionMs = currentPosition,
-            soundDecoded = audioFormat?.sampleMimeType,
+            sound = Sound(
+                format = audioFormat?.sampleMimeType,
+                decoder = decoder,
+                buffers = audioDecoderCounters?.also { it.ensureUpdated() }?.renderedOutputBufferCount ?: 0,
+            ),
             framesShown = videoDecoderCounters?.also { it.ensureUpdated() }?.renderedOutputBufferCount ?: 0,
         )
     }

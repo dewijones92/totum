@@ -159,7 +159,7 @@ class ControllersOutsideTheAppGetTheirButtonsTest {
             onMain { access.tellTheApp(session, bundleOf(CastStatus.EXTRA_CAST_DEVICE to "Kitchen")) }
 
             assertEquals("Kitchen", told.poll(WAIT_S, TimeUnit.SECONDS))
-            assertFalse(session.sessionExtras.containsKey(CastStatus.EXTRA_CAST_DEVICE))
+            onMain { assertFalse(session.sessionExtras.containsKey(CastStatus.EXTRA_CAST_DEVICE)) }
             val platform = PlatformController(context, session.platformToken)
             assertFalse(platform.extras?.containsKey(CastStatus.EXTRA_CAST_DEVICE) == true)
         } finally {

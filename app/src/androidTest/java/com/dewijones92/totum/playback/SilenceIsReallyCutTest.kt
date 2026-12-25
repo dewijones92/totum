@@ -7,6 +7,7 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.os.SystemClock
 import android.util.Log
+import androidx.media3.common.Player
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.MainActivity
@@ -25,6 +26,7 @@ import com.dewijones92.totum.support.PlaybackWaits
 import com.dewijones92.totum.support.SoundInterruptions
 import com.dewijones92.totum.support.soundANotification
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -175,8 +177,16 @@ class SilenceIsReallyCutTest {
         queue.playNow(item(id, wav))
         awaitMoving(id)
         controller.setSpeed(FAST)
+        val lastPause = async { timeInTheLastPause() }
         val took = timeToEnd(id)
         assertCut("after a speed change", took, (SOUND_MS / FAST).toLong())
+        val lastPauseMs = lastPause.await()
+        Log.i(TAG, "dewidebug silence-cut $id spent ${lastPauseMs}ms in its last pause")
+        assertTrue(
+            "at ${FAST}x the item spent ${lastPauseMs}ms in its last pause, so that pause was played and not cut " +
+                "(allowed ${LAST_PAUSE_ALLOWED_MS}ms; uncut would be about ${(GAP_MS / FAST).toLong()}ms)",
+            lastPauseMs <= LAST_PAUSE_ALLOWED_MS,
+        )
     }
 
     @Test
@@ -310,6 +320,27 @@ class SilenceIsReallyCutTest {
         return wall - heldBackMs
     }
 
+    /** From the end of the last tone to the end of the item: a slow start cannot hide or fake a pause left in. */
+    private suspend fun timeInTheLastPause(): Long {
+        val player = checkNotNull(controller.player)
+        return SoundInterruptions(player).use { interruptions ->
+            var since: Long? = null
+            var heldBefore = 0L
+            withTimeoutOrNull(TIMEOUT_MS) {
+                while (player.playbackState != Player.STATE_ENDED) {
+                    if (player.currentPosition < LAST_SOUND_ENDS_MS) {
+                        since = null
+                    } else if (since == null) {
+                        since = SystemClock.elapsedRealtime()
+                        heldBefore = interruptions.totalMs
+                    }
+                    delay(LAST_PAUSE_POLL_MS)
+                }
+            }
+            since?.let { SystemClock.elapsedRealtime() - it - (interruptions.totalMs - heldBefore) } ?: 0L
+        }
+    }
+
     private fun assertCut(what: String, tookMs: Long, soundMs: Long) {
         val allowed = soundMs + GAPS * KEPT_PER_GAP_MS + STARTUP_SLACK_MS
         assertTrue(
@@ -344,6 +375,11 @@ class SilenceIsReallyCutTest {
         const val FAST = 2f
         const val KEPT_PER_GAP_MS = 100L
         const val STARTUP_SLACK_MS = 1_200L
+        const val LAST_SOUND_ENDS_MS = (MEDIA_MS - GAP_MS).toLong()
+
+        // 24 green CI runs spent 0 to 9 ms there, and an uncut pause is 1,000 ms at 2x.
+        const val LAST_PAUSE_ALLOWED_MS = 500L
+        const val LAST_PAUSE_POLL_MS = 20L
         const val TIMEOUT_MS = 60_000L
 
         // As long as the sound that held these tests back in CI, and under the 3 s after which talk is rewound.

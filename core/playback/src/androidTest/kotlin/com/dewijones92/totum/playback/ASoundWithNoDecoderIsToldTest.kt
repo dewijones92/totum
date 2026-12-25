@@ -23,7 +23,7 @@ class ASoundWithNoDecoderIsToldTest {
 
         assertEquals(null, played.error)
         assertTrue(played.toString(), played.framesShown > 0)
-        assertEquals(null, played.soundDecoded)
+        assertEquals(null, played.sound.format)
         assertEquals(PlaybackProblem.NoDecoderForSound("an unknown format", instead = null), told.single().problem)
     }
 
@@ -32,7 +32,7 @@ class ASoundWithNoDecoderIsToldTest {
         val played = played("wma-then-aac-sound.mkv")
 
         assertEquals(null, played.error)
-        assertEquals("audio/mp4a-latm", played.soundDecoded)
+        assertEquals("audio/mp4a-latm", played.sound.format)
         assertEquals(PlaybackProblem.NoDecoderForSound("an unknown format", instead = "AAC"), told.single().problem)
     }
 }

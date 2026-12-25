@@ -18,7 +18,7 @@ class ATransportStreamPlaysTest {
         assertEquals(null, played.error)
         assertTrue(played.toString(), played.positionMs >= PLAYED_TO_MS)
         assertTrue(played.toString(), played.framesShown >= FRAMES)
-        assertEquals("audio/mp4a-latm", played.soundDecoded)
+        assertEquals("audio/mp4a-latm", played.sound.format)
     }
 
     private companion object {

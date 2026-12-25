@@ -14,8 +14,7 @@ internal class SkipSilenceOutputBuffer(
 ) : DefaultAudioSink.AudioTrackBufferSizeProvider {
 
     private val roomy = DefaultAudioTrackBufferSizeProvider.Builder()
-        .setMinPcmBufferDurationUs(ROOMY_US)
-        .setMaxPcmBufferDurationUs(ROOMY_US)
+        .setTargetPcmBufferDurationUs(ROOMY_US)
         .build()
 
     override fun getBufferSizeInBytes(
