@@ -66,7 +66,8 @@ and the Pi have it.
   "↩️ Other place: 40:12 on 🔈 Soundbar", and a tap goes there. The place one was at is then the other place. This is what makes a wrong
   choice harmless.
 - **Marked as not played** deletes the phone's row, so the phone remembers when that was (200 newest). An older place does not bring it back.
-- **Sent again:** the Pi marks the rows it had, because the phone's note is a new one. Those are judged by age only.
+- **Sent again:** the Pi marks the rows it had, because the phone's note is a new one. Those are judged by age only. A place the phone has
+  collected already and that still waits is marked by the phone itself, because the Pi does not send that row a second time.
 - **Later items of a queue.** A queue tells the device one place, the one of the item it starts with. Every other item begins there at 0, also
   one that is half heard on the phone. So the phone notes which item was told its place. The place of another one counts only once it is past
   the phone's, or at the item's end. Until then it is the other place. Starting later items at the phone's place would change what a device

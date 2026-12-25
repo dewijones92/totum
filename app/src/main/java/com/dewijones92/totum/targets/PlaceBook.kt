@@ -79,6 +79,9 @@ data class PlaceBook(
         return copy(
             sentWith = all.entries.toList().takeLast(MOST_SENT).associate { it.toPair() },
             resets = resets - asTheyStood.keys,
+            others = others.mapValues { (id, other) ->
+                if (other.waits && id in asTheyStood) other.copy(beforeItWasSentAgain = true) else other
+            },
         )
     }
 

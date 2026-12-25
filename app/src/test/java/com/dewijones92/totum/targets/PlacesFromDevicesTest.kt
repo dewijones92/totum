@@ -263,6 +263,26 @@ class PlacesFromDevicesTest {
     }
 
     @Test
+    fun `an older place that still waits when the item is sent again does not win over the phone's newer one`() =
+        runTest {
+            val phone = phone()
+            phone.listensThenSends()
+            phone.loaded = "a"
+            pi.at("a", 5 * minute)
+            phone.collect()
+            later()
+            phone.plays("a", 30 * minute)
+            later()
+            phone.sends("a")
+
+            phone.loaded = null
+            phone.collect()
+
+            assertEquals(30 * minute, phone.at("a"))
+            assertEquals(bar to 5 * minute, phone.other("a"))
+        }
+
+    @Test
     fun `an item the device began at its start keeps the phone's place until the device is past it`() = runTest {
         val phone = phone()
         phone.plays("b", 30 * minute)
