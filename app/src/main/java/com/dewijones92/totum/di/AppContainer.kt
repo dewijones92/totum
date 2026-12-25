@@ -1699,6 +1699,7 @@ class DefaultAppContainer(
             context,
             playbackController,
             applicationScope,
+            screenShown,
             statsLog::record,
             workApps = { workApps.status() },
             onTick = workApps::noteBoundaries,
@@ -1730,7 +1731,7 @@ class DefaultAppContainer(
     override fun startDownloadNotifications() {
         DownloadNotifier(context, downloadManager, applicationScope) { id ->
             homeDownloads.jobs.value[id]?.state == HomeJobState.DONE
-        }.start()
+        }.start(screenShown)
     }
 
     /**

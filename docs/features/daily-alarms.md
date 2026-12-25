@@ -160,6 +160,9 @@ were well, and only Set said the time had gone. `DayPickDialog` (the reminder ki
 later only and has a Cancel, and the sheet says "⌛ That time has already gone" as soon as it is true. Tests: `DaysFromTest`,
 `ATimeThatHasGoneTest`, `NewAlarmSheetTest` (2 new).
 
+**A board that could not be pinned (2026-12-25)** is posted loose, and pinning is asked for again each time a Totum screen shows
+(`askAgainWhenAScreenShows`); before, it stayed loose until the next alarm event. Test: `AskAgainTest`.
+
 **The board's day (2026-12-24).** A one-off alarm three weeks away stood on the board as just "Fri", like this Friday's. From a week
 ahead the board says the date too ("Fri 23 Oct"). Test: `DailyAlarmDeviceTest` (1 new).
 

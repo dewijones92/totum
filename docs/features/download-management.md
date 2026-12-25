@@ -138,8 +138,13 @@ Nine findings, each confirmed in the code first:
   system stops an app at about 100 of them. There is now one shared watch (`SharedConnectivity`), the auto-downloader holds
   its lane for a row waiting on signal or Wi-Fi (so three rows wait, not the whole queue; they all go on when the signal
   returns), allows at most eight rows in a timed-retry wait, and `applicationScope` logs an uncaught failure instead of dying.
-- **A download the app lost keeps its allowance while it moves bytes.** Only restarts that moved nothing count toward the two.
+- **A download the app lost keeps its allowance while it moves bytes.** Only a restart that did begin to fetch and moved nothing
+  counts toward the two, and a wait for Wi-Fi, a signal or a turn is no restart at all (ADR 212, 2026-12-25).
 - **The notification service lets go while everything is paused**, and stops itself when Android's dataSync time runs out.
+- **A hold Android refused is asked for again (2026-12-25)**, once each time a Totum screen shows. A download that began in the
+  background was refused the hold and never asked again, so it died with the next cleaning of memory even after Totum had been
+  opened. The same for the pinned alarm board. One seam, `askAgainWhenAScreenShows`, on the app's one count of screens
+  (`ScreensShown`). Report: `downloads.holdRefused`. Tests: `AskAgainTest`.
 - **A copy from the Pi and a Trip Mode fetch wait for Wi-Fi through their retries** instead of retrying on mobile data
   (`DownloadOrigin.WIFI_ONLY`).
 - **🔁 Download again fetches** (`DownloadManager.replace`, locked copies still ask first).

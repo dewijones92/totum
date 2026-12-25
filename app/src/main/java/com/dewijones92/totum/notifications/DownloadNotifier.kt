@@ -7,6 +7,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.dewijones92.totum.R
+import com.dewijones92.totum.askAgainWhenAScreenShows
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.download.DownloadManager
 import com.dewijones92.totum.domain.ItemShields
@@ -16,6 +17,7 @@ import com.dewijones92.totum.downloads.DownloadKeepAliveService
 import com.dewijones92.totum.downloads.DownloadsRequests
 import com.dewijones92.totum.downloads.DownloadsSection
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 
@@ -42,7 +44,16 @@ internal class DownloadNotifier(
     private val children by lazy { RunningDownloadNotifications(context, manager, fromHome) { base() } }
     private val tracker = DownloadNoticeTracker()
 
-    fun start() {
+    fun start(screenShown: StateFlow<Boolean>) {
+        scope.launch {
+            askAgainWhenAScreenShows(
+                screenShown,
+                "downloads",
+                "the hold that keeps downloads going",
+                refused = { DownloadKeepAliveService.refused },
+                ask = ::holdAgain,
+            )
+        }
         scope.launch {
             downloads.events()
                 .onEach { event -> render(tracker.onEvent(event)) }
@@ -151,6 +162,12 @@ internal class DownloadNotifier(
     /** Whether the process is currently being held open; the service is told only on a change. */
     private var holding = false
 
+    @Synchronized
+    private fun holdAgain() {
+        if (holding) DownloadKeepAliveService.hold(context, holding = true)
+    }
+
+    @Synchronized
     private fun keepAlive(anyRunning: Boolean) {
         if (anyRunning == holding) return
         holding = anyRunning

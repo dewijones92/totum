@@ -41,6 +41,7 @@ internal class DownloadKeepAliveService : Service() {
             )
         }
         holdingProcess = started.isSuccess
+        refused = started.isFailure
         started.onFailure {
             // Android 12+ refuses a foreground service started from the background, and Android 15
             // caps dataSync at a few hours a day. Neither is recoverable here and neither may crash
@@ -61,6 +62,7 @@ internal class DownloadKeepAliveService : Service() {
                 "long as the process lives",
         )
         holdingProcess = false
+        refused = true
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_DETACH)
         stopSelf()
     }
@@ -95,6 +97,10 @@ internal class DownloadKeepAliveService : Service() {
         var holdingProcess: Boolean = false
             private set
 
+        @Volatile
+        var refused: Boolean = false
+            private set
+
         private val book = HoldBook()
 
         /**
@@ -103,6 +109,7 @@ internal class DownloadKeepAliveService : Service() {
          */
         fun hold(context: Context, holding: Boolean) {
             val intent = Intent(context, DownloadKeepAliveService::class.java)
+            if (!holding) refused = false
             runCatching {
                 book.hold(
                     holding,
@@ -110,6 +117,7 @@ internal class DownloadKeepAliveService : Service() {
                     stop = { context.stopService(intent) },
                 )
             }.onFailure {
+                refused = holding
                 Diag.warn("downloads", "could not ${if (holding) "start" else "stop"} the download hold", it)
             }
         }
