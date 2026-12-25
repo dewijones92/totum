@@ -43,7 +43,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.search.SearchHit
-import com.dewijones92.totum.data.search.map
 import com.dewijones92.totum.data.search.toSource
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.di.fake.FakeAppContainer
@@ -310,17 +309,6 @@ internal fun SearchContent(
     }
 }
 
-/** The words are saved with the page and the results are not, so after Android ended the app only the words are back. */
-@Composable
-private fun SearchAgainWhenTheResultsAreGone(results: Results, query: String, searchAgain: (String) -> Unit) {
-    var found by rememberSaveable { mutableStateOf("") }
-    val foundNow = (results as? Results.Loaded)?.query
-    LaunchedEffect(foundNow) { if (foundNow != null) found = foundNow }
-    LaunchedEffect(Unit) {
-        if (found.isNotEmpty() && query.trim() == found && results == Results.Idle) searchAgain(query)
-    }
-}
-
 @Composable
 private fun SearchField(query: String, onQueryChange: (String) -> Unit, onSubmit: () -> Unit, hint: String? = null) {
     SearchPill(
@@ -401,15 +389,6 @@ private fun SearchHistory(
 @Composable
 internal fun labelled(emoji: String, titleRes: Int): String = "$emoji " + stringResource(titleRes)
 
-private fun Results.Loaded.selectableItems(): List<MediaItem> =
-    (
-        yours.itemsOrNull.orEmpty().filterIsInstance<SearchHit.Yours>().map { it.playable.item } +
-            songs.itemsOrNull?.items.orEmpty().take(shown(MusicShelf.SONGS)).map {
-                it.toMediaItem(SearchViewModel.AD_HOC_MUSIC_SOURCE)
-            } +
-            videos.itemsOrNull?.items.orEmpty().map { it.toMediaItem(SearchViewModel.AD_HOC_VIDEO_SOURCE) }
-        ).distinctBy { it.id }
-
 @Composable
 private fun ResultsList(
     results: Results.Loaded,
@@ -461,6 +440,7 @@ private fun ResultsList(
         more.videos,
     )
     val selectable = remember(results) { results.selectableItems() }
+    val selectableHere = remember(results, selected) { results.selectableOn(selected) }
     Column(modifier.fillMaxSize()) {
         if (selected != null) {
             SearchTabRow(tabs, selected, onSelect = { tab ->
@@ -471,7 +451,7 @@ private fun ResultsList(
         SelectableMediaList(
             "search",
             selectable,
-            selectable,
+            selectableHere,
             { it },
             Modifier.weight(1f).fillMaxWidth(),
             key = submitted,

@@ -12,14 +12,17 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.R
+import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.common.Page
 import com.dewijones92.totum.common.PageToken
 import com.dewijones92.totum.data.search.SearchHit
@@ -28,6 +31,7 @@ import com.dewijones92.totum.data.torrent.TorrentLink
 import com.dewijones92.totum.di.fake.FakeAppContainer
 import com.dewijones92.totum.innertube.music.MusicAlbumRef
 import com.dewijones92.totum.innertube.music.MusicReleaseKind
+import com.dewijones92.totum.innertube.music.MusicSong
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.TestShots
 import com.dewijones92.totum.ui.common.rememberMediaItemActions
@@ -181,5 +185,41 @@ class WhatTheSearchPageShowsTest {
 
         composeTestRule.onNodeWithText("ceuta").assertIsDisplayed()
         assertEquals(emptyList<String>(), searchedAgain)
+    }
+
+    @Test
+    fun selectAllTakesTheRowsOfTheTabOnScreenOnly() {
+        fun video(n: Int) = SearchHit.Video(
+            title = "Video $n",
+            subtitle = null,
+            artworkUrl = null,
+            watchUrl = HttpUrl.of("https://www.youtube.com/watch?v=video$n"),
+            durationSeconds = 60,
+        )
+        fun song(n: Int) = SearchHit.Song(
+            MusicSong(
+                videoId = "song$n",
+                title = "Song $n",
+                artist = "Someone",
+                album = null,
+                durationSeconds = 60,
+                thumbnailUrl = null,
+                watchUrl = HttpUrl.of("https://www.youtube.com/watch?v=song$n"),
+            ),
+        )
+        show(
+            nothingFound.copy(
+                query = "time",
+                videos = SearchSection.Found(Page.last((1..2).map(::video))),
+                songs = SearchSection.Found(Page.last((1..5).map(::song))),
+            ),
+        )
+        composeTestRule.onNodeWithText("Video 1").performTouchInput { longClick() }
+
+        composeTestRule.onNodeWithText(context.getString(R.string.select_all)).performClick()
+
+        val two = context.resources.getQuantityString(R.plurals.selected_count, 2, 2)
+        composeTestRule.onNodeWithText(two).assertIsDisplayed()
+        TestShots.take("search-select-all-is-this-tab")
     }
 }

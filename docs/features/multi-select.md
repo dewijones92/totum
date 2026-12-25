@@ -3,7 +3,7 @@ title: Multi-select on every list
 kind: feature
 status: shipped
 area: ui
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # Multi-select on every list
@@ -16,7 +16,7 @@ own menu, so nothing was lost.
 
 - **Long-press** a row to start selecting; **tap** rows to add or remove them; the ✕, **Back**, or any
   action ends it. A bar above the list says "N selected", offers **Select all** (what the filter shows,
-  added to what is already chosen) and a row of action chips. The ⋮ and download controls give way to a
+  added to what is already chosen; in Search, the tab on screen) and a row of action chips. The ⋮ and download controls give way to a
   checkbox while selecting, so nothing fires by accident.
 - **Media lists** (Videos feed, Podcasts, a podcast's page, a channel's Videos / Shorts / Search tabs, an
   account playlist, New uploads, History, Library downloads, a local playlist, Search song and video
@@ -95,6 +95,8 @@ wires its rows. The add-to-playlist picker now takes many items (`rememberPlayli
   everything.
 - **Selection keys:** channel search now keys on the channel and the submitted query, and Search on
   the submitted query rather than the text in the box.
+- **Select all in Search took the rows of the tabs behind too** (fixed 2026-12-25): on 8 videos it chose the songs and what you already
+  have as well, and Add to queue added them. It takes the rows of the tab on screen now; what you chose on another tab stays chosen.
 - Noted, not changed: collapsing a queue group after selecting leaves the hidden rows selected (as
   Gmail keeps a selection you scroll away from); a selection over 500 items is not saved across
   process death; while a hoisted selection's list is filtered to nothing, Back leaves the screen.

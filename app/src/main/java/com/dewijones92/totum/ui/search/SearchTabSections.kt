@@ -10,6 +10,7 @@ import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.ui.common.FactEmoji
 import com.dewijones92.totum.ui.common.MediaItemActions
 import com.dewijones92.totum.ui.common.nextPageFooter
+import com.dewijones92.totum.ui.common.toMediaItem
 import com.dewijones92.totum.ui.search.SearchViewModel.Results
 import com.dewijones92.totum.ui.search.SearchViewModel.UiState
 
@@ -129,4 +130,18 @@ private fun LazyListScope.bbcSection(
             onSubscribe = { onSubscribe(shown) },
         )
     }
+}
+
+internal fun Results.Loaded.selectableItems(): List<MediaItem> =
+    listOf(SearchTab.YOURS, SearchTab.SONGS, SearchTab.VIDEOS).flatMap { selectableOn(it) }.distinctBy { it.id }
+
+/** The rows of [tab] that can be selected: "Select all" means the tab on screen, not the ones behind it. */
+internal fun Results.Loaded.selectableOn(tab: SearchTab?): List<MediaItem> = when (tab) {
+    SearchTab.YOURS -> yours.itemsOrNull.orEmpty().filterIsInstance<SearchHit.Yours>().map { it.playable.item }
+    SearchTab.SONGS -> songs.itemsOrNull?.items.orEmpty().take(shown(MusicShelf.SONGS)).map {
+        it.toMediaItem(SearchViewModel.AD_HOC_MUSIC_SOURCE)
+    }
+    SearchTab.VIDEOS -> videos.itemsOrNull?.items.orEmpty().map { it.toMediaItem(SearchViewModel.AD_HOC_VIDEO_SOURCE) }
+    SearchTab.TORRENTS, SearchTab.AUDIOBOOKS, SearchTab.PODCASTS, SearchTab.BBC, SearchTab.ALBUMS_AND_ARTISTS, null ->
+        emptyList()
 }
