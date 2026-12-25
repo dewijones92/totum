@@ -9,7 +9,7 @@ updated: 2026-12-25
 
 # An attempt that moved bytes should start the retry ladder again
 
-> **Built 2026-12-25, [ADR 212](../adr/0212-a-bad-network-pauses-a-download-it-never-fails-it-and-one-retry-brain-keeps-the-bytes.md) amended.** It takes at least 1 MiB, and a 429 does not count. Not seen on a phone.
+> **Built 2026-12-25, [ADR 212](../adr/0212-a-bad-network-pauses-a-download-it-never-fails-it-and-one-retry-brain-keeps-the-bytes.md) amended.** It takes at least 1 MiB more than any attempt before, and a 429 does not count. Not seen on a phone.
 
 After a network failure `DownloadRetryLoop` waits 15 s, 1, 4, 15 and then 30 minutes. `AttemptTally` counts the failures of the whole
 run and never goes back, also when an attempt fetched 100 MB before it failed. So a big download on a link that drops now and then

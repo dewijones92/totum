@@ -11,9 +11,12 @@ internal class AttemptTally {
     var other: Int = 0
     var pausedForSignal: Int = 0
     private var networkSteps = 0
+    private var furthest = 0L
 
     fun after(failed: Attempt.Failed) {
-        if (failed.gotSomewhere) networkSteps = 0
+        val gained = minOf(failed.bytesMoved, failed.bytesReached - furthest)
+        furthest = maxOf(furthest, failed.bytesReached)
+        if (gained >= A_STEP_FORWARD_BYTES && !failed.askedToSlowDown) networkSteps = 0
     }
 
     fun nextNetworkStep(): Int {

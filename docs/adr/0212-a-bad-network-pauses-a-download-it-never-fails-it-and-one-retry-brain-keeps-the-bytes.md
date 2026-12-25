@@ -247,10 +247,14 @@ row showed a standing percentage, the network health heard nothing, and the down
   refusals, because "4103 bytes read" contains a 410 and a 403 could stand in any count.
 - **A fragment the server does not have** (404) is `OTHER`: tried again after 30 s, 2, 8 and 32 minutes, then Failed, with Try again.
   A 410 counts as a refusal, as before, and is offered to the other route.
-- **The network ladder starts again after an attempt that got somewhere** (later that day): when the attempt moved at least 1 MiB,
-  the next wait is 15 s again. Before, a big download on a link that drops now and then ended up moving once every half hour.
+- **The network ladder starts again after an attempt that got somewhere** (later that day): when it brought the download at least
+  1 MiB further than any attempt before it, the next wait is 15 s again. Before, a big download on a link that drops now and
+  then ended up moving once every half hour.
   - Less than 1 MiB keeps its place on the ladder, because every try costs YouTube a new look-up.
+  - Bytes that were fetched before do not count. A podcast server that cannot go on in the middle of a file sends it from its
+    beginning each time; without this rule it would be asked for the same bytes every 15 s for ever.
   - A 429 keeps its place too, however much had moved: it asks us to slow down.
   - The ladder for other failures, which ends in giving up, never starts again.
-  - The log line of a retry says how many bytes the attempt moved. Tested by `RetryPolicyTest` and `ABadConnectionPausesADownloadTest`.
+  - The log line of a retry says how many bytes the attempt moved and how far it got. Tested by `BytesMovedTest`,
+    `RetryPolicyTest` and `ABadConnectionPausesADownloadTest`.
 - Tested by `DownloadFailureCauseTest`, and going on from the kept bytes by `AnEngineDownloadKeepsItsBytesTest`.

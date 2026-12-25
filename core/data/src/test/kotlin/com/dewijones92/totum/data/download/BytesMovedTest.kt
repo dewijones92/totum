@@ -33,6 +33,18 @@ class BytesMovedTest {
     }
 
     @Test
+    fun `how far an attempt got counts every file once, also one that was here already`() {
+        val attempt = BytesMoved { _, _ -> }
+        val reached = listOf(0L to null, 900L to 900L, 900L to 900L, 10L to 60L, 40L to 60L, 20L to 60L, 60L to 60L)
+            .map { (place, total) ->
+                attempt.seen(DownloadState.Downloading(place, total))
+                attempt.reached
+            }
+
+        assertEquals(listOf(0L, 900L, 900L, 910L, 940L, 940L, 960L), reached)
+    }
+
+    @Test
     fun `a file that starts again at its beginning moves nothing until it is past where it was`() {
         assertEquals(400, movedBy(0L to 900L, 400L to 900L, 100L to 900L, 300L to 900L))
         assertEquals(450, movedBy(0L to 900L, 400L to 900L, 100L to 900L, 450L to 900L))

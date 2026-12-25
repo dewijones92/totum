@@ -157,7 +157,8 @@ public class DefaultDownloadManager(
                 _events.tryEmit(DownloadEvent(media, state))
             }
         }
-        return retryable?.let { Attempt.Failed(it, bytesKept, totalBytes, moved.inAll) } ?: Attempt.Finished
+        return retryable?.let { Attempt.Failed(it, bytesKept, totalBytes, moved.inAll, moved.reached) }
+            ?: Attempt.Finished
     }
 
     private fun beganToMove(id: MediaItemId, from: Long, to: Long) {

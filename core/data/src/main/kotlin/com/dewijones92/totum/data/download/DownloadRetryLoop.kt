@@ -22,11 +22,11 @@ internal sealed interface Attempt {
         val bytesKept: Long,
         val totalBytes: Long?,
         val bytesMoved: Long,
+        val bytesReached: Long,
     ) : Attempt {
         val stoppedForItsNetwork: Boolean get() = WAITS_FOR_ITS_NETWORK in failure.reason
 
-        val gotSomewhere: Boolean
-            get() = bytesMoved >= A_STEP_FORWARD_BYTES && !ASKED_TO_SLOW_DOWN.containsMatchIn(failure.reason)
+        val askedToSlowDown: Boolean get() = ASKED_TO_SLOW_DOWN.containsMatchIn(failure.reason)
     }
 }
 
@@ -150,7 +150,8 @@ internal class DownloadRetryLoop(
             "dewidebug \"${media.title}\" will retry in ${next.delayMs / MS_PER_S}s " +
                 "(try ${next.attempt} of ${next.of} before the long wait; cause=${failed.failure.cause}; " +
                 "holding ${failed.bytesKept}B of ${failed.totalBytes ?: "an unknown total"}; " +
-                "moved ${failed.bytesMoved}B in this attempt; ${describe(tally)}; " +
+                "moved ${failed.bytesMoved}B in this attempt, which got to ${failed.bytesReached}B; " +
+                "${describe(tally)}; " +
                 "reason ${failed.failure.reason.take(REASON_CHARS)})",
         )
         val phase = DownloadPhase.RetryingIn(next.attempt, atMs, failed.bytesKept, failed.failure.reason)
