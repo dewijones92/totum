@@ -2363,9 +2363,21 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 
 | What | Kind | Where |
 |---|---|---|
-| An alarm over Totum pinned by Android: it sounds, the ring screen opens in the pinned task, Dismiss stops it, the app is back and still pinned; also with the screen off, with the pin left or first taken while it rings, and at the largest letters. The two plain pinned ones were seen red before the cure | instrumented | `:app` `AnAlarmComesThroughAPinnedAppTest` (7) |
+| An alarm over Totum pinned by Android: it sounds, the ring screen opens in the pinned task, Dismiss stops it, the app is back and still pinned, also with the screen off; and with the pin left or first taken while it rings, and at the largest letters. The two plain pinned ones were seen red before the cure | instrumented | `:app` `AnAlarmComesThroughAPinnedAppTest` (7) |
 | The same over the kid lock's own pin, over a real video that stops for the alarm and goes on afterwards, and a pin left during the ring ends the lock; pictures `alarm-over-a-video-1-before`, `-2-ringing`, `-3-after` | instrumented | `:app` `AnAlarmComesThroughAPinnedAppTest` (3) |
 | Someone who is tapping fast as it appears, and Back, do not stop it | instrumented, JVM unit | `:app` `AnAlarmComesThroughAPinnedAppTest` (1), `FirstTouchesTest` |
-| When Android does not answer about the pin, it counts as not pinned and the ring screen is started the ordinary way | instrumented | `:app` `AnAlarmComesThroughAPinnedAppTest` (1) |
+| When Android does not answer about the pin, it counts as not pinned: the alarm rings, its screen opens the ordinary way and Dismiss stops it | instrumented | `:app` `AnAlarmComesThroughAPinnedAppTest` (1) |
 | Not pinned, screen on and off: a task of its own, and the first touch stops it, as before | instrumented | `:app` `AnAlarmComesThroughAPinnedAppTest` (2) |
 | Exsurge's takeover opens inside the pinned app | instrumented | `:app` `ExsurgeTakeoverFlowTest` (1 new) |
+
+## The kids' corner (25 Dec 2026, ADR 285)
+
+| What | Kind | Where |
+|---|---|---|
+| The four games: a wrong touch says its own word and then the one asked for, a round ends, more and fewer pictures, counting, pairs | JVM unit | `:lib:kids` `RoundTest`, `RoundsTest` |
+| Every word has its three languages; every sound has a word and a credit with a licence that allows it; each language alone is enough for every game | JVM unit | `:lib:kids` `WordsAndClipsTest`, `KidsSettingsTest` |
+| Every picture a game shows and every clip in the table is a file in the app; every way of moving ends at rest | JVM unit | `:app` `KidsFilesTest`, `MannersTest` |
+| Starting pauses this phone only, and never a speaker or TV; the lock is over the games; nothing in the corner's code can reach the network or open another screen | JVM unit | `:app` `KidsCornerTest`, `KidsFilesTest` |
+| Left alone for two minutes it lets the screen sleep, and a touch wakes it | instrumented | `:app` `KidsGamesTest` |
+| An alarm rings over the games and can be stopped, and the games are back, still locked and pinned; pictures `alarm-over-the-games`, `-afterwards` | instrumented | `:app` `AnAlarmComesThroughAPinnedAppTest` (1) |
+| Each game on the screen, by day and by night, sideways, on a tablet and at the largest letters; big enough to touch; pictures `kids-*` | instrumented | `:app` `KidsGamesTest` |
