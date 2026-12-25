@@ -30,6 +30,20 @@ data class UploadsState(
     val inboxSeen: Map<String, List<String>> = emptyMap(),
 )
 
+sealed interface UploadsLook {
+    data class Feed(val items: List<MediaItem>) : UploadsLook
+    data class Page(val items: List<MediaItem>) : UploadsLook
+    data object FeedGone : UploadsLook
+    data object NotRead : UploadsLook
+
+    val read: List<MediaItem>?
+        get() = when (this) {
+            is Feed -> items
+            is Page -> items
+            FeedGone, NotRead -> null
+        }
+}
+
 interface UploadsStore {
     suspend fun load(): UploadsState
     suspend fun save(state: UploadsState)
@@ -53,11 +67,12 @@ data class UploadsReport(
 }
 
 class NewUploads(
-    private val latest: suspend (MediaSource) -> List<MediaItem>?,
+    private val latest: suspend (MediaSource) -> UploadsLook,
     private val queue: UploadsQueue,
     private val inboxSources: suspend () -> InboxSources,
     private val store: UploadsStore,
     private val adopt: suspend (groupId: String) -> WatchedGroup? = { null },
+    private val page: suspend (MediaSource) -> UploadsLook = { UploadsLook.NotRead },
 ) {
     private val lock = Mutex()
 
@@ -82,7 +97,7 @@ class NewUploads(
         val sources = (plan.groups.flatMap { g -> g.shuffle.sources.mapNotNull { it.toSource() } } + plan.inbox)
             .distinctBy { it.id }
         val fetched = fetchAll(sources)
-        val failed = sources.filter { fetched[it.id.value] == null }.map { it.title } + plan.failed
+        val failed = sources.filter { fetched[it.id.value]?.read == null }.map { it.title } + plan.failed
         return lock.withLock { apply(why, plan, fetched, failed) }
     }
 
@@ -136,22 +151,37 @@ class NewUploads(
         return Plan(groups, inbox, unwatched, keep, unreadable)
     }
 
-    private suspend fun fetchAll(sources: List<MediaSource>): Map<String, List<MediaItem>?> =
-        withContext(PoliteGate.background()) { fetchEach(sources) }
+    private suspend fun fetchAll(sources: List<MediaSource>): Map<String, UploadsLook> =
+        withContext(PoliteGate.background()) {
+            val looks = fetchEach(sources, latest)
+            val gone = sources.filter { looks[it.id.value] == UploadsLook.FeedGone }
+            if (gone.isEmpty()) return@withContext looks
+            val asOutage = gone.size > PAGED_AT_MOST
+            Diag.log(
+                TAG,
+                "dewidebug ${gone.size} channel(s) have no feed any more, " +
+                    (if (asOutage) "too many at once: left for the next check" else "their page is read instead") +
+                    " (first ${minOf(gone.size, NAMED)}: ${gone.take(NAMED).joinToString { "\"${it.title}\"" }})",
+            )
+            if (asOutage) looks else looks + fetchEach(gone, page)
+        }
 
-    private suspend fun fetchEach(sources: List<MediaSource>): Map<String, List<MediaItem>?> = coroutineScope {
+    private suspend fun fetchEach(
+        sources: List<MediaSource>,
+        look: suspend (MediaSource) -> UploadsLook,
+    ): Map<String, UploadsLook> = coroutineScope {
         val permits = Semaphore(IN_FLIGHT)
-        sources.map { source -> async { source.id.value to permits.withPermit { latest(source) } } }.awaitAll().toMap()
+        sources.map { source -> async { source.id.value to permits.withPermit { look(source) } } }.awaitAll().toMap()
     }
 
     private suspend fun apply(
         why: String,
         plan: Plan,
-        fetched: Map<String, List<MediaItem>?>,
+        fetched: Map<String, UploadsLook>,
         failed: List<String>,
     ): UploadsReport {
         val state = store.load()
-        val inboxSeen = state.inboxSeen.filterKeys { it in plan.eligible }.toMutableMap()
+        val inboxSeen = state.inboxSeen.filterKeys { it.removeSuffix(PAGE_MEMORY) in plan.eligible }.toMutableMap()
         val addedToGroups = mutableMapOf<String, Int>()
         val groups = state.groups.toMutableMap()
         val stillQueued = queue.groupIds()
@@ -165,7 +195,7 @@ class NewUploads(
             groups[group.groupId] = updated
             addedToGroups[group.groupId] = added
             group.shuffle.sources.filter { it.id in plan.eligible }
-                .forEach { source -> fetched[source.id]?.let { noteSeen(inboxSeen, source.id, it) } }
+                .forEach { source -> fetched[source.id]?.let { noteDelivered(inboxSeen, source.id, it) } }
         }
         val firstLooks = mutableListOf<String>()
         val fresh = plan.inbox.flatMap { source -> inboxNews(source, fetched[source.id.value], inboxSeen, firstLooks) }
@@ -201,9 +231,10 @@ class NewUploads(
         }
     }
 
-    private fun refreshGroup(group: WatchedGroup, fetched: Map<String, List<MediaItem>?>): Pair<WatchedGroup, Int> {
+    private fun refreshGroup(group: WatchedGroup, fetched: Map<String, UploadsLook>): Pair<WatchedGroup, Int> {
         val shuffle = group.shuffle
-        val items = shuffle.sources.flatMap { fetched[it.id].orEmpty() }.filter { shuffle.includeShorts || !it.isShort }
+        val items = shuffle.sources.flatMap { fetched[it.id]?.read.orEmpty() }
+            .filter { shuffle.includeShorts || !it.isShort }
         val fresh = items.filter { it.id.value !in group.seen && !it.membersOnly }.sortedByDescending { it.publishedAt }
         val playable = fresh.mapNotNull { it.toPlayableOrNull() }
         val added = if (playable.isEmpty()) {
@@ -225,19 +256,34 @@ class NewUploads(
 
     private fun inboxNews(
         source: MediaSource,
-        got: List<MediaItem>?,
+        look: UploadsLook?,
         seen: MutableMap<String, List<String>>,
         firstLooks: MutableList<String>,
     ): List<MediaItem> {
-        if (got == null) return emptyList()
-        val items = got.filter { !it.isShort && !it.membersOnly }
-        val before = seen[source.id.value]
-        noteSeen(seen, source.id.value, got)
-        if (before == null) {
-            firstLooks += source.title
-            return emptyList()
+        val got = look?.read ?: return emptyList()
+        val feedKey = source.id.value
+        val key = if (look is UploadsLook.Page) feedKey + PAGE_MEMORY else feedKey
+        val before = seen[key]
+        val fromFeed = seen[feedKey].orEmpty()
+        noteSeen(seen, key, got)
+        val unseen = when {
+            before != null -> got.filter { it.id.value !in before && it.id.value !in fromFeed }
+            got.any { it.id.value in fromFeed } -> got.takeWhile { it.id.value !in fromFeed }
+            else -> {
+                firstLooks += source.title
+                return emptyList()
+            }
         }
-        return items.filter { it.id.value !in before }
+        if (look is UploadsLook.Page && feedKey in seen) {
+            seen[feedKey] = unseen.map { it.id.value } + fromFeed
+        }
+        return unseen.filter { !it.isShort && !it.membersOnly }
+    }
+
+    private fun noteDelivered(seen: MutableMap<String, List<String>>, sourceId: String, look: UploadsLook) {
+        val items = look.read ?: return
+        if (look is UploadsLook.Page) noteSeen(seen, sourceId + PAGE_MEMORY, items)
+        if (look is UploadsLook.Feed || sourceId in seen) noteSeen(seen, sourceId, items)
     }
 
     private fun noteSeen(seen: MutableMap<String, List<String>>, sourceId: String, items: List<MediaItem>) {
@@ -255,6 +301,8 @@ class NewUploads(
         private const val NAMED = 5
         private const val OLDER_KEPT = 200
         private const val IN_FLIGHT = 4
+        private const val PAGED_AT_MOST = 20
+        private const val PAGE_MEMORY = "#page"
     }
 }
 
