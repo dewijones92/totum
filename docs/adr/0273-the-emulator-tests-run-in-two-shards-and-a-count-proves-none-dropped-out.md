@@ -289,6 +289,25 @@ A trial on a real emulator (run 51735567553, 25 Dec 2026), on a temporary branch
   ends just as they were due. Run 215 times in a row, it never cost the link. That does not rule out a fault that comes
   once in several hundred times. The test stays as it is; the next one that is lost will say more.
 
+## Another split was worked out, and left
+
+On 25 Dec 2026 the last 8 runs on main were worked out again with other splits, to shorten the slower shard. It would
+have saved, in seconds (a minus is slower):
+
+| Split | Median | Worst to best |
+|---|---|---|
+| The last shard's end work (the small module, the list of tests) moved to the first | 37 | -25 to 74 |
+| Another hash of the name (crc32), and the same with the shards swapped | 53 and 18 | 2 to 101, and -2 to 70 |
+| Whole classes by a hash (adler32) | 40 | -5 to 100 |
+| By the times of the run before (7 runs) | 47 | -27 to 130 |
+| A perfect split, which can only be known afterwards | 56 | 17 to 178 |
+
+So the runner's own split stays. Even a perfect one saves less than a minute, and one slow machine costs more than that:
+building and the gaps between modules took 83 to 338 s per shard. A better hash is luck that ends with the next new
+tests, and any split of our own needs lists that the runner's does not. The end work may move when
+`instrumented-shard.sh` is changed for another reason. The slowest tests mostly wait for the app's real limits, and
+those stay as they ship.
+
 ## Consequences
 
 - The first run's shards took 19.6 and 17.5 minutes, side by side, against a median of 29.7 for the one job. That is about 7
