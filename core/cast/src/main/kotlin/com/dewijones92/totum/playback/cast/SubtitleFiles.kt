@@ -8,7 +8,7 @@ internal object SubtitleFiles {
     fun reply(
         config: CastSubtitleSource,
         mediaId: String,
-        get: (String, String?) -> UpstreamReply = Upstream::get,
+        get: (String, String?) -> UpstreamReply,
     ): HttpReply {
         val text = if (!config.location.startsWith("http")) {
             Diag.log("cast", "subtitles ${config.language} for $mediaId: from the film's own track")

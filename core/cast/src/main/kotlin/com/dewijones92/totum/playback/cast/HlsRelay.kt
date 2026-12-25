@@ -11,6 +11,7 @@ internal class HlsRelay(
     private val upstream: (String, String?) -> UpstreamReply,
     private val subtitles: List<CastSubtitleSource> = emptyList(),
     private val durationMs: Long? = null,
+    private val subtitlesFrom: (String, String?) -> UpstreamReply = upstream,
 ) {
     private val byId = LinkedHashMap<Int, String>()
     private val byUrl = HashMap<String, Int>()
@@ -84,7 +85,7 @@ internal class HlsRelay(
     }
 
     private fun subtitle(index: Int, playlist: Boolean): HttpReply {
-        if (!playlist) return SubtitleFiles.reply(subtitles[index], label, upstream)
+        if (!playlist) return SubtitleFiles.reply(subtitles[index], label, subtitlesFrom)
         val known = durationMs?.takeIf { it > 0 }
         val seconds = (known ?: UNKNOWN_LENGTH_MS) / MS_PER_SECOND
         val text = listOf(
@@ -262,7 +263,10 @@ internal class HlsRelay(
     }
 }
 
-internal class HlsCasts(private val upstream: (String, String?) -> UpstreamReply) {
+internal class HlsCasts(
+    private val upstream: (String, String?) -> UpstreamReply,
+    private val subtitlesFrom: (String, String?) -> UpstreamReply = upstream,
+) {
     private class Entry(val mediaId: String, val relay: HlsRelay)
 
     private val relays = object : LinkedHashMap<String, Entry>() {
@@ -277,7 +281,7 @@ internal class HlsCasts(private val upstream: (String, String?) -> UpstreamReply
         subtitles: List<CastSubtitleSource> = emptyList(),
         durationMs: Long? = null,
     ) {
-        relays[token] = Entry(mediaId, HlsRelay(mediaId, masterUrl, upstream, subtitles, durationMs))
+        relays[token] = Entry(mediaId, HlsRelay(mediaId, masterUrl, upstream, subtitles, durationMs, subtitlesFrom))
     }
 
     @Synchronized

@@ -65,6 +65,7 @@ public class CastStreamServer(
     private val now: () -> Long = System::currentTimeMillis,
     sharesFrom: List<File> = emptyList(),
     private val ahead: (() -> Unit) -> Unit = { work -> thread(name = "cast-ahead", isDaemon = true) { work() } },
+    private val subtitlesFrom: ((String, String?) -> UpstreamReply)? = null,
 ) {
     private val videos = TvVideos(tvs)
 
@@ -97,7 +98,7 @@ public class CastStreamServer(
     private val order = ConcurrentLinkedDeque<String>()
     private val latest = ConcurrentHashMap<String, Session>()
     private val live = LiveCasts()
-    private val hlsCasts = HlsCasts(upstream)
+    private val hlsCasts = HlsCasts(upstream, subtitlesFrom ?: upstream)
     private val files = SharedFiles(sharesFrom, now)
     private val holdingForFiles = AtomicBoolean(false)
 
@@ -1039,7 +1040,7 @@ public class CastStreamServer(
     private fun subtitle(session: Session, what: String): HttpReply {
         val index = what.removePrefix("subtitles/").removeSuffix(".vtt").toIntOrNull()
         val config = index?.let(session.subtitles::getOrNull) ?: return notFound()
-        return SubtitleFiles.reply(config, session.item.mediaId)
+        return SubtitleFiles.reply(config, session.item.mediaId, subtitlesFrom ?: Upstream::get)
     }
 
     private fun videoPart(session: Session, what: String, range: String?, head: Boolean): HttpReply? = when {

@@ -33,6 +33,7 @@ import com.dewijones92.totum.common.HomeServerHosts
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.common.PoliteGate
 import com.dewijones92.totum.common.SafeXml
+import com.dewijones92.totum.common.SharedGate
 import com.dewijones92.totum.common.SubtitleTrack
 import com.dewijones92.totum.common.ThrottleLedger
 import com.dewijones92.totum.dailyalarms.DailyAlarmController
@@ -867,7 +868,7 @@ class DefaultAppContainer(
      * whole of it would say nothing — the bar exists to tell working from idle. Downloads
      * have their own progress row and notification instead.
      */
-    override val polite: Politeness = Politeness()
+    override val polite: Politeness = Politeness().also { SharedGate.use(it.gate) }
 
     private val transferClient: OkHttpClient = polite.gated(OkHttpClient.Builder())
         .sendingTheHomeToken()

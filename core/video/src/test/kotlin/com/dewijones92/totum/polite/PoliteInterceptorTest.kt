@@ -2,6 +2,7 @@ package com.dewijones92.totum.polite
 
 import com.dewijones92.totum.common.PoliteGate
 import com.dewijones92.totum.common.RequestMeter
+import com.dewijones92.totum.common.isYouTubeApi
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import okhttp3.OkHttpClient
@@ -76,7 +77,7 @@ class PoliteInterceptorTest {
                 "rr2---sn-8vq54vox03-cgnl.googlevideo.com",
                 "i.ytimg.com",
                 "yt3.ggpht.com",
-            ).map(PoliteInterceptor::isYouTubeApi),
+            ).map(::isYouTubeApi),
         )
     }
 }

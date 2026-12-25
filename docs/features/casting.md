@@ -52,8 +52,10 @@ plays a stream the phone serves, so Totum's queue, autoplay, boost and position 
 - **Live streams** cast: the phone relays the live segments (the TV cannot fetch them itself); sound as YouTube
   sends it, without Totum's boost yet ([ADR 69](../adr/0069-live-streams-play-a-manifest-totum-builds.md)).
 
-Not yet: Totum's boost on live sound while casting; an opt-in re-encode for a video the TV cannot show; YouTube subtitle fetches for the TV (and for
-the phone's own player) going through the politeness gate.
+Not yet: Totum's boost on live sound while casting; an opt-in re-encode for a video the TV cannot show; YouTube subtitle fetches
+going through the politeness gate when the Pi casts, and in the phone's own player. When the phone casts they do (2026-12-25, `PoliteSubtitles`):
+they take a place in the one gate, a 429 slows every YouTube call down, and in such a pause the TV is answered at once, without subtitles, and
+YouTube is not asked. Tests: `PoliteSubtitlesTest`, `HlsRelayCaptionsTest`.
 
 Bench: `tools/cast-bench/` (README there). With no TV free, `tools/cast-bench/standin/standin.sh` plays what Totum
 would cast in Shaka Player in a private headless Edge and times start, seeks and subtitles.

@@ -5,6 +5,7 @@ import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.common.SharedGate
 import com.dewijones92.totum.playback.BoostingAudioProcessor
 import com.dewijones92.totum.playback.EXTRA_AUDIO_ONLY
 import com.dewijones92.totum.playback.EXTRA_AUDIO_URL
@@ -58,6 +59,7 @@ internal class CastStreams(
         )::get,
         refusals = refusals,
         sharesFrom = PhoneFolders.sharedFrom(context),
+        subtitlesFrom = PoliteSubtitles({ SharedGate.gate })::get,
     )
 
     var onTvNotStarting: ((mediaId: String, step: CastStep) -> Unit)?
