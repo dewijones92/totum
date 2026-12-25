@@ -74,7 +74,7 @@ class TargetPlacesRouteTest {
     @Test
     fun `a queue the phone sends brings back the place under the same item and the same phone`() = runBlocking {
         Diag.sink = Diag.Sink { _, _, message, _ -> said += message }
-        val item = podcastItem("https://feed.test/ep 1?x=a&b")
+        val item = podcastItem("a").copy(itemId = "https://feed.test/ep 1?x=a&b")
         val sent = TargetQueueRequest(listOf(item), QueueMode.REPLACE, from = Requester("phone-id-1", "My phone"))
         pi.queue("bar", sent).ok()
         player.positionMs = 2_400_000
