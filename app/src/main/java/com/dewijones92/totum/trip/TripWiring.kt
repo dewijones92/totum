@@ -5,7 +5,9 @@ import com.dewijones92.totum.R
 import com.dewijones92.totum.data.home.HomeJobState
 import com.dewijones92.totum.data.torrent.hasAudioOnlyFetch
 import com.dewijones92.totum.di.AppContainer
+import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.isPaused
 import com.dewijones92.totum.downloads.EpisodeDownloads
 import com.dewijones92.totum.operations.Ended
 import com.dewijones92.totum.operations.OperationEnd
@@ -43,6 +45,9 @@ internal fun tripModeFor(c: AppContainer, context: Context): TripMode {
         },
         batchRunning = { c.operations.isRunning(EpisodeDownloads.batchKey(title)) },
         batchCancelled = c.operations.ended.filter { it.isCancelledBatch(title) }.map { },
+        moving = c.downloadManager.observeDownloads().map { states ->
+            states.values.any { it is DownloadState.Downloading && !it.phase.isPaused }
+        },
         batchTitle = title,
         announce = notice::post,
     )
