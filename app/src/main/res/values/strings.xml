@@ -692,7 +692,7 @@
     <string name="kid_mode_notice_detail">1× speed, no skipped silences, looping what the icon started</string>
     <string name="kid_lock_stage">Locked for a child</string>
     <string name="kid_lock_hint">🔒 Pins the app: unpin with the phone\'s PIN</string>
-    <string name="kid_lock_pinning_off">📌 Not pinned, so only Totum is locked. To leave, hold the top left corner for 3 seconds.</string>
+    <string name="kid_lock_pinning_off">📌 Only Totum is locked. To leave, hold the top left corner for 3 seconds.</string>
     <string name="gesture_lock">Gesture lock</string>
     <string name="gesture_lock_button">Lock the screen</string>
     <string name="gesture_lock_tip">🔒 Tap the padlock to lock the screen for a child</string>
