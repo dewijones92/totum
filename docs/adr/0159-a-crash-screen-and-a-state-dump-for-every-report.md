@@ -2,7 +2,7 @@
 title: A crash screen for everyone, reports to the Pi as a setting, and a state dump with every report
 kind: adr
 status: accepted
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # 159. A crash screen for everyone, reports to the Pi as a setting, and a state dump with every report
@@ -163,6 +163,8 @@ state as a lens (`docs/how-to/batch-process.md`).
 - **A dump holds only preference files on a list.** `PreferenceFiles.KEPT` names them, beside `CREDENTIALS`. A file in
   neither (a library's, or a new one of ours) is left out, and the log names it. `EveryPreferenceFileIsClassifiedTest` reads
   the source for every file the app opens and fails until a new one is put in a list.
+- **Names in a state dump are cleaned like values** (2026-12-25). `StateScrubber` is the one place, for the dump and the Ask
+  snapshot. Two names that become the same both stay, the second with a number.
 
 ## Consequences
 

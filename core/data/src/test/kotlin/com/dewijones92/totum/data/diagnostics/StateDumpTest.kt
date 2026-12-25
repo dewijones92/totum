@@ -3,6 +3,8 @@ package com.dewijones92.totum.data.diagnostics
 import com.dewijones92.totum.common.Breadcrumbs
 import com.dewijones92.totum.common.HomeServerHosts
 import com.dewijones92.totum.data.ask.state.StateTestData
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -48,7 +50,7 @@ class StateDumpTest {
         9,
     )
 
-    private fun built() = StateDump.build(
+    private fun built(preferences: Map<String, Map<String, Any?>> = this.preferences) = StateDump.build(
         StateTestData.inputs(
             events = events,
             secrets = listOf(homeToken, prowlarrKey),
@@ -138,6 +140,20 @@ class StateDumpTest {
         assertTrue(prefs, prefs.contains("\"stepsToday\":1200"))
         assertTrue(prefs, prefs.contains("\"time\":\"17:30\""))
         assertTrue(prefs, prefs.contains("\"tags\":[\"a\",\"b\"]"))
+    }
+
+    @Test
+    fun `names in a state dump are cleaned like values, and two that become the same both stay`() {
+        val homes = listOf(homeHost, homeHost.uppercase()).map { "from:https://$it" }
+        val named = homes.zip(listOf("one", "two")).toMap() + ("x" to "y")
+        val dump = built(mapOf("totum_pins" to named)).gzipped
+        val text = gunzip(dump)
+
+        assertFalse(text, text.contains(homeHost, ignoreCase = true))
+        val pins = StateDump.unpack(dump)
+            .getValue("preferences").jsonObject.getValue("totum_pins").jsonObject
+        assertEquals(setOf("from:https://<home-server>", "from:https://<home-server> (2)", "x"), pins.keys)
+        assertEquals(setOf("one", "two", "y"), pins.values.map { it.jsonPrimitive.content }.toSet())
     }
 
     @Test
