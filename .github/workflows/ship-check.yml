@@ -120,7 +120,7 @@ jobs:
           TARGET: ${{ matrix.target }}
         run: |
           set -euo pipefail
-          latest=$(curl -fsSL -o /dev/null -w '%{url_effective}' "https://github.com/$GITHUB_REPOSITORY/releases/latest")
+          latest=$(curl -fsSL --retry 3 -o /dev/null -w '%{url_effective}' "https://github.com/$GITHUB_REPOSITORY/releases/latest")
           version=${latest##*/v}
           echo "VERSION=$version" >> "$GITHUB_ENV"
           echo "dewidebug ship-check: the totum-cli images take the command-line tool of release $version"
