@@ -25,6 +25,7 @@ import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.playback.fake.FakePlaybackController
 import com.dewijones92.totum.queue.QueueNotice
+import com.dewijones92.totum.queue.RandomStarts
 import com.dewijones92.totum.queue.ReachedOn
 import com.dewijones92.totum.queue.SentTo
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -33,6 +34,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import kotlin.random.Random
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AStartSaysWhereItsPlaceCameFromTest {
@@ -114,6 +116,21 @@ class AStartSaysWhereItsPlaceCameFromTest {
         }
 
         assertEquals(List(2) { QueueNotice.CarriedOn(40 * minute, fromBar) }, told)
+    }
+
+    @Test
+    fun `a random start says nothing, and neither does lining the item up after it`() = runTest {
+        heardTo40OnTheSpeaker()
+        val random =
+            RandomStarts(store, null, backgroundScope, Random(3), startsHere = places.starts::startsElsewhere)
+        random.assign(listOf(episode("a").item), "test", atRandom = false)
+
+        places.starts.starting(a)
+        assertEquals(0L, random.resumePositionMs(a))
+        random.keepOnly(emptySet())
+        assertEquals("lined up again", 40 * minute, random.resumePositionMs(a))
+
+        assertEquals(emptyList<QueueNotice>(), told)
     }
 
     @Test

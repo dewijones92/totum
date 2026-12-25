@@ -1,9 +1,14 @@
 package com.dewijones92.totum.queue
 
+import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.history.fake.InMemoryPlayHistoryStore
 import com.dewijones92.totum.data.queue.fake.InMemoryQueueStore
 import com.dewijones92.totum.data.sponsorblock.SkipSegmentSource
+import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.PlayHandle
+import com.dewijones92.totum.domain.PlayableItem
+import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.innertube.history.fake.FakeYouTubeWatchHistory
 import com.dewijones92.totum.playback.PlaybackController
 import com.dewijones92.totum.playback.PlaybackEvent
@@ -60,5 +65,32 @@ class CarriedOnNoticeTest {
             listOf(QueueNotice.CarriedOn(2_400_000, fromBar), QueueNotice.CarriedOn(1_500_000, null)),
             heard,
         )
+    }
+
+    @Test
+    fun `a start is announced once, and a switch in the middle of the item is not a start`() = runTest(dispatcher) {
+        val starting = mutableListOf<String>()
+        queue.origins = object : StartOrigins by StartOrigins.None {
+            override fun starting(id: MediaItemId) {
+                starting += id.value
+            }
+        }
+        val episode = PlayableItem(
+            MediaItem(
+                MediaItemId("a"),
+                SourceId("feed"),
+                "a",
+                publishedAt = null,
+                duration = null,
+                mediaUrl = HttpUrl.of("https://feed.test/a.mp3"),
+            ),
+            PlayHandle.Podcast(),
+        )
+
+        queue.playNow(episode)
+        controller.seekTo(720_000)
+        queue.switchCurrentMode(MediaItemId("a"))
+
+        assertEquals(listOf("a"), starting)
     }
 }

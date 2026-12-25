@@ -1300,6 +1300,7 @@ class PlaybackQueue(
         playingNow
     }, { playNow(it, byYou = false) }) { item, position, video ->
         becameCurrent(item, fresh = true, reason = null)
+        if (position <= 0) origins.starting(item.item.id)
         route(item, position, forceVideo = video)
     }
 
@@ -1401,6 +1402,7 @@ class PlaybackQueue(
         if (retry && !rescueIntent.stillWanted(queued.item.id, playingNow?.item?.id)) return true
         // Recorded before routing, so a peek and a queued play are equally "playing".
         becameCurrent(queued, fresh = !retry, reason = reason)
+        if (!retry && startPositionMs <= 0) origins.starting(queued.item.id)
         if (!retry && !forceAudio) warnIfBeyondThisDevice(queued)
         return route(queued, startPositionMs, streamRefused, forceAudio)
     }
@@ -1436,7 +1438,6 @@ class PlaybackQueue(
         if (reason != null) controller.setPlayReason(queued.item.id, reason)
         if (fresh) {
             rescueIntent.freshPlay(queued.item.id)
-            origins.starting(queued.item.id)
             _freshStarts.tryEmit(queued.item.id)
         }
     }

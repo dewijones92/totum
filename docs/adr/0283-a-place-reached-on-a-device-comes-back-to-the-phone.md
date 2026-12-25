@@ -132,7 +132,7 @@ Dewi's condition. A person can tell without a report where an item starts, where
 - **One message for each start or jump at a device's place**: "▶️ Carried on from 40:12, reached on 🔈 Soundbar". Play on a paused item, a tap, the
   next item of the queue and "Send to…" all say it. When the item plays on another device, that one is named too: "▶️ Carried on from 40:12 on
   📺 LG TV, reached on 🔈 Soundbar". The queue announces a fresh start and the first question for its place uses that up (`StartsFromDevices`), so
-  lining up the next item says nothing and no start says it twice.
+  lining up the next item says nothing and no start says it twice. A random start or an explicit one asks no place, so it is no such start.
 - **Its button goes back**: "↩️ 12:00 instead". The device's place is then the other place, and it keeps the device's name. Without another place there
   is no button. When the item has made way for another one, the button does nothing. On a device the button moves that device.
 - **The item's page** says "📍 Your place: 40:12, reached on 🔈 Soundbar" above the other place, until the phone is more than 5 seconds away from it.

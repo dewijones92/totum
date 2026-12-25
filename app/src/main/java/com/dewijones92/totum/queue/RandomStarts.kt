@@ -28,6 +28,7 @@ class RandomStarts(
     private val scope: CoroutineScope,
     private val random: Random = Random.Default,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    private val startsHere: (MediaItemId) -> Unit = {},
 ) : PlaybackProgressStore by inner {
 
     private val pending = ConcurrentHashMap(load())
@@ -83,6 +84,7 @@ class RandomStarts(
 
     override suspend fun resumePositionMs(itemId: MediaItemId): Long? {
         val start = pending[itemId] ?: return inner.resumePositionMs(itemId)
+        startsHere(itemId)
         Diag.log(
             "shuffle",
             when (start) {
@@ -125,8 +127,13 @@ class RandomStarts(
     private val writing = Mutex()
 
     companion object {
-        fun saved(inner: PlaybackProgressStore, context: android.content.Context, scope: CoroutineScope): RandomStarts =
-            RandomStarts(inner, File(context.filesDir, "random-starts.txt"), scope)
+        fun saved(
+            inner: PlaybackProgressStore,
+            context: android.content.Context,
+            scope: CoroutineScope,
+            startsHere: (MediaItemId) -> Unit,
+        ): RandomStarts =
+            RandomStarts(inner, File(context.filesDir, "random-starts.txt"), scope, startsHere = startsHere)
     }
 
     private fun load(): Map<MediaItemId, Long> = runCatching {

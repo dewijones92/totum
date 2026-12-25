@@ -19,6 +19,10 @@ class StartsFromDevices(private val reached: (String, Long) -> ReachedOn?) : Sta
         startingId = id.value
     }
 
+    fun startsElsewhere(id: MediaItemId) {
+        if (startingId == id.value) startingId = null
+    }
+
     override fun of(id: MediaItemId, atMs: Long): ReachedOn? = reached(id.value, atMs)
 
     fun startsAt(id: String, atMs: Long?) {

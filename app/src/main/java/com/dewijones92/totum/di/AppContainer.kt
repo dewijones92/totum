@@ -1076,7 +1076,8 @@ class DefaultAppContainer(
         RandomStarts.saved(
             accountProgressStore,
             context,
-            applicationScope
+            applicationScope,
+            startsHere = { placesFromDevices.starts.startsElsewhere(it) },
         )
     }
 
