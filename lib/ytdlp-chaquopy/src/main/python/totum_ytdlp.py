@@ -1167,8 +1167,8 @@ _DOWNLOAD_CHUNK_BYTES = 2 * 1024 * 1024
 _RETRY_SLEEP_CAP_SECONDS = 30
 
 
-def _retry_sleep(attempt):
-    return min(2 ** attempt, _RETRY_SLEEP_CAP_SECONDS)
+def _retry_sleep(n):
+    return min(2 ** n, _RETRY_SLEEP_CAP_SECONDS)
 
 
 def _bad_link_options():

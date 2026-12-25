@@ -513,7 +513,7 @@ class BadLinkDownloadOptionsTest(unittest.TestCase):
         sleeps = self._download_options()["retry_sleep_functions"]
 
         for kind in ("http", "fragment", "extractor"):
-            waits = [sleeps[kind](n) for n in range(0, 8)]
+            waits = [sleeps[kind](n=n) for n in range(0, 8)]
             self.assertEqual(sorted(waits), waits, f"{kind} back-off must not shrink: {waits}")
             self.assertEqual(30, max(waits), f"{kind} back-off is capped at 30 s: {waits}")
             self.assertLess(waits[0], 5, f"{kind} first retry is quick: {waits}")
