@@ -36,12 +36,11 @@ for 4 to 12 s longer. How common spread-out titles are in real books is not know
 
 **What brings it forward:** a phone report with slow book starts. Look for these lines, for a book:
 
-- `latency: first sound for <id> …ms after play()` (`StartLatency`) gives the time from play to first sound.
+- `latency: first sound for <id> …ms after play(); the whole session opened N stream(s) in that time` (`StartLatency`). One or a
+  few is normal; about as many as the book has chapters is this. N is the session's, so a read-ahead of the next item or a
+  play on a device in the same moment counts too.
 - `cache: through the cache from <byte>: …` (`PlaybackCache`) shows where the file was opened, but only once in 5 s for each
   item, and `cache.opens` counts the whole session.
-
-So a report shows that a book started late, and not why. **Missing:** the number of opens between play and first sound, on the
-first-sound line. Not added yet.
 
 **The same bump, a fragmented MP4 with no index (`sidx`).** With jumps refused, as by our SABR source, 1.10.1 took 1 open and
 0.2 s to a sound. 1.11.1 takes 5 opens and 1.1 s, and by the code it lands past the first fragment's header, so the first moment

@@ -32,6 +32,8 @@ public object PlaybackCacheReport {
         "cache.opens" to "${opensCached.get()} through the cache, ${opensDirect.get()} direct",
     )
 
+    internal fun opens(): Long = opensCached.get() + opensDirect.get()
+
     internal const val MB_SHIFT = 20
 }
 
