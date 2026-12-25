@@ -2,6 +2,7 @@ package com.dewijones92.totum.ui
 
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
@@ -17,19 +18,28 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.dewijones92.totum.data.backup.toBackup
+import com.dewijones92.totum.data.home.HomeJob
+import com.dewijones92.totum.data.home.HomeJobState
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.PlayHandle
+import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.library.ActiveDownload
 import com.dewijones92.totum.ui.library.DOWNLOAD_GROUP_CANCEL_TAG
 import com.dewijones92.totum.ui.library.DOWNLOAD_GROUP_COUNT_TAG
+import com.dewijones92.totum.ui.library.DOWNLOAD_GROUP_RETRY_TAG
 import com.dewijones92.totum.ui.library.DOWNLOAD_GROUP_TAG
 import com.dewijones92.totum.ui.library.DOWNLOAD_GROUP_TOGGLE_TAG
 import com.dewijones92.totum.ui.library.GroupContext
+import com.dewijones92.totum.ui.library.HomeSection
 import com.dewijones92.totum.ui.library.LibraryViewModel
+import com.dewijones92.totum.ui.library.failedSection
 import com.dewijones92.totum.ui.library.foldActive
+import com.dewijones92.totum.ui.library.homeBody
 import com.dewijones92.totum.ui.library.rememberOpenGroups
 import com.dewijones92.totum.ui.library.runningSection
 import org.junit.Assert.assertEquals
@@ -45,6 +55,7 @@ class DownloadGroupCardTest {
     val rule = createComposeRule()
 
     private val cancelledMany = mutableListOf<Collection<MediaItemId>>()
+    private val retriedMany = mutableListOf<Collection<MediaItemId>>()
     private val cancelledOne = mutableListOf<MediaItemId>()
 
     private fun file(hash: String, index: Int) = LibraryViewModel.InProgress(
@@ -122,6 +133,62 @@ class DownloadGroupCardTest {
             cancelledMany.map { it.toSet() },
         )
         assertEquals(emptyList<MediaItemId>(), cancelledOne)
+    }
+
+    private fun showList(content: LazyListScope.() -> Unit) = rule.setContent {
+        TotumTheme { LazyColumn(modifier = Modifier.width(NARROW_LIST_WIDTH), content = content) }
+    }
+
+    @Test
+    fun `a failed group on the phone offers to try all its files again`() {
+        showList {
+            failedSection(
+                listOf(file("aaa", 1), file("aaa", 2), file("bbb", 1)).map { LibraryViewModel.Failed(it.item, "gone") },
+                onRetry = {},
+                onDismiss = {},
+                onRetryMany = { retriedMany += it },
+            )
+        }
+
+        rule.onNodeWithTag(DOWNLOAD_GROUP_RETRY_TAG).assertTextContains("2", substring = true).performClick()
+
+        assertEquals(
+            listOf(listOf(MediaItemId("torrent:aaa:1"), MediaItemId("torrent:aaa:2"))),
+            retriedMany.map { it.toList() },
+        )
+    }
+
+    private fun atHome(index: Int, state: HomeJobState) = HomeJob(
+        "torrent:aaa:$index",
+        PlayableItem(file("aaa", index).item, PlayHandle.Podcast()).toBackup(),
+        state,
+        audioOnly = false,
+        bytes = 5,
+        totalBytes = 10,
+    )
+
+    @Test
+    fun `a group on the Pi tries only its failed files again`() {
+        val jobs = listOf(
+            atHome(1, HomeJobState.DONE),
+            atHome(2, HomeJobState.FAILED),
+            atHome(3, HomeJobState.WAITING),
+        )
+        showList { homeBody(HomeSection(available = true, jobs = jobs, onRetryMany = { retriedMany += it })) }
+
+        rule.onNodeWithTag(DOWNLOAD_GROUP_RETRY_TAG).performClick()
+
+        assertEquals(listOf(listOf(MediaItemId("torrent:aaa:2"))), retriedMany.map { it.toList() })
+    }
+
+    @Test
+    fun `a group on the Pi with nothing failed has no try again`() {
+        showList {
+            homeBody(HomeSection(available = true, jobs = (1..2).map { atHome(it, HomeJobState.DONE) }))
+        }
+
+        rule.onAllNodesWithTag(DOWNLOAD_GROUP_TAG).assertCountEquals(1)
+        rule.onAllNodesWithTag(DOWNLOAD_GROUP_RETRY_TAG).assertCountEquals(0)
     }
 
     private companion object {

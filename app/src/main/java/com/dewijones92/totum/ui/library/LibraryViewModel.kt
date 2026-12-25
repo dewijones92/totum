@@ -289,6 +289,10 @@ class LibraryViewModel(
         viewModelScope.launch { downloads.retry(id) }
     }
 
+    fun retryMany(ids: Collection<MediaItemId>) {
+        viewModelScope.launch { downloads.retryMany(ids) }
+    }
+
     /** Forgets a failed download without retrying it. */
     fun dismiss(id: MediaItemId) {
         viewModelScope.launch { downloads.delete(id) }

@@ -100,6 +100,8 @@ public interface DownloadManager {
      */
     public suspend fun retry(id: MediaItemId)
 
+    public suspend fun retryMany(ids: Collection<MediaItemId>): Unit = ids.forEach { retry(it) }
+
     /** Removes the local file and forgets the download. */
     public suspend fun delete(id: MediaItemId)
 

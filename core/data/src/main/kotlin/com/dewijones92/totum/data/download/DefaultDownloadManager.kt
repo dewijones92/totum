@@ -591,6 +591,13 @@ public class DefaultDownloadManager(
         start(request.item, audioOnly, height, replacing = false)
     }
 
+    override suspend fun retryMany(ids: Collection<MediaItemId>) {
+        val origins = ids.associateWith(notes::originOf)
+        val each = origins.values.groupingBy { it }.eachCount()
+        Diag.log("download", "dewidebug retry of ${ids.size} at once, each by the network rule it had: $each")
+        origins.forEach { (id, origin) -> withDownloadOrigin(origin) { retry(id) } }
+    }
+
     private suspend fun stopWaiting(id: MediaItemId, why: String) {
         val job = takeRunning(id)
         try {

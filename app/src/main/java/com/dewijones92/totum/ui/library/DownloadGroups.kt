@@ -41,6 +41,8 @@ internal fun <T> LazyListScope.foldedRows(
     row: @Composable (T) -> Unit,
     tint: @Composable () -> Color = { MaterialTheme.colorScheme.surfaceContainerLow },
     onCancelMany: ((Collection<MediaItemId>) -> Unit)? = null,
+    onRetryMany: ((Collection<MediaItemId>) -> Unit)? = null,
+    mayRetry: (T) -> Boolean = { true },
 ) {
     foldedRows(
         rows = DownloadFolds.fold(list, keyOf, titleOf, kindOf),
@@ -50,6 +52,7 @@ internal fun <T> LazyListScope.foldedRows(
         row = row,
         group = { group, key ->
             val cancelMany = onCancelMany
+            val failed = if (onRetryMany == null) emptyList() else group.entries.filter(mayRetry)
             DownloadGroupCard(
                 key = key,
                 title = stringResource(R.string.download_group_title, group.emoji, group.title),
@@ -66,6 +69,17 @@ internal fun <T> LazyListScope.foldedRows(
                     group.entries.size,
                     group.entries.size,
                 ),
+                onRetry = onRetryMany?.takeIf { failed.isNotEmpty() }?.let { retry ->
+                    {
+                        Diag.log(
+                            "downloads",
+                            "dewidebug group $key: try again asked for ${failed.size} failed file(s) " +
+                                "of ${group.entries.size}",
+                        )
+                        retry(failed.map { MediaItemId(keyOf(it)) })
+                    }
+                },
+                retryLabel = pluralStringResource(R.plurals.download_group_retry, failed.size, failed.size),
             )
         },
     )
@@ -108,6 +122,8 @@ internal fun DownloadGroupCard(
     progress: GroupProgress? = null,
     onCancel: (() -> Unit)? = null,
     cancelLabel: String = "",
+    onRetry: (() -> Unit)? = null,
+    retryLabel: String = "",
 ) {
     val isOpen = open.isOpen(key)
     Column(
@@ -157,6 +173,9 @@ internal fun DownloadGroupCard(
             } else {
                 LinearProgressIndicator(bar)
             }
+        }
+        onRetry?.let {
+            TextButton(onClick = it, modifier = Modifier.testTag(DOWNLOAD_GROUP_RETRY_TAG)) { Text(retryLabel) }
         }
         onCancel?.let {
             TextButton(onClick = it, modifier = Modifier.testTag(DOWNLOAD_GROUP_CANCEL_TAG)) { Text(cancelLabel) }
@@ -217,3 +236,4 @@ internal const val DOWNLOAD_GROUP_TAG = "download-group"
 internal const val DOWNLOAD_GROUP_COUNT_TAG = "download-group-count"
 internal const val DOWNLOAD_GROUP_TOGGLE_TAG = "download-group-toggle"
 internal const val DOWNLOAD_GROUP_CANCEL_TAG = "download-group-cancel"
+internal const val DOWNLOAD_GROUP_RETRY_TAG = "download-group-retry"

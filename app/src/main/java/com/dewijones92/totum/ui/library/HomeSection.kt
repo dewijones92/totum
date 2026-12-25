@@ -53,6 +53,7 @@ class HomeSection(
     val heard: HomeHeard = HomeHeard.Never,
     val waiting: List<OutboxEntry> = emptyList(),
     val onWithdraw: (String) -> Unit = {},
+    val onRetryMany: (Collection<MediaItemId>) -> Unit = {},
 ) {
     val stale: Boolean get() = heard is HomeHeard.LastHeard
 
@@ -122,6 +123,8 @@ internal fun LazyListScope.homeBody(home: HomeSection, groups: GroupContext = Gr
         keyOf = { it.id },
         titleOf = { it.item.author },
         kindOf = { it.mediaItem().contentKind },
+        onRetryMany = home.onRetryMany.takeUnless { home.stale },
+        mayRetry = { it.state == HomeJobState.FAILED },
         row = { job -> HomeJobRow(job, home) },
     )
 }

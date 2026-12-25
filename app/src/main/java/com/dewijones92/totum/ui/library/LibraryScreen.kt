@@ -353,6 +353,7 @@ private fun DownloadsScreen(
             viewModel::retryAll,
             viewModel::clearFailed,
             onHandOff = handOffTo(container),
+            onRetryMany = viewModel::retryMany,
         ),
         home = HomeSection(
             available = container.homeDownloads.available,
@@ -363,6 +364,7 @@ private fun DownloadsScreen(
             onCancel = container.homeDownloads::cancel,
             onStop = { cancel.cancel(it, "a Pi row on the Downloads page") },
             onRetry = container.homeDownloads::retry,
+            onRetryMany = container.homeDownloads::retryMany,
             onCopy = container.homeDownloads::copyNow,
             onMove = container.homeDownloads::moveToPhone,
             storage = homeStorage,
@@ -706,6 +708,7 @@ internal fun LazyListScope.failedSection(
     onDismiss: (MediaItemId) -> Unit,
     groups: GroupContext = GroupContext(),
     onHandOff: ((LibraryViewModel.Failed) -> Unit)? = null,
+    onRetryMany: ((Collection<MediaItemId>) -> Unit)? = null,
 ) {
     if (failed.isNotEmpty()) {
         item {
@@ -723,6 +726,7 @@ internal fun LazyListScope.failedSection(
             titleOf = { it.item.author },
             kindOf = { it.item.contentKind },
             tint = { MaterialTheme.colorScheme.errorContainer.copy(alpha = FAILED_CARD_ALPHA) },
+            onRetryMany = onRetryMany,
             row = { entry ->
                 FailedRow(
                     entry,
