@@ -188,13 +188,14 @@ class DailyAlarmController(
     }
 
     @Synchronized
-    fun putBackWhatWasShown(source: String) {
-        alarms.filterNot { it.id in postedHere }.forEach { alarm ->
-            val shown = DailyAlarmMachine.stillShown(alarm, states[alarm.id] ?: DayState.Idle) ?: return@forEach
-            Diag.log(TAG, "dewidebug dailyalarm ${alarm.id} put back without a sound from $source: $shown")
-            postedHere += alarm.id
-            ports.putBack(alarm, shown)
-        }
+    fun putBackWhatWasShown(source: String) = alarms.forEach { putBack(it, source) }
+
+    private fun putBack(alarm: DailyAlarm, source: String) {
+        if (alarm.id in postedHere) return
+        val shown = DailyAlarmMachine.stillShown(alarm, states[alarm.id] ?: DayState.Idle) ?: return
+        Diag.log(TAG, "dewidebug dailyalarm ${alarm.id} put back without a sound from $source: $shown")
+        postedHere += alarm.id
+        ports.putBack(alarm, shown)
     }
 
     @Synchronized
@@ -210,6 +211,7 @@ class DailyAlarmController(
             ports.schedule(removed, null, ring = false)
             states = states - removed
             wakes.remove(removed)
+            postedHere -= removed
         }
         val was = before.associateBy { it.id }
         alarms.forEach { run(it, it.lookAfterAnEdit(was[it.id]), "settings") }
@@ -497,6 +499,7 @@ class DailyAlarmController(
         Diag.log(TAG, "dewidebug dailyalarm ${alarm.id} \"${alarm.label}\" restored from $source with its day $day")
         if (day != null) states = states + (alarm.id to day)
         update(source) { it + alarm }
+        putBack(alarm, source)
     }
 
     private fun remember(label: String) {

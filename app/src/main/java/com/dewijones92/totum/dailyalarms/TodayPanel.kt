@@ -56,7 +56,7 @@ internal fun TodayPanel(
                     stringResource(
                         when {
                             !alarm.enabled -> R.string.dailyalarm_today_answer_off
-                            today.dayOfWeek in alarm.days -> R.string.dailyalarm_today_answer_now
+                            alarm.canBeDeclined(state, today) -> R.string.dailyalarm_today_answer_now
                             else -> R.string.dailyalarm_today_answer_off_day
                         },
                     ),
@@ -67,6 +67,10 @@ internal fun TodayPanel(
         }
     }
 }
+
+/** Also a question on a day that is switched off: "Change" asks one there. */
+private fun DailyAlarm.canBeDeclined(state: DayState, today: LocalDateTime): Boolean =
+    enabled && (state is DayState.Asking || today.dayOfWeek in days)
 
 @Composable
 private fun TodayTimes(alarm: DailyAlarm, state: DayState, alarms: DailyAlarmController, today: LocalDateTime) {
@@ -105,7 +109,7 @@ private fun TodayTimes(alarm: DailyAlarm, state: DayState, alarms: DailyAlarmCon
                 onClick = { alarms.dispatch(alarm.id, AlarmEvent.Cancel, "page") },
                 modifier = Modifier.testTag("dailyalarm-today-cancel-${alarm.id}"),
             ) { Text(stringResource(R.string.dailyalarm_cancel_today)) }
-            DayState.Idle, is DayState.Asking -> if (alarm.enabled && today.dayOfWeek in alarm.days) {
+            DayState.Idle, is DayState.Asking -> if (alarm.canBeDeclined(state, today)) {
                 OutlinedButton(
                     onClick = {
                         Diag.log(

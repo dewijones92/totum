@@ -80,7 +80,9 @@ as decision 110, while Dewi is away.
   brings today back as it was: −15 by mistake, then +15.
 - **Today's day switched off** ends an alarm or a reminder that nobody chose for today, and puts an open question away. One a person
   answered or set for today still rings, and the card says why. What already sounds goes on. Switching the day on again brings
-  today back.
+  today back. A time that had gone, and that nobody chose for today, ends with its day too, so a later change of time cannot set it.
+- **An undone delete brings back what was up**: the question, or a reminder that had nagged for the last time, in its place and
+  without a sound (`putBack`), so it can still be answered.
 - `DayState.Set.byItself` tells the two apart. A day stored before this counts as chosen, so it rings.
 - An alarm made in the evening for the morning is no longer called *missed* on its first day.
 

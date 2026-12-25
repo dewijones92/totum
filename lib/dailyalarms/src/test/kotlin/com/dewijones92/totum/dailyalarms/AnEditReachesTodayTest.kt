@@ -170,6 +170,36 @@ class AnEditReachesTodayTest {
     }
 
     @Test
+    fun `a time that had gone does not come back on a day switched off, unless it was chosen for today`() {
+        val seven = LocalTime.of(7, 0)
+        val wake = DailyAlarm.repeating("wake", "Up", AlarmKind.ALARM, DailyAlarm.EVERY_DAY, seven)
+        val wakeOff = wake.copy(days = wake.days - DayOfWeek.MONDAY)
+        val made = edit(null, wake, Idle, at(20)).state
+        val off = edit(wake, wakeOff, made, at(20, 1)).state
+        assertEquals("the clock", Idle, shifted(wakeOff, off, 14 * 60, at(20, 2)).state)
+        assertEquals("a new usual time", Idle, edit(wakeOff, wakeOff.copy(defaultTime = nine), off, at(20, 2)).state)
+        assertEquals("the day back on", nothing(seven), edit(wakeOff, wake, off, at(20, 2)).state)
+
+        val less = fridge.nudged(-15)
+        val lessOff = less.copy(days = less.days - DayOfWeek.MONDAY)
+        listOf(true to Idle, false to Set(monday, nine)).forEach { (byItself, then) ->
+            val gone = shifted(fridge, Set(monday, nine, byItself), -15, at(20, 50)).state
+            assertEquals(nothing(LocalTime.of(20, 45), byItself), gone)
+            val dayOff = edit(less, lessOff, gone, at(20, 51)).state
+            assertEquals("by itself: $byItself", then, shifted(lessOff, dayOff, 15, at(20, 52)).state)
+        }
+    }
+
+    @Test
+    fun `the last ask has gone only at its time, on a day that asks more than once`() {
+        val local = { hour: Int, minute: Int -> monday.atTime(hour, minute) }
+        assertTrue(pickup.lastAskHasGone(local(16, 30)))
+        assertTrue(!pickup.lastAskHasGone(local(16, 29)))
+        assertTrue("it asks once", !pickup.copy(askAt = LocalTime.of(17, 0)).lastAskHasGone(local(17, 10)))
+        assertTrue("it never asks", !pickup.copy(defaultTime = LocalTime.of(7, 0)).lastAskHasGone(local(17, 0)))
+    }
+
+    @Test
     fun `a question put away with its day is asked again when the day comes back`() {
         val off = pickup.copy(days = pickup.days - DayOfWeek.MONDAY)
         val away = edit(pickup, off, Asking(monday, asks = 2), at(10))

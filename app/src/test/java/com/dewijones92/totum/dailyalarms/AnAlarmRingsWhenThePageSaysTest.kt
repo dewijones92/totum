@@ -19,6 +19,7 @@ class AnAlarmRingsWhenThePageSaysTest {
     private var now = at(9, 0)
     private var asked = 0
     private var yesSays: LocalTime? = null
+    private val putBack = mutableListOf<AlarmEffect.Notice>()
     private val rang = mutableListOf<LocalTime>()
     private val nagged = mutableListOf<LocalTime>()
     private val sounding = mutableSetOf<String>()
@@ -30,7 +31,12 @@ class AnAlarmRingsWhenThePageSaysTest {
         }
 
         override fun putBack(alarm: DailyAlarm, shown: AlarmEffect.Notice) {
+            putBack += shown
             yesSays = (shown as? AlarmEffect.ShowQuestion)?.defaultTime
+        }
+
+        override fun hideQuestion(alarmId: String) {
+            yesSays = null
         }
 
         override fun ring(alarm: DailyAlarm, time: LocalTime) {
@@ -232,6 +238,48 @@ class AnAlarmRingsWhenThePageSaysTest {
         alarms.tickEachMinute(from = at(17, 1), until = at(17, 31))
 
         assertEquals(listOf(halfFive), rang)
+    }
+
+    @Test
+    fun `an undone delete brings back the question that was up, without a sound, and its Yes rings`() {
+        val alarms = controller(DailyAlarm("pickup", enabled = true))
+        alarms.tickEachMinute(from = at(8, 0), until = at(16, 40))
+        val asks = asked
+        now = at(16, 41)
+        val deleted = checkNotNull(alarms.remove("pickup", "page"))
+        assertEquals("the question is gone with it", null, yesSays)
+        alarms.restore(deleted, "undo")
+        assertEquals(asks, asked)
+
+        assertTrue(alarms.answer("pickup", checkNotNull(yesSays), "notification"))
+        alarms.tickEachMinute(from = at(16, 42), until = at(17, 31))
+
+        assertEquals(listOf(halfFive), rang)
+    }
+
+    @Test
+    fun `an undone delete brings back a reminder that had nagged for the last time, without a sound`() {
+        val alarms = controller(DailyAlarm.FRIDGE)
+        alarms.tickEachMinute(from = at(9, 0), until = at(23, 0))
+        val nags = nagged.toList()
+        alarms.restore(checkNotNull(alarms.remove("fridge", "page")), "undo")
+
+        val shown = putBack.single() as AlarmEffect.Remind
+        assertEquals(DailyAlarm.REMINDER_NUDGES, shown.nudge)
+        assertEquals(nags, nagged)
+    }
+
+    @Test
+    fun `an alarm whose time had gone does not ring at a new time on a day switched off`() {
+        val alarms = controller(DailyAlarm("other"))
+        now = at(20, 0)
+        val made = alarms.addRepeating("Up", AlarmKind.ALARM, DailyAlarm.EVERY_DAY, LocalTime.of(7, 0), "sheet")
+        alarms.change { copy(days = days - DayOfWeek.MONDAY) }
+        alarms.retime(made.id, LocalTime.of(21, 0), "page")
+
+        alarms.tickEachMinute(from = at(20, 1), until = at(21, 31))
+
+        assertTrue("$rang", rang.isEmpty())
     }
 
     private companion object {

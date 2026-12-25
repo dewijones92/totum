@@ -15,6 +15,7 @@ import com.dewijones92.totum.ui.TestShots
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
@@ -57,6 +58,24 @@ class TodayFollowsThePageTest {
         assertToday(DayState.Set(monday, halfFive, byItself = true))
         assertTheCardSays(R.string.dailyalarm_today_set_no_ask, "17:30")
         TestShots.take("alarm-set-without-asking")
+    }
+
+    @Test
+    fun setByItselfBeforeItsLastAskTheCardDoesNotSayThatOneHasGone() {
+        pageAt(hour = 7, pickup, DayState.Set(monday, LocalTime.of(9, 0), byItself = true))
+
+        assertTheCardSays(R.string.dailyalarm_today_set, "09:00")
+    }
+
+    @Test
+    fun aQuestionOnADaySwitchedOffCanBeAnsweredNo() {
+        val off = pickup.copy(days = pickup.days - DayOfWeek.MONDAY)
+        pageAt(hour = 10, off, DayState.Asking(monday, asks = 1))
+        assertTheCardSays(R.string.dailyalarm_today_answer_now)
+
+        tap("dailyalarm-today-no-pickup")
+
+        assertToday(DayState.Done(monday, Outcome.DECLINED))
     }
 
     @Test

@@ -138,7 +138,8 @@ adding a time without the five-tap trip through Edit.
   **Set for today** for an alarm; ⚙️ More for the title, ⏰ Alarm / 🔔 Reminder, each day's time, the question's
   choices and ask times (alarms) or the nag interval (reminders), and 🗑️ Delete with **Undo**. −15/+15 and the clock (which opens on
   the shown time) move the usual time, every day's own time, the choices and today's set time by the same amount (or
-  cancel today, when the moved time has already gone). Undo brings back the alarm and its day.
+  cancel today, when the moved time has already gone). Undo brings back the alarm and its day, and without a sound the question or
+  the last nag that was up.
 - **➕ New alarm** is the only add: a title, ⏰ Alarm / 🔔 Reminder, **Once / Every day / Weekdays / Choose days**; Once
   keeps the +15 min … chips and the day, the others take a time. New ones start switched on. The old
   "Add a daily alarm" button (an alarm switched off at 17:30) is gone.

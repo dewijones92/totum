@@ -257,6 +257,10 @@ public object DailyAlarmMachine {
                 notes += "its day was switched off: the question is put away"
                 Idle
             }
+            state is Done && state.gone?.byItself == true -> {
+                notes += "its day was switched off: today's ${state.gone.time} had gone, and no new time brings it back"
+                Idle
+            }
             else -> tick(state).also { notes += "its day was switched off; today stays $state" }
         }
 

@@ -229,7 +229,7 @@ private fun todayText(alarm: DailyAlarm, state: DayState, now: LocalDateTime): S
         DailyAlarmNotifications.hhmm(state.time),
         now.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.UK),
     )
-    state is DayState.Set && state.byItself && alarm.asksOn(now.dayOfWeek) ->
+    state is DayState.Set && state.byItself && alarm.lastAskHasGone(now) ->
         stringResource(R.string.dailyalarm_today_set_no_ask, DailyAlarmNotifications.hhmm(state.time))
     state == DayState.Idle && now.dayOfWeek !in alarm.days -> stringResource(R.string.reminder_today_not)
     alarm.isReminder -> reminderTodayText(state)
