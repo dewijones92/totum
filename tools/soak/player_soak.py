@@ -360,7 +360,8 @@ def scenario_picture(phone):
         back[name] = ms_between(returned, frame) if returned and frame else None
         time.sleep(6)
     return {"failed": 0, "soundLostWhileAway": lost, "pictureNeverBack": list(back.values()).count(None),
-            "windowBackMs": back["window"], "pictureBackMs": back["picture"], **phone.health(start)}
+            "windowBackMs": back["window"], "pictureBackMs": back["picture"], **phone.health(start),
+            "stoppedPlaying": max(result["stoppedPlaying"], phone.stopped())}
 
 
 def queue(phone, gapless):
