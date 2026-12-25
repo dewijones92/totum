@@ -572,6 +572,11 @@ named in the todos.
   with the name of the network the device is on. The other half: on 2026-12-25 an emulator never
   connected mobile data, so the app had nothing to stream over. A test that streams on mobile data asks for
   `DeviceRadios.haveMobileDataReady()` first, while still on Wi-Fi.
+- **What another thread adds to is kept in a `CopyOnWriteArrayList`.** `Collections.synchronizedList` guards each add, not a
+  walk, so `any`, `filter`, `map`, `joinToString` or an `assertEquals` over one fails at random with a
+  `ConcurrentModificationException` when a line comes in meanwhile (`DevicePowersTest`, CI run 1675, 2026-12-25). `Diag.sink`
+  is one for the whole JVM: work an earlier test left behind writes to it too, so a test that wants the exact lines also
+  filters by tag.
 
 ## Adversarial audit
 

@@ -25,7 +25,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
-import java.util.Collections
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicReference
 
 class TheDownloadsTableIsReadOnceForEverybodyTest {
@@ -127,7 +127,7 @@ class TheDownloadsTableIsReadOnceForEverybodyTest {
         progress(1, 3)
         withTimeout(WAIT_MS) { dao.held.await() }
         finish(1)
-        val late = Collections.synchronizedList(mutableListOf<DownloadState?>())
+        val late = CopyOnWriteArrayList<DownloadState?>()
         scope.launch { store.observeAll().collect { late += it[item(1).item.id] } }
         until("the late collector's own look") { late.isNotEmpty() }
         gate.complete(Unit)
@@ -141,7 +141,7 @@ class TheDownloadsTableIsReadOnceForEverybodyTest {
     @Test
     fun `the finished list is not sent again for another download's progress`() = runBlocking {
         finish(1)
-        val sent = Collections.synchronizedList(mutableListOf<List<DownloadedMedia>>())
+        val sent = CopyOnWriteArrayList<List<DownloadedMedia>>()
         scope.launch { store.observeDownloaded().collect { sent += it } }
         val states = store.observeAll().seen()
         until("both watching") { sent.isNotEmpty() && states.get() != null }

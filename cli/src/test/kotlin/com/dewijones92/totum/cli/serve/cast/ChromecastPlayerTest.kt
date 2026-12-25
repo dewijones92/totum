@@ -20,6 +20,7 @@ import org.junit.Test
 import java.io.File
 import java.net.ServerSocket
 import java.nio.file.Files
+import java.util.concurrent.CopyOnWriteArrayList
 
 class ChromecastPlayerTest {
 
@@ -105,7 +106,7 @@ class ChromecastPlayerTest {
     }
 
     private fun logged(block: () -> Unit): String {
-        val lines = mutableListOf<String>()
+        val lines = CopyOnWriteArrayList<String>()
         Diag.sink = Diag.Sink { _, _, message, _ -> lines += message }
         try {
             block()

@@ -10,6 +10,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.CopyOnWriteArrayList
 
 class BluezTest {
 
@@ -172,7 +173,7 @@ class BluezTest {
 
     @Test
     fun `finding the same speakers again, minute after minute, is logged once`() = runBlocking {
-        val logged = mutableListOf<String>()
+        val logged = CopyOnWriteArrayList<String>()
         Diag.sink = Diag.Sink { _, _, message, _ -> logged += message }
         try {
             val speakers = BluezSpeakers(FakeShell())

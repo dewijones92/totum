@@ -25,15 +25,15 @@ import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.attribute.PosixFilePermission
-import java.util.Collections
+import java.util.concurrent.CopyOnWriteArrayList
 
 class WebOsPairingTest {
 
     @get:Rule val tmp = TemporaryFolder()
 
     private val tv = FakeSsapServer()
-    private val said = Collections.synchronizedList(mutableListOf<String>())
-    private val logged = Collections.synchronizedList(mutableListOf<String>())
+    private val said = CopyOnWriteArrayList<String>()
+    private val logged = CopyOnWriteArrayList<String>()
     private lateinit var data: File
 
     private val times = WebOsPairingTimes(waitForPinMs = 10_000, waitForResultMs = 10_000, pollMs = 20)

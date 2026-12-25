@@ -12,13 +12,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.io.ByteArrayInputStream
+import java.util.concurrent.CopyOnWriteArrayList
 
 class PublicCastsTest {
 
     private var now = 10_000_000L
     private val reached = mutableListOf<HttpRequest>()
     private val released = mutableListOf<String>()
-    private val logged = mutableListOf<String>()
+    private val logged = CopyOnWriteArrayList<String>()
     private val before = Diag.sink
 
     private fun gate(maxSessions: Int = 8, limiter: AttemptLimiter = AttemptLimiter({ now })) = PublicCasts(
