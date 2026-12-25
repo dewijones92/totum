@@ -1656,7 +1656,7 @@ internal class TargetDeck(
             if (now == null || stream == null) {
                 if (now != null) passOverForNoStream(item, picture, refusal)
                 at = if (now == null) at.coerceAtMost(queue.entries.size) else now + 1
-                place = place?.let { 0L }
+                place = place.orItsStart()
                 continue
             }
             at = now
@@ -1969,3 +1969,5 @@ internal class Provenances {
         return entry.copy(addedBy = who?.addedBy, reportsToYouTube = who?.reports == true, loop = who?.loop == true)
     }
 }
+
+private fun Long?.orItsStart(): Long? = if (this == null) null else 0L

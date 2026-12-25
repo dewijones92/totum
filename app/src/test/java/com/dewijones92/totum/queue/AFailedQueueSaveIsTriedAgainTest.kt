@@ -61,7 +61,7 @@ class AFailedQueueSaveIsTriedAgainTest {
 
         override suspend fun save(snapshot: QueueSnapshot) {
             tries++
-            if (failuresLeft-- > 0) throw IllegalStateException("database or disk is full")
+            if (failuresLeft-- > 0) error("database or disk is full")
             written += snapshot.entries.map { it.item.item.id.value }
         }
     }

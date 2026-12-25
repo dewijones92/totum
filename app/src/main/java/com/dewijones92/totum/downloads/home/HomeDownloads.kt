@@ -56,7 +56,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
-interface HomeNotices {
+interface HomeNotices : HomeActNotices {
     fun started(title: String)
     fun started(title: String, id: MediaItemId) = started(title)
     fun ready(title: String)
@@ -66,7 +66,6 @@ interface HomeNotices {
     fun uploadStopped(title: String) = Unit
     fun noRoomOnPhone(title: String, needsBytes: Long, hasBytes: Long) = Unit
     fun waiting(title: String, online: Boolean) = Unit
-    fun notDone(act: HomeAct, titles: List<String>, refusal: String?) = Unit
     fun waitingWords(title: String): String = "⏳ Waiting for home · $title"
 }
 

@@ -105,8 +105,8 @@ internal class DownloadNotes(private val file: File?) {
         val hadHeight = heights.remove(id.value) != null
         val hadResumes = resumes.remove(id.value) != null
         val hadOrigin = automatic.remove(id.value) or wifiOnly.remove(id.value) or cancelled.remove(id.value)
-        val hadUpgrade = upgrades.remove(id.value) != null
-        if (hadHeight || hadResumes || hadOrigin || hadUpgrade) save()
+        val hadNote = hadOrigin or (upgrades.remove(id.value) != null)
+        if (hadHeight || hadResumes || hadNote) save()
     }
 
     private fun save() {

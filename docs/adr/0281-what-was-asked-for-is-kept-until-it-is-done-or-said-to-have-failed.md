@@ -30,7 +30,7 @@ request, or half of it, and look as if it had worked.
   older queue never lands over a newer one (`QueueSaver`). One failed write used to end all saving until the next start. The first
   failure in a row is shown: "⚠️ Your queue can't be saved right now (…). Totum keeps trying. If the phone is full, free some
   space". Every failure is logged.
-- **A restored queue goes into the running queue, last of all the restore's steps, with Undo** (`QueueRestore`). It used to be
+- **A restored queue goes into the running queue, last of all the restore's steps, with Undo** (`QueueRestored`). It used to be
   written to disk behind the running queue, and the next change saved the old one over it. What is playing goes on: its row takes
   the cursor, or stays as the first row when the backup lacks it. The restore itself plays, downloads and sends nothing; automatic
   downloads then follow their ordinary rules for the queue as it is. Undo puts the old rows and cursor back, and is refused once the queue has changed.

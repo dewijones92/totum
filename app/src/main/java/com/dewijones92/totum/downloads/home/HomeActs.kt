@@ -16,11 +16,15 @@ import kotlinx.coroutines.launch
 
 enum class HomeAct { DELETE, CANCEL, RETRY }
 
+interface HomeActNotices {
+    fun notDone(act: HomeAct, titles: List<String>, refusal: String?) = Unit
+}
+
 internal class HomeActs(
     private val client: HomeJobsApi?,
     private val live: StateFlow<Map<MediaItemId, HomeJob>>,
     private val knowledge: StateFlow<PiKnowledge>,
-    private val notices: HomeNotices,
+    private val notices: HomeActNotices,
     private val scope: CoroutineScope,
     private val readAgain: suspend (String) -> Unit,
 ) {

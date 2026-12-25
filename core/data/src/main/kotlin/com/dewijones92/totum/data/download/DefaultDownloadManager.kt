@@ -319,7 +319,7 @@ public class DefaultDownloadManager(
 
     private suspend fun start(item: PlayableItem, audioOnly: Boolean, maxHeight: Int?, replacing: Boolean) {
         val media = item.item
-        if (!audioOnly && item.handle is PlayHandle.Video && followsItsSound(media, maxHeight)) return
+        if (followsItsSound(item, audioOnly, maxHeight)) return
         val held = store.get(media.id)
         val coveredByHeld = held.satisfies(audioOnly) && !(replacing && held is DownloadState.Downloaded)
         if (coveredByHeld) {
@@ -355,7 +355,9 @@ public class DefaultDownloadManager(
         }
     }
 
-    private suspend fun followsItsSound(media: MediaItem, maxHeight: Int?): Boolean {
+    private suspend fun followsItsSound(item: PlayableItem, audioOnly: Boolean, maxHeight: Int?): Boolean {
+        if (audioOnly || item.handle !is PlayHandle.Video) return false
+        val media = item.item
         val id = media.id
         val origin = currentDownloadOrigin()
         val heldUp = runningLock.withLock {
