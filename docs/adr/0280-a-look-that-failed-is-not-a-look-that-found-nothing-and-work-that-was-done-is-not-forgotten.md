@@ -87,7 +87,8 @@ account id has no feed and always uses its page.
 - The search for a lost film trusts a title, a date and an extension, never a guess between two. A film it does not find has to be
   downloaded again or found by hand.
 - A dead channel's page costs one more call per check than its feed did, for at most 20 channels.
-- Not built, because both change what an AI is given and need dry runs with the real model first:
+- Not built here, because both change what an AI is given and need dry runs with the real model first (done later the same day,
+  [ADR 142](0142-tl-dr-chapters-and-ask-about-this-video-are-one-transcript-digest.md) and [ADR 143](0143-for-you-and-the-morning-digest-are-one-morning-job.md)):
   [the morning digest is given fewer titles than the phone sends](../todos/the-morning-digest-drops-titles.md), and
   [a question about a long transcript can lose the parts chosen for it](../todos/a-long-transcript-loses-the-parts-chosen-for-a-question.md).
 

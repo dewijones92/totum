@@ -1,13 +1,16 @@
 ---
 title: 🌅 The morning digest marks titles as told that Haiku never saw
 kind: todo
-status: open
+status: done 2026-12-25
 priority: medium
 area: ai
 updated: 2026-12-25
 ---
 
 # 🌅 The morning digest marks titles as told that Haiku never saw
+
+**Done 2026-12-25.** The Pi passes on every title it gets, with a count made in code. The dry runs are in
+[ADR 143](../adr/0143-for-you-and-the-morning-digest-are-one-morning-job.md). Not seen in a real morning yet.
 
 Found by reading on 24 December 2026; no report about it.
 

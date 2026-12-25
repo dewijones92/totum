@@ -94,4 +94,61 @@ blocks, 176 k characters thinned to 106 k).
   call at once with "⚠️ The home server restarted; ask again" instead of polling for five and a half minutes
   (`HttpAiJobs` and `HttpAskService`; tests `a job the Pi no longer knows ends at once`).
 - Amended 2026-12-25 ([ADR 280](0280-a-look-that-failed-is-not-a-look-that-found-nothing-and-work-that-was-done-is-not-forgotten.md)): a summary asked for again and a question finish when the page is left
-  (`DigestRuns`). Open: a long transcript can lose the parts chosen for a question ([todo](../todos/a-long-transcript-loses-the-parts-chosen-for-a-question.md)).
+  (`DigestRuns`).
+- Amended 2026-12-25, below: the parts chosen for a question stay whole, a moment is placed by its words, and an answer from a
+  shortened transcript says so.
+
+## Amended 2026-12-25: a long transcript keeps the parts chosen for a question
+
+**What was wrong.** The time in front of each line was not counted, so from about three hours the text went over the budget. The Pi
+then cut every line evenly, the chosen ones included, and the answer was lost.
+
+**Decided:**
+
+1. **What is sent fits, times included.** The chosen parts stay whole. The other lines get the room that is left, 60 to 100 characters
+   each. When there is too little room for all of them, fewer are kept, spread evenly over the whole programme, so the text is never close
+   to empty.
+2. **The phone says when parts were not read.** Under every answer made from a shortened transcript, found or not: "✂️ This transcript
+   was too long to send whole, so parts of it were not read". A line that told the model the same was tried and taken out (below).
+3. **A moment is placed by its words, not by the model's second** (`MomentPlace`). The code looks for the quote's words in order.
+   - Said in one place: that place.
+   - Said in several: the one nearest to the second given, or to 60 times that second, because the model often reads `6:31:00` as 6 min
+     31 s (391 for 23,460). The closer of the two readings counts, and it must be within 60 s.
+   - Neither reading near a place: the older check (most of the words within two lines of the second given) may still pick one of
+     those places. Otherwise the moment is dropped. It is never guessed.
+   - The words not found in order (the model tidied the quote): the older check alone, as before.
+   - The log line names the rule that placed or dropped each moment.
+
+### Dry runs (2026-12-25, `claude-haiku-5-5` with the Pi's options, Claude Code 2.1.355; the Pi has 2.1.316)
+
+A CI test (`AiRequestTextsTest`) wrote the exact request texts from the real code, and each was sent from an empty folder. The programmes
+are invented small talk with planted facts (`InventedProgrammes`). Every answer was read. The first runs went one at a time, the repeats
+three at a time.
+
+| Input | Before | Stamps counted | Counted, and the model told |
+|---|---|---|---|
+| 20 min (not shortened) | same text | same text | right |
+| Just over the limit | right | right | right |
+| 3 h, early | wrong: "not said" | right | right |
+| 3 h, late | wrong: "not said" | right | right |
+| 3 h, in other words | not found | not found (3 of 3) | not found (3 of 3) |
+| 4 h, middle | wrong: "not said" | right | right |
+| 4 h, not answered | right | right (3 of 3) | right (3 of 3) |
+| 7 h, late | wrong: "not said" | right | right |
+| 7 h, "what is this about?" | right | right | right |
+| 7 h, not answered | right | right (3 of 3) | right (3 of 3) |
+
+- One run each where no number is given. No fact was made up in any of the 40 answers.
+- **Before**, the wrong answers sounded certain: "They do not say who taught them to steam the wood, and the word "steam" does not
+  appear in the transcript." It was said at 12:00.
+- **The line for the model worked only sometimes.** It made all 3 answers more honest at 7 h, changed little at 4 h, and was ignored in 3
+  of 3 when the question used other words ("never names a colour or shade", which was untrue). So the phone says it, in code.
+- **The limit of 100 characters on the other lines stays.** Filling all the room was tried on two inputs, and the answers were no better.
+- **Moments:** 7 of 25 had a wrong second, 6 of them for something said after the first hour; 5 others after the first hour were right. The
+  old check dropped 4 of the 7, showed 3 at a wrong place, and moved one correct moment 40 s too early. All 7 quotes were copied word for
+  word. With the new rule 6 land where they were said, and one that is said in several places is dropped (`MomentsOfTheDryRunsTest`). The
+  invented talk repeats itself, which makes a wrong place likelier than in real speech.
+
+**Known limit.** A question in other words than the programme used can still miss a part that was cut or left out. In the runs, "Which shade
+did they pick for the top of the vessel?" did not find "the colour we painted the boat deck in the end was pale green". The sentence on
+the phone is there for this.

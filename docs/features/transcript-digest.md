@@ -20,13 +20,14 @@ and what is still owed: [tl;dr and chapters](../todos/tldr-and-chapters.md), [as
 2. The card shows three lines, a chapter list (tap one to jump; the one playing is bold) and a note that AI wrote it.
    It is kept on the phone, so it is there next time without a call; **🔄 Summarise again** makes a new one.
 3. **✨ Ask about this** takes a question. The answer is one to three sentences, then up to three
-   "▶️ 12:05 · “quote”" lines; tapping one seeks there. When the transcript does not cover it the answer says so and offers
+   "▶️ 12:05 · “quote”" lines; tapping one seeks there. When the transcript was too long to send whole, "✂️ … parts of it were not
+   read" stands under the answer. When the transcript does not cover it the answer says so and offers
    nothing to jump to; an answer whose moments could not be confirmed in the transcript says that too.
 
 ## Seam
 
 - `core/data/digest/`: `TranscriptText` (cues to timed blocks, the text sent, thinning, picking the blocks that fit a
-  question), `DigestRules` (the checks applied after the call), `DigestService` (the phone's client, the on-disk cache
+  question), `DigestRules` (the checks applied after the call), `MomentPlace` (where a quote was said), `DigestService` (the phone's client, the on-disk cache
   `digests.json`), the request and answer types.
 - Pi: `cli/.../serve/tasks/TranscriptPrompts.kt`; routes `POST /ai/transcript-digest` and `/ai/transcript-ask`, caller
   `transcript`, no tools. `TranscriptRequestTool` is the dry-run helper that builds a request from a caption file.
@@ -50,18 +51,24 @@ phone's own transcript to within about 5 %.
 A transcript over about 100,000 characters (roughly 2 hours of speech) is thinned for a summary and chosen by keyword
 for a question, to keep the call inside the model's context (the prompt itself goes to `claude -p` on stdin, so the
 operating system's argument limit no longer applies; a prompt over 700 KB is refused with "❌ The text is too long to
-send"). For an item the spoiler shield is hiding, the tab says "🙈 Hidden until watched" instead. A question's moments
-can sit up to 20 seconds from the start of the sentence when it crossed a block. Only YouTube captions were dry-run.
+send"). For an item the spoiler shield is hiding, the tab says "🙈 Hidden until watched" instead. A question
+in other words than the programme used can miss a part that was cut or left out. A question's moment is the start of its block, so it can
+sit up to 20 seconds before the sentence. Only YouTube captions were dry-run.
 
 ## Diagnostics
 
 `digest` lines: what was summarised, the cues, blocks and characters sent, a kept summary reused (no call), a question and
-whether the parts were chosen for it, every chapter or moment tapped. On the Pi: what the model gave and what the
-checks kept.
+whether the parts were chosen for it, every chapter or moment tapped. On the Pi: what the model gave, what the
+checks kept, and for each moment the second given, the second kept and the rule that decided.
 
 ## A page that is left (2026-12-25, [ADR 280](../adr/0280-a-look-that-failed-is-not-a-look-that-found-nothing-and-work-that-was-done-is-not-forgotten.md))
 
 "Summarise again" and a question run in the app's scope (`DigestRuns`, given to the page by `LocalDigests`), so they finish when the page is
 left and the answer is there on coming back. Kept until the app closes: 20 questions each for the last 20 items. A failure stands beside
-the old summary; Cancel says "✋ Stopped". Tests: `DigestRunsTest`, `SummariseAgainSaysHowItWentTest`. Open: a long transcript can lose the
-parts chosen for a question ([todo](../todos/a-long-transcript-loses-the-parts-chosen-for-a-question.md)).
+the old summary; Cancel says "✋ Stopped". Tests: `DigestRunsTest`, `SummariseAgainSaysHowItWentTest`.
+
+## A long programme (2026-12-25, [ADR 142](../adr/0142-tl-dr-chapters-and-ask-about-this-video-are-one-transcript-digest.md) amended)
+
+The parts chosen for a question reach the model whole, however long the programme is, and a moment lands where its quote was said, also after the
+first hour. Tests: `TranscriptTextTest`, `MomentPlaceTest`, `MomentsOfTheDryRunsTest`, `AiRequestTextsTest`, `DigestServiceTest`,
+`AnAnswerFromPartsOfATranscriptSaysSoTest`. Not seen on a phone.
