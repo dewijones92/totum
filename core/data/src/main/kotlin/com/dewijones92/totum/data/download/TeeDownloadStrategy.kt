@@ -46,9 +46,10 @@ public class TeeDownloadStrategy(
             is TeeOutcome.Completed -> {
                 Diag.log(
                     "tee",
-                    "dewidebug $id: made its download from the stream's bytes: file ${outcome.bytes} bytes; " +
-                        "network bytes for this audio: the tee ${outcome.teeNetworkBytes}, " +
-                        "the stream and tee together ${outcome.streamNetworkBytes} " +
+                    "dewidebug $id: made its download from the stream's bytes: file ${outcome.bytes} bytes, " +
+                        "${outcome.teeNetworkBytes} fetched by the download itself and " +
+                        "${outcome.bytesFromThePlayer} already there from the player; " +
+                        "network bytes of both together ${outcome.streamNetworkBytes} " +
                         "(${ratio(outcome.streamNetworkBytes, outcome.bytes)}x the file)",
                 )
                 send(DownloadState.Downloaded(target.absolutePath, audioOnly = true))

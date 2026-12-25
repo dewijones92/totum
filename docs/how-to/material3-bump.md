@@ -14,7 +14,7 @@ to 1.5.0 (BOM 2026.12.00), by reading both source jars. Changed defaults compile
 |---|---|---|
 | `TimePickDialog`, `QuickAlarmScreen` (`TimeInput`) | ⚠️ a typed 25 stays in the field, in red, while `hour` keeps the last valid value; an emptied field counts as 0 | `PickedTime` takes only a time the screen shows |
 | `TimeInput` | after two hour digits it moves to the minutes, in 24 h too | nothing |
-| the one `Scaffold`, in `AppShell` | ⚠️ a bar that is there but empty takes the inset away with it, top and bottom | the top bar is pull request #150; the bottom bar is never empty |
+| the one `Scaffold`, in `AppShell` | ⚠️ a bar that is there but empty takes the inset away with it, top and bottom | `ShellBanners` is never lower than the status bar; the bottom bar is never empty |
 | every `ModalBottomSheet` | a sheet with no state of its own has a half-way stop; the keyboard is left to the default insets; no opening animation after a rotation | every sheet passes `skipPartiallyExpanded = true` |
 | every `AlertDialog` | buttons that wrap have no gap between their 48 dp touch areas; TalkBack reads confirm before cancel | nothing |
 | the six `Slider`s | the thumb narrows on a press too; up and down no longer move it; PageUp and PageDown are swapped | nothing |

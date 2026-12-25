@@ -28,7 +28,10 @@ public class StreamTeeFiller(
             progress(now.sumOf { it.length })
             val holes = plan.holes(now)
             if (holes.isEmpty()) {
-                log("the stream is whole in the cache: fetched $bytes bytes in $chunks chunk(s), waited $waits time(s)")
+                log(
+                    "the stream is whole in the cache: asked for $bytes bytes in $chunks chunk(s), " +
+                        "waited $waits time(s) between them",
+                )
                 return Outcome(End.WHOLE, chunks, bytes, waits)
             }
             val chunk = plan.nextChunk(now, spot())
