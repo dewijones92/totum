@@ -125,6 +125,13 @@ public object Breadcrumbs {
         }
     }
 
+    /** The newest [most] of [lines], whatever their age, with every tag given the share it has in the running log. */
+    public fun shared(lines: List<Entry>, most: Int): List<Entry> {
+        val ring = KeptRing(most, retentionMs = Long.MAX_VALUE)
+        lines.forEach { ring.add(it, it.atEpochMs) }
+        return ring.all()
+    }
+
     /** Oldest first, so a report reads top-to-bottom as a story. */
     public fun snapshot(): List<Entry> {
         val all = entries.toList() + kept.all()

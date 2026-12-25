@@ -32,6 +32,7 @@ internal class TargetDecks(
     private val decks = ConcurrentHashMap<String, TargetDeck>()
     private val lock = Mutex()
     private var known: List<FoundTarget> = emptyList()
+    private var looks = 0
 
     @Volatile
     private var lookedAt = 0L
@@ -58,7 +59,7 @@ internal class TargetDecks(
             while (true) {
                 delay(keepAwakeEveryMs)
                 if (warmDecks) {
-                    runCatching { all() }.onFailure { e ->
+                    runCatching { found(fresh = false).forEach(::deckFor) }.onFailure { e ->
                         Diag.warn(
                             "targets",
                             "warming the decks failed",
@@ -84,7 +85,7 @@ internal class TargetDecks(
             scope.launch {
                 while (true) {
                     delay(playLookEveryMs)
-                    runCatching { journal.noteWholeRead(decks.values.map { it.state() }, "the Pi looking on its own") }
+                    runCatching { lookForThe(journal) }
                         .onFailure { e ->
                             if (e is CancellationException) throw e
                             Diag.warn("targets", "dewidebug plays journal: looking at the decks failed", e)
@@ -92,6 +93,17 @@ internal class TargetDecks(
                 }
             }
         }
+    }
+
+    private fun lookForThe(journal: PlayJournalKeeper) {
+        journal.noteWholeLook(decks.values.map { it.look() }, "the Pi looking on its own")
+        if (++looks % LOOKS_PER_LOG != 0) return
+        Diag.log(
+            "targets",
+            "dewidebug plays journal: $looks looks so far, one every ${playLookEveryMs}ms; queue rows built since " +
+                "the start, by the looks and by all else: " +
+                decks.entries.joinToString { (id, deck) -> "$id=${deck.rowsBuilt}" }.ifEmpty { "no device is held" },
+        )
     }
 
     fun noteAnswered(state: TargetState) {
@@ -205,6 +217,7 @@ internal class TargetDecks(
         const val WATCH_EVERY_MS = 5_000L
         const val KEEP_AWAKE_EVERY_MS = 10_000L
         const val PLAY_LOOK_EVERY_MS = 2_000L
+        const val LOOKS_PER_LOG = 1_800
         const val SHUTDOWN_SAVE_MS = 8_000L
     }
 }

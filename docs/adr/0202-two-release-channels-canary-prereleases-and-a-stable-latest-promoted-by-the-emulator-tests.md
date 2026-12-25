@@ -2,7 +2,7 @@
 title: Two release channels, canary prereleases and a stable Latest promoted by the emulator tests
 kind: adr
 status: accepted
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # 202. Two release channels: canary prereleases and a stable Latest promoted by the emulator tests
@@ -36,6 +36,7 @@ device tests passed.
   *(Amended 2026-12-24: the build job builds, signs and gathers the files, and a job of its own, `publish`, creates the release
   from them about a minute later. It and `promote` are the only jobs whose token may write to the repo, both on a push to main
   only (preflight check 19). The signing key stays in the build job, in steps that run on a push to main only.)*
+  *(Amended 2026-12-25: the signed build has a job of its own, see "The signed release beside the gate" below.)*
 - **Stable.** A new job, `promote` ("Promote to Latest (stable channel)"), `needs` every other job in `ci.yml`
   (`verify-sponsorblock`, `verify-mock-youtube`, `instrumented`, `build`). It runs only on a push to `main`, with
   `!cancelled()` (never `always()`, which also runs a cancelled workflow's jobs). `tools/ci/promote-release.py` decides
@@ -55,7 +56,45 @@ device tests passed.
 - **Obtainium, set by Dewi:** Pixel 4a (canary): "Include prereleases" **ON**. Pixel 7 (stable): "Include prereleases"
   **OFF**. Nothing in the repo can set this.
 
+## The signed release beside the gate (25 Dec 2026)
+
+In main's last 16 green runs (24 and 25 December) it took 30 minutes in the middle case, and 23 to 39 in all, from the push
+to Latest. The emulator shards ended after 20 to 27 minutes, but in 14 of the 16 the gate ended later, because it built the
+signed APK last, for 5 to 8 minutes, and nothing else in the gate needs that APK.
+
+- **A job of its own, `signed` ("Signed release")**, on a push to main only, builds and signs the APK, builds the command-line
+  tool and gathers the files, beside `build` ("Quality gates + build"). It has the same Gradle call and the same files as
+  before. The gate keeps its name and every check it had.
+- **`publish` needs both, and says that each must have succeeded.** `!cancelled()` alone would also run it after a job that
+  failed. `promote` needs `signed` like every other job, and a result that is missing, skipped, cancelled or red is a no.
+- **The signing key moved with it** (agreed by the coordinating session, 25 Dec 2026). `signed` is the only job that is given
+  it, installs nothing extra and runs no tests, where the gate runs every test and installs Python packages. The unpacked
+  file is removed right after the build, also when the build failed.
+- **Only our own key is published.** Android refuses an update signed with another key, so a release signed with the debug
+  key could not be installed over the app on Dewi's phones. A secret that is missing stops the job before the build. Then
+  `tools/ci/release-signature.py` asks `apksigner` who signed the finished APK, and any other certificate than
+  `0be4124f…1ca6` stops it before the files are handed on. That is the certificate of nine published releases from
+  v0.1.152, the oldest there is, to v0.1.1620. Nothing checked this before.
+- **It reads Gradle's cache and writes none**, because the repository's caches are already over the 10 GB that GitHub keeps.
+- `tools/ci/preflight.py` check 21 fails the build if `SIGNING_*` is mentioned in a second job, in any workflow, or in one
+  that is not limited to a push to main, if the key file is not removed or the signature not checked, or if a job that
+  creates a release does not wait for both.
+
+What it costs: one more runner on main, for about 7 to 11 minutes, also when the gate then turns red. Expected from those 16
+runs: 24 to 25 minutes in the middle case. After that the emulator tests are what the release waits for.
+
+Tried once on GitHub before it was merged (run 51758540448, 25 Dec 2026), this job alone, without any secret and publishing
+nothing: it took 8.4 minutes; without the secrets the unpacking stopped; the APK, signed with the debug key instead, was
+refused by name; and the published v0.1.1620 was accepted. The job with the real key, and the publishing that waits for it,
+run for the first time on main.
+
+**To go back**, revert the merge of the pull request that brought it: everything belongs together, the key in one job and the
+checks that say so.
+
 ## What happens in each case
+
+`build` in this table is the gate; since 25 Dec 2026 "publishes" also needs `signed` to have succeeded, and with `signed` red
+nothing is published at all.
 
 | Case | `build` | `instrumented` | Release | Latest |
 |---|---|---|---|---|

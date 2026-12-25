@@ -2,7 +2,7 @@
 title: The kept log ring gives each tag a share, a repeating line is logged when it changes, and background YouTube work has its own tokens
 kind: adr
 status: accepted
-updated: 2026-12-12
+updated: 2026-12-25
 ---
 
 # 238. The kept log ring gives each tag a share, a repeating line is logged when it changes, and background YouTube work has its own tokens
@@ -50,7 +50,9 @@ updated: 2026-12-12
   count per tag since this app start. It is absent when nothing was dropped, is never restored after a restart (the new process
   counts its own), and so does not accumulate across restarts.
 - Not changed: the 5,000-line ordinary lane, `KEPT_TAGS`, `EventTail` (the trail saved across a restart still keeps the last
-  1,000 kept lines).
+  1,000 kept lines). **Amended 2026-12-25:** `EventTail` now gives each tag the same share when it picks its 1,000 kept lines
+  (`Breadcrumbs.shared`, [ADR 168](0168-home-torrents-hold-together-retries-shown-main-file-first-and-a-fixed-remux.md)).
+  It does not look at their age, so a line from a clock that was ahead costs no other line.
 
 ### 2. A repeating line is logged when it changes (`LogOnChange`, `:lib:common`)
 

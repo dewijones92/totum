@@ -822,6 +822,13 @@ late notice reads "✅ 1 report reached your Pi" and "📨 It had been waiting o
 Tests: `ReportStatusTest`, `ReportWordingTest`, `DiagnosticsUploaderTest`, `UsageFactsTest`; instrumented
 `OneLineSaysHowReportsStandTest`.
 
+## The trail on disk is added to, not written again (2026-12-25)
+
+`EventTail` adds the lines that are new every 10 s and makes the file short again after 1,000 of them, through a new file and a
+rename ([ADR 168](../adr/0168-home-torrents-hold-together-retries-shown-main-file-first-and-a-fixed-remux.md), amended). The vitals
+`eventTail.bytesAdded` and `eventTail.wholeWrites` say how much was written since the app started; the "restored N event(s)" line says how
+many lines the file held, and a warning says how many could not be read.
+
 ## Why the last process ended, from Android's own record (2026-12-22, ADR 252)
 
 Our handler sees only uncaught JVM exceptions. A native crash, an ANR, the low-memory killer or the freezer ends the process
