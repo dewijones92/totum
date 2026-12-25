@@ -146,7 +146,7 @@ private const val MIN_BRIGHTNESS = 0.05f
 private const val DEFAULT_BRIGHTNESS = 0.6f
 
 @Composable
-private fun UnlockCorner(kidLock: KidLock, modifier: Modifier) {
+internal fun UnlockCorner(kidLock: KidLock, modifier: Modifier) {
     Box(
         modifier
             .size(72.dp)

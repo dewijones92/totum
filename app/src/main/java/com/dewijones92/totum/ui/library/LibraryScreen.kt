@@ -84,6 +84,7 @@ import com.dewijones92.totum.ui.common.transferText
 import com.dewijones92.totum.ui.group.GroupScreen
 import com.dewijones92.totum.ui.history.PlayHistoryScreen
 import com.dewijones92.totum.ui.inbox.NewFromPhonesScreen
+import com.dewijones92.totum.ui.kids.KidsCornerScreen
 import com.dewijones92.totum.ui.kidtv.KidTvScreen
 import com.dewijones92.totum.ui.longones.LongOnesScreen
 import com.dewijones92.totum.ui.playlist.AnswerPlaylistRequests
@@ -97,7 +98,7 @@ import kotlinx.coroutines.launch
 
 private enum class LibraryPage {
     HOME, PLAYLISTS, HISTORY, SUBSCRIPTIONS, ACCOUNT, STATS, DOWNLOADS, JELLYFIN, KID_TV, TRIP, PHONE_MEDIA, LONG_ONES,
-    NEW_FROM_PHONES,
+    NEW_FROM_PHONES, KIDS_CORNER,
 }
 
 @Composable
@@ -151,6 +152,7 @@ fun LibraryScreen(container: AppContainer, modifier: Modifier = Modifier) {
                     onOpenPhoneMedia = { go(LibraryPage.PHONE_MEDIA) },
                     onOpenLongOnes = { go(LibraryPage.LONG_ONES) },
                     onOpenNewFromPhones = { go(LibraryPage.NEW_FROM_PHONES) },
+                    onOpenKidsCorner = { go(LibraryPage.KIDS_CORNER) },
                     onOpenStarred = { openPlaylistId = STARRED_PLAYLIST.value },
                     onOpenGroup = { openGroupId = it },
                     onOpenJellyfin = { go(LibraryPage.JELLYFIN) }.takeIf { container.jellyfin != null },
@@ -190,6 +192,7 @@ private fun LibraryHome(
     onOpenPhoneMedia: () -> Unit,
     onOpenLongOnes: () -> Unit,
     onOpenNewFromPhones: () -> Unit,
+    onOpenKidsCorner: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val groupList by container.sourceGroupStore.observeGroups().collectAsStateWithLifecycle(initialValue = emptyList())
@@ -234,8 +237,16 @@ private fun LibraryHome(
         modifier = modifier,
         jellyfin = LibraryJellyfin(onOpenJellyfin),
         kidTv = {
-            LibraryTiles(container, onOpenKidTv, onOpenPhoneMedia, onOpenTrip, onOpenLongOnes, onOpenNewFromPhones)
+            LibraryTiles(
+                container,
+                onOpenKidTv,
+                onOpenPhoneMedia,
+                onOpenTrip,
+                onOpenLongOnes,
+                onOpenNewFromPhones,
+            )
         },
+        kidsCorner = { KidsCornerTile(onOpen = onOpenKidsCorner) },
         downloads = downloadsSummary(downloaded.size, inProgress, failed, homeRows),
         carryOn = LibraryCarryOn(carryOnItems, carryOnModel::play),
         phoneAlbums = PhoneAlbums(albums, { askWhereToPlay(container, viewModel, it) }, viewModel::deleteAlbum),
@@ -245,12 +256,7 @@ private fun LibraryHome(
         },
         groups = LibraryGroups(
             groups = groupList.map {
-                LibraryGroup(
-                    it.id.value,
-                    it.name,
-                    it.members.size,
-                    news[it.id.value]?.fresh?.size ?: 0
-                )
+                LibraryGroup(it.id.value, it.name, it.members.size, news[it.id.value]?.fresh?.size ?: 0)
             },
             onOpen = { id ->
                 Diag.log("library", "group $id opened from its tile")
@@ -298,6 +304,7 @@ private fun LibraryPageContent(
         )
         LibraryPage.JELLYFIN -> JellyfinScreen(container, onBack = onBack, modifier = modifier)
         LibraryPage.KID_TV -> KidTvScreen(container, onBack = onBack, modifier = modifier)
+        LibraryPage.KIDS_CORNER -> KidsCornerScreen(container, onBack = onBack, modifier = modifier)
         LibraryPage.TRIP -> TripScreen(container, onBack = onBack, modifier = modifier)
         LibraryPage.PHONE_MEDIA -> PhoneMediaScreen(container, onBack = onBack, modifier = modifier)
         LibraryPage.LONG_ONES -> LongOnesScreen(container, onBack = onBack, modifier = modifier)

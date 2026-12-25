@@ -110,6 +110,9 @@ import com.dewijones92.totum.innertube.subscriptions.fake.FakeYouTubeSubscriptio
 import com.dewijones92.totum.jobs.InMemoryLastRunStore
 import com.dewijones92.totum.jobs.LastRuns
 import com.dewijones92.totum.kidlock.KidLock
+import com.dewijones92.totum.kids.InMemoryKidsStore
+import com.dewijones92.totum.kids.KidsCorner
+import com.dewijones92.totum.kids.SilentKidsVoice
 import com.dewijones92.totum.live.LiveRefresher
 import com.dewijones92.totum.mobiledata.InMemoryMobileDataStore
 import com.dewijones92.totum.mobiledata.MobileDataMeter
@@ -263,6 +266,7 @@ class FakeAppContainer(
         latest = { null },
         notify = { _, _ -> false }
     ),
+    override val kidsCorner: KidsCorner = KidsCorner(InMemoryKidsStore(), kidLock, SilentKidsVoice()),
     override val dailyAlarms: DailyAlarmController = DailyAlarmController(InMemoryDailyAlarmStore(), NoDailyAlarmPorts),
     override val phoneUse: PhoneUse = PhoneUse(
         InMemoryPhoneUseStore(),

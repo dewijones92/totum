@@ -30,7 +30,7 @@ internal fun nextLineFor(c: AppContainer): Flow<NextAfter> {
     }
     val stops = combine(
         c.appPreferences.settings.map { it.autoPlayNext }.distinctUntilChanged(),
-        c.kidLock.modeOn,
+        c.kidLock.playsForKids,
         c.sleepTimer.state,
     ) { autoPlay, locked, _ -> KidRules.autoPlay(locked, autoPlay) }
     val shield = c.aiFeatures.spoilerShield
