@@ -28,12 +28,18 @@ class BrokenOffSoundTest {
         val finished = source in setOf(Source.WHOLE, Source.HEALS, Source.SCRATCHED)
     }
 
-    private class Outcome(val case: Case, val failed: Boolean, val seconds: Double, val why: String?) {
-        val right = failed != case.finished &&
+    private class Outcome(val case: Case, val failed: Boolean?, val seconds: Double, val why: String?) {
+        val right = failed == !case.finished &&
             if (case.finished) seconds > SECONDS - SLACK_S else seconds in SLACK_S..SECONDS - SLACK_S
 
         override fun toString() = "${if (right) "ok   " else "WRONG"} ${case.name}: " +
-            "${if (failed) "failed" else "finished"} after %.1f s of sound ($why)".format(seconds)
+            "$ending after %.1f s of sound ($why)".format(seconds)
+
+        private val ending get() = when (failed) {
+            true -> "failed"
+            false -> "finished"
+            null -> "never ended,"
+        }
     }
 
     private val dir = Files.createTempDirectory("broken-off").toFile()
@@ -113,12 +119,12 @@ class BrokenOffSoundTest {
             lengthMsOf = { null },
             cutShort = streams::cutShort,
         )
-        val ended = CompletableFuture<Boolean>()
+        val ended = CompletableFuture<Boolean?>()
         player.onEnded = { failed -> ended.complete(failed) }
         val sound = if (case.piped) SoundSettings(boost = VolumeBoost.AUTO) else SoundSettings()
         player.play(PlayRequest(host.url("tone.${case.kind}"), "none", sound, 0, picture = false, title = "Tone"))
         try {
-            val failed = ended.get(LONGEST_S, TimeUnit.SECONDS)
+            val failed = ended.completeOnTimeout(null, LONGEST_S, TimeUnit.SECONDS).get()
             Outcome(case, failed, out.length() / BYTES_PER_SECOND, player.failure)
         } finally {
             player.stop()
