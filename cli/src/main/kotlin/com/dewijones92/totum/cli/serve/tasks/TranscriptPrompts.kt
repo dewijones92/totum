@@ -17,6 +17,11 @@ internal object TranscriptPrompts {
         message.
     """
 
+    private const val PARTS_LEFT_OUT =
+        "The transcript was too long to give you whole. The lines that share words with the question are complete; " +
+            "the others are cut short and some may be left out. If the answer is not in what you were given, " +
+            "say that you did not find it in the parts you were given, not that it was never said."
+
     val DIGEST_SYSTEM = """
         You summarise one video or podcast episode for a viewer who has not watched it, from its transcript. Each
         transcript line starts with the time it begins, in square brackets, as minutes:seconds or
@@ -81,6 +86,7 @@ internal object TranscriptPrompts {
         appendLine("Title: ${request.title}")
         appendLine("Length: ${TranscriptText.stamp(request.durationSec)}")
         appendLine("Question: ${request.question}")
+        if (request.shortened) appendLine(PARTS_LEFT_OUT)
         appendLine()
         appendLine("Transcript:")
         append(TranscriptText.fit(request.transcript))

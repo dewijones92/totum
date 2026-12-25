@@ -25,6 +25,7 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.net.InetSocketAddress
@@ -162,6 +163,27 @@ class HomeAiTasksTest {
         val text = status.result.toString()
         assertTrue(text, "Tennis has two" in text && "Cryptocurrency" !in text)
         assertEquals(CallerTools.DIGEST, calls.single().caller)
+    }
+
+    @Test
+    fun `the digest prompt holds every title and counts them, and a full group reads as that many or more`() {
+        fun told(count: Int) = MorningPrompts.digestMessage(
+            MorningDigestRequest(listOf(GroupHeadlines("Tennis", (1..count).map { "Match $it" }))),
+        ).trim()
+
+        assertEquals("Tennis (1 new): Match 1", told(1))
+        assertTrue(told(23), told(23).startsWith("Tennis (23 new): Match 1; ") && told(23).endsWith("; Match 23"))
+        assertTrue(told(40), told(40).startsWith("Tennis (40 or more new): ") && told(40).endsWith("; Match 40"))
+        assertEquals("an older phone may send more", told(40), told(55))
+    }
+
+    @Test
+    fun `the model is told that parts of a transcript are missing only when they are`() {
+        fun told(shortened: Boolean) =
+            TranscriptPrompts.askMessage(TranscriptAskRequest("A talk", 600, "How cold?", "[0:00] hello", shortened))
+
+        assertTrue("too long to give you whole" in told(true))
+        assertFalse("too long to give you whole" in told(false))
     }
 
     @Test

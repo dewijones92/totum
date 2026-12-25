@@ -128,13 +128,13 @@ public class DigestService(
         val blocks = TranscriptText.blocks(cues)
         val rendered = TranscriptText.forQuestion(blocks, question)
         val client = jobs() ?: return AskOutcome.Failed("❌ No home server to ask")
-        val chosen = rendered.length < TranscriptText.render(blocks, Int.MAX_VALUE).length
+        val shortened = rendered.length < TranscriptText.render(blocks, Int.MAX_VALUE).length
         Diag.log(
             TAG,
             "${subject.itemId}: asking \"$question\" of \"${subject.title}\": ${blocks.size} blocks, " +
-                "${rendered.length} chars sent${if (chosen) " (the parts that fit the question)" else ""}",
+                "${rendered.length} chars sent${if (shortened) " (the parts that fit the question)" else ""}",
         )
-        val request = TranscriptAskRequest(subject.title, subject.durationSec, question, rendered)
+        val request = TranscriptAskRequest(subject.title, subject.durationSec, question, rendered, shortened)
         return client.run(
             AiTasks.TRANSCRIPT_ASK,
             request,
