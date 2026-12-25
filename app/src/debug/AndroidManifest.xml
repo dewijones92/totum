@@ -62,5 +62,14 @@
                 <action android:name="com.dewijones92.totum.DEBUG_PLAY_NEXT" />
             </intent-filter>
         </receiver>
+        <receiver
+            android:name="com.dewijones92.totum.playback.PlayerDebugReceiver"
+            android:exported="true"
+            tools:ignore="ExportedReceiver">
+            <intent-filter>
+                <action android:name="com.dewijones92.totum.DEBUG_PLAY_STREAM" />
+                <action android:name="com.dewijones92.totum.DEBUG_PLAYER" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>
