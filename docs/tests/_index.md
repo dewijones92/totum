@@ -2376,8 +2376,10 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 |---|---|---|
 | The four games: a wrong touch says its own word and then the one asked for, a round ends, more and fewer pictures, counting, pairs | JVM unit | `:lib:kids` `RoundTest`, `RoundsTest` |
 | Every word has its three languages; every sound has a word and a credit with a licence that allows it; each language alone is enough for every game | JVM unit | `:lib:kids` `WordsAndClipsTest`, `KidsSettingsTest` |
-| Every picture a game shows and every clip in the table is a file in the app; every way of moving ends at rest | JVM unit | `:app` `KidsFilesTest`, `MannersTest` |
-| Starting pauses this phone only, and never a speaker or TV; the lock is over the games; nothing in the corner's code can reach the network or open another screen | JVM unit | `:app` `KidsCornerTest`, `KidsFilesTest` |
+| Every picture a game shows and every clip in the table is a file in the app; every way of moving ends at rest | JVM unit | `:app` `KidsCornerTest`, `MannersTest` |
+| Starting pauses this phone only, and never a speaker or TV; the lock is over the games; nothing in the corner's code can reach the network or open another screen | JVM unit | `:app` `KidsCornerTest` |
+| The real voice: a word and then the one asked for are both played to the end; every clip starts | instrumented | `:app` `AssetKidsVoiceTest` |
+| Android's question about the pin is declined: the games say once that the phone is not pinned, and the corner still lets you out; picture `kids-not-pinned` | instrumented | `:app` `TheGamesSayWhenThePhoneIsNotPinnedTest` |
 | Left alone for two minutes it lets the screen sleep, and a touch wakes it | instrumented | `:app` `KidsGamesTest` |
 | An alarm rings over the games and can be stopped, and the games are back, still locked and pinned; pictures `alarm-over-the-games`, `-afterwards` | instrumented | `:app` `AnAlarmComesThroughAPinnedAppTest` (1) |
 | Each game on the screen, by day and by night, sideways, on a tablet and at the largest letters; big enough to touch; pictures `kids-*` | instrumented | `:app` `KidsGamesTest` |

@@ -17,6 +17,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
@@ -332,6 +333,8 @@ class KidsGamesTest {
         page.performScrollToNode(tagged("${KIDS_CHECK_TAG}zh"))
         page.performScrollToNode(tagged("${KIDS_LEAVE_OUT_TAG}cy/dog"))
         TestShots.take("kids-voice-check")
+        compose.onNodeWithContentDescription("Play ci").performClick()
+        assertEquals(listOf(listOf(clip("dog"))), (container.kidsCorner.voice as SilentKidsVoice).said)
         compose.onNodeWithTag("${KIDS_LEAVE_OUT_TAG}cy/dog").performClick()
         compose.waitForIdle()
         assertTrue(container.kidsCorner.settings.value.leavesOut(clip("dog")))
