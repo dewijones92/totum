@@ -421,8 +421,8 @@ class AnAlarmComesThroughAPinnedAppTest {
 
     private fun assertItStopped() {
         assertTrue("Dismiss did not stop it", eventually { !alarms.ringingNow })
-        ringing?.let(ports::stopRinging)
         assertTrue("it still sounds", eventually { !PhoneInHand.anAlarmSounds })
+        ringing?.let(ports::stopRinging)
         assertTrue("the ring screen stayed", eventually { !ringScreen.inFront })
     }
 
