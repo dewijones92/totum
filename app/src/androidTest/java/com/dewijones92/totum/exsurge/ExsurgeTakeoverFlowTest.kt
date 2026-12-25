@@ -143,13 +143,15 @@ class ExsurgeTakeoverFlowTest {
     fun whileTheAppIsPinnedTheTakeoverOpensInsideIt() {
         val takeover = ActivityWatch(TakeoverActivity::class.java)
         val app = ActivityWatch(MainActivity::class.java)
+        val ports = AndroidExsurgePorts(
+            context,
+            playback = { error("nothing plays here") },
+            summoning = { exsurge.view.value.memory.state is ExsurgeState.Summoned },
+        ) { error("nothing is interrupted") }
         listOf(takeover, app).forEach((context as Application)::registerActivityLifecycleCallbacks)
         try {
             ActivityScenario.launch(MainActivity::class.java).use {
                 PhoneInHand.pin(app.task)
-                val ports = AndroidExsurgePorts(context, { error("nothing plays here") }) {
-                    error("nothing is interrupted")
-                }
                 ports.showTakeover(TakeoverRequest(summonsId = 1, call = 1, overOtherApps = false, snoozeMinutes = 5))
                 assertTrue("the takeover was held back by the pin", PhoneInHand.eventually { takeover.inFront })
                 assertEquals(app.task, takeover.task)
@@ -159,10 +161,11 @@ class ExsurgeTakeoverFlowTest {
 
                 context.startActivity(TakeoverActivity.intent(context))
                 assertTrue("no second takeover, in its own task", PhoneInHand.eventually { takeover.created == 2 })
-                TakeoverActivity.finishAll()
+                ports.hideTakeover()
                 assertTrue("a takeover was left behind", PhoneInHand.eventually { takeover.destroyed == 2 })
             }
         } finally {
+            ports.hideTakeover()
             PhoneInHand.leaveThePin()
             listOf(takeover, app).forEach((context as Application)::unregisterActivityLifecycleCallbacks)
         }

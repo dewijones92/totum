@@ -26,7 +26,7 @@ class AndroidExsurgePorts(
     private val context: Context,
     private val playback: () -> PlaybackController,
     private val alarmRinging: () -> Boolean = { false },
-    private val summoning: () -> Boolean = { true },
+    private val summoning: () -> Boolean,
     private val interruption: () -> PlaybackInterruption,
 ) : ExsurgePorts {
     private val notifications = ExsurgeNotifications(context)
