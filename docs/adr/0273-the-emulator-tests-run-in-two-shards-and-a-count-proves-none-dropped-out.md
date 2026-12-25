@@ -75,6 +75,10 @@ So:
   not work, or mobile data stands in for it,
   [Wi-Fi is forgotten and joined anew](#wi-fi-that-is-broken-from-the-start). Without mobile data,
   [airplane mode is switched on and off](#mobile-data-that-never-connects). With something else in front, Home is pressed.
+- **An app that does not respond is stopped first, when it is one of the emulator's own.** In 3 of 63 fresh emulators (run
+  51710345294) Android's "Application Not Responding" window was in front. Home sent the launcher's away twice, and left
+  the one of `com.google.android.googlesdksetup`, which stopped the job. Any other app in that window, ours above all, is
+  a fault to be seen: it is not closed, and the job stops with its name.
 - **If that does not help, the job stops, red**, before a test has run, as "The emulator is at fault, not this change",
   with the network or the window named. It is not passed over: a shard that tests nothing must not look green.
 - **An answer it cannot read is not a broken emulator.** All three facts come from the text of `dumpsys`, whose form may
@@ -171,10 +175,14 @@ So that is the repair. Airplane mode goes off again as soon as Android says the 
 Wi-Fi away as well, so after it both networks must be back, or the job stops. Like the repair of Wi-Fi, it is done only
 on the emulator the job made.
 
-TRIAL
+The check itself then ran on 81 more fresh emulators (run 51710345294):
 
-Of those 118, a healthy one had Wi-Fi 12 s after Android had started and mobile data after 22 s (medians; 22 and 37 s at
-most). So a healthy shard waits 11 s longer than for Wi-Fi alone, and 20 s at most.
+- **Of the 63 left as they were, 2 had the fault, and the repair cured both**: airplane mode took 1.1 s, and both networks
+  were back 5.2 and 5.4 s later. They still were 15 s after that.
+- **An emulator the repair cannot help stops the job, by name**: 12 of 12 in which "no SIM for mobile data" was set by
+  hand. Android takes that for a choice and leaves it alone, so it looks like the fault and is not it.
+- **A healthy emulator waits 7 s longer than for Wi-Fi** (median; 21 s at most), and the whole check takes 19 s (at most 36).
+HELD
 
 `DeviceRadios` no longer switches mobile data off and on, because that cures nothing. It has no airplane mode of its own:
 the fault needs the SIM to be loaded anew, which no test does, so a test cannot bring it back.

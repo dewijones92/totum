@@ -7,7 +7,8 @@ looks once, before any test: internet over Wi-Fi, mobile data that reaches the i
 front. Mobile data in place of Wi-Fi is not enough: it hid broken Wi-Fi on three more emulators that day, where a test of
 leaving Wi-Fi failed, or passed for nothing. What is missing is repaired once: Wi-Fi is joined anew when it does not work,
 the emulator is started again when it has no network at all, airplane mode is switched on and off when mobile data is
-missing, and Home is pressed. If that does not help, the job stops here and says why.
+missing, and Home is pressed, after stopping an app of the emulator's own that does not respond. If that does not help,
+the job stops here and says why.
 
 It checks the emulator and never a test: nothing here runs a test again. When Android's answer cannot be read, that is a
 warning, not a broken emulator, and the tests run.
@@ -39,6 +40,7 @@ BOOT_S = 300
 ADB_S = 30
 REPAIRED = "Emulator repaired"
 AT_FAULT = "The emulator is at fault, not this change"
+NOT_ITS_OWN = "An app that is not the emulator's own does not respond"
 UNREAD = "Emulator not checked"
 
 # The name android-emulator-runner gives the emulator it makes. The signed-in one on the laptop has another, and its
@@ -192,6 +194,7 @@ class Emulator:
         self.repairs: list[str] = []
         self.unread: list[str] = []
         self.took: list[str] = []
+        self.not_its_own = False
 
     def timed(self, part: str, work):
         """What `work` returns. How long it took is kept for the line that says so."""
@@ -324,8 +327,16 @@ class Emulator:
         self.repairs.append(f"{wrong.what}, cured by {doing}")
         return None
 
-    def press_home(self) -> None:
+    def to_the_home_screen(self, stuck: str | None) -> str | None:
+        """Presses Home, after stopping `stuck`, the app Android says is not responding: Home alone can leave that window.
+        Only an app of the emulator's own image is stopped. Any other is a fault to be seen, and its name is returned."""
+        if stuck:
+            if f"package:{stuck}" not in self.shell("pm list packages -s").split():
+                self.not_its_own = True
+                return f"{stuck} is not one of the emulator's own apps, so its window was left alone"
+            self.shell(f"am force-stop {stuck}")
         self.shell("input keyevent 3")
+        return None
 
     def make_ready(self) -> str | None:
         """What is still wrong with the emulator after one repair for each thing, or None."""
@@ -346,7 +357,12 @@ class Emulator:
             ):
                 return still
         if wrong := self.timed("home screen", lambda: self.broken(self.focus, HOME_S)):
-            return self.repair(wrong, HOME_S, "pressing Home", self.press_home, "home screen after Home", self.focus, "home")
+            window = re.search(r"Application Not Responding: ([\w.]+)", wrong.what)
+            stuck = window and window.group(1)
+            doing = f"stopping {stuck} and pressing Home" if stuck else "pressing Home"
+            return self.repair(
+                wrong, HOME_S, doing, lambda: self.to_the_home_screen(stuck), "home screen after Home", self.focus, "home",
+            )
         return None
 
 
@@ -373,9 +389,11 @@ def main(machine: Machine) -> int:
     if emulator.unread or emulator.repairs or problem:
         emulator.keep_state()
     if problem:
-        advice = "No test has run. Nothing in the change caused this: run this job again."
-        print(f"::error title={AT_FAULT}::{problem}. {advice}")
-        summarise(f"🛑 **{AT_FAULT}.** {problem}. {advice}")
+        title, advice = AT_FAULT, "No test has run. Nothing in the change caused this: run this job again."
+        if emulator.not_its_own:
+            title, advice = NOT_ITS_OWN, "No test has run. Find out why before running this job again."
+        print(f"::error title={title}::{problem}. {advice}")
+        summarise(f"🛑 **{title}.** {problem}. {advice}")
         return 1
     # So the log Gradle and the live phase keep holds the tests, and not the start, which has its own file now.
     machine.adb("logcat", "-c")

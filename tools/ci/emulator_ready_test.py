@@ -18,6 +18,7 @@ spec.loader.exec_module(emulator_ready)
 
 HOME = "com.google.android.apps.nexuslauncher"
 LAUNCHER = f"5a7b3a9 {HOME}/{HOME}.NexusLauncherActivity"
+STUCK = "981f656 Application Not Responding: com.google.android.googlesdksetup"
 SETTINGS = "1c0ffee com.android.settings/com.android.settings.FallbackHome"
 
 # In the form of Android 15's `cmd wifi list-networks`, where a network with two kinds of security has two lines.
@@ -75,7 +76,9 @@ class FakeMachine:
         self, internet_from=(5,), home_from=(3,), home_after_key=False, boots=True, stops=True, answers=None,
         mobile_data=False, gives_root=True, gives_root_up=True, no_network=False,
         sim_chosen_from=(0,), sim_goes=True, wifi_after_airplane=True,
+        in_front=SETTINGS,
     ):
+        self.in_front, self.stopped = in_front, []
         self.sim_chosen_from, self.sim_goes = sim_chosen_from, sim_goes
         self.wifi_after_airplane = wifi_after_airplane
         self.airplane, self.flights = False, 0
@@ -140,7 +143,11 @@ class FakeMachine:
             return f"{HOME}\n"
         elif command == "shell dumpsys input":
             home = self.up(self.home_from, len(self.starts)) or (self.home_pressed and self.home_after_key)
-            return input_state(LAUNCHER if home else SETTINGS)
+            return input_state(LAUNCHER if home else self.in_front)
+        elif command == "shell pm list packages -s":
+            return f"package:{HOME}\npackage:com.google.android.googlesdksetup\n"
+        elif command.startswith("shell am force-stop "):
+            self.stopped.append(command.split()[-1])
         elif command == "logcat -d":
             return "what the emulator logged\n"
         return ""
@@ -345,6 +352,26 @@ class EmulatorReadyTest(unittest.TestCase):
         self.assertEqual(1, machine.commands.count("shell input keyevent 3"))
         self.assertIn("::warning title=Emulator repaired::", out)
         self.assertIn("com.android.settings.FallbackHome", summary)
+
+    def test_an_app_of_the_emulator_s_own_that_does_not_respond_is_stopped_before_home_and_named(self):
+        machine = FakeMachine(home_from=(None,), home_after_key=True, in_front=STUCK)
+        code, out, summary = self.run_on(machine)
+        self.assertEqual((0, ["com.google.android.googlesdksetup"]), (code, machine.stopped))
+        steps = ("shell am force-stop com.google.android.googlesdksetup", "shell input keyevent 3")
+        self.assertEqual(list(steps), [command for command in machine.commands if command in steps])
+        self.assertIn("::warning title=Emulator repaired::", out)
+        self.assertIn("cured by stopping com.google.android.googlesdksetup and pressing Home", summary)
+
+    def test_our_own_app_not_responding_is_never_closed_and_stops_the_job_by_name(self):
+        for package in ("com.dewijones92.totum", "com.dewijones92.totum.test"):
+            with self.subTest(package):
+                window = f"981f656 Application Not Responding: {package}"
+                machine = FakeMachine(home_from=(None,), home_after_key=True, in_front=window)
+                code, out, _ = self.run_on(machine)
+                self.assertEqual((1, [], False), (code, machine.stopped, machine.home_pressed))
+                self.assertIn("::error title=An app that is not the emulator's own does not respond::", out)
+                self.assertIn(f"{package} is not one of the emulator's own apps", out)
+                self.assertNotIn("Nothing in the change caused this", out)
 
     def test_a_window_that_stays_in_front_stops_the_job_and_is_named(self):
         machine = FakeMachine(home_from=(None,))
