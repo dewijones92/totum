@@ -8,8 +8,8 @@ RUN apt-get update \
 
 RUN test -n "$TOTUM_VERSION" \
  && cd /tmp \
- && curl -fsSLO "https://github.com/dewijones92/totum/releases/download/v${TOTUM_VERSION}/totum-cli.tar.gz" \
- && curl -fsSLO "https://github.com/dewijones92/totum/releases/download/v${TOTUM_VERSION}/totum-cli.tar.gz.sha256" \
+ && curl -fsSLO --retry 3 "https://github.com/dewijones92/totum/releases/download/v${TOTUM_VERSION}/totum-cli.tar.gz" \
+ && curl -fsSLO --retry 3 "https://github.com/dewijones92/totum/releases/download/v${TOTUM_VERSION}/totum-cli.tar.gz.sha256" \
  && sha256sum -c totum-cli.tar.gz.sha256 \
  && tar -xzf totum-cli.tar.gz -C /opt \
  && rm totum-cli.tar.gz totum-cli.tar.gz.sha256

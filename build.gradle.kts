@@ -164,6 +164,9 @@ val cpdRun = tasks.register<JavaExec>("cpdRun") {
   )
 }
 
+// In CI a new Gradle is downloaded by every job. Its checksum is pinned, so another try cannot let a wrong file in.
+tasks.wrapper { retries = 2 }
+
 tasks.register("cpdCheck") {
   group = "verification"
   description = "Fails on a block of duplicated Kotlin not already in config/cpd/baseline.txt."
