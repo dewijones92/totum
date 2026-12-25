@@ -82,7 +82,7 @@ class PlacesWhenPlayIsPressedTest {
         places.arrived(answer())
         rows.put("a", PlayState.InProgress(12 * minute, hour))
         loaded = "a"
-        places.sent(places.asTheyStand(listOf("a")))
+        places.sent(places.asTheyStand(listOf("a"), told = "a"))
         now += minute
         arrives("a", ms, finished)
         assertEquals("it waits while it is loaded", 12 * minute, rows.resumePositionMs(a))
@@ -179,7 +179,8 @@ class PlacesWhenPlayIsPressedTest {
 
         assertEquals(12 * minute, rows.resumePositionMs(a))
         assertEquals(bar to 40 * minute, other())
-        assertEquals("noted as the phone's own", NotedPlace(12 * minute, hour), places.asTheyStand(listOf("a"))["a"])
+        val noted = places.asTheyStand(listOf("a"), told = "a")["a"]
+        assertEquals("noted as the phone's own", NotedPlace(12 * minute, hour), noted)
         assertEquals("the place still waits for play", 40 * minute, pressPlayAt(12 * minute))
     }
 
@@ -266,10 +267,10 @@ class PlacesWhenPlayIsPressedTest {
     fun `an item let go late stays the speaker's when another item saves its old place again`() = runTest {
         places.arrived(answer())
         rows.put("a", PlayState.InProgress(12 * minute, hour))
-        places.sent(places.asTheyStand(listOf("a")))
+        places.sent(places.asTheyStand(listOf("a"), told = "a"))
         val paused = 12 * minute + 20 * second
         rows.put("a", PlayState.InProgress(paused, hour))
-        places.sent(mapOf("a" to checkNotNull(NotedPlace.whereItPaused(paused, hour))))
+        places.paused("a", checkNotNull(NotedPlace.whereItPaused(paused, hour)))
         now += minute
         val heard = DevicePlace(++seq, "a", bar, 40 * minute, hour, atMs = now)
         now += minute

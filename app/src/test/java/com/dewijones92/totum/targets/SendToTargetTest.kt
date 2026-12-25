@@ -227,7 +227,7 @@ class SendToTargetTest {
             advanceUntilIdle()
 
             assertEquals(75_000L, book.sentWith["a"]?.positionMs)
-            assertEquals("b was never started", NotedPlace(), book.sentWith["b"])
+            assertEquals("b was never started", NotedPlace(untold = true), book.sentWith["b"])
         }
 
     @Test

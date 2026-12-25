@@ -35,6 +35,7 @@ import com.dewijones92.totum.data.targets.TargetQueueRequest
 import com.dewijones92.totum.data.targets.TargetRevisions
 import com.dewijones92.totum.data.targets.TargetSleepAsk
 import com.dewijones92.totum.data.targets.TargetState
+import com.dewijones92.totum.data.targets.itemToldItsPlace
 import com.dewijones92.totum.data.targets.toWire
 import com.dewijones92.totum.domain.ItemShields
 import com.dewijones92.totum.domain.MediaItemId
@@ -374,7 +375,7 @@ class TargetsRepository(
                 "startAtMs=${request.startAtMs ?: "none, the Pi resumes as usual"} " +
                 "shuffle=${request.shuffle} loop=${request.loop} repeat=${request.repeat}",
         )
-        val asTheyStood = places?.asTheyStand(request.items.map { it.itemId })
+        val asTheyStood = places?.asTheyStand(request.items.map { it.itemId }, told = request.itemToldItsPlace())
         val seq = order.issue()
         val answer = home.queue(
             id,
@@ -393,7 +394,7 @@ class TargetsRepository(
 
     suspend fun pausedForADevice(id: String, positionMs: Long, durationMs: Long?) {
         val paused = NotedPlace.whereItPaused(positionMs, durationMs) ?: return
-        places?.sent(mapOf(id to paused))
+        places?.paused(id, paused)
     }
 
     suspend fun control(id: String, control: TargetControl): HomeAnswer<TargetState> {

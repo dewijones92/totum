@@ -15,6 +15,7 @@ data class NotedPlace(
     val durationMs: Long? = null,
     val played: Boolean = false,
     val from: String? = null,
+    val untold: Boolean = false,
 ) {
     fun state(): PlayState = when {
         played -> PlayState.Played
@@ -80,6 +81,9 @@ data class PlaceBook(
             resets = resets - asTheyStood.keys,
         )
     }
+
+    fun paused(id: String, place: NotedPlace): PlaceBook =
+        copy(sentWith = sentWith.newest(id, place.copy(untold = sentWith[id]?.untold == true), MOST_SENT))
 
     fun reset(id: String, atMs: Long): PlaceBook = copy(resets = resets.newest(id, atMs, MOST_RESETS))
 

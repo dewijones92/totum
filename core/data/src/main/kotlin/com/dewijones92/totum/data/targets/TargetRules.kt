@@ -120,6 +120,9 @@ public fun SendPlan.request(from: Requester?): TargetQueueRequest = TargetQueueR
     startItemId = startItemId,
 )
 
+public fun TargetQueueRequest.itemToldItsPlace(): String? =
+    (startItemId ?: items.firstOrNull()?.itemId).takeIf { !shuffle && (startAtMs ?: 0) > 0 }
+
 public object SendTo {
 
     public fun plan(snapshot: QueueSnapshot, playingPositionMs: Long): SendPlan? {

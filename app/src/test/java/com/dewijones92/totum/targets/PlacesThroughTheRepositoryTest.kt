@@ -84,10 +84,12 @@ class PlacesThroughTheRepositoryTest {
         places = places,
     )
 
-    private val episode: BackupItem = PlayableItem(
-        MediaItem(MediaItemId("a"), SourceId("feed"), "Episode", publishedAt = null, duration = null),
+    private fun episode(id: String): BackupItem = PlayableItem(
+        MediaItem(MediaItemId(id), SourceId("feed"), "Episode", publishedAt = null, duration = null),
         PlayHandle.Podcast(),
     ).toBackup()
+
+    private val episode = episode("a")
 
     private suspend fun TargetsRepository.read() {
         now += 5_000
@@ -123,7 +125,27 @@ class PlacesThroughTheRepositoryTest {
 
         pi.takesQueues = true
         phone(pi).queue("bar", TargetQueueRequest(listOf(episode), QueueMode.REPLACE))
-        assertEquals(mapOf("a" to NotedPlace(720_000, hour)), book.sentWith)
+        assertEquals(mapOf("a" to NotedPlace(720_000, hour, untold = true)), book.sentWith)
+    }
+
+    @Test
+    fun `a half-heard second item that the device begins at its start keeps the phone's place`() = runTest {
+        val pi = FakePi()
+        val phone = phone(pi)
+        phone.read()
+        rows.put("a", PlayState.InProgress(720_000, hour))
+        rows.put("b", PlayState.InProgress(1_800_000, hour))
+        val queue = listOf(episode("a"), episode("b"))
+        phone.queue("bar", TargetQueueRequest(queue, QueueMode.REPLACE, startAtMs = 720_000, startItemId = "a"))
+        pi.place = DevicePlace(1, "b", "🔈 Bar", 10_000, hour, atMs = now)
+        phone.read()
+        assertEquals(1_800_000L, rows.resumePositionMs(MediaItemId("b")))
+        assertEquals("not lost", 10_000L, places.others.value["b"]?.positionMs)
+
+        pi.place = DevicePlace(2, "a", "🔈 Bar", 600_000, hour, atMs = now)
+        phone.read()
+
+        assertEquals("a was told its place, so a step back is meant", 600_000L, reached())
     }
 
     @Test

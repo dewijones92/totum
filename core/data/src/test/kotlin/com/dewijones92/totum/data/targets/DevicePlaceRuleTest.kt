@@ -24,6 +24,7 @@ class DevicePlaceRuleTest {
         inThePlayer: Boolean = false,
         fromBefore: Boolean = false,
         sentAgain: Boolean = false,
+        untold: Boolean = false,
     ) = DevicePlaceRule.decide(
         PlaceQuestion(
             device,
@@ -35,6 +36,7 @@ class DevicePlaceRuleTest {
             inThePlayer,
             fromBefore,
             sentAgain,
+            untold,
         ),
     )
 
@@ -95,6 +97,16 @@ class DevicePlaceRuleTest {
     fun `a place from before it was sent again is judged by its age, not by what the phone sent since`() {
         keeps(decide(sentAgain = true, phoneAgo = minute, deviceAgo = 2 * minute))
         takes(decide(sentAgain = true, phoneAgo = 2 * minute, deviceAgo = minute))
+    }
+
+    @Test
+    fun `a device that was not told the phone's place wins only once it is past it`() {
+        keeps(decide(untold = true, device = at(minute)))
+        keeps(decide(untold = true, device = at(minute), phone = at(20 * minute), phoneAgo = 2 * minute))
+        takes(decide(untold = true, device = at(40 * minute)))
+        takes(decide(untold = true, device = PlayState.Played))
+        takes(decide(untold = true, device = at(minute), phone = PlayState.Unplayed, sentWith = PlayState.Unplayed))
+        takes(decide(untold = false, device = at(minute)))
     }
 
     @Test

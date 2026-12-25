@@ -2278,14 +2278,14 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 
 | What | Kind | Test |
 |---|---|---|
-| Which place wins: only the device moved, both moved, a clock that cannot be believed, a reset, sent again, in the player, within 5 seconds; the Pi's clock a year wrong | JVM unit | `:core:data` `DevicePlaceRuleTest` |
+| Which place wins: only the device moved, both moved, a clock that cannot be believed, a reset, sent again, not told the phone's place, in the player, within 5 seconds; the Pi's clock a year wrong | JVM unit | `:core:data` `DevicePlaceRuleTest` |
 | The Pi's file: one row for each phone and item, nothing written while the place stands still, 500 rows, 30 days, a restart, a lost file, who may read it | JVM unit | `:cli` `DevicePlacesKeeperTest`, `DeckStoreTest` (2 new) |
 | When a device's place is noted, what takes part, a TV that says finished at 40 of 60 minutes, the last sender, a restart, an older saved queue, the id not in the state | JVM unit | `:cli` `TargetDeckPlacesForThePhoneTest` |
 | From the queue a phone sends to the place it is answered, over the real route with the app's own client: the same item, only its own phone, the id in no log | JVM, real HTTP | `:cli` `TargetPlacesRouteTest` |
-| The phone and the Pi together: both clocks a year wrong, four jumps in between, an item in the player and let go, a reset, a lost file, an old copy, the app starting again, a store that fails, the log and the counts | JVM unit | `:app` `PlacesFromDevicesTest` |
-| The same through `TargetsRepository`: a send noted only when the Pi took it, an older Pi, marked as not played | JVM unit | `:app` `PlacesThroughTheRepositoryTest` |
+| The phone and the Pi together: both clocks a year wrong, four jumps in between, an item in the player and let go, sent again while a place waits, begun at its start, a reset, a lost file, an old copy, the app starting again, a store that fails, the log and the counts | JVM unit | `:app` `PlacesFromDevicesTest` |
+| The same through `TargetsRepository`: a send noted only when the Pi took it, a half-heard second item, an older Pi, marked as not played | JVM unit | `:app` `PlacesThroughTheRepositoryTest` |
 | Play pressed on an item still loaded: the speaker's place, the small step back, a phone that went on, the account asked only when no place is taken, a tap, an item sent again (from the waiting place, the phone unchanged; a random start wins), a long answer from the Pi, a store that fails, the log and the count | JVM unit | `:app` `PlacesWhenPlayIsPressedTest` |
-| The place noted is where the phone paused, not where it was when the Pi took the item | JVM unit | `:app` `SendToTargetTest` (1 new) |
+| The place noted is where the phone paused, not where it was when the Pi took the item; "Send to…" starts at a place that waits, unless the phone is playing | JVM unit | `:app` `SendToTargetTest` (3 new) |
 | A tap on an item still paused in the real player: the player starts at the device's place | Instrumented, real player | `:app` `ATapStartsWhereTheDeviceWasTest` |
 | The message names the device | JVM unit; instrumented | `:app` `CarriedOnNoticeTest`; the words `BatchAWordsTest` (1 new) |
 | The other place on the item's page, and the tap that goes there and keeps the place one was at | Instrumented | `:app` `OtherPlaceOnTheItemPageTest`; the fact itself `ItemFactsTest` (1 new) |

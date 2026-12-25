@@ -61,7 +61,7 @@ class ATapStartsWhereTheDeviceWasTest {
             withTimeout(TIMEOUT) { while ((saved.resumePositionMs(ID) ?: 0) < PHONE_MS) delay(50) }
 
             places.arrived(answer())
-            places.sent(places.asTheyStand(listOf(ID.value)))
+            places.sent(places.asTheyStand(listOf(ID.value), told = ID.value))
             val heard = DevicePlace(1, ID.value, BAR, DEVICE_MS, LENGTH_MS, atMs = System.currentTimeMillis())
             places.arrived(answer(heard))
             assertTrue("it waits while it is loaded", (saved.resumePositionMs(ID) ?: 0) < DEVICE_MS)

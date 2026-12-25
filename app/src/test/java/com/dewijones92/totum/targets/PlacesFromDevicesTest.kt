@@ -104,8 +104,8 @@ class PlacesFromDevicesTest {
 
         suspend fun collect() = places.arrived(pi.answer(places.ask("me").after))
 
-        suspend fun sends(id: String) {
-            val stood = places.asTheyStand(listOf(id))
+        suspend fun sends(id: String, told: Boolean = true) {
+            val stood = places.asTheyStand(listOf(id), told = id.takeIf { told })
             pi.sentAgain(id)
             places.sent(stood)
         }
@@ -260,6 +260,25 @@ class PlacesFromDevicesTest {
 
         assertEquals(15 * minute, phone.at("a"))
         assertEquals(bar to 40 * minute, phone.other("a"))
+    }
+
+    @Test
+    fun `an item the device began at its start keeps the phone's place until the device is past it`() = runTest {
+        val phone = phone()
+        phone.plays("b", 30 * minute)
+        phone.sends("b", told = false)
+        later()
+        pi.at("b", minute)
+        phone.collect()
+        assertEquals(30 * minute, phone.at("b"))
+        assertEquals(bar to minute, phone.other("b"))
+
+        later()
+        pi.at("b", 31 * minute)
+        phone.collect()
+
+        assertEquals(31 * minute, phone.at("b"))
+        assertEquals(null to 30 * minute, phone.other("b"))
     }
 
     @Test

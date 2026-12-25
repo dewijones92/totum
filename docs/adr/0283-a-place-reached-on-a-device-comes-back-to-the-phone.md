@@ -55,6 +55,7 @@ and the Pi have it.
 | Both within 5 seconds | Nothing |
 | The item is in the phone's player, playing or paused | It waits, and is decided by the same rule when play is pressed, when the item is started again, or when the player holds another item |
 | The Pi had it before this phone first asked | The phone's place stays |
+| The device began the item at its start, not at the phone's place, and is not past that place yet | The phone's place stays |
 | The phone's place is still what it was when it sent the item | The device's place is taken. **No clock is asked** |
 | Both moved | The newer wins, also when it is further back |
 | Both moved, and a clock cannot be believed | The phone's place stays |
@@ -66,6 +67,10 @@ and the Pi have it.
   choice harmless.
 - **Marked as not played** deletes the phone's row, so the phone remembers when that was (200 newest). An older place does not bring it back.
 - **Sent again:** the Pi marks the rows it had, because the phone's note is a new one. Those are judged by age only.
+- **Later items of a queue.** A queue tells the device one place, the one of the item it starts with. Every other item begins there at 0, also
+  one that is half heard on the phone. So the phone notes which item was told its place. The place of another one counts only once it is past
+  the phone's, or at the item's end. Until then it is the other place. Starting later items at the phone's place would change what a device
+  plays, and was left as it is.
 - **A Pi with an old copy of its file** is read again from its start, and those places move nothing.
 - Reading places never moves the player. Only pressing play does, as below.
 
@@ -112,6 +117,7 @@ account's jumps are logged under `yt-sync` and not in that count. `devicePlaces.
 - A seek on a paused device is noted only when it plays again.
 - When play is pressed before the phone has read the Pi, it goes on from the phone's place. The other place is on the item's page.
 - When somebody else goes on with an item you queued, that moves your place.
+- An item that was told its place, or that the phone took a place for, and is then started over on the device counts as gone back there.
 - When the Pi's clock jumps on by a month or more, the rows the phone has not collected are dropped as old.
 
 ## Alternatives not taken

@@ -48,6 +48,7 @@ public class PlaceQuestion(
     public val inThePlayer: Boolean = false,
     public val fromBefore: Boolean = false,
     public val beforeItWasSentAgain: Boolean = false,
+    public val untold: Boolean = false,
 )
 
 public sealed interface PlaceVerdict {
@@ -68,6 +69,7 @@ public object DevicePlaceRule {
             samePlace(q.phone.state, q.device) -> PlaceVerdict.Same("both are at the same place")
             q.inThePlayer -> PlaceVerdict.Wait("the phone has it in its player")
             q.fromBefore -> PlaceVerdict.Keep("the device was there before this phone first asked")
+            q.startedOver() -> PlaceVerdict.Keep("the device was not told the phone's place, and is not there yet")
             !moved && q.resetAtMs == null -> PlaceVerdict.Take("only the device moved since it was sent")
             q.deviceAtMs == null -> PlaceVerdict.Keep("both moved, and the Pi's clock does not say when")
             phoneAtMs == null || phoneAtMs > q.nowMs ->
@@ -81,6 +83,12 @@ public object DevicePlaceRule {
         PlayState.Unplayed -> b == PlayState.Unplayed
         PlayState.Played -> b == PlayState.Played
         is PlayState.InProgress -> b is PlayState.InProgress && abs(a.positionMs - b.positionMs) < CLOSE_ENOUGH_MS
+    }
+
+    private fun PlaceQuestion.startedOver(): Boolean {
+        val here = (phone.state as? PlayState.InProgress)?.positionMs ?: return false
+        val there = (device as? PlayState.InProgress)?.positionMs ?: return false
+        return untold && there < here
     }
 
     private const val CLOSE_ENOUGH_MS = 5_000L

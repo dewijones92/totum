@@ -38,7 +38,7 @@ class PlacesFromDevices(
     val others: StateFlow<Map<String, OtherPlace>> = shown.asStateFlow()
 
     init {
-        tellTheReport()
+        book.tellTheReport()
     }
 
     fun ask(phoneId: String) = DevicePlacesAsk(phoneId, book.seq)
@@ -149,13 +149,19 @@ class PlacesFromDevices(
         return taken
     }
 
-    suspend fun asTheyStand(ids: List<String>): Map<String, NotedPlace> {
+    suspend fun asTheyStand(ids: List<String>, told: String?): Map<String, NotedPlace> {
         val held = store.savedPlaces()
-        return ids.associateWith { NotedPlace.of(held[MediaItemId(it)]?.state ?: PlayState.Unplayed) }
+        return ids.associateWith {
+            NotedPlace.of(held[MediaItemId(it)]?.state ?: PlayState.Unplayed).copy(untold = it != told)
+        }
     }
 
     suspend fun sent(asTheyStood: Map<String, NotedPlace>) = mutex.withLock {
         change { it.sent(asTheyStood) }
+    }
+
+    suspend fun paused(id: String, place: NotedPlace) = mutex.withLock {
+        change { it.paused(id, place) }
     }
 
     suspend fun reset(id: String) = mutex.withLock {
@@ -179,17 +185,10 @@ class PlacesFromDevices(
         book = next
         keep(next)
         shown.value = next.others
-        tellTheReport()
-    }
-
-    private fun tellTheReport() {
-        Vitals.set(CAME, book.cameAtMs?.let { "last at $it" } ?: "none yet")
-        val sizes = "sent=${book.sentWith.size} other=${book.others.size} reset=${book.resets.size}"
-        Vitals.set("devicePlaces.held", sizes)
+        next.tellTheReport()
     }
 
     companion object {
-        private const val CAME = "devicePlaces.came"
         private const val KEY = "book"
         private val json = Json { ignoreUnknownKeys = true }
 
@@ -218,9 +217,15 @@ class PlacesFromDevices(
 
 private const val TAG = "targets"
 private const val LOG = "dewidebug device-place"
+private const val CAME = "devicePlaces.came"
 private const val FAILED = "devicePlaces.failed"
 private const val LOCK_TRIES = 15
 private const val LOCK_STEP_MS = 20L
+
+private fun PlaceBook.tellTheReport() {
+    Vitals.set(CAME, cameAtMs?.let { "last at $it" } ?: "none yet")
+    Vitals.set("devicePlaces.held", "sent=${sentWith.size} other=${others.size} reset=${resets.size}")
+}
 
 private suspend fun PlaybackProgressStore.phonePlaceOf(id: String) =
     MediaItemId(id).let { PhonePlace(playState(it), lastSavedAtEpochMs(it)) }
@@ -241,6 +246,7 @@ private fun PlaceBook.question(
     inThePlayer = inThePlayer,
     fromBefore = place.fromBefore,
     beforeItWasSentAgain = place.beforeItWasSentAgain,
+    untold = sentWith[id]?.untold == true,
 )
 
 private fun PlaceVerdict.word(): String = when (this) {
