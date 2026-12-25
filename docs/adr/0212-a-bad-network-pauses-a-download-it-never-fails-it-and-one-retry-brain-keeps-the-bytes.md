@@ -195,3 +195,16 @@ that way before this decision existed and was missed when the loop moved into `c
 - `DownloadManager.upgradesPending` says which items have one, because the row cannot.
 - `UpgradeKeepsTheOldCopyTest` pinned the old behaviour in two places and was changed with this: a "timeout" that was
   reported as a failure is now a pause, and the half video of an app that died is now gone on with.
+
+## Amendment, 25 December 2026: a fetch stops when its network is no longer allowed
+
+"Wi-Fi only" was asked before a yt-dlp fetch began and after it failed, never while it ran. yt-dlp's own retries, which work
+again since the fix in [ADR 189](0189-an-adapter-owns-transport-only-policy-is-shared-and-pinned-by-the-contract-suite.md), would
+have carried an automatic download over from Wi-Fi to mobile data.
+
+- `FetchPermit` now says why a fetch may not go on: no signal, or not on this network. `fetchedOnlyWhileAllowed` looks once a
+  second while the engine fetches. On a network it may not use, the fetch is stopped at once. With no signal it is stopped
+  after ten seconds, so a short gap costs no new look-up and a long one shows ⏸️ on the row.
+- The bytes are kept, and the row waits as it does after any network failure. Such a stop is a pause and uses up no try, also
+  for the copy of a playing stream (`TeeDownloadStrategy`), and is not reported to the network health.
+- Tested by `AFetchStopsWhenItsNetworkIsNotAllowedTest`.

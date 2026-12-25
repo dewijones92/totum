@@ -123,7 +123,7 @@ public class DefaultDownloadManager(
         var totalBytes: Long? = null
         var retryable: DownloadState.Failed? = null
         val writes = DownloadWrites(store, item)
-        val context = PoliteGate.background() + FetchPermit { retryLoop.mayFetchNow(origin) } + height.mark()
+        val context = PoliteGate.background() + FetchPermit { retryLoop.rightNow(origin) } + height.mark()
         strategy.download(item, target, audioOnly, height?.most).flowOn(context).collect { emitted ->
             val state = emitted.measured(media).within(height).over(upgrades.copyKeptFor(media.id), audioOnly)
             if (state is DownloadState.Downloading) {

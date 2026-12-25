@@ -83,10 +83,6 @@ public class TeeDownloadStrategy(
         }
     }
 
-    private companion object {
-        const val WAITS_FOR_ITS_NETWORK = "it waits for a connection this download may use"
-    }
-
     private fun ratio(network: Long, file: Long): String =
         if (network < 0 || file <= 0) "unknown" else "%.2f".format(network.toDouble() / file)
 }

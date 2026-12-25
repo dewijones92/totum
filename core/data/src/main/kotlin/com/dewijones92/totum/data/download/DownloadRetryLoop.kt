@@ -17,7 +17,9 @@ import kotlinx.coroutines.withTimeoutOrNull
 internal sealed interface Attempt {
     data object Finished : Attempt
 
-    data class Failed(val failure: DownloadState.Failed, val bytesKept: Long, val totalBytes: Long?) : Attempt
+    data class Failed(val failure: DownloadState.Failed, val bytesKept: Long, val totalBytes: Long?) : Attempt {
+        val stoppedForItsNetwork: Boolean get() = WAITS_FOR_ITS_NETWORK in failure.reason
+    }
 }
 
 internal class DownloadRetryLoop(
@@ -65,10 +67,11 @@ internal class DownloadRetryLoop(
             }
             kept = failed.bytesKept
             total = failed.totalBytes
-            if (failed.failure.cause == DownloadFailureCause.NETWORK && connectivity.now().online) {
+            val linkFailed = failed.failure.cause == DownloadFailureCause.NETWORK && !failed.stoppedForItsNetwork
+            if (linkFailed && connectivity.now().online) {
                 health.noteTrouble(LinkTrouble.DOWNLOAD_NETWORK_FAILURE)
             }
-            when (val next = policy.decide(failed.failure, mayFetchNow(origin), tally)) {
+            when (val next = policy.decide(failed.failure, canGoOnAfter(failed, origin), tally)) {
                 is RetryDecision.PauseForSignal -> pausedForSignal(media, failed, tally, next)
                 is RetryDecision.WaitThenRetry -> waitThenRetry(media, failed, tally, next)
                 is RetryDecision.GiveUp -> {
@@ -79,10 +82,17 @@ internal class DownloadRetryLoop(
         }
     }
 
-    fun mayFetchNow(origin: DownloadOrigin): Boolean {
+    fun rightNow(origin: DownloadOrigin): FetchRight {
         val signal = connectivity.now()
-        return signal.online && origin.mayUse(signal, automaticMayUse)
+        return when {
+            !signal.online -> FetchRight.NO_SIGNAL
+            !origin.mayUse(signal, automaticMayUse) -> FetchRight.NOT_THIS_NETWORK
+            else -> FetchRight.ALLOWED
+        }
     }
+
+    private fun canGoOnAfter(failed: Attempt.Failed, origin: DownloadOrigin): Boolean =
+        !failed.stoppedForItsNetwork && rightNow(origin) == FetchRight.ALLOWED
 
     private fun landed(media: MediaItem, tally: AttemptTally) {
         if (tally.withNetwork + tally.other + tally.pausedForSignal > 0) {
