@@ -155,7 +155,8 @@ fun AppShell(
     LaunchedEffect(openMusicPage) { openMusicPage?.let(tabs::open) }
     AnswerCastStarts(offers)
     val uncover: (String) -> Unit = remember {
-        { why ->
+        {
+                why ->
             Diag.log("nav", "$why: closing player=$showFullPlayer shorts=${shortsReel != null} tab=${selected.name}")
             showFullPlayer = false
             shortsReel = null
