@@ -62,6 +62,7 @@ fun PlaylistScreen(
     val chooseDownload = rememberChooseDownload()
     val viewModel = playlistViewModel(container, playlist, music)
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val title = state.title.ifBlank { stringResource(R.string.playlist_unnamed) }
     val listState = rememberLazyListState()
     val listFilter = rememberListFilter("account-playlist ${playlist.title}", key = playlist.browseId)
     val itemFilters = rememberItemFilters("account-playlist")
@@ -85,14 +86,14 @@ fun PlaylistScreen(
                     // The shared header rather than a hand-rolled Row: this screen had its own
                     // copy of back-arrow-plus-title, which is the same thing every layer under a
                     // tab needs and now gets from one place.
-                    PlaylistBackHeader(state.title, playlist, music, onBack)
+                    PlaylistBackHeader(title, playlist, music, onBack)
                     LazyColumn(state = listState, modifier = Modifier.weight(1f).fillMaxWidth()) {
                         when {
                             state.loading -> item { ListLoading() }
                             state.error -> item { ListMessage(stringResource(R.string.feed_error)) }
                             state.videos.isEmpty() -> item { ListMessage(stringResource(R.string.feed_empty)) }
                             else -> {
-                                item { PlaylistDownload(container, playlist.title, state, viewModel) }
+                                item { PlaylistDownload(container, title, state, viewModel) }
                                 item { VideosHeading(state, viewModel::setSort, listFilter, itemFilters) }
                                 filterField(listFilter, shown.size, state.videos.size, hosted = true)
                                 items(shown, key = { it.id.value }) { video ->
@@ -137,7 +138,8 @@ private fun PlaylistDownload(
 @Composable
 private fun PlaylistBackHeader(title: String, playlist: Playlist, music: Boolean, onBack: () -> Unit) =
     BackHeader(title = title, onBack = onBack) {
-        PinToggle(Pin.Playlist(playlist.browseId, playlist.title, playlist.thumbnailUrl?.value, music))
+        val name = playlist.title.ifBlank { title }
+        PinToggle(Pin.Playlist(playlist.browseId, name, playlist.thumbnailUrl?.value, music))
     }
 
 @Composable

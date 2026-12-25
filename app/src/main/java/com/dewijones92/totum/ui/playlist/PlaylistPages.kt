@@ -32,6 +32,7 @@ class PlaylistPages(
         val next: PageToken? = null,
         val loadingMore: Boolean = false,
         val signedOut: Boolean = false,
+        val title: String? = null,
     )
 
     private val _state = MutableStateFlow(State())
@@ -59,6 +60,7 @@ class PlaylistPages(
             videos = result.page.items.map(listed).distinctBy { it.id },
             loading = false,
             next = result.page.next,
+            title = result.title,
         ).also { Diag.log("feed", "playlist $browseId loaded ${it.videos.size} item(s), more=${result.page.hasMore}") }
 
         else -> State(
@@ -66,6 +68,7 @@ class PlaylistPages(
             loading = false,
             error = true,
             signedOut = result is PlaylistVideosResult.SignedOut,
+            title = _state.value.title,
         ).also { Diag.warn("feed", "playlist $browseId failed to load: $result") }
     }
 

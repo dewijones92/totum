@@ -164,7 +164,7 @@ class SharedLinkTest {
         assertEquals("no link in the shared text", whyNotPlayable(null))
         assertEquals("no link in the shared text", whyNotPlayable("just some words"))
         assertEquals(
-            "1 link(s), none a YouTube video: example.com",
+            "1 link(s), none of a kind Totum opens: example.com",
             whyNotPlayable("see https://example.com/blog?x=1")
         )
     }
@@ -199,14 +199,17 @@ class SharedLinkTest {
     @Test
     fun `a link Totum cannot open says so, whether it was shared or opened`() {
         val links = listOf(
-            "https://www.youtube.com/@NovaraMedia",
-            "https://www.youtube.com/channel/UCaaaaaaaaaaaaaaaaaaaaaa",
-            "A list https://www.youtube.com/playlist?list=PL6VJ2PQw8x0qsMx8GC1cga3zN7k9AVyAE",
+            "https://www.youtube.com/",
+            "https://www.youtube.com/feed/subscriptions",
+            "https://www.youtube.com/channel/notAChannelId",
+            "https://www.youtube.com/playlist?list=RDdQw4w9WgXcQ",
+            "https://example.com/@NovaraMedia",
+            "https://notyoutube.com/@NovaraMedia",
             "see https://example.com/blog",
         )
         for (action in listOf("android.intent.action.SEND", "android.intent.action.VIEW")) {
             for (link in links) {
-                assertNull("nothing here plays", sharedWatchUrl(link))
+                assertNull(link, sharedLinkIn(link))
                 assertEquals(link, R.string.share_link_not_opened, unplayableShareNotice(action, link))
             }
         }
@@ -216,5 +219,72 @@ class SharedLinkTest {
     fun `an app opened with no link, which is not a share, has nothing to say`() {
         assertNull(unplayableShareNotice("android.intent.action.VIEW", null))
         assertNull(unplayableShareNotice(null, null))
+    }
+
+    @Test
+    fun `a channel link names the channel, by its id, its handle or its old address`() {
+        val id = "UCaaaaaaaaaaaaaaaaaaaaaa"
+        val byId = HttpUrl.of("https://www.youtube.com/channel/$id")
+        val expected = mapOf(
+            "https://www.youtube.com/channel/$id" to SharedLink.Channel(byId, id, name = null),
+            "https://m.youtube.com/channel/$id/videos?si=abc" to SharedLink.Channel(byId, id, name = null),
+            "https://www.youtube.com/@NovaraMedia" to byName("@NovaraMedia", "@NovaraMedia"),
+            "https://youtube.com/@NovaraMedia?si=Ab12" to byName("@NovaraMedia", "@NovaraMedia"),
+            "https://www.youtube.com/@NovaraMedia/playlists" to byName("@NovaraMedia", "@NovaraMedia"),
+            "Look at https://www.youtube.com/@NovaraMedia." to byName("@NovaraMedia", "@NovaraMedia"),
+            "https://www.youtube.com/@caf%C3%A9" to byName("@caf%C3%A9", "@café"),
+            "https://www.youtube.com/c/NovaraMedia" to byName("c/NovaraMedia", "NovaraMedia"),
+            "https://www.youtube.com/user/NovaraMedia/featured" to byName("user/NovaraMedia", "NovaraMedia"),
+        )
+
+        expected.forEach { (text, link) -> assertEquals(text, link, sharedLinkIn(text)) }
+    }
+
+    private fun byName(path: String, name: String) =
+        SharedLink.Channel(HttpUrl.of("https://www.youtube.com/$path"), id = null, name = name)
+
+    @Test
+    fun `an ordinary playlist link names the playlist, and one from YouTube Music says it is music`() {
+        val id = "PL6VJ2PQw8x0qsMx8GC1cga3zN7k9AVyAE"
+
+        assertEquals(
+            SharedLink.Playlist(id, music = false),
+            sharedLinkIn("A list https://www.youtube.com/playlist?list=$id&si=Ab12"),
+        )
+        assertEquals(
+            SharedLink.Playlist(id, music = true),
+            sharedLinkIn("https://music.youtube.com/playlist?si=Ab12&list=$id"),
+        )
+    }
+
+    @Test
+    fun `a video link that also names a playlist is a video, and nothing else opens`() {
+        val shared = "https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PL6VJ2PQw8x0qsMx8GC1cga3zN7k9AVyAE&index=3"
+
+        assertEquals(
+            SharedLink.Video(HttpUrl.of("https://www.youtube.com/watch?v=dQw4w9WgXcQ"), albumPlaylistId = null),
+            sharedLinkIn(shared),
+        )
+    }
+
+    @Test
+    fun `a video wins over a channel named before it in the same text`() {
+        val text = "from https://www.youtube.com/@NovaraMedia watch https://youtu.be/dQw4w9WgXcQ"
+
+        assertEquals(
+            SharedLink.Video(HttpUrl.of("https://www.youtube.com/watch?v=dQw4w9WgXcQ"), albumPlaylistId = null),
+            sharedLinkIn(text),
+        )
+    }
+
+    @Test
+    fun `an album link is still an album, with its song when it names one`() {
+        val album = "OLAK5uy_nMJmELuIq7hkr1fvMVh2JK50kfaoKr5yw"
+
+        assertEquals(SharedLink.Album(album), sharedLinkIn("https://music.youtube.com/playlist?list=$album"))
+        assertEquals(
+            SharedLink.Video(HttpUrl.of("https://www.youtube.com/watch?v=RHlqxABCDEF"), albumPlaylistId = album),
+            sharedLinkIn("https://m.youtube.com/watch?v=RHlqxABCDEF&list=$album"),
+        )
     }
 }

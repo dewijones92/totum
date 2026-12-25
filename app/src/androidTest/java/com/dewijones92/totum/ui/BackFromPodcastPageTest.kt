@@ -72,23 +72,23 @@ class BackFromPodcastPageTest {
             ),
         )
         var tabPageOpen by mutableStateOf(true)
-        var shellSource by mutableStateOf<MediaSource?>(null)
+        val pages = ShellPages()
         composeTestRule.setContent {
             TotumTheme {
                 ProvidePlayStates(container, onOpenSource = {}) {
-                    ShellOverlays(container, source = shellSource, onCloseSource = { shellSource = null })
+                    ShellOverlays(container, pages)
                     BackHandler(enabled = tabPageOpen) { tabPageOpen = false }
                 }
             }
         }
         composeTestRule.waitForIdle()
-        shellSource = feed
+        pages.openSource(feed)
         composeTestRule.waitForIdle()
 
         composeTestRule.runOnUiThread { composeTestRule.activity.onBackPressedDispatcher.onBackPressed() }
         composeTestRule.waitForIdle()
 
-        assertNull("the page on screen should have closed", shellSource)
+        assertNull("the page on screen should have closed", pages.source)
         assertTrue("the hidden tab page should still be open", tabPageOpen)
     }
 }

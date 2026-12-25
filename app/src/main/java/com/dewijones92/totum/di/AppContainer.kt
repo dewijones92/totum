@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.core.os.LocaleListCompat
 import com.dewijones92.totum.BuildConfig
 import com.dewijones92.totum.R
+import com.dewijones92.totum.SharedPages
 import com.dewijones92.totum.account.SharedPrefsTokenStore
 import com.dewijones92.totum.ai.AiFeatures
 import com.dewijones92.totum.ai.aiFeaturesOf
@@ -405,6 +406,7 @@ import com.dewijones92.totum.settings.NetworkStatus
 import com.dewijones92.totum.settings.PlaybackMode
 import com.dewijones92.totum.settings.SharedPrefsAppPreferences
 import com.dewijones92.totum.settings.listeningIn
+import com.dewijones92.totum.sharedPagesOf
 import com.dewijones92.totum.shuffle.AppSourcePages
 import com.dewijones92.totum.shuffle.ShuffleAll
 import com.dewijones92.totum.stars.STARRED_PLAYLIST_NAME
@@ -801,6 +803,7 @@ interface AppContainer {
 
     val shuffleAll: ShuffleAll
     val operations: Operations
+    val sharedPages: SharedPages
     val keptArtistSongs: KeptArtistSongs
 
     val newUploads: NewUploads
@@ -911,6 +914,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
 
     override val shuffleAll: ShuffleAll by lazy { shuffleAllOf(this) }
     override val operations: Operations = Operations()
+    override val sharedPages: SharedPages by lazy { sharedPagesOf(this) }
     override val liveStates: LiveStates =
         LiveStates(store = FileLiveStatesStore(File(context.filesDir, "live-states.json")))
     override val liveRefresher: LiveRefresher by lazy {

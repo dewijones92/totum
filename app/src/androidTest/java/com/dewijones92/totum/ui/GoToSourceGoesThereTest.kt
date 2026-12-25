@@ -1,6 +1,7 @@
 package com.dewijones92.totum.ui
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -219,11 +220,7 @@ class GoToSourceGoesThereTest {
         composeTestRule.setContent {
             TotumTheme {
                 ProvidePlayStates(container, onOpenSource = {}) {
-                    ShellOverlays(
-                        container = container,
-                        source = feed,
-                        onCloseSource = {},
-                    )
+                    ShellOverlays(container, remember { ShellPages().apply { openSource(feed) } })
                 }
             }
         }

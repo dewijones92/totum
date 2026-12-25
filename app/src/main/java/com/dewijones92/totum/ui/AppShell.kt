@@ -29,6 +29,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.dewijones92.totum.AnswerSharedPages
 import com.dewijones92.totum.R
 import com.dewijones92.totum.cast.CastTarget
 import com.dewijones92.totum.common.Diag
@@ -115,7 +116,7 @@ fun AppShell(
     var showFullPlayer by rememberSaveable { mutableStateOf(false) }
     var shortsReel by remember { mutableStateOf<ReelStart?>(null) }
     // "Go to channel" / "Go to podcast" work from ANY row because the shell hosts the destination once.
-    var shellSource by remember { mutableStateOf<MediaSource?>(null) }
+    val pages = remember { ShellPages() }
     val tabs = rememberTabNavigation()
     val snackbar = remember { SnackbarHostState() }
     val banners = rememberBannerVisibility()
@@ -159,13 +160,19 @@ fun AppShell(
         selected = TopLevelDestination.Library
         showFullPlayer = false
         shortsReel = null
-        shellSource = null
+        pages.clear()
+    }
+    AnswerSharedPages(container.sharedPages) { page ->
+        Diag.log("nav", "shared page asked for: closing fullPlayer=$showFullPlayer shorts=${shortsReel != null}")
+        showFullPlayer = false
+        shortsReel = null
+        pages.show(page, tabs)
     }
     ClearShellForExternalSearch(tabs) {
         Diag.log("nav", "External search asked for: clearing the shell page/player so the search shows")
         showFullPlayer = false
         shortsReel = null
-        shellSource = null
+        pages.clear()
     }
 
     ProvideShellLocals(container, videoBounds, openPlayer, tabs, selected, offers, { showFullPlayer = false }) {
@@ -173,14 +180,14 @@ fun AppShell(
             {
                     source ->
                 Diag.log("nav", "shell page over fullPlayer=$showFullPlayer shorts=${shortsReel != null}, closing both")
-                shellSource = source
+                pages.openSource(source)
                 showFullPlayer = false
                 shortsReel = null
             }
         }
         ProvidePlayStates(container, onOpenSource = openSource) {
             Box(modifier = modifier.fillMaxSize()) {
-                val shellCovered = showFullPlayer || shortsReel != null || shellSource != null
+                val shellCovered = showFullPlayer || shortsReel != null || pages.open
                 ShellScaffold(
                     container,
                     banners,
@@ -193,7 +200,7 @@ fun AppShell(
                 ) { shortsReel = it }
 
                 // Same as the Videos tab's overlays: back should close the channel, not quit.
-                ShellOverlays(container, shellSource, onCloseSource = { shellSource = null })
+                ShellOverlays(container, pages)
                 // Full player overlays the whole app (above the mini player + nav) when
                 // expanded; the mini player keeps the audio/video running underneath.
                 if (showFullPlayer) {

@@ -1,5 +1,6 @@
 package com.dewijones92.totum.di.fake
 
+import com.dewijones92.totum.SharedPages
 import com.dewijones92.totum.ai.AiFeatures
 import com.dewijones92.totum.audiobooks.BookPlayer
 import com.dewijones92.totum.backup.BackupService
@@ -149,6 +150,7 @@ import com.dewijones92.totum.queue.RandomStarts
 import com.dewijones92.totum.queue.TrailNavigation
 import com.dewijones92.totum.settings.AppPreferences
 import com.dewijones92.totum.settings.InMemoryAppPreferences
+import com.dewijones92.totum.sharedPagesOf
 import com.dewijones92.totum.shuffle.AppSourcePages
 import com.dewijones92.totum.shuffle.ShuffleAll
 import com.dewijones92.totum.stars.Stars
@@ -362,6 +364,7 @@ class FakeAppContainer(
     }
 
     override val operations: Operations = Operations()
+    override val sharedPages: SharedPages by lazy { sharedPagesOf(this) }
 
     override val homeServerSignIn: HomeServerSignIn by lazy {
         HomeServerSignIn(

@@ -83,7 +83,7 @@ class PlaylistViewModel(
     ) { view, downloadStates, refreshing ->
         val f = view.page
         UiState(
-            title = title,
+            title = title.ifBlank { f.title.orEmpty() },
             videos = view.videos.items,
             loading = f.loading,
             error = f.error,
