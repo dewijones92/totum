@@ -135,6 +135,7 @@ class ListedTest(unittest.TestCase):
 
 FAKE_GRADLE = """#!/bin/sh
 echo "$@" >> gradle-calls.txt
+echo "gradle" >> order.txt
 exit "${FAKE_GRADLE_EXIT:-0}"
 """
 FAKE_ADB = """#!/bin/sh
@@ -144,6 +145,11 @@ case "$*" in
     *"-e log true"*) echo "$@" >> adb-calls.txt; cat "listing-${last%%/*}.txt" ;;
     *) exit 9 ;;
 esac
+"""
+# In place of the script that looks whether the emulator is still there, which has tests of its own.
+FAKE_LOOK = """import sys
+open("order.txt", "a").write(sys.argv[1] + chr(10))
+sys.exit(3)
 """
 
 
@@ -160,6 +166,7 @@ class ShardTest(unittest.TestCase):
         (self.root / "tools/ci/live-instrumented-tests.txt").write_text("# the live ones\n\nlive.First\nmanual:live.Second\n")
         self.program("gradlew", FAKE_GRADLE)
         self.program("bin/adb", FAKE_ADB)
+        self.program("tools/ci/emulator-lost.py", FAKE_LOOK)
         for module, tests in (("app", ["a.One#x"]), ("lib/small", ["b.Two#z"])):
             source = self.root / module / "src/androidTest/Some.kt"
             source.parent.mkdir(parents=True)
@@ -228,6 +235,15 @@ class ShardTest(unittest.TestCase):
         self.assertEqual(7, done.returncode)
         self.assertEqual(2, len(self.lines("gradle-calls.txt")))
         self.assertEqual([], self.lines("build/ci-logs/all-tests.txt"))
+
+    def test_the_emulator_is_looked_at_once_right_after_the_first_failure_and_changes_no_result(self):
+        done = self.shard("1", "2", FAKE_GRADLE_EXIT="7")
+        self.assertEqual(7, done.returncode)
+        self.assertEqual(["before", "gradle", "after", "gradle"], self.lines("order.txt"))
+
+    def test_after_a_pass_the_emulator_is_not_looked_at_and_a_look_that_fails_fails_nothing(self):
+        self.assertEqual(0, self.shard("0", "2").returncode)
+        self.assertEqual(["before", "gradle"], self.lines("order.txt"))
 
     def test_an_empty_live_list_runs_nothing(self):
         (self.root / "tools/ci/live-instrumented-tests.txt").write_text("# nothing\n")

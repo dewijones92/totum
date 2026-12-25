@@ -82,14 +82,14 @@ SETUP = (
 class Machine:
     """The emulator and the computer it runs on. The tests of this script use a stand-in."""
 
-    def adb(self, *arguments: str) -> str:
+    def adb(self, *arguments: str, seconds: float = ADB_S) -> str:
         """What adb printed, or nothing when it failed or hung: either way there is no answer to go on."""
         try:
             done = subprocess.run(
-                ["adb", "-s", SERIAL, *arguments], capture_output=True, text=True, errors="replace", timeout=ADB_S,
+                ["adb", "-s", SERIAL, *arguments], capture_output=True, text=True, errors="replace", timeout=seconds,
             )
         except subprocess.TimeoutExpired:
-            print(f"dewidebug emulator-ready: adb {' '.join(arguments[:3])} gave no answer in {ADB_S} s")
+            print(f"dewidebug emulator-ready: adb {' '.join(arguments[:3])} gave no answer in {seconds:.0f} s")
             return ""
         if done.returncode != 0:
             # In a file, because asking until something is there fails many times while the emulator starts.
