@@ -52,6 +52,7 @@ class ABusyPiIsAskedLessWithNoScreenShownTest {
     private fun TestScope.asksIn(ms: Long): Int {
         val before = api.jobsAsked
         advanceTimeBy(ms)
+        runCurrent()
         return api.jobsAsked - before
     }
 
