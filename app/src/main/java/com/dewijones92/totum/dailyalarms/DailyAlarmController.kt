@@ -16,6 +16,7 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.util.UUID
 
+@Suppress("TooManyFunctions")
 interface DailyAlarmPorts {
     fun schedule(alarmId: String, at: Instant?, ring: Boolean)
     fun showQuestion(alarm: DailyAlarm, question: AlarmEffect.ShowQuestion)
