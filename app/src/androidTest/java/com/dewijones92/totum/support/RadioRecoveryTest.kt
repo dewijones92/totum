@@ -15,7 +15,7 @@ class RadioRecoveryTest {
 
         var online = false
 
-        fun recovery() = RadioRecovery(
+        fun recovery(attempts: Int = RadioRecovery.ATTEMPTS) = RadioRecovery(
             enable = {
                 enables++
                 if (comesBackOnEnableNumber == enables) online = true
@@ -27,6 +27,7 @@ class RadioRecoveryTest {
             hasNetwork = { online },
             pause = { clockMs += it },
             log = { log += it },
+            attempts = attempts,
         )
     }
 
@@ -67,6 +68,17 @@ class RadioRecoveryTest {
             "it waited for the whole of every attempt, in the fake clock",
             device.clockMs >= RadioRecovery.ATTEMPTS * RadioRecovery.WAIT_MS,
         )
+    }
+
+    @Test
+    fun withOneAttemptItIsWaitedForAndNeverSwitchedOff() {
+        val device = Device(comesBackOnEnableNumber = 2)
+
+        assertFalse("switching mobile data off and on cures nothing", device.recovery(attempts = 1).bringBack())
+
+        assertEquals(1, device.enables)
+        assertEquals(0, device.disables)
+        assertEquals(RadioRecovery.WAIT_MS, device.clockMs)
     }
 
     @Test

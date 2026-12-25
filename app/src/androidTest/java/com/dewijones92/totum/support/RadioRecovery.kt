@@ -6,6 +6,7 @@ class RadioRecovery(
     private val hasNetwork: () -> Boolean,
     private val pause: (Long) -> Unit,
     private val log: (String) -> Unit,
+    private val attempts: Int = ATTEMPTS,
 ) {
 
     private var gaveUp = false
@@ -21,14 +22,14 @@ class RadioRecovery(
             log(if (gaveUp) "no network, as before: not waiting again" else "network back by itself")
             return !gaveUp
         }
-        repeat(ATTEMPTS) { attempt ->
+        repeat(attempts) { attempt ->
             enable()
             if (waitForNetwork()) {
-                log("network back after attempt ${attempt + 1} of $ATTEMPTS")
+                log("network back after attempt ${attempt + 1} of $attempts")
                 return true
             }
-            log("attempt ${attempt + 1} of $ATTEMPTS: no network within ${WAIT_MS}ms of switching the radios on")
-            if (attempt + 1 < ATTEMPTS) {
+            log("attempt ${attempt + 1} of $attempts: no network within ${WAIT_MS}ms of switching the radios on")
+            if (attempt + 1 < attempts) {
                 disable()
                 pause(CYCLE_PAUSE_MS)
             }
