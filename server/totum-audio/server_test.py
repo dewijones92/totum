@@ -27,10 +27,10 @@ echo $$ >> "$FAKE_FFMPEG_DIR/starts"
 mode=$(cat "$FAKE_FFMPEG_DIR/mode")
 [ "$mode" = fails ] && exit 1
 if [ "$mode" = goes-on ]; then
-  trap 'echo sound > "$dir/index1.ts"; printf "index1.ts\\n#EXT-X-ENDLIST\\n" >> "$out"; exit 255' TERM
+  trap 'echo sound > "$dir/index1.ts"; printf "#EXTINF:6.0,\\nindex1.ts\\n#EXT-X-ENDLIST\\n" >> "$out"; exit 255' TERM
 fi
 echo sound > "$dir/index0.ts"
-printf '#EXTM3U\\nindex0.ts\\n' > "$out"
+printf '#EXTM3U\\n#EXTINF:6.0,\\nindex0.ts\\n' > "$out"
 while [ "$mode" = goes-on ]; do sleep 0.05; done
 [ "$mode" = finds-the-room-full ] && { : > "$out"; exit 0; }
 printf '#EXT-X-ENDLIST\\n' >> "$out"
@@ -56,7 +56,7 @@ class AudioServiceTest(unittest.TestCase):
         self.addCleanup(self.stop_jobs)
         http = ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
         self.base = f"http://127.0.0.1:{http.server_address[1]}/audio"
-        threading.Thread(target=http.serve_forever, daemon=True).start()
+        threading.Thread(target=http.serve_forever, args=(0.02,), daemon=True).start()
         self.addCleanup(http.server_close)
         self.addCleanup(http.shutdown)
 
@@ -192,7 +192,7 @@ class AudioServiceTest(unittest.TestCase):
         server.keep_room(time.time())
         job.proc.wait(timeout=10)
 
-        playlist = b"#EXTM3U\nindex0.ts\nindex1.ts\n#EXT-X-TOTUM-NO-MORE-ROOM\n"
+        playlist = b"#EXTM3U\n#EXTINF:6.0,\nindex0.ts\n#EXTINF:6.0,\nindex1.ts\n#EXT-X-TOTUM-NO-MORE-ROOM\n"
         self.assertEqual((200, playlist), self.get("abc/1/index.m3u8"))
         self.assertEqual(202, self.get("abc/1/start")[0])
         self.assertEqual((200, b"sound\n"), self.get("abc/1/index1.ts"))
@@ -204,7 +204,7 @@ class AudioServiceTest(unittest.TestCase):
         server.keep_room(time.time())
         job.proc.wait(timeout=10)
 
-        playlist = b"#EXTM3U\nindex0.ts?t=1\nindex1.ts?t=1\n#EXT-X-TOTUM-NO-MORE-ROOM\n"
+        playlist = b"#EXTM3U\n#EXTINF:6.0,\nindex0.ts?t=1\n#EXTINF:6.0,\nindex1.ts?t=1\n#EXT-X-TOTUM-NO-MORE-ROOM\n"
         self.assertEqual((200, playlist), self.get("abc/1/index.m3u8?t=1"))
 
     def test_a_whole_sound_keeps_its_end_mark_and_says_nothing_of_room(self):
@@ -213,7 +213,7 @@ class AudioServiceTest(unittest.TestCase):
         self.make("abc-1", server.ROOM_BYTES // server.MB)
         server.keep_room(time.time())
 
-        self.assertEqual((200, b"#EXTM3U\nindex0.ts\n#EXT-X-ENDLIST\n"), self.get("abc/1/index.m3u8"))
+        self.assertEqual((200, b"#EXTM3U\n#EXTINF:6.0,\nindex0.ts\n#EXT-X-ENDLIST\n"), self.get("abc/1/index.m3u8"))
 
     def test_an_ffmpeg_that_ended_well_with_an_empty_playlist_did_not_finish(self):
         self.ffmpeg("finds-the-room-full")
@@ -316,6 +316,45 @@ class AudioServiceTest(unittest.TestCase):
         self.assertEqual(["abc-1", "def-2"], list(server._jobs))
         self.assertFalse(second.told_to_stop or second.waiting_since)
 
+    def test_the_first_film_is_still_the_first_when_a_broken_stream_makes_it_again(self):
+        self.ffmpeg("breaks-off")
+        self.play_to_the_end("abc-1")
+        second = self.playing("def-2")
+        first = self.playing("abc-1")
+        self.assertEqual(3, self.starts())
+        self.make("abc-1", server.START_BYTES // server.MB + 1)
+        self.make("def-2", server.START_BYTES // server.MB + 1)
+
+        server.keep_room(time.time())
+
+        self.assertFalse(first.waiting_since)
+        self.assertTrue(second.waiting_since)
+
+    def beside_a_whole_film_that_is_heard_all_the_while(self, seconds, fetched_all):
+        self.ffmpeg("finishes")
+        self.play_to_the_end("abc-1")
+        self.make("abc-1", server.ROOM_BYTES // server.MB - 10)
+        second = self.playing("def-2")
+        self.make("def-2", server.START_BYTES // server.MB)
+        if fetched_all:
+            self.assertEqual(200, self.get("def/2/index0.ts")[0])
+        now = time.time()
+        for second_on in range(seconds):
+            server._jobs["abc-1"].played = second.played = now + second_on
+            server.keep_room(now + second_on)
+        return second
+
+    def test_a_held_film_with_pieces_left_to_fetch_waits_for_as_long_as_a_whole_one_counts_as_heard(self):
+        held = self.beside_a_whole_film_that_is_heard_all_the_while(server.HEARD_SECONDS_WHOLE, fetched_all=False)
+
+        self.assertFalse(held.told_to_stop)
+        self.assertTrue(self.is_held(held))
+
+    def test_a_held_film_whose_listener_has_fetched_all_there_is_says_so_before_the_player_runs_dry(self):
+        held = self.beside_a_whole_film_that_is_heard_all_the_while(server.HEARD_SECONDS_OPEN + 2, fetched_all=True)
+
+        self.assertTrue(held.told_to_stop)
+
     def test_the_time_a_film_waited_before_anyone_played_it_does_not_count(self):
         first = self.playing("abc-1")
         self.assertEqual(202, self.get("def/2/start")[0])
@@ -340,7 +379,7 @@ class AudioServiceTest(unittest.TestCase):
             made = f.read()
 
         self.assertIn(server.END, made)
-        self.assertEqual(b"#EXTM3U\nindex0.ts\n", job.playlist(made))
+        self.assertEqual(b"#EXTM3U\n#EXTINF:6.0,\nindex0.ts\n", job.playlist(made))
 
     def test_stopping_the_service_leaves_no_held_ffmpeg_behind(self):
         self.ffmpeg("goes-on")

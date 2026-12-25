@@ -35,7 +35,8 @@ could break it early in the film. The phone then asked the same address again, u
   known. The room is looked at once a second, so 16 MB (`SPARE_MB`) are kept for what they make too much. Once it is made, the second may take all that is left. A film that nobody hears any more is dropped as soon as a heard one needs the room, and the
   second goes on.
 - **A film that has to wait is held** (`SIGSTOP`), not ended and started again, so there is no join when it goes on. If the first is heard all the while,
-  the second is stopped after the limit above and its playlist says so. The time it waited before anyone played it does not count.
+  the second is stopped after the limit above and its playlist says so. That is after 90 seconds at the most once its listener has fetched all there is,
+  because the line has to come before the player runs dry. The time it waited before anyone played it does not count.
 - **A held ffmpeg does not hear that it must stop** until it goes on, so every stop also sends `SIGCONT`, and `docker stop` stops all of them
   (`stop_all`). When `server.py` itself is killed, the container ends and the kernel ends all in it, held or not.
 - **When the torrent's stream closes a connection while its ffmpeg is held**, ffmpeg takes that for an end and writes the end mark. It also says that the

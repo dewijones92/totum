@@ -73,6 +73,7 @@ class Job:
         # When it was last PLAYED: a warm-up touches it too, and is no listener.
         self.played = 0
         self.first_played = 0
+        self.asked_up_to = -1
         self.cut_short = False
         self.told_to_stop = False
         self.waiting_since = None
@@ -136,12 +137,23 @@ class Job:
         """The one answer to whether somebody listens to this: what is heard is never dropped for another."""
         return self.played > 0 and now - self.played <= self.quiet_limit
 
-    def _has_its_end(self):
+    def _its_playlist(self):
         try:
             with open(os.path.join(self.dir, "index.m3u8"), "rb") as f:
-                return END in f.read()
+                return f.read()
         except OSError:
-            return False
+            return b""
+
+    def _has_its_end(self):
+        return END in self._its_playlist()
+
+    def waited_long_enough(self, now, others):
+        """Until each of the others would no longer count as heard. Less, when its own listener has fetched all there is:
+        the line has to be in the playlist before what the player holds has run out."""
+        waited = now - self.waiting_since
+        nothing_left = self.asked_up_to + 1 >= self._its_playlist().count(b"#EXTINF")
+        limit = max(other.quiet_limit for other in others)
+        return waited > (min(limit, HEARD_SECONDS_OPEN) if nothing_left else limit)
 
     def measure(self):
         if self.measured_whole:
@@ -206,10 +218,12 @@ def ensure(torrent_hash, index, playing):
         if job is not None and job.failed:
             log(f"{key}: ffmpeg ended with {job.proc.returncode}, cut short={job.cut_short}; starting again")
             job.stop()
-            job = None
+            again = Job(key, torrent_hash, index)
+            # Its listener is still the one who came first.
+            again.played, again.first_played = job.played, job.first_played
+            job = _jobs[key] = again
         if job is None:
-            job = Job(key, torrent_hash, index)
-            _jobs[key] = job
+            job = _jobs[key] = Job(key, torrent_hash, index)
         job.touched = time.time()
         if playing:
             job.played = job.touched
@@ -293,7 +307,7 @@ def keep_room(now):
                 job.wait_for_room(now)
             elif not job.heard(now):
                 job.waiting_since = now
-            elif now - job.waiting_since > max(other.quiet_limit for other in _jobs.values() if other is not job):
+            elif job.waited_long_enough(now, [other for other in _jobs.values() if other is not job]):
                 job.run_out("the other is still heard")
 
 
@@ -349,6 +363,8 @@ class Handler(BaseHTTPRequestHandler):
         elif name.startswith("index") and name.endswith(".ts"):
             path = os.path.join(job.dir, os.path.basename(name))
             kind = "video/mp2t"
+            if name[5:-3].isdigit():
+                job.asked_up_to = max(job.asked_up_to, int(name[5:-3]))
         else:
             return self._send(404, b"not found")
 
