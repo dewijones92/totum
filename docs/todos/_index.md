@@ -20,7 +20,7 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 | Item | Area | Priority | Status |
 |---|---|---|---|
 | [⏱️ The stall watchdog looks every 5 seconds with nothing playing](the-stall-watchdog-looks-while-nothing-plays.md) | playback | low | open 2026-12-25 (tiny gain, touches the rescue of a stuck play) |
-| [🔊 The Pi asks for the list of speakers once for each device](the-pi-asks-for-the-speakers-once-for-each-device.md) | performance | low | open 2026-12-25 (no gain with one speaker) |
+| [🔊 The Pi asks for the list of speakers once for each device](the-pi-asks-for-the-speakers-once-for-each-device.md) | performance | low | open 2026-12-25 (small gain; the Bluetooth signal script comes first) |
 | [🔕 A foreground start that Android refuses late is not logged](a-refused-late-foreground-start-is-silent.md) | playback | low | open 2026-12-25 (logging only) |
 | [🎬 Asking the Pi again for a film whose file has gone does nothing](asking-again-for-a-film-whose-file-went-does-nothing.md) | downloads/home | low | done 2026-12-25 (ADR 208 amended; not run on the real Pi) |
 | [👯 Two Pi records that already name one library file are not repaired](two-records-on-one-library-file-are-not-repaired.md) | downloads/home | low | open 2026-12-25 (new pairs are no longer made; how to look is written down) |
