@@ -70,5 +70,9 @@ page: [before a Media3 bump](../how-to/media3-bump.md).
 - Not covered: artwork that arrives late is posted by Media3 without asking us (`MediaNotificationManager.onNotificationUpdated`, the
   same in 1.10.1), with its own foreground value. The picture of the item that was playing is kept, so this needs a change of item more
   than 10 minutes into a pause.
+- When Android refuses that start, Media3 1.11.1 catches the refusal itself and tells only a `MediaSessionService.Listener`. Ours
+  (`ForegroundRefusals`, set in `PlaybackService.onCreate`) logs `Android refused to start the playback service in the foreground`
+  with how often, whether it wants to play and whether it is in the foreground, and counts `playback.foregroundStartRefused`. Media3
+  calls it for every refused start, not only a late one. Our own catch around the late update never ran any more and is gone.
 - Not covered: a resume more than two hours after a pause, from the background, through a path Android
   does not exempt. The logging above is what will show whether that happens.

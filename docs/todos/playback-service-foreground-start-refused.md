@@ -5,7 +5,7 @@ status: fixed 2026-10-01 — mechanism traced in Media3 1.10.1, refusal now logg
 area: playback
 priority: high
 requested: 2026-10-01
-updated: 2026-10-01
+updated: 2026-12-25
 ---
 
 # PlaybackService refused a foreground start from the background
@@ -51,6 +51,9 @@ autoplay was this crash.
 `DefaultMediaNotificationProvider`. It wraps the late callback and logs a refusal
 (`dewidebug a late notification update needed a foreground start the system refused`) instead of
 crashing; anything else still surfaces. Device test: `ARefusedForegroundStartDoesNotCrashTest`.
+
+> **Replaced 2026-12-25.** Since Media3 1.11.1 the library catches this refusal itself, so our wrapper and its test are gone. The refusal is logged by
+> `ForegroundRefusals` ([ADR 14](../adr/0014-playback-service-stays-foreground-after-a-pause.md)).
 
 ## Still worth doing
 

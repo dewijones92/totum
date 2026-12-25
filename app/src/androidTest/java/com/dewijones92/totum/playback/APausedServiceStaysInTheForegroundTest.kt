@@ -2,6 +2,7 @@ package com.dewijones92.totum.playback
 
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.session.MediaSessionService
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.MainActivity
@@ -50,6 +51,19 @@ class APausedServiceStaysInTheForegroundTest {
         instrumentation.runOnMainSync { controller.player?.stop() }
 
         waitFor("the stopped service to leave the foreground") { !inForeground() }
+    }
+
+    @Test
+    fun aRefusedForegroundStartThatMedia3KeepsToItselfIsInTheLog() {
+        playsSteadily()
+        Breadcrumbs.clear()
+        val told = MediaSessionService::class.java.getDeclaredMethod("onForegroundServiceStartNotAllowedException")
+            .apply { isAccessible = true }
+
+        instrumentation.runOnMainSync { told.invoke(service()) }
+
+        waitFor("the refusal to be logged") { logged("refused to start the playback service in the foreground") }
+        assertTrue("it plays on", controller.state.value?.isPlaying == true)
     }
 
     private fun playsSteadily() {
