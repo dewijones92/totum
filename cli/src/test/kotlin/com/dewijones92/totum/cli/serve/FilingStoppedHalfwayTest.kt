@@ -121,6 +121,22 @@ class FilingStoppedHalfwayTest {
     }
 
     @Test
+    fun `the note is kept while neither file can be seen, and finished when the disk is back`() = runBlocking {
+        val note = listOf(downloaded.path to filed.path)
+        val store = stored()
+        notes.note(downloaded.path, filed.path)
+
+        start(store)
+        until { "the downloaded file is missing" in list.readText() }
+        assertEquals(note, notes.pending())
+
+        write(filed)
+        filed.setLastModified(0)
+        start(JsonDownloadStore(list))
+        until { savedPlace() == filed.path && notes.pending().isEmpty() }
+    }
+
+    @Test
     fun `the place is saved before the subtitle files are made, so a stop there loses nothing`() = runBlocking {
         val store = stored()
         write(downloaded)

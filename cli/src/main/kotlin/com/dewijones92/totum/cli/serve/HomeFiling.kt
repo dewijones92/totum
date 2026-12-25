@@ -110,7 +110,7 @@ internal class HomeFiling(
     private suspend fun whereItIs(id: MediaItemId, file: File, outcome: LibraryFiler.Outcome): File = when (outcome) {
         is LibraryFiler.Outcome.Moved -> outcome.file
         is LibraryFiler.Outcome.Left -> {
-            places.forget(file)
+            if (file.isFile) places.forget(file)
             store.relocate(id, file.path, "left where it was: ${outcome.why}")
             file
         }
