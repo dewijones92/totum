@@ -1991,6 +1991,35 @@ later: the YouTube history tests, the Room tests, the delete during recovery, an
 Not covered: the tab badge's remembered flow (`AppShell.kt`), which no test counts; the wording of the two changed messages in
 Settings; the worker's outcome text; `AppContainer`'s sign-out hook; and anything on the real Pi or a real podcast host.
 
+## Fifteen phone faults found by reading (25 Dec 2026)
+
+Written with the notes of that day in ADRs [174](../adr/0174-dlna-and-airplay-are-more-controls-behind-the-one-cast-player.md),
+[189](../adr/0189-an-adapter-owns-transport-only-policy-is-shared-and-pinned-by-the-contract-suite.md),
+[212](../adr/0212-a-bad-network-pauses-a-download-it-never-fails-it-and-one-retry-brain-keeps-the-bytes.md) and
+[240](../adr/0240-one-seam-for-notification-and-intent-identity-one-for-feed-dates-validated-podcast-refreshes-and-a-pi-too-old-says-so.md).
+Not run by the builder (no Gradle, no emulator): CI runs them.
+
+| What | Kind | Test |
+|---|---|---|
+| yt-dlp told to stop during the bytes, the look-up and the wait for a retry; not tried again and not put together; its own retries wait and go on | Python | `totum_ytdlp_test.py` |
+| The phone tells the running fetch to stop, and never one that is still wanted | JVM unit | `:lib:ytdlp-chaquopy` `AStoppedDownloadLetsGoTest` |
+| A fetch left on a network it may not use stops; a gap of seconds does not; the half file is kept; a landed file is not called stopped | JVM unit (virtual time) | `:core:data` `AFetchStopsWhenItsNetworkIsNotAllowedTest` |
+| A download that never got leave to start is not given up on; giving one up is said; Retry starts the count again | JVM unit | `:core:data` `ARestartedDownloadThatMadeProgressIsNotGivenUpOnTest` |
+| The download notes are never emptied where they stand (seen through a hard link) | JVM unit | `:core:data` `DownloadNotesOriginTest` |
+| A one-off in a backup; a time that has gone, on the notice and the page; what was shown comes back once and silently | JVM unit + instrumented | `:app` `DailyAlarmControllerTest`, `DailyAlarmDeviceTest`, `TheMorningQuestionKnowsTheTimeTest` |
+| The trip job waits for the saved queue, stays while downloads come in, and leaves before Android ends it | JVM unit | `:app` `TripModeTest` |
+| A web page or nothing in answer to an order or a poll; an AirPlay session closing under a question | JVM unit | `:core:cast` `DlnaControlTest`, `HapPairingAndTransportTest` |
+| A next page that failed offers another try in search, channel tabs, feeds, playlists, notifications and likes; no fallback after the first page. Picture through `TestShots` | JVM unit + instrumented | `:core:data` `FallbackSearchSourceTest`; `:app` `SearchViewModelTest`, `VideosPagingTest`, `PlaylistPagingTest`, `WholePlaylistDownloadTest`, `NotificationsInboxTest`, `ChannelTabsReloadTest`, `APageThatFailedOffersAnotherTryTest` |
+| What Android refused is asked for once each time a screen shows, and only then | JVM unit | `:app` `AskAgainTest` |
+| Progress notices of a closed app: which are left over, and what a copy to the Pi then says | JVM unit + instrumented | `:app` `LeftOverNoticesTest`, `ACopyCutOffByTheAppClosingSaysSoTest` |
+| A restore whose page is left still ends and says how | instrumented | `:app` `ARestoreOutlivesThePageTest` |
+| Stopping at the length cap is logged once in a window | JVM unit | `:app` `LengthBackfillTest` |
+| Subtitles for a TV take a place in the gate; a 429 pauses every call and the next subtitles are not asked for | JVM unit | `:core:cast` `PoliteSubtitlesTest`, `HlsRelayCaptionsTest` |
+
+Not covered: Android itself refusing the download hold or the alarm board (a refusal cannot be ordered on the emulator, so
+`AskAgainTest` tests the asking alone); a real restart of the phone; a real speaker; and a read that gets no bytes, which ends
+only at yt-dlp's 45 s socket timeout.
+
 ## One queue page and one set of edits (ADR 260)
 
 Written with [ADR 260](../adr/0260-one-queue-page-and-one-set-of-edits-for-the-phone-and-every-device.md). Run by CI only, never against the real Pi.

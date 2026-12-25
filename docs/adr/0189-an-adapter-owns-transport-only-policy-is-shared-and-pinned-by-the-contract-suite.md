@@ -2,7 +2,7 @@
 title: An adapter owns transport only; policy is shared and pinned by the contract suite
 kind: adr
 status: accepted
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # 189. An adapter owns transport only; policy is shared and pinned by the contract suite
