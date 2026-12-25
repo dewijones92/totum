@@ -419,7 +419,8 @@ public class Media3PlaybackController(
                         @OptIn(markerClass = [UnstableApi::class])
                         override fun onPlayerError(error: PlaybackException) {
                             val local = connected.currentMediaItem?.localConfiguration?.uri?.scheme == "file"
-                            val reason = error.recoverableReason(playingLocalFile = local) ?: run {
+                            val known = connected.soundOnlyRanOut(error)
+                            val reason = known ?: error.recoverableReason(playingLocalFile = local) ?: run {
                                 // Said out loud: an unrecoverable error used to leave no
                                 // trace here at all, so "playback stopped and nothing in
                                 // the trail explains it" was a real state.

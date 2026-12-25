@@ -64,5 +64,11 @@ public data class StreamFailure(
         Unreachable,
 
         UnreadableCopy,
+
+        /**
+         * The home server had no more room for the sound of a film. What it made was heard to its end, and asking
+         * again gives the same, so the item goes on from the film itself.
+         */
+        SoundOnlyRanOut,
     }
 }

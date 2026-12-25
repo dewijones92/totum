@@ -42,6 +42,7 @@ import com.dewijones92.totum.domain.Refusal
 import com.dewijones92.totum.domain.SkipSegment
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.fillingSilenceFrom
+import com.dewijones92.totum.domain.fromItsWholeFile
 import com.dewijones92.totum.domain.listening
 import com.dewijones92.totum.domain.pictureForSwitching
 import com.dewijones92.totum.domain.playedFrom
@@ -231,6 +232,7 @@ class PlaybackQueue(
     private val _freshStarts = MutableSharedFlow<MediaItemId>(extraBufferCapacity = FRESH_START_BUFFER)
 
     private val pictures = PictureChoices()
+    private val soundOnlyGivenUpOn = mutableSetOf<MediaItemId>()
     val pictureOffers = PictureOffers(clock, audioPreferred, pictures::soundOnly)
 
     /** Forgets the refusal for [id] — the person has asked for the picture back. */
@@ -1520,6 +1522,27 @@ class PlaybackQueue(
     }
 
     /**
+     * Goes on with the current item from its whole file, when what plays is the sound-only stream made from it. For
+     * the rest of the session, so that nothing goes back to a stream that has been given up on.
+     */
+    suspend fun playCurrentFromItsWholeFile(positionMs: Long): Boolean {
+        val item = playingNow ?: return false
+        val id = item.item.id
+        val soundOnly = (decide(item).route as? PlayRoute.AudioStream)?.viaAudioOnlyUrl == true
+        if (!soundOnly || item.item.mediaUrl == null) {
+            Diag.log("playback", "dewidebug ${id.value} does not go on from its whole file [soundOnly=$soundOnly]")
+            return false
+        }
+        Diag.warn(
+            "playback",
+            "dewidebug the sound-only stream of ${id.value} ended at ${positionMs}ms; going on from its whole file, " +
+                "which uses more data",
+        )
+        soundOnlyGivenUpOn += id
+        return rescueIntent.keeping(id, "whole-file rescue") { play(item, positionMs, retry = true) }
+    }
+
+    /**
      * Plays the current item over SABR, keeping the picture the ordinary streams refused.
      *
      * Video only: SABR is a YouTube protocol, so a podcast has nothing to rescue this way and says so
@@ -1715,7 +1738,8 @@ class PlaybackQueue(
         val offlineNow = offline()
         val audioNow = !forceVideo && (forceAudio || pictures.soundOnly(queued) || audioPreferred())
         val home = atHome(queued).takeIf { onDisk == null }
-        val route = queued.routeNow(
+        val offered = if (queued.item.id in soundOnlyGivenUpOn) queued.fromItsWholeFile() else queued
+        val route = offered.routeNow(
             onDisk,
             offline = offlineNow,
             audioPreferred = audioNow,

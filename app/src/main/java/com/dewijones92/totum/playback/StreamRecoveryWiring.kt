@@ -30,6 +30,7 @@ internal fun PlaybackQueue.startStreamRecovery(
     dropUnreadableCopy: suspend (MediaItemId, String) -> Unit = { _, _ -> },
     health: NetworkHealth = NetworkHealth.ALWAYS_GOOD,
     operations: Operations? = null,
+    tellOfTheWholeFile: (String) -> Unit = {},
 ) {
     StreamRecovery(
         failures = controller.streamFailures,
@@ -47,6 +48,10 @@ internal fun PlaybackQueue.startStreamRecovery(
         // that setting decides whether SABR is the primary route (it should not be — 1080p30, no
         // seeking), while this is the last chance to show a picture at all.
         playOverSabr = { at -> playCurrentOverSabr(at) },
+        playTheWholeFile = { at ->
+            val title = controller.state.value?.title
+            playCurrentFromItsWholeFile(at).also { if (it) tellOfTheWholeFile(title.orEmpty()) }
+        },
         linkQuality = { health.now().quality },
         playOneHeightLower = { at -> playCurrentOneHeightLower(at) },
         noteTrouble = health::noteTrouble,

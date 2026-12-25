@@ -327,6 +327,10 @@ jobs:
         shell: bash
         run: python3 server/totum-auth/server_test.py -v 2>&1 | tee evidence/sign-in-service.txt
 
+      - name: The torrent sound service's tests by name
+        shell: bash
+        run: python3 server/totum-audio/server_test.py -v 2>&1 | tee evidence/torrent-sound-service.txt
+
       - name: Static analysis (detekt)
         run: ./gradlew detekt --no-daemon --continue
 
