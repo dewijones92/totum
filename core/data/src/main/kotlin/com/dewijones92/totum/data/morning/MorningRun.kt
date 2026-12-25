@@ -129,6 +129,6 @@ public class MorningRun(
     private companion object {
         const val TAG = "morning"
         const val MAX_HAVE = 200
-        const val MAX_TITLES = 40
+        const val MAX_TITLES = MorningRules.MAX_TITLES
     }
 }
