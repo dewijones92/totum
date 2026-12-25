@@ -37,7 +37,7 @@ Decisions: [ADR 285](../adr/0285-the-kids-corner-is-pictures-and-voices-kept-in-
 - `app/…/ownvoice/`: `OwnVoice` (the recorder and its steps), `OwnRecordings` (the files), `PhoneMicrophone`. Only the grown-up's page names it.
   `OwnTake` in `lib/kids/` cuts the quiet away and sets the loudness.
 - `app/…/ui/kids/`: `KidsCornerStage` (the locked screen), `GameChooser`, `Scenery`, `PictureCard`, `Train`, `Teller`, `Manners` (how each picture moves),
-  `KidsCornerScreen` and `VoiceCheck` (the grown-up's page), `Company` (two minutes without a touch).
+  `KidsCornerScreen`, `VoiceCheck` and `Recorder` (the grown-up's page), `Company` (two minutes without a touch).
 - `app/src/main/assets/kids/`: the pictures and the voices. `tools/kids-pictures` and `tools/kids-voices` made them; the build does not run either.
 
 ## Diagnostics

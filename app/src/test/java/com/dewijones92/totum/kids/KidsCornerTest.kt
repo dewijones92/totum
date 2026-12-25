@@ -119,10 +119,10 @@ class KidsCornerTest {
         val root = listOf(File(".."), File(".")).first { File(it, "lib/kids").isDirectory }
         val code = listOf("lib/kids/src/main", "$APP/kids", "$APP/ui/kids")
             .flatMap { File(root, it).walkTopDown().filter { file -> file.extension == "kt" } }
-        val naming = code.filter { "totum.ownvoice" in it.readText() }.map(File::getName)
-        assertEquals("only the grown-up's page has the recorder", listOf("VoiceCheck.kt"), naming)
+        val naming = code.filter { "totum.ownvoice" in it.readText() }.map(File::getName).sorted()
+        assertEquals("only the grown-up's page has the recorder", listOf("Recorder.kt", "VoiceCheck.kt"), naming)
         val using = code.filter { "rememberRecorder(" in it.readText() }.map(File::getName).sorted()
-        assertEquals(listOf("KidsCornerScreen.kt", "VoiceCheck.kt"), using)
+        assertEquals(listOf("KidsCornerScreen.kt", "Recorder.kt"), using)
     }
 
     @Test
