@@ -150,3 +150,6 @@ Found by reading; decided by Claude under Dewi's go-ahead while Dewi is away.
   pages (`WorkThatOutlivesThePage`): the page says how it ended, or a short message at the bottom of the screen once the page is
   left. An error in one is said with its reason and no longer closes the app, an import file that cannot be read says so, and a
   file written over a longer one keeps nothing of the old one.
+- **A silenced group stays silent on a new phone.** The bell is kept by the group's id, and a restore gives the group a new one.
+  Each group in the file now carries its id (`BackupGroup.id`, optional, so no version bump), and the setting follows it. A file
+  from before this still works on the phone that wrote it; on another phone its bells ring, as they did.

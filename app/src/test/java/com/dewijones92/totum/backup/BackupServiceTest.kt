@@ -23,6 +23,7 @@ import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.Subscription
 import com.dewijones92.totum.playback.fake.InMemoryPlaybackProgressStore
+import com.dewijones92.totum.settings.InMemoryAppPreferences
 import com.dewijones92.totum.stars.STARRED_PLAYLIST
 import com.dewijones92.totum.stars.STARRED_PLAYLIST_NAME
 import kotlinx.coroutines.flow.first
@@ -146,6 +147,37 @@ class BackupServiceTest {
             to.groups.observeGroups().first().single().sources.map { it.id.value }
         )
         assertEquals(setOf("old", "new"), to.history.observe().first().map { it.item.id.value }.toSet())
+    }
+
+    @Test
+    fun `a silenced group is still silenced on a phone where a restore makes it anew`() = runTest {
+        val from = Fixture()
+        from.groups.create("Loud")
+        val quiet = from.groups.create("Quiet")
+        val silenced = InMemoryAppPreferences().apply { setGroupNotifications(quiet.value, false) }
+        from.settings = silenced.asBackupSettings().export()
+        val file = BackupCodec.encode(from.service().create())
+
+        val onto = Fixture()
+        listOf("Mine", "Also mine", "And this").forEach { onto.groups.create(it) }
+        onto.service().restore((BackupCodec.decode(file) as BackupReadResult.Ok).backup)
+
+        val phone = InMemoryAppPreferences().apply { asBackupSettings().restore(onto.settings) }
+        val names = onto.groups.observeGroups().first().associate { it.id.value to it.name }
+        assertEquals(listOf("Quiet"), phone.settings.value.quietGroups.map { names[it] })
+    }
+
+    @Test
+    fun `an older backup, which names no group, still silences the groups of the phone that wrote it`() = runTest {
+        val phone = Fixture()
+        phone.groups.create("Quiet")
+        phone.settings = mapOf("quietGroups" to "group-0")
+        val made = phone.service().create()
+        val older = made.copy(groups = made.groups.map { it.copy(id = null) })
+
+        phone.service().restore(older)
+
+        assertEquals("group-0", phone.settings["quietGroups"])
     }
 
     @Test

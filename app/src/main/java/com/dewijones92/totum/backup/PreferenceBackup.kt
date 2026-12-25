@@ -83,6 +83,17 @@ internal fun AppPreferences.asBackupSettings(): BackupService.BackupSettings =
         }
     }
 
+/**
+ * The silenced groups under the ids they have on this phone: a group a restore makes gets a new id. One the file says
+ * nothing of keeps its id, which is right in a file from before groups had theirs, restored on the phone that wrote it.
+ */
+internal fun Map<String, String>.withQuietGroupsAs(idsHere: Map<String, String>): Map<String, String> {
+    val quiet = get(KEY_QUIET_GROUPS)?.lines()?.filter(String::isNotBlank).orEmpty()
+    if (quiet.isEmpty()) return this
+    Diag.log(TAG, "backup restore: ${quiet.count { it in idsHere }} of ${quiet.size} silenced group(s) found by name")
+    return this + (KEY_QUIET_GROUPS to quiet.joinToString("\n") { idsHere[it] ?: it })
+}
+
 private fun AppPreferences.restorePlayback(restore: SettingsRestore) {
     restore.key(KEY_AUTOPLAY, String::flag, ::setAutoPlayNext)
     restore.key(KEY_PLAYBACK_MODE, { it.named<PlaybackMode>() }, ::setPlaybackMode)

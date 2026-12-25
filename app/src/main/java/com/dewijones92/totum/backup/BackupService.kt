@@ -108,7 +108,7 @@ class BackupService(
             progress = places,
             settings = settings.export(),
             groups = extras.groups?.observeGroups()?.first().orEmpty().map { group ->
-                BackupGroup(group.name, group.sources.map { it.toBackup(subscribedAtEpochMs = null) })
+                BackupGroup(group.name, group.sources.map { it.toBackup(subscribedAtEpochMs = null) }, group.id.value)
             },
             cancelledDownloads = extras.downloads?.cancelledByUser?.value.orEmpty().map { it.value }.sorted(),
         ).also { Diag.log("backup", "created: ${it.summary()}") }
@@ -152,14 +152,16 @@ class BackupService(
 
         val keptNewer = restoreProgress(backup)
 
-        if (backup.settings.isNotEmpty()) settings.restore(backup.settings)
+        val groups = restoreGroups(backup.groups)
+
+        if (backup.settings.isNotEmpty()) settings.restore(backup.settings.withQuietGroupsAs(groups.idsHere))
 
         return RestoreSummary(
             subscriptions = restoredSubscriptions,
             playlists = restoredPlaylists,
             progressEntries = backup.progress.size - keptNewer,
             keptNewer = keptNewer,
-            groupMembers = restoreGroups(backup.groups),
+            groupMembers = groups.membersAdded,
             history = restoreHistory(backup.history),
             cancelledDownloads = restoreCancelled(backup.cancelledDownloads),
             queue = restoreQueue(backup),
@@ -207,19 +209,24 @@ class BackupService(
         return keptNewer
     }
 
-    private suspend fun restoreGroups(groups: List<BackupGroup>): Int {
-        val store = extras.groups ?: return 0
+    /** [idsHere]: the id a group had in the file, to the one it has on this phone. */
+    private class RestoredGroups(val membersAdded: Int, val idsHere: Map<String, String>)
+
+    private suspend fun restoreGroups(groups: List<BackupGroup>): RestoredGroups {
+        val store = extras.groups ?: return RestoredGroups(0, emptyMap())
         var added = 0
+        val idsHere = mutableMapOf<String, String>()
         groups.forEach { group ->
             val existing = store.observeGroups().first().firstOrNull { it.name == group.name }
             val id = existing?.id ?: store.create(group.name)
+            group.id?.let { idsHere[it] = id.value }
             val members = existing?.sources.orEmpty().mapTo(mutableSetOf()) { it.id }
             group.sources.mapNotNull { it.toSource() }.filterNot { it.id in members }.forEach { source ->
                 store.toggleMember(id, source)
                 added++
             }
         }
-        return added
+        return RestoredGroups(added, idsHere)
     }
 
     private fun restoreCancelled(ids: List<String>): Int {
