@@ -70,7 +70,7 @@ jobs:
 
   images:
     name: Image builds and starts (${{ matrix.image }})
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-26.04-arm
     timeout-minutes: 25
     strategy:
       fail-fast: false
