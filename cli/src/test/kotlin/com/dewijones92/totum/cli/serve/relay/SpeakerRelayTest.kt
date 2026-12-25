@@ -236,9 +236,10 @@ class SpeakerRelayTest {
     @Test
     fun `a player that asks by itself for the rest of another file is not given it, and the sound stays cut short`() {
         val tag = mapOf("ETag" to "\"a\"")
+        val another = mapOf("ETag" to "\"b\"")
         val playlist = mapOf("Content-Type" to "audio/x-mpegurl", "Content-Length" to "3")
         listOf<Pair<String, (Asked) -> Answer>>(
-            "another tag" to { a: Asked -> BreakingHost.file(bytes, a, marks = mapOf("ETag" to "\"b\"")) },
+            "another tag" to { a: Asked -> BreakingHost.file(bytes, a, marks = another) },
             "no tag" to { a: Asked -> BreakingHost.file(bytes, a, marks = emptyMap()) },
             "another length" to { a: Asked -> BreakingHost.file(bytes + ByteArray(1), a, marks = tag) },
             "the whole file again" to { a: Asked ->
@@ -246,7 +247,9 @@ class SpeakerRelayTest {
             },
             "a playlist" to { _: Asked -> Answer(200, playlist, ByteArray(3)) },
         ).forEach { (what, then) ->
-            val host = host { if (it.nth == 1) BreakingHost.file(bytes, it, breaksAt = half, marks = tag) else then(it) }
+            val host = host {
+                if (it.nth == 1) BreakingHost.file(bytes, it, breaksAt = half, marks = tag) else then(it)
+            }
             val s = streams()
             val address = s.forSpeaker("bar", host.url("talk.mp3"))
             assertEquals(what, half, get(address).untilItBreaks())

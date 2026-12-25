@@ -62,7 +62,8 @@ internal class RelayedSound(
         val since = failingSince ?: clock().also { failingSince = it }
         val why = whyNotAgain(cause, clock() - since)
         val seen = "at byte ${here.at} of ${here.total}, ${here.total - here.at} still owed " +
-            "(${cause.javaClass.simpleName}) [tries=$tries $healsSoFar failingFor=${clock() - since}ms passedSinceTheLastBreak=$passedSinceBreak]"
+            "(${cause.javaClass.simpleName}) " +
+            "[tries=$tries $healsSoFar failingFor=${clock() - since}ms passedSinceTheLastBreak=$passedSinceBreak]"
         if (why != null) {
             if (cause is SourceRefused) refused(cause)
             if (lastReader === reader) broke = here
