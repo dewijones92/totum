@@ -12,6 +12,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -22,7 +23,6 @@ import com.dewijones92.totum.stats.TopEntry
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 internal fun LazyListScope.phoneUse(page: StatsViewModel.PhonePage, byTime: Boolean, actions: PhoneUseActions) {
     item { SectionTitle(R.string.phone_use_stats_title) }
@@ -50,7 +50,7 @@ internal fun LazyListScope.phoneUse(page: StatsViewModel.PhonePage, byTime: Bool
 private fun ReadUntil(until: Instant) = Text(
     stringResource(
         R.string.phone_use_stats_read_until,
-        DateTimeFormatter.ofPattern("EEE d MMM, HH:mm", Locale.getDefault())
+        DateTimeFormatter.ofPattern("EEE d MMM, HH:mm", LocalConfiguration.current.locales[0])
             .format(until.atZone(ZoneId.systemDefault())),
     ),
     style = MaterialTheme.typography.bodyMedium,
