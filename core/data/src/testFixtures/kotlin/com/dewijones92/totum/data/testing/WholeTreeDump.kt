@@ -29,6 +29,8 @@ public class WholeTreeDump(given: AppStateInputs, preferences: Map<String, Map<S
     )
     private val redactor = EveryRuleRedactor(inputs.secrets, inputs.hosts, keepIdentifiers = true)
 
+    private val names = HashMap<String, String>()
+
     public var droppedKeys: Int = 0
         private set
     public var redactedValues: Int = 0
@@ -80,10 +82,23 @@ public class WholeTreeDump(given: AppStateInputs, preferences: Map<String, Map<S
         is JsonObject -> {
             val safe = element.filterKeys { !ReportRedactor.isSecretKey(it) }
             droppedKeys += element.size - safe.size
-            JsonObject(safe.mapValues { (_, value) -> clean(value) })
+            JsonObject(
+                LinkedHashMap<String, JsonElement>().also { named ->
+                    safe.forEach { (key, value) -> named[freeName(key, named)] = clean(value) }
+                },
+            )
         }
         is JsonArray -> JsonArray(element.map(::clean))
         is JsonPrimitive -> if (element.isString) cleanText(element.content) else element
+    }
+
+    private fun freeName(key: String, taken: Map<String, JsonElement>): String {
+        val name = names.getOrPut(key) { redactor.redact(key) }
+        if (name != key) redactedValues++
+        var free = name
+        var number = 2
+        while (free in taken) free = "$name (${number++})"
+        return free
     }
 
     private fun cleanText(text: String): JsonPrimitive {

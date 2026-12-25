@@ -8,6 +8,8 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SkipSegment
 import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.domain.StreamTee
+import com.dewijones92.totum.domain.TeeOutcome
 import com.dewijones92.totum.domain.asPlayable
 import com.dewijones92.totum.domain.fillingSilenceFrom
 import com.dewijones92.totum.domain.isPermanent
@@ -26,6 +28,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -33,6 +36,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.File
 
 class DefaultDownloadManagerTest {
 
@@ -89,6 +93,36 @@ class DefaultDownloadManagerTest {
         assertEquals(DownloadState.Downloading(BURST.toLong(), BURST.toLong()), progress.last())
         assertTrue(store.puts.last() is DownloadState.Downloaded)
     }
+
+    @Test
+    fun `how much of a stream is there is shown at its next look, though the first report came too soon to be taken`() =
+        runTest {
+            val tee = object : StreamTee {
+                override fun canTee(itemId: String) = true
+
+                override suspend fun complete(
+                    itemId: String,
+                    target: File,
+                    mayFetch: () -> Boolean,
+                    progress: (Long, Long) -> Unit,
+                ): TeeOutcome {
+                    progress(10, 58)
+                    delay(5_000)
+                    progress(10, 58)
+                    awaitCancellation()
+                }
+            }
+            val strategy = TeeDownloadStrategy(fallback = { _, _, _ -> error("not on its own") }, tee = tee)
+            val manager = DefaultDownloadManager(tempFolder.root, store, strategy, backgroundScope, {}, nowMs = {
+                testScheduler.currentTime
+            })
+
+            manager.download(item, audioOnly = true)
+            advanceTimeBy(6_000)
+            runCurrent()
+
+            assertEquals(DownloadState.Downloading(10, 58), store.puts.last())
+        }
 
     @Test
     fun `no more than four downloads run at once, whoever asked for them`() = runTest {

@@ -30,6 +30,7 @@ internal class StateScrubber(
     private val first: (String) -> String = { it },
 ) {
     private val secretKeys = HashMap<String, Boolean>()
+    private val names = HashMap<String, String>()
 
     var droppedKeys: Int = 0
         private set
@@ -42,11 +43,18 @@ internal class StateScrubber(
     fun clean(element: JsonElement): JsonElement = when (element) {
         is JsonObject -> JsonObject(
             LinkedHashMap<String, JsonElement>(element.size * 2).also { kept ->
-                element.forEach { (key, value) -> if (keeps(key)) kept[key] = clean(value) }
+                element.forEach { (key, value) -> if (keeps(key)) kept[freeName(key, kept)] = clean(value) }
             },
         )
         is JsonArray -> JsonArray(element.map(::clean))
         is JsonPrimitive -> if (element.isString) cleanText(element) else element
+    }
+
+    private fun freeName(key: String, taken: Map<String, JsonElement>): String {
+        val name = names.getOrPut(key) { (1..times).fold(key) { text, _ -> redactor.redact(text) } }
+        if (name != key) redactedValues++
+        if (name !in taken) return name
+        return generateSequence(2) { it + 1 }.map { "$name ($it)" }.first { it !in taken }
     }
 
     private fun cleanText(element: JsonPrimitive): JsonPrimitive {

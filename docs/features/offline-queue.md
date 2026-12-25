@@ -3,7 +3,7 @@ title: Offline queue
 kind: feature
 status: shipped
 area: downloads
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # Offline queue
@@ -46,6 +46,10 @@ a phone: the stream was filed under YouTube's own `o-…` id instead of the vide
 exact stream the player was handed for the item (ADR 186 amended). Not yet seen on a phone. The copy is made only from a sound a download
 would choose (full quality, not volume-levelled, the language downloads look for), only with room for it, and only over a network that
 download may use: an automatic one that leaves Wi-Fi half way waits for it and goes on from there.
+
+**It is whole when the player has read it all (25 Dec 2026, ADR 186 amended).** The player reads only about 4 to 5 minutes ahead, so the download of a
+long item that plays finishes a few minutes before the item does, on any network. Meanwhile its percentage follows what the cache holds, in steps
+of 5 MB, never goes back, and stops at 99 % until the file is made and checked. The log (`tee`) says when it starts to wait and when it goes on.
 
 **A video playing over HLS gets its audio while it plays (2026-11-28, ADR 186 amended).** A YouTube video that plays as one HLS playlist
 (`route=hls`, the default for a shared link that opens as a video) has no audio stream to copy, so by Dewi's decision its audio is

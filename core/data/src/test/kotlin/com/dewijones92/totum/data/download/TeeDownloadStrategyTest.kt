@@ -1,5 +1,6 @@
 package com.dewijones92.totum.data.download
 
+import com.dewijones92.totum.common.Breadcrumbs
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.MediaItem
@@ -55,6 +56,17 @@ class TeeDownloadStrategyTest {
         assertEquals(1, tee.completed)
         assertEquals(DownloadState.Downloaded(target.absolutePath, audioOnly = true), states.last())
         assertTrue("progress is reported", states.any { it == DownloadState.Downloading(10, 100) })
+    }
+
+    @Test
+    fun `the log tells what the download fetched from what the player had already brought`() = runTest {
+        Breadcrumbs.clear()
+        val tee = FakeTee(true, TeeOutcome.Completed(bytes = 100, teeNetworkBytes = 40, streamNetworkBytes = 100))
+
+        TeeDownloadStrategy(fallback, tee).download(item, target, audioOnly = true).toList()
+
+        val said = Breadcrumbs.snapshot().map { it.message }.single { "made its download" in it }
+        assertTrue(said, "40 fetched by the download itself and 60 already there from the player" in said)
     }
 
     @Test

@@ -3,7 +3,7 @@ title: Format support, measured
 kind: feature
 area: playback/casting
 status: step 1 of 2; three gaps found here were fixed on 2026-12-24 (MPEG-TS on the phone, a sound with no decoder, naming a container a TV cannot be sent) and the tables below are from before that. Phone tables measured 2026-11-28 on totum-api35 (before ADR 200) and NOT re-run since, the emulator being down on 2026-12-02; cast-brain table measured 2026-12-02 on the JVM against main at 4730fa83. The Pi harness ran for real on 2026-12-02 against three targets (lg-tv, living-room, lg-airplay; 27 core files; summary under "What the real Pi targets did", hand-written because the generated table came from the old classifier); Kodi and kodi-dlna were run that evening (Kodi: 24 of 27 played, the VP9/AV1 three sound only, fixed for Kodi by ADR 205 on 3 Dec and not yet re-run) and the soundbar was not; the Pixel 7 has not been measured; Google Photos is blocked on Dewi's one-off Cloud setup
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # Format support, measured
@@ -113,7 +113,8 @@ The direct phone matrix installs a separate app (`com.dewijones92.totum.playback
 runs in Totum's own process, with the app's real `MediaStorePhoneSource`, Coil loader and `AndroidScreenPictures`. It pushes the
 corpus to the phone's shared storage (`Download/format-corpus` for videos and sounds, `Pictures/format-corpus` for photos), asks
 MediaStore to scan the volume and leaves the files there, so they show in the emulator's **📱 On this phone** page afterwards. Without a
-corpus on the device both tests skip, so CI never runs them.
+corpus on the device both tests skip at once, so CI never measures anything with them. The On-this-phone test waits up to 4 minutes for
+MediaStore only when the folder is on the device, and its skip message says whether the folder was missing or MediaStore listed nothing in it.
 
 ## What the code does today, path by path
 

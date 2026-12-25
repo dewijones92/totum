@@ -65,6 +65,22 @@ class StandstillWatchTest {
     }
 
     @Test
+    fun `how long nothing has moved is told every check, also behind a playing item, and starts again when it moves`() =
+        runTest {
+            playing = true
+            val told = mutableListOf<Long>()
+            val telling = StandstillWatch(limitMs = 15_000, checkMs = 1_000, still = told::add) { playing }
+
+            telling.run({ bytes }) {
+                delay(3_500)
+                bytes++
+                delay(2_000)
+            }
+
+            assertEquals(listOf(1_000L, 2_000L, 3_000L, 1_000L), told)
+        }
+
+    @Test
     fun `a failure is passed on as it is`() = runTest {
         val failure = runCatching { watch.run<Unit>({ bytes }) { throw IOException("refused") } }.exceptionOrNull()
 
