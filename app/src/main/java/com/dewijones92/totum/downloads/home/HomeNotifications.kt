@@ -103,8 +103,6 @@ class HomeNotifications(private val context: Context) : HomeNotices {
     private fun titled(from: TransferPlace, title: String) =
         transferTitled(context.resources, sendingToPi(from), title)
 
-    private fun keyOf(title: String) = NoticeKey(NoticeKind.HOME_NOTICE, title)
-
     private fun post(title: String, text: String, cancel: MediaItemId? = null) {
         Diag.log("home", "notice: $text")
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
@@ -136,3 +134,5 @@ class HomeNotifications(private val context: Context) : HomeNotices {
         const val PROGRESS_MAX = 100
     }
 }
+
+private fun keyOf(title: String) = NoticeKey(NoticeKind.HOME_NOTICE, title)

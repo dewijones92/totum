@@ -1,7 +1,6 @@
 package com.dewijones92.totum.ui.importexport
 
 import android.content.ContentResolver
-import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -21,7 +20,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,13 +37,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.dewijones92.totum.R
-import com.dewijones92.totum.backup.BackupService
 import com.dewijones92.totum.common.LabelledText
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.importexport.ImportSummary
-import com.dewijones92.totum.queue.QueueRestored
 import com.dewijones92.totum.ui.common.LocalSnackbarOffers
-import com.dewijones92.totum.ui.common.SnackbarOffers
 import com.dewijones92.totum.ui.importexport.ImportExportViewModel.OpmlExport
 import com.dewijones92.totum.ui.importexport.ImportExportViewModel.State
 import kotlinx.coroutines.Dispatchers
@@ -294,31 +289,3 @@ private fun writeText(resolver: ContentResolver, uri: Uri, text: String): Boolea
 private const val EXPORT_KEY = "export-opml"
 private const val BACKUP_KEY = "backup-file"
 private const val RESTORE_KEY = "restore-file"
-
-internal fun Context.restored(done: BackupService.RestoreSummary): String = listOfNotNull(
-    getString(
-        R.string.backup_restored,
-        done.subscriptions,
-        done.playlists,
-        done.progressEntries,
-        done.keptNewer,
-    ),
-    when (val queue = done.queue) {
-        null -> null
-        is QueueRestored.Now -> queueNow(queue.size)
-        is QueueRestored.AfterARestart -> getString(R.string.backup_queue_after_restart)
-    },
-).joinToString("\n")
-
-private fun Context.queueNow(size: Int): String =
-    resources.getQuantityString(R.plurals.backup_queue_now, size, size)
-
-private fun SnackbarOffers.offerOldQueueBack(context: Context, restored: QueueRestored.Now) =
-    offer(
-        context.queueNow(restored.size),
-        context.getString(R.string.queue_undo),
-        "queue",
-        SnackbarDuration.Long,
-    ) {
-        if (!restored.undo()) offer(context.getString(R.string.queue_undo_refused), null, "queue")
-    }

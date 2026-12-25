@@ -39,13 +39,13 @@ internal class Upgrades(private val downloadDir: File, private val notes: Downlo
     fun videoWantedAfterTheSound(id: MediaItemId) = remember(id, audioOnly = false)
 
     private fun remember(id: MediaItemId, audioOnly: Boolean) {
-        notes.upgradeAsked(id, audioOnly)
+        notes.upgrade(id, audioOnly)
         waiting.update { notes.upgradeIds() }
     }
 
     fun ended(id: MediaItemId) {
         kept.remove(id)
-        notes.upgradeEnded(id)
+        notes.upgrade(id, null)
         waiting.update { notes.upgradeIds() }
     }
 

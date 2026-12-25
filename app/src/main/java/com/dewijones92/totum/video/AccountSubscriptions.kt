@@ -662,15 +662,15 @@ class AccountSubscriptions(
         return true
     }
 
-    private fun SubscribedChannel.toSource() = MediaSource.VideoChannel(
-        id = SourceId(channelUrl.value),
-        title = title,
-        channelUrl = channelUrl,
-        artworkUrl = avatarUrl,
-    )
-
     private fun MediaSource.VideoChannel.channelId(): String? = youTubeChannelId
 }
+
+private fun SubscribedChannel.toSource() = MediaSource.VideoChannel(
+    id = SourceId(channelUrl.value),
+    title = title,
+    channelUrl = channelUrl,
+    artworkUrl = avatarUrl,
+)
 
 /**
  * How long a fetched list counts as current. Long enough to collapse launch-plus-tab-entry, short

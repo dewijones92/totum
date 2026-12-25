@@ -84,13 +84,9 @@ internal class DownloadNotes(private val file: File?) {
     fun upgradeSoundOnly(id: MediaItemId): Boolean? = upgrades[id.value]
 
     @Synchronized
-    fun upgradeAsked(id: MediaItemId, audioOnly: Boolean) {
-        if (upgrades.put(id.value, audioOnly) != audioOnly) save()
-    }
-
-    @Synchronized
-    fun upgradeEnded(id: MediaItemId) {
-        if (upgrades.remove(id.value) != null) save()
+    fun upgrade(id: MediaItemId, soundOnly: Boolean?) {
+        val before = if (soundOnly == null) upgrades.remove(id.value) else upgrades.put(id.value, soundOnly)
+        if (before != soundOnly) save()
     }
 
     @Synchronized
