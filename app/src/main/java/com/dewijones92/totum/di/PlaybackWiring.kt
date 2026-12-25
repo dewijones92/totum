@@ -5,7 +5,7 @@ import com.dewijones92.totum.playback.AppPreferencesCaptionStore
 import com.dewijones92.totum.playback.Media3PlaybackController
 import com.dewijones92.totum.playback.PlaybackController
 import com.dewijones92.totum.playback.PlaybackSpeedStore
-import com.dewijones92.totum.playback.SharedPrefsVolumeBoostStore
+import com.dewijones92.totum.playback.VolumeBoostStore
 import com.dewijones92.totum.settings.setting
 import com.dewijones92.totum.targets.phonePlayedOn
 import kotlinx.coroutines.launch
@@ -14,12 +14,13 @@ internal fun playbackControllerOf(
     c: AppContainer,
     context: Context,
     speedStore: PlaybackSpeedStore,
+    boostStore: VolumeBoostStore,
 ): PlaybackController = Media3PlaybackController(
     context,
     c.applicationScope,
     c.randomStarts,
     speedStore,
-    SharedPrefsVolumeBoostStore(context),
+    boostStore,
     onPlay = { item, kind ->
         c.applicationScope.launch {
             recordPlay(c.playHistoryStore, c.downloadManager, item, kind, c.targets.phonePlayedOn())

@@ -156,3 +156,9 @@ Found by reading; decided by Claude under Dewi's go-ahead while Dewi is away.
 - **A restored history goes under this phone's own.** Each item was recorded as played now, so last week's plays came above
   today's, and with a full list (50) they pushed today's out. They now go below, in the order they were in, and those that do not
   fit are left out and not counted.
+- **The speed, skip silence and the volume boost are in the backup** (`player-choices.v1`, one optional key of the settings map). They
+  are kept by the player's own stores, not with the other settings, so they were never in it, and a new phone played everything at
+  the ordinary speed. **A phone that has chosen its own keeps it**, each of the three by itself, also when that is the ordinary
+  speed or "off": a restore only adds, and a speed changes when Dewi changes it and never else. What is playing goes on as it is;
+  the speed and the boost hold from the next item, skip silence from the next start of the app. Changing one is a change that a
+  backup follows. The restore logs what the file had, what this phone had and what was added.
