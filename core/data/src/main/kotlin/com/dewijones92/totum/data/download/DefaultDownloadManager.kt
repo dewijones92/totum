@@ -346,17 +346,22 @@ public class DefaultDownloadManager(
         // another.
         runningLock.withLock {
             val origin = currentDownloadOrigin()
-            if (running.containsKey(media.id)) {
-                if (!audioOnly && upgrades.onlyItsSoundLanded(media.id, store.get(media.id))) {
-                    videoFollows(media, maxHeight, origin)
-                } else {
-                    Diag.log("download", "already fetching \"${media.title}\" — not starting a second")
-                }
-                return
-            }
+            if (running.containsKey(media.id)) return askedWhileRunning(media, audioOnly, maxHeight, origin)
             Diag.log("download", "dewidebug \"${media.title}\": starting with origin=$origin, from the asking call")
             claim(item, audioOnly, maxHeight, origin)
         }
+    }
+
+    private suspend fun askedWhileRunning(
+        media: MediaItem,
+        audioOnly: Boolean,
+        maxHeight: Int?,
+        origin: DownloadOrigin,
+    ) {
+        if (!audioOnly && upgrades.onlyItsSoundLanded(media.id, store.get(media.id))) {
+            return videoFollows(media, maxHeight, origin)
+        }
+        Diag.log("download", "already fetching \"${media.title}\" — not starting a second")
     }
 
     private suspend fun followsItsSound(item: PlayableItem, audioOnly: Boolean, maxHeight: Int?): Boolean {
