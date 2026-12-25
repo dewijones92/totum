@@ -2,12 +2,12 @@
 title: A Jellyfin item whose file is already on the Pi's disk is never downloaded again, and two jobs for one file are one row
 kind: adr
 status: accepted
-updated: 2026-12-04
+updated: 2026-12-25
 ---
 
 # 208. A Jellyfin item whose file is already on the Pi's disk is never downloaded again, and two jobs for one file are one row
 
-- Status: Accepted
+- Status: Accepted, amended 2026-12-25 (a film whose file has gone is fetched when a person asks for it again)
 - Date: 2026-12-04
 - Builds on: [ADR 111](0111-finished-torrents-at-home-are-filed-into-jellyfin.md) (a finished torrent is filed into the
   library Jellyfin serves, and deleting it at home deletes that file),
@@ -85,6 +85,42 @@ follower does not copy a second name for a file whose other name is already on t
 - **A pointer records what was asked for.** `store.put`'s third argument is the request's `audioOnly` ("what was ASKED FOR"); the
   pointer wrote `false` whatever was asked. The pointer's own state stays `audioOnly = false`, which is true of the file (the whole
   film) and means it covers every later request.
+
+## Amendment, 2026-12-25: a person who asks again for a film whose file has gone gets it
+
+A film the Pi fetched and filed itself keeps its record when its file is removed outside Totum, in Jellyfin for example. Asking for
+the same release again was answered "started" from that record, and nothing was fetched. The person was told something untrue.
+
+**`HomeJobRequest.byHand` says that a person asked.** The phone sets it on everything but keep-ahead (`automatic`), and an ask that
+waited in the outbox keeps it. An old phone sends nothing, which reads as `false`; an old Pi ignores it. With `false` nothing changed.
+
+**One judgement, `MissingFiles`, for both questions.** It holds the rules of the first amendment (the library folder is really there,
+and the file has been missed for 2 minutes). The sweep of Jellyfin pointers asks it as before and forgets exactly what it did, when it
+did. The sweep now also notes when a film the Pi filed itself was first missed, and never forgets one. An ask by hand
+(`JellyfinHolds.askedByHand`) then finds:
+
+| The record and its file | The answer to an ask by hand |
+|---|---|
+| the file is there and covers the ask | accepted, nothing fetched, and a full disk is no reason to refuse it |
+| gone | the row is dropped and the film is fetched as new, if there is room; with no room it is refused and the row stays |
+| missed for less than 2 minutes | refused: "⏳ Its file went missing a moment ago ... Ask again in 2 minutes" |
+| the library folder is missing, unreadable or empty | refused: "💽 The Pi's film disk seems to be away ..." |
+| no record, sound held and the picture asked for, or a file missing from the download folder | as before |
+
+**One more check, for an ask only: a film filed earlier has to be there.** A film filed while the disk was away lands on the mount point,
+which is then not empty and passes for the disk. So of the other films recorded under the same folder, at least one that landed no
+later than this one must be a file. Only when none is older will a newer one do, and with no other film recorded nothing is checked.
+"Any other film" would not have been enough: the one on the mount point has a record and is really there.
+
+A refusal is told to the person: at once, or as a notification when the ask had waited for the Pi. The disk is judged when the ask
+arrives, not when it was made.
+
+**Limits.** Asking for the *oldest* film while the disk is away and a newer film sits on the mount point still fetches it. If every older
+recorded film was removed, the disk is taken to be away although it is not; deleting the row and asking again is the way out, and the text
+says so. A Jellyfin item's 2 minutes start when a job list is read, not at the ask. On a Pi without Jellyfin the library folders are not
+known here, so the record answers as before.
+
+Tests: `:cli` `AskingAgainForAFilmWhoseFileWentTest`, `:app` `SendHomeOutboxTest`. Not run on the real Pi.
 
 ## The reverse case: a torrent finishing for a film whose Jellyfin item is already downloaded
 

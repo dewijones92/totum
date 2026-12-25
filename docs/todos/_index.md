@@ -19,7 +19,7 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 
 | Item | Area | Priority | Status |
 |---|---|---|---|
-| [🎬 Asking the Pi again for a film whose file has gone does nothing](asking-again-for-a-film-whose-file-went-does-nothing.md) | downloads/home | low | open 2026-12-25 (delete the row first; found by reading) |
+| [🎬 Asking the Pi again for a film whose file has gone does nothing](asking-again-for-a-film-whose-file-went-does-nothing.md) | downloads/home | low | done 2026-12-25 (ADR 208 amended; not run on the real Pi) |
 | [👯 Two Pi records that already name one library file are not repaired](two-records-on-one-library-file-are-not-repaired.md) | downloads/home | low | open 2026-12-25 (new pairs are no longer made; how to look is written down) |
 | [🔌 The Exsurge emulator job does not name a lost emulator](the-exsurge-job-does-not-name-a-lost-emulator.md) | ci | low | done 2026-12-25 (ADR 273; not yet seen in a run of that workflow) |
 | [🌅 The morning digest marks titles as told that Haiku never saw](the-morning-digest-drops-titles.md) | ai | medium | done 2026-12-25 (ADR 143 amended, with the dry runs; not seen in a real morning) |

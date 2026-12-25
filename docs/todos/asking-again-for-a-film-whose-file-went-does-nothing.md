@@ -1,7 +1,7 @@
 ---
 title: 🎬 Asking the Pi again for a film whose file has gone does nothing
 kind: todo
-status: open
+status: done
 priority: low
 area: downloads/home
 updated: 2026-12-25
@@ -19,3 +19,6 @@ nothing. It never looks whether the file is there. Only Jellyfin items are forgo
 
 **What to do:** treat a finished record whose file is missing as not held. The care needed is ADR 208's: a disk that is only unmounted must
 not look like a film that has gone, or the Pi would fetch everything it is asked for twice.
+
+**Done on 25 December 2026** for an ask by a person: [ADR 208](../adr/0208-a-jellyfin-item-already-on-the-pis-disk-is-never-downloaded-again.md),
+second amendment, which also lists the limits. Test: `AskingAgainForAFilmWhoseFileWentTest`. Not run on the real Pi.

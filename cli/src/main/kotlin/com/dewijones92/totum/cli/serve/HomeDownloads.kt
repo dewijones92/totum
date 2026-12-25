@@ -270,13 +270,20 @@ internal class HomeDownloads(
     override suspend fun start(request: HomeJobRequest): Started {
         val item = request.item.toPlayable() ?: return Started.Refused("❌ That item can't be downloaded")
         holds.pointAtLibrary(item, request.audioOnly)?.let { return it }
-        if (free() < freeFloorBytes) return Started.Refused("❌ Not enough space on the Pi (${free() / GB} GB free)")
+        val id = item.item.id
+        val again = if (request.byHand) holds.askedByHand(id, request.audioOnly) else JellyfinHolds.AskedAgain.AsEver
+        if (again is JellyfinHolds.AskedAgain.Refused) return Started.Refused(again.why)
+        if (again != JellyfinHolds.AskedAgain.AlreadyHere && free() < freeFloorBytes) {
+            return Started.Refused("❌ Not enough space on the Pi (${free() / GB} GB free)")
+        }
+        if (again == JellyfinHolds.AskedAgain.Gone) holds.forgetRow(id)
         decodersOf[item.item.id.value] = request.decoders
         saveDecoders(decodersFile, decodersOf)
         Diag.log(
             "home",
             "job ${item.item.id.value} \"${item.item.title}\" audioOnly=${request.audioOnly} " +
-                "maxHeight=${request.maxHeight} decoders=${request.decoders.size} free=${free() / GB}GB",
+                "maxHeight=${request.maxHeight} decoders=${request.decoders.size} free=${free() / GB}GB " +
+                "byHand=${request.byHand}",
         )
         manager.download(item, request.audioOnly, request.maxHeight)
         if (item.item.thumbnailUrl == null) scope.launch { posters.repair(manager.observeRecords().first()) }
