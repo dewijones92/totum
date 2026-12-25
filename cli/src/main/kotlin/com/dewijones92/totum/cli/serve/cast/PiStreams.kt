@@ -156,6 +156,9 @@ internal class PiStreams(
 
     fun cutShort(address: String): String? = relay.tokenIn(address)?.let(relay::cutShort)
 
+    /** For a player that has ended or was stopped: whether its sound was cut short. Its relay place is free again. */
+    fun doneWith(address: String): String? = cutShort(address).also { withdraw(address) }
+
     fun withdraw(url: String) {
         relay.tokenIn(url)?.let(relay::withdraw)
     }

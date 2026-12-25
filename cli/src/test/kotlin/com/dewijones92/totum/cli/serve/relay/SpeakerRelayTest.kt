@@ -234,6 +234,85 @@ class SpeakerRelayTest {
     }
 
     @Test
+    fun `a player that asks by itself for the rest of another file is not given it, and the sound stays cut short`() {
+        val tag = mapOf("ETag" to "\"a\"")
+        val playlist = mapOf("Content-Type" to "audio/x-mpegurl", "Content-Length" to "3")
+        listOf<Pair<String, (Asked) -> Answer>>(
+            "another tag" to { a: Asked -> BreakingHost.file(bytes, a, marks = mapOf("ETag" to "\"b\"")) },
+            "no tag" to { a: Asked -> BreakingHost.file(bytes, a, marks = emptyMap()) },
+            "another length" to { a: Asked -> BreakingHost.file(bytes + ByteArray(1), a, marks = tag) },
+            "the whole file again" to { a: Asked ->
+                BreakingHost.file(bytes, Asked(a.path, a.headers - "range", a.nth), marks = tag)
+            },
+            "a playlist" to { _: Asked -> Answer(200, playlist, ByteArray(3)) },
+        ).forEach { (what, then) ->
+            val host = host { if (it.nth == 1) BreakingHost.file(bytes, it, breaksAt = half, marks = tag) else then(it) }
+            val s = streams()
+            val address = s.forSpeaker("bar", host.url("talk.mp3"))
+            assertEquals(what, half, get(address).untilItBreaks())
+
+            get(address, "Range" to "bytes=$half-").use {
+                assertEquals(what, 502, it.code)
+                assertEquals(what, 0, it.body.bytes().size)
+            }
+
+            assertNotNull(what, s.cutShort(address))
+        }
+    }
+
+    @Test
+    fun `a player that asks by itself for the rest of the same file is given it, and the sound is whole`() {
+        val host = host {
+            when (it.nth) {
+                1 -> BreakingHost.file(bytes, it, breaksAt = half)
+                in 2..4 -> Answer(503, emptyMap())
+                else -> BreakingHost.file(bytes, it)
+            }
+        }
+        val s = streams()
+        val address = s.forSpeaker("bar", host.url("talk.mp3"))
+        assertEquals(half, get(address).untilItBreaks())
+        assertNotNull(s.cutShort(address))
+
+        val rest = get(address, "Range" to "bytes=$half-").all()
+
+        assertArrayEquals(bytes.copyOfRange(half, bytes.size), rest)
+        assertNull(s.cutShort(address))
+    }
+
+    @Test
+    fun `a seek to another place in a file that changed is answered as before`() {
+        val host = host {
+            BreakingHost.file(
+                bytes,
+                it,
+                breaksAt = if (it.nth == 1) half else bytes.size,
+                marks = mapOf("ETag" to "\"${it.nth}\""),
+            )
+        }
+        val s = streams()
+        val address = s.forSpeaker("bar", host.url("talk.mp3"))
+        assertEquals(half, get(address).untilItBreaks())
+
+        assertEquals(206, get(address, "Range" to "bytes=600000-").use { it.code })
+    }
+
+    @Test
+    fun `a player that is done gives its place in the relay back, and hears whether it was cut short`() {
+        val host = host { BreakingHost.file(bytes, it, breaksAt = half) }
+        val s = streams()
+        val broken = s.forSpeaker("bar", host.url("talk.mp3"))
+        val whole = s.forSpeaker("mic", host.url("other.mp3"))
+        get(broken).untilItBreaks()
+
+        assertNotNull(s.doneWith(broken))
+        assertNull(s.doneWith(whole))
+
+        assertEquals(0, s.relayed())
+        assertEquals(404, get(broken).use { it.code })
+    }
+
+    @Test
     fun `asking for what lies after the end is answered with the source's own 416, and the sound still plays`() {
         val host = host { BreakingHost.file(bytes, it) }
         val s = streams()

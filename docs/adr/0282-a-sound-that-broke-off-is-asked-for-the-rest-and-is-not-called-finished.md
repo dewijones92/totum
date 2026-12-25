@@ -35,6 +35,9 @@ YouTube sound already did. The relay knows how many bytes the source promised an
 - **The rest is joined on only when it is surely the same file:** a 206, from the byte asked for, with the same total length and the
   same `ETag`, or the same `Last-Modified` when there is no tag. A weak tag counts, because the total has to match as well. With
   neither tag nor date the rest is not joined on.
+- **The same rule holds when the player asks for the rest by itself.** mpv connects again after a break and asks from the byte it
+  reached, looking only at the place and not at the file. When that is the byte where the sound broke off, the answer is passed on only
+  if it is surely the same file. If not, mpv gets a 502 and the sound stays cut short. A seek to any other place is not checked.
 - **A refusal (any 4xx but a 416) is never asked again.** For 60 s the relay answers the player's own new tries with the same
   refusal. A YouTube sound is not asked again either while YouTube is being left alone (`BotBackOff`).
 - **A 416 is about the bytes asked for, not about the sound.** It goes to the player as it is and nothing is remembered. As the answer
@@ -54,7 +57,8 @@ playlist, a radio stream with titles in it, an address on the home network, or a
 with a bad certificate, which mpv accepts). Addresses with a login in them do not go through the relay at all.
 
 **Who may ask:** only the Pi itself. A speaker's sound has an address of its own that names no source, and any other machine is
-answered 404. An outside address that redirects into the home network is refused (`outsideOnly`).
+answered 404. The player gives the address back when it ends, is stopped or starts again for a seek, so 64 seeks on one speaker do not push out
+the address another device is playing from. An outside address that redirects into the home network is refused (`outsideOnly`).
 
 ## Consequences
 
@@ -71,4 +75,5 @@ The Pi's log has, under `sound`: `the source broke off at byte … of …, … s
 ## Tests
 
 `RelayedSoundTest` (the counting, on a clock of its own), `SpeakerRelayTest` (what podcasts and YouTube do through the relay),
-`BrokenOffSoundTest` (the real ffmpeg and mpv: whole, healed, broken, reset, stalled and scratched, in mp3, m4a and webm).
+`BrokenOffSoundTest` (the real ffmpeg and mpv: whole, healed, broken, reset, stalled, scratched and changed under way, in mp3, m4a and webm).
+`MpvPlayerSeekTest` (each address is given back once).

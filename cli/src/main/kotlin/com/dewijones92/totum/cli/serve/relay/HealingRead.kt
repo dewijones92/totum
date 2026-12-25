@@ -10,6 +10,7 @@ internal class HealingRead(
     private val length: Long,
     private val total: Long,
     private var body: InputStream? = null,
+    private val source: SourceAnswer? = null,
     private val from: (Long) -> InputStream,
 ) : InputStream() {
     private var passed = 0L
@@ -47,7 +48,7 @@ internal class HealingRead(
     } catch (e: IOException) {
         closeBody()
         if (closed) throw e
-        sound.healOrGiveUp(this, first + passed, total, e)
+        sound.healOrGiveUp(this, first + passed, total, e, source)
         0
     }
 

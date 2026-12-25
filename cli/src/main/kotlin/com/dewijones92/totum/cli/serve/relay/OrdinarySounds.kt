@@ -26,6 +26,10 @@ internal class OrdinarySounds(private val fetch: SourceFetch = SourceFetch()) {
         } catch (e: IOException) {
             return notOpened(url, sound, e)
         }
+        if (answer.status != SourceAnswer.NO_SUCH_RANGE && sound.whyNotTheRest(answer, firstByteOf(request)) != null) {
+            answer.close()
+            return plain(BAD_GATEWAY)
+        }
         val why = answer.whyNotRelayed()
         val part = answer.part
         if (why != null || part == null) {
@@ -39,11 +43,14 @@ internal class OrdinarySounds(private val fetch: SourceFetch = SourceFetch()) {
         )
         if (request.method == "HEAD") answer.close()
         return HttpReply.Stream(answer.status, answer.type, part.length, answer.passedOn) {
-            HealingRead(sound, part.first, part.length, part.total, answer.body) { at ->
+            HealingRead(sound, part.first, part.length, part.total, answer.body, answer) { at ->
                 theRest(url, "bytes=$at-${part.first + part.length - 1}", request, answer, at)
             }
         }
     }
+
+    private fun firstByteOf(request: HttpRequest): Long? =
+        request.header("range")?.let(FROM_BYTE::find)?.groupValues?.get(1)?.toLongOrNull()
 
     private fun theRest(url: String, range: String, asked: HttpRequest, before: SourceAnswer, at: Long): InputStream {
         val answer = fetch.get(url, range, asked::header)
@@ -85,6 +92,7 @@ internal class OrdinarySounds(private val fetch: SourceFetch = SourceFetch()) {
         private const val FOUND = 302
         private const val SERVER_ERROR = 500
         private const val BAD_GATEWAY = 502
+        private val FROM_BYTE = Regex("""^bytes=(\d+)-""")
         private val EXTENSION = Regex("[a-z0-9]{1,5}")
         private val PLAYLISTS = setOf("m3u", "m3u8", "pls", "mpd", "xspf", "asx")
 

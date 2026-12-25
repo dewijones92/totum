@@ -31,7 +31,7 @@ internal class MpvPlayer(
     private val link: LinkProbe? = null,
     private val nowSeconds: () -> Long = { System.currentTimeMillis() / US_PER_MS },
     private val exitObserved: () -> Unit = {},
-    private val cutShort: (address: String) -> String? = { null },
+    private val doneWith: (address: String) -> String? = { null },
 ) : TargetPlayer {
     private val socket = File(dir, "mpv-$id.sock")
     private val ipc = MpvIpc(id, socket) { process != null }
@@ -41,6 +41,8 @@ internal class MpvPlayer(
 
     @Volatile
     private var process: Process? = null
+
+    private var playedFrom: String? = null
 
     override var onEnded: (failed: Boolean) -> Unit = {}
 
@@ -94,6 +96,7 @@ internal class MpvPlayer(
         ) + listOfNotNull("--pause".takeIf { startPaused }, chosenVolume?.let { "--volume=$it" }) + source
         val started = ProcessBuilder(command).redirectErrorStream(true).redirectOutput(log).start()
         process = started
+        playedFrom = address
         lastRequest = request
         paused = startPaused
         pipelineFailed = false
@@ -139,7 +142,7 @@ internal class MpvPlayer(
         pipeline = null
         val tail = runCatching { log.readLines().takeLast(LOG_LINES).joinToString(" | ") }.getOrDefault("")
             .withoutApiKeys().withoutRelayTokens()
-        val cut = cutShort(address)
+        val cut = doneWith(address)
         val failed = code != 0 || pipelineFailed || cut != null
         failure = if (failed) cut ?: failureOf(code, pipelineFailed, tail) else null
         audioOutputFailed = failed && AUDIO_OUTPUT_FAILED in tail
@@ -267,6 +270,7 @@ internal class MpvPlayer(
         val gone = wentQuietly || playing.destroyForcibly().waitFor(KILL_WAIT_S, TimeUnit.SECONDS)
         val tookMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - askedAt)
         val how = if (wentQuietly) "when asked" else "killed, it was still there after ${STOP_GRACE_MS}ms"
+        playedFrom?.let(doneWith)
         Diag.log("speakers", "$id: mpv ${playing.pid()} stopped in ${tookMs}ms ($how, gone=$gone)")
     }
 

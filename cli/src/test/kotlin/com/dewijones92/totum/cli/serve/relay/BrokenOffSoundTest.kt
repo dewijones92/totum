@@ -21,19 +21,19 @@ import java.util.concurrent.atomic.AtomicBoolean
 /** The real ffmpeg and the real mpv, fed by a host that breaks off half way. */
 class BrokenOffSoundTest {
 
-    private enum class Source { WHOLE, HEALS, STAYS_BROKEN, RESET, STALLS, SCRATCHED }
+    private enum class Source { WHOLE, HEALS, STAYS_BROKEN, RESET, STALLS, SCRATCHED, ANOTHER_FILE }
 
     private class Case(val kind: String, val source: Source, val piped: Boolean) {
         val name = "$kind-${source.name.lowercase()}-${if (piped) "ffmpeg" else "mpv"}"
         val finished = source in setOf(Source.WHOLE, Source.HEALS, Source.SCRATCHED)
     }
 
-    private class Outcome(val case: Case, val failed: Boolean?, val seconds: Double, val why: String?) {
-        val right = failed == !case.finished &&
+    private class Outcome(val case: Case, val failed: Boolean?, val seconds: Double, val why: String?, val kept: Int) {
+        val right = failed == !case.finished && kept == 0 &&
             if (case.finished) seconds > SECONDS - SLACK_S else seconds in SLACK_S..SECONDS - SLACK_S
 
         override fun toString() = "${if (right) "ok   " else "WRONG"} ${case.name}: " +
-            "$ending after %.1f s of sound ($why)".format(seconds)
+            "$ending after %.1f s of sound, relay places kept: $kept ($why)".format(seconds)
 
         private val ending get() = when (failed) {
             true -> "failed"
@@ -80,6 +80,10 @@ class BrokenOffSoundTest {
                     val breaks = crosses && broken.compareAndSet(false, true)
                     BreakingHost.file(sound, asked, breaksAt = if (breaks) half else sound.size)
                 }
+                Source.ANOTHER_FILE -> {
+                    val marks = mapOf("ETag" to "\"${asked.nth}\"")
+                    BreakingHost.file(sound, asked, breaksAt = if (crosses) half else sound.size, marks = marks)
+                }
                 Source.STAYS_BROKEN -> BreakingHost.file(sound, asked, breaksAt = half)
                 Source.RESET -> BreakingHost.file(sound, asked, breaksAt = half, then = BreakingHost.Then.RESET)
                 Source.STALLS -> BreakingHost.file(sound, asked, breaksAt = half, then = BreakingHost.Then.STALL)
@@ -117,7 +121,7 @@ class BrokenOffSoundTest {
             processed,
             streams::forSpeaker,
             lengthMsOf = { null },
-            cutShort = streams::cutShort,
+            doneWith = streams::doneWith,
         )
         val ended = CompletableFuture<Boolean?>()
         player.onEnded = { failed -> ended.complete(failed) }
@@ -125,7 +129,7 @@ class BrokenOffSoundTest {
         player.play(PlayRequest(host.url("tone.${case.kind}"), "none", sound, 0, picture = false, title = "Tone"))
         try {
             val failed = ended.completeOnTimeout(null, LONGEST_S, TimeUnit.SECONDS).get()
-            Outcome(case, failed, out.length() / BYTES_PER_SECOND, player.failure)
+            Outcome(case, failed, out.length() / BYTES_PER_SECOND, player.failure, streams.relayed())
         } finally {
             player.stop()
         }

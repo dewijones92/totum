@@ -18,7 +18,7 @@ internal class RelayedSound(
     private val sleep: (Long) -> Unit = { Thread.sleep(it) },
     private val mayAskAgain: () -> Boolean = { true },
 ) {
-    private class Break(val at: Long, val total: Long)
+    private class Break(val at: Long, val total: Long, val source: SourceAnswer? = null)
 
     private var lastReader: Any? = null
     private var passedSinceBreak = 0L
@@ -53,19 +53,19 @@ internal class RelayedSound(
         if (passedSinceBreak >= REAL_PROGRESS_BYTES) tries = 0
     }
 
-    fun healOrGiveUp(reader: Any, at: Long, total: Long, cause: IOException) {
-        val wait = synchronized(this) { waitBeforeAsking(reader, at, total, cause) }
+    fun healOrGiveUp(reader: Any, at: Long, total: Long, cause: IOException, source: SourceAnswer? = null) {
+        val wait = synchronized(this) { waitBeforeAsking(reader, Break(at, total, source), cause) }
         sleep(wait)
     }
 
-    private fun waitBeforeAsking(reader: Any, at: Long, total: Long, cause: IOException): Long {
+    private fun waitBeforeAsking(reader: Any, here: Break, cause: IOException): Long {
         val since = failingSince ?: clock().also { failingSince = it }
         val why = whyNotAgain(cause, clock() - since)
-        val seen = "at byte $at of $total, ${total - at} still owed (${cause.javaClass.simpleName}) " +
-            "[tries=$tries $healsSoFar failingFor=${clock() - since}ms passedSinceTheLastBreak=$passedSinceBreak]"
+        val seen = "at byte ${here.at} of ${here.total}, ${here.total - here.at} still owed " +
+            "(${cause.javaClass.simpleName}) [tries=$tries $healsSoFar failingFor=${clock() - since}ms passedSinceTheLastBreak=$passedSinceBreak]"
         if (why != null) {
             if (cause is SourceRefused) refused(cause)
-            if (lastReader === reader) broke = Break(at, total)
+            if (lastReader === reader) broke = here
             warn("the source broke off $seen; not asked again: $why [counted=${broke != null}]")
             throw IOException("the source of this sound broke off", cause)
         }
@@ -74,7 +74,7 @@ internal class RelayedSound(
         heals++
         if (passedSinceBreak < FREE_HEAL_BYTES) healsAfterLittle++
         passedSinceBreak = 0
-        mending = Break(at, total)
+        mending = here
         log("the source broke off $seen; asked for the rest in ${wait}ms")
         return wait
     }
@@ -90,6 +90,15 @@ internal class RelayedSound(
         failingForMs > HEAL_FOR_MS -> "it has not answered for ${failingForMs}ms"
         !mayAskAgain() -> "YouTube is being left alone"
         else -> null
+    }
+
+    /** A player that asks by itself for the rest of a sound that broke off gets it only from the very same file. */
+    @Synchronized
+    fun whyNotTheRest(answer: SourceAnswer, askedFrom: Long?): CannotJoin? {
+        val before = broke?.takeIf { it.at == askedFrom }?.source ?: return null
+        val wrong = answer.whyNotTheRestOf(before, askedFrom ?: 0) as? CannotJoin ?: return null
+        warn("the player asked for the rest from byte $askedFrom itself, and is not given it: ${wrong.message}")
+        return wrong
     }
 
     @Synchronized

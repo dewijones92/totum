@@ -303,7 +303,7 @@ internal suspend fun serveAsk(port: Int, out: (String) -> Unit, polite: Politene
             skipsFromHome = home::skipsOf,
         ),
         listOf(
-            speakersFromEnv(targetsDir, streams::forSpeaker, streams::cutShort, keepAwake),
+            speakersFromEnv(targetsDir, streams::forSpeaker, streams::doneWith, keepAwake),
             castDevicesFromEnv(streams, targetsDir, File(home.dataDir, "airplay"), phones),
             BrowserSource(browsers, streams),
             jellyfinClientsFrom(jellyfin),
