@@ -2,7 +2,7 @@
 title: Casting plays a stream the phone serves, with Totum's own audio and the original video packets
 kind: adr
 status: accepted
-updated: 2026-12-08
+updated: 2026-12-25
 ---
 
 # 68. Casting plays a stream the phone serves, with Totum's own audio and the original video packets
@@ -287,3 +287,12 @@ letterboxed film just inside the bottom of the picture. Not yet seen on the real
 base for its page; that address (`/cast/screen`) was refused by the home server's guard. The page and its calls are now served under
 `/cast/c/<16 hex>/screen…`, the one shape the tokenless relay route passes. The route must keep `$is_args$args`, since the page's calls are
 query strings.
+
+## Amended 2026-12-25: a film of more than 2 GB whose index comes last
+
+An MP4 that keeps its index (`moov`) at the end has one long box of pictures and sound before it. Totum added up box lengths in a
+number that holds 2 GB, so a film whose box was about 2.1 to 4.3 GB (or 6.4 to 8.6 GB) failed while the cast was being set up, each
+time it was asked for, and nothing played. The walk now stops at a box that ends past the bytes at hand, and the index is then looked
+for behind it as for a smaller film. Any other surprise while a layout is read now counts as "a format Totum cannot read for a TV", so
+the sound still plays. Only casts that failed before are changed. Tests: `VideoProbeTest` (3 new, with made-up lengths and no large
+file).

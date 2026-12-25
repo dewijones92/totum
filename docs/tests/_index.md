@@ -2234,7 +2234,7 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 | The alarm board: an alarm in the next six days says its weekday, one a week or more away says its date | instrumented | `:app` `DailyAlarmDeviceTest` (1 new) |
 | The treat button's tile, strip, notification and "nothing to play" use the shielded title, after a restart too; the record keeps the real one | JVM unit | `:app` `TreatTest` (2 new) |
 | When Android refuses a permission without asking, the tap opens Totum's settings page; a person who has just said no is left alone. Not covered: the real permission dialog | JVM unit | `:app` `RefusedWithoutAskingTest` |
-| A test's picture is not taken while the page is still one colour, whatever the system's bars show | instrumented | `:app` `APictureWaitsForTheScreenTest` |
+| A test's picture is not taken while the page is still one colour, whatever the system's bars show, and where asked not while a toast is up | instrumented | `:app` `APictureWaitsForTheScreenTest` |
 | The free space is known before the first download has made its folder. The old reading said "unknown" in CI's own logs (24 Dec 2026) | instrumented | `:app` `FreeSpaceBeforeTheFirstDownloadTest` |
 
 ## Lighter polling of the Pi, shared channels and playlists, and a countdown between two items (25 Dec 2026)
@@ -2426,6 +2426,24 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 | Left alone for two minutes it lets the screen sleep, and a touch wakes it | instrumented | `:app` `KidsGamesTest` |
 | An alarm rings over the games and can be stopped, and the games are back, still locked and pinned; pictures `alarm-over-the-games`, `-afterwards` | instrumented | `:app` `AnAlarmComesThroughAPinnedAppTest` (1) |
 | Each game on the screen, by day and by night, sideways, on a tablet and at the largest letters; big enough to touch; pictures `kids-*` | instrumented | `:app` `KidsGamesTest` |
+
+## Search, restore and casting (25 Dec 2026, the seventh bug hunt)
+
+| What | Kind | Test |
+|---|---|---|
+| A torrent filter that hides every result keeps its chips and says so, and undoing it brings them back; with a picture | Instrumented | `:app` `TorrentControlsTest` (1 new) |
+| Back up, Restore and Export go on when their page is left and say how they ended; a restore that fails says why; an import file that cannot be read says so; a file written over a longer one is whole | Instrumented | `:app` `APickedFileIsSeenThroughTest` (5) |
+| A silenced group is still silenced where a restore makes it anew; an older file still silences the groups of the phone that wrote it | JVM unit | `:app` `BackupServiceTest` (2 new) |
+| A restored history goes under what this phone played, in its old order, and never pushes any of it out | JVM unit | `:app` `BackupServiceTest` (2 new) |
+| A check for new content counts only what it notified about; what has its alerts off is named, and is not found again | JVM unit | `:app` `NewContentCheckTest` (2 new) |
+| One malformed chapter in an episode's chapter file costs that chapter; it stopped the refresh of every feed after it | JVM unit | `:core:data` `PodcastChaptersJsonTest`, `DefaultPodcastRepositoryTest` (1 new) |
+| An MP4 of 1 to 7.5 GB with its index last is cut for a TV; a layout that cannot be followed is one that cannot be read, so the sound plays on; made-up lengths, no large file | JVM unit | `:core:cast` `VideoProbeTest` (3 new) |
+| An audiobook search that failed blames the home server only where one was asked | Instrumented | `:app` `AudiobookSectionsTest` (2 new) |
+| Results that arrive while typing are named and filtered by the words that found them, not by the last submitted ones | Instrumented, JVM unit | `:app` `WhatTheSearchPageShowsTest` (2), `SearchViewModelTest` |
+| A video in Search that will not play is told by name where every other list tells it, over the real shell, with a picture; more albums that did not arrive say so and offer another try, with a picture | Instrumented, JVM unit | `:app` `AVideoInSearchThatWillNotPlaySaysSoTest` (1), `WhatTheSearchPageShowsTest` (1), `SearchViewModelTest` (1 new, 1 changed) |
+| Search is back with its words and without its results after Android ended the app: one search more, no history entry; none when the results are there, when a newer search ran, or for words never searched for | Instrumented, JVM unit | `:app` `WhatTheSearchPageShowsTest` (2), `SearchViewModelTest` (1 new) |
+| Select all in Search takes the rows of the tab on screen and none behind it, with a picture | Instrumented | `:app` `WhatTheSearchPageShowsTest` (1) |
+| The speed, skip silence and volume boost come along in a backup, each only where the phone has not chosen its own; an unreadable part is left out | JVM unit, instrumented | `:app` `PlayerChoicesBackupTest` (5), `BatchAStoresTest` (1 new, the real stores under names of their own) |
 
 ## What the alarms page says is what happens (25 Dec 2026, ADR 92 amended)
 

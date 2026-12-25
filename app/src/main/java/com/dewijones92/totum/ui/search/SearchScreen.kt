@@ -43,7 +43,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.search.SearchHit
-import com.dewijones92.totum.data.search.map
 import com.dewijones92.totum.data.search.toSource
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.di.fake.FakeAppContainer
@@ -195,6 +194,7 @@ private fun ChannelSearchResults(
                 state = state,
                 onSearch = viewModel::search,
                 onQueryChange = viewModel::onQueryChange,
+                onBackWithResultsGone = viewModel::searchAgain,
                 onSubscribe = viewModel::subscribe,
                 onPlayVideo = viewModel::playVideo,
                 onPlaySong = viewModel::playSong,
@@ -256,9 +256,11 @@ internal fun SearchContent(
     onPlayBook: (SearchHit.Book) -> Unit = {},
     onPlayYours: (SearchHit.Yours) -> Unit = {},
     onOpenSeries: (SearchHit.YoursSeries) -> Unit = {},
+    onBackWithResultsGone: (String) -> Unit = {},
 ) {
     var query by rememberSaveable { mutableStateOf(header.initialQuery) }
     var submitted by rememberSaveable { mutableStateOf(header.initialQuery.trim()) }
+    SearchAgainWhenTheResultsAreGone(state.results, query, onBackWithResultsGone)
     val submit: (String) -> Unit = {
         submitted = it.trim()
         onSearch(it)
@@ -297,7 +299,7 @@ internal fun SearchContent(
                 actions,
                 onGoToChannel,
                 more,
-                query = submitted,
+                submitted = submitted,
                 onDownloadTorrent = onDownloadTorrent,
                 onPlayBook = onPlayBook,
                 onPlayYours = onPlayYours,
@@ -387,15 +389,6 @@ private fun SearchHistory(
 @Composable
 internal fun labelled(emoji: String, titleRes: Int): String = "$emoji " + stringResource(titleRes)
 
-private fun Results.Loaded.selectableItems(): List<MediaItem> =
-    (
-        yours.itemsOrNull.orEmpty().filterIsInstance<SearchHit.Yours>().map { it.playable.item } +
-            songs.itemsOrNull?.items.orEmpty().take(shown(MusicShelf.SONGS)).map {
-                it.toMediaItem(SearchViewModel.AD_HOC_MUSIC_SOURCE)
-            } +
-            videos.itemsOrNull?.items.orEmpty().map { it.toMediaItem(SearchViewModel.AD_HOC_VIDEO_SOURCE) }
-        ).distinctBy { it.id }
-
 @Composable
 private fun ResultsList(
     results: Results.Loaded,
@@ -408,7 +401,7 @@ private fun ResultsList(
     onGoToChannel: (MediaItem) -> Unit,
     more: SearchMore,
     modifier: Modifier = Modifier,
-    query: String = "",
+    submitted: String = "",
     onDownloadTorrent: (SearchHit.Torrent) -> Unit = {},
     onPlayBook: (SearchHit.Book) -> Unit = {},
     onPlayYours: (SearchHit.Yours) -> Unit = {},
@@ -427,7 +420,8 @@ private fun ResultsList(
         onGoToChannel,
         more,
     )
-    val tabs = remember(results, query) { searchTabsFor(results, query) }
+    val query = results.query
+    val tabs = remember(results) { searchTabsFor(results) }
     var chosen by rememberSaveable { mutableStateOf<SearchTab?>(null) }
     val selected = chosen?.takeIf { pick -> tabs.any { it.tab == pick } } ?: defaultSearchTab(tabs)
     val summary = tabs.joinToString(" ") { it.describe() }
@@ -446,6 +440,7 @@ private fun ResultsList(
         more.videos,
     )
     val selectable = remember(results) { results.selectableItems() }
+    val selectableHere = remember(results, selected) { results.selectableOn(selected) }
     Column(modifier.fillMaxSize()) {
         if (selected != null) {
             SearchTabRow(tabs, selected, onSelect = { tab ->
@@ -453,9 +448,16 @@ private fun ResultsList(
                 chosen = tab
             })
         }
-        SelectableMediaList("search", selectable, selectable, { it }, Modifier.weight(1f).fillMaxWidth(), key = query) {
+        SelectableMediaList(
+            "search",
+            selectable,
+            selectableHere,
+            { it },
+            Modifier.weight(1f).fillMaxWidth(),
+            key = submitted,
+        ) {
             LazyColumn(state = listStates.getValue(selected ?: SearchTab.VIDEOS), modifier = Modifier.fillMaxSize()) {
-                val view = SearchTabView(results, state, query, rows, shelf, bookShelf)
+                val view = SearchTabView(results, state, rows, shelf, bookShelf)
                 tabSections(selected, view)
                 tabFooter(tabs.firstOrNull { it.tab == selected }, view)
             }

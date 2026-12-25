@@ -56,6 +56,11 @@ internal fun LazyListScope.torrentSection(
                 ),
             )
         },
+        nothingToShow = if (all.isEmpty()) {
+            null
+        } else {
+            { SectionMessage(stringResource(R.string.filter_hides_everything)) }
+        },
     ) { hit ->
         TorrentHitRow(hit = hit, onPlay = { onPlayTorrent(hit) }, onDownload = onDownloadTorrent?.let { { it(hit) } })
     }
@@ -84,14 +89,18 @@ internal fun <T> LazyListScope.hitSection(
     section: SearchSection<List<T>>,
     failure: @Composable (SearchSection.Failed) -> Unit = { SectionError() },
     afterHeader: (@Composable () -> Unit)? = null,
+    nothingToShow: (@Composable () -> Unit)? = null,
     row: @Composable (T) -> Unit,
 ) {
     // Absent is not a section at all: no home server means no torrent heading to explain away.
     if (section is SearchSection.Absent) return
     val items = section.itemsOrNull.orEmpty()
     // A source that answered with nothing says nothing; only a state worth reading gets a heading.
+    // A filter that hides every row is such a state: its chips are the only way to undo it ([nothingToShow]).
     val stillWaitingFor = (section as? SearchSection.Found)?.stillWaitingFor.orEmpty()
-    if (section is SearchSection.Found && items.isEmpty() && stillWaitingFor.isEmpty()) return
+    val foundNothing = section is SearchSection.Found && items.isEmpty()
+    val hidden = nothingToShow.takeIf { foundNothing }
+    if (foundNothing && stillWaitingFor.isEmpty() && hidden == null) return
 
     item { SectionHeader(title()) }
     afterHeader?.let { controls -> item { controls() } }
@@ -100,6 +109,7 @@ internal fun <T> LazyListScope.hitSection(
         is SearchSection.Failed -> item { failure(section) }
         else -> Unit
     }
+    hidden?.let { message -> item { message() } }
     items(items.size) { index -> row(items[index]) }
     if (stillWaitingFor.isNotEmpty()) {
         item {
@@ -135,7 +145,7 @@ internal fun SectionSearching() {
 }
 
 @Composable
-private fun SectionError(modifier: Modifier = Modifier) {
+internal fun SectionError(modifier: Modifier = Modifier) {
     Text(
         text = stringResource(R.string.search_section_failed),
         color = MaterialTheme.colorScheme.error,

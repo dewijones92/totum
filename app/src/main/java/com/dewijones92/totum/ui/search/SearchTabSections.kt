@@ -1,12 +1,7 @@
 package com.dewijones92.totum.ui.search
 
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
 import com.dewijones92.totum.data.search.SearchHit
 import com.dewijones92.totum.data.search.asPodcast
@@ -15,6 +10,7 @@ import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.ui.common.FactEmoji
 import com.dewijones92.totum.ui.common.MediaItemActions
 import com.dewijones92.totum.ui.common.nextPageFooter
+import com.dewijones92.totum.ui.common.toMediaItem
 import com.dewijones92.totum.ui.search.SearchViewModel.Results
 import com.dewijones92.totum.ui.search.SearchViewModel.UiState
 
@@ -38,7 +34,6 @@ internal class SearchRowActions(
 internal class SearchTabView(
     val results: Results.Loaded,
     val state: UiState,
-    val query: String,
     val rows: SearchRowActions,
     val shelf: TorrentShelf,
     val bookShelf: TorrentShelf,
@@ -54,7 +49,7 @@ internal fun LazyListScope.tabSections(tab: SearchTab?, view: SearchTabView) {
             view.rows.onDownloadTorrent,
             view.shelf
         )
-        SearchTab.AUDIOBOOKS -> bookSections(view.results, view.query, view.bookShelf, view.rows.bookActions())
+        SearchTab.AUDIOBOOKS -> bookSections(view.results, view.bookShelf, view.rows.bookActions())
         SearchTab.PODCASTS -> podcastSection(view.results, view.state, view.rows.onSubscribe)
         SearchTab.BBC -> bbcSection(view.results, view.state, view.rows.onSubscribe)
         SearchTab.SONGS -> songSection(
@@ -74,12 +69,12 @@ internal fun LazyListScope.tabFooter(info: SearchTabInfo?, view: SearchTabView) 
         item {
             SectionMessage(
                 when (info.tab) {
-                    SearchTab.YOURS -> stringResource(R.string.search_tab_empty_yours, view.query)
-                    SearchTab.BBC -> stringResource(R.string.search_tab_empty_bbc, view.query)
+                    SearchTab.YOURS -> stringResource(R.string.search_tab_empty_yours, view.results.query)
+                    SearchTab.BBC -> stringResource(R.string.search_tab_empty_bbc, view.results.query)
                     else -> stringResource(
                         R.string.search_tab_empty,
                         stringResource(info.tab.label).lowercase(),
-                        view.query
+                        view.results.query
                     )
                 },
             )
@@ -90,16 +85,6 @@ internal fun LazyListScope.tabFooter(info: SearchTabInfo?, view: SearchTabView) 
         failed = view.results.nextPageFailed && info?.tab == SearchTab.VIDEOS,
         onRetry = view.rows.more.videos,
     )
-    if (view.state.resolveFailed) {
-        item {
-            Text(
-                text = stringResource(R.string.error_extraction),
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(16.dp),
-            )
-        }
-    }
 }
 
 private fun LazyListScope.videoSection(results: Results.Loaded, state: UiState, rows: SearchRowActions) {
@@ -145,4 +130,18 @@ private fun LazyListScope.bbcSection(
             onSubscribe = { onSubscribe(shown) },
         )
     }
+}
+
+internal fun Results.Loaded.selectableItems(): List<MediaItem> =
+    listOf(SearchTab.YOURS, SearchTab.SONGS, SearchTab.VIDEOS).flatMap { selectableOn(it) }.distinctBy { it.id }
+
+/** The rows of [tab] that can be selected: "Select all" means the tab on screen, not the ones behind it. */
+internal fun Results.Loaded.selectableOn(tab: SearchTab?): List<MediaItem> = when (tab) {
+    SearchTab.YOURS -> yours.itemsOrNull.orEmpty().filterIsInstance<SearchHit.Yours>().map { it.playable.item }
+    SearchTab.SONGS -> songs.itemsOrNull?.items.orEmpty().take(shown(MusicShelf.SONGS)).map {
+        it.toMediaItem(SearchViewModel.AD_HOC_MUSIC_SOURCE)
+    }
+    SearchTab.VIDEOS -> videos.itemsOrNull?.items.orEmpty().map { it.toMediaItem(SearchViewModel.AD_HOC_VIDEO_SOURCE) }
+    SearchTab.TORRENTS, SearchTab.AUDIOBOOKS, SearchTab.PODCASTS, SearchTab.BBC, SearchTab.ALBUMS_AND_ARTISTS, null ->
+        emptyList()
 }

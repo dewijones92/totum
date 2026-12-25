@@ -38,7 +38,10 @@ class PodcastChaptersJsonTest {
               {"startTime":10,"title":"Kept"},
               {"title":"no start"},
               {"startTime":20},
-              {"startTime":-5,"title":"negative"}
+              {"startTime":-5,"title":"negative"},
+              {"startTime":{"seconds":30},"title":"a start that is no number"},
+              {"startTime":40,"title":["a","list"]},
+              {"startTime":50,"title":null}
             ]}
         """.trimIndent()
 

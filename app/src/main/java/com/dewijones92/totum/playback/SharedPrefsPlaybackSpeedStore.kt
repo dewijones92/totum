@@ -6,6 +6,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 
 /**
@@ -24,6 +25,26 @@ public class SharedPrefsPlaybackSpeedStore(context: Context) : PlaybackSpeedStor
 
     override val chosen: StateFlow<Float> = chosenSpeed.asStateFlow()
 
+    private val savedCount = MutableStateFlow(0)
+
+    /** Moves with each choice that is saved, so a backup follows. Reading moves nothing. */
+    val saves: StateFlow<Int> = savedCount.asStateFlow()
+
+    /** Null when no speed was ever chosen on this phone, which [speed] does not tell from the ordinary one. */
+    fun speedChosen(): Float? = if (KEY_SPEED in prefs) prefs.getFloat(KEY_SPEED, DEFAULT_PLAYBACK_SPEED) else null
+
+    fun skipSilenceChosen(): Boolean? =
+        if (KEY_SKIP_SILENCE in prefs) prefs.getBoolean(KEY_SKIP_SILENCE, false) else null
+
+    /** From a backup, for what was never chosen here. What plays goes on as it is. */
+    fun addRestored(speed: Float?, skipSilence: Boolean?) {
+        prefs.edit {
+            speed?.let { putFloat(KEY_SPEED, it) }
+            skipSilence?.let { putBoolean(KEY_SKIP_SILENCE, it) }
+        }
+        speed?.let { chosenSpeed.value = it }
+    }
+
     override suspend fun speed(): Float = withContext(Dispatchers.IO) {
         prefs.getFloat(KEY_SPEED, DEFAULT_PLAYBACK_SPEED).also { chosenSpeed.value = it }
     }
@@ -31,6 +52,7 @@ public class SharedPrefsPlaybackSpeedStore(context: Context) : PlaybackSpeedStor
     override suspend fun save(speed: Float): Unit = withContext(Dispatchers.IO) {
         prefs.edit { putFloat(KEY_SPEED, speed) }
         chosenSpeed.value = speed
+        savedCount.update { it + 1 }
     }
 
     override suspend fun skipSilence(): Boolean = withContext(Dispatchers.IO) {
@@ -39,6 +61,7 @@ public class SharedPrefsPlaybackSpeedStore(context: Context) : PlaybackSpeedStor
 
     override suspend fun saveSkipSilence(on: Boolean): Unit = withContext(Dispatchers.IO) {
         prefs.edit { putBoolean(KEY_SKIP_SILENCE, on) }
+        savedCount.update { it + 1 }
     }
 
     private companion object {

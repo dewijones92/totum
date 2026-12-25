@@ -38,7 +38,8 @@ object DeviceRadios {
      */
     internal fun switch(vararg commands: String) = commands.forEach { read(it) }
 
-    private fun read(command: String): String =
+    /** Runs [command] to its end, and gives what it printed. */
+    internal fun read(command: String): String =
         ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command))
             .bufferedReader().use { it.readText() }
 
