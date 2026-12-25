@@ -383,6 +383,12 @@ class DailyAlarmController(
     }
 
     @Synchronized
+    fun answer(alarmId: String, time: LocalTime, source: String): Boolean {
+        dispatch(alarmId, AlarmEvent.Answer(time), source)
+        return states[alarmId] == DayState.Set(localNow().toLocalDate(), time) || setToday(alarmId, time, source)
+    }
+
+    @Synchronized
     fun addRepeating(
         title: String,
         kind: AlarmKind,

@@ -178,6 +178,34 @@ class DailyAlarmControllerTest {
     }
 
     @Test
+    fun `an answer for a time that has gone says so and leaves the question standing`() {
+        val alarms = controller()
+        alarms.update("test") { list -> list.map { it.copy(enabled = true) } }
+        at(9)
+        alarms.tickAll("alarm")
+
+        assertFalse(alarms.answer("pickup", LocalTime.of(8, 30), "question screen"))
+        assertTrue(alarms.view.value.state("pickup") is DayState.Asking)
+
+        assertTrue(alarms.answer("pickup", LocalTime.of(17, 30), "question screen"))
+        assertEquals(DayState.Set(monday, LocalTime.of(17, 30)), alarms.view.value.state("pickup"))
+    }
+
+    @Test
+    fun `a question left open all night is answered for the day it is answered`() {
+        val alarms = controller()
+        alarms.update("test") { list -> list.map { it.copy(enabled = true) } }
+        at(9)
+        alarms.tickAll("alarm")
+        val tuesday = monday.plusDays(1)
+        now = tuesday.atTime(7, 0).atZone(zone).toInstant()
+
+        assertTrue(alarms.answer("pickup", LocalTime.of(17, 30), "question screen"))
+
+        assertEquals(DayState.Set(tuesday, LocalTime.of(17, 30)), alarms.view.value.state("pickup"))
+    }
+
+    @Test
     fun `a one-off alarm rings with its title, then leaves the list and its title stays as a recent`() {
         val alarms = controller()
         at(10)

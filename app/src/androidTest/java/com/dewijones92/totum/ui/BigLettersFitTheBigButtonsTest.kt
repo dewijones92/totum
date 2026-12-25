@@ -33,7 +33,6 @@ import org.junit.Rule
 import org.junit.Test
 import java.time.Instant
 import java.time.LocalDateTime
-import java.time.LocalTime
 import java.time.ZoneOffset
 
 class BigLettersFitTheBigButtonsTest {
@@ -79,7 +78,7 @@ class BigLettersFitTheBigButtonsTest {
 
     @Test
     fun theMorningQuestionShowsBothAnswersWhole() {
-        shown { QuestionScreen(DailyAlarm("bins", "Take the bins out"), LocalTime.of(7, 30), onAnswer = {}) {} }
+        shown { QuestionScreen(DailyAlarm("bins", "Take the bins out"), EIGHT, onAnswer = {}) {} }
         compose.assertAllItsWordsShow("dailyalarm-yes")
         compose.assertAllItsWordsShow("dailyalarm-no")
     }
@@ -124,6 +123,7 @@ class BigLettersFitTheBigButtonsTest {
 
     private companion object {
         const val LARGEST_LETTERS = 2f
+        val EIGHT: LocalDateTime = LocalDateTime.of(2026, 10, 5, 8, 0)
         const val LONG_NO = "No, keep every one of them on this phone"
         val NARROW = 340.dp
     }
