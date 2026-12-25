@@ -39,7 +39,7 @@ The rule itself is in `CLAUDE.md` (hard stop 3, the merge rule in Build & test, 
   4. `gh pr merge --merge --delete-branch` (default: keeps a builder's small commits for bisecting), or `--squash` when
      the commits are fix-ups of one change. No approval is needed.
   5. Watch main's run on the merge and its release, as below. **A merge is a push to main**: every rule below about
-     pushes (waiting for the last release to be Latest, cancellation, never re-running an old run) applies to merges.
+     pushes (waiting for the last run to end, cancellation, never re-running an old run) applies to merges.
   - **A required check must always report**, or a PR waits for it forever. `ci.yml` therefore has no path filter on
     pull requests: its `What changed (Totum)` job (`tools/ci/changed-areas.sh`) skips every job of an Aerarium-only PR,
     and a job skipped by `if:` counts as passing. `aerarium.yml` does the same the other way round in `What changed
@@ -97,7 +97,7 @@ The rule itself is in `CLAUDE.md` (hard stop 3, the merge rule in Build & test, 
   `gh release view <tag> --json targetCommitish` before concluding a fix did not ship. **But the build job
   ("Quality gates + build") takes about 15 to 30 min (24 and 25 Dec 2026) and the `publish` job after it needs a minute more, so pushes closer together than that
   release nothing** (2026-10-23: four pushes ~15 min apart, three cancelled builds, no release for an hour while a
-  crash fix waited). So do not merge to main again before the last merge's release is Latest (about 20 to 30 min), or put several commits in one PR. Release signing key lives in
+  crash fix waited). So do not merge to main again before the last merge's release is Latest (about 20 to 30 min) or its run has ended red, or put several commits in one PR. After a red run the merge that repairs it need not wait, and a merge of Aerarium alone starts no Totum run. Release signing key lives in
   three places, never this repo: locally at `/home/dewi/code/dewiuniapp-signing/`,
   in this repo's Actions secrets (CI signing; write-only), and backed up in
   the PRIVATE repo `dewijones92/uniapp-signing-backup` (survives laptop

@@ -41,7 +41,7 @@ The outline is in [how we work](https://github.com/dewijones92/semel-scriptum-ub
      merges (until 2026-12-23 each feature had its own). Before the push: preflight and `./gradlew detekt` across all
      modules until clean, the changed tests, and a look at the changed screen on the emulator. The PR steps are in
      [`release-and-performance.md`](release-and-performance.md). The next merge waits until the
-     last one's release is Latest, so that each one releases. No soak per pull request.
+     last one's release is Latest or its run has ended red, so that each one can release. No soak per pull request.
   3. **The batch ends with a soak and Haiku sweeps in parallel** (Dewi, 2026-11-01; the Opus review that ran beside them
      stopped on 2026-12-23, when every pull request got one). The sweeps:
      one or two check each change for consistency across every list, way in and kind of item (tap, link,
