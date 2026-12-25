@@ -102,6 +102,29 @@ class ABadConnectionPausesADownloadTest {
     }
 
     @Test
+    fun `after an attempt that got somewhere the next try is soon again`() = runTest {
+        val getsSomewhere: (File) -> List<DownloadState> = {
+            listOf(
+                DownloadState.Downloading(1_700, 50_000_000),
+                DownloadState.Downloading(1_700 + A_STEP_FORWARD_BYTES, 50_000_000),
+                DownloadState.Failed("Read timed out. (read timeout=45)"),
+            )
+        }
+        val (strategy, calls) = scripted(timesOut, timesOut, timesOut, getsSomewhere, lands)
+
+        manager(strategy).download(item)
+        advanceTimeBy(RetryPolicy.NETWORK_LADDER_MS.take(3).sum() + 1_000)
+        runCurrent()
+        assertEquals("three tries that brought nothing, and the one that did", 4, calls())
+
+        advanceTimeBy(firstWaitMs + 1_000)
+        runCurrent()
+
+        assertEquals(5, calls())
+        assertTrue("${store.get(item.id)}", store.get(item.id) is DownloadState.Downloaded)
+    }
+
+    @Test
     fun `with no signal the row waits for signal and goes on when it returns`() = runTest {
         val connectivity = ControllableConnectivity()
         var calls = 0

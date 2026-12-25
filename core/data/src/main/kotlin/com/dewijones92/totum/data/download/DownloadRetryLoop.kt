@@ -17,8 +17,16 @@ import kotlinx.coroutines.withTimeoutOrNull
 internal sealed interface Attempt {
     data object Finished : Attempt
 
-    data class Failed(val failure: DownloadState.Failed, val bytesKept: Long, val totalBytes: Long?) : Attempt {
+    data class Failed(
+        val failure: DownloadState.Failed,
+        val bytesKept: Long,
+        val totalBytes: Long?,
+        val bytesMoved: Long,
+    ) : Attempt {
         val stoppedForItsNetwork: Boolean get() = WAITS_FOR_ITS_NETWORK in failure.reason
+
+        val gotSomewhere: Boolean
+            get() = bytesMoved >= A_STEP_FORWARD_BYTES && !ASKED_TO_SLOW_DOWN.containsMatchIn(failure.reason)
     }
 }
 
@@ -71,6 +79,7 @@ internal class DownloadRetryLoop(
             if (linkFailed && connectivity.now().online) {
                 health.noteTrouble(LinkTrouble.DOWNLOAD_NETWORK_FAILURE)
             }
+            tally.after(failed)
             when (val next = policy.decide(failed.failure, canGoOnAfter(failed, origin), tally)) {
                 is RetryDecision.PauseForSignal -> pausedForSignal(media, failed, tally, next)
                 is RetryDecision.WaitThenRetry -> waitThenRetry(media, failed, tally, next)
@@ -140,7 +149,8 @@ internal class DownloadRetryLoop(
             "download",
             "dewidebug \"${media.title}\" will retry in ${next.delayMs / MS_PER_S}s " +
                 "(try ${next.attempt} of ${next.of} before the long wait; cause=${failed.failure.cause}; " +
-                "holding ${failed.bytesKept}B of ${failed.totalBytes ?: "an unknown total"}; ${describe(tally)}; " +
+                "holding ${failed.bytesKept}B of ${failed.totalBytes ?: "an unknown total"}; " +
+                "moved ${failed.bytesMoved}B in this attempt; ${describe(tally)}; " +
                 "reason ${failed.failure.reason.take(REASON_CHARS)})",
         )
         val phase = DownloadPhase.RetryingIn(next.attempt, atMs, failed.bytesKept, failed.failure.reason)
@@ -251,9 +261,11 @@ internal class DownloadRetryLoop(
 
 internal const val DOWNLOADS_AT_ONCE_GOOD = 4
 internal const val DOWNLOADS_AT_ONCE_WEAK = 2
+internal const val A_STEP_FORWARD_BYTES = 1024L * 1024
 
 private fun LinkHealth.downloadsAtOnce(): Int = if (weak) DOWNLOADS_AT_ONCE_WEAK else DOWNLOADS_AT_ONCE_GOOD
 
+private val ASKED_TO_SLOW_DOWN = Regex("""\b429\b""")
 private const val RECHECK_MS = 30_000L
 private const val RESUME_SETTLE_MS = 2_000L
 private const val MS_PER_S = 1_000L
