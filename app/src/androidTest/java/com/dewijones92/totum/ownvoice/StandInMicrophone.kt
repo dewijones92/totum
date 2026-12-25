@@ -1,16 +1,18 @@
 package com.dewijones92.totum.ownvoice
 
 import com.dewijones92.totum.kids.OwnTake
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlin.math.PI
 import kotlin.math.sin
 
 class StandInMicrophone : Microphone {
     override var allowed: Boolean = true
 
-    override suspend fun listen(enough: () -> Boolean): Heard {
+    override suspend fun listen(enough: () -> Boolean): Heard = withContext(Dispatchers.IO) {
         while (!enough()) delay(POLL_MS)
-        return Heard.Sound(aMadeUpTone())
+        Heard.Sound(aMadeUpTone())
     }
 
     companion object {
