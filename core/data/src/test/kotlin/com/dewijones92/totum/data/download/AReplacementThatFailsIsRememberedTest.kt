@@ -3,6 +3,7 @@ package com.dewijones92.totum.data.download
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.ONLY_ITS_SOUND
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.asPlayable
@@ -48,6 +49,10 @@ class AReplacementThatFailsIsRememberedTest {
             target.parentFile?.mkdirs()
             when (val answer = left.removeFirst()) {
                 is String -> emit(DownloadState.Failed(answer))
+                is DownloadState.Downloaded -> {
+                    target.writeText("sound")
+                    emit(answer.copy(localPath = target.path))
+                }
                 is Int -> {
                     target.writeText("${answer}p")
                     emit(DownloadState.Downloaded(target.path, audioOnly, height = answer.takeUnless { audioOnly }))
@@ -120,6 +125,38 @@ class AReplacementThatFailsIsRememberedTest {
         assertEquals(held, store.get(id))
         assertEquals("2160p", File((held as DownloadState.Downloaded).localPath).readText())
         assertEquals(listOf(false, true), answers.firm)
+    }
+
+    @Test
+    fun `sound that comes for a video never replaces the video held, whatever height was asked for`() = runTest {
+        val sound = DownloadState.Downloaded("", audioOnly = true)
+        val answers = Answers(2160, sound, sound)
+        val manager = app(answers)
+        manager.download(item, audioOnly = false)
+        advanceUntilIdle()
+        val held = store.get(id)
+
+        withFirmHeight { manager.replace(item, audioOnly = false, maxHeight = 1080) }
+        advanceUntilIdle()
+        manager.replace(item, audioOnly = false, maxHeight = 1080)
+        advanceUntilIdle()
+
+        assertEquals("each asked for once, not over and over", listOf(false, true, false), answers.firm)
+        assertEquals(DownloadState.Failed(ONLY_ITS_SOUND), manager.failedUpgrades.value.getValue(id).failure)
+        assertEquals(held, store.get(id))
+        assertEquals("2160p", File((held as DownloadState.Downloaded).localPath).readText())
+    }
+
+    @Test
+    fun `the sound asked for on purpose replaces the video held`() = runTest {
+        val manager = app(Answers(2160, 0))
+        manager.download(item, audioOnly = false)
+        advanceUntilIdle()
+
+        manager.replace(item, audioOnly = true)
+        advanceUntilIdle()
+
+        assertTrue((store.get(id) as DownloadState.Downloaded).audioOnly)
     }
 
     @Test

@@ -5,6 +5,7 @@ import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.HomeCopy
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.ONLY_ITS_SOUND
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
@@ -141,6 +142,16 @@ class HomeCopyFirstTest {
 
         assertEquals(listOf(elsewhere), upTo(1080, held = 2160))
         assertEquals(emptyList<PlayableItem>(), fetched)
+    }
+
+    @Test
+    fun `when only the sound is to be had elsewhere, the video at home is taken, and a smaller copy fails`() = runTest {
+        elsewhere = DownloadState.Downloaded("/elsewhere", audioOnly = true)
+
+        assertEquals(fromHome, upTo(1080, held = 2160))
+        assertEquals(listOf(LargerThanAsked(video, 2160, 1080)), larger)
+        assertEquals(listOf(DownloadState.Failed(ONLY_ITS_SOUND)), upTo(1080, held = 2160, smallerCopy = true))
+        assertEquals("only the ordinary height took it", 1, fetched.size)
     }
 
     @Test

@@ -5,6 +5,7 @@ import com.dewijones92.totum.domain.DownloadFailureCause
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.HomeCopy
 import com.dewijones92.totum.domain.NO_SMALLER_COPY
+import com.dewijones92.totum.domain.ONLY_ITS_SOUND
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.cause
 import com.dewijones92.totum.domain.comesInOneSize
@@ -56,12 +57,13 @@ public class HomeCopyFirst(
         asked: AskedHeight?,
     ) {
         var refusal: DownloadState.Failed? = null
-        next.download(item, target, audioOnly = false, maxHeight = asked?.most).collect { state ->
+        next.download(item, target, audioOnly = false, maxHeight = asked?.most).collect { got ->
+            val state = got.asTheVideoAskedFor()
             if (state is DownloadState.Failed && state.cause in NOT_TO_BE_HAD_THERE) refusal = state else emit(state)
         }
         val refused = refusal ?: return
         if (asked?.firm == true) {
-            val gone = refused.cause == DownloadFailureCause.PERMANENT
+            val gone = refused.cause == DownloadFailureCause.PERMANENT && refused.reason != ONLY_ITS_SOUND
             return emit(if (gone) DownloadState.Failed("$NO_SMALLER_COPY: ${refused.reason}") else refused)
         }
         Diag.warn(
@@ -69,6 +71,7 @@ public class HomeCopyFirst(
             "dewidebug \"${item.item.title}\": no copy at ${asked ?: "best"} to be had (${refused.reason}); " +
                 "taking the one at home",
         )
+        target.delete()
         target.dropPartialDownload()
         target.engineWorkDir().deleteRecursively()
         emitAll(fromHome(item, home, target, audioOnly = false, asked))
