@@ -299,7 +299,7 @@ class RemoteTargetSessionTest {
     private fun phoneHolds(playing: Boolean) {
         val file = File(context.cacheDir, "remote-session-phone.wav").apply { writeBytes(SilentWav.bytes(90)) }
         val item = MediaItem(
-            MediaItemId("phone-own"),
+            MediaItemId("phone-own-${System.nanoTime()}"),
             SourceId("test"),
             "On the phone",
             publishedAt = null,
@@ -311,6 +311,7 @@ class RemoteTargetSessionTest {
         waitFor("the phone's own item to start") {
             app.container.playbackController.state.value?.let { it.itemId == item.id && it.isPlaying } == true
         }
+        waitFor("it to play steadily") { (app.container.playbackController.state.value?.positionMs ?: 0) >= STEADY_MS }
         if (!playing) {
             instrumentation.runOnMainSync { app.container.playbackController.setPlaying(false) }
             waitFor("the phone to pause") { app.container.playbackController.state.value?.isPlaying == false }
@@ -342,9 +343,9 @@ class RemoteTargetSessionTest {
     @Test
     fun aPlayingPhoneItemKeepsItsCardAndTheIdleDeviceStepsAside() {
         phoneHolds(playing = true)
+        waitFor("the phone's notification") { PHONE_NOTIFICATION_ID in postedIds() }
         select(lg.copy(playing = false))
         connectToTheDevicesSession()
-        waitFor("the phone's notification") { PHONE_NOTIFICATION_ID in postedIds() }
         Thread.sleep(SETTLE_MS)
         hold()
 
@@ -405,5 +406,6 @@ class RemoteTargetSessionTest {
         const val MIN_ACTIONS = 3
         const val ART_SIZE = 256
         const val SETTLE_MS = 3_000L
+        const val STEADY_MS = 1_000L
     }
 }

@@ -73,6 +73,28 @@ class NotificationCardsTest {
         )
     }
 
+    @Test
+    fun `a card that stays up though another was chosen is told with both ids`() {
+        val phone = CardChoice(Card.PHONE, "the phone is playing and the device is not")
+
+        val seen = NotificationCards.readBack(Card.DEVICE, phone, setOf(1002))
+
+        assertTrue(seen.wrong)
+        assertTrue(seen.line, "up=[1002] chosen=1001 (PHONE, the phone is playing" in seen.line)
+        assertTrue(seen.line, "cancelling 1002 did not take it away" in seen.line)
+    }
+
+    @Test
+    fun `a card that went, or that was chosen after all, is not told as wrong`() {
+        val phone = CardChoice(Card.PHONE, "why")
+        val gone = NotificationCards.readBack(Card.DEVICE, phone, setOf(1001))
+        assertEquals("after withdrawing the DEVICE card (1002): up=[1001] chosen=1001 (PHONE, why)", gone.line)
+
+        assertTrue(!gone.wrong)
+        assertTrue(!NotificationCards.readBack(Card.DEVICE, phone, emptySet()).wrong)
+        assertTrue(!NotificationCards.readBack(Card.DEVICE, CardChoice(Card.DEVICE, "why"), setOf(1002)).wrong)
+    }
+
     private companion object {
         const val COMBINATIONS = 16
     }

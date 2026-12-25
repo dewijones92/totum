@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import androidx.core.content.ContextCompat
 import androidx.core.os.bundleOf
 import androidx.media3.cast.RemoteCastPlayer
 import androidx.media3.cast.SessionAvailabilityListener
@@ -818,6 +819,8 @@ public class PlaybackService : MediaSessionService() {
 
     private var shownCard = Card.PHONE
     private val cardCleanup = Handler(Looper.getMainLooper())
+    private val cancelling = Any()
+    private var cancelledACard = false
 
     @UnstableApi
     private fun cardInputs(): CardInputs {
@@ -847,32 +850,56 @@ public class PlaybackService : MediaSessionService() {
 
     @UnstableApi
     private fun withdrawCard(card: Card, why: String) {
-        val id = NotificationCards.notificationIdOf(card)
-        val manager = getSystemService(NotificationManager::class.java)
+        cardCleanup.removeCallbacksAndMessages(cancelling)
         CARD_CLEANUP_DELAYS_MS.forEach { delay ->
-            cardCleanup.postDelayed(
-                {
-                    val stillLoses = !NotificationCards.choose(cardInputs()).shows(card)
-                    if (stillLoses && manager.activeNotifications.any { it.id == id }) {
-                        manager.cancel(id)
-                        Diag.log("playback", "dewidebug removed the $card card (notification $id): $why")
-                    }
-                },
-                delay,
-            )
+            cardCleanup.postDelayed({ cancelIfItLost(card, why) }, cancelling, delay)
         }
     }
 
     @UnstableApi
-    override fun onUpdateNotification(session: MediaSession, startInForegroundRequired: Boolean) {
+    private fun cancelIfItLost(card: Card, why: String) {
+        val id = NotificationCards.notificationIdOf(card)
+        if (NotificationCards.choose(cardInputs()).shows(card) || id !in cardsUp()) return
+        if (!cancelledACard) {
+            cancelledACard = true
+            Diag.log("playback", "dewidebug asking Android to remove the $card card ($id): $why")
+            cardCleanup.postDelayed({ sayWhichCardIsUp(card) }, CARD_READ_BACK_MS)
+        }
+        getSystemService(NotificationManager::class.java).cancel(id)
+    }
+
+    @UnstableApi
+    private fun sayWhichCardIsUp(lost: Card) {
+        cancelledACard = false
+        val seen = NotificationCards.readBack(lost, NotificationCards.choose(cardInputs()), cardsUp())
+        if (seen.wrong) {
+            Vitals.add("playback.wrongCardUp")
+            Diag.warn("playback", "dewidebug ${seen.line}")
+        } else {
+            Diag.log("playback", "dewidebug ${seen.line}")
+        }
+    }
+
+    @UnstableApi
+    private fun cardsUp(): Set<Int> {
+        val cards = Card.entries.map(NotificationCards::notificationIdOf)
+        return getSystemService(NotificationManager::class.java).activeNotifications
+            .mapNotNullTo(HashSet()) { up -> up.id.takeIf { it in cards } }
+    }
+
+    @UnstableApi
+    override fun onUpdateNotificationAsync(
+        session: MediaSession,
+        startInForegroundRequired: Boolean,
+    ): ListenableFuture<Void?> {
         val mine = NotificationCards.cardOf(session.id)
         val choice = NotificationCards.choose(cardInputs())
         if (!choice.shows(mine)) {
             withdrawCard(mine, choice.why)
-            return
+            return Futures.immediateVoidFuture()
         }
         val player = session.player
-        super.onUpdateNotification(
+        val posted = super.onUpdateNotificationAsync(
             session,
             foregroundHold.startInForeground(
                 mediaWants = startInForegroundRequired,
@@ -880,7 +907,19 @@ public class PlaybackService : MediaSessionService() {
                 stopped = player.playbackState == Player.STATE_IDLE,
             ),
         )
+        posted.addListener(::sayIfTheForegroundChanged, ContextCompat.getMainExecutor(this))
         if (cardInputs().deviceShown) withdrawCard(if (mine == Card.DEVICE) Card.PHONE else Card.DEVICE, choice.why)
+        return posted
+    }
+
+    private fun sayIfTheForegroundChanged() {
+        val seen = foregroundHold.report(inForeground) ?: return
+        if (seen.wrong) {
+            Vitals.add("playback.notInForeground")
+            Diag.warn("playback", "dewidebug ${seen.line}")
+        } else {
+            Diag.log("playback", "dewidebug ${seen.line}")
+        }
     }
 
     @UnstableApi
@@ -913,6 +952,7 @@ public class PlaybackService : MediaSessionService() {
         const val FOREGROUND_AFTER_STOP_MS = 2 * 60 * 60 * 1_000L
         const val RELEASE_CHECK_SLACK_MS = 1_000L
         val CARD_CLEANUP_DELAYS_MS = longArrayOf(0L, 1_500L, 5_000L)
+        const val CARD_READ_BACK_MS = 5_500L
         const val HANDOFF_TICK_MS = 5_000L
         val TV_MOVED_ON = setOf(
             Player.MEDIA_ITEM_TRANSITION_REASON_AUTO,

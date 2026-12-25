@@ -1,39 +1,64 @@
 package com.dewijones92.totum.playback
 
-import com.dewijones92.totum.common.Diag
+internal data class ForegroundReport(val wrong: Boolean, val line: String)
 
 internal class ForegroundHold(
     private val windowMs: Long,
     private val now: () -> Long,
 ) {
+    private enum class Asked { TO_LEAVE, BY_MEDIA3, BY_THE_HOLD }
+
+    private enum class Told { NOTHING, KEPT, REFUSED }
+
     private var lastPlayingAtMs: Long? = null
-    private var holding = false
+    private var asked = Asked.TO_LEAVE
+    private var told = Told.NOTHING
+    private var facts = ""
 
     fun playing(isPlaying: Boolean) {
         lastPlayingAtMs = now()
-        if (isPlaying) holding = false
+        if (isPlaying) told = Told.NOTHING
     }
 
     fun msUntilRelease(): Long = lastPlayingAtMs?.let { (it + windowMs - now()).coerceAtLeast(0) } ?: 0
 
     fun startInForeground(mediaWants: Boolean, hasItem: Boolean, stopped: Boolean): Boolean {
-        if (mediaWants) return true
-        val hold = hasItem && !stopped && msUntilRelease() > 0
-        if (hold != holding) {
-            Diag.log(
-                "playback",
-                if (hold) {
-                    "keeping the service in the foreground while paused for another " +
-                        "${msUntilRelease() / MS_PER_MINUTE}m " +
-                        "(Media3 alone leaves after 10m, and Android may refuse to restart it from the background)"
-                } else {
-                    "letting the service leave the foreground [item=$hasItem stopped=$stopped " +
-                        "sinceLastPlayed=${lastPlayingAtMs?.let { "${(now() - it) / MS_PER_MINUTE}m" } ?: "never"}]"
-                },
-            )
+        asked = when {
+            mediaWants -> Asked.BY_MEDIA3
+            hasItem && !stopped && msUntilRelease() > 0 -> Asked.BY_THE_HOLD
+            else -> Asked.TO_LEAVE
         }
-        holding = hold
-        return hold
+        facts = "item=$hasItem stopped=$stopped " +
+            "sinceLastPlayed=${lastPlayingAtMs?.let { "${(now() - it) / MS_PER_MINUTE}m" } ?: "never"}"
+        return asked != Asked.TO_LEAVE
+    }
+
+    fun report(inForeground: Boolean): ForegroundReport? {
+        val before = told
+        told = when {
+            asked == Asked.TO_LEAVE -> Told.NOTHING
+            !inForeground -> Told.REFUSED
+            asked == Asked.BY_THE_HOLD -> Told.KEPT
+            else -> Told.NOTHING
+        }
+        return when {
+            told == before -> null
+            told == Told.KEPT -> ForegroundReport(
+                wrong = false,
+                "keeping the service in the foreground while paused for another " +
+                    "${msUntilRelease() / MS_PER_MINUTE}m " +
+                    "(Media3 alone leaves after 10m, and Android may refuse to restart it from the background)",
+            )
+            told == Told.REFUSED -> ForegroundReport(
+                wrong = true,
+                "the service is NOT in the foreground though it was asked to be [asked=$asked $facts]",
+            )
+            asked == Asked.TO_LEAVE -> ForegroundReport(
+                wrong = inForeground,
+                "letting the service leave the foreground [$facts]; in the foreground=$inForeground",
+            )
+            else -> null
+        }
     }
 
     private companion object {

@@ -2,6 +2,7 @@ package com.dewijones92.totum.playback
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -45,6 +46,55 @@ class AForegroundHoldOutlastsMedia3Test {
     @Test
     fun `whatever media3 asks for itself is always granted`() {
         assertTrue(hold.startInForeground(mediaWants = true, hasItem = false, stopped = true))
+    }
+
+    @Test
+    fun `it says it keeps the service in the foreground only when android says it is there, and once`() {
+        pausedPastMedia3sLimit()
+
+        val kept = hold.report(inForeground = true)
+
+        assertEquals(false, kept?.wrong)
+        assertTrue("$kept", "keeping the service in the foreground while paused for another 90m" in "${kept?.line}")
+        assertNull(hold.report(inForeground = true))
+    }
+
+    @Test
+    fun `a hold android does not show is told as wrong, not as kept`() {
+        pausedPastMedia3sLimit()
+
+        val refused = hold.report(inForeground = false)
+
+        assertEquals(true, refused?.wrong)
+        assertTrue("$refused", "NOT in the foreground though it was asked to be" in "${refused?.line}")
+    }
+
+    @Test
+    fun `leaving after the two hours is told with what android shows`() {
+        pausedPastMedia3sLimit()
+        hold.report(inForeground = true)
+        clock += TWO_HOURS
+        hold.startInForeground(mediaWants = false, hasItem = true, stopped = false)
+
+        val left = hold.report(inForeground = false)
+
+        assertEquals(false, left?.wrong)
+        assertTrue("$left", "letting the service leave the foreground" in "${left?.line}")
+        assertTrue("$left", "in the foreground=false" in "${left?.line}")
+    }
+
+    @Test
+    fun `ordinary playing says nothing`() {
+        hold.playing(true)
+        hold.startInForeground(mediaWants = true, hasItem = true, stopped = false)
+
+        assertNull(hold.report(inForeground = true))
+    }
+
+    private fun pausedPastMedia3sLimit() {
+        hold.playing(false)
+        clock += 30 * MINUTE
+        assertTrue(hold.startInForeground(mediaWants = false, hasItem = true, stopped = false))
     }
 
     private companion object {
