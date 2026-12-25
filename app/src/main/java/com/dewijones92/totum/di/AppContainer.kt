@@ -421,7 +421,6 @@ import com.dewijones92.totum.targets.DeviceMarks
 import com.dewijones92.totum.targets.DevicePlacesProgressStore
 import com.dewijones92.totum.targets.HomeWifiPhoneFiles
 import com.dewijones92.totum.targets.PlacesFromDevices
-import com.dewijones92.totum.targets.startOnADevice
 import com.dewijones92.totum.targets.PrefsPlayCursor
 import com.dewijones92.totum.targets.PrefsPlayOn
 import com.dewijones92.totum.targets.PrefsTargetColours
@@ -430,6 +429,7 @@ import com.dewijones92.totum.targets.SendToTarget
 import com.dewijones92.totum.targets.TargetsRepository
 import com.dewijones92.totum.targets.phoneNow
 import com.dewijones92.totum.targets.phonePlayedOn
+import com.dewijones92.totum.targets.startOnADevice
 import com.dewijones92.totum.targets.withPlayOn
 import com.dewijones92.totum.targets.withTargetColours
 import com.dewijones92.totum.treat.Treat
