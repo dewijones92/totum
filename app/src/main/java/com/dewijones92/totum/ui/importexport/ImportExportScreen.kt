@@ -21,6 +21,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -42,6 +43,9 @@ import com.dewijones92.totum.backup.BackupService
 import com.dewijones92.totum.common.LabelledText
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.importexport.ImportSummary
+import com.dewijones92.totum.queue.QueueRestored
+import com.dewijones92.totum.ui.common.LocalSnackbarOffers
+import com.dewijones92.totum.ui.common.SnackbarOffers
 import com.dewijones92.totum.ui.importexport.ImportExportViewModel.State
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -125,6 +129,8 @@ private fun BackupControls(
     resolver: android.content.ContentResolver,
     scope: kotlinx.coroutines.CoroutineScope,
 ) {
+    val context = LocalContext.current
+    val offers = LocalSnackbarOffers.current
     var message by remember { mutableStateOf<String?>(null) }
     val making = stringResource(R.string.backup_making)
     val restoring = stringResource(R.string.backup_restoring)
@@ -147,10 +153,12 @@ private fun BackupControls(
         uri ?: return@rememberLauncherForActivityResult
         if (viewModel.busy(RESTORE_KEY)) return@rememberLauncherForActivityResult
         scope.launch {
-            message = viewModel.shown(RESTORE_KEY, restoring) {
+            val told = viewModel.shown(RESTORE_KEY, restoring) {
                 val content = withContext(Dispatchers.IO) { readText(resolver, uri) }
-                if (content == null) failed else viewModel.restore(content)
+                if (content == null) ImportExportViewModel.Told(failed) else viewModel.restore(content)
             }
+            message = told.message
+            told.queue?.let { offers?.offerOldQueueBack(context, it) }
         }
     }
     BackupSection(
@@ -282,10 +290,30 @@ private const val EXPORT_KEY = "export-opml"
 private const val BACKUP_KEY = "backup-file"
 private const val RESTORE_KEY = "restore-file"
 
-private fun Context.restored(done: BackupService.RestoreSummary): String = getString(
-    R.string.backup_restored,
-    done.subscriptions,
-    done.playlists,
-    done.progressEntries,
-    done.keptNewer,
-)
+internal fun Context.restored(done: BackupService.RestoreSummary): String = listOfNotNull(
+    getString(
+        R.string.backup_restored,
+        done.subscriptions,
+        done.playlists,
+        done.progressEntries,
+        done.keptNewer,
+    ),
+    when (val queue = done.queue) {
+        null -> null
+        is QueueRestored.Now -> queueNow(queue.size)
+        is QueueRestored.AfterARestart -> getString(R.string.backup_queue_after_restart)
+    },
+).joinToString("\n")
+
+private fun Context.queueNow(size: Int): String =
+    resources.getQuantityString(R.plurals.backup_queue_now, size, size)
+
+private fun SnackbarOffers.offerOldQueueBack(context: Context, restored: QueueRestored.Now) =
+    offer(
+        context.queueNow(restored.size),
+        context.getString(R.string.queue_undo),
+        "queue",
+        SnackbarDuration.Long,
+    ) {
+        if (!restored.undo()) offer(context.getString(R.string.queue_undo_refused), null, "queue")
+    }

@@ -463,7 +463,12 @@
     <string name="backup_restoring">Restoring a backup</string>
     <string name="backup_making">Making a backup</string>
     <string name="export_working">Exporting your subscriptions</string>
-    <string name="backup_restored">✅ Restored. Subscriptions: %1$d · Playlists: %2$d · Play positions: %3$d · Newer places kept: %4$d. Restart Totum to see a restored queue.</string>
+    <string name="backup_restored">✅ Restored. Subscriptions: %1$d · Playlists: %2$d · Play positions: %3$d · Newer places kept: %4$d.</string>
+    <string name="backup_queue_after_restart">⚠️ The saved queue could not be opened, so the restored one shows after you restart Totum.</string>
+    <plurals name="backup_queue_now">
+        <item quantity="one">📋 The queue now has %1$d item.</item>
+        <item quantity="other">📋 The queue now has %1$d items.</item>
+    </plurals>
     <string name="channel_tab_search">Search</string>
     <string name="channel_search_hint">Search this channel</string>
     <string name="library_storage">💾 Using %1$s</string>

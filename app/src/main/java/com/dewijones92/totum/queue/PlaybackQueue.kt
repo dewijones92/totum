@@ -1235,13 +1235,29 @@ class PlaybackQueue(
     }
 
     private fun mutate(why: String, block: (QueueSnapshot) -> QueueSnapshot) {
-        if (loadGuard.deferIfLoading(why) { applyMutation(why, block) }) return
-        applyMutation(why, block)
+        if (loadGuard.deferIfLoading(why) { applyMutation(why, block = block) }) return
+        applyMutation(why, block = block)
     }
 
-    private fun applyMutation(why: String, block: (QueueSnapshot) -> QueueSnapshot) {
+    internal suspend fun replaceOnceLoaded(
+        why: String,
+        block: (QueueSnapshot) -> QueueSnapshot,
+    ): Pair<QueueSnapshot, QueueSnapshot>? {
+        loadGuard.awaitLoad(why)
+        if (!loadGuard.canPersist) return null
+        val before = _state.value
+        applyMutation(why, stampNewRows = false, block)
+        return before to _state.value
+    }
+
+    internal suspend fun writeForTheNextStart(snapshot: QueueSnapshot) = store.replace(snapshot)
+
+    private fun applyMutation(why: String, stampNewRows: Boolean = true, block: (QueueSnapshot) -> QueueSnapshot) {
         val earlier = _state.value.entries.mapTo(HashSet()) { it.item.item.id }
-        _state.update { before -> block(before).stampedSince(before, Instant.ofEpochMilli(clock())) }
+        _state.update { before ->
+            val changed = block(before)
+            if (stampNewRows) changed.stampedSince(before, Instant.ofEpochMilli(clock())) else changed
+        }
         val now = _state.value
         val undated = now.entries.map { it.item.item }.filter { it.id !in earlier && it.saysNoDate }
         if (undated.isNotEmpty()) {
@@ -1831,7 +1847,7 @@ internal fun PlayRoute.describe(): String = when (this) {
  * index to stay unique — which defeated Compose's item identity, so reordering lost per-item
  * state and never animated.
  */
-private fun QueueSnapshot.deduplicated(): QueueSnapshot {
+internal fun QueueSnapshot.deduplicated(): QueueSnapshot {
     val unique = entries.distinctBy { it.item.item.id }
     if (unique.size == entries.size) return this
     Diag.warn("queue", "dropped ${entries.size - unique.size} duplicate entries on load")

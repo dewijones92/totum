@@ -18,6 +18,7 @@ import com.dewijones92.totum.operations.OperationKind
 import com.dewijones92.totum.operations.Operations
 import com.dewijones92.totum.operations.showing
 import com.dewijones92.totum.operations.tracking
+import com.dewijones92.totum.queue.QueueRestored
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -99,17 +100,19 @@ class ImportExportViewModel(
     suspend fun <T> shown(key: String, label: String, block: suspend () -> T): T =
         operations.showing(key, label, block = block)
 
+    class Told(val message: String, val queue: QueueRestored.Now? = null)
+
     /**
      * Applies a backup file and returns what to tell the user. A message rather than a
      * state because there is nothing to keep afterwards — the result is the library
      * itself, which every screen is already observing.
      */
-    suspend fun restore(content: String): String =
+    suspend fun restore(content: String): Told =
         when (val read = withContext(Dispatchers.Default) { BackupCodec.decode(content) }) {
-            is BackupReadResult.Unreadable -> messages.unreadable
-            is BackupReadResult.TooNew -> messages.tooNew
+            is BackupReadResult.Unreadable -> Told(messages.unreadable)
+            is BackupReadResult.TooNew -> Told(messages.tooNew)
             is BackupReadResult.Ok -> backup.restore(read.backup).let {
-                messages.restored(it)
+                Told(messages.restored(it), it.queue as? QueueRestored.Now)
             }
         }
 
