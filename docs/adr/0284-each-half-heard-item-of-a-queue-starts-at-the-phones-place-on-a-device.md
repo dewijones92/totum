@@ -126,6 +126,8 @@ held, `the device never went there`, and in `dewidebug device-place` the two new
 - After the Pi started again, an item that goes on from a pause has no "Carried on" line.
 - Two phones with the same name are both called "this phone".
 - The random starts of later items in a shuffle [do not reach the device](../todos/random-starts-of-later-items-do-not-reach-a-device.md).
+- An item that broke off on the device and was then finished on the phone [can still start where it broke off](../todos/a-finished-item-can-start-where-it-broke-off-on-a-device.md),
+  when another queue came in between or the phone never sent a place for it.
 
 ## Alternatives not taken
 
