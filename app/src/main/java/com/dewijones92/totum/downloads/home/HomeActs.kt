@@ -1,0 +1,103 @@
+package com.dewijones92.totum.downloads.home
+
+import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.data.backup.titleOf
+import com.dewijones92.totum.data.home.HomeAnswer
+import com.dewijones92.totum.data.home.HomeJob
+import com.dewijones92.totum.data.home.HomeJobsApi
+import com.dewijones92.totum.data.home.HomePiCall
+import com.dewijones92.totum.data.home.PiKnowledge
+import com.dewijones92.totum.data.home.busy
+import com.dewijones92.totum.domain.ItemShields
+import com.dewijones92.totum.domain.MediaItemId
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+
+enum class HomeAct { DELETE, CANCEL, RETRY }
+
+internal class HomeActs(
+    private val client: HomeJobsApi?,
+    private val live: StateFlow<Map<MediaItemId, HomeJob>>,
+    private val knowledge: StateFlow<PiKnowledge>,
+    private val notices: HomeNotices,
+    private val scope: CoroutineScope,
+    private val readAgain: suspend (String) -> Unit,
+) {
+    private val undone = mutableMapOf<HomeAct, LinkedHashSet<String>>()
+
+    fun heardOf(id: MediaItemId): HomeJob? =
+        live.value[id] ?: (knowledge.value as? PiKnowledge.Heard)?.jobs?.get(id)
+
+    fun runningAmong(ids: Collection<MediaItemId>): List<MediaItemId> = ids.filter { live.value[it]?.busy == true }
+
+    fun delete(id: MediaItemId) {
+        val act = if (heardOf(id)?.busy == true) HomeAct.CANCEL else HomeAct.DELETE
+        one(act, id) { client?.cancel(it) }
+    }
+
+    fun retry(id: MediaItemId) = one(HomeAct.RETRY, id) { client?.retry(it) }
+
+    private fun one(act: HomeAct, id: MediaItemId, call: suspend (String) -> HomeAnswer<Unit>?) {
+        if (heardOf(id) == null) return
+        val what = act.name.lowercase()
+        scope.launch {
+            if (id !in live.value) readAgain("$what ${id.value}, known only from the list as last heard")
+            val job = heardOf(id) ?: return@launch Diag.log(TAG, "$what ${id.value}: it is no longer at home")
+            val answer = if (id in live.value) call(id.value) else unreachable
+            Diag.log(TAG, "$what ${id.value} at home: $answer")
+            tell(act, listOf(job to answer))
+            readAgain("after $what")
+        }
+    }
+
+    fun cancelRunning(
+        ids: Collection<MediaItemId>,
+        why: String,
+        remember: (Collection<MediaItemId>) -> Unit,
+    ) {
+        val running = runningAmong(ids)
+        val lastHeardRunning = ids.filter { it !in live.value && heardOf(it)?.busy == true }
+        if (running.isEmpty() && lastHeardRunning.isEmpty()) {
+            Diag.log(
+                TAG,
+                "dewidebug cancel at home ($why): none of ${ids.size} item(s) is running at home, nothing sent",
+            )
+            return
+        }
+        remember(running + lastHeardRunning)
+        scope.launch {
+            if (lastHeardRunning.isNotEmpty()) readAgain("cancel ($why), some known only from the list as last heard")
+            val sent = (running + runningAmong(lastHeardRunning)).mapNotNull(::heardOf).map { job ->
+                job to client?.cancel(job.id)
+            }
+            val unsent = lastHeardRunning.filter { it !in live.value }.mapNotNull(::heardOf).map { it to unreachable }
+            val tally = (sent + unsent).groupingBy { it.second.toString() }.eachCount()
+            Diag.log(
+                TAG,
+                "dewidebug cancel at home ($why): ${sent.size} of ${ids.size} item(s) running at home; " +
+                    tally.entries.joinToString { "${it.value}x ${it.key}" },
+            )
+            tell(HomeAct.CANCEL, sent + unsent)
+            readAgain("after cancel ($why)")
+        }
+    }
+
+    private fun tell(act: HomeAct, answers: List<Pair<HomeJob, HomeAnswer<Unit>?>>) {
+        val refused = answers.filter { (_, answer) -> answer is HomeAnswer.No }
+        val titles = synchronized(undone) {
+            if (answers.any { it.second is HomeAnswer.Ok }) undone.clear()
+            if (refused.isEmpty()) return
+            undone.getOrPut(act) { LinkedHashSet() }
+                .apply { addAll(refused.map { (job, _) -> ItemShields.titleOf(job.item) }) }
+                .toList()
+        }
+        val answer = refused.last().second as HomeAnswer.No
+        Diag.warn(TAG, "dewidebug told that ${titles.size} ${act.name.lowercase()}(s) at home did not happen: $answer")
+        notices.notDone(act, titles, answer.reason.takeUnless { answer.unreachable })
+    }
+
+    private companion object {
+        val unreachable = HomeAnswer.No(HomePiCall.DID_NOT_ANSWER, unreachable = true)
+    }
+}

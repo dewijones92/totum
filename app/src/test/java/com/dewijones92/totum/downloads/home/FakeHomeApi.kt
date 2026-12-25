@@ -51,10 +51,11 @@ internal class FakeHomeApi : HomeJobsApi {
     }
     val cancelled = mutableListOf<String>()
     override suspend fun cancel(id: String): HomeAnswer<Unit> {
+        if (away) return gone()
         cancelled += id
         return HomeAnswer.Ok(Unit)
     }
-    override suspend fun retry(id: String) = HomeAnswer.Ok(Unit)
+    override suspend fun retry(id: String) = if (away) gone() else HomeAnswer.Ok(Unit)
     var refuseHandover: String? = null
     override suspend fun handOver(account: AccountHandover): HomeAnswer<Unit> {
         if (away) return gone()

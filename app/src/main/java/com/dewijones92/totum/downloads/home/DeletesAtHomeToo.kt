@@ -36,12 +36,12 @@ class DeletesAtHomeToo(
             return
         }
         if (nothingLandedHere) {
-            if (home().jobs.value[id] != null) {
+            if (home().heardOf(id) != null) {
                 Diag.log("home", "dewidebug ${id.value}: a failed phone copy was cleared; its copy at home is kept")
             }
             return
         }
-        if (home().jobs.value[id] != null) {
+        if (home().heardOf(id) != null) {
             Diag.log("home", "${id.value} deleted on the phone; deleting its copy at home too")
             home().cancel(id)
         }

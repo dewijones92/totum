@@ -66,6 +66,7 @@ interface HomeNotices {
     fun uploadStopped(title: String) = Unit
     fun noRoomOnPhone(title: String, needsBytes: Long, hasBytes: Long) = Unit
     fun waiting(title: String, online: Boolean) = Unit
+    fun notDone(act: HomeAct, titles: List<String>, refusal: String?) = Unit
     fun waitingWords(title: String): String = "⏳ Waiting for home · $title"
 }
 
@@ -180,6 +181,10 @@ class HomeDownloads(
     private val moves = HomeMoves(phone.moving, notices, downloads) { deleteOnPhoneOnly(it) }
     private val uploader = PhoneUploads(client, operations, notices, moves) { refresh(it) }
     private val phoneMoves = PhoneMoves(phone.movingToPhone, { cancel(it) })
+    private val acts = HomeActs(client, jobs, knowledge, notices, scope) { why ->
+        refresh(why)
+        wake.trySend(why)
+    }
 
     fun watch() {
         if (client == null) return
@@ -486,33 +491,14 @@ class HomeDownloads(
         return HomeCopy(home.fileUrl(job.id), job.audioOnly)
     }
 
-    fun cancel(id: MediaItemId) = act("cancel", id) { client?.cancel(it) }
+    fun heardOf(id: MediaItemId): HomeJob? = acts.heardOf(id)
 
-    fun runningAmong(ids: Collection<MediaItemId>): List<MediaItemId> =
-        ids.filter { known.value[it]?.busy == true }
+    fun cancel(id: MediaItemId) = acts.delete(id)
 
-    fun cancelRunning(ids: Collection<MediaItemId>, why: String) {
-        val running = runningAmong(ids)
-        if (running.isEmpty()) {
-            Diag.log(
-                TAG,
-                "dewidebug cancel at home ($why): none of ${ids.size} item(s) is running at home, nothing sent"
-            )
-            return
-        }
-        phoneDownloads.rememberCancelled(running)
-        scope.launch {
-            val answers = running.map { id -> id to client?.cancel(id.value) }
-            val tally = answers.groupingBy { it.second.toString() }.eachCount()
-            Diag.log(
-                TAG,
-                "dewidebug cancel at home ($why): ${running.size} of ${ids.size} item(s) running at home; " +
-                    tally.entries.joinToString { "${it.value}x ${it.key}" },
-            )
-            refresh("cancel ($why)")
-            wake.trySend("after cancel ($why)")
-        }
-    }
+    fun runningAmong(ids: Collection<MediaItemId>): List<MediaItemId> = acts.runningAmong(ids)
+
+    fun cancelRunning(ids: Collection<MediaItemId>, why: String) =
+        acts.cancelRunning(ids, why, phoneDownloads::rememberCancelled)
 
     val copiesByItself: Boolean get() = phone.copyOnWifi()
 
@@ -596,7 +582,7 @@ class HomeDownloads(
         scope.launch { phoneDownloads.delete(id) }
     }
 
-    fun retry(id: MediaItemId) = act("retry", id) { client?.retry(it) }
+    fun retry(id: MediaItemId) = acts.retry(id)
 
     fun forgetAccount() {
         handover.forget()
@@ -737,15 +723,6 @@ class HomeDownloads(
             "home.handedOff" to phone.handedOff.ids.value.joinToString().ifEmpty { "none waiting" },
             "home.outbox" to outbox.words(),
         )
-    }
-
-    private fun act(what: String, id: MediaItemId, call: suspend (String) -> HomeAnswer<Unit>?) {
-        if (known.value[id] == null) return
-        scope.launch {
-            Diag.log(TAG, "$what ${id.value} at home: ${call(id.value)}")
-            refresh(what)
-            wake.trySend("after $what")
-        }
     }
 }
 
