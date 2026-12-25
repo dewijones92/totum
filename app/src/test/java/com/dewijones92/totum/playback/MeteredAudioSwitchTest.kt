@@ -323,6 +323,14 @@ class MeteredAudioSwitchTest {
         advanceTimeBy(60_000)
         assertEquals(1, switches)
         assertEquals(emptyList<MediaItemId>(), announced)
+        assertEquals(
+            listOf(
+                "a-film keeps its picture, put back by hand [failedTries=1]",
+                "the-next-video plays video on mobile data: not switching, the picture was put back by hand on this " +
+                    "stretch, at or after a-film",
+            ),
+            said("put back by hand"),
+        )
 
         metered = false
         advanceTimeBy(10_000)

@@ -62,13 +62,14 @@ internal class MeteredAudioSwitch(
     private var meteredSince: Long? = null
 
     /**
-     * The item switched on this stretch of mobile data, or null before the first switch that worked.
+     * The item that used up the one switch of this stretch of mobile data: a switch to sound worked, or its picture was
+     * put back by hand after a try that failed. Null before either.
      *
      * Once per stretch, not once per item: report 20261017T082929 had the picture put back on by hand
      * and the very next video switched to audio again, because the stretch had long passed the hold.
      * Cleared when Wi-Fi returns, so the next trip off it switches again.
      */
-    private var switched: MediaItemId? = null
+    private var settled: MediaItemId? = null
 
     private var failing: Failing? = null
 
@@ -94,15 +95,15 @@ internal class MeteredAudioSwitch(
         if (meteredForMs < holdMs) return
 
         val id = playingVideoId() ?: return
-        // Before [switched] is set, so a file does not use up this stretch's one switch.
+        // Before [settled] is set, so a file does not use up this stretch's one switch.
         if (playsFromThisPhone(id)) {
             standDown(id, "it plays from a file on this phone, which costs no data")
             return
         }
         val limited = overLimit()
-        switched?.takeUnless { limited }?.let { first ->
+        settled?.takeUnless { limited }?.let { first ->
             if (id != first) {
-                standDown(id, "this stretch already switched ${first.value} and the picture was put back by hand")
+                standDown(id, "the picture was put back by hand on this stretch, at or after ${first.value}")
             }
             return
         }
@@ -129,7 +130,7 @@ internal class MeteredAudioSwitch(
         failing?.let { Diag.log("data", "mobile data ended before a switch to audio worked [failedTries=${it.tries}]") }
         meteredSince = null
         failing = null
-        switched = null
+        settled = null
         lastStoodDown = null
     }
 
@@ -138,7 +139,7 @@ internal class MeteredAudioSwitch(
             tryAgainLater(id, before)
             return
         }
-        switched = id
+        settled = id
         failing = null
         if (before != null) Diag.log("data", "${id.value} is switched to audio at last [failedTries=${before.tries}]")
         if (limited) announceOverLimit(id) else announce(id)
@@ -159,7 +160,7 @@ internal class MeteredAudioSwitch(
 
     private fun leaveThePictureAlone(id: MediaItemId, before: Failing) {
         failing = null
-        switched = id
+        settled = id
         Diag.log("data", "${id.value} keeps its picture, put back by hand [failedTries=${before.tries}]")
     }
 
