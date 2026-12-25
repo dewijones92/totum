@@ -2078,4 +2078,3 @@ internal sealed interface EnqueueResult {
     data class Accepted(val state: TargetState) : EnqueueResult
     data class Refused(val why: String) : EnqueueResult
 }
-
