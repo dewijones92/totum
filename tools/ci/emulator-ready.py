@@ -7,8 +7,8 @@ looks once, before any test: internet over Wi-Fi, mobile data that reaches the i
 front. Mobile data in place of Wi-Fi is not enough: it hid broken Wi-Fi on three more emulators that day, where a test of
 leaving Wi-Fi failed, or passed for nothing. What is missing is repaired once: Wi-Fi is joined anew when it does not work,
 the emulator is started again when it has no network at all, airplane mode is switched on and off when mobile data is
-missing, and Home is pressed, after stopping an app of the emulator's own that does not respond. If that does not help,
-the job stops here and says why.
+missing (as soon as Android's log shows that it will not come, or after a minute), and Home is pressed, after stopping an
+app of the emulator's own that does not respond. If that does not help, the job stops here and says why.
 
 It checks the emulator and never a test: nothing here runs a test again. When Android's answer cannot be read, that is a
 warning, not a broken emulator, and the tests run.
@@ -34,6 +34,7 @@ SERIAL = "emulator-5554"
 PORT = "5554"
 POLL_S = 1
 INTERNET_S = 60
+UNHEARD_S = 10
 HOME_S = 20
 GONE_S = 60
 BOOT_S = 300
@@ -52,6 +53,9 @@ SECOND_DHCP = "dhcpclient_wifi"
 SHELL_USER = "2000"
 ROOT_USER = "0"
 SIM_AWAY = "NOT_READY"
+# The part of Android that announces a SIM's settings, and the one that chooses the SIM for mobile data when it hears that.
+SIM_LOG = "logcat -d -s CarrierConfigLoader:D MultiSimSettingController:D"
+LOG_TIME = r"^\d\d-\d\d (\d\d):(\d\d):(\d\d\.\d+) .*"
 
 # What is kept with a repair or a stop: the file, and the command that fills it.
 STATE = {
@@ -170,6 +174,39 @@ def check_mobile_data(connectivity: str) -> Wrong | None:
     return None
 
 
+class Announcement(NamedTuple):
+    """What Android's log says of the SIM's settings: whether they were announced, and how many seconds later the part
+    that chooses the SIM for mobile data heard it. None is not at all, or not yet."""
+
+    made: bool
+    heard_after: float | None = None
+
+    def __str__(self) -> str:
+        if not self.made:
+            return "no announcement of its settings in the log"
+        if self.heard_after is None:
+            return "its settings were announced and not heard"
+        return f"its settings were announced and heard after {self.heard_after:.1f} s"
+
+
+def read_announcement(log: str) -> Announcement:
+    """The first announcement for a SIM and the first time it was heard, from `SIM_LOG`. Without a SIM both are logged too,
+    with -1 or no number. Later announcements are left out: a repeat is often not passed on, and need not be."""
+
+    def first(what: str) -> float | None:
+        found = re.search(LOG_TIME + what, log, re.MULTILINE)
+        return int(found[1]) * 3600 + int(found[2]) * 60 + float(found[3]) if found else None
+
+    announced = first(r"Broadcast CARRIER_CONFIG_CHANGED for phone \d+, subId=\d+")
+    heard = first(r"onCarrierConfigChanged phoneId \d+ subId \d+")
+    if announced is None:
+        return Announcement(made=False)
+    if heard is None:
+        return Announcement(made=True)
+    # The log has the time of day, which starts again at midnight. Below 0 when the log no longer has the announcement.
+    return Announcement(True, (heard - announced + 43200) % 86400 - 43200)
+
+
 def check_focus(home: str, input_state: str) -> Wrong | None:
     """Whether the home screen's app has the window that gets key presses, from `dumpsys input`."""
     focused = re.search(r"FocusedWindows:(?: (<none>)|\s*\n\s*displayId=0, name='([^']*)')", input_state)
@@ -194,13 +231,15 @@ class Emulator:
         self.repairs: list[str] = []
         self.unread: list[str] = []
         self.took: list[str] = []
+        self.waited = 0.0
         self.not_its_own = False
 
     def timed(self, part: str, work):
         """What `work` returns. How long it took is kept for the line that says so."""
         began = self.machine.now()
         result = work()
-        self.took.append(f"{part} {self.machine.now() - began:.1f} s")
+        self.waited = self.machine.now() - began
+        self.took.append(f"{part} {self.waited:.1f} s")
         return result
 
     def shell(self, command: str) -> str:
@@ -242,6 +281,35 @@ class Emulator:
         if wrong.unread:
             self.unread.append(wrong.what)
             return None
+        return wrong
+
+    def announcement(self) -> Announcement:
+        return read_announcement(self.shell(SIM_LOG))
+
+    def missing_mobile_data(self) -> Wrong | None:
+        """What is wrong with mobile data once it is there, will not come, or has had `INTERNET_S`.
+
+        It will not come when the SIM's settings were announced and the part of Android that chooses the SIM did not hear
+        it (ADR 273). A healthy start hears it within 4 s, so `UNHEARD_S` is long enough, however slow the start is
+        before that. Without that sign the wait stays as long as it was: slow is not broken.
+        """
+        unheard_since: list[float] = []
+
+        def settled() -> bool:
+            if self.mobile_data() is None:
+                return True
+            announcement = self.announcement()
+            if not announcement.made or announcement.heard_after is not None:
+                return False
+            unheard_since.append(self.machine.now())
+            return self.machine.now() - unheard_since[0] >= UNHEARD_S
+
+        self.wait_until(INTERNET_S, settled)
+        unread = len(self.unread)
+        wrong = self.broken(self.mobile_data, 0)
+        found = "missing" if wrong else "there" if len(self.unread) == unread else "not read"
+        # For every start, so that the starts to come show whether the sign and the margin are right.
+        print(f"dewidebug emulator-ready: mobile data is {found}; the SIM: {self.announcement()}")
         return wrong
 
     def keep_log(self, name: str) -> None:
@@ -328,14 +396,14 @@ class Emulator:
             return f"airplane mode could not be switched off again in {ADB_S} s"
         return None if went else f"the SIM was still there {ADB_S} s after airplane mode was asked for"
 
-    def repair(self, wrong: Wrong, waited: float, doing: str, how, then: str, check, kept: str) -> str | None:
+    def repair(self, wrong: Wrong, seconds: float, doing: str, how, then: str, check, kept: str) -> str | None:
         """What is still wrong after the one repair `how`, or None when `check` finds nothing any more."""
-        print(f"dewidebug emulator-ready: after {waited} s, {wrong.what}; {doing}")
+        print(f"dewidebug emulator-ready: after {self.waited:.0f} s, {wrong.what}; {doing}")
         self.keep_log(f"logcat-start-before-{kept}.txt")
         self.keep_state(f"-before-{kept}")
         if failure := self.timed(doing, how):
             return f"{wrong.what}; {failure}"
-        if still := self.timed(then, lambda: self.broken(check, waited)):
+        if still := self.timed(then, lambda: self.broken(check, seconds)):
             return f"{still.what}, also after {doing}"
         self.repairs.append(f"{wrong.what}, cured by {doing}")
         return None
@@ -385,7 +453,7 @@ class Emulator:
             )
             if still := self.repair(wrong, INTERNET_S, doing, how, "internet after that", self.internet, "repair"):
                 return still
-        if wrong := self.timed("mobile data", lambda: self.broken(self.mobile_data, INTERNET_S)):
+        if wrong := self.timed("mobile data", self.missing_mobile_data):
             doing = "switching airplane mode on and off"
             # Airplane mode takes Wi-Fi away as well, so both must be back.
             if still := self.repair(

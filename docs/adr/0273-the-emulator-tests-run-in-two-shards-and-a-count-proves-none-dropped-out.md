@@ -203,6 +203,51 @@ settings was held still until Android had finished starting:
 The one that was not cured stopped the job: adb was offline for a moment, and the command for airplane mode was lost. So
 the second run, and the script since, sends it until Android says that airplane mode is on, and off again.
 
+**Since then the repair does not wait for a clock but for the sign** (25 Dec 2026). Mobile data was missing on 10 of the
+first 60 emulators on main, and each cost the full 60 s before its repair. Android's log says much sooner that it will not
+come: `CarrierConfigLoader` logs that it announced the SIM's settings, and `MultiSimSettingController` never logs that it
+heard. Read against the start logs that were kept of 66 emulators, natural faults, faults made on purpose and healthy starts:
+
+| What Android said of mobile data | Starts | Announced and not heard | Heard after |
+|---|---|---|---|
+| Missing | 29 | 29 (34 to 106 s of silence, to the end of the log) | never |
+| There, or not kept from a start that went well | 29 | 0 | 0.1 to 2.8 s |
+
+The log of the other 8 ends before the announcement, or within 0.1 s of it.
+
+- **The repair starts once the announcement has gone unheard for 10 s**, three times the slowest healthy start (3.3 s, below).
+  In the three faults of 25 Dec that is after 10 to 18 s instead of 60.
+- **Without the sign the wait stays 60 s.** A shorter one for all would have been wrong: healthy starts on main took up to
+  12.3 s, but up to 21 s in the 118 above, and a start on a slow machine is not a fault.
+- **If the sign is ever wrong**, a healthy emulator loses its networks for about 6 s, and both are checked again before any
+  test. Nothing is hidden by it: the repair is counted as before.
+- **Every start says which it was**, in the line "mobile data is …; the SIM: …". A healthy start that was heard after more
+  than 5 s says that the 10 s are too tight. A repair after 60 s says that there is a second cause.
+- **The cause itself is in Android 15** and cannot be switched off from outside. Android 16's source has a correction at that
+  very place (`mNeedNotifyCallback`, behind the flag `carrierConfigChangedCallbackFix`), so an emulator of level 36 may not
+  have the fault. Not tried: it would change which Android every test runs on.
+
+Then the script ran on 20 fresh emulators (run 51792966386, 25 Dec 2026):
+
+| Starts | Had the fault | Repaired | After | Both networks back |
+|---|---|---|---|---|
+| 9, with the settings app held still as above | 8 | those 8 | 10.8 to 12.6 s | 5.4 to 9.3 s later |
+| 7 left alone | 3 | those 3 | 14.8 to 17.2 s | 5.4 to 5.5 s later |
+| 4 left alone, on a machine kept busy | 0 | 0 | | |
+
+The 9 healthy ones were heard after 0.0 to 1.8 s and left alone. Two of them had waited 20.2 and 22.3 s for mobile data,
+which a limit of 20 s would have taken for the fault. After each repair both networks were still there 15 s later.
+
+**Whether those 3 had the fault their own runs cannot say**, because the repair hides what would have come by itself. Their
+logs have its mark: Android finished starting between the SIM being loaded and its one announcement. So it was looked for
+where nothing was repaired early, among starts that were left alone:
+
+- **A control without the early repair** (run 51794612621): 25 starts, of which 1 had the sign. It had no mobile data for the
+  full 60 s. The other 24 were heard after 0.2 to 3.3 s.
+- **The logs kept before**: 13 had the sign, 5 in CI runs and 8 in the first trial, and none got mobile data by itself in
+  the 34 to 60 s that were logged after the announcement. Most were kept because they had the fault, so one that came back
+  late could be missing there. In the control every start counts.
+
 `DeviceRadios` no longer switches mobile data off and on, because that cures nothing. It has no airplane mode of its own:
 the fault needs the SIM to be loaded anew, which no test does, so a test cannot bring it back.
 

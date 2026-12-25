@@ -62,6 +62,22 @@ def input_state(window: str | None) -> str:
     return f"Input Dispatcher State:\n  {focused}\n  FocusRequests:\n    displayId=0, name='{SETTINGS}' result='OK'\n"
 
 
+def sim_line(clock: float, line: str) -> str:
+    return f"12-25 12:{48 + int(clock // 60)}:{clock % 60:06.3f}  1088  1088 D {line}\n"
+
+
+def announced(clock: float, sim: str = ", subId=1") -> str:
+    return sim_line(clock, f"CarrierConfigLoader: Broadcast CARRIER_CONFIG_CHANGED for phone 0{sim}")
+
+
+def heard(clock: float, sim: str = "1") -> str:
+    return sim_line(clock, f"MultiSimSettingController: onCarrierConfigChanged phoneId 0 subId {sim}")
+
+
+# Every start logs this while there is no SIM yet, with the settings for none.
+BEFORE_THE_SIM = announced(1, sim="") + heard(2, sim="-1")
+
+
 class FakeMachine:
     """`internet_from` and `home_from` are the seconds after a start at which each is fine, or None for never.
 
@@ -70,14 +86,16 @@ class FakeMachine:
     unless `no_network`.
 
     `sim_chosen_from` is the same for the mobile data behind Wi-Fi, where airplane mode on and off counts as a start.
+    `sim_announced` and `sim_heard` are the seconds at which the log of the first start says so, or None for never.
     """
 
     def __init__(
         self, internet_from=(5,), home_from=(3,), home_after_key=False, boots=True, stops=True, answers=None,
         mobile_data=False, gives_root=True, gives_root_up=True, no_network=False,
         sim_chosen_from=(0,), sim_goes=True, wifi_after_airplane=True,
-        in_front=SETTINGS, lost=(),
+        in_front=SETTINGS, lost=(), sim_announced=None, sim_heard=None,
     ):
+        self.sim_announced, self.sim_heard = sim_announced, sim_heard
         self.lost = list(lost)
         self.in_front, self.stopped = in_front, []
         self.sim_chosen_from, self.sim_goes = sim_chosen_from, sim_goes
@@ -156,6 +174,9 @@ class FakeMachine:
             return of_the_image + ours * (not command.endswith(" -s"))
         elif command.startswith("shell am force-stop "):
             self.stopped.append(command.split()[-1])
+        elif command == f"shell {emulator_ready.SIM_LOG}":
+            said = ((self.sim_announced, announced), (self.sim_heard, heard))
+            return BEFORE_THE_SIM + "".join(line(at) for at, line in said if at is not None and at <= self.clock)
         elif command == "logcat -d":
             return "what the emulator logged\n"
         return ""
@@ -281,6 +302,39 @@ class EmulatorReadyTest(unittest.TestCase):
         self.assertEqual((0, 0, 25), (code, machine.flights, machine.clock))
         self.assertIn("internet over Wi-Fi 5.0 s, mobile data 20.0 s", out)
         self.assertNotIn("::warning", out)
+
+    def test_mobile_data_that_the_log_says_will_not_come_is_not_waited_for_any_longer(self):
+        machine = FakeMachine(sim_chosen_from=(None, 5), sim_announced=8)
+        code, out, summary = self.run_on(machine)
+        self.assertEqual((0, 1), (code, machine.flights))
+        self.assertIn("internet over Wi-Fi 5.0 s, mobile data 13.0 s, switching airplane mode", out)
+        self.assertIn("mobile data is missing; the SIM: its settings were announced and not heard", out)
+        self.assertIn("after 13 s, no mobile data: Android never connected it; switching airplane mode", out)
+        self.assertIn("cured by switching airplane mode on and off", summary)
+
+    def test_a_slow_start_whose_sim_was_heard_or_not_announced_yet_is_given_the_whole_minute(self):
+        for sim, said in (
+            ({"sim_announced": 8, "sim_heard": 17}, "announced and heard after 9.0 s"),
+            ({"sim_announced": 45, "sim_heard": 47}, "announced and heard after 2.0 s"),
+            ({}, "no announcement of its settings in the log"),
+        ):
+            with self.subTest(said):
+                machine = FakeMachine(sim_chosen_from=(60,), **sim)
+                code, out, _ = self.run_on(machine)
+                self.assertEqual((0, 0, 60), (code, machine.flights, machine.clock))
+                self.assertIn("mobile data is there; the SIM: ", out)
+                self.assertIn(said, out)
+                self.assertNotIn("::warning", out)
+
+    def test_the_log_of_the_sim_is_read_as_android_writes_it(self):
+        read = emulator_ready.read_announcement
+        self.assertEqual((False, None), read(BEFORE_THE_SIM), "settings for no SIM are not a SIM's")
+        self.assertEqual((False, None), read(""), "an answer adb lost says nothing")
+        self.assertEqual((True, None), read(BEFORE_THE_SIM + announced(20)))
+        log = BEFORE_THE_SIM + announced(20) + heard(22.5) + announced(24) + announced(25)
+        self.assertEqual((True, 2.5), read(log), "a repeat that is not passed on is no fault")
+        midnight = announced(20).replace("12:48:20.000", "23:59:59.000") + heard(20).replace("12:48:20.000", "00:00:01.000")
+        self.assertEqual((True, 2.0), read(midnight))
 
     def test_mobile_data_that_stays_away_stops_the_job_and_so_does_wifi_that_airplane_mode_cost(self):
         for machine, still in (
