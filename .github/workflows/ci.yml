@@ -93,8 +93,8 @@ jobs:
       - name: Install Playwright, its Chromium and a colour emoji font
         run: |
           python3 -m pip install "playwright==1.66.1"
-          python3 -m playwright install --with-deps chromium
-          sudo apt-get install -y fonts-noto-color-emoji
+          tools/ci/install-chromium.sh python3 -m playwright
+          dpkg-query -W -f='${Package} ${Version}: ${Status}\n' fonts-noto-color-emoji
 
       - name: Drive the page's queue and play controls against a stand-in phone
         shell: bash
@@ -310,7 +310,7 @@ jobs:
         run: sh server/totum-cli/patches/apply.sh python3
 
       - name: Install ffmpeg for the Pi's sound-processing tests
-        timeout-minutes: 5
+        timeout-minutes: 6
         run: tools/ci/apt-install.sh ffmpeg
 
       - name: Install PyYAML for the preflight (Python 3.12 is not the runner's own Python, which has it)

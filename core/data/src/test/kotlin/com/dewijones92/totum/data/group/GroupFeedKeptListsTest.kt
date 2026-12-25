@@ -126,6 +126,21 @@ class GroupFeedKeptListsTest {
     }
 
     @Test
+    fun `a video two members share is kept once when the first of them cannot be read`() = runTest {
+        reads[channel.id] = { listOf(item("shared", channel.id, "2026-07-29T00:00:00Z")) }
+        reads[podcast.id] = { listOf(item("shared", podcast.id, "2026-07-29T00:00:00Z")) }
+        val file = folder.root.resolve("group-feed.json")
+        val feed = feedOver(file)
+        feed.itemsFor(group)
+
+        reads[channel.id] = { throw GroupMemberUnreadable("network") }
+        feed.itemsFor(group)
+
+        assertEquals(listOf("shared"), feed.lastKnown(group)?.map { it.title })
+        assertEquals(listOf("shared"), feedOver(file).lastKnown(group)?.map { it.title })
+    }
+
+    @Test
     fun `a member that reads fine and has nothing is not carried over`() = runTest {
         healthy()
         val first = feedOver(null)

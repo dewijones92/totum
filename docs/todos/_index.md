@@ -1,7 +1,7 @@
 ---
 title: Backlog
 kind: index
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # Backlog
@@ -19,11 +19,14 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 
 | Item | Area | Priority | Status |
 |---|---|---|---|
-| [🏠 The phone asks the Pi for every job every 2 seconds](the-phone-asks-the-pi-for-every-job-every-2-seconds.md) | downloads/home | medium | open 2026-12-24 (about 320 KB an answer; build after pull request 97, which changes the polling) |
-| [Open a shared channel or playlist link on its page](open-a-shared-channel-or-playlist.md) | app | low | open 2026-12-24 (a message says it can't be opened, ADR 274) |
+| [🌅 The morning digest marks titles as told that Haiku never saw](the-morning-digest-drops-titles.md) | ai | medium | open 2026-12-25 (the Pi passes on 8 of up to 40; needs dry runs with the real model) |
+| [📲 Send more than 100 items to another phone](send-more-than-100-items-to-another-phone.md) | downloads/home | low | open 2026-12-25 (batches would work; the drop at 500 on the other phone has to be said first) |
+| [✂️ A question about a long transcript can lose the parts chosen for it](a-long-transcript-loses-the-parts-chosen-for-a-question.md) | ai | medium | open 2026-12-25 (the fix is written, commit `5ebaa96ae`; needs dry runs with the real model) |
+| [🏠 The phone asks the Pi for every job every 2 seconds](the-phone-asks-the-pi-for-every-job-every-2-seconds.md) | downloads/home | medium | done 2026-12-25 (ADR 279; what it saves is still to be read from a report) |
+| [Open a shared channel or playlist link on its page](open-a-shared-channel-or-playlist.md) | app | low | done 2026-12-25 (ADR 274 amended; offering the list beside a video waits for Dewi) |
 | [Listening time is counted on the day a play began, not the day it was heard](listening-time-counted-on-the-day-it-was-heard.md) | stats | low | open 2026-12-24, waits for Dewi (it changes numbers already shown) |
 | [👯 Two feeds that share an episode id take it from each other](two-feeds-that-share-an-episode-id.md) | podcasts | low | open 2026-12-24 (logged since ADR 262, no schema change; wait for the log line in a report) |
-| [😴 A sleep countdown that ends between two items does not stop the next one](a-countdown-that-ends-between-two-items.md) | player | low | open 2026-12-24 (found by reading the code; not seen in a report) |
+| [😴 A sleep countdown that ends between two items does not stop the next one](a-countdown-that-ends-between-two-items.md) | player | low | done 2026-12-25 (ADR 133 amended; not heard on a phone) |
 | [🆕 The Podcasts badge knows an audiobook only by its missing dates](the-podcasts-badge-reads-every-episode.md) | podcasts | low | open 2026-12-24 (reading less is built, ADR 271; the audiobook rule and the timing are left) |
 | [📉 Diagnostics and gate follow-ups (the freshen's cadence, the group page lane, two slots for the sweep)](diagnostics-and-gate-follow-ups.md) | diagnostics/network | low | open 2026-12-11 (wave F pack F2; ADR 238 built and unit-tested, not seen on a phone; the freshen cannot finish 1,634 feeds in 8 minutes at 2 a second, Dewi's call) |
 | [The morning job runs an hour off on the two nights the clocks change](morning-job-an-hour-off-when-the-clocks-change.md) | platform | low | done 2026-12-12 (wave F pack F5, ADR 240: the aim is worked out in the device's zone; the 08:30 and 06:30 cases were seen red in `MorningWorkerTest` first; not seen on a phone) |

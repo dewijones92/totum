@@ -49,7 +49,7 @@ public sealed interface PlayReason {
         override val diagName: String get() = "related-after-queue"
     }
 
-    public data class Radio(val station: String?) : PlayReason {
+    public data class Radio(val station: String?, val carriedOn: Boolean = false) : PlayReason {
         override val diagName: String get() = "radio"
     }
 
@@ -65,7 +65,7 @@ public fun PlayReason.describe(): String {
         is PlayReason.RepeatGroup -> group
         is PlayReason.Explore -> relatedTo
         is PlayReason.RelatedAfterQueue -> relatedTo
-        is PlayReason.Radio -> station
+        is PlayReason.Radio -> if (carriedOn) "${station ?: "none"}, carried on" else station
         is PlayReason.Chosen, PlayReason.RepeatOne, PlayReason.RepeatQueue, PlayReason.NewUpload -> return diagName
     }
     return "$diagName[${detail ?: "none"}]"

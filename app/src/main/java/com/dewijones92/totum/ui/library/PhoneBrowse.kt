@@ -67,6 +67,7 @@ internal fun rememberPhoneBrowse(
     kind: PhoneMediaKind,
     source: PhoneMediaSource,
     subject: String,
+    answers: Int,
 ): PhoneBrowse {
     val browser = remember(kind, source) { PhoneMediaBrowser(source) }
     val state by browser.state.collectAsStateWithLifecycle()
@@ -79,13 +80,13 @@ internal fun rememberPhoneBrowse(
         folder = controls.folder
         sort = controls.sort.name
     }
-    val folders by produceState(emptyList<PhoneFolder>(), kind, source) {
+    val folders by produceState(emptyList<PhoneFolder>(), kind, source, answers) {
         value = runCatching { source.folders(kind) }
             .onFailure { Diag.warn("phone-media", "folders of $kind could not be listed", it) }
             .getOrDefault(emptyList())
     }
     var attempt by remember(kind) { mutableIntStateOf(0) }
-    LaunchedEffect(kind, source, controls.search, controls.folder, controls.sort, attempt) {
+    LaunchedEffect(kind, source, controls.search, controls.folder, controls.sort, attempt, answers) {
         if (controls.search.isNotBlank()) delay(SEARCH_DEBOUNCE_MS)
         container.operations.track("phone-media:${kind.key}", OperationKind.OPEN_PAGE, subject) {
             val opened = browser.open(controls.query(kind))

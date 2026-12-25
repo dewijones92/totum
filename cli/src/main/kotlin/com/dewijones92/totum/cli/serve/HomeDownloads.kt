@@ -105,7 +105,7 @@ internal sealed interface Received {
 
 internal interface Home {
     suspend fun start(request: HomeJobRequest): Started
-    suspend fun jobs(): HomeJobs
+    suspend fun jobs(since: String? = null): HomeJobs
     suspend fun cancel(id: String)
     suspend fun retry(id: String)
     suspend fun fileOf(id: String): File?
@@ -182,7 +182,14 @@ internal class HomeDownloads(
     private val posters = PosterRepair(store, posterFor)
 
     init {
-        HomeFiling(store, downloadDir, filer, mediaTools, MoveJournal.inDataDir(dataDir))
+        HomeFiling(
+            store,
+            downloadDir,
+            filer,
+            mediaTools,
+            MoveJournal.inDataDir(dataDir),
+            MoveJournal.ofFilings(dataDir),
+        )
             .start(scope, manager.observeRecords())
         scope.launch { posters.repair(manager.observeRecords().first()) }
     }
@@ -276,20 +283,29 @@ internal class HomeDownloads(
         return Started.Accepted(item.item.id.value)
     }
 
-    override suspend fun jobs(): HomeJobs {
+    private val changes = JobChanges()
+
+    private suspend fun readJobs(): List<HomeJob> {
         val records = holds.forgetGone(manager.observeRecords().first())
         val plans = manager.retryPlans().first()
         finished.keepOnly(records.mapNotNullTo(HashSet()) { (it.state as? DownloadState.Downloaded)?.localPath })
-        val jobs = records.map { it.toJob(plans[it.item.item.id], finished) }
+        return records.map { it.toJob(plans[it.item.item.id], finished) }
+    }
+
+    override suspend fun jobs(since: String?): HomeJobs {
+        val part = changes.since(since) { readJobs() }
         val signedIn = account.isSignedIn()
         return HomeJobs(
-            jobs,
+            part.jobs,
             free(),
             signedIn,
-            health?.problems(jobs, signedIn).orEmpty(),
+            health?.problems(part.all, signedIn).orEmpty(),
             uploadLimit(),
             youTubeOwner = ownership.owner()?.label?.takeIf { signedIn },
             piVersion = BuildInfo.VERSION,
+            listNumber = part.number,
+            changesSince = part.changesSince,
+            gone = part.gone,
         )
     }
 

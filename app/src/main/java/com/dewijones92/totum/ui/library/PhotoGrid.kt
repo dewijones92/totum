@@ -38,8 +38,14 @@ import kotlinx.coroutines.launch
 private const val PREFETCH_ROWS = 12
 
 @Composable
-internal fun PhotoGridTab(container: AppContainer, source: PhoneMediaSource, onOpenPhoto: (PhotoViewing) -> Unit) {
-    val browse = rememberPhoneBrowse(container, PhoneMediaKind.PHOTO, source, stringResource(R.string.phone_tab_photos))
+internal fun PhotoGridTab(
+    container: AppContainer,
+    source: PhoneMediaSource,
+    onOpenPhoto: (PhotoViewing) -> Unit,
+    answers: Int = 0,
+) {
+    val subject = stringResource(R.string.phone_tab_photos)
+    val browse = rememberPhoneBrowse(container, PhoneMediaKind.PHOTO, source, subject, answers)
     val gridState = rememberLazyGridState()
     val scope = rememberCoroutineScope()
     val entries = browse.state.entries

@@ -39,7 +39,8 @@ jobs:
         uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
       - name: Install ffmpeg
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+        timeout-minutes: 6
+        run: tools/ci/apt-install.sh ffmpeg
 
       - name: Run the audio-quality suite
         run: ./gradlew :core:sound:test -Ptotum.audioQualityTests --no-daemon

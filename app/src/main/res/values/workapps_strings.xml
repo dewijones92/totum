@@ -26,6 +26,7 @@
     <string name="work_apps_hours_hint">🔔 Notifications come through inside these hours. A day switched off is quiet all day.</string>
     <string name="work_apps_day_off">🌙 Day off</string>
     <string name="work_apps_hours_to">to</string>
+    <string name="work_apps_hours_refused">⚠️ Not changed: the hours must end after they start. For hours past midnight, end this day at 00:00 and start the next day at 00:00.</string>
     <string name="work_apps_hours_start_title">Hours start</string>
     <string name="work_apps_hours_end_title">Hours end</string>
 

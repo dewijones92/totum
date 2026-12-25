@@ -11,6 +11,7 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.MediaSource
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.uploads.LatestUploads
+import com.dewijones92.totum.uploads.UploadsLook
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -79,6 +80,21 @@ class NotForMeSurfacesTest {
         )
 
         assertNull(broken.of(channel))
+    }
+
+    @Test
+    fun `only a feed that is not there any more is gone, any other failure is just not read`() = runTest {
+        suspend fun lookWhen(answer: FetchResult) = LatestUploads(
+            fetcher = { answer },
+            podcasts = FakePodcastRepository(),
+            pages = { _, _, _ -> error("the page is not asked for here") },
+        ).lookAt(channel)
+
+        assertEquals(UploadsLook.FeedGone, lookWhen(FetchResult.Failure("HTTP 404", httpStatus = 404)))
+        assertEquals(UploadsLook.NotRead, lookWhen(FetchResult.Failure("HTTP 500", httpStatus = 500)))
+        assertEquals(UploadsLook.NotRead, lookWhen(FetchResult.Failure("offline")))
+        assertEquals(UploadsLook.NotRead, lookWhen(FetchResult.Success("not a feed")))
+        assertEquals(3, lookWhen(FetchResult.Success(feed)).read?.size)
     }
 
     private class Memory(var values: Map<String, String> = mapOf("other" to "1")) : BackupService.BackupSettings {

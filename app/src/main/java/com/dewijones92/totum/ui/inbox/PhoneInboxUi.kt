@@ -101,6 +101,12 @@ internal fun PhoneSendAsk(container: AppContainer) {
         title = { Text(stringResource(R.string.send_picker_title, ask.title)) },
         text = {
             Column {
+                if (ask.cutShort) {
+                    Text(
+                        stringResource(R.string.send_only_first, ask.going, ask.items.size),
+                        Modifier.padding(bottom = 8.dp),
+                    )
+                }
                 when {
                     !read -> Text(stringResource(R.string.send_picker_loading))
                     reach == PiReach.TOO_OLD -> Text(stringResource(R.string.send_picker_needs_updating))
@@ -119,6 +125,9 @@ internal fun PhoneSendAsk(container: AppContainer) {
                                         done = { resources.getString(R.string.send_done, it) },
                                         held = { resources.getString(R.string.send_held, it) },
                                         refused = { who, why -> resources.getString(R.string.send_refused, who, why) },
+                                        onlyFirst = { going, asked ->
+                                            resources.getString(R.string.send_only_first, going, asked)
+                                        },
                                     ),
                                 )
                             }

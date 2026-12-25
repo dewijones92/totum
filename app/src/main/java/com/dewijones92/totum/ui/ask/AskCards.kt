@@ -32,13 +32,15 @@ internal fun LatestBody(card: AskCard, container: AppContainer) =
 internal fun AppItemsBody(card: AskCard, container: AppContainer) =
     ItemsBody(card, container, ItemsKind("app", "🗂️", R.string.ask_no_app_items))
 
+internal fun AskCard.nothingHere(empty: Int): Int = if (searchFailed) R.string.ask_search_failed else empty
+
 internal data class ItemsKind(val name: String, val emoji: String, val emptyText: Int)
 
 @Composable
 private fun ItemsBody(card: AskCard, container: AppContainer, kind: ItemsKind) {
     val items = card.items
     if (items.isEmpty()) {
-        Text(stringResource(kind.emptyText), modifier = Modifier.padding(16.dp))
+        Text(stringResource(card.nothingHere(kind.emptyText)), modifier = Modifier.padding(16.dp))
         return
     }
     val group = QueueGroup("ask:${kind.name}:${card.suggestion.title}", "${kind.emoji} ${card.suggestion.title}")
@@ -84,7 +86,7 @@ private fun ItemsBody(card: AskCard, container: AppContainer, kind: ItemsKind) {
 internal fun RadioBody(card: AskCard, container: AppContainer, row: @Composable (SearchHit) -> Unit) {
     val seeds = card.copies.filterIsInstance<SearchHit.Song>()
     if (seeds.isEmpty()) {
-        Text(stringResource(R.string.ask_no_copy), modifier = Modifier.padding(16.dp))
+        Text(stringResource(card.nothingHere(R.string.ask_no_copy)), modifier = Modifier.padding(16.dp))
         return
     }
     val scope = rememberCoroutineScope()

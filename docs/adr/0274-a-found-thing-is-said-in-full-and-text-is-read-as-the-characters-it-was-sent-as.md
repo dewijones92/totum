@@ -2,7 +2,7 @@
 title: What was found, missed or shared is said in full, and a feed is read in the encoding it was sent in
 kind: adr
 status: accepted
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # 274. What was found, missed or shared is said in full, and a feed is read in the encoding it was sent in
@@ -39,8 +39,7 @@ updated: 2026-12-24
    it stale at once: the next shuffle plays it and walks again. A refresh that misses some adds what it found to what was
    held and stays partial. A whole refresh replaces a partial list even when it is shorter.
 6. **A shared link Totum cannot open says so:** "⚠️ Totum can't open that kind of link yet. It opens YouTube videos and albums". It covers
-   a channel, an ordinary playlist and any other site, shared or opened. Opening the channel or playlist is a new
-   feature: [todo](../todos/open-a-shared-channel-or-playlist.md).
+   a channel, an ordinary playlist and any other site, shared or opened. (Channels and playlists open since 25 Dec 2026, amended below.)
 
 ## Consequences
 
@@ -56,3 +55,26 @@ updated: 2026-12-24
 `NewContentNoticeTest`, `NoticeKeyTest` and `ANewEpisodeNoticeKeepsTheOnesBeforeItTest` (instrumented) for 1; `LabelledTextTest`, `SafeXmlTest`,
 `OkHttpTextFetcherTest` and `SubscriptionImportParserTest` for 2 and 3; `TripModeTest` for 4; `WalkAllSongsTest` and
 `ShuffleAllPlaysAtOnceTest` for 5; `SharedLinkTest` for 6.
+
+## Amendment 2026-12-25: a shared channel or playlist opens its page
+
+The message of point 6 now covers other sites and the kinds of YouTube link that have no page here. The details are Claude's call.
+
+- **One answer for a shared text.** `sharedLinkIn` gives a sealed `SharedLink`: a video, an album, a channel or a playlist. A channel is known by
+  `/channel/UC…`, `/@handle`, `/c/…` and `/user/…`; a playlist by `/playlist?list=` with an ordinary list id (`PL`, `UU`, `FL`, `WL`, `LL`, `LM`), on youtube.com
+  and music.youtube.com. A made-up mix (`RD…`) has no page and gets the message.
+- **A video wins.** A link to a video that also names a playlist plays the video, as before. So does a text with a channel and a video in it. The todo
+  asked Dewi whether the list should be offered as well; until there is an answer it is not.
+- **A channel you follow opens at once**, once the subscriptions are loaded. When the share itself starts the app they are not, so it is looked up like any
+  other, and keeps its own name if that fails. Any other is looked up first, one call to `ChannelRepository` through the YouTube gate, shown on the progress
+  strip with Cancel. It gives the page its real name and id. If the look-up fails, the page opens anyway under the name in the link, because the page
+  has its own way to try again. A second share cancels a look-up still going.
+- **A playlist opens at once**, and its page takes its name from the answer that brings the videos. When YouTube sends none it is called "YouTube playlist". It can
+  be pinned once that answer is there, because a pin keeps the name it was made with. One from YouTube Music opens as music.
+- **The replay rules are the ones a video has.** A phone locked for a child opens nothing, also when it was locked during the look-up.
+- **One place shows the page**: `SharedPages` holds the request, `AnswerSharedPages` in the shell closes the full player and Shorts and hands it to `ShellPages`, which
+  now holds the shell's channel and playlist pages together.
+
+A playlist page needs the YouTube sign-in, as it did from everywhere else. The name was only ever seen in a saved answer for "Liked music"; that an ordinary list
+carries it in the same place is not checked. Tests: `SharedLinkTest`, `SharedPagesTest`, `PlaylistPagingTest`, `PlaylistsResponseParserTest`; instrumented
+`ASharedLinkOpensItsPageTest` and `ReplayedShareIsIgnoredTest`.

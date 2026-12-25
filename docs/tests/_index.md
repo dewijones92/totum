@@ -444,7 +444,8 @@ named in the todos.
 | The two shards of the emulator tests run every test between them, each once (ADR 273): what each shard tells Gradle, the small module run whole in the last one, a failure passed on, nothing run off CI or with an empty live list, and the count (a test in no shard, in both, a missing shard, a missing or short full list each fail; of a shard that was run again only the latest attempt counts) | python + CI | `tools/ci/instrumented_tests_test.py` (17, against a stand-in Gradle and `adb`), and the `instrumented-count` job on every run, on the real names |
 | Preflight runs its Python suites up to four at a time: every failure counted, the output in the order of the paths, the timed ones never beside each other, a renamed timed one noticed | python | `tools/ci/preflight_python_runs_test.py` (8) |
 | A corrupt emulator download is thrown away and tried again, three times at most | python | `tools/ci/install_emulator_sdk_test.py` (4, against a stand-in `sdkmanager`) |
-| CI's emulator is checked before the tests (ADR 273): a good one is waited for no longer than it needs, no network at all starts it again once, Wi-Fi without internet or with mobile data in its place is forgotten and joined anew once and never on another emulator than CI's own, a window in front is sent away with Home once, each repair is reported, what stays broken stops the job and is named, and an answer it cannot read is a warning and no more | python + CI | `tools/ci/emulator_ready_test.py` (20, against a stand-in emulator), and the step itself on every run |
+| A slow Ubuntu mirror costs a CI job one try, not the job: only the download is limited and tried again, from the next mirror, an install that fails is not, both failing stops the job, Playwright's missing packages go the same way, and no workflow installs packages past the two scripts | python | `tools/ci/apt_install_test.py` (14, against a stand-in `apt-get` and Playwright) |
+| CI's emulator is checked before the tests (ADR 273): a good one is waited for no longer than it needs, no network at all starts it again once, Wi-Fi without internet or with mobile data in its place is forgotten and joined anew once and never on another emulator than CI's own, mobile data that Android never connected is cured with airplane mode on and off once and both networks must be back, airplane mode is never left on, a window in front is sent away with Home once, an app of the emulator's own that does not respond is stopped first and ours never is, each repair is reported, what stays broken stops the job and is named, and an answer it cannot read is a warning and no more | python + CI | `tools/ci/emulator_ready_test.py` (30, against a stand-in emulator), and the step itself on every run |
 | Past the evidence step's 50 pictures, only ones the pull request's description does not name are left out, however it writes them; a measurement in a `.txt` counts and is kept | python | `tools/ci/pick_evidence_test.py` (9) |
 | No tracked file is a secret by name (the emulator's `youtube_account.xml` included), or over 5 MB without its own ceiling in `.github/pr-quality.json` (ADR 248) | python + preflight | `tools/ci/preflight_unpushable_files_test.py` (4), and preflight check 17 runs it on the real tracked files. The title, description, YAML and link checks, and these two again, are the shared rules' `pr-quality`, tested there |
 | Every required check always reports on every PR (ADR 248): it comes from a job, by name or by id, or from a job that calls a shared workflow (`<its name> / <the called job>`, and `AI review` by the workflow that posts it). That job's workflow runs on `pull_request` with no `paths`/`paths-ignore` filter and with the opened, synchronize and reopened types; a job that calls a shared workflow has no `if:`, and the one behind `AI review` grants what posting a status needs | python + preflight | `tools/ci/preflight_required_checks_test.py` (15, the real ruleset and workflows included) and `check_required_checks_always_report` in `preflight.py`. Not covered: the called job's name and what the shared workflow does. The `What changed` jobs' script, `tools/ci/changed-areas.sh`, has `tools/ci/changed_areas_test.py` (14: each app alone, both, a rename out of and into `aerarium/` counted under both paths, a move inside one app, a path with spaces, `youtube_account.xml` under `aerarium/` running Totum's checks too, lines that name no file running everything, no files needing no area; with a stand-in `gh`, the PR's files asked for with their old names, and an unreadable or empty list or no PR running everything). Not covered: `gh`'s own evaluation of the `--jq` filter (the test pins its text) |
@@ -538,8 +539,8 @@ named in the todos.
 - **"There is a network" is not "it is on Wi-Fi".** That same case failed again on 2026-12-24: the emulator's Wi-Fi was
   broken from its start, mobile data stood in for it, and `goOnline()` was content. Its sibling passed twice on emulators
   like that without leaving Wi-Fi at all. A test about leaving Wi-Fi starts with `DeviceRadios.goOntoWifi()`, which fails
-  with the name of the network the device is on. The other half: on 2026-12-25 an emulator's mobile data was up and never
-  reached the internet, so the app would not stream on it. A test that streams on mobile data asks for
+  with the name of the network the device is on. The other half: on 2026-12-25 an emulator never
+  connected mobile data, so the app had nothing to stream over. A test that streams on mobile data asks for
   `DeviceRadios.haveMobileDataReady()` first, while still on Wi-Fi.
 
 ## Adversarial audit
@@ -711,7 +712,7 @@ flow with no e2e is a flow whose next regression is found by Dewi on a plane.
 | Exsurge clock is a plain timer by default: steps do not reset it, a steady walk earns nothing, banner, mood, chip and ring never say walking, a stale walk record is dropped, the mode appears in the notes, round-trips through the codec (an older save reads as plain) and is remembered by a new controller; the step-aware clock still resets and credits | `:lib:exsurge` `PlainTimerTest`, `:app` `ExsurgeControllerTest` (JVM, opt-in exsurge phase), `ExsurgeStatusCardTest.aPlainTimerNeverSaysWalkingAndKeepsItsCountdown` (instrumented, not run on a device here); batch-end amendments (2026-12-08): the four step-only sliders are hidden on a plain timer and the others stay (`ExsurgeTimingSettingsTest`, in the `exsurge` package so the opt-in phase and preflight cover it), and a switch to plain mid-sit counts from the start of the sit, the summons due at start plus its length, two walks keeping the first start, an old save without `sitStartedAt` keeping the walk's clock (`PlainTimerTest`, +4). Seen red first by neutering the behaviour (the walk record cleared without restoring the clock; every slider listed): `PlainTimerTest` 3 of 4 new tests failed, `ExsurgeTimingSettingsTest` 2 of 3 | `-Ptotum.exsurgeTests` — ADR 222 |
 | Cutting silence keeps a whole second of sound in the output buffer, and Media3's own size stays without it (Media3 1.11 would have halved it with no error) | `SkipSilenceOutputBufferTest` (2) | every commit |
 | On a video a long silence cut is released as clock jumps of at most 400 ms; audio-only is not capped | `HeardSilenceAudioSinkTest`, `HeardClockTest`, `SilenceCutStatsTest`, `SilenceCutPauseFramesTest` (and `SilenceIsReallyCutTest` on a device for the picture) | every commit — finding 129, ADR 163 |
-| A share plays when shared and never when Android replays it (Recents, or a rebuilt activity) | `SharedLinkTest` (the rule), `ReplayedShareIsIgnoredTest` (instrumented, drives `MainActivity`) | every commit — reports 0.1.346 and 0.1.514; the instrumented test is red against the 0.1.514 build |
+| A share plays when shared and never when Android replays it (Recents, or a rebuilt activity); a shared playlist opens its page once and plays nothing | `SharedLinkTest` (the rule), `ReplayedShareIsIgnoredTest` (instrumented, drives `MainActivity`) | every commit — reports 0.1.346 and 0.1.514; the instrumented test is red against the 0.1.514 build |
 | Every report carries SABR, media filter, skip categories, home-server presence outbound-sync state, and how many reports are waiting on the phone (and their size) | `DiagnosticsContentTest` (emulator) | every commit |
 | A block of the report that fails says so in its place, with the kind of error and never its message, and the other blocks are whole | `AFailedBlockOfTheReportSaysSoTest` (2) | every commit |
 | VPN settings that cannot be opened from the cast card are logged, and the card stays | `NearbyRuntimeSmokeTest` (emulator) | every commit |
@@ -1440,7 +1441,7 @@ Playback and queue fixes ([todo](../todos/batch-c-playback-and-queue-fixes.md), 
 | `AnUnplayableVideoSaysWhyWordsTest` (+2, instrumented) | the stopped-decoder and beyond-the-device words |
 | `RadioHeaderSaysWhetherItIsLiveTest` (3, instrumented) | the group header says ♾️ Endless only for the live station, 📻 / 🔭 "not topping up" otherwise |
 | `StageDragLetsUpwardSwipesScrollTest` (2, instrumented) | an upward swipe on the stage scrolls, a downward one dismisses |
-2026-11-27, the nightly instrumented job (see [nightly-ci-red-every-night](../todos/nightly-ci-red-every-night.md)): `ACommandFromAnotherThreadReachesTheControllerTest` (a play reason and the switch button given from a worker thread neither throw nor get lost: seen red with `MediaController method is called from a wrong thread`, the nightly's own message), `RadioRecoveryTest` (7 since 2026-12-24, when a network that was given up on stopped being waited for by every later test, unless it was seen working again; the first 3: a network that returns at once costs no second attempt, one that does not is switched off and on again, one that never returns gives up after every attempt and says so; the second seen red against a single attempt). `AnHourLongItemDoesNotRebufferTest` now drives the queue on the main thread like its siblings, `SeveralSharedLinksAllLandTest` shares to `MainActivity` by component (the package alone matches `SendHomeActivity` too, and Android opens the chooser). `DeviceRadios.goOnline` retries the cycle and fails the test that left the device offline, not a later one. `tools/ci/github_runner_routes_test.py` (6) covers the ranges kept out of the live phase's tunnel.
+2026-11-27, the nightly instrumented job (see [nightly-ci-red-every-night](../todos/nightly-ci-red-every-night.md)): `ACommandFromAnotherThreadReachesTheControllerTest` (a play reason and the switch button given from a worker thread neither throw nor get lost: seen red with `MediaController method is called from a wrong thread`, the nightly's own message), `RadioRecoveryTest` (8 since 2026-12-25, when mobile data stopped being switched off and on, which cures nothing; 7 since 2026-12-24, when a network that was given up on stopped being waited for by every later test, unless it was seen working again; the first 3: a network that returns at once costs no second attempt, one that does not is switched off and on again, one that never returns gives up after every attempt and says so; the second seen red against a single attempt). `AnHourLongItemDoesNotRebufferTest` now drives the queue on the main thread like its siblings, `SeveralSharedLinksAllLandTest` shares to `MainActivity` by component (the package alone matches `SendHomeActivity` too, and Android opens the chooser). `DeviceRadios.goOnline` retries the cycle and fails the test that left the device offline, not a later one. `tools/ci/github_runner_routes_test.py` (6) covers the ranges kept out of the live phase's tunnel.
 
 ## Batch C task Y: small leftovers (27 Nov 2026)
 
@@ -2152,3 +2153,52 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 | When Android refuses a permission without asking, the tap opens Totum's settings page; a person who has just said no is left alone. Not covered: the real permission dialog | JVM unit | `:app` `RefusedWithoutAskingTest` |
 | A test's picture is not taken while the page is still one colour, whatever the system's bars show | instrumented | `:app` `APictureWaitsForTheScreenTest` |
 | The free space is known before the first download has made its folder. The old reading said "unknown" in CI's own logs (24 Dec 2026) | instrumented | `:app` `FreeSpaceBeforeTheFirstDownloadTest` |
+
+## Lighter polling of the Pi, shared channels and playlists, and a countdown between two items (25 Dec 2026)
+
+Not run by the builder (no Gradle, no emulator): CI runs them. None has been seen red.
+
+| What | Kind | Test |
+|---|---|---|
+| The phone joins changes into the list it holds; a late, older or unjoined answer never replaces it; a Pi that restarted, and one from before the numbers (ADR 279) | JVM unit | `:core:data` `HomeJobListTest` |
+| The Pi sends what changed since a number and the whole list when it cannot, always in its own order; 2,000 random steps with three phones | JVM unit | `:cli` `JobChangesTest` |
+| Over HTTP: only the change is sent, a vanished file is one, an old app with a new Pi, a new app with an old Pi | JVM | `:cli` `APhoneFollowsThePisJobsByTheirChangesTest` |
+| One line in 30 minutes counts answers, whole lists and KB | JVM unit | `:core:data` `JobListTallyTest`, `HomeJobsClientTest` (1 new) |
+| A busy Pi is asked every 15 s with no screen shown, and at once when one is | JVM unit | `:app` `ABusyPiIsAskedLessWithNoScreenShownTest`, `ScreensShownTest` |
+| Which shared link is a video, an album, a channel or a playlist, and which is none | JVM unit | `:app` `SharedLinkTest` (5 new) |
+| A handle is looked up once, on the strip; a followed channel asks nothing; failed, cancelled, overtaken, and locked for a child | JVM unit | `:app` `SharedPagesTest` |
+| A playlist opened from a bare link takes the name YouTube gives it | JVM unit | `:app` `PlaylistPagingTest` (1 new); `:lib:innertube` `PlaylistsResponseParserTest` (1 new) |
+| A shared playlist and a shared channel open their page and back closes it; pictures `shared-playlist-page`, `shared-channel-page` | instrumented | `:app` `ASharedLinkOpensItsPageTest` |
+| A countdown that ends between two items pauses the next one only when it started by itself, and the same item again only when a repeat brought it back | JVM unit | `:core:playback` `SleepTimerBetweenItemsTest`; with the queue, `:app` `ASleepCountdownBetweenTwoItemsStopsTheNextTest` |
+
+## Bug hunt 6 (25 Dec 2026, ADR 280)
+
+Not run by the builder (no Gradle, no emulator): CI runs them. None has been seen red.
+
+| What | Kind | Test |
+|---|---|---|
+| Filing stopped before the move, between the move and the save, during the subtitles; subtitles that fail; a save that fails and then works; a move that cannot be noted is not made; a film lost earlier is found, an older copy is not taken, two fits change nothing; a start without the media disk keeps the note | JVM unit | `:cli` `FilingStoppedHalfwayTest`, `LostFilingsTest` |
+| New: a feed that fails for now, one that is gone (also when its page loses a video), and an outage of many | JVM unit | `:app` `NewUploadsTest`, `NewUploadsOverTheQueueTest`, `NotForMeSurfacesTest` |
+| Pull to refresh saves the feed and brings its Shorts | JVM unit | `:app` `VideosFeedCacheTest`, `ShortsReachTheFeedTest` |
+| A slow feed, or a page of one, after another was chosen | JVM unit | `:app` `VideosPagingTest` (3 new) |
+| A group whose channel cannot be read keeps its videos, and one that two channels share is listed once | JVM unit | `:app` `VideosGroupFeedTest`; `:core:data` `GroupFeedKeptListsTest` (1 new) |
+| A video on two pages of a channel | JVM unit | `:app` `ChannelTabsReloadTest` |
+| A summary and a question that outlive their page | JVM unit | `:app` `DigestRunsTest` |
+| How "Summarise again" went; pictures `summarise-again-working`, `summarise-again-failed` | instrumented | `:app` `SummariseAgainSaysHowItWentTest` |
+| A failed search is not "nothing found"; For you with no pick found | JVM unit | `:core:data` `AskCopiesTest`, `MorningRunTest`; `:app` `AskTasteTest`, `AskViewModelTest` |
+| A playlist brought back with Undo opens and stays open | instrumented | `:app` `PickSongsAndDownloadPlaylistsTest` |
+| An undone delete is not a new download | JVM unit | `:app` `DownloadStatsTest` |
+| Refused Work apps hours; picture `work-apps-hours-refused` | JVM unit, instrumented | `:lib:dailyalarms` `WorkAppsSettingsTest`, `:app` `WorkAppsHoursRefusedTest` |
+
+## Bug hunt 7 (25 Dec 2026, no new ADR: 142, 176 and 235 amended)
+
+Not run by the builder (no Gradle, no emulator): CI runs them. None has been seen red.
+
+| What | Kind | Test |
+|---|---|---|
+| A New check the system stopped is not recorded as done; an ordinary failure still is | JVM unit | `:app` `NewUploadsWorkerTest` |
+| Overnight summaries: items without a transcript, or with one that cannot be fetched, go last the next night, the longest ago first; a night the model is down keeps the order | JVM unit | `:cli` `OvernightDigestsTest` (4 new) |
+| The cards of a chat opened again share one look at the phone; a missing item is looked for again after a minute | JVM unit | `:app` `AskStateSourceTest` (2 new) |
+| A list of more than 100 sent to another phone says that only the first 100 go; picture `send-to-phone-long-list` | JVM unit, instrumented | `:app` `SendToPhoneOutboxTest` (2 new), `SendToPhonePickerTest` |
+| A kept summary beside another version of the transcript: agrees, just inside and just outside the tolerance, no count kept, transcript loading or failed; picture `summary-from-another-transcript` | JVM unit, instrumented | `:core:data` `DigestFitTest`, `:app` `SummaryFromAnotherTranscriptTest` |
+| ➕ Choose more shows the new videos and their folders at once | instrumented | `:app` `PhoneMediaScreenTest` (1 new) |

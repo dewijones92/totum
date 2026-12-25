@@ -29,14 +29,14 @@ class AskCopiesTest {
             listOf(source("a", "b"))
         }).find(zog)
         assertEquals(listOf(AskKind.FILM), asked)
-        assertEquals(listOf("a [Zog 2018]", "b [Zog 2018]"), copies.map { it.title })
+        assertEquals(listOf("a [Zog 2018]", "b [Zog 2018]"), copies?.map { it.title })
     }
 
     @Test
     fun `a radio searches each seed song and keeps the first copy of each`() = runTest {
         val radio = Suggestion(AskKind.RADIO, "Happy funk", null, "upbeat", "September EWF; Dean Town Vulfpeck")
         val copies = AskCopies({ listOf(source("first", "second")) }).find(radio)
-        assertEquals(listOf("first [September EWF]", "first [Dean Town Vulfpeck]"), copies.map { it.title })
+        assertEquals(listOf("first [September EWF]", "first [Dean Town Vulfpeck]"), copies?.map { it.title })
     }
 
     @Test
@@ -60,7 +60,18 @@ class AskCopiesTest {
     @Test
     fun `a failing source leaves the others`() = runTest {
         val broken = SearchSource { _, _, _ -> SearchOutcome.Failure("down") }
-        assertEquals(1, AskCopies({ listOf(broken, source("ok")) }).find(zog).size)
+        assertEquals(1, AskCopies({ listOf(broken, source("ok")) }).find(zog)?.size)
+    }
+
+    @Test
+    fun `a search that failed is told apart from one that found nothing`() = runTest {
+        val broken = SearchSource { _, _, _ -> SearchOutcome.Failure("down") }
+        val radio = Suggestion(AskKind.RADIO, "Happy funk", null, "upbeat", "September EWF; Dean Town Vulfpeck")
+
+        assertNull(AskCopies({ listOf(broken) }).find(zog))
+        assertNull(AskCopies({ listOf(broken, source()) }).find(zog))
+        assertNull(AskCopies({ listOf(broken) }).find(radio))
+        assertEquals(emptyList<SearchHit>(), AskCopies({ listOf(source()) }).find(zog))
     }
 
     @Test

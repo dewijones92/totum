@@ -88,7 +88,7 @@ class PreSummarySyncTest {
     }
 
     @Test
-    fun `a home summary is used when its block count is within a few, a phone one needs an exact match`() {
+    fun `a kept summary is used when its block count is within a few, from home or made here`() {
         val cues = (0 until 400).map { Cue(it * 20_000L, it * 20_000L + 1000, "line number $it of the talk") }
         val blocks = TranscriptText.blocks(cues).size
         val subject = DigestSubject("v", "T", "", 8000)
@@ -96,7 +96,7 @@ class PreSummarySyncTest {
         assertNotNull(digests.saved(subject, cues))
         val other =
             DigestService({ null }, InMemoryDigestStore(mapOf("v" to StoredDigest(summary("v").digest, 1, blocks + 1))))
-        assertNull(other.saved(subject, cues))
+        assertNotNull(other.saved(subject, cues))
         val far = DigestService({ null }, InMemoryDigestStore())
         far.adoptFromHome(summary("v", blocks = blocks + 50))
         assertNull(far.saved(subject, cues))

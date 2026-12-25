@@ -40,7 +40,7 @@ public class HomeSignInClient(
         runCatching { AskJson.decodeFromString(HomeSignedIn.serializer(), text) }.getOrNull()
             ?.takeIf { it.token.isNotBlank() }
             ?.let { HomeAnswer.Ok(it) }
-            ?: HomeAnswer.No("❌ The home server's answer made no sense")
+            ?: HomeAnswer.No(HomePiCall.MADE_NO_SENSE)
 
     private fun refusal(code: Int): String =
         if (code == HTTP_BAD_REQUEST) RAN_OUT else HomePiCall.reasonFor(code, null)

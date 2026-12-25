@@ -7,11 +7,13 @@
     <string name="digest_title">✨ In short</string>
     <string name="digest_chapters">📑 Chapters</string>
     <string name="digest_ai_note">🤖 Written by AI from the transcript. Check anything important.</string>
+    <string name="digest_other_version">⚠️ Made from another version of the transcript, so the times may be off</string>
     <string name="digest_again">🔄 Summarise again</string>
     <string name="digest_ask_label">✨ Ask about this</string>
     <string name="digest_ask_hint">What did they say about…?</string>
     <string name="digest_ask_send">Ask</string>
     <string name="digest_ask_working">⏳ Looking through the transcript…</string>
+    <string name="digest_ask_stopped">✋ Stopped</string>
     <string name="digest_ask_failed">❌ Couldn\'t answer: %1$s</string>
     <string name="digest_ask_not_found">🤷 %1$s</string>
     <string name="digest_ask_no_moment">⚠️ No moment could be confirmed in the transcript, so there is nothing to jump to</string>

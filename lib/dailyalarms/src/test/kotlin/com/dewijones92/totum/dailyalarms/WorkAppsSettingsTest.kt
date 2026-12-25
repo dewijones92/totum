@@ -102,6 +102,14 @@ class WorkAppsSettingsTest {
     }
 
     @Test
+    fun `hours that end before they start leave the day as it was, not switched off`() {
+        val night = on.withDay("work", DayOfWeek.MONDAY, DayHours(22 * 60, 6 * 60))
+
+        assertEquals(on, night)
+        assertTrue(night.decide(posted(), mondayNoon, zone) is QuietDecision.LetThrough)
+    }
+
+    @Test
     fun `the status says need access before anything, off when switched off or empty, and groups otherwise`() {
         assertEquals(WorkAppsStatus.NeedsAccess, on.status(false, mondayNoon, zone))
         assertNull(on.copy(enabled = false).status(true, mondayNoon, zone))

@@ -3,7 +3,7 @@ title: Work apps quiet hours — groups of apps stay silent outside their own ho
 kind: feature
 area: side-quest
 status: built 2026-11-06, Batch A (tests written 2026-11-07) — ships switched off; groups of apps and change notifications built the same day
-updated: 2026-11-07
+updated: 2026-12-25
 ---
 
 # 🔕 Work apps quiet hours
@@ -124,3 +124,6 @@ Still owed: `AlarmBoardTest` for the `workApps` refresh joining `refreshAt`; the
 notification and that re-snoozing for one second brings a snoozed one back (device); the page with two groups, the
 combined board line and the notification (device). `SnoozedKeys.keepOnly` is deliberately not run on a device: it
 would forget the real snoozed notifications.
+
+**Hours that end at or before their start (2026-12-25, [ADR 280](../adr/0280-a-look-that-failed-is-not-a-look-that-found-nothing-and-work-that-was-done-is-not-forgotten.md))** are refused with a line under the day, which keeps the hours it had. Tests:
+`WorkAppsSettingsTest`, `WorkAppsHoursRefusedTest`.

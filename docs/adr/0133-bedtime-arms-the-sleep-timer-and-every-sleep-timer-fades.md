@@ -2,7 +2,7 @@
 title: Bedtime arms the one sleep timer, and every sleep timer fades out
 kind: adr
 status: accepted
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # 133. Bedtime arms the one sleep timer, and every sleep timer fades out
@@ -98,4 +98,34 @@ to be playing. An item that has already ended is left alone, as before.
 
 Nothing starts it again: the stall watchdog acts only on a player that wants to play, and a rescue already under way keeps
 the pause (`RescueIntent`). Each end is logged under `[sleep]` with what it saw: item, playing, buffering, wantsToPlay, ended
-and position. Still open: [a countdown that ends between two items](../todos/a-countdown-that-ends-between-two-items.md).
+and position. A countdown that ends between two items followed on 25 Dec, below.
+
+## Amendment 2026-12-25: a countdown that ends between two items stops the next one
+
+Found by reading the code; no report shows it. When an item ends, the queue looks the next one up before it plays it, which can take seconds. A countdown
+that reached zero in that gap found an ended item, had nothing to pause and turned itself off, and the next item then played with no timer.
+
+The timer now waits for what follows, for at most 60 seconds after the item ended, and only when something can follow by itself: auto-play is on, or "repeat this one" is. If the next item started by itself, it is paused.
+**One a person started is left alone**: the play says why it started (`PlayReason`), so nothing has to be guessed. The volume goes back up only once that is settled.
+
+The todo proposed the other way round, the queue asking the timer before each automatic play. That needs a question at every place that moves on by itself, and a wrong
+answer there stops the queue. This is one method in `SleepTimer`; how the queue advances is unchanged.
+
+| What follows the ended item | What happens |
+|---|---|
+| the next in the queue, a repeat of the queue or the group (also when that is the same item again), "repeat this one" (auto-play on or off), Explore, a related one, a new upload, the next song of a radio | paused |
+| something tapped, Previous, a radio started by hand (the same one too), the same item started again by hand, a play that gives no reason | left alone |
+| nothing within the 60 seconds, or auto-play is off without "repeat this one" | the timer ends as it did |
+
+- While it waits, the timer reads 0:00 and can still be cancelled.
+- The next item can be heard for a moment before it is paused.
+- ⏭ pressed in that gap reads as "the next in the queue", so it is paused too.
+- `PlayReason.Radio.carriedOn` says the queue moved on to a radio song by itself; a radio somebody starts does not carry it. The song before it does not
+  matter: it may have been tapped in the queue.
+- "Repeat this one", or a repeat of a queue or group of one, brings the same item back, and "repeat" may already have been its reason, so neither tells it from a restart by
+  hand. `PlaybackState.reasonsGiven` does: it counts the reasons given, an automatic round gives one each time and the play button gives none. The timer
+  compares it with the last moment the item was still playing, because a video's round gives its reason before the look-up, which can be before zero.
+- "Repeat this one" works with auto-play off, so `followsByItself`, beside `AutoAdvancer`, answers for both whether the timer has anything to wait for.
+
+`[sleep]` says when it waits, for how long and why, and what it did with what followed. Tests: `SleepTimerBetweenItemsTest`, and with the real queue
+`ASleepCountdownBetweenTwoItemsStopsTheNextTest`. Not heard on a phone.

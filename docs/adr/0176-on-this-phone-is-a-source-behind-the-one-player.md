@@ -2,7 +2,7 @@
 title: "📱 On this phone" is one more source behind the one player, with Google Photos picked into it
 kind: adr
 status: accepted
-updated: 2026-12-04
+updated: 2026-12-25
 ---
 
 # 176. 📱 On this phone is one more source behind the one player, with Google Photos picked into it
@@ -69,7 +69,8 @@ have no home in Totum at all.
   asked shows the ask; nothing granted after asking shows **⚙️ Open Settings** (Android stops showing the dialog after two
   refusals, so that is the only thing that can help); partial shows "ℹ️ only the photos and videos you chose" with
   **➕ Choose more**. Each tab is judged on its own kind, so refusing audio leaves video usable. The page re-reads on resume,
-  so coming back from Settings needs no tap.
+  so coming back from Settings needs no tap. **Amended 2026-12-25:** it also reads its list and folders again after every answer
+  to the permission dialog. Choosing more leaves the state at partial, so nothing changed and the new ones did not appear.
 
 ### Photos
 

@@ -35,7 +35,7 @@ if [ -z "${WG_CI_CONF:-}" ]; then
   exit 0
 fi
 
-sudo apt-get update -qq && sudo apt-get install -y -qq wireguard-tools || {
+"$(dirname "$0")/apt-install.sh" wireguard-tools || {
   echo "[live-test] could not install wireguard-tools — skipping"
   exit 0
 }

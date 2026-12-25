@@ -3,7 +3,7 @@ title: ✨ Ask (a chat that finds anything to play or download, knowing your tas
 kind: feature
 status: built — live on the Pi, unit-tested, dry-run against real Haiku; checks on a phone still owed (see the todos)
 area: search
-updated: 2026-11-20
+updated: 2026-12-25
 ---
 
 # ✨ Ask
@@ -65,6 +65,8 @@ queue", "why didn't that video carry on", "what have I starred", "which settings
 the Pi decides per message: **app** (jq on a snapshot), **web** (the picks above) or **both** (two separate calls, or, when the web half turns on one item or fact from your data, the app half first and then the web half handed that answer's text). The
 phone gathers a fresh snapshot before every ask (📦), sends it gzipped (📤), and an app answer says "🗂️ Answered from
 your app's own data" and carries cards of your own items with ▶️ Play all / ➕ Queue all; Ask never acts by itself.
+Opening a saved chat finds its items on the phone in one look for all its cards (since 25 Dec 2026; it was one per card, and
+again for every card with an item that is gone); an item not found is looked for again after a minute.
 If the snapshot cannot be gathered or sent the ask still goes, web only, and says so. ADR 140.
 
 - Snapshot: `AskStateSource` (`app/.../ui/ask/`) feeds `AppStateBuilder` (`core/data/.../ask/state/`); the schema is
@@ -107,3 +109,8 @@ matches one is dropped before searching (`AskViewModel`, logged as "left out: no
 ## Tests owed (2026-11-06 consistency sweep)
 
 A video result's Go to channel opening the channel (instrumented).
+
+## A search that failed (2026-12-25, [ADR 280](../adr/0280-a-look-that-failed-is-not-a-look-that-found-nothing-and-work-that-was-done-is-not-forgotten.md))
+
+A card whose searches found nothing, with at least one that failed, says the search failed. "Nothing found" is only for a search that
+worked. Tests: `AskCopiesTest`, `AskTasteTest`, `AskViewModelTest`.

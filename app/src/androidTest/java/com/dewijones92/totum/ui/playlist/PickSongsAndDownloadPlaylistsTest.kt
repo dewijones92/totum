@@ -222,6 +222,28 @@ class PickSongsAndDownloadPlaylistsTest {
     }
 
     @Test
+    fun `a playlist brought back with undo opens again and stays open`() {
+        val container = container()
+        val road = container.playlist("Road trip", song("firstsong01", "First song"))
+        var open by mutableStateOf(true)
+        show(container) { if (open) LocalPlaylistDetailScreen(container, road, onBack = { open = false }) }
+        waitForText("First song")
+
+        rule.onAllNodesWithContentDescription(activity.getString(R.string.queue_menu)).onFirst().performClick()
+        waitForText(activity.getString(R.string.playlist_delete))
+        rule.onNodeWithText(activity.getString(R.string.playlist_delete)).performClick()
+        waitForText(activity.getString(R.string.undo))
+        assertEquals("deleting leaves the page", false, open)
+        rule.onNodeWithText(activity.getString(R.string.undo)).performClick()
+        rule.waitForIdle()
+        open = true
+
+        waitForText("First song")
+        rule.waitForIdle()
+        assertEquals("the page closed itself again", true, open)
+    }
+
+    @Test
     fun `the menu button on an album song still opens its menu`() {
         val container = container()
         show(container) { MusicAlbumScreen(container, MusicPage.Album(album.browseId, title = album.title)) {} }

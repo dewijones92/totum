@@ -3,7 +3,7 @@ title: Share and copy link on every item
 kind: feature
 status: built 2026-11-06, Batch A (tests written 2026-11-07)
 area: app
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # Share and copy link on every item
@@ -37,10 +37,26 @@ When another app SENDs Totum text with no link in it, Totum now says "⚠️ No 
 logging (finding 151). The log line describes the share without its content: `SEND mime=text/plain stream=false
 textLength=0` (`describeShare`), then the reason (`whyNotPlayable`). Tests: `SharedLinkTest`.
 
-Since 2026-12-24 a link Totum cannot open (a channel, an ordinary playlist, another site) says "⚠️ Totum can't open that kind of
-link yet. It opens YouTube videos and albums", shared or opened (`unplayableShareNotice`,
-[ADR 274](../adr/0274-a-found-thing-is-said-in-full-and-text-is-read-as-the-characters-it-was-sent-as.md)). Opening those pages is a
-[todo](../todos/open-a-shared-channel-or-playlist.md).
+Since 2026-12-24 a link Totum cannot open (another site, a mix, YouTube's front page) says "⚠️ Totum can't open that kind of
+link yet. It opens YouTube videos, channels, playlists and albums", shared or opened (`unplayableShareNotice`,
+[ADR 274](../adr/0274-a-found-thing-is-said-in-full-and-text-is-read-as-the-characters-it-was-sent-as.md)).
+
+## A shared channel or playlist opens its page (2026-12-25, ADR 274 amended)
+
+| Link | What happens |
+|---|---|
+| a video, with or without a playlist beside it | it plays, as before |
+| an album | its page opens, as before |
+| a channel you follow, by its id | its page opens at once; when the share itself starts the app, after a look-up, as below |
+| any other channel: id, `@handle`, `/c/…`, `/user/…` | "⏳ Opening …" on the strip, then its page. If the look-up fails the page opens anyway and can try again |
+| a playlist | its page opens at once and takes its name from YouTube's answer, and can be pinned from then on; from YouTube Music it opens as music |
+
+Nothing plays by itself, a replayed share opens nothing, and nothing opens while the phone is locked for a child. A playlist needs the YouTube sign-in.
+`SharedLink` reads the link, `SharedPages` holds the request and does the one look-up, `ShellPages` shows the page. The log says which page was asked for and
+why, under `[share]`.
+
+Tests: `SharedLinkTest`, `SharedPagesTest`, `PlaylistPagingTest`, `PlaylistsResponseParserTest`; instrumented `ASharedLinkOpensItsPageTest` (pictures
+`shared-playlist-page`, `shared-channel-page`) and `ReplayedShareIsIgnoredTest`. Not checked: a live handle and a live playlist.
 
 ## Diagnostics
 

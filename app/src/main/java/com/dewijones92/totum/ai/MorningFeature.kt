@@ -82,7 +82,7 @@ internal suspend fun findPick(
 
 private suspend fun findVideo(copies: AskCopies, pick: Suggestion, taste: Taste): PlayableItem? {
     val followed = taste.channels.map { it.squashed() }
-    val hit = copies.find(pick).filterIsInstance<SearchHit.Video>().firstOrNull { video ->
+    val hit = copies.find(pick).orEmpty().filterIsInstance<SearchHit.Video>().firstOrNull { video ->
         val channel = video.subtitle.orEmpty().squashed()
         val followedAlready = channel.isNotEmpty() && followed.any { it == channel }
         val ok = video.kind == MediaContentKind.STANDARD && !video.membersOnly && !followedAlready
@@ -105,7 +105,7 @@ private suspend fun findLatestEpisode(
     taste: Taste,
 ): PlayableItem? {
     val followed = taste.shows.map { it.squashed() }
-    val hits = copies.find(pick).filterIsInstance<SearchHit.Podcast>()
+    val hits = copies.find(pick).orEmpty().filterIsInstance<SearchHit.Podcast>()
     val show = hits.firstOrNull { it.title.squashed() !in followed } ?: return null
     val preview = podcasts.preview(show.feedUrl) as? PreviewResult.Loaded ?: return null
     return preview.episodes.maxByOrNull { it.publishedAt ?: java.time.Instant.EPOCH }?.asPlayable()

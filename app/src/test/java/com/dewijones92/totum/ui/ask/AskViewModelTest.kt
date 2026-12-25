@@ -116,6 +116,29 @@ class AskViewModelTest {
     }
 
     @Test
+    fun `a card whose search failed says so, and one that found nothing does not`() = runTest(dispatcher) {
+        val followed = Suggestion(AskKind.LATEST, "Bald and Bankrupt", null, "you follow him", "Bald and Bankrupt")
+        service.answer = AskOutcome.Answered(AskAnswer(listOf(zog, stickMan, followed)), 1)
+        val halfDown = SearchSource { query, limit, after ->
+            if (query.value.startsWith("Zog")) SearchOutcome.Failure("down") else torrents.search(query, limit, after)
+        }
+        val vm = AskViewModel(
+            service,
+            AskCopies({ listOf(halfDown) }),
+            { emptyList() },
+            operations,
+            latest = { null },
+        )
+
+        vm.ask("a Gruffalo film", "typed")
+        advanceUntilIdle()
+
+        val cards = vm.uiState.value.turns.single().cards
+        assertEquals(listOf(true, false, true), cards.map { it.searchFailed })
+        assertTrue(cards.all { it.searched })
+    }
+
+    @Test
     fun `a refinement carries the earlier turn and what it suggested`() = runTest(dispatcher) {
         service.answer = AskOutcome.Answered(AskAnswer(listOf(zog)), 1)
         val vm = viewModel()

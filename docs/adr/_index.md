@@ -1,7 +1,7 @@
 ---
 title: Architecture decision records
 kind: index
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # Architecture decision records
@@ -75,7 +75,7 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 56 | [Player tabs, and Explore mode](0056-player-tabs-and-explore-mode.md) | Accepted |
 | 57 | [Rewind on resume, and skipping each show's intro and outro](0057-rewind-on-resume-and-per-show-intro-outro.md) | Accepted |
 | 58 | [A silent tail ends the item, and end cards are skipped by default](0058-a-silent-tail-ends-the-item.md) | Accepted |
-| 59 | [New uploads flow into their shuffled group, or into an inbox](0059-new-uploads-flow-into-shuffled-groups-and-an-inbox.md) | Accepted |
+| 59 | [New uploads flow into their shuffled group, or into an inbox](0059-new-uploads-flow-into-shuffled-groups-and-an-inbox.md) | Accepted, amended 2026-12-25 (ADR 280) |
 | 60 | [A transcript tab, for videos and podcasts](0060-a-transcript-tab.md) | Accepted |
 | 61 | [The UI does no work per playback tick](0061-the-ui-does-no-work-per-playback-tick.md) | Accepted |
 | 62 | [The quick controls sit under the title](0062-the-quick-controls-sit-under-the-title.md) | Accepted |
@@ -127,7 +127,7 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 108 | [Consistent everywhere, with its exceptions recorded](0108-consistent-everywhere-and-its-recorded-exceptions.md) | Accepted |
 | 109 | [✨ Ask: Haiku picks what, the app finds and ranks which copy](0109-ask-haiku-picks-what-the-app-finds-and-ranks-which-copy.md) | Accepted |
 | 110 | [Downloads at home: the Pi fetches with the app's own code](0110-downloads-at-home-the-pi-fetches-with-the-apps-own-code.md) | Accepted |
-| 111 | [Finished torrents at home are filed into Jellyfin by Haiku](0111-finished-torrents-at-home-are-filed-into-jellyfin.md) | Accepted |
+| 111 | [Finished torrents at home are filed into Jellyfin by Haiku](0111-finished-torrents-at-home-are-filed-into-jellyfin.md) | Accepted, amended 2026-12-25 (ADR 280) |
 | 112 | [The boost is at full loudness at once, not after it has caught up](0112-the-boost-is-at-full-loudness-at-once.md) | Accepted |
 | 113 | [An AI service on the Pi, and health the Pi judges](0113-an-ai-service-on-the-pi-and-health-the-pi-judges.md) | Accepted |
 | 114 | [Back and forward through what played](0114-back-and-forward-through-what-played.md) | Accepted |
@@ -158,8 +158,8 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 139 | [The decoder and the screen are told the frame rate](0139-the-decoder-and-the-screen-are-told-the-frame-rate.md) | Accepted |
 | 140 | [Ask answers about your own app with jq only, and keeps the data away from the web](0140-ask-answers-about-your-own-app-with-jq-only.md) | Accepted |
 | 141 | [A spoiler shield hides results in titles, pictures and lengths, through one title seam](0141-a-spoiler-shield-hides-results-in-titles-pictures-and-lengths.md) | Accepted |
-| 142 | [TL;DR, chapters and ask about this video are one transcript digest](0142-tl-dr-chapters-and-ask-about-this-video-are-one-transcript-digest.md) | Accepted |
-| 143 | [🤖 For you and the 🌅 morning digest are one morning job](0143-for-you-and-the-morning-digest-are-one-morning-job.md) | Accepted |
+| 142 | [TL;DR, chapters and ask about this video are one transcript digest](0142-tl-dr-chapters-and-ask-about-this-video-are-one-transcript-digest.md) | Accepted, amended 2026-12-25 (ADR 280) |
+| 143 | [🤖 For you and the 🌅 morning digest are one morning job](0143-for-you-and-the-morning-digest-are-one-morning-job.md) | Accepted, amended 2026-12-25 (ADR 280) |
 | 146 | [GPL-3.0, and reports go to the Pi only from a phone signed in to the home server](0146-gpl-3-and-reports-go-to-the-pi-only-when-signed-in.md) | Accepted |
 | 147 | [The sponsor link is one build value, and the button is hidden while it is empty](0147-the-sponsor-link-is-one-build-value-and-hidden-when-empty.md) | Accepted |
 | 148 | [Kid TV: one tap casts a pinned playlist to a chosen TV in kid mode, and the phone stays free](0148-kid-tv-is-kid-mode-on-the-tv-and-a-pinned-playlist.md) | Accepted |
@@ -285,3 +285,5 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 276 | [Each media controller gets the commands it has a button for, and a phone file is shared by its folder and its type](0276-each-media-controller-gets-the-commands-it-has-a-button-for-and-a-phone-file-is-shared-by-its-folder-and-its-type.md) | Accepted |
 | 277 | [A place that already holds a backup is never written over by a phone that did not restore it](0277-a-place-that-already-holds-a-backup-is-never-written-over-by-a-phone-that-did-not-restore-it.md) | Accepted |
 | 278 | [Everything you can play says where it is kept](0278-everything-you-can-play-says-where-it-is-kept.md) | Accepted |
+| 279 | [The phone names the Pi job list it holds and is sent only what changed](0279-the-phone-names-the-pi-job-list-it-holds-and-is-sent-only-what-changed.md) | Accepted |
+| 280 | [A look that failed is not a look that found nothing, and work that was done is not forgotten](0280-a-look-that-failed-is-not-a-look-that-found-nothing-and-work-that-was-done-is-not-forgotten.md) | Accepted |

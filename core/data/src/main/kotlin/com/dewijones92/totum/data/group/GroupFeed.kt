@@ -99,7 +99,8 @@ public class GroupFeed(
             "\"${group.name}\" merged to ${merged.size} item(s) from ${fetched.size} fetched",
         )
         val carried = carriedOver(group, unreadable)
-        kept.update { it + (group.id to (merged + carried).sortedByDescending { item -> item.publishedAt }) }
+        val list = (merged + carried).distinctBy { it.id }.sortedByDescending { it.publishedAt }
+        kept.update { it + (group.id to list) }
         persist()
         merged
     }
@@ -124,7 +125,7 @@ public class GroupFeed(
         val stored = file?.takeIf { it.exists() } ?: return emptyMap()
         return runCatching {
             JSON.decodeFromString(LISTS, stored.readText()).entries.associate { (id, rows) ->
-                SourceGroupId(id) to rows.mapNotNull { it.toPlayable()?.item }
+                SourceGroupId(id) to rows.mapNotNull { it.toPlayable()?.item }.distinctBy { it.id }
             }
         }.onSuccess { lists ->
             Diag.log(

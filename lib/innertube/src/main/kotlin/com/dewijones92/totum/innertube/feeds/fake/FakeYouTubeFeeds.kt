@@ -23,6 +23,7 @@ public class FakeYouTubeFeeds(
     public var default: FeedResult = FeedResult.Success(Page.empty()),
     public var pages: MutableMap<String, FeedResult> = mutableMapOf(),
     public var deferred: MutableMap<AccountFeed, CompletableDeferred<FeedResult>> = mutableMapOf(),
+    public var deferredPages: MutableMap<String, CompletableDeferred<FeedResult>> = mutableMapOf(),
 ) : YouTubeFeeds {
 
     public val requested: MutableList<Pair<AccountFeed, PageToken?>> = mutableListOf()
@@ -51,6 +52,7 @@ public class FakeYouTubeFeeds(
     private suspend fun fetch(feed: AccountFeed, after: PageToken?): FeedResult {
         requested += feed to after
         if (after == null) deferred[feed]?.let { return it.await() }
+        after?.let { deferredPages[it.value] }?.let { return it.await() }
         return after?.let { pages[it.value] } ?: results[feed] ?: default
     }
 }

@@ -66,17 +66,24 @@ the other 9 Wi-Fi came back each time it was switched off.
 So:
 
 - **`tools/ci/emulator-ready.py` runs before any test, on each shard.** It sets the emulator up (what the workflow's own
-  lines did), then waits for two things: internet over Wi-Fi that Android itself has checked (60 s at most), and the home screen in
-  front (20 s at most). A good emulator goes on as soon as both are there. Metered internet is mobile data, and not
-  enough.
+  lines did), then waits for three things: internet over Wi-Fi that Android itself has checked (60 s at most), mobile
+  data behind it that Android has checked too (60 s at most), and the home screen in front (20 s at most). All three get
+  ready at the same time, and a good emulator goes on as soon as the last is there. Metered internet is mobile data, and
+  does not count as Wi-Fi.
 - **One repair for each, never a second.** With no network at all the emulator is stopped and started again (a start
   takes about 35 s): in #124 switching Wi-Fi off and on again, many times, did not help. When Wi-Fi was joined and does
   not work, or mobile data stands in for it,
-  [Wi-Fi is forgotten and joined anew](#wi-fi-that-is-broken-from-the-start). With something else in
-  front, Home is pressed.
+  [Wi-Fi is forgotten and joined anew](#wi-fi-that-is-broken-from-the-start). Without mobile data,
+  [airplane mode is switched on and off](#mobile-data-that-never-connects). With something else in front, Home is pressed.
+- **An app that does not respond is stopped first, when it is one of the emulator's own.** In 3 of 63 fresh emulators (run
+  51710345294) Android's "Application Not Responding" window was in front. Home sent the launcher's away twice, and left
+  the one of `com.google.android.googlesdksetup`, which stopped the job. Any other app in that window, ours above all, is
+  a fault to be seen: it is not closed, and the job stops with its name. The window names a process, and a few of the
+  image's have a name that is no app's (`android.process.acore`): then Home is pressed and nothing is stopped. Seen to work 6 of 6 times on a launcher that was
+  frozen on purpose (run 51717616461), and not yet on `googlesdksetup`.
 - **If that does not help, the job stops, red**, before a test has run, as "The emulator is at fault, not this change",
   with the network or the window named. It is not passed over: a shard that tests nothing must not look green.
-- **An answer it cannot read is not a broken emulator.** Both facts come from the text of `dumpsys`, whose form may
+- **An answer it cannot read is not a broken emulator.** All three facts come from the text of `dumpsys`, whose form may
   change. Then it warns, "Emulator not checked", keeps the text in the reports, and the tests run.
 - **`exsurge.yml` runs the same check** in place of its own copy of the set-up lines. It turns heads-up notifications on
   again after it, because notifications are what its tests are about.
@@ -84,12 +91,13 @@ So:
   14.3 and 15.3 s, more than the few seconds hoped for, and nothing said on what.
 - **Every repair is counted**: a warning called "Emulator repaired" on the run, and a line in the job summary. The log of
   the start is kept in the reports as `build/ci-logs/logcat-start.txt`; it used to be thrown away. A repair or a stop
-  also keeps what Android says of its networks, Wi-Fi, routes and windows, before and after. The reports are public: the
-  emulator was made for the job, and none of our apps, accounts or secrets are on it yet.
+  also keeps what Android says of its networks, Wi-Fi, routes, SIM and windows, and the radio's own log, before and
+  after. The reports are public: the emulator was made for the job, and none of our apps, accounts or secrets are on it
+  yet.
 - **A test about leaving Wi-Fi starts on Wi-Fi** (`DeviceRadios.goOntoWifi`), or fails with the name of the network the
   device is on. `goOnline` is content with mobile data, which is right for a test that only needs a network.
 - **A test that streams on mobile data asks for it first** (`DeviceRadios.haveMobileDataReady`, 2026-12-25): it must reach
-  the internet while Wi-Fi is still up, is switched off and on when it does not, and fails by name if that does not help.
+  the internet while Wi-Fi is still up. It is waited for once, 25 s at most, and the test fails by name without it.
 - **`DeviceRadios` waits for a dead network once.** When every attempt to get it back has failed, later tests look once
   and fail with that reason, instead of waiting for it each time. One that comes back late is waited for as usual again.
 - **A test's own player is watched** (`WatchedPlayer`): a player error fails the test, and a missing first frame says the
@@ -140,6 +148,57 @@ and joined anew, and the same check decides. It happens only on the emulator the
 such as the signed-in one, the saved networks are left alone and the job stops. `adb` has root for one step of it, and the
 job stops if it does not give that up.
 
+## Mobile data that never connects
+
+On 25 Dec 2026 two emulators had no mobile data, within about three hours: #110's (run 51695368961) and #132's (run
+51702242570). The one test that streams on it failed. In #132 `DeviceRadios.haveMobileDataReady` had waited for it three
+times 25 s, switching it off and on in between, and it did not come.
+
+118 fresh emulators were then started on eight of GitHub's machines (run 51706556947). **8 had no mobile data**, which is
+the fault itself and not an imitation.
+
+- **No mobile network was ever made**, so there is no address, route or DNS to look at. The SIM was loaded and
+  the phone registered with its network, and still Android refused: `DATA_CONFIG_NOT_READY DEFAULT_DATA_UNSELECTED`.
+- **No SIM was ever chosen for mobile data.** `MultiSimSettingController` chooses it once it has been told that the
+  SIM's settings are loaded. In all 8 it was never told, and said so to the end: `Carrier config subId 1 is not loaded`.
+- **It is not told when Android finishes starting while those settings load.** `BOOT_COMPLETED` has
+  `CarrierConfigLoader` load them once more, as "System unlocked", and what is loaded for that reason is not passed on,
+  because the loader takes it to have been passed on before (`mFromSystemUnlocked` in `broadcastConfigChangedIntent`,
+  Android 15's source). In all 8 the log has `EVENT_SYSTEM_UNLOCKED` between the SIM being loaded and the one
+  announcement of its settings. Of the 10 other starts whose logs were kept, 9 do not have it there, and in the tenth the
+  settings were announced twice: the first announcement was kept back, and the second got through.
+- **That #110's and #132's were the same is likely, not proven.** They too never made a mobile network, but their kept
+  logs end before that moment.
+- **Switching mobile data off and on cured none of the 8**, and nor did telling the emulated modem that it is at home.
+  **Airplane mode on and off cured all 8**, in 6.1 to 8.6 s: it takes the SIM away, so its settings are loaded and
+  announced again.
+
+So that is the repair. Airplane mode goes off again as soon as Android says the SIM is away, and is never left on. It takes
+Wi-Fi away as well, so after it both networks must be back, or the job stops. Like the repair of Wi-Fi, it is done only
+on the emulator the job made.
+
+The check itself then ran on 81 more fresh emulators (run 51710345294):
+
+- **Of the 63 left as they were, 2 had the fault, and the repair cured both**: airplane mode took 1.1 s, and both networks
+  were back 5.2 and 5.4 s later. They still were 15 s after that.
+- **An emulator the repair cannot help stops the job, by name**: 12 of 12 in which "no SIM for mobile data" was set by
+  hand. Android takes that for a choice and leaves it alone, so it looks like the fault and is not it.
+- **A healthy emulator waits 7 s longer than for Wi-Fi** (median; 21 s at most), and the whole check takes 19 s (at most 36).
+
+**Then the cause was made to happen**, which made the fault happen. During a real start, the app that hands out the SIM's
+settings was held still until Android had finished starting:
+
+| Run | Held still | Had the fault | Cured | Not held still | Had the fault |
+|---|---|---|---|---|---|
+| 51716466689 | 16 | 15 | 14 | 8 | 0 |
+| 51719088104 | 19 | 18 | 18 | 3 | 0 |
+
+The one that was not cured stopped the job: adb was offline for a moment, and the command for airplane mode was lost. So
+the second run, and the script since, sends it until Android says that airplane mode is on, and off again.
+
+`DeviceRadios` no longer switches mobile data off and on, because that cures nothing. It has no airplane mode of its own:
+the fault needs the SIM to be loaded anew, which no test does, so a test cannot bring it back.
+
 ## Consequences
 
 - The first run's shards took 19.6 and 17.5 minutes, side by side, against a median of 29.7 for the one job. That is about 7
@@ -164,6 +223,10 @@ Not seen yet:
 - The count after a shard was run again, since the attempt is in the name. Its tests cover it.
 - The emulator download trying again after a real corrupt download. Its script has tests against a stand-in.
 - `exsurge.yml` with this check. It runs on main when its area changes, and by hand.
-- An emulator whose Wi-Fi broke by itself being cured by joining it anew. The "Emulator repaired" warnings will tell, and
-  the kept state should say whether it is the same fault. If it is not enough, a new machine for a shard in which no test
-  has started is the next thing to consider.
+
+Seen since:
+
+- An emulator whose Wi-Fi broke by itself, cured by joining it anew (run 51705269750 on main, 25 Dec 2026). Its log has the
+  same `Error adding route` line as #126's and the same mark on the network. Joining took 2.6 s, the internet was back
+  4.2 s later, and all of the shard's 1069 tests then ran with no failure. If this repair is ever not enough, a new
+  machine for a shard in which no test has started is the next thing to consider.

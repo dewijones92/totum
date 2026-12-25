@@ -132,8 +132,9 @@ private fun HoursSection(group: QuietGroup, update: SettingsUpdate) {
 }
 
 @Composable
-private fun DayRow(groupId: String, name: String, hours: DayHours?, onChange: (DayHours?) -> Unit) {
+internal fun DayRow(groupId: String, name: String, hours: DayHours?, onChange: (DayHours?) -> Unit) {
     var picking by rememberSaveable("$groupId-$name") { mutableStateOf<Boolean?>(null) }
+    var refused by rememberSaveable("$groupId-$name", hours?.toString()) { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
         Switch(
             checked = hours != null,
@@ -146,10 +147,20 @@ private fun DayRow(groupId: String, name: String, hours: DayHours?, onChange: (D
             modifier = Modifier.weight(1f),
         )
         if (hours != null) {
-            TextButton(onClick = { picking = true }) { Text(minuteText(hours.startMinuteOfDay)) }
+            TextButton(
+                onClick = { picking = true },
+                modifier = Modifier.testTag("work-apps-start-$groupId-$name"),
+            ) { Text(minuteText(hours.startMinuteOfDay)) }
             Text(stringResource(R.string.work_apps_hours_to), style = MaterialTheme.typography.bodyMedium)
             TextButton(onClick = { picking = false }) { Text(minuteText(hours.endMinuteOfDay)) }
         }
+    }
+    if (refused) {
+        Text(
+            stringResource(R.string.work_apps_hours_refused),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.error,
+        )
     }
     val choosingStart = picking
     if (hours != null && choosingStart != null) {
@@ -162,13 +173,13 @@ private fun DayRow(groupId: String, name: String, hours: DayHours?, onChange: (D
             onPick = { time ->
                 picking = null
                 val minute = time.hour * DayHours.MINUTES_PER_HOUR + time.minute
-                onChange(
-                    if (choosingStart) {
-                        hours.copy(startMinuteOfDay = minute)
-                    } else {
-                        hours.copy(endMinuteOfDay = if (minute == 0) DayHours.MINUTES_PER_DAY else minute)
-                    },
-                )
+                val wanted = if (choosingStart) {
+                    hours.copy(startMinuteOfDay = minute)
+                } else {
+                    hours.copy(endMinuteOfDay = if (minute == 0) DayHours.MINUTES_PER_DAY else minute)
+                }
+                refused = !wanted.isUsable
+                if (wanted.isUsable) onChange(wanted)
             },
             onDismiss = { picking = null },
         )

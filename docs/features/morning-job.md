@@ -3,7 +3,7 @@ title: The morning job (🤖 For you and the 🌅 digest)
 kind: feature
 status: built 2026-11-07, Batch A (JVM tests written 2026-11-07; not yet seen on a device)
 area: ai
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # 🌅 The morning job: 🤖 For you and the digest
@@ -63,3 +63,5 @@ out and why, each inbox entry added, the digest sent (and whether AI or plain li
 lines with the model's picks and what was kept.
 
 **Run now (2026-12-24)** in Settings carries on when the page is left; it used to be cancelled.
+
+**None of the picks found (2026-12-25, [ADR 280](../adr/0280-a-look-that-failed-is-not-a-look-that-found-nothing-and-work-that-was-done-is-not-forgotten.md)).** For you says "❌ Nothing it picked could be found (N looked for)". Test: `MorningRunTest`.

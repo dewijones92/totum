@@ -3,7 +3,7 @@ title: Stats
 kind: feature
 area: library
 status: built — awaiting a week of real use on Dewi's phone (play quality and TV time added 2026-12-11, not yet seen on the phone)
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # Stats
@@ -64,3 +64,5 @@ remembered heights).
 Separate from the Stats page: `FirstUses` (`:lib:common`) logs one `first-use` line the first time each wired feature
 runs on a real phone and adds it to the next report's state block as `firstUses` (and `firstUses.notSeenYet`). See
 `docs/how-to/logging.md`.
+
+**Undo is not a download (2026-12-25, [ADR 280](../adr/0280-a-look-that-failed-is-not-a-look-that-found-nothing-and-work-that-was-done-is-not-forgotten.md)).** A copy that is brought back with Undo is not counted again. Test: `DownloadStatsTest`.

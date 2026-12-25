@@ -5,6 +5,8 @@ import androidx.annotation.StringRes
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.common.canonicalWatchUrl
+import com.dewijones92.totum.common.isYouTubeChannelId
+import com.dewijones92.totum.common.youTubeChannelUrl
 import com.dewijones92.totum.common.youTubeVideoId
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
@@ -17,8 +19,73 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import java.net.URI
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.cancellation.CancellationException
+
+internal sealed interface SharedLink {
+    val label: String
+    val albumPlaylistId: String? get() = null
+
+    data class Video(val url: HttpUrl, override val albumPlaylistId: String?) : SharedLink {
+        override val label: String get() = url.value
+    }
+
+    data class Album(override val albumPlaylistId: String) : SharedLink {
+        override val label: String get() = albumPlaylistId
+    }
+
+    data class Channel(val url: HttpUrl, val id: String?, val name: String?) : SharedLink {
+        override val label: String get() = url.value
+    }
+
+    data class Playlist(val id: String, val music: Boolean) : SharedLink {
+        override val label: String get() = id
+    }
+}
+
+internal fun sharedLinkIn(rawText: String?): SharedLink? {
+    val album = sharedAlbumPlaylistId(rawText)
+    sharedWatchUrl(rawText)?.let { return SharedLink.Video(it, album) }
+    album?.let { return SharedLink.Album(it) }
+    return linksIn(rawText).firstNotNullOfOrNull { it.channelOrPlaylist() }
+}
+
+private fun HttpUrl.channelOrPlaylist(): SharedLink? {
+    val site = host?.lowercase()?.removePrefix("www.")?.removePrefix("m.")
+    if (site != YOUTUBE && site != YOUTUBE_MUSIC) return null
+    val uri = URI(value)
+    val path = uri.rawPath.orEmpty().trim('/').trimEnd { it in SENTENCE_ENDS }.split('/')
+    val first = path.first()
+    val second = path.getOrNull(1)?.trimEnd { it in SENTENCE_ENDS }?.ifBlank { null }
+    return when {
+        first == "playlist" -> uri.playlistId()?.let { SharedLink.Playlist(it, music = site == YOUTUBE_MUSIC) }
+        first == "channel" -> second?.take(CHANNEL_ID_LENGTH)?.takeIf { it.isYouTubeChannelId() }
+            ?.let { id -> youTubeChannelUrl(id)?.let { SharedLink.Channel(it, id, name = null) } }
+        first.length > 1 && first.startsWith('@') -> channelAt(first, name = decoded(first))
+        first in OLD_CHANNEL_PATHS && second != null -> channelAt("$first/$second", name = decoded(second))
+        else -> null
+    }
+}
+
+private fun URI.playlistId(): String? = rawQuery.orEmpty().split('&')
+    .firstOrNull { it.startsWith(LIST) }
+    ?.removePrefix(LIST)
+    ?.trimEnd { it in SENTENCE_ENDS }
+    ?.takeIf { PLAYLIST_ID.matches(it) }
+
+private fun channelAt(path: String, name: String): SharedLink? =
+    HttpUrl.parse("https://www.$YOUTUBE/$path")?.let { SharedLink.Channel(it, id = null, name = name) }
+
+private fun decoded(segment: String): String = runCatching { URI(segment).path }.getOrNull() ?: segment
+
+private const val YOUTUBE = "youtube.com"
+private const val YOUTUBE_MUSIC = "music.youtube.com"
+private const val LIST = "list="
+private const val CHANNEL_ID_LENGTH = 24
+private val OLD_CHANNEL_PATHS = setOf("c", "user")
+private const val SENTENCE_ENDS = ".,)!?;:\"'"
+private val PLAYLIST_ID = Regex("(?:PL|UU|FL)[A-Za-z0-9_-]{10,}|WL|LL|LM")
 
 /**
  * The watch URL in a share's text, or null when it carries none.
@@ -35,7 +102,7 @@ internal fun whyNotPlayable(rawText: String?): String {
     val links = linksIn(rawText)
     if (links.isEmpty()) return "no link in the shared text"
     val hosts = links.joinToString { url -> url.value.substringAfter("://").substringBefore('/').removePrefix("www.") }
-    return "${links.size} link(s), none a YouTube video: $hosts"
+    return "${links.size} link(s), none of a kind Totum opens: $hosts"
 }
 
 internal fun describeShare(action: String?, mime: String?, hasStream: Boolean, text: String?): String =

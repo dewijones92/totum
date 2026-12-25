@@ -14,11 +14,10 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,52 +28,24 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
+import com.dewijones92.totum.ai.DigestRuns
 import com.dewijones92.totum.common.Diag
-import com.dewijones92.totum.data.ask.AskOutcome
 import com.dewijones92.totum.data.digest.DigestChapter
+import com.dewijones92.totum.data.digest.DigestFit
 import com.dewijones92.totum.data.digest.DigestSubject
-import com.dewijones92.totum.data.digest.TranscriptAnswer
 import com.dewijones92.totum.data.digest.TranscriptDigest
 import com.dewijones92.totum.data.digest.TranscriptText
+import com.dewijones92.totum.data.digest.checkAgainst
 import com.dewijones92.totum.data.transcript.Cue
-import com.dewijones92.totum.operations.OperationEnd
-import com.dewijones92.totum.operations.OperationKind
-import com.dewijones92.totum.operations.tracking
 import com.dewijones92.totum.playback.PlaybackState
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
 
 internal const val DIGEST_SUMMARISE_TAG = "digestSummarise"
+internal const val DIGEST_AGAIN_TAG = "digestAgain"
 internal const val DIGEST_CARD_TAG = "digestCard"
 internal const val DIGEST_CHAPTER_TAG = "digestChapter"
 internal const val DIGEST_ASK_TAG = "digestAsk"
 internal const val DIGEST_MOMENT_TAG = "digestMoment"
 internal const val LONG_ITEM_SECONDS = 600
-
-private sealed interface Phase {
-    data object Idle : Phase
-
-    data object Working : Phase
-
-    data class Failed(val why: String) : Phase
-}
-
-private data class Asked(val question: String, val phase: AskPhase)
-
-private sealed interface AskPhase {
-    data object Working : AskPhase
-
-    data class Answered(val answer: TranscriptAnswer) : AskPhase
-
-    data class Failed(val why: String) : AskPhase
-}
-
-private class DigestCall(
-    val scope: CoroutineScope,
-    val host: DigestHost,
-    val subject: DigestSubject,
-    val cues: List<Cue>,
-)
 
 @Composable
 internal fun TranscriptDigestPanel(
@@ -83,59 +54,75 @@ internal fun TranscriptDigestPanel(
     positionMs: Long,
     onSeekTo: (SeekAsk) -> Unit,
 ) {
-    val host = LocalDigests.current ?: return
+    val runs = LocalDigests.current ?: return
     val seconds = ((state.durationMs ?: cues.lastOrNull()?.endMs ?: 0L) / MS).toInt()
     val subject = remember(state.itemId, state.title, seconds) {
         DigestSubject(state.itemId.value, state.title, state.artist.orEmpty(), seconds)
     }
-    val scope = rememberCoroutineScope()
-    val kept by host.service.digests.collectAsStateWithLifecycle()
-    val digest = kept[subject.itemId]?.digest
-    var phase by remember(subject.itemId) { mutableStateOf<Phase>(Phase.Idle) }
-    val asked = remember(subject.itemId) { mutableStateListOf<Asked>() }
-    val call = remember(scope, host, subject, cues) { DigestCall(scope, host, subject, cues) }
+    val kept by runs.kept.collectAsStateWithLifecycle()
+    val summaries by runs.summaries.collectAsStateWithLifecycle()
+    val asked by runs.asked.collectAsStateWithLifecycle()
+    val held = kept[subject.itemId]
+    val check = remember(held, cues) { held?.checkAgainst(cues) }
+    if (held != null && check != null) {
+        LaunchedEffect(subject.itemId, check) {
+            Diag.log("digest", "dewidebug ${subject.itemId}: summary shown [${check.said} fromHome=${held.fromHome}]")
+        }
+    }
+    val summary = summaries[subject.itemId]
     val summarising = stringResource(R.string.digest_op_summarise, state.title)
     val asking = stringResource(R.string.digest_op_ask, state.title)
     Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
-        if (digest != null) {
-            DigestCard(digest, positionMs, onSeekTo) {
-                Diag.log("digest", "${subject.itemId}: summarise again asked for")
-                phase = Phase.Working
-                summarise(call, summarising, force = true) { phase = it }
+        if (held != null) {
+            val otherVersion = check?.fit == DigestFit.ANOTHER_VERSION
+            DigestCard(held.digest, otherVersion, summary, positionMs, onSeekTo) {
+                runs.startSummary(subject, cues, summarising, again = true)
             }
         } else if (seconds >= LONG_ITEM_SECONDS) {
-            SummariseButton(phase) {
-                phase = Phase.Working
-                summarise(call, summarising, force = false) { phase = it }
-            }
+            SummariseButton(summary) { runs.startSummary(subject, cues, summarising, again = false) }
         }
-        AskBox(asked, onSeekTo) { question -> ask(call, question, asking, asked) }
+        AskBox(asked[subject.itemId].orEmpty(), onSeekTo) { question ->
+            runs.startAsking(subject, cues, question, asking)
+        }
     }
 }
 
 @Composable
-private fun SummariseButton(phase: Phase, onClick: () -> Unit) {
+private fun SummariseButton(summary: DigestRuns.Summary?, onClick: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-        Button(onClick = onClick, enabled = phase != Phase.Working, modifier = Modifier.testTag(DIGEST_SUMMARISE_TAG)) {
-            Text(stringResource(if (phase == Phase.Working) R.string.digest_working else R.string.digest_summarise))
+        val working = summary == DigestRuns.Summary.Working
+        Button(onClick = onClick, enabled = !working, modifier = Modifier.testTag(DIGEST_SUMMARISE_TAG)) {
+            Text(stringResource(if (working) R.string.digest_working else R.string.digest_summarise))
         }
-        when (phase) {
-            Phase.Idle -> Text(
+        if (summary == null) {
+            Text(
                 stringResource(R.string.digest_summarise_hint),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Phase.Working -> Unit
-            is Phase.Failed -> Text(
-                stringResource(R.string.digest_failed, phase.why.removePrefix(FAILED)),
-                color = MaterialTheme.colorScheme.error,
-            )
         }
+        SummaryFailure(summary)
     }
 }
 
 @Composable
-private fun DigestCard(digest: TranscriptDigest, positionMs: Long, onSeekTo: (SeekAsk) -> Unit, onAgain: () -> Unit) {
+private fun SummaryFailure(summary: DigestRuns.Summary?) {
+    if (summary !is DigestRuns.Summary.Failed) return
+    Text(
+        stringResource(R.string.digest_failed, summary.why.removePrefix(FAILED)),
+        color = MaterialTheme.colorScheme.error,
+    )
+}
+
+@Composable
+private fun DigestCard(
+    digest: TranscriptDigest,
+    otherVersion: Boolean,
+    summary: DigestRuns.Summary?,
+    positionMs: Long,
+    onSeekTo: (SeekAsk) -> Unit,
+    onAgain: () -> Unit,
+) {
     val playing = digest.chapters.indexOfLast { it.startSec * MS <= positionMs }
     Column(
         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -154,7 +141,14 @@ private fun DigestCard(digest: TranscriptDigest, positionMs: Long, onSeekTo: (Se
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        TextButton(onClick = onAgain) { Text(stringResource(R.string.digest_again)) }
+        if (otherVersion) {
+            Text(stringResource(R.string.digest_other_version), style = MaterialTheme.typography.bodyMedium)
+        }
+        val working = summary == DigestRuns.Summary.Working
+        TextButton(onClick = onAgain, enabled = !working, modifier = Modifier.testTag(DIGEST_AGAIN_TAG)) {
+            Text(stringResource(if (working) R.string.digest_working else R.string.digest_again))
+        }
+        SummaryFailure(summary)
     }
 }
 
@@ -185,7 +179,7 @@ private fun ChapterRow(chapter: DigestChapter, playing: Boolean, onSeekTo: (Seek
 }
 
 @Composable
-private fun AskBox(asked: List<Asked>, onSeekTo: (SeekAsk) -> Unit, onAsk: (String) -> Unit) {
+private fun AskBox(asked: List<DigestRuns.Asked>, onSeekTo: (SeekAsk) -> Unit, onAsk: (String) -> Unit) {
     var question by remember { mutableStateOf("") }
     val send = {
         val text = question.trim()
@@ -214,16 +208,17 @@ private fun AskBox(asked: List<Asked>, onSeekTo: (SeekAsk) -> Unit, onAsk: (Stri
 }
 
 @Composable
-private fun AskedRow(asked: Asked, onSeekTo: (SeekAsk) -> Unit) {
+private fun AskedRow(asked: DigestRuns.Asked, onSeekTo: (SeekAsk) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(vertical = 4.dp)) {
         Text(stringResource(R.string.digest_question, asked.question), fontWeight = FontWeight.SemiBold)
-        when (val phase = asked.phase) {
-            AskPhase.Working -> Text(stringResource(R.string.digest_ask_working))
-            is AskPhase.Failed -> Text(
+        when (val phase = asked.answer) {
+            DigestRuns.Answer.Stopped -> Text(stringResource(R.string.digest_ask_stopped))
+            DigestRuns.Answer.Working -> Text(stringResource(R.string.digest_ask_working))
+            is DigestRuns.Answer.Failed -> Text(
                 stringResource(R.string.digest_ask_failed, phase.why.removePrefix(FAILED)),
                 color = MaterialTheme.colorScheme.error,
             )
-            is AskPhase.Answered -> {
+            is DigestRuns.Answer.Given -> {
                 val answer = phase.answer
                 Text(
                     if (answer.found) answer.answer else stringResource(R.string.digest_ask_not_found, answer.answer),
@@ -247,41 +242,6 @@ private fun AskedRow(asked: Asked, onSeekTo: (SeekAsk) -> Unit) {
                 }
             }
         }
-    }
-}
-
-private fun summarise(call: DigestCall, label: String, force: Boolean, onPhase: (Phase) -> Unit) {
-    call.scope.launch {
-        val key = "digest:${call.subject.itemId}"
-        if (call.host.operations?.isRunning(key) == true) return@launch
-        var phase: Phase = Phase.Idle
-        call.host.operations.tracking(key, OperationKind.TASK, label) {
-            when (val outcome = call.host.service.summarise(call.subject, call.cues, force)) {
-                is AskOutcome.Answered -> OperationEnd.Done(outcome.value.chapters.size).also { phase = Phase.Idle }
-                is AskOutcome.Failed ->
-                    OperationEnd.Failed(outcome.reason).also { phase = Phase.Failed(outcome.reason) }
-            }
-        }
-        onPhase(phase)
-    }
-}
-
-private fun ask(call: DigestCall, question: String, label: String, asked: MutableList<Asked>) {
-    asked += Asked(question, AskPhase.Working)
-    val index = asked.lastIndex
-    call.scope.launch {
-        var phase: AskPhase = AskPhase.Working
-        val key = "digest-ask:${call.subject.itemId}:$question"
-        call.host.operations.tracking(key, OperationKind.TASK, label) {
-            when (val outcome = call.host.service.ask(call.subject, call.cues, question)) {
-                is AskOutcome.Answered -> OperationEnd.Done(outcome.value.moments.size).also {
-                    phase = AskPhase.Answered(outcome.value)
-                }
-                is AskOutcome.Failed ->
-                    OperationEnd.Failed(outcome.reason).also { phase = AskPhase.Failed(outcome.reason) }
-            }
-        }
-        asked.getOrNull(index)?.let { asked[index] = it.copy(phase = phase) }
     }
 }
 

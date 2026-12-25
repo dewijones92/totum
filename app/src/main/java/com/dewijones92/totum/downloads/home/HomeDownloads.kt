@@ -12,8 +12,10 @@ import com.dewijones92.totum.data.home.HomeAnswer
 import com.dewijones92.totum.data.home.HomeHeard
 import com.dewijones92.totum.data.home.HomeJob
 import com.dewijones92.totum.data.home.HomeJobFolds
+import com.dewijones92.totum.data.home.HomeJobList
 import com.dewijones92.totum.data.home.HomeJobRequest
 import com.dewijones92.totum.data.home.HomeJobState
+import com.dewijones92.totum.data.home.HomeJobs
 import com.dewijones92.totum.data.home.HomeJobsApi
 import com.dewijones92.totum.data.home.HomeProblem
 import com.dewijones92.totum.data.home.HomeView
@@ -93,11 +95,14 @@ class Pacing(
     val idleMs: Long = IDLE_MS,
     val refreshWhen: Flow<*>? = null,
     val outboxMs: Long = OUTBOX_MS,
+    val screenShown: StateFlow<Boolean> = MutableStateFlow(true),
+    val offScreenMs: Long = OFF_SCREEN_MS,
 ) {
     private companion object {
         const val POLL_MS = 2_000L
         const val IDLE_MS = 10 * 60_000L
         const val OUTBOX_MS = 30_000L
+        const val OFF_SCREEN_MS = 15_000L
     }
 }
 
@@ -150,7 +155,6 @@ class HomeDownloads(
     private val shownRead = MutableStateFlow<List<HomeJob>?>(null)
     val rowsRead: StateFlow<List<HomeJob>?> = shownRead.asStateFlow()
     private val notYetAtHome: MutableSet<String> = ConcurrentHashMap.newKeySet()
-    private var lastFold: String? = null
     private val status = HomeStatus(notices, phoneVersion, misses) { scope.launch { onNewerPi(it) } }
     val problems: StateFlow<List<HomeProblem>> get() = status.problems
     val storage: StateFlow<StorageUsage?> get() = status.storage
@@ -169,6 +173,7 @@ class HomeDownloads(
         SignInHandover(phone.youTubeTokens, phone.identity) { text -> notices.problem("youtube-owner", text) }
     private val jobsLog = JobsLog()
     private var uploadLimitBytes = 0L
+    private val list = client?.let(::HomeJobList)
     private val wake = Channel<String>(Channel.CONFLATED)
     private val pace = HomePace(pacing, phone.online, TAG)
     private val notReadLog = LogOnChange(TAG)
@@ -604,8 +609,7 @@ class HomeDownloads(
     }
 
     suspend fun refresh(why: String) {
-        val home = client ?: return
-        when (val answer = home.jobs()) {
+        when (val answer = list?.read { show(why, it) } ?: return) {
             is HomeAnswer.No -> {
                 pace.missedOne()
                 notReadLog.log("jobs", answer.reason, "jobs not read ($why): ${answer.reason}")
@@ -615,27 +619,35 @@ class HomeDownloads(
             is HomeAnswer.Ok -> {
                 if (pace.answeredDuringASlowSleep()) wake.trySend("home answers again ($why)")
                 unreachable.value = false
-                val now = answer.value.jobs.associateBy { MediaItemId(it.id) }
-                val oneRowPerFile = HomeJobFolds.rows(now.values)
-                heardLive(why, oneRowPerFile)
-                saver.heard(now.values)
-                jobsLog.line(why, now.values)?.let { Diag.log(TAG, it) }
-                logFold(now.values)
-                known.value = now
-                knows.value = PiKnowledge.Heard(now, fromDisk = false)
-                read.value = now
-                shown.value = oneRowPerFile
-                shownRead.value = oneRowPerFile
-                uploadLimitBytes = answer.value.uploadLimitBytes
-                status.read(answer.value.copy(jobs = oneRowPerFile))
-                val onPhone = phoneDownloads.observeDownloads().first()
-                moves.finish(now, onPhone)
-                phoneMoves.settle(now, onPhone)
-                settleHandOffs(now)
-                follower.followAll(now.values, oneRowPerFile)
+                answer.value?.let { followUp(it) }
                 drainOutbox("home answered ($why)")
             }
         }
+    }
+
+    private suspend fun show(why: String, answer: HomeJobs): Shown {
+        val now = answer.jobs.associateBy { MediaItemId(it.id) }
+        val oneRowPerFile = HomeJobFolds.rows(now.values)
+        heardLive(why, oneRowPerFile)
+        saver.heard(now.values)
+        jobsLog.line(why, now.values)?.let { Diag.log(TAG, it) }
+        jobsLog.foldLine(now.values)?.let { Diag.log(TAG, it) }
+        known.value = now
+        knows.value = PiKnowledge.Heard(now, fromDisk = false)
+        read.value = now
+        shown.value = oneRowPerFile
+        shownRead.value = oneRowPerFile
+        uploadLimitBytes = answer.uploadLimitBytes
+        status.read(answer.copy(jobs = oneRowPerFile))
+        return Shown(now, oneRowPerFile)
+    }
+
+    private suspend fun followUp(heard: Shown) {
+        val onPhone = phoneDownloads.observeDownloads().first()
+        moves.finish(heard.jobs, onPhone)
+        phoneMoves.settle(heard.jobs, onPhone)
+        settleHandOffs(heard.jobs)
+        follower.followAll(heard.jobs.values, heard.rows)
     }
 
     internal suspend fun showLastHeard() {
@@ -716,27 +728,15 @@ class HomeDownloads(
                 "not live, last heard at ${h.atEpochMs} (${if (h.fromDisk) "read from disk" else "kept from this run"})"
             HomeHeard.Never -> "never heard, nothing saved"
         }
-        val waitingNow = outbox.entries.value
         return mapOf(
             "home.heard" to state,
             "home.cachedJobs" to "${shown.jobs.size} row(s) shown, ${if (shown.stale) "as last heard" else "live"}",
+            "home.jobListAnswers" to (client?.listCounts() ?: "no home server"),
             "home.lastAnswerUnreachable" to unreachable.value.toString(),
             "home.phoneOnline" to phone.online().toString(),
             "home.handedOff" to phone.handedOff.ids.value.joinToString().ifEmpty { "none waiting" },
-            "home.outbox" to if (waitingNow.isEmpty()) {
-                "empty"
-            } else {
-                "${waitingNow.size} waiting: " +
-                    waitingNow.joinToString(" | ") { "${it.key} queued ${it.queuedAtEpochMs}" }
-            },
+            "home.outbox" to outbox.words(),
         )
-    }
-
-    private fun logFold(jobs: Collection<HomeJob>) {
-        val now = HomeJobFolds.describe(jobs)
-        if (now == lastFold) return
-        lastFold = now
-        Diag.log(TAG, "dewidebug home dedupe: ${now ?: "no two jobs share a file, so every job is its own row"}")
     }
 
     private fun act(what: String, id: MediaItemId, call: suspend (String) -> HomeAnswer<Unit>?) {
@@ -749,9 +749,19 @@ class HomeDownloads(
     }
 }
 
+private class Shown(val jobs: Map<MediaItemId, HomeJob>, val rows: List<HomeJob>)
+
 internal class JobsLog(private val everyQuietReads: Int = QUIET_READS_PER_LINE) {
     private var shape = ""
     private var quiet = 0
+    private var fold: String? = null
+
+    fun foldLine(jobs: Collection<HomeJob>): String? {
+        val now = HomeJobFolds.describe(jobs)
+        if (now == fold) return null
+        fold = now
+        return "dewidebug home dedupe: ${now ?: "no two jobs share a file, so every job is its own row"}"
+    }
 
     fun line(why: String, jobs: Collection<HomeJob>): String? {
         val now = jobs.joinToString { it.shape() }

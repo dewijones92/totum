@@ -17,6 +17,8 @@ import com.dewijones92.totum.domain.canonicalItemId
 import com.dewijones92.totum.stats.StatEvent
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.time.ZoneId
@@ -47,14 +49,20 @@ class AskStateSource(
 ) {
     class Snapshot(val id: String, val built: BuiltState, val packed: ByteArray, val tookMs: Long)
 
-    private var lastItems: Map<String, PlayableItem> = emptyMap()
+    private class Held(val items: Map<String, PlayableItem>, val lookedUpAtMs: Long?) {
+        fun hasAll(ids: List<String>) = ids.all { it in items || canonicalItemId(it) in items }
+    }
+
+    @Volatile
+    private var held = Held(emptyMap(), lookedUpAtMs = null)
+    private val lookingUp = Mutex()
 
     suspend fun snapshot(): Snapshot = withContext(work) {
         val began = now()
         val inputs = inputs()
         val built = AppStateBuilder.build(inputs)
         val packed = AskStateWire.pack(built)
-        lastItems = built.items
+        held = Held(built.items, lookedUpAtMs = null)
         val took = now() - began
         Diag.log(
             "ask",
@@ -66,11 +74,21 @@ class AskStateSource(
     }
 
     suspend fun resolve(ids: List<String>): List<PlayableItem> {
-        val known = lastItems.takeIf { map -> ids.all { it in map || canonicalItemId(it) in map } }
-            ?: withContext(work) { AppStateBuilder.build(inputs()).items }.also { lastItems = it }
+        val known = held.takeIf { it.hasAll(ids) }?.items ?: lookingUp.withLock { itemsFor(ids) }
         val found = ids.mapNotNull { known[it] ?: known[canonicalItemId(it)] }
         Diag.log("ask", "app card: ${found.size} of ${ids.size} item id(s) found on this phone")
         return found
+    }
+
+    private suspend fun itemsFor(ids: List<String>): Map<String, PlayableItem> {
+        val last = held
+        val began = now()
+        val justLookedUp = last.lookedUpAtMs?.let { began - it in 0 until LOOKED_UP_FOR_MS } == true
+        if (justLookedUp || last.hasAll(ids)) return last.items
+        val items = withContext(work) { AppStateBuilder.build(inputs()).items }
+        held = Held(items, lookedUpAtMs = now())
+        Diag.log("ask", "app cards: this phone's ${items.size} item id(s) gathered afresh in ${now() - began}ms")
+        return items
     }
 
     /** Everything a state is made of. [reading] is told the name of each list before it is read. */
@@ -112,5 +130,9 @@ class AskStateSource(
             hosts = ports.hosts(),
             titleFor = ports.titleFor,
         )
+    }
+
+    private companion object {
+        const val LOOKED_UP_FOR_MS = 60_000L
     }
 }

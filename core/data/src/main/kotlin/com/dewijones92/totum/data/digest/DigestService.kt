@@ -22,7 +22,7 @@ public data class DigestSubject(val itemId: String, val title: String, val autho
 public data class StoredDigest(
     val digest: TranscriptDigest,
     val at: Long,
-    val blocks: Int,
+    val blocks: Int = 0,
     val fromHome: Boolean = false,
 )
 
@@ -66,20 +66,9 @@ public class DigestService(
 
     public fun saved(subject: DigestSubject, cues: List<Cue>): StoredDigest? {
         val held = _digests.value[subject.itemId] ?: return null
-        val here = TranscriptText.blocks(cues).size
-        val fits = held.blocks == here || (held.fromHome && PreSummaryRules.blocksAgree(held.blocks, here))
-        if (!fits) {
-            Diag.log(
-                TAG,
-                "${subject.itemId}: kept summary was made from ${held.blocks} blocks, this transcript has $here"
-            )
-        } else if (held.blocks != here) {
-            Diag.log(
-                TAG,
-                "${subject.itemId}: kept home summary used though its ${held.blocks} blocks differ from $here"
-            )
-        }
-        return held.takeIf { fits }
+        val check = held.checkAgainst(cues)
+        Diag.log(TAG, "${subject.itemId}: a summary is kept already [${check.said} fromHome=${held.fromHome}]")
+        return held.takeIf { check.fit != DigestFit.ANOTHER_VERSION }
     }
 
     public fun adoptFromHome(summary: PreSummary): Boolean {

@@ -2,7 +2,7 @@
 title: New uploads flow into their shuffled group, or into an inbox
 kind: adr
 status: accepted
-updated: 2026-11-20
+updated: 2026-12-25
 ---
 
 # 59. New uploads flow into their shuffled group, or into an inbox
@@ -83,3 +83,8 @@ queue: the end). The cursor moves along when the insertion is before it, as for 
   listed: sources covered by a group, first looks and failed feeds are each one line naming the first five (a
   1,623-subscription inbox used to write a line per source per check into a lane capped at 1,000 lines).
 - Tests: `AddedToGroupTest` (a group wholly behind the cursor, including 1,290 rows), `BreadcrumbsKeptLaneTest`.
+
+## Amended 2026-12-25: a feed that fails, for now or for good
+
+A channel whose feed fails for now is not read, keeps its memory and is named as failed. One whose feed is gone (404 or 410) is read from
+its uploads page, with a memory of its own ([ADR 280](0280-a-look-that-failed-is-not-a-look-that-found-nothing-and-work-that-was-done-is-not-forgotten.md)). Before, any failure read the page, and its older videos were queued as new.

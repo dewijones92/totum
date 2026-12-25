@@ -3,7 +3,7 @@ title: 📱 On this phone, and Google Photos picked into it
 kind: feature
 area: library/playback
 status: built (ADR 176); video, audio and photos checked on totum-api35; Show on a screen (a browser on the TV or PC opened on the phone's screen page) finished 2026-11-20; files and photos sent to the Pi's targets over the home Wi-Fi built 2026-12-04 (ADR 215) and covered by JVM tests only, not yet tried on a real Chromecast, TV, speaker or browser; Google Photos tested only against a mock Google, with the Google side in production since 2026-12-04; the sign-in listener's IPv6-loopback bug fixed the same day (a real sign-in on the Pixel not yet proven)
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # 📱 On this phone
@@ -30,7 +30,7 @@ for sending them to the Pi's targets. A Library tile
   copied onto the phone (⬇️ on the progress strip, Cancel, a result) and shows in the same grid and, for videos, plays like
   any file. Until the build has a Google client it says "⚙️ Google Photos needs one-off setup" and does nothing.
 - **Permissions** are asked for on the page, by a button, never at launch: allowed, **partial** ("only the photos and videos
-  you chose": ➕ Choose more), or refused (then ⚙️ Open Settings). Each tab is judged on its own kind.
+  you chose": ➕ Choose more, which since 25 Dec 2026 shows the new ones and their folders at once), or refused (then ⚙️ Open Settings). Each tab is judged on its own kind.
 - **Consistent with the rest of the app:** a phone row shows no follow mark, no Download and no Add to group; a song tagged
   as music looks like music everywhere.
 - **Sent to the Pi's targets, home Wi-Fi only (ADR 215).** Play on…, Send to… and a selected device take a phone video or

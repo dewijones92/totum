@@ -37,22 +37,27 @@ import java.io.File
 class AiFeatures(
     val spoilerShield: SpoilerShield,
     val digests: DigestService,
+    val digestRuns: DigestRuns,
     val morningStore: MorningStore,
     val morningJob: MorningJob?,
     val preSummaries: PreSummarySync? = null,
 ) {
     companion object {
-        fun fake(scope: CoroutineScope): AiFeatures = AiFeatures(
-            SpoilerShield(
-                store = InMemoryShieldStore(),
-                check = { AskOutcome.Failed("no home server in this container") },
-                watched = { false },
-                scope = scope,
-            ),
-            DigestService({ null }, InMemoryDigestStore()),
-            MorningStore(InMemoryMorningFile()),
-            null,
-        )
+        fun fake(scope: CoroutineScope): AiFeatures {
+            val digests = DigestService({ null }, InMemoryDigestStore())
+            return AiFeatures(
+                SpoilerShield(
+                    store = InMemoryShieldStore(),
+                    check = { AskOutcome.Failed("no home server in this container") },
+                    watched = { false },
+                    scope = scope,
+                ),
+                digests,
+                DigestRuns(digests, operations = null, scope = scope),
+                MorningStore(InMemoryMorningFile()),
+                null,
+            )
+        }
     }
 }
 
@@ -138,6 +143,7 @@ internal fun aiFeaturesOf(
     return AiFeatures(
         spoilers,
         digests,
+        DigestRuns(digests, c.operations, c.applicationScope),
         morningStore,
         MorningJob(context, run, HousekeepingNotifier(context)),
         preSummaries,

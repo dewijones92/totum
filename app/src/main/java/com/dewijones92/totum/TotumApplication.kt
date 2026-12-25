@@ -47,10 +47,12 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 class TotumApplication : Application(), SingletonImageLoader.Factory {
-    val container: AppContainer by lazy { DefaultAppContainer(this) }
+    private val screens = ScreensShown()
+    val container: AppContainer by lazy { DefaultAppContainer(this, screens.shown) }
 
     override fun onCreate() {
         super.onCreate()
+        registerActivityLifecycleCallbacks(screens)
         recordFirstUsesOnARealPhone()
         signHomeServerRequests(container.appPreferences)
         rememberTheHomeNetwork(this)
@@ -61,7 +63,7 @@ class TotumApplication : Application(), SingletonImageLoader.Factory {
             tail.restore()
             tail.start(container.applicationScope)
         }
-        MainThreadWatch().start(this)
+        MainThreadWatch(screens.shown).start()
         // Fetch the latest yt-dlp in the background so YouTube-breaking changes
         // self-heal; the download applies on the next start.
         container.refreshExtractorEngine()
@@ -117,7 +119,7 @@ class TotumApplication : Application(), SingletonImageLoader.Factory {
         FlatPhoneNudge(this, container.exsurge, container.applicationScope, container.statsLog).start()
         startPlayRecorders()
         container.applicationScope.launch {
-            recordFinishedDownloads(container.downloadManager.observeDownloads(), container.statsLog)
+            recordFinishedDownloads(container.downloadManager, container.statsLog)
         }
         container.dailyAlarms.tickAll("startup")
         container.phoneUse.start()
