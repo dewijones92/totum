@@ -421,6 +421,7 @@ import com.dewijones92.totum.targets.DeviceMarks
 import com.dewijones92.totum.targets.DevicePlacesProgressStore
 import com.dewijones92.totum.targets.HomeWifiPhoneFiles
 import com.dewijones92.totum.targets.PlacesFromDevices
+import com.dewijones92.totum.targets.startOnADevice
 import com.dewijones92.totum.targets.PrefsPlayCursor
 import com.dewijones92.totum.targets.PrefsPlayOn
 import com.dewijones92.totum.targets.PrefsTargetColours
@@ -1229,7 +1230,7 @@ class DefaultAppContainer(
     private val resolveHandOver: ResolveHandOver by lazy { ResolveHandOver(resolveLookups) }
 
     private suspend fun resumePointFor(id: MediaItemId): Long? =
-        randomStarts.peek(id) ?: accountProgressStore.resumePointForADevice(id)
+        randomStarts.startOnADevice(id, accountProgressStore)
 
     override val deviceMarks: DeviceMarks by lazy {
         DeviceMarks(

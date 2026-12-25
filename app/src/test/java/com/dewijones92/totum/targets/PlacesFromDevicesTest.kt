@@ -379,7 +379,7 @@ class PlacesFromDevicesTest {
         phone.listensThenSends()
         pi.at("a", 40 * minute)
         phone.collect()
-        phone.places.tellStart("a", 40 * minute)
+        DevicePlacesProgressStore(phone.store) { phone.places }.resumePositionMs(MediaItemId("a"))
 
         assertEquals("last at $realNow", Vitals.snapshot()["devicePlaces.came"])
         assertEquals("1", Vitals.snapshot()["devicePlaces.taken"])

@@ -78,8 +78,10 @@ commonest way to use a speaker: phone, speaker, phone.
   a newer time. If the device's place is taken, the account is not asked, so there is one jump at most. If not, the account is asked as before.
 - **Starting the item again** (a tap on its row): the waiting place is settled before the start reads where to begin, unless the phone is
   playing that item. The other reader of that place is the next item lined up behind the one that plays. It is never the item in the
-  player, so it gets what the next read of the Pi would have decided anyway. Sending an item to a device reads the place without settling
-  it, so a device's place is never noted as the phone's own on the way out.
+  player, so it gets what the next read of the Pi would have decided anyway. Sending an item to a device settles nothing.
+- **Sent to a device again while a place waits:** when the rule would take that place, the device starts there. Nothing is written on the
+  phone, so a device's place is never noted as the phone's own on the way out. When the rule keeps the phone's place, that is the start. A
+  random start from a shuffle wins over both.
 - **Where the phone let go.** A speaker can take a while to start, and the phone plays on until it does. `SendToTarget` notes the place again
   once it has paused. Else those seconds would count as "the phone moved", and saving that old place again later would win.
 - **Play never waits long.** While places are being taken in, a start waits 0.3 s at most, then begins at the phone's place. A store that
@@ -109,7 +111,6 @@ account's jumps are logged under `yt-sync` and not in that count. `devicePlaces.
 - When the Pi dies, up to 30 s are lost.
 - A seek on a paused device is noted only when it plays again.
 - When play is pressed before the phone has read the Pi, it goes on from the phone's place. The other place is on the item's page.
-- An item still paused in the phone's player and sent to a device again starts there at the phone's place, not at the waiting one.
 - When somebody else goes on with an item you queued, that moves your place.
 - When the Pi's clock jumps on by a month or more, the rows the phone has not collected are dropped as old.
 

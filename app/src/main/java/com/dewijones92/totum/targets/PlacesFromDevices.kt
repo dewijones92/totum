@@ -87,6 +87,22 @@ class PlacesFromDevices(
         }
     }
 
+    suspend fun whereADeviceStarts(id: String): Long? {
+        if (book.waitingAhead(id, ofMs = -1) == null || playing() == id) return null
+        return mutex.withoutLongWait(id) {
+            book.waitingAhead(id, ofMs = -1)?.let { place ->
+                val verdict = DevicePlaceRule.decide(book.question(id, place, store.phonePlaceOf(id), clock()))
+                val taken = verdict is PlaceVerdict.Take
+                Diag.log(
+                    TAG,
+                    "$LOG: $id is sent to a device while ${place.positionMs}ms on ${place.device} waits: it starts " +
+                        "${if (taken) "there" else "at the phone's place"}, ${verdict.because}; the phone's stays",
+                )
+                place.positionMs.takeIf { taken }
+            }
+        }
+    }
+
     suspend fun furtherThan(id: String, playingAtMs: Long, pausedMs: Long?): Long? {
         if (book.waitingAhead(id, playingAtMs) == null) return null
         return mutex.withoutLongWait(id) {
@@ -112,22 +128,11 @@ class PlacesFromDevices(
         paused: PhonePlace? = null,
         letGo: Boolean = false,
     ): Boolean {
-        val itemId = MediaItemId(id)
-        val phone = paused ?: PhonePlace(store.playState(itemId), store.lastSavedAtEpochMs(itemId))
+        val phone = paused ?: store.phonePlaceOf(id)
         val now = clock()
-        val question = PlaceQuestion(
-            device = place.state(),
-            deviceAtMs = place.atMs,
-            phone = phone,
-            sentWith = book.sentWith[id]?.state(),
-            resetAtMs = book.resets[id],
-            nowMs = now,
-            inThePlayer = !letGo && inThePlayer() == id,
-            fromBefore = place.fromBefore,
-            beforeItWasSentAgain = place.beforeItWasSentAgain,
-        )
+        val question = book.question(id, place, phone, now, inThePlayer = !letGo && inThePlayer() == id)
         val verdict = DevicePlaceRule.decide(question)
-        val taken = verdict is PlaceVerdict.Take && store.restore(itemId, question.device, clock())
+        val taken = verdict is PlaceVerdict.Take && store.restore(MediaItemId(id), question.device, clock())
         Vitals.add("devicePlaces.${if (taken) "taken" else verdict.word()}", 1)
         Diag.log(
             TAG,
@@ -161,11 +166,6 @@ class PlacesFromDevices(
         val left = OtherPlace(positionMs.coerceAtLeast(0), durationMs, atMs = clock())
         Diag.log(TAG, "$LOG: $id goes to its other place ${book.others[id]?.positionMs}ms and leaves ${positionMs}ms")
         change { it.withOther(id, left) }
-    }
-
-    fun tellStart(id: String, positionMs: Long) {
-        val from = deviceOf(id, positionMs) ?: return
-        Diag.log(TAG, "$LOG: $id is asked where it resumes: ${positionMs}ms, from $from")
     }
 
     fun deviceOf(id: String, positionMs: Long): String? = book.sentWith[id]?.let { noted ->
@@ -221,6 +221,27 @@ private const val LOG = "dewidebug device-place"
 private const val FAILED = "devicePlaces.failed"
 private const val LOCK_TRIES = 15
 private const val LOCK_STEP_MS = 20L
+
+private suspend fun PlaybackProgressStore.phonePlaceOf(id: String) =
+    MediaItemId(id).let { PhonePlace(playState(it), lastSavedAtEpochMs(it)) }
+
+private fun PlaceBook.question(
+    id: String,
+    place: OtherPlace,
+    phone: PhonePlace,
+    nowMs: Long,
+    inThePlayer: Boolean = false,
+) = PlaceQuestion(
+    device = place.state(),
+    deviceAtMs = place.atMs,
+    phone = phone,
+    sentWith = sentWith[id]?.state(),
+    resetAtMs = resets[id],
+    nowMs = nowMs,
+    inThePlayer = inThePlayer,
+    fromBefore = place.fromBefore,
+    beforeItWasSentAgain = place.beforeItWasSentAgain,
+)
 
 private fun PlaceVerdict.word(): String = when (this) {
     is PlaceVerdict.Take -> "refused by the store"

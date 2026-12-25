@@ -4,9 +4,12 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.Vitals
 import com.dewijones92.totum.data.targets.DevicePlace
 import com.dewijones92.totum.data.targets.DevicePlacesAnswer
+import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayState
+import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.playback.PlaybackProgressStore
+import com.dewijones92.totum.queue.RandomStarts
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -20,6 +23,8 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import kotlin.random.Random
+import kotlin.time.Duration.Companion.minutes
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PlacesWhenPlayIsPressedTest {
@@ -167,14 +172,49 @@ class PlacesWhenPlayIsPressedTest {
     }
 
     @Test
-    fun `sending the item to a device again settles nothing`() = runTest {
+    fun `sent to a device again it starts at the waiting place, and nothing is written on the phone`() = runTest {
         sentAt12AndHeardTo(40 * minute)
 
-        assertEquals(12 * minute, store.resumePointForADevice(a))
+        assertEquals(40 * minute, store.resumePointForADevice(a))
 
         assertEquals(12 * minute, rows.resumePositionMs(a))
         assertEquals(bar to 40 * minute, other())
-        assertNull(places.deviceOf("a", 12 * minute))
+        assertEquals("noted as the phone's own", NotedPlace(12 * minute, hour), places.asTheyStand(listOf("a"))["a"])
+        assertEquals("the place still waits for play", 40 * minute, pressPlayAt(12 * minute))
+    }
+
+    @Test
+    fun `sent to a device again after the phone went on, it starts at the phone's place`() = runTest {
+        sentAt12AndHeardTo(40 * minute)
+        rows.put("a", PlayState.InProgress(15 * minute, hour))
+
+        assertEquals(15 * minute, store.resumePointForADevice(a))
+        assertEquals(bar to 40 * minute, other())
+    }
+
+    @Test
+    fun `sent to a device while the phone plays it, or after the speaker finished it, the phone's place is used`() =
+        runTest {
+            sentAt12AndHeardTo(40 * minute)
+            playing = "a"
+            assertEquals(12 * minute, store.resumePointForADevice(a))
+
+            playing = null
+            arrives("a", hour, finished = true)
+            assertEquals(12 * minute, store.resumePointForADevice(a))
+        }
+
+    @Test
+    fun `a random start wins over a waiting place when the item is sent`() = runTest {
+        sentAt12AndHeardTo(40 * minute)
+        val random = RandomStarts(store, null, backgroundScope, Random(3))
+        val item = MediaItem(a, SourceId("s"), "a", publishedAt = null, duration = 10.minutes)
+        assertEquals(40 * minute, random.startOnADevice(a, store))
+
+        random.assign(listOf(item), "test", atRandom = true)
+
+        assertEquals(checkNotNull(random.peek(a)), random.startOnADevice(a, store))
+        assertTrue("inside ten minutes", checkNotNull(random.peek(a)) < 10 * minute)
     }
 
     @Test

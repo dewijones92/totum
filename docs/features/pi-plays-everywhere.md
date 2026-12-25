@@ -478,7 +478,8 @@ ADR 224: `TargetPlayTrackerTest`, `TargetPlayJournalTest`, `PiPlayCollectorTest`
 
 ADR 283: `DevicePlaceRuleTest` (core/data), `DevicePlacesKeeperTest`, `TargetDeckPlacesForThePhoneTest`, `TargetPlacesRouteTest` (cli),
 `PlacesFromDevicesTest`, `PlacesWhenPlayIsPressedTest`, `PlacesThroughTheRepositoryTest`, `SendToTargetTest`, `CarriedOnNoticeTest`,
-`ItemFactsTest` (app), instrumented `OtherPlaceOnTheItemPageTest`, `BatchAWordsTest`.
+`ItemFactsTest` (app), instrumented `OtherPlaceOnTheItemPageTest`, `ATapStartsWhereTheDeviceWasTest`,
+`BatchAWordsTest`.
 
 ADR 246: `SwitchOffWhenTimerEndsTest` (core/data), `SwitchOffChoiceTest`, `TargetsRepositoryTest`, `PreferenceBackupTest` (app),
 `TargetDeckPowerOffTest` (cli), instrumented `SwitchOffWhenTimerEndsPreferenceTest`.

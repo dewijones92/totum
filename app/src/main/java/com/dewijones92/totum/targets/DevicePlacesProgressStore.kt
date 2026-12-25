@@ -1,7 +1,9 @@
 package com.dewijones92.totum.targets
 
+import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.playback.PlaybackProgressStore
+import com.dewijones92.totum.queue.RandomStarts
 
 internal class DevicePlacesProgressStore(
     private val inner: PlaybackProgressStore,
@@ -10,11 +12,18 @@ internal class DevicePlacesProgressStore(
 
     override suspend fun resumePositionMs(itemId: MediaItemId): Long? {
         places().aboutToStart(itemId.value)
-        return resumePointForADevice(itemId)
+        return ownPlace(itemId)
     }
 
     suspend fun resumePointForADevice(itemId: MediaItemId): Long? =
-        inner.resumePositionMs(itemId)?.also { places().tellStart(itemId.value, it) }
+        places().whereADeviceStarts(itemId.value) ?: ownPlace(itemId)
+
+    private suspend fun ownPlace(itemId: MediaItemId): Long? = inner.resumePositionMs(itemId)?.also { at ->
+        places().deviceOf(itemId.value, at)?.let { from ->
+            val asked = "${itemId.value} is asked where it resumes"
+            Diag.log("targets", "dewidebug device-place: $asked: ${at}ms, from $from")
+        }
+    }
 
     override suspend fun watchedFurtherElsewhereMs(itemId: MediaItemId, playingAtMs: Long, pausedMs: Long?): Long? =
         places().furtherThan(itemId.value, playingAtMs, pausedMs)
@@ -25,3 +34,6 @@ internal class DevicePlacesProgressStore(
         if (!played) places().reset(itemId.value)
     }
 }
+
+internal suspend fun RandomStarts.startOnADevice(itemId: MediaItemId, saved: DevicePlacesProgressStore): Long? =
+    peek(itemId) ?: saved.resumePointForADevice(itemId)
