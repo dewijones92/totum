@@ -12,6 +12,7 @@ import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.queue.PlaybackQueue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -53,10 +54,23 @@ class ListenRecorder(
             }
             while (isActive) {
                 tick(controller.state.value)
-                delay(TICK_MS)
+                untilTheNextTick()
             }
         }
     }
+
+    /** The ticks keep to whole seconds from the last one, so a pause changes no play's time. */
+    private suspend fun untilTheNextTick() {
+        val from = lastTick ?: ticks()
+        controller.state.first { hasWorkForATick(it) }
+        val slept = ticks() - from
+        val intoTheSecond = slept % TICK_MS
+        delay(TICK_MS - intoTheSecond)
+        lastTick = from + slept - intoTheSecond
+    }
+
+    private fun hasWorkForATick(state: PlaybackState?): Boolean =
+        state != null && (state.isPlaying || play.let { it != null && it.itemId != state.itemId.value })
 
     private fun tick(state: PlaybackState?) {
         val at = ticks()

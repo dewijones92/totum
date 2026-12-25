@@ -37,6 +37,8 @@ class ListenRecorderTest {
 
     private val controller = FakePlaybackController()
 
+    private var looks = 0
+
     private val said = mutableListOf<String>()
     private val sinkBefore = Diag.sink
 
@@ -84,9 +86,17 @@ class ListenRecorderTest {
             ),
             scope = work,
         )
-        return ListenRecorder(controller, queue, log, work, now = {
-            testScheduler.currentTime
-        }, ticks = { testScheduler.currentTime })
+        return ListenRecorder(
+            controller,
+            queue,
+            log,
+            work,
+            now = { testScheduler.currentTime },
+            ticks = {
+                looks++
+                testScheduler.currentTime
+            },
+        )
     }
 
     @Test
@@ -242,5 +252,29 @@ class ListenRecorderTest {
 
         assertEquals(listOf("ep1" to 30_000L), second.listens().map { it.itemId to it.heardMs })
         assertEquals(1, said.count { it.startsWith("recovered a play cut off") })
+    }
+
+    @Test
+    fun `nothing is looked at while nothing plays, whether paused, ended or never started`() = runTest {
+        val work = backgroundScope
+        recorder(StatsLog(null, work, StandardTestDispatcher(testScheduler)), work).start()
+        advanceTimeBy(5_000)
+        assertEquals("never started", 0, looksInAnHour())
+
+        controller.emitState(state("ep1", playing = true))
+        advanceTimeBy(40_000)
+        controller.emitState(state("ep1", playing = false))
+        advanceTimeBy(5_000)
+        assertEquals("paused", 0, looksInAnHour())
+
+        controller.endCurrent()
+        advanceTimeBy(5_000)
+        assertEquals("ended", 0, looksInAnHour())
+    }
+
+    private fun TestScope.looksInAnHour(): Int {
+        val before = looks
+        advanceTimeBy(3_600_000)
+        return looks - before
     }
 }
