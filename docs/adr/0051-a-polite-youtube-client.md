@@ -2,7 +2,7 @@
 title: A polite YouTube client
 kind: adr
 status: accepted
-updated: 2026-11-07
+updated: 2026-12-25
 ---
 
 # 51. A polite YouTube client
@@ -49,6 +49,12 @@ Waiters are served in arrival order within each class (a `WaitLine` of tickets).
 a lookup already running in the background (a look-ahead) waits at that lookup's priority, because the calls
 are made by the look-ahead's coroutine.
 A superseded lookup is not cancelled: others can be joined to it, so cancelling would hand them a failure.
+
+## Update, 2026-12-25: a rate-limited session is a reason to wait too
+
+yt-dlp says "The current session has been rate-limited by YouTube for up to an hour" when a guest session asked for too much. It
+goes through the same `BotBackOff` as a bot check (1, 2, 4 … 60 min), and the bridge does not ask with every other client after it.
+What a download does while it waits is in [ADR 212](0212-a-bad-network-pauses-a-download-it-never-fails-it-and-one-retry-brain-keeps-the-bytes.md).
 
 ## Consequences
 

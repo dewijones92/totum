@@ -258,3 +258,33 @@ row showed a standing percentage, the network health heard nothing, and the down
   - The log line of a retry says how many bytes the attempt moved and how far it got. Tested by `BytesMovedTest`,
     `RetryPolicyTest` and `ABadConnectionPausesADownloadTest`.
 - Tested by `DownloadFailureCauseTest`, and going on from the kept bytes by `AnEngineDownloadKeepsItsBytesTest`.
+
+## Amendment, 25 December 2026: what a failure was decides, not the digits in its text, and being told to wait never ends a download
+
+Found by reading in bug hunt 8. The cause was read from the failure's text alone, and four texts were read wrongly.
+
+- **The type decides where there still is one.** `downloadFailedBy` turns the `IOException` of a podcast download, and of the
+  signed-in route's sound, into a failure that carries its cause (`DownloadState.Failed.knownCause`). Any `IOException` is the
+  network, also without a message, except: a full disk (also when it is only the cause underneath), a file that cannot be
+  written, a certificate nobody trusts, plain HTTP that is not allowed, and an endless redirect. Waiting mends none of those, so
+  they keep the short ladder.
+- **403 and 410 count as an HTTP status only.** "Failed to connect to host/1.2.3.4:4103" was a refusal before, and given up after
+  42 minutes. Text still decides for yt-dlp and for rows in the store, which keeps the words and not the cause.
+- **Being told to wait is a cause of its own** (`TOLD_TO_WAIT`): a bot check, our own back-off after one, and a session YouTube has
+  rate-limited. `toldToWait` (`:lib:common`) is the one place that knows the wordings. yt-dlp words the last as "Video unavailable.
+  This content isn't available, try again later. The current session has been rate-limited by YouTube for up to an hour", so it is
+  looked at before the permanent ones, which contain "video unavailable".
+  - Before, the rate limit was permanent, and our own back-off, which can last 60 minutes, was a refusal, given up after 42.
+  - Now the signed-in route is tried as before. If it cannot help either, the download waits until the back-off is over
+    (`askAgainAtMs`, from `BotBackOff`), keeps its bytes, and is never given up for this. Without a known end it waits as for the
+    network. The row says "⏳ YouTube asked us to wait · trying again at 14:32".
+  - Such downloads no longer end, so they do not count among the eight that may wait out a retry before the queue starts no new
+    one: podcasts behind them would have waited too. Instead `WhileYouTubeAsksToWait` lets the queue ask for no further video
+    while eight wait. A minute after fewer than eight do, it goes over the queue again.
+- **When both routes fail, the second one's reason decides only if it is one that passes**: the network, a full disk, or the wait.
+  It is then the row's only text, because the store would read "members-only" in a joined one after a restart; the first reason is
+  in the log. Otherwise the first reason decides, as before, and is carried as a value.
+- Not covered: the Pi's own row still says "retrying" with yt-dlp's words, and the player's anonymous look-up does not take the
+  rate limit for a bot check.
+- Tested by `DownloadFailedByTest`, `DownloadFailureCauseTest`, `ToldToWaitTest`, `RetryPolicyTest`, `FallbackDownloadStrategyTest`,
+  `PoliteDownloadTest`, `ABadConnectionPausesADownloadTest` and `AnOfflineQueueDoesNotParkEveryItemTest`.

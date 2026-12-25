@@ -3,7 +3,7 @@ title: A polite YouTube client
 kind: feature
 status: built 2026-10-15; the Pi shares it since 2026-11-07 (unit-tested; not yet seen on the Pi or the phone)
 area: network/playback
-updated: 2026-12-18
+updated: 2026-12-25
 ---
 
 # A polite YouTube client
@@ -21,7 +21,9 @@ bot-blocked the home IP. See [ADR 51](../adr/0051-a-polite-youtube-client.md).
   interrupted call is retried once if the wait is under 35 s. A success after the wait resets it.
 - **"Not a bot"** (`BotBackOff`): anonymous yt-dlp extraction is not even tried for 1, 2, 4 … 60 min,
   reset by a success. yt-dlp no longer retries every client after a bot refusal (the IP is refused,
-  not the client). Signed in, playback goes through the account anyway (ADR 50).
+  not the client). Since 2026-12-25 "The current session has been rate-limited by YouTube" counts as the same: `toldToWait`
+  (`:lib:common`) knows both wordings. A download that meets it waits until the back-off is over and is not given up
+  ([download management](download-management.md)). Signed in, playback goes through the account anyway (ADR 50).
 - **Look-ahead** (`ReadyAhead`) is skipped while YouTube asks us to slow down.
 - **One visitor id per install** (`PrefsVisitorIdStore`) instead of a fresh one each launch.
 - **Banner** on every tab while either lasts: "🐢 YouTube says slow down" or "🤖 YouTube bot check", each

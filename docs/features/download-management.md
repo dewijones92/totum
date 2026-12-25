@@ -122,6 +122,12 @@ failures on a poor connection, retries that restarted from zero, and rows stuck 
   1 MiB further than any before it (not after a 429). Other failures give up after 30 s, 2, 8 and 32 minutes. Removed,
   members-only and out-of-space fail at once, with the reason, and drop the held bytes. **Try again now** on a paused row
   starts it at once.
+- **YouTube asked us to wait is a pause too** (2026-12-25): a bot check, or a session it has rate-limited. The signed-in route is
+  tried first. If that cannot help, the row says "⏳ YouTube asked us to wait · trying again at 14:32", keeps its bytes, and goes
+  on when the back-off is over, however often that happens. While eight videos wait like that the queue asks for no further
+  video by itself; podcasts go on.
+- **What failed is judged by its type** where there is one, and 403 or 410 count only as an HTTP status, never as digits in a
+  port or a length. When the signed-in route also fails, its reason decides if it is one that passes (network, full disk, wait).
 - **The bytes are kept** across failures (the yt-dlp work directory) and dropped on success, cancel, a permanent failure,
   or when untouched for 7 days or over 8 GiB.
 - **Mobile data is allowed, with no daily cap.** Only the **Wi-Fi only** setting gates automatic downloads, shown as
