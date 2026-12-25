@@ -105,6 +105,21 @@ class TargetStateWireTest {
     }
 
     @Test
+    fun `where items start travels beside the entries, and an older Pi's state has none`() {
+        val told = TargetState(mic, startsAt = mapOf("b" to 720_000), carriedOn = CarriedOn("a", 60_000, "Phone"))
+
+        val back = TargetsJson.decodeFromString(
+            TargetState.serializer(),
+            TargetsJson.encodeToString(TargetState.serializer(), told)
+        )
+        val quiet = TargetsJson.encodeToString(TargetState.serializer(), TargetState(mic))
+
+        assertEquals(told, back)
+        assertFalse("nothing to say adds nothing to the wire: $quiet", "startsAt" in quiet || "carriedOn" in quiet)
+        assertEquals(emptyMap<String, Long>(), TargetsJson.decodeFromString(TargetState.serializer(), quiet).startsAt)
+    }
+
+    @Test
     fun `an older phone that names no categories gets the default ones, and none chosen means none`() {
         val old = TargetsJson.decodeFromString(
             TargetQueueRequest.serializer(),
