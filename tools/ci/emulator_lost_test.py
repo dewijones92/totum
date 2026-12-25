@@ -185,6 +185,13 @@ class LostTest(unittest.TestCase):
         self.assertIn("while DiagnosticsContentTest.aLogcatTail was running", said)
         self.assertLessEqual(machine.time, 60)
 
+    def test_of_a_very_long_log_the_end_is_kept(self):
+        self.before()
+        self.results(RUNNING, STOPPED)
+        with mock.patch.object(emulator_lost, "LOG_CHARS", 4):
+            self.run_it(FakeMachine(back_at=2))
+        self.assertEqual("log\n", self.kept("logcat.txt"))
+
     def test_whatever_goes_wrong_in_it_is_one_line_and_no_failure(self):
         machine = FakeMachine()
         machine.adb = mock.Mock(side_effect=RuntimeError("no adb here"))

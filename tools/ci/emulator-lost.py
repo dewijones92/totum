@@ -50,6 +50,8 @@ BACK_S = 30
 ASK_S = 5
 LOG_S = 15
 ADB_LOG_BYTES = 200_000
+# The end of a log is the part that counts. After a long run Android gave 43 MB of it (run 51735567553).
+LOG_CHARS = 10_000_000
 
 # How Gradle writes down a test it never heard the end of, and a run that stopped before its last test. When our own
 # process crashed it says so in place of the count, and that is not this.
@@ -157,7 +159,7 @@ class Look:
 
     def keep(self, name: str, text: str) -> None:
         OUT.mkdir(parents=True, exist_ok=True)
-        (OUT / name).write_text(text or "no answer\n", encoding="utf-8")
+        (OUT / name).write_text(text[-LOG_CHARS:] or "no answer\n", encoding="utf-8")
 
     def keep_host(self) -> None:
         said = ""

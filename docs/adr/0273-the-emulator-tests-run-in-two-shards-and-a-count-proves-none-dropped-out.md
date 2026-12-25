@@ -221,7 +221,19 @@ So:
   command line of a process is in them.
 - **It changes no result and runs nothing again.** A test that takes the emulator down must stay red. Every question to
   adb has a limit, the whole look takes a minute at most, and the shell stops it after 70 s.
-- **An ordinary failure keeps its message**, and costs one question or two to adb. A crash of our own process is one.
+- **An ordinary failure keeps its message**, and costs a few questions to adb. A crash of our own process is one.
+
+A trial on a real emulator (run 51735567553, 25 Dec 2026), on a temporary branch:
+
+- **Killing adb's service in Android gave the same failure as #137's**: "Test failed with status -1" on the test that was
+  running, a run that "failed to complete", and `adb: device offline` when Gradle took the app off, all within a second.
+  So in #137 that service, or the link to it, most likely went away. What made it go is not known.
+- **The new message was right about it**: the running test by name, back after 1 s, Android not restarted but adb's service
+  in it was. `kernel.txt` had `Service 'adbd' (pid 437) received signal 9`, and `adb-server.txt` had
+  `connection terminated: read failed`.
+- **The test that was running in #137 was not shown to be the cause.** It writes 900 long log lines at once, and #137's log
+  ends just as they were due. Run 215 times in a row, it never cost the link. That does not rule out a fault that comes
+  once in several hundred times. The test stays as it is; the next one that is lost will say more.
 
 ## Consequences
 
