@@ -1,6 +1,7 @@
 package com.dewijones92.totum.cli.serve.targets
 
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.data.targets.DevicePlacesAsk
 import com.dewijones92.totum.data.targets.TargetPlaysAnswer
 import com.dewijones92.totum.data.targets.TargetState
 import kotlinx.coroutines.CancellationException
@@ -27,6 +28,7 @@ internal class TargetDecks(
     private val keepAwakeEveryMs: Long = KEEP_AWAKE_EVERY_MS,
     private val plays: PlayJournalKeeper? = null,
     private val playLookEveryMs: Long = PLAY_LOOK_EVERY_MS,
+    private val places: DevicePlacesKeeper? = null,
 ) {
     private val guarded = scope.guarded("targets", "a target callback")
     private val decks = ConcurrentHashMap<String, TargetDeck>()
@@ -110,7 +112,8 @@ internal class TargetDecks(
         plays?.noteOne(state)
     }
 
-    fun playsAfter(after: Long?): TargetPlaysAnswer? = plays?.answer(after)
+    fun playsAfter(after: Long?, places: DevicePlacesAsk? = null): TargetPlaysAnswer? =
+        plays?.answer(after)?.copy(places = places?.let { this.places?.answer(it) })
 
     fun saveOnShutdown(): Thread = Thread(
         { runBlocking { withTimeoutOrNull(SHUTDOWN_SAVE_MS) { saveAll("the JVM is shutting down") } } },
@@ -202,6 +205,7 @@ internal class TargetDecks(
             ownerId = ownerId,
             volumeControl = kit.volume,
             keeper = kit.keeper,
+            places = places,
             scope = guarded,
         ).also { deck ->
             kit.player.onEnded = { failed -> guarded.launch { deck.ended(failed) } }

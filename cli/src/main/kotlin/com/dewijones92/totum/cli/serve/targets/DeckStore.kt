@@ -7,14 +7,22 @@ import com.dewijones92.totum.data.download.salvageRows
 import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.data.targets.TargetsJson
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import java.io.File
 
+internal class DeckExtras(
+    val brokenOff: List<BrokenOffPlace> = emptyList(),
+    val phones: Map<String, String> = emptyMap(),
+)
+
 internal class DeckStore(private val file: File) {
 
-    fun save(state: TargetState, id: String, brokenOff: List<BrokenOffPlace> = emptyList()) {
-        runCatching { file.writeTextReplacing(textOf(state, brokenOff)) }
+    fun save(state: TargetState, id: String, extras: DeckExtras = DeckExtras()) {
+        runCatching { file.writeTextReplacing(textOf(state, extras)) }
             .onFailure { Diag.warn("targets", "dewidebug $id: queue not saved: $it") }
     }
 
@@ -28,28 +36,48 @@ internal class DeckStore(private val file: File) {
             .getOrNull()
     }
 
-    fun brokenOff(id: String): List<BrokenOffPlace> {
-        if (!file.exists()) return emptyList()
-        return runCatching {
-            val field = TargetsJson.parseToJsonElement(file.readText()).jsonObject[BROKEN_OFF] ?: return emptyList()
-            salvageRows(TargetsJson, BrokenOffPlace.serializer(), field.toString()).also { read ->
-                read.dropped.forEach {
-                    Diag.warn("targets", "dewidebug $id: a place where a sound broke off is unreadable: ${it.reason}")
-                }
-            }.rows
-        }
-            .onFailure { Diag.warn("targets", "dewidebug $id: the places where sounds broke off are unreadable: $it") }
-            .getOrDefault(emptyList())
+    fun extras(id: String): DeckExtras {
+        if (!file.exists()) return DeckExtras()
+        val saved = runCatching { TargetsJson.parseToJsonElement(file.readText()).jsonObject }.getOrNull()
+            ?: return DeckExtras()
+        return DeckExtras(
+            read(id, "places where sounds broke off") { saved[BROKEN_OFF]?.let { brokenOffIn(it, id) } }.orEmpty(),
+            read(id, "phones that queued the items") {
+                saved[PHONES]?.let { TargetsJson.decodeFromJsonElement(phonesSerializer, it) }
+            }.orEmpty(),
+        )
     }
 
-    private fun textOf(state: TargetState, brokenOff: List<BrokenOffPlace>): String {
-        if (brokenOff.isEmpty()) return TargetsJson.encodeToString(TargetState.serializer(), state)
+    private fun <T> read(id: String, what: String, from: () -> T?): T? = runCatching(from)
+        .onFailure { Diag.warn("targets", "dewidebug $id: the $what are unreadable: ${it.javaClass.simpleName}") }
+        .getOrNull()
+
+    private fun brokenOffIn(field: JsonElement, id: String): List<BrokenOffPlace> {
+        val read = salvageRows(TargetsJson, BrokenOffPlace.serializer(), field.toString())
+        read.dropped.forEach {
+            Diag.warn("targets", "dewidebug $id: a place where a sound broke off is unreadable: ${it.reason}")
+        }
+        return read.rows
+    }
+
+    private fun textOf(state: TargetState, extras: DeckExtras): String {
+        val beside = buildMap {
+            if (extras.brokenOff.isNotEmpty()) {
+                put(BROKEN_OFF, TargetsJson.encodeToJsonElement(brokenOffSerializer, extras.brokenOff))
+            }
+            if (extras.phones.isNotEmpty()) {
+                put(PHONES, TargetsJson.encodeToJsonElement(phonesSerializer, extras.phones))
+            }
+        }
+        if (beside.isEmpty()) return TargetsJson.encodeToString(TargetState.serializer(), state)
         val queue = TargetsJson.encodeToJsonElement(TargetState.serializer(), state).jsonObject
-        val places = TargetsJson.encodeToJsonElement(ListSerializer(BrokenOffPlace.serializer()), brokenOff)
-        return JsonObject(queue + (BROKEN_OFF to places)).toString()
+        return JsonObject(queue + beside).toString()
     }
 
     private companion object {
         const val BROKEN_OFF = "brokenOff"
+        const val PHONES = "phones"
+        val brokenOffSerializer = ListSerializer(BrokenOffPlace.serializer())
+        val phonesSerializer = MapSerializer(String.serializer(), String.serializer())
     }
 }

@@ -31,6 +31,7 @@ import com.dewijones92.totum.cli.serve.jellyfin.jellyfinSubtitleLookup
 import com.dewijones92.totum.cli.serve.power.PhoneLooks
 import com.dewijones92.totum.cli.serve.speakers.KeepAwakeSettings
 import com.dewijones92.totum.cli.serve.speakers.speakersFromEnv
+import com.dewijones92.totum.cli.serve.targets.DevicePlacesKeeper
 import com.dewijones92.totum.cli.serve.targets.PlayJournalKeeper
 import com.dewijones92.totum.cli.serve.targets.SoundFiles
 import com.dewijones92.totum.cli.serve.targets.TargetDecks
@@ -294,15 +295,7 @@ internal suspend fun serveAsk(port: Int, out: (String) -> Unit, polite: Politene
     val targets = TargetDecks(
         targetsDir,
         this,
-        TargetStreams(
-            home::soundOf,
-            jellyfin?.let { j -> { id -> j.streamUrl(id) } },
-            SoundFiles(File(System.getenv("TOTUM_SOUNDS") ?: "/sounds")),
-            liveRefusedUntil = { polite.botBackOff.until.value?.takeIf { it > System.currentTimeMillis() } },
-            jellyfinSubtitles = jellyfinSubtitleLookup(jellyfin),
-            castFromHome = home::castOf,
-            skipsFromHome = home::skipsOf,
-        ),
+        targetStreamsFrom(home, jellyfin, polite),
         listOf(
             speakersFromEnv(targetsDir, streams::forSpeaker, streams::doneWith, keepAwake),
             castDevicesFromEnv(streams, targetsDir, File(home.dataDir, "airplay"), phones),
@@ -313,6 +306,7 @@ internal suspend fun serveAsk(port: Int, out: (String) -> Unit, polite: Politene
         ownerId = home::youTubeOwnerId,
         warmDecks = keepAwake.any,
         plays = PlayJournalKeeper.open(File(targetsDir, "plays.jsonl")),
+        places = DevicePlacesKeeper.open(File(targetsDir, "places.jsonl")),
     )
     home.itemsPlayingOnTargets = { targets.itemsInUse() }
     targets.saveOnShutdown()
@@ -337,6 +331,16 @@ internal suspend fun serveAsk(port: Int, out: (String) -> Unit, polite: Politene
     out("totum serve: listening on $port")
     awaitCancellation()
 }
+
+private fun targetStreamsFrom(home: HomeDownloads, jellyfin: Jellyfin?, polite: Politeness) = TargetStreams(
+    home::soundOf,
+    jellyfin?.let { j -> { id -> j.streamUrl(id) } },
+    SoundFiles(File(System.getenv("TOTUM_SOUNDS") ?: "/sounds")),
+    liveRefusedUntil = { polite.botBackOff.until.value?.takeIf { it > System.currentTimeMillis() } },
+    jellyfinSubtitles = jellyfinSubtitleLookup(jellyfin),
+    castFromHome = home::castOf,
+    skipsFromHome = home::skipsOf,
+)
 
 internal suspend fun fileCheck(command: Command.FileCheck, out: (String) -> Unit): Int {
     val paths = FileCheck.listing(File(command.listing))

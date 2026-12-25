@@ -2,6 +2,8 @@ package com.dewijones92.totum.data.targets
 
 import com.dewijones92.totum.data.backup.BackupItem
 import com.dewijones92.totum.data.backup.toBackup
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -13,11 +15,13 @@ public data class TargetPlayEntry(
     val atMs: Long,
 )
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 public data class TargetPlaysAnswer(
     val epoch: String,
     val latest: Long,
     val plays: List<TargetPlayEntry> = emptyList(),
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val places: DevicePlacesAnswer? = null,
 )
 
 public class TargetPlayJournal(
