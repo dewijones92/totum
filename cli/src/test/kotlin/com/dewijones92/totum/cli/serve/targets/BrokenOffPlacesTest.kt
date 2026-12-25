@@ -45,7 +45,9 @@ class BrokenOffPlacesTest {
     fun `a song keeps nothing, and neither does a live item`() {
         assertNull(breaks(podcast(kind = MediaContentKind.MUSIC)))
         assertNull(breaks(video(MediaContentKind.MUSIC), atMs = 1_000_000, lengthMs = 3_600_000))
-        assertNull(breaks(video(MediaContentKind.LIVE), live = true))
+        assertNull(breaks(video(MediaContentKind.LIVE), lengthMs = null, live = true))
+        assertNull(breaks(video(MediaContentKind.LIVE), lengthMs = 3_600_000, live = true))
+        assertEquals("only being live lost it", 80_000L, breaks(video(MediaContentKind.LIVE), lengthMs = 3_600_000))
     }
 
     @Test
