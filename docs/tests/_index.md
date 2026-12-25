@@ -1,7 +1,7 @@
 ---
 title: Testing
 kind: reference
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # Testing
@@ -2144,3 +2144,23 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 | When Android refuses a permission without asking, the tap opens Totum's settings page; a person who has just said no is left alone. Not covered: the real permission dialog | JVM unit | `:app` `RefusedWithoutAskingTest` |
 | A test's picture is not taken while the page is still one colour, whatever the system's bars show | instrumented | `:app` `APictureWaitsForTheScreenTest` |
 | The free space is known before the first download has made its folder. The old reading said "unknown" in CI's own logs (24 Dec 2026) | instrumented | `:app` `FreeSpaceBeforeTheFirstDownloadTest` |
+
+## Bug hunt 6 (25 Dec 2026, ADR 280)
+
+Not run by the builder (no Gradle, no emulator): CI runs them. None has been seen red.
+
+| What | Kind | Test |
+|---|---|---|
+| Filing stopped before the move, between the move and the save, during the subtitles; subtitles that fail; a save that fails and then works; a move that cannot be noted is not made; a film lost earlier is found, an older copy is not taken, two fits change nothing | JVM unit | `:cli` `FilingStoppedHalfwayTest`, `LostFilingsTest` |
+| New: a feed that fails for now, one that is gone, and an outage of many | JVM unit | `:app` `NewUploadsTest`, `NewUploadsOverTheQueueTest`, `NotForMeSurfacesTest` |
+| Pull to refresh saves the feed and brings its Shorts | JVM unit | `:app` `VideosFeedCacheTest`, `ShortsReachTheFeedTest` |
+| A slow feed, or a page of one, after another was chosen | JVM unit | `:app` `VideosPagingTest` (3 new) |
+| A group whose channel cannot be read keeps its videos | JVM unit | `:app` `VideosGroupFeedTest` |
+| A video on two pages of a channel | JVM unit | `:app` `ChannelTabsReloadTest` |
+| A summary and a question that outlive their page | JVM unit | `:app` `DigestRunsTest` |
+| How "Summarise again" went; pictures `summarise-again-working`, `summarise-again-failed` | instrumented | `:app` `SummariseAgainSaysHowItWentTest` |
+| The chosen parts of a long transcript fit with their time stamps | JVM unit | `:core:data` `TranscriptTextTest` |
+| A failed search is not "nothing found"; For you with no pick found | JVM unit | `:core:data` `AskCopiesTest`, `MorningRunTest`; `:app` `AskTasteTest`, `AskViewModelTest` |
+| A playlist brought back with Undo opens and stays open | instrumented | `:app` `PickSongsAndDownloadPlaylistsTest` |
+| An undone delete is not a new download | JVM unit | `:app` `DownloadStatsTest` |
+| Refused Work apps hours; picture `work-apps-hours-refused` | JVM unit, instrumented | `:lib:dailyalarms` `WorkAppsSettingsTest`, `:app` `WorkAppsHoursRefusedTest` |

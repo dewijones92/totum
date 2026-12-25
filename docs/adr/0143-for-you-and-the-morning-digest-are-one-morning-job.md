@@ -2,7 +2,7 @@
 title: 🤖 For you and the 🌅 morning digest are one morning job
 kind: adr
 status: accepted
-updated: 2026-11-07
+updated: 2026-12-25
 ---
 
 # 143. 🤖 For you and the 🌅 morning digest are one morning job
@@ -90,3 +90,5 @@ empty one), one group alone, and a group whose title is an injection.
 - Deploying: no new container and no new setting. The Pi needs the new CLI release in `totum-fetch` (the routes), the AI
   service already knows the callers; the phone can update in any order (with the old Pi the job reports "the home server said
   404" and, for the digest, falls back to plain lines).
+- Amended 2026-12-25 ([ADR 280](0280-a-look-that-failed-is-not-a-look-that-found-nothing-and-work-that-was-done-is-not-forgotten.md)): when none of For you's picks was found, the notification says so. Open: the Pi passes on 8 of
+  the up to 40 titles of a group ([todo](../todos/the-morning-digest-drops-titles.md)).

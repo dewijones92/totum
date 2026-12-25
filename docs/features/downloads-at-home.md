@@ -3,7 +3,7 @@ title: 🏠 Downloads at home (the Pi fetches; the phone copies when you ask)
 kind: feature
 status: built — proven end to end 2026-10-31; the 2026-11-13 retry, Move to Phone and filing fixes (ADR 168) are unit-tested but not run against the live TorrServer; playing from the Pi's copy before the phone has its own is not yet proven live
 area: downloads
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # 🏠 Downloads at home
@@ -281,3 +281,9 @@ the phone, done on the Pi in 7 minutes, copied to the phone over Wi-Fi in ~70 s.
 **When the Pi stops answering (2026-12-24, [ADR 262](../adr/0262-a-saved-place-a-download-part-and-a-server-job-each-say-what-they-know-so-an-older-or-failed-answer-cannot-replace-a-newer-one.md)):** after three failed reads the phone asks every 30 s instead of
 every 2, and while it is offline every 10 minutes; the network coming back or an answer to anything else picks the pace up at
 once. The log says each change of pace (`dewidebug asking home at a new pace`). Tests: `AVanishedPiIsAskedSlowlyTest`.
+
+**A filing that is stopped halfway (2026-12-25, [ADR 280](../adr/0280-a-look-that-failed-is-not-a-look-that-found-nothing-and-work-that-was-done-is-not-forgotten.md)):** the Pi writes a move down (`filing-moves.tsv`) before it makes it and saves the new
+place straight after. A start-up finishes what was left (`CatchUp`), and looks once for a film whose place was lost earlier
+(`LostFilings`: one library video with the same title and year, or show and episode, written about when it was downloaded). Saving that fails is
+tried again (`FiledPlaces`). Log (`filing`): `the last run stopped while filing …`, `… is missing from the download folder and nothing says
+where it went: N of M library video(s) fit`. Tests: `FilingStoppedHalfwayTest`, `LostFilingsTest`. Not run on the real Pi.

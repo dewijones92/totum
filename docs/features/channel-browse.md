@@ -3,7 +3,7 @@ title: Explore channel content (InnerTube tabs)
 kind: feature
 status: shipped
 area: channel
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # Explore channel content
@@ -149,3 +149,6 @@ failed tab has that "Try again" now, the same look the music pages have (`ListFa
 `resolved <title> to UC…`, `"<channel>" shorts waited for the channel's id: …`, `Live tab not asked for: the channel's id is not
 known yet`, `"<channel>" search retried by hand (id …)`. Tests: `ChannelTabsReloadTest` (ten new), `ChannelSearchBoxTest`
 (instrumented: the failed state), `ChannelIdentityTest` (three new).
+
+**A video on two pages is listed once (2026-12-25, [ADR 280](../adr/0280-a-look-that-failed-is-not-a-look-that-found-nothing-and-work-that-was-done-is-not-forgotten.md)).** An upload that arrives while you scroll pushes a video onto the next page
+as well. Test: `ChannelTabsReloadTest`.

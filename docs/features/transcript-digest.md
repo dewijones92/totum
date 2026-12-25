@@ -3,7 +3,7 @@ title: TL;DR, chapters and ask about this video
 kind: feature
 status: built 2026-11-07, Batch A (JVM tests written 2026-11-07; not yet seen on a device)
 area: ai/player
-updated: 2026-12-11
+updated: 2026-12-25
 ---
 
 # ✨ TL;DR, chapters and ask about this video
@@ -30,7 +30,7 @@ and what is still owed: [tl;dr and chapters](../todos/tldr-and-chapters.md), [as
   `digests.json`), the request and answer types.
 - Pi: `cli/.../serve/tasks/TranscriptPrompts.kt`; routes `POST /ai/transcript-digest` and `/ai/transcript-ask`, caller
   `transcript`, no tools. `TranscriptRequestTool` is the dry-run helper that builds a request from a caption file.
-- App: `ui/player/TranscriptDigestPanel.kt`, shown by `TranscriptSection`; `DigestHost` is provided with the other row
+- App: `ui/player/TranscriptDigestPanel.kt`, shown by `TranscriptSection`; `LocalDigests` is provided with the other row
   capabilities.
 - Reused: `HttpAiJobs` and the AI job routes ([ADR 141](../adr/0141-a-spoiler-shield-hides-results-in-titles-pictures-and-lengths.md)),
   `TranscriptLoader` and its cues, the transcript tab's seek callback, the operations strip.
@@ -58,3 +58,10 @@ can sit up to 20 seconds from the start of the sentence when it crossed a block.
 `digest` lines: what was summarised, the cues, blocks and characters sent, a kept summary reused (no call), a question and
 whether the parts were chosen for it, every chapter or moment tapped. On the Pi: what the model gave and what the
 checks kept.
+
+## A page that is left (2026-12-25, [ADR 280](../adr/0280-a-look-that-failed-is-not-a-look-that-found-nothing-and-work-that-was-done-is-not-forgotten.md))
+
+"Summarise again" and a question run in the app's scope (`DigestRuns`, given to the page by `LocalDigests`), so they finish when the page is
+left and the answer is there on coming back. Kept until the app closes: 20 questions each for the last 20 items. A failure stands beside
+the old summary; Cancel says "✋ Stopped". Tests: `DigestRunsTest`, `SummariseAgainSaysHowItWentTest`, `TranscriptTextTest`. The shorter
+question text was not dry-run on the model.

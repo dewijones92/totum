@@ -3,7 +3,7 @@ title: A group page shows its last list while refreshing
 kind: feature
 status: built 2026-11-06
 area: video
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # A group page shows its last list while refreshing
@@ -55,3 +55,5 @@ slot since, that one moves down. Log (`group`): `"<channel>" removed from slot N
   first 30, and "tennis" matches 62 of Dewi's channels with Tennis TV the 43rd. Test: `GroupEditMatchesTest`.
 - "Add channel to group" (and "Add show to group" for a podcast) is in every item's menu next to Go to channel; it
   resolves the item's channel or show and opens the group picker.
+- On the Videos tab, a group with a channel that cannot be read keeps the videos last known for that channel (2026-12-25, [ADR 280](../adr/0280-a-look-that-failed-is-not-a-look-that-found-nothing-and-work-that-was-done-is-not-forgotten.md)).
+  Test: `VideosGroupFeedTest`.

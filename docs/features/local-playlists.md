@@ -3,7 +3,7 @@ title: 🎶 Local playlists, with phone files and whole-playlist downloads
 kind: feature
 area: library
 status: playlists shipped; phone files in a playlist, Add files on a playlist page and Copy to the Pi built 2026-12-12 (wave F pack F10, ADR 244; JVM tests only, none seen on a device); whole-playlist download and what an add did built 2026-12-24 (ADR 257)
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # 🎶 Local playlists, with phone files and whole-playlist downloads
@@ -59,6 +59,9 @@ the request that began it is [the todo](../todos/playlists-from-phone-files-and-
 
 `[download] dewidebug download all of "<title>" from <where>: N in all, N on the phone, N in progress, N to ask for [listed twice=…,
 cannot be fetched=…, whole list=…, how=…]` · `[playlist] dewidebug added N to "<name>" …` · `[nav] open the playlist <id> (from …)`.
+
+**Undo of a deleted playlist (2026-12-25, [ADR 280](../adr/0280-a-look-that-failed-is-not-a-look-that-found-nothing-and-work-that-was-done-is-not-forgotten.md)).** A playlist deleted from its page and brought back with Undo opens again. Test:
+  `PickSongsAndDownloadPlaylistsTest`.
 
 ## Owed
 
