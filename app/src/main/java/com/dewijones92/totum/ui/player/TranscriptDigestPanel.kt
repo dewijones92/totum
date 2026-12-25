@@ -240,6 +240,13 @@ private fun AskedRow(asked: DigestRuns.Asked, onSeekTo: (SeekAsk) -> Unit) {
                 if (answer.found && answer.moments.isEmpty()) {
                     Text(stringResource(R.string.digest_ask_no_moment), style = MaterialTheme.typography.labelMedium)
                 }
+                if (phase.shortened) {
+                    Text(
+                        stringResource(R.string.digest_ask_shortened),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
     }

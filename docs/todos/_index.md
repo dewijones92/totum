@@ -19,9 +19,10 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 
 | Item | Area | Priority | Status |
 |---|---|---|---|
-| [🌅 The morning digest marks titles as told that Haiku never saw](the-morning-digest-drops-titles.md) | ai | medium | open 2026-12-25 (the Pi passes on 8 of up to 40; needs dry runs with the real model) |
+| [🌅 The morning digest marks titles as told that Haiku never saw](the-morning-digest-drops-titles.md) | ai | medium | done 2026-12-25 (ADR 143 amended, with the dry runs; not seen in a real morning) |
 | [📲 Send more than 100 items to another phone](send-more-than-100-items-to-another-phone.md) | downloads/home | low | open 2026-12-25 (batches would work; the drop at 500 on the other phone has to be said first) |
-| [✂️ A question about a long transcript can lose the parts chosen for it](a-long-transcript-loses-the-parts-chosen-for-a-question.md) | ai | medium | open 2026-12-25 (the fix is written, commit `5ebaa96ae`; needs dry runs with the real model) |
+| [✂️ A question about a long transcript can lose the parts chosen for it](a-long-transcript-loses-the-parts-chosen-for-a-question.md) | ai | medium | done 2026-12-25 (ADR 142 amended, with the dry runs; not seen on a phone) |
+| [👀 Two places count whether a Totum screen is shown](two-counts-of-the-screens-shown.md) | platform | low | open 2026-12-25 (`ForegroundTrail` beside `ScreensShown`, logging only) |
 | [🏠 The phone asks the Pi for every job every 2 seconds](the-phone-asks-the-pi-for-every-job-every-2-seconds.md) | downloads/home | medium | done 2026-12-25 (ADR 279; what it saves is still to be read from a report) |
 | [Open a shared channel or playlist link on its page](open-a-shared-channel-or-playlist.md) | app | low | done 2026-12-25 (ADR 274 amended; offering the list beside a video waits for Dewi) |
 | [Listening time is counted on the day a play began, not the day it was heard](listening-time-counted-on-the-day-it-was-heard.md) | stats | low | open 2026-12-24, waits for Dewi (it changes numbers already shown) |

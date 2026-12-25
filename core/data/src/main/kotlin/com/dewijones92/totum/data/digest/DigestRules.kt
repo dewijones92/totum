@@ -1,5 +1,6 @@
 package com.dewijones92.totum.data.digest
 
+import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.ask.squashed
 
 public object DigestRules {
@@ -10,9 +11,6 @@ public object DigestRules {
     private const val MAX_TITLE = 70
     private const val MAX_ANSWER = 900
     private const val MAX_MOMENTS = 4
-    private const val MIN_QUOTE_WORDS = 3
-    private const val QUOTE_MATCH = 0.6
-    private const val NEAR_BLOCKS = 2
     private const val MIN_SENTENCE = 40
 
     private val markdownLink = Regex("""\[([^\]]+)]\((https?://[^)\s]+)\)""")
@@ -62,22 +60,14 @@ public object DigestRules {
     }
 
     private fun confirmed(blocks: List<TextBlock>, moment: TranscriptMoment): TranscriptMoment? {
-        val words = moment.quote.lowercase().split(Regex("[^\\p{L}\\p{N}']+")).filter { it.isNotEmpty() }
-        if (words.size < MIN_QUOTE_WORDS || blocks.isEmpty()) return null
-        val nearest = blocks.indexOfLast { it.startSec <= moment.atSec }.coerceAtLeast(0)
-        val window = blocks.subList(
-            maxOf(0, nearest - NEAR_BLOCKS),
-            minOf(blocks.size, nearest + NEAR_BLOCKS + 1)
+        val placed = MomentPlace.of(blocks, moment)
+        Diag.log(
+            "digest",
+            "dewidebug a moment the model put at ${moment.atSec}s: " +
+                "${placed.atSec?.let { "kept at ${it}s" } ?: "dropped"}, ${placed.rule.says} " +
+                "[${placed.places} place(s) with the quote's words in order]",
         )
-        val spoken = window.joinToString(" ") { it.text }.lowercase()
-            .split(Regex("[^\\p{L}\\p{N}']+")).toSet()
-        val found = words.count { it in spoken }
-        if (found.toDouble() / words.size < QUOTE_MATCH) return null
-        val holder = window.firstOrNull { block ->
-            val inBlock = block.text.lowercase().split(Regex("[^\\p{L}\\p{N}']+")).toSet()
-            words.count { it in inBlock }.toDouble() / words.size >= QUOTE_MATCH
-        } ?: blocks[nearest]
-        return TranscriptMoment(holder.startSec, plain(moment.quote).take(MAX_LINE))
+        return placed.atSec?.let { TranscriptMoment(it, plain(moment.quote).take(MAX_LINE)) }
     }
 
     private fun snapped(startSec: Int, blockStarts: List<Int>): Int =

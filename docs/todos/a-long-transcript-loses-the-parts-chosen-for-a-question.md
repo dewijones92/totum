@@ -1,13 +1,19 @@
 ---
 title: ✂️ A question about a long transcript can lose the parts chosen for it
 kind: todo
-status: open
+status: done 2026-12-25
 priority: medium
 area: ai
 updated: 2026-12-25
 ---
 
 # ✂️ A question about a long transcript can lose the parts chosen for it
+
+**Done 2026-12-25**, not as in the first fix below. The dry runs and what was decided are in
+[ADR 142](../adr/0142-tl-dr-chapters-and-ask-about-this-video-are-one-transcript-digest.md).
+
+**Left open:** the lines not chosen are cut at 100 characters even when there is room for more, so just over the limit about a third of the text is
+sent; filling the room was tried on two inputs and the answers were no better.
 
 Found by reading on 24 December 2026; no report about it.
 

@@ -113,23 +113,27 @@ public class DigestService(
         return outcome
     }
 
-    public suspend fun ask(subject: DigestSubject, cues: List<Cue>, question: String): AskOutcome<TranscriptAnswer> {
+    public suspend fun ask(subject: DigestSubject, cues: List<Cue>, question: String): AskOutcome<TranscriptReply> {
         val blocks = TranscriptText.blocks(cues)
         val rendered = TranscriptText.forQuestion(blocks, question)
         val client = jobs() ?: return AskOutcome.Failed("❌ No home server to ask")
-        val chosen = rendered.length < TranscriptText.render(blocks, Int.MAX_VALUE).length
+        val shortened = rendered.length < TranscriptText.render(blocks, Int.MAX_VALUE).length
         Diag.log(
             TAG,
             "${subject.itemId}: asking \"$question\" of \"${subject.title}\": ${blocks.size} blocks, " +
-                "${rendered.length} chars sent${if (chosen) " (the parts that fit the question)" else ""}",
+                "${rendered.length} chars sent${if (shortened) " (the parts that fit the question)" else ""}",
         )
         val request = TranscriptAskRequest(subject.title, subject.durationSec, question, rendered)
-        return client.run(
+        val outcome = client.run(
             AiTasks.TRANSCRIPT_ASK,
             request,
             TranscriptAskRequest.serializer(),
             TranscriptAnswer.serializer(),
         )
+        return when (outcome) {
+            is AskOutcome.Answered -> AskOutcome.Answered(TranscriptReply(outcome.value, shortened), outcome.elapsedMs)
+            is AskOutcome.Failed -> outcome
+        }
     }
 
     private fun remember(itemId: String, stored: StoredDigest) {
