@@ -1728,6 +1728,11 @@
     <string name="target_idle">📭 Nothing playing on %1$s</string>
     <string name="target_loops">🔂 Loops</string>
     <string name="target_added_by">➕ Added by %1$s</string>
+    <string name="target_starts_at">▶️ Starts at %1$s</string>
+    <string name="target_carried_on_yours">▶️ Carried on from %1$s, your place on this phone</string>
+    <string name="target_carried_on_theirs">▶️ Carried on from %1$s, the place on %2$s</string>
+    <string name="target_carried_on_here">▶️ Carried on from %1$s, where it was left here</string>
+    <string name="target_from_the_start">⏮️ From the start</string>
     <string name="target_keep_awake_kept">🟢 Kept awake, %1$s stays connected</string>
     <string name="target_keep_awake_reconnecting">⏳ Keeping %1$s awake, reconnecting…</string>
     <string name="target_keep_awake_outside">💤 %1$s is not being kept awake just now (outside its hours)</string>

@@ -82,7 +82,7 @@ deck keeps the place it broke off at (`BrokenOffPlaces`) and starts it there. **
   place"; if the phone sent none last time either, the item starts where it broke off. Then seek back: the item plays, so
   the bar is there.
 - **Nothing is kept** for music, a live item, the first 5 seconds, an item nearly at its end (`isNearlyFinished`), and a video shorter
-  than ten minutes. The deck knows the kind, but a song found as an ordinary video is not marked as music.
+  than ten minutes of which something was heard. The deck knows the kind, but a song found as an ordinary video is not marked as music.
 - **A source that breaks at the same place again** within 5 seconds of it is tried from there once. After that the item starts from its
   beginning, or it could never be heard again. It counts as tried only when something was heard: a place was read, or the relay passed some of
   the sound on before it was cut short (`soundCutShort`). After starts without a sound, as when the internet is down, the place holds until the fifth. A source that a TV

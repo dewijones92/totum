@@ -70,7 +70,7 @@ The first row that fits decides. The tests carry the same numbers.
 | 7 | The item is in the phone's player, playing, paused or lined up as the next one | D waits, in place of W. The same rule decides when play is pressed, when the item is started again, or when the player holds another item |
 | 8 | The phone did not move since the send, and the item was not marked as not played | D is taken. **No clock is asked** |
 | 9 | D is older than the last send, but P was the same at both sends | As row 8 |
-| 10 | The phone moved, or the item was marked as not played | The newer wins, also when it is further back. When a clock cannot be believed, P stays |
+| 10 | The phone moved, or the item was marked as not played | The newer wins, also when it is further back. When a clock cannot be believed, P stays. Narrowed by [ADR 284](0284-each-half-heard-item-of-a-queue-starts-at-the-phones-place-on-a-device.md): P stays too when the device went on from a place the phone had passed, and is still behind P |
 | 11 | There is no note for the item | It counts as later, and whether the phone moved is not known, so row 10 decides |
 | 12 | The answer to a send was lost, so the Pi may have taken the queue | The send is noted like any other. Only a clear no from the Pi (a 4xx) leaves no note. When the item was marked as not played stays known until a send is answered, because the Pi may not have taken this one |
 
@@ -89,9 +89,8 @@ place that is further on, unless both are from the same send: then the device wa
 - **Marked as not played** deletes the phone's row, so the phone remembers when that was (200 newest). An older place does not bring it back.
 - **Sent again** (rows 9 and 10): the Pi marks the rows it had, because the phone's note is a new one. A place the phone has collected already
   and that still waits is marked by the phone itself, because the Pi does not send that row a second time.
-- **Later items of a queue.** A queue tells the device one place, the one of the item it starts with. Every other item begins there at 0, also
-  one that is half heard on the phone. Starting them at the phone's place would change what a device plays, and
-  [waits for Dewi](../todos/a-half-heard-later-item-starts-over-on-a-device.md).
+- **Later items of a queue** begin at the phone's place too since [ADR 284](0284-each-half-heard-item-of-a-queue-starts-at-the-phones-place-on-a-device.md), and then count as told. A later item
+  with no place on the phone begins at 0.
 - **A Pi with an old copy of its file** is read again from its start, and those places move nothing.
 - Reading places never moves the player. Only pressing play does, as below.
 

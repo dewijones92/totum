@@ -28,6 +28,7 @@ class DevicePlaceRuleTest {
         inThePlayer: Boolean = false,
         fromBefore: Boolean = false,
         sentAgain: Boolean = false,
+        wentOn: WentOn? = wentOn(12 * minute, ago = 60 * minute),
     ) = DevicePlaceRule.decide(
         PlaceQuestion(
             device,
@@ -41,8 +42,11 @@ class DevicePlaceRuleTest {
             inThePlayer,
             fromBefore,
             sentAgain,
+            wentOn,
         ),
     )
+
+    private fun wentOn(from: Long, ago: Long?) = WentOn(from, ago?.let { now - it })
 
     private fun takes(verdict: PlaceVerdict) = assertTrue("$verdict", verdict is PlaceVerdict.Take)
 
@@ -193,6 +197,71 @@ class DevicePlaceRuleTest {
                 deviceAgo = 20 * minute,
             ),
         )
+    }
+
+    private fun afterThePhoneWentOn(
+        device: PlayState = at(14 * minute),
+        phone: PlayState = at(30 * minute),
+        phoneAgo: Long? = 120 * minute,
+        wentOn: WentOn? = wentOn(12 * minute, ago = 10 * minute),
+        sent: SentNote? = note(at(12 * minute)),
+        inThePlayer: Boolean = false,
+    ) = decide(
+        device = device,
+        phone = phone,
+        phoneAgo = phoneAgo,
+        wentOn = wentOn,
+        sent = sent,
+        inThePlayer = inThePlayer,
+    )
+
+    @Test
+    fun `row 10, a device that began at a place the phone had passed by then leaves the phone's place`() {
+        keeps(afterThePhoneWentOn())
+        keeps(afterThePhoneWentOn(phone = PlayState.Played))
+        keeps(afterThePhoneWentOn(sent = null))
+        keeps(afterThePhoneWentOn(inThePlayer = true))
+    }
+
+    @Test
+    fun `row 10, one paused at 13 minutes, passed by the phone at 30 and gone on to 15 leaves the phone's place`() {
+        val goneOn = wentOn(13 * minute, ago = 2 * minute)
+
+        keeps(afterThePhoneWentOn(device = at(15 * minute), wentOn = goneOn))
+    }
+
+    @Test
+    fun `row 10, a device past the phone or at its end wins, whatever place it went on from`() {
+        takes(afterThePhoneWentOn(device = at(31 * minute)))
+        takes(afterThePhoneWentOn(device = PlayState.Played))
+    }
+
+    @Test
+    fun `row 10, wound back on the device while it plays, after the phone was last saved, the device wins`() {
+        takes(afterThePhoneWentOn(phoneAgo = 5 * minute))
+        takes(afterThePhoneWentOn(device = at(20 * minute), wentOn = wentOn(40 * minute, ago = 10 * minute)))
+    }
+
+    @Test
+    fun `row 10, when it cannot be known which was first the phone's place stays, unless the device is past it`() {
+        listOf(null, wentOn(12 * minute, ago = null)).forEach { unknown ->
+            keeps(afterThePhoneWentOn(phoneAgo = 5 * minute, wentOn = unknown))
+            takes(afterThePhoneWentOn(phoneAgo = 5 * minute, wentOn = unknown, device = at(31 * minute)))
+        }
+        keeps(afterThePhoneWentOn(phoneAgo = null))
+    }
+
+    @Test
+    fun `row 8, a pause in which the phone did not move changes nothing, a phone call for one`() {
+        val afterTheCall = wentOn(13 * minute, ago = minute)
+
+        takes(decide(device = at(10 * minute), wentOn = afterTheCall))
+        takes(decide(device = at(10 * minute), wentOn = null))
+    }
+
+    @Test
+    fun `row 10, a phone that went back lets the newer win`() {
+        takes(afterThePhoneWentOn(phone = at(9 * minute), device = at(8 * minute)))
     }
 
     @Test

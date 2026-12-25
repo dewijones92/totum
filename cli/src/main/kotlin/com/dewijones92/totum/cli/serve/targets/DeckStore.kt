@@ -17,6 +17,7 @@ import java.io.File
 internal class DeckExtras(
     val brokenOff: List<BrokenOffPlace> = emptyList(),
     val phones: Map<String, String> = emptyMap(),
+    val startPlaces: List<StartPlace> = emptyList(),
 )
 
 internal class DeckStore(private val file: File) {
@@ -45,6 +46,9 @@ internal class DeckStore(private val file: File) {
             read(id, "phones that queued the items") {
                 saved[PHONES]?.let { TargetsJson.decodeFromJsonElement(phonesSerializer, it) }
             }.orEmpty(),
+            read(id, "places to start items at") {
+                saved[START_PLACES]?.let { TargetsJson.decodeFromJsonElement(startPlacesSerializer, it) }
+            }.orEmpty(),
         )
     }
 
@@ -68,6 +72,9 @@ internal class DeckStore(private val file: File) {
             if (extras.phones.isNotEmpty()) {
                 put(PHONES, TargetsJson.encodeToJsonElement(phonesSerializer, extras.phones))
             }
+            if (extras.startPlaces.isNotEmpty()) {
+                put(START_PLACES, TargetsJson.encodeToJsonElement(startPlacesSerializer, extras.startPlaces))
+            }
         }
         if (beside.isEmpty()) return TargetsJson.encodeToString(TargetState.serializer(), state)
         val queue = TargetsJson.encodeToJsonElement(TargetState.serializer(), state).jsonObject
@@ -77,7 +84,9 @@ internal class DeckStore(private val file: File) {
     private companion object {
         const val BROKEN_OFF = "brokenOff"
         const val PHONES = "phones"
+        const val START_PLACES = "startPlaces"
         val brokenOffSerializer = ListSerializer(BrokenOffPlace.serializer())
         val phonesSerializer = MapSerializer(String.serializer(), String.serializer())
+        val startPlacesSerializer = ListSerializer(StartPlace.serializer())
     }
 }

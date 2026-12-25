@@ -425,6 +425,7 @@ import com.dewijones92.totum.targets.DevicePlacesProgressStore
 import com.dewijones92.totum.targets.HomeWifiPhoneFiles
 import com.dewijones92.totum.targets.MovedWhilePaused
 import com.dewijones92.totum.targets.PlacesFromDevices
+import com.dewijones92.totum.targets.PlacesToSend
 import com.dewijones92.totum.targets.PrefsPlayCursor
 import com.dewijones92.totum.targets.PrefsPlayOn
 import com.dewijones92.totum.targets.PrefsTargetColours
@@ -1221,6 +1222,7 @@ class DefaultAppContainer(
             ),
             skipCategories = { appPreferences.settings.value.skipCategories },
             places = placesFromDevices,
+            placesToSend = PlacesToSend(placesFromDevices, { randomStarts.peek(it) != null }) { playStatesNow.value },
         )
     }
 

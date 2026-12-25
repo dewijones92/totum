@@ -4,6 +4,7 @@ import com.dewijones92.totum.common.Diag
 
 internal class LoadingPlace(
     private val label: String,
+    private val gaveUp: (askedMs: Long, receiverMs: Long) -> Unit = { _, _ -> },
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     private class Asked(val fromMs: Long, val sinceMs: Long) {
@@ -54,6 +55,7 @@ internal class LoadingPlace(
                     "a load from ${waiting.fromMs}ms, while playing; believing it again",
             )
             clear("gave up waiting for it to reach ${waiting.fromMs}ms")
+            if (receiverMs != null) gaveUp(waiting.fromMs, receiverMs)
             return receiverMs
         }
         waiting.used++

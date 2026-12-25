@@ -167,6 +167,7 @@ internal fun TargetStatusLines(targets: TargetsRepository, state: TargetState) {
     val line = targets.troubleLine(state)
     TargetPowerLine(targets, state)
     TargetKeepAwakeLine(state)
+    CarriedOnLine(targets, state)
     if (line != null) Text(line, color = MaterialTheme.colorScheme.error)
     note?.takeIf { it != line }?.let { Text(it, color = MaterialTheme.colorScheme.error) }
 }

@@ -153,6 +153,14 @@ public enum class TargetPlays {
     }
 }
 
+@OptIn(ExperimentalSerializationApi::class)
+@Serializable
+public data class CarriedOn(
+    val itemId: String,
+    val fromMs: Long,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val sentBy: String? = null,
+)
+
 @Serializable
 public data class TargetNextStack(val tail: String, val behind: String? = null)
 
@@ -190,6 +198,8 @@ public data class TargetState(
     @EncodeDefault(EncodeDefault.Mode.NEVER) val entriesUnchanged: Boolean = false,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val skips: TargetSkips? = null,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val lastStart: TargetStartTimes? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val startsAt: Map<String, Long> = emptyMap(),
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val carriedOn: CarriedOn? = null,
 ) {
     val current: TargetEntry? get() = entries.getOrNull(at)
 }
@@ -228,6 +238,8 @@ public data class TargetQueueRequest(
     val handed: List<HandedResolve> = emptyList(),
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val skipCategories: List<String>? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val places: Map<String, Long>? = null,
 ) {
     val group: QueueGroup? get() = groupOf(groupId, groupTitle)
 }

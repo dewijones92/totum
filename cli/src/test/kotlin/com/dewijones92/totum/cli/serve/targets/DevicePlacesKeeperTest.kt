@@ -66,6 +66,17 @@ class DevicePlacesKeeperTest {
     }
 
     @Test
+    fun `where and when the device began the item goes to the phone and survives a restart`() {
+        open().reached("me", PlaceReached("a", "🔈 Bar", 900_000, 3_600_000, false, ItemStart(720_000, 780_000, now)))
+
+        val place = open().answer(DevicePlacesAsk("me", 0)).places.single()
+
+        assertEquals(720_000L, place.beganFromMs)
+        assertEquals(780_000L, place.wentOnFromMs)
+        assertEquals(now, place.wentOnAtMs)
+    }
+
+    @Test
     fun `a phone that asks after the last number is told only what is new`() {
         val keeper = open()
         keeper.reach("a", 60_000)

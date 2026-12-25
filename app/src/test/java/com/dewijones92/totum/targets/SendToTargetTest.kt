@@ -78,19 +78,21 @@ class SendToTargetTest {
     private var book = PlaceBook()
     private val now = 1_700_000_000_000L
     private val rows = RowsInMemory { now }
+    private val fromDevices = PlacesFromDevices(
+        rows,
+        { controller.state.value?.itemId?.value },
+        { controller.state.value?.takeIf { it.wantsToPlay }?.itemId?.value },
+        keep = { book = it },
+        clock = { now },
+    )
     private val targets = TargetsRepository(
         pi,
         { Requester("me", "My phone") },
         InMemoryTargetColours(),
         CoroutineScope(dispatcher),
         operations,
-        places = PlacesFromDevices(
-            rows,
-            { controller.state.value?.itemId?.value },
-            { controller.state.value?.takeIf { it.wantsToPlay }?.itemId?.value },
-            keep = { book = it },
-            clock = { now },
-        ),
+        places = fromDevices,
+        placesToSend = PlacesToSend(fromDevices, { false }) { emptyMap() },
     )
     private val queue = PlaybackQueue(
         controller = controller,
@@ -157,6 +159,21 @@ class SendToTargetTest {
             assertFalse("the phone pauses", controller.state.value?.wantsToPlay == true)
             assertEquals("lg-tv", targets.selected.value)
             assertEquals(OperationEnd.Done(3), ended.single().end)
+        }
+
+    @Test
+    fun `the later items go with their places, and the one that plays with where the phone is`() =
+        runTest(dispatcher) {
+            rows.put("a", PlayState.InProgress(20_000, 3_600_000))
+            rows.put("c", PlayState.InProgress(720_000, 3_600_000))
+            queue.playAll(listOf(episode("a"), episode("b"), episode("c")), QueueGroup("g", "Bluey"))
+            advanceUntilIdle()
+            controller.seekTo(45_000)
+
+            send.send("lg-tv")
+            advanceUntilIdle()
+
+            assertEquals(mapOf("a" to 45_000L, "c" to 720_000L), pi.queued.single().second.places)
         }
 
     @Test

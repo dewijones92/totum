@@ -9,10 +9,15 @@ import com.dewijones92.totum.data.queue.QueueSnapshot
 import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.domain.Picture
 import com.dewijones92.totum.domain.PlayHandle
+import com.dewijones92.totum.domain.PlayableItem
+import com.dewijones92.totum.domain.isStill
 import com.dewijones92.totum.domain.picture
 
 public val TargetState.showsPicture: Boolean
     get() = target.kind.hasPicture && current?.toQueueEntry()?.item?.picture.let { it != null && it != Picture.NO }
+
+public val PlayableItem.keepsItsPlace: Boolean
+    get() = item.contentKind != MediaContentKind.MUSIC && item.contentKind != MediaContentKind.LIVE && !isStill
 
 public val TargetState.offersSkipSilence: Boolean
     get() = !showsPicture

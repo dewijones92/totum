@@ -1686,7 +1686,7 @@ globs); the two Kotlin measurement classes skip, and pass, when there is no corp
   `RssParserTest` (every `itunes:duration` format: seconds, `MM:SS`, `HH:MM:SS`, a decimal, padded; `0`, empty and prose are none).
 - **Seen on the emulator** (signed in, rows seeded with no length): the repairer filled the near-window rows, the back-fill filled
   a row 100 places away, one ask each, and the Queue drew the lengths (ADR 211, Evidence).
-- **Compact thumbnails** (4 Dec 2026, amended ADR 211): `:app` instrumented `CompactThumbnailLengthTest` (12), one group per
+- **Compact thumbnails** (4 Dec 2026, amended ADR 211): `:app` instrumented `CompactThumbnailLengthTest` (14; two at double text size, 25 Dec 2026: "1:00:00" was cut to "1:00"), one group per
   surface that draws a small thumbnail: the Downloads card header, Up next, the mini player, a pinned item card and the Targets
   now-playing bar. Each asserts the chip text on a video with a length, a length learned by the back-fill (cards and Up next), and
   **no chip when the spoiler shield is on** (and none for a live stream on the mini player). **Seen red first** against the old code:
@@ -2322,6 +2322,18 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 | What the paused player says before the press is what Play then does, and it is silent when the phone's place stays, also after a move while paused; a place that comes for an item already lined up waits | JVM unit | `:app` `PlacesWhenPlayIsPressedTest` (5 new), `MovedWhilePausedTest` |
 | The message with its button, the item's page, the paused player and a row, each also with text twice as large, with pictures; there the message is whole and its button stands under it | Instrumented | `:app` `WhereAPlaceCameFromIsShownTest`; the words of the badge `DeviceMarksTest` |
 | The other place on the item's page, and the tap that goes there and keeps the place one was at | Instrumented | `:app` `OtherPlaceOnTheItemPageTest`; the fact itself `ItemFactsTest` (1 new) |
+
+## Each half-heard item of a queue starts at the phone's place (25 Dec 2026, ADR 284)
+
+| What | Kind | Test |
+|---|---|---|
+| Each way a later item is reached, on a stand-in device that records the start it is given: after an end or a failure, Next, Previous, a tap, "Play instead", a shuffled group, the playing or the paused item removed, one passed over, Play at rest after the sleep timer; left at 14:00 and come back to, an end, a repeat, starting over; sent again with the same, another or no place, as a later item and as the first; a start that is not the phone's place; added to an empty device; moved to play next; an undo; the Pi started again; an older phone; music, live, a loop; what YouTube is told; a seek that is refused; a short video that fails before anything is heard; 7,000 items; the entries' revision unchanged | JVM unit | `:cli` `TargetDeckLaterItemsTest` (24), `BrokenOffPlacesTest` (1 new), `TargetDeckBrokenOffPlaceTest` (1 changed: come back to, it goes on where it was left) |
+| The places in the deck's file: they come back, an older server still reads the file, damaged ones leave the queue; where and when the device began goes to the phone; giving up on a place is told once; changes from two threads lose nothing | JVM unit | `:cli` `StartPlacesTest` (1), `DeckStoreTest` (2 new), `DevicePlacesKeeperTest` (1 new), `LoadingPlaceTest` (1 new) |
+| The rule: a device that went on from a place the phone had passed; older and unknown clocks; the wire form of the new fields, and left out when empty | JVM unit | `:core:data` `DevicePlaceRuleTest` (7 new), `TargetQueueRequestWireTest`, `TargetStateWireTest` (1 new each) |
+| D1 to D7 of the ADR on the phone, an older Pi, the 13:00, 30:00, 15:00 case, a pause in which nothing moved, a wind-back while it plays, 300 half-heard notes kept among 7,000 | JVM unit | `:app` `LaterItemsComeBackTest` |
+| Which items go with a place: kinds, unplayed and finished, the item it starts with, a random start, a place that waits, before the lists have their states | JVM unit | `:app` `PlacesToSendTest` |
+| Play, Add, Play next, a treat, a row moved on the device and "Send to…", up to the request | JVM unit | `:app` `PlacesThroughTheRepositoryTest` (3 new), `SendToTargetTest` (1 new) |
+| The row, the line for one's own phone, another phone and the device itself, "From the start"; the row and the line also with text twice as large; far down a queue the playing row says it without scrolling, and no longer once it is over; with pictures | Instrumented | `:app` `ALaterItemSaysWhereItStartsTest` |
 
 ## A download made from the stream says how far it is (25 Dec 2026, ADR 186 amended)
 

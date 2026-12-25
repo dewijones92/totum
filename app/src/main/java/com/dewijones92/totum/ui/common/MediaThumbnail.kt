@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material3.Icon
@@ -24,7 +25,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.dewijones92.totum.common.HttpUrl
@@ -109,8 +112,11 @@ private const val PORTRAIT_RATIO = 1.1f
 @Composable
 private fun DurationChip(label: String, style: LengthChipStyle, modifier: Modifier = Modifier) {
     val compact = style.compact
+    val smallest = with(LocalDensity.current) { SMALLEST_CHIP_TEXT.toSp() }
     Text(
         text = label,
+        autoSize = if (compact) TextAutoSize.StepBased(smallest, COMPACT_CHIP_TEXT, CHIP_TEXT_STEP) else null,
+        softWrap = false,
         style = if (compact) {
             MaterialTheme.typography.labelSmall.copy(fontSize = COMPACT_CHIP_TEXT, lineHeight = COMPACT_CHIP_LINE)
         } else {
@@ -127,7 +133,9 @@ private fun DurationChip(label: String, style: LengthChipStyle, modifier: Modifi
 }
 
 private val COMPACT_CHIP_TEXT = 9.sp
-private val COMPACT_CHIP_LINE = 11.sp
+private val COMPACT_CHIP_LINE = 1.2.em
+private val SMALLEST_CHIP_TEXT = 6.dp
+private val CHIP_TEXT_STEP = 0.25.sp
 
 private val SPOILER_BLUR = 28.dp
 private const val PLACEHOLDER_GLYPH_FRACTION = 0.4f

@@ -29,6 +29,7 @@ import com.dewijones92.totum.data.targets.TargetSleepAsk
 import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.data.targets.TargetTrouble
 import com.dewijones92.totum.data.targets.TroubleKind
+import com.dewijones92.totum.data.targets.keepsItsPlace
 import com.dewijones92.totum.data.targets.nextAfterEnd
 import com.dewijones92.totum.data.targets.onATarget
 import com.dewijones92.totum.data.targets.toSnapshot
@@ -127,7 +128,8 @@ internal class TargetDeck(
     private val provenance = Provenances()
     private val edits = DeckEdits(target.id)
     private var reachedAhead: String? = null
-    private val loadingPlace = LoadingPlace(target.id, clock)
+    private val startPlaces = StartPlaces(target.id, clock)
+    private val loadingPlace = LoadingPlace(target.id, startPlaces::refused, clock)
     private val sleep = DeckSleep(
         label = target.label,
         scope = scope,
@@ -253,6 +255,8 @@ internal class TargetDeck(
         anchor = queue.anchor?.value.takeIf { queue.currentIndex < 0 },
         skips = skips.state(),
         lastStart = startTimes.state(),
+        startsAt = startPlaces.startsAt({ entries.mapTo(HashSet()) { it.item.itemId } }, queue.current?.itemId()),
+        carriedOn = startPlaces.carriedOn(queue.current?.itemId()).takeIf { destination != null },
     )
 
     private fun positionNow(): Long = (if (queue.current != null) playerPlace() else null) ?: placeMs
@@ -392,6 +396,7 @@ internal class TargetDeck(
         val currentEnded = ended && !lookingUp
         val hasCurrentItem = queue.current != null || pending != null
         val before = queue
+        startPlaces.keepOnly(before.itemIds())
         val placed = if (request.mode == QueueMode.REPLACE) {
             QueueSnapshot(wanted.map { QueueEntry(it, group) })
         } else {
@@ -417,6 +422,7 @@ internal class TargetDeck(
                 "currentEnded=$ended] -> " +
                 if (starts) "the run starts" else "the run only queues",
         )
+        val overruled = startPlaces.sent(request.sentPlaces(wanted, goesOnWith = before.current?.takeUnless { starts }))
         if (starts) {
             forgetSeekAsked("a queue was sent to it that starts a new run")
             supersedeStart("a new run was queued to start")
@@ -425,12 +431,23 @@ internal class TargetDeck(
             }
             val at = first.coerceAtLeast(0)
             val startId = queue.entries[at].itemId()
-            val startAtMs = if (request.shuffle) 0L else brokenOff.askedByThePhone(startId, request.startAtMs)
-            pending = PendingStart(startId, at, startAtMs, clock())
+            val ask = if (request.shuffle) {
+                StartAsk.ItsPlace
+            } else {
+                StartAsk.ByThePhone(brokenOff.askedByThePhone(startId, request.startAtMs))
+            }
+            pending = PendingStart(startId, at, ask, clock())
             starting = true
         }
+        brokenOff.overruled(overruled - pending?.itemId.orEmpty())
+        startWhereTheyBrokeOff()
         save()
         return EnqueueResult.Accepted(state())
+    }
+
+    private fun startWhereTheyBrokeOff() {
+        val queued = queue.itemIds()
+        brokenOff.saved().filter { it.itemId in queued }.forEach { startPlaces.holds(it.itemId, it.placeMs) }
     }
 
     private fun placedOnTheItemBeingLookedUp(request: TargetQueueRequest): Boolean {
@@ -508,7 +525,7 @@ internal class TargetDeck(
     }
 
     @Suppress("TooGenericExceptionCaught")
-    private suspend fun startGuarded(index: Int, asked: Long?, because: String, acceptedAtMs: Long? = null) {
+    private suspend fun startGuarded(index: Int, asked: StartAsk, because: String, acceptedAtMs: Long? = null) {
         attemptedIndex = null
         startTimes.begin(acceptedAtMs)
         try {
@@ -556,7 +573,7 @@ internal class TargetDeck(
             )
         }
         try {
-            startGuarded(index, start.startAtMs, "the waiting start", start.acceptedAtMs)
+            startGuarded(index, start.ask, "the waiting start", start.acceptedAtMs)
         } finally {
             starting = pending != null
             early?.result?.cancel()
@@ -619,6 +636,7 @@ internal class TargetDeck(
             TargetAction.SEEK -> control.positionMs?.let {
                 Diag.log("targets", "dewidebug ${target.id}: seek to ${it}ms asked, held place was ${placeMs}ms")
                 seekTo(it)
+                noteThePlaceSoughtTo(it)
                 skips.sought(it)
             }
             TargetAction.VOLUME -> Unit
@@ -645,6 +663,11 @@ internal class TargetDeck(
         }
         save()
         return state()
+    }
+
+    private fun noteThePlaceSoughtTo(ms: Long) {
+        val item = queue.current?.takeIf { it.item.keepsItsPlace && !isLive() && !provenance.loops(it.itemId()) }
+        if (item != null) startPlaces.sought(item.itemId(), ms, lengthNow())
     }
 
     private fun seekTo(ms: Long) {
@@ -738,6 +761,7 @@ internal class TargetDeck(
             captureThePlace()
         }
         playing = playingThere
+        if (playingThere) queue.current?.let { startPlaces.wentOn(it.itemId(), placeMs) }
         advancingWhilePausedLogged = false
         lastSeenMs = null
         movedAtMs = clock()
@@ -840,7 +864,7 @@ internal class TargetDeck(
     suspend fun ended(failed: Boolean) {
         if (lock.withLock { audioRetryDue(failed) }) {
             reachingFirst(needsLink = true, because = "retrying the start after the audio output failed") {
-                startGuarded(queue.currentIndex, placeMs, "the retry after the audio output failed")
+                startGuarded(queue.currentIndex, StartAsk.SameAgain(placeMs), "the retry after the audio output failed")
             }
             return
         }
@@ -885,25 +909,27 @@ internal class TargetDeck(
         val item = queue.current?.item ?: return
         val remembered = lastReadOf(item.item.id.value)
         val place = playerPlace() ?: remembered ?: placeMs
-        val heard = !player.sourceUnreachable && (player.soundCutShort || remembered != null)
+        val heard = player.soundCutShort || remembered != null
         brokenOff.brokeOff(SoundBreak(item, place, lengthNow(), isLive(), heard, player.sourceUnreachable))
-        if (heard) notePlaceForThePhone(finished = false)
+        if (heard && !player.sourceUnreachable) notePlace(finished = false)
+        startPlaces.holds(item.item.id.value, brokenOff.placeOf(item.item.id.value))
     }
 
     private fun notePlaceIfPlaying() {
-        if (playing && resolving == null) notePlaceForThePhone(finished = false)
+        if (playing && resolving == null) notePlace(finished = false)
     }
 
-    private fun notePlaceForThePhone(finished: Boolean) {
-        val keeper = places?.takeIf { pending == null && resolving == null } ?: return
-        val current = queue.current ?: return
+    private fun notePlace(finished: Boolean) {
+        val current = queue.current?.takeIf { pending == null && resolving == null } ?: return
         val itemId = current.itemId()
-        val phoneId = provenance.phoneOf(itemId) ?: return
         val remembered = lastReadOf(itemId)
         val read = playerPlace() ?: remembered ?: placeMs
         val place = if (finished) maxOf(read, remembered ?: 0) else read
-        val sight = PlaceSight(current.item, provenance.stamp(current.toTargetEntry()), place, lengthNow(), isLive())
-        DeckPlaces.reached(target, sight, finished)?.let { keeper.reached(phoneId, it) }
+        val entry = provenance.stamp(current.toTargetEntry())
+        val sight = PlaceSight(current.item, entry, place, lengthNow(), isLive(), startPlaces.startOf(itemId))
+        if (DeckPlaces.keepsItsPlace(sight)) startPlaces.left(itemId, place, sight.lengthMs, finished)
+        val phoneId = provenance.phoneOf(itemId) ?: return
+        DeckPlaces.reached(target, sight, finished)?.let { places?.reached(phoneId, it) }
     }
 
     private fun endIsIgnored(failed: Boolean): Boolean {
@@ -1004,7 +1030,7 @@ internal class TargetDeck(
             reportProgress(finished = true)
         }
         if (stoppedForGood(failed, next, title)) return
-        startGuarded(next, 0, "the item that ended was followed by this one")
+        startGuarded(next, StartAsk.ItsPlace, "the item that ended was followed by this one")
     }
 
     private suspend fun stoppedForGood(failed: Boolean, next: Int, title: String?): Boolean =
@@ -1164,6 +1190,7 @@ internal class TargetDeck(
         lock.withLock {
             supersedeStart("the link it held is gone")
             captureThePlace()
+            notePlaceIfPlaying()
             Diag.warn(
                 "targets",
                 "dewidebug ${target.id}: before $because the link it holds ($destination) is GONE (no sink) " +
@@ -1537,7 +1564,9 @@ internal class TargetDeck(
         if (playing && resolving == null) reportProgress(finished = false)
         supersedeStart("a move to item $index")
         forgetPlace()
-        startGuarded(index, 0, "a move to item $index")
+        val again = queue.current?.itemId()?.takeIf { it == queue.entries.getOrNull(index)?.itemId() }
+        if (again != null && startPlaces.onItem == again) startPlaces.holds(again, null)
+        startGuarded(index, StartAsk.ItsPlace, "a move to item $index")
     }
 
     private fun holdsItem(): Boolean = queue.current != null && destination != null
@@ -1553,6 +1582,7 @@ internal class TargetDeck(
             pauses.asked()
             player.pause(false)
             playing = true
+            queue.current?.let { startPlaces.wentOn(it.itemId(), placeMs) }
             lastSeenMs = null
             return
         }
@@ -1565,7 +1595,8 @@ internal class TargetDeck(
                 "($why) [held=$held sound=$sound loadedSound=$loadedSound place=${queue.placeHow} " +
                 "queue=${queue.entries.size} item(s)]",
         )
-        startGuarded(index, if (live) 0 else placeMs, why)
+        val ask = if (queue.current == null) StartAsk.ItsPlace else StartAsk.GoesOn(if (live) 0 else placeMs)
+        startGuarded(index, ask, why)
     }
 
     private fun placeToStartFrom(): Int =
@@ -1587,7 +1618,9 @@ internal class TargetDeck(
             )
             return
         }
-        if (playing && queue.current != null) startGuarded(queue.currentIndex, where, "the new sound")
+        if (playing && queue.current != null) {
+            startGuarded(queue.currentIndex, StartAsk.SameAgain(where), "the new sound")
+        }
     }
 
     private suspend fun lookUp(item: PlayableItem, picture: Boolean): Pair<TargetStream?, String?> {
@@ -1644,16 +1677,24 @@ internal class TargetDeck(
         return ids.indices.filter { ids[it] == itemId }.minByOrNull { abs(it - near) }
     }
 
-    private fun startPointFor(item: PlayableItem, asked: Long?): StartPoint {
+    private fun startPointFor(item: PlayableItem, ask: StartAsk): StartPoint {
         if (item.item.contentKind == MediaContentKind.LIVE) return StartPoint(0L, "the live edge")
-        val broke = brokenOff.placeOf(item.item.id.value)
-        if (broke != null && (asked ?: 0L) in setOf(0L, broke)) {
-            return StartPoint(broke, "where it broke off, no other place was asked for")
+        val asked = ask.exactMs
+        val broke = brokenOff.placeOf(item.item.id.value)?.takeIf { (asked ?: 0L) in setOf(0L, it) }
+        val held = startPlaces.nextOf(item.item.id.value)
+        return when {
+            broke != null -> StartPoint(broke, "where it broke off, no other place was asked for")
+            asked != null -> StartPoint(asked, "the place it was asked for")
+            held != null -> StartPoint(held, "the place held for it")
+            else -> sounds.takeIf { ask is StartAsk.ByThePhone }?.resumeFor(item)
+                ?.let { StartPoint(it, "the account's place, none was asked for") }
+                ?: StartPoint(0L, "the start, no place was asked for or known")
         }
-        if (asked != null) return StartPoint(asked, "the place it was asked for")
-        val account = sounds.resumeFor(item)
-            ?: return StartPoint(0L, "the start, no place was asked for or known")
-        return StartPoint(account, "the account's place, none was asked for")
+    }
+
+    private fun named(item: PlayableItem): String {
+        val id = item.item.id.value
+        return if (startPlaces.carriedOn(id) == null) item.item.title else id
     }
 
     private fun passOverForNoStream(item: PlayableItem, picture: Boolean, refusal: String?) {
@@ -1699,7 +1740,7 @@ internal class TargetDeck(
         return now
     }
 
-    private suspend fun startAt(index: Int, asked: Long? = 0) {
+    private suspend fun startAt(index: Int, asked: StartAsk) {
         var at = index
         var place = asked
         while (at in queue.entries.indices) {
@@ -1714,7 +1755,7 @@ internal class TargetDeck(
             if (now == null || stream == null) {
                 if (now != null) passOverForNoStream(item, picture, refusal)
                 at = if (now == null) at.coerceAtMost(queue.entries.size) else now + 1
-                place = place.orItsStart()
+                place = place.forTheNextItem()
                 continue
             }
             at = now
@@ -1755,12 +1796,13 @@ internal class TargetDeck(
             pictureJudge.loaded(clock(), startAtMs)
             clearReachProblem()
             brokenOff.started(item.item.id.value, startAtMs)
+            startPlaces.started(item.item.id.value, startAtMs, place)
             skips.begin(item, isLive())
             captions.begin(item.item.id.value, stream, picture, startAtMs)
             player.showCaptions(captionChoice.languageOrNull)
             Diag.log(
                 "targets",
-                "${target.id}: playing $at/${queue.entries.size} ${item.item.title} on $reached " +
+                "${target.id}: playing $at/${queue.entries.size} ${named(item)} on $reached " +
                     "picture=$picture sound=$itemSound (asked for $sound, kind ${item.item.contentKind}) " +
                     "from=${startAtMs}ms (${startPoint.from}) volume=${volumeNow() ?: "unknown"} " +
                     "mode=${volumeControl?.mode ?: "n/a"} (a play never sets it)",
@@ -1779,7 +1821,7 @@ internal class TargetDeck(
     }
 
     private suspend fun reportProgress(finished: Boolean) {
-        notePlaceForThePhone(finished)
+        notePlace(finished)
         val index = queue.currentIndex
         val entry = state().entries.getOrNull(index) ?: return
         val duration = if (isLive()) null else player.durationMs ?: entry.item.durationMs
@@ -1807,7 +1849,9 @@ internal class TargetDeck(
             )
             throw StaleEdit(state())
         }
+        notePlaceIfPlaying()
         val before = queue
+        startPlaces.keepOnly(before.itemIds())
         queue = before.applying(edit, target.id).stampedSince(before, Instant.ofEpochMilli(clock()))
         val revision = revisionOf(shown())
         edits.remember(edit, before, placeMs, revision)
@@ -1841,7 +1885,7 @@ internal class TargetDeck(
             is AfterEdit.Start -> moveTo(next.index)
             is AfterEdit.MoveOn -> {
                 forgetPlace()
-                startGuarded(next.index, 0, "the playing item was removed")
+                startGuarded(next.index, StartAsk.ItsPlace, "the playing item was removed")
             }
             is AfterEdit.Stop -> {
                 forgetPlace()
@@ -1878,7 +1922,7 @@ internal class TargetDeck(
         startTimes.end()
         captions.end()
         if (report && playing) reportProgress(finished = false)
-        if (keepPlace) captureThePlace() else placeMs = queue.current?.let { brokenOff.placeOf(it.itemId()) } ?: 0
+        if (keepPlace) captureThePlace() else placeMs = queue.current?.let { heldPlaceOf(it.itemId()) } ?: 0
         loadingPlace.clear("playback stopped: $why")
         forgetSeekAsked("playback stopped: $why")
         player.stop()
@@ -1889,6 +1933,8 @@ internal class TargetDeck(
         Diag.log("targets", "${target.id}: $why; target handed back=$wasLinked")
         save()
     }
+
+    private fun heldPlaceOf(itemId: String): Long? = brokenOff.placeOf(itemId) ?: startPlaces.nextOf(itemId)
 
     private fun save() = store.save(
         state().copy(
@@ -1911,9 +1957,15 @@ internal class TargetDeck(
             ranOut = ended,
             skips = skips.saved(),
             lastStart = null,
+            startsAt = emptyMap(),
+            carriedOn = null,
         ),
         target.id,
-        DeckExtras(brokenOff.saved(), provenance.phonesOf(queue.entries.map { it.itemId() })),
+        DeckExtras(
+            brokenOff.saved(),
+            provenance.phonesOf(queue.entries.map { it.itemId() }),
+            startPlaces.saved(queue.itemIds()),
+        ),
     )
 
     private fun restore() {
@@ -1933,6 +1985,8 @@ internal class TargetDeck(
         provenance.restore(saved.entries, extras.phones)
         skips.restore(saved.skips)
         brokenOff.restore(extras.brokenOff)
+        startPlaces.restore(extras.startPlaces, queue.current?.itemId())
+        startWhereTheyBrokeOff()
         placeMs = saved.positionMs.takeIf { queue.current != null } ?: 0
         val anchored = saved.anchor?.takeIf { id -> queue.currentIndex < 0 && queue.entries.any { it.itemId() == id } }
         if (anchored != null) queue = queue.copy(anchor = MediaItemId(anchored))
@@ -1972,9 +2026,22 @@ private val REACH_TROUBLES = setOf(
 
 private fun QueueEntry.itemId(): String = item.item.id.value
 
+private fun QueueSnapshot.itemIds(): Set<String> = entries.mapTo(HashSet()) { it.itemId() }
+
+private fun TargetQueueRequest.sentPlaces(wanted: List<PlayableItem>, goesOnWith: QueueEntry?): SentPlaces {
+    val keeping = if (loop) emptySet() else wanted.filter { it.keepsItsPlace }.mapTo(HashSet()) { it.item.id.value }
+    val picksTheStart = mode == QueueMode.PLAY || mode == QueueMode.REPLACE
+    return SentPlaces(
+        wanted.map { it.item.id.value },
+        (places ?: emptyMap<String, Long>().takeIf { picksTheStart })?.filterKeys { it in keeping },
+        from?.label,
+        goesOnWith?.itemId(),
+    )
+}
+
 private class HeldProbe(val presence: LinkPresence, val startedAtMs: Long)
 
-private class PendingStart(val itemId: String, val index: Int, val startAtMs: Long?, val acceptedAtMs: Long)
+private class PendingStart(val itemId: String, val index: Int, val ask: StartAsk, val acceptedAtMs: Long)
 
 private class StartPoint(val ms: Long, val from: String)
 
@@ -2011,5 +2078,3 @@ internal sealed interface EnqueueResult {
     data class Accepted(val state: TargetState) : EnqueueResult
     data class Refused(val why: String) : EnqueueResult
 }
-
-private fun Long?.orItsStart(): Long? = if (this == null) null else 0L

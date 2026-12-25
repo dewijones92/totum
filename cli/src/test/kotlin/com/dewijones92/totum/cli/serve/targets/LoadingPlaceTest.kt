@@ -64,4 +64,20 @@ class LoadingPlaceTest {
         assertEquals(0L, place.place(0, playing = true))
         assertFalse(place.isLoading)
     }
+
+    @Test
+    fun `giving up is told once, with the place asked for and the receiver's, and reaching it is not`() {
+        val gaveUp = mutableListOf<Pair<Long, Long>>()
+        val told = LoadingPlace("tv", { asked, receiver -> gaveUp += asked to receiver }) { now }
+        told.begin(720_000, receiverMs = 0, because = "test")
+        told.place(720_500, playing = true)
+        assertEquals(emptyList<Pair<Long, Long>>(), gaveUp)
+
+        told.begin(720_000, receiverMs = 0, because = "test")
+        now += 121_000
+        told.place(118_000, playing = true)
+        told.place(119_000, playing = true)
+
+        assertEquals(listOf(720_000L to 118_000L), gaveUp)
+    }
 }
