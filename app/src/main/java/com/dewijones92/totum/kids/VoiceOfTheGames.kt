@@ -1,9 +1,12 @@
 package com.dewijones92.totum.kids
 
 import com.dewijones92.totum.common.Diag
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.filter
 
-enum class SoundChange { OURS_AGAIN, LOST_FOR_A_WHILE, LOST }
+enum class SoundChange { OURS_AGAIN, SPOKEN_OVER, LOST_FOR_A_WHILE, LOST }
 
 interface PhoneSound {
     fun ask(changed: (SoundChange) -> Unit): Boolean
@@ -19,6 +22,7 @@ class VoiceOfTheGames(
     private val voice: KidsVoice,
     private val phone: PhoneSound,
     private val alarmRings: () -> Boolean,
+    private val alarms: Flow<Boolean> = emptyFlow(),
 ) : KidsVoice {
     private enum class Sound { NOT_ASKED, OURS, WAITING }
 
@@ -33,6 +37,11 @@ class VoiceOfTheGames(
         voice.stop()
         phone.giveBack()
         sound = Sound.NOT_ASKED
+    }
+
+    suspend fun hushForAlarms() = alarms.filter { it }.collect {
+        Diag.log(KidsCorner.TAG, "an alarm begins; the games stop speaking")
+        voice.stop()
     }
 
     override fun say(clips: List<Clip>) {
@@ -64,6 +73,7 @@ class VoiceOfTheGames(
             SoundChange.OURS_AGAIN -> Sound.OURS
             SoundChange.LOST_FOR_A_WHILE -> Sound.WAITING
             SoundChange.LOST -> Sound.NOT_ASKED
+            SoundChange.SPOKEN_OVER -> sound
         }
         if (sound != Sound.OURS) voice.stop()
     }

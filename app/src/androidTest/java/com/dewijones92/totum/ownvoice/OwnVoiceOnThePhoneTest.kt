@@ -1,6 +1,8 @@
 package com.dewijones92.totum.ownvoice
 
 import android.content.Context
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.util.Base64
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -11,6 +13,7 @@ import com.dewijones92.totum.diagnostics.AndroidBuildMemory
 import com.dewijones92.totum.diagnostics.DiagnosticsStore
 import com.dewijones92.totum.diagnostics.StateDumpSource
 import com.dewijones92.totum.diagnostics.preferencesOf
+import com.dewijones92.totum.kids.AndroidPhoneSound
 import com.dewijones92.totum.kids.AssetKidsVoice
 import com.dewijones92.totum.kids.Clip
 import com.dewijones92.totum.kids.Clips
@@ -21,6 +24,9 @@ import com.dewijones92.totum.support.LeavesTheAppAsItFound
 import com.dewijones92.totum.support.PhoneInHand
 import com.dewijones92.totum.support.PhoneInHand.eventually
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.After
@@ -30,6 +36,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import java.io.File
 import java.util.zip.GZIPInputStream
 
 class OwnVoiceOnThePhoneTest {
@@ -84,6 +91,38 @@ class OwnVoiceOnThePhoneTest {
         val broken = Clips.all.first { it !in recordings.kept.value }.also { another = it }
         keep(broken, "not a sound".toByteArray())
         assertTrue("nothing was said", says(broken))
+    }
+
+    @Test
+    fun anotherAppsSpokenPromptEndsARecording() {
+        val scope = MainScope()
+        val folder = File(context.cacheDir, "own-voice-under-a-prompt")
+        val sound = AndroidPhoneSound(context, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE)
+        val own = OwnVoice(
+            OwnRecordings(folder),
+            StandInMicrophone(),
+            sound,
+            container.kidLock.locked,
+            MutableStateFlow(false),
+            scope,
+        )
+        val audio = context.getSystemService(AudioManager::class.java)
+        val prompt = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+            .setOnAudioFocusChangeListener { }
+            .build()
+        try {
+            onMain { own.record(clip) }
+            val endsAlone = eventually(A_MOMENT_MS) { own.step.value != OwnVoiceStep.Recording(clip) }
+            assertFalse("it ended by itself: ${own.step.value}", endsAlone)
+            assertEquals(AudioManager.AUDIOFOCUS_REQUEST_GRANTED, audio.requestAudioFocus(prompt))
+            val end = OwnVoiceStep.Stopped(clip, WhyStopped.SOUND_TAKEN)
+            assertTrue("it goes on: ${own.step.value}", eventually { own.step.value == end })
+        } finally {
+            audio.abandonAudioFocusRequest(prompt)
+            onMain { own.leave() }
+            scope.cancel()
+            folder.deleteRecursively()
+        }
     }
 
     @Test
@@ -144,6 +183,7 @@ class OwnVoiceOnThePhoneTest {
     }
 
     private companion object {
+        const val A_MOMENT_MS = 500L
         const val SOME_TEXT = 50
         const val A_FEW_BYTES = 48
         const val A_FEW_READS = 10

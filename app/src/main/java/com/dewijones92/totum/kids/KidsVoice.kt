@@ -16,13 +16,17 @@ interface KidsVoice {
 
 class SilentKidsVoice : KidsVoice {
     val said = mutableListOf<List<Clip>>()
+    var stops = 0
+        private set
     override val speaking: StateFlow<Boolean> = MutableStateFlow(false)
 
     override fun say(clips: List<Clip>) {
         said += clips
     }
 
-    override fun stop() = Unit
+    override fun stop() {
+        stops++
+    }
 }
 
 class AssetKidsVoice(context: Context, private val own: OwnSounds = NoOwnSounds) : KidsVoice {

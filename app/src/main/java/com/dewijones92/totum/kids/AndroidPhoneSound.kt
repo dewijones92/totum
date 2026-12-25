@@ -15,6 +15,7 @@ class AndroidPhoneSound(
         giveBack()
         val request = AudioFocusRequest.Builder(gain)
             .setAudioAttributes(AssetKidsVoice.SPOKEN)
+            .setWillPauseWhenDucked(gain != AudioManager.AUDIOFOCUS_GAIN)
             .setOnAudioFocusChangeListener { change -> meaningOf(change)?.let(changed) }
             .build()
         val granted = audio.requestAudioFocus(request) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
@@ -29,6 +30,7 @@ class AndroidPhoneSound(
 
     private fun meaningOf(change: Int): SoundChange? = when (change) {
         AudioManager.AUDIOFOCUS_GAIN -> SoundChange.OURS_AGAIN
+        AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> SoundChange.SPOKEN_OVER
         AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> SoundChange.LOST_FOR_A_WHILE
         AudioManager.AUDIOFOCUS_LOSS -> SoundChange.LOST
         else -> null

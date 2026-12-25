@@ -9,9 +9,13 @@ import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.kidlock.KidLock
 import com.dewijones92.totum.kidlock.LockedOver
 import com.dewijones92.totum.playback.PlaybackController
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.map
 
 class KidsCorner(
     private val store: KidsStore,
@@ -20,11 +24,12 @@ class KidsCorner(
     private val own: OwnSounds = NoOwnSounds,
     phoneSound: PhoneSound = NobodyElseSounds,
     alarmRings: () -> Boolean = { false },
+    alarms: Flow<Boolean> = emptyFlow(),
     private val quietenThisPhone: () -> Unit = {},
 ) {
     private val state = MutableStateFlow(store.read())
     val settings: StateFlow<KidsSettings> = state.asStateFlow()
-    val inTheGames = VoiceOfTheGames(voice, phoneSound, alarmRings)
+    val inTheGames = VoiceOfTheGames(voice, phoneSound, alarmRings, alarms)
 
     val diagnostics: Map<String, String>
         get() = mapOf(
@@ -81,6 +86,7 @@ internal fun kidsCornerFor(c: AppContainer, context: Context): KidsCorner = Kids
     own = c.ownVoice,
     phoneSound = AndroidPhoneSound(context),
     alarmRings = { c.dailyAlarms.ringingNow },
+    alarms = c.dailyAlarms.view.map { it.ringing }.distinctUntilChanged(),
     quietenThisPhone = { quietenThisPhone(c) },
 )
 

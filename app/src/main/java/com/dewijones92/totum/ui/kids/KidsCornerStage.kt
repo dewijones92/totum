@@ -31,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.FloatState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -80,6 +81,7 @@ fun KidsCornerStage(corner: KidsCorner, kidLock: KidLock) {
             Diag.log(KidsCorner.TAG, "closed")
         }
     }
+    LaunchedEffect(Unit) { corner.inTheGames.hushForAlarms() }
     val label = stringResource(R.string.kids_stage)
     Box(Modifier.fillMaxSize().testTag(KIDS_STAGE_TAG).semantics { contentDescription = label }) {
         KidsGames(remember { corner.rounds() }, corner.inTheGames)

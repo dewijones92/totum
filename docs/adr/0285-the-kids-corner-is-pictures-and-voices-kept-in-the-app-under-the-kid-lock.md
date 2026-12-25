@@ -59,7 +59,7 @@ video (1x, looping, auto-play) follows `playsForKids`, which is about a video or
 - **Other apps pause too** (`VoiceOfTheGames`): the games ask Android for the phone's sound (audio focus) for good, so a music app pauses and does not go on by
   itself afterwards, and give it back when they close. Only the player on this phone listens to that, so what Totum plays on a speaker or a TV goes on.
   A phone call or another app that takes the sound for a while makes the games quiet; a short chime does not.
-- **The alarms come first.** While an alarm rings the games say nothing and ask for nothing. An alarm uses Android's alarm sound, which the games' request
+- **The alarms come first.** When an alarm begins the games stop speaking in the middle of a word, and while it rings they say nothing and ask for nothing. An alarm uses Android's alarm sound, which the games' request
   neither pauses nor makes quieter.
 - **One message of Totum's appears over the games**, and no other: when Android has not pinned the phone after 30 seconds, that only Totum is locked and
   how to leave, once, as over a video. It is short, and the way out comes first, because Android cuts it to two lines; what to do about pinning is on the grown-up's page. Without

@@ -1,5 +1,9 @@
 package com.dewijones92.totum.kids
 
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -77,5 +81,32 @@ class VoiceOfTheGamesTest {
         voice.open()
         voice.say(dog)
         assertEquals(0, inner.said.size)
+    }
+
+    @Test
+    fun `an alarm that begins while the games speak stops them`() = runBlocking {
+        val alarms = MutableStateFlow(false)
+        val games = VoiceOfTheGames(inner, phone, { alarms.value }, alarms)
+        val hushing = launch { games.hushForAlarms() }
+        games.open()
+        games.say(dog + dog)
+        yield()
+        assertEquals(0, inner.stops)
+        alarms.value = true
+        yield()
+        assertEquals(1, inner.stops)
+        games.say(dog)
+        assertEquals("nothing is said while it rings", 1, inner.said.size)
+        hushing.cancel()
+    }
+
+    @Test
+    fun `a short prompt of another app does not make the games quiet`() {
+        voice.open()
+        phone.changed(SoundChange.SPOKEN_OVER)
+        voice.say(dog)
+        assertEquals(0, inner.stops)
+        assertEquals(1, inner.said.size)
+        assertEquals(1, phone.asked)
     }
 }

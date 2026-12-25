@@ -168,10 +168,11 @@ class OwnVoiceTest {
 
     @Test
     fun `what ends a recording is said, and nothing is kept`() = recorder {
-        val ends = mapOf<WhyStopped, () -> Unit>(
+        val ends = listOf<Pair<WhyStopped, () -> Unit>>(
             WhyStopped.ALARM to { alarm.value = true },
             WhyStopped.LOCKED to { locked.value = true },
             WhyStopped.SOUND_TAKEN to { sound.changed(SoundChange.LOST_FOR_A_WHILE) },
+            WhyStopped.SOUND_TAKEN to { sound.changed(SoundChange.SPOKEN_OVER) },
             WhyStopped.LEFT to { outOfSight() },
         )
         ends.forEach { (why, happens) ->

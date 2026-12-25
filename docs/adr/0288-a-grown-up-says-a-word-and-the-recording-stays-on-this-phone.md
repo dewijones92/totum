@@ -24,10 +24,10 @@ On the grown-up's page each word has a microphone beside ▶️. Press it, say t
 
 - **Nothing is kept before ✅.** Until then the earlier sound stays. The new file is written beside the old one and moved into its place, so there is always the
   old one or the new one. A file left by a crash goes when the page is next opened. While one recording waits for an answer, another word's microphone
-  says so and does not throw it away.
+  names the word that waits and does not throw it away.
 - **A kept recording is what the games say.** It also gives a sound to a word that has none, and to one whose app voice was left out: leaving out is about
   the app's voice. 🗑️ brings back what was there before. A recording that cannot be played leaves the word to the app's voice.
-- **It stops by itself** after 4 seconds, and at once for an alarm, a call or another app that takes the sound or the microphone, a page left or a
+- **It stops by itself** after 4 seconds, and at once for an alarm, a call or another app that takes the sound (also for one spoken prompt) or the microphone, a page left or a
   screen switched off, and the kid lock. Each has its own sentence, and nothing is kept.
 - **It stays on the phone.** One small file for each word and language in `noBackupFilesDir`, which Android does not back up. Totum's own backup, a
   report, a state dump, the statistics and the home server get nothing of it. A report has the number of recordings. Log lines say recorded, kept,

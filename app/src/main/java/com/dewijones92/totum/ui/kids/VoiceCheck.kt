@@ -46,6 +46,7 @@ import com.dewijones92.totum.kids.KidsCorner
 import com.dewijones92.totum.kids.KidsSettings
 import com.dewijones92.totum.kids.Language
 import com.dewijones92.totum.kids.Word
+import com.dewijones92.totum.kids.Words
 import com.dewijones92.totum.ownvoice.OwnVoice
 import com.dewijones92.totum.ownvoice.OwnVoiceStep
 import com.dewijones92.totum.ownvoice.WhyStopped
@@ -134,7 +135,7 @@ internal fun WordVoice(word: Word, language: Language, settings: KidsSettings, r
         }
         if (largeLetters) AwayWithIt(clip, settings, recorder, Modifier.align(Alignment.End))
         if (waiting) KeepIt(clip, recorder)
-        messageFor(clip, said, recorder.step)?.let { Note(it) }
+        messageFor(clip, recorder.step)?.let { Note(it) }
     }
 }
 
@@ -200,10 +201,14 @@ private fun KeepIt(clip: Clip, recorder: Recorder) = FlowRow(
 }
 
 @Composable
-private fun messageFor(clip: Clip, said: String, step: OwnVoiceStep): String? = when (step) {
+private fun messageFor(clip: Clip, step: OwnVoiceStep): String? = when (step) {
     is OwnVoiceStep.Stopped -> stringResource(step.why.said).takeIf { step.clip == clip }
     is OwnVoiceStep.Waiting ->
-        stringResource(R.string.kids_own_first_the_other, said).takeIf { step.alsoAskedFor == clip }
+        stringResource(
+            R.string.kids_own_first_the_other,
+            Words[step.clip.word].written.getValue(step.clip.language),
+            step.clip.language.ownName,
+        ).takeIf { step.alsoAskedFor == clip }
     OwnVoiceStep.Idle, is OwnVoiceStep.Recording -> null
 }
 

@@ -181,6 +181,19 @@ class OwnVoiceOnThePageTest {
     }
 
     @Test
+    fun aRecordingThatWaitsIsNamedAtTheOtherWord() {
+        show()
+        record(dog)
+        touch("${KIDS_CHECK_TAG}en")
+        touch("$KIDS_RECORD_TAG${ear.key}")
+        assertEquals(OwnVoiceStep.Waiting(dog, alsoAskedFor = ear), own.step.value)
+        val words = InstrumentationRegistry.getInstrumentation().targetContext
+            .getString(R.string.kids_own_first_the_other, "ci", Language.WELSH.ownName)
+        compose.onNodeWithText(words).assertExists()
+        TestShots.take("recorded-word-another-waits")
+    }
+
+    @Test
     fun whenTheMicrophoneIsDeclinedThePageSaysSoAndTheRestWorks() {
         microphone.allowed = false
         show()

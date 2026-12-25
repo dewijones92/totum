@@ -38,7 +38,7 @@
     <string name="kids_own_keep">✅ Keep</string>
     <string name="kids_own_again">🔁 Again</string>
     <string name="kids_own_drop">✖️ Drop it</string>
-    <string name="kids_own_first_the_other">👂 A recording of another word is waiting. Keep it or drop it first, then say %1$s.</string>
+    <string name="kids_own_first_the_other">👂 Your recording of “%1$s” (%2$s) is waiting. Go to that word and keep it or drop it first.</string>
     <string name="kids_own_delete">🗑️ Delete</string>
     <string name="kids_own_delete_all">🗑️ Delete all recordings</string>
     <plurals name="kids_own_delete_all_ask">
