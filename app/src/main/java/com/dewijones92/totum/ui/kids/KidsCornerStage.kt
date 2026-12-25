@@ -74,14 +74,15 @@ fun KidsCornerStage(corner: KidsCorner, kidLock: KidLock) {
     BackHandler { Diag.log(KidsCorner.TAG, "back pressed while locked; ignored") }
     FullscreenEffect(active = true, lockLandscape = false)
     DisposableEffect(Unit) {
+        corner.inTheGames.open()
         onDispose {
-            corner.voice.stop()
+            corner.inTheGames.close()
             Diag.log(KidsCorner.TAG, "closed")
         }
     }
     val label = stringResource(R.string.kids_stage)
     Box(Modifier.fillMaxSize().testTag(KIDS_STAGE_TAG).semantics { contentDescription = label }) {
-        KidsGames(remember { Rounds(corner.settings.value) }, corner.voice)
+        KidsGames(remember { Rounds(corner.settings.value) }, corner.inTheGames)
         if (!pinned) UnlockCorner(kidLock, Modifier.align(Alignment.TopStart).safeDrawingPadding())
     }
 }

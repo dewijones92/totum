@@ -6,7 +6,7 @@
     <string name="kids_start">🚂 Start and lock the phone to the games</string>
     <string name="kids_nothing_left">🧸 Nothing is left to play. Switch on a language and a game below.</string>
     <string name="kids_way_out">When Android asks, tap Got it. If it never asks, switch on App pinning in Settings. To leave: unpin the app the way Android shows you when the games open. If Android did not pin it, hold the top left corner for 3 seconds.</string>
-    <string name="kids_quiet">Starting pauses what Totum is playing on this phone. It stays paused until you press play. A speaker or TV is left alone. Pause other apps yourself first.</string>
+    <string name="kids_quiet">Starting pauses what plays on this phone, in other apps too. It stays paused until you press play. A speaker or TV is left alone.</string>
     <string name="kids_languages">Languages</string>
     <string name="kids_voiced_mandarin">Mandarin</string>
     <string name="kids_voiced_welsh">Welsh, with the words and the voice of the south</string>

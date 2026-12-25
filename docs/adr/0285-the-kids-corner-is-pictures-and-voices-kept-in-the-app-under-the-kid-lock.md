@@ -55,10 +55,14 @@ phone is dark, by night.
 `KidLock` now knows what it is locked over: `VIDEO` or `GAMES`. The pin, the way out and the ignored Back are the same code. What only suits a
 video (1x, looping, auto-play) follows `playsForKids`, which is about a video or a TV only.
 
-- Starting the games pauses what **Totum** plays on this phone. What plays on a speaker or a TV is left alone. Leaving the games starts nothing. Another
-  app that plays goes on, and the page says so ([todo](../todos/the-kids-games-leave-other-apps-playing.md)).
+- Starting the games pauses what **Totum** plays on this phone. What plays on a speaker or a TV is left alone. Leaving the games starts nothing.
+- **Other apps pause too** (`VoiceOfTheGames`): the games ask Android for the phone's sound (audio focus) for good, so a music app pauses and does not go on by
+  itself afterwards, and give it back when they close. Only the player on this phone listens to that, so what Totum plays on a speaker or a TV goes on.
+  A phone call or another app that takes the sound for a while makes the games quiet; a short chime does not.
+- **The alarms come first.** While an alarm rings the games say nothing and ask for nothing. An alarm uses Android's alarm sound, which the games' request
+  neither pauses nor makes quieter.
 - **One message of Totum's appears over the games**, and no other: when Android has not pinned the phone after 30 seconds, that only Totum is locked and
-  how to leave, once, as over a video. It is short because Android cuts it to two lines; what to do about pinning is on the grown-up's page. Without
+  how to leave, once, as over a video. It is short, and the way out comes first, because Android cuts it to two lines; what to do about pinning is on the grown-up's page. Without
   the message a grown-up may believe that the phone is locked while the Home gesture still leaves the games. It goes away by itself, a touch goes through
   it, and the corner that is the way out stays free.
 - **Left alone, it rests.** After two minutes without a touch the landscape stands still and the phone may put its screen off as usual; the next touch

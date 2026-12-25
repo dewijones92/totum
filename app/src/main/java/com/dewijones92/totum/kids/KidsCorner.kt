@@ -17,10 +17,13 @@ class KidsCorner(
     private val store: KidsStore,
     private val lock: KidLock,
     val voice: KidsVoice,
+    phoneSound: PhoneSound = NobodyElseSounds,
+    alarmRings: () -> Boolean = { false },
     private val quietenThisPhone: () -> Unit = {},
 ) {
     private val state = MutableStateFlow(store.read())
     val settings: StateFlow<KidsSettings> = state.asStateFlow()
+    val inTheGames = VoiceOfTheGames(voice, phoneSound, alarmRings)
 
     val diagnostics: Map<String, String>
         get() = mapOf(
@@ -65,6 +68,8 @@ internal fun kidsCornerFor(c: AppContainer, context: Context): KidsCorner = Kids
     store = SharedPrefsKidsStore(context),
     lock = c.kidLock,
     voice = AssetKidsVoice(context),
+    phoneSound = AndroidPhoneSound(context),
+    alarmRings = { c.dailyAlarms.ringingNow },
     quietenThisPhone = {
         quietenThisPhone(c.playbackController) {
             CastTarget.device.value ?: CastTarget.screen?.label ?: c.kidLock.tv.value

@@ -2,6 +2,8 @@ package com.dewijones92.totum.dailyalarms
 
 import android.app.Application
 import android.content.Context
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.os.SystemClock
 import android.util.Log
 import androidx.test.core.app.ActivityScenario
@@ -17,6 +19,9 @@ import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.kidlock.LockedOver
+import com.dewijones92.totum.kids.Clip
+import com.dewijones92.totum.kids.Language
+import com.dewijones92.totum.kids.WordId
 import com.dewijones92.totum.playback.PlaybackInterruption
 import com.dewijones92.totum.playback.fake.FakePlaybackController
 import com.dewijones92.totum.reminders.kit.FirstTouches
@@ -39,6 +44,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.time.Duration.Companion.seconds
 
 @RunWith(AndroidJUnit4::class)
@@ -233,6 +239,32 @@ class AnAlarmComesThroughAPinnedAppTest {
     }
 
     @Test
+    fun theGamesPauseAnotherAppsMusicAndTakeNothingFromAnAlarm() {
+        val audio = context.getSystemService(AudioManager::class.java)
+        val heard = CopyOnWriteArrayList<Int>()
+        val music = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+            .setOnAudioFocusChangeListener { heard += it }
+            .build()
+        assertEquals(AudioManager.AUDIOFOCUS_REQUEST_GRANTED, audio.requestAudioFocus(music))
+        try {
+            kidLockWithItsOwnPin { onMain { container.kidsCorner.start("test") } }
+            assertTrue("the music was not told to pause: $heard", eventually { AudioManager.AUDIOFOCUS_LOSS in heard })
+            val loudness = audio.getStreamVolume(AudioManager.STREAM_ALARM)
+            ring()
+            assertItCanBeStopped()
+            assertFalse("the games speak under an alarm", theGamesSpeak())
+            assertTrue("the alarm fell silent", PhoneInHand.anAlarmSounds)
+            assertEquals("the alarm's volume was changed", loudness, audio.getStreamVolume(AudioManager.STREAM_ALARM))
+            letTheFirstMomentsPass()
+            touchDismiss()
+            assertItStopped()
+            assertTrue("the games stay silent after the alarm", eventually { theGamesSpeak() })
+        } finally {
+            audio.abandonAudioFocusRequest(music)
+        }
+    }
+
+    @Test
     fun overAVideoInTheKidLockTheVideoStopsForTheAlarmAndGoesOnAfterwards() {
         val clip = File(context.cacheDir, "alarm-over-a-video.mp4")
         InstrumentationRegistry.getInstrumentation().context.assets.open("clip.mp4")
@@ -289,6 +321,16 @@ class AnAlarmComesThroughAPinnedAppTest {
         ring()
         assertItCanBeStopped()
         TestShots.take("alarm-over-a-pinned-app-largest-letters")
+    }
+
+    private fun theGamesSpeak(): Boolean {
+        val voice = container.kidsCorner.inTheGames
+        var speaks = false
+        onMain {
+            voice.say(listOf(Clip(WordId("dog"), Language.WELSH)))
+            speaks = voice.speaking.value
+        }
+        return speaks
     }
 
     private val theVideo get() = container.playbackController.state.value?.takeIf { it.itemId == VIDEO }

@@ -81,7 +81,7 @@ class AssetKidsVoice(context: Context) : KidsVoice {
         }.getOrNull()
     }
 
-    private companion object {
+    companion object {
         val SPOKEN: AudioAttributes = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_MEDIA)
             .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
