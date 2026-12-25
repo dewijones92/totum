@@ -2407,3 +2407,9 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 | Every service that runs the command-line tool gives Java a time zone with London's winter and summer time | JVM unit | `:cli` `ServicesTimeZoneTest` (starts a Java with each compose file's `TZ`) |
 | The Pi's two services log lengths and kinds, never what was asked or answered, also when a call fails; `ai-serve` has a log at all | JVM unit | `:cli` `NoWordsInTheLogTest` (7, both services over HTTP with a stand-in Claude) |
 | A film's sound-only stream that ran out goes on from the film at the same place, once, with the picture off; a playlist that only stands still never does; an older home server's empty playlist does after one more try (ADR 287) | JVM unit, instrumented | `ASoundThatRanOutGoesOnFromTheWholeFileTest` (the real queue and recovery), `AFilmsSoundThatRanOutGoesOnFromTheFilmTest` (the real player against a stand-in), `:core:playback` `AnyPlayerReadsAPlaylistThatRanOutTest` (the real Media3 parser) |
+
+## Search, restore and casting (25 Dec 2026, the seventh bug hunt)
+
+| What | Kind | Test |
+|---|---|---|
+| A torrent filter that hides every result keeps its chips and says so, and undoing it brings them back; with a picture | Instrumented | `:app` `TorrentControlsTest` (1 new) |
