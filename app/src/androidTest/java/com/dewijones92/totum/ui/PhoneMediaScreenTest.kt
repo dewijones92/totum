@@ -8,6 +8,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -40,6 +41,7 @@ import com.dewijones92.totum.support.PhoneMediaFixtures
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.library.GOOGLE_CARD_TAG
 import com.dewijones92.totum.ui.library.PHONE_ALLOW_TAG
+import com.dewijones92.totum.ui.library.PHONE_LIST_TAG
 import com.dewijones92.totum.ui.library.PHONE_SEARCH_TAG
 import com.dewijones92.totum.ui.library.PHONE_SETTINGS_TAG
 import com.dewijones92.totum.ui.library.PHOTO_CLOSE_TAG
@@ -290,7 +292,8 @@ class PhoneMediaScreenTest {
 
         compose.waitUntil(15_000) { compose.onAllNodesWithText("Chosen later").fetchSemanticsNodes().isNotEmpty() }
         compose.waitUntil(15_000) { compose.onAllNodesWithText("Holiday · 1").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("First chosen").assertExists()
+        compose.onNodeWithTag(PHONE_LIST_TAG).performScrollToNode(hasText("First chosen"))
+        compose.onNodeWithText("First chosen").assertIsDisplayed()
     }
 
     @Test
