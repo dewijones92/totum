@@ -124,7 +124,7 @@ class YoursSearchTest {
         startSearch(model, "spinal tap")
 
         assertEquals(SearchSection.Absent, model.loaded().yours)
-        assertTrue(searchTabsFor(model.loaded(), "spinal tap").none { it.tab == SearchTab.YOURS })
+        assertTrue(searchTabsFor(model.loaded()).none { it.tab == SearchTab.YOURS })
     }
 
     @Test
@@ -137,7 +137,7 @@ class YoursSearchTest {
         assertEquals(listOf("Spinal Tap II"), found.items.map { it.title })
         assertEquals(setOf(YourPlace.PHONE), found.items.single().places)
         assertEquals(listOf(YoursSearchSource.HOME), found.stillWaitingFor)
-        val tabs = searchTabsFor(model.loaded(), "spinal tap")
+        val tabs = searchTabsFor(model.loaded())
         assertEquals(SearchTab.YOURS, tabs.first().tab)
         assertEquals(SearchTab.YOURS, defaultSearchTab(tabs))
         assertTrue(tabs.first().partial)
@@ -162,7 +162,7 @@ class YoursSearchTest {
 
             startSearch(model, "zzzzzz")
 
-            val tab = searchTabsFor(model.loaded(), "zzzzzz").first { it.tab == SearchTab.YOURS }
+            val tab = searchTabsFor(model.loaded()).first { it.tab == SearchTab.YOURS }
             assertEquals(0, tab.count)
             assertTrue(tab.empty)
         }
@@ -173,7 +173,7 @@ class YoursSearchTest {
 
         startSearch(model, "zzzzzz")
 
-        assertTrue(searchTabsFor(model.loaded(), "zzzzzz").none { it.tab == SearchTab.YOURS })
+        assertTrue(searchTabsFor(model.loaded()).none { it.tab == SearchTab.YOURS })
     }
 
     @Test
@@ -227,7 +227,7 @@ class YoursSearchTest {
         val series = rows.filterIsInstance<SearchHit.YoursSeries>().single()
         assertEquals("0123456789abcd77", series.id)
         assertEquals(listOf("Spinal Tap II", "Spinal Tap Diaries"), rows.map { it.title })
-        assertEquals(2, searchTabsFor(model.loaded(), "spinal tap").first { it.tab == SearchTab.YOURS }.count)
+        assertEquals(2, searchTabsFor(model.loaded()).first { it.tab == SearchTab.YOURS }.count)
     }
 
     @Test

@@ -5,9 +5,9 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
-import kotlinx.serialization.json.jsonPrimitive
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -26,8 +26,10 @@ public object PodcastChaptersJson {
 
     private fun JsonElement.toChapterOrNull(): Chapter? {
         val obj = this as? JsonObject ?: return null
-        val start = obj["startTime"]?.jsonPrimitive?.doubleOrNull?.takeIf { it.isFinite() && it >= 0 } ?: return null
-        val title = obj["title"]?.jsonPrimitive?.contentOrNull?.trim()?.ifBlank { null } ?: return null
+        val start = (obj["startTime"] as? JsonPrimitive)?.doubleOrNull
+            ?.takeIf { it.isFinite() && it >= 0 }
+            ?: return null
+        val title = (obj["title"] as? JsonPrimitive)?.contentOrNull?.trim()?.ifBlank { null } ?: return null
         return Chapter(start.seconds, title)
     }
 }

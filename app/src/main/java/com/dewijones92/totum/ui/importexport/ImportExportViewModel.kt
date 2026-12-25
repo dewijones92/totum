@@ -16,7 +16,6 @@ import com.dewijones92.totum.importexport.SubscriptionImporter
 import com.dewijones92.totum.operations.OperationEnd
 import com.dewijones92.totum.operations.OperationKind
 import com.dewijones92.totum.operations.Operations
-import com.dewijones92.totum.operations.showing
 import com.dewijones92.totum.operations.tracking
 import com.dewijones92.totum.queue.QueueRestored
 import com.dewijones92.totum.subscriptions.SubscriptionsExport
@@ -40,7 +39,7 @@ class ImportExportViewModel(
     private val messages: Messages,
     private val importer: SubscriptionImporter,
     val signedIn: StateFlow<Boolean>,
-    private val operations: Operations? = null,
+    private val operations: Operations,
     private val work: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
 
@@ -107,12 +106,24 @@ class ImportExportViewModel(
         return withContext(Dispatchers.Default) { BackupCodec.encode(made) }
     }
 
-    fun busy(key: String): Boolean = operations?.isRunning(key) == true
+    fun busy(key: String): Boolean = operations.isRunning(key)
 
-    suspend fun <T> shown(key: String, label: String, block: suspend () -> T): T =
-        operations.showing(key, label, block = block)
+    /** Runs [block] on the progress strip. An error in it is told in the words of [failed], never thrown. */
+    suspend fun told(key: String, label: String, failed: (String) -> String, block: suspend () -> Told): Told {
+        var said: Told? = null
+        val end = operations.tracking(key, OperationKind.TASK, label) {
+            val told = block()
+            said = told
+            if (told.worked) OperationEnd.Done(1) else OperationEnd.Failed(told.message)
+        }
+        return said ?: Told(failed((end as? OperationEnd.Failed)?.why.orEmpty()), worked = false)
+    }
 
-    class Told(val message: String, val queue: QueueRestored.Now? = null)
+    class Told(val message: String, val queue: QueueRestored.Now? = null, val worked: Boolean = true)
+
+    fun couldNotRead() {
+        _state.value = State.Failed(messages.unreadable)
+    }
 
     /**
      * Applies a backup file and returns what to tell the user. A message rather than a
@@ -121,8 +132,8 @@ class ImportExportViewModel(
      */
     suspend fun restore(content: String): Told =
         when (val read = withContext(Dispatchers.Default) { BackupCodec.decode(content) }) {
-            is BackupReadResult.Unreadable -> Told(messages.unreadable)
-            is BackupReadResult.TooNew -> Told(messages.tooNew)
+            is BackupReadResult.Unreadable -> Told(messages.unreadable, worked = false)
+            is BackupReadResult.TooNew -> Told(messages.tooNew, worked = false)
             is BackupReadResult.Ok -> backup.restore(read.backup).let {
                 Told(messages.restored(it), it.queue as? QueueRestored.Now)
             }

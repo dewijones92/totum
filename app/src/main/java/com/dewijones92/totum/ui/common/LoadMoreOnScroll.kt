@@ -92,16 +92,19 @@ internal fun LoadMoreOnScrollToEnd(
 internal fun LazyListScope.nextPageFooter(loading: Boolean, failed: Boolean, onRetry: () -> Unit) {
     when {
         loading -> item(key = NEXT_PAGE_KEY) { LoadingMoreFooter() }
-        failed -> item(key = NEXT_PAGE_KEY) {
-            ListFailed(
-                stringResource(R.string.next_page_failed),
-                onRetry = {
-                    Diag.log("load-more", "dewidebug try again tapped after a page that did not arrive")
-                    onRetry()
-                },
-            )
-        }
+        failed -> item(key = NEXT_PAGE_KEY) { NextPageFailed(onRetry) }
     }
+}
+
+@Composable
+internal fun NextPageFailed(onRetry: () -> Unit) {
+    ListFailed(
+        stringResource(R.string.next_page_failed),
+        onRetry = {
+            Diag.log("load-more", "dewidebug try again tapped after a page that did not arrive")
+            onRetry()
+        },
+    )
 }
 
 /** Footer spinner for a list that is fetching its next page. */

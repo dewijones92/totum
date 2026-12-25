@@ -140,3 +140,26 @@ listening is 2 backups. (Decided under Dewi's go-ahead while Dewi is away.)
 - **Not changed, and worth a decision:** nothing here looks at the network. A backup is the whole file each time, handed to the
   provider the person picked; when it is sent, and whether over mobile data, is that app's own setting.
 - `BackupSchedulerTest` counts it both ways.
+
+## Amendment 2026-12-25: what a backup or a restore still lost
+
+Found by reading; decided by Claude under Dewi's go-ahead while Dewi is away.
+
+- **A file you pick is seen through.** "Full backup" (Back up and Restore) and the OPML export ran as long as their page was open,
+  so leaving the page left half a restore or an empty file. They now go on, as a Drive restore does, through one helper for both
+  pages (`WorkThatOutlivesThePage`): the page says how it ended, or a short message at the bottom of the screen once the page is
+  left. An error in one is said with its reason and no longer closes the app, an import file that cannot be read says so, and a
+  file written over a longer one keeps nothing of the old one.
+- **A silenced group stays silent on a new phone.** The bell is kept by the group's id, and a restore gives the group a new one.
+  Each group in the file now carries its id (`BackupGroup.id`, optional, so no version bump), and the setting follows it. A file
+  from before this still works on the phone that wrote it; on another phone its bells ring, as they did.
+- **A restored history goes under this phone's own.** Each item was recorded as played now, so last week's plays came above
+  today's, and with a full list (50) they pushed today's out. They now go below, in the order they were in, and those that do not
+  fit are left out and not counted.
+- **The speed, skip silence and the volume boost are in the backup** (`player-choices.v1`, one optional key of the settings map). They
+  are kept by the player's own stores, not with the other settings, so they were never in it, and a new phone played everything at
+  the ordinary speed. **A phone that has chosen its own keeps it**, each of the three by itself, also when that is the ordinary
+  speed or "off": a restore only adds, and a speed changes when Dewi changes it and never else. What is playing goes on as it is;
+  the speed and the boost hold from the next item you start, and skip silence from the next start of the app. An item that follows by
+  itself without a gap goes on as the one before it, as playback was not changed for this. Changing one is a change that a backup
+  follows. The restore logs what the file had, what this phone had and what was added.

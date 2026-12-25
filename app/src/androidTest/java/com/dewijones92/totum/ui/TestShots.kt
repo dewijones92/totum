@@ -4,14 +4,17 @@ import android.graphics.Bitmap
 import android.os.SystemClock
 import android.util.Log
 import androidx.test.platform.app.InstrumentationRegistry
+import com.dewijones92.totum.support.ToastsOnScreen
 import java.io.File
 
 internal object TestShots {
 
-    fun take(name: String) {
+    /** [withoutToasts] waits for the toasts of earlier tests to go, where one would lie over what the picture shows. */
+    fun take(name: String, withoutToasts: Boolean = false) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val arguments = InstrumentationRegistry.getArguments()
         val asked = arguments.getString(ARGUMENT) ?: return
+        if (withoutToasts) ToastsOnScreen.waitUntilGone()
         Thread.sleep(if (asked == WITHOUT_HEADS_UPS) SCREEN_DRAWN_MS else HEADS_UP_GONE_MS)
         val kept = arguments.getString(KEPT_BY_GRADLE)?.let(::File)
         val dir = (kept ?: File(instrumentation.targetContext.getExternalFilesDir(null), "shots")).apply { mkdirs() }

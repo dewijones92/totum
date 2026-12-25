@@ -15,6 +15,7 @@ import com.dewijones92.totum.ui.common.FactEmoji
 import com.dewijones92.totum.ui.common.LocalOpenMusicPage
 import com.dewijones92.totum.ui.common.MediaItemActions
 import com.dewijones92.totum.ui.common.MusicPage
+import com.dewijones92.totum.ui.common.NextPageFailed
 import com.dewijones92.totum.ui.music.AlbumRow
 import com.dewijones92.totum.ui.music.ArtistRow
 import com.dewijones92.totum.ui.search.SearchViewModel.Results
@@ -52,6 +53,10 @@ internal fun LazyListScope.moreMusic(
 ) {
     if (!results.hasMore(shelf)) return
     item(key = "more:" + shelf.name) {
+        if (results.moreFailed == shelf) {
+            NextPageFailed(onRetry = { onMore(shelf) })
+            return@item
+        }
         TextButton(
             onClick = { onMore(shelf) },
             enabled = !results.loadingMore,
