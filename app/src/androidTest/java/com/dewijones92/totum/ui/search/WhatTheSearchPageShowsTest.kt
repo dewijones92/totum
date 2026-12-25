@@ -143,7 +143,7 @@ class WhatTheSearchPageShowsTest {
         val failed = context.getString(R.string.next_page_failed)
         composeTestRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(failed))
         composeTestRule.onNodeWithText(failed).assertIsDisplayed()
-        TestShots.take("search-more-albums-did-not-arrive")
+        TestShots.take("search-more-albums-did-not-arrive", withoutToasts = true)
 
         composeTestRule.onNodeWithText(context.getString(R.string.list_retry)).performScrollTo().performClick()
 

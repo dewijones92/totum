@@ -2230,7 +2230,7 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 | The alarm board: an alarm in the next six days says its weekday, one a week or more away says its date | instrumented | `:app` `DailyAlarmDeviceTest` (1 new) |
 | The treat button's tile, strip, notification and "nothing to play" use the shielded title, after a restart too; the record keeps the real one | JVM unit | `:app` `TreatTest` (2 new) |
 | When Android refuses a permission without asking, the tap opens Totum's settings page; a person who has just said no is left alone. Not covered: the real permission dialog | JVM unit | `:app` `RefusedWithoutAskingTest` |
-| A test's picture is not taken while the page is still one colour, whatever the system's bars show | instrumented | `:app` `APictureWaitsForTheScreenTest` |
+| A test's picture is not taken while the page is still one colour, whatever the system's bars show, and where asked not while a toast is up | instrumented | `:app` `APictureWaitsForTheScreenTest` |
 | The free space is known before the first download has made its folder. The old reading said "unknown" in CI's own logs (24 Dec 2026) | instrumented | `:app` `FreeSpaceBeforeTheFirstDownloadTest` |
 
 ## Lighter polling of the Pi, shared channels and playlists, and a countdown between two items (25 Dec 2026)

@@ -86,7 +86,7 @@ class TorrentControlsTest {
 
         composeTestRule.onNodeWithText("Public Domain Film 1968 1080p", substring = true).assertDoesNotExist()
         composeTestRule.onNodeWithText(context.getString(R.string.filter_hides_everything)).assertIsDisplayed()
-        TestShots.take("torrents-filter-hides-everything")
+        TestShots.take("torrents-filter-hides-everything", withoutToasts = true)
 
         composeTestRule.onNodeWithTag(TORRENT_TRUSTED_TAG).performClick()
         composeTestRule.onNodeWithText("Public Domain Film 1968 1080p", substring = true).assertIsDisplayed()

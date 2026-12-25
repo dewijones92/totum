@@ -9,6 +9,7 @@ import com.dewijones92.totum.MainActivity
 import com.dewijones92.totum.di.fake.FakeAppContainer
 import com.dewijones92.totum.queue.RefusedTap
 import com.dewijones92.totum.support.LeavesTheAppAsItFound
+import com.dewijones92.totum.support.ToastsOnScreen
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.AppShell
 import com.dewijones92.totum.ui.TestShots
@@ -53,9 +54,11 @@ class AVideoInSearchThatWillNotPlaySaysSoTest {
             composeTestRule.onAllNodes(row).fetchSemanticsNodes().isNotEmpty()
         }
 
+        ToastsOnScreen.waitUntilGone()
+
         composeTestRule.onAllNodes(row).onFirst().performClick()
 
-        composeTestRule.waitUntil(APPEARS_MS) { told.isNotEmpty() }
+        composeTestRule.waitUntil(APPEARS_MS) { told.isNotEmpty() && ToastsOnScreen.any() }
         TestShots.take("search-video-will-not-play")
         assertEquals(VIDEO, told.first().title)
     }
