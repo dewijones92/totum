@@ -490,12 +490,9 @@ public class DefaultDownloadManager(
         if (kept != null) {
             upgrades.gaveUp(media, kept, failed.failure.reason)
         } else {
-            val soundWanted = audioOnly && upgrades.soundOnlyAsked(media.id) != false
+            val soundWanted = upgrades.soundIsAllThatIsWanted(media.id, audioOnly)
             if (failed.failure.cause in CAUSES_THAT_KEEP_NOTHING || soundWanted != audioOnly) {
-                File(downloadDir, DownloadFileNames.current(media.id)).let {
-                    it.dropPartialDownload()
-                    it.engineWorkDir().deleteRecursively()
-                }
+                upgrades.dropFirstParts(media.id)
             }
             upgrades.ended(media.id)
             untilWritten("the failure of \"${media.title}\"") { store.put(item, failed.failure, soundWanted) }

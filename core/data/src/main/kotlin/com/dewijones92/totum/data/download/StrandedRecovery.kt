@@ -91,8 +91,13 @@ internal class StrandedRecovery(
                 "download",
                 "\"$title\" was interrupted by the app stopping again (fresh start $attempt); left for Retry",
             )
+            val audioOnly = upgrades.soundIsAllThatIsWanted(id, request.audioOnly)
             val written = untilWritten("the interruption of \"$title\"") {
-                ifStranded(id) { store.put(request.item, DownloadState.Failed(INTERRUPTED), request.audioOnly) }
+                ifStranded(id) {
+                    if (audioOnly != request.audioOnly) upgrades.dropFirstParts(id)
+                    store.put(request.item, DownloadState.Failed(INTERRUPTED), audioOnly)
+                    upgrades.ended(id)
+                }
             }
             return if (written) Recovered.LEFT_FAILED else withdrawn(title)
         }

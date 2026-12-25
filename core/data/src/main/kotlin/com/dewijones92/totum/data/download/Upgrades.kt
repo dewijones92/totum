@@ -60,6 +60,14 @@ internal class Upgrades(private val downloadDir: File, private val notes: Downlo
         )
     }
 
+    fun soundIsAllThatIsWanted(id: MediaItemId, audioOnly: Boolean): Boolean = audioOnly && soundOnlyAsked(id) != false
+
+    fun dropFirstParts(id: MediaItemId) {
+        val file = File(downloadDir, DownloadFileNames.current(id))
+        file.dropPartialDownload()
+        file.engineWorkDir().deleteRecursively()
+    }
+
     fun clearFiles(id: MediaItemId): Long = File(downloadDir, DownloadFileNames.currentUpgrade(id)).scrub()
 
     fun landed(media: MediaItem, state: DownloadState.Downloaded, final: File): DownloadState.Downloaded {

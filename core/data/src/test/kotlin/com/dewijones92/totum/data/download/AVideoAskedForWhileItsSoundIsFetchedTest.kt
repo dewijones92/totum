@@ -220,4 +220,34 @@ class AVideoAskedForWhileItsSoundIsFetchedTest {
             assertEquals(listOf("sound", "video"), strategy.fetched)
             assertTheVideoIsHeld()
         }
+
+    @Test
+    fun `a sound the app keeps dying during is given up as the video that was asked for, and Retry asks for that`() =
+        runTest {
+            repeat(3) { run ->
+                val app = Job()
+                val manager = manager(HeldSound(), appOf(app))
+                if (run == 0) manager.download(video, audioOnly = true)
+                runCurrent()
+                if (run == 0) manager.download(video, audioOnly = false, maxHeight = 720)
+                assertTrue("run $run", store.get(id) is DownloadState.Downloading)
+                app.cancel()
+                advanceUntilIdle()
+            }
+
+            val strategy = HeldSound()
+            val manager = manager(strategy, this)
+            advanceUntilIdle()
+
+            assertTrue(store.get(id) is DownloadState.Failed)
+            assertEquals(false, store.request(id)?.audioOnly)
+            assertEquals(emptySet<MediaItemId>(), manager.upgradesPending.value)
+
+            manager.retry(id)
+            advanceUntilIdle()
+
+            assertEquals(listOf("video"), strategy.fetched)
+            assertEquals(listOf<Int?>(720), strategy.heights)
+            assertTheVideoIsHeld()
+        }
 }
