@@ -205,7 +205,6 @@ import com.dewijones92.totum.domain.ReconciledAccountProgress
 import com.dewijones92.totum.domain.RepeatMode
 import com.dewijones92.totum.domain.SourceGroup
 import com.dewijones92.totum.domain.SourceId
-import com.dewijones92.totum.domain.accountAwarePlayState
 import com.dewijones92.totum.domain.artworkById
 import com.dewijones92.totum.domain.asPlayable
 import com.dewijones92.totum.domain.listening
@@ -472,6 +471,7 @@ import com.dewijones92.totum.video.PlayedStateRepair
 import com.dewijones92.totum.video.ProgressOutboxDrain
 import com.dewijones92.totum.video.ReadyAhead
 import com.dewijones92.totum.video.ResolveHandOver
+import com.dewijones92.totum.video.RowPlayStates
 import com.dewijones92.totum.video.SharedPrefsDecodeLimits
 import com.dewijones92.totum.video.SignedInTvPlayer
 import com.dewijones92.totum.video.StreamChoices
@@ -1059,21 +1059,18 @@ class DefaultAppContainer(
         )
     }
 
-    override val rowPlayStates: Flow<Map<MediaItemId, PlayState>> by lazy {
-        combine(
-            playbackProgressStore.observeStates(),
-            accountResumePositions.watched,
+    private val sharedPlayStates: RowPlayStates by lazy {
+        RowPlayStates(
+            savedHere = playbackProgressStore.observeStates(),
+            watched = accountResumePositions.watched,
             // The same third input the tap gets, or a bar would still show the stale account
             // position for an item whose rewind the tap now honours.
-            reconciledAccountProgress.observeReconciled(),
-        ) { local, remote, alreadyUsed ->
-            // One rule, the same one resume uses. Dropping Unplayed keeps the map to items with news.
-            (local.keys + remote.keys.map(::MediaItemId)).associateWith { id ->
-                val account = remote[id.value]
-                accountAwarePlayState(local[id], account?.positionMs, account?.durationMs, alreadyUsed[id])
-            }.filterValues { it != PlayState.Unplayed }
-        }
+            reconciled = reconciledAccountProgress.observeReconciled(),
+            scope = applicationScope,
+        )
     }
+
+    override val rowPlayStates: Flow<Map<MediaItemId, PlayState>> get() = sharedPlayStates.rows
 
     private val playbackSpeedStore: PlaybackSpeedStore by lazy { SharedPrefsPlaybackSpeedStore(context) }
 
@@ -1427,6 +1424,7 @@ class DefaultAppContainer(
                 groups = sourceGroupStore,
                 history = playHistoryStore,
                 downloads = downloadManager,
+                places = sharedPlayStates.saved,
                 others = listOf(
                     "not-for-me" to notForMe.items,
                     "moments" to moments.all,
@@ -2193,13 +2191,9 @@ class DefaultAppContainer(
         ).also { it.destination = targets }
     }
 
-    private val localPlayStatesNow by lazy {
-        playbackProgressStore.observeStates().stateIn(applicationScope, SharingStarted.Eagerly, emptyMap())
-    }
+    private val localPlayStatesNow get() = sharedPlayStates.savedNow
 
-    private val playStatesNow by lazy {
-        rowPlayStates.stateIn(applicationScope, SharingStarted.Eagerly, emptyMap())
-    }
+    private val playStatesNow get() = sharedPlayStates.rowsNow
 
     private val sourceArtworkNow by lazy { sourceArtwork.stateIn(applicationScope, SharingStarted.Eagerly, emptyMap()) }
 

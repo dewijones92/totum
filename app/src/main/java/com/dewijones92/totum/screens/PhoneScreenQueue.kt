@@ -20,7 +20,9 @@ import com.dewijones92.totum.ui.common.liveNowIn
 import com.dewijones92.totum.ui.common.mediaItemFacts
 import com.dewijones92.totum.ui.common.withLearnedLength
 import com.dewijones92.totum.video.LiveState
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,6 +30,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -48,6 +51,7 @@ class PhoneScreenQueue(
     private val scope: CoroutineScope,
     private val shield: ItemShield = ItemShields,
     private val now: () -> Instant = Instant::now,
+    private val work: CoroutineDispatcher = Dispatchers.Default,
 ) : ScreenQueue {
     private val version = AtomicLong()
     private val startLock = Any()
@@ -63,7 +67,7 @@ class PhoneScreenQueue(
     }
 
     private fun moveTheVersionOn(changes: Flow<Any?>) {
-        scope.launch { changes.distinctUntilChanged().drop(1).collect { version.incrementAndGet() } }
+        scope.launch { changes.distinctUntilChanged().drop(1).flowOn(work).collect { version.incrementAndGet() } }
     }
 
     override fun version(): Long = version.get()

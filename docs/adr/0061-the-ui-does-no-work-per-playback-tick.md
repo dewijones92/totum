@@ -2,7 +2,7 @@
 title: The UI does no work per playback tick
 kind: adr
 status: accepted
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # 61. The UI does no work per playback tick
@@ -122,3 +122,6 @@ one and read the whole table again), and `RoomSubscriptionStore` maps episodes o
 
 Amended 2026-12-24 ([ADR 271](0271-a-tick-a-poll-and-a-badge-read-only-what-they-use.md)): a download's tick no longer scans the queue for missing facts or
 sorts the list on screen again (`SortedOnce`), and the downloads table is read once per change for all its watchers.
+
+Amended 2026-12-25: a saved place (every 5 s while playing) is read from the table once for everybody who follows it, and merged with
+the account's places on `Dispatchers.Default` (`RowPlayStates`). It was read three or four times and merged on Main.
