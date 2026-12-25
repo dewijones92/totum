@@ -14,6 +14,7 @@ import com.dewijones92.totum.domain.PlayState
 import com.dewijones92.totum.playback.PlaybackProgressStore
 import com.dewijones92.totum.reminders.kit.JsonPrefs
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -24,6 +25,7 @@ import kotlinx.serialization.json.Json
 class PlacesFromDevices(
     private val store: PlaybackProgressStore,
     private val inThePlayer: () -> String?,
+    private val playing: () -> String? = inThePlayer,
     load: () -> PlaceBook = { PlaceBook() },
     private val keep: (PlaceBook) -> Unit = {},
     private val clock: () -> Long = System::currentTimeMillis,
@@ -78,9 +80,40 @@ class PlacesFromDevices(
         }
     }
 
-    private suspend fun decide(id: String, place: OtherPlace) {
+    suspend fun aboutToStart(id: String) {
+        if (book.others[id]?.waits != true || playing() == id) return
+        mutex.withoutLongWait(id) {
+            book.others[id]?.takeIf { it.waits && playing() != id }?.let { decide(id, it, letGo = true) }
+        }
+    }
+
+    suspend fun furtherThan(id: String, playingAtMs: Long, pausedMs: Long?): Long? {
+        if (book.waitingAhead(id, playingAtMs) == null) return null
+        return mutex.withoutLongWait(id) {
+            book.waitingAhead(id, playingAtMs)?.let { place ->
+                val pausedAtMs = pausedMs?.let { clock() - it } ?: store.lastSavedAtEpochMs(MediaItemId(id))
+                val phone = PhonePlace(PlayState.InProgress(playingAtMs, place.durationMs), pausedAtMs)
+                if (!decide(id, place, phone, letGo = true)) return@let null
+                Vitals.add("devicePlaces.carriedOn", 1)
+                Diag.log(
+                    TAG,
+                    "$LOG: $id carries on at ${place.positionMs}ms, reached on ${place.device}, not at the phone's " +
+                        "${playingAtMs}ms [age=${place.atMs?.let { clock() - it }}ms " +
+                        "phoneAge=${pausedAtMs?.let { clock() - it }}ms]; the account is not asked",
+                )
+                place.positionMs
+            }
+        }
+    }
+
+    private suspend fun decide(
+        id: String,
+        place: OtherPlace,
+        paused: PhonePlace? = null,
+        letGo: Boolean = false,
+    ): Boolean {
         val itemId = MediaItemId(id)
-        val phone = PhonePlace(store.playState(itemId), store.lastSavedAtEpochMs(itemId))
+        val phone = paused ?: PhonePlace(store.playState(itemId), store.lastSavedAtEpochMs(itemId))
         val now = clock()
         val question = PlaceQuestion(
             device = place.state(),
@@ -89,12 +122,12 @@ class PlacesFromDevices(
             sentWith = book.sentWith[id]?.state(),
             resetAtMs = book.resets[id],
             nowMs = now,
-            inThePlayer = inThePlayer() == id,
+            inThePlayer = !letGo && inThePlayer() == id,
             fromBefore = place.fromBefore,
             beforeItWasSentAgain = place.beforeItWasSentAgain,
         )
         val verdict = DevicePlaceRule.decide(question)
-        val taken = verdict is PlaceVerdict.Take && store.restore(itemId, question.device, now)
+        val taken = verdict is PlaceVerdict.Take && store.restore(itemId, question.device, clock())
         Vitals.add("devicePlaces.${if (taken) "taken" else verdict.word()}", 1)
         Diag.log(
             TAG,
@@ -108,13 +141,7 @@ class PlacesFromDevices(
             verdict is PlaceVerdict.Same -> change { it.withOther(id, it.others[id]?.takeIf { o -> o.device == null }) }
             else -> change { it.withOther(id, place.copy(waits = verdict is PlaceVerdict.Wait)) }
         }
-    }
-
-    private fun PlaceVerdict.word(): String = when (this) {
-        is PlaceVerdict.Take -> "refused by the store"
-        is PlaceVerdict.Keep -> "kept"
-        is PlaceVerdict.Wait -> "waits"
-        is PlaceVerdict.Same -> "same"
+        return taken
     }
 
     suspend fun asTheyStand(ids: List<String>): Map<String, NotedPlace> {
@@ -137,11 +164,13 @@ class PlacesFromDevices(
     }
 
     fun tellStart(id: String, positionMs: Long) {
-        val noted = book.sentWith[id] ?: return
-        val from = noted.from ?: return
-        if (DevicePlaceRule.samePlace(noted.state(), PlayState.InProgress(positionMs, noted.durationMs))) {
-            Diag.log(TAG, "$LOG: $id is asked where it resumes: ${positionMs}ms, from $from")
-        }
+        val from = deviceOf(id, positionMs) ?: return
+        Diag.log(TAG, "$LOG: $id is asked where it resumes: ${positionMs}ms, from $from")
+    }
+
+    fun deviceOf(id: String, positionMs: Long): String? = book.sentWith[id]?.let { noted ->
+        val at = PlayState.InProgress(positionMs, noted.durationMs)
+        noted.from?.takeIf { DevicePlaceRule.samePlace(noted.state(), at) }
     }
 
     private fun change(how: (PlaceBook) -> PlaceBook) {
@@ -160,10 +189,7 @@ class PlacesFromDevices(
     }
 
     companion object {
-        private const val TAG = "targets"
-        private const val LOG = "dewidebug device-place"
         private const val CAME = "devicePlaces.came"
-        private const val FAILED = "devicePlaces.failed"
         private const val KEY = "book"
         private val json = Json { ignoreUnknownKeys = true }
 
@@ -176,14 +202,51 @@ class PlacesFromDevices(
             home: String,
             store: PlaybackProgressStore,
             inThePlayer: () -> String?,
+            playing: () -> String?,
         ): PlacesFromDevices {
             val prefs = JsonPrefs(context.applicationContext, "totum_device_places", TAG)
             return PlacesFromDevices(
                 store,
                 inThePlayer,
+                playing,
                 load = { prefs.read("$KEY:$home", PlaceBook(), ::decode) },
                 keep = { prefs.write("$KEY:$home", encode(it)) },
             )
         }
     }
+}
+
+private const val TAG = "targets"
+private const val LOG = "dewidebug device-place"
+private const val FAILED = "devicePlaces.failed"
+private const val LOCK_TRIES = 15
+private const val LOCK_STEP_MS = 20L
+
+private fun PlaceVerdict.word(): String = when (this) {
+    is PlaceVerdict.Take -> "refused by the store"
+    is PlaceVerdict.Keep -> "kept"
+    is PlaceVerdict.Wait -> "waits"
+    is PlaceVerdict.Same -> "same"
+}
+
+private suspend fun <T> Mutex.withoutLongWait(id: String, settle: suspend () -> T?): T? {
+    repeat(LOCK_TRIES) {
+        if (tryLock()) return settledOrNull(id, settle)
+        delay(LOCK_STEP_MS)
+    }
+    Vitals.add("devicePlaces.busy", 1)
+    Diag.warn(TAG, "$LOG: $id starts where the phone has it: places were still being taken in when play was pressed")
+    return null
+}
+
+private suspend fun <T> Mutex.settledOrNull(id: String, settle: suspend () -> T?): T? = try {
+    settle()
+} catch (e: CancellationException) {
+    throw e
+} catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+    Vitals.add(FAILED, 1)
+    Diag.warn(TAG, "$LOG: $id starts where the phone has it: its waiting place could not be judged", e)
+    null
+} finally {
+    unlock()
 }

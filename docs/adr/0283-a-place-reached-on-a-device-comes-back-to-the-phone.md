@@ -53,7 +53,7 @@ and the Pi have it.
 | What is so | What happens |
 |---|---|
 | Both within 5 seconds | Nothing |
-| The item is in the phone's player, playing or paused | It waits, and is decided by the same rule when the player holds another item |
+| The item is in the phone's player, playing or paused | It waits, and is decided by the same rule when play is pressed, when the item is started again, or when the player holds another item |
 | The Pi had it before this phone first asked | The phone's place stays |
 | The phone's place is still what it was when it sent the item | The device's place is taken. **No clock is asked** |
 | Both moved | The newer wins, also when it is further back |
@@ -67,7 +67,31 @@ and the Pi have it.
 - **Marked as not played** deletes the phone's row, so the phone remembers when that was (200 newest). An older place does not bring it back.
 - **Sent again:** the Pi marks the rows it had, because the phone's note is a new one. Those are judged by age only.
 - **A Pi with an old copy of its file** is read again from its start, and those places move nothing.
-- The player is never changed.
+- Reading places never moves the player. Only pressing play does, as below.
+
+**When play is pressed.** An item sent from the phone's player is only paused there, so it stays loaded and its place waits. This is the
+commonest way to use a speaker: phone, speaker, phone.
+
+- **Play on the paused item** (the button, the notification, a headset): on a resume after 3 s or more the player already asks
+  `watchedFurtherElsewhereMs`, for YouTube's account. `DevicePlacesProgressStore` answers it first from the waiting place, by the same rule.
+  The phone's side of the question is where it was paused and when, not what is saved: the small step back on a resume may just have saved
+  a newer time. If the device's place is taken, the account is not asked, so there is one jump at most. If not, the account is asked as before.
+- **Starting the item again** (a tap on its row): the waiting place is settled before the start reads where to begin, unless the phone is
+  playing that item. The other reader of that place is the next item lined up behind the one that plays. It is never the item in the
+  player, so it gets what the next read of the Pi would have decided anyway. Sending an item to a device reads the place without settling
+  it, so a device's place is never noted as the phone's own on the way out.
+- **Where the phone let go.** A speaker can take a while to start, and the phone plays on until it does. `SendToTarget` notes the place again
+  once it has paused. Else those seconds would count as "the phone moved", and saving that old place again later would win.
+- **Play never waits long.** While places are being taken in, a start waits 0.3 s at most, then begins at the phone's place. A store that
+  fails does the same.
+- **The message names the device**: "▶️ Carried on from 40:12, reached on 🔈 Soundbar". A jump from the account still says "watched elsewhere".
+
+Chosen, not left over:
+
+- **A moment of the old place can be heard** before the jump, as with the account's. Without it the player itself would have to change.
+- **A resume only jumps forward.** A device wound back to before the phone's place leaves it, and the other place is on the item's page. A tap
+  on the row does take it.
+- **An item the device heard to its end** goes on from the phone's place when play is pressed on it: whoever presses play wants to hear it.
 
 A place taken here is saved like any other, so for a YouTube video this phone's own account hears of it the way it hears of a mark by hand
 (ADR 193).
@@ -77,13 +101,15 @@ A place taken here is saved like any other, so for a YouTube video this phone's 
 One line for each decision, `dewidebug device-place: <id> taken|kept|waits|same: <why>`, with both places, both ages, and the phone's place when it
 was sent. When an item is asked where it resumes and that came from a device, a line says from which. The state block has
 `devicePlaces.came` (when places last came, or that this Pi sends none), and counts of what was taken, kept, waiting and failed.
+A jump on a resume has its own line, `carries on at`, with both places and both ages, and its own count, `devicePlaces.carriedOn`. The
+account's jumps are logged under `yt-sync` and not in that count. `devicePlaces.busy` counts the starts that did not wait any longer.
 
 ## Known limits
 
 - When the Pi dies, up to 30 s are lost.
 - A seek on a paused device is noted only when it plays again.
-- When the item is still in the phone's player, pressing play there goes on from the phone's place. The other place is on the item's page.
-- The same when play is pressed before the phone has read the Pi.
+- When play is pressed before the phone has read the Pi, it goes on from the phone's place. The other place is on the item's page.
+- An item still paused in the phone's player and sent to a device again starts there at the phone's place, not at the waiting one.
 - When somebody else goes on with an item you queued, that moves your place.
 - When the Pi's clock jumps on by a month or more, the rows the phone has not collected are dropped as old.
 

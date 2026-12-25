@@ -56,9 +56,15 @@ private fun Context.movedNextMessage(notice: QueueNotice.MovedNext): String {
     }
 }
 
+private fun Context.carriedOnMessage(notice: QueueNotice.CarriedOn): String {
+    val at = formatClock(notice.positionMs.milliseconds)
+    return notice.device?.let { getString(R.string.notice_carried_on_from_device, at, it) }
+        ?: getString(R.string.notice_carried_on, at)
+}
+
 internal fun Context.noticeMessage(notice: QueueNotice): String = when (notice) {
     is QueueNotice.RepeatOneOff -> getString(R.string.notice_repeat_one_off, notice.groupTitle)
-    is QueueNotice.CarriedOn -> getString(R.string.notice_carried_on, formatClock(notice.positionMs.milliseconds))
+    is QueueNotice.CarriedOn -> carriedOnMessage(notice)
     is QueueNotice.AlreadyQueued -> alreadyQueuedMessage(notice)
     is QueueNotice.MovedNext -> movedNextMessage(notice)
     is QueueNotice.NothingToExplore ->

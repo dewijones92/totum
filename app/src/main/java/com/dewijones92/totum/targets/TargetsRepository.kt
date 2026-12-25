@@ -391,6 +391,11 @@ class TargetsRepository(
         return answer
     }
 
+    suspend fun pausedForADevice(id: String, positionMs: Long, durationMs: Long?) {
+        val paused = NotedPlace.whereItPaused(positionMs, durationMs) ?: return
+        places?.sent(mapOf(id to paused))
+    }
+
     suspend fun control(id: String, control: TargetControl): HomeAnswer<TargetState> {
         val home = client ?: return HomeAnswer.No("❌ No home server set")
         Diag.log(

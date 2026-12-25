@@ -297,8 +297,9 @@ the phone records an item it reads playing (the first read after launch only lea
 
 **How far it came goes back to the phone too ([ADR 283](../adr/0283-a-place-reached-on-a-device-comes-back-to-the-phone.md)).** The Pi notes the place of a podcast, an audiobook or
 a video it does not report to YouTube (`DevicePlacesKeeper`), and the phone that sent it collects the place with the plays. When only the
-device moved, the phone goes on from there. When both moved, the newer place wins. The other one stands on the item's page, "↩️ Other
-place", and a tap goes there. An item in the phone's player is never moved.
+device moved, the phone goes on from there. When both moved, the newer place wins. The
+other one stands on the item's page, "↩️ Other place", and a tap goes there. An item still in the phone's player is not moved until play
+is pressed on it: then it goes on from the device's place when that is further, and the message names the device.
 
 ## Browsers (ADR 170)
 
@@ -476,7 +477,8 @@ ADR 224: `TargetPlayTrackerTest`, `TargetPlayJournalTest`, `PiPlayCollectorTest`
 `PlayJournalKeeperTest`, `TargetPlaysRouteTest`, `TargetRoutesTest` (cli), `PiPlaysInHistoryTest` (app).
 
 ADR 283: `DevicePlaceRuleTest` (core/data), `DevicePlacesKeeperTest`, `TargetDeckPlacesForThePhoneTest`, `TargetPlacesRouteTest` (cli),
-`PlacesFromDevicesTest`, `PlacesThroughTheRepositoryTest`, `ItemFactsTest` (app), instrumented `OtherPlaceOnTheItemPageTest`.
+`PlacesFromDevicesTest`, `PlacesWhenPlayIsPressedTest`, `PlacesThroughTheRepositoryTest`, `SendToTargetTest`, `CarriedOnNoticeTest`,
+`ItemFactsTest` (app), instrumented `OtherPlaceOnTheItemPageTest`, `BatchAWordsTest`.
 
 ADR 246: `SwitchOffWhenTimerEndsTest` (core/data), `SwitchOffChoiceTest`, `TargetsRepositoryTest`, `PreferenceBackupTest` (app),
 `TargetDeckPowerOffTest` (cli), instrumented `SwitchOffWhenTimerEndsPreferenceTest`.

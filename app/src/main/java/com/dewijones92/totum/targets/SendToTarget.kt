@@ -3,6 +3,7 @@ package com.dewijones92.totum.targets
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.home.HomeAnswer
 import com.dewijones92.totum.data.queue.QueueEdit
+import com.dewijones92.totum.data.targets.SendPlan
 import com.dewijones92.totum.data.targets.SendTo
 import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.data.targets.request
@@ -55,9 +56,11 @@ class SendToTarget(
                             OperationEnd.Failed(state?.problem ?: "❌ It did not start")
                         } else {
                             controller.setPlaying(false)
+                            val paused = controller.state.value?.takeIf { plan.holds(it.itemId.value) }
                             queue.edit(QueueEdit.Remove(plan.toRemove.map { snapshot.entries[it].item.item.id.value }))
                             Diag.log("targets", "send to $label: playing there; ${plan.toRemove.size} left the phone")
                             targets.select(targetId)
+                            paused?.let { targets.pausedForADevice(it.itemId.value, it.positionMs, it.durationMs) }
                             OperationEnd.Done(plan.items.size)
                         }
                     }
@@ -65,6 +68,8 @@ class SendToTarget(
             }
         }
     }
+
+    private fun SendPlan.holds(id: String) = items.any { it.itemId == id }
 
     private suspend fun TargetState.settled(targetId: String, label: String): TargetState? {
         if (!starting) return this

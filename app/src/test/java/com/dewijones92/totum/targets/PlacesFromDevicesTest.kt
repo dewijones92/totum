@@ -9,6 +9,7 @@ import com.dewijones92.totum.domain.PlayState
 import com.dewijones92.totum.playback.Chosen
 import com.dewijones92.totum.playback.PlaybackProgressStore
 import com.dewijones92.totum.playback.StoredPlace
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
@@ -23,6 +24,7 @@ import org.junit.Test
 internal class RowsInMemory(private val clock: () -> Long) : PlaybackProgressStore {
     private val rows = MutableStateFlow<Map<MediaItemId, StoredPlace>>(emptyMap())
     var broken = false
+    var gate: CompletableDeferred<Unit>? = null
 
     fun put(id: String, state: PlayState) {
         rows.value += MediaItemId(id) to StoredPlace(state, clock())
@@ -35,6 +37,7 @@ internal class RowsInMemory(private val clock: () -> Long) : PlaybackProgressSto
 
     override suspend fun playState(itemId: MediaItemId): PlayState {
         check(!broken) { "the database is closed" }
+        gate?.await()
         return rows.value[itemId]?.state ?: PlayState.Unplayed
     }
 

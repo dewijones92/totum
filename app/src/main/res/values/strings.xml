@@ -949,6 +949,7 @@
     <string name="version_noun">version</string>
     <string name="refused_tap">❌ Couldn\'t play “%1$s”: %2$s</string>
     <string name="notice_carried_on">▶️ Carried on from %1$s, watched elsewhere</string>
+    <string name="notice_carried_on_from_device">▶️ Carried on from %1$s, reached on %2$s</string>
     <string name="notice_already_playing">▶️ “%1$s” is already playing</string>
     <string name="notice_already_next">⏭️ “%1$s” is already next</string>
     <string name="notice_already_queued">📌 “%1$s” is already queued at #%2$d. Move it up?</string>

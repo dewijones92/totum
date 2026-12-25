@@ -1011,7 +1011,7 @@ class DefaultAppContainer(
         )
     }
 
-    private val accountProgressStore: PlaybackProgressStore by lazy {
+    private val accountProgressStore: DevicePlacesProgressStore by lazy {
         DevicePlacesProgressStore(jellyfinResumeStore) { placesFromDevices }
     }
 
@@ -1021,6 +1021,7 @@ class DefaultAppContainer(
             appPreferences.settings.value.homeServerBase,
             playbackProgressStore,
             inThePlayer = { playbackController.state.value?.itemId?.value },
+            playing = { playbackController.state.value?.takeIf { it.wantsToPlay && !it.hasEnded }?.itemId?.value },
         )
     }
 
@@ -1228,7 +1229,7 @@ class DefaultAppContainer(
     private val resolveHandOver: ResolveHandOver by lazy { ResolveHandOver(resolveLookups) }
 
     private suspend fun resumePointFor(id: MediaItemId): Long? =
-        randomStarts.peek(id) ?: accountProgressStore.resumePositionMs(id)
+        randomStarts.peek(id) ?: accountProgressStore.resumePointForADevice(id)
 
     override val deviceMarks: DeviceMarks by lazy {
         DeviceMarks(
@@ -2206,7 +2207,10 @@ class DefaultAppContainer(
             seriesRun = { item -> jellyfin?.seriesRunOf(item) },
             operations = operations,
             loadingQueueLabel = context.getString(R.string.ops_queue_load),
-        ).also { it.destination = targets }
+        ).also {
+            it.destination = targets
+            it.carriedOnFrom = { id, atMs -> placesFromDevices.deviceOf(id.value, atMs) }
+        }
     }
 
     private val localPlayStatesNow get() = sharedPlayStates.savedNow

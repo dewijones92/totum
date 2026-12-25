@@ -56,6 +56,18 @@ class BatchAWordsTest {
     }
 
     @Test
+    fun `a jump to a place from elsewhere names the device when it is known`() {
+        assertEquals(
+            "▶️ Carried on from 40:00, reached on 🔈 Bar",
+            context.noticeMessage(QueueNotice.CarriedOn(2_400_000, "🔈 Bar")),
+        )
+        assertEquals(
+            "▶️ Carried on from 40:00, watched elsewhere",
+            context.noticeMessage(QueueNotice.CarriedOn(2_400_000)),
+        )
+    }
+
+    @Test
     fun `a shared list is a title then numbered lines`() {
         val message = context.resources.shareListMessage("Peep Show", listOf(playable("A").item, playable("B").item))
 

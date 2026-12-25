@@ -68,12 +68,14 @@ class SendToTargetTest {
     }
 
     private val pi = Pi()
+    private var book = PlaceBook()
     private val targets = TargetsRepository(
         pi,
         { Requester("me", "My phone") },
         InMemoryTargetColours(),
         CoroutineScope(dispatcher),
         operations,
+        places = PlacesFromDevices(RowsInMemory { 1_700_000_000_000L }, { null }, keep = { book = it }),
     )
     private val queue = PlaybackQueue(
         controller = controller,
@@ -209,6 +211,24 @@ class SendToTargetTest {
         assertEquals("lg-tv", targets.selected.value)
         assertEquals(OperationEnd.Done(2), ended.single().end)
     }
+
+    @Test
+    fun `the place noted for a sent item is where the phone paused, not where it was when the Pi took it`() =
+        runTest(dispatcher) {
+            queue.playAll(listOf(episode("a"), episode("b")), QueueGroup("g", "Bluey"))
+            advanceUntilIdle()
+            controller.seekTo(45_000)
+            pi.queueAnswer = HomeAnswer.Ok(tv(starting = true))
+            pi.reads = ArrayDeque(listOf(tv(starting = true), tv(playing = true)))
+
+            send.send("lg-tv")
+            runCurrent()
+            controller.seekTo(75_000)
+            advanceUntilIdle()
+
+            assertEquals(75_000L, book.sentWith["a"]?.positionMs)
+            assertEquals("b was never started", NotedPlace(), book.sentWith["b"])
+        }
 
     @Test
     fun `a target that was starting and then failed keeps the phone playing and says what was wrong`() =

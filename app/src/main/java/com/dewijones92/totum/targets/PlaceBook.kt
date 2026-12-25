@@ -28,6 +28,14 @@ data class NotedPlace(
             PlayState.Played -> NotedPlace(played = true, from = from)
             is PlayState.InProgress -> NotedPlace(state.positionMs, state.durationMs, from = from)
         }
+
+        fun whereItPaused(positionMs: Long, durationMs: Long?): NotedPlace? = when {
+            isNearlyFinished(positionMs, durationMs ?: 0) -> NotedPlace(played = true)
+            positionMs < SOONEST_SAVED_MS -> null
+            else -> NotedPlace(positionMs, durationMs)
+        }
+
+        private const val SOONEST_SAVED_MS = 5_000L
     }
 }
 
@@ -59,6 +67,9 @@ data class PlaceBook(
     val resets: Map<String, Long> = emptyMap(),
     val others: Map<String, OtherPlace> = emptyMap(),
 ) {
+    fun waitingAhead(id: String, ofMs: Long): OtherPlace? =
+        others[id]?.takeIf { it.waits && it.state() is PlayState.InProgress && it.positionMs > ofMs }
+
     fun withOther(id: String, other: OtherPlace?): PlaceBook =
         copy(others = if (other == null) others - id else others.newest(id, other, MOST_OTHERS))
 
