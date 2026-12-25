@@ -3,7 +3,7 @@ title: Periodic jobs and their last run
 kind: feature
 status: built 2026-11-06; tests written in part 2026-12-12 (the last-run record, `agoOf` and the morning timing; `PeriodicJob.run`'s outcome mapping still owed)
 area: platform
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 > **Status correction (2026-12-12).** This said "tests to follow" for five weeks. `MorningWorkerTest` had in fact existed since the
@@ -23,7 +23,7 @@ last ran, whether it succeeded, a detail line and when it last succeeded; `Conte
 | Job (unique name) | Worker | Every | Network | Records |
 |---|---|---|---|---|
 | `new-content-refresh` | `NewContentWorker` | 6 h | connected | items notified, or why it failed (retry) |
-| `new-uploads` | `NewUploadsWorker` | 2 h | unmetered | done (skipped under instrumentation); also refreshes 🧘 Long ones and records "N long one(s) ready", see [long-ones](long-ones.md) |
+| `new-uploads` | `NewUploadsWorker` | 2 h | unmetered | done (skipped under instrumentation; nothing when the system stopped it part way, since 25 Dec 2026); also refreshes 🧘 Long ones and records "N long one(s) ready", see [long-ones](long-ones.md) |
 | `group-news` | `GroupNewsWorker` | 60 min | connected | done (skipped under instrumentation) |
 | `queue-tidy` | `QueueTidyWorker` | 7 days | none | what moved, see [queue-tidy-up](queue-tidy-up.md) |
 | `backup-check` | `BackupCheckWorker` | 7 days | connected | which copy read, or why not, see [backup-checked](backup-checked.md) |
@@ -54,6 +54,8 @@ Written (JVM, `app/src/test/.../jobs/`):
   keeps the previous success's time, through several failures in a row; a failure with no success before it has never
   succeeded; a success after failures moves it; jobs are independent; a new `LastRuns` over the same store reads back what the
   old one wrote; an undecodable stored value is ignored without hiding the others; `observe` gives the latest record.
+- `NewUploadsWorkerTest` (in `uploads/`): a run stopped while the channels are read, or while the long ones are chosen, is
+  recorded as nothing at all (it used to say "ok"); an ordinary failure of either still ends as done.
 - `AgoOfTest`: 59.999 s is just now, 1 min, 59 min, 59 min 59.999 s, 1 h, 23 h, 23 h 59 min 59.999 s, 1 day, 2 days; counts round
   down; a time in the future reads as just now.
 - `MorningWorkerTest` (the original four, plus three): the one-hour "too soon" rule at exactly 06:30:00 and a second either side;
