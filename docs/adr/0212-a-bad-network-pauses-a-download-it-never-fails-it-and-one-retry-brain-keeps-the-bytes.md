@@ -208,8 +208,11 @@ have carried an automatic download over from Wi-Fi to mobile data.
 - The bytes are kept, and the row waits as it does after any network failure. Such a stop is a pause and uses up no try, also
   for the copy of a playing stream (`TeeDownloadStrategy`), and is not reported to the network health.
 - Once all bytes of a file are in, the network is not asked about until more bytes come: joining picture and sound and cutting
-  out sponsors need none. When the sound's bytes begin after the picture, the watch goes on. It goes by yt-dlp's own count,
-  which is exact for a file and an estimate for a stream in fragments, so there the joining can still be stopped and done again.
+  out sponsors need none. When the sound's bytes begin after the picture, the watch goes on. It goes by yt-dlp's own count and,
+  since later that day, by its word that a file is finished, which the bridge passes on as "all of all". So it also holds for a
+  file that was whole before the attempt began, and for a stream in fragments: there the count alone ends one fragment short of
+  yt-dlp's estimate and never meets it. One case is left: a film that is joined already and only waits for its sponsors to be cut
+  out. yt-dlp says nothing about that file, so losing the network can still stop the cutting, and it is done again later.
 - Tested by `AFetchStopsWhenItsNetworkIsNotAllowedTest`.
 
 ## Amendment, 25 December 2026: a restart counts only if the download got leave to fetch
@@ -225,7 +228,10 @@ was enough.
   later, because the recovery runs while the app is still being put together. A download that starts right after clears that
   notification, as it does for every failure; the row on the Downloads page stays.
 - Retry on a row that was given up gives it its two fresh starts again. Before, the next restart gave it up at once.
-- Tested by `ARestartedDownloadThatMadeProgressIsNotGivenUpOnTest` and `DownloadNotesOriginTest`.
+- **What counts as moved bytes** is `BytesMoved`: a place further in the same file than this attempt has seen before. Before, every
+  report above the "0 bytes" with which a yt-dlp attempt begins counted, so one report of a file that was here already was enough.
+  With whole files now reported, a film whose joining ends the app each time would have been started again for ever.
+- Tested by `ARestartedDownloadThatMadeProgressIsNotGivenUpOnTest`, `BytesMovedTest` and `DownloadNotesOriginTest`.
 
 ## Amendment, 25 December 2026: yt-dlp gives up after three tries without a new byte, and this loop takes over
 
@@ -241,6 +247,14 @@ row showed a standing percentage, the network health heard nothing, and the down
   refusals, because "4103 bytes read" contains a 410 and a 403 could stand in any count.
 - **A fragment the server does not have** (404) is `OTHER`: tried again after 30 s, 2, 8 and 32 minutes, then Failed, with Try again.
   A 410 counts as a refusal, as before, and is offered to the other route.
-- Not changed: this loop's own ladder does not start again when an attempt moved bytes
-  ([todo](../todos/an-attempt-that-moved-bytes-should-start-the-ladder-again.md)).
+- **The network ladder starts again after an attempt that got somewhere** (later that day): when it brought the download at least
+  1 MiB further than any attempt before it, the next wait is 15 s again. Before, a big download on a link that drops now and
+  then ended up moving once every half hour.
+  - Less than 1 MiB keeps its place on the ladder, because every try costs YouTube a new look-up.
+  - Bytes that were fetched before do not count. A podcast server that cannot go on in the middle of a file sends it from its
+    beginning each time; without this rule it would be asked for the same bytes every 15 s for ever.
+  - A 429 keeps its place too, however much had moved: it asks us to slow down.
+  - The ladder for other failures, which ends in giving up, never starts again.
+  - The log line of a retry says how many bytes the attempt moved and how far it got. Tested by `BytesMovedTest`,
+    `RetryPolicyTest` and `ABadConnectionPausesADownloadTest`.
 - Tested by `DownloadFailureCauseTest`, and going on from the kept bytes by `AnEngineDownloadKeepsItsBytesTest`.

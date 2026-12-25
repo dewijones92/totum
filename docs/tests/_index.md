@@ -2009,8 +2009,12 @@ Not run by the builder (no Gradle, no emulator): CI runs them.
 |---|---|---|
 | yt-dlp told to stop during the bytes, the look-up and the wait for a retry; not tried again and not put together; its own retries wait and go on | Python | `totum_ytdlp_test.py` |
 | Only tries without a new byte are counted: three waits of 7 s in all, a new byte or a new file starts again, bytes that were here before are not new, the look-up has its own count | Python | `totum_ytdlp_test.py` |
-| The real yt-dlp against a bad server (`WeakLinkServer`): cut again and again it still lands whole; only errors, or a start from the beginning each time, end it as "network" after four tries; a fragment that is unreachable or gone ends the attempt and is not left out | JVM + instrumented | `YtDlpEngineContract` (`ProcessYtDlpEngineContractTest`, `ChaquopyYtDlpEngineContractTest`) |
+| The real yt-dlp against a bad server (`WeakLinkServer`): cut again and again it still lands whole; one cut and then only errors, or a start from the beginning each time, end it as "network" after four tries; a file that is here already and a stream in fragments are reported whole at their end; a fragment that is unreachable or gone ends the attempt and is not left out | JVM + instrumented | `YtDlpEngineContract` (`ProcessYtDlpEngineContractTest`, `ChaquopyYtDlpEngineContractTest`) |
+| yt-dlp's "finished" is passed on as the whole of the whole, also for a file that was here already; without a size nothing is said | Python | `totum_ytdlp_test.py` |
+| After an attempt that got 1 MiB further than any before it the next network retry waits 15 s again; less than that, the same bytes fetched again, a 429 and the ladder of other failures keep their place | JVM unit | `:core:data` `RetryPolicyTest`, `ABadConnectionPausesADownloadTest` |
+| Only a place further in the same file counts as moved: not what was here, not a file found whole, not the same bytes again; a whole film whose joining ends the app each time is given up on, sound that moves after a whole picture is not | JVM unit | `:core:data` `BytesMovedTest`, `ARestartedDownloadThatMadeProgressIsNotGivenUpOnTest` |
 | A connection cut in the middle is network trouble in every wording; a missing fragment is not | JVM unit | `:core:domain` `DownloadFailureCauseTest` |
+| On the Pi a cancel ends a child that says nothing, and what the child had started, at once | JVM unit | `:lib:ytdlp-process` `SystemCommandRunnerTest` |
 | The phone tells the running fetch to stop, and never one that is still wanted | JVM unit | `:lib:ytdlp-chaquopy` `AStoppedDownloadLetsGoTest` |
 | A fetch left on a network it may not use stops; a gap of seconds does not; the half file is kept; a landed file is not called stopped; a film whose bytes are all in is put together without a network | JVM unit (virtual time) | `:core:data` `AFetchStopsWhenItsNetworkIsNotAllowedTest` |
 | A download that never got leave to start is not given up on; giving one up is said; Retry starts the count again | JVM unit | `:core:data` `ARestartedDownloadThatMadeProgressIsNotGivenUpOnTest` |
@@ -2230,7 +2234,7 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 | The alarm board: an alarm in the next six days says its weekday, one a week or more away says its date | instrumented | `:app` `DailyAlarmDeviceTest` (1 new) |
 | The treat button's tile, strip, notification and "nothing to play" use the shielded title, after a restart too; the record keeps the real one | JVM unit | `:app` `TreatTest` (2 new) |
 | When Android refuses a permission without asking, the tap opens Totum's settings page; a person who has just said no is left alone. Not covered: the real permission dialog | JVM unit | `:app` `RefusedWithoutAskingTest` |
-| A test's picture is not taken while the page is still one colour, whatever the system's bars show | instrumented | `:app` `APictureWaitsForTheScreenTest` |
+| A test's picture is not taken while the page is still one colour, whatever the system's bars show, and where asked not while a toast is up | instrumented | `:app` `APictureWaitsForTheScreenTest` |
 | The free space is known before the first download has made its folder. The old reading said "unknown" in CI's own logs (24 Dec 2026) | instrumented | `:app` `FreeSpaceBeforeTheFirstDownloadTest` |
 
 ## Lighter polling of the Pi, shared channels and playlists, and a countdown between two items (25 Dec 2026)
@@ -2437,3 +2441,21 @@ All with made-up tones, never a voice.
 | Say, hear, keep and delete on the page; declined; delete all asks first; the lock ends it; pictures `recorded-word-*`, four of them at the largest letters | instrumented | `:app` `OwnVoiceOnThePageTest` |
 | The real player says the recording, or the app's voice when it cannot; no report, state dump or backup has its bytes or its name; the real microphone opens and is let go. That test grants the microphone to the app for the rest of its shard: the two screen recorder tests do not start a recording or look at the permission, and the page's "declined" test has a stand-in, so none needs it refused | instrumented | `:app` `OwnVoiceOnThePhoneTest` |
 | An alarm during a recording rings, can be stopped, and nothing is kept | instrumented | `:app` `AnAlarmComesThroughAPinnedAppTest` (1 new) |
+
+## Search, restore and casting (25 Dec 2026, the seventh bug hunt)
+
+| What | Kind | Test |
+|---|---|---|
+| A torrent filter that hides every result keeps its chips and says so, and undoing it brings them back; with a picture | Instrumented | `:app` `TorrentControlsTest` (1 new) |
+| Back up, Restore and Export go on when their page is left and say how they ended; a restore that fails says why; an import file that cannot be read says so; a file written over a longer one is whole | Instrumented | `:app` `APickedFileIsSeenThroughTest` (5) |
+| A silenced group is still silenced where a restore makes it anew; an older file still silences the groups of the phone that wrote it | JVM unit | `:app` `BackupServiceTest` (2 new) |
+| A restored history goes under what this phone played, in its old order, and never pushes any of it out | JVM unit | `:app` `BackupServiceTest` (2 new) |
+| A check for new content counts only what it notified about; what has its alerts off is named, and is not found again | JVM unit | `:app` `NewContentCheckTest` (2 new) |
+| One malformed chapter in an episode's chapter file costs that chapter; it stopped the refresh of every feed after it | JVM unit | `:core:data` `PodcastChaptersJsonTest`, `DefaultPodcastRepositoryTest` (1 new) |
+| An MP4 of 1 to 7.5 GB with its index last is cut for a TV; a layout that cannot be followed is one that cannot be read, so the sound plays on; made-up lengths, no large file | JVM unit | `:core:cast` `VideoProbeTest` (3 new) |
+| An audiobook search that failed blames the home server only where one was asked | Instrumented | `:app` `AudiobookSectionsTest` (2 new) |
+| Results that arrive while typing are named and filtered by the words that found them, not by the last submitted ones | Instrumented, JVM unit | `:app` `WhatTheSearchPageShowsTest` (2), `SearchViewModelTest` |
+| A video in Search that will not play is told by name where every other list tells it, over the real shell, with a picture; more albums that did not arrive say so and offer another try, with a picture | Instrumented, JVM unit | `:app` `AVideoInSearchThatWillNotPlaySaysSoTest` (1), `WhatTheSearchPageShowsTest` (1), `SearchViewModelTest` (1 new, 1 changed) |
+| Search is back with its words and without its results after Android ended the app: one search more, no history entry; none when the results are there, when a newer search ran, or for words never searched for | Instrumented, JVM unit | `:app` `WhatTheSearchPageShowsTest` (2), `SearchViewModelTest` (1 new) |
+| Select all in Search takes the rows of the tab on screen and none behind it, with a picture | Instrumented | `:app` `WhatTheSearchPageShowsTest` (1) |
+| The speed, skip silence and volume boost come along in a backup, each only where the phone has not chosen its own; an unreadable part is left out | JVM unit, instrumented | `:app` `PlayerChoicesBackupTest` (5), `BatchAStoresTest` (1 new, the real stores under names of their own) |

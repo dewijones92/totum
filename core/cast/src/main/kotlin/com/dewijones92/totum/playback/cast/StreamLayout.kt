@@ -1,5 +1,8 @@
 package com.dewijones92.totum.playback.cast
 
+import com.dewijones92.totum.common.Diag
+import java.util.concurrent.CancellationException
+
 public data class ByteSpan(val first: Long, val last: Long) {
     val dash: String get() = "$first-$last"
 }
@@ -31,11 +34,25 @@ public fun interface RangeReader {
 
 public class UnreadableLayout(message: String, cause: Throwable? = null) : Exception(message, cause)
 
+/**
+ * Reads a file's layout. A number in it that leads the reading astray makes it a file Totum cannot read, like any
+ * other, so the item still plays with its sound. The session would otherwise never be ready.
+ */
+@Suppress("TooGenericExceptionCaught")
+internal inline fun <T> readingLayout(read: () -> T): T = try {
+    read()
+} catch (stopped: CancellationException) {
+    throw stopped
+} catch (astray: RuntimeException) {
+    Diag.warn("cast", "a file's layout could not be followed", astray)
+    throw UnreadableLayout("its layout could not be followed ($astray)", astray)
+}
+
 public object StreamLayouts {
 
-    public fun probe(reader: RangeReader): StreamLayout {
+    public fun probe(reader: RangeReader): StreamLayout = readingLayout {
         val head = reader.read(ByteSpan(0, HEAD_BYTES - 1))
-        return when {
+        when {
             head.size >= BOX_HEADER && Mp4Layout.isMp4(head) -> Mp4Layout.read(head)
             head.size >= MAGIC_BYTES && head[0] != 0.toByte() && Ebml.id(head, 0).value == Ebml.EBML_HEADER ->
                 WebmLayout.read(head, reader)

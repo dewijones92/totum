@@ -4,9 +4,14 @@ import android.app.SearchManager
 import android.content.Intent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import com.dewijones92.totum.ShareArrival
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.search.toSingleLineQuery
+import com.dewijones92.totum.ui.search.SearchViewModel.Results
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -154,5 +159,16 @@ internal fun ApplyExternalSearchRequest(
         onNewSearch()
         viewModel.search(current.query)
         onApplied(current.id)
+    }
+}
+
+/** The words are saved with the page and the results are not: after Android ended the app only the words are back. */
+@Composable
+internal fun SearchAgainWhenTheResultsAreGone(results: Results, query: String, searchAgain: (String) -> Unit) {
+    var found by rememberSaveable { mutableStateOf("") }
+    val foundNow = (results as? Results.Loaded)?.query
+    LaunchedEffect(foundNow) { if (foundNow != null) found = foundNow }
+    LaunchedEffect(Unit) {
+        if (found.isNotEmpty() && query.trim() == found && results == Results.Idle) searchAgain(query)
     }
 }

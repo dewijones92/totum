@@ -3,7 +3,7 @@ title: Audiobooks
 kind: feature
 status: shipped
 area: search
-updated: 2026-11-06
+updated: 2026-12-25
 ---
 
 # Audiobooks
@@ -16,6 +16,7 @@ for torrents". Decisions and reasons: [ADR 105](../adr/0105-audiobooks-are-books
 - Search shows one **🎧 Audiobooks** section: free books (LibriVox and the Internet Archive, marked 🆓 Free) and, with a
   home server, audiobook torrents (AudioBook Bay 5 pages, Knaben, The Pirate Bay's Audio Books), ranked together by how
   well the title matches, free and torrent taking turns; 8 at a time with Show more, up to 40 from each source.
+  When nothing could be reached, the home server is named only where one was asked (2026-12-25).
 - ▶️ on a free book plays it from where you were: every chapter is queued as one group, starting at
   the chapter in progress or the next one you have not finished. Tapping the row opens the book.
 - The book's page lists its chapters in order with **▶️ Play the book / Resume at chapter N of M** and

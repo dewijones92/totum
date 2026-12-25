@@ -131,7 +131,6 @@ class SearchViewModel(
         val history: List<String> = emptyList(),
         /** Watch URL currently being resolved for playback, if any. */
         val resolving: String? = null,
-        val resolveFailed: Boolean = false,
     )
 
     sealed interface Results {
@@ -146,6 +145,8 @@ class SearchViewModel(
          * the torrent search, which goes through Prowlarr and FlareSolverr and is seconds at best.
          */
         data class Loaded(
+            /** The words that found these. The box may already hold others, typed since. */
+            val query: String = "",
             val podcasts: SearchSection<List<SearchHit.Podcast>>,
             /** Carries its own continuation, so the section knows whether more exists. */
             val videos: SearchSection<Page<SearchHit.Video>>,
@@ -162,6 +163,8 @@ class SearchViewModel(
             val programmes: SearchSection<List<SearchHit.Programme>> = SearchSection.Absent,
             val loadingMore: Boolean = false,
             val nextPageFailed: Boolean = false,
+            /** The music shelf whose next page did not arrive: there is more, and it can be asked for again. */
+            val moreFailed: MusicShelf? = null,
         ) : Results {
             val canLoadMore: Boolean get() = videos.itemsOrNull?.hasMore == true
 
@@ -185,7 +188,8 @@ class SearchViewModel(
         }
     }
 
-    private val playAttempt = MutableStateFlow(PlayAttempt())
+    /** What a tap is getting ready. A play that fails is told by the queue, a torrent by its operation. */
+    private val resolving = MutableStateFlow<String?>(null)
 
     data class TorrentMenu(
         val title: String,
@@ -204,7 +208,6 @@ class SearchViewModel(
             val (prepared, items) = prepareTracked(server, hit)
             if (prepared == null || items.isEmpty()) {
                 Diag.warn("search", "\"${hit.title}\": nothing playable, so no menu")
-                playAttempt.value = PlayAttempt(failed = true)
                 return@launch
             }
             Diag.log("search", "\"${hit.title}\": menu for ${items.size} file(s)")
@@ -229,8 +232,6 @@ class SearchViewModel(
         )
         if (next) queue.playNextAll(chosen.items, chosen.group) else queue.enqueueAll(chosen.items, chosen.group)
     }
-
-    private data class PlayAttempt(val resolving: String? = null, val failed: Boolean = false)
 
     /**
      * The current query text, with the number of times it has been explicitly
@@ -303,15 +304,25 @@ class SearchViewModel(
                 (it.source as? MediaSource.PodcastFeed)?.feedUrl?.value
             }
         },
-        playAttempt,
+        resolving,
         history.recent(),
-    ) { results, subscribed, attempt, recent ->
-        UiState(results, subscribed, recent, attempt.resolving, attempt.failed)
+    ) { results, subscribed, resolving, recent ->
+        UiState(results, subscribed, recent, resolving)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), UiState())
 
     /** Called on every keystroke; the debounce lives in the results flow. */
     fun onQueryChange(rawQuery: String) {
         typed.value = QueryText(rawQuery, typed.value.submissions)
+    }
+
+    /**
+     * The page is back with [words] in its box, words it had results for, in a process that has searched for nothing:
+     * Android ended the last one. They are searched for once more, and are no new entry in the history.
+     */
+    fun searchAgain(words: String) {
+        if (typed.value.text.isNotEmpty()) return
+        Diag.log("search", "back after the app was ended: searching again for the ${words.length} chars in the box")
+        onQueryChange(words)
     }
 
     /** Explicit submit (search button / IME action / history tap); records to history. */
@@ -476,6 +487,7 @@ class SearchViewModel(
         Diag.log("search", "search (${query.value.length} chars) scope=$scope")
         fun <T> only(wanted: Boolean): SearchSection<T> = if (wanted) SearchSection.Searching else SearchSection.Absent
         return Results.Loaded(
+            query = query.value,
             podcasts = only(everything),
             videos = only(everything),
             songs = SearchSection.Searching,
@@ -532,9 +544,9 @@ class SearchViewModel(
 
     private fun play(key: String, playable: PlayableItem) {
         viewModelScope.launch {
-            playAttempt.value = PlayAttempt(resolving = key)
-            val played = queue.playNow(playable, quiet = true)
-            playAttempt.value = if (played) PlayAttempt() else PlayAttempt(failed = true)
+            resolving.value = key
+            queue.playNow(playable)
+            resolving.value = null
         }
     }
 
@@ -552,9 +564,9 @@ class SearchViewModel(
         val server = torrents?.server ?: return
         val episodes = episodeDownloads ?: return
         viewModelScope.launch {
-            playAttempt.value = PlayAttempt(resolving = hit.title)
+            resolving.value = hit.title
             val (prepared, items) = prepareTracked(server, hit)
-            playAttempt.value = if (items.isEmpty()) PlayAttempt(failed = true) else PlayAttempt()
+            resolving.value = null
             if (items.isEmpty()) {
                 Diag.warn("search", "\"${hit.title}\" had nothing to download in it")
                 return@launch
@@ -599,11 +611,11 @@ class SearchViewModel(
             } else {
                 placementChooser.pick("torrent search hit", hit.title) ?: return@launch
             }
-            playAttempt.value = PlayAttempt(resolving = hit.title)
+            resolving.value = hit.title
             val (prepared, items) = prepareTracked(server, hit)
             if (items.isEmpty()) {
                 Diag.warn("search", "\"${hit.title}\" had nothing playable in it")
-                playAttempt.value = PlayAttempt(failed = true)
+                resolving.value = null
                 return@launch
             }
             Diag.log("search", "queueing ${items.size} item(s) from \"${hit.title}\"")
@@ -635,7 +647,7 @@ class SearchViewModel(
                 RunFromRow(items, startAt, QueueGroup(id = prepared.hash, title = prepared.name)),
                 "torrent search hit",
             )
-            playAttempt.value = PlayAttempt()
+            resolving.value = null
         }
     }
 
@@ -708,7 +720,7 @@ class SearchViewModel(
         val token = page.next ?: return
         val query = activeQuery ?: return
         if (current.loadingMore) return
-        live.update { it.copy(loadingMore = true) }
+        live.update { it.copy(loadingMore = true, moreFailed = null) }
         viewModelScope.launch {
             val outcome = sources.of(shelf).search(query, MUSIC_PAGE, token)
             if (activeQuery != query || loaded !== live) return@launch
@@ -722,8 +734,11 @@ class SearchViewModel(
                     )
                 }
                 is SearchOutcome.Failure -> {
-                    live.update { it.copy(loadingMore = false) }
-                    Diag.warn("search", "more ${shelf.name.lowercase()} failed: ${outcome.detail}")
+                    live.update { it.copy(loadingMore = false, moreFailed = shelf) }
+                    Diag.warn(
+                        "search",
+                        "more ${shelf.name.lowercase()} failed, try again offered: ${outcome.detail}",
+                    )
                 }
             }
         }

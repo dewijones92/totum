@@ -19,6 +19,10 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 
 | Item | Area | Priority | Status |
 |---|---|---|---|
+| [📡 A new home-server address reaches everything only after a restart](a-new-home-server-address-reaches-everything-only-after-a-restart.md) | home-server | medium | open 2026-12-25 (read in the code; waits for January) |
+| [📺 A long MP4 with many runs of chunks is slow to get ready for a TV](a-long-mp4-with-many-runs-is-slow-to-get-ready-for-a-tv.md) | casting | low | open 2026-12-25 (read in the code, not measured; waits for January) |
+| [📺 A start delay written in an MP4 may not be kept on a TV](a-start-delay-in-an-mp4-is-not-kept-on-a-tv.md) | casting | low | open 2026-12-25 (not certain: try a file first; waits for January) |
+| [💬 Feedback on the speech boost from a phone that is not signed in](feedback-on-the-speech-boost-from-a-signed-out-phone.md) | diagnostics | low | open 2026-12-25 (a choice for Dewi) |
 | [🎧 Listening to a long torrent film breaks when the room for its sound is full](listening-to-a-long-torrent-film-breaks-when-its-room-is-full.md) | torrents/playback | medium | half done 2026-12-25 (ADR 287: it stops in time, and the phone goes on from the film; the whole film as sound only waits for January) |
 | [⏩ Going on with a long torrent film, past the sound that the Pi has made](going-on-with-a-long-torrent-film-past-what-the-pi-has-made.md) | torrents/playback | medium | open 2026-12-25 (read in the code, not tried; touches the rescue of a stuck play, waits for Dewi) |
 | [🗑️ Before a torrent's film plays as sound only, a piece of the whole film is fetched and never used](a-preload-of-a-torrent-film-in-listen-mode-is-thrown-away.md) | playback/performance | low | open 2026-12-25 (seen on the emulator; on Wi-Fi only) |
@@ -108,8 +112,8 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 | [Downloads from dead hosts may hold up the automatic ones](dead-hosts-may-hold-up-automatic-downloads.md) | downloads | low | open 2026-12-25; measured: seven cost little, eight that refuse at once hold 60 items up for over 8 hours; no cure now, it is in none of the 12 newest reports |
 | [A video asked for while a newer sound copy is being fetched is dropped](a-video-asked-for-while-a-newer-sound-is-fetched-is-dropped.md) | downloads | low | open 2026-12-25; rare, left alone for now |
 | [DefaultDownloadManager is two lines under its size limit](default-download-manager-is-at-its-size-limit.md) | downloads | low | done 2026-12-25 (`DownloadFiles` moved out; about 40 lines free) |
-| [An attempt that moved bytes should start the retry ladder again](an-attempt-that-moved-bytes-should-start-the-ladder-again.md) | downloads | low | open 2026-12-25 |
-| [A stop on the Pi waits for the child's next line](a-stop-on-the-pi-waits-for-the-childs-next-line.md) | downloads/home | low | open 2026-12-25; for the next change on the Pi's side |
+| [An attempt that moved bytes should start the retry ladder again](an-attempt-that-moved-bytes-should-start-the-ladder-again.md) | downloads | low | done 2026-12-25 (ADR 212 amended; not seen on a phone) |
+| [A stop on the Pi waits for the child's next line](a-stop-on-the-pi-waits-for-the-childs-next-line.md) | downloads/home | low | done 2026-12-25 (ADR 189 amended; not seen on the Pi) |
 | [The player's own subtitles go beside the YouTube gate](the-players-own-subtitles-go-beside-the-gate.md) | playback | medium | open 2026-12-25; playback, held for Dewi |
 | [Two "try again" buttons on one page follow different network rules](two-try-again-buttons-two-network-rules.md) | downloads | low | open 2026-12-25, waits for Dewi |
 | [A backup keeps the queue without its groups](a-backup-keeps-no-queue-groups.md) | backup | low | done 2026-12-25 (ADR 281 amended) |

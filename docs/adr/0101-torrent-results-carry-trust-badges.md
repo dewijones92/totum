@@ -2,7 +2,7 @@
 title: Torrent results carry trust badges
 kind: adr
 status: accepted
-updated: 2026-10-31
+updated: 2026-12-25
 ---
 
 # 101. Torrent results carry trust badges
@@ -62,3 +62,9 @@ from `ReleaseQuality.resolutionOf`) and "💚 Trusted only" (VIP, trusted or off
 weighs the picture (1080p first, then 4K and 720p), a trusted uploader, then seeders, within whatever
 the chips allow. The choice is logged (`best copy chosen: … (1080p, trusted=true, 210 seeders)`).
 Tests: `TorrentPicksTest` (3), device `TorrentControlsTest`.
+
+## Amended 2026-12-25: chips that hide everything stay
+
+With no trusted copy among the results, "Trusted only" emptied the tab and took its own chips away, so only a new search
+brought the torrents back. The heading and the chips now stay for as long as the search found something, with "🔍 Nothing
+matches this filter" under them, as on a podcast's page. Test: `TorrentControlsTest` (1 new, with a picture).

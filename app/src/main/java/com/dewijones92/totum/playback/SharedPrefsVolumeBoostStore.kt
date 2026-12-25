@@ -3,6 +3,10 @@ package com.dewijones92.totum.playback
 import android.content.Context
 import androidx.core.content.edit
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 
 /**
@@ -16,6 +20,19 @@ public class SharedPrefsVolumeBoostStore(context: Context) : VolumeBoostStore {
 
     private val prefs = context.getSharedPreferences("totum_volume_boost", Context.MODE_PRIVATE)
 
+    private val savedCount = MutableStateFlow(0)
+
+    /** Moves with each choice that is saved, so a backup follows. */
+    val saves: StateFlow<Int> = savedCount.asStateFlow()
+
+    /** Null when no boost was ever chosen on this phone. */
+    fun boostChosen(): VolumeBoost? = prefs.getString(KEY_BOOST, null)?.let(VolumeBoost::fromStoredName)
+
+    /** From a backup, for a phone where none was ever chosen. What plays goes on as it is. */
+    fun addRestored(boost: VolumeBoost) {
+        prefs.edit { putString(KEY_BOOST, boost.name) }
+    }
+
     override suspend fun boost(): VolumeBoost = withContext(Dispatchers.IO) {
         // Via fromStoredName, so a level saved before the switch to automatic (LOW … MAX) keeps the
         // boost ON rather than silently reverting to OFF on upgrade.
@@ -24,6 +41,7 @@ public class SharedPrefsVolumeBoostStore(context: Context) : VolumeBoostStore {
 
     override suspend fun save(boost: VolumeBoost): Unit = withContext(Dispatchers.IO) {
         prefs.edit { putString(KEY_BOOST, boost.name) }
+        savedCount.update { it + 1 }
     }
 
     private companion object {

@@ -339,6 +339,17 @@ class FakeAppContainer(
         channels = accountSubscriptions,
         channelResolver = channelRepository,
     ),
+    override val backupService: BackupService = BackupService(
+        subscriptions = InMemorySubscriptionStore(),
+        playlists = InMemoryLocalPlaylistStore(),
+        queueStore = InMemoryQueueStore(),
+        progress = NoOpPlaybackProgressStore,
+        settings = object : BackupService.BackupSettings {
+            override fun export(): Map<String, String> = emptyMap()
+            override fun restore(values: Map<String, String>) = Unit
+        },
+        appVersion = "preview",
+    ),
 ) : AppContainer {
     override val chosenSpeed: StateFlow<Float> = MutableStateFlow(1f)
 
@@ -637,16 +648,4 @@ class FakeAppContainer(
             phoneCopies = folder,
         )
     }
-
-    override val backupService: BackupService = BackupService(
-        subscriptions = InMemorySubscriptionStore(),
-        playlists = InMemoryLocalPlaylistStore(),
-        queueStore = InMemoryQueueStore(),
-        progress = NoOpPlaybackProgressStore,
-        settings = object : BackupService.BackupSettings {
-            override fun export(): Map<String, String> = emptyMap()
-            override fun restore(values: Map<String, String>) = Unit
-        },
-        appVersion = "preview",
-    )
 }

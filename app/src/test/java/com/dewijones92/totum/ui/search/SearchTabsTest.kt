@@ -47,7 +47,7 @@ class SearchTabsTest {
         Page(listOf(SearchHit.Artist(MusicArtistRef("UC1", "Artist", null, null))), PageToken("next")),
     )
 
-    private fun tabs(results: Results.Loaded) = searchTabsFor(results, "a query")
+    private fun tabs(results: Results.Loaded) = searchTabsFor(results)
 
     private fun tab(results: Results.Loaded, tab: SearchTab) = tabs(results).single { it.tab == tab }
 

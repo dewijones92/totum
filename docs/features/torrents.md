@@ -97,7 +97,8 @@ two minutes' play, the 1337x copy of the same film `👀 You've played another c
 The section asks for 40 results, shows 8 at a time ("⬇️ Show N more"), and opens with
 "▶️ Play the best copy: 1080p · 💚 trusted · 210 seeding" over chips All · 4K · 1080p · 720p · SD and
 💚 Trusted only. The best copy is never flagged and has seeders, and prefers 1080p, a trusted uploader,
-then seeders (`TorrentPicks`). ADR 101.
+then seeders (`TorrentPicks`). When the chips hide every result they stay, with "🔍 Nothing matches this filter" under them
+(2026-12-25). ADR 101.
 
 ## Posters (2026-10-31)
 

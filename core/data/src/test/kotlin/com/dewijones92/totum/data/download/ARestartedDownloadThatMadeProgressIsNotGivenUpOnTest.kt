@@ -110,6 +110,51 @@ class ARestartedDownloadThatMadeProgressIsNotGivenUpOnTest {
     }
 
     @Test
+    fun `a whole film whose joining ends the app every time is given up on after two restarts`() = runTest {
+        val joins = Attempts(
+            listOf(
+                DownloadState.Downloading(0, null),
+                DownloadState.Downloading(900, 900),
+                DownloadState.Downloading(60, 60),
+            ),
+        )
+        store.put(item.asPlayable(), DownloadState.Downloading(0, null), audioOnly = true)
+
+        repeat(RUNS) {
+            val app = appStart()
+            managerOn(joins, app)
+            runCurrent()
+            app.cancel()
+        }
+
+        assertEquals(2, joins.starts)
+        assertTrue("${store.get(item.id)}", store.get(item.id) is DownloadState.Failed)
+    }
+
+    @Test
+    fun `sound that moves after a picture that was whole survives any number of app stops`() = runTest {
+        val sound = Attempts(
+            listOf(
+                DownloadState.Downloading(0, null),
+                DownloadState.Downloading(900, 900),
+                DownloadState.Downloading(10, 60),
+                DownloadState.Downloading(40, 60),
+            ),
+        )
+        store.put(item.asPlayable(), DownloadState.Downloading(0, null), audioOnly = true)
+
+        repeat(RUNS) {
+            val app = appStart()
+            managerOn(sound, app)
+            runCurrent()
+            app.cancel()
+        }
+
+        assertEquals(RUNS, sound.starts)
+        assertTrue("${store.get(item.id)}", store.get(item.id) !is DownloadState.Failed)
+    }
+
+    @Test
     fun `a download that never got leave to start is never given up on, and then lands`() = runTest {
         val stuck = Attempts(listOf(DownloadState.Downloading(40, 1_000)))
         val onMobileData = ControllableConnectivity(Signal(online = true, metered = true))
