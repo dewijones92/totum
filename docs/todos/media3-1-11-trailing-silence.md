@@ -2,7 +2,7 @@
 title: Media3 1.11 plays the silence at the end of an item
 kind: todo
 status: fixed 2026-12-24 (a soak and a phone check still owed)
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # Media3 1.11 plays the silence at the end of an item
@@ -40,5 +40,9 @@ walks through the cut at 1x. The upstream probe above was clean because Media3's
 
 Also in 1.11: `DefaultAudioTrackBufferSizeProvider` ignores its minimum and maximum PCM lengths unless a multiplication factor is
 set, so `SkipSilenceOutputBuffer` asks for its 1 s through `setTargetPcmBufferDurationUs`; it would have become 500 ms unnoticed.
+
+And a `MediaSession` now refuses, off the player's thread, to say who is connected, what its extras are or which player it has
+(`verifyApplicationThread` in ten of its getters), where 1.10 answered from any thread. Every call of ours was traced on
+2026-12-25 and is on the main thread; only a test asked from its own.
 
 `renovate.json` no longer skips 1.11.1.
