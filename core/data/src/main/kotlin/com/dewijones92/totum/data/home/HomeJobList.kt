@@ -51,7 +51,7 @@ public class HomeJobList(private val api: HomeJobsApi) {
             return Taken.DoesNotJoin
         }
         val changed = answer.jobs.associateBy { it.id }
-        jobs = if (answer.changesSince == null) changed else jobs - answer.gone.toSet() + changed
+        jobs = if (answer.changesSince == null) changed else jobs - answer.gone.toSet() - changed.keys + changed
         number = given
         shownAsk = maxOf(shownAsk, ask.order)
         return Taken.Whole(answer.copy(jobs = jobs.values.toList()))

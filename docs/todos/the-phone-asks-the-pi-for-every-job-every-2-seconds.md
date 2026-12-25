@@ -9,7 +9,7 @@ updated: 2026-12-25
 # 🏠 The phone asks the Pi for every job every 2 seconds
 
 > **Built 2026-12-25, [ADR 279](../adr/0279-the-phone-names-the-pi-job-list-it-holds-and-is-sent-only-what-changed.md).** Off screen the phone asks every 15 seconds, and an answer carries only what changed.
-> Two things differ from the outline: a running job is sent only when it changed, and the order of the list is not promised. The size below is the JSON; since 24 Dec the
+> Two things differ from the outline: a running job is sent only when it changed, and the phone keeps the Pi's order. The size below is the JSON; since 24 Dec the
 > Pi compresses large answers, so the traffic was smaller. Still to read from a report: `home.jobListAnswers`, for what it saves on a real phone.
 
 While a job runs at home the phone asks for `GET /jobs` every 2 seconds

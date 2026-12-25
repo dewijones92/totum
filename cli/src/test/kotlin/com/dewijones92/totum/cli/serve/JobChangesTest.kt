@@ -56,13 +56,27 @@ class JobChangesTest {
     }
 
     @Test
-    fun `the order the jobs come in is not a change`() {
+    fun `a running job that the Pi puts last is sent alone, and one changed in its place brings those after it`() {
         val changes = JobChanges()
-        jobs = listOf(job("one"), job("two"))
-        val number = changes.ask("").number
-        jobs = jobs.reversed()
+        jobs = listOf(job("one"), job("two"), job("three"))
+        val first = changes.ask("").number
 
-        assertEquals(number, changes.ask(number).number)
+        jobs = listOf(job("one"), job("three"), job("two", bytes = 5))
+        val running = changes.ask(first)
+        assertEquals(listOf("two"), running.jobs.map { it.id })
+
+        jobs = listOf(job("one"), job("three", bytes = 7), job("two", bytes = 5))
+        assertEquals(listOf("three", "two"), changes.ask(running.number).jobs.map { it.id })
+    }
+
+    @Test
+    fun `jobs that only changed places are a change`() {
+        val changes = JobChanges()
+        jobs = listOf(job("one"), job("two"), job("three"))
+        val number = changes.ask("").number
+        jobs = listOf(job("one"), job("three"), job("two"))
+
+        assertEquals(listOf("two"), changes.ask(number).jobs.map { it.id })
     }
 
     @Test
@@ -95,7 +109,7 @@ class JobChangesTest {
     }
 
     @Test
-    fun `phones that ask at their own times always hold what the Pi holds`() {
+    fun `phones that ask at their own times always hold what the Pi holds, in its order`() {
         val random = Random(20_261_225)
         val changes = JobChanges(goneKept = 4)
         val phones = List(3) { Phone() }
@@ -103,17 +117,19 @@ class JobChangesTest {
             repeat(random.nextInt(3)) { jobs = edited(random) }
             val phone = phones[random.nextInt(phones.size)]
             phone.hear(changes.ask(phone.number.orEmpty()))
-            assertEquals("step $it", jobs.associateBy { job -> job.id }, phone.held)
+            assertEquals("step $it", jobs, phone.held.values.toList())
         }
         assertTrue("every answer was whole, so nothing was tried", phones.all { it.parts > 100 })
     }
 
     private fun edited(random: Random): List<HomeJob> {
         val id = "job${random.nextInt(8)}"
-        return if (random.nextInt(3) == 0) {
-            jobs.filter { it.id != id }
-        } else {
-            jobs.filter { it.id != id } + job(id, bytes = random.nextLong(4))
+        val changed = job(id, bytes = random.nextLong(4))
+        return when (random.nextInt(6)) {
+            0, 1 -> jobs.filter { it.id != id }
+            2 -> jobs.map { if (it.id == id) changed else it }
+            3 -> jobs.shuffled(random)
+            else -> jobs.filter { it.id != id } + changed
         }
     }
 
@@ -125,7 +141,7 @@ class JobChangesTest {
         fun hear(part: JobChanges.Part) {
             val changed = part.jobs.associateBy { it.id }
             if (part.changesSince != null) parts++
-            held = if (part.changesSince == null) changed else held - part.gone.toSet() + changed
+            held = if (part.changesSince == null) changed else held - part.gone.toSet() - changed.keys + changed
             number = part.number
         }
     }

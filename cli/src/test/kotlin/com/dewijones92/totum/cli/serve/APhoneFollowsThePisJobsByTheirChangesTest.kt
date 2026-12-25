@@ -107,6 +107,7 @@ class APhoneFollowsThePisJobsByTheirChangesTest {
         phone.ask()
 
         assertEquals(ids.drop(1).toSet() + "https://feed.example/ep/21", phone.holds)
+        assertEquals("in the Pi's own order", runBlocking { home.jobs() }.jobs, phone.jobs.values.toList())
         assertTrue(client.listCounts(), "with the whole list and 1 with only what changed" in client.listCounts())
     }
 
@@ -121,8 +122,7 @@ class APhoneFollowsThePisJobsByTheirChangesTest {
         runBlocking { checkNotNull(home.fileOf("https://feed.example/ep/1")).delete() }
         phone.ask()
 
-        val pi = runBlocking { home.jobs() }.jobs.associateBy { it.id }
-        assertEquals(pi, phone.jobs)
+        assertEquals(runBlocking { home.jobs() }.jobs, phone.jobs.values.toList())
         assertNotEquals(before, phone.jobs)
     }
 

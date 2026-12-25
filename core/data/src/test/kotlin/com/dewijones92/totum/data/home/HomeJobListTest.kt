@@ -55,8 +55,9 @@ class HomeJobListTest {
     private fun changes(from: String, number: String, vararg jobs: HomeJob, gone: List<String> = emptyList()) =
         HomeAnswer.Ok(HomeJobs(jobs.toList(), 1, true, listNumber = number, changesSince = from, gone = gone))
 
-    private fun TestScope.ask() = async { list.read { jobs -> shown += jobs.jobs.associate { it.id to it.bytes } } }
-        .also { runCurrent() }
+    private fun TestScope.ask() = backgroundScope.async {
+        list.read { jobs -> shown += jobs.jobs.associate { it.id to it.bytes } }
+    }.also { runCurrent() }
 
     private fun TestScope.answered(index: Int, answer: HomeAnswer<HomeJobs>) {
         asked[index].answer.complete(answer)
@@ -80,6 +81,16 @@ class HomeJobListTest {
         answered(1, changes("a.1", "a.2", job("two", bytes = 9), job("four"), gone = listOf("one")))
 
         assertEquals(mapOf("two" to 9L, "three" to 0L, "four" to 0L), shown.last())
+    }
+
+    @Test
+    fun `the jobs stand in the order the Pi has them, where a changed one is the last`() = runTest {
+        ask()
+        answered(0, whole("a.1", job("one"), job("two"), job("three")))
+        ask()
+        answered(1, changes("a.1", "a.2", job("one", bytes = 9), job("four")))
+
+        assertEquals(listOf("two", "three", "one", "four"), shown.last().keys.toList())
     }
 
     @Test

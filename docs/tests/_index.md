@@ -2155,7 +2155,7 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 | What | Kind | Test |
 |---|---|---|
 | The phone joins changes into the list it holds; a late, older or unjoined answer never replaces it; a Pi that restarted, and one from before the numbers (ADR 279) | JVM unit | `:core:data` `HomeJobListTest` |
-| The Pi sends what changed since a number and the whole list when it cannot; 2,000 random steps with three phones | JVM unit | `:cli` `JobChangesTest` |
+| The Pi sends what changed since a number and the whole list when it cannot, always in its own order; 2,000 random steps with three phones | JVM unit | `:cli` `JobChangesTest` |
 | Over HTTP: only the change is sent, a vanished file is one, an old app with a new Pi, a new app with an old Pi | JVM | `:cli` `APhoneFollowsThePisJobsByTheirChangesTest` |
 | One line in 30 minutes counts answers, whole lists and KB | JVM unit | `:core:data` `JobListTallyTest`, `HomeJobsClientTest` (1 new) |
 | A busy Pi is asked every 15 s with no screen shown, and at once when one is | JVM unit | `:app` `ABusyPiIsAskedLessWithNoScreenShownTest`, `ScreensShownTest` |

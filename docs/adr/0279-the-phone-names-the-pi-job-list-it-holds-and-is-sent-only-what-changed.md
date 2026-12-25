@@ -30,21 +30,24 @@ The phone and the Pi are updated at different times, so each must work with the 
 1. **With no Totum screen shown, a busy Pi is asked every 15 seconds, not every 2** (`HomePace`, `Pacing.offScreenMs`). Showing a screen
    again asks at once. The slower paces of ADR 262 still apply on top. `ScreensShown` is the one count of started activities; the
    main-thread watch (ADR 100) uses it too and lost its own.
-2. **The Pi numbers its list.** `JobChanges` compares each list with the one before. When a job is new, different or gone, the number goes
+2. **The Pi numbers its list.** `JobChanges` compares each list with the one before. When a job is new, different, moved or gone, the number goes
    up by one. The number is `<list>.<count>`; the first part is new each time the server starts, so a number from before a restart
    is never taken for one from after it.
-3. **`GET /jobs?since=<number>` is answered with what changed since**: the jobs that are new or different, `gone` with the ids that left,
+3. **`GET /jobs?since=<number>` is answered with what changed since**: the jobs that are new or different, and any that stand behind one of those, `gone` with the ids that left,
    `changesSince` with the number it starts from and `listNumber` with the number it leads to. A number that is empty, from another run,
    or older than the last 500 leavers gets the whole list, with a number and without `changesSince`.
 4. **An app that sends no `since` gets the plain whole list**, as before.
-5. **The phone puts the changes into the list it holds** (`HomeJobList`, `:core:data`), and what it shows is always a whole list. Three rules
-   keep it right:
+5. **The phone puts the changes into the list it holds** (`HomeJobList`, `:core:data`), and what it shows is always a whole list, in the Pi's order.
+   Four rules keep it right:
    - Only an answer that names `changesSince` is changes. One that does not is the whole list. So an older Pi, which names nothing, is
      read whole each time.
    - An answer older than what is held is not used: a lower number of the same list, or, when the numbers cannot be compared, one that was asked
      for earlier than the one shown. It is logged and is not a failure.
    - Changes join only when they start at or before the number held. Otherwise they are thrown away and the whole list is asked for, once.
      If that does not join either, the answer "made no sense", as any unreadable one.
+   - Each job in a set of changes goes to the end of the list, in the order sent. The Pi sends every job from the first one that changed or moved, so the
+     result is its own order. It moves a job to the end itself whenever it writes it, so a running download is still sent alone. A change that leaves
+     a job in its place, such as an old file that vanished, brings the jobs behind it once.
 6. **Both sides count** (`JobListTally`): at most every 30 minutes one line with answers, whole lists, answers with only changes, and KB of
    JSON; the Pi adds KB as sent. The totals are in a report as `home.jobListAnswers`.
 
@@ -54,8 +57,9 @@ The phone and the Pi are updated at different times, so each must work with the 
   moving is still sent each time; one that waits is not.
 - A file that vanishes from the disk needed no rule of its own. The Pi compares the jobs as it would send them, not the stored rows, so
   anything that changes a job counts.
-- The order of the list is not part of the number. The Pi's own list already moves a job to the end each time it is written, and the
-  phone sorts what it shows.
+- The order is kept, which the outline did not mention. Not everything on the phone sorts: when two jobs share a file the first one gives the row its
+  buttons (`HomeJobFolds`), equal rows in the Library stay as they came, and copies start in the order of the list. With another order after a
+  restart than before it, those could change by themselves.
 
 ## Consequences
 
@@ -69,6 +73,6 @@ The phone and the Pi are updated at different times, so each must work with the 
 ## Tests
 
 `:core:data` `HomeJobListTest` (late, restarted, unjoined and old answers), `JobListTallyTest`, `HomeJobsClientTest`; `:cli` `JobChangesTest`
-(with 2,000 random steps and three phones) and `APhoneFollowsThePisJobsByTheirChangesTest` (over HTTP: an old app with a new Pi, a new app with an
+(with 2,000 random steps and three phones, the order included) and `APhoneFollowsThePisJobsByTheirChangesTest` (over HTTP: an old app with a new Pi, a new app with an
 old Pi, a file that vanishes); `:app` `ABusyPiIsAskedLessWithNoScreenShownTest`, `ScreensShownTest`. Not checked: a real phone against the
 real Pi, and how many bytes it saves there.

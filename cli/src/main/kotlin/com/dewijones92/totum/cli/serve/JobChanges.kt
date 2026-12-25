@@ -38,14 +38,15 @@ internal class JobChanges(
     private fun note(jobs: List<HomeJob>) {
         val ids = jobs.mapTo(HashSet()) { it.id }
         val left = seen.keys.filter { it !in ids }
-        val changed = jobs.filter { seen[it.id]?.job != it }
-        if (left.isEmpty() && changed.isEmpty()) return
+        val moved = jobs.drop(keptInPlace(jobs))
+        if (left.isEmpty() && moved.isEmpty()) return
         at++
         left.forEach {
             seen.remove(it)
             gone[it] = at
         }
-        changed.forEach {
+        moved.forEach {
+            seen.remove(it.id)
             seen[it.id] = Seen(it, at)
             gone.remove(it.id)
         }
@@ -54,6 +55,17 @@ internal class JobChanges(
             wholeBefore = oldest.value
             gone.remove(oldest.key)
         }
+    }
+
+    private fun keptInPlace(jobs: List<HomeJob>): Int {
+        val places = seen.keys.withIndex().associate { (place, id) -> id to place }
+        var last = -1
+        jobs.forEachIndexed { index, job ->
+            val place = places[job.id] ?: return index
+            if (place <= last || seen[job.id]?.job != job) return index
+            last = place
+        }
+        return jobs.size
     }
 
     private fun partSince(held: JobListNumber?, all: List<HomeJob>): Part {
