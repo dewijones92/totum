@@ -48,7 +48,7 @@ class BedtimeSettingsTest {
         val never = on.copy(startMinuteOfDay = 360, wakeMinuteOfDay = 360)
         assertFalse(never.isBedtime(at(7, 3), zone))
         assertNull(never.nextStart(at(7, 3), zone))
-        assertEquals(BedtimeStatus.Off, never.status(at(7, 3), zone, free))
+        assertEquals(BedtimeStatus.NoHours, never.status(at(7, 3), zone, free))
     }
 
     @Test
@@ -167,6 +167,14 @@ class BedtimeSettingsTest {
         val old = BedtimeNight.decode(at(7, 6).toString())
         assertTrue(old.isTheSameNightAs(friday))
         assertFalse(old.isTheSameNightAs(saturday))
+    }
+
+    @Test
+    fun `switched on with nothing to start it says which is missing`() {
+        assertEquals(BedtimeStatus.NoNights, on.copy(nights = emptySet()).status(at(6, 23), zone, free))
+        val sameTime = on.copy(startMinuteOfDay = 360, wakeMinuteOfDay = 360)
+        assertEquals(BedtimeStatus.NoHours, sameTime.status(at(6, 23), zone, free))
+        assertEquals(BedtimeStatus.Off, sameTime.copy(enabled = false).status(at(6, 23), zone, free))
     }
 
     private fun BedtimeSettings.isDeclinedAt(now: Instant) =

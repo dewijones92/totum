@@ -82,6 +82,8 @@ public data class BedtimeSettings(
         val night = nightAt(now, zone)
         return when {
             !enabled -> BedtimeStatus.Off
+            nights.isEmpty() -> BedtimeStatus.NoNights
+            startMinuteOfDay == wakeMinuteOfDay -> BedtimeStatus.NoHours
             night != null -> BedtimeStatus.Tonight(night.end, context.timerArmed, context.hasDeclined(night))
             else -> nextStart(now, zone)?.let(BedtimeStatus::Upcoming) ?: BedtimeStatus.Off
         }
@@ -139,6 +141,12 @@ public sealed interface BedtimeDecision {
 
 public sealed interface BedtimeStatus {
     public data object Off : BedtimeStatus
+
+    /** Switched on, but no night is chosen, so it never begins. */
+    public data object NoNights : BedtimeStatus
+
+    /** Switched on, but it ends at the minute it starts, so it never begins. */
+    public data object NoHours : BedtimeStatus
 
     public data class Upcoming(val at: Instant) : BedtimeStatus
 
