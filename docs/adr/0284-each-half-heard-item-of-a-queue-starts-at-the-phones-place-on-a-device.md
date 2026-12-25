@@ -59,6 +59,7 @@ sound broke off, the place asked for, the place held for the item (`StartPlaces`
 | The first time | the place that was sent |
 | Left at 14:00 on the device, then come back to | 14:00, also for an item sent without a place |
 | Heard to its end, a repeat, a loop | 0: an end removes the place |
+| Failed before anything was heard, also a video shorter than ten minutes | the place it was to start at; after five more tries without a sound, 0 ([ADR 282](0282-a-sound-that-broke-off-is-asked-for-the-rest-and-is-not-called-finished.md)) |
 | Previous, or a tap, on the item that IS playing | 0, it starts over |
 
 ### Which place wins on the phone

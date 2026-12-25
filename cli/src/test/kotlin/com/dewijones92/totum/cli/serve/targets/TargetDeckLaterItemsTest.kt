@@ -34,14 +34,19 @@ class TargetDeckLaterItemsTest {
     private class Device : TargetPlayer {
         val requests = mutableListOf<PlayRequest>()
         var takesPlaces = true
+        var sounds = true
         override var positionMs: Long? = null
-        override val durationMs: Long = HOUR
+        override var durationMs: Long = HOUR
         override val volumePercent: Int? = null
         override var onEnded: (failed: Boolean) -> Unit = {}
 
         override fun play(request: PlayRequest) {
             requests += request
-            positionMs = if (takesPlaces) request.startAtMs else 0
+            positionMs = when {
+                !sounds -> null
+                takesPlaces -> request.startAtMs
+                else -> 0
+            }
         }
 
         override fun pause(paused: Boolean) = Unit
@@ -234,6 +239,30 @@ class TargetDeckLaterItemsTest {
         assertEquals("a" to 0L, lastStart())
         assertNull(deck.state().carriedOn)
     }
+
+    @Test
+    fun `a short video that fails unheard keeps the phone's place, and starts over after five more tries`() =
+        runBlocking {
+            val id = "dQw4w9WgXcQ"
+            val four = 4 * MINUTE
+            val deck = deck()
+            deck.send(podcastItem("a"), youtubeItem(id), podcastItem("c"), places = mapOf(id to four))
+            player.durationMs = 8 * MINUTE
+            player.sounds = false
+            deck.press(TargetAction.NEXT)
+            deck.ended(failed = true)
+            assertEquals(mapOf(id to four), deck.state().startsAt)
+
+            repeat(5) {
+                deck.tap(1)
+                assertEquals(id to four, lastStart())
+                assertEquals(CarriedOn(id, four, "My phone"), deck.state().carriedOn)
+                deck.ended(failed = true)
+            }
+            deck.tap(1)
+
+            assertEquals(id to 0L, lastStart())
+        }
 
     @Test
     fun `the item that is playing starts over on Previous or a tap, and when it repeats`() = runBlocking {

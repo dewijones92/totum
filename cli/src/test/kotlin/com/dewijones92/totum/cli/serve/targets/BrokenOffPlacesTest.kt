@@ -58,6 +58,20 @@ class BrokenOffPlacesTest {
     }
 
     @Test
+    fun `a short video nothing was heard of keeps the place it was to start at, until the sixth time`() {
+        fun fails(heard: Boolean = false, unreachable: Boolean = false): Long? {
+            places.started("a", 80_000)
+            places.brokeOff(SoundBreak(video(), 80_000, 180_000, live = false, heard, unreachable))
+            return places.placeOf("a")
+        }
+        repeat(5) { assertEquals("time ${it + 1}", 80_000L, fails()) }
+        assertNull(fails())
+
+        assertEquals(80_000L, fails(unreachable = true))
+        assertNull("some of it was heard, so it may be a song", fails(heard = true, unreachable = true))
+    }
+
+    @Test
     fun `nothing is kept for the first five seconds or the very end`() {
         assertNull(breaks(podcast(), atMs = 4_999))
         assertEquals(5_000L, breaks(podcast(), atMs = 5_000))

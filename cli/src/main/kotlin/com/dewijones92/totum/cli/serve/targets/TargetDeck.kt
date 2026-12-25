@@ -909,9 +909,9 @@ internal class TargetDeck(
         val item = queue.current?.item ?: return
         val remembered = lastReadOf(item.item.id.value)
         val place = playerPlace() ?: remembered ?: placeMs
-        val heard = !player.sourceUnreachable && (player.soundCutShort || remembered != null)
+        val heard = player.soundCutShort || remembered != null
         brokenOff.brokeOff(SoundBreak(item, place, lengthNow(), isLive(), heard, player.sourceUnreachable))
-        if (heard) notePlace(finished = false)
+        if (heard && !player.sourceUnreachable) notePlace(finished = false)
         startPlaces.holds(item.item.id.value, brokenOff.placeOf(item.item.id.value))
     }
 
