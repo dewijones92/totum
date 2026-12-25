@@ -2,7 +2,7 @@
 title: The emulator tests run in two shards, and a count proves none dropped out
 kind: adr
 status: accepted
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # 273. The emulator tests run in two shards, and a count proves none dropped out
@@ -88,6 +88,8 @@ So:
   emulator was made for the job, and none of our apps, accounts or secrets are on it yet.
 - **A test about leaving Wi-Fi starts on Wi-Fi** (`DeviceRadios.goOntoWifi`), or fails with the name of the network the
   device is on. `goOnline` is content with mobile data, which is right for a test that only needs a network.
+- **A test that streams on mobile data asks for it first** (`DeviceRadios.haveMobileDataReady`, 2026-12-25): it must reach
+  the internet while Wi-Fi is still up, is switched off and on when it does not, and fails by name if that does not help.
 - **`DeviceRadios` waits for a dead network once.** When every attempt to get it back has failed, later tests look once
   and fail with that reason, instead of waiting for it each time. One that comes back late is waited for as usual again.
 - **A test's own player is watched** (`WatchedPlayer`): a player error fails the test, and a missing first frame says the

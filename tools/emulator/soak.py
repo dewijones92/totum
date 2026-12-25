@@ -297,6 +297,15 @@ def _ms(stamp):
     return ((h * 60 + m) * 60 + sec) * 1000 + int(millis)
 
 
+DAY_MS = 86_400_000
+
+
+def ms_between(first, second):
+    """From one log stamp to a later one, also when midnight is between them."""
+    ms = _ms(second) - _ms(first)
+    return ms + DAY_MS if ms < -DAY_MS / 2 else ms
+
+
 def _wait_for(predicate, timeout_s, label):
     started = time.monotonic()
     tick = 0
@@ -320,10 +329,10 @@ def handover(events, before, after):
     anchor = crossed if crossed is not None else started
     if anchor is None:
         return None
-    t0 = _ms(events[anchor][0])
+    t0 = events[anchor][0]
     window = []
     for s, t, m in events[anchor:]:
-        if _ms(s) - t0 > 10_000 or (t == "queue" and "DEBUG seek" in m):
+        if ms_between(t0, s) > 10_000 or (t == "queue" and "DEBUG seek" in m):
             break
         window.append((s, t, m))
     silence = next((int(x.group(1)) for _, t, m in window
