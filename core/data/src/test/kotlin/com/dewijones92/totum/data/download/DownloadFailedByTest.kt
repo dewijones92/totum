@@ -24,6 +24,7 @@ import java.net.SocketException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import java.net.UnknownServiceException
+import java.nio.file.AccessDeniedException
 import java.security.cert.CertificateException
 import javax.net.ssl.SSLException
 import javax.net.ssl.SSLHandshakeException
@@ -54,6 +55,9 @@ class DownloadFailedByTest {
             SSLHandshakeException("connection closed"),
             ProtocolException("unexpected end of something"),
             IOException("stream was reset: 403"),
+            SocketException("sendto failed: EPIPE (Broken pipe)").apply { initCause(Exception("write failed: EPIPE")) },
+            SocketException("write failed: EIO (I/O error)"),
+            SSLException("connection lost", SocketException("Input/output error")),
             IOException(),
         ).forEach { assertEquals("$it", DownloadFailureCause.NETWORK, downloadFailedBy(it).cause) }
     }
@@ -72,11 +76,35 @@ class DownloadFailedByTest {
         listOf(
             FileNotFoundException("/data/ep-1.part: open failed: EACCES (Permission denied)"),
             FileAlreadyExistsException(File("/data/ep-1.media")),
+            AccessDeniedException("/data/ep-1.part"),
+            IOException("write failed: EIO (I/O error)", Exception("write failed: EIO (I/O error)")),
+            IOException("write failed: EROFS (Read-only file system)"),
+            IOException("write failed: EDQUOT (Quota exceeded)"),
+            IOException("open failed: EACCES (Permission denied)"),
+            IOException("Input/output error"),
+            IOException("Read-only file system"),
+            IOException("Disk quota exceeded"),
             UnknownServiceException("CLEARTEXT communication to feeds.example not permitted"),
             SSLPeerUnverifiedException("Hostname feeds.example not verified"),
             SSLHandshakeException("Trust anchor not found").apply { initCause(CertificateException("no trust")) },
             ProtocolException("Too many follow-up requests: 21"),
         ).forEach { assertEquals("$it", DownloadFailureCause.OTHER, downloadFailedBy(it).cause) }
+    }
+
+    @Test
+    fun `an address we refuse on purpose is refused for good, whatever the type it was thrown as`() {
+        val ours = "🏠 192.168.0.5 is on the home network, so it is not fetched for a feed"
+
+        val thrown = downloadFailedBy(IOException(ours))
+        val wrapped = downloadFailedBy(IOException("the call was given up", IOException(ours)))
+
+        assertEquals(DownloadState.Failed(ours, DownloadFailureCause.PERMANENT), thrown)
+        assertEquals(DownloadFailureCause.PERMANENT, wrapped.cause)
+        assertEquals(
+            "the words alone, which are all a stored row keeps, must say so too",
+            DownloadFailureCause.PERMANENT,
+            DownloadState.Failed(wrapped.reason).cause,
+        )
     }
 
     @Test

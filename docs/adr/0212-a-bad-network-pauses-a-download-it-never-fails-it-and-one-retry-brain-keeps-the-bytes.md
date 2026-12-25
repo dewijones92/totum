@@ -266,8 +266,11 @@ Found by reading in bug hunt 8. The cause was read from the failure's text alone
 - **The type decides where there still is one.** `downloadFailedBy` turns the `IOException` of a podcast download, and of the
   signed-in route's sound, into a failure that carries its cause (`DownloadState.Failed.knownCause`). Any `IOException` is the
   network, also without a message, except: a full disk (also when it is only the cause underneath), a file that cannot be
-  written, a certificate nobody trusts, plain HTTP that is not allowed, and an endless redirect. Waiting mends none of those, so
-  they keep the short ladder.
+  written, a disk that reports an error, a certificate nobody trusts, plain HTTP that is not allowed, and an endless redirect.
+  Waiting mends none of those, so they keep the short ladder. Below a `SocketException` nothing is looked at: that is the network.
+- **The type never overrules our own refusal.** An address that leads into the home network is refused on the Pi with an
+  `IOException` (`NotOutside`, ADR 110). Words we call permanent, anywhere in the chain, stand whatever the type, and they are
+  kept in the reason, because the store keeps only that.
 - **403 and 410 count as an HTTP status only.** "Failed to connect to host/1.2.3.4:4103" was a refusal before, and given up after
   42 minutes. Text still decides for yt-dlp and for rows in the store, which keeps the words and not the cause.
 - **Being told to wait is a cause of its own** (`TOLD_TO_WAIT`): a bot check, our own back-off after one, and a session YouTube has
