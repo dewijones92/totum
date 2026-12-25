@@ -8,6 +8,7 @@ import androidx.compose.ui.test.performClick
 import com.dewijones92.totum.MainActivity
 import com.dewijones92.totum.di.fake.FakeAppContainer
 import com.dewijones92.totum.queue.RefusedTap
+import com.dewijones92.totum.support.LeavesTheAppAsItFound
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.AppShell
 import com.dewijones92.totum.ui.TestShots
@@ -23,6 +24,9 @@ import java.util.concurrent.CopyOnWriteArrayList
 
 /** The real shell, search page and queue over a stand-in engine that finds a video and cannot play it. */
 class AVideoInSearchThatWillNotPlaySaysSoTest {
+
+    @get:Rule(order = LeavesTheAppAsItFound.OUTERMOST)
+    val leavesTheAppAsItFound = LeavesTheAppAsItFound()
 
     @get:Rule
     val composeTestRule = createAndroidComposeRule<MainActivity>()
