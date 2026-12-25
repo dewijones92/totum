@@ -33,6 +33,7 @@ class PictureKeeperTest {
     private val asked = mutableListOf<String>()
     private var answer: suspend (String) -> PictureAnswer = { PictureAnswer.Got(byteArrayOf(1, 2, 3)) }
     private var holding: String? = null
+    private var meteredNow = false
     private val cached = mutableMapOf<String, ByteArray>()
 
     private val needs = MutableStateFlow<List<NeededPicture>>(emptyList())
@@ -54,6 +55,7 @@ class PictureKeeperTest {
             prepared = { bytes -> bytes.takeIf { it.isNotEmpty() } },
             alreadyHeld = { cached[it] },
             holdOff = { holding },
+            meteredNow = { meteredNow },
             limits = limits,
             now = { testScheduler.currentTime + START_MS },
         )
@@ -149,6 +151,24 @@ class PictureKeeperTest {
 
         assertEquals(emptyList<String>(), asked)
         assertTrue(keeper.diagnostics().getValue("pictures.downloadedItems").contains("1 wait for Wi-Fi"))
+    }
+
+    @Test
+    fun `a phone that has just left Wi-Fi fetches nothing on the old word that it is there`() = runTest {
+        meteredNow = true
+        needs.value = (0 until 10).map { need("p$it", place = it) }
+        val keeper = keeper()
+        assertEquals(emptyList<String>(), asked)
+        assertTrue(keeper.diagnostics().toString(), "just left Wi-Fi" in keeper.diagnostics().toString())
+
+        network.value = mobile.copy(mobileAllowed = false)
+        advanceTimeBy(HOUR_MS)
+        assertEquals(emptyList<String>(), asked)
+
+        meteredNow = false
+        network.value = wifi
+        runCurrent()
+        assertEquals(10, asked.size)
     }
 
     @Test

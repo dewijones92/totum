@@ -3,7 +3,7 @@ title: Pictures saved with downloads
 kind: feature
 status: built 2026-12-24, not yet seen on a phone (ADR 265)
 area: downloads
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # Pictures saved with downloads
@@ -15,7 +15,7 @@ cannot give it. Decisions and reasons: [ADR 265](../adr/0265-a-downloads-picture
 |---|---|---|
 | `SavedPictures` | `:core:data` `data/pictures/` | the files, one per picture, at most 150 MB |
 | `neededPictures` | same | what is downloaded, the queue and the shows' artwork, as a list of needed pictures |
-| `PictureKeeper` | same | fetches what is missing, removes what nothing needs, keeps the counts |
+| `PictureKeeper` | same | fetches what is missing, removes what nothing needs, keeps the counts; looks at the link again before each few pictures, so a phone that has just left Wi-Fi waits |
 | `PictureFailures` | same | which links failed and when to try them again, kept across restarts for refusals |
 | `PicturesOnThisPhone` | `:app` `pictures/` | the wiring: network, data settings, when to hold still |
 | `SavedPictureFetcher` | same | the saved file, inside the app's one image loader |

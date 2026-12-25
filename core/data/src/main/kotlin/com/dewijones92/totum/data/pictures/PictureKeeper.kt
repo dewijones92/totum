@@ -20,6 +20,7 @@ public class PictureKeeper(
     private val prepared: (ByteArray) -> ByteArray?,
     private val alreadyHeld: suspend (String) -> ByteArray? = { null },
     private val holdOff: () -> String? = { null },
+    private val meteredNow: () -> Boolean = { false },
     private val drawn: () -> String = { "" },
     private val limits: PictureLimits = PictureLimits(),
     private val now: () -> Long = System::currentTimeMillis,
@@ -70,7 +71,7 @@ public class PictureKeeper(
         tidy(work.wanted)
         copyWhatTheCacheHolds(work, overtaken)
         val ended = fetchAll(work, overtaken)
-        tally.look(work.wanted, work.network, judge, store.usage.value, held = holdOff())
+        tally.look(work.wanted, work.network, judge, store.usage.value, held = reasonToWait(work.network))
         tally.sayIfDue(drawn())
         settled.value = ended == Ended.DONE || ended == Ended.TROUBLED
         return waitAfter(ended, work.wanted)
@@ -104,7 +105,7 @@ public class PictureKeeper(
         var troubles = 0
         for (batch in ready.chunked(lanes)) {
             if (overtaken()) return Ended.OVERTAKEN
-            if (holdOff() != null) return Ended.HELD
+            if (reasonToWait(work.network) != null) return Ended.HELD
             val problems = coroutineScope {
                 batch.map { wanted -> async { fetch(wanted.link, work.network.metered) } }.awaitAll()
             }
@@ -119,8 +120,8 @@ public class PictureKeeper(
         return Ended.DONE
     }
 
-    private fun PictureProblem?.isTrouble(): Boolean =
-        this == PictureProblem.LINK || this == PictureProblem.REFUSED || this == PictureProblem.NOT_WRITTEN
+    private fun reasonToWait(network: PictureNetwork): String? =
+        holdOff() ?: "the phone has just left Wi-Fi".takeIf { network.online && !network.metered && meteredNow() }
 
     private suspend fun fetch(link: PictureLink, metered: Boolean): PictureProblem? {
         if (copyFromCache(link)) return null
@@ -174,3 +175,6 @@ public class PictureKeeper(
         const val IDLE_MS = 30 * 60_000L
     }
 }
+
+private fun PictureProblem?.isTrouble(): Boolean =
+    this == PictureProblem.LINK || this == PictureProblem.REFUSED || this == PictureProblem.NOT_WRITTEN

@@ -2,7 +2,7 @@
 title: One network health says how good the connection is, and weak is judged, not guessed
 kind: adr
 status: accepted
-updated: 2026-12-11
+updated: 2026-12-25
 ---
 
 # 227. One network health says how good the connection is, and weak is judged, not guessed
@@ -33,7 +33,8 @@ Several places also asked the system directly ("is the network ok / metered"): `
 - **It wraps the existing seam, it does not sit beside it.** `JudgedNetworkHealth` takes the existing `Connectivity`
   (ADR 212: `NetworkConnectivity` over `NetworkStatus`) and adds only the judgement. `NetworkStatus` gained one
   method, `downstreamKbps()` (the active network's `linkDownstreamBandwidthKbps`, `null` when the system says 0 or
-  nothing).
+  nothing). Since 25 December 2026 it takes only the changes from `Connectivity`; the answer itself is one
+  `NetworkStatus.look()` (see "One look for everybody who listens").
 - **`NONE` is the raw "no validated connection" answer and is never delayed.**
 - **`WEAK` is judged from evidence the app already has, held by hysteresis** (`LinkJudge`):
   - enter `WEAK` when the link's own bandwidth estimate is **under 1500 kbps**, or when **two troubles** were noted in
@@ -54,8 +55,7 @@ Several places also asked the system directly ("is the network ok / metered"): `
   `MobileDataMeter`, `ReadyAhead` and `DownloadChooser`, which had still been reading `networkStatus::isMetered`
   directly; `tools/ci/preflight.py` now fails any direct `networkStatus.isMetered` read left in `AppContainer`), `isOffline`, `offlineChanges`, the held-progress edge sampler,
   `TripWiring`, `TotumApplication` and the diagnostics `network.metered`. Not swapped, on purpose: `awaitOnline`
-  (a callback wait, not a read), `PlaybackService.activeNetworkIsMetered` (the service's own low-level read, which
-  `NetworkStatus` itself calls), and the Wi-Fi/transport probes (`CastHost`, `ScreenReadyNotice`,
+  (a callback wait, not a read), `PlaybackService.activeNetworkIsMetered` (the service's own low-level read), and the Wi-Fi/transport probes (`CastHost`, `ScreenReadyNotice`,
   `AndroidNearbyScanner`), which ask which kind of link and not how good it is.
 
 - **Evidence goes in through `noteTrouble`**: `StreamRecovery` reports an unreachable stream, `StallWatchdog` a stall it
@@ -79,6 +79,39 @@ Several places also asked the system directly ("is the network ok / metered"): `
   the app next starts (amended 11 December 2026; it used to be cleared silently), and "everything on the phone, under
   2 GB free" has its own title instead of "Not all ready: 12 of 12".
 
+## One look for everybody who listens (amended 25 December 2026)
+
+Found by reading the code, in a hunt for work done more often than needed; no battery use was measured. The choices are Claude's
+while Dewi is away.
+
+Five parts of the app listen to `changes()` from launch to the end: the download manager, the sender of waiting reports, the
+play statistics, the automatic downloads and the saved pictures. Each had its own 15 s re-check, and each look asked the system
+six questions (which network and what it can do, once each for online, metered and speed). With the four other loops that look
+at the link, that was about 3,120 looks and 18,700 questions an hour, day and night.
+
+- **One shared re-check.** The system's callback, a noted trouble and the 15 s re-check start one look, and every listener gets
+  its answer. The callback stays the first source, so a move from Wi-Fi to mobile data reaches everybody at once; the re-check
+  finds only what the callback missed. A listener that is slow holds up nobody.
+- **A new listener starts with a fresh look of its own**, never with what the others were last told. The re-check stops when
+  nobody listens and starts again with the next listener. A look that the system refuses is logged and the shared look starts
+  again after 15 s.
+- **One look is one network.** `NetworkStatus.look()` asks which network is active once and what that network can do once, so
+  online, metered and speed are about the same network. A network that is gone between the two questions is no connection:
+  offline, metered, speed unknown. Before, one answer could mix two networks.
+- **What decides about mobile data reads fresh, with `now()`, at the moment it decides**: the data counter
+  (`MobileDataMeter`), the switch to sound (`MeteredAudioSwitch`), the Wi-Fi rule for automatic downloads
+  (`autoDownloadAllowedNow`, asked before each start), listening mode and the picture height, the preloads (`ReadyAhead`, the next item's first
+  seconds, gapless), `DownloadChooser`, trips, the length backfill and the torrent warm-up. The saved pictures decided from
+  the flow; they now also look before each few pictures and wait when the phone has just left Wi-Fi. A download's own
+  waiting for Wi-Fi reads `Connectivity.now()`, as before.
+- **From the flow, on purpose**: how many downloads run at once, waiting reports, the spans of weak link in the statistics, and
+  the wake-up of the automatic downloads, which then ask the Wi-Fi rule fresh.
+- **A report shows it.** `network.looks` in the state block says how many looks there were, over how many minutes, and how many
+  that is an hour. Expected: about 2,160 an hour with two questions each, so about 4,300 questions.
+
+The loops left as they are: the data counter and the switch to sound (every 5 s, they must read fresh), the statistics' own
+15 s look and the held-progress edge (every 15 s).
+
 ## Consequences
 
 - **Features read one answer.** Wave E builds on it: the stall rescue steps the picture down on `WEAK` (amends
@@ -91,4 +124,4 @@ Several places also asked the system directly ("is the network ok / metered"): `
 - **A link-estimate of 0 or missing is "unknown", never "weak"**: some radios never report one, and judging them weak
   would slow every download on those phones.
 - At Dewi's scale (about 509 downloads, 5,857 queued items) the seam adds one cheap read per ask and one re-judge per
-  15 s while a collector is subscribed; nothing is started or fetched by asking.
+  15 s while a collector is subscribed (one for all of them since 25 December 2026); nothing is started or fetched by asking.

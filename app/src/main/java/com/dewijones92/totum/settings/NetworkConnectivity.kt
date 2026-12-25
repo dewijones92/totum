@@ -5,7 +5,7 @@ import com.dewijones92.totum.data.download.Signal
 import kotlinx.coroutines.flow.Flow
 
 class NetworkConnectivity(private val network: NetworkStatus) : Connectivity {
-    override fun now(): Signal = Signal(online = network.isOnline(), metered = network.isMetered())
+    override fun now(): Signal = network.signal()
 
     override fun changes(): Flow<Signal> = network.signalChanges()
 }

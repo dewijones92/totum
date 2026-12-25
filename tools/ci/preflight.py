@@ -961,7 +961,7 @@ def check_exsurge_paths() -> int:
 
 
 APP_CONTAINER = ROOT / "app/src/main/java/com/dewijones92/totum/di/AppContainer.kt"
-DIRECT_METERED_READ = re.compile(r"\bnetworkStatus(?:::|\.)isMetered\b")
+DIRECT_METERED_READ = re.compile(r"\bnetworkStatus(?:::|\.)(?:isMetered\b|signal\b|look\(\)\.metered\b)")
 
 
 def direct_metered_reads(source: str) -> list[int]:
@@ -973,7 +973,7 @@ def check_metered_reads_go_through_network_health() -> int:
     problems = 0
     for line in direct_metered_reads(APP_CONTAINER.read_text()):
         problems += fail(
-            f"{APP_CONTAINER.relative_to(ROOT)}:{line}: reads networkStatus.isMetered directly. Metered is read through "
+            f"{APP_CONTAINER.relative_to(ROOT)}:{line}: reads metered from networkStatus directly. Metered is read through "
             "the NetworkHealth seam (`networkHealth.now().metered`, ADR 227) so every feature hears the same answer."
         )
     if not problems:

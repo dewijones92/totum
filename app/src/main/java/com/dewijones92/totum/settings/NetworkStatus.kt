@@ -10,7 +10,8 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.download.Connectivity
 import com.dewijones92.totum.data.download.SharedConnectivity
 import com.dewijones92.totum.data.download.Signal
-import com.dewijones92.totum.playback.activeNetworkIsMetered
+import com.dewijones92.totum.data.network.LinkObservation
+import com.dewijones92.totum.data.network.lookAtTheLink
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -30,21 +31,24 @@ import kotlin.coroutines.resume
  */
 class NetworkStatus(private val context: Context) {
 
-    fun isMetered(): Boolean = context.activeNetworkIsMetered()
+    fun look(): LinkObservation {
+        val cm = context.getSystemService<ConnectivityManager>() ?: return LinkObservation.NO_LINK
+        return lookAtTheLink({ cm.activeNetwork }) { network -> cm.getNetworkCapabilities(network)?.observed() }
+    }
+
+    fun signal(): Signal = look().let { Signal(online = it.online, metered = it.metered) }
 
     /** Whether there is a validated connection right now — actually reaching the internet. */
-    fun isOnline(): Boolean {
-        val cm = context.getSystemService<ConnectivityManager>() ?: return false
-        val caps = cm.activeNetwork?.let(cm::getNetworkCapabilities) ?: return false
-        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
-            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
-    }
+    fun isOnline(): Boolean = look().online
 
-    fun downstreamKbps(): Int? {
-        val cm = context.getSystemService<ConnectivityManager>() ?: return null
-        val caps = cm.activeNetwork?.let(cm::getNetworkCapabilities) ?: return null
-        return caps.linkDownstreamBandwidthKbps.takeIf { it > 0 }
-    }
+    fun downstreamKbps(): Int? = look().downstreamKbps
+
+    private fun NetworkCapabilities.observed() = LinkObservation(
+        online = hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
+        metered = !hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED),
+        downstreamKbps = linkDownstreamBandwidthKbps.takeIf { it > 0 },
+    )
 
     /**
      * Suspends until there is a validated connection, returning at once when there already
@@ -61,7 +65,7 @@ class NetworkStatus(private val context: Context) {
     fun signalChanges(): Flow<Signal> = sharedWatch(context).changes()
 
     private fun systemSignals(): Flow<Signal> = callbackFlow {
-        val read = { Signal(online = isOnline(), metered = isMetered()) }
+        val read = { signal() }
         val cm = context.getSystemService<ConnectivityManager>()
         if (cm == null) {
             send(read())
@@ -115,7 +119,7 @@ class NetworkStatus(private val context: Context) {
     }
 
     private class SystemConnectivity(private val status: NetworkStatus) : Connectivity {
-        override fun now(): Signal = Signal(online = status.isOnline(), metered = status.isMetered())
+        override fun now(): Signal = status.signal()
 
         override fun changes(): Flow<Signal> = status.systemSignals()
     }
