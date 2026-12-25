@@ -8,6 +8,8 @@ import com.dewijones92.totum.data.backup.BackupItem
 import com.dewijones92.totum.data.backup.BackupPlaylist
 import com.dewijones92.totum.data.backup.BackupProgress
 import com.dewijones92.totum.data.backup.BackupSubscription
+import com.dewijones92.totum.data.backup.groupsForBackup
+import com.dewijones92.totum.data.backup.queueEntries
 import com.dewijones92.totum.data.backup.toBackup
 import com.dewijones92.totum.data.backup.toPlayable
 import com.dewijones92.totum.data.download.DownloadManager
@@ -89,13 +91,15 @@ class BackupService(
         reading("progress")
         val places = progress.savedPlaces().mapNotNull { (id, place) -> place.state.toBackup(id, place.savedAtEpochMs) }
         reading("settings and groups")
+        val queued = if (includeQueue) queueStore.load().entries else emptyList()
         return Backup(
             createdAtEpochMs = now(),
             appVersion = appVersion,
             subscriptions = followed,
             playlists = lists,
             history = played,
-            queue = if (includeQueue) queueStore.load().entries.map { it.item.toBackup() } else emptyList(),
+            queue = queued.map { it.item.toBackup() },
+            queueGroups = queued.groupsForBackup(),
             progress = places,
             settings = settings.export(),
             groups = extras.groups?.observeGroups()?.first().orEmpty().map { group ->
@@ -159,7 +163,7 @@ class BackupService(
 
     private suspend fun restoreQueue(backup: Backup): QueueRestored? {
         if (backup.queue.isEmpty()) return null
-        val entries = backup.queue.mapNotNull { it.toPlayable() }.map { QueueEntry(it) }
+        val entries = backup.queueEntries()
         if (entries.size < backup.queue.size) {
             Diag.warn(
                 "backup",
@@ -168,6 +172,12 @@ class BackupService(
             )
         }
         if (entries.isEmpty()) return null
+        Diag.log(
+            "backup",
+            "dewidebug the backup's queue: ${entries.size} row(s), ${entries.count { it.group != null }} of them in " +
+                "${entries.mapNotNullTo(HashSet()) { it.group?.id }.size} group(s); " +
+                "the file names ${backup.queueGroups.size} group(s)",
+        )
         extras.runningQueue?.let { return it(entries) }
         queueStore.replace(QueueSnapshot(entries))
         return QueueRestored.AfterARestart(entries.size)
@@ -236,8 +246,9 @@ class BackupService(
 }
 
 private fun Backup.summary() =
-    "${subscriptions.size} subs, ${playlists.size} playlists, ${queue.size} queued, ${progress.size} progress, " +
-        "${groups.size} groups, ${history.size} history, ${cancelledDownloads.size} cancelled downloads"
+    "${subscriptions.size} subs, ${playlists.size} playlists, ${queue.size} queued in ${queueGroups.size} groups, " +
+        "${progress.size} progress, ${groups.size} groups, ${history.size} history, " +
+        "${cancelledDownloads.size} cancelled downloads"
 
 private fun Subscription.toBackup() = source.toBackup(subscribedAt.toEpochMilli())
 

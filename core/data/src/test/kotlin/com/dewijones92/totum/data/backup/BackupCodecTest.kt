@@ -78,6 +78,18 @@ class BackupCodecTest {
         assertEquals(emptyList<String>(), old.backup.cancelledDownloads)
     }
 
+    @Test
+    fun `queue groups round trip in a file the released app still reads, and an old file has none`() {
+        val grouped = backup.copy(queueGroups = listOf(BackupQueueGroup("g", "Bluey", listOf("abc"))))
+        val file = BackupCodec.encode(grouped)
+
+        assertEquals(BackupReadResult.Ok(grouped), BackupCodec.decode(file))
+        assertEquals(1, Backup.CURRENT_VERSION)
+
+        val old = BackupCodec.decode("""{"version":1,"queue":[]}""") as BackupReadResult.Ok
+        assertEquals(emptyList<BackupQueueGroup>(), old.backup.queueGroups)
+    }
+
     /** Arbitrary bytes a user pointed at us are an answer, not a crash. */
     @Test
     fun `something that is not a backup is reported rather than thrown`() {

@@ -9,6 +9,7 @@ import com.dewijones92.totum.data.group.FakeSourceGroupStore
 import com.dewijones92.totum.data.history.fake.InMemoryPlayHistoryStore
 import com.dewijones92.totum.data.playlist.fake.InMemoryLocalPlaylistStore
 import com.dewijones92.totum.data.queue.QueueEntry
+import com.dewijones92.totum.data.queue.QueueGroup
 import com.dewijones92.totum.data.queue.QueueSnapshot
 import com.dewijones92.totum.data.queue.fake.InMemoryQueueStore
 import com.dewijones92.totum.data.subscription.fake.InMemorySubscriptionStore
@@ -172,6 +173,25 @@ class BackupServiceTest {
         assertEquals(listOf("two"), backup.queue.map { it.itemId })
         assertEquals(listOf("three"), backup.progress.map { it.itemId })
         assertEquals("AUDIO", backup.settings["playbackMode"])
+    }
+
+    @Test
+    fun `the queue's groups travel in a backup, and a copy without the queue carries none`() = runTest {
+        val from = Fixture()
+        val bluey = QueueGroup("g", "Bluey")
+        val rows = listOf(
+            QueueEntry(playable("one"), bluey),
+            QueueEntry(playable("two")),
+            QueueEntry(playable("three"), bluey),
+        )
+        from.queue.save(QueueSnapshot(rows))
+        val file = BackupCodec.encode(from.service().create())
+
+        val onto = Fixture()
+        onto.service().restore((BackupCodec.decode(file) as BackupReadResult.Ok).backup)
+
+        assertEquals(listOf(bluey, null, bluey), onto.queue.load().entries.map { it.group })
+        assertEquals(emptyList<Any>(), from.service().create(includeQueue = false).queueGroups)
     }
 
     /** The whole point: a backup taken on one device rebuilds the library on another. */
