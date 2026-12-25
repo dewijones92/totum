@@ -8,6 +8,7 @@ import com.dewijones92.totum.reminders.LocalTimeSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -24,7 +25,12 @@ public sealed interface DayState {
 
     @Serializable
     @SerialName("set")
-    public data class Set(val date: LocalDate, val time: LocalTime) : DayState
+    public data class Set(
+        val date: LocalDate,
+        val time: LocalTime,
+        /** Set without anyone having chosen it for this day. */
+        val byItself: Boolean = false,
+    ) : DayState
 
     @Serializable
     @SerialName("ringing")
@@ -49,7 +55,12 @@ public sealed interface DayState {
 
     @Serializable
     @SerialName("done")
-    public data class Done(val date: LocalDate, val outcome: Outcome) : DayState
+    public data class Done(
+        val date: LocalDate,
+        val outcome: Outcome,
+        /** What today would have been, had its time not already gone when a person chose it. */
+        val gone: Set? = null,
+    ) : DayState
 }
 
 @Serializable
@@ -73,6 +84,9 @@ public sealed interface AlarmEvent {
 
     public data class SetOn(val date: LocalDate, val time: LocalTime) : AlarmEvent
 
+    /** A person changed the alarm: [before] is null for a new one, [movedBy] is what −15, +15 or the clock adds. */
+    public data class Edited(val before: DailyAlarm?, val movedBy: Duration? = null) : AlarmEvent
+
     public data object Decline : AlarmEvent
 
     public data object Change : AlarmEvent
@@ -92,6 +106,8 @@ public sealed interface AlarmEffect {
         val defaultTime: LocalTime,
         val choices: List<LocalTime>,
         val last: Boolean,
+        /** The same question with another time: shown in place of the one that is up, without a sound. */
+        val quietly: Boolean = false,
     ) : Notice
 
     public data class HideQuestion(val alarmId: String) : AlarmEffect

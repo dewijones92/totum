@@ -22,12 +22,14 @@ my toddler?"* Decisions: [ADR 18](../adr/0018-daily-alarms.md), built on the rem
 | Other time | A screen with the time chips (17:00 · 17:15 · 17:30 · 17:45 · 18:00, editable) and a clock for any time. Times already gone are greyed out, as on the alarms page; if the chosen one goes while the screen is open it says *⌛ That time has already gone today* and Yes waits for another. A screen left open all night answers for the new day (2026-12-25, `TheMorningQuestionKnowsTheTimeTest`, `DailyAlarmControllerTest`) |
 | Set | One pinned board for all alarms, soonest first (*Next: Pick up time 17:30 · in 6h*), each alarm's next occurrence as a row (set, asking, skipped, or its next day), **Change · Cancel** for the soonest set alarm, **Set it after all** for a skipped one, **Open**; swiping it puts it back; **always pinned**, saying *No alarm today*, *Alarms off* (with **Turn on**) or *No alarms* when nothing is set, redrawn at midnight, and shown on the lock screen ([ADR 21](../adr/0021-alarm-board.md), [ADR 23](../adr/0023-pinned-notifications-alert-silently.md)) |
 | 17:30 | Full screen over the lock screen: the phone's alarm tone, *"Pick up time. It's half five."* every 9 s, vibration — until **Dismiss**; **Snooze 5 min** as often as needed. Totum's playback pauses and resumes after |
-| The phone dies, restarts or updates Totum while ringing or snoozed | It rings again if that is under 30 minutes after it was due (its time, or the end of the last snooze); later, or on a later day, it is ⚠️ missed, and the next day goes on as usual ([ADR 18](../adr/0018-daily-alarms.md), 2026-12-24) |
+| The phone dies, restarts or updates Totum while ringing or snoozed | It rings again (after a restart: once the phone has been **unlocked**, see below) if that is under 30 minutes after it was due (its time, or the end of the last snooze); later, or on a later day, it is ⚠️ missed, and the next day goes on as usual ([ADR 18](../adr/0018-daily-alarms.md), 2026-12-24) |
 | The phone restarts or Totum updates while a question or a reminder is waiting | Android clears both from the shade. They are put back **without a sound** (2026-12-25), so the last question of the day and the sixth nudge are not lost. A reminder with a nudge or a snooze still to come is left to come back by itself, within its snooze time |
 | Two alarms at once | Both ring; the screen and the voice are the newest one's. Dismiss or snooze one and the other goes on, now with the screen |
 | From the alarms page, any time | **Set for today**: tap a time chip (the day's time and the choices; times already gone are greyed out) or **Other time…**, and today's alarm is set; **Cancel today** undoes it. Works on any day, before the 08:00 question (which then never comes), and again after it has rung. Tapping a time on an alarm that is off switches it on, without the in-between tick that would sound the morning question; a time already gone says so and leaves the alarm as it was. Event `SetToday`, logged `from page` (2026-10-12, [ADR 18](../adr/0018-daily-alarms.md)) |
 | Exsurge at the same time | The alarm wins; Exsurge holds its takeover and voice until it is dismissed |
 
+- **⚠️ After a restart nothing rings until the phone has been unlocked once.** Android starts Totum only after the first unlock, so
+  an alarm due before that is late, or missed when that is more than 30 minutes. Known, and waiting for Dewi's answers.
 - **Several alarms**, each with its own label, days, usual time, **a time per weekday**, time choices,
   first and last ask. Settings → **Daily alarms**, and a Quick Settings tile showing today's state (the first alarm
   that is not a reminder).
@@ -47,6 +49,25 @@ settings, at the phone's normal brightness, through the kit's `KeepScreenAwake`.
   `DailyAlarmsScreen` / `DailyAlarmsActivity`, `AlarmCard`, `AlarmEditor`, `OneOffSection`, `NewAlarmSheet`,
   `NewAlarmChoice`.
 - The reminder kit: `lib/reminders/`, `app/…/reminders/kit/`.
+
+## A change on the page reaches today (2026-12-25, ADR 92)
+
+What the card says is what happens. All in the machine, as `AlarmEvent.Edited`
+([ADR 92, amendment](../adr/0092-a-reminder-is-a-daily-alarm-that-nags-and-every-time-is-one-tap.md)).
+
+| What you do | Today |
+|---|---|
+| Make an alarm, switch it on, or switch today's day on, after its last ask and before its time | Set without asking: *✅ Today: set for 17:30 without asking, because the last ask has gone* |
+| Set the first ask at or after the last ask | It asks once, at the first ask, and the question stays until the alarm's time; the editor says so |
+| Move a one-off that rings, is snoozed or nags | The old ring ends and it is set for the new time |
+| Give today's weekday another time | Today moves with it, unless you had moved today by hand |
+| Change today's time while its question is up | The question stays and says the new time, without another sound, and its Yes sets the new time |
+| Choose a time that has gone (the weekday's time, −15, the clock) | *⌛ Today: nothing, because 16:45 has already gone*; putting the time back brings today back |
+| Switch today's day off | A reminder, or an alarm that did not ask, ends for today; one you answered or set yourself still rings: *✅ Today: set for 17:30, because you chose it for today. Monday itself is switched off* |
+
+A phone that was off past the last ask still has no alarm that day. Every such change logs today before and after, with why.
+Tests: `AsksAtLeastOnceTest`, `AnEditReachesTodayTest`, `OneOffAlarmTest`, `AnAlarmRingsWhenThePageSaysTest`,
+`TodayFollowsThePageTest`, `AnAlarmMadeAfterItsLastAskRingsTest`, `DailyAlarmDeviceTest`.
 
 ## Diagnostics
 
@@ -117,13 +138,14 @@ adding a time without the five-tap trip through Edit.
   **Set for today** for an alarm; ⚙️ More for the title, ⏰ Alarm / 🔔 Reminder, each day's time, the question's
   choices and ask times (alarms) or the nag interval (reminders), and 🗑️ Delete with **Undo**. −15/+15 and the clock (which opens on
   the shown time) move the usual time, every day's own time, the choices and today's set time by the same amount (or
-  cancel today, when the moved time has already gone). Undo brings back the alarm and its day.
+  cancel today, when the moved time has already gone). Undo brings back the alarm and its day, and without a sound the question or
+  the last nag that was up.
 - **➕ New alarm** is the only add: a title, ⏰ Alarm / 🔔 Reminder, **Once / Every day / Weekdays / Choose days**; Once
   keeps the +15 min … chips and the day, the others take a time. New ones start switched on. The old
   "Add a daily alarm" button (an alarm switched off at 17:30) is gone.
 - **One-offs:** tap the time or the title to change it; a time already gone is refused.
-- **Logs:** `dewidebug dailyalarm seeds offered=… alreadySeeded=… adding=…`, `… <id> retimed A -> B …`, `… retime moves
-  today's state: …` (with why), `… reminder <id> "<title>" for 21:00: nudge n of 6, posted=…`, `… <id> new REMINDER …`,
+- **Logs:** `dewidebug dailyalarm seeds offered=… alreadySeeded=… adding=…`, `… <id> retimed A -> B …`, `… <id> Edited(…)` with today before and
+  after and why, `… reminder <id> "<title>" for 21:00: nudge n of 6, posted=…`, `… <id> new REMINDER …`,
   `… deleted from page (undo offered)` / `restored from undo`, `… new sheet Set: NewAlarmChoice(…)`. Reports carry each
   alarm's `kind` in `dailyAlarms.<id>.settings` and the `reminding` state in `.state`.
 
