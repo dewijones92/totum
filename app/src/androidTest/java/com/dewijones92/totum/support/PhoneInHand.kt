@@ -37,7 +37,7 @@ object PhoneInHand {
         eventually { !pinned }
     }
 
-    fun bringForward(task: Int) = activities.appTasks.first { it.taskInfo.taskId == task }.moveToFront()
+    fun bringForward(task: Int) = activities.appTasks.first { it.taskInfo?.taskId == task }.moveToFront()
 
     fun sleep() {
         shell("input keyevent KEYCODE_SLEEP")
