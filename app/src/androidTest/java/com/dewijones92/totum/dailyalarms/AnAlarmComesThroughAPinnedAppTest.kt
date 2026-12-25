@@ -3,7 +3,6 @@ package com.dewijones92.totum.dailyalarms
 import android.app.Application
 import android.content.Context
 import android.content.ContextWrapper
-import android.os.SystemClock
 import android.util.Log
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -147,14 +146,13 @@ class AnAlarmComesThroughAPinnedAppTest {
             ringScreen.inFront
         }
         assertTrue("the ring screen did not open", opens)
-        val tapsUntil = SystemClock.uptimeMillis() + FirstTouches.SETTLES_MS / 2
-        while (SystemClock.uptimeMillis() < tapsUntil) {
+        repeat(TAPS_AS_IT_APPEARS) {
             PhoneInHand.touch(button)
             Thread.sleep(BETWEEN_TAPS_MS)
         }
         PhoneInHand.shell("input keyevent KEYCODE_BACK")
-        assertTrue("a tap as it appeared stopped it", alarms.ringingNow)
         assertItCanBeStopped()
+        assertTrue("a tap as it appeared stopped it", alarms.ringingNow)
 
         letTheFirstMomentsPass()
         PhoneInHand.touch(button)
@@ -331,7 +329,8 @@ class AnAlarmComesThroughAPinnedAppTest {
     private companion object {
         val VIDEO = MediaItemId("alarm-over-a-video")
         const val LABEL = DailyAlarmController.ONE_OFF_TITLE
-        const val BETWEEN_TAPS_MS = 50L
+        const val TAPS_AS_IT_APPEARS = 6
+        const val BETWEEN_TAPS_MS = 100L
         const val ANDROIDS_YES = "Got it"
         const val DUE_IN_S = 5L
         const val SOMEBODY_READS_THE_QUESTION_MS = 6_000L
