@@ -61,6 +61,7 @@ internal fun ProvidePlayStates(
         LocalPinHoldings provides remember(container) { pinHoldingsOf(container) },
         LocalDeviceMarks provides deviceMarks,
         LocalOtherPlaces provides container.targets.places,
+        LocalReachedOnDevices provides rememberReachedOnDevices(container.targets.places),
         LocalPlayedFrom provides playedFrom,
         LocalLiveStates provides liveStates,
         LocalLiveRefresher provides container.liveRefresher,

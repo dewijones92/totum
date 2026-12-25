@@ -20,6 +20,7 @@ import com.dewijones92.totum.domain.picture
 import com.dewijones92.totum.domain.transfer
 import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.targets.DeviceMark
+import com.dewijones92.totum.targets.NotedPlace
 import com.dewijones92.totum.targets.OtherPlace
 import java.time.Instant
 
@@ -40,6 +41,7 @@ sealed interface ItemFact {
     data class Downloading(val transfer: Transfer) : ItemFact
     data class Source(val host: String) : ItemFact
     data class Device(val mark: DeviceMark) : ItemFact
+    data class ReachedThere(val positionMs: Long, val device: String) : ItemFact
     data class Elsewhere(val place: OtherPlace) : ItemFact
 }
 
@@ -80,7 +82,8 @@ fun itemFacts(
     pi: PiSays = PiSays.NoPi,
     device: DeviceMark? = null,
     elsewhere: OtherPlace? = null,
-): List<ItemFact> = listOfNotNull(device?.let(ItemFact::Device), elsewhere?.let(ItemFact::Elsewhere)) +
+    reached: NotedPlace? = null,
+): List<ItemFact> = listOfNotNull(device?.let(ItemFact::Device), reached?.fact(), elsewhere?.let(ItemFact::Elsewhere)) +
     whenAndHowLong(item, state, pagePublished) +
     whoAndWhat(item, state) +
     whatPlaybackKnows(
@@ -89,6 +92,9 @@ fun itemFacts(
         inFlight(offline, pi) +
             keptFacts(keptWhere(state.itemId, offline, bytes, pi, opensElsewhere = item?.opensExternally == true)),
     )
+
+private fun NotedPlace.fact(): ItemFact? =
+    from?.let { device -> positionMs?.let { ItemFact.ReachedThere(it, device) } }
 
 fun inFlight(phone: DownloadState, pi: PiSays): List<ItemFact.Downloading> =
     (phone as? DownloadState.Downloading)?.let {

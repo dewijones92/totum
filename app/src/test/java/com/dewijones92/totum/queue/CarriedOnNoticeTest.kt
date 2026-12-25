@@ -48,13 +48,16 @@ class CarriedOnNoticeTest {
     fun `a jump names the device it came from, and one from the account names none`() = runTest(dispatcher) {
         val heard = mutableListOf<QueueNotice>()
         backgroundScope.launch(dispatcher) { queue.notices.collect { heard += it } }
-        queue.carriedOnFrom = { id, atMs -> "🔈 Bar".takeIf { id.value == "a" && atMs == 2_400_000L } }
+        val fromBar = ReachedOn("a", "🔈 Bar", insteadMs = 720_000)
+        queue.origins = object : StartOrigins by StartOrigins.None {
+            override fun of(id: MediaItemId, atMs: Long) = fromBar.takeIf { id.value == "a" && atMs == 2_400_000L }
+        }
 
         happened.emit(PlaybackEvent.CarriedOn(MediaItemId("a"), 720_000, 2_400_000))
         happened.emit(PlaybackEvent.CarriedOn(MediaItemId("v"), 720_000, 1_500_000))
 
         assertEquals(
-            listOf(QueueNotice.CarriedOn(2_400_000, "🔈 Bar"), QueueNotice.CarriedOn(1_500_000, null)),
+            listOf(QueueNotice.CarriedOn(2_400_000, fromBar), QueueNotice.CarriedOn(1_500_000, null)),
             heard,
         )
     }

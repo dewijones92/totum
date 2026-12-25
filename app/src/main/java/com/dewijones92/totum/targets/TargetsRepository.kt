@@ -47,6 +47,7 @@ import com.dewijones92.totum.operations.Operations
 import com.dewijones92.totum.playback.SleepFade
 import com.dewijones92.totum.playback.cast.HomeLan
 import com.dewijones92.totum.queue.QueueDestination
+import com.dewijones92.totum.queue.SentTo
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -549,20 +550,24 @@ class TargetsRepository(
     }
 
     internal suspend fun redirect(play: Redirected, progress: Operations.Progress? = null): OperationEnd {
+        val startAtMs = startPointOf(play)
+        val from = startAtMs?.let { at -> startingItem(play)?.let { places?.originOf(it.item.id.value, at) } }
         val request = TargetQueueRequest(
             items = play.items.map { it.toBackup() },
             mode = play.mode,
             groupId = play.group?.id,
             groupTitle = play.group?.title,
             from = requester(),
-            startAtMs = startPointOf(play),
+            startAtMs = startAtMs,
             startItemId = play.startAt?.value,
             handed = handedOver(play),
         )
-        return when (val answer = queue(play.id, request)) {
+        val end = when (val answer = queue(play.id, request)) {
             is HomeAnswer.No -> answeredNo(play, answer, progress)
             is HomeAnswer.Ok -> settle(play, answer.value, progress)
         }
+        if (end is OperationEnd.Done) places?.starts?.sent(from, startAtMs ?: 0, SentTo(play.id, play.label))
+        return end
     }
 
     private suspend fun answeredNo(

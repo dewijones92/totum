@@ -300,7 +300,11 @@ the phone records an item it reads playing (the first read after launch only lea
 a video it does not report to YouTube (`DevicePlacesKeeper`), and the phone that sent it collects the place with the plays. When only the
 device moved, the phone goes on from there. When both moved, the newer place wins. The
 other one stands on the item's page, "↩️ Other place", and a tap goes there. An item still in the phone's player is not moved until play
-is pressed on it: then it goes on from the device's place when that is further, and the message names the device.
+is pressed on it: then it goes on from the device's place when that is further.
+
+The screen says where a place came from. Each start at a device's place shows "▶️ Carried on from 40:12, reached on 🔈 Soundbar" with a button back,
+"↩️ 12:00 instead" (`StartsFromDevices`, `BackToThePhonesPlace`). The item's page has "📍 Your place", the paused player says what Play will do
+(`PlayGoesOnLine`), and the row's device badge says "🔈 Reached 40:12 on Soundbar" (`DeviceMarkBadge`) until the phone plays on.
 
 ## Browsers (ADR 170)
 

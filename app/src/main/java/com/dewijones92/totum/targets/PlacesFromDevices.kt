@@ -25,19 +25,23 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 
 class PlacesFromDevices(
-    private val store: PlaybackProgressStore,
+    internal val store: PlaybackProgressStore,
     private val inThePlayer: () -> String?,
     private val playing: () -> String? = inThePlayer,
     load: () -> PlaceBook = { PlaceBook() },
     private val keep: (PlaceBook) -> Unit = {},
-    private val clock: () -> Long = System::currentTimeMillis,
+    internal val clock: () -> Long = System::currentTimeMillis,
 ) {
     private val mutex = Mutex()
 
     @Volatile
-    private var book = load()
+    internal var book = load()
+        private set
     private val shown = MutableStateFlow(book.others)
     val others: StateFlow<Map<String, OtherPlace>> = shown.asStateFlow()
+    private val fromDevices = MutableStateFlow(book.reached())
+    val reached: StateFlow<Map<String, NotedPlace>> = fromDevices.asStateFlow()
+    val starts = StartsFromDevices { id, atMs -> reachedOn(id, atMs) }
 
     init {
         book.tellTheReport()
@@ -93,7 +97,7 @@ class PlacesFromDevices(
         if (book.waitingAhead(id, ofMs = -1) == null || playing() == id) return null
         return mutex.withoutLongWait(id) {
             book.waitingAhead(id, ofMs = -1)?.let { place ->
-                val verdict = DevicePlaceRule.decide(book.question(id, place, store.phonePlaceOf(id), clock()))
+                val verdict = judge(id, place, store.phonePlaceOf(id))
                 val taken = verdict is PlaceVerdict.Take
                 Diag.log(
                     TAG,
@@ -173,14 +177,10 @@ class PlacesFromDevices(
     }
 
     suspend fun leftFor(id: String, positionMs: Long, durationMs: Long?) = mutex.withLock {
-        val left = OtherPlace(positionMs.coerceAtLeast(0), durationMs, atMs = clock())
+        val from = deviceOf(id, positionMs)
+        val left = OtherPlace(positionMs.coerceAtLeast(0), durationMs, device = from, atMs = clock())
         Diag.log(TAG, "$LOG: $id goes to its other place ${book.others[id]?.positionMs}ms and leaves ${positionMs}ms")
         change { it.withOther(id, left) }
-    }
-
-    fun deviceOf(id: String, positionMs: Long): String? = book.sentWith[id]?.let { noted ->
-        val at = PlayState.InProgress(positionMs, noted.durationMs)
-        noted.from?.takeIf { DevicePlaceRule.samePlace(noted.state(), at) }
     }
 
     private fun change(how: (PlaceBook) -> PlaceBook) {
@@ -189,6 +189,7 @@ class PlacesFromDevices(
         book = next
         keep(next)
         shown.value = next.others
+        fromDevices.value = next.reached()
         next.tellTheReport()
     }
 
@@ -227,6 +228,9 @@ private const val FAILED = "devicePlaces.failed"
 private const val HEX = 16
 private const val LOCK_TRIES = 15
 private const val LOCK_STEP_MS = 20L
+
+internal fun PlacesFromDevices.judge(id: String, place: OtherPlace, phone: PhonePlace): PlaceVerdict =
+    DevicePlaceRule.decide(book.question(id, place, phone, clock()))
 
 private fun PlaceBook.tellTheReport() {
     Vitals.set(CAME, cameAtMs?.let { "last at $it" } ?: "none yet")

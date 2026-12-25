@@ -31,6 +31,9 @@ import com.dewijones92.totum.operations.OperationEnd
 import com.dewijones92.totum.operations.Operations
 import com.dewijones92.totum.playback.fake.FakePlaybackController
 import com.dewijones92.totum.queue.PlaybackQueue
+import com.dewijones92.totum.queue.QueueNotice
+import com.dewijones92.totum.queue.ReachedOn
+import com.dewijones92.totum.queue.SentTo
 import com.dewijones92.totum.video.VideoPlaybackLauncher
 import com.dewijones92.totum.video.VideoResolver
 import com.dewijones92.totum.ytdlp.fake.FakeYtDlpEngine
@@ -259,11 +262,15 @@ class SendToTargetTest {
             controller.seekTo(45_000)
             controller.setPlaying(false)
             targets.heardOnTheSpeaker(2_400_000)
+            val told = mutableListOf<QueueNotice.CarriedOn>()
+            targets.places?.starts?.tell = { told += it }
 
             send.send("lg-tv")
             advanceUntilIdle()
 
             assertEquals(2_400_000L, pi.queued.single().second.startAtMs)
+            val from = ReachedOn("a", "🔈 Bar", insteadMs = 45_000, playsOn = SentTo("lg-tv", "lg-tv"))
+            assertEquals(listOf(QueueNotice.CarriedOn(2_400_000, from)), told)
         }
 
     @Test

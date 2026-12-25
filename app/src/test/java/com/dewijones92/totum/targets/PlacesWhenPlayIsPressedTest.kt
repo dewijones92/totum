@@ -141,6 +141,43 @@ class PlacesWhenPlayIsPressedTest {
     }
 
     @Test
+    fun `what Play will do is said before the press, and it is what Play then does`() = runTest {
+        sentAt12AndHeardTo(40 * minute)
+
+        assertEquals(40 * minute, places.playGoesOnFrom("a", 12 * minute)?.positionMs)
+
+        assertEquals("only said", 12 * minute, rows.resumePositionMs(a))
+        assertEquals(bar to 40 * minute, other())
+        assertEquals(40 * minute, pressPlayAt(12 * minute))
+    }
+
+    @Test
+    fun `nothing is said before the press when Play would stay at the phone's place`() = runTest {
+        sentAt12AndHeardTo(5 * minute)
+        assertNull("further back", places.playGoesOnFrom("a", 12 * minute))
+
+        now += minute
+        arrives("a", 40 * minute)
+        rows.put("a", PlayState.InProgress(15 * minute, hour))
+        assertNull("only just paused", places.playGoesOnFrom("a", 15 * minute))
+        now += minute
+        assertNull("the phone went on last", places.playGoesOnFrom("a", 15 * minute))
+        assertNull(pressPlayAt(15 * minute, pausedMs = minute))
+    }
+
+    @Test
+    fun `a store that fails says nothing and stops nothing`() = runTest {
+        sentAt12AndHeardTo(40 * minute)
+        val failing = object : PlaybackProgressStore by rows {
+            override suspend fun lastSavedAtEpochMs(itemId: MediaItemId): Long? = error("the database is closed")
+        }
+        val shown = PlacesFromDevices(failing, { loaded }, { playing }, load = { places.book }, clock = { now })
+
+        assertNull(shown.playGoesOnFrom("a", 12 * minute))
+        assertEquals("1", count("failed"))
+    }
+
+    @Test
     fun `a speaker that was wound back or heard it to the end does not move a resume, and the account is asked`() =
         runTest {
             account.furtherAtMs = 20 * minute

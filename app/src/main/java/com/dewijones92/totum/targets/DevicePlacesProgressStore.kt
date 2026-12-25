@@ -12,7 +12,7 @@ internal class DevicePlacesProgressStore(
 
     override suspend fun resumePositionMs(itemId: MediaItemId): Long? {
         places().aboutToStart(itemId.value)
-        return ownPlace(itemId)
+        return ownPlace(itemId).also { places().starts.startsAt(itemId.value, it) }
     }
 
     suspend fun resumePointForADevice(itemId: MediaItemId): Long? =

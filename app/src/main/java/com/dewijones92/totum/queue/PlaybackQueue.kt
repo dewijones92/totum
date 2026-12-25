@@ -272,7 +272,7 @@ class PlaybackQueue(
         )
         controller.events.filterIsInstance<PlaybackEvent.CarriedOn>().onEach { event ->
             Diag.log("queue", "${event.itemId.value} carried on from ${event.fromMs}ms to ${event.toMs}ms, saying so")
-            _notices.tryEmit(QueueNotice.CarriedOn(event.toMs, carriedOnFrom(event.itemId, event.toMs)))
+            _notices.tryEmit(QueueNotice.CarriedOn(event.toMs, origins.of(event.itemId, event.toMs)))
         }.launchIn(scope)
         controller.events.filterIsInstance<PlaybackEvent.CouldNotPlay>().onEach(::announceCouldNotPlay).launchIn(scope)
     }
@@ -291,7 +291,7 @@ class PlaybackQueue(
     var destination: QueueDestination? = null
 
     @Volatile
-    var carriedOnFrom: (MediaItemId, Long) -> String? = { _, _ -> null }
+    var origins: StartOrigins = StartOrigins.None
 
     private fun redirected(
         items: List<PlayableItem>,
@@ -1436,6 +1436,7 @@ class PlaybackQueue(
         if (reason != null) controller.setPlayReason(queued.item.id, reason)
         if (fresh) {
             rescueIntent.freshPlay(queued.item.id)
+            origins.starting(queued.item.id)
             _freshStarts.tryEmit(queued.item.id)
         }
     }

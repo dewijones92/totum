@@ -12,6 +12,7 @@ import com.dewijones92.totum.operations.OperationKind
 import com.dewijones92.totum.operations.Operations
 import com.dewijones92.totum.playback.PlaybackController
 import com.dewijones92.totum.queue.PlaybackQueue
+import com.dewijones92.totum.queue.SentTo
 import com.dewijones92.totum.queue.edit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -42,7 +43,9 @@ class SendToTarget(
         scope.launch {
             operations.track("send:$targetId", OperationKind.SEND_TO_TARGET, label) {
                 val waiting = targets.places?.whereADeviceStarts(plan.startItemId)
-                val request = plan.copy(startAtMs = waiting ?: plan.startAtMs).request(targets.requesterNow())
+                val startAtMs = waiting ?: plan.startAtMs
+                val from = targets.places?.originOf(plan.startItemId, startAtMs)
+                val request = plan.copy(startAtMs = startAtMs).request(targets.requesterNow())
                 when (val answer = targets.queue(targetId, request)) {
                     is HomeAnswer.No -> OperationEnd.Failed(answer.reason)
                     is HomeAnswer.Ok -> {
@@ -62,6 +65,7 @@ class SendToTarget(
                             Diag.log("targets", "send to $label: playing there; ${plan.toRemove.size} left the phone")
                             targets.select(targetId)
                             paused?.let { targets.pausedForADevice(it.itemId.value, it.positionMs, it.durationMs) }
+                            targets.places?.starts?.sent(from, startAtMs, SentTo(targetId, label))
                             OperationEnd.Done(plan.items.size)
                         }
                     }

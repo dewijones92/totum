@@ -87,6 +87,7 @@ fun MiniPlayerBar(
                 NoSoundStrip(state, Modifier.padding(start = 10.dp, end = 10.dp, top = 8.dp))
             }
             PictureOfferStrip(Modifier.padding(start = 10.dp, end = 10.dp, top = 8.dp))
+            if (starting == null) PlayGoesOnLine(state, Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp))
         },
         // Artwork, because this bar is the app's most-seen surface and a row of text
         // gives no sense of what is playing. The pillar glyph rides on the corner

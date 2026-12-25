@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
 import com.dewijones92.totum.domain.MediaContentKind
@@ -42,6 +43,7 @@ import com.dewijones92.totum.ui.common.liveTagLabel
 import com.dewijones92.totum.ui.common.otherPlaceOf
 import com.dewijones92.totum.ui.common.piSaysOf
 import com.dewijones92.totum.ui.common.publishedDateAndAge
+import com.dewijones92.totum.ui.common.reachedInThePlayer
 import com.dewijones92.totum.ui.common.rememberCopyBytes
 import com.dewijones92.totum.ui.common.transferText
 import com.dewijones92.totum.ui.common.words
@@ -62,7 +64,9 @@ internal fun ItemFactsCard(
     val device = deviceMarkOf(state.itemId)
     val pi = piSaysOf(state.itemId)
     val bytes = rememberCopyBytes(state.itemId, offline)
-    val facts = itemFacts(item, state, offline, bytes, pagePublished, pi, device, otherPlaceOf(state.itemId))
+    val other = otherPlaceOf(state.itemId)
+    val reached = reachedInThePlayer(state)
+    val facts = itemFacts(item, state, offline, bytes, pagePublished, pi, device, other, reached)
     val kept = keptWhere(state.itemId, offline, bytes, pi, opensElsewhere = item?.opensExternally == true)
     NoteKept(ShownOn.ITEM_PAGE, state.itemId.value, kept.answer())
     val liveTag = liveTagFor(state.itemId, item?.contentKind ?: state.contentKind)
@@ -77,7 +81,8 @@ internal fun ItemFactsCard(
             Text(stringResource(R.string.item_facts_title), style = MaterialTheme.typography.titleMedium)
             facts.forEach { fact ->
                 val (label, value) = describe(fact, liveTag)
-                Row(Modifier.fillMaxWidth().opens(goingThere(fact, state, onSeekTo)).padding(top = 10.dp)) {
+                val row = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}
+                Row(row.opens(goingThere(fact, state, onSeekTo)).padding(top = 10.dp)) {
                     Text(
                         text = label,
                         style = MaterialTheme.typography.labelLarge,
@@ -140,6 +145,8 @@ private fun describe(fact: ItemFact, liveTag: LiveTag?): Pair<String, String> = 
     is ItemFact.Downloading -> stringResource(R.string.item_fact_download) to transferText(fact.transfer)
     is ItemFact.Source -> stringResource(R.string.item_fact_source) to fact.host
     is ItemFact.Device -> stringResource(R.string.item_fact_device) to fact.mark.words()
+    is ItemFact.ReachedThere -> stringResource(R.string.item_fact_your_place) to
+        stringResource(R.string.your_place_reached, formatTime(fact.positionMs), fact.device)
     is ItemFact.Elsewhere -> stringResource(R.string.item_fact_other_place) to whereElse(fact.place)
 }
 

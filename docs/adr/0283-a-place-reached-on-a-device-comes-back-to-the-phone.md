@@ -7,7 +7,7 @@ updated: 2026-12-25
 
 # 283. A place reached on a device comes back to the phone
 
-- Status: Accepted, once Dewi has said yes to it. Not seen on a device.
+- Status: Accepted (Dewi, 25 Dec 2026: "Yes but clear info on the GUI also"). Not seen on a device.
 - Date: 2026-12-25
 - Extends: [ADR 224](0224-the-pi-keeps-the-play-log-and-the-phone-collects-it-into-history.md) (the phone collects what was played),
   [ADR 193](0193-totums-played-state-is-pushed-to-and-repaired-on-the-account.md) (YouTube has its own way back)
@@ -113,7 +113,7 @@ commonest way to use a speaker: phone, speaker, phone.
   once it has paused. Else those seconds would count as "the phone moved", and saving that old place again later would win.
 - **Play never waits long.** While places are being taken in, a start waits 0.3 s at most, then begins at the phone's place. A store that
   fails does the same.
-- **The message names the device**: "▶️ Carried on from 40:12, reached on 🔈 Soundbar". A jump from the account still says "watched elsewhere".
+- **The message names the device**, see below. A jump from the account still says "watched elsewhere".
 
 Chosen, not left over:
 
@@ -125,16 +125,38 @@ Chosen, not left over:
 A place taken here is saved like any other, so for a YouTube video this phone's own account hears of it the way it hears of a mark by hand
 (ADR 193).
 
+### What the person sees
+
+Dewi's condition. A person can tell without a report where an item starts, where that place came from, and how to get the old one back.
+
+- **One message for each start or jump at a device's place**: "▶️ Carried on from 40:12, reached on 🔈 Soundbar". Play on a paused item, a tap, the
+  next item of the queue and "Send to…" all say it. When the item plays on another device, that one is named too: "▶️ Carried on from 40:12 on
+  📺 LG TV, reached on 🔈 Soundbar". The queue announces a fresh start and the first question for its place uses that up (`StartsFromDevices`), so
+  lining up the next item says nothing and no start says it twice.
+- **Its button goes back**: "↩️ 12:00 instead". The device's place is then the other place, and it keeps the device's name. Without another place there
+  is no button. When the item has made way for another one, the button does nothing. On a device the button moves that device.
+- **The item's page** says "📍 Your place: 40:12, reached on 🔈 Soundbar" above the other place, until the phone is more than 5 seconds away from it.
+- **The paused player**, small and full, says before the press what Play will do: "▶️ Play goes on from 40:12, reached on 🔈 Soundbar". It asks the
+  same `DevicePlaceRule` (`playGoesOnFrom`). When the rule would not take the place, or within 3 seconds of the pause, it says nothing.
+- **Rows**: the badge "🔈 Played on Soundbar" becomes "🔈 Reached 40:12 on Soundbar" while the row's place is the device's. One badge, not two: it
+  is already in every list and names the device. What plays, starts or is paused on a device now is still said first.
+
+The notification and the lock screen do not say before the press what Play will do.
+
 ### What is logged
 
 One line for each decision, `dewidebug device-place: <id> taken|kept|waits|same: <why>`, with both places, both ages, the phone's place when it
 was sent, how the device began it, whether the phone had moved before, and the place that waits. When an item is asked where it resumes and that came from a device, a line says from which. The state block has
 `devicePlaces.came` (when places last came, or that this Pi sends none), and counts of what was taken, kept, waiting and failed.
+Each message has a line, `saying so`, with the place, the device and the phone's own place, and so has its button, `asked back to the phone's`.
 A jump on a resume has its own line, `carries on at`, with both places and both ages, and its own count, `devicePlaces.carriedOn`. The
 account's jumps are logged under `yt-sync` and not in that count. `devicePlaces.busy` counts the starts that did not wait any longer.
 
 ## Known limits
 
+- An item sent to a device again loses "reached on" on its row and page until a place comes back.
+- When a send started on a device and its button is used, the other place is the phone's own once more, because there is one for each item.
+- Talk that starts after a long pause steps back 2 to 20 s as always, and the message names the place that was reached.
 - When the Pi dies, up to 30 s are lost.
 - A seek on a paused device is noted only when it plays again.
 - When play is pressed before the phone has read the Pi, it goes on from the phone's place. The other place is on the item's page.

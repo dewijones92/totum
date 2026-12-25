@@ -18,6 +18,7 @@ import com.dewijones92.totum.domain.transfer
 import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.targets.DeviceMark
 import com.dewijones92.totum.targets.DeviceMarkState
+import com.dewijones92.totum.targets.NotedPlace
 import com.dewijones92.totum.targets.OtherPlace
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -129,6 +130,26 @@ class ItemFactsTest {
 
         assertEquals(ItemFact.Elsewhere(place), with.first())
         assertEquals(without, with.drop(1))
+    }
+
+    @Test
+    fun `a place reached on a device is a fact of its own, before the other place`() {
+        val other = OtherPlace(720_000, 3_600_000)
+        val reached = NotedPlace(2_412_000, 3_600_000, from = "🔈 Soundbar")
+
+        val facts = itemFacts(
+            listed,
+            state,
+            DownloadState.NotDownloaded,
+            null,
+            elsewhere = other,
+            reached = reached,
+        )
+
+        assertEquals(
+            listOf(ItemFact.ReachedThere(2_412_000, "🔈 Soundbar"), ItemFact.Elsewhere(other)),
+            facts.take(2),
+        )
     }
 
     @Test

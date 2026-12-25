@@ -2217,7 +2217,8 @@ class DefaultAppContainer(
             loadingQueueLabel = context.getString(R.string.ops_queue_load),
         ).also {
             it.destination = targets
-            it.carriedOnFrom = { id, atMs -> placesFromDevices.deviceOf(id.value, atMs) }
+            it.origins = placesFromDevices.starts
+            placesFromDevices.starts.tell = it::announce
         }
     }
 

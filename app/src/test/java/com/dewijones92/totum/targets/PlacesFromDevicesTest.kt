@@ -556,9 +556,11 @@ class PlacesFromDevicesTest {
         pi.at("a", 40 * minute)
         phone.collect()
 
-        phone.places.leftFor("a", 40 * minute, hour)
+        phone.places.leftFor("a", 40 * minute + 2_000, hour)
+        assertEquals("still where the speaker was", bar to 40 * minute + 2_000, phone.other("a"))
 
-        assertEquals(null to 40 * minute, phone.other("a"))
+        phone.places.leftFor("a", 50 * minute, hour)
+        assertEquals("reached here", null to 50 * minute, phone.other("a"))
     }
 
     @Test

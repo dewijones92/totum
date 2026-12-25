@@ -211,7 +211,7 @@ internal class ResumeRewindListener(
     }
 }
 
-private const val QUICK_PAUSE_MS = 3_000L
+public const val QUICK_PAUSE_MS: Long = 3_000L
 private const val LONG_PAUSE_MS = 3_600_000L
 private const val LEAST_MS = 2_000L
 private const val MOST_MS = 20_000L

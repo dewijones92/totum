@@ -13,7 +13,7 @@ sealed interface QueueSavePausedReason {
 
 sealed interface QueueNotice {
     data class RepeatOneOff(val groupTitle: String) : QueueNotice
-    data class CarriedOn(val positionMs: Long, val device: String? = null) : QueueNotice
+    data class CarriedOn(val positionMs: Long, val from: ReachedOn? = null) : QueueNotice
     data class AlreadyQueued(
         val item: PlayableItem,
         val position: Int,
