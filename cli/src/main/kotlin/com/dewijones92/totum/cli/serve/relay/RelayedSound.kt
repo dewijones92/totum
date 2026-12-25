@@ -24,6 +24,7 @@ internal class RelayedSound(
     private var passedSinceBreak = 0L
     private var tries = 0
     private var heals = 0
+    private var healsAfterLittle = 0
     private var failingSince: Long? = null
     private var mending: Break? = null
     private var broke: Break? = null
@@ -46,7 +47,7 @@ internal class RelayedSound(
         lastReader = reader
         broke = null
         failingSince = null
-        mending?.let { log("healed at byte ${it.at} of ${it.total}: the source goes on from there [heals=$heals]") }
+        mending?.let { log("healed at byte ${it.at} of ${it.total}: the source goes on from there [$healsSoFar]") }
         mending = null
         passedSinceBreak += bytes
         if (passedSinceBreak >= REAL_PROGRESS_BYTES) tries = 0
@@ -61,7 +62,7 @@ internal class RelayedSound(
         val since = failingSince ?: clock().also { failingSince = it }
         val why = whyNotAgain(cause, clock() - since)
         val seen = "at byte $at of $total, ${total - at} still owed (${cause.javaClass.simpleName}) " +
-            "[tries=$tries heals=$heals failingFor=${clock() - since}ms passedSinceTheLastBreak=$passedSinceBreak]"
+            "[tries=$tries $healsSoFar failingFor=${clock() - since}ms passedSinceTheLastBreak=$passedSinceBreak]"
         if (why != null) {
             if (cause is SourceRefused) refused(cause)
             if (lastReader === reader) broke = Break(at, total)
@@ -71,17 +72,21 @@ internal class RelayedSound(
         val wait = FIRST_WAIT_MS shl tries
         tries++
         heals++
+        if (passedSinceBreak < FREE_HEAL_BYTES) healsAfterLittle++
         passedSinceBreak = 0
         mending = Break(at, total)
         log("the source broke off $seen; asked for the rest in ${wait}ms")
         return wait
     }
 
+    private val healsSoFar get() = "heals=$heals afterLittle=$healsAfterLittle"
+
     private fun whyNotAgain(cause: IOException, failingForMs: Long): String? = when {
         cause is SourceRefused -> "it refused with ${cause.status}"
         cause is CannotJoin -> cause.message
         tries >= TRIES_IN_A_ROW -> "$tries tries in a row did not help"
-        heals >= HEALS_AN_ITEM -> "it was asked again $heals times for this sound already"
+        healsAfterLittle >= HEALS_AFTER_LITTLE && passedSinceBreak < FREE_HEAL_BYTES ->
+            "it broke off $healsAfterLittle times already with little sound in between"
         failingForMs > HEAL_FOR_MS -> "it has not answered for ${failingForMs}ms"
         !mayAskAgain() -> "YouTube is being left alone"
         else -> null
@@ -121,10 +126,11 @@ internal class RelayedSound(
 
     companion object {
         const val TRIES_IN_A_ROW = 3
-        const val HEALS_AN_ITEM = 10
+        const val HEALS_AFTER_LITTLE = 10
         const val FIRST_WAIT_MS = 1_000L
         const val HEAL_FOR_MS = 15_000L
         const val REAL_PROGRESS_BYTES = 256L * 1024
+        const val FREE_HEAL_BYTES = 1024L * 1024
         const val WORTH_MISSING_BYTES = 64L * 1024
         const val REFUSED_FOR_MS = 60_000L
         private const val KB = 1024

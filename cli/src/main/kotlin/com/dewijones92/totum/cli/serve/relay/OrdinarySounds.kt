@@ -30,7 +30,7 @@ internal class OrdinarySounds(private val fetch: SourceFetch = SourceFetch()) {
         val part = answer.part
         if (why != null || part == null) {
             answer.close()
-            return notPassedOn(url, sound, answer.status, "$why")
+            return notPassedOn(url, sound, answer, "$why")
         }
         Diag.log(
             "sound",
@@ -59,10 +59,14 @@ internal class OrdinarySounds(private val fetch: SourceFetch = SourceFetch()) {
         else -> plain(BAD_GATEWAY)
     }
 
-    private fun notPassedOn(url: String, sound: RelayedSound, status: Int, why: String): HttpReply = when {
-        status in SourceAnswer.REFUSALS -> refused(sound, SourceRefused(status))
-        status >= SERVER_ERROR -> plain(status)
-        else -> theSourceItself(url, sound, why)
+    private fun notPassedOn(url: String, sound: RelayedSound, answer: SourceAnswer, why: String): HttpReply {
+        val refusal = SourceAnswer.refusalIn(answer.status)
+        return when {
+            answer.status == SourceAnswer.NO_SUCH_RANGE -> plain(answer.status, answer.passedOn)
+            refusal is SourceRefused -> refused(sound, refusal)
+            answer.status >= SERVER_ERROR -> plain(answer.status)
+            else -> theSourceItself(url, sound, why)
+        }
     }
 
     private fun refused(sound: RelayedSound, by: SourceRefused): HttpReply {
@@ -84,6 +88,7 @@ internal class OrdinarySounds(private val fetch: SourceFetch = SourceFetch()) {
         private val EXTENSION = Regex("[a-z0-9]{1,5}")
         private val PLAYLISTS = setOf("m3u", "m3u8", "pls", "mpd", "xspf", "asx")
 
-        fun plain(status: Int): HttpReply = HttpReply.Bytes(status, "text/plain", ByteArray(0))
+        fun plain(status: Int, headers: Map<String, String> = emptyMap()): HttpReply =
+            HttpReply.Bytes(status, "text/plain", ByteArray(0), headers)
     }
 }

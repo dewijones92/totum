@@ -85,6 +85,7 @@ internal class BreakingHost(private val answer: (Asked) -> Answer) : AutoCloseab
             marks: Map<String, String> = mapOf("ETag" to TAG),
         ): Answer {
             val from = asked.from ?: 0
+            if (from > 0 && from >= bytes.size) return Answer(416, mapOf("Content-Range" to "bytes */${bytes.size}"))
             val end = minOf(asked.to ?: Int.MAX_VALUE, bytes.size - 1) + 1
             val part = asked.headers["range"] != null
             val about = marks + mapOf(

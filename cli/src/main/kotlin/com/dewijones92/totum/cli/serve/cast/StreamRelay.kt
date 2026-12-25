@@ -4,7 +4,6 @@ import com.dewijones92.totum.cli.serve.relay.HealingRead
 import com.dewijones92.totum.cli.serve.relay.OrdinarySounds
 import com.dewijones92.totum.cli.serve.relay.RelayedSound
 import com.dewijones92.totum.cli.serve.relay.SourceAnswer
-import com.dewijones92.totum.cli.serve.relay.SourceRefused
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.playback.cast.ChunkedUpstream
@@ -118,9 +117,9 @@ internal class StreamRelay(
 
     private fun getUnlessRefused(url: String, range: String?): UpstreamReply {
         val reply = get(url, range)
-        if (reply.status !in SourceAnswer.REFUSALS) return reply
+        val refusal = SourceAnswer.refusalIn(reply.status) ?: return reply
         runCatching { reply.body().close() }
-        throw SourceRefused(reply.status)
+        throw refusal
     }
 
     private fun totalOf(offer: Offer): Long? {

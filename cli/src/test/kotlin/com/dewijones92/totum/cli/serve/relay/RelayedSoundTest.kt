@@ -9,6 +9,7 @@ import org.junit.Test
 import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.io.InputStream
+import java.io.OutputStream
 import java.net.SocketTimeoutException
 
 class RelayedSoundTest {
@@ -96,7 +97,7 @@ class RelayedSoundTest {
     }
 
     @Test
-    fun `real progress starts the count again, but one sound is never asked for more than ten times more`() {
+    fun `some progress starts the tries again, but after ten heals with little between them it is given up`() {
         val drops = RelayedSound.REAL_PROGRESS_BYTES.toInt() + 1
         val long = ByteArray(drops * 20)
         var asked = 0
@@ -107,8 +108,47 @@ class RelayedSoundTest {
 
         runCatching { read.readAllBytes() }
 
-        assertEquals(1 + RelayedSound.HEALS_AN_ITEM, asked)
+        assertEquals(1 + RelayedSound.HEALS_AFTER_LITTLE, asked)
         assertTrue(waits.toString(), waits.all { it == RelayedSound.FIRST_WAIT_MS })
+        assertNotNull(sound.cutShort())
+    }
+
+    private fun askedWhenItBreaksAfter(drops: List<Int>): List<Int> {
+        val starts = drops.runningFold(0, Int::plus)
+        val length = starts.last().toLong()
+        val asked = mutableListOf<Int>()
+        val read = HealingRead(sound, 0, length, length) { at ->
+            asked += at.toInt()
+            ByteArrayInputStream(ByteArray(drops[starts.indexOf(at.toInt())]))
+        }
+        assertEquals(length, read.transferTo(OutputStream.nullOutputStream()))
+        assertEquals(starts.dropLast(1), asked)
+        return asked
+    }
+
+    @Test
+    fun `a long sound that breaks off thirty times with a megabyte in between is one whole sound`() {
+        val asked = askedWhenItBreaksAfter(List(31) { RelayedSound.FREE_HEAL_BYTES.toInt() })
+
+        assertEquals(31, asked.size)
+        assertNull(sound.cutShort())
+    }
+
+    @Test
+    fun `ten heals with little between them do not end a sound that then comes well`() {
+        val little = List(RelayedSound.HEALS_AFTER_LITTLE) { RelayedSound.REAL_PROGRESS_BYTES.toInt() }
+
+        askedWhenItBreaksAfter(little + List(5) { RelayedSound.FREE_HEAL_BYTES.toInt() })
+
+        assertNull(sound.cutShort())
+    }
+
+    @Test
+    fun `a source that says the file ends before that byte is not asked again, and refuses nothing else`() {
+        runCatching { reader(why = { SourceAnswer.refusalIn(416) }) { _, _ -> 400_000 }.readAllBytes() }
+
+        assertEquals(listOf(0), askedFrom)
+        assertNull(sound.standingRefusal())
         assertNotNull(sound.cutShort())
     }
 

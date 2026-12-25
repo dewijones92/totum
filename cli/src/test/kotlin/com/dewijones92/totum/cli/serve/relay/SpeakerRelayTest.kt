@@ -234,6 +234,46 @@ class SpeakerRelayTest {
     }
 
     @Test
+    fun `asking for what lies after the end is answered with the source's own 416, and the sound still plays`() {
+        val host = host { BreakingHost.file(bytes, it) }
+        val s = streams()
+        val address = s.forSpeaker("bar", host.url("talk.mp3"))
+
+        repeat(2) {
+            get(address, "Range" to "bytes=${bytes.size}-").use { past ->
+                assertEquals(416, past.code)
+                assertEquals("bytes */1000000", past.header("Content-Range"))
+            }
+        }
+
+        assertArrayEquals(bytes, get(address).all())
+        assertEquals(3, host.asked.size)
+        assertNull(s.cutShort(address))
+    }
+
+    @Test
+    fun `a 416 for the rest joins nothing on, and the sound may be asked for again`() {
+        listOf(false to 1, true to 2).forEach { (youTube, first) ->
+            val host = host {
+                when (it.nth) {
+                    first -> BreakingHost.file(bytes, it, breaksAt = half)
+                    first + 1 -> Answer(416, mapOf("Content-Range" to "bytes */$half"))
+                    else -> BreakingHost.file(bytes, it)
+                }
+            }
+            val s = streams(relay(youTube = youTube))
+            val address = s.forSpeaker("bar", host.url("talk.mp3"))
+
+            assertEquals(half, get(address).untilItBreaks())
+            assertEquals(first + 1, host.asked.size)
+            assertNotNull(s.cutShort(address))
+
+            assertArrayEquals(bytes, get(address).all())
+            assertNull(s.cutShort(address))
+        }
+    }
+
+    @Test
     fun `a sound that is refused at the start says so to the player, and is asked for once`() {
         val host = host { Answer(429, emptyMap()) }
         val address = streams().forSpeaker("bar", host.url("talk.mp3"))

@@ -37,8 +37,7 @@ internal class SourceAnswer(private val response: Response) {
         else -> null
     }
 
-    fun whyNotTheRestOf(before: SourceAnswer, from: Long): IOException? = when {
-        status in REFUSALS -> SourceRefused(status)
+    fun whyNotTheRestOf(before: SourceAnswer, from: Long): IOException? = refusalIn(status) ?: when {
         status >= SERVER_ERROR -> IOException("the source answered $status")
         status != PARTIAL -> CannotJoin("it answered $status and not a part, so it starts from the beginning again")
         first != from -> CannotJoin("it sent another part than the one asked for")
@@ -50,11 +49,19 @@ internal class SourceAnswer(private val response: Response) {
     }
 
     companion object {
-        val REFUSALS = 400..499
+        const val NO_SUCH_RANGE = 416
+        private val REFUSALS = 400..499
         private const val OK = 200
         private const val PARTIAL = 206
         private const val SERVER_ERROR = 500
         private val CONTENT_RANGE = Regex("""bytes (\d+)-\d+/(\d+)""")
         private val PLAYLIST_TYPES = listOf("mpegurl", "scpls", "dash+xml", "xspf", "text/")
+
+        /** A 416 is about the bytes that were asked for, not about the sound, so it is no refusal of the sound. */
+        fun refusalIn(status: Int): IOException? = when (status) {
+            NO_SUCH_RANGE -> CannotJoin("it says that the file ends before that byte")
+            in REFUSALS -> SourceRefused(status)
+            else -> null
+        }
     }
 }

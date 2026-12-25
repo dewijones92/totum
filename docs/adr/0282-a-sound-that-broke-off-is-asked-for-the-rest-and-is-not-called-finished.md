@@ -29,13 +29,16 @@ What ffmpeg prints is no sign either. A whole sound that states no length prints
 YouTube sound already did. The relay knows how many bytes the source promised and how many it passed on.
 
 - **A break is healed there** (`HealingRead`). The relay asks for the rest from the byte where the source stopped, after 1, 2 and 4
-  seconds. Three tries in a row, counted afresh only after 256 KB have come, at most ten for one sound, and no new try once the
-  source has failed for 15 s.
+  seconds. Three tries in a row, counted afresh only after 256 KB have come, and no new try once the source has failed for 15 s.
+  A sound is given up after ten heals that each followed less than 1 MB. A heal after 1 MB or more is not counted, because a sound
+  read at the speed of listening keeps one connection open for hours, and some hosts drop such a connection every few minutes.
 - **The rest is joined on only when it is surely the same file:** a 206, from the byte asked for, with the same total length and the
   same `ETag`, or the same `Last-Modified` when there is no tag. A weak tag counts, because the total has to match as well. With
   neither tag nor date the rest is not joined on.
-- **A refusal (any 4xx) is never asked again.** For 60 s the relay answers the player's own new tries with the same refusal. A YouTube
-  sound is not asked again either while YouTube is being left alone (`BotBackOff`).
+- **A refusal (any 4xx but a 416) is never asked again.** For 60 s the relay answers the player's own new tries with the same
+  refusal. A YouTube sound is not asked again either while YouTube is being left alone (`BotBackOff`).
+- **A 416 is about the bytes asked for, not about the sound.** It goes to the player as it is and nothing is remembered. As the answer
+  for the rest it means that the file ends sooner than promised, so nothing is joined on and that reader has a cut.
 - **A cut is: the source ended or failed before the length it promised, for the reader that was listening.** Then the player reports a
   failure, "the sound broke off before its end (… of … KB came)", the item is not marked as watched, and the next one starts.
 - **When in doubt it is finished, as before:** no stated length, less than 64 KB missing, a reader that left (stop, skip, seek, another
