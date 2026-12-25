@@ -4,6 +4,7 @@ import com.dewijones92.totum.common.SafeXml
 import org.w3c.dom.Document
 import org.w3c.dom.Element
 import org.w3c.dom.Node
+import org.xml.sax.SAXException
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URI
@@ -136,7 +137,12 @@ public class UpnpSoap(private val http: UpnpHttp) {
             body,
         )
         if (answer.status !in OK_RANGE) throw fault(answer)
-        return outputs(answer.body)
+        if (answer.body.isBlank()) return emptyMap()
+        return try {
+            outputs(answer.body)
+        } catch (e: SAXException) {
+            throw IOException("$action was answered with something that is not XML (HTTP ${answer.status})", e)
+        }
     }
 
     private fun fault(answer: UpnpAnswer): UpnpFault {

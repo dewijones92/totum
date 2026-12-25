@@ -165,9 +165,12 @@ public class DlnaControl(
         watch.poll(readVolumeToo)
     }
 
+    private fun said(question: String): Map<String, String> =
+        transport(question).ifEmpty { throw java.io.IOException("$question was answered with nothing") }
+
     private fun look(): RendererSnapshot {
-        val state = transport("GetTransportInfo")
-        val position = transport("GetPositionInfo")
+        val state = said("GetTransportInfo")
+        val position = said("GetPositionInfo")
         val transportState = state["CurrentTransportState"].orEmpty()
         val status = state["CurrentTransportStatus"].orEmpty()
         return RendererSnapshot(
