@@ -1,5 +1,6 @@
 package com.dewijones92.totum.diagnostics
 
+import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.network.LinkHealth
 import com.dewijones92.totum.data.network.LinkQuality
 import com.dewijones92.totum.data.queue.QueueEntry
@@ -76,7 +77,7 @@ internal class DiagnosticSnapshot(
         val queue = runCatching { playbackQueue.state.value }.getOrNull()
         val entries = queue?.entries.orEmpty()
         val currentIndex = queue?.currentIndex ?: -1
-        runCatching {
+        block("playing") {
             val state = playbackController.state.value
             put("playing.title", state?.title ?: "nothing")
             put("playing.itemId", state?.itemId?.value ?: "-")
@@ -106,7 +107,7 @@ internal class DiagnosticSnapshot(
             putPictureCeiling(state)
             put("playing.facts", playingFacts(playbackQueue.nowPlaying.value?.item, state))
         }
-        runCatching {
+        block("queue") {
             put("queue.size", entries.size.toString())
             put("queue.currentIndex", currentIndex.toString())
             put(
@@ -119,25 +120,25 @@ internal class DiagnosticSnapshot(
                 groupRunsAround(entries.map { it.group?.title }, currentIndex, LISTED_BEFORE, LISTED_AFTER)
             )
         }
-        runCatching { putDownloadState(entries, currentIndex) }
-        runCatching { putSettings(live.settings()) }
-        runCatching { putAccountState(entries) }
-        runCatching { put("playback.repeatNow", live.repeat().name) }
-        runCatching { put("playback.activeModes", live.modes().describe()) }
-        runCatching { put("playback.decodeLimits", live.decodeLimits()) }
-        runCatching { put("network.metered", live.isMetered().toString()) }
-        runCatching { put("network.health", live.networkHealth().quality.name) }
-        runCatching { putAll(live.exsurge()) }
-        runCatching { putAll(live.appUpdate()) }
-        runCatching { putAll(live.polite()) }
-        runCatching { putAll(live.backup()) }
-        runCatching { putAll(live.screen()) }
-        runCatching { putAll(live.liveStreams()) }
-        runCatching { putAll(live.radio()) }
-        runCatching { putAll(live.features()) }
-        runCatching { putAll(live.home()) }
-        runCatching { putAll(live.firstUses()) }
-        runCatching { putAll(PlaybackCacheReport.state()) }
+        block("downloads") { putDownloadState(entries, currentIndex) }
+        block("settings") { putSettings(live.settings()) }
+        block("account") { putAccountState(entries) }
+        block("playback.repeatNow") { put("playback.repeatNow", live.repeat().name) }
+        block("playback.activeModes") { put("playback.activeModes", live.modes().describe()) }
+        block("playback.decodeLimits") { put("playback.decodeLimits", live.decodeLimits()) }
+        block("network.metered") { put("network.metered", live.isMetered().toString()) }
+        block("network.health") { put("network.health", live.networkHealth().quality.name) }
+        block("exsurge") { putAll(live.exsurge()) }
+        block("appUpdate") { putAll(live.appUpdate()) }
+        block("polite") { putAll(live.polite()) }
+        block("backup") { putAll(live.backup()) }
+        block("screen") { putAll(live.screen()) }
+        block("liveStreams") { putAll(live.liveStreams()) }
+        block("radio") { putAll(live.radio()) }
+        block("features") { putAll(live.features()) }
+        block("home") { putAll(live.home()) }
+        block("firstUses") { putAll(live.firstUses()) }
+        block("playbackCache") { putAll(PlaybackCacheReport.state()) }
     }
 
     private fun MutableMap<String, String>.putPictureCeiling(state: PlaybackState?) {
@@ -306,6 +307,15 @@ internal class DiagnosticSnapshot(
         /** A failure keeps this much of its reason — enough to tell "members-only" from "timeout". */
         const val DIAG_FAILURE_CHARS = 30
         const val PERCENT = 100
+    }
+}
+
+/** Only the kind of error is kept: its message can hold an address or a name. */
+internal fun MutableMap<String, String>.block(name: String, fill: MutableMap<String, String>.() -> Unit) {
+    runCatching { fill() }.onFailure {
+        val kind = it.javaClass.simpleName
+        put(name, "failed: $kind")
+        Diag.warn("diagnostics", "dewidebug the \"$name\" block of the report failed: $kind")
     }
 }
 

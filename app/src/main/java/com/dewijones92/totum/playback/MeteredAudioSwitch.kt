@@ -18,7 +18,7 @@ import kotlinx.coroutines.launch
  * mobile data at eight times the rate, silently, until the bill says so.
  *
  * Nothing here knows about pillars. Whether the audio-only route is a YouTube audio stream or an
- * HLS playlist the home server remuxed is [switchToAudio]'s business — this decides *when*, which
+ * HLS playlist the home server remuxed is [sound]'s business — this decides *when*, which
  * is the same question for both.
  *
  * **Hysteresis is the whole risk.** A connection bouncing between Wi-Fi and mobile — a lift, a
@@ -36,7 +36,8 @@ import kotlinx.coroutines.launch
  *   already audio, paused, or stopped.
  * @param playsFromThisPhone whether an item's bytes come off the phone's own storage. Such a play costs
  *   no mobile data, so its picture is never taken away, not even over the daily limit.
- * @param switchToAudio re-plays the current item as audio from where it is.
+ * @param sound how to go to sound. A switch that fails does not use up the stretch's one switch, and it is tried again,
+ *   each wait twice the last, because every try may ask YouTube or the home server again.
  * @param announce tells the person what happened, and how to undo it.
  * @param now milliseconds on a clock that only goes forward, whatever the time of day is changed to.
  */
@@ -44,7 +45,7 @@ internal class MeteredAudioSwitch(
     private val metered: () -> Boolean,
     private val playingVideoId: () -> MediaItemId?,
     private val playsFromThisPhone: (MediaItemId) -> Boolean,
-    private val switchToAudio: suspend () -> Boolean,
+    private val sound: Sound,
     private val announce: (MediaItemId) -> Unit,
     private val scope: CoroutineScope,
     private val checkEveryMs: Long = CHECK_MS,
@@ -57,13 +58,16 @@ internal class MeteredAudioSwitch(
     private var meteredSince: Long? = null
 
     /**
-     * The item switched on this stretch of mobile data, or null before the first switch.
+     * The item that used up the one switch of this stretch of mobile data: a switch to sound worked, or its picture was
+     * put back by hand after a try that failed. Null before either.
      *
      * Once per stretch, not once per item: report 20261017T082929 had the picture put back on by hand
      * and the very next video switched to audio again, because the stretch had long passed the hold.
      * Cleared when Wi-Fi returns, so the next trip off it switches again.
      */
-    private var switched: MediaItemId? = null
+    private var settled: MediaItemId? = null
+
+    private var failing: Failing? = null
 
     private var lastStoodDown: Pair<MediaItemId, String>? = null
 
@@ -79,13 +83,7 @@ internal class MeteredAudioSwitch(
 
     private suspend fun consider() {
         if (!metered()) {
-            // Back on Wi-Fi. Deliberately does NOT switch video back on: the screen lighting up
-            // with video nobody asked for is worse than staying where you are, and the person can
-            // choose it in one tap. Dewi's call, 2026-08-04.
-            if (meteredSince != null) Diag.log("data", "back on unmetered network — the switch is re-armed")
-            meteredSince = null
-            switched = null
-            lastStoodDown = null
+            mobileDataHasEnded()
             return
         }
         val lookedAt = now()
@@ -93,33 +91,84 @@ internal class MeteredAudioSwitch(
         if (meteredForMs < holdMs) return
 
         val id = playingVideoId() ?: return
-        // Before [switched] is set, so a file does not use up this stretch's one switch.
+        // Before [settled] is set, so a file does not use up this stretch's one switch.
         if (playsFromThisPhone(id)) {
             standDown(id, "it plays from a file on this phone, which costs no data")
             return
         }
         val limited = overLimit()
-        switched?.takeUnless { limited }?.let { first ->
+        settled?.takeUnless { limited }?.let { first ->
             if (id != first) {
-                standDown(id, "this stretch already switched ${first.value} and the picture was put back by hand")
+                standDown(id, "the picture was put back by hand on this stretch, at or after ${first.value}")
             }
             return
         }
-        switched = id
-
-        Diag.log(
-            "data",
-            "${id.value} has been on mobile data ${meteredForMs}ms — switching to audio only " +
-                "[dailyLimitReached=$limited]",
-        )
-        if (switchToAudio()) {
-            if (limited) announceOverLimit(id) else announce(id)
-        } else {
-            // Said out loud: a failed switch leaves video running on mobile data, which is the
-            // opposite of what was intended and would otherwise be invisible.
-            Diag.warn("data", "${id.value} could not be switched to audio — it is still using video data")
+        val before = failing
+        when {
+            before == null -> {
+                Diag.log(
+                    "data",
+                    "${id.value} has been on mobile data ${meteredForMs}ms — switching to audio only " +
+                        "[dailyLimitReached=$limited]",
+                )
+                trySwitching(id, limited, null)
+            }
+            !limited && !sound.isChosen() -> leaveThePictureAlone(id, before)
+            lookedAt >= before.nextTryAt -> trySwitching(id, limited, before)
         }
     }
+
+    private fun mobileDataHasEnded() {
+        // Back on Wi-Fi. Deliberately does NOT switch video back on: the screen lighting up
+        // with video nobody asked for is worse than staying where you are, and the person can
+        // choose it in one tap. Dewi's call, 2026-08-04.
+        if (meteredSince != null) Diag.log("data", "back on unmetered network — the switch is re-armed")
+        failing?.let { Diag.log("data", "mobile data ended before a switch to audio worked [failedTries=${it.tries}]") }
+        meteredSince = null
+        failing = null
+        settled = null
+        lastStoodDown = null
+    }
+
+    private suspend fun trySwitching(id: MediaItemId, limited: Boolean, before: Failing?) {
+        if (!sound.switchTo()) {
+            tryAgainLater(id, before)
+            return
+        }
+        settled = id
+        failing = null
+        if (before != null) Diag.log("data", "${id.value} is switched to audio at last [failedTries=${before.tries}]")
+        if (limited) announceOverLimit(id) else announce(id)
+    }
+
+    private fun tryAgainLater(id: MediaItemId, before: Failing?) {
+        val waitMs = before?.let { (it.waitMs * 2).coerceAtMost(LONGEST_WAIT_MS) } ?: checkEveryMs
+        failing = Failing(tries = (before?.tries ?: 0) + 1, waitMs = waitMs, nextTryAt = now() + waitMs)
+        // Said out loud: a failed switch leaves video running on mobile data, which is the
+        // opposite of what was intended and would otherwise be invisible.
+        if (before == null) {
+            Diag.warn(
+                "data",
+                "${id.value} could not be switched to audio — it is still using video data; it will be tried again",
+            )
+        }
+    }
+
+    private fun leaveThePictureAlone(id: MediaItemId, before: Failing) {
+        failing = null
+        settled = id
+        Diag.log("data", "${id.value} keeps its picture, put back by hand [failedTries=${before.tries}]")
+    }
+
+    /**
+     * @param switchTo re-plays the current item as audio from where it is, and makes sound the chosen mode. False when
+     *   it did not work and the picture is still playing.
+     * @param isChosen whether sound is the chosen mode. A try leaves it chosen even when it fails, so a picture with
+     *   anything else chosen was put back by hand.
+     */
+    class Sound(val switchTo: suspend () -> Boolean, val isChosen: () -> Boolean)
+
+    private class Failing(val tries: Int, val waitMs: Long, val nextTryAt: Long)
 
     /** Said once per item and reason, not on every tick. */
     private fun standDown(id: MediaItemId, why: String) {
@@ -130,6 +179,7 @@ internal class MeteredAudioSwitch(
 
     private companion object {
         const val CHECK_MS = 5_000L
+        const val LONGEST_WAIT_MS = 60_000L
 
         /**
          * How long mobile data has to hold before acting. Long enough that a lift, a tunnel or the

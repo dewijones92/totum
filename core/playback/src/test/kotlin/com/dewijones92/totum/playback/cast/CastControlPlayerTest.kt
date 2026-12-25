@@ -1,6 +1,7 @@
 package com.dewijones92.totum.playback.cast
 
 import androidx.media3.common.Player
+import com.dewijones92.totum.common.Breadcrumbs
 import com.dewijones92.totum.playback.cast.airplay.AirPlayControl
 import com.dewijones92.totum.playback.cast.control.CastControl
 import com.dewijones92.totum.playback.cast.control.CastReading
@@ -12,6 +13,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.IOException
 import java.util.concurrent.Executor
 
 class CastControlPlayerTest {
@@ -20,6 +22,7 @@ class CastControlPlayerTest {
         override val format: CastFormat = CastFormat.HLS,
         private val refusal: String? = null,
         private var currentVolume: Int? = 40,
+        private val pauseFails: Boolean = false,
     ) : CastControl {
         val calls = mutableListOf<String>()
         var currentReading: CastReading? = null
@@ -32,6 +35,7 @@ class CastControlPlayerTest {
         }
 
         override fun pause(paused: Boolean) {
+            if (pauseFails) throw IOException("the device did not answer")
             calls += "pause:$paused"
         }
 
@@ -160,6 +164,22 @@ class CastControlPlayerTest {
         )
         player.setPlayWhenReady(true)
         assertEquals("pause:false", control.calls.last())
+    }
+
+    @Test
+    fun `a pause that fails right after the load leaves a line in the trail`() {
+        Breadcrumbs.clear()
+        val player = bridge()
+        player.attach(FakeCastControl(pauseFails = true))
+        player.setPlayWhenReady(false)
+        player.setMediaItems(listOf(FakeItem("ep1", "Paused Start")), startIndex = 0, startPositionMs = 0L)
+
+        player.prepare()
+
+        assertEquals(
+            listOf("dewidebug nearby pause right after the load failed: the device did not answer"),
+            Breadcrumbs.snapshot().map { it.message }.filter { "right after the load" in it },
+        )
     }
 
     @Test

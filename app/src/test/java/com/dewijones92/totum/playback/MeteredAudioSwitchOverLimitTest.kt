@@ -17,6 +17,7 @@ class MeteredAudioSwitchOverLimitTest {
     private var overLimit = true
     private var onThisPhone = false
     private var switchSucceeds = true
+    private var soundIsChosen = false
     private var switches = 0
     private val announced = mutableListOf<MediaItemId>()
     private val announcedOverLimit = mutableListOf<MediaItemId>()
@@ -25,11 +26,15 @@ class MeteredAudioSwitchOverLimitTest {
         metered = { metered },
         playingVideoId = { playing },
         playsFromThisPhone = { onThisPhone },
-        switchToAudio = {
-            switches++
-            if (switchSucceeds) playing = null
-            switchSucceeds
-        },
+        sound = MeteredAudioSwitch.Sound(
+            switchTo = {
+                switches++
+                soundIsChosen = true
+                if (switchSucceeds) playing = null
+                switchSucceeds
+            },
+            isChosen = { soundIsChosen },
+        ),
         announce = { announced += it },
         scope = backgroundScope,
         overLimit = { overLimit },
@@ -130,6 +135,21 @@ class MeteredAudioSwitchOverLimitTest {
 
         assertEquals(emptyList<MediaItemId>(), announcedOverLimit)
         assertEquals(emptyList<MediaItemId>(), announced)
+    }
+
+    @Test
+    fun `over the limit a picture put back by hand after a failed try still goes to sound`() = runTest {
+        switchSucceeds = false
+        switcher()
+        advanceTimeBy(20_001)
+        assertEquals(1, switches)
+
+        soundIsChosen = false
+        switchSucceeds = true
+        advanceTimeBy(5_000)
+
+        assertEquals(2, switches)
+        assertEquals(listOf(item), announcedOverLimit)
     }
 
     @Test
