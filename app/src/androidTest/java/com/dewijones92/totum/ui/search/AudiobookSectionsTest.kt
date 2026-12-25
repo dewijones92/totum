@@ -9,6 +9,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.test.platform.app.InstrumentationRegistry
+import com.dewijones92.totum.R
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.search.SearchHit
 import com.dewijones92.totum.data.search.SearchSection
@@ -23,6 +25,8 @@ class AudiobookSectionsTest {
 
     @get:Rule
     val composeTestRule = createComposeRule()
+
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
     private val book = SearchHit.Book(
         title = "The War of the Worlds",
@@ -104,6 +108,39 @@ class AudiobookSectionsTest {
 
         composeTestRule.onNodeWithTag(LIST).performScrollToNode(hasText("⬇️ Show 4 more"))
         composeTestRule.onNodeWithText("⬇️ Show 4 more").assertExists()
+    }
+
+    @Test
+    fun withoutAHomeServerAFailedSearchForBooksDoesNotBlameOne() {
+        showFailed(bookTorrents = SearchSection.Absent)
+
+        composeTestRule.onNodeWithText(context.getString(R.string.search_section_failed)).assertExists()
+        composeTestRule.onNodeWithText(context.getString(R.string.search_torrents_unreachable)).assertDoesNotExist()
+    }
+
+    @Test
+    fun withAHomeServerThatIsSlowItSaysThatTheServerIsSlow() {
+        showFailed(bookTorrents = SearchSection.Failed("no answer in time", slow = true))
+
+        composeTestRule.onNodeWithText(context.getString(R.string.search_torrents_slow)).assertExists()
+    }
+
+    private fun showFailed(bookTorrents: SearchSection<List<SearchHit.Torrent>>) {
+        val results = SearchViewModel.Results.Loaded(
+            podcasts = SearchSection.Absent,
+            videos = SearchSection.Absent,
+            songs = SearchSection.Absent,
+            torrents = SearchSection.Absent,
+            books = SearchSection.Failed("offline"),
+            bookTorrents = bookTorrents,
+        )
+        composeTestRule.setContent {
+            TotumTheme {
+                LazyColumn {
+                    bookSections(results, "war of the worlds", TorrentShelf(), BookSections({}, {}, {}))
+                }
+            }
+        }
     }
 
     private companion object {

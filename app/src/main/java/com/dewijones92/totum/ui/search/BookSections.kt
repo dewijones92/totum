@@ -53,11 +53,16 @@ internal fun LazyListScope.bookSections(results: Results.Loaded, query: String, 
         title = { stringResource(R.string.search_section_audiobooks) },
         section = section,
         failure = { failed ->
-            SectionMessage(
-                stringResource(
-                    if (failed.slow) R.string.search_torrents_slow else R.string.search_torrents_unreachable
-                ),
-            )
+            // The home server is named only where one was asked: the free books come from elsewhere.
+            if (results.bookTorrents is SearchSection.Failed) {
+                SectionMessage(
+                    stringResource(
+                        if (failed.slow) R.string.search_torrents_slow else R.string.search_torrents_unreachable
+                    ),
+                )
+            } else {
+                SectionError()
+            }
         },
     ) { hit ->
         when (hit) {
@@ -93,7 +98,7 @@ internal fun mergedBooks(results: Results.Loaded, query: String): SearchSection<
     }
     return when {
         items.isEmpty() && parts.all { it.isSearching } -> SearchSection.Searching
-        items.isEmpty() && parts.all { it is SearchSection.Failed } -> parts.first()
+        items.isEmpty() && parts.all { it is SearchSection.Failed } -> parts.last()
         else -> SearchSection.Found(items, waiting)
     }
 }

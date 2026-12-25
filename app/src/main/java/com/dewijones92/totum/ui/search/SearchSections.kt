@@ -144,7 +144,7 @@ internal fun SectionSearching() {
 }
 
 @Composable
-private fun SectionError(modifier: Modifier = Modifier) {
+internal fun SectionError(modifier: Modifier = Modifier) {
     Text(
         text = stringResource(R.string.search_section_failed),
         color = MaterialTheme.colorScheme.error,
