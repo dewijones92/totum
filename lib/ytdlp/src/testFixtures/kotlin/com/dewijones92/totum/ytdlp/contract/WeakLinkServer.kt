@@ -5,10 +5,12 @@ import com.dewijones92.totum.ytdlp.DownloadEvent
 import com.dewijones92.totum.ytdlp.DownloadRequest
 import com.dewijones92.totum.ytdlp.ExtractionResult
 import com.dewijones92.totum.ytdlp.YtDlpEngine
-import kotlinx.coroutines.flow.last
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import java.io.File
 import java.io.OutputStream
 import java.net.InetAddress
 import java.net.ServerSocket
@@ -19,16 +21,30 @@ import java.util.concurrent.atomic.AtomicInteger
 
 internal const val NOTHING_NEW: String = "brought no new byte"
 private const val ATTEMPT_MS = 90_000L
+private const val SHOWN = 3
 
-internal fun YtDlpEngine.fetching(url: String, ended: (DownloadEvent) -> Unit): Unit = runBlocking {
+internal fun YtDlpEngine.fetching(url: String, ended: (DownloadEvent) -> Unit): Unit =
+    inAFolder { ended(eventsOf(url, it).last()) }
+
+internal fun YtDlpEngine.eventsOf(url: String, dir: File): List<DownloadEvent> = runBlocking {
+    withTimeout(ATTEMPT_MS) { download(DownloadRequest(HttpUrl.of(url), dir, formatId = "b")).toList() }
+}
+
+internal fun inAFolder(work: (File) -> Unit) {
     val dir = Files.createTempDirectory("totum-weak").toFile()
     try {
-        val request = DownloadRequest(HttpUrl.of(url), dir, formatId = "b")
-        ended(withTimeout(ATTEMPT_MS) { download(request).last() })
+        work(dir)
     } finally {
         dir.deleteRecursively()
     }
 }
+
+internal fun assertEndsWhole(bytes: Int, events: List<DownloadEvent>) {
+    val last = events.filterIsInstance<DownloadEvent.Progress>().lastOrNull()
+    assertEquals("the last count of ${events.takeLast(SHOWN)}", bytes.toLong() to bytes.toLong(), last?.places())
+}
+
+private fun DownloadEvent.Progress.places(): Pair<Long, Long?> = bytesDownloaded to totalBytes
 
 internal fun assertCutOff(end: DownloadEvent) {
     val reason = (end as? DownloadEvent.Failed)?.reason

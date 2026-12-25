@@ -102,6 +102,52 @@ class ABadConnectionPausesADownloadTest {
     }
 
     @Test
+    fun `after an attempt that got somewhere the next try is soon again`() = runTest {
+        val getsSomewhere: (File) -> List<DownloadState> = {
+            listOf(
+                DownloadState.Downloading(1_700, 50_000_000),
+                DownloadState.Downloading(1_700 + A_STEP_FORWARD_BYTES, 50_000_000),
+                DownloadState.Failed("Read timed out. (read timeout=45)"),
+            )
+        }
+        val (strategy, calls) = scripted(timesOut, timesOut, timesOut, getsSomewhere, lands)
+
+        manager(strategy).download(item)
+        advanceTimeBy(RetryPolicy.NETWORK_LADDER_MS.take(3).sum() + 1_000)
+        runCurrent()
+        assertEquals("three tries that brought nothing, and the one that did", 4, calls())
+
+        advanceTimeBy(firstWaitMs + 1_000)
+        runCurrent()
+
+        assertEquals(5, calls())
+        assertTrue("${store.get(item.id)}", store.get(item.id) is DownloadState.Downloaded)
+    }
+
+    @Test
+    fun `a server that sends everything again each time is asked less and less often`() = runTest {
+        val fromTheStart: (File) -> List<DownloadState> = {
+            listOf(
+                DownloadState.Downloading(1_000, 50_000_000),
+                DownloadState.Downloading(1_000 + A_STEP_FORWARD_BYTES, 50_000_000),
+                DownloadState.Failed("unexpected end of stream"),
+            )
+        }
+        val (strategy, calls) = scripted(fromTheStart, fromTheStart, lands)
+
+        manager(strategy).download(item)
+        advanceTimeBy(2 * firstWaitMs + 2_000)
+        runCurrent()
+        assertEquals("the second wait is longer", 2, calls())
+
+        advanceTimeBy(RetryPolicy.NETWORK_LADDER_MS[1])
+        runCurrent()
+
+        assertEquals(3, calls())
+        assertTrue("${store.get(item.id)}", store.get(item.id) is DownloadState.Downloaded)
+    }
+
+    @Test
     fun `with no signal the row waits for signal and goes on when it returns`() = runTest {
         val connectivity = ControllableConnectivity()
         var calls = 0

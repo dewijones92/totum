@@ -1,7 +1,13 @@
 package com.dewijones92.totum.ytdlp.process
 
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -118,5 +124,26 @@ class SystemCommandRunnerTest {
 
         assertTrue(failure?.message.orEmpty(), failure?.message.orEmpty().contains("exit 3"))
         assertTrue(failure?.message.orEmpty().contains("broken"))
+    }
+
+    @Test
+    fun `a cancelled run ends its child while it says nothing, and what the child had started`() = runBlocking {
+        val said = Channel<String>(Channel.UNLIMITED)
+        val run = launch {
+            runner("echo $$; sleep $LONG_S & echo $!; wait").lines(emptyList()).collect { said.send(it) }
+        }
+        val pids = withTimeout(SOON_MS) { List(2) { said.receive().trim().toLong() } }
+        assertTrue("both must run before the stop: $pids", pids.all(::isRunning))
+
+        withTimeout(SOON_MS) { run.cancelAndJoin() }
+
+        withTimeout(SOON_MS) { while (pids.any(::isRunning)) delay(20) }
+    }
+
+    private fun isRunning(pid: Long): Boolean = ProcessHandle.of(pid).map { it.isAlive }.orElse(false)
+
+    private companion object {
+        const val LONG_S = 60
+        const val SOON_MS = 10_000L
     }
 }

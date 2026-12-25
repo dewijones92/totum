@@ -118,7 +118,8 @@ failures on a poor connection, retries that restarted from zero, and rows stuck 
   auto-downloader's "retry N of 3" loop are gone. A failure carries a `DownloadFailureCause`.
 - **No signal is a pause.** The row stays In progress as "⏸️ Waiting for signal · N MB kept" and goes on by itself when a
   usable connection returns; those attempts are not counted. With a connection a network failure retries at 15 s, 1, 4, 15
-  and 30 minutes and then every 30 minutes for ever. Other failures give up after 30 s, 2, 8 and 32 minutes. Removed,
+  and 30 minutes and then every 30 minutes for ever, and from the first step again after an attempt that got
+  1 MiB further than any before it (not after a 429). Other failures give up after 30 s, 2, 8 and 32 minutes. Removed,
   members-only and out-of-space fail at once, with the reason, and drop the held bytes. **Try again now** on a paused row
   starts it at once.
 - **The bytes are kept** across failures (the yt-dlp work directory) and dropped on success, cancel, a permanent failure,
