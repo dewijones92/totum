@@ -98,8 +98,9 @@ internal fun <T> LazyListScope.hitSection(
     // A source that answered with nothing says nothing; only a state worth reading gets a heading.
     // A filter that hides every row is such a state: its chips are the only way to undo it ([nothingToShow]).
     val stillWaitingFor = (section as? SearchSection.Found)?.stillWaitingFor.orEmpty()
-    val hidden = nothingToShow.takeIf { section is SearchSection.Found && items.isEmpty() }
-    if (section is SearchSection.Found && items.isEmpty() && stillWaitingFor.isEmpty() && hidden == null) return
+    val foundNothing = section is SearchSection.Found && items.isEmpty()
+    val hidden = nothingToShow.takeIf { foundNothing }
+    if (foundNothing && stillWaitingFor.isEmpty() && hidden == null) return
 
     item { SectionHeader(title()) }
     afterHeader?.let { controls -> item { controls() } }

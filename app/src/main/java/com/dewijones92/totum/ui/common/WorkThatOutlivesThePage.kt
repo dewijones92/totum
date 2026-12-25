@@ -10,7 +10,10 @@ import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.isActive
 
-/** Work a page starts and must not cut off half-way: it runs in [scope], and says its end itself once the page is left. */
+/**
+ * Work a page starts and must not cut off half-way: it runs in [scope], and says its end itself once the page is
+ * left.
+ */
 @Stable
 class WorkThatOutlivesThePage internal constructor(
     val scope: CoroutineScope,
