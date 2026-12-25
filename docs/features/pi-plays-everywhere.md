@@ -205,6 +205,7 @@ card. The layout the rest of this page described is gone; the facts below are wh
 | PCM chain (cut, then boost) | `core/sound/…/PcmChain.kt` |
 | Pi decks, routes, reporting | `cli/…/serve/targets/` (`TargetDeck`, `TargetDecks`, `TargetRoutes`, `DeckStore`, `YouTubeProgress`) |
 | Pi sound pipelines | `cli/…/serve/sound/ProcessedSound.kt` |
+| What a speaker's source promised and sent | `cli/…/serve/relay/` (`RelayedSound`, `HealingRead`, `OrdinarySounds`), offered by `StreamRelay` |
 | Speakers | `cli/…/serve/speakers/` (`Bluez.kt`, `MpvPlayer.kt` — now a `TargetPlayer`, `SpeakerSource`) |
 | TVs | `cli/…/serve/cast/` (`ChromecastPlayer`, `PiStreams` (owns the `CastStreamServer`), `PiCastTvs`, `FfmpegAudioEngine`, `CastControl`, `CastWire`, `StreamRelay`), `server/totum-cli/chromecast_helper.py`; the brain in `core/cast` (`CastStreamServer`, `ProcessedAudio`, `AudioEngine`, `LiveRelay`, `DashManifest`, `CastRungs`, `ChunkedUpstream`, `LocalRanges`), `HomeDownloads.castOf` for a YouTube ladder |
 | Phone | `app/…/targets/` (`TargetsRepository`, `TargetWords`, `SendToTarget`, `TargetColourStore`, `RequesterIdentity`), `ui/queue/` (`QueuePage`, `DeviceQueueSurface`, `TargetChips`, `SendToButton`), `queue/QueueDestination.kt` |
@@ -531,3 +532,7 @@ The adapter that answers HA's `:8099` URLs by asking these targets has been live
   could not be reached (`TargetDeckStartTest`, 3 new). Playing an episode from Jellyfin queues the rest of its series only when every
   season could be read, and "what comes next" is not guessed past a season that could not (`JellyfinSeriesRunTest`,
   `JellyfinNextTest`).
+- **2026-12-25 ([ADR 282](../adr/0282-a-sound-that-broke-off-is-asked-for-the-rest-and-is-not-called-finished.md)):** a speaker's sound that breaks off half way is asked for the rest, and when that does not help
+  it has failed: the row says why, it is not marked as watched, and the next one starts. It used to count as finished. Podcasts for a
+  speaker now come through the Pi's relay, as YouTube already did (`RelayedSoundTest`, `SpeakerRelayTest`, `BrokenOffSoundTest`). A cast
+  is unchanged ([todo](../todos/a-cast-sound-that-breaks-off-counts-as-finished.md)).

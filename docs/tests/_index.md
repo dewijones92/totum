@@ -2234,3 +2234,11 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 | An older page of New uploads and the limit of the seen list | JVM unit | `:app` `NotificationsInboxTest` (1 new) |
 | The date of a copy that replaces another under the same name | instrumented | `:core:database` `DownloadDatesTest` (2 new) |
 | A stored item from a shielded channel, without an author, and one that cannot be rebuilt | JVM unit | `:core:data` `SpoilerShieldTest` (2 new) |
+
+## A sound that broke off (25 Dec 2026, ADR 282)
+
+| What | Kind | Test |
+|---|---|---|
+| A break is healed from the same byte; the waits, the limits, a refusal, YouTube left alone; a reader that left, a seek, a few last bytes and a hand-over are not a cut | JVM unit | `:cli` `RelayedSoundTest` |
+| A podcast through the relay: headers, redirects, `Range`, a host that ignores it, no length, compressed, a playlist, empty and tiny files, tags and dates, refusals, addresses at home, a long pause, what is logged; YouTube's breaks; a TV's stream untouched | JVM, real sockets | `:cli` `SpeakerRelayTest` |
+| The real ffmpeg and mpv with a source that is whole, heals, stays broken, resets, stalls or is scratched, in mp3, m4a and webm | JVM, real programs | `:cli` `BrokenOffSoundTest` |
