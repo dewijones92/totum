@@ -1617,7 +1617,12 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
     val streamChoices by lazy { StreamChoices(::deviceLanguages) }
 
     override val sleepTimer: SleepTimer by lazy {
-        SleepTimer(playbackController, applicationScope, fade = { bedtime.fade })
+        SleepTimer(
+            playbackController,
+            applicationScope,
+            fade = { bedtime.fade },
+            movesOnByItself = ::movesOnByItself,
+        )
     }
 
     override val bedtime: Bedtime by lazy {
@@ -1779,6 +1784,8 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
         )
     }
 
+    private fun movesOnByItself(): Boolean = KidRules.autoPlay(kidLock.modeOn.value, autoPlayNextEnabled())
+
     // Auto-advance is app-scoped for the same reason the recovery is: it must keep
     // working with the screen off. It used to be a composable effect fed by
     // collectAsStateWithLifecycle, which stops collecting when the activity stops — so a
@@ -1789,7 +1796,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             events = playbackController.events,
             advance = { playbackQueue.continueInKind() },
             whenQueueEmpty = ::playRelatedNext,
-            isEnabled = { KidRules.autoPlay(kidLock.modeOn.value, autoPlayNextEnabled()) },
+            isEnabled = ::movesOnByItself,
             scope = applicationScope,
             repeat = ::repeatNow,
             replay = { playbackQueue.replayCurrent(positionMs = 0, reason = PlayReason.RepeatOne) },

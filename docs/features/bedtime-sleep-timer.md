@@ -3,7 +3,7 @@ title: Bedtime sleep timer — the sleep timer arms itself at night, and every s
 kind: feature
 area: player
 status: built 2026-11-06, Batch A (tests written 2026-11-07) — ships switched off; the fade is on (20 s) for every sleep timer
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # 🌙 Bedtime sleep timer
@@ -101,3 +101,9 @@ at the end of the chapter playing now through the same fade as every other sleep
 It pauses what the player means to be playing, not only what is audibly moving, so a stream that is buffering when the timer
 ends stays stopped. In a report: `[sleep] sleep timer done, <why>: pausing <item>` or `nothing was playing to pause`, with
 the state it saw. Tests: `SleepTimerWhileBufferingTest`, and a rescue under way in `APauseDuringARescueSurvivesItTest`.
+
+## A countdown that ends between two items (2026-12-25, [ADR 133](../adr/0133-bedtime-arms-the-sleep-timer-and-every-sleep-timer-fades.md) amended)
+
+The next item used to play on with no timer. The timer now waits up to a minute, at 0:00, for what follows: an item that starts by itself is paused, one
+you start yourself is left alone. In a report: `[sleep] … the countdown ended between two items`, then what it did. Tests: `SleepTimerBetweenItemsTest`,
+`ASleepCountdownBetweenTwoItemsStopsTheNextTest`. Not heard on a phone.
