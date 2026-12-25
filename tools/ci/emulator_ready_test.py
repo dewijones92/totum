@@ -32,7 +32,19 @@ FORGET = "shell cmd wifi forget-network"
 SCORE = "Score(Policies : TRANSPORT_PRIMARY&EVER_VALIDATED&IS_VALIDATED)"
 
 
-def connectivity(validated: bool, default="100", score=SCORE, metered=False) -> str:
+def mobile_network(validated: bool) -> str:
+    capabilities = "&".join(["SUPL", "INTERNET", "NOT_RESTRICTED"] + ["VALIDATED"] * validated + ["NOT_ROAMING"])
+    return (
+        f"  NetworkAgentInfo{{network{{101}}  handle{{437197393933}}  ni{{MOBILE[HSPA] CONNECTED extra: }} {SCORE} "
+        f"lp{{{{InterfaceName: eth0 LinkAddresses: [ 10.0.2.15/24 ]}}}}  nc{{[ Transports: CELLULAR Capabilities: {capabilities}]}}}}\n"
+    )
+
+
+# Android lists what apps ask for in nearly the same words, and that is there with no mobile data at all.
+MOBILE_REQUEST = "  NetworkRequest [ BACKGROUND_REQUEST id=2, [ Transports: CELLULAR Capabilities: INTERNET&VALIDATED ] ]\n"
+
+
+def connectivity(validated: bool, default="100", score=SCORE, metered=False, behind="") -> str:
     capabilities = "&".join(
         ["INTERNET", "NOT_RESTRICTED", "TRUSTED"] + ["NOT_METERED"] * (not metered) + ["VALIDATED"] * validated + ["NOT_ROAMING"],
     )
@@ -40,6 +52,7 @@ def connectivity(validated: bool, default="100", score=SCORE, metered=False) -> 
         f"Active default network: {default}\n\nCurrent Networks:\n"
         f"  NetworkAgentInfo{{network{{100}}  handle{{432902426637}}  ni{{WIFI CONNECTED extra: }} {score} "
         f"lp{{{{InterfaceName: wlan0 LinkAddresses: [ 10.0.2.16/24 ]}}}}  nc{{[ Transports: WIFI Capabilities: {capabilities}]}}}}\n"
+        f"{behind}{MOBILE_REQUEST}"
     )
 
 
@@ -54,12 +67,18 @@ class FakeMachine:
     One entry for each start of the emulator; joining Wi-Fi anew counts as a start for the internet. `home_after_key` is
     whether pressing Home brings the home screen back. While the internet is not there, Wi-Fi is joined and does not work,
     unless `no_network`.
+
+    `sim_chosen_from` is the same for the mobile data behind Wi-Fi, where airplane mode on and off counts as a start.
     """
 
     def __init__(
         self, internet_from=(5,), home_from=(3,), home_after_key=False, boots=True, stops=True, answers=None,
         mobile_data=False, gives_root=True, gives_root_up=True, no_network=False,
+        sim_chosen_from=(0,), sim_goes=True, wifi_after_airplane=True,
     ):
+        self.sim_chosen_from, self.sim_goes = sim_chosen_from, sim_goes
+        self.wifi_after_airplane = wifi_after_airplane
+        self.airplane, self.flights = False, 0
         self.no_network = no_network
         self.gives_root, self.gives_root_up = gives_root, gives_root_up
         self.root = False
@@ -99,15 +118,24 @@ class FakeMachine:
         elif command == "shell cmd wifi connect-network AndroidWifi open":
             self.joined_anew += 1
             self.started_at = self.clock
+        elif command == "shell cmd connectivity airplane-mode enable":
+            self.airplane = True
+        elif command == "shell cmd connectivity airplane-mode disable":
+            self.flights += self.airplane
+            self.airplane = False
+        elif command == "shell getprop gsm.sim.state":
+            return "NOT_READY\n" if self.airplane and self.sim_goes else "LOADED\n"
         elif command == "shell input keyevent 3":
             self.home_pressed = True
         elif command == "shell getprop sys.boot_completed":
             return "1\n" if self.boots and self.clock - self.started_at >= 35 else "\n"
         elif command == "shell dumpsys connectivity":
             wifi = self.up(self.internet_from, len(self.starts) + self.joined_anew)
+            wifi = wifi and (self.wifi_after_airplane or not self.flights)
+            behind = mobile_network(True) if self.up(self.sim_chosen_from, len(self.starts) + self.flights) else ""
             if self.no_network and not wifi:
                 return connectivity(False, default="none")
-            return connectivity(wifi or self.mobile_data, metered=self.mobile_data and not wifi)
+            return connectivity(wifi or self.mobile_data, metered=self.mobile_data and not wifi, behind=behind)
         elif command == "shell cmd role get-role-holders android.app.role.HOME":
             return f"{HOME}\n"
         elif command == "shell dumpsys input":
@@ -166,16 +194,17 @@ class EmulatorReadyTest(unittest.TestCase):
     def test_one_line_says_how_long_each_part_took(self):
         _, out, _ = self.run_on(FakeMachine(internet_from=(5,), home_from=(8,)))
         self.assertIn(
-            "ready after 8.0 s (setting up 0.0 s, internet over Wi-Fi 5.0 s, home screen 3.0 s, keeping the log 0.0 s), "
+            "ready after 8.0 s (setting up 0.0 s, internet over Wi-Fi 5.0 s, mobile data 0.0 s, home screen 3.0 s, "
+            "keeping the log 0.0 s), "
             "0 repair(s)", out,
         )
         for no_network, repair in ((True, "starting the emulator again 35.0 s"), (False, "joining Wi-Fi anew 0.0 s")):
             _, out, _ = self.run_on(FakeMachine(internet_from=(None, 40), no_network=no_network))
             after = 5 if no_network else 40
-            self.assertIn(f"internet over Wi-Fi 60.0 s, {repair}, internet after that {after}.0 s, home screen 0.0 s", out)
+            self.assertIn(f"internet over Wi-Fi 60.0 s, {repair}, internet after that {after}.0 s, mobile data 0.0 s", out)
         _, out, _ = self.run_on(FakeMachine(home_from=(None,)))
         self.assertIn("not ready after 45.0 s", out)
-        self.assertIn("home screen 20.0 s, home screen after Home 20.0 s", out)
+        self.assertIn("home screen 20.0 s, pressing Home 0.0 s, home screen after Home 20.0 s", out)
 
     def test_the_emulator_is_set_up_and_the_log_of_its_start_is_kept_before_it_is_cleared(self):
         machine = FakeMachine()
@@ -221,6 +250,45 @@ class EmulatorReadyTest(unittest.TestCase):
         self.assertIn("::error title=The emulator is at fault, not this change::no working Wi-Fi", out)
         self.assertIn("also after joining Wi-Fi anew", summary)
 
+    def test_mobile_data_that_android_never_connected_is_cured_once_with_airplane_mode_and_that_is_counted(self):
+        machine = FakeMachine(sim_chosen_from=(None, 5))
+        code, out, summary = self.run_on(machine)
+        self.assertEqual((0, 1, [], 0), (code, machine.flights, machine.starts, machine.joined_anew))
+        self.assertIn("mobile data 60.0 s, switching airplane mode on and off 0.0 s", out)
+        self.assertIn("::warning title=Emulator repaired::no mobile data: Android never connected it, cured by", out)
+        self.assertIn("cured by switching airplane mode on and off", summary)
+        self.assertFalse(machine.airplane)
+        self.assertTrue((self.logs / "radio-log-before-airplane-mode.txt").exists(), "only this log says what went wrong")
+
+    def test_mobile_data_that_comes_by_itself_is_only_waited_for(self):
+        machine = FakeMachine(sim_chosen_from=(25,))
+        code, out, _ = self.run_on(machine)
+        self.assertEqual((0, 0, 25), (code, machine.flights, machine.clock))
+        self.assertIn("internet over Wi-Fi 5.0 s, mobile data 20.0 s", out)
+        self.assertNotIn("::warning", out)
+
+    def test_mobile_data_that_stays_away_stops_the_job_and_so_does_wifi_that_airplane_mode_cost(self):
+        for machine, still in (
+            (FakeMachine(sim_chosen_from=(None,)), "no mobile data: Android never connected it"),
+            (FakeMachine(sim_chosen_from=(None, 5), wifi_after_airplane=False), "no working internet: "),
+        ):
+            with self.subTest(still):
+                code, out, summary = self.run_on(machine)
+                self.assertEqual((1, 1), (code, machine.flights), "it is repaired once, not until it works")
+                self.assertIn(f"::error title=The emulator is at fault, not this change::{still}", out)
+                self.assertIn("also after switching airplane mode on and off", summary)
+
+    def test_airplane_mode_is_never_left_on_and_never_touched_on_another_emulator_than_ci_s_own(self):
+        machine = FakeMachine(sim_chosen_from=(None, 5), sim_goes=False)
+        code, out, _ = self.run_on(machine)
+        self.assertEqual((1, False), (code, machine.airplane))
+        self.assertIn("the SIM was still there", out)
+        machine = FakeMachine(sim_chosen_from=(None, 5), answers={"emu avd name": "totum-api35"})
+        code, out, _ = self.run_on(machine)
+        self.assertEqual(1, code)
+        self.assertIn("its airplane mode was left alone", out)
+        self.assertFalse([command for command in machine.commands if "airplane-mode" in command])
+
     def test_the_saved_wifi_of_any_emulator_but_ci_s_own_is_left_alone(self):
         for avd in ("totum-api35", ""):
             with self.subTest(avd):
@@ -248,6 +316,7 @@ class EmulatorReadyTest(unittest.TestCase):
             (FakeMachine(), set()),
             (FakeMachine(internet_from=(None, 5), mobile_data=True), kept | before),
             (FakeMachine(internet_from=(None,)), kept | before),
+            (FakeMachine(sim_chosen_from=(None, 5)), kept | {n.replace("repair", "airplane-mode") for n in before}),
             (FakeMachine(home_from=(None,), home_after_key=True), kept | {n.replace("repair", "home") for n in before}),
         ):
             with self.subTest(expected):
@@ -305,6 +374,14 @@ class EmulatorReadyTest(unittest.TestCase):
             self.assertIn(what, check(answer).what)
             self.assertFalse(check(answer).unread)
 
+    def test_only_mobile_data_that_reached_the_internet_counts_and_not_an_app_asking_for_it(self):
+        check = emulator_ready.check_mobile_data
+        self.assertIsNone(check(connectivity(True, behind=mobile_network(True))))
+        for behind, what in (("", "never connected"), (mobile_network(False), "could not reach the internet")):
+            wrong = check(connectivity(True, behind=behind))
+            self.assertIn(what, wrong.what)
+            self.assertFalse(wrong.unread)
+
     def test_no_focused_window_is_a_problem_and_a_mere_request_for_focus_is_not_one(self):
         check = emulator_ready.check_focus
         self.assertIsNone(check(HOME, input_state(LAUNCHER)))
@@ -316,6 +393,8 @@ class EmulatorReadyTest(unittest.TestCase):
         other_name = connectivity(True).replace(" nc{", " caps{")
         for answer in ("", "Default network is 100", connectivity(True, default="101"), other_name):
             self.assertTrue(emulator_ready.check_internet(answer).unread, answer)
+        for answer in ("", MOBILE_REQUEST, other_name):
+            self.assertTrue(emulator_ready.check_mobile_data(answer).unread, answer)
         for home, answer in (("", input_state(LAUNCHER)), (HOME, ""), (HOME, "FocusedWindow: launcher")):
             self.assertTrue(emulator_ready.check_focus(home, answer).unread, answer)
 
@@ -325,7 +404,8 @@ class EmulatorReadyTest(unittest.TestCase):
         self.assertEqual(0, code)
         self.assertEqual([], machine.starts)
         self.assertFalse(machine.home_pressed)
-        self.assertEqual(2, out.count("::warning title=Emulator not checked::could not read"))
+        self.assertEqual(0, machine.flights)
+        self.assertEqual(3, out.count("::warning title=Emulator not checked::could not read"))
         self.assertNotIn("::error", out)
         self.assertIn("Emulator not checked", summary)
         self.assertEqual("in another form", (self.logs / "dumpsys-connectivity.txt").read_text())
