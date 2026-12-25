@@ -28,6 +28,8 @@ class DeviceRadiosTest {
     fun switchedOnAndOffWithNothingInBetweenTheDeviceIsOffline() {
         repeat(ROUNDS) { round ->
             goOnline()
+            // With a network there already this one returns at once, so that nothing comes before the switching off.
+            goOnline()
             goOffline()
             assertFalse("round $round", hasNetwork())
         }
