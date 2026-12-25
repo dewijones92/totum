@@ -129,7 +129,7 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 110 | [Downloads at home: the Pi fetches with the app's own code](0110-downloads-at-home-the-pi-fetches-with-the-apps-own-code.md) | Accepted |
 | 111 | [Finished torrents at home are filed into Jellyfin by Haiku](0111-finished-torrents-at-home-are-filed-into-jellyfin.md) | Accepted, amended 2026-12-25 (ADR 280; a film filed where an older one was) |
 | 112 | [The boost is at full loudness at once, not after it has caught up](0112-the-boost-is-at-full-loudness-at-once.md) | Accepted |
-| 113 | [An AI service on the Pi, and health the Pi judges](0113-an-ai-service-on-the-pi-and-health-the-pi-judges.md) | Accepted |
+| 113 | [An AI service on the Pi, and health the Pi judges](0113-an-ai-service-on-the-pi-and-health-the-pi-judges.md) | Accepted, amended 2026-12-25 (`ai-serve` has a log; neither service logs what was asked or answered) |
 | 114 | [Back and forward through what played](0114-back-and-forward-through-what-played.md) | Accepted |
 | 115 | [The boost can listen for speech, two ways, each with feedback](0115-the-boost-can-listen-for-speech.md) | Accepted |
 | 116 | [A speaker's queue plays on the Pi, on the shared queue model](0116-speaker-queues-play-on-the-pi.md) | Accepted |

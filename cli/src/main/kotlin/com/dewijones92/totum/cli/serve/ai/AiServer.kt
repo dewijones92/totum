@@ -2,6 +2,7 @@ package com.dewijones92.totum.cli.serve.ai
 
 import com.dewijones92.totum.cli.serve.BrainFailure
 import com.dewijones92.totum.cli.serve.NotSignedIn
+import com.dewijones92.totum.cli.serve.forTheLog
 import com.dewijones92.totum.cli.serve.reply
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.ask.AskJson
@@ -71,6 +72,7 @@ internal class AiServer(
                 "[request ${completion.requestId ?: "-"}] tools=\"${completion.tools}\" meta=${completion.meta} " +
                 "files=${completion.files.mapValues { it.value.length }}",
         )
+        val asked = clock()
         val (code, body) = runBlocking {
             permits.withPermit {
                 try {
@@ -79,14 +81,22 @@ internal class AiServer(
                     OK to AskJson.encodeToString(Completed.serializer(), completed)
                 } catch (e: NotSignedIn) {
                     signedIn = false
+                    failed(completion, asked, e)
                     NOT_SIGNED_IN to error(e.message)
                 } catch (e: BrainFailure) {
+                    failed(completion, asked, e)
                     FAILED to error(e.message)
                 }
             }
         }
         exchange.reply(code, body)
     }
+
+    private fun failed(completion: Completion, asked: Long, failure: BrainFailure) = Diag.warn(
+        "ai",
+        "${completion.caller} ${completion.what} [request ${completion.requestId ?: "-"}] failed after " +
+            "${clock() - asked}ms, its wait for a turn included: ${failure.forTheLog()}",
+    )
 
     private fun refuse(completion: Completion, refusal: String) {
         val allowed = callers.allowedFor(completion.caller)
@@ -119,7 +129,7 @@ internal class AiServer(
             Diag.warn("ai", "refused a report: $why")
             return exchange.reply(BAD_REQUEST, error(why))
         }
-        Diag.log("ai", "${problem.caller} reports a problem with ${problem.what}: ${problem.problem}")
+        Diag.log("ai", "${problem.caller} reports a problem with ${problem.what}: ${problem.problem.length} characters")
         runBlocking { completer.report(problem) }
         exchange.reply(OK, """{"ok":true}""")
     }

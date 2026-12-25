@@ -47,7 +47,14 @@ internal data class StateAnswer(val reply: String, val cards: List<AppCard> = em
 
 internal data class AppReply(val reply: String, val cards: List<AppCard>, val toolCalls: Int, val denied: Int)
 
-internal open class BrainFailure(message: String, cause: Throwable? = null) : Exception(message, cause)
+/** [logged] stands in for a [message] that quotes what was asked or answered: that never goes into a log. */
+internal open class BrainFailure(message: String, cause: Throwable? = null, val logged: String = message) :
+    Exception(message, cause) {
+    override fun toString(): String = "${javaClass.simpleName}: $logged"
+}
+
+internal fun Throwable.forTheLog(): String =
+    if (this is BrainFailure) toString() else "${javaClass.simpleName} with ${message.orEmpty().length} characters"
 
 internal open class NotRetried(message: String) : BrainFailure(message)
 

@@ -2,7 +2,7 @@
 title: An AI service on the Pi, and health the Pi judges
 kind: adr
 status: accepted
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # 113. An AI service on the Pi, and health the Pi judges
@@ -63,3 +63,19 @@ Pi; Matrix and a phone banner when something breaks.
 
 Amended 2026-12-24 ([ADR 271](0271-a-tick-a-poll-and-a-badge-read-only-what-they-use.md)): `HomeHealth` keeps the AI service's and Jellyfin's answers for 15
 seconds, a failed or hung check included, and the AI service's own health reads today's tally from memory.
+
+## Amended 2026-12-25: `ai-serve` tells what it does, and neither service logs what was asked or answered
+
+`Main.kt` turned the log on for `serve` alone, so `docker logs ai-service` was empty and a failed call could only be found in the
+usage file. `serve` did log, up to 300 characters at a time, the question itself, the router's reason, and the AI's own words
+inside a failure.
+
+- **`ai-serve` logs now** (`narrates`): each request with its caller, version, kind, request id, tools and file lengths; the prompt's
+  size; the time, turns, cost and tool calls; each refusal; and, new, each failure with its kind and how long it took.
+- **Lengths, never words, in both services.** `BrainFailure.logged` is what a log may hold when the message quotes a question or an
+  answer (`Throwable.forTheLog()`); its `toString()` uses it too, so a logged exception cannot tell more. The person still gets the
+  full message in the app, and the usage file on the Pi still holds the failure text, as before.
+- **Titles stay** where `serve` logged them already: what was filed, a spoiler verdict, the morning picks.
+- **Given up:** why a question went to the app or the web can no longer be read in `docker logs totum-fetch`; the trace in the answer
+  still says which way it went and what it cost.
+- **Tests:** `NoWordsInTheLogTest` drives both services over HTTP with a stand-in Claude and looks for the words in every line.
