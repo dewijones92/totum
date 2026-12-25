@@ -6,6 +6,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.nio.file.Files
 
 class DownloadNotesOriginTest {
 
@@ -40,6 +41,20 @@ class DownloadNotesOriginTest {
         first.origin(id, DownloadOrigin.HAND)
 
         assertEquals(DownloadOrigin.HAND, notes().originOf(id))
+    }
+
+    @Test
+    fun `the notes are replaced whole and never emptied where they stand`() {
+        val file = File(tempFolder.root, "download-notes.txt")
+        notes().origin(id, DownloadOrigin.WIFI_ONLY)
+        val before = file.readText()
+        val sameFile = File(tempFolder.root, "seen-by-a-reader.txt")
+        Files.createLink(sameFile.toPath(), file.toPath())
+
+        notes().origin(id, DownloadOrigin.AUTOMATIC)
+
+        assertEquals("the old notes stay whole until the new ones are", before, sameFile.readText())
+        assertEquals(DownloadOrigin.AUTOMATIC, notes().originOf(id))
     }
 
     @Test

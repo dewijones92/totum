@@ -1,6 +1,7 @@
 package com.dewijones92.totum.data.download
 
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.common.writeTextReplacing
 import com.dewijones92.totum.domain.MediaItemId
 import java.io.File
 
@@ -106,8 +107,7 @@ internal class DownloadNotes(private val file: File?) {
     private fun save() {
         val target = file ?: return
         runCatching {
-            target.parentFile?.mkdirs()
-            target.writeText(
+            target.writeTextReplacing(
                 heights.entries.joinToString("") { (id, h) ->
                     "$HEIGHT\t$id\t${h.most}${if (h.firm) "\t$FIRM" else ""}\n"
                 } +
