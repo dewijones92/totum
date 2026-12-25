@@ -89,11 +89,12 @@ object DeviceRadios {
      * Mobile data that reaches the internet, waiting behind Wi-Fi: for a test that leaves Wi-Fi and then streams.
      *
      * On 2026-12-25 an emulator never connected mobile data at all. The app rightly would not stream, and the test
-     * failed as if the switch to sound were at fault. `tools/ci/emulator-ready.py` cures that before any test (ADR 273).
+     * failed as if the switch to sound were at fault. `tools/ci/emulator-ready.py` cures that before any test
+     * (ADR 273).
      *
-     * So this only switches mobile data on, waits once, and names the device. Switching it off and on again cured none of
-     * the emulators that had the fault. No test can bring it about, because it needs the SIM to be loaded anew.
-     * Asked while still on Wi-Fi, so that the wait uses up none of the time the test is about.
+     * So this only switches mobile data on, waits once, and names the device. Switching it off and on again cured
+     * none of the emulators that had the fault. No test can bring it about, because it needs the SIM to be loaded
+     * anew. Asked while still on Wi-Fi, so that the wait uses up none of the time the test is about.
      */
     fun haveMobileDataReady() {
         check(mobileData.bringBack()) {
