@@ -2,7 +2,7 @@
 title: Diagnostics reach the Pi on their own when there is signal
 kind: adr
 status: accepted
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # 206. Diagnostics reach the Pi on their own when there is signal
@@ -139,3 +139,7 @@ sending is on, and says it stays on the phone until the next hand send when it i
   while a report is only waiting: "Report sent" appears only when nothing is left on the phone.
 - Not covered: WorkManager's real scheduling on a device (the scheduler is a fake in the JVM tests; the unique-work policy is
   not exercised), and a real weak link.
+
+Amended 2026-12-25: `DiagnosticsUploader` had grown to detekt's limit for a class, so its state half moved out, with no change in what it does.
+`OwedStates` builds and sends the states that accepted reports still owe, `StateSource` gathers and keeps one, and `DrainPass` / `DrainLimits` hold what one
+pass has done and how long it may take. The uploader keeps the pass, the reports, the retry and the notice.
