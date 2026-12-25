@@ -160,8 +160,8 @@ class PlacesFromDevices(
         }
     }
 
-    suspend fun sent(asTheyStood: Map<String, NotedPlace>) = mutex.withLock {
-        change { it.sent(asTheyStood) }
+    suspend fun sent(asTheyStood: Map<String, NotedPlace>, answered: Boolean = true) = mutex.withLock {
+        change { it.sent(asTheyStood, answered) }
     }
 
     suspend fun paused(id: String, place: NotedPlace) = mutex.withLock {

@@ -384,7 +384,7 @@ class TargetsRepository(
         )
         logAnswer(id, "${request.mode} of ${request.items.size}", answer)
         val refused = answer is HomeAnswer.No && answer.httpCode?.let { it < SERVER_ERROR } == true
-        if (!refused) asTheyStood?.let { places?.sent(it) }
+        if (!refused) asTheyStood?.let { places?.sent(it, answered = answer is HomeAnswer.Ok) }
         if (answer is HomeAnswer.Ok) {
             replace(answer.value, seq)
             markHome("$id answered")

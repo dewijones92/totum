@@ -72,7 +72,7 @@ The first row that fits decides. The tests carry the same numbers.
 | 9 | D is older than the last send, but P was the same at both sends | As row 8 |
 | 10 | The phone moved, or the item was marked as not played | The newer wins, also when it is further back. When a clock cannot be believed, P stays |
 | 11 | There is no note for the item | It counts as later, and whether the phone moved is not known, so row 10 decides |
-| 12 | The answer to a send was lost, so the Pi may have taken the queue | The send is noted like any other. Only a clear no from the Pi (a 4xx) leaves no note |
+| 12 | The answer to a send was lost, so the Pi may have taken the queue | The send is noted like any other. Only a clear no from the Pi (a 4xx) leaves no note. When the item was marked as not played stays known until a send is answered, because the Pi may not have taken this one |
 
 In every row the loser is the item's other place. In rows 1, 3 and 4 a place from a device that began at the start does not replace an other
 place that is further on.

@@ -87,11 +87,11 @@ data class PlaceBook(
     fun withOther(id: String, other: OtherPlace?): PlaceBook =
         copy(others = if (other == null) others - id else others.newest(id, other, MOST_OTHERS))
 
-    fun sent(asTheyStood: Map<String, NotedPlace>): PlaceBook {
+    fun sent(asTheyStood: Map<String, NotedPlace>, answered: Boolean = true): PlaceBook {
         val all = sentWith - asTheyStood.keys + asTheyStood.mapValues { (id, note) -> note.after(sentWith[id]) }
         return copy(
             sentWith = all.entries.toList().takeLast(MOST_SENT).associate { it.toPair() },
-            resets = resets - asTheyStood.keys,
+            resets = if (answered) resets - asTheyStood.keys else resets,
             others = others.mapValues { (id, other) ->
                 if (other.waits && id in asTheyStood) other.copy(beforeItWasSentAgain = true) else other
             },

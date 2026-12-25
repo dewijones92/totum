@@ -174,6 +174,41 @@ class PlacesThroughTheRepositoryTest {
         }
     }
 
+    private suspend fun FakePi.losesTheAnswerAfterAReset(): TargetsRepository {
+        val phone = phone(this)
+        phone.read()
+        rows.put("a", PlayState.InProgress(720_000, hour))
+        phone.queue("bar", TargetQueueRequest(listOf(episode), QueueMode.REPLACE))
+        place = DevicePlace(1, "a", "🔈 Bar", 2_400_000, hour, atMs = now)
+        now += 60_000
+        DevicePlacesProgressStore(rows) { places }.setPlayed(MediaItemId("a"), false)
+        loses = HomeAnswer.No("no answer", unreachable = true)
+        phone.queue("bar", TargetQueueRequest(listOf(episode), QueueMode.REPLACE))
+        return phone
+    }
+
+    @Test
+    fun `row 12, marked as not played, then a send the Pi never took, it stays not played`() = runTest {
+        val phone = FakePi().losesTheAnswerAfterAReset()
+
+        phone.read()
+
+        assertNull(reached())
+        assertEquals(2_400_000L, places.others.value["a"]?.positionMs)
+    }
+
+    @Test
+    fun `row 12, marked as not played, then a send the Pi did take, its newer place comes`() = runTest {
+        val pi = FakePi()
+        val phone = pi.losesTheAnswerAfterAReset()
+        now += 60_000
+        pi.place = DevicePlace(2, "a", "🔈 Bar", 600_000, hour, atMs = now)
+
+        phone.read()
+
+        assertEquals(600_000L, reached())
+    }
+
     @Test
     fun `an older Pi that sends no places changes nothing`() = runTest {
         val pi = FakePi(sendsPlaces = false)
