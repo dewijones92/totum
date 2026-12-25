@@ -190,13 +190,12 @@ traffic nobody wanted.
   block of bytes, at every line yt-dlp logs (it logs one before each request of a look-up), every half second of a wait
   between retries, and before the streams are put together. A yes raises yt-dlp's own `DownloadCancelled`, which it never
   retries, and `download` answers with `kind: "stopped"`.
-- The process engine of the command line and the Pi already kills its child at the next line it prints. Its listener answers no.
+- The process engine of the command line and the Pi ends its child itself, at the moment of the cancel, together with what the child
+  had started (ffmpeg, the JavaScript runtime). Its listener answers no. Until later that day the child was ended only when it
+  printed its next line, so a stop in a silent moment could be three minutes late, and an ffmpeg in the middle was left running.
 - `YtDlpEngineContract` pins it for both: a slow file, a stop after the first bytes, then no more bytes and no more requests.
-- **Limit:** a read that gets no bytes at all is not interrupted. It ends with the 45 s socket timeout, and the stop is heard then.
-- **Limit on the Pi and the command line:** the child is killed when it prints its next line, and it prints only when bytes come.
-  During a wait between retries or a read with no bytes it prints nothing, so a stop there is late: by about three minutes at most,
-  when every try ends in the 45 s timeout. See the
-  [todo](../todos/a-stop-on-the-pi-waits-for-the-childs-next-line.md).
+- **Limit on the phone:** a read that gets no bytes at all is not interrupted. It ends with the 45 s socket timeout, and the stop is
+  heard then.
 - **The wait between retries is ours.** yt-dlp calls it with a keyword (`n=`) that our function did not take, so from 4 Dec 2026
   every retry inside yt-dlp was a `TypeError` that ended the attempt. The retry loop of ADR 212 hid it by starting over.
 

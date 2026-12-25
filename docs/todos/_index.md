@@ -107,7 +107,7 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 | [A video asked for while a newer sound copy is being fetched is dropped](a-video-asked-for-while-a-newer-sound-is-fetched-is-dropped.md) | downloads | low | open 2026-12-25; rare, left alone for now |
 | [DefaultDownloadManager is two lines under its size limit](default-download-manager-is-at-its-size-limit.md) | downloads | low | done 2026-12-25 (`DownloadFiles` moved out; about 40 lines free) |
 | [An attempt that moved bytes should start the retry ladder again](an-attempt-that-moved-bytes-should-start-the-ladder-again.md) | downloads | low | open 2026-12-25 |
-| [A stop on the Pi waits for the child's next line](a-stop-on-the-pi-waits-for-the-childs-next-line.md) | downloads/home | low | open 2026-12-25; for the next change on the Pi's side |
+| [A stop on the Pi waits for the child's next line](a-stop-on-the-pi-waits-for-the-childs-next-line.md) | downloads/home | low | done 2026-12-25 (ADR 189 amended; not seen on the Pi) |
 | [The player's own subtitles go beside the YouTube gate](the-players-own-subtitles-go-beside-the-gate.md) | playback | medium | open 2026-12-25; playback, held for Dewi |
 | [Two "try again" buttons on one page follow different network rules](two-try-again-buttons-two-network-rules.md) | downloads | low | open 2026-12-25, waits for Dewi |
 | [A backup keeps the queue without its groups](a-backup-keeps-no-queue-groups.md) | backup | low | done 2026-12-25 (ADR 281 amended) |
