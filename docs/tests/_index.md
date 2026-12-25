@@ -2351,3 +2351,14 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 | The row and the notification say "saved as you play it" at once, stop at once, and never say it of a download on its own | JVM unit | `:core:data` `ACopySavedAsItPlaysSaysSoTest` (3), `TeeDownloadStrategyTest` |
 | It is no pause: a queue's lane stays with it, it is not listed as waiting for a slot, and a report names it | JVM unit | `:app` `AnOfflineQueueDoesNotParkEveryItemTest`, `ActivitySnapshotterTest` (1 new each), `APausedDownloadIsNotWaitingForASlotTest`; `:core:domain` `TransferTest` (1 new) |
 | The same words after the percentage on a row of each pillar, on the Downloads page and in the notification, whole with letters twice as large, with pictures | Instrumented | `:app` `ADownloadSavedAsYouPlayItSaysSoTest` (3), `TransferTextTest` (1 new) |
+
+## An alarm over an app that is pinned (25 Dec 2026, ADR 286)
+
+| What | Kind | Where |
+|---|---|---|
+| An alarm over Totum pinned by Android: it sounds, the ring screen opens in the pinned task, Dismiss stops it, the app is back and still pinned; also with the screen off, with the pin left or first taken while it rings, and at the largest letters. The two plain pinned ones were seen red before the cure | instrumented | `:app` `AnAlarmComesThroughAPinnedAppTest` (7) |
+| The same over the kid lock's own pin, over a real video that stops for the alarm and goes on afterwards, and a pin left during the ring ends the lock; pictures `alarm-over-a-video-1-before`, `-2-ringing`, `-3-after` | instrumented | `:app` `AnAlarmComesThroughAPinnedAppTest` (3) |
+| Someone who is tapping fast as it appears, and Back, do not stop it | instrumented, JVM unit | `:app` `AnAlarmComesThroughAPinnedAppTest` (1), `FirstTouchesTest` |
+| When Android does not answer about the pin, it counts as not pinned and the ring screen is started the ordinary way | instrumented | `:app` `AnAlarmComesThroughAPinnedAppTest` (1) |
+| Not pinned, screen on and off: a task of its own, and the first touch stops it, as before | instrumented | `:app` `AnAlarmComesThroughAPinnedAppTest` (2) |
+| Exsurge's takeover opens inside the pinned app | instrumented | `:app` `ExsurgeTakeoverFlowTest` (1 new) |

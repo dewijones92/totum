@@ -15,6 +15,7 @@ import com.dewijones92.totum.playback.PlaybackInterruption
 import com.dewijones92.totum.reminders.kit.AlarmVoice
 import com.dewijones92.totum.reminders.kit.Buzzer
 import com.dewijones92.totum.reminders.kit.ExactAlarm
+import com.dewijones92.totum.reminders.kit.OverAPin
 import com.dewijones92.totum.reminders.kit.OverApps
 import com.dewijones92.totum.reminders.kit.Utterance
 import com.dewijones92.totum.reminders.kit.mayUseFullScreenIntent
@@ -25,6 +26,7 @@ class AndroidExsurgePorts(
     private val context: Context,
     private val playback: () -> PlaybackController,
     private val alarmRinging: () -> Boolean = { false },
+    private val summoning: () -> Boolean,
     private val interruption: () -> PlaybackInterruption,
 ) : ExsurgePorts {
     private val notifications = ExsurgeNotifications(context)
@@ -58,7 +60,14 @@ class AndroidExsurgePorts(
                 "snoozeMinutes=${request.snoozeMinutes} " +
                 "overlay=$overApps fullScreenIntent=$fullScreen"
         )
-        if (overApps) {
+        val inside = !TakeoverActivity.resumed && OverAPin.open(
+            context,
+            TAKEOVER,
+            ExsurgeController.TAG,
+            TakeoverActivity.intent(context),
+            summoning,
+        )
+        if (overApps && !inside) {
             OverApps.start(
                 context,
                 ExsurgeController.TAG,
@@ -69,6 +78,7 @@ class AndroidExsurgePorts(
     }
 
     override fun hideTakeover() {
+        OverAPin.over(TAKEOVER)
         notifications.cancelSummons()
         TakeoverActivity.finishAll()
     }
@@ -85,11 +95,18 @@ class AndroidExsurgePorts(
 
     override fun openDestination(settings: ExsurgeSettings): Boolean {
         val launch = destinationIntent(context, settings)
-        if (launch == null) {
-            val message = context.getString(R.string.exsurge_destination_missing, settings.destinationPackage)
-            Handler(Looper.getMainLooper()).post { Toast.makeText(context, message, Toast.LENGTH_LONG).show() }
-            val missing = settings.destinationPackage
-            Diag.log(ExsurgeController.TAG, "dewidebug exsurge destination $missing not installed")
+        val inTheWay = when {
+            launch == null -> context.getString(R.string.exsurge_destination_missing, settings.destinationPackage)
+            settings.destinationPackage != context.packageName && OverAPin.pinned(context) ->
+                context.getString(R.string.exsurge_destination_behind_the_pin)
+            else -> null
+        }
+        if (launch == null || inTheWay != null) {
+            Handler(Looper.getMainLooper()).post { Toast.makeText(context, inTheWay, Toast.LENGTH_LONG).show() }
+            Diag.log(
+                ExsurgeController.TAG,
+                "dewidebug exsurge destination ${settings.destinationPackage} not opened: $inTheWay",
+            )
             return false
         }
         return runCatching { context.startActivity(launch) }
@@ -123,6 +140,7 @@ class AndroidExsurgePorts(
     }
 
     companion object {
+        private const val TAKEOVER = "takeover"
         const val LOQUAX_ROUTE_EXTRA = "hanzi_route"
 
         fun destinationIntent(context: Context, settings: ExsurgeSettings): Intent? =

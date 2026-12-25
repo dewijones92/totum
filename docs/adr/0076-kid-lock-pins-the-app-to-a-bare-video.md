@@ -2,7 +2,7 @@
 title: Kid lock pins the app to a bare full-screen video
 kind: adr
 status: accepted
-updated: 2026-11-01
+updated: 2026-12-25
 ---
 
 # 76. Kid lock pins the app to a bare full-screen video
@@ -63,3 +63,9 @@ phone unlocked: they read `KidLock.modeOn`, while the stage, the pin and the she
   `KidLockScreenTest` (tile → stage, player closed), `KidLockTest`. A debug broadcast `DEBUG_KID_LOCK` drives it.
 - Not tested on Dewi's phone: whether his launcher accepts the locked shortcut, and whether pinning asks for his PIN
   (a system setting).
+
+## Amended 2026-12-25
+
+An alarm that rang under the lock could be heard and not stopped, because Android refuses every other task while the app is pinned. Its ring screen
+and Exsurge's takeover now open inside the pinned task ([ADR 286](0286-what-rings-opens-inside-the-app-that-is-pinned.md)). `KidLockWindow` asks for the pin once
+for each time it is locked, not each time the screen comes back to the front.

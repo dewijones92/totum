@@ -1,0 +1,339 @@
+package com.dewijones92.totum.dailyalarms
+
+import android.app.Application
+import android.content.Context
+import android.content.ContextWrapper
+import android.util.Log
+import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.dewijones92.totum.MainActivity
+import com.dewijones92.totum.R
+import com.dewijones92.totum.TotumApplication
+import com.dewijones92.totum.domain.MediaItem
+import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.PlayHandle
+import com.dewijones92.totum.domain.PlayableItem
+import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.playback.PlaybackInterruption
+import com.dewijones92.totum.playback.fake.FakePlaybackController
+import com.dewijones92.totum.reminders.kit.FirstTouches
+import com.dewijones92.totum.reminders.kit.OverAPin
+import com.dewijones92.totum.settings.PlaybackMode
+import com.dewijones92.totum.support.ActivityWatch
+import com.dewijones92.totum.support.LeavesTheAppAsItFound
+import com.dewijones92.totum.support.PhoneInHand
+import com.dewijones92.totum.support.PhoneInHand.eventually
+import com.dewijones92.totum.ui.TestShots
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import kotlin.time.Duration.Companion.seconds
+
+@RunWith(AndroidJUnit4::class)
+class AnAlarmComesThroughAPinnedAppTest {
+    @get:Rule(order = LeavesTheAppAsItFound.OUTERMOST)
+    val leavesTheAppAsItFound = LeavesTheAppAsItFound()
+
+    private val context = ApplicationProvider.getApplicationContext<Context>()
+    private val container = (context as TotumApplication).container
+    private val alarms = container.dailyAlarms
+    private var interruption = PlaybackInterruption(FakePlaybackController(), DailyAlarmController.TAG)
+    private val ports = AndroidDailyAlarmPorts(context, underInstrumentation = { false }) { interruption }
+    private val ringScreen = ActivityWatch(RingActivity::class.java)
+    private val app = ActivityWatch(MainActivity::class.java)
+    private val dismiss = context.getString(R.string.dailyalarm_dismiss)
+    private lateinit var main: ActivityScenario<MainActivity>
+    private var ringing: String? = null
+
+    @Before
+    fun openTheApp() {
+        PhoneInHand.wake()
+        listOf(ringScreen, app).forEach((context as Application)::registerActivityLifecycleCallbacks)
+        main = ActivityScenario.launch(MainActivity::class.java)
+    }
+
+    @After
+    fun tidy() {
+        ringing?.let { id ->
+            ports.stopRinging(id)
+            if (alarms.view.value.alarms.any { it.id == id }) alarms.cancelOneOff(id, "test")
+        }
+        PhoneInHand.wake()
+        container.kidLock.unlock("test")
+        PhoneInHand.leaveThePin()
+        PhoneInHand.shell("settings put system font_scale 1.0")
+        main.close()
+        listOf(ringScreen, app).forEach((context as Application)::unregisterActivityLifecycleCallbacks)
+    }
+
+    @Test
+    fun notPinnedItRingsInATaskOfItsOwnAndTheFirstTouchStopsIt() {
+        ring()
+        assertItCanBeStopped()
+        assertNotEquals("it opened inside the app", app.task, ringScreen.task)
+        touchDismiss()
+        assertItStopped()
+    }
+
+    @Test
+    fun notPinnedWithTheScreenOffItWakesThePhone() {
+        ring { PhoneInHand.sleep() }
+        assertItCanBeStopped()
+        assertNotEquals("it opened inside the app", app.task, ringScreen.task)
+    }
+
+    @Test
+    fun whenAndroidDoesNotAnswerAboutThePinTheRingScreenIsStartedTheOrdinaryWay() {
+        PhoneInHand.pin(app.task)
+        val silent = object : ContextWrapper(context) {
+            override fun getSystemService(name: String): Any = error("Android does not answer")
+        }
+        assertTrue("the pin itself is seen", OverAPin.pinned(context))
+        assertFalse(OverAPin.pinned(silent))
+        val screen = RingActivity.intent(context, "none")
+        assertFalse(OverAPin.open(silent, "test", DailyAlarmController.TAG, screen) { false })
+        OverAPin.over("test")
+    }
+
+    @Test
+    fun pinnedItRingsOverTheAppAndAfterwardsTheAppIsBackAndStillPinned() {
+        PhoneInHand.pin(app.task)
+        ring()
+        assertItCanBeStopped()
+        TestShots.take("alarm-over-a-pinned-app")
+        assertEquals("only a page in the pinned task is let through", app.task, ringScreen.task)
+        letTheFirstMomentsPass()
+        touchDismiss()
+        assertItStopped()
+        assertTrue("the app is not back", eventually { app.inFront })
+        assertTrue("the pin was lifted", PhoneInHand.pinned)
+    }
+
+    @Test
+    fun pinnedWithTheScreenOffItWakesThePhoneAndCanBeStopped() {
+        PhoneInHand.pin(app.task)
+        ring { PhoneInHand.sleep() }
+        assertItCanBeStopped()
+        letTheFirstMomentsPass()
+        touchDismiss()
+        assertItStopped()
+        assertTrue("the pin was lifted", PhoneInHand.pinned)
+    }
+
+    @Test
+    fun whoeverIsTappingWhenItAppearsDoesNotStopIt() {
+        ring()
+        assertItCanBeStopped()
+        val button = checkNotNull(PhoneInHand.whereOnTheScreen(dismiss))
+        touchDismiss()
+        assertItStopped()
+
+        PhoneInHand.pin(app.task)
+        ring()
+        val opens = eventually {
+            PhoneInHand.touch(button)
+            ringScreen.inFront
+        }
+        assertTrue("the ring screen did not open", opens)
+        repeat(TAPS_AS_IT_APPEARS) {
+            PhoneInHand.touch(button)
+            Thread.sleep(BETWEEN_TAPS_MS)
+        }
+        PhoneInHand.shell("input keyevent KEYCODE_BACK")
+        assertItCanBeStopped()
+        assertTrue("a tap as it appeared stopped it", alarms.ringingNow)
+
+        letTheFirstMomentsPass()
+        PhoneInHand.touch(button)
+        assertItStopped()
+    }
+
+    @Test
+    fun whenThePinIsLeftWhileItRingsTheWayToStopItStays() {
+        PhoneInHand.pin(app.task)
+        ring()
+        assertItCanBeStopped()
+        PhoneInHand.leaveThePin()
+        assertItCanBeStopped()
+        letTheFirstMomentsPass()
+        touchDismiss()
+        assertItStopped()
+    }
+
+    @Test
+    fun whenTheAppIsPinnedWhileItAlreadyRingsTheWayToStopItComesAlong() {
+        ring()
+        assertItCanBeStopped()
+        PhoneInHand.pin(app.task)
+        assertTrue("it was left behind the pin", eventually { ringScreen.task == app.task })
+        assertItCanBeStopped()
+        letTheFirstMomentsPass()
+        touchDismiss()
+        assertItStopped()
+        assertTrue("the pin was lifted", PhoneInHand.pinned)
+    }
+
+    @Test
+    fun whenThePinIsTakenLongAfterTheAppCameToTheFrontTheWayToStopItComesAlongToo() {
+        ring()
+        assertItCanBeStopped()
+        PhoneInHand.bringForward(app.task)
+        assertTrue("the app is not in front", eventually { app.inFront })
+        Thread.sleep(SOMEBODY_READS_THE_QUESTION_MS)
+        PhoneInHand.pin(app.task)
+        assertTrue("it was left behind the pin", eventually { ringScreen.task == app.task })
+        assertItCanBeStopped()
+        letTheFirstMomentsPass()
+        touchDismiss()
+        assertItStopped()
+    }
+
+    @Test
+    fun underTheKidLocksOwnPinItRingsAndTheChildIsBackInTheLock() {
+        kidLockWithItsOwnPin()
+        ring()
+        assertItCanBeStopped()
+        TestShots.take("alarm-over-the-kid-lock")
+        letTheFirstMomentsPass()
+        touchDismiss()
+        assertItStopped()
+        assertTrue("the app is not back", eventually { app.inFront })
+        assertTrue("the lock or its pin is gone", container.kidLock.locked.value && PhoneInHand.pinned)
+    }
+
+    @Test
+    fun overAVideoInTheKidLockTheVideoStopsForTheAlarmAndGoesOnAfterwards() {
+        val clip = File(context.cacheDir, "alarm-over-a-video.mp4")
+        InstrumentationRegistry.getInstrumentation().context.assets.open("clip.mp4")
+            .use { input -> clip.outputStream().use(input::copyTo) }
+        interruption = PlaybackInterruption(container.playbackController, DailyAlarmController.TAG)
+        try {
+            assertTrue("no player", eventually { container.playbackController.player != null })
+            onMain {
+                container.appPreferences.setPlaybackMode(PlaybackMode.VIDEO)
+                container.playbackQueue.peek(video(clip))
+            }
+            assertTrue("the video did not start", eventually { theVideo?.let { it.isPlaying && it.hasVideo } == true })
+            kidLockWithItsOwnPin()
+            TestShots.take("alarm-over-a-video-1-before")
+            ring()
+            assertItCanBeStopped()
+            TestShots.take("alarm-over-a-video-2-ringing")
+            assertFalse("the video plays under the alarm", theVideo?.isPlaying == true)
+            letTheFirstMomentsPass()
+            touchDismiss()
+            assertItStopped()
+            assertTrue("the video did not go on", eventually { theVideo?.isPlaying == true && app.inFront })
+            assertTrue("the lock or its pin is gone", container.kidLock.locked.value && PhoneInHand.pinned)
+            TestShots.take("alarm-over-a-video-3-after")
+        } finally {
+            onMain {
+                container.playbackQueue.clear()
+                container.playbackController.player?.stop()
+                container.playbackController.player?.clearMediaItems()
+                container.appPreferences.setPlaybackMode(PlaybackMode.AUTO)
+            }
+            clip.delete()
+        }
+    }
+
+    @Test
+    fun aKidLockLeftWhileAnAlarmRangIsLeftWhenItStops() {
+        kidLockWithItsOwnPin()
+        ring()
+        assertItCanBeStopped()
+        PhoneInHand.leaveThePin()
+        letTheFirstMomentsPass()
+        touchDismiss()
+        assertItStopped()
+        assertTrue("it asked to be pinned again", eventually { !container.kidLock.locked.value })
+        assertFalse(PhoneInHand.pinned)
+    }
+
+    @Test
+    fun withTheLargestLettersItCanStillBeStopped() {
+        PhoneInHand.shell("settings put system font_scale 2.0")
+        assertTrue(eventually { app.inFront })
+        PhoneInHand.pin(app.task)
+        ring()
+        assertItCanBeStopped()
+        TestShots.take("alarm-over-a-pinned-app-largest-letters")
+    }
+
+    private val theVideo get() = container.playbackController.state.value?.takeIf { it.itemId == VIDEO }
+
+    private fun video(clip: File) = PlayableItem(
+        MediaItem(VIDEO, SourceId("test:alarm"), "A video", publishedAt = null, duration = 90.seconds),
+        PlayHandle.LocalVideo(clip.absolutePath),
+    )
+
+    private fun onMain(does: suspend () -> Unit) = runBlocking(Dispatchers.Main) { does() }
+
+    private fun kidLockWithItsOwnPin() {
+        container.kidLock.lock("test")
+        assertTrue(
+            "Android's own question about pinning was not answered",
+            eventually {
+                PhoneInHand.whereOnTheScreen(ANDROIDS_YES)?.let(PhoneInHand::touch)
+                PhoneInHand.pinned
+            },
+        )
+        assertTrue("the kid lock did not see its pin", eventually { container.kidLock.pinnedBySystem.value })
+    }
+
+    private fun ring(meanwhile: () -> Unit = {}) {
+        val at = alarms.localNow().plusSeconds(DUE_IN_S)
+        assertTrue("no alarm was set", alarms.addOneOff(LABEL, at.toLocalDate(), at.toLocalTime(), "test"))
+        val set = alarms.view.value.alarms.last { it.isOneOff && it.label == LABEL }
+        ringing = set.id
+        meanwhile()
+        val due = eventually(DUE_WITHIN_MS) { alarms.view.value.state(set.id) is DayState.Ringing }
+        assertTrue("Android's alarm clock never came: ${alarms.view.value.state(set.id)}", due)
+        ports.ring(set, set.defaultTime)
+    }
+
+    private fun assertItCanBeStopped() {
+        assertTrue("the alarm made no sound", eventually { PhoneInHand.anAlarmSounds })
+        val stoppable = eventually { ringScreen.inFront && PhoneInHand.whereOnTheScreen(dismiss) != null }
+        Log.i(
+            DailyAlarmController.TAG,
+            "dewidebug test: ring screen in front=${ringScreen.inFront} task=${ringScreen.task} app=${app.task} " +
+                "pinned=${PhoneInHand.pinned} screenOn=${PhoneInHand.screenOn}",
+        )
+        if (!stoppable) TestShots.take("alarm-that-cannot-be-stopped")
+        assertTrue("nothing on the screen can stop the alarm", stoppable)
+    }
+
+    private fun letTheFirstMomentsPass() = Thread.sleep(FirstTouches.SETTLES_MS)
+
+    private fun touchDismiss() = PhoneInHand.touch(checkNotNull(PhoneInHand.whereOnTheScreen(dismiss)))
+
+    private fun assertItStopped() {
+        assertTrue("Dismiss did not stop it", eventually { !alarms.ringingNow })
+        ringing?.let(ports::stopRinging)
+        assertTrue("it still sounds", eventually { !PhoneInHand.anAlarmSounds })
+        assertTrue("the ring screen stayed", eventually { !ringScreen.inFront })
+    }
+
+    private companion object {
+        val VIDEO = MediaItemId("alarm-over-a-video")
+        const val LABEL = DailyAlarmController.ONE_OFF_TITLE
+        const val TAPS_AS_IT_APPEARS = 6
+        const val BETWEEN_TAPS_MS = 100L
+        const val ANDROIDS_YES = "Got it"
+        const val DUE_IN_S = 5L
+        const val SOMEBODY_READS_THE_QUESTION_MS = 6_000L
+        const val DUE_WITHIN_MS = 60_000L
+    }
+}

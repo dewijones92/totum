@@ -13,6 +13,7 @@ import com.dewijones92.totum.reminders.kit.AlarmTone
 import com.dewijones92.totum.reminders.kit.AlarmVoice
 import com.dewijones92.totum.reminders.kit.Buzzer
 import com.dewijones92.totum.reminders.kit.ForegroundKind
+import com.dewijones92.totum.reminders.kit.OverAPin
 import com.dewijones92.totum.reminders.kit.Utterance
 import com.dewijones92.totum.reminders.kit.startForegroundTyped
 import java.time.LocalTime
@@ -66,20 +67,31 @@ class RingService : Service() {
                 it
             )
         }.isSuccess
-        Diag.log(tag, "dewidebug dailyalarm ring start ${alarm.id} at $time foreground=$foreground all=$sounding")
+        Diag.log(
+            tag,
+            "dewidebug dailyalarm ring start ${alarm.id} at $time foreground=$foreground all=$sounding"
+        )
         tone.start()
         buzzer.buzz("dailyalarm ${alarm.id}", RING_WAVEFORM, repeatFrom = 0)
         line = spokenLine(alarm.label, time)
         handler.removeCallbacks(speakAgain)
         handler.postDelayed(speakAgain, FIRST_SPEAK_MS)
-        runCatching { startActivity(RingActivity.intent(this, alarm.id)) }
+        openTheScreen(alarm.id)
+        return true
+    }
+
+    private fun openTheScreen(id: String) {
+        val screen = RingActivity.intent(this, id)
+        val alarms = (application as TotumApplication).container.dailyAlarms
+        Diag.log(tag, "dewidebug dailyalarm $id sounds; opening its ring screen, pinned=${OverAPin.pinned(this)}")
+        if (OverAPin.open(this, RING_SCREEN, tag, screen) { alarms.ringingNow }) return
+        runCatching { startActivity(screen) }
             .onFailure {
                 Diag.log(
                     tag,
                     "dewidebug dailyalarm ring screen not started directly (${it.message}); full-screen intent instead"
                 )
             }
-        return true
     }
 
     private fun carryOnWithout(id: String?, startId: Int) {
@@ -98,6 +110,7 @@ class RingService : Service() {
 
     private fun silence(startId: Int) {
         silenced = true
+        OverAPin.over(RING_SCREEN)
         handler.removeCallbacks(speakAgain)
         line = null
         tone.stop()
@@ -122,6 +135,7 @@ class RingService : Service() {
 
     companion object {
         private const val ACTION_STOP = "com.dewijones92.totum.dailyalarms.STOP_RING"
+        private const val RING_SCREEN = "ringScreen"
         private const val EXTRA_ID = "dailyalarm.id"
         private const val EXTRA_TIME = "dailyalarm.time"
         private const val FIRST_SPEAK_MS = 1_500L
