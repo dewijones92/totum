@@ -82,7 +82,7 @@ internal class PiStreams(
                 "cast-target",
                 "${tv.label}: ${item.mediaId} -> ${it ?: "given as it is"} as " +
                     "${if (it == null) format.name else CastFormat.mimeOf(it, format)} " +
-                    "(uri=${hostOf(item.uri)} " +
+                    "(uri=${shownHost(item.uri)} " +
                     "separateAudio=${item.separateAudioUrl != null} ladder=${item.ladder.size} " +
                     "listening=${item.listening})",
             )
@@ -101,7 +101,7 @@ internal class PiStreams(
             Diag.log(
                 "cast-out",
                 "dewidebug ${item.mediaId}: ${if (it == null) "no session opened" else "session opened"} " +
-                    "for ${tv.label} as ${format.name} (uri=${hostOf(item.uri)} " +
+                    "for ${tv.label} as ${format.name} (uri=${shownHost(item.uri)} " +
                     "separateAudio=${item.separateAudioUrl != null} " +
                     "listening=${item.listening} sound=$sound)",
             )
@@ -111,13 +111,6 @@ internal class PiStreams(
     fun stepDown(mediaId: String): CastStep? = server.stepDown(mediaId)
 
     fun serveSession(request: HttpRequest): HttpReply = server.serve(request)
-
-    private fun lanCheck(request: HttpRequest): HttpReply? =
-        if (request.path.substringBefore('?') == CastOutPaths.LAN_CHECK) {
-            HttpReply.Bytes(Http.OK, "text/plain", CastOutPaths.LAN_CHECK_ANSWER.toByteArray())
-        } else {
-            null
-        }
 
     fun timelineFor(mediaId: String): CastTimeline? = server.timelineFor(mediaId)
 
@@ -167,13 +160,22 @@ internal class PiStreams(
         relay.tokenIn(url)?.let(relay::withdraw)
     }
 
-    private fun hostOf(url: String): String = runCatching { java.net.URI(url).host }.getOrNull() ?: url.take(HOST_SHOWN)
-
     private companion object {
         const val MICROS_PER_MS = 1_000L
-        const val HOST_SHOWN = 24
     }
 }
+
+private fun lanCheck(request: HttpRequest): HttpReply? =
+    if (request.path.substringBefore('?') == CastOutPaths.LAN_CHECK) {
+        HttpReply.Bytes(Http.OK, "text/plain", CastOutPaths.LAN_CHECK_ANSWER.toByteArray())
+    } else {
+        null
+    }
+
+private const val HOST_SHOWN = 24
+
+private fun shownHost(url: String): String =
+    runCatching { java.net.URI(url).host }.getOrNull() ?: url.take(HOST_SHOWN)
 
 internal fun piStreamsFromEnv(
     mediaTools: MediaTools,

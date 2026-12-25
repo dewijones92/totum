@@ -59,9 +59,6 @@ internal class StreamRelay(
 
     fun cutShort(token: String): String? = offers[token]?.sound?.cutShort()
 
-    private fun newToken(): String =
-        ByteArray(TOKEN_BYTES).also(SecureRandom()::nextBytes).joinToString("") { "%02x".format(it) }
-
     fun offer(label: String, url: String, sound: RelayedSound? = null): String {
         val type = contentTypeOf(url, picture = true, processed = false)
         val token = newToken()
@@ -126,9 +123,6 @@ internal class StreamRelay(
         throw SourceRefused(reply.status)
     }
 
-    private fun fromThisMachine(request: HttpRequest): Boolean =
-        runCatching { InetAddress.getByName(request.from).isLoopbackAddress }.getOrDefault(false)
-
     private fun totalOf(offer: Offer): Long? {
         offer.total?.let { return it }
         val total = statedLength(offer.url) ?: probe(offer)
@@ -145,24 +139,31 @@ internal class StreamRelay(
         length
     }.onFailure { Diag.warn("cast-target", "${offer.label}: could not ask the server for the length", it) }.getOrNull()
 
-    private fun statedLength(url: String): Long? = HttpUrl.parse(url)?.let(RangedFetch::lengthOf)
-
     private fun hostOf(url: String): String = runCatching { URI(url).host }.getOrNull() ?: "?"
-
-    private fun extensionOf(type: String): String = when (type) {
-        "video/mp4" -> "mp4"
-        "audio/mp4" -> "m4a"
-        "video/webm", "audio/webm" -> "webm"
-        else -> "bin"
-    }
 
     private companion object {
         const val MAX_OFFERS = 64
-        const val TOKEN_BYTES = 16
         const val TOKEN_SHOWN = 6
         const val BAD_GATEWAY = 502
         val PATH = Regex("""/y/([0-9a-f]{32})\.\w+""")
     }
+}
+
+private const val TOKEN_BYTES = 16
+
+private fun newToken(): String =
+    ByteArray(TOKEN_BYTES).also(SecureRandom()::nextBytes).joinToString("") { "%02x".format(it) }
+
+private fun fromThisMachine(request: HttpRequest): Boolean =
+    runCatching { InetAddress.getByName(request.from).isLoopbackAddress }.getOrDefault(false)
+
+private fun statedLength(url: String): Long? = HttpUrl.parse(url)?.let(RangedFetch::lengthOf)
+
+private fun extensionOf(type: String): String = when (type) {
+    "video/mp4" -> "mp4"
+    "audio/mp4" -> "m4a"
+    "video/webm", "audio/webm" -> "webm"
+    else -> "bin"
 }
 
 private val YOUTUBE_STREAM = Regex("""^https?://[^/?#]*\.googlevideo\.com(:\d+)?/videoplayback(\?|$)""")

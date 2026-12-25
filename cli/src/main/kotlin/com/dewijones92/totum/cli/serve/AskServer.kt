@@ -29,8 +29,7 @@ import com.dewijones92.totum.cli.serve.jellyfin.jellyfinClientsFrom
 import com.dewijones92.totum.cli.serve.jellyfin.jellyfinSubtitleLookup
 import com.dewijones92.totum.cli.serve.power.PhoneLooks
 import com.dewijones92.totum.cli.serve.speakers.KeepAwakeSettings
-import com.dewijones92.totum.cli.serve.speakers.SpeakerSource
-import com.dewijones92.totum.cli.serve.speakers.SystemShell
+import com.dewijones92.totum.cli.serve.speakers.speakersFromEnv
 import com.dewijones92.totum.cli.serve.targets.PlayJournalKeeper
 import com.dewijones92.totum.cli.serve.targets.SoundFiles
 import com.dewijones92.totum.cli.serve.targets.TargetDecks
@@ -243,9 +242,6 @@ private inline fun HttpExchange.use(block: (HttpExchange) -> Unit) {
     }
 }
 
-private fun switchedOnByHandFromEnv(): Set<String> = System.getenv("TOTUM_SPEAKERS_SWITCHED_ON_BY_HAND").orEmpty()
-    .split(',').map { it.trim().lowercase() }.filter { it.isNotEmpty() }.toSet()
-
 private fun keepAwakeFromEnv(): KeepAwakeSettings = KeepAwakeSettings.parse(
     System.getenv("TOTUM_SPEAKERS_KEEP_AWAKE"),
     System.getenv("TOTUM_SPEAKERS_KEEP_AWAKE_SIGNAL"),
@@ -307,7 +303,7 @@ internal suspend fun serveAsk(port: Int, out: (String) -> Unit, polite: Politene
             skipsFromHome = home::skipsOf,
         ),
         listOf(
-            speakersOf(streams, targetsDir, keepAwake),
+            speakersFromEnv(targetsDir, streams::forSpeaker, streams::cutShort, keepAwake),
             castDevicesFromEnv(streams, targetsDir, File(home.dataDir, "airplay"), phones),
             BrowserSource(browsers, streams),
             jellyfinClientsFrom(jellyfin),
@@ -456,15 +452,6 @@ internal suspend fun aiServe(port: Int, out: (String) -> Unit): Int {
 
 private const val AI_READ_TIMEOUT_S = 330L
 private const val STATE_SWEEP_MS = 60_000L
-
-private fun speakersOf(streams: PiStreams, targetsDir: File, keepAwake: KeepAwakeSettings) = SpeakerSource(
-    SystemShell(),
-    targetsDir,
-    streams::forSpeaker,
-    switchedOnByHandFromEnv(),
-    keepAwake,
-    streams::cutShort,
-)
 
 private fun castDevicesFromEnv(
     streams: PiStreams,

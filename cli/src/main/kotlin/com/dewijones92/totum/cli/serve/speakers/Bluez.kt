@@ -235,3 +235,14 @@ internal class SpeakerSource(
         }
     }
 }
+
+internal fun speakersFromEnv(
+    dir: java.io.File,
+    locally: (label: String, url: String) -> String,
+    cutShort: (address: String) -> String?,
+    keepAwake: KeepAwakeSettings,
+): SpeakerSource {
+    val switchedOnByHand = System.getenv("TOTUM_SPEAKERS_SWITCHED_ON_BY_HAND").orEmpty()
+        .split(',').map { it.trim().lowercase() }.filter { it.isNotEmpty() }.toSet()
+    return SpeakerSource(SystemShell(), dir, locally, switchedOnByHand, keepAwake, cutShort)
+}

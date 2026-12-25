@@ -27,22 +27,20 @@ internal class OrdinarySounds(private val fetch: SourceFetch = SourceFetch()) {
             return notOpened(url, sound, e)
         }
         val why = answer.whyNotRelayed()
-        val first = answer.first
-        val length = answer.length
-        val total = answer.total
-        if (why != null || first == null || length == null || total == null) {
+        val part = answer.part
+        if (why != null || part == null) {
             answer.close()
             return notPassedOn(url, sound, answer.status, "$why")
         }
         Diag.log(
             "sound",
             "dewidebug $label: ${request.method} passed on [status=${answer.status} type=${answer.type} " +
-                "from=$first promised=$length of $total]",
+                "from=${part.first} promised=${part.length} of ${part.total}]",
         )
         if (request.method == "HEAD") answer.close()
-        return HttpReply.Stream(answer.status, answer.type, length, answer.passedOn) {
-            HealingRead(sound, first, length, total, answer.body) { at ->
-                theRest(url, "bytes=$at-${first + length - 1}", request, answer, at)
+        return HttpReply.Stream(answer.status, answer.type, part.length, answer.passedOn) {
+            HealingRead(sound, part.first, part.length, part.total, answer.body) { at ->
+                theRest(url, "bytes=$at-${part.first + part.length - 1}", request, answer, at)
             }
         }
     }

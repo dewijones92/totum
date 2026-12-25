@@ -7,11 +7,14 @@ import java.io.InputStream
 internal class SourceAnswer(private val response: Response) {
     private val range = response.header("Content-Range")?.let(CONTENT_RANGE::matchEntire)?.groupValues
 
+    class Part(val first: Long, val length: Long, val total: Long)
+
     val status: Int = response.code
     val type: String = response.header("Content-Type") ?: "application/octet-stream"
     val length: Long? = response.header("Content-Length")?.toLongOrNull()
     val first: Long? = if (status == PARTIAL) range?.get(1)?.toLongOrNull() else 0L
     val total: Long? = if (status == PARTIAL) range?.get(2)?.toLongOrNull() else length
+    val part: Part? = first?.let { from -> length?.let { long -> total?.let { all -> Part(from, long, all) } } }
 
     /** What says that two answers are parts of one file: its tag, weak or strong, or else its date. */
     private val mark: String? = response.header("ETag") ?: response.header("Last-Modified")
