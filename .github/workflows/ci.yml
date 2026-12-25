@@ -309,9 +309,9 @@ jobs:
       - name: Apply the pyatv patches the Pi image carries (AirPlay video v2)
         run: sh server/totum-cli/patches/apply.sh python3
 
-      - name: Install ffmpeg for the Pi's sound-processing tests
+      - name: Install ffmpeg and mpv for the Pi's sound tests
         timeout-minutes: 6
-        run: tools/ci/apt-install.sh ffmpeg
+        run: tools/ci/apt-install.sh ffmpeg mpv
 
       - name: Install PyYAML for the preflight (Python 3.12 is not the runner's own Python, which has it)
         run: python3 -m pip install "PyYAML==6.0.3"
