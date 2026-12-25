@@ -3,7 +3,7 @@ title: 🏠 Downloads at home (the Pi fetches; the phone copies when you ask)
 kind: feature
 status: built — proven end to end 2026-10-31; the 2026-11-13 retry, Move to Phone and filing fixes (ADR 168) are unit-tested but not run against the live TorrServer; playing from the Pi's copy before the phone has its own is not yet proven live
 area: downloads
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # 🏠 Downloads at home
@@ -281,3 +281,8 @@ the phone, done on the Pi in 7 minutes, copied to the phone over Wi-Fi in ~70 s.
 **When the Pi stops answering (2026-12-24, [ADR 262](../adr/0262-a-saved-place-a-download-part-and-a-server-job-each-say-what-they-know-so-an-older-or-failed-answer-cannot-replace-a-newer-one.md)):** after three failed reads the phone asks every 30 s instead of
 every 2, and while it is offline every 10 minutes; the network coming back or an answer to anything else picks the pace up at
 once. The log says each change of pace (`dewidebug asking home at a new pace`). Tests: `AVanishedPiIsAskedSlowlyTest`.
+
+**How often the phone asks, and for what (2026-12-25, [ADR 279](../adr/0279-the-phone-names-the-pi-job-list-it-holds-and-is-sent-only-what-changed.md)):** every 2 s while a job runs and a Totum screen is
+shown, every 15 s with no screen shown, and at once when one is shown again. The phone names the list it holds and gets only what changed; an app or a Pi from before this gets
+or gives the whole list, as before. A report says how many answers there were and their size (`home.jobListAnswers`), and each side logs one line in 30
+minutes (`[home] dewidebug 📋 …`). Tests: `HomeJobListTest`, `JobChangesTest`, `APhoneFollowsThePisJobsByTheirChangesTest`, `ABusyPiIsAskedLessWithNoScreenShownTest`.

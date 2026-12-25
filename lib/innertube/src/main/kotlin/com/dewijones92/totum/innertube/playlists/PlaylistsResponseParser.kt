@@ -3,6 +3,10 @@ package com.dewijones92.totum.innertube.playlists
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.innertube.browse.Continuations
 import com.dewijones92.totum.innertube.browse.ListPage
+import com.dewijones92.totum.innertube.music.firstObject
+import com.dewijones92.totum.innertube.music.obj
+import com.dewijones92.totum.innertube.music.parseMusicRoot
+import com.dewijones92.totum.innertube.music.text
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -31,6 +35,9 @@ internal object PlaylistsResponseParser {
         }
         return ListPage(playlists.values.toList(), Continuations.nextOnly(root))
     }
+
+    fun titleOfPage(body: String): String? =
+        parseMusicRoot(body)?.firstObject("entityMetadataRenderer")?.obj("title").text()
 
     private fun collectPlaylistTiles(node: JsonElement, onTile: (JsonObject) -> Unit) {
         when (node) {

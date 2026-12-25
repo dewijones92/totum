@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.core.os.LocaleListCompat
 import com.dewijones92.totum.BuildConfig
 import com.dewijones92.totum.R
+import com.dewijones92.totum.SharedPages
 import com.dewijones92.totum.account.SharedPrefsTokenStore
 import com.dewijones92.totum.ai.AiFeatures
 import com.dewijones92.totum.ai.aiFeaturesOf
@@ -405,6 +406,7 @@ import com.dewijones92.totum.settings.NetworkStatus
 import com.dewijones92.totum.settings.PlaybackMode
 import com.dewijones92.totum.settings.SharedPrefsAppPreferences
 import com.dewijones92.totum.settings.listeningIn
+import com.dewijones92.totum.sharedPagesOf
 import com.dewijones92.totum.shuffle.AppSourcePages
 import com.dewijones92.totum.shuffle.ShuffleAll
 import com.dewijones92.totum.stars.STARRED_PLAYLIST_NAME
@@ -801,6 +803,7 @@ interface AppContainer {
 
     val shuffleAll: ShuffleAll
     val operations: Operations
+    val sharedPages: SharedPages
     val keptArtistSongs: KeptArtistSongs
 
     val newUploads: NewUploads
@@ -838,7 +841,10 @@ interface AppContainer {
 // Application calls, plus the few private wire-ups they need. Splitting it would scatter the
 // one place the graph is built, which is the point of the class.
 @Suppress("TooManyFunctions", "LargeClass")
-class DefaultAppContainer(private val context: Context) : AppContainer {
+class DefaultAppContainer(
+    private val context: Context,
+    private val screenShown: StateFlow<Boolean>,
+) : AppContainer {
 
     /**
      * The client for long transfers, WITHOUT the busy interceptor.
@@ -911,6 +917,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
 
     override val shuffleAll: ShuffleAll by lazy { shuffleAllOf(this) }
     override val operations: Operations = Operations()
+    override val sharedPages: SharedPages by lazy { sharedPagesOf(this) }
     override val liveStates: LiveStates =
         LiveStates(store = FileLiveStatesStore(File(context.filesDir, "live-states.json")))
     override val liveRefresher: LiveRefresher by lazy {
@@ -1307,7 +1314,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             operations = operations,
             notices = HomeNotifications(context),
             scope = applicationScope,
-            pacing = Pacing(refreshWhen = networkStatus.onlineChanges()),
+            pacing = Pacing(refreshWhen = networkStatus.onlineChanges(), screenShown = screenShown),
             memory = HomeMemory(
                 lastHeard = FileLastHeard(File(context.filesDir, "home/last-heard-jobs.json")),
                 io = Dispatchers.IO,
@@ -1617,7 +1624,12 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
     val streamChoices by lazy { StreamChoices(::deviceLanguages) }
 
     override val sleepTimer: SleepTimer by lazy {
-        SleepTimer(playbackController, applicationScope, fade = { bedtime.fade })
+        SleepTimer(
+            playbackController,
+            applicationScope,
+            movesOnByItself = ::movesOnByItself,
+            fade = { bedtime.fade },
+        )
     }
 
     override val bedtime: Bedtime by lazy {
@@ -1779,6 +1791,8 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
         )
     }
 
+    private fun movesOnByItself(): Boolean = KidRules.autoPlay(kidLock.modeOn.value, autoPlayNextEnabled())
+
     // Auto-advance is app-scoped for the same reason the recovery is: it must keep
     // working with the screen off. It used to be a composable effect fed by
     // collectAsStateWithLifecycle, which stops collecting when the activity stops — so a
@@ -1789,7 +1803,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             events = playbackController.events,
             advance = { playbackQueue.continueInKind() },
             whenQueueEmpty = ::playRelatedNext,
-            isEnabled = { KidRules.autoPlay(kidLock.modeOn.value, autoPlayNextEnabled()) },
+            isEnabled = ::movesOnByItself,
             scope = applicationScope,
             repeat = ::repeatNow,
             replay = { playbackQueue.replayCurrent(positionMs = 0, reason = PlayReason.RepeatOne) },

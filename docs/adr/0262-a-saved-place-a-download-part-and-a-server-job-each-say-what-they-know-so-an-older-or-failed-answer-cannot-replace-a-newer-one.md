@@ -2,7 +2,7 @@
 title: A saved place, a download part and a server job each say what they know, so an older or failed answer cannot replace a newer one
 kind: adr
 status: accepted
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # 262. A saved place, a download part and a server job each say what they know, so an older or failed answer cannot replace a newer one
@@ -63,3 +63,6 @@ which file it was half of. A refresh saved a feed without asking whether it was 
 - While the Pi's disk stays full, a finished download keeps its slot and its row says "Downloading" until the row can be
   written.
 - The Pi must be updated for 1, and for 7 on the Pi's own downloads. The phone and the Pi can be updated in either order.
+
+Amended 2026-12-25 ([ADR 279](0279-the-phone-names-the-pi-job-list-it-holds-and-is-sent-only-what-changed.md)): `HomePace` has one more pace, 15 s while a job runs and no Totum screen is shown. The Pi's job list now
+follows this record's title too: it carries a number, and an answer older than the list held is not used.

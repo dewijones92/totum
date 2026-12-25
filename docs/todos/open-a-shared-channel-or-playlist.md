@@ -1,12 +1,15 @@
 ---
 title: Open a shared channel or playlist link on its page
 kind: todo
-status: open 2026-12-24
+status: done 2026-12-25 (ADR 274 amended)
 area: app
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # Open a shared channel or playlist link on its page
+
+> **Built 2026-12-25, [ADR 274](../adr/0274-a-found-thing-is-said-in-full-and-text-is-read-as-the-characters-it-was-sent-as.md) amended.**
+> Left for Dewi: whether a video link that also names a playlist should offer the list as well. It plays the video, as before.
 
 Sharing a YouTube channel (`/@name`, `/channel/UC…`) or an ordinary playlist (`/playlist?list=PL…`) to Totum used to do nothing and say
 nothing. Since [ADR 274](../adr/0274-a-found-thing-is-said-in-full-and-text-is-read-as-the-characters-it-was-sent-as.md) it says

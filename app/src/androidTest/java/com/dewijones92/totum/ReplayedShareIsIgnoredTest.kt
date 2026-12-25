@@ -130,6 +130,19 @@ class ReplayedShareIsIgnoredTest {
         assertTrue("a fresh share was taken for a replay. Trail: $trail", trail.none(::ignored))
     }
 
+    /** The list id names nothing, and CI is signed out, so the page asks YouTube nothing. */
+    @Test
+    fun aSharedPlaylistOpensItsPageOnceAndPlaysNothing() {
+        val activity = instrumentation.startActivitySync(share(PLAYLIST))
+        shareTrailOnce { it.any(::openedAPage) }
+        instrumentation.runOnMainSync { activity.recreate() }
+        val trail = shareTrailOnce { it.any(::ignored) }
+
+        assertEquals("the page must open exactly once. Trail: $trail", 1, trail.count(::openedAPage))
+        assertTrue("the rebuild was not recorded as a replay. Trail: $trail", trail.any(::ignored))
+        assertTrue("a list is not a video, so nothing plays. Trail: $trail", trail.none(::played))
+    }
+
     private fun share(url: String, extraFlags: Int = 0, clearTask: Boolean = true) =
         Intent(instrumentation.targetContext, MainActivity::class.java)
             .setAction(Intent.ACTION_SEND)
@@ -149,6 +162,8 @@ class ReplayedShareIsIgnoredTest {
 
     private fun played(line: String) = line.startsWith("shared link ->")
 
+    private fun openedAPage(line: String) = "shared link opens the page of playlist VLPLnothing0001" in line
+
     private fun ignored(line: String) = line.startsWith("ignored a replayed share")
 
     private fun done(line: String) = line.startsWith(MainActivity.SHARE_DONE)
@@ -157,6 +172,7 @@ class ReplayedShareIsIgnoredTest {
         const val FIRST = "https://www.youtube.com/watch?v=noVideo0001"
         const val SECOND = "https://www.youtube.com/watch?v=noVideo0002"
         val LINKS = listOf(FIRST, SECOND)
+        const val PLAYLIST = "https://www.youtube.com/playlist?list=PLnothing0001"
         const val LOGGED_ID_CHARS = 11
         const val TIMEOUT_MS = 10_000L
         const val SHARE_SETTLE_MS = 10_000L

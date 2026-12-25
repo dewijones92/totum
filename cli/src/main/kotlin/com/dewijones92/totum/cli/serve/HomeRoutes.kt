@@ -5,13 +5,17 @@ import com.dewijones92.totum.data.ask.AskJson
 import com.dewijones92.totum.data.home.AccountHandover
 import com.dewijones92.totum.data.home.HomeJobRequest
 import com.dewijones92.totum.data.home.HomeJobs
+import com.dewijones92.totum.data.home.JobListTally
 import com.sun.net.httpserver.HttpExchange
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.builtins.serializer
 import java.io.File
 import java.io.RandomAccessFile
 
-internal class HomeRoutes(private val home: Home) : Routes {
+internal class HomeRoutes(
+    private val home: Home,
+    private val tally: JobListTally = JobListTally("the job list as sent to every phone"),
+) : Routes {
 
     override fun handles(path: String): Boolean = path in PATHS
 
@@ -20,12 +24,17 @@ internal class HomeRoutes(private val home: Home) : Routes {
     override fun handle(exchange: HttpExchange, method: String, path: String) = runBlocking {
         val id = idOf(exchange)
         when {
-            method == "GET" && path == "/jobs" ->
-                exchange.reply(OK, AskJson.encodeToString(HomeJobs.serializer(), home.jobs()))
+            method == "GET" && path == "/jobs" -> list(exchange)
             method == "POST" && path == "/jobs" -> start(exchange)
             id == null -> exchange.reply(BAD_REQUEST, """{"error":"which item? (?id=)"}""")
             else -> withId(exchange, method, path, id)
         }
+    }
+
+    private suspend fun list(exchange: HttpExchange) {
+        val answer = home.jobs(exchange.query("since"))
+        val sizes = exchange.replySized(OK, AskJson.encodeToString(HomeJobs.serializer(), answer))
+        tally.count(whole = answer.changesSince == null, bytes = sizes.plain, sentBytes = sizes.sent)
     }
 
     private suspend fun withId(exchange: HttpExchange, method: String, path: String, id: String) {
