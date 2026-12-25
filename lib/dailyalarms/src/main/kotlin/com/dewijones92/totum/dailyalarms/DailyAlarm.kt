@@ -36,6 +36,9 @@ public data class DailyAlarm(
 
     public fun asksOn(day: DayOfWeek): Boolean = !isReminder && askAt.isBefore(timeOn(day))
 
+    /** A last ask that is not after the first leaves one ask, at the first, which stays up until the alarm's time. */
+    public val asksOnce: Boolean get() = !lastAskAt.isAfter(askAt)
+
     public fun dayStartsAt(day: DayOfWeek): LocalTime = if (asksOn(day)) askAt else LocalTime.MIDNIGHT
 
     public fun retimed(time: LocalTime): DailyAlarm {

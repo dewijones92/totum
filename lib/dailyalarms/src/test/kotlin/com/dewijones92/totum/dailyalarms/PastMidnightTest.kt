@@ -51,7 +51,7 @@ class PastMidnightTest {
 
         assertEquals("the new day has begun, so it is set at once", at(0, 5, tuesday), done.nextWake)
         val set = run(early, done.state, AlarmEvent.Tick, at(0, 5, tuesday))
-        assertEquals(Set(tuesday, halfSix), set.state)
+        assertEquals(Set(tuesday, halfSix, byItself = true), set.state)
         assertEquals(at(6, 30, tuesday), set.nextWake)
     }
 

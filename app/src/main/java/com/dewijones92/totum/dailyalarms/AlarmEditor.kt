@@ -54,6 +54,13 @@ internal fun AlarmEditor(alarm: DailyAlarm, change: Change, delete: () -> Unit) 
             TimeRow(stringResource(R.string.dailyalarm_last_ask), alarm.lastAskAt, "last") { t ->
                 change { copy(lastAskAt = t) }
             }
+            if (alarm.asksOnce && alarm.days.any(alarm::asksOn)) {
+                Text(
+                    stringResource(R.string.dailyalarm_asks_once, DailyAlarmNotifications.hhmm(alarm.askAt)),
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.testTag("dailyalarm-asks-once-${alarm.id}"),
+                )
+            }
         }
         TextButton(onClick = delete, modifier = Modifier.testTag("dailyalarm-delete-${alarm.id}")) {
             Text(stringResource(R.string.dailyalarm_delete))

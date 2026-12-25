@@ -54,10 +54,10 @@ internal fun TodayPanel(
             if (state is DayState.Idle || state is DayState.Asking) {
                 Text(
                     stringResource(
-                        if (alarm.enabled) {
-                            R.string.dailyalarm_today_answer_now
-                        } else {
-                            R.string.dailyalarm_today_answer_off
+                        when {
+                            !alarm.enabled -> R.string.dailyalarm_today_answer_off
+                            today.dayOfWeek in alarm.days -> R.string.dailyalarm_today_answer_now
+                            else -> R.string.dailyalarm_today_answer_off_day
                         },
                     ),
                     style = MaterialTheme.typography.bodyMedium,
@@ -105,7 +105,7 @@ private fun TodayTimes(alarm: DailyAlarm, state: DayState, alarms: DailyAlarmCon
                 onClick = { alarms.dispatch(alarm.id, AlarmEvent.Cancel, "page") },
                 modifier = Modifier.testTag("dailyalarm-today-cancel-${alarm.id}"),
             ) { Text(stringResource(R.string.dailyalarm_cancel_today)) }
-            DayState.Idle, is DayState.Asking -> if (alarm.enabled) {
+            DayState.Idle, is DayState.Asking -> if (alarm.enabled && today.dayOfWeek in alarm.days) {
                 OutlinedButton(
                     onClick = {
                         Diag.log(

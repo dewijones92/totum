@@ -203,6 +203,20 @@ class DailyAlarmDeviceTest {
     }
 
     @Test
+    fun aQuestionWhoseTimeIsChangedSaysTheNewTimeInItsPlace() {
+        val ports = AndroidDailyAlarmPorts(context, interruption = { error("a question pauses nothing") })
+        val before = AlarmEffect.ShowQuestion(alarm.id, LocalTime.of(17, 30), alarm.choices, last = false)
+        val key = DailyAlarmNotifications.questionKey(alarm.id)
+        ports.showQuestion(alarm, before)
+        assertNotNull(waitFor(key))
+
+        ports.putBack(alarm, before.copy(defaultTime = LocalTime.of(16, 45), quietly = true))
+
+        val said = waitUntilItSays(key, "Yes, 16:45")
+        assertEquals(listOf("Yes, 16:45", "Other time", "No"), said)
+    }
+
+    @Test
     fun stoppingOneOfTwoRingsLeavesTheOtherRinging() {
         RingService.start(context, alarm.id, LocalTime.of(17, 30))
         assertNotNull(waitFor(DailyAlarmNotifications.RING_ID, titled = labelOf(alarm.id)))
@@ -283,6 +297,17 @@ class DailyAlarmDeviceTest {
                 assertTrue("the question must not let the screen dim", activity.keepsScreenOn())
             }
         }
+    }
+
+    private fun waitUntilItSays(key: NoticeKey, yes: String): List<String>? {
+        val deadline = System.currentTimeMillis() + WAIT_MS
+        var said: List<String>?
+        do {
+            said = waitFor(key)?.actions?.map { it.title.toString() }
+            if (said?.first() == yes) return said
+            Thread.sleep(POLL_MS)
+        } while (System.currentTimeMillis() < deadline)
+        return said
     }
 
     private fun waitFor(key: NoticeKey, gone: Boolean = false) = waitFor(key.id, gone, null, key.tag)

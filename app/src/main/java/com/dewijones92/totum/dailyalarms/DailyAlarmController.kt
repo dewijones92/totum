@@ -211,9 +211,13 @@ class DailyAlarmController(
             states = states - removed
             wakes.remove(removed)
         }
-        alarms.forEach { run(it, it.nextLook(), "settings") }
+        val was = before.associateBy { it.id }
+        alarms.forEach { run(it, it.lookAfterAnEdit(was[it.id]), "settings") }
         publish()
     }
+
+    private fun DailyAlarm.lookAfterAnEdit(was: DailyAlarm?): AlarmEvent =
+        if (isOneOff || this == was) nextLook() else AlarmEvent.Edited(was)
 
     private fun DailyAlarm.nextLook(): AlarmEvent =
         once?.takeIf { states[id] == null }?.let { AlarmEvent.SetOn(it, defaultTime) } ?: AlarmEvent.Tick
@@ -229,7 +233,7 @@ class DailyAlarmController(
             "dewidebug dailyalarm ${alarm.id} $event from $source: $before -> ${result.state}; " +
                 "sounding=$sounding; notes=${result.notes}; effects=${result.effects}; nextWake=${result.nextWake}",
         )
-        if (event !is AlarmEvent.Tick || before::class != result.state::class) {
+        if (event.step != AlarmStep.TICK || before::class != result.state::class) {
             record(
                 StatEvent.AlarmChange(
                     clock().toEpochMilli(),
@@ -349,7 +353,8 @@ class DailyAlarmController(
     private fun execute(alarm: DailyAlarm, effect: AlarmEffect) {
         if (effect is AlarmEffect.Notice) postedHere += alarm.id
         when (effect) {
-            is AlarmEffect.ShowQuestion -> ports.showQuestion(alarm, effect)
+            is AlarmEffect.ShowQuestion ->
+                if (effect.quietly) ports.putBack(alarm, effect) else ports.showQuestion(alarm, effect)
             is AlarmEffect.HideQuestion -> ports.hideQuestion(effect.alarmId)
             is AlarmEffect.ShowSet, is AlarmEffect.HideSet -> Unit
             is AlarmEffect.Ring -> ports.ring(alarm, effect.time)
@@ -420,7 +425,7 @@ class DailyAlarmController(
             TAG,
             "dewidebug dailyalarm ${alarm.id} new $kind \"$label\" on $days at $time from $source, switched on"
         )
-        run(alarm, AlarmEvent.Tick, source)
+        run(alarm, AlarmEvent.Edited(before = null), source)
         publish()
         return alarm
     }
@@ -433,12 +438,12 @@ class DailyAlarmController(
             return false
         }
         val date = alarm.once ?: return shift(alarmId, Duration.between(alarm.defaultTime, time).toMinutes(), source)
-        if (!date.atTime(time).isAfter(localNow())) {
+        if (!date.atTime(time).atZone(zone()).toInstant().isAfter(clock())) {
             Diag.log(TAG, "dewidebug dailyalarm $alarmId retime one-off to $date $time from $source refused: gone")
             return false
         }
         move(alarm, alarm.copy(defaultTime = time, choices = listOf(time)), AlarmEvent.SetOn(date, time), source)
-        return true
+        return states[alarmId] == DayState.Set(date, time)
     }
 
     @Synchronized
@@ -448,25 +453,7 @@ class DailyAlarmController(
             Diag.warn(TAG, "dewidebug dailyalarm shift $minutes min from $source for unknown daily alarm $alarmId")
             return false
         }
-        val state = states[alarmId] ?: DayState.Idle
-        val now = localNow()
-        val event = when {
-            state !is DayState.Set || state.date != now.toLocalDate() -> null
-            state.time.plusMinutes(
-                minutes
-            ).isAfter(now.toLocalTime()) -> AlarmEvent.SetToday(state.time.plusMinutes(minutes))
-            else -> AlarmEvent.Cancel
-        }
-        Diag.log(
-            TAG,
-            "dewidebug dailyalarm $alarmId shifted $minutes min from $source; today was $state, so " +
-                when (event) {
-                    null -> "today is left alone (not set for today)"
-                    AlarmEvent.Cancel -> "today is cancelled: ${state.let { it as DayState.Set }.time} moved has gone"
-                    else -> "today moves: $event"
-                },
-        )
-        move(alarm, alarm.nudged(minutes), event ?: AlarmEvent.Tick, source)
+        move(alarm, alarm.nudged(minutes), AlarmEvent.Edited(alarm, movedBy = Duration.ofMinutes(minutes)), source)
         return true
     }
 
@@ -529,7 +516,7 @@ class DailyAlarmController(
 
 private val AlarmEvent.step: AlarmStep
     get() = when (this) {
-        AlarmEvent.Tick -> AlarmStep.TICK
+        AlarmEvent.Tick, is AlarmEvent.Edited -> AlarmStep.TICK
         is AlarmEvent.Answer -> AlarmStep.ANSWER
         is AlarmEvent.SetToday -> AlarmStep.SET_TODAY
         is AlarmEvent.SetOn -> AlarmStep.SET_ON

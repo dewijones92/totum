@@ -2,7 +2,7 @@
 title: A reminder is a daily alarm that nags, and every time is one tap away
 kind: adr
 status: accepted
-updated: 2026-10-29
+updated: 2026-12-25
 ---
 
 # 92. A reminder is a daily alarm that nags, and every time is one tap away
@@ -58,11 +58,43 @@ a new usual time moves every day.
   Once keeps the +15 min … chips and the day; repeating takes a time. New repeating ones start on
   (`addRepeating`). The clock dialog (`TimePickDialog`, shared) can switch between the dial and typing.
 
+## Amendment (2026-12-25): what a person changes reaches today, and the card says so
+
+A read of the alarms code found five ways in which the page said an alarm was set, or moved, while nothing would ring, or the old
+time still would. The rule: **what the card says is what happens, and where a case is unclear it rings and the card says why.** Logged
+as decision 110, while Dewi is away.
+
+- **It asks at least once.** With *First ask* at or after *Last ask* no question was ever posted, so the alarm never rang. Now it
+  asks once, at the first ask, and that question stays until the alarm's time (`DailyAlarm.asksOnce`). The rule is in the machine,
+  so an alarm already stored that way is cured too; the editor says it asks once.
+- **Made or switched on after its last ask, before its time: set for today without asking.** That is a person's act: the ➕ sheet,
+  the switch, the board's **Turn on**, today's day switched on, and a restore that brings the alarm. Before, the sheet said "set"
+  and the day was already over. A phone that was off past the last ask stays as it was: no answer, no alarm.
+- **A one-off moved while it rings, is snoozed or nags** is set for its new time and the old ring ends. Before, the page showed the
+  new time, nothing was set, and Dismiss deleted it. `retime` answers yes only when it really is set.
+- **A new time for today's weekday moves today**, set or answered. One that was moved by hand to another time stays there.
+  −15/+15 and the clock still move whatever is set by the same amount.
+- **A question that is up follows the new time.** Before, its Yes went on saying, and setting, the old one. It is shown again in
+  its place without a sound (`ShowQuestion.quietly`), and that does not count as an ask.
+- **A time that has gone ends today** and the card says which time. It is remembered (`Done.gone`), so putting the time back
+  brings today back as it was: −15 by mistake, then +15.
+- **Today's day switched off** ends an alarm or a reminder that nobody chose for today, and puts an open question away. One a person
+  answered or set for today still rings, and the card says why. What already sounds goes on. Switching the day on again brings
+  today back.
+- `DayState.Set.byItself` tells the two apart. A day stored before this counts as chosen, so it rings.
+- An alarm made in the evening for the morning is no longer called *missed* on its first day.
+
+The rules are one event, `AlarmEvent.Edited(before, movedBy)`, in the machine; every edit goes through it. Not changed: an alarm that
+does not ask (earlier than its first ask) or a reminder, switched on within its grace after its time, still rings or nags at once.
+
 ## Consequences
 
 - An alarm and a reminder cannot drift apart: a fix to the board, the store or the page serves both.
 - `Reminding` is counted as `RINGING` in the stats log, so a nagged reminder counts as rung.
 - The board notification can now carry a reminder's Done action, so a nagging fridge can be cleared from the lock
   screen without opening the app.
+- Tests of the amendment: `AsksAtLeastOnceTest`, `AnEditReachesTodayTest` and `OneOffAlarmTest` (`:lib:dailyalarms`),
+  `AnAlarmRingsWhenThePageSaysTest` (`:app`), and on the device `TodayFollowsThePageTest` and
+  `AnAlarmMadeAfterItsLastAskRingsTest`.
 - Tests: `ReminderTest` and `RetimeTest` (`:lib:dailyalarms`), eight controller tests, `AlarmPageEditTest` on the
   device.

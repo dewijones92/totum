@@ -33,8 +33,12 @@ public object DailyAlarmMachine {
         Idle, is Set, is Ringing, is Snoozed, is Done -> null
     }
 
-    private fun question(alarm: DailyAlarm, state: Asking) =
-        AlarmEffect.ShowQuestion(alarm.id, alarm.timeOn(state.date.dayOfWeek), alarm.choices, state.last)
+    private fun question(alarm: DailyAlarm, state: Asking) = AlarmEffect.ShowQuestion(
+        alarm.id,
+        alarm.timeOn(state.date.dayOfWeek),
+        alarm.choices,
+        last = state.last || alarm.asksOnce,
+    )
 
     private fun remind(alarm: DailyAlarm, state: Reminding) =
         AlarmEffect.Remind(alarm.id, alarm.label, state.time, state.nudges)
@@ -64,6 +68,7 @@ public object DailyAlarmMachine {
                 is AlarmEvent.Answer -> answer(current, event.time)
                 is AlarmEvent.SetToday -> setToday(current, event.time)
                 is AlarmEvent.SetOn -> setOn(current, event.date, event.time)
+                is AlarmEvent.Edited -> edited(current, event)
                 AlarmEvent.Decline -> decline(current)
                 AlarmEvent.Change -> change(current)
                 AlarmEvent.Cancel -> cancel(current)
@@ -146,9 +151,9 @@ public object DailyAlarmMachine {
                     "rings at $time, before its first ask at ${alarm.askAt}: set without asking"
                 }
                 effects += AlarmEffect.ShowSet(id, time)
-                return ringIfDue(Set(today, time))
+                return ringIfDue(Set(today, time, byItself = true))
             }
-            if (!now.isBefore(on(today, alarm.lastAskAt)) || !now.isBefore(ringAt(today))) {
+            if (pastLastAsk() || !now.isBefore(ringAt(today))) {
                 notes += "started after the last ask: no alarm today"
                 return Done(today, Outcome.UNANSWERED)
             }
@@ -161,15 +166,17 @@ public object DailyAlarmMachine {
                 notes += "unanswered by ${alarm.timeOn(state.date.dayOfWeek)}: no alarm today"
                 Done(state.date, Outcome.UNANSWERED)
             }
-            state.last -> state
+            state.last || alarm.asksOnce -> state
             now.isBefore(nextAsk(state)) -> state
             !now.isBefore(on(state.date, alarm.lastAskAt)) -> ask(state.copy(asks = state.asks + 1, last = true))
             else -> ask(state.copy(asks = state.asks + 1))
         }
 
+        private fun pastLastAsk(): Boolean = !alarm.asksOnce && !now.isBefore(on(today, alarm.lastAskAt))
+
         private fun ask(state: Asking): Asking {
             effects += question(alarm, state)
-            notes += "ask ${state.asks}${if (state.last) " (last)" else ""}"
+            notes += "ask ${state.asks}${if (state.last || alarm.asksOnce) " (last)" else ""}"
             return state
         }
 
@@ -181,12 +188,107 @@ public object DailyAlarmMachine {
             }
         }
 
-        private fun setOn(state: DayState, date: LocalDate, time: LocalTime): DayState = when (state) {
-            is Ringing, is Snoozed, is Reminding -> state.also { notes += "set on $date ignored while $state" }
-            Idle, is Asking, is Set, is Done -> {
-                notes += "set for $date (was $state)"
-                setFor(state, date, time)
+        private fun setOn(state: DayState, date: LocalDate, time: LocalTime): DayState {
+            val set = setFor(state, date, time)
+            if (set !is Set || set === state) return set
+            notes += "set for $date (was $state)"
+            when (state) {
+                is Ringing, is Snoozed -> effects += AlarmEffect.StopRinging(id)
+                is Reminding -> effects += AlarmEffect.StopReminding(id)
+                Idle, is Asking, is Set, is Done -> Unit
             }
+            return set
+        }
+
+        private fun edited(state: DayState, event: AlarmEvent.Edited): DayState {
+            val next = editedToday(state, event)
+            if (event.before != null && next is Asking && next == state) questionStaysUp(event.before, next)
+            return next
+        }
+
+        private fun questionStaysUp(before: DailyAlarm, state: Asking) {
+            val was = question(before, state)
+            val shown = question(alarm, state)
+            if (was.defaultTime == shown.defaultTime && was.last == shown.last) return
+            effects += shown.copy(quietly = true)
+            notes += "the question that is up now says ${shown.defaultTime} (was ${was.defaultTime}), without a sound"
+        }
+
+        private fun editedToday(state: DayState, event: AlarmEvent.Edited): DayState {
+            if (alarm.isOneOff) return tick(state)
+            val day = today.dayOfWeek
+            val before = event.before
+            val was = before != null && before.enabled && day in before.days
+            val isOn = day in alarm.days
+            return when {
+                isOn && !was -> switchedOnToday(state)
+                was && !isOn -> switchedOffToday(state)
+                before != null && before.timeOn(day) != alarm.timeOn(day) ->
+                    retimedToday(state, before.timeOn(day), event.movedBy)
+                else -> tick(state)
+            }
+        }
+
+        private fun switchedOnToday(state: DayState): DayState {
+            if (state != Idle) return tick(state)
+            val asks = alarm.asksOn(today.dayOfWeek)
+            val set = Set(today, alarm.timeOn(today.dayOfWeek), byItself = true)
+            val due = on(set.date, set.time)
+            return when {
+                !now.isBefore(due) && (asks || tooLate(due)) -> alreadyGone(set)
+                asks && pastLastAsk() -> {
+                    notes += "made or switched on after its last ask at ${alarm.lastAskAt}: set for ${set.time} " +
+                        "without asking"
+                    effects += AlarmEffect.ShowSet(id, set.time)
+                    set
+                }
+                else -> tick(state)
+            }
+        }
+
+        private fun switchedOffToday(state: DayState): DayState = when {
+            state is Set && state.date == today && state.byItself -> {
+                effects += AlarmEffect.HideSet(id)
+                notes += "its day was switched off, and nobody had chosen it for today: today's ${state.time} ends"
+                Idle
+            }
+            state is Asking -> {
+                effects += AlarmEffect.HideQuestion(id)
+                notes += "its day was switched off: the question is put away"
+                Idle
+            }
+            else -> tick(state).also { notes += "its day was switched off; today stays $state" }
+        }
+
+        private fun retimedToday(state: DayState, old: LocalTime, movedBy: Duration?): DayState {
+            val new = Set(today, alarm.timeOn(today.dayOfWeek), byItself = true)
+            val set = ((state as? Done)?.gone ?: state as? Set)?.takeIf { it.date == today }
+            val unsettled = (state == Idle || state is Asking) && today.dayOfWeek in alarm.days
+            return when {
+                set != null && movedBy != null -> movedToday(state, set.copy(time = set.time.plus(movedBy)))
+                set != null && set.time == old -> movedToday(state, set.copy(time = new.time))
+                set != null -> tick(state).also { notes += "today was moved by hand to ${set.time}: it stays there" }
+                unsettled && !on(new.date, new.time).isAfter(now) -> {
+                    if (state is Asking) effects += AlarmEffect.HideQuestion(id)
+                    alreadyGone(new)
+                }
+                else -> tick(state)
+            }
+        }
+
+        private fun movedToday(state: DayState, to: Set): DayState {
+            if (state is Set) effects += AlarmEffect.HideSet(id)
+            if (!on(to.date, to.time).isAfter(now)) return alreadyGone(to)
+            val stillToAsk = alarm.asksOn(today.dayOfWeek) && !pastLastAsk()
+            if (state is Done && to.byItself && stillToAsk) return tick(Idle)
+            effects += AlarmEffect.ShowSet(id, to.time)
+            notes += "today moves with it, to ${to.time}"
+            return to
+        }
+
+        private fun alreadyGone(set: Set): DayState {
+            notes += "${set.time} has already gone: nothing today"
+            return Done(today, Outcome.CANCELLED, gone = set)
         }
 
         private fun answer(state: DayState, time: LocalTime): DayState {
@@ -332,7 +434,7 @@ public object DailyAlarmMachine {
         private fun nextWake(state: DayState): Instant? = when (state) {
             Idle -> if (todayHasStarted()) now else nextDay()
             is Done -> if (state.date < today && todayHasStarted()) now else nextDay()
-            is Asking -> if (state.last) ringAt(state.date) else minOf(nextAsk(state), ringAt(state.date))
+            is Asking -> nextWakeWhileAsking(state)
             is Set -> on(state.date, state.time)
             is Ringing -> if (tooLate(dueOf(state))) nextDay() else now + RING_CHECK
             is Snoozed -> state.until
@@ -346,6 +448,11 @@ public object DailyAlarmMachine {
 
         private fun nextDay(): Instant? =
             if (alarm.isOneOff) null else nextOccurrence(alarm.days, alarm::dayStartsAt, now, zone)
+
+        private fun nextWakeWhileAsking(state: Asking): Instant {
+            val ring = ringAt(state.date)
+            return if (state.last || alarm.asksOnce) ring else minOf(nextAsk(state), ring)
+        }
 
         private fun nextAsk(state: Asking): Instant {
             val hourly = on(state.date, alarm.askAt) + Duration.ofMinutes(alarm.reaskMinutes.toLong() * state.asks)
