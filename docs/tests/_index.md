@@ -1,7 +1,7 @@
 ---
 title: Testing
 kind: reference
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # Testing
@@ -536,7 +536,9 @@ named in the todos.
 - **"There is a network" is not "it is on Wi-Fi".** That same case failed again on 2026-12-24: the emulator's Wi-Fi was
   broken from its start, mobile data stood in for it, and `goOnline()` was content. Its sibling passed twice on emulators
   like that without leaving Wi-Fi at all. A test about leaving Wi-Fi starts with `DeviceRadios.goOntoWifi()`, which fails
-  with the name of the network the device is on.
+  with the name of the network the device is on. The other half: on 2026-12-25 an emulator's mobile data was up and never
+  reached the internet, so the app would not stream on it. A test that streams on mobile data asks for
+  `DeviceRadios.haveMobileDataReady()` first, while still on Wi-Fi.
 
 ## Adversarial audit
 

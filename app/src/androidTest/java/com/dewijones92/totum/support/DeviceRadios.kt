@@ -1,7 +1,9 @@
 package com.dewijones92.totum.support
 
 import android.net.ConnectivityManager
+import android.net.Network
 import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.util.Log
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.delay
@@ -80,6 +82,21 @@ object DeviceRadios {
         }
     }
 
+    /**
+     * Mobile data that reaches the internet, waiting behind Wi-Fi: for a test that leaves Wi-Fi and then streams.
+     *
+     * On 2026-12-25 an emulator's mobile data was up and never reached the internet. The app rightly would not stream,
+     * and the test failed as if the switch to sound were at fault. Asked while still on Wi-Fi, so that switching mobile
+     * data off and on again uses up none of the time the test is about.
+     */
+    fun haveMobileDataReady() {
+        check(mobileData.bringBack()) {
+            "DeviceRadios: this device's mobile data is at fault, not the app: it does not reach the internet. This " +
+                "test streams on it, and ${RadioRecovery.ATTEMPTS} attempts of ${RadioRecovery.WAIT_MS}ms, in this " +
+                "test or an earlier one, did not bring it back"
+        }
+    }
+
     private fun activeNetwork(): String {
         val caps = activeCapabilities() ?: return "it has no network"
         val kind = when {
@@ -95,19 +112,41 @@ object DeviceRadios {
     private val online = recovery(::hasNetwork)
     private val unmetered = recovery(::hasUnmeteredNetwork)
 
-    private fun recovery(hasNetwork: () -> Boolean) = RadioRecovery(
-        enable = {
-            shell("svc wifi enable")
-            shell("svc data enable")
-        },
-        disable = {
-            shell("svc wifi disable")
-            shell("svc data disable")
-        },
+    private val mobileData = recovery({ standbyMobileData.reachesTheInternet }, radios = listOf("data"))
+
+    private fun recovery(hasNetwork: () -> Boolean, radios: List<String> = listOf("wifi", "data")) = RadioRecovery(
+        enable = { radios.forEach { shell("svc $it enable") } },
+        disable = { radios.forEach { shell("svc $it disable") } },
         hasNetwork = hasNetwork,
         pause = { Thread.sleep(it) },
         log = { Log.w("dewidebug", "DeviceRadios: $it") },
     )
+
+    /** Mobile data is not the active network while Wi-Fi is up, so its state is only told to a listener. */
+    private class StandbyMobileData : ConnectivityManager.NetworkCallback() {
+        @Volatile
+        var reachesTheInternet = false
+            private set
+
+        override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) {
+            reachesTheInternet = networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+        }
+
+        override fun onLost(network: Network) {
+            reachesTheInternet = false
+        }
+    }
+
+    private val standbyMobileData by lazy {
+        StandbyMobileData().also { listener ->
+            val request = NetworkRequest.Builder()
+                .addTransportType(NetworkCapabilities.TRANSPORT_CELLULAR)
+                .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                .build()
+            instrumentation.targetContext.getSystemService(ConnectivityManager::class.java)
+                .registerNetworkCallback(request, listener)
+        }
+    }
 
     private fun hasUnmeteredNetwork(): Boolean {
         val caps = activeCapabilities() ?: return false
