@@ -25,6 +25,18 @@ class BreadcrumbsRingShareTest {
     private val quiet = listOf("cast", "home", "queue", "download", "codec", "group", "targets", "trip")
 
     @Test
+    fun `lines read back from a file are shared out as the running log shares them`() {
+        val quietOnes = quiet.mapIndexed { at, tag -> Breadcrumbs.Entry(at.toLong(), tag, "the one $tag line") }
+        val chatty = (1..CHATTY).map { Breadcrumbs.Entry(100L + it, "advance", "up next $it") }
+
+        val shared = Breadcrumbs.shared(quietOnes + chatty, most = 50)
+
+        assertEquals(50, shared.size)
+        assertEquals(quiet.toSet(), shared.map { it.tag }.toSet() - "advance")
+        assertEquals("up next $CHATTY", shared.last { it.tag == "advance" }.message)
+    }
+
+    @Test
     fun `one chatty tag cannot push every other tag out of the ring`() {
         quiet.forEach { Breadcrumbs.record(it, "the one $it line") }
         repeat(CHATTY) { Breadcrumbs.record("advance", "up next $it") }
