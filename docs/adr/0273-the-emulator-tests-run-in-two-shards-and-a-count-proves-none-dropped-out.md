@@ -101,6 +101,12 @@ So:
   the internet while Wi-Fi is still up. It is waited for once, 25 s at most, and the test fails by name without it.
 - **`DeviceRadios` waits for a dead network once.** When every attempt to get it back has failed, later tests look once
   and fail with that reason, instead of waiting for it each time. One that comes back late is waited for as usual again.
+- **The radios' commands wait for each other** (`DeviceRadios.switch`, 2026-12-25). In shard 2 of #137 (run 51741005972)
+  mobile data took over when Wi-Fi went and stayed for all of the 15 s that `goOffline` waits. `goOnline` had started its
+  commands without waiting for them and `goOffline` its own right after, and the two for Wi-Fi arrived 0.1 s apart,
+  against 0.2 to 0.4 s in four healthy runs. That the two for mobile data arrived the wrong way round is likely and not
+  proven: the phone does not log them. Mobile data now goes first, and `goOffline` fails by itself, with the name of the
+  network that is still there.
 - **A test's own player is watched** (`WatchedPlayer`): a player error fails the test, and a missing first frame says the
   player's state, position, buffered time, decoder and error.
 - **No test is run again and no wait is longer.** The check is of the emulator, never of a test.
@@ -219,6 +225,9 @@ So:
 - **It keeps what can explain it** in `build/ci-logs/emulator-lost/`: all of Android's logs, the kernel's, adb's own log,
   and the memory, disk, load and biggest processes of the computer. The reports are public, so no environment and no
   command line of a process is in them.
+- **Of Android's log only the newest 60,000 lines are asked for.** `logcat` prints the oldest first, so a whole log that is
+  cut off after 15 s would lose its end, which is the part that counts.
+- **`exsurge.yml` does the same** before and after its own Gradle line.
 - **It changes no result and runs nothing again.** A test that takes the emulator down must stay red. Every question to
   adb has a limit, the whole look takes a minute at most, and the shell stops it after 70 s.
 - **An ordinary failure keeps its message**, and costs a few questions to adb. A crash of our own process is one.
@@ -258,10 +267,11 @@ Not seen yet:
 
 - The count after a shard was run again, since the attempt is in the name. Its tests cover it.
 - The emulator download trying again after a real corrupt download. Its script has tests against a stand-in.
-- `exsurge.yml` with this check. It runs on main when its area changes, and by hand.
 
 Seen since:
 
+- `exsurge.yml` with this check (run 51735197751 on main, 25 Dec 2026). Its emulator started with broken Wi-Fi, which was
+  joined anew, and its 27 tests then passed.
 - An emulator whose Wi-Fi broke by itself, cured by joining it anew (run 51705269750 on main, 25 Dec 2026). Its log has the
   same `Error adding route` line as #126's and the same mark on the network. Joining took 2.6 s, the internet was back
   4.2 s later, and all of the shard's 1069 tests then ran with no failure. If this repair is ever not enough, a new

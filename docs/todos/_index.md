@@ -19,7 +19,7 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 
 | Item | Area | Priority | Status |
 |---|---|---|---|
-| [🔌 The Exsurge emulator job does not name a lost emulator](the-exsurge-job-does-not-name-a-lost-emulator.md) | ci | low | open 2026-12-25 (`ci.yml` does, ADR 273; two calls to add in `exsurge.yml`) |
+| [🔌 The Exsurge emulator job does not name a lost emulator](the-exsurge-job-does-not-name-a-lost-emulator.md) | ci | low | done 2026-12-25 (ADR 273; not yet seen in a run of that workflow) |
 | [🌅 The morning digest marks titles as told that Haiku never saw](the-morning-digest-drops-titles.md) | ai | medium | done 2026-12-25 (ADR 143 amended, with the dry runs; not seen in a real morning) |
 | [📲 Send more than 100 items to another phone](send-more-than-100-items-to-another-phone.md) | downloads/home | low | open 2026-12-25 (batches would work; the drop at 500 on the other phone has to be said first) |
 | [✂️ A question about a long transcript can lose the parts chosen for it](a-long-transcript-loses-the-parts-chosen-for-a-question.md) | ai | medium | done 2026-12-25 (ADR 142 amended, with the dry runs; not seen on a phone) |
@@ -81,7 +81,9 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 | [TL;DR and chapters for long items](tldr-and-chapters.md) | ai | medium | built 2026-11-07, Batch A (tests written 2026-11-07; device checks owed) |
 | [Ask about this video](ask-about-this-video.md) | ai | medium | built 2026-11-07, Batch A (tests written 2026-11-07; device checks owed) |
 | [A morning digest of what's new](morning-digest.md) | ai | low | built 2026-11-07, Batch A (tests written 2026-11-07; device checks owed) |
-| [A sound the Pi changes itself can end early and count as finished](a-sound-the-pi-changes-itself-can-end-early.md) | casting/pi | medium | open 2026-12-25; first a CI test of what ffmpeg does with half an input |
+| [A sound the Pi changes itself can end early and count as finished](a-sound-the-pi-changes-itself-can-end-early.md) | casting/pi | medium | done 2026-12-25 for the Pi's speakers (ADR 282; not seen on a device) |
+| [📺 A cast sound that breaks off counts as finished](a-cast-sound-that-breaks-off-counts-as-finished.md) | casting/pi | medium | open 2026-12-25; waits for a real TV |
+| [🔁 A sound that broke off starts again from its place](a-sound-that-broke-off-starts-again-from-its-place.md) | casting/pi | low | open 2026-12-25 |
 | [A place on YouTube without a time beats a newer one](an-account-mark-without-a-time-beats-a-newer-place.md) | playback | medium | open 2026-12-25; held for Dewi |
 | [A copy from the Pi ignores the height asked for](a-copy-from-the-pi-ignores-the-height-asked-for.md) | downloads | medium | done 2026-12-25 (ADR 281 amended; not seen on a device) |
 | [A better copy from the Pi that fails for good is asked for again](a-better-copy-from-the-pi-that-fails-is-asked-for-again.md) | downloads/home | low | done 2026-12-25 (ADR 281 amended; not seen on a device) |

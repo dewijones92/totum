@@ -1,5 +1,6 @@
 package com.dewijones92.totum.cli.serve.speakers
 
+import com.dewijones92.totum.cli.serve.relay.withoutRelayTokens
 import com.dewijones92.totum.cli.serve.sound.Pipeline
 import com.dewijones92.totum.cli.serve.sound.ProcessedSound
 import com.dewijones92.totum.cli.serve.sound.SOUND_CHANNELS
@@ -30,6 +31,7 @@ internal class MpvPlayer(
     private val link: LinkProbe? = null,
     private val nowSeconds: () -> Long = { System.currentTimeMillis() / US_PER_MS },
     private val exitObserved: () -> Unit = {},
+    private val doneWith: (address: String) -> String? = { null },
 ) : TargetPlayer {
     private val socket = File(dir, "mpv-$id.sock")
     private val ipc = MpvIpc(id, socket) { process != null }
@@ -39,6 +41,8 @@ internal class MpvPlayer(
 
     @Volatile
     private var process: Process? = null
+
+    private var playedFrom: String? = null
 
     override var onEnded: (failed: Boolean) -> Unit = {}
 
@@ -92,6 +96,7 @@ internal class MpvPlayer(
         ) + listOfNotNull("--pause".takeIf { startPaused }, chosenVolume?.let { "--volume=$it" }) + source
         val started = ProcessBuilder(command).redirectErrorStream(true).redirectOutput(log).start()
         process = started
+        playedFrom = address
         lastRequest = request
         paused = startPaused
         pipelineFailed = false
@@ -124,24 +129,26 @@ internal class MpvPlayer(
             synchronized(lifecycle) {
                 if (process === started) {
                     exitObserved()
-                    ended(started, log, code)
+                    ended(started, log, code, address)
                 }
             }
         }
     }
 
-    private fun ended(started: Process, log: File, code: Int) {
+    private fun ended(started: Process, log: File, code: Int, address: String) {
         process = null
+        noteTheLength()
         pipeline?.stop()
         pipeline = null
         val tail = runCatching { log.readLines().takeLast(LOG_LINES).joinToString(" | ") }.getOrDefault("")
-            .withoutApiKeys()
-        val failed = code != 0 || pipelineFailed
-        failure = if (failed) failureOf(code, pipelineFailed, tail) else null
+            .withoutApiKeys().withoutRelayTokens()
+        val cut = doneWith(address)
+        val failed = code != 0 || pipelineFailed || cut != null
+        failure = if (failed) cut ?: failureOf(code, pipelineFailed, tail) else null
         audioOutputFailed = failed && AUDIO_OUTPUT_FAILED in tail
         Diag.log(
             "speakers",
-            "$id: mpv ${started.pid()} ended, exit $code pipelineFailed=$pipelineFailed " +
+            "$id: mpv ${started.pid()} ended, exit $code pipelineFailed=$pipelineFailed cutShort=${cut != null} " +
                 "audioOutputFailed=$audioOutputFailed" +
                 if (failed) ": $tail" else ""
         )
@@ -157,6 +164,16 @@ internal class MpvPlayer(
             val said = ms?.let { "${it}ms long" } ?: "of a length ffprobe could not tell"
             Diag.log("speakers", "$id: the source is $said (asked of ffprobe: mpv sees only the processed sound)")
         }
+    }
+
+    private fun noteTheLength() {
+        val read = pipeline?.readMs ?: return
+        val length = sourceLengthMs
+        Diag.log(
+            "speakers",
+            "dewidebug $id: the sound was read to ${offsetMs + read}ms, and its length is " +
+                "${length?.let { "${it}ms" } ?: "not known"}; for the log only, as a length can be wrong",
+        )
     }
 
     private fun failureOf(code: Int, pipelineFailed: Boolean, tail: String): String =
@@ -253,6 +270,7 @@ internal class MpvPlayer(
         val gone = wentQuietly || playing.destroyForcibly().waitFor(KILL_WAIT_S, TimeUnit.SECONDS)
         val tookMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - askedAt)
         val how = if (wentQuietly) "when asked" else "killed, it was still there after ${STOP_GRACE_MS}ms"
+        playedFrom?.let(doneWith)
         Diag.log("speakers", "$id: mpv ${playing.pid()} stopped in ${tookMs}ms ($how, gone=$gone)")
     }
 

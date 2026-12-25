@@ -52,6 +52,8 @@ LOG_S = 15
 ADB_LOG_BYTES = 200_000
 # The end of a log is the part that counts. After a long run Android gave 43 MB of it (run 51735567553).
 LOG_BYTES = 10_000_000
+# logcat prints the oldest line first, so a whole log that is cut off loses its end. This many are 7 MB of that log.
+LOG_LINES = "60000"
 
 # How Gradle writes down a test it never heard the end of, and a run that stopped before its last test. When our own
 # process crashed it says so in place of the count, and that is not this.
@@ -192,7 +194,7 @@ class Look:
         self.keep("adb-server.txt", self.machine.adb_log())
 
     def keep_android(self) -> None:
-        self.keep_log("logcat.txt", "logcat", "-b", "all", "-d")
+        self.keep_log("logcat.txt", "logcat", "-b", "all", "-t", LOG_LINES)
         self.keep("kernel.txt", self.ask("shell", "su", "0", "dmesg"))
         self.keep("memory.txt", self.ask("shell", "cat", "/proc/meminfo"))
 

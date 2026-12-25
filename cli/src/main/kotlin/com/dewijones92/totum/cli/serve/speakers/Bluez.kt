@@ -207,6 +207,7 @@ internal class SpeakerSource(
     private val locally: (label: String, url: String) -> String = { _, url -> url },
     private val switchedOnByHand: Set<String> = emptySet(),
     private val keepAwake: KeepAwakeSettings = KeepAwakeSettings.NONE,
+    private val doneWith: (address: String) -> String? = { null },
 ) : TargetSource {
     private val discovery = BluezSpeakers(shell)
 
@@ -221,6 +222,7 @@ internal class SpeakerSource(
                 found.speaker.id,
                 dir,
                 locally = locally,
+                doneWith = doneWith,
                 link = HostFileLinkProbe(java.io.File(linkDir, found.mac.uppercase().replace(':', '_') + ".txt")),
             )
             val link = BluezLink(found.mac, shell, switchedOnByHand = byHand, keepAwake = window != null)
@@ -232,4 +234,15 @@ internal class SpeakerSource(
             )
         }
     }
+}
+
+internal fun speakersFromEnv(
+    dir: java.io.File,
+    locally: (label: String, url: String) -> String,
+    doneWith: (address: String) -> String?,
+    keepAwake: KeepAwakeSettings,
+): SpeakerSource {
+    val switchedOnByHand = System.getenv("TOTUM_SPEAKERS_SWITCHED_ON_BY_HAND").orEmpty()
+        .split(',').map { it.trim().lowercase() }.filter { it.isNotEmpty() }.toSet()
+    return SpeakerSource(SystemShell(), dir, locally, switchedOnByHand, keepAwake, doneWith)
 }

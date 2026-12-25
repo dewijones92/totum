@@ -31,6 +31,7 @@ internal class PiStreams(
     private val liveHls: LiveHls? = null,
     upstream: (String, String?) -> UpstreamReply = PatientUpstream()::get,
     private val audioCache: SegmentCache? = null,
+    private val mayAskYouTubeAgain: () -> Boolean = { true },
 ) {
     private class Playing(val sound: SoundSettings, val durationUs: Long?)
 
@@ -81,7 +82,7 @@ internal class PiStreams(
                 "cast-target",
                 "${tv.label}: ${item.mediaId} -> ${it ?: "given as it is"} as " +
                     "${if (it == null) format.name else CastFormat.mimeOf(it, format)} " +
-                    "(uri=${hostOf(item.uri)} " +
+                    "(uri=${shownHost(item.uri)} " +
                     "separateAudio=${item.separateAudioUrl != null} ladder=${item.ladder.size} " +
                     "listening=${item.listening})",
             )
@@ -100,7 +101,7 @@ internal class PiStreams(
             Diag.log(
                 "cast-out",
                 "dewidebug ${item.mediaId}: ${if (it == null) "no session opened" else "session opened"} " +
-                    "for ${tv.label} as ${format.name} (uri=${hostOf(item.uri)} " +
+                    "for ${tv.label} as ${format.name} (uri=${shownHost(item.uri)} " +
                     "separateAudio=${item.separateAudioUrl != null} " +
                     "listening=${item.listening} sound=$sound)",
             )
@@ -110,13 +111,6 @@ internal class PiStreams(
     fun stepDown(mediaId: String): CastStep? = server.stepDown(mediaId)
 
     fun serveSession(request: HttpRequest): HttpReply = server.serve(request)
-
-    private fun lanCheck(request: HttpRequest): HttpReply? =
-        if (request.path.substringBefore('?') == CastOutPaths.LAN_CHECK) {
-            HttpReply.Bytes(Http.OK, "text/plain", CastOutPaths.LAN_CHECK_ANSWER.toByteArray())
-        } else {
-            null
-        }
 
     fun timelineFor(mediaId: String): CastTimeline? = server.timelineFor(mediaId)
 
@@ -153,17 +147,38 @@ internal class PiStreams(
         return "http://127.0.0.1:$listening${relay.offer(label, url)}"
     }
 
+    fun forSpeaker(label: String, url: String): String =
+        if (LocalManifests.isLive(url) || !relay.carriesSound(url)) {
+            locally(label, url)
+        } else {
+            "http://127.0.0.1:${server.start()}${relay.offerSound(label, url, mayAskYouTubeAgain)}"
+        }
+
+    fun cutShort(address: String): String? = relay.tokenIn(address)?.let(relay::cutShort)
+
     fun withdraw(url: String) {
         relay.tokenIn(url)?.let(relay::withdraw)
     }
 
-    private fun hostOf(url: String): String = runCatching { java.net.URI(url).host }.getOrNull() ?: url.take(HOST_SHOWN)
-
     private companion object {
         const val MICROS_PER_MS = 1_000L
-        const val HOST_SHOWN = 24
     }
 }
+
+/** For a player that has ended or was stopped: whether its sound was cut short. Its relay place is free again. */
+internal fun PiStreams.doneWith(address: String): String? = cutShort(address).also { withdraw(address) }
+
+private fun lanCheck(request: HttpRequest): HttpReply? =
+    if (request.path.substringBefore('?') == CastOutPaths.LAN_CHECK) {
+        HttpReply.Bytes(Http.OK, "text/plain", CastOutPaths.LAN_CHECK_ANSWER.toByteArray())
+    } else {
+        null
+    }
+
+private const val HOST_SHOWN = 24
+
+private fun shownHost(url: String): String =
+    runCatching { java.net.URI(url).host }.getOrNull() ?: url.take(HOST_SHOWN)
 
 internal fun piStreamsFromEnv(
     mediaTools: MediaTools,
@@ -182,4 +197,5 @@ internal fun piStreamsFromEnv(
         polite.botBackOff,
     ),
     audioCache = audioCacheDir?.let(SegmentCache::fromEnv),
+    mayAskYouTubeAgain = { polite.botBackOff.allows("the rest of a sound that broke off") },
 )

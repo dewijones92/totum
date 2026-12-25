@@ -13,6 +13,7 @@ import com.dewijones92.totum.cli.serve.cast.CastPlaces
 import com.dewijones92.totum.cli.serve.cast.PiStreams
 import com.dewijones92.totum.cli.serve.cast.PowerConfig
 import com.dewijones92.totum.cli.serve.cast.castOutFromEnv
+import com.dewijones92.totum.cli.serve.cast.doneWith
 import com.dewijones92.totum.cli.serve.cast.knownCastsFrom
 import com.dewijones92.totum.cli.serve.cast.knownDevicesFrom
 import com.dewijones92.totum.cli.serve.cast.piMediaTools
@@ -29,8 +30,7 @@ import com.dewijones92.totum.cli.serve.jellyfin.jellyfinClientsFrom
 import com.dewijones92.totum.cli.serve.jellyfin.jellyfinSubtitleLookup
 import com.dewijones92.totum.cli.serve.power.PhoneLooks
 import com.dewijones92.totum.cli.serve.speakers.KeepAwakeSettings
-import com.dewijones92.totum.cli.serve.speakers.SpeakerSource
-import com.dewijones92.totum.cli.serve.speakers.SystemShell
+import com.dewijones92.totum.cli.serve.speakers.speakersFromEnv
 import com.dewijones92.totum.cli.serve.targets.PlayJournalKeeper
 import com.dewijones92.totum.cli.serve.targets.SoundFiles
 import com.dewijones92.totum.cli.serve.targets.TargetDecks
@@ -243,9 +243,6 @@ private inline fun HttpExchange.use(block: (HttpExchange) -> Unit) {
     }
 }
 
-private fun switchedOnByHandFromEnv(): Set<String> = System.getenv("TOTUM_SPEAKERS_SWITCHED_ON_BY_HAND").orEmpty()
-    .split(',').map { it.trim().lowercase() }.filter { it.isNotEmpty() }.toSet()
-
 private fun keepAwakeFromEnv(): KeepAwakeSettings = KeepAwakeSettings.parse(
     System.getenv("TOTUM_SPEAKERS_KEEP_AWAKE"),
     System.getenv("TOTUM_SPEAKERS_KEEP_AWAKE_SIGNAL"),
@@ -307,7 +304,7 @@ internal suspend fun serveAsk(port: Int, out: (String) -> Unit, polite: Politene
             skipsFromHome = home::skipsOf,
         ),
         listOf(
-            SpeakerSource(SystemShell(), targetsDir, streams::locally, switchedOnByHandFromEnv(), keepAwake),
+            speakersFromEnv(targetsDir, streams::forSpeaker, streams::doneWith, keepAwake),
             castDevicesFromEnv(streams, targetsDir, File(home.dataDir, "airplay"), phones),
             BrowserSource(browsers, streams),
             jellyfinClientsFrom(jellyfin),

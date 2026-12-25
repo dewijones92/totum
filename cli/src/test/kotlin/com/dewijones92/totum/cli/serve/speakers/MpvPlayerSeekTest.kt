@@ -85,11 +85,24 @@ class MpvPlayerSeekTest {
         assertEquals("$name started $count time(s)", count, runs(name).size)
     }
 
+    private val offered = CopyOnWriteArrayList<String>()
+    private val done = CopyOnWriteArrayList<String>()
+
     private fun mpv(): MpvPlayer {
         Diag.sink = Diag.Sink { _, _, message, _ -> said += message }
         val processed = ProcessedSound(recordingScript("ffmpeg")) { null }
-        return MpvPlayer("bar", dir, recordingScript("mpv"), processed, { _, url -> url }, { null })
-            .also { player = it }
+        return MpvPlayer(
+            "bar",
+            dir,
+            recordingScript("mpv"),
+            processed,
+            { _, url -> "$url?${offered.size}".also { offered += it } },
+            { null },
+            doneWith = {
+                done += it
+                null
+            },
+        ).also { player = it }
     }
 
     private fun listening(answer: (List<String>) -> String): FakeMpvSocket {
@@ -125,6 +138,24 @@ class MpvPlayerSeekTest {
         assertEquals(listOf("-ss", "90.000"), decode.slice(decode.indexOf("-ss")..decode.indexOf("-ss") + 1))
         assertFalse("no seek was sent down a pipe: ${socket.commands}", socket.commands.any { it.first() == "seek" })
         assertTrue(said.toString(), said.any { "seek to 90000ms" in it && "pipe it cannot seek in" in it })
+    }
+
+    @Test
+    fun `each start gives the address of the one before back, and a stop gives back the last`() {
+        val p = mpv()
+        p.play(request(boosted))
+        waitForRuns("ffmpeg", 1)
+        listening { success() }
+        assertEquals(emptyList<String>(), done)
+
+        p.seek(90_000)
+        waitForRuns("ffmpeg", 2)
+        assertEquals(offered.take(1), done)
+
+        p.stop()
+        p.stop()
+        assertEquals(offered, done)
+        assertEquals(2, done.size)
     }
 
     @Test

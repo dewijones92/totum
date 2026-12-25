@@ -25,24 +25,42 @@ object DeviceRadios {
 
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
 
+    /** Starts [command] and does not wait for it, so the next one can overtake it. [switch] waits. */
     fun shell(command: String) {
         instrumentation.uiAutomation.executeShellCommand(command).close()
     }
+
+    /**
+     * Runs [commands] one after the other, each to its end.
+     *
+     * On 2026-12-25 mobile data stayed on for the whole of [goOffline]'s wait. The commands were only started then, and
+     * [goOnline] had started "data enable" a moment before "data disable", so most likely the older one ended last.
+     */
+    internal fun switch(vararg commands: String) = commands.forEach { read(it) }
 
     private fun read(command: String): String =
         ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command))
             .bufferedReader().use { it.readText() }
 
-    /** Both radios off, waiting until the OS stops reporting a validated network. */
+    /**
+     * Both radios off, waiting until the OS stops reporting a validated network. Fails, and names the network, if one
+     * is still there after that. Mobile data goes first, so that it cannot take over when Wi-Fi goes.
+     */
     fun goOffline() {
         online.noticeNetwork()
         unmetered.noticeNetwork()
-        shell("svc wifi disable")
-        shell("svc data disable")
+        switch("svc data disable", "svc wifi disable")
         // The callbacks are asynchronous; acting before the OS has settled races the very state
         // the test is about.
-        runBlocking {
-            withTimeoutOrNull(OFFLINE_TIMEOUT_MS) { while (hasNetwork()) delay(POLL_MS) }
+        val offline = runBlocking {
+            withTimeoutOrNull(OFFLINE_TIMEOUT_MS) {
+                while (hasNetwork()) delay(POLL_MS)
+                true
+            }
+        }
+        check(offline == true) {
+            "DeviceRadios: this device is at fault, not the app: both radios were switched off, and " +
+                "${OFFLINE_TIMEOUT_MS}ms later ${activeNetwork()}"
         }
     }
 
@@ -130,8 +148,8 @@ object DeviceRadios {
         radios: List<String> = listOf("wifi", "data"),
         attempts: Int = RadioRecovery.ATTEMPTS,
     ) = RadioRecovery(
-        enable = { radios.forEach { shell("svc $it enable") } },
-        disable = { radios.forEach { shell("svc $it disable") } },
+        enable = { radios.forEach { switch("svc $it enable") } },
+        disable = { radios.forEach { switch("svc $it disable") } },
         hasNetwork = hasNetwork,
         pause = { Thread.sleep(it) },
         log = { Log.w("dewidebug", "DeviceRadios: $it") },
