@@ -219,6 +219,9 @@ So:
 - **It keeps what can explain it** in `build/ci-logs/emulator-lost/`: all of Android's logs, the kernel's, adb's own log,
   and the memory, disk, load and biggest processes of the computer. The reports are public, so no environment and no
   command line of a process is in them.
+- **Of Android's log only the newest 60,000 lines are asked for.** `logcat` prints the oldest first, so a whole log that is
+  cut off after 15 s would lose its end, which is the part that counts.
+- **`exsurge.yml` does the same** before and after its own Gradle line.
 - **It changes no result and runs nothing again.** A test that takes the emulator down must stay red. Every question to
   adb has a limit, the whole look takes a minute at most, and the shell stops it after 70 s.
 - **An ordinary failure keeps its message**, and costs a few questions to adb. A crash of our own process is one.
@@ -258,10 +261,11 @@ Not seen yet:
 
 - The count after a shard was run again, since the attempt is in the name. Its tests cover it.
 - The emulator download trying again after a real corrupt download. Its script has tests against a stand-in.
-- `exsurge.yml` with this check. It runs on main when its area changes, and by hand.
 
 Seen since:
 
+- `exsurge.yml` with this check (run 51735197751 on main, 25 Dec 2026). Its emulator started with broken Wi-Fi, which was
+  joined anew, and its 27 tests then passed.
 - An emulator whose Wi-Fi broke by itself, cured by joining it anew (run 51705269750 on main, 25 Dec 2026). Its log has the
   same `Error adding route` line as #126's and the same mark on the network. Joining took 2.6 s, the internet was back
   4.2 s later, and all of the shard's 1069 tests then ran with no failure. If this repair is ever not enough, a new

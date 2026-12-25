@@ -59,7 +59,7 @@ class FakeMachine:
             "shell cat /proc/sys/kernel/random/boot_id": f"{self.boot}\n",
             "shell pidof system_server": f"{self.system}\n",
             "shell pidof adbd": f"{self.service}\n",
-            "logcat -b all -d": "the device log\n",
+            "logcat -b all -t 60000": "the device log\n",
         }.get(" ".join(arguments), "something\n")
 
     def save(self, path, *arguments, seconds):
@@ -204,6 +204,13 @@ class LostTest(unittest.TestCase):
         with mock.patch.object(emulator_lost, "LOG_BYTES", 4):
             self.run_it(FakeMachine(back_at=2))
         self.assertEqual("log\n", self.kept("logcat.txt"))
+
+    def test_only_the_newest_lines_are_asked_for_because_a_whole_log_that_is_cut_off_loses_its_end(self):
+        self.before()
+        self.results(RUNNING, STOPPED)
+        machine = FakeMachine(back_at=2)
+        self.run_it(machine)
+        self.assertEqual(["logcat -b all -t 60000"], [asked for asked in machine.asked if asked.startswith("logcat")])
 
     def test_a_log_that_is_cut_off_part_way_keeps_what_had_arrived(self):
         self.before()
