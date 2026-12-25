@@ -1664,7 +1664,7 @@ globs); the two Kotlin measurement classes skip, and pass, when there is no corp
   `RssParserTest` (every `itunes:duration` format: seconds, `MM:SS`, `HH:MM:SS`, a decimal, padded; `0`, empty and prose are none).
 - **Seen on the emulator** (signed in, rows seeded with no length): the repairer filled the near-window rows, the back-fill filled
   a row 100 places away, one ask each, and the Queue drew the lengths (ADR 211, Evidence).
-- **Compact thumbnails** (4 Dec 2026, amended ADR 211): `:app` instrumented `CompactThumbnailLengthTest` (12), one group per
+- **Compact thumbnails** (4 Dec 2026, amended ADR 211): `:app` instrumented `CompactThumbnailLengthTest` (14; two at double text size, 25 Dec 2026: "1:00:00" was cut to "1:00"), one group per
   surface that draws a small thumbnail: the Downloads card header, Up next, the mini player, a pinned item card and the Targets
   now-playing bar. Each asserts the chip text on a video with a length, a length learned by the back-fill (cards and Up next), and
   **no chip when the spoiler shield is on** (and none for a live stream on the mini player). **Seen red first** against the old code:

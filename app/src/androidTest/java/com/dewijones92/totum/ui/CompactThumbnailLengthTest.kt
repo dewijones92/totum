@@ -1,14 +1,19 @@
 package com.dewijones92.totum.ui
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.backup.BackupItem
@@ -44,6 +49,8 @@ import com.dewijones92.totum.video.LengthCheck
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import java.io.File
@@ -97,11 +104,13 @@ class CompactThumbnailLengthTest {
     private fun shown(
         shield: ItemShield? = null,
         backfill: LengthBackfill? = null,
+        fontScale: Float = 1f,
         content: @Composable () -> Unit,
     ) = compose.setContent {
         TotumTheme {
             ProvidePlayStates(container, onOpenSource = {}) {
                 CompositionLocalProvider(
+                    LocalDensity provides Density(LocalDensity.current.density, fontScale),
                     LocalLengthBackfill provides backfill,
                     LocalItemShield provides (shield ?: LocalItemShield.current),
                 ) { content() }
@@ -169,6 +178,42 @@ class CompactThumbnailLengthTest {
 
         compose.onNodeWithText("14:48").assertExists()
         TestShots.take("compact-length-mini-player")
+    }
+
+    @Test
+    fun inLargeTextTheMiniPlayersThumbnailSaysTheWholeOfAnHour() {
+        shown(fontScale = 2f) {
+            MiniPlayerBar(playing(durationMs = 3_600_000), onTogglePlayPause = {}, onExpand = {})
+        }
+
+        TestShots.take("compact-length-mini-player-large")
+        assertWhole("1:00:00")
+    }
+
+    @Test
+    fun inLargeTextTheOtherSmallThumbnailsSayTheWholeOfALongLength() {
+        container.playbackQueue.playAll(
+            listOf(playable(item("first000004")), playable(item("up000000005", lengthSeconds = 36_000))),
+        )
+        shown(fontScale = 2f) {
+            Column {
+                DownloadCardHeader(item("dl000000004", lengthSeconds = 3_600))
+                UpNextContent()
+            }
+        }
+
+        TestShots.take("compact-length-others-large")
+        assertWhole("1:00:00")
+        assertWhole("10:00:00")
+    }
+
+    private fun assertWhole(length: String) {
+        val laidOut = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithText(length, useUnmergedTree = true).fetchSemanticsNode()
+            .config[SemanticsActions.GetTextLayoutResult].action?.invoke(laidOut)
+        val text = laidOut.single()
+        assertEquals("$length is on one line", length.length, text.getLineEnd(0, visibleEnd = true))
+        assertFalse("$length is cut off", text.hasVisualOverflow)
     }
 
     @Test
