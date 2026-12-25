@@ -67,7 +67,8 @@ class DigestServiceTest {
     fun `captions that changed since the summary are not matched to it`() = runTest {
         server.enqueue(done("""{"tldr":["One."],"chapters":[]}"""))
         service().summarise(subject, cues)
-        assertEquals(null, service().saved(subject, cues + Cue(60_000, 64_000, "and one more line")))
+        val longer = (3..5).map { Cue(it * 30_000L, it * 30_000L + 4000, "and one more line") }
+        assertEquals(null, service().saved(subject, cues + longer))
     }
 
     @Test

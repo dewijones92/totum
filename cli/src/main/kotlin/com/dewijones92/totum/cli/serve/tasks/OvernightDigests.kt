@@ -17,6 +17,7 @@ import com.dewijones92.totum.data.digest.PreSummaryRules
 import com.dewijones92.totum.data.digest.TranscriptDigest
 import com.dewijones92.totum.data.digest.TranscriptDigestRequest
 import com.dewijones92.totum.data.digest.TranscriptText
+import com.dewijones92.totum.data.transcript.Cue
 import com.dewijones92.totum.data.transcript.TranscriptLoader
 import com.dewijones92.totum.data.transcript.TranscriptResult
 import com.dewijones92.totum.domain.MediaKind
@@ -39,6 +40,7 @@ internal data class NightLedger(
     val night: String = "",
     val done: List<String> = emptyList(),
     val tried: List<String> = emptyList(),
+    val withoutTranscript: Map<String, Long> = emptyMap(),
 )
 
 @Suppress("TooManyFunctions")
@@ -123,7 +125,13 @@ internal class OvernightDigests(
 
     private fun ledger(night: String): NightLedger = runCatching {
         if (ledgerFile.exists()) AskJson.decodeFromString(NightLedger.serializer(), ledgerFile.readText()) else null
-    }.getOrNull()?.takeIf { it.night == night } ?: NightLedger(night)
+    }.getOrNull().let { held ->
+        when {
+            held == null -> NightLedger(night)
+            held.night == night -> held
+            else -> NightLedger(night, withoutTranscript = held.withoutTranscript)
+        }
+    }
 
     private fun saveLedger(ledger: NightLedger) {
         dir.mkdirs()
@@ -168,17 +176,27 @@ internal class OvernightDigests(
             return 0
         }
         val pool = candidates()
-        val next = PreSummaryRules.pick(pool, done + ledger.tried.toSet(), maxOf(wanted, 0)).take(looks)
+        val ids = pool.mapTo(mutableSetOf()) { it.itemId }
+        ledger = ledger.copy(withoutTranscript = ledger.withoutTranscript.filterKeys { it in ids })
+        val next = PreSummaryRules.pick(pool, done + ledger.tried, wanted, ledger.withoutTranscript).take(looks)
         Diag.log(
             TAG,
             "night $night: ${pool.size} candidate(s), ${done.size} already summarised, ${ledger.tried.size} tried " +
-                "tonight; will try ${next.size} (room for $wanted, $looks look(s))",
+                "tonight, ${ledger.withoutTranscript.size} gave no transcript at their last look (there was none, or " +
+                "it could not be fetched) and go last; " +
+                "will try ${next.size} (room for $wanted, $looks look(s))",
         )
         var made = 0
         for (item in next) {
-            ledger = ledger.copy(tried = ledger.tried + item.itemId)
+            ledger = ledger.copy(
+                tried = ledger.tried + item.itemId,
+                withoutTranscript = ledger.withoutTranscript + (item.itemId to clock()),
+            )
             saveLedger(ledger)
-            if (summarise(item)) {
+            val cues = cuesOf(item) ?: continue
+            ledger = ledger.copy(withoutTranscript = ledger.withoutTranscript - item.itemId)
+            saveLedger(ledger)
+            if (summarise(item, cues)) {
                 made++
                 ledger = ledger.copy(done = ledger.done + item.itemId)
                 saveLedger(ledger)
@@ -187,14 +205,17 @@ internal class OvernightDigests(
         return made
     }
 
-    private suspend fun summarise(item: BackupItem): Boolean {
+    private suspend fun cuesOf(item: BackupItem): List<Cue>? {
         val playable = item.toPlayable()
-            ?: return false.also { Diag.warn(TAG, "${item.itemId}: skipped, its handle cannot be rebuilt") }
-        val cues = when (val loaded = transcriptOf(playable)) {
+            ?: return null.also { Diag.warn(TAG, "${item.itemId}: skipped, its handle cannot be rebuilt") }
+        return when (val loaded = transcriptOf(playable)) {
             is TranscriptResult.Loaded -> loaded.cues
-            is TranscriptResult.None -> return false.also { Diag.log(TAG, "${item.itemId}: skipped, ${loaded.why}") }
-            is TranscriptResult.Failed -> return false.also { Diag.warn(TAG, "${item.itemId}: skipped, ${loaded.why}") }
+            is TranscriptResult.None -> null.also { Diag.log(TAG, "${item.itemId}: skipped, ${loaded.why}") }
+            is TranscriptResult.Failed -> null.also { Diag.warn(TAG, "${item.itemId}: skipped, ${loaded.why}") }
         }
+    }
+
+    private suspend fun summarise(item: BackupItem, cues: List<Cue>): Boolean {
         val blocks = TranscriptText.blocks(cues)
         val seconds = ((item.durationMs ?: cues.lastOrNull()?.endMs ?: 0L) / MS).toInt()
         val request = TranscriptDigestRequest(item.title, item.author.orEmpty(), seconds, TranscriptText.render(blocks))

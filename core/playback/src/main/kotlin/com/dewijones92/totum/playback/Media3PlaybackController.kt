@@ -1063,8 +1063,11 @@ public class Media3PlaybackController(
     @Volatile
     private var playReason: Pair<String, PlayReason>? = null
 
+    private val reasonsGiven = java.util.concurrent.atomic.AtomicInteger()
+
     override fun setPlayReason(itemId: MediaItemId, reason: PlayReason) {
         Diag.log("playback", "dewidebug why ${itemId.value} is playing: ${reason.describe()}")
+        reasonsGiven.incrementAndGet()
         playReason = itemId.value to reason
         withController {
             if (it.currentMediaItem?.mediaId == itemId.value) _state.value = it.currentPlaybackState()
@@ -1781,6 +1784,7 @@ public class Media3PlaybackController(
             showKey = itemContext.showKey,
             contentKind = itemContext.contentKind,
             playReason = playReason?.takeIf { it.first == current.mediaId }?.second,
+            reasonsGiven = reasonsGiven.get(),
         )
 
     /**

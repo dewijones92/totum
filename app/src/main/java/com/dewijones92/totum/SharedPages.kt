@@ -43,7 +43,7 @@ class SharedPages(
     internal fun open(link: SharedLink.Channel, unnamed: String) {
         if (refusedByKidMode(link)) return
         lookUp?.cancel()
-        val known = link.id?.let { id -> followed().firstOrNull { it.youTubeChannelId == id } }
+        val known = followedAt(link)
         if (known != null) {
             show(SharedPage.OfChannel(known), "a channel you follow, so nothing was looked up")
             return
@@ -54,7 +54,7 @@ class SharedPages(
                 val found = channels.fetchChannelVideos(link.url)
                 val source = when (found) {
                     is ChannelVideosResult.Success -> found.asSource(link)
-                    is ChannelVideosResult.Failure -> link.asSource(name)
+                    is ChannelVideosResult.Failure -> followedAt(link) ?: link.asSource(name)
                 }
                 if (!refusedByKidMode(link)) show(SharedPage.OfChannel(source), describe(found))
                 when (found) {
@@ -75,6 +75,9 @@ class SharedPages(
     fun consumed() {
         pending.value = null
     }
+
+    private fun followedAt(link: SharedLink.Channel): MediaSource.VideoChannel? =
+        link.id?.let { id -> followed().firstOrNull { it.youTubeChannelId == id } }
 
     private fun show(page: SharedPage, how: String) {
         val what = when (page) {

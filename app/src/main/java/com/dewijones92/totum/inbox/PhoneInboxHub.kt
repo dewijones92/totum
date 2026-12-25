@@ -28,7 +28,10 @@ class PhoneInboxHub(
     private val clock: () -> Long = System::currentTimeMillis,
     private val newId: () -> String = { UUID.randomUUID().toString() },
 ) {
-    class Ask(val title: String, val items: List<PlayableItem>)
+    class Ask(val title: String, val items: List<PlayableItem>) {
+        val going: Int = minOf(items.size, PhoneInboxRules.MAX_ITEMS_PER_SEND)
+        val cutShort: Boolean = going < items.size
+    }
 
     private val asking = MutableSharedFlow<Ask>(extraBufferCapacity = ASKS_HELD)
     val asks: SharedFlow<Ask> = asking.asSharedFlow()
@@ -50,10 +53,11 @@ class PhoneInboxHub(
             "send to another phone: ${message.items.size} of ${ask.items.size} item(s) to ${to.label} " +
                 "[sendId=${message.sendId} from=${requester.label}]",
         )
+        val cut = if (ask.cutShort) " " + said.onlyFirst(ask.going, ask.items.size) else ""
         return operations.tracking("phone-send:${message.sendId}", OperationKind.TASK, label(to.label)) {
             when (val started = home().sendToPhone(message, ask.title, to.label)) {
-                is Started.Accepted -> OperationEnd.Done(message.items.size, note = said.done(to.label))
-                is Started.Held -> OperationEnd.Done(message.items.size, note = said.held(to.label))
+                is Started.Accepted -> OperationEnd.Done(message.items.size, note = said.done(to.label) + cut)
+                is Started.Held -> OperationEnd.Done(message.items.size, note = said.held(to.label) + cut)
                 is Started.Refused -> OperationEnd.Failed(said.refused(to.label, started.reason))
                 Started.NoHomeServer -> OperationEnd.Failed(said.refused(to.label, "no home server"))
             }
@@ -64,6 +68,7 @@ class PhoneInboxHub(
         val done: (String) -> String,
         val held: (String) -> String,
         val refused: (String, String) -> String,
+        val onlyFirst: (going: Int, asked: Int) -> String,
     )
 
     private companion object {

@@ -3,10 +3,12 @@
 
 On 24 Dec 2026 one emulator started with no internet and another with an Android Settings window holding the focus. The
 tests that needed those things failed one by one, half an hour later, as if the change under test were at fault. So this
-looks once, before any test: internet over Wi-Fi, and the home screen in front. Mobile data is not enough: it hid broken
-Wi-Fi on three more emulators that day, where a test of leaving Wi-Fi failed, or passed for nothing. What is missing is
-repaired once: Wi-Fi is joined anew when it does not work, the emulator is started again when it has no network at all,
-and Home is pressed. If that does not help, the job stops here and says why.
+looks once, before any test: internet over Wi-Fi, mobile data that reaches the internet behind it, and the home screen in
+front. Mobile data in place of Wi-Fi is not enough: it hid broken Wi-Fi on three more emulators that day, where a test of
+leaving Wi-Fi failed, or passed for nothing. What is missing is repaired once: Wi-Fi is joined anew when it does not work,
+the emulator is started again when it has no network at all, airplane mode is switched on and off when mobile data is
+missing, and Home is pressed, after stopping an app of the emulator's own that does not respond. If that does not help,
+the job stops here and says why.
 
 It checks the emulator and never a test: nothing here runs a test again. When Android's answer cannot be read, that is a
 warning, not a broken emulator, and the tests run.
@@ -38,6 +40,7 @@ BOOT_S = 300
 ADB_S = 30
 REPAIRED = "Emulator repaired"
 AT_FAULT = "The emulator is at fault, not this change"
+NOT_ITS_OWN = "An app that is not the emulator's own does not respond"
 UNREAD = "Emulator not checked"
 
 # The name android-emulator-runner gives the emulator it makes. The signed-in one on the laptop has another, and its
@@ -48,12 +51,16 @@ WIFI = "AndroidWifi"
 SECOND_DHCP = "dhcpclient_wifi"
 SHELL_USER = "2000"
 ROOT_USER = "0"
+SIM_AWAY = "NOT_READY"
 
 # What is kept with a repair or a stop: the file, and the command that fills it.
 STATE = {
     "dumpsys-connectivity": "dumpsys connectivity",
     "dumpsys-wifi": "dumpsys wifi",
     "dumpsys-input": "dumpsys input",
+    "dumpsys-telephony": "dumpsys telephony.registry",
+    "dumpsys-subscriptions": "dumpsys isub",
+    "radio-log": "logcat -d -b radio",
     "ip-addresses": "ip address",
     "ip-routes": "ip route show table all",
 }
@@ -148,6 +155,21 @@ def check_internet(connectivity: str) -> Wrong | None:
     return Wrong(f"what network {default.group(1)} can do", unread=True)
 
 
+def check_mobile_data(connectivity: str) -> Wrong | None:
+    """What `dumpsys connectivity` says of mobile data, which waits behind Wi-Fi: not there, or without internet."""
+    networks = re.findall(
+        r"^\s*NetworkAgentInfo\{.* nc\{\[ Transports: (\S+) Capabilities: ([A-Z0-9_&]+)", connectivity, re.MULTILINE,
+    )
+    if not networks:
+        return Wrong("whether there is mobile data", unread=True)
+    mobile = [capabilities.split("&") for transports, capabilities in networks if transports == "CELLULAR"]
+    if not mobile:
+        return Wrong("no mobile data: Android never connected it")
+    if not any("VALIDATED" in words for words in mobile):
+        return Wrong("no working mobile data: Android's own check could not reach the internet over it")
+    return None
+
+
 def check_focus(home: str, input_state: str) -> Wrong | None:
     """Whether the home screen's app has the window that gets key presses, from `dumpsys input`."""
     focused = re.search(r"FocusedWindows:(?: (<none>)|\s*\n\s*displayId=0, name='([^']*)')", input_state)
@@ -172,6 +194,7 @@ class Emulator:
         self.repairs: list[str] = []
         self.unread: list[str] = []
         self.took: list[str] = []
+        self.not_its_own = False
 
     def timed(self, part: str, work):
         """What `work` returns. How long it took is kept for the line that says so."""
@@ -189,6 +212,13 @@ class Emulator:
 
     def internet(self) -> Wrong | None:
         return check_internet(self.shell("dumpsys connectivity"))
+
+    def mobile_data(self) -> Wrong | None:
+        return check_mobile_data(self.shell("dumpsys connectivity"))
+
+    def both_networks(self) -> Wrong | None:
+        """Wi-Fi first: with no network at all there is no list to look for mobile data in."""
+        return self.internet() or self.mobile_data()
 
     def focus(self) -> Wrong | None:
         home = self.shell("cmd role get-role-holders android.app.role.HOME").split()
@@ -240,6 +270,11 @@ class Emulator:
         self.set_up()
         return None
 
+    def not_ours(self, kept: str) -> str | None:
+        """Why this emulator's settings must be left alone, or None when the job made it."""
+        avd = self.avd()
+        return None if avd == CI_AVD else f"this emulator is '{avd}' and not CI's own, '{CI_AVD}', so {kept} left alone"
+
     def is_user(self, user: str) -> bool:
         return self.shell("id -u").strip() == user
 
@@ -251,9 +286,8 @@ class Emulator:
         client is stopped, because an address from it while Android sets the network up may cost Wi-Fi its default
         route (suspected, ADR 273).
         """
-        avd = self.avd()
-        if avd != CI_AVD:
-            return f"this emulator is '{avd}' and not CI's own, '{CI_AVD}', so its saved Wi-Fi was left alone"
+        if refusal := self.not_ours("its saved Wi-Fi was"):
+            return refusal
         self.machine.adb("root")
         if self.wait_until(ADB_S, lambda: self.is_user(ROOT_USER)):
             self.shell(f"setprop ctl.stop {SECOND_DHCP}")
@@ -267,31 +301,100 @@ class Emulator:
         self.shell(f"cmd wifi connect-network {WIFI} open")
         return None
 
-    def make_ready(self) -> list[str]:
-        """What is still wrong with the emulator after one repair for each thing, or nothing."""
+    def airplane_mode(self, on: bool) -> bool:
+        """Whether Android says airplane mode is `on` now. A command is lost when adb is away for a moment, which was seen
+        at this very step, so it is sent until Android says so."""
+        command, setting = ("enable", "1") if on else ("disable", "0")
+
+        def is_set() -> bool:
+            self.shell(f"cmd connectivity airplane-mode {command}")
+            return self.shell("settings get global airplane_mode_on").strip() == setting
+
+        return self.wait_until(ADB_S, is_set)
+
+    def load_sim_again(self) -> str | None:
+        """Why airplane mode could not be switched on and off, or None when it was. Whether that helped is for the check.
+
+        Android says once that a SIM's settings are loaded, and says nothing when it finishes starting while they load.
+        Then no SIM is ever chosen for mobile data, and switching mobile data off and on does not change that (ADR
+        273). Airplane mode takes the SIM away, so its settings are loaded, and that is said, once more.
+        """
+        if refusal := self.not_ours("its airplane mode was"):
+            return refusal
+        went = self.airplane_mode(True) and self.wait_until(
+            ADB_S, lambda: self.shell("getprop gsm.sim.state").strip() == SIM_AWAY,
+        )
+        if not self.airplane_mode(False):
+            return f"airplane mode could not be switched off again in {ADB_S} s"
+        return None if went else f"the SIM was still there {ADB_S} s after airplane mode was asked for"
+
+    def repair(self, wrong: Wrong, waited: float, doing: str, how, then: str, check, kept: str) -> str | None:
+        """What is still wrong after the one repair `how`, or None when `check` finds nothing any more."""
+        print(f"dewidebug emulator-ready: after {waited} s, {wrong.what}; {doing}")
+        self.keep_log(f"logcat-start-before-{kept}.txt")
+        self.keep_state(f"-before-{kept}")
+        if failure := self.timed(doing, how):
+            return f"{wrong.what}; {failure}"
+        if still := self.timed(then, lambda: self.broken(check, waited)):
+            return f"{still.what}, also after {doing}"
+        self.repairs.append(f"{wrong.what}, cured by {doing}")
+        return None
+
+    def packages(self, which: str = "") -> list[str]:
+        """What `pm list packages` says. Every image has apps, so nothing is an answer adb lost, and it is asked again."""
+        answers = [""]
+
+        def answered() -> bool:
+            answers.append(self.shell(f"pm list packages {which}"))
+            return bool(answers[-1].strip())
+
+        self.wait_until(ADB_S, answered)
+        return answers[-1].split()
+
+    def to_the_home_screen(self, stop: str | None) -> None:
+        if stop:
+            self.shell(f"am force-stop {stop}")
+        self.shell("input keyevent 3")
+
+    def clear_the_front(self, wrong: Wrong) -> str | None:
+        """What is still wrong after Home was pressed, once.
+
+        Home can leave Android's "Not Responding" window, so an app of the emulator's own image is stopped first. Any
+        other app there is a fault to be seen and is left alone. The window names a process, and some of the image's
+        have a name that is no app's (`android.process.acore`): for those Home is all there is.
+        """
+        window = re.search(r"Application Not Responding: ([\w.]+)", wrong.what)
+        app = window and window.group(1)
+        stop = app if app and f"package:{app}" in self.packages("-s") else None
+        if app and not stop and f"package:{app}" in self.packages():
+            self.not_its_own = True
+            return f"{wrong.what}; {app} is not one of the emulator's own apps, so its window was left alone"
+        return self.repair(
+            wrong, HOME_S, f"stopping {stop} and pressing Home" if stop else "pressing Home",
+            lambda: self.to_the_home_screen(stop), "home screen after Home", self.focus, "home",
+        )
+
+    def make_ready(self) -> str | None:
+        """What is still wrong with the emulator after one repair for each thing, or None."""
         self.timed("setting up", self.set_up)
         if wrong := self.timed("internet over Wi-Fi", lambda: self.broken(self.internet, INTERNET_S)):
             # A restart cannot help Wi-Fi that was joined and had no internet: Android still remembers that afterwards.
-            repair, doing = (
+            how, doing = (
                 (self.start_again, "starting the emulator again") if wrong.no_network
                 else (self.join_wifi_anew, "joining Wi-Fi anew")
             )
-            print(f"dewidebug emulator-ready: after {INTERNET_S} s, {wrong.what}; {doing}")
-            self.keep_log("logcat-start-before-repair.txt")
-            self.keep_state("-before-repair")
-            if failure := self.timed(doing, repair):
-                return [wrong.what, failure]
-            if still := self.timed("internet after that", lambda: self.broken(self.internet, INTERNET_S)):
-                return [f"{still.what}, also after {doing}"]
-            self.repairs.append(f"{wrong.what}, cured by {doing}")
+            if still := self.repair(wrong, INTERNET_S, doing, how, "internet after that", self.internet, "repair"):
+                return still
+        if wrong := self.timed("mobile data", lambda: self.broken(self.mobile_data, INTERNET_S)):
+            doing = "switching airplane mode on and off"
+            # Airplane mode takes Wi-Fi away as well, so both must be back.
+            if still := self.repair(
+                wrong, INTERNET_S, doing, self.load_sim_again, "both networks after that", self.both_networks, "airplane-mode",
+            ):
+                return still
         if wrong := self.timed("home screen", lambda: self.broken(self.focus, HOME_S)):
-            print(f"dewidebug emulator-ready: after {HOME_S} s, {wrong.what}; pressing Home")
-            self.keep_state("-before-home")
-            self.shell("input keyevent 3")
-            if self.timed("home screen after Home", lambda: self.broken(self.focus, HOME_S)):
-                return [f"{wrong.what}, also after pressing Home"]
-            self.repairs.append(f"{wrong.what}, cured by pressing Home")
-        return []
+            return self.clear_the_front(wrong)
+        return None
 
 
 def summarise(text: str) -> None:
@@ -303,9 +406,9 @@ def summarise(text: str) -> None:
 def main(machine: Machine) -> int:
     started = machine.now()
     emulator = Emulator(machine)
-    problems = emulator.make_ready()
+    problem = emulator.make_ready()
     emulator.timed("keeping the log", lambda: emulator.keep_log("logcat-start.txt"))
-    print(f"dewidebug emulator-ready: {'not ready' if problems else 'ready'} after {machine.now() - started:.1f} s "
+    print(f"dewidebug emulator-ready: {'not ready' if problem else 'ready'} after {machine.now() - started:.1f} s "
           f"({', '.join(emulator.took)}), {len(emulator.repairs)} repair(s), {len(emulator.unread)} check(s) not read")
     for repair in emulator.repairs:
         print(f"::warning title={REPAIRED}::{repair}")
@@ -314,13 +417,14 @@ def main(machine: Machine) -> int:
         said = f"could not read {unread} from what Android printed, so the tests run without that check"
         print(f"::warning title={UNREAD}::{said}")
         summarise(f"❔ **{UNREAD}** before the tests: {said}.")
-    if emulator.unread or emulator.repairs or problems:
+    if emulator.unread or emulator.repairs or problem:
         emulator.keep_state()
-    if problems:
-        why = "; ".join(problems)
-        advice = "No test has run. Nothing in the change caused this: run this job again."
-        print(f"::error title={AT_FAULT}::{why}. {advice}")
-        summarise(f"🛑 **{AT_FAULT}.** {why}. {advice}")
+    if problem:
+        title, advice = AT_FAULT, "No test has run. Nothing in the change caused this: run this job again."
+        if emulator.not_its_own:
+            title, advice = NOT_ITS_OWN, "No test has run. Find out why before running this job again."
+        print(f"::error title={title}::{problem}. {advice}")
+        summarise(f"🛑 **{title}.** {problem}. {advice}")
         return 1
     # So the log Gradle and the live phase keep holds the tests, and not the start, which has its own file now.
     machine.adb("logcat", "-c")

@@ -29,8 +29,10 @@ to the moment. The whole-batch review built them as one seam, cached per item on
   lines, chapters that seek when tapped (the one playing is bold) and a note that AI wrote it; and an "✨ Ask about
   this" box whose answers carry "▶️ 12:05 · “quote”" lines that seek. It is a button, not automatic: a call costs
   tokens, and an item nobody asks about costs none. A "Summarise again" button forces a new call.
-- **Cached per item on disk** (`digests.json`, newest 300), keyed by the item id and the number of blocks, so a
-  changed caption track is not matched to an old summary. A kept summary makes no call. Questions are not kept.
+- **Cached per item on disk** (`digests.json`, newest 300), keyed by the item id, with the number of blocks beside it. A kept
+  summary makes no call. Questions are not kept. **Corrected 2026-12-25:** this said a changed caption track is not matched to an
+  old summary, but the tab showed it without a look; it is now shown with a warning when the counts are too far apart
+  ([ADR 235](0235-the-pi-and-phone-say-when-they-drift-and-share-resume-pre-summaries-and-an-inbox.md) section 4).
 - **Async work shows itself:** each call runs as a task in the progress strip (`OperationKind.TASK`), and the panel shows
   ⏳ / ❌ inline too.
 - **Enforced in code after the call** (`DigestRules`, applied on the Pi): at most three TL;DR lines, markdown and links

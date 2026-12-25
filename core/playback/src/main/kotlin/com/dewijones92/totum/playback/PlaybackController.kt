@@ -341,6 +341,7 @@ public data class PlaybackState(
     val showKey: SourceId? = null,
     val contentKind: MediaContentKind = MediaContentKind.STANDARD,
     val playReason: PlayReason? = null,
+    val reasonsGiven: Int = 0,
     val realTitle: String? = null,
     val shielded: Boolean = false,
 ) {

@@ -85,7 +85,7 @@ private const val LIST = "list="
 private const val CHANNEL_ID_LENGTH = 24
 private val OLD_CHANNEL_PATHS = setOf("c", "user")
 private const val SENTENCE_ENDS = ".,)!?;:\"'"
-private val PLAYLIST_ID = Regex("(?:PL|UU|FL)[A-Za-z0-9_-]{10,}|WL|LL")
+private val PLAYLIST_ID = Regex("(?:PL|UU|FL)[A-Za-z0-9_-]{10,}|WL|LL|LM")
 
 /**
  * The watch URL in a share's text, or null when it carries none.

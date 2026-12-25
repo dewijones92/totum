@@ -105,5 +105,5 @@ the state it saw. Tests: `SleepTimerWhileBufferingTest`, and a rescue under way 
 ## A countdown that ends between two items (2026-12-25, [ADR 133](../adr/0133-bedtime-arms-the-sleep-timer-and-every-sleep-timer-fades.md) amended)
 
 The next item used to play on with no timer. The timer now waits up to a minute, at 0:00, for what follows: an item that starts by itself is paused, one
-you start yourself is left alone. In a report: `[sleep] … the countdown ended between two items`, then what it did. Tests: `SleepTimerBetweenItemsTest`,
+you start yourself is left alone. That holds for "repeat this one" (auto-play on or off) and for the only item of a repeated queue or group too. In a report: `[sleep] … the countdown ended between two items`, then what it did. Tests: `SleepTimerBetweenItemsTest`,
 `ASleepCountdownBetweenTwoItemsStopsTheNextTest`. Not heard on a phone.

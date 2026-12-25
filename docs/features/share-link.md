@@ -47,9 +47,9 @@ link yet. It opens YouTube videos, channels, playlists and albums", shared or op
 |---|---|
 | a video, with or without a playlist beside it | it plays, as before |
 | an album | its page opens, as before |
-| a channel you follow, by its id | its page opens at once |
+| a channel you follow, by its id | its page opens at once; when the share itself starts the app, after a look-up, as below |
 | any other channel: id, `@handle`, `/c/…`, `/user/…` | "⏳ Opening …" on the strip, then its page. If the look-up fails the page opens anyway and can try again |
-| a playlist | its page opens at once and takes its name from YouTube's answer; from YouTube Music it opens as music |
+| a playlist | its page opens at once and takes its name from YouTube's answer, and can be pinned from then on; from YouTube Music it opens as music |
 
 Nothing plays by itself, a replayed share opens nothing, and nothing opens while the phone is locked for a child. A playlist needs the YouTube sign-in.
 `SharedLink` reads the link, `SharedPages` holds the request and does the one look-up, `ShellPages` shows the page. The log says which page was asked for and

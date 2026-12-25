@@ -14,6 +14,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -40,6 +41,7 @@ fun PhoneMediaScreen(container: AppContainer, onBack: () -> Unit, modifier: Modi
     val permissions = container.phoneMedia.permissions
     var access by remember { mutableStateOf(permissions.access()) }
     var asked by remember { mutableStateOf(permissions.askedBefore()) }
+    var answers by remember { mutableIntStateOf(0) }
     val refresh = {
         access = permissions.access()
         asked = permissions.askedBefore()
@@ -49,6 +51,7 @@ fun PhoneMediaScreen(container: AppContainer, onBack: () -> Unit, modifier: Modi
         Diag.log("phone-media", "the permission dialog answered: $answered")
         permissions.noteAsked()
         refresh()
+        answers++
     }
     val addFiles = rememberAddFilesLauncher(container)
     LifecycleResumeEffect(Unit) {
@@ -85,7 +88,7 @@ fun PhoneMediaScreen(container: AppContainer, onBack: () -> Unit, modifier: Modi
     BackHandler(enabled = viewing != null) { viewing = null }
     Box(modifier.fillMaxSize()) {
         PhoneMediaContent(
-            container, tab, access, asked, ask, openSettings, onBack, addFiles,
+            container, tab, access, asked, answers, ask, openSettings, onBack, addFiles,
             onTab = { tabName = it.name },
         ) {
             viewing = it
@@ -100,6 +103,7 @@ private fun PhoneMediaContent(
     tab: PhoneTab,
     access: PhoneMediaAccess,
     asked: Boolean,
+    answers: Int,
     ask: () -> Unit,
     openSettings: () -> Unit,
     onBack: () -> Unit,
@@ -122,9 +126,12 @@ private fun PhoneMediaContent(
             tag = { it.tag },
         ) { Text(stringResource(it.label()), style = MaterialTheme.typography.titleSmall) }
         when (tab) {
-            PhoneTab.VIDEOS -> DeviceTab(container, PhoneMediaKind.VIDEO, access, asked, ask, openSettings, onOpenPhoto)
-            PhoneTab.AUDIO -> DeviceTab(container, PhoneMediaKind.AUDIO, access, asked, ask, openSettings, onOpenPhoto)
-            PhoneTab.PHOTOS -> DeviceTab(container, PhoneMediaKind.PHOTO, access, asked, ask, openSettings, onOpenPhoto)
+            PhoneTab.VIDEOS ->
+                DeviceTab(container, PhoneMediaKind.VIDEO, access, asked, answers, ask, openSettings, onOpenPhoto)
+            PhoneTab.AUDIO ->
+                DeviceTab(container, PhoneMediaKind.AUDIO, access, asked, answers, ask, openSettings, onOpenPhoto)
+            PhoneTab.PHOTOS ->
+                DeviceTab(container, PhoneMediaKind.PHOTO, access, asked, answers, ask, openSettings, onOpenPhoto)
             PhoneTab.GOOGLE -> GooglePhotosTab(container, onOpenPhoto)
         }
     }
@@ -143,6 +150,7 @@ private fun DeviceTab(
     kind: PhoneMediaKind,
     access: PhoneMediaAccess,
     asked: Boolean,
+    answers: Int,
     ask: () -> Unit,
     openSettings: () -> Unit,
     onOpenPhoto: (PhotoViewing) -> Unit,
@@ -153,8 +161,8 @@ private fun DeviceTab(
             Column(Modifier.fillMaxSize()) {
                 if (mine == KindAccess.PARTIAL) PartialBanner(ask)
                 when (kind) {
-                    PhoneMediaKind.PHOTO -> PhotoGridTab(container, container.phoneMedia.device, onOpenPhoto)
-                    else -> MediaListTab(container, kind, container.phoneMedia.device)
+                    PhoneMediaKind.PHOTO -> PhotoGridTab(container, container.phoneMedia.device, onOpenPhoto, answers)
+                    else -> MediaListTab(container, kind, container.phoneMedia.device, answers)
                 }
             }
         }

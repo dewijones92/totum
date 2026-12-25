@@ -88,15 +88,19 @@ object DeviceRadios {
     /**
      * Mobile data that reaches the internet, waiting behind Wi-Fi: for a test that leaves Wi-Fi and then streams.
      *
-     * On 2026-12-25 an emulator's mobile data was up and never reached the internet. The app rightly would not stream,
-     * and the test failed as if the switch to sound were at fault. Asked while still on Wi-Fi, so that switching mobile
-     * data off and on again uses up none of the time the test is about.
+     * On 2026-12-25 an emulator never connected mobile data at all. The app rightly would not stream, and the test
+     * failed as if the switch to sound were at fault. `tools/ci/emulator-ready.py` cures that before any test
+     * (ADR 273).
+     *
+     * So this only switches mobile data on, waits once, and names the device. Switching it off and on again cured
+     * none of the emulators that had the fault. No test can bring it about, because it needs the SIM to be loaded
+     * anew. Asked while still on Wi-Fi, so that the wait uses up none of the time the test is about.
      */
     fun haveMobileDataReady() {
         check(mobileData.bringBack()) {
             "DeviceRadios: this device's mobile data is at fault, not the app: it does not reach the internet. This " +
-                "test streams on it, and ${RadioRecovery.ATTEMPTS} attempts of ${RadioRecovery.WAIT_MS}ms, in this " +
-                "test or an earlier one, did not bring it back"
+                "test streams on it, and it was waited for once, for ${RadioRecovery.WAIT_MS}ms, in this test or an " +
+                "earlier one"
         }
     }
 
@@ -118,14 +122,20 @@ object DeviceRadios {
     private val mobileData = recovery(
         hasNetwork = { mobileDataReachesTheInternet(read("dumpsys connectivity")) },
         radios = listOf("data"),
+        attempts = 1,
     )
 
-    private fun recovery(hasNetwork: () -> Boolean, radios: List<String> = listOf("wifi", "data")) = RadioRecovery(
+    private fun recovery(
+        hasNetwork: () -> Boolean,
+        radios: List<String> = listOf("wifi", "data"),
+        attempts: Int = RadioRecovery.ATTEMPTS,
+    ) = RadioRecovery(
         enable = { radios.forEach { shell("svc $it enable") } },
         disable = { radios.forEach { shell("svc $it disable") } },
         hasNetwork = hasNetwork,
         pause = { Thread.sleep(it) },
         log = { Log.w("dewidebug", "DeviceRadios: $it") },
+        attempts = attempts,
     )
 
     private fun hasUnmeteredNetwork(): Boolean {
