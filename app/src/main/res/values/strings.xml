@@ -903,6 +903,8 @@
     <string name="transfer_wifi_kept">%1$s · 📶 Waiting for Wi-Fi · %2$s kept</string>
     <string name="transfer_retry_at">%1$s · 🔁 Retrying at %2$s</string>
     <string name="transfer_retry_at_kept">%1$s · 🔁 Retrying at %2$s · %3$s kept</string>
+    <string name="transfer_told_to_wait_at">%1$s · ⏳ YouTube asked us to wait · trying again at %2$s</string>
+    <string name="transfer_told_to_wait_at_kept">%1$s · ⏳ YouTube asked us to wait · trying again at %2$s · %3$s kept</string>
     <string name="transfer_received">%1$s · ⬇️ %2$s received</string>
     <string name="transfer_saved_as_played">%1$s · 🎧 saved as you play it</string>
     <string name="transfer_waiting">⏳ %1$s · waiting</string>

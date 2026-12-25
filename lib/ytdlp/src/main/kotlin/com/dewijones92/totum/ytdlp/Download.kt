@@ -49,5 +49,8 @@ public sealed interface DownloadEvent {
 
     public data class Completed(val file: File) : DownloadEvent
 
-    public data class Failed(val reason: ExtractionResult.Failure) : DownloadEvent
+    public data class Failed(
+        val reason: ExtractionResult.Failure,
+        val askAgainAtMs: Long? = null,
+    ) : DownloadEvent
 }

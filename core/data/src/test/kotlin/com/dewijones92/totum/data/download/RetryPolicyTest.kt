@@ -7,7 +7,8 @@ import org.junit.Test
 
 class RetryPolicyTest {
 
-    private val policy = RetryPolicy()
+    private var nowMs = 0L
+    private val policy = RetryPolicy(clockMs = { nowMs })
     private val timeout = DownloadState.Failed("Read timed out. (read timeout=45)")
     private val odd = DownloadState.Failed("something odd happened")
 
@@ -64,6 +65,36 @@ class RetryPolicyTest {
             decisions.take(RetryPolicy.OTHER_LADDER_MS.size).map { (it as RetryDecision.WaitThenRetry).delayMs },
         )
         assertTrue(decisions.last() is RetryDecision.GiveUp)
+    }
+
+    @Test
+    fun `being told to wait never gives up, and the next try is not before the wait is over`() {
+        val tally = AttemptTally()
+
+        repeat(50) { round ->
+            val overAtMs = nowMs + minOf(60L, 1L shl minOf(round, 6)) * 60_000
+            val told = DownloadState.Failed("backing off after a bot check", askAgainAtMs = overAtMs)
+
+            val next = policy.decide(told, online = true, tally = tally)
+
+            assertTrue("round $round: $next", next is RetryDecision.WaitThenRetry && next.toldToWait)
+            nowMs += (next as RetryDecision.WaitThenRetry).delayMs
+            assertTrue("round $round tried at $nowMs, before $overAtMs", nowMs >= overAtMs)
+        }
+        assertEquals(0, tally.other)
+    }
+
+    @Test
+    fun `told to wait without a time, or with one that is over, the waits grow as for the network and never end`() {
+        val tally = AttemptTally()
+        nowMs = 5_000
+        val told = listOf(null, 4_000L).map { DownloadState.Failed("not a bot", askAgainAtMs = it) }
+
+        val waits = List(20) { policy.decide(told[it % 2], online = true, tally = tally) }
+            .map { (it as RetryDecision.WaitThenRetry).delayMs }
+
+        val steps = RetryPolicy.NETWORK_LADDER_MS
+        assertEquals(steps + List(20 - steps.size) { steps.last() }, waits)
     }
 
     private fun waitAfter(tally: AttemptTally, reason: String, moved: Long, reached: Long): Long {

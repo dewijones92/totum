@@ -2,6 +2,7 @@ package com.dewijones92.totum.domain
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DownloadFailureCauseTest {
@@ -130,6 +131,21 @@ class DownloadFailureCauseTest {
             "Socket closed",
             "network error",
         ).forEach { assertEquals(it, DownloadFailureCause.NETWORK, causeOf(it)) }
+    }
+
+    @Test
+    fun `being told to wait is its own cause, also when YouTube words it as a video that is unavailable`() {
+        listOf(
+            "ERROR: [youtube] C6pdB9oikdo: Video unavailable. This content isn't available, try again later. " +
+                "The current session has been rate-limited by YouTube for up to an hour.",
+            "ERROR: [youtube] C6pdB9oikdo: Sign in to confirm you’re not a bot",
+            "Extractor(detail=anonymous YouTube is backing off after a bot check)",
+        ).forEach {
+            assertEquals(it, DownloadFailureCause.TOLD_TO_WAIT, causeOf(it))
+            assertTrue(it, DownloadState.Failed(it).deservesAnotherRoute)
+            assertFalse(it, DownloadState.Failed(it).isPermanent)
+        }
+        assertEquals(DownloadFailureCause.PERMANENT, causeOf("ERROR: [youtube] C6pdB9oikdo: Video unavailable"))
     }
 
     @Test

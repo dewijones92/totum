@@ -1,12 +1,14 @@
 package com.dewijones92.totum.data.download
 
 import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.domain.DownloadFailureCause
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.domain.cause
 import com.dewijones92.totum.ytdlp.DownloadEvent
 import com.dewijones92.totum.ytdlp.DownloadRequest
 import com.dewijones92.totum.ytdlp.ExtractionResult
@@ -56,11 +58,15 @@ class AnEngineDownloadKeepsItsBytesTest {
         }
     }
 
-    private fun failing(reason: ExtractionResult.Failure, leave: String = "video.f137.mp4.part") =
+    private fun failing(
+        reason: ExtractionResult.Failure,
+        leave: String = "video.f137.mp4.part",
+        askAgainAtMs: Long? = null,
+    ) =
         ScriptedEngine { request ->
             request.targetDirectory.mkdirs()
             File(request.targetDirectory, leave).writeBytes(ByteArray(4096))
-            listOf(DownloadEvent.Started(request.url), DownloadEvent.Failed(reason))
+            listOf(DownloadEvent.Started(request.url), DownloadEvent.Failed(reason, askAgainAtMs))
         }
 
     private val workDir get() = File(temp.root, "out.part")
@@ -98,6 +104,22 @@ class AnEngineDownloadKeepsItsBytesTest {
         assertTrue(states.last() is DownloadState.Failed)
         assertFalse(workDir.exists())
     }
+
+    @Test
+    fun `being told to wait keeps the held bytes, though it says unavailable, and carries until when`() =
+        runTest {
+            val told = ExtractionResult.Failure.Extractor(
+                "Video unavailable. This content isn't available, try again later. " +
+                    "The current session has been rate-limited by YouTube for up to an hour.",
+            )
+            val engine = failing(told, askAgainAtMs = 60_000)
+
+            val last = EngineDownloadStrategy(engine).download(item, File(temp.root, "out.media"), false).toList().last()
+
+            assertEquals(60_000L, (last as DownloadState.Failed).askAgainAtMs)
+            assertEquals(DownloadFailureCause.TOLD_TO_WAIT, last.cause)
+            assertEquals(listOf("video.f137.mp4.part"), workDir.list()?.toList())
+        }
 
     @Test
     fun `running out of space takes the held bytes away`() = runTest {

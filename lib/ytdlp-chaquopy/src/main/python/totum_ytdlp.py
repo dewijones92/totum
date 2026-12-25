@@ -394,10 +394,10 @@ def _extract_with(url, po_token, clients, logger):
                 _return_network(ydl)
 
 
-def _is_bot_check(error):
-    """YouTube's IP-level refusal: every other client gets the same answer, so retrying them only adds refusals."""
+def _is_told_to_wait(error):
+    """YouTube refuses this address or session, so asking with every other client only adds refusals."""
     text = str(error).lower()
-    return "not a bot" in text
+    return "not a bot" in text or "has been rate-limited by youtube" in text
 
 
 @_entry
@@ -414,8 +414,8 @@ def extract(url, po_token=None):
                 raise _NothingPlayable(
                     f"its https formats were withheld (SABR-only), leaving nothing above {_best_height(info)}p")
         except (yt_dlp.utils.DownloadError, _NothingPlayable) as first:
-            if _is_bot_check(first):
-                route = f"clients web_embedded refused by a bot check ({str(first)[:80]}); NOT retried with every client"
+            if _is_told_to_wait(first):
+                route = f"clients web_embedded told to wait ({str(first)[:80]}); NOT retried with every client"
                 raise
             route = f"clients web_embedded failed ({str(first)[:80]}), retried with every client"
             info = _extract_with(url, po_token, None, logger)

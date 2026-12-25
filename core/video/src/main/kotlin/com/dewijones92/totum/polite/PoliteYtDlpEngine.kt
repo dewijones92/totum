@@ -1,8 +1,10 @@
 package com.dewijones92.totum.polite
 
 import com.dewijones92.totum.common.BotBackOff
+import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.common.PoliteGate
+import com.dewijones92.totum.common.toldToWait
 import com.dewijones92.totum.ytdlp.ChannelResult
 import com.dewijones92.totum.ytdlp.DownloadEvent
 import com.dewijones92.totum.ytdlp.DownloadRequest
@@ -34,33 +36,30 @@ class PoliteYtDlpEngine(
     override fun download(request: DownloadRequest): Flow<DownloadEvent> = channelFlow {
         val what = "yt-dlp download ${videoIdOf(request.url)}"
         if (!botBackOff.allows(what)) {
-            send(DownloadEvent.Failed(ExtractionResult.Failure.Extractor(BACKING_OFF)))
+            send(DownloadEvent.Failed(ExtractionResult.Failure.Extractor(BACKING_OFF), botBackOff.until.value))
             return@channelFlow
         }
         val first = mutableListOf<DownloadEvent>()
         var served = false
-        fun see(event: DownloadEvent) {
-            when {
-                event is DownloadEvent.Failed -> noteRefusal(what, event.reason.toString())
-                event !is DownloadEvent.Started && !served -> {
-                    served = true
-                    botBackOff.served(what)
-                }
+        fun seen(event: DownloadEvent): DownloadEvent {
+            if (event is DownloadEvent.Failed) return withItsWait(what, event)
+            if (event !is DownloadEvent.Started && !served) {
+                served = true
+                botBackOff.served(what)
             }
+            return event
         }
         val rest = gate.passing(what) {
             val source = produce(capacity = Channel.UNLIMITED) { delegate.download(request).collect { send(it) } }
             for (event in source) {
-                see(event)
-                first += event
+                first += seen(event)
                 if (event !is DownloadEvent.Started) break
             }
             source
         }
         first.forEach { send(it) }
         for (event in rest) {
-            see(event)
-            send(event)
+            send(seen(event))
         }
     }
 
@@ -79,9 +78,18 @@ class PoliteYtDlpEngine(
     override suspend fun fetchChannel(url: HttpUrl, maxVideos: Int): ChannelResult =
         gate.passing("yt-dlp channel") { delegate.fetchChannel(url, maxVideos) }
 
+    private fun withItsWait(what: String, failed: DownloadEvent.Failed): DownloadEvent.Failed {
+        val said = failed.reason.toString()
+        noteRefusal(what, said)
+        return if (toldToWait(said)) failed.copy(askAgainAtMs = botBackOff.until.value) else failed
+    }
+
     private fun noteRefusal(what: String, said: String) {
         when {
-            said.contains("not a bot", ignoreCase = true) -> botBackOff.refused(what)
+            toldToWait(said) -> {
+                Diag.log("polite", "dewidebug $what was told to wait by YouTube: ${said.take(SAID_CHARS)}")
+                botBackOff.refused(what)
+            }
             TOO_MANY.containsMatchIn(said) -> gate.tooManyRequests(what, retryAfterMs = null)
         }
     }
@@ -91,6 +99,7 @@ class PoliteYtDlpEngine(
     companion object {
         const val BACKING_OFF = "anonymous YouTube is backing off after a bot check"
         private const val VIDEO_ID_LENGTH = 11
+        private const val SAID_CHARS = 300
         private val TOO_MANY = Regex("""HTTP Error 429|Too Many Requests""", RegexOption.IGNORE_CASE)
     }
 }

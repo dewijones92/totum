@@ -1,5 +1,7 @@
 package com.dewijones92.totum.domain
 
+import com.dewijones92.totum.common.toldToWait
+
 /**
  * How far a [MediaItem] has got towards being available offline. One concept
  * for both pillars — a podcast enclosure and a video stream download the same
@@ -51,6 +53,7 @@ public sealed interface DownloadState {
     public data class Failed(
         val reason: String,
         val knownCause: DownloadFailureCause? = null,
+        val askAgainAtMs: Long? = null,
     ) : DownloadState
 }
 
@@ -88,7 +91,7 @@ public val DownloadState.Failed.isPermanent: Boolean
  * nothing there either and trying costs a whole extra fetch to learn it.
  */
 public val DownloadState.Failed.isRefusal: Boolean
-    get() = cause == DownloadFailureCause.REFUSED
+    get() = cause == DownloadFailureCause.REFUSED || cause == DownloadFailureCause.TOLD_TO_WAIT
 
 private val LINK_WAS_CUT =
     Regex("""\b\d+ bytes read\b|\bdownloaded \d+ bytes, expected \d+|\bcontent too short\b|\bbrought no new byte\b""")
@@ -100,8 +103,6 @@ private val LINK_WAS_CUT =
 private val REFUSAL_MARKERS = listOf(
     "forbidden",
     ": gone",
-    "not a bot",
-    "bot check",
 )
 
 private val REFUSED_STATUS =
@@ -129,6 +130,7 @@ public const val ONLY_ITS_SOUND: String = "only the sound of it was to be had, n
 public val DownloadState.Failed.saysNoSmallerCopy: Boolean get() = NO_SMALLER_COPY in reason
 
 public enum class DownloadFailureCause {
+    TOLD_TO_WAIT,
     PERMANENT,
     OUT_OF_SPACE,
     REFUSED,
@@ -140,6 +142,7 @@ public val DownloadState.Failed.cause: DownloadFailureCause
     get() = knownCause ?: causeReadFrom(reason.lowercase())
 
 private fun causeReadFrom(text: String): DownloadFailureCause = when {
+    toldToWait(text) -> DownloadFailureCause.TOLD_TO_WAIT
     PERMANENT_MARKERS.any { it in text } -> DownloadFailureCause.PERMANENT
     OUT_OF_SPACE_MARKERS.any { it in text } -> DownloadFailureCause.OUT_OF_SPACE
     LINK_WAS_CUT.containsMatchIn(text) -> DownloadFailureCause.NETWORK

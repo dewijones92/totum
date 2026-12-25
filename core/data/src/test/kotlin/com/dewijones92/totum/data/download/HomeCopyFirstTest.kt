@@ -137,6 +137,13 @@ class HomeCopyFirstTest {
     }
 
     @Test
+    fun `a taller copy at home is taken rather than waiting as long as YouTube asks`() = runTest {
+        elsewhere = DownloadState.Failed("backing off after a bot check", askAgainAtMs = 3_600_000)
+
+        assertEquals(fromHome, upTo(1080, held = 2160))
+    }
+
+    @Test
     fun `a bad connection is not a reason to take the taller copy`() = runTest {
         elsewhere = DownloadState.Failed("Read timed out")
 

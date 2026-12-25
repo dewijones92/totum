@@ -73,14 +73,17 @@ private fun heldText(resources: Resources, route: String, amount: String, hold: 
         keptText(resources, route, hold.bytesKept, R.string.transfer_signal, R.string.transfer_signal_kept)
     is DownloadPhase.WaitingForWifi ->
         keptText(resources, route, hold.bytesKept, R.string.transfer_wifi, R.string.transfer_wifi_kept)
-    is DownloadPhase.RetryingIn -> {
-        val at = clockTime(resources, hold.atMs)
-        if (hold.bytesKept > 0) {
-            resources.getString(R.string.transfer_retry_at_kept, route, at, formatBytes(hold.bytesKept))
-        } else {
-            resources.getString(R.string.transfer_retry_at, route, at)
-        }
+    is DownloadPhase.RetryingIn -> retryText(resources, route, hold)
+}
+
+private fun retryText(resources: Resources, route: String, hold: DownloadPhase.RetryingIn): String {
+    val at = clockTime(resources, hold.atMs)
+    if (hold.bytesKept <= 0) {
+        val plain = if (hold.toldToWait) R.string.transfer_told_to_wait_at else R.string.transfer_retry_at
+        return resources.getString(plain, route, at)
     }
+    val withBytes = if (hold.toldToWait) R.string.transfer_told_to_wait_at_kept else R.string.transfer_retry_at_kept
+    return resources.getString(withBytes, route, at, formatBytes(hold.bytesKept))
 }
 
 private fun keptText(

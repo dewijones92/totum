@@ -94,6 +94,20 @@ class TransferTextTest {
     }
 
     @Test
+    fun aDownloadThatWaitsBecauseYouTubeAskedSaysThatAndWhenItGoesOn() {
+        val atMs = System.currentTimeMillis() + 16 * 60_000L
+        val clock = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT, resources.configuration.locales[0])
+            .format(java.util.Date(atMs))
+        val told = DownloadPhase.RetryingIn(attempt = 5, atMs = atMs, bytesKept = 0, toldToWait = true)
+        val expected = "⬇️ Web → 📱 Phone · ⏳ YouTube asked us to wait · trying again at $clock"
+
+        val kept = held(told.copy(bytesKept = 2_500_000))
+
+        assertEquals(expected, held(told))
+        assertTrue(kept, kept.startsWith("$expected · ") && kept.endsWith("kept"))
+    }
+
+    @Test
     fun aDownloadOfUnknownSizeSaysHowManyBytesHaveArrived() {
         val text = transferText(
             resources,

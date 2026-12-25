@@ -102,6 +102,34 @@ class ABadConnectionPausesADownloadTest {
     }
 
     @Test
+    fun `a download YouTube tells to wait for hours is not given up, and says why it waits`() = runTest {
+        val hour = 60 * 60_000L
+        var calls = 0
+        val strategy = DownloadStrategy { _, target, _ ->
+            calls++
+            val untilMs = testScheduler.currentTime + hour
+            val told = DownloadState.Failed("backing off after a bot check", askAgainAtMs = untilMs)
+            flowOf(if (calls <= 5) told else lands(target).single())
+        }
+        val manager = manager(strategy)
+        manager.download(item)
+
+        repeat(5) { round ->
+            advanceTimeBy(hour - 60_000)
+            runCurrent()
+            assertEquals("round $round asked before the wait was over", round + 1, calls)
+            val phase = manager.phaseOf(item.id) as DownloadPhase.RetryingIn
+            assertTrue("$phase", phase.toldToWait)
+            assertTrue("$phase", phase.atMs >= (round + 1) * hour)
+            advanceTimeBy(60_000 + 2_000)
+            runCurrent()
+        }
+
+        assertEquals(6, calls)
+        assertTrue(store.get(item.id) is DownloadState.Downloaded)
+    }
+
+    @Test
     fun `after an attempt that got somewhere the next try is soon again`() = runTest {
         val getsSomewhere: (File) -> List<DownloadState> = {
             listOf(

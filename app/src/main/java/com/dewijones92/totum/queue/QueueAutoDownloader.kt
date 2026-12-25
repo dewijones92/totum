@@ -140,6 +140,8 @@ class QueueAutoDownloader(
 
     private var lastBeside: MediaItemId? = null
 
+    private val youTube = WhileYouTubeAsksToWait(downloads, maxParked)
+
     fun start() {
         scope.launch {
             // collectLatest, not collect: a pass over a long queue can take many minutes, and
@@ -150,7 +152,7 @@ class QueueAutoDownloader(
             // whatever is already in flight.
             combine(
                 queue,
-                groupChoicesChanged.onStart { emit(null) },
+                combine(groupChoicesChanged.onStart { emit(null) }, youTube.enoughWait) { _, _ -> },
                 heldWhileStreaming,
                 besideItsStream,
                 fetchWindow.noted(),
@@ -386,6 +388,7 @@ class QueueAutoDownloader(
         val state = states[item.id]
         if (state is DownloadState.Failed && refused()) return false
         val skip = skipReason(entry, state)
+            ?: Skip("a video while YouTube asks us to wait").takeIf { youTube.holdsBack(entry.item) }
         if (skip != null) {
             // Said ONCE per item, not on every queue change. Three permanently-failed
             // members-only videos repeated their reason on every pass and took 14% of a
@@ -484,7 +487,9 @@ class QueueAutoDownloader(
 
     private suspend fun waitForRoomToPark(title: String) {
         val parked = { states: Map<*, DownloadState> ->
-            states.values.count { it is DownloadState.Downloading && it.phase is DownloadPhase.RetryingIn }
+            states.values.count {
+                it is DownloadState.Downloading && it.phase is DownloadPhase.RetryingIn && !it.wasToldToWait
+            }
         }
         val now = parked(downloads.observeDownloads().first())
         if (now < maxParked) return

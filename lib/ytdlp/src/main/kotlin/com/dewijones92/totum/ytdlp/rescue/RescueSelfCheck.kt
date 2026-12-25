@@ -1,5 +1,6 @@
 package com.dewijones92.totum.ytdlp.rescue
 
+import com.dewijones92.totum.common.toldToWait
 import com.dewijones92.totum.ytdlp.ExtractionResult
 
 public sealed interface SelfCheckVerdict {
@@ -22,8 +23,8 @@ public object RescueSelfCheck {
         is ExtractionResult.Failure.Network -> SelfCheckVerdict.Inconclusive("network: ${result.detail}")
         is ExtractionResult.Failure.UnsupportedUrl -> SelfCheckVerdict.Failed("the known video was not recognised")
         is ExtractionResult.Failure.Extractor ->
-            if (result.detail.contains("not a bot", ignoreCase = true)) {
-                SelfCheckVerdict.Inconclusive("bot check: ${result.detail}")
+            if (toldToWait(result.detail)) {
+                SelfCheckVerdict.Inconclusive("told to wait: ${result.detail}")
             } else {
                 SelfCheckVerdict.Failed(result.detail)
             }

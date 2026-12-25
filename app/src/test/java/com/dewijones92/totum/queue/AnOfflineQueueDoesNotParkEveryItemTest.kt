@@ -87,6 +87,15 @@ class AnOfflineQueueDoesNotParkEveryItemTest {
         ),
     )
 
+    private fun video(n: Int) = entry(n).item.let { episode ->
+        QueueEntry(
+            PlayableItem(
+                episode.item.copy(id = MediaItemId("video-$n"), mediaUrl = null),
+                PlayHandle.Video(HttpUrl.of("https://www.youtube.com/watch?v=$n")),
+            ),
+        )
+    }
+
     private val lands = DownloadStrategy { _, target, _ -> flowOf(DownloadState.Downloaded(target.absolutePath)) }
 
     private val timesOut = DownloadStrategy { _, _, _ ->
@@ -178,6 +187,44 @@ class AnOfflineQueueDoesNotParkEveryItemTest {
     }
 
     @Test
+    fun `videos YouTube asks us to wait for do not hold up the podcasts behind them, and land when it is over`() =
+        runTest(dispatcher) {
+            val overAt = 6 * 60 * 60_000L
+            val downloads = manager(
+                { item, target, _ ->
+                    val nowMs = testScheduler.currentTime
+                    val told = item.handle is PlayHandle.Video && nowMs < overAt
+                    val askAgainAtMs = nowMs + THIRTY_MINUTES_MS
+                    flowOf(
+                        if (told) {
+                            DownloadState.Failed("backing off after a bot check", askAgainAtMs = askAgainAtMs)
+                        } else {
+                            DownloadState.Downloaded(target.absolutePath)
+                        },
+                    )
+                },
+                Connectivity.ALWAYS_ONLINE,
+            )
+            downloader(downloads, maxParked = PARKED).start()
+
+            queue.value = QueueSnapshot((1..VIDEOS).map(::video) + (1..PODCASTS).map(::entry))
+            runCurrent()
+            advanceTimeBy(THIRTY_SECONDS_MS)
+            runCurrent()
+
+            suspend fun landed(kind: String) = downloads.observeDownloads().first()
+                .count { (id, state) -> id.value.startsWith(kind) && state is DownloadState.Downloaded }
+            assertEquals("every podcast behind the videos", PODCASTS, landed("ep-"))
+
+            advanceTimeBy(overAt - THIRTY_MINUTES_MS)
+            val waiting = downloads.observeDownloads().first().values.count { it.wasToldToWait }
+            assertTrue("only a few videos wait at once, not $waiting of $VIDEOS", waiting <= PARKED + LANES)
+
+            advanceTimeBy(3 * THIRTY_MINUTES_MS)
+            assertEquals("every video, once YouTube serves us again", VIDEOS, landed("video-"))
+        }
+
+    @Test
     fun `an item that is saved as it plays keeps its lane, as one that is received does`() = runTest(dispatcher) {
         val asItPlays = DownloadStrategy { _, _, _ ->
             flow {
@@ -200,6 +247,8 @@ class AnOfflineQueueDoesNotParkEveryItemTest {
         const val QUEUED = 150
         const val LANES = 3
         const val PARKED = 5
+        const val VIDEOS = 40
+        const val PODCASTS = 20
         const val THIRTY_MINUTES_MS = 30 * 60_000L
         const val TEN_MINUTES_MS = 10 * 60_000L
         const val THIRTY_SECONDS_MS = 30_000L

@@ -5,12 +5,15 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.dewijones92.totum.data.download.RetryPlan
+import com.dewijones92.totum.domain.DownloadPhase
+import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.StorageUsage
 import com.dewijones92.totum.downloads.DownloadsSection
 import com.dewijones92.totum.theme.TotumTheme
+import com.dewijones92.totum.ui.TestShots
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -30,11 +33,14 @@ class DownloadsSectionsTest {
 
     private var retriedAll = 0
 
-    private fun show(section: DownloadsSection? = null) = composeTestRule.setContent {
+    private fun show(
+        section: DownloadsSection? = null,
+        inProgress: List<LibraryViewModel.InProgress> = emptyList(),
+    ) = composeTestRule.setContent {
         TotumTheme {
             DownloadsContent(
                 downloaded = emptyList(),
-                inProgress = emptyList(),
+                inProgress = inProgress,
                 failed = listOf(
                     LibraryViewModel.Failed(
                         item("a"),
@@ -70,6 +76,26 @@ class DownloadsSectionsTest {
         composeTestRule.onNodeWithText("Public Domain Film b").assertExists()
         composeTestRule.onNodeWithTag(DOWNLOADS_RETRY_ALL_TAG).performClick()
         assertEquals(1, retriedAll)
+    }
+
+    @Test
+    fun aDownloadYouTubeAskedUsToWaitForSaysSoAndWhenItGoesOn() {
+        val atMs = System.currentTimeMillis() + 32 * 60_000L
+        val told = DownloadPhase.RetryingIn(attempt = 6, atMs = atMs, bytesKept = 42_000_000, toldToWait = true)
+        show(
+            DownloadsSection.IN_PROGRESS,
+            listOf(
+                LibraryViewModel.InProgress(item("c"), DownloadState.Downloading(42_000_000, 99_000_000, told)),
+                LibraryViewModel.InProgress(
+                    item("d"),
+                    DownloadState.Downloading(0, null, told.copy(bytesKept = 0, toldToWait = false)),
+                ),
+            ),
+        )
+
+        composeTestRule.onNodeWithText("⏳ YouTube asked us to wait · trying again at", substring = true).assertExists()
+        composeTestRule.onNodeWithText("🔁 Retrying at", substring = true).assertExists()
+        TestShots.take("downloads-youtube-asked-us-to-wait")
     }
 
     @Test

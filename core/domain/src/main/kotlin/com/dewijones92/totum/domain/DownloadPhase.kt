@@ -20,6 +20,7 @@ public sealed interface DownloadPhase {
         val atMs: Long,
         val bytesKept: Long,
         val reason: String = "",
+        val toldToWait: Boolean = false,
     ) : DownloadPhase
 }
 
@@ -39,5 +40,6 @@ public val DownloadPhase.diagnosticName: String
         is DownloadPhase.LookingUp -> "looking-up"
         is DownloadPhase.WaitingForSignal -> "waiting-for-signal(${bytesKept}B kept)"
         is DownloadPhase.WaitingForWifi -> "waiting-for-wifi(${bytesKept}B kept)"
-        is DownloadPhase.RetryingIn -> "retry-$attempt-waiting(${bytesKept}B kept)"
+        is DownloadPhase.RetryingIn ->
+            "${if (toldToWait) "told-to-wait" else "retry"}-$attempt-waiting(${bytesKept}B kept)"
     }
