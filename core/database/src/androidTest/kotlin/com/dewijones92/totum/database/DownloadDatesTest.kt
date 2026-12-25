@@ -101,6 +101,34 @@ class DownloadDatesTest {
     }
 
     @Test
+    fun aVideoThatTakesItsSoundCopysPlaceStartsANewDate() = runBlocking {
+        context.deleteDatabase(NAME)
+        val store = open().store()
+        store.put(episode, DownloadState.Downloaded("/data/ep.media", audioOnly = true), audioOnly = true)
+
+        clock = Instant.parse("2026-10-09T08:00:00Z")
+        store.put(episode, DownloadState.Downloaded("/data/ep.media", audioOnly = false), audioOnly = false)
+
+        assertEquals(Instant.parse("2026-10-09T08:00:00Z"), store.only().downloadedAt)
+    }
+
+    @Test
+    fun aSharperCopyInTheSamePlaceStartsANewDateAndLearningTheHeightDoesNot() = runBlocking {
+        context.deleteDatabase(NAME)
+        val store = open().store()
+        val at = { height: Int? -> DownloadState.Downloaded("/data/ep.media", audioOnly = false, height = height) }
+        store.put(episode, at(null), audioOnly = false)
+
+        clock = Instant.parse("2026-10-05T08:00:00Z")
+        store.put(episode, at(480), audioOnly = false)
+        assertEquals(Instant.parse("2026-10-01T09:00:00Z"), store.only().downloadedAt)
+
+        clock = Instant.parse("2026-10-09T08:00:00Z")
+        store.put(episode, at(1080), audioOnly = false)
+        assertEquals(Instant.parse("2026-10-09T08:00:00Z"), store.only().downloadedAt)
+    }
+
+    @Test
     fun openingSomethingNotDownloadedChangesNothing() = runBlocking {
         context.deleteDatabase(NAME)
         val store = open().store()
