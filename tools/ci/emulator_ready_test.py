@@ -150,8 +150,10 @@ class FakeMachine:
         elif command == "shell dumpsys input":
             home = self.up(self.home_from, len(self.starts)) or (self.home_pressed and self.home_after_key)
             return input_state(LAUNCHER if home else self.in_front)
-        elif command == "shell pm list packages -s":
-            return f"package:{HOME}\npackage:com.google.android.googlesdksetup\n"
+        elif command.startswith("shell pm list packages"):
+            of_the_image = f"package:{HOME}\npackage:com.google.android.googlesdksetup\n"
+            ours = "package:com.dewijones92.totum\npackage:com.dewijones92.totum.test\n"
+            return of_the_image + ours * (not command.endswith(" -s"))
         elif command.startswith("shell am force-stop "):
             self.stopped.append(command.split()[-1])
         elif command == "logcat -d":
@@ -373,6 +375,21 @@ class EmulatorReadyTest(unittest.TestCase):
         self.assertEqual(list(steps), [command for command in machine.commands if command in steps])
         self.assertIn("::warning title=Emulator repaired::", out)
         self.assertIn("cured by stopping com.google.android.googlesdksetup and pressing Home", summary)
+
+    def test_a_lost_answer_does_not_make_the_emulator_s_own_app_a_foreign_one(self):
+        lost = ["shell pm list packages -s"]
+        machine = FakeMachine(home_from=(None,), home_after_key=True, in_front=STUCK, lost=lost)
+        code, _, _ = self.run_on(machine)
+        self.assertEqual((0, ["com.google.android.googlesdksetup"]), (code, machine.stopped))
+
+    def test_a_process_of_the_image_with_a_name_that_is_no_app_s_only_has_home_pressed(self):
+        window = "981f656 Application Not Responding: android.process.acore"
+        for clears, expected in ((True, 0), (False, 1)):
+            with self.subTest(clears):
+                machine = FakeMachine(home_from=(None,), home_after_key=clears, in_front=window)
+                code, out, _ = self.run_on(machine)
+                self.assertEqual((expected, [], True), (code, machine.stopped, machine.home_pressed))
+                self.assertNotIn("not the emulator's own", out)
 
     def test_our_own_app_not_responding_is_never_closed_and_stops_the_job_by_name(self):
         for package in ("com.dewijones92.totum", "com.dewijones92.totum.test"):

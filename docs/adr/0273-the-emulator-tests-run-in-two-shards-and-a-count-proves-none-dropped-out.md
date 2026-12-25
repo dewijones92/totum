@@ -78,7 +78,8 @@ So:
 - **An app that does not respond is stopped first, when it is one of the emulator's own.** In 3 of 63 fresh emulators (run
   51710345294) Android's "Application Not Responding" window was in front. Home sent the launcher's away twice, and left
   the one of `com.google.android.googlesdksetup`, which stopped the job. Any other app in that window, ours above all, is
-  a fault to be seen: it is not closed, and the job stops with its name. Seen to work 6 of 6 times on a launcher that was
+  a fault to be seen: it is not closed, and the job stops with its name. The window names a process, and a few of the
+  image's have a name that is no app's (`android.process.acore`): then Home is pressed and nothing is stopped. Seen to work 6 of 6 times on a launcher that was
   frozen on purpose (run 51717616461), and not yet on `googlesdksetup`.
 - **If that does not help, the job stops, red**, before a test has run, as "The emulator is at fault, not this change",
   with the network or the window named. It is not passed over: a shard that tests nothing must not look green.

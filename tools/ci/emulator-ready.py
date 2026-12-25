@@ -340,16 +340,39 @@ class Emulator:
         self.repairs.append(f"{wrong.what}, cured by {doing}")
         return None
 
-    def to_the_home_screen(self, stuck: str | None) -> str | None:
-        """Presses Home, after stopping `stuck`, the app Android says is not responding: Home alone can leave that window.
-        Only an app of the emulator's own image is stopped. Any other is a fault to be seen, and its name is returned."""
-        if stuck:
-            if f"package:{stuck}" not in self.shell("pm list packages -s").split():
-                self.not_its_own = True
-                return f"{stuck} is not one of the emulator's own apps, so its window was left alone"
-            self.shell(f"am force-stop {stuck}")
+    def packages(self, which: str = "") -> list[str]:
+        """What `pm list packages` says. Every image has apps, so nothing is an answer adb lost, and it is asked again."""
+        answers = [""]
+
+        def answered() -> bool:
+            answers.append(self.shell(f"pm list packages {which}"))
+            return bool(answers[-1].strip())
+
+        self.wait_until(ADB_S, answered)
+        return answers[-1].split()
+
+    def to_the_home_screen(self, stop: str | None) -> None:
+        if stop:
+            self.shell(f"am force-stop {stop}")
         self.shell("input keyevent 3")
-        return None
+
+    def clear_the_front(self, wrong: Wrong) -> str | None:
+        """What is still wrong after Home was pressed, once.
+
+        Home can leave Android's "Not Responding" window, so an app of the emulator's own image is stopped first. Any
+        other app there is a fault to be seen and is left alone. The window names a process, and some of the image's
+        have a name that is no app's (`android.process.acore`): for those Home is all there is.
+        """
+        window = re.search(r"Application Not Responding: ([\w.]+)", wrong.what)
+        app = window and window.group(1)
+        stop = app if app and f"package:{app}" in self.packages("-s") else None
+        if app and not stop and f"package:{app}" in self.packages():
+            self.not_its_own = True
+            return f"{wrong.what}; {app} is not one of the emulator's own apps, so its window was left alone"
+        return self.repair(
+            wrong, HOME_S, f"stopping {stop} and pressing Home" if stop else "pressing Home",
+            lambda: self.to_the_home_screen(stop), "home screen after Home", self.focus, "home",
+        )
 
     def make_ready(self) -> str | None:
         """What is still wrong with the emulator after one repair for each thing, or None."""
@@ -370,12 +393,7 @@ class Emulator:
             ):
                 return still
         if wrong := self.timed("home screen", lambda: self.broken(self.focus, HOME_S)):
-            window = re.search(r"Application Not Responding: ([\w.]+)", wrong.what)
-            stuck = window and window.group(1)
-            doing = f"stopping {stuck} and pressing Home" if stuck else "pressing Home"
-            return self.repair(
-                wrong, HOME_S, doing, lambda: self.to_the_home_screen(stuck), "home screen after Home", self.focus, "home",
-            )
+            return self.clear_the_front(wrong)
         return None
 
 
