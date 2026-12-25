@@ -347,14 +347,23 @@ public class DefaultDownloadManager(
         // succession does it: two queue edits, or several URLs shared into the app one after
         // another.
         runningLock.withLock {
-            if (running.containsKey(media.id)) {
-                Diag.log("download", "already fetching \"${media.title}\" — not starting a second")
-                return
-            }
             val origin = currentDownloadOrigin()
+            if (running.containsKey(media.id)) return askedWhileRunning(media, audioOnly, height, origin)
             Diag.log("download", "dewidebug \"${media.title}\": starting with origin=$origin, from the asking call")
             claim(item, audioOnly, height, origin)
         }
+    }
+
+    private suspend fun askedWhileRunning(
+        media: MediaItem,
+        audioOnly: Boolean,
+        height: AskedHeight?,
+        origin: DownloadOrigin,
+    ) {
+        if (!audioOnly && upgrades.onlyItsSoundLanded(media.id, store.get(media.id))) {
+            return videoFollows(media, height, origin)
+        }
+        Diag.log("download", "already fetching \"${media.title}\" — not starting a second")
     }
 
     private suspend fun followsItsSound(item: PlayableItem, audioOnly: Boolean, height: AskedHeight?): Boolean {
@@ -365,22 +374,10 @@ public class DefaultDownloadManager(
         val heldUp = runningLock.withLock {
             if (store.get(id) !is DownloadState.Downloading || store.request(id)?.audioOnly != true) return false
             val heldUp = phases.isHeldUp(id)
-            if (!heldUp) {
-                notes.asked(id, height)
-                notes.origin(id, origin)
-                forgetCancelOnTap(media, origin)
-                upgrades.videoWantedAfterTheSound(id)
-            }
+            if (!heldUp) videoFollows(media, height, origin)
             heldUp
         }
-        if (!heldUp) {
-            Diag.log(
-                "download",
-                "dewidebug \"${media.title}\": the video is asked for while its sound is being fetched; the video " +
-                    "follows when the sound has landed [origin=$origin maxHeight=${height ?: "best"}]",
-            )
-            return true
-        }
+        if (!heldUp) return true
         stopWaiting(id, "the video is asked for while its sound was waiting; the video is fetched instead")
         if (store.get(id) is DownloadState.Downloading) {
             leftoversOf(id).forEach { it.scrub() }
@@ -389,14 +386,29 @@ public class DefaultDownloadManager(
         return false
     }
 
+    private fun videoFollows(media: MediaItem, height: AskedHeight?, origin: DownloadOrigin) {
+        notes.asked(media.id, height)
+        notes.origin(media.id, origin)
+        forgetCancelOnTap(media, origin)
+        upgrades.videoWantedAfterTheSound(media.id)
+        Diag.log(
+            "download",
+            "dewidebug \"${media.title}\": the video is asked for while its sound is being fetched; the video " +
+                "follows when the sound has landed [origin=$origin maxHeight=${height ?: "best"}]",
+        )
+    }
+
     private suspend fun fetchVideoAskedForMeanwhile(item: PlayableItem) {
         val id = item.item.id
         val thisJob = currentCoroutineContext()[Job]
         runningLock.withLock {
             if (id in stopping || running[id] !== thisJob) return
-            val audioOnly = upgrades.soundOnlyAsked(id) ?: return
-            if (store.get(id).satisfies(audioOnly)) return upgrades.ended(id)
-            claim(item, audioOnly, notes.height(id), notes.originOf(id))
+            val audioOnly = upgrades.soundOnlyAsked(id)
+            if (audioOnly != null && !store.get(id).satisfies(audioOnly)) {
+                return claim(item, audioOnly, notes.height(id), notes.originOf(id))
+            }
+            if (audioOnly != null) upgrades.ended(id)
+            running.remove(id)
         }
     }
 
@@ -485,12 +497,9 @@ public class DefaultDownloadManager(
         if (kept != null) {
             upgrades.gaveUp(media, kept, failed.failure.reason)
         } else {
-            val soundWanted = audioOnly && upgrades.soundOnlyAsked(media.id) != false
+            val soundWanted = upgrades.soundIsAllThatIsWanted(media.id, audioOnly)
             if (failed.failure.cause in CAUSES_THAT_KEEP_NOTHING || soundWanted != audioOnly) {
-                File(downloadDir, DownloadFileNames.current(media.id)).let {
-                    it.dropPartialDownload()
-                    it.engineWorkDir().deleteRecursively()
-                }
+                upgrades.dropFirstParts(media.id)
             }
             upgrades.ended(media.id)
             untilWritten("the failure of \"${media.title}\"") { store.put(item, failed.failure, soundWanted) }

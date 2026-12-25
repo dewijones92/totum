@@ -53,7 +53,7 @@ fun planTrip(inputs: TripInputs): TripPlan {
     val idle = missing.filter { inputs.states[it.item.id] !is DownloadState.Downloading }
 
     val lowSpace = inputs.freeBytes?.let { it < inputs.reserveBytes } == true
-    val room = Room(inputs.freeBytes?.takeUnless { lowSpace }?.let { it - inputs.reserveBytes })
+    val room = Room(inputs.freeBytes?.takeUnless { lowSpace }?.let { it - inputs.reserveBytes - stillToCome(inputs) })
     val sorted = Sorted(inputs, room)
     idle.forEach(sorted::place)
 
@@ -70,6 +70,15 @@ fun planTrip(inputs: TripInputs): TripPlan {
         failed = sorted.failed,
         lowSpace = lowSpace,
     )
+}
+
+private fun stillToCome(inputs: TripInputs): Long {
+    val atHome = inputs.piFiles.associate { it.id to it.bytes }
+    return inputs.states.entries.sumOf { (id, state) ->
+        val coming = state as? DownloadState.Downloading ?: return@sumOf 0L
+        val whole = coming.totalBytes ?: atHome[id] ?: return@sumOf 0L
+        (whole - coming.downloadedBytes).coerceAtLeast(0L)
+    }
 }
 
 private class Sorted(private val inputs: TripInputs, private val room: Room) {
@@ -124,7 +133,9 @@ private class Room(private var left: Long?) {
     fun reserve(bytes: Long?): String? {
         val has = left ?: return null
         val needs = bytes ?: return null
-        if (needs > has) return "it needs ${formatBytes(needs)} and there is room for ${formatBytes(has)}"
+        if (needs > has) {
+            return "it needs ${formatBytes(needs)} and there is room for ${formatBytes(has.coerceAtLeast(0L))}"
+        }
         left = has - needs
         return null
     }
