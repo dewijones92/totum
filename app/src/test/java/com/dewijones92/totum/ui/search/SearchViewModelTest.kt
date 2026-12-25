@@ -567,6 +567,30 @@ class SearchViewModelTest {
     }
 
     @Test
+    fun `a page that is back without its results searches once more, and not over a newer search`() =
+        runTest(dispatcher) {
+            val asked = mutableListOf<String>()
+            val history = InMemorySearchHistoryStore()
+            val viewModel = viewModel(
+                podcastSearch = SearchSource { query, _, _ ->
+                    asked += query.value
+                    SearchOutcome.Success(Page.last(listOf(podcastHit)))
+                },
+                history = history,
+            )
+            backgroundScope.launch { viewModel.uiState.collect {} }
+
+            viewModel.searchAgain("time")
+            advanceUntilIdle()
+            assertEquals("time", (viewModel.uiState.value.results as Results.Loaded).query)
+            assertEquals("it is no new entry", emptyList<String>(), viewModel.uiState.value.history)
+
+            viewModel.searchAgain("something older")
+            advanceUntilIdle()
+            assertEquals(listOf("time"), asked)
+        }
+
+    @Test
     fun `submitting the same query again runs the backends again`() = runTest(dispatcher) {
         var podcastCalls = 0
         val viewModel = viewModel(

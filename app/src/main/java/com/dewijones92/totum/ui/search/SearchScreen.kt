@@ -195,6 +195,7 @@ private fun ChannelSearchResults(
                 state = state,
                 onSearch = viewModel::search,
                 onQueryChange = viewModel::onQueryChange,
+                onBackWithResultsGone = viewModel::searchAgain,
                 onSubscribe = viewModel::subscribe,
                 onPlayVideo = viewModel::playVideo,
                 onPlaySong = viewModel::playSong,
@@ -256,9 +257,11 @@ internal fun SearchContent(
     onPlayBook: (SearchHit.Book) -> Unit = {},
     onPlayYours: (SearchHit.Yours) -> Unit = {},
     onOpenSeries: (SearchHit.YoursSeries) -> Unit = {},
+    onBackWithResultsGone: (String) -> Unit = {},
 ) {
     var query by rememberSaveable { mutableStateOf(header.initialQuery) }
     var submitted by rememberSaveable { mutableStateOf(header.initialQuery.trim()) }
+    SearchAgainWhenTheResultsAreGone(state.results, query, onBackWithResultsGone)
     val submit: (String) -> Unit = {
         submitted = it.trim()
         onSearch(it)
@@ -304,6 +307,17 @@ internal fun SearchContent(
                 onOpenSeries = onOpenSeries,
             )
         }
+    }
+}
+
+/** The words are saved with the page and the results are not, so after Android ended the app only the words are back. */
+@Composable
+private fun SearchAgainWhenTheResultsAreGone(results: Results, query: String, searchAgain: (String) -> Unit) {
+    var found by rememberSaveable { mutableStateOf("") }
+    val foundNow = (results as? Results.Loaded)?.query
+    LaunchedEffect(foundNow) { if (foundNow != null) found = foundNow }
+    LaunchedEffect(Unit) {
+        if (found.isNotEmpty() && query.trim() == found && results == Results.Idle) searchAgain(query)
     }
 }
 

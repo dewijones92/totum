@@ -156,6 +156,15 @@ finished jobs (🏠) and the Jellyfin library (🎞️), each row saying where i
 - Checked on the emulator against the real Pi (not yet deployed with the route): "spinal" listed the Pi's Spinal Tap II
   files at home with the poster, and the note "⚠️ The home server needs updating to search Jellyfin".
 
+## Back after Android ended the app (2026-12-25)
+
+The words in the box are saved with the page; the results are not. After Android had ended Totum behind another app, the box held the
+words over an empty page. The page now searches for them once more, when it comes back to words it had results for and this process
+has searched for nothing (`SearchViewModel.searchAgain`). It is the ordinary search, through the one gate, with no new entry in the
+history. Turning the phone or leaving the page keeps the results, so nothing is asked then; words never searched for stay in the
+box and nothing is sent. Log: `back after the app was ended: searching again for the N chars in the box`. Tests:
+`SearchViewModelTest`, `WhatTheSearchPageShowsTest`.
+
 ## Diagnostics
 
 Per section, with its own timing: `"ceuta" torrents after 8412ms -> 12`. "Search was slow" could

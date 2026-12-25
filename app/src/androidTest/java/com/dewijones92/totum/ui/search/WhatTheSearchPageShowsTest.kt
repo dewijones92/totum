@@ -8,13 +8,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextInput
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Page
@@ -49,13 +52,15 @@ class WhatTheSearchPageShowsTest {
         torrents = SearchSection.Absent,
     )
 
-    private var results by mutableStateOf(nothingFound)
+    private var results by mutableStateOf<Results>(nothingFound)
+    private val restoring = StateRestorationTester(composeTestRule)
+    private val searchedAgain = mutableListOf<String>()
 
     private val askedForMore = mutableListOf<MusicShelf>()
 
-    private fun show(first: Results.Loaded) {
+    private fun show(first: Results) {
         results = first
-        composeTestRule.setContent {
+        restoring.setContent {
             TotumTheme {
                 Surface(Modifier.fillMaxSize()) {
                     SearchContent(
@@ -71,6 +76,7 @@ class WhatTheSearchPageShowsTest {
                         actions = rememberMediaItemActions(FakeAppContainer()),
                         onGoToChannel = {},
                         more = SearchMore(music = { askedForMore += it }),
+                        onBackWithResultsGone = { searchedAgain += it },
                     )
                 }
             }
@@ -138,5 +144,42 @@ class WhatTheSearchPageShowsTest {
         composeTestRule.onNodeWithText(context.getString(R.string.list_retry)).performScrollTo().performClick()
 
         assertEquals(listOf(MusicShelf.ALBUMS), askedForMore)
+    }
+
+    /** Android ends the app behind another one: the box comes back with the page, and what was found does not. */
+    private fun androidEndsTheApp() {
+        composeTestRule.runOnIdle { results = Results.Idle }
+        restoring.emulateSavedInstanceStateRestore()
+        composeTestRule.waitForIdle()
+    }
+
+    @Test
+    fun wordsThatWereSearchedForAreSearchedForOnceMoreWhenTheirResultsAreGone() {
+        show(Results.Idle)
+        composeTestRule.onNode(hasSetTextAction()).performTextInput("ceuta")
+        composeTestRule.runOnIdle { results = nothingFound.copy(query = "ceuta") }
+        composeTestRule.waitForIdle()
+        assertEquals("a page that is not back asks for nothing", emptyList<String>(), searchedAgain)
+
+        androidEndsTheApp()
+
+        composeTestRule.onNodeWithText("ceuta").assertIsDisplayed()
+        assertEquals(listOf("ceuta"), searchedAgain)
+
+        composeTestRule.runOnIdle { results = nothingFound.copy(query = "ceuta") }
+        restoring.emulateSavedInstanceStateRestore()
+        composeTestRule.waitForIdle()
+        assertEquals("the results are there, so nothing is asked again", listOf("ceuta"), searchedAgain)
+    }
+
+    @Test
+    fun wordsThatWereNeverSearchedForStayInTheBoxAndNothingIsSent() {
+        show(Results.Idle)
+        composeTestRule.onNode(hasSetTextAction()).performTextInput("ceuta")
+
+        androidEndsTheApp()
+
+        composeTestRule.onNodeWithText("ceuta").assertIsDisplayed()
+        assertEquals(emptyList<String>(), searchedAgain)
     }
 }

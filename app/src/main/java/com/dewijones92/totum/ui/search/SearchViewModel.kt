@@ -315,6 +315,16 @@ class SearchViewModel(
         typed.value = QueryText(rawQuery, typed.value.submissions)
     }
 
+    /**
+     * The page is back with [words] in its box, words it had results for, in a process that has searched for nothing:
+     * Android ended the last one. They are searched for once more, and are no new entry in the history.
+     */
+    fun searchAgain(words: String) {
+        if (typed.value.text.isNotEmpty()) return
+        Diag.log("search", "back after the app was ended: searching again for the ${words.length} chars in the box")
+        onQueryChange(words)
+    }
+
     /** Explicit submit (search button / IME action / history tap); records to history. */
     fun search(rawQuery: String) {
         typed.value = QueryText(rawQuery, typed.value.submissions + 1)
