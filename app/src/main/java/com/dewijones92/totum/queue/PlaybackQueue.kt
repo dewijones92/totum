@@ -57,7 +57,6 @@ import com.dewijones92.totum.video.PictureLimit
 import com.dewijones92.totum.video.VideoPlaybackLauncher
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -250,8 +249,6 @@ class PlaybackQueue(
      */
     val freshStarts: SharedFlow<MediaItemId> = _freshStarts.asSharedFlow()
 
-    private val persistRequests = Channel<QueueSnapshot>(Channel.CONFLATED)
-
     private val loadGuard = QueueLoadGuard(
         scope = scope,
         loadWaitMs = loadWaitMs,
@@ -261,24 +258,14 @@ class PlaybackQueue(
         announce = ::announce,
     )
 
+    private val saver = QueueSaver(store, loadGuard, ::announce)
+
     val hydrated: StateFlow<Boolean> get() = loadGuard.hydrated
 
     internal suspend fun awaitLoad(why: String) = loadGuard.awaitLoad(why)
 
     init {
-        scope.launch {
-            for (snapshot in persistRequests) {
-                if (!loadGuard.canPersist) {
-                    Diag.warn(
-                        "queue",
-                        "dewidebug refused to save queue snapshot of ${snapshot.entries.size} entry/entries " +
-                            "(cursor=${snapshot.currentIndex}): ${loadGuard.saveBlockReason}",
-                    )
-                } else {
-                    store.save(snapshot)
-                }
-            }
-        }
+        scope.launch { saver.saveAsAsked() }
         loadGuard.startLoad(
             load = { store.load().deduplicated() },
             applyLoaded = { saved -> _state.value = saved },
@@ -1280,7 +1267,7 @@ class PlaybackQueue(
                 "playing=${now.current?.item?.item?.title ?: "-"}",
         )
         if (loadGuard.canPersist) {
-            persistRequests.trySend(now)
+            saver.ask(now)
         } else {
             Diag.warn(
                 "queue",

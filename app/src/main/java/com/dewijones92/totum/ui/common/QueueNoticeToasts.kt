@@ -72,5 +72,6 @@ internal fun Context.noticeMessage(notice: QueueNotice): String = when (notice) 
     is QueueNotice.SavePaused -> when (val reason = notice.reason) {
         is QueueSavePausedReason.TimedOut -> getString(R.string.notice_queue_load_timed_out)
         is QueueSavePausedReason.LoadFailed -> getString(R.string.notice_queue_load_failed, reason.detail)
+        is QueueSavePausedReason.SaveFailed -> getString(R.string.notice_queue_save_failed, reason.detail)
     }
 }
