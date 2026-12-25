@@ -42,6 +42,9 @@ could break it early in the film. The phone then asked the same address again, u
 - **When the torrent's stream closes a connection while its ffmpeg is held**, ffmpeg takes that for an end and writes the end mark. It also says that the
   stream broke off, so the sound counts as cut short and is made again. The end mark is passed on for a whole sound only (`Job.playlist`), so the
   phone never takes the break for the end of the film.
+- **The service knows a break only by what ffmpeg says** (`CUT_SHORT`, three sentences), because ffmpeg ends with 0 all the same. A newer ffmpeg may word
+  them otherwise, so a pull request that changes the service runs it with the real one of its image, each sentence by itself:
+  `server/totum-audio/real_ffmpeg_check.py`.
 
 **On the phone: go on from the film itself.**
 

@@ -100,3 +100,13 @@ would have stopped Aerarium's deploy, because its image no longer carries corepa
 - It is its own workflow, not a job in `ci.yml`, because everything there gates promotion to Latest (ADR 202) and this never runs
   on main.
 - The `totum-cli` images take the command-line tool of the current Latest release, as the Pi does, not the one in the PR.
+
+## Amendment, 25 Dec 2026: the torrent sound service meets its real ffmpeg on the pull requests that change it
+
+- `totum-audio.yml` runs `server/totum-audio/real_ffmpeg_check.py` inside the service's own image, on a PR that changes
+  `server/totum-audio/` or the workflow. Why the fake ffmpeg is not enough is in
+  [ADR 287](0287-a-films-sound-that-runs-out-of-room-on-the-pi-goes-on-from-the-film.md).
+- Like `ship-check.yml` it is on arm64, has no secrets and is **not** a required check. The container has no network: the
+  films are tones made there, and the server they come from is a stand-in.
+- **The service's tests and the sign-in service's ran twice in every CI run**, once in preflight and once more to name them for the
+  review's evidence. Now preflight writes their names itself (`--evidence`), which takes 26 seconds off each run.

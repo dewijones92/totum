@@ -1,0 +1,38 @@
+name: Torrent sound service
+
+# The service against the real ffmpeg of its own image. Its other tests use a fake one and run in every CI run, in
+# preflight. On arm64, the Pi's kind. Not a required check, so it may filter by path (ADR 248).
+on:
+  pull_request:
+    paths:
+      - "server/totum-audio/**"
+      - ".github/workflows/totum-audio.yml"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  real-ffmpeg:
+    name: With the real ffmpeg
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build its image
+        run: docker build --tag totum-audio server/totum-audio
+      - name: Run the service with it, with no network
+        shell: bash
+        run: |
+          mkdir -p evidence
+          docker run --rm --network none --tmpfs /work:size=256m --env WORK_DIR=/work \
+            --volume "$PWD/server/totum-audio/real_ffmpeg_check.py:/check.py:ro" \
+            totum-audio python3 -u /check.py 2>&1 | tee evidence/real-ffmpeg.txt
+      - name: Keep the test log as evidence for the pull request
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        uses: dewijones92/semel-scriptum-ubique-valet/evidence@main

@@ -18,7 +18,8 @@ Checks, cheapest first:
    and silently wrong here.
 5. Every `script:`/`run:` block is valid POSIX shell (`sh -n`).
 6. The plain-Python test suites pass — no Gradle task knows they exist. Up to four run at once; the ones in
-   `TIMED_PYTHON_TESTS` never run beside each other.
+   `TIMED_PYTHON_TESTS` never run beside each other. With `--evidence <folder>` the tests of the ones in
+   `EVIDENCE_OF_PYTHON_TESTS` are named there one by one, for the reviewer of a pull request.
 7. No UI text truncates: `TextOverflow.Ellipsis` is banned outright and a `maxLines` cap has to be
    declared with its reason. A Compose test cannot see this — a truncated `Text` still reports its
    whole string to the semantics tree — so a grep is the only thing that can.
@@ -83,6 +84,7 @@ Checks, cheapest first:
     says that each must have succeeded, because `!cancelled()` alone also runs it after one that failed. Like check 11 it
     reads names: a secret whose name is computed, or handed on whole, is not seen.
 """
+import argparse
 import fnmatch
 import json
 import pathlib
@@ -293,8 +295,16 @@ TIMED_PYTHON_TESTS = {
 }
 
 
+# Each of these leaves the names of its tests in a file of this name. The others say only how many there were.
+EVIDENCE_OF_PYTHON_TESTS = {
+    "server/totum-audio/server_test.py": "torrent-sound-service.txt",
+    "server/totum-auth/server_test.py": "sign-in-service.txt",
+}
+
+
 def run_python_test(path: pathlib.Path) -> subprocess.CompletedProcess:
-    return subprocess.run([sys.executable, str(path)], cwd=ROOT, capture_output=True, text=True)
+    by_name = ["-v"] if str(path.relative_to(ROOT)) in EVIDENCE_OF_PYTHON_TESTS else []
+    return subprocess.run([sys.executable, str(path), *by_name], cwd=ROOT, capture_output=True, text=True)
 
 
 def run_python_tests(paths: list, timed: set, run=run_python_test) -> dict:
@@ -307,7 +317,7 @@ def run_python_tests(paths: list, timed: set, run=run_python_test) -> dict:
         return dict(result for lane in pool.map(one_after_another, lanes) for result in lane)
 
 
-def check_python_tests() -> int:
+def check_python_tests(evidence: pathlib.Path | None = None) -> int:
     """Runs the plain-Python suites, which no Gradle task knows about.
 
     The yt-dlp bridge's note collector is plain Python and had NO test, which is how a filter that was
@@ -321,12 +331,17 @@ def check_python_tests() -> int:
     if not found:
         return fail("no python test suites found — the globs no longer match anything")
     timed = {ROOT / name for name in TIMED_PYTHON_TESTS}
-    for missing in sorted(timed - set(found)):
-        problems += fail(f"TIMED_PYTHON_TESTS names {missing.relative_to(ROOT)}, which is not a suite; rename it there too")
+    for table, names in (("TIMED_PYTHON_TESTS", TIMED_PYTHON_TESTS), ("EVIDENCE_OF_PYTHON_TESTS", EVIDENCE_OF_PYTHON_TESTS)):
+        for missing in sorted(set(names) - {str(path.relative_to(ROOT)) for path in found}):
+            problems += fail(f"{table} names {missing}, which is not a suite; rename it there too")
     results = run_python_tests(found, timed)
     for path in found:
         relative = path.relative_to(ROOT)
         result = results[path]
+        if evidence and str(relative) in EVIDENCE_OF_PYTHON_TESTS:
+            # unittest names each test on stderr, and what the service itself says is on stdout.
+            named = f"{result.stderr.strip()}\n\nWhat it printed meanwhile:\n{result.stdout.strip()}\n"
+            (evidence / EVIDENCE_OF_PYTHON_TESTS[str(relative)]).write_text(named)
         if result.returncode != 0:
             problems += fail(f"{relative} failed:\n{result.stdout.strip()}\n{result.stderr.strip()}")
         else:
@@ -1413,6 +1428,9 @@ def check_required_checks_always_report() -> int:
 
 
 def main() -> int:
+    options = argparse.ArgumentParser(description="The parts of CI that the Gradle gate cannot see.")
+    options.add_argument("--evidence", type=pathlib.Path, help="an existing folder for the names of some suites' tests")
+    evidence = options.parse_args().evidence
     print(f"preflight: {WORKFLOW.relative_to(ROOT)}")
     problems, workflow = check_yaml()
     if problems:
@@ -1431,7 +1449,7 @@ def main() -> int:
     problems += check_live_list_expands()
     problems += check_manual_tests_are_marked()
     problems += check_live_tests_skip_when_youtube_refuses()
-    problems += check_python_tests()
+    problems += check_python_tests(evidence)
     problems += check_no_cross_line_variables(workflow)
     problems += check_shell_syntax(workflow)
     problems += check_release_channels(workflow)

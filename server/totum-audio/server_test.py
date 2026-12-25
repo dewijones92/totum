@@ -78,7 +78,8 @@ class AudioServiceTest(unittest.TestCase):
             with urllib.request.urlopen(f"{self.base}/{path}", timeout=20) as reply:
                 return reply.status, reply.read()
         except urllib.error.HTTPError as e:
-            return e.code, e.read()
+            with e:
+                return e.code, e.read()
 
     def make(self, key, megabytes):
         """What ffmpeg would have made by now. The room is counted in bytes, so a file with a hole will do."""
