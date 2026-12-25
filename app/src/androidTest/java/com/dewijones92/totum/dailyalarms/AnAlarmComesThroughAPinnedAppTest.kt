@@ -251,7 +251,7 @@ class AnAlarmComesThroughAPinnedAppTest {
     fun theGamesPauseAnotherAppsMusicAndTakeNothingFromAnAlarm() {
         val audio = context.getSystemService(AudioManager::class.java)
         val heard = CopyOnWriteArrayList<Int>()
-        val alarmVolume = audio.getStreamVolume(AudioManager.STREAM_ALARM)
+        val volume = audio.getStreamVolume(AudioManager.STREAM_ALARM)
         val music = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
             .setOnAudioFocusChangeListener { heard += it }
             .build()
@@ -263,7 +263,7 @@ class AnAlarmComesThroughAPinnedAppTest {
             assertItCanBeStopped()
             assertFalse("the games speak under an alarm", theGamesSpeak())
             assertTrue("the alarm fell silent", PhoneInHand.anAlarmSounds)
-            assertEquals("the alarm's volume was changed", alarmVolume, audio.getStreamVolume(AudioManager.STREAM_ALARM))
+            assertEquals("the alarm's volume was changed", volume, audio.getStreamVolume(AudioManager.STREAM_ALARM))
             letTheFirstMomentsPass()
             touchDismiss()
             assertItStopped()
