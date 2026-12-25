@@ -156,9 +156,6 @@ internal class PiStreams(
 
     fun cutShort(address: String): String? = relay.tokenIn(address)?.let(relay::cutShort)
 
-    /** For a player that has ended or was stopped: whether its sound was cut short. Its relay place is free again. */
-    fun doneWith(address: String): String? = cutShort(address).also { withdraw(address) }
-
     fun withdraw(url: String) {
         relay.tokenIn(url)?.let(relay::withdraw)
     }
@@ -167,6 +164,9 @@ internal class PiStreams(
         const val MICROS_PER_MS = 1_000L
     }
 }
+
+/** For a player that has ended or was stopped: whether its sound was cut short. Its relay place is free again. */
+internal fun PiStreams.doneWith(address: String): String? = cutShort(address).also { withdraw(address) }
 
 private fun lanCheck(request: HttpRequest): HttpReply? =
     if (request.path.substringBefore('?') == CastOutPaths.LAN_CHECK) {
