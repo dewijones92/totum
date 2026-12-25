@@ -98,7 +98,8 @@ would be hard to take back it is named in the report's 🚧 section.
 - **Pi:** `PhoneInboxStore` (`phone-inbox/inbox.json` in the Pi's data directory) holds a message until the phone acks it,
   so a poll that dies on the way back loses nothing. Same `sendId` twice is held once (an outbox resend is safe). 30 days
   and 200 messages per phone, oldest first; 100 items per send. A phone cannot send to itself, to a phone the Pi has never
-  heard from, or nothing.
+  heard from, or nothing. **Amended 2026-12-25:** a list of more than 100 is still cut to its first 100, and the picker and the
+  line at the end now say so ("⚠️ Only the first 100 of 250 items"); it was cut without a word.
 - **Phone, send:** a share-sheet action "📲 Send to another phone" on an item and on a group's menu (a run) asks which phone,
   then rides the **ADR 228 outbox** (`QueuedPhoneSend`, kept on disk, shown in the Library's waiting list as "Phone → 📲 name")
   so it survives being offline; the progress strip shows "Sending to …" and ends ✅ / ⏳ held / ❌. It is one `ItemActions`
