@@ -7,7 +7,7 @@ that release also becomes Latest, so the rule is testable and its reason is writ
 Promote only when ALL of these hold:
 
 * every job the run depended on finished `success` (a `failure`, `cancelled` or `skipped` is not a pass,
-  and a missing `build` or `instrumented` result is not a pass either);
+  and a missing `build`, `signed` or `instrumented` result is not a pass either);
 * this release's number is HIGHER than the current Latest's, so Latest never moves backwards;
 * there is no current Latest, or it is a `v0.1.<n>` tag this script can compare.
 
@@ -24,7 +24,7 @@ import re
 import sys
 from dataclasses import dataclass
 
-REQUIRED_JOBS = ("build", "instrumented")
+REQUIRED_JOBS = ("build", "signed", "instrumented")
 TAG = re.compile(r"^v0\.1\.(\d+)$")
 
 

@@ -77,6 +77,11 @@ Checks, cheapest first:
 20. Every place the app asks a `MediaSession` something Media3 1.11 answers only on its player's thread is on a list that
     says why it is on that thread (`SESSION_GETTERS_ON_THE_MAIN_THREAD`). Asked elsewhere, it throws. This finds a new
     place, not a listed one that has moved to another thread, nor a session reached through `it` or `with`.
+21. The release's signing key (`SIGNING_*`) is mentioned in one job of all workflows, on a push to main only (ADR 202).
+    That job removes the unpacked key whatever happened, and asks the finished APK who signed it
+    (`release-signature.py`) before it hands anything on. A job that creates a release needs that job and the gate, and
+    says that each must have succeeded, because `!cancelled()` alone also runs it after one that failed. Like check 11 it
+    reads names: a secret whose name is computed, or handed on whole, is not seen.
 """
 import fnmatch
 import json
@@ -719,6 +724,70 @@ def check_release_channels(workflow: dict) -> int:
     return len(problems)
 
 
+SIGNING_MENTION = re.compile(r"\bSIGNING_", re.IGNORECASE)
+SIGNATURE_SCRIPT = "tools/ci/release-signature.py"
+UNPACKED_KEY = "totum-release.jks"
+GATE_JOB = "build"
+
+
+def signing_key_problems(workflows: dict[str, dict]) -> list[str]:
+    problems = []
+    holders = []
+    for file, workflow in workflows.items():
+        if SIGNING_MENTION.search(str({part: value for part, value in workflow.items() if part != "jobs"})):
+            problems.append(f"{file} mentions SIGNING_* outside its jobs, which gives the key to every one of them")
+        holders += [
+            (file, name) for name, job in (workflow.get("jobs") or {}).items() if SIGNING_MENTION.search(str(job))
+        ]
+    if len(holders) != 1:
+        named = ", ".join(f"{file}: {name}" for file, name in holders) or "none"
+        return [*problems, f"exactly one job may mention the release's signing key (SIGNING_*), but these do: {named}"]
+    file, holder = holders[0]
+    jobs = workflows[file]["jobs"]
+    problems += push_to_main_problems(
+        holder, jobs[holder].get("if"), f"{holder} is given the signing key and must be limited to a push to main"
+    )
+    if "continue-on-error" in jobs[holder]:
+        problems.append(f"{holder} must not have continue-on-error:, which reports a failed job as a success")
+    problems += signing_step_problems(holder, jobs[holder].get("steps") or [])
+    for name, job in jobs.items():
+        if any(RELEASE_CREATE.search(step.get("run") or "") for step in job.get("steps") or []):
+            for needed in (GATE_JOB, holder):
+                passed = f"needs.{needed}.result == 'success'"
+                if needed not in job_needs(job) or passed not in (and_terms(job.get("if")) or []):
+                    problems.append(f"{name} creates a release, so it must need {needed} and have {passed!r} in its if:")
+    return problems
+
+
+def signing_step_problems(holder: str, job_steps: list[dict]) -> list[str]:
+    problems = []
+    removes = [
+        step for step in job_steps
+        if "rm -f" in (step.get("run") or "") and UNPACKED_KEY in step["run"] and str(step.get("if")) == "always()"
+    ]
+    if not removes:
+        problems.append(f"{holder} must remove {UNPACKED_KEY} in a step with if: always()")
+    asks = [at for at, step in enumerate(job_steps) if SIGNATURE_SCRIPT in (step.get("run") or "")]
+    hands_on = [at for at, step in enumerate(job_steps) if "upload-artifact" in str(step.get("uses", ""))]
+    if not asks or any(at < asks[0] for at in hands_on):
+        problems.append(f"{holder} must run {SIGNATURE_SCRIPT} before it hands anything on")
+    problems += [
+        f"{holder}'s step that runs {SIGNATURE_SCRIPT} must always count: no if: and no continue-on-error:"
+        for at in asks if "if" in job_steps[at] or "continue-on-error" in job_steps[at]
+    ]
+    return problems
+
+
+def check_signing_key() -> int:
+    workflows = {path.name: yaml.safe_load(path.read_text()) or {} for path in sorted(WORKFLOWS.glob("*.yml"))}
+    problems = signing_key_problems(workflows)
+    for message in problems:
+        fail(message)
+    if not problems:
+        print("  ok: one job has the signing key, and nothing is published unless its signature check passed")
+    return len(problems)
+
+
 USES_LINE = re.compile(r"^\s*(?:-\s+)?uses:\s*(?P<action>[^\s#]+)\s*(?:#\s*(?P<comment>.*\S))?\s*$")
 OUR_ACTIONS = ("actions/", "dewijones92/", "./")
 PINNED_ACTION = re.compile(r"^[^@]+@[0-9a-f]{40}$")
@@ -1008,8 +1077,8 @@ SESSION_GETTERS_ON_THE_MAIN_THREAD = {
         "post to main",
     "PlaybackService.kt:switchTo": "sets the player: a session callback, Cast's availability listener, or a post to main",
     "PlaybackService.kt:askTheAppToStepThePictureDown": "PictureWatch's handler, on the main looper",
-    "PlaybackService.kt:cardInputs": "onUpdateNotification, player listeners and handlers on the main looper",
-    "PlaybackService.kt:onUpdateNotification": "Media3 calls it on the main thread",
+    "PlaybackService.kt:cardInputs": "onUpdateNotificationAsync, player listeners and handlers on the main looper",
+    "PlaybackService.kt:onUpdateNotificationAsync": "Media3 calls it on the main thread",
 }
 
 
@@ -1366,6 +1435,7 @@ def main() -> int:
     problems += check_no_cross_line_variables(workflow)
     problems += check_shell_syntax(workflow)
     problems += check_release_channels(workflow)
+    problems += check_signing_key()
     problems += check_text_wraps_instead_of_truncating()
     problems += check_instrumented_test_names_dex()
     problems += check_compose_tests_stay_on_the_main_thread()

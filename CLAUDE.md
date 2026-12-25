@@ -29,8 +29,10 @@ Breaking one destroys something only Dewi can restore, costs a release, or is no
    `flock /tmp/totum-emulator.lock`, checks `adb -s emulator-5554 emu avd name` says `totum-api35`, and installs the APKs
    AND runs the tests inside one lock hold.
 3. **Never re-run an older `main` CI run while one is in flight**: it cancels the current one, and the tip run is what
-   publishes the APK. The release is published just after "Quality gates + build" ends (~17-19 min), so leave ~20 min between
-   merges to main. Check `gh release view <tag> --json targetCommitish` before concluding a fix did not ship.
+   publishes the APK. The release is published when both "Quality gates + build" and "Signed release" are green, and becomes
+   Latest when every job is (about 20 to 30 min). Do not merge to main again until then, or until the run has ended red and
+   you know why. A merge of Aerarium alone has no Totum run to wait for. Check
+   `gh release view <tag> --json targetCommitish` before concluding a fix did not ship.
 4. **Every YouTube call goes through the one gate**, on the phone, the Pi and the CLI ("Be a polite client to YouTube").
 5. **Nothing secret or personal goes into the repo (it is public), a log or a link**: the release signing key, the
    emulator's `~/.credentials/totum-emulator/youtube_account.xml`, Dewi's state dumps in `~/claude-tasks/state-dumps/`
@@ -178,8 +180,8 @@ python3 tools/ci/preflight.py    # what the Gradle gate cannot see; run before e
 ```
 
 - **The quick checks before a push**: preflight, detekt, and the tests you wrote or changed.
-- **Merge with a merge commit** (`gh pr merge --merge --delete-branch`, both apps; ADR 248), about 20 minutes after the last
-  merge (hard stop 3). Then watch main's CI and the release.
+- **Merge with a merge commit** (`gh pr merge --merge --delete-branch`, both apps; ADR 248), after the last merge's
+  release is Latest or its run has ended red (hard stop 3). Then watch main's CI and the release.
 - Any change under `exsurge` also needs `./gradlew test -Ptotum.exsurgeTests`, run as its own command. A change to the
   silence or boost code needs `./gradlew :core:sound:test -Ptotum.audioQualityTests`.
 
