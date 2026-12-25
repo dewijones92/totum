@@ -38,6 +38,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -219,24 +220,10 @@ class ARestoredQueueIsTheRunningQueueTest {
             runCurrent()
             val downloads = FakeDownloadManager()
             var cancelledWhenTheRowsWentIn: Set<MediaItemId>? = null
-            val service = BackupService(
-                subscriptions = InMemorySubscriptionStore(),
-                playlists = InMemoryLocalPlaylistStore(),
-                queueStore = Disk(QueueSnapshot()),
-                progress = InMemoryPlaybackProgressStore(),
-                settings = object : BackupService.BackupSettings {
-                    override fun export() = emptyMap<String, String>()
-                    override fun restore(values: Map<String, String>) = Unit
-                },
-                appVersion = "test",
-                extras = BackupService.Extras(
-                    downloads = downloads,
-                    runningQueue = {
-                        cancelledWhenTheRowsWentIn = downloads.cancelledByUser.value
-                        queue.restore(it)
-                    },
-                ),
-            )
+            val service = serviceWith(downloads) {
+                cancelledWhenTheRowsWentIn = downloads.cancelledByUser.value
+                queue.restore(it)
+            }
 
             val summary = service.restore(
                 Backup(
@@ -257,4 +244,36 @@ class ARestoredQueueIsTheRunningQueueTest {
             assertEquals(setOf(MediaItemId("x")), cancelledWhenTheRowsWentIn)
             work.cancel()
         }
+
+    @Test
+    fun `a backup whose queue rows cannot be read leaves the running queue alone`() = runTest(dispatcher) {
+        val (queue, work) = queueOn(Disk(QueueSnapshot(rows("mine"), currentIndex = 0)))
+        advanceUntilIdle()
+        val broken = item("lost").copy(handle = PlayHandle.Video(HttpUrl.of("https://video.test/lost"))).toBackup()
+            .copy(handle = null)
+
+        val summary = serviceWith(FakeDownloadManager()) { queue.restore(it) }
+            .restore(Backup(createdAtEpochMs = 0, appVersion = "test", queue = listOf(broken)))
+        advanceUntilIdle()
+
+        assertNull(summary.queue)
+        assertEquals(listOf("mine"), queue.state.value.ids())
+        work.cancel()
+    }
+
+    private fun serviceWith(
+        downloads: FakeDownloadManager,
+        runningQueue: suspend (List<QueueEntry>) -> QueueRestored,
+    ) = BackupService(
+        subscriptions = InMemorySubscriptionStore(),
+        playlists = InMemoryLocalPlaylistStore(),
+        queueStore = Disk(QueueSnapshot()),
+        progress = InMemoryPlaybackProgressStore(),
+        settings = object : BackupService.BackupSettings {
+            override fun export() = emptyMap<String, String>()
+            override fun restore(values: Map<String, String>) = Unit
+        },
+        appVersion = "test",
+        extras = BackupService.Extras(downloads = downloads, runningQueue = runningQueue),
+    )
 }

@@ -160,6 +160,14 @@ class BackupService(
     private suspend fun restoreQueue(backup: Backup): QueueRestored? {
         if (backup.queue.isEmpty()) return null
         val entries = backup.queue.mapNotNull { it.toPlayable() }.map { QueueEntry(it) }
+        if (entries.size < backup.queue.size) {
+            Diag.warn(
+                "backup",
+                "dewidebug ${backup.queue.size - entries.size} of the backup's ${backup.queue.size} queue row(s) " +
+                    "cannot be read" + if (entries.isEmpty()) "; the queue is left as it is" else "",
+            )
+        }
+        if (entries.isEmpty()) return null
         extras.runningQueue?.let { return it(entries) }
         queueStore.replace(QueueSnapshot(entries))
         return QueueRestored.AfterARestart(entries.size)
