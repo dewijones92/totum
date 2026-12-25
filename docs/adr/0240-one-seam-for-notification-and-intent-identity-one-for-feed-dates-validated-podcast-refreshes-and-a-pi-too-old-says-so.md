@@ -2,7 +2,7 @@
 title: One seam for notification and intent identity, one for feed dates, validated podcast refreshes, one state for a Pi too old, an honest morning job and a Pi banner that is not always on
 kind: adr
 status: accepted
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # 240. One seam for notification and intent identity, one for feed dates, validated podcast refreshes, one state for a Pi too old, an honest morning job and a Pi banner that is not always on
@@ -243,3 +243,11 @@ Now `PiVersionCheck.judge` answers `PhoneBehind` for any newer Pi, and `HomeStat
 per change, which asks GitHub at once unless that release is already known. Only a newer Latest release shows, on the one red
 banner, with its button. A newer Pi that lacks a route is not said to need updating either. A Pi that is behind keeps its
 yellow banner and the threshold of 10, now named `BANNER_AT_BUILD_NUMBERS_APART`, and its words no longer give a count.
+
+## Amendment, 2026-12-25: every progress notice the last run left is ended, not only the old numbers
+
+`LegacyNotices` knew two old number ranges and ran at the first post. A progress notice cannot be swiped, and one is left standing
+whenever the app is closed in the middle of an update, a copy to the Pi or a download: "Sending 40%" with nothing sending.
+`endWhatTheLastRunLeftGoing` replaces it. Once per start it ends every ongoing notice on the downloads channel that was posted
+before this run began. A copy to the Pi becomes "⏹️ Not sent to 🏠 Pi: Totum was closed part-way", which can be swiped; the
+others go, and what goes on posts its own again. Tests: `LeftOverNoticesTest`, `ACopyCutOffByTheAppClosingSaysSoTest`.

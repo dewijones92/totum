@@ -33,7 +33,6 @@ internal class RunningDownloadNotifications(
         ) {
             return
         }
-        LegacyNotices.sweepOnce(manager)
         val now = running.associateBy { childKey(it.item.id) }
         (posted - now.keys).forEach { manager.clear(it) }
         posted.retainAll(now.keys)

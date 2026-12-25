@@ -1537,6 +1537,7 @@
     <string name="settings_copy_home_summary">On: on Wi-Fi, by itself. Off (the default): they stay on the Pi until you choose 📥 Copy to 📱 Phone now.</string>
     <string name="home_notice_ready">✅ On 🏠 Pi · %1$s</string>
     <string name="home_notice_refused">❌ Not sent to 🏠 Pi · %1$s · %2$s</string>
+    <string name="home_notice_cut_off">⏹️ Not sent to 🏠 Pi: Totum was closed part-way · %1$s</string>
     <string name="home_notice_delete_unreached">⚠️ 🏠 Pi couldn\'t be reached, so its copy is still there · %1$s</string>
     <string name="home_notice_cancel_unreached">⚠️ 🏠 Pi couldn\'t be reached, so it may still be downloading there · %1$s</string>
     <string name="home_notice_retry_unreached">⚠️ 🏠 Pi couldn\'t be reached, so it was not started again · %1$s</string>

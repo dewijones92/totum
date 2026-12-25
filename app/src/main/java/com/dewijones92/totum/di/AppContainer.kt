@@ -319,6 +319,7 @@ import com.dewijones92.totum.notifications.ItemActionToasts
 import com.dewijones92.totum.notifications.ItemNotificationActions
 import com.dewijones92.totum.notifications.SharedPrefsSeenItemsTracker
 import com.dewijones92.totum.notifications.YouTubeSubscriptionItemsSource
+import com.dewijones92.totum.notifications.endWhatTheLastRunLeftGoing
 import com.dewijones92.totum.notifications.findNotifiedItems
 import com.dewijones92.totum.operations.Operations
 import com.dewijones92.totum.phonemedia.PhoneMediaServices
@@ -1729,6 +1730,8 @@ class DefaultAppContainer(
     }
 
     override fun startDownloadNotifications() {
+        val startedAtMs = System.currentTimeMillis()
+        applicationScope.launch { endWhatTheLastRunLeftGoing(context, startedAtMs) }
         DownloadNotifier(context, downloadManager, applicationScope) { id ->
             homeDownloads.jobs.value[id]?.state == HomeJobState.DONE
         }.start(screenShown)
