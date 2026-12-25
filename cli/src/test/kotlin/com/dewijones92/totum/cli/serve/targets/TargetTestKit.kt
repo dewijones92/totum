@@ -43,6 +43,7 @@ internal class RecordingPlayer : TargetPlayer {
     override var onLost: (reason: String) -> Unit = {}
     override var audioOutputFailed: Boolean = false
     override var sourceUnreachable: Boolean = false
+    override var soundCutShort: Boolean = false
     override var failure: String? = null
     override var playsNow: Boolean? = null
 }

@@ -11,6 +11,8 @@ internal class SourceRefused(val status: Int) : IOException("the source refused 
 
 internal class CannotJoin(why: String) : IOException(why)
 
+internal class SoundCut(val why: String, val heard: Boolean)
+
 /** What the relay knows of one sound: what its source promised, what was passed on, and whether it broke off. */
 internal class RelayedSound(
     private val label: String,
@@ -123,16 +125,20 @@ internal class RelayedSound(
     }
 
     @Synchronized
-    fun cutShort(): String? {
+    fun cutShort(): SoundCut? {
         val at = broke ?: return null
         val owed = at.total - at.at
         val cut = !leftToThePlayer && owed >= WORTH_MISSING_BYTES
         log(
             "the sound ended after its source broke off: ${if (cut) "cut off" else "counted as finished"} " +
                 "[promised=${at.total} passedTo=${at.at} owed=$owed smallestCounted=$WORTH_MISSING_BYTES " +
-                "leftToThePlayer=$leftToThePlayer]",
+                "leftToThePlayer=$leftToThePlayer anythingPassedOn=${!untouched}]",
         )
-        return if (cut) "the sound broke off before its end (${at.at / KB} of ${at.total / KB} KB came)" else null
+        if (!cut) return null
+        return SoundCut(
+            "the sound broke off before its end (${at.at / KB} of ${at.total / KB} KB came)",
+            heard = !untouched,
+        )
     }
 
     private fun log(what: String) = Diag.log("sound", "dewidebug $label: $what")

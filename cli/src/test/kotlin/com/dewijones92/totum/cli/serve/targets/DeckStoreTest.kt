@@ -3,6 +3,7 @@ package com.dewijones92.totum.cli.serve.targets
 import com.dewijones92.totum.data.targets.SoundSettings
 import com.dewijones92.totum.data.targets.TargetEntry
 import com.dewijones92.totum.data.targets.TargetState
+import com.dewijones92.totum.data.targets.TargetsJson
 import com.dewijones92.totum.playback.VolumeBoost
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -69,5 +70,55 @@ class DeckStoreTest {
 
         assertEquals(80, store.restore("bar")?.volume)
         assertEquals(0, store.restore("bar")?.entries?.size)
+    }
+
+    private val broken = listOf(BrokenOffPlace("a", 2_400_000, askedMs = 600_000), BrokenOffPlace("b", 90_000))
+
+    @Test
+    fun `the places where sounds broke off come back beside the queue`() {
+        val store = DeckStore(File(tmp.root, "target-bar.json"))
+
+        store.save(state, "bar", broken)
+
+        assertEquals(state, store.restore("bar"))
+        assertEquals(broken, store.brokenOff("bar"))
+    }
+
+    @Test
+    fun `an older server, which knows nothing of those places, still reads the whole queue`() {
+        val file = File(tmp.root, "target-bar.json")
+
+        DeckStore(file).save(state, "bar", broken)
+
+        assertEquals(state, TargetsJson.decodeFromString(TargetState.serializer(), file.readText()))
+    }
+
+    @Test
+    fun `an older file has no such places, and neither has a missing one`() {
+        val file = File(tmp.root, "target-bar.json")
+        file.writeText(TargetsJson.encodeToString(TargetState.serializer(), state))
+
+        assertEquals(state, DeckStore(file).restore("bar"))
+        assertEquals(emptyList<BrokenOffPlace>(), DeckStore(file).brokenOff("bar"))
+        assertEquals(emptyList<BrokenOffPlace>(), DeckStore(File(tmp.root, "none.json")).brokenOff("bar"))
+    }
+
+    @Test
+    fun `places that cannot be read are left out, and the queue is not lost with them`() {
+        val good = """{"itemId":"b","placeMs":90000}"""
+        val damaged = mapOf(
+            "null" to 0,
+            "7" to 0,
+            """{"a":1}""" to 0,
+            """[{"itemId":"a"},$good,"x",{"itemId":"c","placeMs":"soon"}]""" to 1,
+        )
+        for ((field, kept) in damaged) {
+            val file = File(tmp.root, "target-bar.json")
+            val queue = TargetsJson.encodeToString(TargetState.serializer(), state)
+            file.writeText(queue.dropLast(1) + ""","brokenOff":$field}""")
+
+            assertEquals("the queue beside $field", state, DeckStore(file).restore("bar"))
+            assertEquals("the places in $field", kept, DeckStore(file).brokenOff("bar").size)
+        }
     }
 }

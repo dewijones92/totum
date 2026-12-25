@@ -1,5 +1,6 @@
 package com.dewijones92.totum.cli.serve.speakers
 
+import com.dewijones92.totum.cli.serve.relay.SoundCut
 import com.dewijones92.totum.cli.serve.sound.ProcessedSound
 import com.dewijones92.totum.cli.serve.targets.PlayRequest
 import com.dewijones92.totum.data.targets.SoundSettings
@@ -49,6 +50,7 @@ class MpvPlayerTest {
         locally: (String, String) -> String = { _, url -> url },
         lengthMsOf: (String) -> Long? = { null },
         exitObserved: () -> Unit = {},
+        doneWith: (String) -> SoundCut? = { null },
     ): MpvPlayer {
         val processed = ffmpeg?.let { ProcessedSound(it) { null } } ?: ProcessedSound("ffmpeg-not-used") { null }
         return MpvPlayer(
@@ -59,6 +61,7 @@ class MpvPlayerTest {
             locally,
             lengthMsOf,
             exitObserved = exitObserved,
+            doneWith = doneWith,
         ).also {
             it.onEnded = { failed ->
                 ended += failed
@@ -231,6 +234,25 @@ class MpvPlayerTest {
 
         assertTrue(latch.await(WAIT_S, TimeUnit.SECONDS))
         assertEquals(listOf(false), ended.toList())
+    }
+
+    @Test
+    fun `a sound the relay cut short has failed, and counts as cut short only when something was heard`() {
+        listOf(true, false).forEach { heard ->
+            val over = CountDownLatch(1)
+            val p = mpv("exit 0", doneWith = { SoundCut("it broke off", heard) })
+            p.onEnded = { failed ->
+                ended += failed
+                over.countDown()
+            }
+
+            p.play(request())
+
+            assertTrue(over.await(5, TimeUnit.SECONDS))
+            assertEquals("it broke off", p.failure)
+            assertEquals("heard=$heard", heard, p.soundCutShort)
+        }
+        assertEquals(listOf(true, true), ended)
     }
 
     @Test

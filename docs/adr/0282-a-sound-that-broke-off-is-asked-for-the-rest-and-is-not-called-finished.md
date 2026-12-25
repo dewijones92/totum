@@ -66,9 +66,36 @@ with a bad certificate, which mpv accepts). Addresses with a login in them do no
 answered 404. The player gives the address back when it ends, is stopped or starts again for a seek, so 64 seeks on one speaker do not push out
 the address another device is playing from. An outside address that redirects into the home network is refused (`outsideOnly`).
 
+## Where it starts the next time (amended 2026-12-25)
+
+An item that fails part-way, for any reason and on any device the Pi plays to, used to start from its beginning the next time. Now the
+deck keeps the place it broke off at (`BrokenOffPlaces`) and starts it there. **Nothing starts by itself:** the next item plays as before.
+
+- **It counts for every way of playing it again on that device:** a tap in the device's queue, Previous or Next, its turn, Play after the
+  queue or the sleep timer ended on it, and the phone sending it again.
+- **When the phone sends it, something new wins.** The phone sends its own place, or none. The same as last time says nothing new, so the
+  place of the break wins. Another place, or none where there was one, is a change, and the phone wins.
+- **An item that broke off on its turn** was not asked for with a place: the phone sends one only for the item it starts. When it is sent
+  later with a place of the phone's, the phone wins too. The Pi cannot tell an old place from a newer one, and may not pass over a newer one.
+- **From the beginning is always possible.** A 0 from the phone means the beginning and always wins, but today the phone sends it only
+  with Send to… at 0:00. An item marked as not played is sent with no place, and the deck cannot tell that from "this phone knows no
+  place"; if the phone sent none last time either, the item starts where it broke off. Then seek back: the item plays, so
+  the bar is there.
+- **Nothing is kept** for music, a live item, the first 5 seconds, an item nearly at its end (`isNearlyFinished`), and a video shorter
+  than ten minutes. The deck knows the kind, but a song found as an ordinary video is not marked as music.
+- **A source that breaks at the same place again** within 5 seconds of it is tried from there once. After that the item starts from its
+  beginning, or it could never be heard again. It counts as tried only when something was heard: a place was read, or the relay passed some of
+  the sound on before it was cut short (`soundCutShort`). After starts without a sound, as when the internet is down, the place holds until the fifth. A source that a TV
+  says it could not reach does not count at all.
+- **The place is gone** once the item starts again or somebody seeks in it. The 50 newest are held for each device.
+- **It is saved in the deck's own file only**, as the field `brokenOff` beside the queue. It is not in `TargetState`, so the phone is not sent it
+  and an Undo is not spoiled by a changed revision. An older `totum serve` skips the field and keeps the queue. A damaged place is left
+  out by itself (`salvageRows`). The places are one list that is replaced whole, because a shutdown saves without waiting for a busy deck.
+
+The place is the last one read, up to 5 seconds before the break.
+
 ## Consequences
 
-- An item that breaks off does not start again from its place: [todo](../todos/a-sound-that-broke-off-starts-again-from-its-place.md).
 - mpv without ffmpeg tries again by itself for up to about 30 s before it ends, so the next item can start that much later.
 - A cast still takes a cut for an end: [todo](../todos/a-cast-sound-that-breaks-off-counts-as-finished.md). It waits for a real TV.
 - A source that sets a cookie on one redirect and wants it on the next is not served by the relay as ffmpeg would do it. None is known.
@@ -79,8 +106,13 @@ The Pi's log has, under `sound`: `the source broke off at byte … of …, … s
 asked (the relay or the player) and `joinedOn` (`total and mark` or `total only`), `healed at byte …`, and the verdict
 `cut off` or `counted as finished` with `promised`, `passedTo` and `owed`. No line holds an address or a token.
 
+Under `targets`: `… broke off at …ms, the place is kept for its next start` or `the place is not kept: …` with the length, the kind and what the phone
+had asked for; `… was sent again: …` with which place won, `askedNow` and `askedLastTime`; and `playing … from=…ms (where it broke off, …)`.
+
 ## Tests
 
 `RelayedSoundTest` (the counting, on a clock of its own), `SpeakerRelayTest` (what podcasts and YouTube do through the relay),
 `BrokenOffSoundTest` (the real ffmpeg and mpv: whole, healed, broken, reset, stalled, scratched, changed under way and without tag or date, in mp3, m4a and webm).
 `MpvPlayerSeekTest` (each address is given back once).
+`TargetDeckBrokenOffPlaceTest` (every way of playing it again), `BrokenOffPlacesTest` (what is kept), `DeckStoreTest` (an older server, an older
+file, a damaged place).

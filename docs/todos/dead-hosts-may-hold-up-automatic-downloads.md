@@ -1,7 +1,7 @@
 ---
 title: Downloads from dead hosts may hold up the automatic ones
 kind: todo
-status: open
+status: open; no cure now
 area: downloads
 priority: low
 updated: 2026-12-25
@@ -29,5 +29,8 @@ they land. A good item takes 10 s in it, and three are fetched at once. Measured
 | 8, refusing after 1 s | 12 s | 12,036 s (3 h 20) | 30,046 s (8 h 20) |
 
 So all of them land in the end, and up to seven dead hosts cost little. With eight, hosts that refuse at once are worse than hosts that
-do not answer: a good item gets its turn only while a dead one is being tried, and that moment is shorter. Nothing is cured yet; whether
-eight dead hosts at once is likely enough to be worth it is still to be decided.
+do not answer: a good item gets its turn only while a dead one is being tried, and that moment is shorter.
+
+**No cure now (25 December 2026).** It needs eight dead hosts at once, and none of the 12 newest reports from the phone has the line
+"downloads are already waiting out a retry", so it has not been seen to happen. A cure would have to tell a dead host from a bad
+connection, and a wrong guess there costs more than this does. That line in a report is the reason to look again.

@@ -1,5 +1,6 @@
 package com.dewijones92.totum.cli.serve.cast
 
+import com.dewijones92.totum.cli.serve.relay.SoundCut
 import com.dewijones92.totum.cli.serve.sound.ProcessedSound
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.targets.SoundSettings
@@ -154,7 +155,7 @@ internal class PiStreams(
             "http://127.0.0.1:${server.start()}${relay.offerSound(label, url, mayAskYouTubeAgain)}"
         }
 
-    fun cutShort(address: String): String? = relay.tokenIn(address)?.let(relay::cutShort)
+    fun cutShort(address: String): SoundCut? = relay.tokenIn(address)?.let(relay::cutShort)
 
     fun withdraw(url: String) {
         relay.tokenIn(url)?.let(relay::withdraw)
@@ -166,7 +167,7 @@ internal class PiStreams(
 }
 
 /** For a player that has ended or was stopped: whether its sound was cut short. Its relay place is free again. */
-internal fun PiStreams.doneWith(address: String): String? = cutShort(address).also { withdraw(address) }
+internal fun PiStreams.doneWith(address: String): SoundCut? = cutShort(address).also { withdraw(address) }
 
 private fun lanCheck(request: HttpRequest): HttpReply? =
     if (request.path.substringBefore('?') == CastOutPaths.LAN_CHECK) {

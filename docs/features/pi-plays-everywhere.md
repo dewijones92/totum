@@ -537,3 +537,6 @@ The adapter that answers HA's `:8099` URLs by asking these targets has been live
   it has failed: the row says why, it is not marked as watched, and the next one starts. It used to count as finished. Podcasts for a
   speaker now come through the Pi's relay, as YouTube already did (`RelayedSoundTest`, `SpeakerRelayTest`, `BrokenOffSoundTest`). A cast
   is unchanged ([todo](../todos/a-cast-sound-that-breaks-off-counts-as-finished.md)).
+  An item that fails part-way starts from that place the next time it is played on that device, whoever starts it, and never by itself.
+  To hear it from the beginning, seek back. Music, live items and videos under ten minutes start from their beginning
+  (`TargetDeckBrokenOffPlaceTest`, `BrokenOffPlacesTest`, `DeckStoreTest`).

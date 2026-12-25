@@ -2261,6 +2261,8 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 | A break is healed from the same byte; the waits, the limits, thirty breaks with 1 MB in between, a refusal, a 416, YouTube left alone; a reader that left, a seek, a few last bytes and a hand-over are not a cut | JVM unit | `:cli` `RelayedSoundTest` |
 | A podcast through the relay: headers, redirects, `Range`, a host that ignores it, no length, compressed, a playlist, empty and tiny files, tags and dates, refusals, a 416 at the start and for the rest, a player that asks for the rest by itself, a place given back, addresses at home, a long pause, what is logged; YouTube's breaks, and that the player's own ask is passed on during a back-off; a TV's stream untouched | JVM, real sockets | `:cli` `SpeakerRelayTest` |
 | The real ffmpeg and mpv with a source that is whole, heals, stays broken, resets, stalls, is scratched, changes under way or has no tag or date, in mp3, m4a and webm | JVM, real programs | `:cli` `BrokenOffSoundTest` |
+| An item that broke off starts from there: a tap, Previous, its turn, Play at the end of the queue and after the sleep timer, sent again with the same, another or no place or 0, started once more, a seek, the same break twice, a source out of reach, four and five starts without a sound, an item that broke on its turn, a restart of the Pi, the same revision | JVM unit | `:cli` `TargetDeckBrokenOffPlaceTest` |
+| What is kept (kind, length, first seconds, nearly at the end, the 50 newest), and the file: an older server, an older file, a damaged place | JVM unit | `:cli` `BrokenOffPlacesTest`, `DeckStoreTest` (4 new) |
 
 ## Less work while nobody looks or listens (25 Dec 2026, ADRs 129, 168 and 224 amended)
 
