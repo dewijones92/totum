@@ -167,7 +167,7 @@ class BackupServiceTest {
     @Test
     fun `a full history keeps what this phone played and says that nothing was put back`() = runTest {
         val from = Fixture()
-        from.history.record(playable("from the file"))
+        from.history.record(playable("from-the-file"))
 
         val onto = Fixture()
         val own = List(HISTORY_HELD) { "own-$it" }
