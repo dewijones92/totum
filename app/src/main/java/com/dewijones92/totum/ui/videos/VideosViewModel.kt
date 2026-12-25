@@ -223,8 +223,7 @@ class VideosViewModel(
                 // A group is fetched whole — each member gives what it has, and there is no
                 // continuation to follow — so it lands with no paging token by design.
                 is FeedChoice.Group -> {
-                    val videos = groups.feed.itemsFor(choice.group)
-                    if (videos.isNotEmpty()) feedCache.save(choice.cacheKey(), videos)
+                    val videos = groupItems(choice)
                     FeedState(selected = choice, loading = false, videos = videos)
                 }
             }
@@ -268,6 +267,13 @@ class VideosViewModel(
                     "(hidden until asked; 🔄 Show and fetch new, or pull to refresh, fetches)",
             )
         }
+    }
+
+    private suspend fun groupItems(choice: FeedChoice.Group): List<MediaItem> {
+        val read = groups.feed.itemsFor(choice.group)
+        val videos = groups.feed.lastKnown(choice.group) ?: read
+        if (videos.isNotEmpty()) feedCache.save(choice.cacheKey(), videos)
+        return videos
     }
 
     private suspend fun accountFeedState(choice: FeedChoice.Account): FeedState =
@@ -366,7 +372,7 @@ class VideosViewModel(
             when (val choice = feedState.value.selected) {
                 is FeedChoice.Account -> refreshAccountFeed(choice)
                 is FeedChoice.Group -> {
-                    val videos = groups.feed.itemsFor(choice.group)
+                    val videos = groupItems(choice)
                     ifStillShowing(choice) { it.copy(videos = videos, error = false) }
                 }
                 null -> Unit
