@@ -70,9 +70,10 @@ internal class HomeActs(
             return
         }
         remember(running + lastHeardRunning)
+        val runningWhenAsked = running.mapNotNull(::heardOf)
         scope.launch {
             if (lastHeardRunning.isNotEmpty()) readAgain("cancel ($why), some known only from the list as last heard")
-            val sent = (running + runningAmong(lastHeardRunning)).mapNotNull(::heardOf).map { job ->
+            val sent = (runningWhenAsked + runningAmong(lastHeardRunning).mapNotNull(::heardOf)).map { job ->
                 job to client?.cancel(job.id)
             }
             val unsent = lastHeardRunning.filter { it !in live.value }.mapNotNull(::heardOf).map { it to unreachable }

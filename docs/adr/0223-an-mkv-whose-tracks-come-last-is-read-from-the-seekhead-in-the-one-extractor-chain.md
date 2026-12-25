@@ -2,11 +2,12 @@
 title: An MKV whose Tracks come last is read from the SeekHead in the one extractor chain, and an empty track list is told even while the clock runs
 kind: adr
 status: accepted
-updated: 2026-12-08
+updated: 2026-12-24
 ---
 
 # 223. An MKV whose Tracks come last is read from the SeekHead in the one extractor chain
 
+- Amended 2026-12-24: Media3 1.11 makes the same detour itself (see the end)
 - Status: Accepted (proved on `totum-api35` against a replica of the real file; not yet played from a phone)
 - Date: 2026-12-08
 - Amends: [ADR 164](0164-casting-fixes-from-the-diagnostics-of-7-to-11-november.md) (what Media3 does with Tracks at the end, and
@@ -114,3 +115,11 @@ served as zeros by a range server on loopback; `ARealFilmWhoseTracksComeLastTest
   ExoPlayer; Totum chain `[audio/eac3, video/hevc]` and 2 groups; requests `from 0`, `from <Tracks>`, `from <first Cluster>`).
   The red run of each was the chain with the wrapper removed.
 - Not done: the real stream through the Pi's proxy to a phone, and a full play to the end of the real film.
+
+## Amendment (2026-12-24, Media3 1.11.1)
+
+`MatroskaExtractor` 1.11 follows a SeekHead entry for Tracks that lie after the first Cluster by itself (`maybeSeekForTracks`,
+read in its source), so the "bare chain finds nothing" measurements above are true of 1.10.1 only, and the two tests that pinned
+them now expect the bare chain to find the tracks. `TracksFromTheSeekHead` stays for now: it still runs first, and it alone caps
+the size of a Tracks element, gives up to the first Cluster and logs why. Whether upstream's detour can replace it is a separate
+question, because it must be answered with a replica of a real late-Tracks film, and CI has none.

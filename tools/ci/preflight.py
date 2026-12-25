@@ -74,6 +74,9 @@ Checks, cheapest first:
     with it (ADR 41); `actions/*` and our own repositories may use a tag or a branch. Every job in `ci.yml` that may
     write to the repo's contents is limited to a push to main, and the way home (`WG_*`) is given only to a run started
     by hand or by the clock, whose live phase uses it.
+20. Every place the app asks a `MediaSession` something Media3 1.11 answers only on its player's thread is on a list that
+    says why it is on that thread (`SESSION_GETTERS_ON_THE_MAIN_THREAD`). Asked elsewhere, it throws. This finds a new
+    place, not a listed one that has moved to another thread, nor a session reached through `it` or `with`.
 """
 import fnmatch
 import json
@@ -978,6 +981,104 @@ def check_metered_reads_go_through_network_health() -> int:
     return problems
 
 
+# The getters of 1.11.1 that `MediaSession` makes public and that verify the thread. The second line's names exist on a
+# `MediaController` too, and `nearbySession` is our `NearbyCastSession`, so those count only on something called a session.
+SESSION_GETTER = re.compile(
+    r"\.(?:get)?(?:[cC]onnectedControllers|[cC]ontrollerForCurrentRequest|[mM]ediaNotificationControllerInfo)\b"
+    r"|\b(?!nearbySession\b)\w*[sS]ession\??\."
+    r"(?:player|sessionExtras|sessionActivity|customLayout|mediaButtonPreferences"
+    r"|get(?:Player|SessionExtras|SessionActivity|CustomLayout|MediaButtonPreferences))\b"
+)
+NAMED_FUNCTION = re.compile(r"\bfun\s+(?:<[^>]*>\s*)?(?:[\w.]+\.)?(\w+)\s*\(")
+NO_FUNCTION = "(outside a function)"
+SESSION_CALLBACK = "a session callback; Media3 calls it on the player's thread"
+SESSION_GETTERS_ON_THE_MAIN_THREAD = {
+    "ControllerAccess.kt:tellTheApp": "CastStatus.publish: its methods post to main, but for connected() and "
+        "pictureParked(), which are called on main (Cast's availability listener, a session callback, a post from "
+        "PcScreens or NearbyCastSession, HiddenPicture's handler and player listener)",
+    "ItemActionButtons.kt:onCommand": SESSION_CALLBACK,
+    "ListeningSwitchButton.kt:onCommand": SESSION_CALLBACK,
+    "QueueSkipButtons.kt:tellTheApp": SESSION_CALLBACK + "; or the PC screen page's skip, which PcScreens posts to main",
+    "RemoteTintedNotificationProvider.kt:tinted": "Media3 builds a notification, and hands over late artwork, on the "
+        "player's thread",
+    "PlaybackService.kt:onCreate": "read by the notification's text, which Media3 builds on the player's thread",
+    "PlaybackService.kt:onPlayerCommandRequest": SESSION_CALLBACK,
+    "PlaybackService.kt:setUpChromecast": "the debug stand-in, called from a broadcast receiver's onReceive",
+    "PlaybackService.kt:askTheAppForAnItem": "a PC screen or a nearby speaker was chosen: PcScreens and ConnectAttempts "
+        "post to main",
+    "PlaybackService.kt:switchTo": "sets the player: a session callback, Cast's availability listener, or a post to main",
+    "PlaybackService.kt:askTheAppToStepThePictureDown": "PictureWatch's handler, on the main looper",
+    "PlaybackService.kt:cardInputs": "onUpdateNotification, player listeners and handlers on the main looper",
+    "PlaybackService.kt:onUpdateNotification": "Media3 calls it on the main thread",
+}
+
+
+def function_at_each_line(source: str) -> list[str]:
+    """For each line, the innermost named function with a body in braces that is open where the line starts."""
+    code = code_only(source)
+    lines, open_blocks, since = [NO_FUNCTION], [], 0
+    for index, char in enumerate(code):
+        if char == "\n":
+            lines.append(next((name for name in reversed(open_blocks) if name), NO_FUNCTION))
+        elif char == "{":
+            named = NAMED_FUNCTION.findall(code[since:index])
+            open_blocks.append(named[-1] if named else None)
+            since = index + 1
+        elif char == "}":
+            if open_blocks:
+                open_blocks.pop()
+            since = index + 1
+    return lines
+
+
+def session_getters(source: str) -> list[tuple[int, str]]:
+    """Each line that asks a session one of these, and its function. Strings are read too: a template can ask."""
+    without_comments = TOKENS.sub(
+        lambda match: "\n" * match.group(0).count("\n") if match.group("block") or match.group("line") else match.group(0),
+        source,
+    )
+    asked = [n for n, line in enumerate(without_comments.splitlines(), start=1) if SESSION_GETTER.search(line)]
+    if not asked:
+        return []
+    functions = function_at_each_line(source)
+    return [(number, functions[number - 1]) for number in asked]
+
+
+def session_getter_problems(found: dict[str, list[str]], allowed) -> list[str]:
+    """`found` is `File.kt:function` to the places in it."""
+    new = [
+        f"{', '.join(places)}: {where} asks a MediaSession something it answers only on its player's thread (Media3 1.11 "
+        "throws elsewhere). Trace who calls it, then add it to SESSION_GETTERS_ON_THE_MAIN_THREAD with the reason."
+        for where, places in sorted(found.items()) if where not in allowed
+    ]
+    gone = [
+        f"SESSION_GETTERS_ON_THE_MAIN_THREAD lists {where}, which asks a MediaSession nothing now. Take it out."
+        for where in sorted(set(allowed) - set(found))
+    ]
+    return new + gone
+
+
+def session_getters_in_the_app() -> dict[str, list[str]]:
+    found: dict[str, list[str]] = {}
+    for pattern in ("*/src/*/**/*.kt", "*/*/src/*/**/*.kt"):
+        for path in sorted(ROOT.glob(pattern)):
+            relative = path.relative_to(ROOT)
+            if "test" in relative.parts[relative.parts.index("src") + 1].lower():
+                continue
+            for number, function in session_getters(path.read_text()):
+                found.setdefault(f"{path.name}:{function}", []).append(f"{relative}:{number}")
+    return found
+
+
+def check_session_getters_are_asked_on_the_main_thread() -> int:
+    problems = session_getter_problems(session_getters_in_the_app(), SESSION_GETTERS_ON_THE_MAIN_THREAD)
+    for problem in problems:
+        fail(problem)
+    if not problems:
+        print(f"  ok: {len(SESSION_GETTERS_ON_THE_MAIN_THREAD)} functions ask a MediaSession, each with its reason to be on main")
+    return len(problems)
+
+
 STATUS_INDEXES = ("docs/todos/_index.md", "docs/features/_index.md", "aerarium/docs/todos/_index.md", "aerarium/docs/features/_index.md")
 MD_LINK = re.compile(r"\]\(([^)#\s]+\.md)(?:#[^)]*)?\)")
 TESTS_PART = re.compile(r"tests?\s+written\s+in\s+part", re.I)
@@ -1272,6 +1373,7 @@ def main() -> int:
     problems += check_audio_quality_paths()
     problems += check_exsurge_paths()
     problems += check_metered_reads_go_through_network_health()
+    problems += check_session_getters_are_asked_on_the_main_thread()
     problems += check_small_screen_script_stays_safe()
     problems += check_index_statuses_agree_with_their_files()
     problems += check_architecture_names_every_module()

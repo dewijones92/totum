@@ -10,13 +10,12 @@ import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.MediaExtractorCompat
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.ExtractorsFactory
+import androidx.media3.inspector.MediaExtractorCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -175,12 +174,13 @@ class ARealFilmWhoseTracksComeLastTest {
     }
 
     @Test
-    fun exoPlayerPreparesTheRealFilmWithNoGroupsAtAllThroughTheBareChain() {
+    fun exoPlayerPreparesTheRealFilmWithItsVideoAndAudioGroupsThroughTheBareChainToo() {
         withTheReplica { server, _ ->
             val tracks = tracksExoPlayerPreparesWith(DefaultExtractorsFactory(), server.url)
 
             android.util.Log.i("dewidebug", "real film in ExoPlayer, bare chain: ${tracks.groups.size} group(s)")
-            assertEquals(0, tracks.groups.size)
+            assertTrue("no video group", tracks.groups.any { it.type == C.TRACK_TYPE_VIDEO })
+            assertTrue("no audio group", tracks.groups.any { it.type == C.TRACK_TYPE_AUDIO })
         }
     }
 
