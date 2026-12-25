@@ -33,7 +33,8 @@ ahead of the playhead, so any step back went to the network again.
   of the item. A stream of unknown length is not stored (Media3's `FLAG_DONT_CACHE_IF_LENGTH_UNKNOWN` on progressive
   loads), so it is not quite "everything". (Corrected 2026-10-22.)
 - Every open says what it decided (through the cache with how much is held from that position, or direct and why),
-  at most once per stream every 5 s; a report carries `cache.heldMb`, `cache.readFromDiskMb`, `cache.opens` and
+  at most once per stream every 5 s; a report carries `cache.heldMb`, `cache.readFromDiskMb`, `cache.opens` (SABR
+  streams, which do not pass the cache, have their own number there since 25 Dec 2026) and
   `cache.ignoredAfterErrorOrUnknownLength`. The size is read off the main thread (opening the cache had blocked the
   service's start on a 1 GB folder scan).
 - The seek bar shows the buffer ahead (pale tangerine, Dewi's choice) and what has played this session, which the

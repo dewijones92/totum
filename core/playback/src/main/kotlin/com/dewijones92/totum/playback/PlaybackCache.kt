@@ -24,15 +24,16 @@ public object PlaybackCacheReport {
     internal val ignored = AtomicLong(0)
     internal val opensCached = AtomicLong(0)
     internal val opensDirect = AtomicLong(0)
+    internal val opensSabr = AtomicLong(0)
 
     public fun state(): Map<String, String> = mapOf(
         "cache.heldMb" to heldBytes.get().let { if (it < 0) "not opened yet" else (it shr MB_SHIFT).toString() },
         "cache.readFromDiskMb" to (fromDiskBytes.get() shr MB_SHIFT).toString(),
         "cache.ignoredAfterErrorOrUnknownLength" to ignored.get().toString(),
-        "cache.opens" to "${opensCached.get()} through the cache, ${opensDirect.get()} direct",
+        "cache.opens" to "${opensCached.get()} through the cache, ${opensDirect.get()} direct, ${opensSabr.get()} SABR",
     )
 
-    internal fun opens(): Long = opensCached.get() + opensDirect.get()
+    internal fun opens(): Long = opensCached.get() + opensDirect.get() + opensSabr.get()
 
     internal const val MB_SHIFT = 20
 }
