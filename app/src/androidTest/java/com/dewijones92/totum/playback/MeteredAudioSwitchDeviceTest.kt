@@ -13,6 +13,7 @@ import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.settings.PlaybackMode
 import com.dewijones92.totum.support.DeviceRadios.goOntoWifi
+import com.dewijones92.totum.support.DeviceRadios.haveMobileDataReady
 import com.dewijones92.totum.support.DeviceRadios.shell
 import com.dewijones92.totum.support.LeavesTheAppAsItFound
 import com.dewijones92.totum.support.PlaybackWaits
@@ -20,6 +21,7 @@ import com.dewijones92.totum.support.RangedMediaServer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -136,6 +138,7 @@ class MeteredAudioSwitchDeviceTest {
     @Test
     fun `dropping onto mobile data while a video plays switches it to audio`() =
         runBlocking(Dispatchers.Main) {
+            withContext(Dispatchers.IO) { haveMobileDataReady() }
             queue.playNow(streamedClip())
             assertTrue("the clip never started playing with video", awaitPlayingVideo())
 
@@ -154,6 +157,13 @@ class MeteredAudioSwitchDeviceTest {
                 "the switch must flip the real listen mode, so the player's own toggle is the undo",
                 PlaybackMode.AUDIO,
                 container.appPreferences.settings.value.playbackMode,
+            )
+            val soundOnly = PlaybackWaits.awaitStateOf(controller, MediaItemId(CLIP_ID), START_TIMEOUT_MS) {
+                it.isPlaying && !it.hasVideo
+            }
+            assertTrue(
+                "after the switch the clip must go on playing with no picture. State: ${controller.state.value}",
+                soundOnly != null,
             )
         }
 
