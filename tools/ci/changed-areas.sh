@@ -13,7 +13,7 @@ TAB="$(printf '\t')"
 
 counts_as() {
   case "$1" in
-    aerarium/*youtube_account.xml)
+    aerarium/*youtube_account.xml | tools/ci/apt-install.sh | tools/ci/install-chromium.sh)
       totum=true
       aerarium=true
       [ -n "$first_totum" ] || first_totum="$1"
