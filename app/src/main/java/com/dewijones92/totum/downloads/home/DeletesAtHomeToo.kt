@@ -2,6 +2,7 @@ package com.dewijones92.totum.downloads.home
 
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.download.DownloadManager
+import com.dewijones92.totum.data.download.withFirmHeight
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayableItem
@@ -21,10 +22,9 @@ suspend fun DownloadManager.fetchSmallerCopy(item: PlayableItem, maxHeight: Int)
     Diag.log(
         "download",
         "replacing the copy of ${item.item.id.value} this device cannot decode, up to ${maxHeight}p; " +
-            "a copy at home is kept",
+            "it stays until the new one lands, and a copy at home is kept",
     )
-    deleteOnThisPhoneOnly(item.item.id)
-    download(item, audioOnly = false, maxHeight = maxHeight)
+    withFirmHeight { replace(item, audioOnly = false, maxHeight = maxHeight) }
 }
 
 class DeletesAtHomeToo(

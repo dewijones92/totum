@@ -159,7 +159,7 @@ private fun PlayableItem.fileRoute(copy: LocalCopy, audioPreferred: Boolean): Pl
 private fun PlayableItem.hasPictureToPlay(): Boolean =
     handle.pillar == MediaKind.VIDEO || (item.pillar == MediaKind.PODCAST && picture == Picture.YES)
 
-public data class HomeCopy(public val url: HttpUrl, public val audioOnly: Boolean)
+public data class HomeCopy(public val url: HttpUrl, public val audioOnly: Boolean, public val height: Int? = null)
 
 public fun PlayableItem.playedFromHome(home: HomeCopy): PlayableItem =
     copy(item = item.copy(mediaUrl = home.url), handle = PlayHandle.Podcast())

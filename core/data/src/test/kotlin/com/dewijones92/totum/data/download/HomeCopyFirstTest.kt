@@ -8,10 +8,13 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.domain.isPermanent
+import com.dewijones92.totum.domain.saysNoSmallerCopy
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
@@ -51,5 +54,72 @@ class HomeCopyFirstTest {
         run(null, audioOnly = true)
         assertEquals(2, nextUsed.size)
         assertEquals(DownloadState.Downloaded("/t", audioOnly = true), run(HomeCopy(homeUrl, true), true).last())
+    }
+
+    private val larger = mutableListOf<LargerThanAsked>()
+    private var elsewhere: DownloadState = DownloadState.Downloaded("/elsewhere")
+
+    private suspend fun upTo(asked: Int, held: Int?, item: PlayableItem = video, smallerCopy: Boolean = false) =
+        HomeCopyFirst({ HomeCopy(homeUrl, false, held) }, http, { asking, _, _ ->
+            nextUsed += asking
+            flowOf(elsewhere)
+        }, larger::add).download(item, File("/t"), audioOnly = false, maxHeight = asked).let { fetch ->
+            if (smallerCopy) withFirmHeight { fetch.toList() } else fetch.toList()
+        }
+
+    private val fromHome = listOf(DownloadState.Downloaded("/t"))
+    private val fromElsewhere = listOf(DownloadState.Downloaded("/elsewhere"))
+    private val enclosure = video.copy(handle = PlayHandle.Podcast())
+
+    @Test
+    fun `a copy at home that fits the height asked for is taken, and a taller one is not`() = runTest {
+        assertEquals(fromHome, upTo(1080, held = 1080))
+        assertEquals(fromHome, upTo(1080, held = 720, smallerCopy = true))
+        assertEquals(emptyList<PlayableItem>(), nextUsed)
+
+        assertEquals(fromElsewhere, upTo(1080, held = 2160))
+        assertEquals(fromElsewhere, upTo(1080, held = 2160, smallerCopy = true))
+        assertEquals(emptyList<LargerThanAsked>(), larger)
+    }
+
+    @Test
+    fun `a copy at home of a height nobody knows is taken, except when a smaller copy is what was asked for`() =
+        runTest {
+            assertEquals(fromHome, upTo(1080, held = null))
+            assertEquals(fromElsewhere, upTo(1080, held = null, smallerCopy = true))
+        }
+
+    @Test
+    fun `a taller copy at home is better than nothing when it is the only one there is, and that is said`() = runTest {
+        assertEquals(fromHome, upTo(1080, held = 2160, item = enclosure))
+        assertEquals(emptyList<PlayableItem>(), nextUsed)
+
+        elsewhere = DownloadState.Failed("ERROR: Video unavailable")
+        assertEquals(fromHome, upTo(1080, held = 2160))
+        assertEquals(
+            listOf(LargerThanAsked(enclosure, 2160, 1080), LargerThanAsked(video, 2160, 1080)),
+            larger,
+        )
+    }
+
+    @Test
+    fun `a bad connection is not a reason to take the taller copy`() = runTest {
+        elsewhere = DownloadState.Failed("Read timed out")
+
+        assertEquals(listOf(elsewhere), upTo(1080, held = 2160))
+        assertEquals(emptyList<PlayableItem>(), fetched)
+    }
+
+    @Test
+    fun `a smaller copy that does not exist is said, and the same file is not copied again`() = runTest {
+        val oneSize = upTo(1080, held = 2160, item = enclosure, smallerCopy = true).single() as DownloadState.Failed
+        elsewhere = DownloadState.Failed("ERROR: Video unavailable")
+        val gone = upTo(1080, held = 2160, smallerCopy = true).single() as DownloadState.Failed
+
+        listOf(oneSize, gone).forEach { said ->
+            assertTrue(said.reason, said.saysNoSmallerCopy)
+            assertTrue("asking again cannot help", said.isPermanent)
+        }
+        assertEquals(emptyList<PlayableItem>(), fetched)
     }
 }

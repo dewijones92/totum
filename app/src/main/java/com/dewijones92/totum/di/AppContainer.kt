@@ -190,6 +190,7 @@ import com.dewijones92.totum.diagnostics.thisDevice
 import com.dewijones92.totum.domain.AccountProgressOutbox
 import com.dewijones92.totum.domain.ChosenWay
 import com.dewijones92.totum.domain.DownloadState
+import com.dewijones92.totum.domain.ItemShields
 import com.dewijones92.totum.domain.Listening
 import com.dewijones92.totum.domain.LocalCopy
 import com.dewijones92.totum.domain.MediaItem
@@ -1541,6 +1542,10 @@ class DefaultAppContainer(
                     sabr = AndroidSabrRoute,
                     codecs = phoneCodecs,
                 ),
+                tellLarger = { taken ->
+                    HomeNotifications(context)
+                        .largerThanAsked(ItemShields.titleOf(taken.item.item), taken.heldHeight, taken.askedHeight)
+                },
             ),
             scope = applicationScope,
             onDownloaded = { item -> skipSegmentsOnDisk.refresh(item.item.id) },

@@ -115,9 +115,14 @@ public interface DownloadManager {
 
     public val upgradesPending: StateFlow<Set<MediaItemId>> get() = NoItems
 
+    public val failedUpgrades: StateFlow<Map<MediaItemId, FailedUpgrade>> get() = NoFailedUpgrades
+
     public fun forgetCancelled(ids: Collection<MediaItemId>): Unit = Unit
 
     public suspend fun recoverStranded(): StrandedDownloads
 }
+
+private val NoFailedUpgrades: StateFlow<Map<MediaItemId, FailedUpgrade>> =
+    MutableStateFlow(emptyMap<MediaItemId, FailedUpgrade>()).asStateFlow()
 
 private val NoItems: StateFlow<Set<MediaItemId>> = MutableStateFlow(emptySet<MediaItemId>()).asStateFlow()

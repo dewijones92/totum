@@ -65,6 +65,7 @@ interface HomeNotices : HomeActNotices {
     fun uploading(title: String, percent: Int?) = Unit
     fun uploadStopped(title: String) = Unit
     fun noRoomOnPhone(title: String, needsBytes: Long, hasBytes: Long) = Unit
+    fun largerThanAsked(title: String, heldHeight: Int, askedHeight: Int) = Unit
     fun waiting(title: String, online: Boolean) = Unit
     fun waitingWords(title: String): String = "⏳ Waiting for home · $title"
 }
@@ -487,7 +488,7 @@ class HomeDownloads(
     fun atHome(item: PlayableItem): HomeCopy? {
         val home = client ?: return null
         val job = known.value[item.item.id]?.takeIf { it.state == HomeJobState.DONE } ?: return null
-        return HomeCopy(home.fileUrl(job.id), job.audioOnly)
+        return HomeCopy(home.fileUrl(job.id), job.audioOnly, job.height)
     }
 
     fun heardOf(id: MediaItemId): HomeJob? = acts.heardOf(id)

@@ -4,6 +4,7 @@ import com.dewijones92.totum.data.download.DownloadEvent
 import com.dewijones92.totum.data.download.DownloadManager
 import com.dewijones92.totum.data.download.DownloadOrigin
 import com.dewijones92.totum.data.download.DownloadRecord
+import com.dewijones92.totum.data.download.FailedUpgrade
 import com.dewijones92.totum.data.download.RetryPlan
 import com.dewijones92.totum.data.download.StrandedDownloads
 import com.dewijones92.totum.data.download.currentDownloadOrigin
@@ -210,6 +211,10 @@ public class FakeDownloadManager : DownloadManager {
     public val upgrades: MutableStateFlow<Set<MediaItemId>> = MutableStateFlow(emptySet())
 
     override val upgradesPending: StateFlow<Set<MediaItemId>> = upgrades
+
+    public val upgradesThatFailed: MutableStateFlow<Map<MediaItemId, FailedUpgrade>> = MutableStateFlow(emptyMap())
+
+    override val failedUpgrades: StateFlow<Map<MediaItemId, FailedUpgrade>> = upgradesThatFailed
 
     public val wifiOnly: MutableList<MediaItemId> = mutableListOf()
 

@@ -1,29 +1,115 @@
 package com.dewijones92.totum.data.download
 
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.domain.DownloadFailureCause
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.HomeCopy
+import com.dewijones92.totum.domain.NO_SMALLER_COPY
 import com.dewijones92.totum.domain.PlayableItem
+import com.dewijones92.totum.domain.cause
+import com.dewijones92.totum.domain.comesInOneSize
 import com.dewijones92.totum.domain.playedFromHome
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.FlowCollector
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import java.io.File
+
+public data class LargerThanAsked(val item: PlayableItem, val heldHeight: Int, val askedHeight: Int)
 
 public class HomeCopyFirst(
     private val atHome: (PlayableItem) -> HomeCopy?,
     private val http: DownloadStrategy,
     private val next: DownloadStrategy,
+    private val tellLarger: (LargerThanAsked) -> Unit = {},
 ) : DownloadStrategy {
 
     override fun download(item: PlayableItem, target: File, audioOnly: Boolean): Flow<DownloadState> =
         download(item, target, audioOnly, maxHeight = null)
 
-    override fun download(item: PlayableItem, target: File, audioOnly: Boolean, maxHeight: Int?): Flow<DownloadState> {
-        val home = atHome(item)?.takeIf { audioOnly || !it.audioOnly }
-        if (home == null) return next.download(item, target, audioOnly, maxHeight)
-        Diag.log("download", "\"${item.item.title}\": copying the finished copy from home (${home.url})")
-        return http.download(item.playedFromHome(home), target, audioOnly).map { state ->
-            if (state is DownloadState.Downloaded) state.copy(audioOnly = home.audioOnly) else state
+    override fun download(item: PlayableItem, target: File, audioOnly: Boolean, maxHeight: Int?): Flow<DownloadState> =
+        flow {
+            val home = atHome(item)?.takeIf { audioOnly || !it.audioOnly }
+            val asked = maxHeight?.takeUnless { audioOnly }?.let { AskedHeight(it, heightIsFirm()) }
+            val pick = pickOf(home, asked, item.comesInOneSize)
+            if (home != null) {
+                Diag.log(
+                    "download",
+                    "dewidebug \"${item.item.title}\": $pick [asked=${asked ?: "best"} " +
+                        "atHome=${home.height?.let { "${it}p" } ?: "height not known"} " +
+                        "oneSize=${item.comesInOneSize} audioOnly=$audioOnly ${home.url}]",
+                )
+            }
+            when {
+                pick == Pick.NO_SMALLER -> emit(DownloadState.Failed("$NO_SMALLER_COPY: it comes in one size"))
+                home == null || pick == Pick.ELSEWHERE -> emitAll(next.download(item, target, audioOnly, maxHeight))
+                pick == Pick.HOME -> emitAll(fromHome(item, home, target, audioOnly, asked))
+                else -> elsewhereOrHome(item, home, target, asked)
+            }
+        }
+
+    private suspend fun FlowCollector<DownloadState>.elsewhereOrHome(
+        item: PlayableItem,
+        home: HomeCopy,
+        target: File,
+        asked: AskedHeight?,
+    ) {
+        var refusal: DownloadState.Failed? = null
+        next.download(item, target, audioOnly = false, maxHeight = asked?.most).collect { state ->
+            if (state is DownloadState.Failed && state.cause in NOT_TO_BE_HAD_THERE) refusal = state else emit(state)
+        }
+        val refused = refusal ?: return
+        if (asked?.firm == true) {
+            val gone = refused.cause == DownloadFailureCause.PERMANENT
+            return emit(if (gone) DownloadState.Failed("$NO_SMALLER_COPY: ${refused.reason}") else refused)
+        }
+        Diag.warn(
+            "download",
+            "dewidebug \"${item.item.title}\": no copy at ${asked ?: "best"} to be had (${refused.reason}); " +
+                "taking the one at home",
+        )
+        target.dropPartialDownload()
+        target.engineWorkDir().deleteRecursively()
+        emitAll(fromHome(item, home, target, audioOnly = false, asked))
+    }
+
+    private fun fromHome(
+        item: PlayableItem,
+        home: HomeCopy,
+        target: File,
+        audioOnly: Boolean,
+        asked: AskedHeight?,
+    ): Flow<DownloadState> = http.download(item.playedFromHome(home), target, audioOnly).map { state ->
+        if (state !is DownloadState.Downloaded) return@map state
+        val held = home.height
+        if (held != null && asked != null && held > asked.most) tellLarger(LargerThanAsked(item, held, asked.most))
+        state.copy(audioOnly = home.audioOnly)
+    }
+
+    private enum class Pick(val words: String) {
+        HOME("copying the finished copy from home"),
+        ELSEWHERE("nothing at home to copy, so it is fetched"),
+        ELSEWHERE_FIRST("the copy at home does not fit the height asked for, so it is fetched"),
+        NO_SMALLER("the copy at home is the only size there is"),
+        ;
+
+        override fun toString(): String = words
+    }
+
+    private companion object {
+        val NOT_TO_BE_HAD_THERE = setOf(DownloadFailureCause.PERMANENT, DownloadFailureCause.REFUSED)
+
+        fun pickOf(home: HomeCopy?, asked: AskedHeight?, oneSize: Boolean): Pick {
+            if (home == null) return Pick.ELSEWHERE
+            if (asked == null) return Pick.HOME
+            val fits = home.height?.let { it <= asked.most } ?: !asked.firm
+            return when {
+                fits -> Pick.HOME
+                !oneSize -> Pick.ELSEWHERE_FIRST
+                asked.firm -> Pick.NO_SMALLER
+                else -> Pick.HOME
+            }
         }
     }
 }

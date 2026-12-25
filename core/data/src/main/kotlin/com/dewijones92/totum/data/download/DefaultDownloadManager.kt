@@ -64,9 +64,11 @@ public class DefaultDownloadManager(
 
     private val notes = DownloadNotes(File(downloadDir, NOTES_FILE))
 
-    private val upgrades = Upgrades(downloadDir, notes)
+    private val upgrades = Upgrades(downloadDir, notes, clockMs)
 
     override val upgradesPending: StateFlow<Set<MediaItemId>> get() = upgrades.pending
+
+    override val failedUpgrades: StateFlow<Map<MediaItemId, FailedUpgrade>> get() = upgrades.failed
 
     private val phases = DownloadPhases(clockMs)
 
@@ -108,7 +110,7 @@ public class DefaultDownloadManager(
         item: PlayableItem,
         target: File,
         audioOnly: Boolean,
-        maxHeight: Int?,
+        height: AskedHeight?,
         origin: DownloadOrigin,
     ): Attempt {
         val media = item.item
@@ -119,9 +121,9 @@ public class DefaultDownloadManager(
         var totalBytes: Long? = null
         var retryable: DownloadState.Failed? = null
         val writes = DownloadWrites(store, item)
-        val context = PoliteGate.background() + FetchPermit { retryLoop.mayFetchNow(origin) }
-        strategy.download(item, target, audioOnly, maxHeight).flowOn(context).collect { emitted ->
-            val state = emitted.measured(media)
+        val context = PoliteGate.background() + FetchPermit { retryLoop.mayFetchNow(origin) } + height.mark()
+        strategy.download(item, target, audioOnly, height?.most).flowOn(context).collect { emitted ->
+            val state = emitted.measured(media).within(height)
             if (state is DownloadState.Downloading) {
                 moved.seen(state.downloadedBytes)
                 bytesKept = maxOf(bytesKept, state.downloadedBytes)
@@ -312,14 +314,14 @@ public class DefaultDownloadManager(
     }
 
     override suspend fun download(item: PlayableItem, audioOnly: Boolean, maxHeight: Int?): Unit =
-        start(item, audioOnly, maxHeight, replacing = false)
+        start(item, audioOnly, askedHeight(maxHeight), replacing = false)
 
     override suspend fun replace(item: PlayableItem, audioOnly: Boolean, maxHeight: Int?): Unit =
-        start(item, audioOnly, maxHeight, replacing = true)
+        start(item, audioOnly, askedHeight(maxHeight), replacing = true)
 
-    private suspend fun start(item: PlayableItem, audioOnly: Boolean, maxHeight: Int?, replacing: Boolean) {
+    private suspend fun start(item: PlayableItem, audioOnly: Boolean, height: AskedHeight?, replacing: Boolean) {
         val media = item.item
-        if (followsItsSound(item, audioOnly, maxHeight)) return
+        if (followsItsSound(item, audioOnly, height)) return
         val held = store.get(media.id)
         val coveredByHeld = held.satisfies(audioOnly) && !(replacing && held is DownloadState.Downloaded)
         if (coveredByHeld) {
@@ -332,7 +334,7 @@ public class DefaultDownloadManager(
                 "download",
                 "dewidebug \"${media.title}\": asked again on purpose, so the ${held.height?.let { "${it}p " } ?: ""}" +
                     "${if (held.audioOnly) "sound" else "video"} copy already held is fetched afresh at " +
-                    "audioOnly=$audioOnly maxHeight=${maxHeight ?: "best"}; " +
+                    "audioOnly=$audioOnly maxHeight=${height ?: "best"}; " +
                     "the held copy stays until the new one lands",
             )
         }
@@ -351,11 +353,11 @@ public class DefaultDownloadManager(
             }
             val origin = currentDownloadOrigin()
             Diag.log("download", "dewidebug \"${media.title}\": starting with origin=$origin, from the asking call")
-            claim(item, audioOnly, maxHeight, origin)
+            claim(item, audioOnly, height, origin)
         }
     }
 
-    private suspend fun followsItsSound(item: PlayableItem, audioOnly: Boolean, maxHeight: Int?): Boolean {
+    private suspend fun followsItsSound(item: PlayableItem, audioOnly: Boolean, height: AskedHeight?): Boolean {
         if (audioOnly || item.handle !is PlayHandle.Video) return false
         val media = item.item
         val id = media.id
@@ -364,7 +366,7 @@ public class DefaultDownloadManager(
             if (store.get(id) !is DownloadState.Downloading || store.request(id)?.audioOnly != true) return false
             val heldUp = phases.isHeldUp(id)
             if (!heldUp) {
-                notes.asked(id, maxHeight)
+                notes.asked(id, height)
                 notes.origin(id, origin)
                 forgetCancelOnTap(media, origin)
                 upgrades.videoWantedAfterTheSound(id)
@@ -375,7 +377,7 @@ public class DefaultDownloadManager(
             Diag.log(
                 "download",
                 "dewidebug \"${media.title}\": the video is asked for while its sound is being fetched; the video " +
-                    "follows when the sound has landed [origin=$origin maxHeight=${maxHeight ?: "best"}]",
+                    "follows when the sound has landed [origin=$origin maxHeight=${height ?: "best"}]",
             )
             return true
         }
@@ -398,12 +400,12 @@ public class DefaultDownloadManager(
         }
     }
 
-    private suspend fun claim(item: PlayableItem, audioOnly: Boolean, maxHeight: Int?, origin: DownloadOrigin) {
+    private suspend fun claim(item: PlayableItem, audioOnly: Boolean, height: AskedHeight?, origin: DownloadOrigin) {
         val media = item.item
-        notes.asked(media.id, maxHeight)
+        notes.asked(media.id, height)
         notes.origin(media.id, origin)
         forgetCancelOnTap(media, origin)
-        running[media.id] = fetch(item, audioOnly, maxHeight, origin)
+        running[media.id] = fetch(item, audioOnly, height, origin)
     }
 
     private fun forgetCancelOnTap(media: MediaItem, origin: DownloadOrigin) {
@@ -417,7 +419,7 @@ public class DefaultDownloadManager(
     private suspend fun fetch(
         item: PlayableItem,
         audioOnly: Boolean,
-        maxHeight: Int? = null,
+        height: AskedHeight? = null,
         origin: DownloadOrigin = DownloadOrigin.HAND,
     ): Job {
         val media = item.item
@@ -437,13 +439,13 @@ public class DefaultDownloadManager(
         val target = File(downloadDir.apply { mkdirs() }, name)
         Diag.log(
             "download",
-            "start audioOnly=$audioOnly maxHeight=${maxHeight ?: "best"} ${media.title} [file=$name]" +
+            "start audioOnly=$audioOnly maxHeight=${height ?: "best"} ${media.title} [file=$name]" +
                 (kept?.let { " (replacing the ${it.word} copy, kept until this lands)" } ?: ""),
         )
         phases.set(media.id, DownloadPhase.LookingUp(clockMs()))
         val job = scope.launch {
             try {
-                carryOn(item, media, target, audioOnly, maxHeight, origin)
+                carryOn(item, media, target, audioOnly, height, origin)
             } finally {
                 withContext(NonCancellable) {
                     phases.dequeue(media.id)
@@ -469,11 +471,11 @@ public class DefaultDownloadManager(
         media: MediaItem,
         target: File,
         audioOnly: Boolean,
-        maxHeight: Int?,
+        height: AskedHeight?,
         origin: DownloadOrigin,
     ) {
         val failed = retryLoop.run(media, origin) {
-            fetchIn(item, target, audioOnly, maxHeight, origin)
+            fetchIn(item, target, audioOnly, height, origin)
         } ?: return
         giveUp(item, media, audioOnly, failed)
     }
@@ -536,6 +538,7 @@ public class DefaultDownloadManager(
             job?.cancelAndJoin()
             val dropped = upgrades.clearFiles(id)
             upgrades.ended(id)
+            rememberCancelled(listOf(id))
             val media = store.request(id)?.item?.item
             media?.let { _events.tryEmit(DownloadEvent(it, store.get(id))) }
             Diag.log(
@@ -585,7 +588,7 @@ public class DefaultDownloadManager(
         if (audioOnly != request.audioOnly) leftoversOf(id).forEach { it.scrub() }
         // Cleared first, or `download` sees a record and decides the request is already satisfied.
         store.remove(id)
-        download(request.item, audioOnly, height)
+        start(request.item, audioOnly, height, replacing = false)
     }
 
     private suspend fun stopWaiting(id: MediaItemId, why: String) {
@@ -705,6 +708,7 @@ public class DefaultDownloadManager(
             Diag.warn("download", "\"${media.title}\": a sound-only file arrived, but the full copy here is kept")
             return Adopted.FULLER_COPY_KEPT
         }
+        notes.failedUpgrades.remove(media.id)
         val final = finalFile(media.id, existing)
         existing?.let { File(it.localPath) }?.takeIf { old -> old.path != final.path }
             ?.let { old -> deleteIfOurs(media.id, old) }

@@ -13,6 +13,7 @@ import androidx.compose.ui.res.stringResource
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.domain.DownloadState
+import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.Refusal
 import com.dewijones92.totum.live.startsAtText
 import com.dewijones92.totum.playback.PlaybackProblem
@@ -40,12 +41,14 @@ internal fun RefusedTapToasts(queue: PlaybackQueue, signedIn: Boolean, ways: Ref
     val collector = remember { Any() }
     LaunchedEffect(queue) {
         queue.refusedTaps.collect { tap ->
-            val message = context.refusalMessage(
+            val isDownloaded = { id: MediaItemId -> downloadStates.value[id] is DownloadState.Downloaded }
+            val refusal = context.refusalMessage(
                 tap,
                 signedInNow,
                 tap.videoId?.let { liveStates.value[it] }?.takeIf { it.phase == LivePhase.UPCOMING },
                 reach = ways::reachOf,
             )
+            val message = context.withNoSmallerCopy(refusal, ways.lacksASmallerCopy(tap, isDownloaded))
             val now = System.currentTimeMillis()
             if (shownTaps.isRepeat(message, now)) {
                 Diag.log(
@@ -55,7 +58,7 @@ internal fun RefusedTapToasts(queue: PlaybackQueue, signedIn: Boolean, ways: Ref
                 )
                 return@collect
             }
-            val wayOut = ways.wayOut(tap) { id -> downloadStates.value[id] is DownloadState.Downloaded }
+            val wayOut = ways.wayOut(tap, isDownloaded)
             val rows = actions
             val shell = offers
             val listen = tap.listen?.takeIf { rows?.audioMode == false }
@@ -86,6 +89,9 @@ internal fun RefusedTapToasts(queue: PlaybackQueue, signedIn: Boolean, ways: Ref
         }
     }
 }
+
+private fun Context.withNoSmallerCopy(refusal: String, none: Boolean): String =
+    if (none) getString(R.string.refused_no_smaller_copy, refusal) else refusal
 
 private fun Context.wayOutLabel(way: WayOut): String = when (way) {
     is WayOut.PlayOn -> getString(R.string.refused_way_play_on, way.option.target.label)

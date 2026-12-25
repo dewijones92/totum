@@ -16,6 +16,7 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.SlowDown
 import com.dewijones92.totum.data.update.UpdateStatus
 import com.dewijones92.totum.di.AppContainer
+import com.dewijones92.totum.domain.saysNoSmallerCopy
 import com.dewijones92.totum.downloads.home.fetchSmallerCopy
 import com.dewijones92.totum.navigation.TopLevelDestination
 import com.dewijones92.totum.polite.Politeness
@@ -224,6 +225,9 @@ private fun refusalWaysOf(container: AppContainer): RefusalWays {
         },
         fetchCopy = { item, maxHeight ->
             container.applicationScope.launch { container.downloadManager.fetchSmallerCopy(item, maxHeight) }
+        },
+        saidNoSmaller = { id ->
+            container.downloadManager.failedUpgrades.value[id]?.failure?.saysNoSmallerCopy == true
         },
     )
 }

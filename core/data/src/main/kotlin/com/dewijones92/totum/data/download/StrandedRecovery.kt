@@ -12,7 +12,7 @@ internal class StrandedRecovery(
     private val notes: DownloadNotes,
     private val upgrades: Upgrades,
     private val ifIdle: suspend (MediaItemId, suspend () -> Unit) -> Boolean,
-    private val startAgain: suspend (DownloadRequest, Int?, DownloadOrigin) -> Unit,
+    private val startAgain: suspend (DownloadRequest, AskedHeight?, DownloadOrigin) -> Unit,
     private val tell: (DownloadEvent) -> Unit,
 ) {
     private val oneAtATime = Mutex()

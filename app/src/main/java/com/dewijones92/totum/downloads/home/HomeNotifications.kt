@@ -55,6 +55,11 @@ class HomeNotifications(private val context: Context) : HomeNotices {
         context.getString(R.string.home_notice_no_room, formatBytes(needsBytes), formatBytes(hasBytes), title),
     )
 
+    override fun largerThanAsked(title: String, heldHeight: Int, askedHeight: Int) = post(
+        title,
+        context.getString(R.string.home_notice_larger, heldHeight, askedHeight, title),
+    )
+
     override fun notDone(act: HomeAct, titles: List<String>, refusal: String?) {
         val subject = titles.first() + if (titles.size > 1) " +${titles.size - 1}" else ""
         val text = if (refusal != null) {

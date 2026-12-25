@@ -4,6 +4,7 @@ import com.dewijones92.totum.data.targets.PlayOnOption
 import com.dewijones92.totum.data.targets.TargetPower
 import com.dewijones92.totum.domain.Picture
 import com.dewijones92.totum.domain.PlayableItem
+import com.dewijones92.totum.domain.comesInOneSize
 import com.dewijones92.totum.domain.keptOnTheHomeServer
 import com.dewijones92.totum.domain.picture
 import com.dewijones92.totum.playback.PlaybackProblem
@@ -23,6 +24,7 @@ internal data class WayOutFacts(
     val downloaded: Boolean,
     val options: List<PlayOnOption>,
     val reach: Int?,
+    val saidNoSmaller: Boolean = false,
 )
 
 internal fun wayOutOf(problem: PlaybackProblem, item: PlayableItem?, facts: WayOutFacts): WayOut? {
@@ -43,7 +45,16 @@ private fun homeDeviceFor(problem: PlaybackProblem, item: PlayableItem, facts: W
 }
 
 private fun smallerCopy(problem: PlaybackProblem.CannotDecode, item: PlayableItem, facts: WayOutFacts): WayOut? {
-    val fetchable = problem.track == TrackKind.VIDEO && facts.downloaded && !item.item.keptOnTheHomeServer
-    val reach = facts.reach?.takeIf { fetchable && (problem.height ?: 0) > it }
-    return reach?.let { WayOut.FetchCopy(it) }
+    val reach = facts.reach?.takeIf { facts.downloaded && problem.tooLargeFor(it) }
+    return reach?.takeUnless { noSmallerCopy(item, facts) }?.let { WayOut.FetchCopy(it) }
+}
+
+private fun PlaybackProblem.CannotDecode.tooLargeFor(reach: Int): Boolean =
+    track == TrackKind.VIDEO && (height ?: 0) > reach
+
+private fun noSmallerCopy(item: PlayableItem, facts: WayOutFacts): Boolean = item.comesInOneSize || facts.saidNoSmaller
+
+internal fun lacksASmallerCopy(problem: PlaybackProblem, item: PlayableItem, facts: WayOutFacts): Boolean {
+    val tooLarge = facts.reach?.let { (problem as? PlaybackProblem.CannotDecode)?.tooLargeFor(it) } == true
+    return tooLarge && facts.downloaded && noSmallerCopy(item, facts)
 }
