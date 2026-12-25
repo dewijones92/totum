@@ -154,35 +154,21 @@ fun AppShell(
     AnswerOpenPlayerRequests(openPlayerRequest, controller, openPlayer)
     LaunchedEffect(openMusicPage) { openMusicPage?.let(tabs::open) }
     AnswerCastStarts(offers)
-    AnswerLibraryRequests { what ->
-        Diag.log("nav", "$what asked for: switching to the Library from ${selected.name}")
-        tabs.tabChosen()
-        selected = TopLevelDestination.Library
-        showFullPlayer = false
-        shortsReel = null
-        pages.clear()
+    val uncover: (String) -> Unit = remember {
+        { why ->
+            Diag.log("nav", "$why: closing player=$showFullPlayer shorts=${shortsReel != null} tab=${selected.name}")
+            showFullPlayer = false
+            shortsReel = null
+        }
     }
-    AnswerSharedPages(container.sharedPages) { page ->
-        Diag.log("nav", "shared page asked for: closing fullPlayer=$showFullPlayer shorts=${shortsReel != null}")
-        showFullPlayer = false
-        shortsReel = null
-        pages.show(page, tabs)
-    }
-    ClearShellForExternalSearch(tabs) {
-        Diag.log("nav", "External search asked for: clearing the shell page/player so the search shows")
-        showFullPlayer = false
-        shortsReel = null
-        pages.clear()
-    }
+    AnswerShellRequests(container, tabs, pages, uncover) { selected = TopLevelDestination.Library }
 
     ProvideShellLocals(container, videoBounds, openPlayer, tabs, selected, offers, { showFullPlayer = false }) {
         val openSource: (MediaSource) -> Unit = remember {
             {
                     source ->
-                Diag.log("nav", "shell page over fullPlayer=$showFullPlayer shorts=${shortsReel != null}, closing both")
                 pages.openSource(source)
-                showFullPlayer = false
-                shortsReel = null
+                uncover("shell page opened")
             }
         }
         ProvidePlayStates(container, onOpenSource = openSource) {
@@ -217,6 +203,30 @@ fun AppShell(
                 TopLayers(container, still = showFullPlayer || shortsReel != null) { showFullPlayer = false }
             }
         }
+    }
+}
+
+@Composable
+private fun AnswerShellRequests(
+    container: AppContainer,
+    tabs: TabNavigation,
+    pages: ShellPages,
+    uncover: (String) -> Unit,
+    onLibrary: () -> Unit,
+) {
+    AnswerLibraryRequests { what ->
+        uncover("$what asked for, switching to the Library")
+        tabs.tabChosen()
+        onLibrary()
+        pages.clear()
+    }
+    AnswerSharedPages(container.sharedPages) { page ->
+        uncover("shared page asked for")
+        pages.show(page, tabs)
+    }
+    ClearShellForExternalSearch(tabs) {
+        uncover("external search asked for")
+        pages.clear()
     }
 }
 
