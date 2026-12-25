@@ -301,7 +301,7 @@ class Emulator:
     def load_sim_again(self) -> str | None:
         """Why airplane mode could not be switched on and off, or None when it was. Whether that helped is for the check.
 
-        Android says once that a SIM's settings are loaded, and says nothing when the phone is unlocked while they load.
+        Android says once that a SIM's settings are loaded, and says nothing when it finishes starting while they load.
         Then no SIM is ever chosen for mobile data, and switching mobile data off and on does not change that (ADR
         273). Airplane mode takes the SIM away, so its settings are loaded, and that is said, once more.
         """
