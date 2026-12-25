@@ -88,9 +88,12 @@ public object TranscriptText {
             chosen += group
             used += cost
         }
-        val room = ((budget - used) / maxOf(1, blocks.size - chosen.size)).coerceAtMost(GLIMPSE)
-        return blocks.indices.joinToString("\n") { i ->
-            val text = if (i in chosen) blocks[i].text else blocks[i].text.take(maxOf(room, 0))
+        val others = blocks.size - chosen.size
+        val room = ((budget - used) / maxOf(1, others) - STAMP_ROOM).coerceAtMost(GLIMPSE)
+        if (room <= 0 && chosen.isEmpty()) return fit(full, budget)
+        val sent = if (room > 0) blocks.indices else chosen
+        return sent.joinToString("\n") { i ->
+            val text = if (i in chosen) blocks[i].text else blocks[i].text.take(room)
             "[${stamp(blocks[i].startSec)}] $text"
         }
     }
