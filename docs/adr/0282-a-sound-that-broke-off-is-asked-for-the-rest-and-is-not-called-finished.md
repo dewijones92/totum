@@ -41,7 +41,11 @@ YouTube sound already did. The relay knows how many bytes the source promised an
   reached, looking only at the place and not at the file. When that is the byte where the sound broke off, the answer is passed on only
   if it is surely the same file. If not, mpv gets a 502 and the sound stays cut short. A seek to any other place is not checked.
 - **A refusal (any 4xx but a 416) is never asked again.** For 60 s the relay answers the player's own new tries with the same
-  refusal. A YouTube sound is not asked again either while YouTube is being left alone (`BotBackOff`).
+  refusal.
+- **While YouTube is being left alone (`BotBackOff`), the relay does not ask again by itself.** mpv may still ask a few times by itself
+  (after 0, 1, 3 and 7 s), and the relay passes that on. The sound's own bytes are outside the YouTube gate, and a sound that has not
+  broken goes on fetching them during a back-off, so one more request adds no real load. A no would cost the listener the rest of the
+  sound for as long as the back-off lasts, up to an hour.
 - **A 416 is about the bytes asked for, not about the sound.** It goes to the player as it is and nothing is remembered. As the answer
   for the rest it means that the file ends sooner than promised, so nothing is joined on and that reader has a cut.
 - **A cut is: the source ended or failed before the length it promised, for the reader that was listening.** Then the player reports a
