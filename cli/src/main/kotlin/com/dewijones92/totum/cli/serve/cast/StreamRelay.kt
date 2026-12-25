@@ -1,5 +1,10 @@
 package com.dewijones92.totum.cli.serve.cast
 
+import com.dewijones92.totum.cli.serve.relay.HealingRead
+import com.dewijones92.totum.cli.serve.relay.OrdinarySounds
+import com.dewijones92.totum.cli.serve.relay.RelayedSound
+import com.dewijones92.totum.cli.serve.relay.SourceAnswer
+import com.dewijones92.totum.cli.serve.relay.SourceRefused
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.playback.cast.ChunkedUpstream
@@ -10,6 +15,7 @@ import com.dewijones92.totum.playback.cast.LocalRanges
 import com.dewijones92.totum.playback.cast.PatientUpstream
 import com.dewijones92.totum.playback.cast.UpstreamReply
 import com.dewijones92.totum.video.RangedFetch
+import java.net.InetAddress
 import java.net.URI
 import java.security.SecureRandom
 import java.util.Collections
@@ -18,8 +24,12 @@ internal class StreamRelay(
     private val carriesUrl: (String) -> Boolean = ::isYouTubeStream,
     private val get: (String, String?) -> UpstreamReply = PatientUpstream()::get,
     private val chunkBytes: Long = ChunkedUpstream.DEFAULT_CHUNK_BYTES,
+    private val ordinary: OrdinarySounds = OrdinarySounds(),
+    private val soundOf: (label: String, mayAskAgain: () -> Boolean) -> RelayedSound = { label, mayAskAgain ->
+        RelayedSound(label, mayAskAgain = mayAskAgain)
+    },
 ) {
-    private class Offer(val label: String, val url: String, val type: String) {
+    private class Offer(val label: String, val url: String, val type: String?, val sound: RelayedSound? = null) {
         @Volatile var total: Long? = null
     }
 
@@ -34,12 +44,28 @@ internal class StreamRelay(
 
     fun carries(url: String): Boolean = carriesUrl(url)
 
+    fun carriesSound(url: String): Boolean = carries(url) || ordinary.carries(url)
+
     fun offered(): Int = offers.size
 
-    fun offer(label: String, url: String): String {
+    /** For a player on the Pi itself: a source that breaks off is asked for the rest. See [cutShort] for the end. */
+    fun offerSound(label: String, url: String, mayAskYouTubeAgain: () -> Boolean): String {
+        if (carries(url)) return offer(label, url, soundOf(label, mayAskYouTubeAgain))
+        val token = newToken()
+        offers[token] = Offer(label, url, type = null, soundOf(label) { true })
+        Diag.log("sound", "dewidebug $label: this sound comes through the relay, which counts what its source sends")
+        return "/y/$token.${ordinary.extensionOf(url) ?: "bin"}"
+    }
+
+    fun cutShort(token: String): String? = offers[token]?.sound?.cutShort()
+
+    private fun newToken(): String =
+        ByteArray(TOKEN_BYTES).also(SecureRandom()::nextBytes).joinToString("") { "%02x".format(it) }
+
+    fun offer(label: String, url: String, sound: RelayedSound? = null): String {
         val type = contentTypeOf(url, picture = true, processed = false)
-        val token = ByteArray(TOKEN_BYTES).also(SecureRandom()::nextBytes).joinToString("") { "%02x".format(it) }
-        offers[token] = Offer(label, url, type)
+        val token = newToken()
+        offers[token] = Offer(label, url, type, sound)
         Diag.log(
             "cast-target",
             "$label: ${hostOf(url)} stream relayed at /y/${token.take(TOKEN_SHOWN)}… type=$type " +
@@ -64,6 +90,7 @@ internal class StreamRelay(
             )
             return HttpReply.Bytes(Http.NOT_FOUND, "text/plain", ByteArray(0))
         }
+        offer.sound?.let { sound -> soundReply(offer, sound, request)?.let { return it } }
         val total = totalOf(offer)
             ?: return HttpReply.Bytes(BAD_GATEWAY, "text/plain", "could not learn the stream's length".toByteArray())
         val range = request.header("range")
@@ -71,10 +98,36 @@ internal class StreamRelay(
             "cast-target",
             "${offer.label}: ${request.from} ${request.method} the relayed stream range=${range ?: "none"} of $total",
         )
-        return LocalRanges.replyFor(total, range, offer.type) { first, length ->
-            ChunkedUpstream(offer.url, first, length, chunkBytes, get)
+        return LocalRanges.replyFor(total, range, offer.type.orEmpty()) { first, length ->
+            val sound = offer.sound
+            if (sound == null) {
+                ChunkedUpstream(offer.url, first, length, chunkBytes, get)
+            } else {
+                HealingRead(sound, first, length, total) { at ->
+                    ChunkedUpstream(offer.url, at, first + length - at, chunkBytes, ::getUnlessRefused)
+                }
+            }
         }
     }
+
+    private fun soundReply(offer: Offer, sound: RelayedSound, request: HttpRequest): HttpReply? {
+        val refusal = if (fromThisMachine(request)) sound.standingRefusal() else Http.NOT_FOUND
+        return when {
+            refusal != null -> OrdinarySounds.plain(refusal)
+            offer.type == null -> ordinary.reply(offer.label, offer.url, sound, request)
+            else -> null
+        }
+    }
+
+    private fun getUnlessRefused(url: String, range: String?): UpstreamReply {
+        val reply = get(url, range)
+        if (reply.status !in SourceAnswer.REFUSALS) return reply
+        runCatching { reply.body().close() }
+        throw SourceRefused(reply.status)
+    }
+
+    private fun fromThisMachine(request: HttpRequest): Boolean =
+        runCatching { InetAddress.getByName(request.from).isLoopbackAddress }.getOrDefault(false)
 
     private fun totalOf(offer: Offer): Long? {
         offer.total?.let { return it }

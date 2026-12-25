@@ -1,0 +1,132 @@
+package com.dewijones92.totum.cli.serve.relay
+
+import com.dewijones92.totum.common.Diag
+import java.io.IOException
+
+private val RELAY_TOKEN = Regex("""/y/[0-9a-f]{32}""")
+
+internal fun String.withoutRelayTokens(): String = replace(RELAY_TOKEN, "/y/***")
+
+internal class SourceRefused(val status: Int) : IOException("the source refused with $status")
+
+internal class CannotJoin(why: String) : IOException(why)
+
+/** What the relay knows of one sound: what its source promised, what was passed on, and whether it broke off. */
+internal class RelayedSound(
+    private val label: String,
+    private val clock: () -> Long = System::currentTimeMillis,
+    private val sleep: (Long) -> Unit = { Thread.sleep(it) },
+    private val mayAskAgain: () -> Boolean = { true },
+) {
+    private class Break(val at: Long, val total: Long)
+
+    private var lastReader: Any? = null
+    private var passedSinceBreak = 0L
+    private var tries = 0
+    private var heals = 0
+    private var failingSince: Long? = null
+    private var mending: Break? = null
+    private var broke: Break? = null
+    private var refusal: SourceRefused? = null
+    private var refusedAt = 0L
+    private var leftToThePlayer = false
+
+    @get:Synchronized
+    var untouched = true
+        private set
+
+    @Synchronized
+    fun begins(reader: Any) {
+        lastReader = reader
+    }
+
+    @Synchronized
+    fun passed(reader: Any, bytes: Int) {
+        untouched = false
+        lastReader = reader
+        broke = null
+        failingSince = null
+        mending?.let { log("healed at byte ${it.at} of ${it.total}: the source goes on from there [heals=$heals]") }
+        mending = null
+        passedSinceBreak += bytes
+        if (passedSinceBreak >= REAL_PROGRESS_BYTES) tries = 0
+    }
+
+    fun healOrGiveUp(reader: Any, at: Long, total: Long, cause: IOException) {
+        val wait = synchronized(this) { waitBeforeAsking(reader, at, total, cause) }
+        sleep(wait)
+    }
+
+    private fun waitBeforeAsking(reader: Any, at: Long, total: Long, cause: IOException): Long {
+        val since = failingSince ?: clock().also { failingSince = it }
+        val why = whyNotAgain(cause, clock() - since)
+        val seen = "at byte $at of $total, ${total - at} still owed (${cause.javaClass.simpleName}) " +
+            "[tries=$tries heals=$heals failingFor=${clock() - since}ms passedSinceTheLastBreak=$passedSinceBreak]"
+        if (why != null) {
+            if (cause is SourceRefused) refused(cause)
+            if (lastReader === reader) broke = Break(at, total)
+            warn("the source broke off $seen; not asked again: $why [counted=${broke != null}]")
+            throw IOException("the source of this sound broke off", cause)
+        }
+        val wait = FIRST_WAIT_MS shl tries
+        tries++
+        heals++
+        passedSinceBreak = 0
+        mending = Break(at, total)
+        log("the source broke off $seen; asked for the rest in ${wait}ms")
+        return wait
+    }
+
+    private fun whyNotAgain(cause: IOException, failingForMs: Long): String? = when {
+        cause is SourceRefused -> "it refused with ${cause.status}"
+        cause is CannotJoin -> cause.message
+        tries >= TRIES_IN_A_ROW -> "$tries tries in a row did not help"
+        heals >= HEALS_AN_ITEM -> "it was asked again $heals times for this sound already"
+        failingForMs > HEAL_FOR_MS -> "it has not answered for ${failingForMs}ms"
+        !mayAskAgain() -> "YouTube is being left alone"
+        else -> null
+    }
+
+    @Synchronized
+    fun refused(by: SourceRefused) {
+        refusal = by
+        refusedAt = clock()
+    }
+
+    @Synchronized
+    fun standingRefusal(): Int? = refusal?.takeIf { clock() - refusedAt < REFUSED_FOR_MS }?.status
+
+    @Synchronized
+    fun leaveToThePlayer(why: String) {
+        leftToThePlayer = true
+        log("the player asks the source itself, as if there were no relay, and no end of it is called cut off: $why")
+    }
+
+    @Synchronized
+    fun cutShort(): String? {
+        val at = broke ?: return null
+        val owed = at.total - at.at
+        val cut = !leftToThePlayer && owed >= WORTH_MISSING_BYTES
+        log(
+            "the sound ended after its source broke off: ${if (cut) "cut off" else "counted as finished"} " +
+                "[promised=${at.total} passedTo=${at.at} owed=$owed smallestCounted=$WORTH_MISSING_BYTES " +
+                "leftToThePlayer=$leftToThePlayer]",
+        )
+        return if (cut) "the sound broke off before its end (${at.at / KB} of ${at.total / KB} KB came)" else null
+    }
+
+    private fun log(what: String) = Diag.log("sound", "dewidebug $label: $what")
+
+    private fun warn(what: String) = Diag.warn("sound", "dewidebug $label: $what")
+
+    companion object {
+        const val TRIES_IN_A_ROW = 3
+        const val HEALS_AN_ITEM = 10
+        const val FIRST_WAIT_MS = 1_000L
+        const val HEAL_FOR_MS = 15_000L
+        const val REAL_PROGRESS_BYTES = 256L * 1024
+        const val WORTH_MISSING_BYTES = 64L * 1024
+        const val REFUSED_FOR_MS = 60_000L
+        private const val KB = 1024
+    }
+}

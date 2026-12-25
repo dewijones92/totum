@@ -207,6 +207,7 @@ internal class SpeakerSource(
     private val locally: (label: String, url: String) -> String = { _, url -> url },
     private val switchedOnByHand: Set<String> = emptySet(),
     private val keepAwake: KeepAwakeSettings = KeepAwakeSettings.NONE,
+    private val cutShort: (address: String) -> String? = { null },
 ) : TargetSource {
     private val discovery = BluezSpeakers(shell)
 
@@ -221,6 +222,7 @@ internal class SpeakerSource(
                 found.speaker.id,
                 dir,
                 locally = locally,
+                cutShort = cutShort,
                 link = HostFileLinkProbe(java.io.File(linkDir, found.mac.uppercase().replace(':', '_') + ".txt")),
             )
             val link = BluezLink(found.mac, shell, switchedOnByHand = byHand, keepAwake = window != null)

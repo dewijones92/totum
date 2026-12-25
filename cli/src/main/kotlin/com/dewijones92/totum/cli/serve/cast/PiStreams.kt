@@ -31,6 +31,7 @@ internal class PiStreams(
     private val liveHls: LiveHls? = null,
     upstream: (String, String?) -> UpstreamReply = PatientUpstream()::get,
     private val audioCache: SegmentCache? = null,
+    private val mayAskYouTubeAgain: () -> Boolean = { true },
 ) {
     private class Playing(val sound: SoundSettings, val durationUs: Long?)
 
@@ -153,6 +154,15 @@ internal class PiStreams(
         return "http://127.0.0.1:$listening${relay.offer(label, url)}"
     }
 
+    fun forSpeaker(label: String, url: String): String =
+        if (LocalManifests.isLive(url) || !relay.carriesSound(url)) {
+            locally(label, url)
+        } else {
+            "http://127.0.0.1:${server.start()}${relay.offerSound(label, url, mayAskYouTubeAgain)}"
+        }
+
+    fun cutShort(address: String): String? = relay.tokenIn(address)?.let(relay::cutShort)
+
     fun withdraw(url: String) {
         relay.tokenIn(url)?.let(relay::withdraw)
     }
@@ -182,4 +192,5 @@ internal fun piStreamsFromEnv(
         polite.botBackOff,
     ),
     audioCache = audioCacheDir?.let(SegmentCache::fromEnv),
+    mayAskYouTubeAgain = { polite.botBackOff.allows("the rest of a sound that broke off") },
 )

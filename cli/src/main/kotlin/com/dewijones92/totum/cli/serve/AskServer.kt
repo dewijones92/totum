@@ -307,7 +307,7 @@ internal suspend fun serveAsk(port: Int, out: (String) -> Unit, polite: Politene
             skipsFromHome = home::skipsOf,
         ),
         listOf(
-            SpeakerSource(SystemShell(), targetsDir, streams::locally, switchedOnByHandFromEnv(), keepAwake),
+            speakersOf(streams, targetsDir, keepAwake),
             castDevicesFromEnv(streams, targetsDir, File(home.dataDir, "airplay"), phones),
             BrowserSource(browsers, streams),
             jellyfinClientsFrom(jellyfin),
@@ -456,6 +456,15 @@ internal suspend fun aiServe(port: Int, out: (String) -> Unit): Int {
 
 private const val AI_READ_TIMEOUT_S = 330L
 private const val STATE_SWEEP_MS = 60_000L
+
+private fun speakersOf(streams: PiStreams, targetsDir: File, keepAwake: KeepAwakeSettings) = SpeakerSource(
+    SystemShell(),
+    targetsDir,
+    streams::forSpeaker,
+    switchedOnByHandFromEnv(),
+    keepAwake,
+    streams::cutShort,
+)
 
 private fun castDevicesFromEnv(
     streams: PiStreams,

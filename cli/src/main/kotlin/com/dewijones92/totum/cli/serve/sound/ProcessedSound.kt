@@ -1,5 +1,6 @@
 package com.dewijones92.totum.cli.serve.sound
 
+import com.dewijones92.totum.cli.serve.relay.withoutRelayTokens
 import com.dewijones92.totum.cli.serve.targets.withoutApiKeys
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.targets.SoundSettings
@@ -28,6 +29,10 @@ internal class PcmPump(private val chain: PcmChain, private val channels: Int, p
 
     val skippedMs: Long get() = skippedFrames * MS_PER_S / rate
 
+    @Volatile private var readFrames = 0L
+
+    val readMs: Long get() = readFrames * MS_PER_S / rate
+
     fun run(input: InputStream, output: OutputStream, stillWanted: () -> Boolean = { true }): Long {
         val frameBytes = channels * BYTES_PER_SAMPLE
         val buffer = ByteArray(CHUNK_FRAMES * frameBytes)
@@ -40,6 +45,7 @@ internal class PcmPump(private val chain: PcmChain, private val channels: Int, p
             if (open) held += read
             val whole = held / frameBytes * frameBytes
             if (open && whole > 0) {
+                readFrames += whole / frameBytes
                 written += write(output, chain.process(samplesOf(buffer, whole)))
                 buffer.copyInto(buffer, 0, whole, held)
                 held -= whole
@@ -107,6 +113,8 @@ internal class Pipeline(
     val skippedMs: Long get() = pump.skippedMs
 
     val skippedFrames: Long get() = pump.skippedFrames
+
+    val readMs: Long get() = pump.readMs
 
     fun stop() {
         if (stopped) return
@@ -181,8 +189,8 @@ internal class ProcessedSound(
             val failed = runCatching { pump.run(decoder.inputStream, sink) { pipeline.wanted } }
                 .onFailure { Diag.warn("sound", "${job.label}: pump stopped", it) }
                 .isFailure
-            runCatching { sink.close() }
             onDone(failed || (decoder.waitFor() != 0 && pipeline.wanted))
+            runCatching { sink.close() }
         }
         return pipeline
     }
@@ -210,7 +218,7 @@ internal class ProcessedSound(
         tail.reader = thread(name = "ffmpeg-stderr-${process.pid()}", isDaemon = true) {
             runCatching {
                 process.errorStream.bufferedReader().forEachLine { line ->
-                    val safe = line.withoutApiKeys()
+                    val safe = line.withoutApiKeys().withoutRelayTokens()
                     Diag.warn("sound", "ffmpeg ${process.pid()}: $safe")
                     tail.add(safe)
                 }
