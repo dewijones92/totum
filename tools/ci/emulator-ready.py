@@ -301,6 +301,17 @@ class Emulator:
         self.shell(f"cmd wifi connect-network {WIFI} open")
         return None
 
+    def airplane_mode(self, on: bool) -> bool:
+        """Whether Android says airplane mode is `on` now. A command is lost when adb is away for a moment, which was seen
+        at this very step, so it is sent until Android says so."""
+        command, setting = ("enable", "1") if on else ("disable", "0")
+
+        def is_set() -> bool:
+            self.shell(f"cmd connectivity airplane-mode {command}")
+            return self.shell("settings get global airplane_mode_on").strip() == setting
+
+        return self.wait_until(ADB_S, is_set)
+
     def load_sim_again(self) -> str | None:
         """Why airplane mode could not be switched on and off, or None when it was. Whether that helped is for the check.
 
@@ -310,10 +321,12 @@ class Emulator:
         """
         if refusal := self.not_ours("its airplane mode was"):
             return refusal
-        self.shell("cmd connectivity airplane-mode enable")
-        went = self.wait_until(ADB_S, lambda: self.shell("getprop gsm.sim.state").strip() == SIM_AWAY)
-        self.shell("cmd connectivity airplane-mode disable")
-        return None if went else f"the SIM was still there {ADB_S} s after airplane mode was switched on"
+        went = self.airplane_mode(True) and self.wait_until(
+            ADB_S, lambda: self.shell("getprop gsm.sim.state").strip() == SIM_AWAY,
+        )
+        if not self.airplane_mode(False):
+            return f"airplane mode could not be switched off again in {ADB_S} s"
+        return None if went else f"the SIM was still there {ADB_S} s after airplane mode was asked for"
 
     def repair(self, wrong: Wrong, waited: float, doing: str, how, then: str, check, kept: str) -> str | None:
         """What is still wrong after the one repair `how`, or None when `check` finds nothing any more."""

@@ -78,7 +78,8 @@ So:
 - **An app that does not respond is stopped first, when it is one of the emulator's own.** In 3 of 63 fresh emulators (run
   51710345294) Android's "Application Not Responding" window was in front. Home sent the launcher's away twice, and left
   the one of `com.google.android.googlesdksetup`, which stopped the job. Any other app in that window, ours above all, is
-  a fault to be seen: it is not closed, and the job stops with its name.
+  a fault to be seen: it is not closed, and the job stops with its name. Seen to work 6 of 6 times on a launcher that was
+  frozen on purpose (run 51717616461), and not yet on `googlesdksetup`.
 - **If that does not help, the job stops, red**, before a test has run, as "The emulator is at fault, not this change",
   with the network or the window named. It is not passed over: a shard that tests nothing must not look green.
 - **An answer it cannot read is not a broken emulator.** All three facts come from the text of `dumpsys`, whose form may
@@ -162,9 +163,9 @@ the fault itself and not an imitation.
 - **It is not told when Android finishes starting while those settings load.** `BOOT_COMPLETED` has
   `CarrierConfigLoader` load them once more, as "System unlocked", and what is loaded for that reason is not passed on,
   because the loader takes it to have been passed on before (`mFromSystemUnlocked` in `broadcastConfigChangedIntent`,
-  Android 15's source). In all 8 the log has `EVENT_SYSTEM_UNLOCKED` between the SIM being loaded and the one announcement of its
-  settings. Of the 10 other starts whose logs were kept, 9 do not have it there, and in the tenth the settings were
-  announced twice: the first announcement was kept back, and the second got through.
+  Android 15's source). In all 8 the log has `EVENT_SYSTEM_UNLOCKED` between the SIM being loaded and the one
+  announcement of its settings. Of the 10 other starts whose logs were kept, 9 do not have it there, and in the tenth the
+  settings were announced twice: the first announcement was kept back, and the second got through.
 - **That #110's and #132's were the same is likely, not proven.** They too never made a mobile network, but their kept
   logs end before that moment.
 - **Switching mobile data off and on cured none of the 8**, and nor did telling the emulated modem that it is at home.
@@ -182,7 +183,17 @@ The check itself then ran on 81 more fresh emulators (run 51710345294):
 - **An emulator the repair cannot help stops the job, by name**: 12 of 12 in which "no SIM for mobile data" was set by
   hand. Android takes that for a choice and leaves it alone, so it looks like the fault and is not it.
 - **A healthy emulator waits 7 s longer than for Wi-Fi** (median; 21 s at most), and the whole check takes 19 s (at most 36).
-HELD
+
+**Then the cause was made to happen**, which made the fault happen. During a real start, the app that hands out the SIM's
+settings was held still until Android had finished starting:
+
+| Run | Held still | Had the fault | Cured | Not held still | Had the fault |
+|---|---|---|---|---|---|
+| 51716466689 | 16 | 15 | 14 | 8 | 0 |
+| 51719088104 | 19 | 18 | 18 | 3 | 0 |
+
+The one that was not cured stopped the job: adb was offline for a moment, and the command for airplane mode was lost. So
+the second run, and the script since, sends it until Android says that airplane mode is on, and off again.
 
 `DeviceRadios` no longer switches mobile data off and on, because that cures nothing. It has no airplane mode of its own:
 the fault needs the SIM to be loaded anew, which no test does, so a test cannot bring it back.

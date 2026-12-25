@@ -76,8 +76,9 @@ class FakeMachine:
         self, internet_from=(5,), home_from=(3,), home_after_key=False, boots=True, stops=True, answers=None,
         mobile_data=False, gives_root=True, gives_root_up=True, no_network=False,
         sim_chosen_from=(0,), sim_goes=True, wifi_after_airplane=True,
-        in_front=SETTINGS,
+        in_front=SETTINGS, lost=(),
     ):
+        self.lost = list(lost)
         self.in_front, self.stopped = in_front, []
         self.sim_chosen_from, self.sim_goes = sim_chosen_from, sim_goes
         self.wifi_after_airplane = wifi_after_airplane
@@ -104,6 +105,9 @@ class FakeMachine:
     def adb(self, *arguments: str) -> str:
         command = " ".join(arguments)
         self.commands.append(command)
+        if command in self.lost:
+            self.lost.remove(command)
+            return ""
         if command in self.answers:
             return self.answers[command]
         if command == "emu avd name":
@@ -126,6 +130,8 @@ class FakeMachine:
         elif command == "shell cmd connectivity airplane-mode disable":
             self.flights += self.airplane
             self.airplane = False
+        elif command == "shell settings get global airplane_mode_on":
+            return "1\n" if self.airplane else "0\n"
         elif command == "shell getprop gsm.sim.state":
             return "NOT_READY\n" if self.airplane and self.sim_goes else "LOADED\n"
         elif command == "shell input keyevent 3":
@@ -284,6 +290,12 @@ class EmulatorReadyTest(unittest.TestCase):
                 self.assertEqual((1, 1), (code, machine.flights), "it is repaired once, not until it works")
                 self.assertIn(f"::error title=The emulator is at fault, not this change::{still}", out)
                 self.assertIn("also after switching airplane mode on and off", summary)
+
+    def test_an_airplane_mode_command_that_adb_lost_is_sent_again(self):
+        lost = [f"shell cmd connectivity airplane-mode {command}" for command in ("enable", "disable")]
+        machine = FakeMachine(sim_chosen_from=(None, 5), lost=lost)
+        code, _, _ = self.run_on(machine)
+        self.assertEqual((0, 1, False), (code, machine.flights, machine.airplane))
 
     def test_airplane_mode_is_never_left_on_and_never_touched_on_another_emulator_than_ci_s_own(self):
         machine = FakeMachine(sim_chosen_from=(None, 5), sim_goes=False)
