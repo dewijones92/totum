@@ -59,8 +59,9 @@ class ListenRecorder(
         }
     }
 
-    /** The ticks keep to whole seconds from the last one, so a pause changes no play's time. */
+    /** After a wait the ticks keep to whole seconds from the last one, so a pause changes no play's time. */
     private suspend fun untilTheNextTick() {
+        if (hasWorkForATick(controller.state.value)) return delay(TICK_MS)
         val from = lastTick ?: ticks()
         controller.state.first { hasWorkForATick(it) }
         val slept = ticks() - from

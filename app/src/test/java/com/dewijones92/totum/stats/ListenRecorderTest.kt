@@ -38,6 +38,8 @@ class ListenRecorderTest {
     private val controller = FakePlaybackController()
 
     private var looks = 0
+    private var lateAtLook = 0
+    private var lateMs = 0L
 
     private val said = mutableListOf<String>()
     private val sinkBefore = Diag.sink
@@ -94,7 +96,8 @@ class ListenRecorderTest {
             now = { testScheduler.currentTime },
             ticks = {
                 looks++
-                testScheduler.currentTime
+                if (looks == lateAtLook) lateMs += 3_000
+                testScheduler.currentTime + lateMs
             },
         )
     }
@@ -252,6 +255,27 @@ class ListenRecorderTest {
 
         assertEquals(listOf("ep1" to 30_000L), second.listens().map { it.itemId to it.heardMs })
         assertEquals(1, said.count { it.startsWith("recovered a play cut off") })
+    }
+
+    @Test
+    fun `a look that comes three seconds late during play still counts them`() = heardWhenLateAt(look = 10)
+
+    @Test
+    fun `and so does the look after it`() = heardWhenLateAt(look = 11)
+
+    private fun heardWhenLateAt(look: Int) = runTest {
+        val work = backgroundScope
+        val log = StatsLog(null, work, StandardTestDispatcher(testScheduler))
+        lateAtLook = look
+        recorder(log, work).start()
+        runCurrent()
+
+        controller.emitState(state("ep1", playing = true))
+        advanceTimeBy(40_000)
+        controller.emitState(state("ep2", playing = true))
+        advanceTimeBy(1_001)
+
+        assertEquals(listOf("ep1" to 41_000L), log.listens().map { it.itemId to it.heardMs })
     }
 
     @Test
