@@ -3,6 +3,7 @@ package com.dewijones92.totum.cli.serve.cast
 import com.dewijones92.totum.cli.serve.relay.HealingRead
 import com.dewijones92.totum.cli.serve.relay.OrdinarySounds
 import com.dewijones92.totum.cli.serve.relay.RelayedSound
+import com.dewijones92.totum.cli.serve.relay.SoundCut
 import com.dewijones92.totum.cli.serve.relay.SourceAnswer
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HttpUrl
@@ -56,7 +57,7 @@ internal class StreamRelay(
         return "/y/$token.${ordinary.extensionOf(url) ?: "bin"}"
     }
 
-    fun cutShort(token: String): String? = offers[token]?.sound?.cutShort()
+    fun cutShort(token: String): SoundCut? = offers[token]?.sound?.cutShort()
 
     fun offer(label: String, url: String, sound: RelayedSound? = null): String {
         val type = contentTypeOf(url, picture = true, processed = false)

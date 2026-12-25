@@ -1,6 +1,7 @@
 package com.dewijones92.totum.cli.serve.speakers
 
 import com.dewijones92.totum.cli.serve.LogOnChange
+import com.dewijones92.totum.cli.serve.relay.SoundCut
 import com.dewijones92.totum.cli.serve.targets.FoundTarget
 import com.dewijones92.totum.cli.serve.targets.LinkPresence
 import com.dewijones92.totum.cli.serve.targets.TargetKit
@@ -207,7 +208,7 @@ internal class SpeakerSource(
     private val locally: (label: String, url: String) -> String = { _, url -> url },
     private val switchedOnByHand: Set<String> = emptySet(),
     private val keepAwake: KeepAwakeSettings = KeepAwakeSettings.NONE,
-    private val doneWith: (address: String) -> String? = { null },
+    private val doneWith: (address: String) -> SoundCut? = { null },
 ) : TargetSource {
     private val discovery = BluezSpeakers(shell)
 
@@ -239,7 +240,7 @@ internal class SpeakerSource(
 internal fun speakersFromEnv(
     dir: java.io.File,
     locally: (label: String, url: String) -> String,
-    doneWith: (address: String) -> String?,
+    doneWith: (address: String) -> SoundCut?,
     keepAwake: KeepAwakeSettings,
 ): SpeakerSource {
     val switchedOnByHand = System.getenv("TOTUM_SPEAKERS_SWITCHED_ON_BY_HAND").orEmpty()

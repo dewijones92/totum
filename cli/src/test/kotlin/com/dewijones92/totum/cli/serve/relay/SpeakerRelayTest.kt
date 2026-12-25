@@ -179,7 +179,7 @@ class SpeakerRelayTest {
         first: Map<String, String>,
         then: Map<String, String>,
         rest: ByteArray = bytes,
-    ): Pair<Int, String?> {
+    ): Pair<Int, SoundCut?> {
         val host = host {
             if (it.nth == 1) {
                 BreakingHost.file(bytes, it, breaksAt = half, marks = first)
@@ -501,8 +501,20 @@ class SpeakerRelayTest {
             assertEquals(half, get(address).untilItBreaks())
 
             assertEquals(requests, host.asked.size)
-            assertNotNull(s.cutShort(address))
+            assertEquals(true, s.cutShort(address)?.heard)
         }
+    }
+
+    @Test
+    fun `a YouTube sound that never began ends as cut short, and says that nothing was heard`() {
+        val host = host { BreakingHost.file(bytes, it, breaksAt = 0) }
+        val s = streams(relay(youTube = true))
+        val address = s.forSpeaker("bar", host.url("videoplayback?clen=${bytes.size}"))
+
+        assertEquals(0, runCatching { get(address).untilItBreaks() }.getOrDefault(0))
+
+        assertEquals("asked and asked again", 1 + RelayedSound.TRIES_IN_A_ROW, host.asked.size)
+        assertEquals(false, s.cutShort(address)?.heard)
     }
 
     @Test

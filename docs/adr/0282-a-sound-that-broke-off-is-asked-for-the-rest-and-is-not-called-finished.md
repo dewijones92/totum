@@ -80,8 +80,8 @@ deck keeps the place it broke off at (`BrokenOffPlaces`) and starts it there. **
 - **Nothing is kept** for music, a live item, the first 5 seconds, an item nearly at its end (`isNearlyFinished`), and a video shorter
   than ten minutes. The deck knows the kind, but a song found as an ordinary video is not marked as music.
 - **A source that breaks at the same place again** within 5 seconds of it is tried from there once. After that the item starts from its
-  beginning, or it could never be heard again. It counts as tried only when something was heard: a place was read, or the relay says the sound was
-  cut short (`soundCutShort`). After starts without a sound, as when the internet is down, the place holds until the fifth. A source that a TV
+  beginning, or it could never be heard again. It counts as tried only when something was heard: a place was read, or the relay passed some of
+  the sound on before it was cut short (`soundCutShort`). After starts without a sound, as when the internet is down, the place holds until the fifth. A source that a TV
   says it could not reach does not count at all.
 - **The place is gone** once the item starts again or somebody seeks in it. The 50 newest are held for each device.
 - **It is saved in the deck's own file only**, as the field `brokenOff` beside the queue. It is not in `TargetState`, so the phone is not sent it

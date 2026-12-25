@@ -1,5 +1,6 @@
 package com.dewijones92.totum.cli.serve.speakers
 
+import com.dewijones92.totum.cli.serve.relay.SoundCut
 import com.dewijones92.totum.cli.serve.relay.withoutRelayTokens
 import com.dewijones92.totum.cli.serve.sound.Pipeline
 import com.dewijones92.totum.cli.serve.sound.ProcessedSound
@@ -31,7 +32,7 @@ internal class MpvPlayer(
     private val link: LinkProbe? = null,
     private val nowSeconds: () -> Long = { System.currentTimeMillis() / US_PER_MS },
     private val exitObserved: () -> Unit = {},
-    private val doneWith: (address: String) -> String? = { null },
+    private val doneWith: (address: String) -> SoundCut? = { null },
 ) : TargetPlayer {
     private val socket = File(dir, "mpv-$id.sock")
     private val ipc = MpvIpc(id, socket) { process != null }
@@ -149,12 +150,13 @@ internal class MpvPlayer(
             .withoutApiKeys().withoutRelayTokens()
         val cut = doneWith(address)
         val failed = code != 0 || pipelineFailed || cut != null
-        failure = if (failed) cut ?: failureOf(code, pipelineFailed, tail) else null
+        failure = if (failed) cut?.why ?: failureOf(code, pipelineFailed, tail) else null
         audioOutputFailed = failed && AUDIO_OUTPUT_FAILED in tail
-        soundCutShort = cut != null
+        soundCutShort = cut?.heard == true
         Diag.log(
             "speakers",
             "$id: mpv ${started.pid()} ended, exit $code pipelineFailed=$pipelineFailed cutShort=${cut != null} " +
+                "heard=${cut?.heard} " +
                 "audioOutputFailed=$audioOutputFailed" +
                 if (failed) ": $tail" else ""
         )
