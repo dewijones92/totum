@@ -82,8 +82,8 @@ internal class StartPlaces(private val label: String, private val clock: () -> L
     }
 
     @Synchronized
-    fun sent(now: SentPlaces): Map<String, Long> {
-        val overruled = HashMap<String, Long>()
+    fun sent(now: SentPlaces): Map<String, Long?> {
+        val overruled = HashMap<String, Long?>()
         val next = LinkedHashMap(places)
         now.itemIds.forEach { id ->
             val was = places[id]
@@ -91,7 +91,7 @@ internal class StartPlaces(private val label: String, private val clock: () -> L
             val said = now.places?.get(id)?.takeIf { it >= WORTH_KEEPING_MS }
             val asLastTime = said != null && said == was?.sentMs
             val stays = now.places == null || asLastTime && was?.own == true
-            if (said != null && !asLastTime) overruled[id] = said
+            if (now.places != null && said != was?.sentMs) overruled[id] = said
             next[id] = if (stays) {
                 (was ?: StartPlace(id)).let { it.copy(sentBy = if (asLastTime) now.by else it.sentBy, beganMs = began) }
             } else {

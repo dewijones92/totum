@@ -41,6 +41,7 @@ What is reported to YouTube and Jellyfin does not change. A later YouTube video 
 | Shuffle at random or from the top | nothing for an item with a start of its own, also when it plays first: its start travels as `startAtMs` alone, so it is not called "your place" |
 | "Play next" on a row that is on the device already | nothing: it is a move, and the device keeps what it has |
 | A later item sent again | the phone's place wins, unless it is the same as last time and the device has one of its own: then the device's |
+| A later item sent again without the place it had, as when it was finished on the phone | it starts at 0, also when it broke off on the device |
 | The item it starts with, sent again | the phone's place, also when it is the same as last time: the person pressed play where the phone shows it. Only a sound that broke off goes on where it broke ([ADR 282](0282-a-sound-that-broke-off-is-asked-for-the-rest-and-is-not-called-finished.md)) |
 | A treat, a photo | none |
 | The Pi starts again | the places come back with the deck's own file |

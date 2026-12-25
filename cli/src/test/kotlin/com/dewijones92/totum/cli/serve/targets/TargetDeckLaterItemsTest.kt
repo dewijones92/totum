@@ -311,6 +311,29 @@ class TargetDeckLaterItemsTest {
     }
 
     @Test
+    fun `sent again without the place it had, it starts over, also when it broke off before, heard or not`() =
+        runBlocking {
+            val items = arrayOf(podcastItem("a"), podcastItem("b"), podcastItem("c"))
+            for (heard in listOf(false, true)) {
+                player.sounds = true
+                val deck = anotherDeck()
+                deck.send(*items)
+                player.sounds = heard
+                deck.press(TargetAction.NEXT)
+                if (heard) deck.playsTo(20 * MINUTE)
+                deck.ended(failed = true)
+                val broke = if (heard) 20 * MINUTE else TWELVE
+                assertEquals("heard=$heard", mapOf("b" to broke), deck.state().startsAt)
+
+                deck.send(*items, places = emptyMap())
+                assertEquals("heard=$heard", emptyMap<String, Long>(), deck.state().startsAt)
+                deck.press(TargetAction.NEXT)
+
+                assertEquals("heard=$heard", "b" to 0L, lastStart())
+            }
+        }
+
+    @Test
     fun `sent again to start with, it starts where the phone shows it and says so, also at the same place`() =
         runBlocking {
             val deck = anotherDeck()
