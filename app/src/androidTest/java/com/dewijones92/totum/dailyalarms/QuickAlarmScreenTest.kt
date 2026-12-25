@@ -3,6 +3,11 @@ package com.dewijones92.totum.dailyalarms
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithTag
@@ -12,6 +17,9 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
+import androidx.test.platform.app.InstrumentationRegistry
+import com.dewijones92.totum.R
+import com.dewijones92.totum.support.TypedTime
 import com.dewijones92.totum.theme.TotumTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -29,6 +37,9 @@ class QuickAlarmScreenTest {
     private val zone = ZoneId.of("Europe/London")
     private val monday = LocalDate.of(2026, 10, 5)
     private val set = mutableListOf<Pair<String, LocalTime>>()
+    private val rotation = StateRestorationTester(composeTestRule)
+    private val typed = TypedTime(composeTestRule)
+    private val button get() = composeTestRule.onNodeWithTag(QUICK_SET_TAG).performScrollTo()
 
     private fun screenAt(hour: Int, minute: Int): DailyAlarmController {
         val instant = ZonedDateTime.of(monday.atTime(hour, minute), zone).toInstant()
@@ -39,7 +50,7 @@ class QuickAlarmScreenTest {
             rename = { old, new -> alarms.renamePreset(old, new, "test") },
             delete = { alarms.deletePreset(it, "test") },
         )
-        composeTestRule.setContent {
+        rotation.setContent {
             val view by alarms.view.collectAsState()
             TotumTheme {
                 QuickAlarmScreen(view.presets, alarms.localNow(), actions) { title, time ->
@@ -88,5 +99,81 @@ class QuickAlarmScreenTest {
         composeTestRule.onNodeWithTag(quickPresetTag("🏃 Stairs ×10")).performTouchInput { longClick() }
         composeTestRule.onNodeWithTag(QUICK_PRESET_DELETE_TAG).performClick()
         assertEquals(emptyList<String>(), alarms.view.value.presets)
+    }
+
+    @Test
+    fun whileTheTypedHoursAre25NoTimeIsNamedAndNoneCanBeSet() {
+        screenAt(9, 11)
+        typed.typeInstead()
+
+        typed.typeHours("25")
+
+        assertNoTimeIsOffered()
+    }
+
+    @Test
+    fun whileTheTypedMinutesAre75NoTimeIsNamedAndNoneCanBeSet() {
+        screenAt(9, 11)
+        typed.typeInstead()
+
+        typed.otherField()
+        typed.typeMinutes("75")
+
+        assertNoTimeIsOffered()
+    }
+
+    @Test
+    fun anEmptiedFieldCountsAsNoughtAndTheButtonSaysSo() {
+        screenAt(9, 11)
+        typed.typeInstead()
+
+        typed.typeHours("")
+
+        button.assertIsEnabled().assertTextContains("00:26", substring = true).performClick()
+        assertEquals(listOf(LocalTime.of(0, 26)), set.map { it.second })
+    }
+
+    @Test
+    fun after25TheDialAndTheButtonAgreeOnTheTime() {
+        screenAt(9, 11)
+        typed.typeInstead()
+        typed.typeHours("2")
+        typed.typeHours("25")
+
+        typed.backToTheDial()
+
+        typed.assertTheDialSays("02")
+        button.assertIsEnabled().assertTextContains("02:26", substring = true).performClick()
+        assertEquals(listOf(LocalTime.of(2, 26)), set.map { it.second })
+    }
+
+    @Test
+    fun aTimeThatIsTypedIsNamedAndSet() {
+        screenAt(9, 11)
+        typed.typeInstead()
+
+        typed.typeHours("17")
+
+        button.assertIsEnabled().assertTextContains("17:26", substring = true).performClick()
+        assertEquals(listOf(LocalTime.of(17, 26)), set.map { it.second })
+    }
+
+    @Test
+    fun a25DoesNotComeBackBesideAnotherHourAfterARotation() {
+        screenAt(9, 11)
+        typed.typeInstead()
+        typed.typeHours("25")
+
+        rotation.emulateSavedInstanceStateRestore()
+
+        typed.assertTheHoursSay("09")
+        button.assertIsEnabled().assertTextContains("09:26", substring = true)
+    }
+
+    private fun assertNoTimeIsOffered() {
+        val words = InstrumentationRegistry.getInstrumentation().targetContext
+        button.assertIsNotEnabled().assertTextEquals(words.getString(R.string.oneoff_set)).performClick()
+        composeTestRule.onNodeWithText(words.getString(R.string.oneoff_pick_time)).assertExists()
+        assertEquals(emptyList<Pair<String, LocalTime>>(), set)
     }
 }

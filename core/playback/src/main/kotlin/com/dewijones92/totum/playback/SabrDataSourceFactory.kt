@@ -48,7 +48,10 @@ public class SabrDataSourceFactory(
             // is what reaches the recovery ladder, which re-resolves and gets a stream that works.
             when (val route = sabrRouteFor(dataSpec.uri.toString())) {
                 is SabrRoute.Done -> throw SabrGaveUpException(route.why)
-                is SabrRoute.Serve -> delegate = SabrDataSource(route.stream)
+                is SabrRoute.Serve -> {
+                    PlaybackCacheReport.opensSabr.incrementAndGet()
+                    delegate = SabrDataSource(route.stream)
+                }
                 SabrRoute.NotSabr -> delegate = fallback
             }
             return delegate.open(dataSpec)
