@@ -67,6 +67,8 @@ internal class SilentTailWatch(
     private val speech: TailSpeechScans? = null,
     private val named: (androidx.media3.common.Player) -> String? = { namedItemId(it.currentMediaItem, null) },
     private val ticker: Ticker = HandlerTicker(),
+    /** A quiet scene at the end of a sound that stops before its film does is not the film's end. */
+    private val stopsEarly: (androidx.media3.common.Player) -> Boolean = { false },
 ) {
     private var noted: String? = null
     private var acted: String? = null
@@ -116,15 +118,9 @@ internal class SilentTailWatch(
             if (acted == id) acted = null
             return
         }
-        if (noted != id) {
-            noted = id
-            com.dewijones92.totum.common.Diag.log(
-                "silence",
-                "$id is in its last ${tailWindowMs(duration)}ms: " +
-                    "${if (enabled) "listening for" else "not acting on"} " +
-                    "a silent tail (silent for ${silentForMs()}ms now)",
-            )
-        }
+        val filmGoesOn = stopsEarly(player)
+        noteTheTail(id, duration, filmGoesOn)
+        if (filmGoesOn) return
         if (!enabled || acted == id || !endsOnSilentTail(position, duration, silentForMs())) return
         acted = id
         com.dewijones92.totum.common.Diag.log(
@@ -133,6 +129,18 @@ internal class SilentTailWatch(
                 "ending it, as if it had finished",
         )
         player.seekTo(duration)
+    }
+
+    private fun noteTheTail(id: String, duration: Long, filmGoesOn: Boolean) {
+        if (noted == id) return
+        noted = id
+        com.dewijones92.totum.common.Diag.log(
+            "silence",
+            "$id is in its last ${tailWindowMs(duration)}ms: " +
+                "${if (enabled && !filmGoesOn) "listening for" else "not acting on"} " +
+                "a silent tail (silent for ${silentForMs()}ms now) " +
+                "[dewidebug soundStopsBeforeTheFilm=$filmGoesOn]",
+        )
     }
 
     private fun endNoSpeechLeft(

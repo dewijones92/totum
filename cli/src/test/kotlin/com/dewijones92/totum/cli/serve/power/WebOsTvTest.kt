@@ -2,6 +2,7 @@ package com.dewijones92.totum.cli.serve.power
 
 import com.dewijones92.totum.common.Diag
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.After
@@ -81,6 +82,51 @@ class WebOsTvTest {
         )
         assertEquals("PROMPT", tv.registrations.single()["payload"]!!.jsonObject["pairingType"]!!.jsonPrimitive.content)
         assertTrue(tv.uris().contains("ssap://system/turnOff"))
+    }
+
+    @Test
+    fun `a TV that is already off is sent no turnOff, which might switch it on, and the log says so`() = runBlocking {
+        listOf("Active Standby", "Suspend", "Power Off").forEach { state ->
+            tv.powerState = state
+            logged.clear()
+
+            assertNull("off is what was asked for, so it is no failure", paired().powerOff())
+
+            assertFalse("$state: ${tv.uris()}", "ssap://system/turnOff" in tv.uris())
+            assertTrue(logged.joinToString("\n"), logged.any { "already off" in it && state in it })
+        }
+    }
+
+    @Test
+    fun `a TV in a state Totum does not know, or that will not say its state, is asked to turn off`() = runBlocking {
+        tv.powerState = "Screen Saver"
+        assertNull(paired().powerOff())
+        assertEquals(1, tv.uris().count { it == "ssap://system/turnOff" })
+
+        tv.refusePowerState = true
+        assertNull(paired().powerOff())
+        assertEquals(2, tv.uris().count { it == "ssap://system/turnOff" })
+    }
+
+    @Test
+    fun `a TV that never answers the question about its state is asked to turn off`() = runBlocking {
+        WebOsKeys(keyFile).write(WebOsKey(tv.clientKey, null))
+        val set = WebOsTv("LG TV", { SilentOnPowerState(OkWebOsDial(listOf(tv.url)).open(it)) }, WebOsKeys(keyFile))
+
+        assertNull(set.powerOff())
+
+        assertTrue(tv.uris().toString(), "ssap://system/turnOff" in tv.uris())
+    }
+
+    private class SilentOnPowerState(private val line: WebOsLine) : WebOsLine by line {
+        private var silent = false
+
+        override fun send(message: JsonObject) {
+            silent = message["uri"]?.jsonPrimitive?.content == WebOsWire.POWER_STATE
+            if (!silent) line.send(message)
+        }
+
+        override fun receive(timeoutMs: Long): JsonObject? = if (silent) null else line.receive(timeoutMs)
     }
 
     @Test
@@ -221,6 +267,7 @@ class WebOsTvTest {
         val set = paired()
         set.panelOn()
         set.powerOff()
+        tv.powerState = "Active"
         tv.turnOffAnswer = FakeSsapServer.TurnOff.REFUSE
         set.powerOff()
         tv.close()

@@ -129,7 +129,7 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 110 | [Downloads at home: the Pi fetches with the app's own code](0110-downloads-at-home-the-pi-fetches-with-the-apps-own-code.md) | Accepted |
 | 111 | [Finished torrents at home are filed into Jellyfin by Haiku](0111-finished-torrents-at-home-are-filed-into-jellyfin.md) | Accepted, amended 2026-12-25 (ADR 280; a film filed where an older one was) |
 | 112 | [The boost is at full loudness at once, not after it has caught up](0112-the-boost-is-at-full-loudness-at-once.md) | Accepted |
-| 113 | [An AI service on the Pi, and health the Pi judges](0113-an-ai-service-on-the-pi-and-health-the-pi-judges.md) | Accepted |
+| 113 | [An AI service on the Pi, and health the Pi judges](0113-an-ai-service-on-the-pi-and-health-the-pi-judges.md) | Accepted, amended 2026-12-25 (`ai-serve` has a log; neither service logs what was asked or answered) |
 | 114 | [Back and forward through what played](0114-back-and-forward-through-what-played.md) | Accepted |
 | 115 | [The boost can listen for speech, two ways, each with feedback](0115-the-boost-can-listen-for-speech.md) | Accepted |
 | 116 | [A speaker's queue plays on the Pi, on the shared queue model](0116-speaker-queues-play-on-the-pi.md) | Accepted |
@@ -187,7 +187,7 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 174 | [DLNA and AirPlay devices are two more controls behind the one cast player, fed one more route of the one stream server](0174-dlna-and-airplay-are-more-controls-behind-the-one-cast-player.md) | Accepted |
 | 175 | [DLNA, AirPlay and Kodi carry the picture over the one stream server's HLS, and Kodi is driven by its own JSON-RPC](0175-dlna-airplay-and-kodi-carry-the-picture-over-the-one-stream-servers-hls.md) | Accepted |
 | 176 | [📱 On this phone is one more source behind the one player, with Google Photos picked into it](0176-on-this-phone-is-a-source-behind-the-one-player.md) | Accepted |
-| 177 | [A device says how it comes on and goes off in one place; the LG is driven over webOS and a Kodi Android has killed is started over adb](0177-a-device-says-how-it-comes-on-and-goes-off-lg-over-webos-kodi-started-over-adb.md) | Accepted, amended 2026-12-25 (a TV nobody asks about is checked once a minute) |
+| 177 | [A device says how it comes on and goes off in one place; the LG is driven over webOS and a Kodi Android has killed is started over adb](0177-a-device-says-how-it-comes-on-and-goes-off-lg-over-webos-kodi-started-over-adb.md) | Accepted, amended 2026-12-25 (a TV that is already off is sent no `turnOff`; a TV nobody asks about is checked once a minute) |
 | 178 | [A channel's past live streams are its Live tab, found through the channel's own tab list, and shuffle all walks them](0178-a-channels-past-streams-are-its-live-tab-found-through-its-tab-list.md) | Accepted |
 | 179 | [A TV that goes quiet is moved to the next codec, an unmeasured model gets H.264 first, and the receiver's own words are logged](0179-a-silent-cast-moves-to-the-next-codec-and-an-unmeasured-tv-gets-h264-first.md) | Accepted |
 | 180 | [The selected device owns the dock's now-playing bar on every tab, and its remote page is one scrolling list with a compact card on top](0180-the-selected-device-owns-the-dock-bar-and-the-remote-page-is-a-card-over-its-list.md) | Accepted |
@@ -292,3 +292,4 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 283 | [A place reached on a device comes back to the phone](0283-a-place-reached-on-a-device-comes-back-to-the-phone.md) | Accepted |
 | 284 | [Each half-heard item of a queue starts at the phone's place on a device](0284-each-half-heard-item-of-a-queue-starts-at-the-phones-place-on-a-device.md) | Accepted |
 | 286 | [What rings opens inside the app that is pinned](0286-what-rings-opens-inside-the-app-that-is-pinned.md) | Accepted |
+| 287 | [A film's sound that runs out of room on the Pi goes on from the film](0287-a-films-sound-that-runs-out-of-room-on-the-pi-goes-on-from-the-film.md) | Accepted |

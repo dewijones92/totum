@@ -108,6 +108,7 @@ public class PlaybackService : MediaSessionService() {
             { BundledSpeechModel.get() },
             unmetered = { !activeNetworkIsMetered() },
         ),
+        stopsEarly = Player::soundOnlyStopsEarly,
     )
 
     // Cast: present only when Google Play Services + a receiver are available.

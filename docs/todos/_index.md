@@ -19,6 +19,9 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 
 | Item | Area | Priority | Status |
 |---|---|---|---|
+| [🎧 Listening to a long torrent film breaks when the room for its sound is full](listening-to-a-long-torrent-film-breaks-when-its-room-is-full.md) | torrents/playback | medium | half done 2026-12-25 (ADR 287: it stops in time, and the phone goes on from the film; the whole film as sound only waits for January) |
+| [⏩ Going on with a long torrent film, past the sound that the Pi has made](going-on-with-a-long-torrent-film-past-what-the-pi-has-made.md) | torrents/playback | medium | open 2026-12-25 (read in the code, not tried; touches the rescue of a stuck play, waits for Dewi) |
+| [🗑️ Before a torrent's film plays as sound only, a piece of the whole film is fetched and never used](a-preload-of-a-torrent-film-in-listen-mode-is-thrown-away.md) | playback/performance | low | open 2026-12-25 (seen on the emulator; on Wi-Fi only) |
 | [🔈 A half-heard item that comes second in a queue starts over on a speaker or TV](a-half-heard-later-item-starts-over-on-a-device.md) | casting/pi | medium | done 2026-12-25 (ADR 284; not seen on a device) |
 | [🎲 In a shuffle with random starts, only the first item starts at random on a speaker or TV](random-starts-of-later-items-do-not-reach-a-device.md) | casting/pi | low | open 2026-12-25, waits for Dewi (it changes what a speaker plays) |
 | [🏁 An item finished on the phone can still start where it broke off on a speaker or TV](a-finished-item-can-start-where-it-broke-off-on-a-device.md) | casting/pi | low | done 2026-12-25 (ADRs 282 and 284 amended; not seen on a device) |

@@ -111,6 +111,8 @@ internal class StreamRecovery(
      * Whether it is even OFFERED is decided here, by position: see [SABR_START_WINDOW_MS].
      */
     private val playOverSabr: suspend (Long) -> Boolean = { false },
+    /** Goes on from the film itself when its sound-only stream is what failed; false when that is not what plays. */
+    private val playTheWholeFile: suspend (Long) -> Boolean = { false },
     private val linkQuality: () -> LinkQuality = { LinkQuality.GOOD },
     private val playOneHeightLower: suspend (Long) -> Boolean = { false },
     private val noteTrouble: (LinkTrouble) -> Unit = {},
@@ -252,6 +254,18 @@ internal class StreamRecovery(
         return true
     }
 
+    private suspend fun answeredAtOnce(failure: StreamFailure): Boolean =
+        isStale(failure) || streamedInsteadOfTheCopy(failure) || wentOnFromTheWholeFile(failure)
+
+    private suspend fun wentOnFromTheWholeFile(failure: StreamFailure): Boolean {
+        if (failure.reason != StreamFailure.Reason.SoundOnlyRanOut) return false
+        if (!playTheWholeFile(failure.positionMs)) return false
+        lastItem = failure.itemId
+        lastPositionMs = failure.positionMs
+        attempts = 0
+        return true
+    }
+
     private suspend fun waitedForTheNetwork(failure: StreamFailure): Boolean {
         val connected = isOnline()
         Diag.log(
@@ -287,7 +301,7 @@ internal class StreamRecovery(
         // queue's CURRENT item, so acting on a failure for anything else replays the wrong item at
         // the wrong position — the cross-item leak. Only drop when we positively know it is stale;
         // a null means no fresh start has been seen yet, and blocking then would break app-start.
-        if (isStale(failure) || streamedInsteadOfTheCopy(failure)) return
+        if (answeredAtOnce(failure)) return
         val generationAtFailure = generation
         if (failure.shouldResetBudget()) {
             attempts = 0
@@ -434,6 +448,11 @@ internal class StreamRecovery(
                 "playing ${failure.itemId.value} over SABR instead — the ordinary stream was refused, " +
                     "so the picture is capped at 1080p30 rather than lost",
             )
+            attempts = 0
+            rescues++
+            return
+        }
+        if (failure.reason == StreamFailure.Reason.Rejected && playTheWholeFile(failure.positionMs)) {
             attempts = 0
             rescues++
             return

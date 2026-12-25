@@ -2,7 +2,7 @@
 title: A silent tail ends the item, and end cards are skipped by default
 kind: adr
 status: accepted
-updated: 2026-11-27
+updated: 2026-12-25
 ---
 
 # 58. A silent tail ends the item, and end cards are skipped by default
@@ -68,3 +68,5 @@ that SponsorBlock's Endcards/Credits category should be on by default too.
   the player re-entered the same item about 20 times in 23 s and the queue did not advance. `SegmentSkipDecider`
   clamps a skip to the player's duration (the seek is then the same `seekTo(duration)` the silent tail uses) and
   gives up on the same skip a third time within 10 s, with one warning line.
+- **A sound that stops before its film does (2026-12-25, [ADR 287](0287-a-films-sound-that-runs-out-of-room-on-the-pi-goes-on-from-the-film.md)).**
+  When the Pi had no room for the rest of a torrent film's sound, the end of the playlist is not the end of the film, so a silence there ends nothing.

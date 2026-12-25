@@ -3,7 +3,7 @@ title: Torrents (public-domain film & TV)
 kind: feature
 status: shipped
 area: torrent
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # Torrents (public-domain film & TV)
@@ -163,8 +163,9 @@ Tests: `TorrentStartDoesNotWaitTest`, `TorrentEpisodesTest`.
 - **On the real Pi, by hand** (2026-08-01) — a 206 range request halfway into a 1.74GB film served
   in 3.3s against 3.6s at the start; torrent traffic asserted to leave via PureVPN, not the home IP;
   the gate refusing unauthenticated requests by content, not status code.
-- **Not covered:** Listen mode's HLS audio over the wire (a stand-in cannot serve it honestly), and
-  a full phone-to-Pi run (install → sign in → search → tap → watch), which needs the real device and
+- **Listen mode's sound-only playlist** against a stand-in that serves generated sound, when it runs out and when it stands still
+  (`AFilmsSoundThatRanOutGoesOnFromTheFilmTest`).
+- **Not covered:** a full phone-to-Pi run (install → sign in → search → tap → watch), which needs the real device and
   is still owed.
 
 ## Listen and Watch (2026-10-22)
@@ -173,6 +174,11 @@ A torrent of a video file offers Listen ⇄ Watch like a YouTube video, on its r
 of an audio file offers neither. Listen plays the home server's audio-only remux. The rule is the item's picture, not
 its pillar ([ADR 70](../adr/0070-listen-and-watch-follow-the-picture-not-the-pillar.md)); before it, torrents had no
 switch at all because they ride the podcast handle.
+
+The Pi keeps the sound it makes in memory, and a long film with a large sound does not fit (about 87 minutes at 640 kb/s, 36 of DTS). When
+the room is full, the phone goes on from the same place from the film itself with the picture off, and a notification says so: about 15 MB
+a minute instead of 2 ([ADR 287](../adr/0287-a-films-sound-that-runs-out-of-room-on-the-pi-goes-on-from-the-film.md)). In the log: `a playlist
+stands still … [noMoreRoom=…]`, then `the sound-only stream of … ended at …; going on from its whole file`.
 
 ## A film is its main file (2026-11-13, [ADR 168](../adr/0168-home-torrents-hold-together-retries-shown-main-file-first-and-a-fixed-remux.md))
 

@@ -1957,6 +1957,7 @@ class DefaultAppContainer(
             dropUnreadableCopy = downloadManager::markUnreadable,
             health = networkHealth,
             operations = operations,
+            tellOfTheWholeFile = { dataSaverNotifier.goesOnFromTheWholeFile(it) },
         )
         playbackQueue.handOverFinishedDownloads(downloadManager, applicationScope)
         // `transferClient`, not `httpClient`: the latter carries BusyInterceptor and drives the

@@ -223,7 +223,7 @@ internal class SteppedPower(
         if (why == null) {
             power = TargetPower.ASLEEP
             offSettledUntil = clock() + OFF_SETTLE_MS
-            Diag.log("cast-target", "$label: switched off (${way.name}); power is ASLEEP")
+            Diag.log("cast-target", "$label: off now (${way.name}); power is ASLEEP")
         } else {
             Diag.warn("cast-target", "$label: ${way.name} failed: $why")
         }
