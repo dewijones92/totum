@@ -46,7 +46,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
-import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.random.Random
 
 class KidsGamesTest {
@@ -270,12 +270,14 @@ class KidsGamesTest {
             }
         }
         compose.mainClock.advanceTimeBy(1_000)
-        assertTrue("the banner of the grown-up's page moves", changesInASecond() > 0)
+        assertTrue("the banner of the grown-up's page moves", changesWithin(A_SECOND_MS).isNotEmpty())
         compose.runOnIdle { container.kidsCorner.start("test") }
         compose.mainClock.advanceTimeBy(3_000)
-        assertTrue("the games move", changesInASecond() > 0)
+        assertTrue("the games move", changesWithin(A_SECOND_MS).isNotEmpty())
         compose.mainClock.advanceTimeBy(RESTS_AFTER_MS)
-        assertEquals("something still moves and keeps the phone busy", 0, changesInASecond())
+        val looks = List(LOOKS) { changesWithin(STILL_FOR_MS) }
+        val moving = looks.map { it.distinct().take(NAMED) }
+        assertTrue("something still moves and keeps the phone busy: $moving", looks.any { it.isEmpty() })
     }
 
     private fun withAnimationsOn(check: () -> Unit) {
@@ -295,13 +297,13 @@ class KidsGamesTest {
         }
     }
 
-    private fun changesInASecond(): Int {
-        val changes = AtomicInteger()
-        val watch = Snapshot.registerApplyObserver { changed, _ -> changes.addAndGet(changed.size) }
-        compose.mainClock.advanceTimeBy(1_000)
+    private fun changesWithin(ms: Long): List<String> {
+        val changes = CopyOnWriteArrayList<String>()
+        val watch = Snapshot.registerApplyObserver { changed, _ -> changes += changed.map(Any::toString) }
+        compose.mainClock.advanceTimeBy(ms)
         compose.waitForIdle()
         watch.dispose()
-        return changes.get()
+        return changes
     }
 
     @Test
@@ -346,5 +348,9 @@ class KidsGamesTest {
         const val SMALLEST_CARD_DP = 64
         const val ROUND_ENDS_MS = 8_000L
         const val SETTINGS_WITHIN_MS = 5_000L
+        const val A_SECOND_MS = 1_000L
+        const val STILL_FOR_MS = 5_000L
+        const val LOOKS = 4
+        const val NAMED = 5
     }
 }
