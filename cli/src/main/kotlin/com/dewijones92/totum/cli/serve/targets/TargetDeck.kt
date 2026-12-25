@@ -447,7 +447,7 @@ internal class TargetDeck(
 
     private fun startWhereTheyBrokeOff() {
         val queued = queue.itemIds()
-        brokenOff.saved().filter { it.itemId in queued }.forEach { startPlaces.brokeOff(it.itemId, it.placeMs) }
+        brokenOff.saved().filter { it.itemId in queued }.forEach { startPlaces.holds(it.itemId, it.placeMs) }
     }
 
     private fun placedOnTheItemBeingLookedUp(request: TargetQueueRequest): Boolean {
@@ -912,7 +912,7 @@ internal class TargetDeck(
         val heard = !player.sourceUnreachable && (player.soundCutShort || remembered != null)
         brokenOff.brokeOff(SoundBreak(item, place, lengthNow(), isLive(), heard, player.sourceUnreachable))
         if (heard) notePlace(finished = false)
-        startPlaces.brokeOff(item.item.id.value, brokenOff.placeOf(item.item.id.value))
+        startPlaces.holds(item.item.id.value, brokenOff.placeOf(item.item.id.value))
     }
 
     private fun notePlaceIfPlaying() {
@@ -1565,7 +1565,7 @@ internal class TargetDeck(
         supersedeStart("a move to item $index")
         forgetPlace()
         val again = queue.current?.itemId()?.takeIf { it == queue.entries.getOrNull(index)?.itemId() }
-        if (again != null && startPlaces.isOn(again)) startPlaces.startsOver(again)
+        if (again != null && startPlaces.onItem == again) startPlaces.holds(again, null)
         startGuarded(index, StartAsk.ItsPlace, "a move to item $index")
     }
 

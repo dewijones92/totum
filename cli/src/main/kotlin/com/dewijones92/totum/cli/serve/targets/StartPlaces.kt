@@ -13,7 +13,14 @@ internal data class StartPlace(
     val nextMs: Long? = null,
     val own: Boolean = false,
     val beganMs: Long? = null,
-)
+) {
+    fun carriedOnFrom(ms: Long, askedByThePhone: Boolean): CarriedOn? = when {
+        ms <= 0 -> null
+        askedByThePhone && sentMs == ms -> CarriedOn(itemId, ms, sentBy)
+        nextMs == ms -> CarriedOn(itemId, ms, sentBy.takeUnless { own })
+        else -> null
+    }
+}
 
 internal sealed interface StartAsk {
     val exactMs: Long?
@@ -50,11 +57,10 @@ internal class StartPlaces(private val label: String, private val clock: () -> L
     private var wentOn: WentOnHere? = null
 
     @Volatile
-    private var onItem: String? = null
+    var onItem: String? = null
+        private set
 
     fun nextOf(itemId: String): Long? = places[itemId]?.nextMs
-
-    fun isOn(itemId: String): Boolean = onItem == itemId
 
     fun carriedOn(itemId: String?): CarriedOn? = carried?.takeIf { it.itemId == itemId }
 
@@ -70,10 +76,12 @@ internal class StartPlaces(private val label: String, private val clock: () -> L
         return held.filter { it.itemId in ids }.associate { it.itemId to checkNotNull(it.nextMs) }
     }
 
+    @Synchronized
     fun keepOnly(itemIds: Set<String>) {
         if (places.keys.any { it !in itemIds }) places = places.filterKeys { it in itemIds }
     }
 
+    @Synchronized
     fun sent(now: SentPlaces): Map<String, Long> {
         val overruled = HashMap<String, Long>()
         val next = LinkedHashMap(places)
@@ -85,7 +93,7 @@ internal class StartPlaces(private val label: String, private val clock: () -> L
             val stays = now.places == null || asLastTime && was?.own == true
             if (said != null && !asLastTime) overruled[id] = said
             next[id] = if (stays) {
-                (was ?: StartPlace(id)).copy(beganMs = began)
+                (was ?: StartPlace(id)).let { it.copy(sentBy = if (asLastTime) now.by else it.sentBy, beganMs = began) }
             } else {
                 StartPlace(id, sentMs = said, sentBy = now.by.takeIf { said != null }, nextMs = said, beganMs = began)
             }
@@ -101,33 +109,33 @@ internal class StartPlaces(private val label: String, private val clock: () -> L
         return overruled
     }
 
+    @Synchronized
     fun left(itemId: String, placeMs: Long, lengthMs: Long?, finished: Boolean) {
         val gone = finished || placeMs < WORTH_KEEPING_MS || isNearlyFinished(placeMs, lengthMs ?: 0)
         holds(itemId, placeMs.takeUnless { gone })
     }
 
+    @Synchronized
     fun sought(itemId: String, toMs: Long, lengthMs: Long?) {
         carriedOn(itemId)?.let { if (toMs < it.fromMs) carried = null }
         left(itemId, toMs, lengthMs, finished = false)
     }
 
-    fun startsOver(itemId: String) = holds(itemId, null)
-
-    fun brokeOff(itemId: String, keptMs: Long?) = holds(itemId, keptMs)
-
-    private fun holds(itemId: String, nextMs: Long?) {
+    @Synchronized
+    fun holds(itemId: String, nextMs: Long?) {
         val was = places[itemId]
         if (was?.nextMs == nextMs) return
         places = places + (itemId to (was ?: StartPlace(itemId)).copy(nextMs = nextMs, own = nextMs != null))
     }
 
+    @Synchronized
     fun started(itemId: String, fromMs: Long, ask: StartAsk) {
         if (ask is StartAsk.SameAgain && wentOn?.itemId == itemId) return
         val was = places[itemId]
         val held = was?.takeIf { fromMs > 0 && it.nextMs == fromMs }
         val goesOn = ask is StartAsk.GoesOn
         if (!goesOn || was?.beganMs == null) {
-            carried = held?.let { CarriedOn(itemId, fromMs, sentBy = if (it.own) null else it.sentBy) }
+            carried = was?.carriedOnFrom(fromMs, askedByThePhone = ask is StartAsk.ByThePhone)
         }
         val began = was?.beganMs ?: fromMs.takeIf { !goesOn || held != null }
         places = places + (itemId to (was ?: StartPlace(itemId)).copy(beganMs = began))
@@ -140,11 +148,13 @@ internal class StartPlaces(private val label: String, private val clock: () -> L
         )
     }
 
+    @Synchronized
     fun wentOn(itemId: String, fromMs: Long) {
         wentOn = WentOnHere(itemId, fromMs, clock())
         onItem = itemId
     }
 
+    @Synchronized
     fun refused(askedMs: Long, receiverMs: Long) {
         val last = wentOn?.takeIf { it.fromMs == askedMs } ?: return
         wentOn = WentOnHere(last.itemId, receiverMs, last.atMs)
@@ -159,6 +169,7 @@ internal class StartPlaces(private val label: String, private val clock: () -> L
 
     fun saved(queued: Set<String>): List<StartPlace> = places.values.filter { it.itemId in queued }
 
+    @Synchronized
     fun restore(saved: List<StartPlace>, current: String?) {
         places = saved.associateBy { it.itemId }
         onItem = current?.takeIf { places[it]?.beganMs != null }

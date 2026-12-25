@@ -86,6 +86,8 @@ class PlacesToSendTest {
         randomStarts += "b"
 
         assertEquals(mapOf("a" to 12 * minute), toSend.of(listOf(item("a"), item("b")), null))
+        val startingWithIt = StartingAt(MediaItemId("b"), 33 * minute)
+        assertEquals(mapOf("a" to 12 * minute), toSend.of(listOf(item("b"), item("a")), startingWithIt))
     }
 
     @Test

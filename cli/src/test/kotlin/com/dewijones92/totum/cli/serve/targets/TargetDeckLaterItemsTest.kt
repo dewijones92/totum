@@ -282,6 +282,47 @@ class TargetDeckLaterItemsTest {
     }
 
     @Test
+    fun `sent again to start with, it starts where the phone shows it and says so, also at the same place`() =
+        runBlocking {
+            val deck = anotherDeck()
+            val atTwelve = mapOf("b" to TWELVE)
+            deck.send(podcastItem("b"), podcastItem("a"), places = atTwelve, startAtMs = TWELVE)
+            deck.playsTo(FOURTEEN)
+
+            deck.send(podcastItem("b"), podcastItem("a"), places = atTwelve, startAtMs = TWELVE)
+            assertEquals("b" to TWELVE, lastStart())
+            assertEquals(CarriedOn("b", TWELVE, "My phone"), deck.state().carriedOn)
+
+            deck.playsTo(16 * MINUTE)
+            deck.press(TargetAction.NEXT)
+            assertEquals(mapOf("b" to 16 * MINUTE), deck.state().startsAt)
+            deck.press(TargetAction.PREVIOUS)
+            assertEquals("b" to 16 * MINUTE, lastStart())
+            assertEquals(CarriedOn("b", 16 * MINUTE), deck.state().carriedOn)
+        }
+
+    @Test
+    fun `the same place sent again by another phone names that phone`() = runBlocking {
+        val deck = anotherDeck()
+        deck.send(podcastItem("b"), startAtMs = TWELVE)
+        deck.playsTo(FOURTEEN)
+
+        deck.send(podcastItem("b"), startAtMs = TWELVE, from = Requester("you", "Kitchen phone"))
+
+        assertEquals(CarriedOn("b", TWELVE, "Kitchen phone"), deck.state().carriedOn)
+    }
+
+    @Test
+    fun `a start that is not the phone's place, such as a random one, is not called that`() = runBlocking {
+        val deck = anotherDeck()
+
+        deck.send(podcastItem("b"), places = emptyMap(), startAtMs = 30 * MINUTE)
+
+        assertEquals("b" to 30 * MINUTE, lastStart())
+        assertNull(deck.state().carriedOn)
+    }
+
+    @Test
     fun `an item added to a device with nothing on it begins at its place, and Play next brings its own`() =
         runBlocking {
             val empty = deck()
