@@ -19,6 +19,7 @@ import com.dewijones92.totum.operations.Operations
 import com.dewijones92.totum.playback.PhoneFolders
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.StateFlow
 import okhttp3.OkHttpClient
 
 class PhoneMediaServices(
@@ -41,6 +42,7 @@ class PhoneMediaServices(
             operations: Operations,
             scope: CoroutineScope,
             config: GooglePhotosConfig,
+            screenShown: StateFlow<Boolean>,
         ): PhoneMediaServices {
             val imports = ImportedPhoneMedia(PhoneFolders.googlePhotos(context))
             val browser = AndroidBrowserOpener(context)
@@ -54,11 +56,12 @@ class PhoneMediaServices(
                 browser,
                 SharedPrefsPickMarker(context),
             )
+            val keepAlive = AndroidPickKeepAlive(context, InFrontDuringAPick(screenShown, scope))
             return PhoneMediaServices(
                 device = MediaStorePhoneSource(context),
                 imports = imports,
                 permissions = PhoneMediaPermissionState.of(context),
-                picks = GooglePhotosPicks(picker, operations, scope, keepAlive = AndroidPickKeepAlive(context)),
+                picks = GooglePhotosPicks(picker, operations, scope, keepAlive = keepAlive),
                 screenPictures = AndroidScreenPictures(context),
                 added = AddedFiles(
                     PickedFiles(AndroidPickedFileLocator(context)),

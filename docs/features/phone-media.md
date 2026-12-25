@@ -118,7 +118,7 @@ Dewi's first real run on his Pixel ended with Chrome on `ERR_CONNECTION_REFUSED`
 
 See [the coverage map](../tests/_index.md): `:core:domain` `PhoneMediaTest`; `:core:data` `MediaStorePlanTest`,
 `PhoneMediaAccessTest`, `PhoneMediaBrowserTest`, `ImportedPhoneMediaTest`, `GoogleOAuthTest`, `GooglePhotosPickerTest`,
-`LoopbackRedirectTest`, `PickMarkerTest`; `:app` `GooglePhotosPicksTest` (the hold), `HoldBookTest`; `:app`
+`LoopbackRedirectTest`, `PickMarkerTest`; `:app` `GooglePhotosPicksTest` (the hold), `WhereTheAppIsDuringAPickTest`, `HoldBookTest`; `:app`
 `TargetsRepositoryTest` (at home a phone file is sent at its keyed address, away it is refused with the one line and plays here, an unknown verdict is allowed, a failed share refuses, Play on… never falls back), `PhoneItemsAreShownTest`, `ScreenPicturesTest`; `:core:data` `PhoneFilesTest`; `:core:domain` `PhoneMediaTest` (stills); `:core:cast` `SharedPicturesTest`, `SharedMediaTest`, `SharedPortTest` (the bound-port bug, seen red first), `ScreenLinkTest` (a show command, the direct flag); `:cli` `TargetDeckStillTest`, `ChromecastPlayerTest`, `BrowserControlTest`, `SoundFilesTest`; instrumented `PhoneMediaPlaybackTest` (a pushed
 video, a song, speed and place, 330 photos paged) and `PhoneMediaScreenTest` (the tabs, search, permissions in each state,
 the viewer and slideshow, Google needing setup).

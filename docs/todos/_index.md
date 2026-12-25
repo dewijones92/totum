@@ -35,7 +35,7 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 | [📶 The Pi reads the Bluetooth signal far more often than it uses it](the-pi-reads-bluetooth-signal-more-than-it-uses-it.md) | performance | low | open 2026-12-25 (needs someone at the Pi; the steps are written down) |
 | [🔁 The Pi rebuilds every device's whole queue every two seconds](the-pi-rebuilds-every-queue-every-two-seconds.md) | performance | medium | done 2026-12-25 |
 | [💾 A playing device writes its whole queue to the Pi's disk every 30 seconds](a-playing-deck-writes-its-whole-queue-every-thirty-seconds.md) | performance | low | parked 2026-12-25 (only while playing; losing a place would be worse) |
-| [👀 Two places count whether a Totum screen is shown](two-counts-of-the-screens-shown.md) | platform | low | open 2026-12-25 (`ForegroundTrail` beside `ScreensShown`, logging only) |
+| [👀 Two places count whether a Totum screen is shown](two-counts-of-the-screens-shown.md) | platform | low | done 2026-12-25 (ADR 279) |
 | [🏠 The phone asks the Pi for every job every 2 seconds](the-phone-asks-the-pi-for-every-job-every-2-seconds.md) | downloads/home | medium | done 2026-12-25 (ADR 279; what it saves is still to be read from a report) |
 | [Open a shared channel or playlist link on its page](open-a-shared-channel-or-playlist.md) | app | low | done 2026-12-25 (ADR 274 amended; offering the list beside a video waits for Dewi) |
 | [Listening time is counted on the day a play began, not the day it was heard](listening-time-counted-on-the-day-it-was-heard.md) | stats | low | open 2026-12-24, waits for Dewi (it changes numbers already shown) |

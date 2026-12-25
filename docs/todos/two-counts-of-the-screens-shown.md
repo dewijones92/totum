@@ -1,13 +1,17 @@
 ---
 title: 👀 Two places count whether a Totum screen is shown
 kind: todo
-status: open
+status: done 2026-12-25 (ADR 279)
 priority: low
 area: platform
 updated: 2026-12-25
 ---
 
 # 👀 Two places count whether a Totum screen is shown
+
+> **Done 2026-12-25, [ADR 279](../adr/0279-the-phone-names-the-pi-job-list-it-holds-and-is-sent-only-what-changed.md).** `InFrontDuringAPick` reads `ScreensShown` while a pick runs; `ForegroundTrail` is gone.
+> The two lines read as before. One Totum screen opening over another no longer writes "came to the front", because the app never left it.
+> The old count had a fault this ends: an app left in the background when a pick ended was still "in the background" for the next pick.
 
 Found in the review of the pull request for
 [ADR 279](../adr/0279-the-phone-names-the-pi-job-list-it-holds-and-is-sent-only-what-changed.md), 25 December 2026.
