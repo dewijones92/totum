@@ -220,6 +220,25 @@ class TripPlanTest {
     }
 
     @Test
+    fun `a copy still arriving keeps its room, so the film that did not fit is not asked for at the next look`() {
+        val gb = 1024L * 1024 * 1024
+        val pi = listOf("e1", "e2", "f1").map { PiFile(MediaItemId(it), it, 5 * gb) }
+        val home = setOf("e1", "e2")
+
+        val first = planTrip(inputs(queue, pi = pi, home = home, free = 8 * gb))
+        assertEquals(listOf("e1"), first.copyFromPi.map { it.value })
+
+        listOf(5 * gb, null).forEach { total ->
+            val arriving = mapOf("e1" to DownloadState.Downloading(gb, total))
+            val next = planTrip(inputs(queue, pi = pi, home = home, free = 7 * gb, states = arriving))
+
+            assertEquals(emptyList<MediaItemId>(), next.copyFromPi)
+            assertEquals(listOf("e2"), next.skipped.map { it.item.item.id.value })
+            assertEquals(emptyList<PiFile>(), next.piExtras)
+        }
+    }
+
+    @Test
     fun `a Pi file already on the phone or on its way is not copied again`() {
         val gb = 1024L * 1024 * 1024
         val pi = listOf(PiFile(MediaItemId("f1"), "a", gb), PiFile(MediaItemId("f2"), "b", gb))
