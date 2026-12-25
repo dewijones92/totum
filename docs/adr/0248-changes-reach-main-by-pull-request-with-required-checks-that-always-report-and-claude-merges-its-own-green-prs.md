@@ -2,7 +2,7 @@
 title: Changes reach main by pull request, with required checks that always report, and Claude merges its own green PRs
 kind: adr
 status: accepted
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # 248. Changes reach main by pull request, with required checks that always report, and Claude merges its own green PRs
@@ -41,7 +41,8 @@ with main, because with builds of about 18 minutes every merge would restart eve
 
 - No workflow with a required check filters pull requests by path. A first job in `ci.yml` and in `aerarium.yml` asks `tools/ci/changed-areas.sh`, the
   one place that says what counts as Aerarium, and the other jobs skip when the PR does not touch their app. A job skipped by
-  `if:` counts as passing. A renamed file counts under both its paths, and any doubt runs everything.
+  `if:` counts as passing. A renamed file counts under both its paths, the two install scripts both apps' jobs use count for
+  both, and any doubt runs everything.
 - That does not work for a job that calls a shared workflow (`uses:`): skipped, it reports under another name. Such a job has no
   `if:`.
 - The names in the ruleset are job names, so renaming a job means changing the ruleset. Preflight check 18 fails before the push
