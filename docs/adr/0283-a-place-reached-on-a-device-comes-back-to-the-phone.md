@@ -54,7 +54,7 @@ and the Pi have it.
 arrived earlier and still waits, because the item is in the phone's player. The note also says how the device began the item:
 
 - **told**: at the phone's place, because the send named one.
-- **chosen**: the person picked it, but the phone had no place to send, for example because the item was heard to its end.
+- **chosen**: the person picked it when sending, but the phone had no place to send, for example because the item was heard to its end.
 - **later**: it came along in a queue, and began at its start.
 
 The first row that fits decides. The tests carry the same numbers.
@@ -66,7 +66,7 @@ The first row that fits decides. The tests carry the same numbers.
 | 3 | Later or chosen, D is not at its end and is behind P | P stays |
 | 4 | Later, D is not at its end, P is heard to the end | P stays |
 | 5 | Chosen, D is not at its end, P is heard to the end | No answer of its own: row 4 does not hold, so rows 6 to 10 decide |
-| 6 | Later or chosen, D is behind a W | W stays, and goes on waiting |
+| 6 | Later or chosen, D is behind a W from before the last send | W stays, and goes on waiting |
 | 7 | The item is in the phone's player, playing or paused | D waits, in place of W. The same rule decides when play is pressed, when the item is started again, or when the player holds another item |
 | 8 | The phone did not move since the send, and the item was not marked as not played | D is taken. **No clock is asked** |
 | 9 | D is older than the last send, but P was the same at both sends | As row 8 |
@@ -75,7 +75,7 @@ The first row that fits decides. The tests carry the same numbers.
 | 12 | The answer to a send was lost, so the Pi may have taken the queue | The send is noted like any other. Only a clear no from the Pi (a 4xx) leaves no note. When the item was marked as not played stays known until a send is answered, because the Pi may not have taken this one |
 
 In every row the loser is the item's other place. In rows 1, 3 and 4 a place from a device that began at the start does not replace an other
-place that is further on.
+place that is further on, unless both are from the same send: then the device was wound back, and the newer one is kept.
 
 - **Heard again on purpose.** An item heard to its end and chosen again on a device ends as if it had been replayed on the phone. The phone's own
   way is used: `PlaybackProgressStore.save`, which leaves the mark for the first 5 seconds and makes the item "in progress" from then on.
@@ -140,6 +140,10 @@ account's jumps are logged under `yt-sync` and not in that count. `devicePlaces.
 - When play is pressed before the phone has read the Pi, it goes on from the phone's place. The other place is on the item's page.
 - When somebody else goes on with an item you queued, that moves your place.
 - An item that was told its place, or that the phone took a place for, and is then started over on the device counts as gone back there.
+- An item that came along in a queue and is then tapped in the device's own queue still counts as "later". One heard to its end keeps its mark
+  until the device is at its end too, and the place reached is the other place.
+- The phone keeps the 500 newest notes. An item without one that the phone never played stays not played, and the place reached is the other
+  place.
 - When the phone has lost its note of an item (it keeps the 500 newest) and sends that item twice, a place from before counts as older than the
   last send only, not as unknown.
 - When the Pi's clock jumps on by a month or more, the rows the phone has not collected are dropped as old.

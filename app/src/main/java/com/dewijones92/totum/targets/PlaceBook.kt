@@ -93,7 +93,7 @@ data class PlaceBook(
             sentWith = all.entries.toList().takeLast(MOST_SENT).associate { it.toPair() },
             resets = if (answered) resets - asTheyStood.keys else resets,
             others = others.mapValues { (id, other) ->
-                if (other.waits && id in asTheyStood) other.copy(beforeItWasSentAgain = true) else other
+                if (id in asTheyStood) other.copy(beforeItWasSentAgain = true) else other
             },
         )
     }
@@ -119,8 +119,12 @@ data class PlaceBook(
         }
     }
 
-    private fun isBehindTheOther(id: String, place: OtherPlace) =
-        others[id]?.let { DevicePlaceRule.isBehind(place.state(), it.state()) } == true
+    fun waitingSinceBeforeTheSend(id: String): OtherPlace? =
+        others[id]?.takeIf { it.waits && it.beforeItWasSentAgain }
+
+    private fun isBehindTheOther(id: String, place: OtherPlace) = others[id]
+        ?.takeIf { it.device == null || it.beforeItWasSentAgain }
+        ?.let { DevicePlaceRule.isBehind(place.state(), it.state()) } == true
 
     fun reset(id: String, atMs: Long): PlaceBook = copy(resets = resets.newest(id, atMs, MOST_RESETS))
 

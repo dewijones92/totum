@@ -262,7 +262,7 @@ private fun PlaceBook.question(
     resetAtMs = resets[id],
     nowMs = nowMs,
     begun = place.begun,
-    waiting = others[id]?.takeIf { it.waits && it != place }?.state(),
+    waiting = waitingSinceBeforeTheSend(id)?.takeIf { it != place }?.state(),
     inThePlayer = inThePlayer,
     fromBefore = place.fromBefore,
     beforeItWasSentAgain = place.beforeItWasSentAgain,

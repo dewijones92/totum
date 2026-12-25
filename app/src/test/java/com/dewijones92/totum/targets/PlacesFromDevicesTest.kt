@@ -349,6 +349,41 @@ class PlacesFromDevicesTest {
     }
 
     @Test
+    fun `row 6, wound back on the same device since the send, the newer place waits in its stead`() = runTest {
+        val phone = phone()
+        phone.plays("a", 12 * minute)
+        phone.sends("a", Begun.CHOSEN)
+        phone.loaded = "a"
+        listOf(40 * minute, 25 * minute).forEach {
+            later()
+            pi.at("a", it)
+            phone.collect()
+            assertEquals(bar to it, phone.other("a"))
+        }
+
+        phone.loaded = null
+        phone.collect()
+
+        assertEquals(25 * minute, phone.at("a"))
+        assertEquals(null to 12 * minute, phone.other("a"))
+    }
+
+    @Test
+    fun `row 3, wound back behind the phone's place, the newer one of the same send is the other place`() = runTest {
+        val phone = phone()
+        phone.plays("b", 30 * minute)
+        phone.sends("b", Begun.LATER)
+        listOf(20 * minute, 10 * minute).forEach {
+            later()
+            pi.at("b", it)
+            phone.collect()
+            assertEquals(bar to it, phone.other("b"))
+        }
+
+        assertEquals(30 * minute, phone.at("b"))
+    }
+
+    @Test
     fun `a device at the phone's place moves nothing, and an older place further on is still there`() = runTest {
         val phone = phone()
         phone.listensThenSends()

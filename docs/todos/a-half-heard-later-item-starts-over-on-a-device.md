@@ -27,5 +27,5 @@ change only makes sure the phone's place is not lost by it.
 
 1. The request carries a place for each half-heard item. An older Pi ignores it.
 2. The deck keeps the places beside its queue and starts an item there. A place the device itself reached later is the newer one.
-3. The phone notes those items as told their place (`NotedPlace.untold` is false), so that a step back on the device counts again.
+3. The phone notes those items as told their place (`NotedPlace.begun` is `TOLD`), so that a step back on the device counts again.
 4. Tests: a second item after an end, tapped, and after a restart of the Pi; an older Pi; a shuffle; music.
