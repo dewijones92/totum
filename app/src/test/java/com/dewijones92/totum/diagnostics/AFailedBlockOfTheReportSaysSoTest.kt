@@ -3,15 +3,11 @@ package com.dewijones92.totum.diagnostics
 import com.dewijones92.totum.common.Breadcrumbs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Before
 import org.junit.Test
 
 class AFailedBlockOfTheReportSaysSoTest {
 
-    @Before
-    fun clearTheTrail(): Unit = Breadcrumbs.clear()
-
-    private val report = buildMap {
+    private fun report() = buildMap {
         block("network.metered") { put("network.metered", "true") }
         block("queue") {
             put("queue.size", "3")
@@ -29,13 +25,15 @@ class AFailedBlockOfTheReportSaysSoTest {
                 "queue" to "failed: IllegalStateException",
                 "home.signedIn" to "false",
             ),
-            report,
+            report(),
         )
     }
 
     @Test
     fun `the trail names the block and the kind of error, never the message`() {
-        assertEquals("failed: IllegalStateException", report["queue"])
+        Breadcrumbs.clear()
+
+        val report = report()
 
         val said = Breadcrumbs.snapshot().map { it.message }.single { "block of the report failed" in it }
 
