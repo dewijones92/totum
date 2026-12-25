@@ -147,24 +147,49 @@ internal class WebOsTv(
 
     suspend fun panelOn(): Boolean? = panelReading().on
 
-    suspend fun panelReading(): PanelReading = when (val outcome = ask(this::readPanelState)) {
+    suspend fun panelReading(): PanelReading = when (val outcome = ask { panelState(it) == WebOsWire.ACTIVE }) {
         is Outcome.Value -> PanelReading(outcome.value, "power state ${lastState ?: "unreadable"}")
         is Outcome.Unavailable -> PanelReading(null, "unavailable (${outcome.why})")
     }
 
-    private fun readPanelState(session: WebOsSession): Boolean {
+    private fun panelState(session: WebOsSession): String? {
         val state = WebOsReply.textOf(session.request(WebOsWire.POWER_STATE)["state"])
         if (state != lastState) {
             Diag.log("webos", "$label: power state ${lastState ?: "unknown"} -> ${state ?: "unreadable"}")
         }
         lastState = state
-        return state == WebOsWire.ACTIVE
+        return state
     }
 
+    /** Null when the TV is off, also when it already was: a turnOff may switch a TV in standby on. */
     suspend fun powerOff(): String? {
-        val failure = ask { it.request(WebOsWire.POWER_OFF, closeMeansDone = true) }.reason()
-        if (failure == null) switchedOffAtMs = now()
+        var sent = false
+        val failure = ask { session ->
+            if (!alreadyOff(session)) {
+                session.request(WebOsWire.POWER_OFF, closeMeansDone = true)
+                sent = true
+            }
+        }.reason()
+        if (sent) switchedOffAtMs = now()
         return failure
+    }
+
+    private fun alreadyOff(session: WebOsSession): Boolean {
+        val state = try {
+            panelState(session)
+        } catch (e: WebOsClosedByTv) {
+            throw e
+        } catch (e: IOException) {
+            Diag.log("webos", "dewidebug $label: its power state could not be read (${e.message}); turnOff is sent")
+            return false
+        }
+        val off = state in WebOsWire.OFF
+        Diag.log(
+            "webos",
+            "dewidebug $label: switch off asked with power state ${state ?: "unreadable"}: " +
+                if (off) "it is already off, so no turnOff is sent" else "turnOff is sent",
+        )
+        return off
     }
 
     suspend fun switchInput(inputId: String): String? {

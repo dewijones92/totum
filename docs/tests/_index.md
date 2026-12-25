@@ -2362,3 +2362,4 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 | When Android does not answer about the pin, it counts as not pinned and the ring screen is started the ordinary way | instrumented | `:app` `AnAlarmComesThroughAPinnedAppTest` (1) |
 | Not pinned, screen on and off: a task of its own, and the first touch stops it, as before | instrumented | `:app` `AnAlarmComesThroughAPinnedAppTest` (2) |
 | Exsurge's takeover opens inside the pinned app | instrumented | `:app` `ExsurgeTakeoverFlowTest` (1 new) |
+| A TV that is already off is sent no `turnOff` by the sleep timer or ⏻; one in an unknown state, or that will not say, still is | JVM unit | `:cli` `WebOsTvTest` (3 new, against the fake SSAP server) |
