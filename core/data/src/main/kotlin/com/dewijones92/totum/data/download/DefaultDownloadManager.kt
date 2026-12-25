@@ -10,6 +10,7 @@ import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.DownloadedMedia
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.STREAM_COPY_SUFFIX
 import com.dewijones92.totum.domain.cause
@@ -18,6 +19,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -317,6 +319,7 @@ public class DefaultDownloadManager(
 
     private suspend fun start(item: PlayableItem, audioOnly: Boolean, maxHeight: Int?, replacing: Boolean) {
         val media = item.item
+        if (!audioOnly && item.handle is PlayHandle.Video && followsItsSound(media, maxHeight)) return
         val held = store.get(media.id)
         val coveredByHeld = held.satisfies(audioOnly) && !(replacing && held is DownloadState.Downloaded)
         if (coveredByHeld) {
@@ -352,6 +355,47 @@ public class DefaultDownloadManager(
         }
     }
 
+    private suspend fun followsItsSound(media: MediaItem, maxHeight: Int?): Boolean {
+        val id = media.id
+        val origin = currentDownloadOrigin()
+        val heldUp = runningLock.withLock {
+            if (store.get(id) !is DownloadState.Downloading || store.request(id)?.audioOnly != true) return false
+            val heldUp = phases.isHeldUp(id)
+            if (!heldUp) {
+                notes.asked(id, maxHeight)
+                notes.origin(id, origin)
+                forgetCancelOnTap(media, origin)
+                upgrades.videoWantedAfterTheSound(id)
+            }
+            heldUp
+        }
+        if (!heldUp) {
+            Diag.log(
+                "download",
+                "dewidebug \"${media.title}\": the video is asked for while its sound is being fetched; the video " +
+                    "follows when the sound has landed [origin=$origin maxHeight=${maxHeight ?: "best"}]",
+            )
+            return true
+        }
+        stopWaiting(id, "the video is asked for while its sound was waiting; the video is fetched instead")
+        if (store.get(id) is DownloadState.Downloading) {
+            leftoversOf(id).forEach { it.scrub() }
+            store.remove(id)
+        }
+        return false
+    }
+
+    private suspend fun fetchVideoAskedForMeanwhile(item: PlayableItem) {
+        val id = item.item.id
+        val thisJob = currentCoroutineContext()[Job]
+        runningLock.withLock {
+            if (id in stopping || running[id] !== thisJob) return
+            val audioOnly = upgrades.soundOnlyAsked(id) ?: return
+            if (store.get(id).satisfies(audioOnly)) return upgrades.ended(id)
+            claim(item, audioOnly, notes.height(id), notes.originOf(id))
+        }
+    }
+
     private suspend fun claim(item: PlayableItem, audioOnly: Boolean, maxHeight: Int?, origin: DownloadOrigin) {
         val media = item.item
         notes.asked(media.id, maxHeight)
@@ -379,7 +423,7 @@ public class DefaultDownloadManager(
         if (kept != null) {
             upgrades.begun(media.id, kept, audioOnly)
         } else {
-            upgrades.ended(media.id)
+            upgrades.fetchedAfresh(media.id, audioOnly)
             store.put(item, DownloadState.Downloading(0, null), audioOnly)
         }
         _events.tryEmit(DownloadEvent(media, DownloadState.Downloading(0, null)))
@@ -405,6 +449,7 @@ public class DefaultDownloadManager(
                     phases.dropPlan(media.id)
                 }
             }
+            fetchVideoAskedForMeanwhile(item)
         }
         // Releasing its own claim on the way out, so the map tracks what is ACTUALLY running rather
         // than everything ever started — otherwise "cancel" would cancel an already-completed job,
@@ -435,13 +480,15 @@ public class DefaultDownloadManager(
         if (upgrades.copyKeptFor(media.id) != null) {
             upgrades.gaveUp(media, failed.failure.reason)
         } else {
-            if (failed.failure.cause in CAUSES_THAT_KEEP_NOTHING) {
+            val soundWanted = audioOnly && upgrades.soundOnlyAsked(media.id) != false
+            if (failed.failure.cause in CAUSES_THAT_KEEP_NOTHING || soundWanted != audioOnly) {
                 File(downloadDir, DownloadFileNames.current(media.id)).let {
                     it.dropPartialDownload()
                     it.engineWorkDir().deleteRecursively()
                 }
             }
-            untilWritten("the failure of \"${media.title}\"") { store.put(item, failed.failure, audioOnly) }
+            upgrades.ended(media.id)
+            untilWritten("the failure of \"${media.title}\"") { store.put(item, failed.failure, soundWanted) }
         }
         _events.tryEmit(DownloadEvent(media, failed.failure))
     }
@@ -522,29 +569,30 @@ public class DefaultDownloadManager(
             return
         }
         val height = notes.height(id)
+        val audioOnly = upgrades.lastAsked(id) ?: request.audioOnly
         Diag.log(
             "download",
-            "retry audioOnly=${request.audioOnly} maxHeight=${height ?: "best"} ${request.item.item.title}"
+            "retry audioOnly=$audioOnly maxHeight=${height ?: "best"} ${request.item.item.title}"
         )
-        if (phases.isPaused(id)) stopWaiting(id)
+        if (phases.isPaused(id)) stopWaiting(id, "Retry tapped while paused; starting it now from what is kept")
         if (store.get(id) is DownloadState.Downloaded) {
-            val audioOnly = upgrades.lastAsked(id) ?: request.audioOnly
             Diag.log("download", "dewidebug ${id.value}: a copy is held, so it stays until the new one lands")
             return start(request.item, audioOnly, height, replacing = true)
         }
+        if (audioOnly != request.audioOnly) leftoversOf(id).forEach { it.scrub() }
         // Cleared first, or `download` sees a record and decides the request is already satisfied.
         store.remove(id)
-        download(request.item, request.audioOnly, height)
+        download(request.item, audioOnly, height)
     }
 
-    private suspend fun stopWaiting(id: MediaItemId) {
+    private suspend fun stopWaiting(id: MediaItemId, why: String) {
         val job = takeRunning(id)
         try {
             job?.cancelAndJoin()
         } finally {
             doneStopping(id)
         }
-        Diag.log("download", "dewidebug ${id.value}: Retry tapped while paused; starting it now from what is kept")
+        Diag.log("download", "dewidebug ${id.value}: $why")
     }
 
     /**

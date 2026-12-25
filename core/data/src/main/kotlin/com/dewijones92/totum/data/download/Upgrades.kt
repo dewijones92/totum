@@ -28,6 +28,17 @@ internal class Upgrades(private val downloadDir: File, private val notes: Downlo
     fun begun(id: MediaItemId, copy: DownloadState.Downloaded, audioOnly: Boolean) {
         kept[id] = copy
         gaveUpOn.remove(id)
+        remember(id, audioOnly)
+    }
+
+    fun fetchedAfresh(id: MediaItemId, audioOnly: Boolean) {
+        gaveUpOn.remove(id)
+        if (!audioOnly) ended(id)
+    }
+
+    fun videoWantedAfterTheSound(id: MediaItemId) = remember(id, audioOnly = false)
+
+    private fun remember(id: MediaItemId, audioOnly: Boolean) {
         notes.upgradeAsked(id, audioOnly)
         waiting.update { notes.upgradeIds() }
     }

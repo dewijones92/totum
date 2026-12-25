@@ -14,6 +14,7 @@ import com.dewijones92.totum.operations.OperationKind
 import com.dewijones92.totum.operations.Operations
 import com.dewijones92.totum.settings.DownloadChoice
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -86,7 +87,9 @@ class EpisodeBatchEndTest {
         val fake = FakeDownloadManager()
         items.forEach { fake.download(it, audioOnly = true, maxHeight = null) }
         val parked = object : DownloadManager by fake {
-            override suspend fun download(item: PlayableItem, audioOnly: Boolean, maxHeight: Int?) = Unit
+            override suspend fun download(item: PlayableItem, audioOnly: Boolean, maxHeight: Int?) {
+                fake.upgrades.update { it + item.item.id }
+            }
         }
         val operations = Operations(clock = { 0L })
         val ended = endsOf(operations)
@@ -97,14 +100,34 @@ class EpisodeBatchEndTest {
         assertTrue("the batch ended on the sound copies: $ended", ended.isEmpty())
         assertEquals(1, operations.running.value.size)
 
-        items.forEach { fake.setDownloading(it.item.id, 10, 100) }
-        advanceUntilIdle()
-        assertTrue("still downloading, so still running: $ended", ended.isEmpty())
-
         items.forEach { fake.download(it, audioOnly = false, maxHeight = 480) }
+        advanceUntilIdle()
+        assertTrue("one may still be landing, so still running: $ended", ended.isEmpty())
+
+        fake.upgrades.value = emptySet()
         advanceUntilIdle()
 
         assertEquals(OperationEnd.Done(3), ended.single().end)
+    }
+
+    @Test
+    fun `a video that never came leaves the sound copy and the batch says it is not whole`() = runTest {
+        val fake = FakeDownloadManager()
+        items.forEach { fake.download(it, audioOnly = true, maxHeight = null) }
+        fake.upgrades.value = items.mapTo(mutableSetOf()) { it.item.id }
+        val parked = object : DownloadManager by fake {
+            override suspend fun download(item: PlayableItem, audioOnly: Boolean, maxHeight: Int?) = Unit
+        }
+        val operations = Operations(clock = { 0L })
+        val ended = endsOf(operations)
+        EpisodeDownloads(parked, this, operations).fetchBatch("Trip", items, DownloadChoice.Video(480))
+        advanceUntilIdle()
+
+        items.drop(1).forEach { fake.download(it, audioOnly = false, maxHeight = 480) }
+        fake.upgrades.value = emptySet()
+        advanceUntilIdle()
+
+        assertEquals(OperationEnd.Done(2, partial = true), ended.single().end)
     }
 
     @Test

@@ -207,6 +207,10 @@ public class FakeDownloadManager : DownloadManager {
         cancelMemory.update { it + ids }
     }
 
+    public val upgrades: MutableStateFlow<Set<MediaItemId>> = MutableStateFlow(emptySet())
+
+    override val upgradesPending: StateFlow<Set<MediaItemId>> = upgrades
+
     public val wifiOnly: MutableList<MediaItemId> = mutableListOf()
 
     override suspend fun cancel(id: MediaItemId) {

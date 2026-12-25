@@ -393,6 +393,13 @@ what had arrived, because the failure of an upgrade was settled inside the attem
 - Retry on one that failed asks for the same thing again, and the old copy stays until it lands;
 - at start-up, parts that belong to no upgrade are cleared, yt-dlp's folder of parts too.
 
+A video asked for **while its sound is being fetched** used to be dropped without a word: "already being downloaded". It
+is now remembered the same way and fetched, through the same slots, once the sound has landed. The sound is fetched once.
+When that sound is itself waiting (no signal, no slot, a timed retry), it gives way: its parts go and the video is fetched
+instead. A cancel of the sound drops the video too. `DownloadManager.upgradesPending` names every item with a new copy on
+its way, and a batch (`EpisodeDownloads`) stays on the strip until its items have left that list. Tests:
+`UpgradeKeepsTheOldCopyTest`, `AVideoAskedForWhileItsSoundIsFetchedTest`, `EpisodeBatchEndTest`.
+
 ## Deleting a download can be undone (2026-11-06)
 
 A delete from a row, a sheet, the Library or a multi-select does not touch the file at once. `PendingDownloadDeletes`

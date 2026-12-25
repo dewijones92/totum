@@ -22,6 +22,8 @@ internal class DownloadPhases(private val clockMs: () -> Long) {
 
     fun isPaused(id: MediaItemId): Boolean = phasesByItem.value[id]?.isPaused == true
 
+    fun isHeldUp(id: MediaItemId): Boolean = isPaused(id) || phasesByItem.value[id] is DownloadPhase.WaitingForSlot
+
     fun set(id: MediaItemId, phase: DownloadPhase) = phasesByItem.update { it + (id to phase) }
 
     fun clear(id: MediaItemId) {
