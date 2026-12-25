@@ -13,7 +13,6 @@ import com.dewijones92.totum.data.queue.stampedSince
 import com.dewijones92.totum.data.targets.CaptionsAsk
 import com.dewijones92.totum.data.targets.KeepAwake
 import com.dewijones92.totum.data.targets.QueueMode
-import com.dewijones92.totum.data.targets.Requester
 import com.dewijones92.totum.data.targets.SleepKind
 import com.dewijones92.totum.data.targets.SoundSettings
 import com.dewijones92.totum.data.targets.StillPictures
@@ -80,6 +79,7 @@ internal class TargetDeck(
     private val clock: () -> Long = System::currentTimeMillis,
     private val volumeControl: TargetVolume? = null,
     private val keeper: TargetKeeper? = null,
+    private val places: DevicePlacesKeeper? = null,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
 ) {
     @Volatile
@@ -380,12 +380,14 @@ internal class TargetDeck(
             )
         }
         if (wanted.isEmpty()) return nothingPlayable(request, refusal)
+        notePlaceIfPlaying()
         val group = request.group
         problem = null
         playingAgain("a queue was sent to it")
         request.repeat?.let(::setRepeat)
         skips.categoriesAsked(request.skipCategories)
         provenance.note(wanted, request.from, ownerId(), request.loop)
+        request.from?.let { from -> places?.sentAgain(from.id, wanted.map { it.item.id.value }) }
         val lookingUp = placedOnTheItemBeingLookedUp(request)
         val currentEnded = ended && !lookingUp
         val hasCurrentItem = queue.current != null || pending != null
@@ -875,15 +877,33 @@ internal class TargetDeck(
         return true
     }
 
-    private fun lengthNow(): Long? =
-        if (isLive()) null else player.durationMs ?: queue.current?.item?.item?.duration?.inWholeMilliseconds
+    private fun lengthNow(): Long? = queue.current?.takeUnless { isLive() }?.let(::lengthOf)
+
+    private fun lastReadOf(itemId: String): Long? = lastPlayerRead?.takeIf { it.itemId == itemId }?.placeMs
 
     private fun noteWhereItBrokeOff() {
         val item = queue.current?.item ?: return
-        val remembered = lastPlayerRead?.takeIf { it.itemId == item.item.id.value }?.placeMs
+        val remembered = lastReadOf(item.item.id.value)
         val place = playerPlace() ?: remembered ?: placeMs
-        val heard = !player.sourceUnreachable && (player.soundCutShort || lastPlayerRead?.itemId == item.item.id.value)
+        val heard = !player.sourceUnreachable && (player.soundCutShort || remembered != null)
         brokenOff.brokeOff(SoundBreak(item, place, lengthNow(), isLive(), heard, player.sourceUnreachable))
+        if (heard) notePlaceForThePhone(finished = false)
+    }
+
+    private fun notePlaceIfPlaying() {
+        if (playing && resolving == null) notePlaceForThePhone(finished = false)
+    }
+
+    private fun notePlaceForThePhone(finished: Boolean) {
+        val keeper = places?.takeIf { pending == null && resolving == null } ?: return
+        val current = queue.current ?: return
+        val itemId = current.itemId()
+        val phoneId = provenance.phoneOf(itemId) ?: return
+        val remembered = lastReadOf(itemId)
+        val read = playerPlace() ?: remembered ?: placeMs
+        val place = if (finished) maxOf(read, remembered ?: 0) else read
+        val sight = PlaceSight(current.item, provenance.stamp(current.toTargetEntry()), place, lengthNow(), isLive())
+        DeckPlaces.reached(target, sight, finished)?.let { keeper.reached(phoneId, it) }
     }
 
     private fun endIsIgnored(failed: Boolean): Boolean {
@@ -1450,6 +1470,7 @@ internal class TargetDeck(
         }
         val entry = queue.current
         captureThePlace()
+        notePlaceIfPlaying()
         Diag.warn(
             "targets",
             "${target.id}: connection lost ($reason) while ${if (playing) "playing" else "linked"} " +
@@ -1484,6 +1505,7 @@ internal class TargetDeck(
         } ?: false
         try {
             if (queue.current != null) captureThePlace()
+            notePlaceIfPlaying()
             Diag.log(
                 "targets",
                 "dewidebug ${target.id}: saving for shutdown ($why) at ${placeMs}ms " +
@@ -1757,6 +1779,7 @@ internal class TargetDeck(
     }
 
     private suspend fun reportProgress(finished: Boolean) {
+        notePlaceForThePhone(finished)
         val index = queue.currentIndex
         val entry = state().entries.getOrNull(index) ?: return
         val duration = if (isLive()) null else player.durationMs ?: entry.item.durationMs
@@ -1890,7 +1913,7 @@ internal class TargetDeck(
             lastStart = null,
         ),
         target.id,
-        brokenOff.saved(),
+        DeckExtras(brokenOff.saved(), provenance.phonesOf(queue.entries.map { it.itemId() })),
     )
 
     private fun restore() {
@@ -1906,9 +1929,10 @@ internal class TargetDeck(
         sound = saved.sound
         repeat = saved.repeat.takeIf { it.onATarget } ?: RepeatMode.OFF
         captionChoice = CaptionChoice(on = saved.captions.on, language = saved.captions.language)
-        provenance.restore(saved.entries)
+        val extras = store.extras(target.id)
+        provenance.restore(saved.entries, extras.phones)
         skips.restore(saved.skips)
-        brokenOff.restore(store.brokenOff(target.id))
+        brokenOff.restore(extras.brokenOff)
         placeMs = saved.positionMs.takeIf { queue.current != null } ?: 0
         val anchored = saved.anchor?.takeIf { id -> queue.currentIndex < 0 && queue.entries.any { it.itemId() == id } }
         if (anchored != null) queue = queue.copy(anchor = MediaItemId(anchored))
@@ -1986,27 +2010,6 @@ internal class StaleEdit(val state: TargetState) : RuntimeException("the queue c
 internal sealed interface EnqueueResult {
     data class Accepted(val state: TargetState) : EnqueueResult
     data class Refused(val why: String) : EnqueueResult
-}
-
-internal class Provenances {
-    private class Who(val addedBy: String?, val reports: Boolean, val loop: Boolean)
-
-    private val byItem = HashMap<String, Who>()
-
-    fun note(items: List<PlayableItem>, from: Requester?, ownerId: String?, loop: Boolean) {
-        items.forEach { byItem[it.item.id.value] = Who(from?.label, TargetReporting.reports(from, ownerId), loop) }
-    }
-
-    fun restore(entries: List<TargetEntry>) {
-        entries.forEach { byItem[it.item.itemId] = Who(it.addedBy, it.reportsToYouTube, it.loop) }
-    }
-
-    fun loops(itemId: String): Boolean = byItem[itemId]?.loop == true
-
-    fun stamp(entry: TargetEntry): TargetEntry {
-        val who = byItem[entry.item.itemId]
-        return entry.copy(addedBy = who?.addedBy, reportsToYouTube = who?.reports == true, loop = who?.loop == true)
-    }
 }
 
 private fun Long?.orItsStart(): Long? = if (this == null) null else 0L

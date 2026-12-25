@@ -135,7 +135,7 @@ internal class ResumeRewind(
         val pausedMs = now() - since
         val moved = when {
             pausedItem != itemId -> "a different item is playing now"
-            abs(positionMs - pausedAt) > MOVED_MS -> "it was moved while paused"
+            abs(positionMs - pausedAt) > MOVED_WHILE_PAUSED_MS -> "it was moved while paused"
             else -> null
         }
         if (moved != null) {
@@ -211,8 +211,8 @@ internal class ResumeRewindListener(
     }
 }
 
-private const val QUICK_PAUSE_MS = 3_000L
+public const val QUICK_PAUSE_MS: Long = 3_000L
 private const val LONG_PAUSE_MS = 3_600_000L
 private const val LEAST_MS = 2_000L
 private const val MOST_MS = 20_000L
-private const val MOVED_MS = 1_500L
+public const val MOVED_WHILE_PAUSED_MS: Long = 1_500L

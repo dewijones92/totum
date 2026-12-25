@@ -120,6 +120,16 @@ public fun SendPlan.request(from: Requester?): TargetQueueRequest = TargetQueueR
     startItemId = startItemId,
 )
 
+public fun TargetQueueRequest.begunOf(itemId: String): Begun {
+    val runs = !shuffle && (mode == QueueMode.PLAY || mode == QueueMode.REPLACE)
+    val chosen = startItemId ?: items.singleOrNull()?.itemId ?: items.firstOrNull()?.itemId.takeIf { runs }
+    return when {
+        itemId != chosen -> Begun.LATER
+        !shuffle && (startAtMs ?: 0) > 0 -> Begun.TOLD
+        else -> Begun.CHOSEN
+    }
+}
+
 public object SendTo {
 
     public fun plan(snapshot: QueueSnapshot, playingPositionMs: Long): SendPlan? {

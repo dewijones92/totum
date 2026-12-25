@@ -421,7 +421,10 @@ import com.dewijones92.totum.stats.PlayedPictures
 import com.dewijones92.totum.stats.StatsLog
 import com.dewijones92.totum.targets.ContextTargetWords
 import com.dewijones92.totum.targets.DeviceMarks
+import com.dewijones92.totum.targets.DevicePlacesProgressStore
 import com.dewijones92.totum.targets.HomeWifiPhoneFiles
+import com.dewijones92.totum.targets.MovedWhilePaused
+import com.dewijones92.totum.targets.PlacesFromDevices
 import com.dewijones92.totum.targets.PrefsPlayCursor
 import com.dewijones92.totum.targets.PrefsPlayOn
 import com.dewijones92.totum.targets.PrefsTargetColours
@@ -430,6 +433,7 @@ import com.dewijones92.totum.targets.SendToTarget
 import com.dewijones92.totum.targets.TargetsRepository
 import com.dewijones92.totum.targets.phoneNow
 import com.dewijones92.totum.targets.phonePlayedOn
+import com.dewijones92.totum.targets.startOnADevice
 import com.dewijones92.totum.targets.withPlayOn
 import com.dewijones92.totum.targets.withTargetColours
 import com.dewijones92.totum.treat.Treat
@@ -1013,7 +1017,23 @@ class DefaultAppContainer(
         )
     }
 
-    private val accountProgressStore: PlaybackProgressStore get() = jellyfinResumeStore
+    private val accountProgressStore: DevicePlacesProgressStore by lazy {
+        DevicePlacesProgressStore(jellyfinResumeStore) { placesFromDevices }
+    }
+
+    private val placesFromDevices: PlacesFromDevices by lazy {
+        PlacesFromDevices.saved(
+            context,
+            appPreferences.settings.value.homeServerBase,
+            playbackProgressStore,
+            inThePlayer = { playbackController.state.value?.itemId?.value },
+            playing = { playbackController.state.value?.takeIf { it.wantsToPlay && !it.hasEnded }?.itemId?.value },
+            linedUp = { playbackController.armedNext?.value },
+            movedWhilePaused = { id, atMs -> movedWhilePaused.isMoved(id, atMs) },
+        )
+    }
+
+    private val movedWhilePaused by lazy { MovedWhilePaused(playbackController.state) }
 
     private val jellyfinResumeStore: JellyfinResumeStore by lazy {
         JellyfinResumeStore(
@@ -1061,7 +1081,8 @@ class DefaultAppContainer(
         RandomStarts.saved(
             accountProgressStore,
             context,
-            applicationScope
+            applicationScope,
+            startsHere = { placesFromDevices.starts.startsElsewhere(it) },
         )
     }
 
@@ -1199,6 +1220,7 @@ class DefaultAppContainer(
                 KnownItems.inHistory(playHistoryStore),
             ),
             skipCategories = { appPreferences.settings.value.skipCategories },
+            places = placesFromDevices,
         )
     }
 
@@ -1218,7 +1240,7 @@ class DefaultAppContainer(
     private val resolveHandOver: ResolveHandOver by lazy { ResolveHandOver(resolveLookups) }
 
     private suspend fun resumePointFor(id: MediaItemId): Long? =
-        randomStarts.peek(id) ?: accountProgressStore.resumePositionMs(id)
+        randomStarts.startOnADevice(id, accountProgressStore)
 
     override val deviceMarks: DeviceMarks by lazy {
         DeviceMarks(
@@ -2199,7 +2221,12 @@ class DefaultAppContainer(
             seriesRun = { item -> jellyfin?.seriesRunOf(item) },
             operations = operations,
             loadingQueueLabel = context.getString(R.string.ops_queue_load),
-        ).also { it.destination = targets }
+        ).also {
+            it.destination = targets
+            it.origins = placesFromDevices.starts
+            placesFromDevices.starts.tell = it::announce
+            movedWhilePaused.follow(applicationScope)
+        }
     }
 
     private val localPlayStatesNow get() = sharedPlayStates.savedNow

@@ -13,12 +13,16 @@ import com.dewijones92.totum.jobs.tidyDetail
 import com.dewijones92.totum.live.liveTagText
 import com.dewijones92.totum.queue.QueueNotice
 import com.dewijones92.totum.queue.QueueTidy
+import com.dewijones92.totum.queue.ReachedOn
+import com.dewijones92.totum.queue.SentTo
+import com.dewijones92.totum.ui.common.backLabel
 import com.dewijones92.totum.ui.common.noticeMessage
 import com.dewijones92.totum.ui.common.phrase
 import com.dewijones92.totum.ui.common.shareListMessage
 import com.dewijones92.totum.video.LiveTag
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -53,6 +57,26 @@ class BatchAWordsTest {
     fun `a bulk add says how many were already queued in the singular and the plural`() {
         assertEquals("📌 1 item was already queued", context.noticeMessage(QueueNotice.SomeAlreadyQueued(1)))
         assertEquals("📌 4 items were already queued", context.noticeMessage(QueueNotice.SomeAlreadyQueued(4)))
+    }
+
+    @Test
+    fun `a jump to a place from elsewhere names the device when it is known`() {
+        val fromBar = ReachedOn("a", "🔈 Bar", insteadMs = 720_000)
+        val onTheTv = fromBar.copy(playsOn = SentTo("lg-tv", "📺 LG TV"))
+        assertEquals("↩️ 12:00 instead", context.backLabel(fromBar))
+        assertNull(context.backLabel(fromBar.copy(insteadMs = null)))
+        assertEquals(
+            "▶️ Carried on from 40:00 on 📺 LG TV, reached on 🔈 Bar",
+            context.noticeMessage(QueueNotice.CarriedOn(2_400_000, onTheTv)),
+        )
+        assertEquals(
+            "▶️ Carried on from 40:00, reached on 🔈 Bar",
+            context.noticeMessage(QueueNotice.CarriedOn(2_400_000, fromBar)),
+        )
+        assertEquals(
+            "▶️ Carried on from 40:00, watched elsewhere",
+            context.noticeMessage(QueueNotice.CarriedOn(2_400_000)),
+        )
     }
 
     @Test

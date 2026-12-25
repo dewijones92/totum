@@ -289,3 +289,4 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 280 | [A look that failed is not a look that found nothing, and work that was done is not forgotten](0280-a-look-that-failed-is-not-a-look-that-found-nothing-and-work-that-was-done-is-not-forgotten.md) | Accepted |
 | 281 | [What was asked for is kept until it is done or said to have failed](0281-what-was-asked-for-is-kept-until-it-is-done-or-said-to-have-failed.md) | Accepted |
 | 282 | [A sound that broke off is asked for the rest, and is not called finished](0282-a-sound-that-broke-off-is-asked-for-the-rest-and-is-not-called-finished.md) | Accepted, for the Pi's own speakers |
+| 283 | [A place reached on a device comes back to the phone](0283-a-place-reached-on-a-device-comes-back-to-the-phone.md) | Accepted |

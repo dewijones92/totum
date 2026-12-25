@@ -78,17 +78,17 @@ class DeckStoreTest {
     fun `the places where sounds broke off come back beside the queue`() {
         val store = DeckStore(File(tmp.root, "target-bar.json"))
 
-        store.save(state, "bar", broken)
+        store.save(state, "bar", DeckExtras(broken))
 
         assertEquals(state, store.restore("bar"))
-        assertEquals(broken, store.brokenOff("bar"))
+        assertEquals(broken, store.extras("bar").brokenOff)
     }
 
     @Test
     fun `an older server, which knows nothing of those places, still reads the whole queue`() {
         val file = File(tmp.root, "target-bar.json")
 
-        DeckStore(file).save(state, "bar", broken)
+        DeckStore(file).save(state, "bar", DeckExtras(broken))
 
         assertEquals(state, TargetsJson.decodeFromString(TargetState.serializer(), file.readText()))
     }
@@ -99,8 +99,8 @@ class DeckStoreTest {
         file.writeText(TargetsJson.encodeToString(TargetState.serializer(), state))
 
         assertEquals(state, DeckStore(file).restore("bar"))
-        assertEquals(emptyList<BrokenOffPlace>(), DeckStore(file).brokenOff("bar"))
-        assertEquals(emptyList<BrokenOffPlace>(), DeckStore(File(tmp.root, "none.json")).brokenOff("bar"))
+        assertEquals(emptyList<BrokenOffPlace>(), DeckStore(file).extras("bar").brokenOff)
+        assertEquals(emptyList<BrokenOffPlace>(), DeckStore(File(tmp.root, "none.json")).extras("bar").brokenOff)
     }
 
     @Test
@@ -118,7 +118,32 @@ class DeckStoreTest {
             file.writeText(queue.dropLast(1) + ""","brokenOff":$field}""")
 
             assertEquals("the queue beside $field", state, DeckStore(file).restore("bar"))
-            assertEquals("the places in $field", kept, DeckStore(file).brokenOff("bar").size)
+            assertEquals("the places in $field", kept, DeckStore(file).extras("bar").brokenOff.size)
         }
+    }
+
+    @Test
+    fun `the phones that queued the items come back, and an older file names none`() {
+        val file = File(tmp.root, "target-bar.json")
+        val phones = mapOf("a" to "phone-1")
+
+        DeckStore(file).save(state, "bar", DeckExtras(broken, phones))
+        assertEquals(phones, DeckStore(file).extras("bar").phones)
+        assertEquals(broken, DeckStore(file).extras("bar").brokenOff)
+        assertEquals(state, DeckStore(file).restore("bar"))
+
+        DeckStore(file).save(state, "bar")
+        assertEquals(emptyMap<String, String>(), DeckStore(file).extras("bar").phones)
+    }
+
+    @Test
+    fun `phones that cannot be read leave the queue and the other places`() {
+        val file = File(tmp.root, "target-bar.json")
+        val queue = TargetsJson.encodeToString(TargetState.serializer(), state)
+        file.writeText(queue.dropLast(1) + ""","brokenOff":[{"itemId":"b","placeMs":90000}],"phones":[7]}""")
+
+        assertEquals(state, DeckStore(file).restore("bar"))
+        assertEquals(1, DeckStore(file).extras("bar").brokenOff.size)
+        assertEquals(emptyMap<String, String>(), DeckStore(file).extras("bar").phones)
     }
 }

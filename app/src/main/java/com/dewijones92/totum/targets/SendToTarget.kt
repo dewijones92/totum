@@ -3,6 +3,7 @@ package com.dewijones92.totum.targets
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.home.HomeAnswer
 import com.dewijones92.totum.data.queue.QueueEdit
+import com.dewijones92.totum.data.targets.SendPlan
 import com.dewijones92.totum.data.targets.SendTo
 import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.data.targets.request
@@ -11,6 +12,7 @@ import com.dewijones92.totum.operations.OperationKind
 import com.dewijones92.totum.operations.Operations
 import com.dewijones92.totum.playback.PlaybackController
 import com.dewijones92.totum.queue.PlaybackQueue
+import com.dewijones92.totum.queue.SentTo
 import com.dewijones92.totum.queue.edit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -40,7 +42,10 @@ class SendToTarget(
         )
         scope.launch {
             operations.track("send:$targetId", OperationKind.SEND_TO_TARGET, label) {
-                val request = plan.request(targets.requesterNow())
+                val waiting = targets.places?.whereADeviceStarts(plan.startItemId)
+                val startAtMs = waiting ?: plan.startAtMs
+                val from = targets.places?.originOf(plan.startItemId, startAtMs)
+                val request = plan.copy(startAtMs = startAtMs).request(targets.requesterNow())
                 when (val answer = targets.queue(targetId, request)) {
                     is HomeAnswer.No -> OperationEnd.Failed(answer.reason)
                     is HomeAnswer.Ok -> {
@@ -55,9 +60,12 @@ class SendToTarget(
                             OperationEnd.Failed(state?.problem ?: "❌ It did not start")
                         } else {
                             controller.setPlaying(false)
+                            val paused = controller.state.value?.takeIf { plan.holds(it.itemId.value) }
                             queue.edit(QueueEdit.Remove(plan.toRemove.map { snapshot.entries[it].item.item.id.value }))
                             Diag.log("targets", "send to $label: playing there; ${plan.toRemove.size} left the phone")
                             targets.select(targetId)
+                            paused?.let { targets.pausedForADevice(it.itemId.value, it.positionMs, it.durationMs) }
+                            targets.places?.starts?.sent(from, startAtMs, SentTo(targetId, label))
                             OperationEnd.Done(plan.items.size)
                         }
                     }
@@ -65,6 +73,8 @@ class SendToTarget(
             }
         }
     }
+
+    private fun SendPlan.holds(id: String) = items.any { it.itemId == id }
 
     private suspend fun TargetState.settled(targetId: String, label: String): TargetState? {
         if (!starting) return this

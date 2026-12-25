@@ -39,6 +39,7 @@ import com.dewijones92.totum.ui.common.LiveBadge
 import com.dewijones92.totum.ui.common.LocalNow
 import com.dewijones92.totum.ui.common.MomentTile
 import com.dewijones92.totum.ui.common.PillarBadge
+import com.dewijones92.totum.ui.common.PlayGoesOnLine
 import com.dewijones92.totum.ui.common.PlayedFromLine
 import com.dewijones92.totum.ui.common.WHY_PLAYING_TITLE_TAG
 import com.dewijones92.totum.ui.common.WhyIsThisPlayingDialog
@@ -96,6 +97,7 @@ internal fun TitleBlock(state: PlaybackState) {
             LiveBadge(state.itemId, state.contentKind, Modifier.padding(start = 8.dp))
             DeviceMarkBadge(state.itemId, Modifier.padding(start = 8.dp))
         }
+        PlayGoesOnLine(state, Modifier.padding(top = 6.dp))
         PlayedFromLine(state.itemId, Modifier.padding(top = 4.dp))
         ViewsAndDate(state)
     }

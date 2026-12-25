@@ -272,7 +272,7 @@ class PlaybackQueue(
         )
         controller.events.filterIsInstance<PlaybackEvent.CarriedOn>().onEach { event ->
             Diag.log("queue", "${event.itemId.value} carried on from ${event.fromMs}ms to ${event.toMs}ms, saying so")
-            _notices.tryEmit(QueueNotice.CarriedOn(event.toMs))
+            _notices.tryEmit(QueueNotice.CarriedOn(event.toMs, origins.of(event.itemId, event.toMs)))
         }.launchIn(scope)
         controller.events.filterIsInstance<PlaybackEvent.CouldNotPlay>().onEach(::announceCouldNotPlay).launchIn(scope)
     }
@@ -289,6 +289,9 @@ class PlaybackQueue(
 
     @Volatile
     var destination: QueueDestination? = null
+
+    @Volatile
+    var origins: StartOrigins = StartOrigins.None
 
     private fun redirected(
         items: List<PlayableItem>,
@@ -1297,6 +1300,7 @@ class PlaybackQueue(
         playingNow
     }, { playNow(it, byYou = false) }) { item, position, video ->
         becameCurrent(item, fresh = true, reason = null)
+        if (position <= 0) origins.starting(item.item.id)
         route(item, position, forceVideo = video)
     }
 
@@ -1398,6 +1402,7 @@ class PlaybackQueue(
         if (retry && !rescueIntent.stillWanted(queued.item.id, playingNow?.item?.id)) return true
         // Recorded before routing, so a peek and a queued play are equally "playing".
         becameCurrent(queued, fresh = !retry, reason = reason)
+        if (!retry && startPositionMs <= 0) origins.starting(queued.item.id)
         if (!retry && !forceAudio) warnIfBeyondThisDevice(queued)
         return route(queued, startPositionMs, streamRefused, forceAudio)
     }

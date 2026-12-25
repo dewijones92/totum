@@ -5,6 +5,8 @@ import android.widget.Toast
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.dewijones92.totum.R
@@ -14,13 +16,15 @@ import com.dewijones92.totum.domain.titleOf
 import com.dewijones92.totum.queue.PlaybackQueue
 import com.dewijones92.totum.queue.QueueNotice
 import com.dewijones92.totum.queue.QueueSavePausedReason
+import com.dewijones92.totum.queue.ReachedOn
 import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
-fun QueueNoticeToasts(queue: PlaybackQueue) {
+fun QueueNoticeToasts(queue: PlaybackQueue, goBack: (QueueNotice.CarriedOn) -> Unit = {}) {
     val context = LocalContext.current
     val offers = LocalSnackbarOffers.current
     val moveUp = stringResource(R.string.queue_move_up)
+    val back by rememberUpdatedState(goBack)
     LaunchedEffect(queue, offers, moveUp) {
         queue.notices.collect { notice ->
             val message = context.noticeMessage(notice)
@@ -29,6 +33,8 @@ fun QueueNoticeToasts(queue: PlaybackQueue) {
                 offers.offer(message, moveUp, "queue", SnackbarDuration.Long) {
                     queue.moveUp(notice.item)
                 }
+            } else if (notice is QueueNotice.CarriedOn && notice.from != null && offers != null) {
+                offers.offer(message, context.backLabel(notice.from), "queue", SnackbarDuration.Long) { back(notice) }
             } else {
                 Diag.log("ui", "toast: $message")
                 Toast.makeText(context, message, Toast.LENGTH_LONG).show()
@@ -56,9 +62,19 @@ private fun Context.movedNextMessage(notice: QueueNotice.MovedNext): String {
     }
 }
 
+private fun Context.carriedOnMessage(notice: QueueNotice.CarriedOn): String {
+    val at = formatClock(notice.positionMs.milliseconds)
+    val from = notice.from ?: return getString(R.string.notice_carried_on, at)
+    return from.playsOn?.let { getString(R.string.notice_carried_on_there, at, it.label, from.device) }
+        ?: getString(R.string.notice_carried_on_from_device, at, from.device)
+}
+
+internal fun Context.backLabel(from: ReachedOn): String? =
+    from.insteadMs?.let { getString(R.string.notice_carried_on_instead, formatClock(it.milliseconds)) }
+
 internal fun Context.noticeMessage(notice: QueueNotice): String = when (notice) {
     is QueueNotice.RepeatOneOff -> getString(R.string.notice_repeat_one_off, notice.groupTitle)
-    is QueueNotice.CarriedOn -> getString(R.string.notice_carried_on, formatClock(notice.positionMs.milliseconds))
+    is QueueNotice.CarriedOn -> carriedOnMessage(notice)
     is QueueNotice.AlreadyQueued -> alreadyQueuedMessage(notice)
     is QueueNotice.MovedNext -> movedNextMessage(notice)
     is QueueNotice.NothingToExplore ->

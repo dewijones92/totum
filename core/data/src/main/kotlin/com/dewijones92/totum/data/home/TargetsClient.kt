@@ -1,5 +1,7 @@
 package com.dewijones92.totum.data.home
 
+import com.dewijones92.totum.data.targets.DevicePlacesAsk
+import com.dewijones92.totum.data.targets.PHONE_ID_HEADER
 import com.dewijones92.totum.data.targets.TargetControl
 import com.dewijones92.totum.data.targets.TargetPlaysAnswer
 import com.dewijones92.totum.data.targets.TargetQueueRequest
@@ -31,6 +33,9 @@ public interface TargetsApi {
 
     public suspend fun plays(after: Long?): HomeAnswer<TargetPlaysAnswer> =
         HomeAnswer.No(HomePiCall.NEEDS_UPDATING, TargetsClient.NOT_FOUND)
+
+    public suspend fun playsAndPlaces(after: Long?, places: DevicePlacesAsk?): HomeAnswer<TargetPlaysAnswer> =
+        plays(after)
 }
 
 public class TargetsClient(
@@ -90,9 +95,14 @@ public class TargetsClient(
         held,
     )
 
-    override suspend fun plays(after: Long?): HomeAnswer<TargetPlaysAnswer> {
-        val query = after?.let { "?after=$it" }.orEmpty()
-        return pi.call("GET /targets/plays$query", { Request.Builder().url("$base/targets/plays$query").get() }) {
+    override suspend fun plays(after: Long?): HomeAnswer<TargetPlaysAnswer> = playsAndPlaces(after, null)
+
+    override suspend fun playsAndPlaces(after: Long?, places: DevicePlacesAsk?): HomeAnswer<TargetPlaysAnswer> {
+        val asked = listOfNotNull(after?.let { "after=$it" }, places?.let { "places=${it.after}" })
+        val query = if (asked.isEmpty()) "" else asked.joinToString("&", prefix = "?")
+        val request = Request.Builder().url("$base/targets/plays$query").get()
+        places?.let { request.header(PHONE_ID_HEADER, it.phoneId) }
+        return pi.call("GET /targets/plays$query", { request }) {
             TargetsJson.decodeFromString(TargetPlaysAnswer.serializer(), it)
         }
     }

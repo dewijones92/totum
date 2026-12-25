@@ -7,6 +7,8 @@ import com.dewijones92.totum.cli.serve.reply
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.ask.AskJson
 import com.dewijones92.totum.data.queue.QueueEdit
+import com.dewijones92.totum.data.targets.DevicePlacesAsk
+import com.dewijones92.totum.data.targets.PHONE_ID_HEADER
 import com.dewijones92.totum.data.targets.TargetControl
 import com.dewijones92.totum.data.targets.TargetPlaysAnswer
 import com.dewijones92.totum.data.targets.TargetQueueRequest
@@ -80,12 +82,18 @@ internal class TargetRoutes(
             Diag.warn("targets", "dewidebug plays journal: ?after=${asked.take(LOGGED)} is not a number")
             return exchange.reply(BAD_REQUEST, """{"error":"after must be a whole number"}""")
         }
-        val answer = decks.playsAfter(after)
+        val answer = decks.playsAfter(after, placesAsk(exchange))
         if (answer == null) {
             Diag.warn("targets", "dewidebug plays journal: asked for, but this server keeps none")
             return exchange.reply(NOT_FOUND, """{"error":"no such route: GET /targets/plays"}""")
         }
         exchange.reply(OK, TargetsJson.encodeToString(TargetPlaysAnswer.serializer(), answer))
+    }
+
+    private fun placesAsk(exchange: HttpExchange): DevicePlacesAsk? {
+        val after = exchange.query("places")?.toLongOrNull() ?: return null
+        val phoneId = exchange.requestHeaders.getFirst(PHONE_ID_HEADER)?.takeIf { it.length in 1..LONGEST_ID }
+        return phoneId?.let { DevicePlacesAsk(it, after) }
     }
 
     private suspend fun <T> withDeck(
@@ -137,6 +145,7 @@ internal class TargetRoutes(
         const val CONFLICT = 409
         const val UNPROCESSABLE = 422
         const val LOGGED = 300
+        const val LONGEST_ID = 100
         const val GRACE_MS = 1_500L
         const val OLD_PHONE_WAIT_MS = 55_000L
         val PATHS = setOf("/targets", "/targets/queue", "/targets/control", "/targets/plays")

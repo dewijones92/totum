@@ -7,6 +7,9 @@ import com.dewijones92.totum.data.home.HomeAnswer
 import com.dewijones92.totum.data.home.TargetsApi
 import com.dewijones92.totum.data.queue.QueueGroup
 import com.dewijones92.totum.data.sponsorblock.SkipSegmentSource
+import com.dewijones92.totum.data.targets.Begun
+import com.dewijones92.totum.data.targets.DevicePlace
+import com.dewijones92.totum.data.targets.DevicePlacesAnswer
 import com.dewijones92.totum.data.targets.QueueMode
 import com.dewijones92.totum.data.targets.Requester
 import com.dewijones92.totum.data.targets.Target
@@ -19,6 +22,7 @@ import com.dewijones92.totum.data.targets.TargetsAnswer
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayHandle
+import com.dewijones92.totum.domain.PlayState
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.innertube.history.fake.FakeYouTubeWatchHistory
@@ -27,6 +31,9 @@ import com.dewijones92.totum.operations.OperationEnd
 import com.dewijones92.totum.operations.Operations
 import com.dewijones92.totum.playback.fake.FakePlaybackController
 import com.dewijones92.totum.queue.PlaybackQueue
+import com.dewijones92.totum.queue.QueueNotice
+import com.dewijones92.totum.queue.ReachedOn
+import com.dewijones92.totum.queue.SentTo
 import com.dewijones92.totum.video.VideoPlaybackLauncher
 import com.dewijones92.totum.video.VideoResolver
 import com.dewijones92.totum.ytdlp.fake.FakeYtDlpEngine
@@ -68,12 +75,22 @@ class SendToTargetTest {
     }
 
     private val pi = Pi()
+    private var book = PlaceBook()
+    private val now = 1_700_000_000_000L
+    private val rows = RowsInMemory { now }
     private val targets = TargetsRepository(
         pi,
         { Requester("me", "My phone") },
         InMemoryTargetColours(),
         CoroutineScope(dispatcher),
         operations,
+        places = PlacesFromDevices(
+            rows,
+            { controller.state.value?.itemId?.value },
+            { controller.state.value?.takeIf { it.wantsToPlay }?.itemId?.value },
+            keep = { book = it },
+            clock = { now },
+        ),
     )
     private val queue = PlaybackQueue(
         controller = controller,
@@ -208,6 +225,65 @@ class SendToTargetTest {
         assertFalse(controller.state.value?.wantsToPlay == true)
         assertEquals("lg-tv", targets.selected.value)
         assertEquals(OperationEnd.Done(2), ended.single().end)
+    }
+
+    @Test
+    fun `the place noted for a sent item is where the phone paused, not where it was when the Pi took it`() =
+        runTest(dispatcher) {
+            queue.playAll(listOf(episode("a"), episode("b")), QueueGroup("g", "Bluey"))
+            advanceUntilIdle()
+            controller.seekTo(45_000)
+            pi.queueAnswer = HomeAnswer.Ok(tv(starting = true))
+            pi.reads = ArrayDeque(listOf(tv(starting = true), tv(playing = true)))
+
+            send.send("lg-tv")
+            runCurrent()
+            controller.seekTo(75_000)
+            advanceUntilIdle()
+
+            assertEquals(75_000L, book.sentWith["a"]?.positionMs)
+            assertEquals("b was never started", NotedPlace(begun = Begun.LATER), book.sentWith["b"])
+        }
+
+    private suspend fun TargetsRepository.heardOnTheSpeaker(ms: Long) {
+        val hour = 3_600_000L
+        val taken = checkNotNull(places)
+        rows.put("a", PlayState.InProgress(45_000, hour))
+        taken.arrived(DevicePlacesAnswer("e", 0, now))
+        taken.sent(taken.asTheyStand(listOf("a")) { Begun.TOLD })
+        taken.arrived(DevicePlacesAnswer("e", 1, now, listOf(DevicePlace(1, "a", "🔈 Bar", ms, hour, atMs = now))))
+    }
+
+    @Test
+    fun `an item paused here that a speaker took further goes on from there on the next device`() =
+        runTest(dispatcher) {
+            queue.playAll(listOf(episode("a")))
+            advanceUntilIdle()
+            controller.seekTo(45_000)
+            controller.setPlaying(false)
+            targets.heardOnTheSpeaker(2_400_000)
+            val told = mutableListOf<QueueNotice.CarriedOn>()
+            targets.places?.starts?.tell = { told += it }
+
+            send.send("lg-tv")
+            advanceUntilIdle()
+
+            assertEquals(2_400_000L, pi.queued.single().second.startAtMs)
+            val from = ReachedOn("a", "🔈 Bar", insteadMs = 45_000, playsOn = SentTo("lg-tv", "lg-tv"))
+            assertEquals(listOf(QueueNotice.CarriedOn(2_400_000, from)), told)
+        }
+
+    @Test
+    fun `an item the phone is playing goes to the device from where the phone is`() = runTest(dispatcher) {
+        queue.playAll(listOf(episode("a")))
+        advanceUntilIdle()
+        controller.seekTo(45_000)
+        targets.heardOnTheSpeaker(2_400_000)
+
+        send.send("lg-tv")
+        advanceUntilIdle()
+
+        assertEquals(45_000L, pi.queued.single().second.startAtMs)
     }
 
     @Test

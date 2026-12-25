@@ -18,6 +18,7 @@ import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.ui.common.deviceStateWords
+import com.dewijones92.totum.ui.common.reachedWords
 import com.dewijones92.totum.ui.common.remoteHeadingWords
 import com.dewijones92.totum.ui.common.words
 import org.junit.Assert.assertEquals
@@ -144,6 +145,7 @@ class DeviceMarksTest {
         assertEquals("⏸️ Paused at 41:10 on Soundbar", speaker.words())
         assertEquals("⏸️ Paused on Soundbar", speaker.copy(positionMs = 0).words())
         assertEquals("📺 Played on LG TV", tv.copy(state = DeviceMarkState.PLAYED).words())
+        assertEquals("🔊 Reached 41:10 on Soundbar", NotedPlace(2_470_000, from = "🔊 Soundbar").reachedWords())
     }
 
     @Test

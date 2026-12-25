@@ -20,6 +20,7 @@ import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.targets.DeviceMark
 import com.dewijones92.totum.targets.DeviceMarkState
+import com.dewijones92.totum.targets.NotedPlace
 import com.dewijones92.totum.ui.queue.asColour
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -34,8 +35,11 @@ internal fun deviceMarkOf(id: MediaItemId): DeviceMark? {
 
 @Composable
 internal fun DeviceMarkBadge(id: MediaItemId, modifier: Modifier = Modifier) {
-    val mark = deviceMarkOf(id) ?: return
-    val colour = mark.colour.asColour()
+    val mark = deviceMarkOf(id)
+    val reached = reachedInRow(id).takeIf { mark == null || mark.state == DeviceMarkState.PLAYED }
+    val words = reached?.reachedWords() ?: mark?.words() ?: return
+    val colour = mark?.takeIf { reached == null || it.label == reached.from }?.colour?.asColour()
+        ?: MaterialTheme.colorScheme.outline
     Surface(
         shape = MaterialTheme.shapes.small,
         color = colour.copy(alpha = MARK_FILL),
@@ -44,7 +48,7 @@ internal fun DeviceMarkBadge(id: MediaItemId, modifier: Modifier = Modifier) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = mark.words(),
+                text = words,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
@@ -70,6 +74,11 @@ fun deviceStateWords(
     DeviceMarkState.PLAYING -> "▶️ Playing on $name"
     DeviceMarkState.PAUSED -> "⏸️ Paused${pausedPlace(positionMs)} on $name"
     DeviceMarkState.PLAYED -> "$playedGlyph Played on $name"
+}
+
+fun NotedPlace.reachedWords(): String? = from?.let { device ->
+    val at = formatClock((positionMs ?: 0).milliseconds)
+    "${device.substringBefore(' ')} Reached $at on ${device.substringAfter(' ', device)}"
 }
 
 fun remoteHeadingWords(state: TargetState, idle: String): String = when {

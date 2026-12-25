@@ -14,6 +14,7 @@ internal enum class SeekSource(val words: String) {
     ASK_MOMENT("a moment in an Ask answer"),
     TIME_LINK("a time link in the description"),
     TRANSCRIPT_LINE("a transcript line"),
+    OTHER_PLACE("the other place on the item's page"),
 }
 
 internal data class SeekAsk(val source: SeekSource, val toMs: Long, val detail: String = "")

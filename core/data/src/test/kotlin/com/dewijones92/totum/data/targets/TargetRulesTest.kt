@@ -115,6 +115,21 @@ class TargetRulesTest {
     }
 
     @Test
+    fun `how a device begins each item follows from what it was sent`() {
+        val items = listOf(podcast("a"), podcast("b")).map { it.toBackup() }
+        val begun = { request: TargetQueueRequest -> listOf("a", "b").map(request::begunOf) }
+        val run = TargetQueueRequest(items, QueueMode.PLAY, startAtMs = 60_000)
+
+        assertEquals(listOf(Begun.TOLD, Begun.LATER), begun(run))
+        assertEquals(listOf(Begun.LATER, Begun.TOLD), begun(run.copy(startItemId = "b")))
+        assertEquals("no place to tell", listOf(Begun.CHOSEN, Begun.LATER), begun(run.copy(startAtMs = null)))
+        assertEquals(listOf(Begun.LATER, Begun.LATER), begun(run.copy(shuffle = true)))
+        assertEquals(listOf(Begun.LATER, Begun.LATER), begun(run.copy(mode = QueueMode.END, startAtMs = null)))
+        val one = TargetQueueRequest(items.take(1), QueueMode.NEXT)
+        assertEquals("picked by itself", Begun.CHOSEN, one.begunOf("a"))
+    }
+
+    @Test
     fun `an ungrouped item is sent alone, and nothing playing sends nothing`() {
         val snapshot = QueueSnapshot(listOf(QueueEntry(podcast("a")), QueueEntry(podcast("b"))), currentIndex = 0)
 

@@ -19,6 +19,7 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 
 | Item | Area | Priority | Status |
 |---|---|---|---|
+| [🔈 A half-heard item that comes second in a queue starts over on a speaker or TV](a-half-heard-later-item-starts-over-on-a-device.md) | casting/pi | medium | open 2026-12-25, waits for Dewi (it changes what a speaker plays) |
 | [📖 A book with many chapters can start late since Media3 1.11.1](a-book-with-many-chapters-can-start-late.md) | playback | medium | open 2026-12-25 (measured on the emulator; waits for January) |
 | [🎧 Say on the row why the download of a playing item creeps](say-why-a-playing-items-download-creeps.md) | downloads | low | open 2026-12-25 (the words are chosen: "🎧 saved as you play it") |
 | [🐢 The download of a playing item is only whole when the item is nearly over](a-playing-items-download-waits-for-its-end.md) | downloads/playback | medium | open 2026-12-25, waits for Dewi (it changes how the player reads; first a phone report that shows this path runs) |
@@ -92,7 +93,7 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 | [A sound the Pi changes itself can end early and count as finished](a-sound-the-pi-changes-itself-can-end-early.md) | casting/pi | medium | done 2026-12-25 for the Pi's speakers (ADR 282; not seen on a device) |
 | [📺 A cast sound that breaks off counts as finished](a-cast-sound-that-breaks-off-counts-as-finished.md) | casting/pi | medium | open 2026-12-25; waits for a real TV |
 | [🔁 A sound that broke off starts again from its place](a-sound-that-broke-off-starts-again-from-its-place.md) | casting/pi | low | done 2026-12-25 (ADR 282 amended; not seen on a device) |
-| [🎧 A podcast's place on a device does not reach the phone](a-place-reached-on-a-device-does-not-reach-the-phone.md) | casting/pi | medium | open 2026-12-25; for Dewi to decide |
+| [🎧 A podcast's place on a device does not reach the phone](a-place-reached-on-a-device-does-not-reach-the-phone.md) | casting/pi | medium | done 2026-12-25 (ADR 283; not seen on a device) |
 | [A place on YouTube without a time beats a newer one](an-account-mark-without-a-time-beats-a-newer-place.md) | playback | medium | open 2026-12-25; held for Dewi |
 | [A copy from the Pi ignores the height asked for](a-copy-from-the-pi-ignores-the-height-asked-for.md) | downloads | medium | done 2026-12-25 (ADR 281 amended; not seen on a device) |
 | [A better copy from the Pi that fails for good is asked for again](a-better-copy-from-the-pi-that-fails-is-asked-for-again.md) | downloads/home | low | done 2026-12-25 (ADR 281 amended; not seen on a device) |

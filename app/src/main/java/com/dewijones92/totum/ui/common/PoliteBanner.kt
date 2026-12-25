@@ -187,7 +187,7 @@ fun ShellBanners(
     RecordRoomAndHomeEnds(container, banners, inPictureInPicture = false)
     val ways = remember(container) { refusalWaysOf(container) }
     RefusedTapToasts(container.playbackQueue, signedIn, ways)
-    QueueNoticeToasts(container.playbackQueue)
+    QueueNoticeToasts(container.playbackQueue, rememberGoingBack(container))
     OperationResultToasts(container.operations)
     WhatsNewCardHost(container.whatsNew)
     CheckForAnUpdateAtTheFront(container)
