@@ -69,9 +69,7 @@ class KidLockWindow(private val activity: FragmentActivity, private val kidLock:
                         TAG,
                         "not pinned after ${PIN_WAIT_MS}ms: app pinning is off, declined, or still being asked"
                     )
-                    if (kidLock.over.value == LockedOver.VIDEO) {
-                        Toast.makeText(activity, R.string.kid_lock_pinning_off, Toast.LENGTH_LONG).show()
-                    }
+                    Toast.makeText(activity, R.string.kid_lock_pinning_off, Toast.LENGTH_LONG).show()
                 }
             }
             delay(CHECK_EVERY_MS)

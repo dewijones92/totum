@@ -15,8 +15,9 @@ Decision: [ADR 285](../adr/0285-the-kids-corner-is-pictures-and-voices-kept-in-t
 
 - **Library → 🧸 Kids' corner** opens the grown-up's page: **🚂 Start and lock the phone to the games**, the languages, the games, **Check the voices**
   (play each one, 🔇 leave out what sounds wrong) and whose voices they are.
-- **Start** pauses what the phone plays, asks Android to pin the app and shows four little worlds to touch. To leave: unpin the app; when Android did
-  not pin it, hold the top left corner for 3 seconds.
+- **Start** pauses what Totum plays on the phone (not another app), asks Android to pin the app and shows four little worlds to touch. To leave: unpin
+  the app; when Android did not pin it, hold the top left corner for 3 seconds. Not pinned after 30 seconds, it says so once, as over a video: the only
+  message of Totum's on this screen.
 - **👂 Tap and hear**: six pictures; each says its word and hops into the train.
 - **🔍 Where is…?**: a word is said, the child finds the picture. The dragon says it again when touched.
 - **🔢 Count with me**: touch each one, three to ten, while the numbers are said.
