@@ -42,6 +42,12 @@ sealed interface UploadsLook {
             is Page -> items
             FeedGone, NotRead -> null
         }
+
+    fun unseenBy(known: Set<String>): List<MediaItem> {
+        val items = read.orEmpty()
+        val newestFirst = this is Page && items.any { it.id.value in known }
+        return if (newestFirst) items.takeWhile { it.id.value !in known } else items.filter { it.id.value !in known }
+    }
 }
 
 interface UploadsStore {
@@ -235,7 +241,9 @@ class NewUploads(
         val shuffle = group.shuffle
         val items = shuffle.sources.flatMap { fetched[it.id]?.read.orEmpty() }
             .filter { shuffle.includeShorts || !it.isShort }
-        val fresh = items.filter { it.id.value !in group.seen && !it.membersOnly }.sortedByDescending { it.publishedAt }
+        val fresh = shuffle.sources.flatMap { fetched[it.id]?.unseenBy(group.seen).orEmpty() }
+            .filter { (shuffle.includeShorts || !it.isShort) && !it.membersOnly }
+            .sortedByDescending { it.publishedAt }
         val playable = fresh.mapNotNull { it.toPlayableOrNull() }
         val added = if (playable.isEmpty()) {
             0
@@ -266,14 +274,11 @@ class NewUploads(
         val before = seen[key]
         val fromFeed = seen[feedKey].orEmpty()
         noteSeen(seen, key, got)
-        val unseen = when {
-            before != null -> got.filter { it.id.value !in before && it.id.value !in fromFeed }
-            got.any { it.id.value in fromFeed } -> got.takeWhile { it.id.value !in fromFeed }
-            else -> {
-                firstLooks += source.title
-                return emptyList()
-            }
+        if (before == null && got.none { it.id.value in fromFeed }) {
+            firstLooks += source.title
+            return emptyList()
         }
+        val unseen = look.unseenBy(before.orEmpty().toSet() + fromFeed)
         if (look is UploadsLook.Page && feedKey in seen) {
             seen[feedKey] = unseen.map { it.id.value } + fromFeed
         }

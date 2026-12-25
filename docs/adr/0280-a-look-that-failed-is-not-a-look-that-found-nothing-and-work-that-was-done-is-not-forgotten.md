@@ -36,6 +36,7 @@ was. Stopping in between (an update restarts the server) left a download record 
 - If the note cannot be written, the move is not made. The film stays playable where it is.
 - If the place cannot be saved after the move, saving is tried again until it works, and the note stays until it has.
 - At start-up the notes left over are finished: file moved, so the place is saved; file not moved, so the note is dropped.
+  When neither can be seen (the disk is not there yet), the note is kept for the next start.
 - **A film lost before this existed is looked for once per start.** It counts as found only when exactly one library video has
   the same title and year (or the same show and episode), the same extension, was last written between an hour before and a day
   after the download ended, and belongs to no other record. Two fits, or none, change nothing and are logged.
@@ -48,7 +49,7 @@ new and were queued.
 | The feed | What New does |
 |---|---|
 | fails for now (no network, a server error, a reply that is not a feed) | the channel is not read this time, its memory is kept, and it is named among the failed ones, as a failed source always was |
-| is gone (404 or 410) | its uploads page is read, with a memory of its own. The first time, only what stands above the newest video already known counts as new. When nothing on it is known, it is a first look and adds nothing |
+| is gone (404 or 410) | its uploads page is read, with a memory of its own. Only what stands above the newest video already known counts as new, also when a deleted video lets an older one onto the page. When nothing on it is known, it is a first look and adds nothing |
 | is gone for more than 20 channels in one check | taken for a fault at YouTube's end: no page is read, all are named as failed |
 
 So a channel whose feed never comes back does not go quiet, and one bad minute does not fill the queue. A channel without an

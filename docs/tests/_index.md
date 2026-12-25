@@ -2157,11 +2157,11 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 
 | What | Kind | Test |
 |---|---|---|
-| Filing stopped before the move, between the move and the save, during the subtitles; subtitles that fail; a save that fails and then works; a move that cannot be noted is not made; a film lost earlier is found, an older copy is not taken, two fits change nothing | JVM unit | `:cli` `FilingStoppedHalfwayTest`, `LostFilingsTest` |
-| New: a feed that fails for now, one that is gone, and an outage of many | JVM unit | `:app` `NewUploadsTest`, `NewUploadsOverTheQueueTest`, `NotForMeSurfacesTest` |
+| Filing stopped before the move, between the move and the save, during the subtitles; subtitles that fail; a save that fails and then works; a move that cannot be noted is not made; a film lost earlier is found, an older copy is not taken, two fits change nothing; a start without the media disk keeps the note | JVM unit | `:cli` `FilingStoppedHalfwayTest`, `LostFilingsTest` |
+| New: a feed that fails for now, one that is gone (also when its page loses a video), and an outage of many | JVM unit | `:app` `NewUploadsTest`, `NewUploadsOverTheQueueTest`, `NotForMeSurfacesTest` |
 | Pull to refresh saves the feed and brings its Shorts | JVM unit | `:app` `VideosFeedCacheTest`, `ShortsReachTheFeedTest` |
 | A slow feed, or a page of one, after another was chosen | JVM unit | `:app` `VideosPagingTest` (3 new) |
-| A group whose channel cannot be read keeps its videos | JVM unit | `:app` `VideosGroupFeedTest` |
+| A group whose channel cannot be read keeps its videos, and one that two channels share is listed once | JVM unit | `:app` `VideosGroupFeedTest`; `:core:data` `GroupFeedKeptListsTest` (1 new) |
 | A video on two pages of a channel | JVM unit | `:app` `ChannelTabsReloadTest` |
 | A summary and a question that outlive their page | JVM unit | `:app` `DigestRunsTest` |
 | How "Summarise again" went; pictures `summarise-again-working`, `summarise-again-failed` | instrumented | `:app` `SummariseAgainSaysHowItWentTest` |

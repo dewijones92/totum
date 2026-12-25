@@ -316,6 +316,32 @@ class NewUploadsTest {
     }
 
     @Test
+    fun `a page that loses a video and shows an older one at its end brings nothing old`() = runTest {
+        inbox = listOf(peep)
+        latest[peep.id] = videos(10, 11, 12)
+        uploads.check("first look")
+        feedGone += peep.id
+        pages[peep.id] = videos(12, 11, 10, 3)
+        uploads.check("the feed is gone")
+
+        pages[peep.id] = videos(13, 12, 10, 3, 2)
+        uploads.check("one is deleted, one is new")
+
+        assertEquals(listOf("u13"), inboxGot)
+    }
+
+    @Test
+    fun `a shuffled group takes only what is newer from a page too`() = runTest {
+        uploads.remember("shuffle:peep", shuffle, videos(10, 11, 12))
+        feedGone += peep.id
+        pages[peep.id] = videos(13, 12, 11, 10, 3, 2)
+
+        uploads.check("the feed is gone")
+
+        assertEquals(listOf("u13"), added.flatMap { it.second })
+    }
+
+    @Test
     fun `a video that came between the last feed and the first page look is not lost`() = runTest {
         inbox = listOf(peep)
         latest[peep.id] = videos(10, 11)
