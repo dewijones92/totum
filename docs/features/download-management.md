@@ -8,6 +8,11 @@ updated: 2026-12-25
 
 # Managing downloads
 
+> 🎧 **The download of a playing item says why it creeps (2026-12-25, [ADR 186](../adr/0186-one-fetch-per-item-a-playing-stream-is-its-own-download.md)).** A
+> YouTube sound that plays is its own download and fills only as fast as the player reads, so its line ends in "🎧 saved as you
+> play it" after the percentage, on every row, on the item's page, here and in the notification. It goes when the item is paused or is downloaded on its own.
+> Tests: `ACopySavedAsItPlaysSaysSoTest`, instrumented `ADownloadSavedAsYouPlayItSaysSoTest`, `TransferTextTest`.
+
 > 🪶 **A running download costs one read, or no write (2026-12-24, [ADR 271](../adr/0271-a-tick-a-poll-and-a-badge-read-only-what-they-use.md)).** The phone
 > reads its downloads table once per change for every screen and job that watches it (`SharedDownloadRows`); a look straight
 > after a write still sees it. The Pi holds a running download's bytes in memory and writes `downloads.json` for them at most

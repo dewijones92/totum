@@ -64,6 +64,7 @@ class StreamTeeFillerTest {
         plan: StreamTeePlan,
         onWait: () -> Unit,
         stopAfterWaits: Int = MAX_WAITS,
+        progress: (Long, Boolean) -> Unit = { _, _ -> },
     ): StreamTeeFiller {
         var waits = 0
         return StreamTeeFiller(
@@ -79,6 +80,7 @@ class StreamTeeFillerTest {
                 onWait()
                 stream.playerReadsAhead(WAIT_STEP, PLAYER_BUFFER)
             },
+            progress = progress,
         )
     }
 
@@ -108,6 +110,21 @@ class StreamTeeFillerTest {
         assertEquals(0L, stream.refetchedBytes)
         assertEquals(LENGTH, stream.playerNetworkBytes + stream.teeNetworkBytes)
     }
+
+    @Test
+    fun `each report says whether the rest is left to the player, which it is only while there is a rest`() =
+        runBlocking {
+            val stream = FakeStream(LENGTH)
+            stream.playerReadsAhead(0, PLAYER_BUFFER)
+            var waits = 0
+            val told = mutableListOf<Pair<Long, Boolean>>()
+
+            filler(stream, StreamTeePlan(LENGTH), onWait = { waits++ }) { held, behind -> told += held to behind }.run()
+
+            assertTrue("the test needs a wait", waits > 0)
+            assertEquals(waits, told.count { (_, behindThePlayer) -> behindThePlayer })
+            assertEquals(LENGTH to false, told.last())
+        }
 
     @Test
     fun `a pause lets the tee fetch the rest without touching what the player has`() = runBlocking {

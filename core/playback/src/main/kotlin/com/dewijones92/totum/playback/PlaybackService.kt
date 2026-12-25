@@ -149,9 +149,8 @@ public class PlaybackService : MediaSessionService() {
             ::triggerNotificationUpdate,
         ) { mediaSession?.player?.currentMediaItem?.mediaId }
         notificationProvider = contextual
-        setMediaNotificationProvider(
-            RefusalTolerantNotificationProvider(RemoteTintedNotificationProvider(this, contextual)),
-        )
+        setMediaNotificationProvider(RemoteTintedNotificationProvider(this, contextual))
+        setListener(ForegroundRefusals(::foregroundFacts))
         // A custom audio sink whose processor chain carries the silence skipper
         // (Sonic stays for speed/pitch); skipping is off until the user turns it on.
         silenceCutter.speechWeights = { BundledSpeechModel.get() }
@@ -756,8 +755,7 @@ public class PlaybackService : MediaSessionService() {
 
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        val wantsToPlay = player?.playWhenReady == true
-        val line = "memory trim level $level; wants to play=$wantsToPlay, in the foreground=$inForeground"
+        val line = "memory trim level $level; ${foregroundFacts()}"
         if (level >= TRIM_MEMORY_BACKGROUND && wantsToPlay) {
             Vitals.add("playback.trimWhilePlaying")
             Diag.warn("playback", "$line — Android treats the app as background while it plays, so it can be frozen")
@@ -767,6 +765,10 @@ public class PlaybackService : MediaSessionService() {
     }
 
     private val inForeground: Boolean get() = foregroundServiceType != 0
+
+    private val wantsToPlay: Boolean get() = player?.playWhenReady == true
+
+    private fun foregroundFacts() = "wants to play=$wantsToPlay, in the foreground=$inForeground"
 
     private val foregroundHold = ForegroundHold(FOREGROUND_AFTER_STOP_MS) { SystemClock.elapsedRealtime() }
     private val releaseCheck = Handler(Looper.getMainLooper())

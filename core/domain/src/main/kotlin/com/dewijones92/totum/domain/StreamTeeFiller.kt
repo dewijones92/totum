@@ -8,7 +8,7 @@ public class StreamTeeFiller(
     private val wait: suspend () -> Unit,
     private val mayFetch: () -> Boolean = { true },
     private val log: (String) -> Unit = {},
-    private val progress: (heldBytes: Long) -> Unit = {},
+    private val progress: (heldBytes: Long, behindThePlayer: Boolean) -> Unit = { _, _ -> },
 ) {
     public enum class End { WHOLE, PARTS_KEPT_VANISHING, NETWORK_NOT_ALLOWED }
 
@@ -25,8 +25,9 @@ public class StreamTeeFiller(
         while (true) {
             val now = held()
             everHeld = plan.merged(everHeld + now)
-            progress(now.sumOf { it.length })
             val holes = plan.holes(now)
+            val chunk = plan.nextChunk(now, spot())
+            progress(now.sumOf { it.length }, chunk == null && holes.isNotEmpty())
             if (holes.isEmpty()) {
                 log(
                     "the stream is whole in the cache: asked for $bytes bytes in $chunks chunk(s), " +
@@ -34,7 +35,6 @@ public class StreamTeeFiller(
                 )
                 return Outcome(End.WHOLE, chunks, bytes, waits)
             }
-            val chunk = plan.nextChunk(now, spot())
             if (chunk == null) {
                 waits++
                 if (waits == 1 || waits % LOG_WAITS_EVERY == 0) {

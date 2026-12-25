@@ -1,6 +1,7 @@
 package com.dewijones92.totum.data.download
 
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.domain.DownloadPhase
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.StreamTee
@@ -41,7 +42,10 @@ public class TeeDownloadStrategy(
             id,
             target,
             mayFetch,
-        ) { held, total -> trySend(DownloadState.Downloading(held, total.takeIf { it >= held })) }
+        ) { held, total, behindThePlayer ->
+            val phase = if (behindThePlayer) DownloadPhase.BehindThePlayer else DownloadPhase.Receiving
+            trySend(DownloadState.Downloading(held, total.takeIf { it >= held }, phase))
+        }
         when (outcome) {
             is TeeOutcome.Completed -> {
                 Diag.log(

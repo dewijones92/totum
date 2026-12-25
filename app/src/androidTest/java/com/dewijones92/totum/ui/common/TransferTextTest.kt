@@ -63,6 +63,18 @@ class TransferTextTest {
     }
 
     @Test
+    fun aDownloadFilledAsItsItemPlaysSaysSoAfterItsPercentage() {
+        val playing = Transfer.running(TransferPlace.WEB, TransferPlace.PHONE, 43)
+            .copy(hold = DownloadPhase.BehindThePlayer)
+
+        assertEquals("⬇️ Web → 📱 Phone · 43% · 🎧 saved as you play it", transferText(resources, playing))
+        assertEquals(
+            "⬇️ Web → 📱 Phone · starting… · 🎧 saved as you play it",
+            transferText(resources, playing.copy(percent = null)),
+        )
+    }
+
+    @Test
     fun aHeldDownloadSaysHowMuchItIsKeeping() {
         assertTrue(held(DownloadPhase.WaitingForSignal(0, 2_500_000)).contains("kept"))
         assertTrue(held(DownloadPhase.WaitingForWifi(0, 2_500_000)).contains("kept"))

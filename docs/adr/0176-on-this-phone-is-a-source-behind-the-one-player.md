@@ -180,7 +180,7 @@ finish; tap to try again" (or the phase that was in progress), with a **Try agai
 said once. It is never silent.
 
 **Logged**, every line `dewidebug`-prefixed or in the `google-photos` tag: the port opened (loopback only), the browser
-opened, the app going to the background and coming back, each connection (a path and the query KEYS, never values), a
+opened, the app going to the background and coming back (`InFrontDuringAPick`, from the app's one count of screens since 25 Dec 2026), each connection (a path and the query KEYS, never values), a
 connection ignored and why, the redirect arriving and its kind, and the listener closing with how long it was open and why
 (redirect, timeout, cancel, failure). The `code` and `state` values are never logged.
 

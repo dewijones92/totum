@@ -19,6 +19,7 @@ import com.dewijones92.totum.domain.StreamTee
 import com.dewijones92.totum.domain.StreamTeeFiller
 import com.dewijones92.totum.domain.StreamTeePlan
 import com.dewijones92.totum.domain.TeeOutcome
+import com.dewijones92.totum.domain.TeeProgress
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -135,14 +136,14 @@ public object PlaybackTee : StreamTee {
         itemId: String,
         target: File,
         mayFetch: () -> Boolean,
-        progress: (heldBytes: Long, totalBytes: Long) -> Unit,
+        progress: TeeProgress,
     ): TeeOutcome = withContext(Dispatchers.IO) { completeNow(itemId, target, mayFetch, progress) }
 
     private suspend fun completeNow(
         itemId: String,
         target: File,
         mayFetch: () -> Boolean,
-        progress: (Long, Long) -> Unit,
+        progress: TeeProgress,
     ): TeeOutcome {
         val offer = offers[itemId] ?: return TeeOutcome.Failed("no audio stream of $itemId has been opened")
         val store = cacheOf?.invoke() ?: return TeeOutcome.Failed("the playback cache is not open")
@@ -151,7 +152,9 @@ public object PlaybackTee : StreamTee {
         val buffer = ByteArray(BUFFER_BYTES)
         val fetchedHere = AtomicLong()
         val counter = networkListener { _, bytes -> fetchedHere.addAndGet(bytes) }
-        val told = CopyProgress(offer.length) { held -> progress(held, offer.length) }
+        val told = CopyProgress(offer.length) { held, behindThePlayer ->
+            progress.held(held, offer.length, behindThePlayer)
+        }
         val say = { line: String -> Diag.log("tee", "dewidebug $itemId: $line") }
         val waiting = WaitBehindThePlayer(
             length = offer.length,

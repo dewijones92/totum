@@ -95,6 +95,9 @@ than sourced, so the repository carries no real media.
 Since 2026-12-24 those two cases stream the clip from a server inside the test, and a third plays it from a file and
 expects the picture to stay.
 
+Since 2026-12-25 the blip case also asserts that the app noticed the drop and its end (its "re-armed" line), and then
+waits for one more look. Until then it slept for 25 seconds, and would have passed if the app had never seen the drop.
+
 **What this does NOT prove:** that less data is used. The server is on the device, so nothing crosses the mobile
 network either way. The saving was measured separately (15.2 MB/min against 2.1); what was unproven was the
 machinery, and that is what runs here.

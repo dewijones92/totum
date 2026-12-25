@@ -901,6 +901,7 @@
     <string name="transfer_retry_at">%1$s · 🔁 Retrying at %2$s</string>
     <string name="transfer_retry_at_kept">%1$s · 🔁 Retrying at %2$s · %3$s kept</string>
     <string name="transfer_received">%1$s · ⬇️ %2$s received</string>
+    <string name="transfer_saved_as_played">%1$s · 🎧 saved as you play it</string>
     <string name="transfer_waiting">⏳ %1$s · waiting</string>
     <string name="transfer_failed">❌ %1$s · failed: %2$s</string>
     <string name="transfer_retrying">⏳ %1$s · retrying %2$d of %3$d at %4$s: %5$s</string>

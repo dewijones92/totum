@@ -171,6 +171,28 @@ class PlacesThroughTheRepositoryTest {
     }
 
     @Test
+    fun `items finished since the last send tell the device so once, the first one and a later one`() = runTest {
+        val pi = FakePi()
+        val phone = phone(pi)
+        phone.read()
+        phone.select("bar")
+        rows.put("b", PlayState.InProgress(720_000, hour))
+        val sent = mutableListOf<Map<String, Long>?>()
+        fun send() {
+            assertTrue(phone.take(listOf(playable("a"), playable("b")), QueueMode.REPLACE, null, null))
+            sent += pi.requests.last().places
+        }
+
+        send()
+        rows.put("a", PlayState.Played)
+        rows.put("b", PlayState.Played)
+        send()
+        send()
+
+        assertEquals(listOf(mapOf("b" to 720_000L), mapOf("a" to 0L, "b" to 0L), emptyMap()), sent)
+    }
+
+    @Test
     fun `a play that is a treat says that nothing has a place, and a row moved on the device says nothing`() =
         runTest {
             val pi = FakePi()

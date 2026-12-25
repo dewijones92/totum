@@ -376,7 +376,8 @@ class TargetsRepository(
                 "[${request.items.joinToString(limit = LOGGED_IDS) { it.itemId }}] startItem=${request.startItemId} " +
                 "startAtMs=${request.startAtMs ?: "none, the Pi resumes as usual"} " +
                 "shuffle=${request.shuffle} loop=${request.loop} repeat=${request.repeat} " +
-                "places=${request.places?.size ?: "none said"}",
+                "places=${request.places?.size ?: "none said"} " +
+                "startOver=${request.places.orEmpty().filterValues { it == 0L }.keys}",
         )
         val asTheyStood = places?.asTheyStand(request.items.map { it.itemId }, request::begunOf)
         val seq = order.issue()

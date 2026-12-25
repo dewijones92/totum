@@ -21,7 +21,7 @@ These ask the real library, not our idea of it. All are instrumented, so CI runs
 
 | Test | Asks |
 |---|---|
-| `APausedServiceStaysInTheForegroundTest`, `RemoteTargetSessionTest` | does Media3 still obey our foreground and card rules |
+| `APausedServiceStaysInTheForegroundTest`, `RemoteTargetSessionTest` | does Media3 still obey our foreground and card rules, and tell us when Android refuses a foreground start |
 | `HowManyOpensAChapterListCostsTest` | how often a book is opened before its first sound |
 | `AFragmentedMp4WithNoIndexTest` | does a stream that only reads on still make a sound |
 | `WhatAnUntrustedAppMayDoOnEachCardTest` | what another app may do on the phone's card and on the device's |
