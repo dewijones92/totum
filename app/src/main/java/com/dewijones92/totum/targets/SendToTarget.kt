@@ -41,7 +41,8 @@ class SendToTarget(
         )
         scope.launch {
             operations.track("send:$targetId", OperationKind.SEND_TO_TARGET, label) {
-                val request = plan.request(targets.requesterNow())
+                val waiting = targets.places?.whereADeviceStarts(plan.startItemId)
+                val request = plan.copy(startAtMs = waiting ?: plan.startAtMs).request(targets.requesterNow())
                 when (val answer = targets.queue(targetId, request)) {
                     is HomeAnswer.No -> OperationEnd.Failed(answer.reason)
                     is HomeAnswer.Ok -> {

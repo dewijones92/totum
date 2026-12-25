@@ -87,7 +87,8 @@ commonest way to use a speaker: phone, speaker, phone.
   player, so it gets what the next read of the Pi would have decided anyway. Sending an item to a device settles nothing.
 - **Sent to a device again while a place waits:** when the rule would take that place, the device starts there. Nothing is written on the
   phone, so a device's place is never noted as the phone's own on the way out. When the rule keeps the phone's place, that is the start. A
-  random start from a shuffle wins over both.
+  random start from a shuffle wins over both. "Send to…" on the queue page asks the same, unless the phone is playing the item: then it is
+  sent from where the phone is.
 - **Where the phone let go.** A speaker can take a while to start, and the phone plays on until it does. `SendToTarget` notes the place again
   once it has paused. Else those seconds would count as "the phone moved", and saving that old place again later would win.
 - **Play never waits long.** While places are being taken in, a start waits 0.3 s at most, then begins at the phone's place. A store that

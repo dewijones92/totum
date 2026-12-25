@@ -7,6 +7,8 @@ import com.dewijones92.totum.data.home.HomeAnswer
 import com.dewijones92.totum.data.home.TargetsApi
 import com.dewijones92.totum.data.queue.QueueGroup
 import com.dewijones92.totum.data.sponsorblock.SkipSegmentSource
+import com.dewijones92.totum.data.targets.DevicePlace
+import com.dewijones92.totum.data.targets.DevicePlacesAnswer
 import com.dewijones92.totum.data.targets.QueueMode
 import com.dewijones92.totum.data.targets.Requester
 import com.dewijones92.totum.data.targets.Target
@@ -19,6 +21,7 @@ import com.dewijones92.totum.data.targets.TargetsAnswer
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayHandle
+import com.dewijones92.totum.domain.PlayState
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.innertube.history.fake.FakeYouTubeWatchHistory
@@ -69,13 +72,21 @@ class SendToTargetTest {
 
     private val pi = Pi()
     private var book = PlaceBook()
+    private val now = 1_700_000_000_000L
+    private val rows = RowsInMemory { now }
     private val targets = TargetsRepository(
         pi,
         { Requester("me", "My phone") },
         InMemoryTargetColours(),
         CoroutineScope(dispatcher),
         operations,
-        places = PlacesFromDevices(RowsInMemory { 1_700_000_000_000L }, { null }, keep = { book = it }),
+        places = PlacesFromDevices(
+            rows,
+            { controller.state.value?.itemId?.value },
+            { controller.state.value?.takeIf { it.wantsToPlay }?.itemId?.value },
+            keep = { book = it },
+            clock = { now },
+        ),
     )
     private val queue = PlaybackQueue(
         controller = controller,
@@ -229,6 +240,43 @@ class SendToTargetTest {
             assertEquals(75_000L, book.sentWith["a"]?.positionMs)
             assertEquals("b was never started", NotedPlace(untold = true), book.sentWith["b"])
         }
+
+    private suspend fun TargetsRepository.heardOnTheSpeaker(ms: Long) {
+        val hour = 3_600_000L
+        val taken = checkNotNull(places)
+        rows.put("a", PlayState.InProgress(45_000, hour))
+        taken.arrived(DevicePlacesAnswer("e", 0, now))
+        taken.sent(taken.asTheyStand(listOf("a"), told = "a"))
+        taken.arrived(DevicePlacesAnswer("e", 1, now, listOf(DevicePlace(1, "a", "🔈 Bar", ms, hour, atMs = now))))
+    }
+
+    @Test
+    fun `an item paused here that a speaker took further goes on from there on the next device`() =
+        runTest(dispatcher) {
+            queue.playAll(listOf(episode("a")))
+            advanceUntilIdle()
+            controller.seekTo(45_000)
+            controller.setPlaying(false)
+            targets.heardOnTheSpeaker(2_400_000)
+
+            send.send("lg-tv")
+            advanceUntilIdle()
+
+            assertEquals(2_400_000L, pi.queued.single().second.startAtMs)
+        }
+
+    @Test
+    fun `an item the phone is playing goes to the device from where the phone is`() = runTest(dispatcher) {
+        queue.playAll(listOf(episode("a")))
+        advanceUntilIdle()
+        controller.seekTo(45_000)
+        targets.heardOnTheSpeaker(2_400_000)
+
+        send.send("lg-tv")
+        advanceUntilIdle()
+
+        assertEquals(45_000L, pi.queued.single().second.startAtMs)
+    }
 
     @Test
     fun `a target that was starting and then failed keeps the phone playing and says what was wrong`() =
