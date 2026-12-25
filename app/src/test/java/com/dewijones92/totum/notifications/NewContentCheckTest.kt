@@ -51,12 +51,18 @@ class NewContentCheckTest {
     private fun refresher(vararg updates: SourceUpdate) =
         ContentRefresher(listOf(SubscriptionItemsSource { updates.toList() }), tracker)
 
+    private fun checking(
+        refresher: ContentRefresher,
+        wanted: (List<SourceUpdate>) -> List<SourceUpdate> = { it },
+        notify: suspend (List<SourceUpdate>) -> Boolean,
+    ) = NewContentCheck(refresher, wanted, notify)
+
     private val oneNewItem = arrayOf(SourceUpdate(feed("a"), listOf(item("1", "a"))))
 
     /** First run bootstraps everything as seen, so there is genuinely nothing to tell anyone. */
     @Test
     fun `nothing new is reported as such`() = runTest {
-        val check = NewContentCheck(refresher(*oneNewItem)) { true }
+        val check = checking(refresher(*oneNewItem)) { true }
 
         assertEquals(NewContentCheck.Outcome.NothingNew(), check.run())
     }
@@ -68,9 +74,40 @@ class NewContentCheckTest {
             SourceUpdate(feed("a"), listOf(item("1", "a"), item("2", "a"))),
         )
 
-        val outcome = NewContentCheck(withMore) { true }.run()
+        val outcome = checking(withMore) { true }.run()
 
         assertEquals(NewContentCheck.Outcome.Notified(items = 1, sources = 1), outcome)
+    }
+
+    private suspend fun newForTwoShows(): ContentRefresher {
+        refresher(*oneNewItem, SourceUpdate(feed("b"), listOf(item("3", "b")))).findNewContent().markDelivered()
+        return refresher(
+            SourceUpdate(feed("a"), listOf(item("1", "a"), item("2", "a"))),
+            SourceUpdate(feed("b"), listOf(item("3", "b"), item("4", "b"), item("5", "b"))),
+        )
+    }
+
+    @Test
+    fun `an item whose alerts are off is not said to have been told, and is not found again`() = runTest {
+        val both = newForTwoShows()
+        val onlyA = { found: List<SourceUpdate> -> found.filter { it.source.id == SourceId("a") } }
+        val shown = mutableListOf<SourceUpdate>()
+
+        val outcome = checking(both, onlyA) { shown.addAll(it) }.run()
+
+        assertEquals(NewContentCheck.Outcome.Notified(items = 1, sources = 1, alertsOff = 2), outcome)
+        assertEquals(listOf(SourceId("a")), shown.map { it.source.id })
+        assertEquals(NewContentCheck.Outcome.NothingNew(), checking(both) { true }.run())
+    }
+
+    @Test
+    fun `with the alerts off for everything found, nobody was told and nothing is asked of the notifier`() = runTest {
+        val both = newForTwoShows()
+
+        val outcome = checking(both, wanted = { emptyList() }) { error("there is nothing to notify about") }.run()
+
+        assertEquals(NewContentCheck.Outcome.AlertsOff(items = 3), outcome)
+        assertEquals(NewContentCheck.Outcome.NothingNew(), checking(both) { true }.run())
     }
 
     /**
@@ -83,11 +120,11 @@ class NewContentCheckTest {
         refresher(*oneNewItem).findNewContent().markDelivered()
         val withMore = refresher(SourceUpdate(feed("a"), listOf(item("1", "a"), item("2", "a"))))
 
-        val outcome = NewContentCheck(withMore) { false }.run()
+        val outcome = checking(withMore) { false }.run()
 
         assertEquals(NewContentCheck.Outcome.Undelivered(items = 1), outcome)
         // Still findable, which is the whole reason delivery and detection are separate.
-        val again = NewContentCheck(withMore) { true }.run()
+        val again = checking(withMore) { true }.run()
         assertEquals(NewContentCheck.Outcome.Notified(items = 1, sources = 1), again)
     }
 
@@ -102,7 +139,7 @@ class NewContentCheckTest {
 
         // Notifying is the realistic place to throw — posting a notification touches the
         // platform, and this is exactly what the worker used to discard into a bare retry.
-        val outcome = NewContentCheck(withMore) { error("notification manager unavailable") }.run()
+        val outcome = checking(withMore) { error("notification manager unavailable") }.run()
 
         assertTrue("expected Failed, got $outcome", outcome is NewContentCheck.Outcome.Failed)
         assertEquals(
@@ -118,7 +155,7 @@ class NewContentCheckTest {
         val quiet = SubscriptionItemsSource { listOf(*oneNewItem) }
         refresher(*oneNewItem).findNewContent().markDelivered()
 
-        val outcome = NewContentCheck(ContentRefresher(listOf(unreachable, quiet), tracker)) { true }.run()
+        val outcome = checking(ContentRefresher(listOf(unreachable, quiet), tracker)) { true }.run()
 
         assertEquals(NewContentCheck.Outcome.NothingNew(failedSources = 1), outcome)
     }
@@ -130,7 +167,7 @@ class NewContentCheckTest {
             listOf(SourceUpdate(feed("a"), listOf(item("1", "a"), item("2", "a"))))
         }
 
-        val outcome = NewContentCheck(ContentRefresher(listOf(unreachable, more), tracker)) { true }.run()
+        val outcome = checking(ContentRefresher(listOf(unreachable, more), tracker)) { true }.run()
 
         assertEquals(NewContentCheck.Outcome.Notified(items = 1, sources = 1, failedSources = 1), outcome)
     }
@@ -142,6 +179,7 @@ class NewContentCheckTest {
             NewContentCheck.Outcome.NothingNew(),
             NewContentCheck.Outcome.NothingNew(failedSources = 1),
             NewContentCheck.Outcome.Notified(items = 3, sources = 1),
+            NewContentCheck.Outcome.AlertsOff(items = 3),
             NewContentCheck.Outcome.Undelivered(items = 3),
             NewContentCheck.Outcome.Failed(IOException("no network")),
         ).map { it.end(said) }
@@ -151,6 +189,7 @@ class NewContentCheckTest {
                 OperationEnd.Nothing,
                 OperationEnd.NothingBecause(said),
                 OperationEnd.Done(3),
+                OperationEnd.NothingBecause(said),
                 OperationEnd.Failed(said),
                 OperationEnd.Failed(said),
             ),
@@ -164,7 +203,7 @@ class NewContentCheckTest {
         val answer = CompletableDeferred<List<SourceUpdate>>()
         val slow = ContentRefresher(listOf(SubscriptionItemsSource { answer.await() }), tracker)
         var outcome: NewContentCheck.Outcome? = null
-        val running = launch { outcome = NewContentCheck(slow) { true }.run() }
+        val running = launch { outcome = checking(slow) { true }.run() }
         runCurrent()
 
         running.cancelAndJoin()
@@ -173,7 +212,7 @@ class NewContentCheckTest {
         val item2 = SourceUpdate(feed("a"), listOf(item("1", "a"), item("2", "a")))
         assertEquals(
             NewContentCheck.Outcome.Notified(items = 1, sources = 1),
-            NewContentCheck(refresher(item2)) { true }.run(),
+            checking(refresher(item2)) { true }.run(),
         )
     }
 }

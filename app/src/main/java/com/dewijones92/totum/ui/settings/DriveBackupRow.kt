@@ -1,7 +1,6 @@
 package com.dewijones92.totum.ui.settings
 
 import android.content.Context
-import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -16,7 +15,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -42,9 +40,10 @@ import com.dewijones92.totum.operations.OperationKind
 import com.dewijones92.totum.operations.Operations
 import com.dewijones92.totum.operations.tracking
 import com.dewijones92.totum.ui.common.LocalNow
+import com.dewijones92.totum.ui.common.asAToast
+import com.dewijones92.totum.ui.common.rememberWorkThatOutlivesThePage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
@@ -56,7 +55,7 @@ fun DriveBackupRow(
     operations: Operations? = null,
     lastRuns: LastRuns? = null,
     outlivesThePage: CoroutineScope? = null,
-    tell: Context.(String) -> Unit = { Toast.makeText(this, it, Toast.LENGTH_LONG).show() },
+    tell: Context.(String) -> Unit = asAToast,
 ) {
     val status by drive.status.collectAsStateWithLifecycle()
     val place by drive.place.collectAsStateWithLifecycle()
@@ -65,12 +64,11 @@ fun DriveBackupRow(
     val checked by (lastRuns?.observe(BackupCheckWorker.JOB_NAME) ?: flowOf(null)).collectAsStateWithLifecycle(null)
     val context = LocalContext.current
     val checkedAt = LocalNow.current.toEpochMilli()
-    val page = rememberCoroutineScope()
-    val scope = outlivesThePage ?: page
+    val work = rememberWorkThatOutlivesThePage(outlivesThePage, tell)
     val backingUp = stringResource(R.string.drive_backup_working)
     val backUp: (String) -> Unit = { why ->
         if (operations?.isRunning(DRIVE_BACKUP_KEY) != true) {
-            scope.launch {
+            work.scope.launch {
                 operations.tracking(DRIVE_BACKUP_KEY, OperationKind.TASK, backingUp) {
                     drive.backUpEnd(why)
                 }
@@ -124,10 +122,10 @@ fun DriveBackupRow(
         }
     }
     if (restoring) {
-        RestoreDialog(drive, operations, scope, onClosed = { restoring = false }, onDone = { summary ->
+        RestoreDialog(drive, operations, work.scope, onClosed = { restoring = false }, onDone = { summary ->
             restoring = false
             restored = summary
-            if (!page.isActive) context.applicationContext.tell(summary)
+            work.sayIfThePageIsLeft(summary)
         })
     }
 }

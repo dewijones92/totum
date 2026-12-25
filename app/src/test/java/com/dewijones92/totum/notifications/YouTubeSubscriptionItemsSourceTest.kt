@@ -35,7 +35,7 @@ class YouTubeSubscriptionItemsSourceTest {
     @Test
     fun `a failed subscriptions check is not reported as nothing new`() = runTest {
         feeds.default = FeedResult.Failure("HTTP 503")
-        val check = NewContentCheck(ContentRefresher(listOf(source), InMemorySeenItemsTracker())) { true }
+        val check = NewContentCheck(ContentRefresher(listOf(source), InMemorySeenItemsTracker()), { it }) { true }
 
         assertEquals(NewContentCheck.Outcome.NothingNew(failedSources = 1), check.run())
     }

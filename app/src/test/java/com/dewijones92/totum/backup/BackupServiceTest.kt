@@ -23,6 +23,7 @@ import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.Subscription
 import com.dewijones92.totum.playback.fake.InMemoryPlaybackProgressStore
+import com.dewijones92.totum.settings.InMemoryAppPreferences
 import com.dewijones92.totum.stars.STARRED_PLAYLIST
 import com.dewijones92.totum.stars.STARRED_PLAYLIST_NAME
 import kotlinx.coroutines.flow.first
@@ -146,6 +147,66 @@ class BackupServiceTest {
             to.groups.observeGroups().first().single().sources.map { it.id.value }
         )
         assertEquals(setOf("old", "new"), to.history.observe().first().map { it.item.id.value }.toSet())
+    }
+
+    @Test
+    fun `a restored history goes under what this phone played, in the order it was in`() = runTest {
+        val from = Fixture()
+        listOf("oldest", "older", "both").forEach { from.history.record(playable(it)) }
+
+        val onto = Fixture()
+        listOf("both", "today").forEach { onto.history.record(playable(it)) }
+        onto.service().restore(from.service().create())
+
+        assertEquals(
+            listOf("today", "both", "older", "oldest"),
+            onto.history.observe().first().map { it.item.id.value },
+        )
+    }
+
+    @Test
+    fun `a full history keeps what this phone played and says that nothing was put back`() = runTest {
+        val from = Fixture()
+        from.history.record(playable("from-the-file"))
+
+        val onto = Fixture()
+        val own = List(HISTORY_HELD) { "own-$it" }
+        own.forEach { onto.history.record(playable(it)) }
+        val summary = onto.service().restore(from.service().create())
+
+        assertEquals(own.toSet(), onto.history.observe().first().mapTo(mutableSetOf()) { it.item.id.value })
+        assertEquals(0, summary.history)
+    }
+
+    @Test
+    fun `a silenced group is still silenced on a phone where a restore makes it anew`() = runTest {
+        val from = Fixture()
+        from.groups.create("Loud")
+        val quiet = from.groups.create("Quiet")
+        val silenced = InMemoryAppPreferences().apply { setGroupNotifications(quiet.value, false) }
+        from.settings = silenced.asBackupSettings().export()
+        val file = BackupCodec.encode(from.service().create())
+
+        val onto = Fixture()
+        listOf("Mine", "Also mine", "And this").forEach { onto.groups.create(it) }
+        onto.service().restore((BackupCodec.decode(file) as BackupReadResult.Ok).backup)
+
+        val phone = InMemoryAppPreferences().apply { asBackupSettings().restore(onto.settings) }
+        val names = onto.groups.observeGroups().first().associate { it.id.value to it.name }
+        assertEquals(listOf("Quiet"), phone.settings.value.quietGroups.map { names[it] })
+    }
+
+    @Test
+    fun `an older backup, which names no group, still silences the groups of the phone that wrote it`() = runTest {
+        val phone = Fixture()
+        phone.groups.create("Quiet")
+        phone.settings = mapOf("quietGroups" to "group-0")
+        val made = phone.service().create()
+        val older = made.copy(groups = made.groups.map { it.copy(id = null) })
+
+        phone.service().restore(older)
+
+        assertEquals("group-0", phone.settings["quietGroups"])
     }
 
     @Test
@@ -519,5 +580,8 @@ class BackupServiceTest {
     private companion object {
         const val MINUTE_MS = 60_000L
         const val HOUR_MS = 60 * MINUTE_MS
+
+        /** What a history store holds at most. */
+        const val HISTORY_HELD = 50
     }
 }

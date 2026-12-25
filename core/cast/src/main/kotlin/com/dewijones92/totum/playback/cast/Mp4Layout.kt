@@ -19,6 +19,7 @@ internal object Mp4Layout {
             var size = u32(bytes, at)
             var header = 8
             if (size == 1L) {
+                if (at + 16 > to) return@sequence
                 size = Ebml.uint(bytes, at + 8, 8)
                 header = 16
             } else if (size == 0L) {
@@ -26,8 +27,13 @@ internal object Mp4Layout {
             }
             if (size < header) return@sequence
             val type = type(bytes, at + 4)
-            yield(Box(type, at, at + header, (at + size).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()))
-            at = (at + size).toInt()
+            // A film's mdat can be longer than an Int holds. What follows a box is looked for only inside [bytes].
+            if (size >= to - at) {
+                yield(Box(type, at, at + header, size.coerceAtMost(Int.MAX_VALUE.toLong() - at).toInt() + at))
+                return@sequence
+            }
+            yield(Box(type, at, at + header, at + size.toInt()))
+            at += size.toInt()
         }
     }
 

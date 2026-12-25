@@ -132,8 +132,10 @@ public data class BackupProgress(
 @Serializable
 public data class BackupQueueGroup(val id: String, val title: String, val itemIds: List<String>)
 
+/** [id] is the group's own on the phone that wrote the file, because a setting can name a group by it. */
 @Serializable
 public data class BackupGroup(
     val name: String,
     val sources: List<BackupSubscription> = emptyList(),
+    val id: String? = null,
 )

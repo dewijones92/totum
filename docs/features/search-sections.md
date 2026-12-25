@@ -92,6 +92,9 @@ videos in one long scroll. The results are now one tab per kind, over the same s
 - Each tab keeps its own scroll position. **Videos still load more as the list scrolls to its end** (the trigger is
   only armed while that tab is showing); the music "more" buttons and the torrent "show more" button are unchanged.
 - An answered tab with nothing in it says `📭 No videos for “query”` rather than showing a blank list.
+- Results know the words that found them (`Results.Loaded.query`, 2026-12-25), so what arrives while you type is named, ordered and
+  filtered by those words. It used the last *submitted* ones: `“”` before the first submit, audiobooks in the wrong order, and a
+  torrent filter kept from another search. A selection still ends with a submit only ([multi-select](multi-select.md)).
 - The tab row is `WrappingTabs` (`ui/common`, was `ScrollableTabs`), extracted from the player's tabs, which use it too; when the labels do not fit one line it wraps onto a second rather than scrolling with a label cut at the edge.
 
 Log lines (`search`): `tabs: VIDEOS=40+ TORRENTS=3 searching AUDIOBOOKS=? searching ...; showing VIDEOS (chosen=nothing
@@ -117,6 +120,13 @@ Report logs on v0.1.927 showed Videos stuck at `8+` however far the list was scr
   leaves 16 videos and 15 albums.
 
 Log: `[search] next page -> N returned, T total (more=…)` and `more <shelf> -> N returned, T in all`.
+
+**What fails in Search is told where every other list tells it (2026-12-25).** A video or song that will not play goes through the
+queue's own message, with its name and the reason (`RefusedTapToasts`), and shows ⏳ while it starts. It used to be a red line under the
+last result, about "that link", which nobody scrolled to and which stayed for the searches after it. A torrent with nothing in it is
+told by its operation, as before, and no longer by that line too. When more songs, albums or artists do not arrive, the button gives
+way to "📡 There is more, but it couldn't be loaded" and **Try again** (`Results.Loaded.moreFailed`); that was in the log only.
+Tests: `SearchViewModelTest`, `WhatTheSearchPageShowsTest`, `AVideoInSearchThatWillNotPlaySaysSoTest` (the real shell).
 
 **A later page never falls back (2026-12-25).** When YouTube's own search failed on page two, `FallbackSearchSource` asked the
 yt-dlp search, which has no page two and answered with an empty last page: the list looked finished. Only the first page falls
@@ -145,6 +155,15 @@ finished jobs (🏠) and the Jellyfin library (🎞️), each row saying where i
   `… jellyfin N playable of M returned (total T), S series` or why not, and `… done after Tms: phone=… home=… jellyfin=… series=… -> R row(s)`. Playing an episode logs `[queue] dewidebug series: <id> (SxxEyy) plays alone: <why>` when it does not carry on, and `[jellyfin] … queued with its series "<name>": N episode(s)` when it does.
 - Checked on the emulator against the real Pi (not yet deployed with the route): "spinal" listed the Pi's Spinal Tap II
   files at home with the poster, and the note "⚠️ The home server needs updating to search Jellyfin".
+
+## Back after Android ended the app (2026-12-25)
+
+The words in the box are saved with the page; the results are not. After Android had ended Totum behind another app, the box held the
+words over an empty page. The page now searches for them once more, when it comes back to words it had results for and this process
+has searched for nothing (`SearchViewModel.searchAgain`). It is the ordinary search, through the one gate, with no new entry in the
+history. Turning the phone or leaving the page keeps the results, so nothing is asked then; words never searched for stay in the
+box and nothing is sent. Log: `back after the app was ended: searching again for the N chars in the box`. Tests:
+`SearchViewModelTest`, `WhatTheSearchPageShowsTest`.
 
 ## Diagnostics
 

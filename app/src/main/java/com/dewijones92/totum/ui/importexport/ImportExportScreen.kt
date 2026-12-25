@@ -1,6 +1,7 @@
 package com.dewijones92.totum.ui.importexport
 
 import android.content.ContentResolver
+import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -26,7 +27,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,12 +37,18 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.dewijones92.totum.R
+import com.dewijones92.totum.backup.drive.BackupPlace
+import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.LabelledText
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.importexport.ImportSummary
 import com.dewijones92.totum.ui.common.LocalSnackbarOffers
+import com.dewijones92.totum.ui.common.WorkThatOutlivesThePage
+import com.dewijones92.totum.ui.common.asAToast
+import com.dewijones92.totum.ui.common.rememberWorkThatOutlivesThePage
 import com.dewijones92.totum.ui.importexport.ImportExportViewModel.OpmlExport
 import com.dewijones92.totum.ui.importexport.ImportExportViewModel.State
+import com.dewijones92.totum.ui.importexport.ImportExportViewModel.Told
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -53,7 +59,12 @@ import kotlinx.coroutines.withContext
  * resolver; parsing and applying live behind the view model.
  */
 @Composable
-fun ImportExportScreen(container: AppContainer, onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun ImportExportScreen(
+    container: AppContainer,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    tell: Context.(String) -> Unit = asAToast,
+) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val messages = ImportExportViewModel.Messages(
@@ -68,7 +79,7 @@ fun ImportExportScreen(container: AppContainer, onBack: () -> Unit, modifier: Mo
     val state by viewModel.state.collectAsStateWithLifecycle()
     val signedIn by viewModel.signedIn.collectAsStateWithLifecycle()
     val resolver = context.contentResolver
-    val scope = rememberCoroutineScope()
+    val work = rememberWorkThatOutlivesThePage(container.applicationScope, tell)
     var exportMessage by remember { mutableStateOf<String?>(null) }
     val exportDone = stringResource(R.string.import_export_export_done)
     val exportFailed = stringResource(R.string.import_export_export_failed)
@@ -76,9 +87,9 @@ fun ImportExportScreen(container: AppContainer, onBack: () -> Unit, modifier: Mo
 
     val importPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri ?: return@rememberLauncherForActivityResult
-        scope.launch {
+        work.scope.launch {
             val content = withContext(Dispatchers.IO) { readText(resolver, uri) }
-            if (content != null) viewModel.import(content)
+            if (content != null) viewModel.import(content) else viewModel.couldNotRead()
         }
     }
     // octet-stream (not application/xml) so the picker keeps the ".opml" name
@@ -88,16 +99,19 @@ fun ImportExportScreen(container: AppContainer, onBack: () -> Unit, modifier: Mo
     ) { uri ->
         uri ?: return@rememberLauncherForActivityResult
         if (viewModel.busy(EXPORT_KEY)) return@rememberLauncherForActivityResult
-        scope.launch {
-            exportMessage = viewModel.shown(EXPORT_KEY, exporting) {
+        work.scope.launch {
+            val told = viewModel.told(EXPORT_KEY, exporting, failed = { exportFailed }) {
                 when (val opml = viewModel.buildOpml()) {
-                    is OpmlExport.Refused -> resources.getString(R.string.import_export_export_refused, opml.why)
+                    is OpmlExport.Refused ->
+                        Told(resources.getString(R.string.import_export_export_refused, opml.why), worked = false)
                     is OpmlExport.Built -> {
                         val ok = withContext(Dispatchers.IO) { writeText(resolver, uri, opml.text) }
-                        if (ok) exportDone else exportFailed
+                        Told(if (ok) exportDone else exportFailed, worked = ok)
                     }
                 }
             }
+            exportMessage = told.message
+            work.sayIfThePageIsLeft(told.message)
         }
     }
 
@@ -114,7 +128,7 @@ fun ImportExportScreen(container: AppContainer, onBack: () -> Unit, modifier: Mo
             ExportSection { exportPicker.launch(EXPORT_FILE_NAME) }
             exportMessage?.let { StatusText(it) }
             Spacer(Modifier.height(24.dp))
-            BackupControls(viewModel, resolver, scope)
+            BackupControls(viewModel, resolver, work)
         }
     }
 }
@@ -126,10 +140,11 @@ fun ImportExportScreen(container: AppContainer, onBack: () -> Unit, modifier: Mo
 @Composable
 private fun BackupControls(
     viewModel: ImportExportViewModel,
-    resolver: android.content.ContentResolver,
-    scope: kotlinx.coroutines.CoroutineScope,
+    resolver: ContentResolver,
+    work: WorkThatOutlivesThePage,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val offers = LocalSnackbarOffers.current
     var message by remember { mutableStateOf<String?>(null) }
     val making = stringResource(R.string.backup_making)
@@ -141,23 +156,27 @@ private fun BackupControls(
     ) { uri ->
         uri ?: return@rememberLauncherForActivityResult
         if (viewModel.busy(BACKUP_KEY)) return@rememberLauncherForActivityResult
-        scope.launch {
-            val ok = viewModel.shown(BACKUP_KEY, making) {
+        work.scope.launch {
+            val told = viewModel.told(BACKUP_KEY, making, failed = { failed }) {
                 val content = viewModel.buildBackup()
-                withContext(Dispatchers.IO) { writeText(resolver, uri, content) }
+                val ok = withContext(Dispatchers.IO) { writeText(resolver, uri, content) }
+                Told(if (ok) written else failed, worked = ok)
             }
-            message = if (ok) written else failed
+            message = told.message
+            work.sayIfThePageIsLeft(told.message)
         }
     }
     val restorePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri ?: return@rememberLauncherForActivityResult
         if (viewModel.busy(RESTORE_KEY)) return@rememberLauncherForActivityResult
-        scope.launch {
-            val told = viewModel.shown(RESTORE_KEY, restoring) {
+        work.scope.launch {
+            val couldNotRestore = { why: String -> resources.getString(R.string.drive_backup_restore_failed_why, why) }
+            val told = viewModel.told(RESTORE_KEY, restoring, couldNotRestore) {
                 val content = withContext(Dispatchers.IO) { readText(resolver, uri) }
-                if (content == null) ImportExportViewModel.Told(failed) else viewModel.restore(content)
+                if (content == null) Told(failed, worked = false) else viewModel.restore(content)
             }
             message = told.message
+            work.sayIfThePageIsLeft(told.message)
             told.queue?.let { offers?.offerOldQueueBack(context, it) }
         }
     }
@@ -273,18 +292,16 @@ private const val BACKUP_FILE_NAME = "totum-backup.json"
 
 private const val EXPORT_FILE_NAME = "subscriptions.opml"
 
-private fun readText(resolver: ContentResolver, uri: Uri): String? {
-    val stream = runCatching { resolver.openInputStream(uri) }.getOrNull() ?: return null
-    return runCatching { stream.use { LabelledText.decode(it.readBytes()) } }.getOrNull()
-}
+private fun readText(resolver: ContentResolver, uri: Uri): String? = runCatching {
+    checkNotNull(resolver.openInputStream(uri)) { "no way to read it" }.use { LabelledText.decode(it.readBytes()) }
+}.onFailure { Diag.warn("backup", "the picked file could not be read: ${it.withoutAddresses()}") }.getOrNull()
 
-private fun writeText(resolver: ContentResolver, uri: Uri, text: String): Boolean {
-    val stream = runCatching { resolver.openOutputStream(uri) }.getOrNull() ?: return false
-    return runCatching {
-        stream.use { it.write(text.toByteArray()) }
-        true
-    }.getOrDefault(false)
-}
+/** "wt", because a plain "w" leaves the end of a longer file that is written over. */
+private fun writeText(resolver: ContentResolver, uri: Uri, text: String): Boolean = runCatching {
+    checkNotNull(resolver.openOutputStream(uri, "wt")) { "no way to write it" }.use { it.write(text.toByteArray()) }
+}.onFailure { Diag.warn("backup", "the picked file could not be written: ${it.withoutAddresses()}") }.isSuccess
+
+private fun Throwable.withoutAddresses() = BackupPlace.withoutAddresses(toString())
 
 private const val EXPORT_KEY = "export-opml"
 private const val BACKUP_KEY = "backup-file"

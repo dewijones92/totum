@@ -352,9 +352,9 @@ import com.dewijones92.totum.playback.PhoneFolders
 import com.dewijones92.totum.playback.PlayRoutes
 import com.dewijones92.totum.playback.PlaybackController
 import com.dewijones92.totum.playback.PlaybackProgressStore
-import com.dewijones92.totum.playback.PlaybackSpeedStore
 import com.dewijones92.totum.playback.PlaybackTee
 import com.dewijones92.totum.playback.SharedPrefsPlaybackSpeedStore
+import com.dewijones92.totum.playback.SharedPrefsVolumeBoostStore
 import com.dewijones92.totum.playback.SleepTimer
 import com.dewijones92.totum.playback.StallWatchdog
 import com.dewijones92.totum.playback.StreamHold
@@ -370,6 +370,7 @@ import com.dewijones92.totum.playback.preloadableUrl
 import com.dewijones92.totum.playback.startActiveModes
 import com.dewijones92.totum.playback.startPlaybackContext
 import com.dewijones92.totum.playback.startStreamRecovery
+import com.dewijones92.totum.playback.withPlayerChoices
 import com.dewijones92.totum.polite.Politeness
 import com.dewijones92.totum.polite.PrefsVisitorIdStore
 import com.dewijones92.totum.queue.BesideStream
@@ -1107,12 +1108,13 @@ class DefaultAppContainer(
 
     override val rowPlayStates: Flow<Map<MediaItemId, PlayState>> get() = sharedPlayStates.rows
 
-    private val playbackSpeedStore: PlaybackSpeedStore by lazy { SharedPrefsPlaybackSpeedStore(context) }
+    private val playbackSpeedStore by lazy { SharedPrefsPlaybackSpeedStore(context) }
+    private val volumeBoostStore by lazy { SharedPrefsVolumeBoostStore(context) }
 
     override val chosenSpeed: StateFlow<Float> get() = playbackSpeedStore.chosen
 
     override val playbackController: PlaybackController by lazy {
-        playbackControllerOf(this, context, playbackSpeedStore)
+        playbackControllerOf(this, context, playbackSpeedStore, volumeBoostStore)
     }
 
     private val textFetcher: HttpTextFetcher by lazy {
@@ -1455,7 +1457,8 @@ class DefaultAppContainer(
                 .withRecent(recentActions).withNotForMe(notForMe).withBedtime(bedtime).withWorkApps(workApps)
                 .withDailyAlarms(dailyAlarms).withRecorderChoices(RecorderChoiceStore(context))
                 .withKidTv(kidTv).withKidsCorner(kidsCorner).withTreat(treat).withPhoneUse(phoneUse)
-                .withPlayOn { targets }.withTargetColours { targets }.withMoments(moments),
+                .withPlayOn { targets }.withTargetColours { targets }.withMoments(moments)
+                .withPlayerChoices(playbackSpeedStore, volumeBoostStore),
             appVersion = BuildConfig.VERSION_NAME,
             extras = BackupService.Extras(
                 groups = sourceGroupStore,
@@ -1471,6 +1474,7 @@ class DefaultAppContainer(
                     "work-apps" to workApps.settings,
                     "daily-alarms" to dailyAlarms.view.map { it.alarms }.distinctUntilChanged(),
                     "target-colours" to flow { emitAll(targets.colourChoices) },
+                    "player-choices" to playbackSpeedStore.saves.combine(volumeBoostStore.saves, ::Pair),
                 ),
             ),
         )
