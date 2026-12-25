@@ -32,6 +32,7 @@ import com.dewijones92.totum.pictures.SavedPicturesWorker
 import com.dewijones92.totum.playback.cast.HomeLan
 import com.dewijones92.totum.playback.startGapless
 import com.dewijones92.totum.recorder.cleanUpAfterAKilledRecording
+import com.dewijones92.totum.reminders.kit.OverAPin
 import com.dewijones92.totum.settings.AppPreferences
 import com.dewijones92.totum.stats.ListenRecorder
 import com.dewijones92.totum.stats.recordFinishedDownloads
@@ -53,6 +54,7 @@ class TotumApplication : Application(), SingletonImageLoader.Factory {
     override fun onCreate() {
         super.onCreate()
         registerActivityLifecycleCallbacks(screens)
+        OverAPin.watch(this)
         recordFirstUsesOnARealPhone()
         signHomeServerRequests(container.appPreferences)
         rememberTheHomeNetwork(this)

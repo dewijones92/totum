@@ -397,6 +397,7 @@ import com.dewijones92.totum.queue.streamHolds
 import com.dewijones92.totum.recorder.RecorderChoiceStore
 import com.dewijones92.totum.recorder.RecorderDiagnostics
 import com.dewijones92.totum.recorder.withRecorderChoices
+import com.dewijones92.totum.reminders.kit.OverAPin
 import com.dewijones92.totum.screens.PhoneIdentity
 import com.dewijones92.totum.screens.PhoneNow
 import com.dewijones92.totum.screens.PhoneScreenQueue
@@ -1995,6 +1996,7 @@ class DefaultAppContainer(
                 },
                 exsurge = {
                     exsurge.diagnostics + ExsurgeLiveUpdate.diagnostics(context) + dailyAlarms.diagnostics +
+                        OverAPin.diagnostics(context) +
                         workApps.diagnostics + bedtime.diagnostics + phoneUse.diagnostics +
                         RecorderDiagnostics.values(context) +
                         listCounts() + kidTv.diagnostics + treat.diagnostics + tripMode.diagnostics
