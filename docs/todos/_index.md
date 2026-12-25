@@ -19,7 +19,7 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 
 | Item | Area | Priority | Status |
 |---|---|---|---|
-| [🔌 The Exsurge emulator job does not name a lost emulator](the-exsurge-job-does-not-name-a-lost-emulator.md) | ci | low | open 2026-12-25 (`ci.yml` does, ADR 273; two calls to add in `exsurge.yml`) |
+| [🔌 The Exsurge emulator job does not name a lost emulator](the-exsurge-job-does-not-name-a-lost-emulator.md) | ci | low | done 2026-12-25 (ADR 273; not yet seen in a run of that workflow) |
 | [🌅 The morning digest marks titles as told that Haiku never saw](the-morning-digest-drops-titles.md) | ai | medium | done 2026-12-25 (ADR 143 amended, with the dry runs; not seen in a real morning) |
 | [📲 Send more than 100 items to another phone](send-more-than-100-items-to-another-phone.md) | downloads/home | low | open 2026-12-25 (batches would work; the drop at 500 on the other phone has to be said first) |
 | [✂️ A question about a long transcript can lose the parts chosen for it](a-long-transcript-loses-the-parts-chosen-for-a-question.md) | ai | medium | done 2026-12-25 (ADR 142 amended, with the dry runs; not seen on a phone) |
