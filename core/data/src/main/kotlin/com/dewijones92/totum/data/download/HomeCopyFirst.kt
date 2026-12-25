@@ -99,6 +99,7 @@ public class HomeCopyFirst(
                 noted = true
                 target.notePartIsFromHome(asked)
             }
+            if (state is DownloadState.Downloaded) target.dropPartialDownload()
         }
     }
 

@@ -13,6 +13,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -76,9 +77,13 @@ class AGroupTriedAgainKeepsItsNetworkTest {
         }
 
         network.comeBack(metered = false)
-        runCurrent()
+        advanceTimeBy(LONGER_THAN_A_CONNECTION_SETTLES_MS)
 
         assertEquals(3, manager.observeDownloads().first().values.count { it is DownloadState.Downloaded })
         scope.cancel()
+    }
+
+    private companion object {
+        const val LONGER_THAN_A_CONNECTION_SETTLES_MS = 3_000L
     }
 }

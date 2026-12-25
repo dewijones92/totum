@@ -129,7 +129,7 @@ class AReplacementThatFailsIsRememberedTest {
 
     @Test
     fun `sound that comes for a video never replaces the video held, whatever height was asked for`() = runTest {
-        val sound = DownloadState.Downloaded("", audioOnly = true)
+        val sound = DownloadState.Downloaded("wherever it is put", audioOnly = true)
         val answers = Answers(2160, sound, sound)
         val manager = app(answers)
         manager.download(item, audioOnly = false)
