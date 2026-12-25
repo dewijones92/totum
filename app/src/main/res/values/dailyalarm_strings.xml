@@ -140,4 +140,5 @@
     <string name="new_reminder_set_done">✅ Reminder set for %1$s %2$s</string>
     <string name="time_picker_type">⌨️ Type it</string>
     <string name="time_picker_dial">🕐 Use the dial</string>
+    <string name="time_picker_ok">OK, %1$s</string>
 </resources>

@@ -24,6 +24,28 @@ an order of magnitude out.
 before the testing stretch, 87.5% after
 ([ADR 119](../adr/0119-cast-and-sound-code-shared-with-the-pi.md)).
 
+## What a Media3 bump changes without saying so (25 Dec 2026)
+
+Instrumented, `:core:playback`, against the real library. What to do with them at a bump:
+[before a Media3 bump](../how-to/media3-bump.md). The ones named `aKnownDifference...` and `aKnownCost...` pin what Media3 does,
+not what we want.
+
+| What | Test |
+|---|---|
+| How often a book is opened before its first sound: no chapter list, chapters side by side, chapters spread out; and the same through our own cache and ranges | `HowManyOpensAChapterListCostsTest` (4) |
+| A fragmented MP4 with its index plays from a source that only reads on, as SABR does; with none it takes at most three opens, or is refused the jump and still makes a sound | `AFragmentedMp4WithNoIndexTest` (3) |
+| What a trusted and an untrusted app may do on the phone's card and on the device's | `WhatAnUntrustedAppMayDoOnEachCardTest` (3) |
+| The stream type a Chromecast is sent | `WhatATvIsToldAboutTheStreamTest`. Not covered: what a TV does with it |
+
+## A typed time that is no time (25 Dec 2026)
+
+Material3 1.5 leaves a typed 25 in the field, where 1.4 refused it ([before a Material3 bump](../how-to/material3-bump.md)).
+
+| What | Test |
+|---|---|
+| In the time dialog: 25 hours or 75 minutes cannot be picked and OK names no time; an emptied field counts as 00 and OK says so; after 25 the dial and OK agree; a good time is named and picked | instrumented `:app` `OnlyATimeOnTheScreenCanBePickedTest` (5) |
+| The same on the one-tap alarm, and a 25 does not come back beside another hour after a rotation | instrumented `:app` `QuickAlarmScreenTest` (6 new) |
+
 ## A queue group is one panel (24 Dec 2026, ADR 268)
 
 | What | Test |
@@ -660,7 +682,7 @@ flow with no e2e is a flow whose next regression is found by Dewi on a plane.
 | Before/after soak of real playback (`docs/how-to/soak.md`): ten videos from past reports played as shared links on `totum-api35`, previous build vs the change — start time, quality, video decoded, 403s, stalls, underruns, the 360p/TV fallback, disk fallback | `tools/emulator/soak.py run` + `compare` | before every playback/extraction push (manual; needs the signed-in emulator) |
 | Before/after soak of the player on GitHub (`docs/how-to/soak.md`, "On GitHub"): our own media served by the runner, two builds turn about and one against itself, then an hour of each — first sound and picture, stalls, underruns, seeks, a weak and a lost link, long pauses, the picture off and back, queue hand-overs, silence skipping, speed, memory, crashes and ANRs | `player-soak.yml`, `tools/soak/player_soak.py` (its judging in `player_soak_test.py`) | by hand for a playback change; no YouTube and no hardware decoders |
 | UI frame cost while playing (ADR 61): frames, frames over 16/50 ms, worst frame and main-thread time over 15 s, with the full player open over an 1,800-item Queue or flinging through it; run the previous build into the same directory to compare. A row redrawn by another item's progress or download: `RowReadsOnlyItsOwnStateTest`; five position ticks with the Queue under the full player redraw no screen: `PlaybackTicksRedrawNoScreenTest` (counts from `CountRecompositions`, also in every 30 s snapshot); a seek-bar drag survives a tick: `SeekSurvivesATickTest` | `tools/emulator/ui-perf.sh <apk> <player\|scroll> <out-dir>`; `RowReadsOnlyItsOwnStateTest`, `PlaybackTicksRedrawNoScreenTest`, `SeekSurvivesATickTest` (instrumented); `PlayingEqualiserTest` (paused frame clock), `PlayingSignalTest` | by hand before a UI push that touches the shell, the player or rows; the test in `connectedDebugAndroidTest` |
-| Start latency: a start is timed from play() to first sound and first picture, and from the user's tap when there was one (switch to video/audio, from the row or the player); said once per play; a stale or used tap is not blamed | `:core:playback` `StartLatencyTest` (4, JVM) | every commit; the emulator measurements of 2026-10-06 are in `docs/todos/slow-switch-and-channel.md` |
+| Start latency: a start is timed from play() to first sound and first picture, and from the user's tap when there was one (switch to video/audio, from the row or the player); said once per play; a stale or used tap is not blamed; the first sound says how many streams the session opened meanwhile, SABR ones too | `:core:playback` `StartLatencyTest` (5, JVM), `ASabrStreamIsCountedWhenItOpensTest` (instrumented) | every commit; the emulator measurements of 2026-10-06 are in `docs/todos/slow-switch-and-channel.md` |
 | How an item ended: `item-end` reports how much sooner than real time the last 10 s finished (silence cut, SponsorBlock seek, short stream), paused time and speed excluded; an item left early says so; the last five kept for the report | `:core:playback` `ItemEndWatchTest` (8, JVM) | every commit; the emulator evidence run of 2026-10-06 is in `docs/todos/queue-items-feel-early.md` |
 | Skip-silence really cuts: WAV/MP3/AAC podcasts, after a seek, at 2x (there the last pause is also timed by itself), video, the drawn frames follow the sound, a boosted quiet podcast is still cut, and the sound breaks up at no more than two separate points | `SilenceIsReallyCutTest` (device; since 2026-12-24 it leaves out only the time a notification's sound holds the player back, `SoundInterruptions`: the app's own *Close the fridge* reminder paused it for 2.3 s in CI runs [50161213521](https://github.com/dewijones92/totum/actions/runs/50161213521) and [50899149225](https://github.com/dewijones92/totum/actions/runs/50899149225), both between 21:00 and 22:00 UTC; since 2026-11-28 it pins PlaybackMode.VIDEO in setUp so a metered or not-yet-validated network cannot route the video as sound only, seen red on the emulator with `listen=true`), `SilenceCutterTest` (JVM: PipePipe's 150ms/40ms rule, bit-exact sound, faded join, exact skip count, chunk-size independence, heard-time accounting); `RadioRecoveryTest` and `DeviceRadios` (`goOnline` and `goUnmetered` share one `RadioRecovery`; `goUnmetered` returns whether it worked and prints nothing, and no test called it; `goOntoWifi` replaced it on 2026-12-24) | every commit |
 | A quiet podcast is made loud with ZERO samples clipped, incl. across transients; an onset keeps its shape (look-ahead limiter); 30 dB too quiet comes up to the target; speech is at its loudness within a tenth of a second of the first word; the boost holds the sound back at most 20 ms | `LoudnessBoostTest` (JVM maths), `BoostingAudioProcessorTest` (Media3 buffers) | every commit |

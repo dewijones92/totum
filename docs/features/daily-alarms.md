@@ -3,7 +3,7 @@ title: Daily alarms and reminders — asked each morning or nagging until done, 
 kind: feature
 area: side-quest
 status: built 2026-10-07 — ships switched off; reminders and the one-tap page built 2026-10-29, the fridge reminder on by default
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # Daily alarms
@@ -107,7 +107,7 @@ adding a time without the five-tap trip through Edit.
   the board says *⏰ rings, no question*.
 - **The board heading** stays on an asking or set alarm; a reminder set for tonight only heads it when nothing else
   is on, and has no countdown.
-- **The card:** tap the big time and the clock opens (⌨️ Type it switches the dial to typing); **−15 / +15** beside
+- **The card:** tap the big time and the clock opens (⌨️ Type it switches the dial to typing; OK then names the time it takes, and while the numbers are no time, such as 25, it is off); **−15 / +15** beside
   it; tap a day initial to switch that day; **Skip today**, **✅ Done** or **Remind me after all** for a reminder,
   **Set for today** for an alarm; ⚙️ More for the title, ⏰ Alarm / 🔔 Reminder, each day's time, the question's
   choices and ask times (alarms) or the nag interval (reminders), and 🗑️ Delete with **Undo**. −15/+15 and the clock (which opens on

@@ -60,7 +60,8 @@ the log says that as a warning and counts `playback.notInForeground`.
 
 **Before a Media3 bump** (`media3` in `gradle/libs.versions.toml`): `APausedServiceStaysInTheForegroundTest` and
 `RemoteTargetSessionTest.aPlayingPhoneItemKeepsItsCardAndTheIdleDeviceStepsAside` must pass. They ask the real service whether Media3
-still obeys us, which the unit tests of our own rule cannot see.
+still obeys us, which the unit tests of our own rule cannot see. What else of ours to run and read against the new version is one
+page: [before a Media3 bump](../how-to/media3-bump.md).
 
 ## Consequences
 
