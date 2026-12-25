@@ -85,7 +85,10 @@ public val DownloadState.Failed.isPermanent: Boolean
  * nothing there either and trying costs a whole extra fetch to learn it.
  */
 public val DownloadState.Failed.isRefusal: Boolean
-    get() = reason.lowercase().let { text -> REFUSAL_MARKERS.any { it in text } }
+    get() = reason.lowercase().let { text -> !LINK_WAS_CUT.containsMatchIn(text) && REFUSAL_MARKERS.any { it in text } }
+
+private val LINK_WAS_CUT =
+    Regex("""\b\d+ bytes read\b|\bdownloaded \d+ bytes, expected \d+|\bcontent too short\b|\bbrought no new byte\b""")
 
 /**
  * How a refusal reads, across the routes that can report one — yt-dlp's wording and a bare HTTP
@@ -136,6 +139,7 @@ public val DownloadState.Failed.cause: DownloadFailureCause
             isPermanent -> DownloadFailureCause.PERMANENT
             OUT_OF_SPACE_MARKERS.any { it in text } -> DownloadFailureCause.OUT_OF_SPACE
             isRefusal -> DownloadFailureCause.REFUSED
+            LINK_WAS_CUT.containsMatchIn(text) -> DownloadFailureCause.NETWORK
             NETWORK_MARKERS.any { it in text } || SERVER_ERROR.containsMatchIn(text) -> DownloadFailureCause.NETWORK
             else -> DownloadFailureCause.OTHER
         }

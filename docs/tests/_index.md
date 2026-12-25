@@ -2002,6 +2002,9 @@ Not run by the builder (no Gradle, no emulator): CI runs them.
 | What | Kind | Test |
 |---|---|---|
 | yt-dlp told to stop during the bytes, the look-up and the wait for a retry; not tried again and not put together; its own retries wait and go on | Python | `totum_ytdlp_test.py` |
+| Only tries without a new byte are counted: three waits of 7 s in all, a new byte or a new file starts again, bytes that were here before are not new, the look-up has its own count | Python | `totum_ytdlp_test.py` |
+| The real yt-dlp against a bad server (`WeakLinkServer`): cut again and again it still lands whole; only errors, or a start from the beginning each time, end it as "network" after four tries; a fragment that is unreachable or gone ends the attempt and is not left out | JVM + instrumented | `YtDlpEngineContract` (`ProcessYtDlpEngineContractTest`, `ChaquopyYtDlpEngineContractTest`) |
+| A connection cut in the middle is network trouble in every wording; a missing fragment is not | JVM unit | `:core:domain` `DownloadFailureCauseTest` |
 | The phone tells the running fetch to stop, and never one that is still wanted | JVM unit | `:lib:ytdlp-chaquopy` `AStoppedDownloadLetsGoTest` |
 | A fetch left on a network it may not use stops; a gap of seconds does not; the half file is kept; a landed file is not called stopped | JVM unit (virtual time) | `:core:data` `AFetchStopsWhenItsNetworkIsNotAllowedTest` |
 | A download that never got leave to start is not given up on; giving one up is said; Retry starts the count again | JVM unit | `:core:data` `ARestartedDownloadThatMadeProgressIsNotGivenUpOnTest` |

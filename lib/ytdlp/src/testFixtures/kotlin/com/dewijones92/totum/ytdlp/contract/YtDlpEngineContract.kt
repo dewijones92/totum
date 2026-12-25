@@ -133,6 +133,56 @@ public abstract class YtDlpEngineContract {
         }
     }
 
+    @Test
+    public fun aLinkThatKeepsMovingIsFetchedToItsEndHoweverOftenItIsCut(): Unit =
+        WeakLinkServer { CUT_AFTER }.use { server ->
+            newEngine().fetching(server.url(WeakLinkServer.WEAK)) { end ->
+                val landed = end as? DownloadEvent.Completed ?: throw AssertionError("ended by $end")
+                assertEquals(WeakLinkServer.SIZE.toLong(), landed.file.length())
+                assertTrue("cut ${server.weakFetches.get()} times", server.weakFetches.get() > TRIES)
+            }
+        }
+
+    @Test
+    public fun aServerThatOnlyFailsEndsTheAttemptAsANetworkFailure(): Unit =
+        WeakLinkServer { fetch -> CUT_AFTER.takeIf { fetch == 1 } }.use { server ->
+            newEngine().fetching(server.url(WeakLinkServer.WEAK)) { end ->
+                assertCutOff(end)
+                assertEquals(TRIES, server.weakFetches.get())
+            }
+        }
+
+    @Test
+    public fun aServerThatStartsAgainAtTheBeginningIsNotAskedForEver(): Unit =
+        WeakLinkServer(goesOnFromAPlace = false) { CUT_AFTER }.use { server ->
+            newEngine().fetching(server.url(WeakLinkServer.WEAK)) { end ->
+                assertCutOff(end)
+                assertEquals(TRIES, server.weakFetches.get())
+            }
+        }
+
+    @Test
+    public fun aFragmentOnADeadLinkEndsTheAttemptAndIsNotLeftOut(): Unit =
+        WeakLinkServer { null }.use { server ->
+            newEngine().fetching(server.url("${WeakLinkServer.WEAK}.m3u8")) { end ->
+                assertCutOff(end)
+                assertEquals(TRIES, server.weakFetches.get())
+                assertTrue("went on past the hole: ${server.asked}", WeakLinkServer.LAST !in server.asked)
+            }
+        }
+
+    @Test
+    public fun aFragmentThatIsGoneIsAFailureThatSaysSoAndNotAFileWithAHole(): Unit =
+        WeakLinkServer { null }.use { server ->
+            newEngine().fetching(server.url("${WeakLinkServer.GONE}.m3u8")) { end ->
+                assertTrue("a missing fragment ended as $end", end is DownloadEvent.Failed)
+                assertTrue("it must say what is missing: $end", "HTTP Error 404" in end.toString())
+                assertTrue("it is not a bad link: $end", NOTHING_NEW !in end.toString())
+                assertEquals(TRIES, server.asked.count { it == WeakLinkServer.GONE })
+                assertTrue("went on past the hole: ${server.asked}", WeakLinkServer.LAST !in server.asked)
+            }
+        }
+
     private class PlayerServer {
         val fetches = AtomicInteger()
         private val socket = ServerSocket(0, BACKLOG, InetAddress.getByName("127.0.0.1"))
@@ -173,5 +223,7 @@ public abstract class YtDlpEngineContract {
         const val BACKLOG = 16
         const val SETTLE_MS = 1_000L
         const val WATCH_MS = 3_000L
+        const val CUT_AFTER = 60_000
+        const val TRIES = 4
     }
 }

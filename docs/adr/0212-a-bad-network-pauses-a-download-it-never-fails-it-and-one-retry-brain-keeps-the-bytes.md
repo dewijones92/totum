@@ -69,7 +69,7 @@ stuck on "⬇️ Web → 📱 Phone · starting…". The reports and the code ga
   **Try again now**, and a batch's strip says how many are waiting for signal. The Pi's job list maps a retrying
   row to WAITING with its plan.
 - **yt-dlp is tuned for a bad link in the bridge, not in an adapter** (ADR 189): `totum_ytdlp.py` sets `retries=20`,
-  `fragment_retries=20`, `extractor_retries=5`, `file_access_retries=3`, `socket_timeout=45`, `continuedl=True`,
+  `fragment_retries=20` (both changed on 25 December 2026, see below), `extractor_retries=5`, `file_access_retries=3`, `socket_timeout=45`, `continuedl=True`,
   `http_chunk_size` of 2 MiB and a retry back-off capped at 30 s, in one function (`_bad_link_options`) that both the phone
   and the Pi's engine reach. `BadLinkDownloadOptionsTest` pins it.
 - **Every pause, resume and give-up is logged** with `dewidebug`, the cause class, the bytes held, and the attempts made
@@ -223,3 +223,21 @@ was enough.
   notification, as it does for every failure; the row on the Downloads page stays.
 - Retry on a row that was given up gives it its two fresh starts again. Before, the next restart gave it up at once.
 - Tested by `ARestartedDownloadThatMadeProgressIsNotGivenUpOnTest` and `DownloadNotesOriginTest`.
+
+## Amendment, 25 December 2026: yt-dlp gives up after three tries without a new byte, and this loop takes over
+
+The one retry brain is here, but yt-dlp's own retries, once they worked, could hold one attempt for up to 24 minutes. In that time the
+row showed a standing percentage, the network health heard nothing, and the download kept its slot.
+
+- The bridge ends an attempt after three retries in a row that brought no new byte: about 7 s on a link that refuses, about 3 minutes
+  on one that times out. A link that still moves is not ended, and costs no new look-up. The rule and its reasons are in
+  [ADR 189](0189-an-adapter-owns-transport-only-policy-is-shared-and-pinned-by-the-contract-suite.md).
+- Then this loop does what it does: the row says when it tries again, the health is told, the slot is free, and the bytes are kept.
+- **A connection cut in the middle is a network failure in every wording** ("N bytes read, M more expected", "Downloaded N bytes,
+  expected M"). They were not recognised, so four of them gave a download up for good. The wording is looked at before the
+  refusals, because "4103 bytes read" contains a 410 and a 403 could stand in any count.
+- **A fragment the server does not have** (404) is `OTHER`: tried again after 30 s, 2, 8 and 32 minutes, then Failed, with Try again.
+  A 410 counts as a refusal, as before, and is offered to the other route.
+- Not changed: this loop's own ladder does not start again when an attempt moved bytes
+  ([todo](../todos/an-attempt-that-moved-bytes-should-start-the-ladder-again.md)).
+- Tested by `DownloadFailureCauseTest`, and going on from the kept bytes by `AnEngineDownloadKeepsItsBytesTest`.
