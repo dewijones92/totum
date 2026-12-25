@@ -1857,6 +1857,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
                 val state = playbackController.state.value
                 playbackQueue.replayCurrent(state?.positionMs ?: 0L, expected = state?.itemId, askedBy = "data-saver")
             },
+            soundIsChosen = { appPreferences.settings.value.playbackMode == PlaybackMode.AUDIO },
             announce = { id ->
                 dataSaverNotifier.switchedToAudio(
                     playbackController.state.value?.title ?: id.value,

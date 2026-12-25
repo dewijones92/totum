@@ -4,7 +4,7 @@ kind: todo
 area: playback
 priority: high
 status: shipped — unit-tested, and proven on a device with the radios actually toggled
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # Drop to audio when Wi-Fi drops mid-video
@@ -63,6 +63,15 @@ level, and the interesting case is a state that persists.
   over. It does not use up the stretch's one switch, so a streamed video after it still goes to sound.
 - **A failed switch is never announced.** Video is still running, and saying otherwise would be a
   lie in a notification.
+- **A failed switch does not use up the stretch's one switch** (2026-12-25). Until then the item was marked as switched
+  before the try, so a phone that counted as offline at that moment kept its picture on mobile data until Wi-Fi came back.
+  It is tried again after 5, 10, 20 and 40 seconds and then every minute, because each try may ask YouTube or the home
+  server again. The log has the first failure, and then one line with `failedTries=` when it works, when the picture is
+  put back by hand or when mobile data ends.
+- **A picture put back by hand after a failed switch is told by the chosen mode.** Every try chooses Listen, also one
+  that fails. So when anything else is chosen, somebody pressed Watch, and the picture stays until Wi-Fi returns (over
+  the daily limit it still goes to sound). "Watch this one only" (Shorts, a tap on full screen) does not change the mode,
+  so there one later try may still take the picture away, once.
 - **Its own notification channel**, so it can be silenced alone. A notification you cannot turn off
   separately is one people turn off entirely, taking the useful ones with it.
 
