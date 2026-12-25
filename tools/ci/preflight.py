@@ -1077,8 +1077,8 @@ SESSION_GETTERS_ON_THE_MAIN_THREAD = {
         "post to main",
     "PlaybackService.kt:switchTo": "sets the player: a session callback, Cast's availability listener, or a post to main",
     "PlaybackService.kt:askTheAppToStepThePictureDown": "PictureWatch's handler, on the main looper",
-    "PlaybackService.kt:cardInputs": "onUpdateNotification, player listeners and handlers on the main looper",
-    "PlaybackService.kt:onUpdateNotification": "Media3 calls it on the main thread",
+    "PlaybackService.kt:cardInputs": "onUpdateNotificationAsync, player listeners and handlers on the main looper",
+    "PlaybackService.kt:onUpdateNotificationAsync": "Media3 calls it on the main thread",
 }
 
 

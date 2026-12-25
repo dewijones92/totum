@@ -12,6 +12,8 @@ internal data class CardInputs(
     val phonePlaying: Boolean,
 )
 
+internal data class CardReadBack(val wrong: Boolean, val line: String)
+
 internal data class CardChoice(val card: Card, val why: String) {
     fun shows(session: Card): Boolean = card == session
 }
@@ -26,6 +28,19 @@ internal object NotificationCards {
             CardChoice(Card.PHONE, "the phone is playing and the device is not")
         inputs.phonePlaying -> CardChoice(Card.DEVICE, "both are playing, and the device is the one chosen")
         else -> CardChoice(Card.DEVICE, "the device is chosen and the phone is not playing")
+    }
+
+    fun readBack(lost: Card, choice: CardChoice, up: Set<Int>): CardReadBack {
+        val lostId = notificationIdOf(lost)
+        val chosen = "chosen=${notificationIdOf(choice.card)} (${choice.card}, ${choice.why})"
+        val wrong = !choice.shows(lost) && lostId in up
+        val line = if (wrong) {
+            "the card that is up is not the one chosen: up=${up.sorted()} $chosen; " +
+                "cancelling $lostId did not take it away"
+        } else {
+            "after withdrawing the $lost card ($lostId): up=${up.sorted()} $chosen"
+        }
+        return CardReadBack(wrong, line)
     }
 
     fun cardOf(sessionId: String): Card =

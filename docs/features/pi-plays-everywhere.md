@@ -48,7 +48,8 @@ card. The layout the rest of this page described is gone; the facts below are wh
   sees it. It goes when the phone is chosen or the device has nothing left.
 - **One card at a time.** The phone's own card shows when no device is shown, or when only the phone is playing; otherwise the device's
   does (a tie goes to the chosen device), and the other's notification is withdrawn, so the shade never holds two sets of controls
-  (`NotificationCards`, `PlaybackService.onUpdateNotification`). Each move is logged with its reason.
+  (`NotificationCards`, `PlaybackService.onUpdateNotificationAsync`). Each move is logged with its
+  reason, and a card that stays up though the other was chosen is a warning.
 - **It shows** the title and art (through the spoiler shield), `📺 LG TV · ▶️ Playing · author` as the artist line, the device's name as the
   notification's sub-text and its colour as the notification colour, and the position moving between reads.
 - **It controls** play and pause, back 10, forward 30 and next, as the same `TargetAction`s the dock bar sends. No back or forward on a live
