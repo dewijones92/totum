@@ -133,7 +133,7 @@ class OwnVoice(
         if (!ours) return Stopped(clip, WhyStopped.SOUND_TAKEN)
         return try {
             quieten()
-            merge(
+            merge<OwnVoiceStep>(
                 locked.filter { it }.map { Stopped(clip, WhyStopped.LOCKED) },
                 alarmRings.filter { it }.map { Stopped(clip, WhyStopped.ALARM) },
                 taken.receiveAsFlow().map { Stopped(clip, WhyStopped.SOUND_TAKEN) },
