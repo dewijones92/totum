@@ -86,7 +86,7 @@ fun PlaylistScreen(
                     // The shared header rather than a hand-rolled Row: this screen had its own
                     // copy of back-arrow-plus-title, which is the same thing every layer under a
                     // tab needs and now gets from one place.
-                    PlaylistBackHeader(title, playlist, music, onBack)
+                    PlaylistBackHeader(title, playlist, music, pinnable = state.nameSettled, onBack)
                     LazyColumn(state = listState, modifier = Modifier.weight(1f).fillMaxWidth()) {
                         when {
                             state.loading -> item { ListLoading() }
@@ -136,11 +136,16 @@ private fun PlaylistDownload(
 }
 
 @Composable
-private fun PlaylistBackHeader(title: String, playlist: Playlist, music: Boolean, onBack: () -> Unit) =
-    BackHeader(title = title, onBack = onBack) {
-        val name = playlist.title.ifBlank { title }
-        PinToggle(Pin.Playlist(playlist.browseId, name, playlist.thumbnailUrl?.value, music))
-    }
+private fun PlaylistBackHeader(
+    title: String,
+    playlist: Playlist,
+    music: Boolean,
+    pinnable: Boolean,
+    onBack: () -> Unit,
+) = BackHeader(title = title, onBack = onBack) {
+    val name = playlist.title.ifBlank { title }
+    if (pinnable) PinToggle(Pin.Playlist(playlist.browseId, name, playlist.thumbnailUrl?.value, music))
+}
 
 @Composable
 private fun playlistViewModel(container: AppContainer, playlist: Playlist, music: Boolean): PlaylistViewModel =

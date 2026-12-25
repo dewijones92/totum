@@ -80,6 +80,23 @@ class PlaylistPagingTest {
     }
 
     @Test
+    fun `an unnamed playlist can be pinned only once YouTube has answered`() = runTest(dispatcher) {
+        playlists.videos = PlaylistVideosResult.Success(Page.last(listOf(video("a"))), title = "Long walks")
+        val unnamed = viewModel(title = "")
+        val named = viewModel()
+        backgroundScope.launch { unnamed.uiState.collect {} }
+        backgroundScope.launch { named.uiState.collect {} }
+        assertFalse("a pin now would be called YouTube playlist for good", unnamed.uiState.value.nameSettled)
+        assertTrue("a playlist opened with its name can be pinned at once", named.uiState.value.nameSettled)
+
+        advanceUntilIdle()
+
+        assertTrue(unnamed.uiState.value.nameSettled)
+        assertFalse(PlaylistViewModel.UiState(title = "", loading = false, error = true).nameSettled)
+        assertTrue(PlaylistViewModel.UiState(title = "", loading = false).nameSettled)
+    }
+
+    @Test
     fun `a playlist with a continuation says it can load more`() = runTest(dispatcher) {
         playlists.videos = success(listOf(video("a")), next = "TOKEN")
         val model = viewModel()

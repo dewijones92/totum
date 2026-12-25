@@ -93,6 +93,20 @@ class SharedPagesTest {
     }
 
     @Test
+    fun `a followed channel shared before the subscriptions loaded keeps its name when the look-up fails`() = runTest {
+        val pages = pages()
+        pages.share(BY_ID)
+        runCurrent()
+        assertEquals("the look-up did not start", listOf(BY_ID), asked)
+
+        followed = listOf(channel(BY_ID, "Followed"))
+        answer(BY_ID, ChannelVideosResult.Failure.Network("offline"))
+        runCurrent()
+
+        assertEquals(SharedPage.OfChannel(followed.single()), pages.requested.value)
+    }
+
+    @Test
     fun `cancelling the look-up from the strip opens nothing`() = runTest {
         val pages = pages()
         pages.share(HANDLE)
