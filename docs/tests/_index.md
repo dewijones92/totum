@@ -2417,3 +2417,4 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 | A silenced group is still silenced where a restore makes it anew; an older file still silences the groups of the phone that wrote it | JVM unit | `:app` `BackupServiceTest` (2 new) |
 | A restored history goes under what this phone played, in its old order, and never pushes any of it out | JVM unit | `:app` `BackupServiceTest` (2 new) |
 | A check for new content counts only what it notified about; what has its alerts off is named, and is not found again | JVM unit | `:app` `NewContentCheckTest` (2 new) |
+| One malformed chapter in an episode's chapter file costs that chapter; it stopped the refresh of every feed after it | JVM unit | `:core:data` `PodcastChaptersJsonTest`, `DefaultPodcastRepositoryTest` (1 new) |

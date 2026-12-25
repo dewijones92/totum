@@ -4,12 +4,12 @@ import com.dewijones92.totum.domain.Chapter
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import kotlin.time.Duration.Companion.milliseconds
@@ -44,8 +44,8 @@ public object ChapterJson {
 
     private fun JsonElement.toChapterOrNull(): Chapter? {
         val obj = this as? JsonObject ?: return null
-        val start = (obj["s"]?.jsonPrimitive?.longOrNull)?.takeIf { it >= 0 } ?: return null
-        val title = obj["t"]?.jsonPrimitive?.contentOrNull?.ifBlank { null } ?: return null
+        val start = (obj["s"] as? JsonPrimitive)?.longOrNull?.takeIf { it >= 0 } ?: return null
+        val title = (obj["t"] as? JsonPrimitive)?.contentOrNull?.ifBlank { null } ?: return null
         return Chapter(start.milliseconds, title)
     }
 }

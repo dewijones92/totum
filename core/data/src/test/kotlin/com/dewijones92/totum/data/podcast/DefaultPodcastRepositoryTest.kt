@@ -386,6 +386,30 @@ class DefaultPodcastRepositoryTest {
     }
 
     @Test
+    fun `one malformed chapter costs that chapter, not the feed and the feeds after it`() = runTest {
+        val feedXml = """
+            <rss version="2.0"><channel><title>Chaptered</title>
+              <item><title>Ep</title><guid>ep1</guid>
+                <enclosure url="https://cdn.example.com/ep.mp3"/>
+                <podcast:chapters url="https://chapters.example.com/ep.json" type="application/json+chapters"/>
+              </item>
+            </channel></rss>
+        """.trimIndent()
+        val chaptersJson = """{"chapters":[{"startTime":0,"title":{"en":"Intro"}},{"startTime":30,"title":"Main"}]}"""
+        val repository = DefaultPodcastRepository(
+            fetcher = { url -> FetchResult.Success(if (url == feedUrl) feedXml else chaptersJson) },
+            store = store,
+            clock = Clock.fixed(now, ZoneOffset.UTC),
+        )
+        repository.subscribe(feedUrl)
+
+        val report = repository.refresh()
+
+        assertEquals(listOf(SourceId(feedUrl.value)), report.updated)
+        assertEquals(listOf("Main"), checkNotNull(store.saved).second.single().chapters.map { it.title })
+    }
+
+    @Test
     fun `subscribing twice reports AlreadySubscribed`() = runTest {
         val xml = checkNotNull(javaClass.getResource("/sample-feed.xml")).readText()
         val repository = repository(FetchResult.Success(xml))
