@@ -49,8 +49,7 @@ internal class Upgrades(private val downloadDir: File, private val notes: Downlo
         waiting.update { notes.upgradeIds() }
     }
 
-    fun gaveUp(media: MediaItem, why: String) {
-        val copy = kept[media.id]
+    fun gaveUp(media: MediaItem, copy: DownloadState.Downloaded, why: String) {
         soundOnlyAsked(media.id)?.let { gaveUpOn[media.id] = it }
         val dropped = clearFiles(media.id)
         ended(media.id)
@@ -102,4 +101,4 @@ internal class Upgrades(private val downloadDir: File, private val notes: Downlo
     }
 }
 
-internal val DownloadState.Downloaded?.word: String get() = if (this?.audioOnly == true) "sound" else "full"
+internal val DownloadState.Downloaded.word: String get() = if (audioOnly) "sound" else "full"

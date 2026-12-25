@@ -1,5 +1,6 @@
 package com.dewijones92.totum.data.download
 
+import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
@@ -187,6 +188,9 @@ class UpgradeKeepsTheOldCopyTest {
     @Test
     fun `an upgrade that keeps dying with the app is given up after two fresh starts, and the sound stays`() =
         runTest {
+            val said = mutableListOf<String>()
+            val before = Diag.sink
+            Diag.sink = Diag.Sink { _, _, message, _ -> said += message }
             var run = Job()
             val (manager, store) = soundOnDisk(SoundThenHeldVideo(), appOf(run))
             val sound = store.get(item.item.id)
@@ -202,8 +206,10 @@ class UpgradeKeepsTheOldCopyTest {
                 next.upgradesPending.value.isNotEmpty()
             }
             run.cancel()
+            Diag.sink = before
 
             assertEquals(listOf(true, true, false), stillWaiting)
+            assertTrue("the log names the copy that is kept: $said", said.any { "the sound copy is kept" in it })
             assertEquals(sound, store.get(item.item.id))
             assertEquals("the sound", sound.file().readText())
             assertFalse(File(temp.root, DownloadFileNames.currentUpgrade(item.item.id)).exists())

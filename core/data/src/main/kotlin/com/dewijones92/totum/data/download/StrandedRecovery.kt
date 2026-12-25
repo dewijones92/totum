@@ -65,7 +65,7 @@ internal class StrandedRecovery(
         val media = request.item.item
         val attempt = notes.resumedOnceMore(id)
         if (attempt > MAX_RESUMES) {
-            upgrades.gaveUp(media, INTERRUPTED)
+            upgrades.gaveUp(media, state, INTERRUPTED)
             tell(DownloadEvent(media, DownloadState.Failed(INTERRUPTED)))
             return false
         }

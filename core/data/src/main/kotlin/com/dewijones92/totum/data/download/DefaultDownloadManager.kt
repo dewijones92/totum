@@ -477,8 +477,9 @@ public class DefaultDownloadManager(
     }
 
     private suspend fun giveUp(item: PlayableItem, media: MediaItem, audioOnly: Boolean, failed: Attempt.Failed) {
-        if (upgrades.copyKeptFor(media.id) != null) {
-            upgrades.gaveUp(media, failed.failure.reason)
+        val kept = upgrades.copyKeptFor(media.id)
+        if (kept != null) {
+            upgrades.gaveUp(media, kept, failed.failure.reason)
         } else {
             val soundWanted = audioOnly && upgrades.soundOnlyAsked(media.id) != false
             if (failed.failure.cause in CAUSES_THAT_KEEP_NOTHING || soundWanted != audioOnly) {
