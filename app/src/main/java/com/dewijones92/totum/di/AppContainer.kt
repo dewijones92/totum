@@ -1850,14 +1850,20 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
                 playbackController.state.value?.takeIf { it.hasVideo && it.isPlaying }?.itemId
             },
             playsFromThisPhone = { PlayRoutes.playsFromThisPhone(it.value) },
-            switchToAudio = {
-                // The real "listen only" mode, not a private one — so the player's own toggle is
-                // the undo, and the choice survives to the next item as the person would expect.
-                appPreferences.setPlaybackMode(PlaybackMode.AUDIO)
-                val state = playbackController.state.value
-                playbackQueue.replayCurrent(state?.positionMs ?: 0L, expected = state?.itemId, askedBy = "data-saver")
-            },
-            soundIsChosen = { appPreferences.settings.value.playbackMode == PlaybackMode.AUDIO },
+            sound = MeteredAudioSwitch.Sound(
+                switchTo = {
+                    // The real "listen only" mode, not a private one — so the player's own toggle is
+                    // the undo, and the choice survives to the next item as the person would expect.
+                    appPreferences.setPlaybackMode(PlaybackMode.AUDIO)
+                    val state = playbackController.state.value
+                    playbackQueue.replayCurrent(
+                        state?.positionMs ?: 0L,
+                        expected = state?.itemId,
+                        askedBy = "data-saver",
+                    )
+                },
+                isChosen = { appPreferences.settings.value.playbackMode == PlaybackMode.AUDIO },
+            ),
             announce = { id ->
                 dataSaverNotifier.switchedToAudio(
                     playbackController.state.value?.title ?: id.value,

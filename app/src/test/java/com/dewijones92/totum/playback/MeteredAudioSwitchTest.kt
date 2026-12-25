@@ -33,12 +33,14 @@ class MeteredAudioSwitchTest {
         metered = { metered },
         playingVideoId = { playing },
         playsFromThisPhone = { it in onThisPhone },
-        switchToAudio = {
-            switches++
-            soundIsChosen = true
-            switchSucceeds
-        },
-        soundIsChosen = { soundIsChosen },
+        sound = MeteredAudioSwitch.Sound(
+            switchTo = {
+                switches++
+                soundIsChosen = true
+                switchSucceeds
+            },
+            isChosen = { soundIsChosen },
+        ),
         announce = { announced += it },
         scope = backgroundScope,
         checkEveryMs = checkEveryMs,

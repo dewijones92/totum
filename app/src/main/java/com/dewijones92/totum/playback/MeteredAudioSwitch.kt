@@ -18,7 +18,7 @@ import kotlinx.coroutines.launch
  * mobile data at eight times the rate, silently, until the bill says so.
  *
  * Nothing here knows about pillars. Whether the audio-only route is a YouTube audio stream or an
- * HLS playlist the home server remuxed is [switchToAudio]'s business — this decides *when*, which
+ * HLS playlist the home server remuxed is [sound]'s business — this decides *when*, which
  * is the same question for both.
  *
  * **Hysteresis is the whole risk.** A connection bouncing between Wi-Fi and mobile — a lift, a
@@ -36,11 +36,8 @@ import kotlinx.coroutines.launch
  *   already audio, paused, or stopped.
  * @param playsFromThisPhone whether an item's bytes come off the phone's own storage. Such a play costs
  *   no mobile data, so its picture is never taken away, not even over the daily limit.
- * @param switchToAudio re-plays the current item as audio from where it is, and makes sound the chosen mode. False
- *   when it did not work and the picture is still playing: that does not use up the stretch's one switch, and it is
- *   tried again, each wait twice the last, because every try may ask YouTube or the home server again.
- * @param soundIsChosen whether sound is the chosen mode. A try leaves it chosen even when it fails, so a picture with
- *   anything else chosen was put back by hand.
+ * @param sound how to go to sound. A switch that fails does not use up the stretch's one switch, and it is tried again,
+ *   each wait twice the last, because every try may ask YouTube or the home server again.
  * @param announce tells the person what happened, and how to undo it.
  * @param now milliseconds on a clock that only goes forward, whatever the time of day is changed to.
  */
@@ -48,8 +45,7 @@ internal class MeteredAudioSwitch(
     private val metered: () -> Boolean,
     private val playingVideoId: () -> MediaItemId?,
     private val playsFromThisPhone: (MediaItemId) -> Boolean,
-    private val switchToAudio: suspend () -> Boolean,
-    private val soundIsChosen: () -> Boolean,
+    private val sound: Sound,
     private val announce: (MediaItemId) -> Unit,
     private val scope: CoroutineScope,
     private val checkEveryMs: Long = CHECK_MS,
@@ -117,7 +113,7 @@ internal class MeteredAudioSwitch(
                 )
                 trySwitching(id, limited, null)
             }
-            !limited && !soundIsChosen() -> leaveThePictureAlone(id, before)
+            !limited && !sound.isChosen() -> leaveThePictureAlone(id, before)
             lookedAt >= before.nextTryAt -> trySwitching(id, limited, before)
         }
     }
@@ -135,7 +131,7 @@ internal class MeteredAudioSwitch(
     }
 
     private suspend fun trySwitching(id: MediaItemId, limited: Boolean, before: Failing?) {
-        if (!switchToAudio()) {
+        if (!sound.switchTo()) {
             tryAgainLater(id, before)
             return
         }
@@ -163,6 +159,14 @@ internal class MeteredAudioSwitch(
         settled = id
         Diag.log("data", "${id.value} keeps its picture, put back by hand [failedTries=${before.tries}]")
     }
+
+    /**
+     * @param switchTo re-plays the current item as audio from where it is, and makes sound the chosen mode. False when
+     *   it did not work and the picture is still playing.
+     * @param isChosen whether sound is the chosen mode. A try leaves it chosen even when it fails, so a picture with
+     *   anything else chosen was put back by hand.
+     */
+    class Sound(val switchTo: suspend () -> Boolean, val isChosen: () -> Boolean)
 
     private class Failing(val tries: Int, val waitMs: Long, val nextTryAt: Long)
 

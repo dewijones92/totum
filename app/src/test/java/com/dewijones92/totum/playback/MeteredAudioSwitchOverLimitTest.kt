@@ -26,13 +26,15 @@ class MeteredAudioSwitchOverLimitTest {
         metered = { metered },
         playingVideoId = { playing },
         playsFromThisPhone = { onThisPhone },
-        switchToAudio = {
-            switches++
-            soundIsChosen = true
-            if (switchSucceeds) playing = null
-            switchSucceeds
-        },
-        soundIsChosen = { soundIsChosen },
+        sound = MeteredAudioSwitch.Sound(
+            switchTo = {
+                switches++
+                soundIsChosen = true
+                if (switchSucceeds) playing = null
+                switchSucceeds
+            },
+            isChosen = { soundIsChosen },
+        ),
         announce = { announced += it },
         scope = backgroundScope,
         overLimit = { overLimit },
