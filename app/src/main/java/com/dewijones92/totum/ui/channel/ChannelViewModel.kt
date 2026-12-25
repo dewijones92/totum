@@ -9,6 +9,7 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.common.Page
 import com.dewijones92.totum.common.PageToken
+import com.dewijones92.totum.common.append
 import com.dewijones92.totum.common.isYouTubeChannelId
 import com.dewijones92.totum.data.channel.ChannelRepository
 import com.dewijones92.totum.data.channel.ChannelVideosResult
@@ -206,14 +207,19 @@ class ChannelViewModel(
     private class TabLens<T>(
         val tab: Tab,
         val state: (Content) -> TabState<T>,
+        val key: (T) -> Any,
         val update: (Content, TabState<T>) -> Content,
     )
 
-    private val videosTab = TabLens(Tab.VIDEOS, { it.videos }) { c, s -> c.copy(videos = s) }
-    private val shortsTab = TabLens(Tab.SHORTS, { it.shorts }) { c, s -> c.copy(shorts = s) }
-    private val liveTab = TabLens(Tab.LIVE, { it.live }) { c, s -> c.copy(live = s) }
-    private val playlistsTab = TabLens(Tab.PLAYLISTS, { it.playlists }) { c, s -> c.copy(playlists = s) }
-    private val searchTab = TabLens(Tab.SEARCH, { it.searchResults }) { c, s -> c.copy(searchResults = s) }
+    private val videosTab = TabLens<MediaItem>(Tab.VIDEOS, { it.videos }, { it.id }) { c, s -> c.copy(videos = s) }
+    private val shortsTab = TabLens<MediaItem>(Tab.SHORTS, { it.shorts }, { it.id }) { c, s -> c.copy(shorts = s) }
+    private val liveTab = TabLens<MediaItem>(Tab.LIVE, { it.live }, { it.id }) { c, s -> c.copy(live = s) }
+    private val playlistsTab = TabLens<Playlist>(Tab.PLAYLISTS, { it.playlists }, { it.browseId }) { c, s ->
+        c.copy(playlists = s)
+    }
+    private val searchTab = TabLens<MediaItem>(Tab.SEARCH, { it.searchResults }, { it.id }) { c, s ->
+        c.copy(searchResults = s)
+    }
     private val refreshable = listOf(videosTab, shortsTab, liveTab, playlistsTab)
 
     private val finishedAtMs = mutableMapOf<Tab, Long>()
@@ -565,7 +571,7 @@ class ChannelViewModel(
                     existing.copy(loadingMore = false)
                 } else {
                     existing.copy(
-                        items = existing.items + fetched.items.filterNot { it in existing.items },
+                        items = Page(existing.items, after).append(fetched, lens.key).items,
                         next = fetched.next,
                         loadingMore = false,
                     )

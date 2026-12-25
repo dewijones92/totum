@@ -75,13 +75,14 @@ class ChannelTabsReloadTest {
         HttpUrl.of("https://www.youtube.com/@handle"),
     )
 
-    private fun video(id: String) = FeedVideo(
+    private fun video(id: String, publishedText: String? = null) = FeedVideo(
         videoId = id,
         title = "video $id",
         author = "A channel",
         durationSeconds = 60,
         thumbnailUrl = null,
         watchUrl = HttpUrl.of("https://www.youtube.com/watch?v=$id"),
+        publishedText = publishedText,
     )
 
     private inner class Script {
@@ -483,6 +484,26 @@ class ChannelTabsReloadTest {
 
         assertEquals(listOf("video l1", "video l2"), model.titles(ChannelViewModel.Tab.LIVE))
         assertEquals(2, script.streamsCalls)
+    }
+
+    @Test
+    fun `a video both pages carry is listed once, though its age reads differently by then`() = runTest(dispatcher) {
+        script.videos = { ok("a") }
+        script.streams = { after ->
+            if (after == null) {
+                ChannelVideos.Success(Page(listOf(video("l1"), video("l2", "23 hours ago")), PageToken("older")))
+            } else {
+                ChannelVideos.Success(Page.last(listOf(video("l2", "1 day ago"), video("l3"))))
+            }
+        }
+        val model = viewModel()
+        testScheduler.advanceUntilIdle()
+        model.selectTab(ChannelViewModel.Tab.LIVE)
+
+        model.loadMore()
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(listOf("video l1", "video l2", "video l3"), model.titles(ChannelViewModel.Tab.LIVE))
     }
 
     @Test
