@@ -91,6 +91,57 @@ class DownloadFailureCauseTest {
     }
 
     @Test
+    fun `a 403 or a 410 is a refusal in each wording a route gives it`() {
+        listOf(
+            "HTTP 403",
+            "HTTP 410",
+            "HTTP 403 at byte 1048576 of 27000000",
+            "HTTP/1.1 403",
+            "ERROR: unable to download video data: HTTP Error 403: Forbidden",
+            "ERROR: [download] Got error: HTTP Error 410: Gone. Giving up after 3 retries",
+            "InvalidResponseCodeException: Response code: 403",
+            "403 forbidden",
+        ).forEach { assertEquals(it, DownloadFailureCause.REFUSED, causeOf(it)) }
+    }
+
+    @Test
+    fun `a 403 or a 410 in an address, a port, a length or an id is not a refusal`() {
+        listOf(
+            "Failed to connect to feeds.example/192.0.2.10:4103" to DownloadFailureCause.NETWORK,
+            "Failed to connect to 192.0.2.1/192.0.2.1:403" to DownloadFailureCause.NETWORK,
+            "Unable to resolve host \"cdn410.example\": No address associated with hostname" to
+                DownloadFailureCause.NETWORK,
+            "stopped at byte 410 of 40300: java.net.SocketException: Connection reset" to DownloadFailureCause.NETWORK,
+            "HTTP 503 at byte 403 of 410" to DownloadFailureCause.NETWORK,
+            "HTTP 404 at byte 0 of 4030" to DownloadFailureCause.OTHER,
+            "ERROR: [youtube] a410b403xyz: something nobody has seen" to DownloadFailureCause.OTHER,
+        ).forEach { (said, cause) ->
+            assertEquals(said, cause, causeOf(said))
+            assertFalse(said, DownloadState.Failed(said).deservesAnotherRoute)
+        }
+    }
+
+    @Test
+    fun `the words a dropped link leaves behind are network trouble`() {
+        listOf(
+            "Failed to connect to feeds.example/192.0.2.10:443",
+            "stream was reset: CANCEL",
+            "closed by peer",
+            "Socket closed",
+            "network error",
+        ).forEach { assertEquals(it, DownloadFailureCause.NETWORK, causeOf(it)) }
+    }
+
+    @Test
+    fun `a cause that came with the failure is not read again from its words`() {
+        val failed = DownloadState.Failed("members-only, and HTTP 403", DownloadFailureCause.NETWORK)
+
+        assertEquals(DownloadFailureCause.NETWORK, failed.cause)
+        assertFalse(failed.isPermanent)
+        assertFalse(failed.isRefusal)
+    }
+
+    @Test
     fun `a 404 is not waited out for ever`() {
         assertEquals(
             DownloadFailureCause.OTHER,
