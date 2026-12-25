@@ -277,7 +277,7 @@ class KidsGamesTest {
         compose.mainClock.advanceTimeBy(RESTS_AFTER_MS)
         val looks = List(LOOKS) { changesWithin(STILL_FOR_MS) }
         val moving = looks.map { it.distinct().take(NAMED) }
-        assertTrue("something still moves and keeps the phone busy: $moving", looks.any { it.isEmpty() })
+        assertTrue("something still moves and keeps the phone busy: $moving", looks.count { it.isNotEmpty() } <= 1)
     }
 
     private fun withAnimationsOn(check: () -> Unit) {

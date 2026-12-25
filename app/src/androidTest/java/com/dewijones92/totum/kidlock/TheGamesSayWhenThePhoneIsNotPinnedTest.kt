@@ -51,11 +51,31 @@ class TheGamesSayWhenThePhoneIsNotPinnedTest {
         instrumentation.uiAutomation.setOnAccessibilityEventListener(null)
         lock.unlock("test")
         PhoneInHand.leaveThePin()
+        PhoneInHand.shell("settings put system font_scale 1.0")
         main.close()
     }
 
     @Test
     fun whenAndroidsQuestionIsDeclinedTheGamesSayOnceThatThePhoneIsNotPinnedAndTheCornerStillLetsYouOut() {
+        startAndDecline()
+        TestShots.take("kids-not-pinned")
+        assertFalse(PhoneInHand.pinned)
+        assertEquals(LockedOver.GAMES, lock.over.value)
+
+        holdTheTopLeftCorner()
+        assertTrue("the corner did not let go", eventually { !lock.locked.value })
+        assertEquals("it was said more than once", 1, timesSaid.get())
+    }
+
+    @Test
+    fun withTheLargestLettersItIsSaidTooAndTheWayOutComesFirst() {
+        PhoneInHand.shell("settings put system font_scale 2.0")
+        assertTrue(message, message.startsWith("📌 Hold the top left corner"))
+        startAndDecline()
+        TestShots.take("kids-not-pinned-largest-letters")
+    }
+
+    private fun startAndDecline() {
         instrumentation.runOnMainSync { container.kidsCorner.start("test") }
         val declined = eventually {
             PhoneInHand.whereOnTheScreen(ANDROIDS_NO)?.let {
@@ -66,13 +86,6 @@ class TheGamesSayWhenThePhoneIsNotPinnedTest {
         assertTrue("Android did not ask about pinning", declined)
 
         assertTrue("nothing said that the phone is not pinned", eventually(SAID_WITHIN_MS) { timesSaid.get() > 0 })
-        TestShots.take("kids-not-pinned")
-        assertFalse(PhoneInHand.pinned)
-        assertEquals(LockedOver.GAMES, lock.over.value)
-
-        holdTheTopLeftCorner()
-        assertTrue("the corner did not let go", eventually { !lock.locked.value })
-        assertEquals("it was said more than once", 1, timesSaid.get())
     }
 
     private fun holdTheTopLeftCorner() {
