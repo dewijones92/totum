@@ -64,6 +64,30 @@ class OneOffAlarmTest {
     }
 
     @Test
+    fun `moved while it rings, is snoozed or nags, that ends and it is set for the new time`() {
+        val eight = LocalTime.of(20, 0)
+        val expected = mapOf(
+            Ringing(monday, seven) to AlarmEffect.StopRinging("once-1"),
+            DayState.Snoozed(monday, seven, at(19, 10)) to AlarmEffect.StopRinging("once-1"),
+            DayState.Reminding(monday, seven, nudges = 1, next = at(19, 10)) to AlarmEffect.StopReminding("once-1"),
+        )
+        expected.forEach { (state, stop) ->
+            val moved = run(state, AlarmEvent.SetOn(monday, eight), at(19, 1))
+            assertEquals("$state", Set(monday, eight), moved.state)
+            assertTrue("$state", stop in moved.effects)
+            assertEquals("$state", at(20), moved.nextWake)
+        }
+    }
+
+    @Test
+    fun `moved to a time that has gone while it is snoozed, the snooze stays`() {
+        val snoozed = DayState.Snoozed(monday, seven, at(19, 10))
+        val refused = run(snoozed, AlarmEvent.SetOn(monday, seven), at(19, 1))
+        assertEquals(snoozed, refused.state)
+        assertTrue(refused.effects.isEmpty())
+    }
+
+    @Test
     fun `change does not turn it into a morning question`() {
         val result = run(Set(monday, seven), AlarmEvent.Change, at(10))
         assertEquals(Set(monday, seven), result.state)

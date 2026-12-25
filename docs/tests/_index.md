@@ -2444,3 +2444,20 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 | Search is back with its words and without its results after Android ended the app: one search more, no history entry; none when the results are there, when a newer search ran, or for words never searched for | Instrumented, JVM unit | `:app` `WhatTheSearchPageShowsTest` (2), `SearchViewModelTest` (1 new) |
 | Select all in Search takes the rows of the tab on screen and none behind it, with a picture | Instrumented | `:app` `WhatTheSearchPageShowsTest` (1) |
 | The speed, skip silence and volume boost come along in a backup, each only where the phone has not chosen its own; an unreadable part is left out | JVM unit, instrumented | `:app` `PlayerChoicesBackupTest` (5), `BatchAStoresTest` (1 new, the real stores under names of their own) |
+
+## What the alarms page says is what happens (25 Dec 2026, ADR 92 amended)
+
+The JVM tests were run by GitHub before the first push. Against the rules of before, 15 were red: 3 in `AsksAtLeastOnceTest`, 1 in `OneOffAlarmTest`, 11 in
+`AnAlarmRingsWhenThePageSaysTest`. `AnEditReachesTodayTest` does not compile against them, and the instrumented tests have not been seen red.
+
+| What | Kind | Test |
+|---|---|---|
+| Whatever the first and last ask are (24 by 24 hours), a day asks before the alarm's time or rings without asking; crossed, it asks once and the question stays | JVM unit | `:lib:dailyalarms` `AsksAtLeastOnceTest` |
+| What an edit does to today: made, switched on, today's day on or off, a new time for today, −15/+15, each by what today was (asked, answered, set by itself, moved by hand, over) and whether the time has gone; a time that had gone, then its day switched off, then a new time; a question that is up says the new time without a sound; taken back; round midnight and on the days the clocks change; stored days from before | JVM unit | `:lib:dailyalarms` `AnEditReachesTodayTest` |
+| A one-off moved while it rings, is snoozed or nags | JVM unit | `:lib:dailyalarms` `OneOffAlarmTest` (2 new) |
+| The same as a person meets it, minute by minute: when it asks, rings, nags and falls silent; a new time while the question is up is what its Yes sets; a phone that slept through the asks still has no alarm; an undone delete, also with the question or the last nag up; a one-off is not called moved when the clock went back past its time | JVM unit | `:app` `AnAlarmRingsWhenThePageSaysTest` |
+| The card's and the editor's new sentences; pictures `alarm-set-without-asking`, `alarm-still-set-on-a-day-switched-off`, `reminder-day-switched-off`, `reminder-still-set-on-a-day-switched-off`, `alarm-new-time-has-gone`, `alarm-asks-once`, `oneoff-moved-while-snoozed` | instrumented | `:app` `TodayFollowsThePageTest` |
+| A question whose time is changed says the new time in its place | instrumented | `:app` `DailyAlarmDeviceTest` (1 new) |
+| An alarm made on the page after its last ask: Android's own alarm clock wakes it, it sounds, and Dismiss on the screen stops it; picture `alarm-made-after-the-last-ask` | instrumented | `:app` `AnAlarmMadeAfterItsLastAskRingsTest` |
+
+Not covered: a real phone asleep (Doze), and an alarm due after a restart before the phone has been unlocked, which does not ring.
