@@ -1,5 +1,6 @@
 package com.dewijones92.totum.phoneuse
 
+import com.dewijones92.totum.kidlock.KidLock
 import com.dewijones92.totum.stats.NudgeBlock
 import com.dewijones92.totum.stats.RawKind
 import com.dewijones92.totum.stats.RawUsage
@@ -75,7 +76,7 @@ class PhoneUseHubTest {
     private class Situation {
         var exsurge = false
         var alarm = false
-        var kidLocked = false
+        val kidLock = KidLock()
         var video = false
     }
 
@@ -93,7 +94,7 @@ class PhoneUseHubTest {
             context = PhoneUseContext(
                 exsurgeActive = { state.exsurge },
                 alarmRinging = { state.alarm },
-                kidLocked = { state.kidLocked },
+                kidLock = state.kidLock,
                 videoPlaying = { state.video },
                 ownPackage = "com.dewijones92.totum",
             ),
@@ -289,8 +290,19 @@ class PhoneUseHubTest {
     @Test
     fun `the kid lock holds it back`() = runTest {
         val rig = rig()
-        rig.state.kidLocked = true
+        rig.state.kidLock.lock("test")
         nudgeHeldBy(rig, "kid lock")
+    }
+
+    @Test
+    fun `a show on the TV in kid mode does not hold it back, since the phone is the adult's`() = runTest {
+        val rig = rig()
+        rig.state.kidLock.tvOn("Living room", "test")
+        advanceTimeBy(60 * minute)
+        rig.ports.unlockAt(57)
+        unlockNow(rig, "com.example.app")
+
+        assertEquals(1, rig.ports.shown.size)
     }
 
     @Test

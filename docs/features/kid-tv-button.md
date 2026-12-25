@@ -27,6 +27,8 @@ Decision: [ADR 148](../adr/0148-kid-tv-is-kid-mode-on-the-tv-and-a-pinned-playli
 - The start is a task in the progress strip ("⏳ Starting <playlist> on <TV>", Cancel) and ends with a toast; a failure is
   said in the tile and the page: ❌ playlist no longer pinned, ❌ the TV isn't showing up (with what was seen), ❌ Android
   hasn't given local-network access (tap Cast once), ❌ casting didn't start, ❌ the playlist wouldn't start.
+- The unlock nudge and the subscriptions export go on working on the phone while Kid TV is on (2026-12-25; before, both read
+  "kid mode" and stayed quiet). A phone that is itself kid locked still holds back both.
 - The cast ending (the TV turned off) or moving to another TV leaves kid mode by itself.
 
 ## Seams

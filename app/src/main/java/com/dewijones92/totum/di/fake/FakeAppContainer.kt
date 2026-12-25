@@ -272,7 +272,7 @@ class FakeAppContainer(
         InMemoryPhoneUseStore(),
         NoPhoneUsePorts,
         record = {},
-        context = PhoneUseContext({ false }, { false }, { false }, { false }, "com.dewijones92.totum"),
+        context = PhoneUseContext({ false }, { false }, kidLock, { false }, "com.dewijones92.totum"),
         scope = CoroutineScope(SupervisorJob()),
     ),
     override val workApps: WorkAppsQuiet = WorkAppsQuiet(InMemoryWorkAppsStore(), accessGranted = {

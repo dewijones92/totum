@@ -1680,7 +1680,7 @@ class DefaultAppContainer(
             context = PhoneUseContext(
                 exsurgeActive = ::exsurgeOnScreen,
                 alarmRinging = { dailyAlarms.ringingNow },
-                kidLocked = { kidLock.modeOn.value },
+                kidLock = kidLock,
                 videoPlaying = { playbackController.state.value?.let { it.hasVideo && it.isPlaying } == true },
                 ownPackage = context.packageName,
             ),
