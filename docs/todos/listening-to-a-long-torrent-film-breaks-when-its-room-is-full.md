@@ -29,10 +29,11 @@ On GitHub, the real `server.py` with ffmpeg 8.1.4 from the Pi's own image, a fil
 
 ## What to do
 
-**A. Stop before the room is full, and let the phone go on.** On the Pi: stop ffmpeg at a limit that leaves room for the last
+**A. Stop before the room is full, and let the phone go on. Done on 25 December 2026** ([ADR 287](../adr/0287-a-films-sound-that-runs-out-of-room-on-the-pi-goes-on-from-the-film.md)); shown with the
+real ffmpeg and on the emulator, not yet on a phone with the Pi. On the Pi: stop ffmpeg at a limit that leaves room for the last
 pieces, never delete or restart one that stopped there, and call one finished only if its playlist has its end mark. On the phone:
 when the sound-only stream ends early, go on from the same place with the film's own stream, picture off, and say so in words.
 
-**B. The whole film from the sound-only stream.** Near the end of what is made, drop the pieces well behind the listener and go on
+**B. The whole film from the sound-only stream. Open.** Near the end of what is made, drop the pieces well behind the listener and go on
 with a new ffmpeg; a seek back to a dropped piece makes it again. How the player takes a playlist that stands still and then grows
 again is not known; it needs the emulator. Waits for January, when Dewi is home.
