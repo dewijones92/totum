@@ -21,7 +21,7 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 |---|---|---|---|
 | [🔈 A half-heard item that comes second in a queue starts over on a speaker or TV](a-half-heard-later-item-starts-over-on-a-device.md) | casting/pi | medium | done 2026-12-25 (ADR 284; not seen on a device) |
 | [🎲 In a shuffle with random starts, only the first item starts at random on a speaker or TV](random-starts-of-later-items-do-not-reach-a-device.md) | casting/pi | low | open 2026-12-25, waits for Dewi (it changes what a speaker plays) |
-| [🏁 An item finished on the phone can still start where it broke off on a speaker or TV](a-finished-item-can-start-where-it-broke-off-on-a-device.md) | casting/pi | low | open 2026-12-25 (rare; no place is lost) |
+| [🏁 An item finished on the phone can still start where it broke off on a speaker or TV](a-finished-item-can-start-where-it-broke-off-on-a-device.md) | casting/pi | low | done 2026-12-25 (ADRs 282 and 284 amended; not seen on a device) |
 | [📖 A book with many chapters can start late since Media3 1.11.1](a-book-with-many-chapters-can-start-late.md) | playback | medium | open 2026-12-25 (measured on the emulator; waits for January) |
 | [🎧 Say on the row why the download of a playing item creeps](say-why-a-playing-items-download-creeps.md) | downloads | low | done 2026-12-25 (ADR 186 amended; not seen on a phone) |
 | [🐢 The download of a playing item is only whole when the item is nearly over](a-playing-items-download-waits-for-its-end.md) | downloads/playback | medium | open 2026-12-25, waits for Dewi (it changes how the player reads; first a phone report that shows this path runs) |

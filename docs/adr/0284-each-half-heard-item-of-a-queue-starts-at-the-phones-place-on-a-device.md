@@ -41,13 +41,28 @@ What is reported to YouTube and Jellyfin does not change. A later YouTube video 
 | Shuffle at random or from the top | nothing for an item with a start of its own, also when it plays first: its start travels as `startAtMs` alone, so it is not called "your place" |
 | "Play next" on a row that is on the device already | nothing: it is a move, and the device keeps what it has |
 | A later item sent again | the phone's place wins, unless it is the same as last time and the device has one of its own: then the device's |
-| A later item sent again without the place it had, as when it was finished on the phone | it starts at 0, also when it broke off on the device |
+| A later item sent again without the place it had | it starts at 0, also when it broke off on the device |
+| Any item that was finished, or marked as not played, on the phone since it was last sent | a 0: the device forgets where it broke off, also when another queue came in between or it never had a place. See below |
 | The item it starts with, sent again | the phone's place, also when it is the same as last time: the person pressed play where the phone shows it. Only a sound that broke off goes on where it broke ([ADR 282](0282-a-sound-that-broke-off-is-asked-for-the-rest-and-is-not-called-finished.md)) |
 | A treat, a photo | none |
 | The Pi starts again | the places come back with the deck's own file |
 | Removed, then undone | its place comes back too |
 
-`places` left out means "says nothing", as from an older phone. Empty means "nothing has a place".
+`places` left out means "says nothing", as from an older phone. Empty means "nothing has a place". A 0 means "from the start, whatever
+you still hold" (amended 2026-12-25).
+
+**When the phone says 0.** Finished is the phone's mark, or nearly at its end (`isNearlyFinished`: the last 15 seconds, or the last tenth of a
+short one). The phone compares it with its note of the last send (`PlaceBook.startsOver`):
+
+| At the last send | Now | What goes along |
+|---|---|---|
+| not played, or half heard | finished, also when marked by hand | 0 |
+| finished | still finished | nothing. It may have been heard again on the device and have broken off there, and that place must hold |
+| anything | marked as not played since, and not heard again | 0, until a device has answered a send |
+| not known: never sent from this phone, or not among the 500 notes | finished | nothing |
+
+A place that waits from a device, and any place of the phone's own, goes before a 0. The 0 only ends the place of a break. What the
+YouTube account knows is still asked for the item a send starts with.
 
 ### Where the device starts an item
 
@@ -111,6 +126,7 @@ last. But the speaker had gone on from a place the phone had left behind. Now 30
   synchronized.
 - An older Pi ignores `places` and starts later items at 0. An older phone sends none, and later items start at 0 as before. An older Pi
   still reads a deck file with places in it.
+- An older Pi that knows `places` reads a 0 as no place, as before, so it may still start where the sound broke off.
 - The phone keeps 500 notes of a send. Half-heard items are kept first.
 
 ### Privacy and logs
@@ -126,8 +142,9 @@ held, `the device never went there`, and in `dewidebug device-place` the two new
 - After the Pi started again, an item that goes on from a pause has no "Carried on" line.
 - Two phones with the same name are both called "this phone".
 - The random starts of later items in a shuffle [do not reach the device](../todos/random-starts-of-later-items-do-not-reach-a-device.md).
-- An item that broke off on the device and was then finished on the phone [can still start where it broke off](../todos/a-finished-item-can-start-where-it-broke-off-on-a-device.md),
-  when another queue came in between or the phone never sent a place for it.
+- An item that was finished before the last send, broke off on the device when it was heard again, and was then finished on the phone once
+  more, can start where it broke off when the phone never took the device's place, as with a YouTube video. The same goes when the answer to
+  the send with the 0 was lost and the Pi never had it. "⏮️ From the start" is beside it.
 
 ## Alternatives not taken
 

@@ -308,7 +308,7 @@ The screen says where a place came from. Each start at a device's place shows "�
 
 **Every half-heard item of a queue starts at the phone's place ([ADR 284](../adr/0284-each-half-heard-item-of-a-queue-starts-at-the-phones-place-on-a-device.md)), not only the first.** The
 request carries the places (`PlacesToSend`), the deck keeps them (`StartPlaces`). An item left at 14:00 on the device goes on there when it is
-come back to, and one heard to its end starts over. The item a send starts with starts at the phone's place, unless its sound broke off. A row says "▶️ Starts at 12:00", and what plays says "▶️ Carried on from 12:00, your place on
+come back to, and one heard to its end starts over, also when that was on the phone and its sound had broken off here before. The item a send starts with starts at the phone's place, unless its sound broke off. A row says "▶️ Starts at 12:00", and what plays says "▶️ Carried on from 12:00, your place on
 this phone" with "⏮️ From the start" beside it (`CarriedOnLine`). The playing row says the same words (`carriedOnWords`), because the page scrolls to that row when it is not on the first screen. Music, live items, loops and photos have no place.
 
 ## Browsers (ADR 170)

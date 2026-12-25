@@ -77,7 +77,7 @@ internal class BrokenOffPlaces(private val label: String) {
         places = places - gone.toSet()
         Diag.log(
             TAG,
-            "dewidebug $label: the phone sent another place, or none any more, for ${gone.map { it.itemId }}, so " +
+            "dewidebug $label: the phone sent another place, 0, or none any more, for ${gone.map { it.itemId }}, so " +
                 "they no longer start where they broke off",
         )
     }

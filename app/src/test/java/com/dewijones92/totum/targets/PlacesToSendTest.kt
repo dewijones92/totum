@@ -69,6 +69,45 @@ class PlacesToSendTest {
     }
 
     @Test
+    fun `finished since it was last sent goes with 0, sent as finished before goes with nothing`() = runTest {
+        places.sent(
+            mapOf(
+                "unplayed then" to NotedPlace(),
+                "half heard then" to NotedPlace(12 * minute, hour),
+                "nearly" to NotedPlace(12 * minute, hour),
+                "finished then" to NotedPlace(played = true),
+                "nearly then" to NotedPlace(hour - 1_000, hour),
+            ),
+        )
+        val ids = places.book.sentWith.keys.toList()
+        shown = ids.associate { MediaItemId(it) to PlayState.Played } +
+            (MediaItemId("nearly") to PlayState.InProgress(hour - 1_000, hour))
+        val over = listOf("unplayed then", "half heard then", "nearly").associateWith { 0L }
+
+        assertEquals(over, toSend.of(ids.map(::item), null))
+        val startingWithIt = StartingAt(MediaItemId("half heard then"), null)
+        assertEquals("the one it starts with too", over, toSend.of(ids.map(::item), startingWithIt))
+    }
+
+    @Test
+    fun `marked as not played goes with 0 until a send is answered, and a new place wins`() = runTest {
+        rows.put("a", PlayState.InProgress(12 * minute, hour))
+        places.sent(places.asTheyStand(listOf("a")) { Begun.TOLD })
+        rows.setPlayed(MediaItemId("a"), played = false)
+        places.reset("a")
+        assertEquals(mapOf("a" to 0L), toSend.of(listOf(item("a")), null))
+
+        shown = halfHeard("a")
+        assertEquals(mapOf("a" to 12 * minute), toSend.of(listOf(item("a")), null))
+
+        shown = emptyMap()
+        places.sent(places.asTheyStand(listOf("a")) { Begun.LATER }, answered = false)
+        assertEquals(mapOf("a" to 0L), toSend.of(listOf(item("a")), null))
+        places.sent(places.asTheyStand(listOf("a")) { Begun.LATER })
+        assertEquals(emptyMap<String, Long>(), toSend.of(listOf(item("a")), null))
+    }
+
+    @Test
     fun `the item it starts with goes with the place asked for, or with none`() = runTest {
         shown = halfHeard("a", "b")
         val items = listOf(item("a"), item("b"))
