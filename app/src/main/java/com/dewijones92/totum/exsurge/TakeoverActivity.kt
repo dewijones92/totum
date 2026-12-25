@@ -6,7 +6,9 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.view.MotionEvent
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -53,7 +55,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
 import com.dewijones92.totum.TotumApplication
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.reminders.kit.FirstTouches
 import com.dewijones92.totum.reminders.kit.KeepScreenAwake
+import com.dewijones92.totum.reminders.kit.OverAPin
 import com.dewijones92.totum.reminders.kit.showOverLockScreen
 import com.dewijones92.totum.theme.LocalLaurel
 import com.dewijones92.totum.theme.TotumTheme
@@ -64,16 +68,22 @@ import java.time.Duration
 
 class TakeoverActivity : ComponentActivity() {
     private val exsurge get() = (application as TotumApplication).container.exsurge
+    private val firstTouches = FirstTouches()
+    private var inside = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         showOverLockScreen()
         current = WeakReference(this)
+        inside = OverAPin.openedInside(this)
         val goNow = intent.getBooleanExtra(EXTRA_GO, false)
         val state = exsurge.view.value.memory.state.label()
         Diag.log(ExsurgeController.TAG, "dewidebug exsurge takeover shown state=$state go=$goNow")
         if (goNow) go()
         setContent {
+            BackHandler(enabled = inside) {
+                Diag.log(ExsurgeController.TAG, "dewidebug exsurge back pressed over the pinned app; ignored")
+            }
             TotumTheme(darkTheme = false) {
                 KeepScreenAwake("exsurge takeover")
                 val view by exsurge.view.collectAsStateWithLifecycle()
@@ -103,8 +113,12 @@ class TakeoverActivity : ComponentActivity() {
         }
     }
 
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean =
+        inside && firstTouches.drops(event.actionMasked) || super.dispatchTouchEvent(event)
+
     override fun onResume() {
         super.onResume()
+        firstTouches.shown()
         resumed = true
         ExsurgeNotifications(this).cancelSummons()
     }

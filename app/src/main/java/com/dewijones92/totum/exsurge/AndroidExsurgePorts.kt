@@ -15,6 +15,7 @@ import com.dewijones92.totum.playback.PlaybackInterruption
 import com.dewijones92.totum.reminders.kit.AlarmVoice
 import com.dewijones92.totum.reminders.kit.Buzzer
 import com.dewijones92.totum.reminders.kit.ExactAlarm
+import com.dewijones92.totum.reminders.kit.OverAPin
 import com.dewijones92.totum.reminders.kit.OverApps
 import com.dewijones92.totum.reminders.kit.Utterance
 import com.dewijones92.totum.reminders.kit.mayUseFullScreenIntent
@@ -25,6 +26,7 @@ class AndroidExsurgePorts(
     private val context: Context,
     private val playback: () -> PlaybackController,
     private val alarmRinging: () -> Boolean = { false },
+    private val summoning: () -> Boolean = { true },
     private val interruption: () -> PlaybackInterruption,
 ) : ExsurgePorts {
     private val notifications = ExsurgeNotifications(context)
@@ -58,7 +60,14 @@ class AndroidExsurgePorts(
                 "snoozeMinutes=${request.snoozeMinutes} " +
                 "overlay=$overApps fullScreenIntent=$fullScreen"
         )
-        if (overApps) {
+        val inside = !TakeoverActivity.resumed && OverAPin.open(
+            context,
+            TAKEOVER,
+            ExsurgeController.TAG,
+            TakeoverActivity.intent(context),
+            summoning,
+        )
+        if (overApps && !inside) {
             OverApps.start(
                 context,
                 ExsurgeController.TAG,
@@ -69,6 +78,7 @@ class AndroidExsurgePorts(
     }
 
     override fun hideTakeover() {
+        OverAPin.over(TAKEOVER)
         notifications.cancelSummons()
         TakeoverActivity.finishAll()
     }
@@ -123,6 +133,7 @@ class AndroidExsurgePorts(
     }
 
     companion object {
+        private const val TAKEOVER = "takeover"
         const val LOQUAX_ROUTE_EXTRA = "hanzi_route"
 
         fun destinationIntent(context: Context, settings: ExsurgeSettings): Intent? =

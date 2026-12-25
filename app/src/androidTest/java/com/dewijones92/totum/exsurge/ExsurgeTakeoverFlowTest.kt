@@ -1,5 +1,6 @@
 package com.dewijones92.totum.exsurge
 
+import android.app.Application
 import android.content.Context
 import android.graphics.Bitmap
 import androidx.compose.ui.semantics.SemanticsActions
@@ -19,7 +20,9 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.MediaKind
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.playback.PlaybackState
+import com.dewijones92.totum.support.ActivityWatch
 import com.dewijones92.totum.support.LeavesTheAppAsItFound
+import com.dewijones92.totum.support.PhoneInHand
 import com.dewijones92.totum.support.SilentWav
 import com.dewijones92.totum.support.keepsScreenOn
 import org.junit.After
@@ -133,6 +136,27 @@ class ExsurgeTakeoverFlowTest {
         val state = exsurge.view.value.memory.state
         val summons = (state as? ExsurgeState.Rising)?.summons ?: (state as? ExsurgeState.OnBreak)?.summons
         assertTrue("expected a walk-only break, was ${state.label()}", summons?.practise == false)
+    }
+
+    @Test
+    fun whileTheAppIsPinnedTheTakeoverOpensInsideIt() {
+        val takeover = ActivityWatch(TakeoverActivity::class.java)
+        val app = ActivityWatch(MainActivity::class.java)
+        listOf(takeover, app).forEach((context as Application)::registerActivityLifecycleCallbacks)
+        try {
+            ActivityScenario.launch(MainActivity::class.java).use {
+                PhoneInHand.pin(app.task)
+                AndroidExsurgePorts(context, { error("nothing plays here") }) { error("nothing is interrupted") }
+                    .showTakeover(TakeoverRequest(summonsId = 1, call = 1, overOtherApps = false, snoozeMinutes = 5))
+                assertTrue("the takeover was held back by the pin", PhoneInHand.eventually { takeover.inFront })
+                assertEquals(app.task, takeover.task)
+                TakeoverActivity.finishAll()
+                PhoneInHand.leaveThePin()
+            }
+        } finally {
+            PhoneInHand.leaveThePin()
+            listOf(takeover, app).forEach((context as Application)::unregisterActivityLifecycleCallbacks)
+        }
     }
 
     @Test
