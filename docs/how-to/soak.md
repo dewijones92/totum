@@ -115,11 +115,11 @@ dark screen; a queue with gapless off and on; silence skipping to the last pause
 **How to read it.** The tables are on the run's page and in its `soak-*` artifacts.
 
 - "❌ worse": every pass of the new build was worse than every pass of the old one by more than that number's slack. For something
-  that must not happen (a failed start, a lost seek or hand-over, an item cut short), it happened more often by over one pass in
-  two; for a crash or an ANR, more often at all.
+  that must not happen (a failed start, playing that stops by itself, a lost seek or hand-over, an item cut short), it happened
+  more often by over one pass in two; for a crash or an ANR, more often at all.
 - "👀 look": only the middle value was worse, something that must not happen grew by less than that, or there were fewer than three
   passes, too few to tell.
-- An unattended job fails on a crash, an ANR, a failed start or a new process.
+- An unattended job fails on a crash, an ANR, a failed start, playing that stops by itself, a lost seek or a new process.
 
 Read them against the Noise table first: a number that is marked there too says nothing about the change.
 

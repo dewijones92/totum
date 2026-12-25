@@ -26,7 +26,6 @@ import soak  # noqa: E402
 PACKAGE = soak.PACKAGE
 ADB = os.environ.get("ADB", "adb")
 PLAYING = re.compile(r"playing at (\d+)ms")
-READY = re.compile(r"ready after (\d+)ms")
 UNDERRUN = re.compile(r"audio underrun #(\d+)")
 FRAMES = re.compile(r"video frames in the last \d+s: rendered=(\d+) droppedLate=(\d+) droppedToKeyframe=(\d+)")
 STATE = re.compile(r"mark=(\S+) item=(\S+) at=(\d+) of=(\S+) playing=(\w+) buffering=(\w+) ended=(\w+)")
@@ -107,37 +106,40 @@ def is_playing(event):
 
 
 def ms_between(first, second):
-    return soak._ms(second[0]) - soak._ms(first[0])
+    return soak.ms_between(first[0], second[0])
 
 
 def health_of(events):
     """Stalls, underruns and dropped frames in a stretch of the trail that starts at a play.
 
     A stall is buffering after the first sound. One that follows a seek at once is the seek's own wait, which
-    is measured apart.
+    is measured apart. One that is still going at the end of the stretch counts up to there.
     """
     started = next((i for i, e in enumerate(events) if is_playing(e)), None)
     result = {"stalls": 0, "stallMs": 0, "underruns": 0, "droppedFrames": 0}
     if started is None:
         return result
-    seeking_until, stalled = None, False
+    sought = stalled = None
     underruns = []
     for event in events[started:]:
         _, tag, message = event
         if tag != "playback":
             continue
         if re.match(r"seek \d+ms -> ", message):
-            seeking_until = soak._ms(event[0]) + SEEK_STALL_MS
+            sought = event
         elif message.startswith("buffering at"):
-            stalled = seeking_until is None or soak._ms(event[0]) > seeking_until
-            result["stalls"] += stalled
-        elif stalled and (ready := READY.match(message)):
-            result["stallMs"] += int(ready.group(1))
-            stalled = False
+            if sought is None or ms_between(sought, event) > SEEK_STALL_MS:
+                result["stalls"] += 1
+                stalled = stalled or event
+        elif stalled and message.startswith("ready after"):
+            result["stallMs"] += ms_between(stalled, event)
+            stalled = None
         elif found := UNDERRUN.search(message):
             underruns.append(int(found.group(1)))
         elif found := FRAMES.search(message):
             result["droppedFrames"] += int(found.group(2)) + int(found.group(3))
+    if stalled:
+        result["stallMs"] += ms_between(stalled, events[-1])
     if underruns:
         result["underruns"] = max(underruns) - min(underruns) + 1
     return result
@@ -166,6 +168,22 @@ class Phone:
             return {"event": event, "item": None, "at": 0, "playing": False, "ended": False}
         return {"event": event, "item": found.group(2), "at": int(found.group(3)),
                 "playing": found.group(5) == "true", "ended": found.group(7) == "true"}
+
+    def stopped(self, patience_s=8):
+        """1 when the item no longer moves on. A moment's buffering has `patience_s` to pass."""
+        first, until = self.set(), time.monotonic() + patience_s
+        while True:
+            now = self.set()
+            if now["playing"] and now["at"] > first["at"]:
+                return 0
+            if time.monotonic() >= until:
+                return 1
+            time.sleep(0.5)
+
+    def health(self, start):
+        """The health since `start`, up to this moment: the state asked for here is the last line of the stretch."""
+        self.set()
+        return health_of(self.trail.since(start))
 
     def quiet(self):
         self.server.link.restore()
@@ -197,8 +215,9 @@ def start_of(phone, name, picture, sound=None, video=False, hold_s=12):
     if not playing:
         return {"failed": 1}, start
     time.sleep(hold_s)
+    health = phone.health(start)
     events = phone.trail.since(start)
-    result = {"failed": 0, "startMs": ms_between(asked, playing), **health_of(events)}
+    result = {"failed": 0, "startMs": ms_between(asked, playing), **health, "stoppedPlaying": phone.stopped()}
     if video:
         shown = next((e for e in events if e[1] == "latency" and e[2].startswith(f"first picture for {item} ")), None)
         result["noPicture"] = int(shown is None)
@@ -225,7 +244,7 @@ def seeks(phone, targets):
         start = phone.trail.here()
         asked = phone.set(seekTo=target)["event"]
         moved = phone.trail.wait(start, lambda e: e[1] == "playback" and e[2].startswith("seek "), 10)
-        playing = phone.trail.wait(start, lambda e: is_playing(e) and moved and e[0] >= moved[0], 20)
+        playing = phone.trail.wait(start, lambda e: is_playing(e) and moved and ms_between(moved, e) >= 0, 20)
         if asked and moved and playing:
             waits.append(ms_between(moved, playing))
         time.sleep(4)
@@ -233,14 +252,20 @@ def seeks(phone, targets):
             "seeksLost": len(targets) - len(waits)}
 
 
+def then_seeks(phone, result, targets):
+    if result["failed"]:
+        return result
+    return {**result, **seeks(phone, targets), "stoppedPlaying": max(result["stoppedPlaying"], phone.stopped())}
+
+
 def scenario_split(phone):
     result, _ = start_of(phone, "split", "picture.mp4", "sound.m4a", video=True)
-    return {**result, **seeks(phone, [200_000, 60_000, 250_000, 61_000, 140_000])}
+    return then_seeks(phone, result, [200_000, 60_000, 250_000, 61_000, 140_000])
 
 
 def scenario_film(phone):
     result, _ = start_of(phone, "film", "film.mkv", video=True)
-    return {**result, **seeks(phone, [120_000, 30_000])}
+    return then_seeks(phone, result, [120_000, 30_000])
 
 
 def scenario_weak(phone):
@@ -251,7 +276,7 @@ def scenario_weak(phone):
         return result
     phone.server.link.rate(700)
     time.sleep(35)
-    slow = health_of(phone.trail.since(start))
+    slow = phone.health(start)
     phone.server.link.restore()
     at = phone.trail.here()
     back = phone.set()
@@ -307,7 +332,7 @@ def scenario_pause(phone):
     playing = next((e for e in reversed(phone.trail.since(start)) if is_playing(e)), None)
     after = phone.set()
     return {"failed": int(not after["playing"]), "resumeMs": ms_between(asked, playing) if asked and playing else None,
-            "movedWhilePaused": int(abs(before["at"] - held["at"]) > 1500),
+            "movedWhilePaused": int(abs(before["at"] - held["at"]) > 1500), "stoppedPlaying": result["stoppedPlaying"],
             **health_of(phone.trail.since(start))}
 
 
@@ -335,7 +360,7 @@ def scenario_picture(phone):
         back[name] = ms_between(returned, frame) if returned and frame else None
         time.sleep(6)
     return {"failed": 0, "soundLostWhileAway": lost, "pictureNeverBack": list(back.values()).count(None),
-            "windowBackMs": back["window"], "pictureBackMs": back["picture"], **health_of(phone.trail.since(start))}
+            "windowBackMs": back["window"], "pictureBackMs": back["picture"], **phone.health(start)}
 
 
 def queue(phone, gapless):
@@ -554,7 +579,7 @@ def run(args):
 TOLERANCES = {"Ms": lambda usual: max(300, usual * 0.25), "Percent": lambda usual: 2,
               "memoryMb": lambda usual: max(30, usual * 0.15), "droppedFrames": lambda usual: max(15, usual * 0.5)}
 MUST_NOT_GROW = ("failed", "crashes", "anrs", "neverCameBack", "noPicture", "handoversLost", "notGapless", "endedEarly",
-                 "soundLostWhileAway", "pictureNeverBack", "movedWhilePaused", "seeksLost")
+                 "soundLostWhileAway", "pictureNeverBack", "movedWhilePaused", "seeksLost", "stoppedPlaying")
 NOT_ONCE = ("crashes", "anrs")
 
 
@@ -637,7 +662,7 @@ def long(args):
     cycles, samples, health, died = 0, [], {}, {"crashes": 0, "anrs": 0, "lines": []}
     parts = [("video", "muxed.mp4", None), ("split", "picture.mp4", "sound.m4a"), ("vp9", "picture.webm", "sound.webm"),
              ("film", "film.mkv", None), ("podcast", "podcast.mp3", None)]
-    failures = 0
+    failures = stopped = lost = 0
     while time.monotonic() < until:
         cycles += 1
         phone = Phone(trail, server, f"{args.label}-long{cycles}")
@@ -646,7 +671,7 @@ def long(args):
             result, start = start_of(phone, name, picture, sound, video=name != "podcast", hold_s=20)
             failures += result["failed"]
             if not result["failed"]:
-                seeks(phone, [40_000, 90_000])
+                lost += seeks(phone, [40_000, 90_000])["seeksLost"]
                 shell("input", "keyevent", "KEYCODE_HOME")
                 phone.set(speed=1.5, skipSilence=True)
                 time.sleep(12)
@@ -656,7 +681,8 @@ def long(args):
                 phone.set(playing=True)
                 phone.open_player()
                 time.sleep(10)
-            for key, value in health_of(trail.since(start)).items():
+                stopped += max(result["stoppedPlaying"], phone.stopped())
+            for key, value in phone.health(start).items():
                 health[key] = health.get(key, 0) + value
         phone.quiet()
         time.sleep(5)
@@ -664,9 +690,10 @@ def long(args):
         stop_if_metered(trail)
         new = deaths()
         died = {k: died[k] + new[k] for k in died}
-        say(f"cycle {cycles}: {samples[-1]} failures={failures} {health} deaths={new}")
+        say(f"cycle {cycles}: {samples[-1]} failures={failures} stopped={stopped} seeksLost={lost} {health} deaths={new}")
     trail.close()
-    report = {"label": args.label, "minutes": args.minutes, "cycles": cycles, "failedStarts": failures, **health,
+    report = {"label": args.label, "minutes": args.minutes, "cycles": cycles, "failedStarts": failures,
+              "stoppedPlaying": stopped, "seeksLost": lost, **health,
               "crashes": died["crashes"], "anrs": died["anrs"], "deaths": died["lines"],
               "sameProcess": samples[-1]["pid"] == first_pid, "samples": samples}
     with open(os.path.join(args.out, f"long-{args.label}.json"), "w") as out:
@@ -674,7 +701,8 @@ def long(args):
     line = lambda key: " ".join(str(s[key]) for s in samples)
     text = "\n".join([
         f"## Unattended playing: {args.label}", "",
-        f"{cycles} rounds in {args.minutes} minutes, {failures} failed starts, {died['crashes']} crashes, {died['anrs']} ANRs, "
+        f"{cycles} rounds in {args.minutes} minutes, {failures} failed starts, {stopped} stopped by themselves, "
+        f"{lost} seeks lost, {died['crashes']} crashes, {died['anrs']} ANRs, "
         f"the same process throughout: {report['sameProcess']}. {health}", "",
         *[f"- {what} after each round: {line(key)}" for what, key in
           (("memory MB", "totalMb"), ("native MB", "nativeMb"), ("Java MB", "javaMb"), ("threads", "threads"), ("open files", "files"))],
@@ -682,7 +710,8 @@ def long(args):
     with open(os.path.join(args.out, f"long-{args.label}.md"), "w") as summary:
         summary.write(text)
     print(text)
-    return 1 if died["crashes"] or died["anrs"] or failures or not report["sameProcess"] else 0
+    bad = died["crashes"] or died["anrs"] or failures or stopped or lost or not report["sameProcess"]
+    return 1 if bad else 0
 
 
 def main():
