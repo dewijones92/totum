@@ -96,10 +96,10 @@ data class PlaceBook(
     private fun <T> Map<String, T>.newest(id: String, value: T, most: Int): Map<String, T> =
         (this - id).entries.toList().takeLast(most - 1).associate { it.toPair() } + (id to value)
 
-    private companion object {
-        const val MOST_SENT = 500
-        const val MOST_RESETS = 200
-        const val MOST_OTHERS = 200
+    companion object {
+        private const val MOST_SENT = 500
+        private const val MOST_RESETS = 200
+        private const val MOST_OTHERS = 200
     }
 }
 
