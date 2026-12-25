@@ -1,7 +1,7 @@
 ---
 title: How a batch runs: refine, ship, soak and sweep, report
 kind: reference
-updated: 2026-12-23
+updated: 2026-12-25
 ---
 
 # How a batch runs
@@ -40,8 +40,8 @@ The outline is in [how we work](https://github.com/dewijones92/semel-scriptum-ub
   2. **Related work ships in one pull request**, with a commit for each step, and Dewi can try it on his phone once it
      merges (until 2026-12-23 each feature had its own). Before the push: preflight and `./gradlew detekt` across all
      modules until clean, the changed tests, and a look at the changed screen on the emulator. The PR steps are in
-     [`release-and-performance.md`](release-and-performance.md). Merges stay ~20 min apart so each one releases. No soak
-     per pull request.
+     [`release-and-performance.md`](release-and-performance.md). The next merge waits until the
+     last one's release is Latest, so that each one releases. No soak per pull request.
   3. **The batch ends with a soak and Haiku sweeps in parallel** (Dewi, 2026-11-01; the Opus review that ran beside them
      stopped on 2026-12-23, when every pull request got one). The sweeps:
      one or two check each change for consistency across every list, way in and kind of item (tap, link,

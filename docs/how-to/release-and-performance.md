@@ -39,7 +39,7 @@ The rule itself is in `CLAUDE.md` (hard stop 3, the merge rule in Build & test, 
   4. `gh pr merge --merge --delete-branch` (default: keeps a builder's small commits for bisecting), or `--squash` when
      the commits are fix-ups of one change. No approval is needed.
   5. Watch main's run on the merge and its release, as below. **A merge is a push to main**: every rule below about
-     pushes (the ~20-minute spacing, cancellation, never re-running an old run) applies to merges.
+     pushes (waiting for the last release to be Latest, cancellation, never re-running an old run) applies to merges.
   - **A required check must always report**, or a PR waits for it forever. `ci.yml` therefore has no path filter on
     pull requests: its `What changed (Totum)` job (`tools/ci/changed-areas.sh`) skips every job of an Aerarium-only PR,
     and a job skipped by `if:` counts as passing. `aerarium.yml` does the same the other way round in `What changed
@@ -91,13 +91,13 @@ The rule itself is in `CLAUDE.md` (hard stop 3, the merge rule in Build & test, 
   failed spuriously (it happens — a run can complete with zero jobs, which is a
   GitHub scheduling fault, not a test failure), just let the newer commit prove
   it: the tip is a superset. Learned 2026-07-25, at the cost of the Totum APK. A newer push cancels the older
-  run too, but the release is published a minute after the build job is done, so what gets cancelled is the later
+  run too, but the release is published a minute after the gate and "Signed release" are done, so what gets cancelled is the later
   instrumented tests and the promotion, not the APK (2026-10-15: two "cancelled" runs had both released; since ADR 202
   such a release stays a prerelease). Check
   `gh release view <tag> --json targetCommitish` before concluding a fix did not ship. **But the build job
   ("Quality gates + build") takes about 15 to 30 min (24 and 25 Dec 2026) and the `publish` job after it needs a minute more, so pushes closer together than that
   release nothing** (2026-10-23: four pushes ~15 min apart, three cancelled builds, no release for an hour while a
-  crash fix waited). Leave ~20 min between pushes to main, which since ADR 248 means between merges, or put several commits in one PR. Release signing key lives in
+  crash fix waited). So do not merge to main again before the last merge's release is Latest (about 20 to 30 min), or put several commits in one PR. Release signing key lives in
   three places, never this repo: locally at `/home/dewi/code/dewiuniapp-signing/`,
   in this repo's Actions secrets (CI signing; write-only), and backed up in
   the PRIVATE repo `dewijones92/uniapp-signing-backup` (survives laptop

@@ -23,4 +23,4 @@
 - [ ] Decisions log their reason (`dewidebug`); state strings start with an emoji (ADR 43)
 - [ ] Nothing secret or personal, and no file over 5 MB (hard stop 5)
 - [ ] `review-pr` reviewed the latest commit, and every finding was fixed or answered
-- [ ] Merged about 20 minutes after the last merge to main, so each release lands (hard stop 3)
+- [ ] Merged after the last merge's release is Latest, so each release lands (hard stop 3)
