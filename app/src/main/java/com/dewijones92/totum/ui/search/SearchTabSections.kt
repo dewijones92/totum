@@ -13,8 +13,8 @@ import com.dewijones92.totum.data.search.asPodcast
 import com.dewijones92.totum.data.search.map
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.ui.common.FactEmoji
-import com.dewijones92.totum.ui.common.LoadingMoreFooter
 import com.dewijones92.totum.ui.common.MediaItemActions
+import com.dewijones92.totum.ui.common.nextPageFooter
 import com.dewijones92.totum.ui.search.SearchViewModel.Results
 import com.dewijones92.totum.ui.search.SearchViewModel.UiState
 
@@ -85,9 +85,11 @@ internal fun LazyListScope.tabFooter(info: SearchTabInfo?, view: SearchTabView) 
             )
         }
     }
-    if (view.results.loadingMore) {
-        item { LoadingMoreFooter() }
-    }
+    nextPageFooter(
+        view.results.loadingMore,
+        failed = view.results.nextPageFailed && info?.tab == SearchTab.VIDEOS,
+        onRetry = view.rows.more.videos,
+    )
     if (view.state.resolveFailed) {
         item {
             Text(

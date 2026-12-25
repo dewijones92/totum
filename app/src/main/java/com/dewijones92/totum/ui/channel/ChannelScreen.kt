@@ -56,7 +56,6 @@ import com.dewijones92.totum.ui.common.ListFilter
 import com.dewijones92.totum.ui.common.ListMessage
 import com.dewijones92.totum.ui.common.ListShape
 import com.dewijones92.totum.ui.common.LoadMoreUnlessFiltered
-import com.dewijones92.totum.ui.common.LoadingMoreFooter
 import com.dewijones92.totum.ui.common.MediaItemRow
 import com.dewijones92.totum.ui.common.MediaListSkeleton
 import com.dewijones92.totum.ui.common.MediaThumbnail
@@ -69,6 +68,7 @@ import com.dewijones92.totum.ui.common.SourceHeader
 import com.dewijones92.totum.ui.common.SpoilerShieldToggle
 import com.dewijones92.totum.ui.common.filter
 import com.dewijones92.totum.ui.common.filterOutcome
+import com.dewijones92.totum.ui.common.nextPageFooter
 import com.dewijones92.totum.ui.common.rememberChooseDownload
 import com.dewijones92.totum.ui.common.rememberListFilter
 import com.dewijones92.totum.ui.common.rememberListShape
@@ -357,7 +357,7 @@ private fun MediaItemTab(
                             onGoToSource = null,
                         )
                     }
-                    if (tab.loadingMore) item { LoadingMoreFooter() }
+                    nextPageFooter(tab.loadingMore, tab.nextPageFailed, onLoadMore)
                 }
             }
         }
@@ -381,7 +381,7 @@ private fun PlaylistTab(
         tab.loaded && tab.items.isEmpty() -> ListMessage(stringResource(R.string.feed_empty))
         else -> Column {
             FilterField(listFilter, shown.size, tab.items.size, hosted = true)
-            PlaylistRows(listState, listFilter, shown, tab, onOpen)
+            PlaylistRows(listState, listFilter, shown, tab, onOpen, onLoadMore)
         }
     }
 }
@@ -393,6 +393,7 @@ private fun PlaylistRows(
     shown: List<Playlist>,
     tab: TabState<Playlist>,
     onOpen: (Playlist) -> Unit,
+    onLoadMore: () -> Unit,
 ) {
     LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
         filterOutcome(listFilter, shown.size, tab.items.size)
@@ -400,7 +401,7 @@ private fun PlaylistRows(
             PlaylistRow(playlist, onClick = { onOpen(playlist) })
             HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
         }
-        if (tab.loadingMore) item { LoadingMoreFooter() }
+        nextPageFooter(tab.loadingMore, tab.nextPageFailed, onLoadMore)
     }
 }
 

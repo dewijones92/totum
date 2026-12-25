@@ -71,6 +71,8 @@ class NotificationsViewModel(
     val hasMore: StateFlow<Boolean> = _hasMore
     private val _loadingMore = MutableStateFlow(false)
     val loadingMore: StateFlow<Boolean> = _loadingMore
+    private val _nextPageFailed = MutableStateFlow(false)
+    val nextPageFailed: StateFlow<Boolean> = _nextPageFailed
 
     init {
         refresh()
@@ -81,6 +83,7 @@ class NotificationsViewModel(
             val page = (feeds.subscriptionsFeed() as? FeedResult.Success)?.page ?: return@launch
             nextPage = page.next
             _hasMore.value = page.next != null
+            _nextPageFailed.value = false
             lastFeed = page.items.map { it.toMediaItem(SUBSCRIPTIONS_SOURCE.id) }
             val unread = tracker.newItems(SUBSCRIPTIONS_SOURCE.id, lastFeed).map { it.id }.toSet()
             // Feed order is preserved within each group rather than sorted by date: the
@@ -96,15 +99,20 @@ class NotificationsViewModel(
         val token = nextPage ?: return
         if (_loadingMore.value) return
         _loadingMore.value = true
+        _nextPageFailed.value = false
         viewModelScope.launch {
             try {
                 when (val result = feeds.subscriptionsFeed(token)) {
                     is FeedResult.Success -> append(result.page)
-                    else -> Diag.warn("notifications", "dewidebug New uploads: the next page did not arrive ($result)")
+                    else -> {
+                        _nextPageFailed.value = true
+                        Diag.warn("notifications", "dewidebug New uploads: the next page did not arrive ($result)")
+                    }
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (@Suppress("TooGenericExceptionCaught") failure: Exception) {
+                _nextPageFailed.value = true
                 Diag.warn("notifications", "dewidebug New uploads: the next page failed", failure)
             } finally {
                 _loadingMore.value = false

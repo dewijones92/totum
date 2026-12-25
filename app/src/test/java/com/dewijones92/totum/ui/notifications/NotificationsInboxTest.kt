@@ -220,10 +220,13 @@ class NotificationsInboxTest {
         testScheduler.advanceUntilIdle()
         assertEquals(listOf("a"), model.uploads.value.map { it.item.id.value })
         assertEquals(true, model.hasMore.value)
+        assertEquals(true, model.nextPageFailed.value)
 
         feeds.pages["page-2"] = FeedResult.Success(Page.last(listOf(video("b"))))
         model.loadMore()
         testScheduler.advanceUntilIdle()
+
+        assertEquals(false, model.nextPageFailed.value)
 
         assertEquals(listOf("a", "b"), model.uploads.value.map { it.item.id.value })
     }

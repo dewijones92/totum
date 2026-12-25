@@ -326,11 +326,13 @@ class VideosPagingTest {
 
         assertTrue(model.uiState.value.canLoadMore)
         assertFalse(model.uiState.value.loadingMore)
+        assertTrue("the list says that a page is missing", model.uiState.value.nextPageFailed)
 
         feeds.pages["page-2"] = FeedResult.Success(Page.last(listOf(video("b"))))
         model.loadMore()
         advanceUntilIdle()
 
+        assertFalse(model.uiState.value.nextPageFailed)
         assertEquals(listOf("Video a", "Video b"), model.uiState.value.videos.map { it.title })
     }
 
@@ -376,6 +378,25 @@ class VideosPagingTest {
 
         assertEquals(FeedChoice.Account(AccountFeed.WATCH_LATER), model.uiState.value.selected)
         assertEquals(listOf("chosen"), model.uiState.value.videos.map { it.id.value })
+    }
+
+    @Test
+    fun `a page that failed in one feed is not said of the next one`() = runTest(dispatcher) {
+        feeds.results[AccountFeed.HISTORY] = FeedResult.Success(Page(listOf(video("h1")), PageToken("page-2")))
+        feeds.pages["page-2"] = FeedResult.Failure("network")
+        feeds.results[AccountFeed.WATCH_LATER] = FeedResult.Success(Page.last(listOf(video("chosen"))))
+        val model = viewModel()
+        backgroundScope.launch { model.uiState.collect {} }
+        model.select(FeedChoice.Account(AccountFeed.HISTORY))
+        advanceUntilIdle()
+        model.loadMore()
+        advanceUntilIdle()
+        assertTrue(model.uiState.value.nextPageFailed)
+
+        model.select(FeedChoice.Account(AccountFeed.WATCH_LATER))
+        advanceUntilIdle()
+
+        assertFalse(model.uiState.value.nextPageFailed)
     }
 
     @Test

@@ -93,6 +93,7 @@ class VideosViewModel(
         val canLoadMore: Boolean = false,
         /** A further page is in flight — drives the footer spinner and blocks re-asking. */
         val loadingMore: Boolean = false,
+        val nextPageFailed: Boolean = false,
         val sort: MediaSort = FEED_DEFAULT_SORT,
     )
 
@@ -122,6 +123,7 @@ class VideosViewModel(
         /** Where the next page starts; null once the feed has no more to give. */
         val next: PageToken? = null,
         val loadingMore: Boolean = false,
+        val nextPageFailed: Boolean = false,
         val waitingShorts: List<MediaItem> = emptyList(),
     )
 
@@ -199,6 +201,7 @@ class VideosViewModel(
             refreshing = refreshing,
             canLoadMore = view.feed.next != null,
             loadingMore = view.feed.loadingMore,
+            nextPageFailed = view.feed.nextPageFailed,
             sort = view.videos.order,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), UiState())
@@ -211,7 +214,13 @@ class VideosViewModel(
         selectJob?.cancel()
         pageJob?.cancel()
         feedState.update {
-            it.copy(selected = choice, error = false, loading = choice != null, loadingMore = false)
+            it.copy(
+                selected = choice,
+                error = false,
+                loading = choice != null,
+                loadingMore = false,
+                nextPageFailed = false,
+            )
         }
         if (choice == null) return
         Diag.log("feed", "selected ${choice.describe()}")
@@ -411,7 +420,7 @@ class VideosViewModel(
         }
         selectJob?.cancel()
         pageJob?.cancel()
-        feedState.update { change(it).copy(loading = false, loadingMore = false) }
+        feedState.update { change(it).copy(loading = false, loadingMore = false, nextPageFailed = false) }
         return true
     }
 
@@ -422,7 +431,7 @@ class VideosViewModel(
         val feed = (state.selected as? FeedChoice.Account)?.feed ?: return
         val after = state.next ?: return
         if (state.loadingMore || state.loading) return
-        feedState.update { it.copy(loadingMore = true) }
+        feedState.update { it.copy(loadingMore = true, nextPageFailed = false) }
         pageJob = viewModelScope.launch {
             when (val result = loadFeed(feed, after)) {
                 is FeedResult.Success -> feedState.update { current ->
@@ -450,9 +459,10 @@ class VideosViewModel(
                     accountSubscriptions.recheckSignedIn()
                     feedState.value = FeedState()
                 }
-                // A failed page keeps the token, so scrolling again retries rather than
-                // permanently ending the feed on one flaky request.
-                is FeedResult.Failure -> feedState.update { it.copy(loadingMore = false) }
+                is FeedResult.Failure -> {
+                    Diag.warn("feed", "dewidebug $feed next page failed, try again offered: $result")
+                    feedState.update { it.copy(loadingMore = false, nextPageFailed = true) }
+                }
             }
         }
     }

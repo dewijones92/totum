@@ -56,7 +56,6 @@ import com.dewijones92.totum.ui.common.FilterToggle
 import com.dewijones92.totum.ui.common.ListMessage
 import com.dewijones92.totum.ui.common.ListThenDetail
 import com.dewijones92.totum.ui.common.LoadMoreUnlessFiltered
-import com.dewijones92.totum.ui.common.LoadingMoreFooter
 import com.dewijones92.totum.ui.common.MediaItemActions
 import com.dewijones92.totum.ui.common.MediaItemRow
 import com.dewijones92.totum.ui.common.MediaListSkeleton
@@ -73,6 +72,7 @@ import com.dewijones92.totum.ui.common.filter
 import com.dewijones92.totum.ui.common.filterField
 import com.dewijones92.totum.ui.common.filteredByItems
 import com.dewijones92.totum.ui.common.filteredByProgress
+import com.dewijones92.totum.ui.common.nextPageFooter
 import com.dewijones92.totum.ui.common.rememberChooseDownload
 import com.dewijones92.totum.ui.common.rememberFeedGate
 import com.dewijones92.totum.ui.common.rememberItemFilters
@@ -463,7 +463,7 @@ private fun ChannelsAndVideos(
                             onGoToSource = { onGoToChannel(video) },
                         )
                     }
-                    if (state.loadingMore) item { LoadingMoreFooter() }
+                    nextPageFooter(state.loadingMore, state.nextPageFailed, onLoadMore)
                 }
             }
         }

@@ -97,6 +97,7 @@ class ChannelViewModel(
         /** Where the next page starts; null once the tab has no more to give. */
         val next: PageToken? = null,
         val loadingMore: Boolean = false,
+        val nextPageFailed: Boolean = false,
     ) {
         val canLoadMore: Boolean get() = next != null && !loadingMore && !loading
 
@@ -554,7 +555,7 @@ class ChannelViewModel(
         val current = state(content.value)
         val after = current.next ?: return
         if (current.loadingMore || current.loading) return
-        content.update { update(it, state(it).copy(loadingMore = true)) }
+        content.update { update(it, state(it).copy(loadingMore = true, nextPageFailed = false)) }
         viewModelScope.launch {
             val started = TimeSource.Monotonic.markNow()
             val fetched = fetch(after)
@@ -568,7 +569,7 @@ class ChannelViewModel(
                 val existing = state(c)
                 val merged = if (fetched == null) {
                     // Keep the token: one flaky request must not end the tab.
-                    existing.copy(loadingMore = false)
+                    existing.copy(loadingMore = false, nextPageFailed = true)
                 } else {
                     existing.copy(
                         items = Page(existing.items, after).append(fetched, lens.key).items,

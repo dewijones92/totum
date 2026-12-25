@@ -3,6 +3,7 @@ package com.dewijones92.totum.data.search
 import com.dewijones92.totum.common.Breadcrumbs
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.common.Page
+import com.dewijones92.totum.common.PageToken
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -60,6 +61,31 @@ class FallbackSearchSourceTest {
         ).search(query, 10, after = null)
 
         assertEquals(listOf("from-fallback"), titles(outcome))
+    }
+
+    @Test
+    fun `a later page that fails stays failed, because the fallback cannot go on from it`() = runTest {
+        val asked = mutableListOf<PageToken?>()
+        val fallback = SearchSource { _, _, after ->
+            asked += after
+            SearchOutcome.Success(Page.empty())
+        }
+
+        val outcome = FallbackSearchSource(source(SearchOutcome.Failure("HTTP 429")), fallback)
+            .search(query, 10, after = PageToken("page-2"))
+
+        assertEquals(SearchOutcome.Failure("HTTP 429"), outcome)
+        assertEquals(emptyList<PageToken?>(), asked)
+    }
+
+    @Test
+    fun `a later page with nothing in it is the end and not a reason to fall back`() = runTest {
+        val outcome = FallbackSearchSource(
+            source(SearchOutcome.Success(Page.empty())),
+            source(found("from-fallback")),
+        ).search(query, 10, after = PageToken("page-2"))
+
+        assertEquals(emptyList<String>(), titles(outcome))
     }
 
     @Test

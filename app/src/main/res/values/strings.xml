@@ -37,6 +37,7 @@
     <string name="feed_watch_later">Watch Later</string>
     <string name="feed_history">History</string>
     <string name="feed_error">📡 Couldn\'t load this feed. Check your connection and try again.</string>
+    <string name="next_page_failed">📡 There is more, but it couldn\'t be loaded.</string>
     <string name="list_retry">Try again</string>
     <string name="tag_live">🔴 LIVE</string>
     <string name="tag_was_live">⏺️ WAS LIVE</string>

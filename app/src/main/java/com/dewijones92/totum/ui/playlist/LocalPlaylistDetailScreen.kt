@@ -57,6 +57,7 @@ import com.dewijones92.totum.ui.common.OfflineLine
 import com.dewijones92.totum.ui.common.SelectableMediaList
 import com.dewijones92.totum.ui.common.ShapeControl
 import com.dewijones92.totum.ui.common.downloadAllButton
+import com.dewijones92.totum.ui.common.nextPageFooter
 import com.dewijones92.totum.ui.common.rememberChooseDownload
 import com.dewijones92.totum.ui.common.rememberListFilter
 import com.dewijones92.totum.ui.common.rememberListShape
@@ -168,6 +169,8 @@ private fun PlaylistBody(
         ) {
             val listState = rememberLazyListState()
             val moreLikes by viewModel.canLoadMoreLikes.collectAsStateWithLifecycle()
+            val loadingLikes by viewModel.likesLoadingMore.collectAsStateWithLifecycle()
+            val likesFailed by viewModel.likesPageFailed.collectAsStateWithLifecycle()
             LoadMoreUnlessFiltered(listFilter, listState, moreLikes, shown.size, viewModel::loadMoreLikes)
             LazyColumn(Modifier.fillMaxSize(), state = listState) {
                 items(shown, key = { it.item.id.value }) { playlistItem ->
@@ -183,6 +186,7 @@ private fun PlaylistBody(
                         onRemoveFromPlaylist = { viewModel.remove(media.id) },
                     )
                 }
+                nextPageFooter(loadingLikes, likesFailed, viewModel::loadMoreLikes)
             }
         }
     }

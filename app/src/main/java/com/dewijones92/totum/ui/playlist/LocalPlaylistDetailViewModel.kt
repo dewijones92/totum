@@ -63,12 +63,16 @@ class LocalPlaylistDetailViewModel(
             .also { it.load() }
     }
 
-    val canLoadMoreLikes: StateFlow<Boolean> =
-        (likes?.state?.map { it.next != null && !it.loadingMore } ?: flowOf(false))
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), false)
+    val canLoadMoreLikes: StateFlow<Boolean> = likesAre { it.next != null && !it.loadingMore }
 
-    val moreToRead: StateFlow<Boolean> =
-        (likes?.state?.map { it.next != null || it.loading || (it.error && !it.signedOut) } ?: flowOf(false))
+    val likesLoadingMore: StateFlow<Boolean> = likesAre { it.loadingMore }
+
+    val likesPageFailed: StateFlow<Boolean> = likesAre { it.nextPageFailed }
+
+    val moreToRead: StateFlow<Boolean> = likesAre { it.next != null || it.loading || (it.error && !it.signedOut) }
+
+    private fun likesAre(so: (PlaylistPages.State) -> Boolean): StateFlow<Boolean> =
+        (likes?.state?.map(so) ?: flowOf(false))
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), false)
 
     fun loadMoreLikes() {

@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
@@ -16,7 +17,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
 
 /**
@@ -86,6 +89,21 @@ internal fun LoadMoreOnScrollToEnd(
     }
 }
 
+internal fun LazyListScope.nextPageFooter(loading: Boolean, failed: Boolean, onRetry: () -> Unit) {
+    when {
+        loading -> item(key = NEXT_PAGE_KEY) { LoadingMoreFooter() }
+        failed -> item(key = NEXT_PAGE_KEY) {
+            ListFailed(
+                stringResource(R.string.next_page_failed),
+                onRetry = {
+                    Diag.log("load-more", "dewidebug try again tapped after a page that did not arrive")
+                    onRetry()
+                },
+            )
+        }
+    }
+}
+
 /** Footer spinner for a list that is fetching its next page. */
 @Composable
 internal fun LoadingMoreFooter(modifier: Modifier = Modifier) {
@@ -100,6 +118,7 @@ internal fun LoadingMoreFooter(modifier: Modifier = Modifier) {
 }
 
 private const val PREFETCH_ITEMS = 4
+private const val NEXT_PAGE_KEY = "next-page"
 
 /** Below any real count, so the first ask always goes through. */
 private const val NEVER_ASKED = -1

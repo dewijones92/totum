@@ -3,7 +3,7 @@ title: Search results arrive per section
 kind: feature
 status: shipped
 area: search
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # Search results arrive per section
@@ -117,6 +117,11 @@ Report logs on v0.1.927 showed Videos stuck at `8+` however far the list was scr
   leaves 16 videos and 15 albums.
 
 Log: `[search] next page -> N returned, T total (more=…)` and `more <shelf> -> N returned, T in all`.
+
+**A later page never falls back (2026-12-25).** When YouTube's own search failed on page two, `FallbackSearchSource` asked the
+yt-dlp search, which has no page two and answered with an empty last page: the list looked finished. Only the first page falls
+back now; a later one stays failed and the list offers Try again ([feed-pagination](feed-pagination.md)). Tests:
+`FallbackSearchSourceTest`, `SearchViewModelTest`.
 
 ## 📥 Yours: what you already have (2026-11-20, ADR 183)
 

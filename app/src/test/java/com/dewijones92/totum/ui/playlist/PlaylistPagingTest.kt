@@ -192,6 +192,13 @@ class PlaylistPagingTest {
         val state = model.uiState.value
         assertEquals(listOf("a"), state.videos.map { it.id.value })
         assertFalse("spinner must clear", state.loadingMore)
+        assertTrue("the list says that a page is missing", state.nextPageFailed)
+
+        playlists.videos = success(listOf(video("b")), next = null)
+        model.loadMore()
+        advanceUntilIdle()
+
+        assertFalse(model.uiState.value.nextPageFailed)
     }
 
     @Test
