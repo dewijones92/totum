@@ -38,17 +38,23 @@ public fun DevicePlacesAnswer.phoneTimeOf(place: DevicePlace, phoneNowMs: Long):
 
 public data class PhonePlace(val state: PlayState, val savedAtMs: Long?)
 
+@Serializable
+public enum class Begun { TOLD, CHOSEN, LATER }
+
+public class SentNote(public val state: PlayState, public val movedBefore: Boolean?)
+
 public class PlaceQuestion(
     public val device: PlayState,
     public val deviceAtMs: Long?,
     public val phone: PhonePlace,
-    public val sentWith: PlayState?,
+    public val sent: SentNote?,
     public val resetAtMs: Long?,
     public val nowMs: Long,
+    public val begun: Begun = Begun.LATER,
+    public val waiting: PlayState? = null,
     public val inThePlayer: Boolean = false,
     public val fromBefore: Boolean = false,
     public val beforeItWasSentAgain: Boolean = false,
-    public val untold: Boolean = false,
 )
 
 public sealed interface PlaceVerdict {
@@ -58,19 +64,26 @@ public sealed interface PlaceVerdict {
     public data class Keep(override val because: String) : PlaceVerdict
     public data class Wait(override val because: String) : PlaceVerdict
     public data class Same(override val because: String) : PlaceVerdict
+    public data class StartedOver(override val because: String) : PlaceVerdict
 }
 
 public object DevicePlaceRule {
 
-    public fun decide(q: PlaceQuestion): PlaceVerdict {
-        val moved = q.beforeItWasSentAgain || !samePlace(q.phone.state, q.sentWith ?: PlayState.Unplayed)
-        val phoneAtMs = listOfNotNull(q.phone.savedAtMs.takeIf { moved }, q.resetAtMs).maxOrNull()
+    public fun decide(q: PlaceQuestion): PlaceVerdict = when {
+        samePlace(q.phone.state, q.device) -> PlaceVerdict.Same("both are at the same place")
+        q.fromBefore -> PlaceVerdict.Keep("the device was there before this phone first asked")
+        startedOver(q, q.phone.state) ->
+            PlaceVerdict.StartedOver("the device began it at its start, and is not past the phone's place")
+        startedOver(q, q.waiting ?: PlayState.Unplayed) ->
+            PlaceVerdict.StartedOver("the device began it at its start, and is not past the place that waits")
+        q.inThePlayer -> PlaceVerdict.Wait("the phone has it in its player")
+        !phoneMoved(q) && q.resetAtMs == null -> PlaceVerdict.Take("only the device moved since it was sent")
+        else -> theNewer(q)
+    }
+
+    private fun theNewer(q: PlaceQuestion): PlaceVerdict {
+        val phoneAtMs = listOfNotNull(q.phone.savedAtMs.takeIf { phoneMoved(q) }, q.resetAtMs).maxOrNull()
         return when {
-            samePlace(q.phone.state, q.device) -> PlaceVerdict.Same("both are at the same place")
-            q.inThePlayer -> PlaceVerdict.Wait("the phone has it in its player")
-            q.fromBefore -> PlaceVerdict.Keep("the device was there before this phone first asked")
-            q.startedOver() -> PlaceVerdict.Keep("the device was not told the phone's place, and is not there yet")
-            !moved && q.resetAtMs == null -> PlaceVerdict.Take("only the device moved since it was sent")
             q.deviceAtMs == null -> PlaceVerdict.Keep("both moved, and the Pi's clock does not say when")
             phoneAtMs == null || phoneAtMs > q.nowMs ->
                 PlaceVerdict.Keep("both moved, and the phone's clock does not say when")
@@ -79,16 +92,25 @@ public object DevicePlaceRule {
         }
     }
 
+    private fun phoneMoved(q: PlaceQuestion): Boolean {
+        val sent = q.sent ?: return true
+        val movedSinceTheRow = q.beforeItWasSentAgain && sent.movedBefore != false
+        return movedSinceTheRow || !samePlace(q.phone.state, sent.state)
+    }
+
+    private fun startedOver(q: PlaceQuestion, there: PlayState): Boolean = when (q.begun) {
+        Begun.TOLD -> false
+        Begun.CHOSEN -> there is PlayState.InProgress && isBehind(q.device, there)
+        Begun.LATER -> isBehind(q.device, there)
+    }
+
+    public fun isBehind(device: PlayState, there: PlayState): Boolean = device is PlayState.InProgress &&
+        (there == PlayState.Played || there is PlayState.InProgress && device.positionMs < there.positionMs)
+
     public fun samePlace(a: PlayState, b: PlayState): Boolean = when (a) {
         PlayState.Unplayed -> b == PlayState.Unplayed
         PlayState.Played -> b == PlayState.Played
         is PlayState.InProgress -> b is PlayState.InProgress && abs(a.positionMs - b.positionMs) < CLOSE_ENOUGH_MS
-    }
-
-    private fun PlaceQuestion.startedOver(): Boolean {
-        val here = (phone.state as? PlayState.InProgress)?.positionMs ?: return false
-        val there = (device as? PlayState.InProgress)?.positionMs ?: return false
-        return untold && there < here
     }
 
     private const val CLOSE_ENOUGH_MS = 5_000L

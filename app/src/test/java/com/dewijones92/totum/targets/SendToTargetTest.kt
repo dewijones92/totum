@@ -7,6 +7,7 @@ import com.dewijones92.totum.data.home.HomeAnswer
 import com.dewijones92.totum.data.home.TargetsApi
 import com.dewijones92.totum.data.queue.QueueGroup
 import com.dewijones92.totum.data.sponsorblock.SkipSegmentSource
+import com.dewijones92.totum.data.targets.Begun
 import com.dewijones92.totum.data.targets.DevicePlace
 import com.dewijones92.totum.data.targets.DevicePlacesAnswer
 import com.dewijones92.totum.data.targets.QueueMode
@@ -238,7 +239,7 @@ class SendToTargetTest {
             advanceUntilIdle()
 
             assertEquals(75_000L, book.sentWith["a"]?.positionMs)
-            assertEquals("b was never started", NotedPlace(untold = true), book.sentWith["b"])
+            assertEquals("b was never started", NotedPlace(begun = Begun.LATER), book.sentWith["b"])
         }
 
     private suspend fun TargetsRepository.heardOnTheSpeaker(ms: Long) {
@@ -246,7 +247,7 @@ class SendToTargetTest {
         val taken = checkNotNull(places)
         rows.put("a", PlayState.InProgress(45_000, hour))
         taken.arrived(DevicePlacesAnswer("e", 0, now))
-        taken.sent(taken.asTheyStand(listOf("a"), told = "a"))
+        taken.sent(taken.asTheyStand(listOf("a")) { Begun.TOLD })
         taken.arrived(DevicePlacesAnswer("e", 1, now, listOf(DevicePlace(1, "a", "🔈 Bar", ms, hour, atMs = now))))
     }
 

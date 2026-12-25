@@ -35,7 +35,7 @@ import com.dewijones92.totum.data.targets.TargetQueueRequest
 import com.dewijones92.totum.data.targets.TargetRevisions
 import com.dewijones92.totum.data.targets.TargetSleepAsk
 import com.dewijones92.totum.data.targets.TargetState
-import com.dewijones92.totum.data.targets.itemToldItsPlace
+import com.dewijones92.totum.data.targets.begunOf
 import com.dewijones92.totum.data.targets.toWire
 import com.dewijones92.totum.domain.ItemShields
 import com.dewijones92.totum.domain.MediaItemId
@@ -375,7 +375,7 @@ class TargetsRepository(
                 "startAtMs=${request.startAtMs ?: "none, the Pi resumes as usual"} " +
                 "shuffle=${request.shuffle} loop=${request.loop} repeat=${request.repeat}",
         )
-        val asTheyStood = places?.asTheyStand(request.items.map { it.itemId }, told = request.itemToldItsPlace())
+        val asTheyStood = places?.asTheyStand(request.items.map { it.itemId }, request::begunOf)
         val seq = order.issue()
         val answer = home.queue(
             id,
@@ -383,8 +383,9 @@ class TargetsRepository(
             heldOf(id),
         )
         logAnswer(id, "${request.mode} of ${request.items.size}", answer)
+        val refused = answer is HomeAnswer.No && answer.httpCode?.let { it < SERVER_ERROR } == true
+        if (!refused) asTheyStood?.let { places?.sent(it) }
         if (answer is HomeAnswer.Ok) {
-            asTheyStood?.let { places?.sent(it) }
             replace(answer.value, seq)
             markHome("$id answered")
             if (!troubleFromRead) trouble.value = null

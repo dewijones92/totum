@@ -4,6 +4,7 @@ import com.dewijones92.totum.data.backup.BackupItem
 import com.dewijones92.totum.data.backup.toBackup
 import com.dewijones92.totum.data.home.HomeAnswer
 import com.dewijones92.totum.data.home.TargetsApi
+import com.dewijones92.totum.data.targets.Begun
 import com.dewijones92.totum.data.targets.DevicePlace
 import com.dewijones92.totum.data.targets.DevicePlacesAnswer
 import com.dewijones92.totum.data.targets.DevicePlacesAsk
@@ -43,11 +44,12 @@ class PlacesThroughTheRepositoryTest {
         val asked = mutableListOf<DevicePlacesAsk?>()
         var place: DevicePlace? = null
         var takesQueues = true
+        var loses: HomeAnswer.No? = null
 
         override suspend fun targets() = HomeAnswer.Ok(TargetsAnswer(listOf(TargetState(bar))))
 
         override suspend fun queue(id: String, request: TargetQueueRequest): HomeAnswer<TargetState> =
-            if (takesQueues) {
+            loses ?: if (takesQueues) {
                 HomeAnswer.Ok(TargetState(bar, entries = request.items.map { TargetEntry(it) }, at = 0, playing = true))
             } else {
                 HomeAnswer.No("no", 422)
@@ -75,7 +77,7 @@ class PlacesThroughTheRepositoryTest {
     private var book = PlaceBook()
     private val places = PlacesFromDevices(rows, { null }, keep = { book = it }, clock = { now })
 
-    private fun phone(pi: TargetsApi) = TargetsRepository(
+    private fun phone(pi: TargetsApi, places: PlacesFromDevices = this.places) = TargetsRepository(
         pi,
         { Requester("me", "My phone") },
         InMemoryTargetColours(),
@@ -125,7 +127,7 @@ class PlacesThroughTheRepositoryTest {
 
         pi.takesQueues = true
         phone(pi).queue("bar", TargetQueueRequest(listOf(episode), QueueMode.REPLACE))
-        assertEquals(mapOf("a" to NotedPlace(720_000, hour, untold = true)), book.sentWith)
+        assertEquals(mapOf("a" to NotedPlace(720_000, hour, begun = Begun.CHOSEN)), book.sentWith)
     }
 
     @Test
@@ -146,6 +148,30 @@ class PlacesThroughTheRepositoryTest {
         phone.read()
 
         assertEquals("a was told its place, so a step back is meant", 600_000L, reached())
+    }
+
+    @Test
+    fun `row 12, a send whose answer was lost is noted, and what was known before is carried over`() = runTest {
+        val lost = listOf(
+            HomeAnswer.No("no answer", unreachable = true),
+            HomeAnswer.No("broken", 502),
+            HomeAnswer.No("made no sense"),
+        )
+        lost.forEach { answer ->
+            val pi = FakePi().apply { loses = answer }
+            val request = TargetQueueRequest(listOf(episode), QueueMode.REPLACE, startAtMs = 720_000)
+            book = PlaceBook()
+            val fresh = PlacesFromDevices(rows, { null }, keep = { book = it }, clock = { now })
+            val phone = phone(pi, fresh)
+            rows.put("a", PlayState.InProgress(720_000, hour))
+            phone.queue("bar", request)
+            assertEquals("$answer", NotedPlace(720_000, hour, begun = Begun.TOLD), book.sentWith["a"])
+
+            rows.put("a", PlayState.InProgress(1_800_000, hour))
+            repeat(2) { phone.queue("bar", request) }
+
+            assertEquals("$answer", true, book.sentWith["a"]?.movedBefore)
+        }
     }
 
     @Test

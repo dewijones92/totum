@@ -3,12 +3,14 @@ package com.dewijones92.totum.targets
 import android.content.Context
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.Vitals
+import com.dewijones92.totum.data.targets.Begun
 import com.dewijones92.totum.data.targets.DevicePlaceRule
 import com.dewijones92.totum.data.targets.DevicePlacesAnswer
 import com.dewijones92.totum.data.targets.DevicePlacesAsk
 import com.dewijones92.totum.data.targets.PhonePlace
 import com.dewijones92.totum.data.targets.PlaceQuestion
 import com.dewijones92.totum.data.targets.PlaceVerdict
+import com.dewijones92.totum.data.targets.SentNote
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayState
 import com.dewijones92.totum.playback.PlaybackProgressStore
@@ -68,7 +70,7 @@ class PlacesFromDevices(
         val loaded = inThePlayer()
         was.others.filter { (id, other) -> other.waits && id !in news && id != loaded }
             .forEach { (id, other) -> decide(id, other) }
-        answer.places.sortedBy { it.seq }.forEach { decide(it.itemId, it.asOther(answer, was.readingOld, clock())) }
+        answer.places.sortedBy { it.seq }.forEach { decide(it.itemId, it.asOther(answer, was, clock())) }
         if (was.epoch == answer.epoch && was.seq == answer.latest && !was.readingOld) return
         change {
             it.copy(
@@ -132,27 +134,29 @@ class PlacesFromDevices(
         val now = clock()
         val question = book.question(id, place, phone, now, inThePlayer = !letGo && inThePlayer() == id)
         val verdict = DevicePlaceRule.decide(question)
-        val taken = verdict is PlaceVerdict.Take && store.restore(MediaItemId(id), question.device, clock())
+        val taken = verdict is PlaceVerdict.Take && store.playedTo(id, place, phone)
         Vitals.add("devicePlaces.${if (taken) "taken" else verdict.word()}", 1)
         Diag.log(
             TAG,
             "$LOG: $id ${if (taken) "taken" else verdict.word()}: ${verdict.because} [${place.device}=" +
                 "${question.device} age=${place.atMs?.let { now - it }}ms phone=${phone.state} " +
-                "age=${phone.savedAtMs?.let { now - it }}ms sentWith=${question.sentWith} " +
+                "age=${phone.savedAtMs?.let { now - it }}ms sentWith=${question.sent?.state} " +
+                "begun=${place.begun} movedBefore=${question.sent?.movedBefore} waiting=${question.waiting} " +
                 "resetAge=${question.resetAtMs?.let { now - it }}ms]",
         )
         when {
             taken -> change { it.took(id, place, phone) }
-            verdict is PlaceVerdict.Same -> change { it.withOther(id, it.others[id]?.takeIf { o -> o.device == null }) }
+            verdict is PlaceVerdict.Same -> change { it.same(id, place) }
+            verdict is PlaceVerdict.StartedOver -> change { it.startedOver(id, place) }
             else -> change { it.withOther(id, place.copy(waits = verdict is PlaceVerdict.Wait)) }
         }
         return taken
     }
 
-    suspend fun asTheyStand(ids: List<String>, told: String?): Map<String, NotedPlace> {
+    suspend fun asTheyStand(ids: List<String>, begun: (String) -> Begun): Map<String, NotedPlace> {
         val held = store.savedPlaces()
         return ids.associateWith {
-            NotedPlace.of(held[MediaItemId(it)]?.state ?: PlayState.Unplayed).copy(untold = it != told)
+            NotedPlace.of(held[MediaItemId(it)]?.state ?: PlayState.Unplayed).copy(begun = begun(it))
         }
     }
 
@@ -232,6 +236,18 @@ private fun PlaceBook.tellTheReport() {
 private suspend fun PlaybackProgressStore.phonePlaceOf(id: String) =
     MediaItemId(id).let { PhonePlace(playState(it), lastSavedAtEpochMs(it)) }
 
+private suspend fun PlaybackProgressStore.playedTo(id: String, place: OtherPlace, phone: PhonePlace): Boolean {
+    val item = MediaItemId(id)
+    val lengthMs = place.durationMs ?: (phone.state as? PlayState.InProgress)?.durationMs
+    val reached = place.copy(durationMs = lengthMs).state()
+    if (reached is PlayState.InProgress) {
+        save(item, reached.positionMs, lengthMs)
+    } else {
+        setPlayed(item, played = true)
+    }
+    return DevicePlaceRule.samePlace(playState(item), reached)
+}
+
 private fun PlaceBook.question(
     id: String,
     place: OtherPlace,
@@ -242,13 +258,14 @@ private fun PlaceBook.question(
     device = place.state(),
     deviceAtMs = place.atMs,
     phone = phone,
-    sentWith = sentWith[id]?.state(),
+    sent = sentWith[id]?.let { SentNote(it.state(), it.movedBefore) },
     resetAtMs = resets[id],
     nowMs = nowMs,
+    begun = place.begun,
+    waiting = others[id]?.takeIf { it.waits && it != place }?.state(),
     inThePlayer = inThePlayer,
     fromBefore = place.fromBefore,
     beforeItWasSentAgain = place.beforeItWasSentAgain,
-    untold = sentWith[id]?.untold == true,
 )
 
 private fun PlaceVerdict.word(): String = when (this) {
@@ -256,6 +273,7 @@ private fun PlaceVerdict.word(): String = when (this) {
     is PlaceVerdict.Keep -> "kept"
     is PlaceVerdict.Wait -> "waits"
     is PlaceVerdict.Same -> "same"
+    is PlaceVerdict.StartedOver -> "kept"
 }
 
 private suspend fun <T> Mutex.withoutLongWait(id: String, settle: suspend () -> T?): T? {

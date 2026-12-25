@@ -14,29 +14,33 @@ class DevicePlaceRuleTest {
 
     private fun at(ms: Long) = PlayState.InProgress(ms, 60 * minute)
 
+    private fun note(state: PlayState, movedBefore: Boolean? = false) = SentNote(state, movedBefore)
+
     private fun decide(
         device: PlayState = at(40 * minute),
         deviceAgo: Long? = minute,
         phone: PlayState = at(12 * minute),
         phoneAgo: Long? = 30 * minute,
-        sentWith: PlayState? = at(12 * minute),
+        sent: SentNote? = note(at(12 * minute)),
         resetAgo: Long? = null,
+        begun: Begun = Begun.TOLD,
+        waiting: PlayState? = null,
         inThePlayer: Boolean = false,
         fromBefore: Boolean = false,
         sentAgain: Boolean = false,
-        untold: Boolean = false,
     ) = DevicePlaceRule.decide(
         PlaceQuestion(
             device,
             deviceAgo?.let { now - it },
             PhonePlace(phone, phoneAgo?.let { now - it }),
-            sentWith,
+            sent,
             resetAgo?.let { now - it },
             now,
+            begun,
+            waiting,
             inThePlayer,
             fromBefore,
             sentAgain,
-            untold,
         ),
     )
 
@@ -44,19 +48,100 @@ class DevicePlaceRuleTest {
 
     private fun keeps(verdict: PlaceVerdict) = assertTrue("$verdict", verdict is PlaceVerdict.Keep)
 
+    private fun startedOver(verdict: PlaceVerdict) = assertTrue("$verdict", verdict is PlaceVerdict.StartedOver)
+
+    private fun waits(verdict: PlaceVerdict) = assertTrue("$verdict", verdict is PlaceVerdict.Wait)
+
+    private val notTold = listOf(Begun.CHOSEN, Begun.LATER)
+
     @Test
-    fun `when only the device moved it wins, and no clock is asked`() {
+    fun `row 1, within five seconds nothing happens`() {
+        assertTrue(decide(device = at(12 * minute + 4_999)) is PlaceVerdict.Same)
+        assertTrue(decide(device = PlayState.Played, phone = PlayState.Played) is PlaceVerdict.Same)
+        assertFalse(DevicePlaceRule.samePlace(at(0), at(5_000)))
+        assertFalse(DevicePlaceRule.samePlace(PlayState.Unplayed, at(0)))
+    }
+
+    @Test
+    fun `row 2, a place from before this phone first asked never moves anything`() {
+        keeps(decide(fromBefore = true))
+        keeps(decide(fromBefore = true, inThePlayer = true))
+    }
+
+    @Test
+    fun `row 3, a device that began the item at its start wins only once it is past the phone's place`() {
+        notTold.forEach { begun ->
+            startedOver(decide(begun = begun, device = at(minute)))
+            startedOver(decide(begun = begun, device = at(minute), phone = at(20 * minute), phoneAgo = 2 * minute))
+            startedOver(decide(begun = begun, device = at(minute), inThePlayer = true))
+            takes(decide(begun = begun, device = at(40 * minute)))
+            takes(decide(begun = begun, device = PlayState.Played))
+            val never = PlayState.Unplayed
+            takes(decide(begun = begun, device = at(minute), phone = never, sent = note(never)))
+        }
+        takes(decide(begun = Begun.TOLD, device = at(minute)))
+    }
+
+    @Test
+    fun `row 4, a later item of a queue does not take the mark of one heard to its end`() {
+        val heard = PlayState.Played
+
+        startedOver(decide(begun = Begun.LATER, device = at(minute), phone = heard, sent = note(heard)))
+        startedOver(decide(begun = Begun.LATER, device = at(40 * minute), phone = heard, phoneAgo = 2 * minute))
+    }
+
+    @Test
+    fun `row 6, a device that began at the start does not push out a place that waits further on`() {
+        notTold.forEach { begun ->
+            val ahead = at(20 * minute)
+            startedOver(decide(begun = begun, device = ahead, waiting = at(40 * minute), inThePlayer = true))
+            startedOver(decide(begun = begun, device = ahead, waiting = at(40 * minute)))
+            waits(decide(begun = begun, device = ahead, waiting = at(15 * minute), inThePlayer = true))
+        }
+        waits(decide(begun = Begun.TOLD, device = at(20 * minute), waiting = at(40 * minute), inThePlayer = true))
+    }
+
+    @Test
+    fun `row 7, an item in the phone's player waits`() {
+        waits(decide(inThePlayer = true))
+        waits(decide(inThePlayer = true, phone = at(20 * minute)))
+    }
+
+    @Test
+    fun `row 8, when only the device moved it wins, and no clock is asked`() {
         takes(decide())
         takes(decide(deviceAgo = null))
         takes(decide(phoneAgo = -5_000_000))
-        takes(decide(phoneAgo = null, phone = PlayState.Unplayed, sentWith = PlayState.Unplayed))
-        takes(decide(phoneAgo = null, phone = PlayState.Unplayed, sentWith = null))
+        takes(decide(phoneAgo = null, phone = PlayState.Unplayed, sent = note(PlayState.Unplayed)))
         takes(decide(device = at(3 * minute)))
         takes(decide(device = PlayState.Played))
     }
 
     @Test
-    fun `when both moved the newer wins, further on or further back`() {
+    fun `row 8, one heard to its end and chosen again is in progress again`() {
+        val heard = PlayState.Played
+
+        takes(decide(begun = Begun.CHOSEN, device = at(10 * minute), phone = heard, sent = note(heard)))
+    }
+
+    @Test
+    fun `row 9, a row older than the last send still wins when the phone never moved`() {
+        takes(decide(sentAgain = true, phoneAgo = minute, deviceAgo = 2 * minute))
+        takes(decide(sentAgain = true, deviceAgo = null))
+    }
+
+    @Test
+    fun `row 10, a row older than the last send is judged by its age when the phone had moved`() {
+        listOf(true, null).forEach { moved ->
+            val sent = note(at(12 * minute), movedBefore = moved)
+            keeps(decide(sentAgain = true, sent = sent, phoneAgo = minute, deviceAgo = 2 * minute))
+            takes(decide(sentAgain = true, sent = sent, phoneAgo = 2 * minute, deviceAgo = minute))
+            takes(decide(sentAgain = false, sent = sent, phoneAgo = minute, deviceAgo = 2 * minute))
+        }
+    }
+
+    @Test
+    fun `row 10, when both moved the newer wins, further on or further back`() {
         val moved = at(20 * minute)
 
         takes(decide(phone = moved, phoneAgo = 2 * minute, deviceAgo = minute))
@@ -67,7 +152,24 @@ class DevicePlaceRuleTest {
     }
 
     @Test
-    fun `when both moved and a clock cannot be believed the phone's place stays`() {
+    fun `row 10, one chosen while it was new and then heard to its end on the phone goes to the newer`() {
+        val asked = { phoneAgo: Long, deviceAgo: Long ->
+            decide(
+                begun = Begun.CHOSEN,
+                device = at(10 * minute),
+                deviceAgo = deviceAgo,
+                phone = PlayState.Played,
+                phoneAgo = phoneAgo,
+                sent = note(PlayState.Unplayed),
+            )
+        }
+
+        keeps(asked(minute, 2 * minute))
+        takes(asked(2 * minute, minute))
+    }
+
+    @Test
+    fun `row 10, when both moved and a clock cannot be believed the phone's place stays`() {
         val moved = at(20 * minute)
 
         keeps(decide(phone = moved, deviceAgo = null))
@@ -76,7 +178,7 @@ class DevicePlaceRuleTest {
     }
 
     @Test
-    fun `marked as not played after the device's place, it stays not played, and a later place comes`() {
+    fun `row 10, marked as not played after the device's place, it stays not played, and a later place comes`() {
         val reset = { deviceAgo: Long ->
             decide(phone = PlayState.Unplayed, phoneAgo = null, resetAgo = 10 * minute, deviceAgo = deviceAgo)
         }
@@ -86,7 +188,7 @@ class DevicePlaceRuleTest {
             decide(
                 phone = PlayState.Unplayed,
                 phoneAgo = null,
-                sentWith = PlayState.Unplayed,
+                sent = note(PlayState.Unplayed),
                 resetAgo = 10 * minute,
                 deviceAgo = 20 * minute,
             ),
@@ -94,33 +196,16 @@ class DevicePlaceRuleTest {
     }
 
     @Test
-    fun `a place from before it was sent again is judged by its age, not by what the phone sent since`() {
-        keeps(decide(sentAgain = true, phoneAgo = minute, deviceAgo = 2 * minute))
-        takes(decide(sentAgain = true, phoneAgo = 2 * minute, deviceAgo = minute))
-    }
+    fun `row 11, with no note the newer wins, and a clock that cannot be believed leaves the phone's place`() {
+        val asked = { phoneAgo: Long?, deviceAgo: Long? ->
+            decide(begun = Begun.LATER, sent = null, phoneAgo = phoneAgo, deviceAgo = deviceAgo)
+        }
 
-    @Test
-    fun `a device that was not told the phone's place wins only once it is past it`() {
-        keeps(decide(untold = true, device = at(minute)))
-        keeps(decide(untold = true, device = at(minute), phone = at(20 * minute), phoneAgo = 2 * minute))
-        takes(decide(untold = true, device = at(40 * minute)))
-        takes(decide(untold = true, device = PlayState.Played))
-        takes(decide(untold = true, device = at(minute), phone = PlayState.Unplayed, sentWith = PlayState.Unplayed))
-        takes(decide(untold = false, device = at(minute)))
-    }
-
-    @Test
-    fun `an item in the phone's player waits, and a place from before this feature never moves anything`() {
-        assertTrue(decide(inThePlayer = true) is PlaceVerdict.Wait)
-        keeps(decide(fromBefore = true))
-    }
-
-    @Test
-    fun `within five seconds nothing happens`() {
-        assertTrue(decide(device = at(12 * minute + 4_999)) is PlaceVerdict.Same)
-        assertTrue(decide(device = PlayState.Played, phone = PlayState.Played) is PlaceVerdict.Same)
-        assertFalse(DevicePlaceRule.samePlace(at(0), at(5_000)))
-        assertFalse(DevicePlaceRule.samePlace(PlayState.Unplayed, at(0)))
+        keeps(asked(minute, 2 * minute))
+        takes(asked(2 * minute, minute))
+        keeps(asked(null, minute))
+        keeps(asked(minute, null))
+        startedOver(decide(begun = Begun.LATER, sent = null, device = at(minute), deviceAgo = 0))
     }
 
     private fun place(atMs: Long) = DevicePlace(1, "a", "🔈 Bar", 40 * minute, 60 * minute, atMs = atMs)

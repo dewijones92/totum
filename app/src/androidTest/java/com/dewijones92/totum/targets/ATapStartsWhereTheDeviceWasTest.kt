@@ -3,6 +3,7 @@ package com.dewijones92.totum.targets
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.MainActivity
+import com.dewijones92.totum.data.targets.Begun
 import com.dewijones92.totum.data.targets.DevicePlace
 import com.dewijones92.totum.data.targets.DevicePlacesAnswer
 import com.dewijones92.totum.domain.MediaItem
@@ -61,7 +62,7 @@ class ATapStartsWhereTheDeviceWasTest {
             withTimeout(TIMEOUT) { while ((saved.resumePositionMs(ID) ?: 0) < PHONE_MS) delay(50) }
 
             places.arrived(answer())
-            places.sent(places.asTheyStand(listOf(ID.value), told = ID.value))
+            places.sent(places.asTheyStand(listOf(ID.value)) { Begun.TOLD })
             val heard = DevicePlace(1, ID.value, BAR, DEVICE_MS, LENGTH_MS, atMs = System.currentTimeMillis())
             places.arrived(answer(heard))
             assertTrue("it waits while it is loaded", (saved.resumePositionMs(ID) ?: 0) < DEVICE_MS)

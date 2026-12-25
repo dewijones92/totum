@@ -2,6 +2,7 @@ package com.dewijones92.totum.targets
 
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.Vitals
+import com.dewijones92.totum.data.targets.Begun
 import com.dewijones92.totum.data.targets.DevicePlace
 import com.dewijones92.totum.data.targets.DevicePlacesAnswer
 import com.dewijones92.totum.domain.MediaItemId
@@ -43,8 +44,10 @@ internal class RowsInMemory(private val clock: () -> Long) : PlaybackProgressSto
 
     override suspend fun savedPlaces(): Map<MediaItemId, StoredPlace> = rows.value
 
-    override suspend fun save(itemId: MediaItemId, positionMs: Long, durationMs: Long?, chosen: Chosen) =
+    override suspend fun save(itemId: MediaItemId, positionMs: Long, durationMs: Long?, chosen: Chosen) {
+        if (positionMs < SHORT_REPLAY_MS && playState(itemId) == PlayState.Played) return
         put(itemId.value, PlayState.InProgress(positionMs, durationMs))
+    }
 
     override fun observeStates(): Flow<Map<MediaItemId, PlayState>> =
         rows.map { held -> held.mapValues { it.value.state } }
@@ -60,6 +63,8 @@ internal class RowsInMemory(private val clock: () -> Long) : PlaybackProgressSto
         return true
     }
 }
+
+private const val SHORT_REPLAY_MS = 5_000L
 
 class PlacesFromDevicesTest {
 
@@ -104,8 +109,8 @@ class PlacesFromDevicesTest {
 
         suspend fun collect() = places.arrived(pi.answer(places.ask("me").after))
 
-        suspend fun sends(id: String, told: Boolean = true) {
-            val stood = places.asTheyStand(listOf(id), told = id.takeIf { told })
+        suspend fun sends(id: String, begun: Begun = Begun.TOLD) {
+            val stood = places.asTheyStand(listOf(id)) { begun }
             pi.sentAgain(id)
             places.sent(stood)
         }
@@ -283,10 +288,137 @@ class PlacesFromDevicesTest {
         }
 
     @Test
+    fun `sent again without having moved, the speaker's place wins though the old place was saved again since`() =
+        runTest {
+            val phone = phone()
+            phone.listensThenSends()
+            phone.loaded = "a"
+            pi.at("a", 40 * minute)
+            phone.collect()
+            later()
+            phone.sends("a")
+            later()
+            phone.plays("a", 12 * minute)
+
+            phone.loaded = "b"
+            phone.collect()
+
+            assertEquals(40 * minute, phone.at("a"))
+            assertEquals(null to 12 * minute, phone.other("a"))
+        }
+
+    @Test
+    fun `that the phone moved between two sends is remembered through a third`() = runTest {
+        val phone = phone()
+        phone.listensThenSends()
+        phone.loaded = "a"
+        pi.at("a", 5 * minute)
+        phone.collect()
+        later()
+        phone.plays("a", 30 * minute)
+        later()
+        repeat(2) { phone.sends("a") }
+
+        phone.loaded = null
+        phone.collect()
+
+        assertEquals(30 * minute, phone.at("a"))
+        assertEquals(bar to 5 * minute, phone.other("a"))
+    }
+
+    @Test
+    fun `a device that starts the item over leaves the further place waiting`() = runTest {
+        val phone = phone()
+        phone.listensThenSends()
+        phone.loaded = "a"
+        pi.at("a", 40 * minute)
+        phone.collect()
+        phone.sends("a", Begun.CHOSEN)
+        listOf(minute / 2, 12 * minute, 20 * minute).forEach {
+            later()
+            pi.at("a", it, label = "📺 TV")
+            phone.collect()
+            assertEquals("after $it", bar to 40 * minute, phone.other("a"))
+        }
+
+        phone.loaded = "b"
+        phone.collect()
+
+        assertEquals(40 * minute, phone.at("a"))
+        assertEquals(null to 12 * minute, phone.other("a"))
+    }
+
+    @Test
+    fun `a device at the phone's place moves nothing, and an older place further on is still there`() = runTest {
+        val phone = phone()
+        phone.listensThenSends()
+        phone.loaded = "a"
+        pi.at("a", 40 * minute)
+        phone.collect()
+        later()
+        phone.plays("a", 13 * minute)
+        phone.sends("a")
+        later()
+        pi.at("a", 13 * minute + 2_000, label = "📺 TV")
+        phone.collect()
+
+        phone.loaded = null
+        phone.collect()
+
+        assertEquals(13 * minute, phone.at("a"))
+        assertEquals(bar to 40 * minute, phone.other("a"))
+    }
+
+    @Test
+    fun `an item heard to its end keeps its mark when it only comes along in a queue`() = runTest {
+        val phone = phone()
+        phone.store.setPlayed(MediaItemId("b"), true)
+        phone.sends("b", Begun.LATER)
+        later()
+        pi.at("b", minute / 2)
+
+        phone.collect()
+
+        assertEquals(PlayState.Played, phone.state("b"))
+        assertEquals(bar to minute / 2, phone.other("b"))
+    }
+
+    @Test
+    fun `an item heard to its end and chosen again is replayed as on the phone, a short replay leaves the mark`() =
+        runTest {
+            val phone = phone()
+            phone.store.setPlayed(MediaItemId("b"), true)
+            phone.sends("b", Begun.CHOSEN)
+            later()
+            pi.at("b", 3_000)
+            phone.collect()
+            assertEquals(PlayState.Played, phone.state("b"))
+
+            later()
+            pi.at("b", 10 * minute)
+            phone.collect()
+
+            assertEquals(PlayState.InProgress(10 * minute, hour), phone.state("b"))
+        }
+
+    @Test
+    fun `without a note of the send, an older place ahead of the phone's moves nothing`() = runTest {
+        val phone = phone()
+        pi.at("a", 40 * minute)
+        later()
+        phone.plays("a", 12 * minute)
+
+        phone.collect()
+
+        assertEquals(12 * minute, phone.at("a"))
+        assertEquals(bar to 40 * minute, phone.other("a"))
+    }
+
+    @Test
     fun `an item the device began at its start keeps the phone's place until the device is past it`() = runTest {
         val phone = phone()
         phone.plays("b", 30 * minute)
-        phone.sends("b", told = false)
+        phone.sends("b", Begun.LATER)
         later()
         pi.at("b", minute)
         phone.collect()

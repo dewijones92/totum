@@ -48,30 +48,50 @@ and the Pi have it.
 
 ### On the phone
 
-`PlacesFromDevices` notes the phone's own place for each item when it sends it. When a device's place arrives, `DevicePlaceRule` decides:
+`PlacesFromDevices` notes the phone's own place for each item when it sends it. When a device's place arrives, `DevicePlaceRule` decides.
 
-| What is so | What happens |
-|---|---|
-| Both within 5 seconds | Nothing |
-| The item is in the phone's player, playing or paused | It waits, and is decided by the same rule when play is pressed, when the item is started again, or when the player holds another item |
-| The Pi had it before this phone first asked | The phone's place stays |
-| The device began the item at its start, not at the phone's place, and is not past that place yet | The phone's place stays |
-| The phone's place is still what it was when it sent the item | The device's place is taken. **No clock is asked** |
-| Both moved | The newer wins, also when it is further back |
-| Both moved, and a clock cannot be believed | The phone's place stays |
+**P** is the phone's place now, **N** is P as noted at the last send, **D** is the device's place that arrives, and **W** is a device's place that
+arrived earlier and still waits, because the item is in the phone's player. The note also says how the device began the item:
 
+- **told**: at the phone's place, because the send named one.
+- **chosen**: the person picked it, but the phone had no place to send, for example because the item was heard to its end.
+- **later**: it came along in a queue, and began at its start.
+
+The first row that fits decides. The tests carry the same numbers.
+
+| # | What is so | What happens |
+|---|---|---|
+| 1 | D and P are within 5 seconds | Nothing |
+| 2 | D is from before this phone first asked | P stays |
+| 3 | Later or chosen, D is not at its end and is behind P | P stays |
+| 4 | Later, D is not at its end, P is heard to the end | P stays |
+| 5 | Chosen, D is not at its end, P is heard to the end | No answer of its own: row 4 does not hold, so rows 6 to 10 decide |
+| 6 | Later or chosen, D is behind a W | W stays, and goes on waiting |
+| 7 | The item is in the phone's player, playing or paused | D waits, in place of W. The same rule decides when play is pressed, when the item is started again, or when the player holds another item |
+| 8 | The phone did not move since the send, and the item was not marked as not played | D is taken. **No clock is asked** |
+| 9 | D is older than the last send, but P was the same at both sends | As row 8 |
+| 10 | The phone moved, or the item was marked as not played | The newer wins, also when it is further back. When a clock cannot be believed, P stays |
+| 11 | There is no note for the item | It counts as later, and whether the phone moved is not known, so row 10 decides |
+| 12 | The answer to a send was lost, so the Pi may have taken the queue | The send is noted like any other. Only a clear no from the Pi (a 4xx) leaves no note |
+
+In every row the loser is the item's other place. In rows 1, 3 and 4 a place from a device that began at the start does not replace an other
+place that is further on.
+
+- **Heard again on purpose.** An item heard to its end and chosen again on a device ends as if it had been replayed on the phone. The phone's own
+  way is used: `PlaybackProgressStore.save`, which leaves the mark for the first 5 seconds and makes the item "in progress" from then on.
+- **Did the phone move before the last send?** The note carries it (`movedBefore`): yes once P differed from the note before it, and it stays yes
+  until a device's place is taken. A first note does not know, and then a place older than it goes to row 10.
 - **Clocks.** The Pi sends its own "now" with the places, so the phone works with ages and a Pi with a wrong clock does no harm. An age below zero
   or over 31 days, and a phone's time in the future, are "not known".
 - **Nothing is thrown away.** The place that did not win is the item's **other place**, one for each item. It stands on the item's page,
   "↩️ Other place: 40:12 on 🔈 Soundbar", and a tap goes there. The place one was at is then the other place. This is what makes a wrong
   choice harmless.
 - **Marked as not played** deletes the phone's row, so the phone remembers when that was (200 newest). An older place does not bring it back.
-- **Sent again:** the Pi marks the rows it had, because the phone's note is a new one. Those are judged by age only. A place the phone has
-  collected already and that still waits is marked by the phone itself, because the Pi does not send that row a second time.
+- **Sent again** (rows 9 and 10): the Pi marks the rows it had, because the phone's note is a new one. A place the phone has collected already
+  and that still waits is marked by the phone itself, because the Pi does not send that row a second time.
 - **Later items of a queue.** A queue tells the device one place, the one of the item it starts with. Every other item begins there at 0, also
-  one that is half heard on the phone. So the phone notes which item was told its place. The place of another one counts only once it is past
-  the phone's, or at the item's end. Until then it is the other place. Starting later items at the phone's place would change what a device
-  plays, and [waits for Dewi](../todos/a-half-heard-later-item-starts-over-on-a-device.md).
+  one that is half heard on the phone. Starting them at the phone's place would change what a device plays, and
+  [waits for Dewi](../todos/a-half-heard-later-item-starts-over-on-a-device.md).
 - **A Pi with an old copy of its file** is read again from its start, and those places move nothing.
 - Reading places never moves the player. Only pressing play does, as below.
 
@@ -107,8 +127,8 @@ A place taken here is saved like any other, so for a YouTube video this phone's 
 
 ### What is logged
 
-One line for each decision, `dewidebug device-place: <id> taken|kept|waits|same: <why>`, with both places, both ages, and the phone's place when it
-was sent. When an item is asked where it resumes and that came from a device, a line says from which. The state block has
+One line for each decision, `dewidebug device-place: <id> taken|kept|waits|same: <why>`, with both places, both ages, the phone's place when it
+was sent, how the device began it, whether the phone had moved before, and the place that waits. When an item is asked where it resumes and that came from a device, a line says from which. The state block has
 `devicePlaces.came` (when places last came, or that this Pi sends none), and counts of what was taken, kept, waiting and failed.
 A jump on a resume has its own line, `carries on at`, with both places and both ages, and its own count, `devicePlaces.carriedOn`. The
 account's jumps are logged under `yt-sync` and not in that count. `devicePlaces.busy` counts the starts that did not wait any longer.
@@ -120,6 +140,8 @@ account's jumps are logged under `yt-sync` and not in that count. `devicePlaces.
 - When play is pressed before the phone has read the Pi, it goes on from the phone's place. The other place is on the item's page.
 - When somebody else goes on with an item you queued, that moves your place.
 - An item that was told its place, or that the phone took a place for, and is then started over on the device counts as gone back there.
+- When the phone has lost its note of an item (it keeps the 500 newest) and sends that item twice, a place from before counts as older than the
+  last send only, not as unknown.
 - When the Pi's clock jumps on by a month or more, the rows the phone has not collected are dropped as old.
 
 ## Alternatives not taken

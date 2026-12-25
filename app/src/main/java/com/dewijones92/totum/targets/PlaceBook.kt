@@ -1,5 +1,6 @@
 package com.dewijones92.totum.targets
 
+import com.dewijones92.totum.data.targets.Begun
 import com.dewijones92.totum.data.targets.DevicePlace
 import com.dewijones92.totum.data.targets.DevicePlaceRule
 import com.dewijones92.totum.data.targets.DevicePlacesAnswer
@@ -15,13 +16,24 @@ data class NotedPlace(
     val durationMs: Long? = null,
     val played: Boolean = false,
     val from: String? = null,
-    val untold: Boolean = false,
+    val begun: Begun = Begun.LATER,
+    val movedBefore: Boolean? = null,
 ) {
     fun state(): PlayState = when {
         played -> PlayState.Played
         positionMs == null -> PlayState.Unplayed
         else -> PlayState.InProgress(positionMs, durationMs)
     }
+
+    fun after(before: NotedPlace?): NotedPlace =
+        copy(movedBefore = before?.let { it.movedBefore == true || !isWhere(it) })
+
+    fun insteadOf(sent: NotedPlace?): NotedPlace = copy(
+        begun = sent?.begun ?: Begun.LATER,
+        movedBefore = if (sent == null || isWhere(sent)) sent?.movedBefore else true,
+    )
+
+    private fun isWhere(other: NotedPlace) = DevicePlaceRule.samePlace(other.state(), state())
 
     companion object {
         fun of(state: PlayState, from: String? = null): NotedPlace = when (state) {
@@ -50,6 +62,7 @@ data class OtherPlace(
     val waits: Boolean = false,
     val fromBefore: Boolean = false,
     val beforeItWasSentAgain: Boolean = false,
+    val begun: Begun = Begun.LATER,
 ) {
     fun state(): PlayState = if (finished || isNearlyFinished(positionMs, durationMs ?: 0)) {
         PlayState.Played
@@ -75,7 +88,7 @@ data class PlaceBook(
         copy(others = if (other == null) others - id else others.newest(id, other, MOST_OTHERS))
 
     fun sent(asTheyStood: Map<String, NotedPlace>): PlaceBook {
-        val all = sentWith - asTheyStood.keys + asTheyStood
+        val all = sentWith - asTheyStood.keys + asTheyStood.mapValues { (id, note) -> note.after(sentWith[id]) }
         return copy(
             sentWith = all.entries.toList().takeLast(MOST_SENT).associate { it.toPair() },
             resets = resets - asTheyStood.keys,
@@ -86,7 +99,28 @@ data class PlaceBook(
     }
 
     fun paused(id: String, place: NotedPlace): PlaceBook =
-        copy(sentWith = sentWith.newest(id, place.copy(untold = sentWith[id]?.untold == true), MOST_SENT))
+        copy(sentWith = sentWith.newest(id, place.insteadOf(sentWith[id]), MOST_SENT))
+
+    fun begunOf(row: DevicePlace): Begun =
+        sentWith[row.itemId]?.begun?.takeUnless { row.beforeItWasSentAgain } ?: Begun.LATER
+
+    fun startedOver(id: String, place: OtherPlace): PlaceBook = if (isBehindTheOther(id, place)) {
+        this
+    } else {
+        withOther(id, place.copy(waits = false))
+    }
+
+    fun same(id: String, place: OtherPlace): PlaceBook {
+        val other = others[id] ?: return this
+        return when {
+            DevicePlaceRule.samePlace(other.state(), place.state()) -> withOther(id, null)
+            place.begun != Begun.TOLD && isBehindTheOther(id, place) -> this
+            else -> withOther(id, other.copy(waits = false))
+        }
+    }
+
+    private fun isBehindTheOther(id: String, place: OtherPlace) =
+        others[id]?.let { DevicePlaceRule.isBehind(place.state(), it.state()) } == true
 
     fun reset(id: String, atMs: Long): PlaceBook = copy(resets = resets.newest(id, atMs, MOST_RESETS))
 
@@ -94,8 +128,9 @@ data class PlaceBook(
         val before = sentWith[id]
         val phonesOwn = before?.from == null || !DevicePlaceRule.samePlace(before.state(), phone.state)
         val left = if (phonesOwn) phone.asOther() else others[id]?.takeIf { it.device == null }
+        val sent = NotedPlace.of(place.state(), from = place.device).copy(begun = Begun.TOLD, movedBefore = false)
         return withOther(id, left).copy(
-            sentWith = sentWith.newest(id, NotedPlace.of(place.state(), from = place.device), MOST_SENT),
+            sentWith = sentWith.newest(id, sent, MOST_SENT),
             resets = resets - id,
         )
     }
@@ -110,14 +145,15 @@ data class PlaceBook(
     }
 }
 
-internal fun DevicePlace.asOther(answer: DevicePlacesAnswer, old: Boolean, phoneNowMs: Long) = OtherPlace(
+internal fun DevicePlace.asOther(answer: DevicePlacesAnswer, book: PlaceBook, phoneNowMs: Long) = OtherPlace(
     positionMs = positionMs.coerceAtLeast(0),
     durationMs = durationMs,
     finished = finished,
     device = label,
     atMs = answer.phoneTimeOf(this, phoneNowMs),
-    fromBefore = old,
+    fromBefore = book.readingOld,
     beforeItWasSentAgain = beforeItWasSentAgain,
+    begun = book.begunOf(this),
 )
 
 private fun PhonePlace.asOther(): OtherPlace? = when (val at = state) {
