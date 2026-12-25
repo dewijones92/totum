@@ -71,7 +71,7 @@ and the Pi have it.
 - **Later items of a queue.** A queue tells the device one place, the one of the item it starts with. Every other item begins there at 0, also
   one that is half heard on the phone. So the phone notes which item was told its place. The place of another one counts only once it is past
   the phone's, or at the item's end. Until then it is the other place. Starting later items at the phone's place would change what a device
-  plays, and was left as it is.
+  plays, and [waits for Dewi](../todos/a-half-heard-later-item-starts-over-on-a-device.md).
 - **A Pi with an old copy of its file** is read again from its start, and those places move nothing.
 - Reading places never moves the player. Only pressing play does, as below.
 
