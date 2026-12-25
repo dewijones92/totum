@@ -59,9 +59,9 @@ class HowManyOpensAChapterListCostsTest {
     }
 
     @Test
-    fun whatTheSameBooksAskOfAServerThroughOurOwnCacheAndRanges() {
-        val asked = Chapters.entries.associateWith { chapters ->
-            val book = Mp4Bytes.book(sound, CHAPTERS, chapters)
+    fun aKnownDifferenceSinceMedia3x1x11ThroughOurOwnCacheAndRangesAChapterStillCostsARequest() {
+        val books = Chapters.entries.associateWith { Mp4Bytes.book(sound, CHAPTERS, it) }
+        val asked = books.mapValues { (chapters, book) ->
             val watched = WatchedBytes(book.bytes, OPEN_MS)
             val context = InstrumentationRegistry.getInstrumentation().targetContext
             val folder = File(context.cacheDir, "chapters-$chapters")
@@ -76,6 +76,11 @@ class HowManyOpensAChapterListCostsTest {
         asked.forEach { (chapters, heard) -> Log.i("dewidebug", "through our own sources, chapters $chapters: $heard") }
 
         assertEquals("$asked", emptyList<String>(), asked.values.mapNotNull { it.error })
+        val howLongThenRead = listOf(0L, 0L)
+        val chaptersAt = books.getValue(Chapters.SPREAD_OUT).chaptersAt.map(Int::toLong)
+        val expected = howLongThenRead + chaptersAt
+        assertEquals("$asked", howLongThenRead, asked.getValue(Chapters.NONE).opens.take(expected.size))
+        assertEquals("not the wish: $asked", expected, asked.getValue(Chapters.SPREAD_OUT).opens.take(expected.size))
     }
 
     private companion object {

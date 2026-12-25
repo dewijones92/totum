@@ -4,7 +4,6 @@ import android.util.Log
 import androidx.media3.common.util.UnstableApi
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -52,10 +51,13 @@ class AFragmentedMp4WithNoIndexTest {
     }
 
     @Test
-    fun aKnownDifferenceSinceMedia3x1x11WithNoIndexItDoesNotPlayFromASourceThatOnlyReadsOn() {
-        val heard = heard(Mp4Bytes.fragmented(sound, PER_FRAGMENT, indexed = false), refusesJumps = true)
+    fun aKnownDifferenceSinceMedia3x1x11WithNoIndexASourceThatOnlyReadsOnIsAskedToJump() {
+        val file = Mp4Bytes.fragmented(sound, PER_FRAGMENT, indexed = false)
 
-        assertNotNull("not the wish, 1.10.1 played it: $heard", heard.error)
+        val heard = heard(file, refusesJumps = true)
+
+        val jump = file.bytes.size - LAST_BOX_BYTES
+        assertEquals("not the wish, 1.10.1 took one open: $heard", listOf(0L, jump), heard.opens.take(2))
     }
 
     private companion object {
