@@ -60,3 +60,17 @@ asks for) or closed with the reason; none waits longer than a batch. On 2026-10-
 2026-10-17, and two green minor PRs (fastapi, uvicorn) had not merged by themselves: the dashboard had not been
 updated since 2026-10-24 15:52, so the hosted app had apparently not run since, which nothing here can see. Six
 more updates were rate-limited by `prConcurrentLimit: 5`, now 10.
+
+## Amendment, 24 Dec 2026: Media3's soak runs on GitHub
+
+Dewi, 2026-12-24: work that GitHub's computers can do is not left for the laptop. A `needs-soak` update to the player is now
+soaked by `player-soak.yml`, started by hand ([how, and how to read it](../how-to/soak.md)).
+
+- **It proves** that the player behaves as it did on the build before: first sound and picture, seeks, stalls, a weak and a lost
+  link, long pauses, the picture off and back, hand-overs with gapless off and on, silence skipping to the last pause of an item,
+  speed changes, and an hour unattended without a crash, an ANR or growing memory.
+- **It does not prove** anything about YouTube, a phone's own hardware decoders, sound as it is heard, Bluetooth or a real TV. A
+  change to extraction or resolving still needs the soak on `totum-api35`.
+- **It plays our own files, with no way out to the internet.** YouTube is likely to refuse a data centre's address, the polite-client
+  rules count there too, and the repository is public, so the sign-in stays off GitHub.
+- **It is not a pull request check.** It takes about an hour and a half on four emulators, and few changes touch the player.

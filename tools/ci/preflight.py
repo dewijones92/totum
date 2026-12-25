@@ -195,6 +195,7 @@ PYTHON_TEST_GLOBS = [
     "tools/handoff/**/test_*.py",
     "tools/formats/*_test.py",
     "tools/pi/*_test.py",
+    "tools/soak/*_test.py",
 ]
 
 
