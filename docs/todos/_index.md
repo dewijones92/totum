@@ -19,7 +19,7 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 
 | Item | Area | Priority | Status |
 |---|---|---|---|
-| [🎬 Asking the Pi again for a film whose file has gone does nothing](asking-again-for-a-film-whose-file-went-does-nothing.md) | downloads/home | low | open 2026-12-25 (delete the row or use Retry; found by reading) |
+| [🎬 Asking the Pi again for a film whose file has gone does nothing](asking-again-for-a-film-whose-file-went-does-nothing.md) | downloads/home | low | open 2026-12-25 (delete the row first; found by reading) |
 | [👯 Two Pi records that already name one library file are not repaired](two-records-on-one-library-file-are-not-repaired.md) | downloads/home | low | open 2026-12-25 (new pairs are no longer made; how to look is written down) |
 | [🔌 The Exsurge emulator job does not name a lost emulator](the-exsurge-job-does-not-name-a-lost-emulator.md) | ci | low | done 2026-12-25 (ADR 273; not yet seen in a run of that workflow) |
 | [🌅 The morning digest marks titles as told that Haiku never saw](the-morning-digest-drops-titles.md) | ai | medium | done 2026-12-25 (ADR 143 amended, with the dry runs; not seen in a real morning) |
@@ -55,7 +55,7 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 | [🔁 Two quick sound changes on a device make two reloads](coalesce-quick-sound-changes.md) | casting/pi | low | not built 2026-12-09 (wave E pack G: a settle delay is not clean, 18 test calls in 7 real-clock classes pin an immediate reload; the phone-side debounce is the cheaper option; ADR 225 section 12) |
 | [📡 A Pi target says playing, with no problem, when it cannot reach the source](pi-target-silent-when-source-unreachable.md) | casting/pi | high | built 2026-12-11 (wave F pack F1, ADR 237; JVM tests, seen red first, not seen on a real TV; an audio-only dead host is still found at 45 s; the brake that stops a long queue from a dead host is built, wave F pack F4, ADR 239) |
 | [🔴 An infrared blaster so Totum can act as a remote, and more Bluetooth around the house](ir-blaster-and-home-bluetooth.md) | casting/pi | high | idea 2026-11-27 (Dewi: top of the next backlog, refine later; the LG in deep standby answered neither wake-on-LAN nor CEC) |
-| [🏠 The Pi cannot play or download SABR-only YouTube videos](pi-sabr-only-videos.md) | pi/video | medium | open 2026-11-28 (the Pi has no SABR route and falls back to yt-dlp's HLS through the relay; a resolve log line saying why the signed-in answer had no URLs is wanted first) |
+| [🏠 The Pi cannot play or download SABR-only YouTube videos](pi-sabr-only-videos.md) | pi/video | medium | open 2026-11-28 (the Pi has no SABR route and falls back to yt-dlp's HLS through the relay; the log line saying why the signed-in answer had no URLs is in since 2026-12-25; read it in a report from the Pi first) |
 | [🧸 The treat button: a film on the TV for a while, then off](treat-button.md) | casting/pi | medium | built 2026-11-27, Batch C task V (ADR 196; unit tests; not run on a real TV) |
 | [Play next stacks in the order you chose it](play-next-stacks.md) | queue | medium | built 2026-11-27, Batch C task V (ADR 195; unit tests on the phone queue and a Pi target) |
 | [Playback and queue fixes from the reports of 21-24 Nov](batch-c-playback-and-queue-fixes.md) | playback/queue | high | built 2026-11-27, Batch C task U (ADR 194; unit tests; emulator screenshots; Fire tablet and Pixel 4a checks owed) |

@@ -15,7 +15,7 @@ When a filed film is removed outside Totum, in Jellyfin for example, its record 
 again is then answered from the record: `DefaultDownloadManager.start` sees a finished copy, logs "already on the phone" and fetches
 nothing. It never looks whether the file is there. Only Jellyfin items are forgotten when their file goes (`JellyfinHolds.forgetGone`).
 
-**The way out today:** delete the row in the Library's Pi section and ask again, or use Retry.
+**The way out today:** delete the row in the Library's Pi section and ask again. Such a row offers no Retry, because it is not a failed one.
 
 **What to do:** treat a finished record whose file is missing as not held. The care needed is ADR 208's: a disk that is only unmounted must
 not look like a film that has gone, or the Pi would fetch everything it is asked for twice.

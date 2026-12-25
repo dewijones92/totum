@@ -73,6 +73,9 @@ public suspend fun StreamingData.withSolvedN(solver: NSolver, playerUrls: List<S
     return copy(formats = playable, serverAbrStreamingUrl = endpoint)
 }
 
+/** Whether this format's link, signed already or not, carries an `n` that has to be solved before it can be fetched. */
+public val PlayableFormat.carriesN: Boolean get() = (url ?: cipher?.url)?.nParameter() != null
+
 /** The value of the `n` query parameter, or null when the URL carries none. */
 internal fun HttpUrl.nParameter(): String? = N_PARAMETER.find(value)?.groupValues?.get(2)
 
