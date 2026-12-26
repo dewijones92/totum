@@ -20,6 +20,7 @@ import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.StorageUsage
+import com.dewijones92.totum.domain.pictureStopped
 import com.dewijones92.totum.innertube.auth.AccessToken
 import com.dewijones92.totum.innertube.auth.OAuthTokens
 import com.dewijones92.totum.innertube.auth.RefreshToken
@@ -453,6 +454,17 @@ class HomeDownloadsTest {
         home.copyNow(MediaItemId("abcdefghijk"))
         advanceUntilIdle()
         assertEquals("by hand it is", listOf(MediaItemId("abcdefghijk")), manager.asked)
+    }
+
+    @Test
+    fun `a video whose picture only stopped on a bad line is still copied from the Pi by itself`() = runTest {
+        val manager = soundHereVideoAtHome(pictureStopped(40).reason, finishedAt = 900)
+        val home = copyingHome(manager)
+
+        home.refresh("once")
+        advanceUntilIdle()
+
+        assertEquals(MediaItemId("abcdefghijk"), manager.asked.firstOrNull())
     }
 
     @Test

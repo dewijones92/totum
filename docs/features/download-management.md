@@ -131,6 +131,10 @@ failures on a poor connection, retries that restarted from zero, and rows stuck 
   port or a length. When the signed-in route also fails, its reason decides if it is one that passes (network, full disk, wait).
 - **The bytes are kept** across failures (the yt-dlp work directory) and dropped on success, cancel, a permanent failure,
   or when untouched for 7 days or over 8 GiB.
+- **A picture that is cut goes on where it stopped** on the signed-in route too (2026-12-25). Its sound is fetched first. After
+  four tries in a row that each brought under 1 MiB of new picture, the sound is given and the row says "🎧 The sound is here. The
+  picture stopped at 40% because the connection kept dropping"; asking for the video again goes on from there.
+  The half picture counts as space taken by that row. When YouTube refuses the picture halfway, one fresh address is tried first.
 - **Mobile data is allowed, with no daily cap.** Only the **Wi-Fi only** setting gates automatic downloads, shown as
   "📶 Waiting for Wi-Fi"; a download started by hand, and its retries, use any network.
 - **"starting…" says which**: "⏳ Waiting for a slot (2 ahead)", "🔍 Looking up the stream…", the bytes so far when the
