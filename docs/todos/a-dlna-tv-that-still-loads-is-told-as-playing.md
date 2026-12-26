@@ -3,7 +3,7 @@ title: A DLNA TV that still loads an item is told as playing it
 kind: todo
 status: open 2026-12-26
 area: casting
-priority: low
+priority: medium
 updated: 2026-12-26
 ---
 
