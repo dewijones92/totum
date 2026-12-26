@@ -16,6 +16,8 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -46,6 +48,8 @@ class AnItemForASlowTvTest {
         val playback = FakePlaybackController().apply { nearbyAnswersAtOnce = false }
         val played = mutableListOf<String>()
         val operations = Operations()
+        val starts = CastStarts { test.testScheduler.currentTime }
+        var phoneSelected = 0
         val shown: List<String> get() = operations.running.value.map { it.subject }
         val playsAskedFor = MutableStateFlow(0L)
         val homeDevicePicks = MutableStateFlow(0L)
@@ -63,7 +67,7 @@ class AnItemForASlowTvTest {
             scanner = scanner,
             credentials = InMemoryAirPlayCredentialStore(),
             playbackController = playback,
-            selectPhoneTarget = {},
+            selectPhoneTarget = { phoneSelected++ },
             playOnPhone = { played += it.item.id.value },
             ports = DeviceSendPorts(
                 starts,
@@ -177,6 +181,54 @@ class AnItemForASlowTvTest {
         chooses("a")
         waits(8_000)
         answers()
+        assertEquals(listOf("a"), played)
+    }
+
+    @Test
+    fun `a TV that fails is said once with its own words, and Try again sends the same item`() = rigged {
+        chooses("a")
+        waits(8_000)
+        playback.nearbyFails(slowTv, "❌ Slow TV: could not reach Slow TV")
+        waits(1_000)
+
+        val problem = starts.toSay.value!!
+        assertEquals("❌ Slow TV: could not reach Slow TV", problem.said)
+        assertEquals("the device chosen before is still the chosen one", 0, phoneSelected)
+        assertTrue(starts.take(problem))
+
+        controller.sends.tryAgain(problem)
+        waits(1_000)
+        assertEquals(listOf("Connecting to Slow TV"), shown)
+        answers()
+        assertEquals(listOf("a"), played)
+        assertEquals(1, phoneSelected)
+        assertNull(starts.toSay.value)
+    }
+
+    @Test
+    fun `Try again on an older message still sends that item to that TV`() = rigged {
+        chooses("a")
+        playback.nearbyFails(slowTv, "❌ Slow TV: could not reach Slow TV")
+        waits(1_000)
+        val problem = starts.toSay.value!!
+        chooses("b", on = otherTv)
+
+        controller.sends.tryAgain(problem)
+        waits(1_000)
+        answers(otherTv)
+        answers()
+
+        assertEquals(listOf("a"), played)
+    }
+
+    @Test
+    fun `an item that comes after a tap without one is asked for afresh`() = rigged {
+        controller.connect(slowTv)
+        waits(1_000)
+        chooses("a")
+        answers()
+
+        assertEquals(listOf(true, false), playback.nearbyConnects.map { it.third })
         assertEquals(listOf("a"), played)
     }
 

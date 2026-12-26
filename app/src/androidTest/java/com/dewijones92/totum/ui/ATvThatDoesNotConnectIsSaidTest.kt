@@ -8,6 +8,9 @@ import androidx.compose.ui.test.performClick
 import androidx.lifecycle.Lifecycle
 import com.dewijones92.totum.R
 import com.dewijones92.totum.di.fake.FakeAppContainer
+import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
+import com.dewijones92.totum.playback.cast.discovery.DiscoveredProtocol
+import com.dewijones92.totum.playback.fake.FakePlaybackController
 import com.dewijones92.totum.theme.TotumTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -56,6 +59,23 @@ class ATvThatDoesNotConnectIsSaidTest {
     }
 
     @Test
+    fun aNearbyTvThatDoesNotConnectIsSaidTheSameWayInItsOwnWords() {
+        val playback = (container.playbackController as FakePlaybackController).apply { nearbyAnswersAtOnce = false }
+        val tv = DiscoveredDevice("dlna-tv", TV, "192.0.2.1", 1600, DiscoveredProtocol.DLNA)
+        compose.setContent { TotumTheme { AppShell(container) } }
+        compose.waitForIdle()
+
+        compose.runOnUiThread { container.nearbyDevices.connect(tv) }
+        compose.waitUntil(WAIT_MS) { playback.nearbyConnects.size == 1 }
+        compose.runOnUiThread { playback.nearbyFails(tv, SAID) }
+        compose.waitForNode(hasText(SAID), WAIT_MS)
+        TestShots.take("a-nearby-tv-that-does-not-connect")
+
+        tapTryAgain()
+        compose.waitUntil(WAIT_MS) { playback.nearbyConnects.size == 2 }
+    }
+
+    @Test
     fun aStartThatFailedWhileNobodyLookedIsSaidWhenTheAppIsOpenedAgain() {
         compose.setContent { TotumTheme { AppShell(container) } }
         compose.waitForIdle()
@@ -71,6 +91,7 @@ class ATvThatDoesNotConnectIsSaidTest {
 
     private companion object {
         const val TV = "Living Room"
+        const val SAID = "❌ Living Room: it did not answer within 30 seconds."
         const val WAIT_MS = 15_000L
     }
 }

@@ -44,7 +44,12 @@ opens the player.
 - **Copy these details** gives the card as text, through the one redactor. The log has the same facts in one line for each change, and a
   report has that line for the phone (`cast.sending`) and for each target of the Pi.
 
-**While a device is being connected to,** the progress strip says so with Cancel, now for a DLNA, AirPlay or Kodi device as well.
+**One class sends to a device, whatever kind it is.** `DeviceSends` does what `ChromecastSends` and `NearbySends` each did, and only how a
+device is connected to stands behind `SendRoad`. So all of ADR 294 holds for DLNA and AirPlay too: the wait is in the progress strip with
+Cancel, a failure is said once with **Try again**, which sends the same item, and the home device chosen before stays chosen until the new one is
+connected. A nearby device's failure is said in its own words; Google's advice to unplug the TV is for a Chromecast only. A device tapped again
+while it connects is one try. One difference stays: a Chromecast that connects although something newer was played stays connected, and the
+connecting to a nearby device is given up.
 
 **On a narrow screen the buttons of the strip go below the words** when there is no room beside them (`SentenceBesideButtons`).
 

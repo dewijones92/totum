@@ -25,7 +25,8 @@ class DeviceSendPorts(
 
 /**
  * The device chosen on this phone, until it is connected and has the item chosen for it. One device at a time, whatever
- * kind it is: the wait is in the progress strip with Cancel, a failure changes nothing here, and a newer choice wins.
+ * kind it is: the wait is in the progress strip with Cancel, a failure is said with Try again and changes nothing here,
+ * and a newer choice wins.
  */
 class DeviceSends(
     scanner: NearbyScanner,
@@ -72,7 +73,6 @@ class DeviceSends(
             return
         }
         giveUp("\"${road.device}\" was chosen")
-        unsent = null
         val send = Send(road, item)
         noteWhatIsChosen(send)
         sending = send

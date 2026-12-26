@@ -67,8 +67,6 @@ private class NearbyRoad(
     private val playback: PlaybackController,
     private val ports: DeviceSendPorts,
 ) : SendRoad {
-    private enum class Heard { CONNECTED, MISSED, NEWER }
-
     override val id: String = to.id
     override val device: String = to.name
     override val loadedMovesFirst: Boolean = false
@@ -76,26 +74,22 @@ private class NearbyRoad(
     /** Never: a device that is connected already is connected to afresh. */
     override fun isThere(): Boolean = false
 
-    override suspend fun connect(itemWaits: () -> Boolean): CastStartEnd {
+    override suspend fun connect(itemWaits: () -> Boolean): CastStartEnd = ports.starts.reach(device) {
         val connection = playback.nearbyConnection.value
         val miss = playback.nearbyMiss.value
         val plays = ports.playsAskedFor.value
         val picks = ports.homeDevicePicks.value
         val castTo = playback.castDevice.value
         playback.connectNearby(to, credentials, requestItemIfIdle = !itemWaits())
-        val heard = merge(
-            playback.nearbyConnection.filter { it != connection && it?.deviceId == to.id }.map { Heard.CONNECTED },
-            playback.nearbyMiss.filter { it != miss && it?.deviceId == to.id }.map { Heard.MISSED },
+        merge(
+            playback.nearbyConnection.filter { it != connection && it?.deviceId == to.id }.map { Heard.Connected },
+            playback.nearbyMiss.filter { it != miss && it?.deviceId == to.id }
+                .map { Heard.Missed(playback.nearbyProblem.value) },
             // Without an item of its own the device gets whatever plays by then.
-            ports.playsAskedFor.filter { it != plays && itemWaits() }.map { Heard.NEWER },
-            ports.homeDevicePicks.filter { it != picks }.map { Heard.NEWER },
-            playback.castDevice.filter { it != null && it != castTo && it != device }.map { Heard.NEWER },
+            ports.playsAskedFor.filter { it != plays && itemWaits() }.map { Heard.Newer },
+            ports.homeDevicePicks.filter { it != picks }.map { Heard.Newer },
+            playback.castDevice.filter { it != null && it != castTo && it != device }.map { Heard.Newer },
         ).first()
-        return when (heard) {
-            Heard.CONNECTED -> CastStartEnd.Connected(device)
-            Heard.MISSED -> CastStartEnd.Problem(device, null, CastTrouble.FAILED, inARow = 1, atMs = 0)
-            Heard.NEWER -> CastStartEnd.LeftForAnother(device, "something newer")
-        }
     }
 
     /** [DeviceSends] tells the service to give up what it still connects to, whichever device that is. */

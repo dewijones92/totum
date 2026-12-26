@@ -511,10 +511,11 @@ report: `nearby connect to "<name>" given up before it finished: <why>`, then `n
 longer: it then connected and got nothing, without a word. Now the wait ends when the TV is there, when the attempt fails, or when
 something newer is chosen: another item or device, "This phone", a home device, a play on the phone, a Chromecast from the system's
 Cast button, or letting go. Only one item waits (`DeviceSends`), so a second film for the same slow TV replaces the first. Tapping the
-TV again keeps the item, also when it asks how to connect and the item waits for its Chromecast. A TV that has not answered after 30 s
-is told of on the screen and tried no longer (`ConnectAttempts`). A
+TV again is still one try and keeps the item, also when it asks how to connect and the item waits for its
+Chromecast. The wait is in the progress strip with Cancel. A TV that has not answered after 30 s is tried no longer (`ConnectAttempts`). Any failure is said once, in the TV's own words, with **Try again**, which sends the
+same item; a home device chosen before stays chosen until the TV is connected (ADR 301). A
 failure is a fact of its own (`nearbyMiss`), so a message left over from another TV ends no wait, and a TV that fails no longer hides
-the one that still plays. In a report: `<item> no longer waits for "<name>": <why>`, `did not connect, so <item> is not played`,
+the one that still plays. In a report: `the start on <name> is given up, with <item>: <why>`, `nothing was started: <name> ended as …`,
 `something newer was chosen meanwhile`. Tests: `AnItemForASlowTvTest`, `ConnectAttemptsTest`. Not covered: a TV tapped without an item
 still connects after a home device was chosen. Not tried on a real slow TV.
 

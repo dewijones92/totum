@@ -2570,7 +2570,8 @@ and the tests of that have not been run against the older code), and on the emul
 | What the real stream server tells: made ready, repackaged, a picture left out and why, stepped down, another codec, no address, what is fetched from elsewhere not ticked | JVM unit | `:core:cast` `WhatTheServerTellsTheCardTest`, `CastStreamServerCodecStepTest`, `CastStreamServerHlsPictureTest` |
 | The phone's side: a refusal in the device's own words, an error there, playing only when it plays, nothing about another item | JVM unit | `:core:playback` `WhatPlaysThereIsToldTest` |
 | The Pi's side: each deck tells its own, and its state carries it to the phone | JVM unit | `:cli` `DeckSendingTest` |
-| Connecting to a nearby device is in the progress strip until it answers, with and without an item; Cancel gives it up | JVM unit | `:app` `AnItemForASlowTvTest` (2 new) |
+| Connecting to a nearby device is in the progress strip until it answers, with and without an item; Cancel gives it up; a failure is said once in the TV's words and Try again sends the same item, also from an older message | JVM unit | `:app` `AnItemForASlowTvTest` (5 new) |
+| A nearby TV that does not connect is said on the screen with Try again; picture `a-nearby-tv-that-does-not-connect` | instrumented | `:app` `ATvThatDoesNotConnectIsSaidTest` (1 new) |
 | A report has the line for the phone and for each target | JVM unit | `:app` `FeatureDiagnosticsTest` (1 new) |
 | The card: closed, open, open for the next item, a failure with what to try, steps that hang, nothing cut off in the largest letters, buttons below on a narrow screen; pictures `the-card-*` | instrumented | `:app` `SendingCardTest` |
 | The strip of a device of the Pi says the same sentence | instrumented | `:app` `RemoteQueueTest` (1 new) |
