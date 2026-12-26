@@ -1,6 +1,7 @@
 package com.dewijones92.totum.cli.serve.cast
 
 import com.dewijones92.totum.cli.serve.sound.ProcessedSound
+import com.dewijones92.totum.common.testing.TestPorts
 import com.dewijones92.totum.data.targets.TargetKind
 import com.dewijones92.totum.playback.cast.HttpReply
 import com.dewijones92.totum.playback.cast.HttpRequest
@@ -9,15 +10,12 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.net.ServerSocket
 
 class BrowserSourceTest {
 
     private val screens = BrowserScreens({ "<html></html>".toByteArray() }, pollWaitMs = 0)
 
-    private fun freePort() = ServerSocket(0).use { it.localPort }
-
-    private fun streams(base: String?) = PiStreams(ProcessedSound(), base, freePort())
+    private fun streams(base: String?) = PiStreams(ProcessedSound(), base, TestPorts.free())
 
     private fun hello(name: String, id: String) {
         val thePage = mapOf(ScreenCaller.HEADER.lowercase() to "1")

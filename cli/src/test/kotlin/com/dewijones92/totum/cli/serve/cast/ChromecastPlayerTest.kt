@@ -3,6 +3,7 @@ package com.dewijones92.totum.cli.serve.cast
 import com.dewijones92.totum.cli.serve.sound.ProcessedSound
 import com.dewijones92.totum.cli.serve.targets.PlayRequest
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.common.testing.TestPorts
 import com.dewijones92.totum.data.targets.SoundSettings
 import com.dewijones92.totum.data.targets.TargetKind
 import com.dewijones92.totum.domain.toStillOrNull
@@ -30,7 +31,7 @@ import java.util.concurrent.TimeUnit
 class ChromecastPlayerTest {
 
     private val dir = Files.createTempDirectory("chromecast-player").toFile()
-    private val port = ServerSocket(0).use { it.localPort }
+    private val port = TestPorts.free()
     private val control = FakeCastControl()
     private var now = 50_000L
 
@@ -88,7 +89,7 @@ class ChromecastPlayerTest {
         val fixtures = CastFixtures()
         val vp9 = fixtures.film("film.webm", "libvpx-vp9").path
         val episode = fixtures.tone("episode.wav", 8).copyTo(File(dir, "episode")).path
-        val nobody = "http://127.0.0.1:${ServerSocket(0).use { it.localPort }}"
+        val nobody = "http://127.0.0.1:${TestPorts.free()}"
         val player = readingPlayer()
         control.format = CastFormat.HLS
 
@@ -500,7 +501,7 @@ class ChromecastPlayerTest {
 
     @Test
     fun `a source the Pi cannot reach ends the item as failed with the reason, so the deck marks it and moves on`() {
-        val closedPort = ServerSocket(0).use { it.localPort }
+        val closedPort = TestPorts.free()
         val sourceUrl = "http://127.0.0.1:$closedPort/film.mp4"
         val ended = java.util.concurrent.CopyOnWriteArrayList<Boolean>()
         val streams = streams()

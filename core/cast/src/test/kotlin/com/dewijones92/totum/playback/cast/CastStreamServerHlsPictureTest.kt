@@ -1,6 +1,7 @@
 package com.dewijones92.totum.playback.cast
 
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.common.testing.TestPorts
 import com.dewijones92.totum.domain.CastScreen
 import com.dewijones92.totum.domain.VideoCodecFamily
 import com.dewijones92.totum.playback.CastStage
@@ -11,14 +12,13 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
-import java.net.ServerSocket
 import java.nio.file.Files
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 
 class CastStreamServerHlsPictureTest {
 
-    private val port = ServerSocket(0).use { it.localPort }
+    private val port = TestPorts.free()
     private val host = FakeCastHost("http://pi:$port")
     private val tv = FakeCastTv(CastScreen("Good TV", setOf(VideoCodecFamily.HEVC, VideoCodecFamily.AVC), 2160, true))
     private val dir = Files.createTempDirectory("cast-hls-picture").toFile()
@@ -137,7 +137,7 @@ class CastStreamServerHlsPictureTest {
         val broken = object : AudioEngine by FakeAudioEngine() {
             override fun probe(): AudioProbe = error("a box of a length that cannot be")
         }
-        val itsPort = ServerSocket(0).use { it.localPort }
+        val itsPort = TestPorts.free()
         val its = CastStreamServer(
             engines = { broken },
             skipSilence = { false },
@@ -159,7 +159,7 @@ class CastStreamServerHlsPictureTest {
         val slow = object : AudioEngine by FakeAudioEngine() {
             override fun probe(): AudioProbe = FakeAudioEngine().probe().also { opened.await() }
         }
-        val itsPort = ServerSocket(0).use { it.localPort }
+        val itsPort = TestPorts.free()
         val its = CastStreamServer(
             engines = { slow },
             skipSilence = { false },

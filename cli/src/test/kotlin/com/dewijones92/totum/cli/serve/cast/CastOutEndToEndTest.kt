@@ -2,6 +2,7 @@ package com.dewijones92.totum.cli.serve.cast
 
 import com.dewijones92.totum.cli.serve.Rewrites
 import com.dewijones92.totum.cli.serve.sound.ProcessedSound
+import com.dewijones92.totum.common.testing.TestPorts
 import com.dewijones92.totum.playback.cast.CastOutAnswer
 import com.dewijones92.totum.playback.cast.CastOutJson
 import com.dewijones92.totum.playback.cast.CastOutPaths
@@ -15,7 +16,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.net.HttpURLConnection
 import java.net.InetSocketAddress
-import java.net.ServerSocket
 import java.net.URI
 import java.net.URL
 
@@ -26,8 +26,8 @@ class CastOutEndToEndTest {
     }
 
     private val fixtures = CastFixtures()
-    private val castPort = ServerSocket(0).use { it.localPort }
-    private val publicPort = ServerSocket(0).use { it.localPort }
+    private val castPort = TestPorts.free()
+    private val publicPort = TestPorts.free()
     private var now = 50_000_000L
     private val released = mutableListOf<String>()
     private val streams = PiStreams(ProcessedSound(weights = { null }), "http://pi:$castPort", castPort)

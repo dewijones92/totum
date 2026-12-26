@@ -8,6 +8,7 @@ import com.dewijones92.totum.cli.serve.power.WakeSender
 import com.dewijones92.totum.cli.serve.power.WebOsKey
 import com.dewijones92.totum.cli.serve.power.WebOsKeys
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.common.testing.TestPorts
 import com.dewijones92.totum.data.targets.TargetPower
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -45,8 +46,8 @@ class DevicePowersTest {
     @Before
     fun setUp() {
         webosDir = tmp.newFolder("webos")
-        kodiPort = ServerSocket(0).use { it.localPort }
-        lgPort = ServerSocket(0).use { it.localPort }
+        kodiPort = TestPorts.free()
+        lgPort = TestPorts.free()
         Diag.sink = Diag.Sink { _, _, message, _ -> logged += message }
     }
 

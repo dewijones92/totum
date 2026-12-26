@@ -1,18 +1,18 @@
 package com.dewijones92.totum.playback.cast
 
+import com.dewijones92.totum.common.testing.TestPorts
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
-import java.net.ServerSocket
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 class ACastIsMadeReadyBeforeItIsAskedForTest {
 
-    private val port = ServerSocket(0).use { it.localPort }
+    private val port = TestPorts.free()
     private val probes = AtomicInteger()
     private val probed = AtomicInteger()
     private val fetches = AtomicInteger()

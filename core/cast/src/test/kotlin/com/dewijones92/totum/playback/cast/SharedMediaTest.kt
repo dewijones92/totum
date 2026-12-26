@@ -1,5 +1,6 @@
 package com.dewijones92.totum.playback.cast
 
+import com.dewijones92.totum.common.testing.TestPorts
 import com.dewijones92.totum.domain.AUDIO_EXTENSIONS
 import com.dewijones92.totum.domain.VIDEO_EXTENSIONS
 import org.junit.After
@@ -11,14 +12,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 import java.net.HttpURLConnection
-import java.net.ServerSocket
 import java.net.URL
 import java.nio.file.Files
 import java.util.concurrent.atomic.AtomicLong
 
 class SharedMediaTest {
 
-    private val port = ServerSocket(0).use { it.localPort }
+    private val port = TestPorts.free()
     private val host = FakeCastHost("http://phone:$port")
     private val dir = Files.createTempDirectory("shared-media").toFile()
     private val clock = AtomicLong(1_000_000L)

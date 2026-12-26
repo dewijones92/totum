@@ -1,14 +1,14 @@
 package com.dewijones92.totum.playback.cast
 
+import com.dewijones92.totum.common.testing.TestPorts
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.net.ServerSocket
 
 class CastManifestFailureTest {
 
-    private val port = ServerSocket(0).use { it.localPort }
+    private val port = TestPorts.free()
     private val host = FakeCastHost("http://pi:$port")
     private val tv = FakeCastTv()
     private val server = CastStreamServer(

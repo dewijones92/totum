@@ -1,5 +1,6 @@
 package com.dewijones92.totum.playback.cast
 
+import com.dewijones92.totum.common.testing.TestPorts
 import com.dewijones92.totum.domain.CastScreen
 import com.dewijones92.totum.domain.VideoCodecFamily
 import org.junit.After
@@ -7,13 +8,13 @@ import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.io.File
 import java.io.IOException
-import java.net.ServerSocket
 import java.nio.file.Files
 
 class FormatCorpusCastBrainTest {
 
     private val corpus = System.getenv("TOTUM_FORMAT_CORPUS")?.let(::File)
-    private val port = ServerSocket(0).use { it.localPort }
+    private val port = TestPorts.free()
+    private val remotePort = TestPorts.free()
     private val tv = FakeCastTv()
     private val scratch = Files.createTempDirectory("format-brain").toFile()
     private val server = CastStreamServer(
@@ -27,10 +28,10 @@ class FormatCorpusCastBrainTest {
     private val remoteServer = CastStreamServer(
         engines = { FakeAudioEngine() },
         skipSilence = { false },
-        host = FakeCastHost("http://pi:${port + 1}"),
+        host = FakeCastHost("http://pi:$remotePort"),
         tvs = tv,
         tools = null,
-        port = port + 1,
+        port = remotePort,
     )
 
     private class Screen(val name: String, val screen: CastScreen, val format: CastFormat)
@@ -102,7 +103,7 @@ class FormatCorpusCastBrainTest {
         val files = listedFiles(checkNotNull(folder))
         val origin = RangeOrigin(files.associateBy { it.name })
         val here = Where("download on this machine", server, port)
-        val there = Where("at an address", remoteServer, port + 1)
+        val there = Where("at an address", remoteServer, remotePort)
         val rows = ArrayList<Row>()
         try {
             for (file in files) {

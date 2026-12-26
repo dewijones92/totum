@@ -44,11 +44,13 @@ dependencies {
     implementation(libs.play.services.cast.framework)
 
     testImplementation(project(":core:data"))
+    testImplementation(testFixtures(project(":lib:common")))
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
 
     // ChunkedDataSource can only be driven with a real DataSpec, which needs an android.net.Uri.
     // No device behaviour and no network in these — see ChunkedDataSourceTest.
+    androidTestImplementation(testFixtures(project(":lib:common")))
     androidTestImplementation(libs.junit)
     androidTestImplementation(libs.androidx.test.core)
     androidTestImplementation(libs.androidx.test.ext.junit)

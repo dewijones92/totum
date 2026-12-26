@@ -1,5 +1,6 @@
 package com.dewijones92.totum.playback.cast
 
+import com.dewijones92.totum.common.testing.TestPorts
 import com.dewijones92.totum.domain.CastScreen
 import com.dewijones92.totum.domain.VideoCodecFamily
 import com.dewijones92.totum.playback.CastCodecStep
@@ -10,11 +11,10 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayInputStream
-import java.net.ServerSocket
 
 class CastStreamServerCodecStepTest {
 
-    private val port = ServerSocket(0).use { it.localPort }
+    private val port = TestPorts.free()
     private val host = FakeCastHost("http://pi:$port")
     private val tv = FakeCastTv(CastScreen.of("Chromecast"))
     private val timers = java.util.concurrent.CopyOnWriteArrayList<Pair<Long, () -> Unit>>()

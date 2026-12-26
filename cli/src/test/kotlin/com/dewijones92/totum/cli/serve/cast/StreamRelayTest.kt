@@ -1,6 +1,7 @@
 package com.dewijones92.totum.cli.serve.cast
 
 import com.dewijones92.totum.cli.serve.sound.ProcessedSound
+import com.dewijones92.totum.common.testing.TestPorts
 import com.dewijones92.totum.data.targets.SoundSettings
 import com.dewijones92.totum.playback.cast.CastHttpServer
 import com.dewijones92.totum.playback.cast.CastItem
@@ -17,13 +18,12 @@ import org.junit.Test
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.net.InetAddress
-import java.net.ServerSocket
 import java.nio.file.Files
 
 class StreamRelayTest {
 
     private val dir = Files.createTempDirectory("stream-relay").toFile()
-    private val port = ServerSocket(0).use { it.localPort }
+    private val port = TestPorts.free()
     private val http = OkHttpClient()
     private val film = ByteArray(5_000) { (it % 251).toByte() }
     private val asked = mutableListOf<String?>()

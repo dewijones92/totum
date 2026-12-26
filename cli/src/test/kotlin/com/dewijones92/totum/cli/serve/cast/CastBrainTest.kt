@@ -2,6 +2,7 @@ package com.dewijones92.totum.cli.serve.cast
 
 import com.dewijones92.totum.cli.serve.sound.ProcessedSound
 import com.dewijones92.totum.cli.serve.targets.PlayRequest
+import com.dewijones92.totum.common.testing.TestPorts
 import com.dewijones92.totum.data.targets.SoundSettings
 import com.dewijones92.totum.playback.cast.CastAudio
 import com.dewijones92.totum.playback.cast.CastItem
@@ -18,12 +19,11 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
-import java.net.ServerSocket
 
 class CastBrainTest {
 
     private val fixtures = CastFixtures()
-    private val port = ServerSocket(0).use { it.localPort }
+    private val port = TestPorts.free()
     private val control = FakeCastControl()
     private val streams = PiStreams(ProcessedSound(weights = { null }), "http://pi:$port", port)
     private val player = ChromecastPlayer("LG TV", control, streams)
