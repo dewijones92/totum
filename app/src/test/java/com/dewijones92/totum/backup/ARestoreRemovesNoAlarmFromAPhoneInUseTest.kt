@@ -132,6 +132,17 @@ class ARestoreRemovesNoAlarmFromAPhoneInUseTest {
     }
 
     @Test
+    fun `deleting one ready-made alarm is a sign of use, so the other one stays`() = runTest {
+        val phone = Phone()
+        phone.alarms.remove("pickup", "page")
+
+        phone.backups.restore(backupWithNoAlarms())
+
+        assertEquals(listOf(DailyAlarm.FRIDGE), phone.alarms.view.value.alarms)
+        assertEquals(listOf("fridge"), phone.idsAfterARestart())
+    }
+
+    @Test
     fun `a new phone stays without alarms, though the same restore fills its history and playlists`() = runTest {
         val phone = Phone()
 

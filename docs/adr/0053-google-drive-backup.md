@@ -47,7 +47,7 @@ settings map now also carries (each through `withExtra`, one wrapper for the sha
 - `recorder.v1`, the recorder's three choices;
 - `dailyalarms.v1`, the alarm definitions, merged by id (the phone's wins, except an alarm still at its factory
   default; one-off alarms whose day has passed are skipped) and re-scheduled by the controller's own `update`. On a phone that
-  shows no use before the restore (nothing played, followed, starred or saved, no playlist, no alarm made or changed), a ready-made alarm
+  shows no use before the restore (nothing played, followed, starred or saved, no playlist, no alarm made, changed or deleted), a ready-made alarm
   the backup shows was deleted goes too (2026-12-26). A phone in use loses none.
 
 Not backed up, because it is transient or belongs to the moment: a group's pause in progress, bedtime's "off for tonight",

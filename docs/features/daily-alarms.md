@@ -37,7 +37,7 @@ my toddler?"* Decisions: [ADR 18](../adr/0018-daily-alarms.md), built on the rem
   "Pick up time" came back at the next start). That the ready-made alarms were given is remembered in the store's `seeded` set; a
   phone that has alarms, or was given the fridge reminder, counts as set up. **On a phone in use a restore takes no alarm away**,
   whatever the backup holds (ADR 53). **On a new phone** (nothing played and no playlist made, `BackupService.isANewPhone`, and no
-  other sign of use either: no podcast followed, no place saved, no star, no alarm made or changed; judged before the restore writes
+  other sign of use either: no podcast followed, no place saved, no star, no alarm made, changed or deleted; judged before the restore writes
   anything) it brings the deletions back too: when the backup's list is empty, the ready-made alarms that
   nobody has touched go, the fridge reminder too; when it holds other alarms but not "Pick up time", only that one goes.
   Tests: `AnEmptiedAlarmListStaysEmptyTest`, `AlarmsAndQuietHoursMergeOnARestoreTest`,
