@@ -56,6 +56,9 @@ import com.dewijones92.totum.playback.cast.NearbyCommandWire
 import com.dewijones92.totum.playback.cast.RisingCount
 import com.dewijones92.totum.playback.cast.airplay.HapCredentials
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
+import com.dewijones92.totum.playback.cast.nearbyConnection
+import com.dewijones92.totum.playback.cast.nearbyMiss
+import com.dewijones92.totum.playback.cast.newRefusalThere
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
@@ -1141,28 +1144,11 @@ public class Media3PlaybackController(
 
     private fun applyNearbyExtras(extras: Bundle) {
         _nearbyDeviceName.value = extras.getString(CastStatus.EXTRA_NEARBY_DEVICE)
-        _nearbyConnection.value = extras.getString(CastStatus.EXTRA_NEARBY_ID)?.let { id ->
-            NearbyConnection(id, extras.getInt(CastStatus.EXTRA_NEARBY_COUNT))
-        }
+        _nearbyConnection.value = extras.nearbyConnection()
         _nearbyProblem.value = extras.getString(CastStatus.EXTRA_NEARBY_PROBLEM)
-        _nearbyMiss.value = extras.getString(CastStatus.EXTRA_NEARBY_MISSED_ID)?.let { id ->
-            NearbyMiss(id, extras.getInt(CastStatus.EXTRA_NEARBY_MISSED_COUNT))
-        }
+        _nearbyMiss.value = extras.nearbyMiss()
         nearbyVolumePercent = extras.getInt(CastStatus.EXTRA_NEARBY_VOLUME, -1).takeIf { it >= 0 }
-        if (nearbyRefusals.rose(extras.getInt(CastStatus.EXTRA_NEARBY_REFUSALS))) tellOfTheRefusalThere(extras)
-    }
-
-    private fun tellOfTheRefusalThere(extras: Bundle) {
-        val id = extras.getString(CastStatus.EXTRA_NEARBY_REFUSED_ITEM) ?: return
-        _events.tryEmit(
-            PlaybackEvent.RefusedThere(
-                itemId = MediaItemId(id),
-                atMs = extras.getLong(CastStatus.EXTRA_NEARBY_REFUSED_AT),
-                device = _nearbyDeviceName.value,
-                reason = extras.getString(CastStatus.EXTRA_NEARBY_REFUSED_REASON).orEmpty(),
-                mayMoveOn = extras.getBoolean(CastStatus.EXTRA_NEARBY_REFUSED_MOVES_ON),
-            ),
-        )
+        extras.newRefusalThere(nearbyRefusals)?.let(_events::tryEmit)
     }
 
     private fun logCastStatus() {
