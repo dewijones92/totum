@@ -24,6 +24,7 @@ WRITTEN_OUT = {
     "broga": ("brrˈoːɡa", "bərˈoːɡa", "brrˈoːɡɡa"),
     "cacen": ("kkˈakɛn", "kkˈakkɛn", "kkˈakkɛnn"),
     "ceg": ("kkˈeːɡ", "kkˈeːɡɡ", "kˈeːɡɡ"),
+    "ear": ("ˈɪə", "ˈiːə", "ˈɪːə"),
 }
 WRITTEN_OUT_WAYS = list(itertools.product((0.4, 0.667), (0.3, 0.6), (1.1, 1.3)))
 KOKORO_VOICES = ("zf_001", "zf_002", "zf_003", "zf_017")
@@ -123,6 +124,14 @@ class Kokoro:
 
     def more_ways(self, text):
         yield from self.ways(text, KOKORO_MORE_WAYS)
+        one = self.sounds(text).rstrip(".")
+        for voice, speed in KOKORO_MORE_WAYS:
+            path = str(self.folder / f"{voice}.pt")
+            results = list(self.pipeline.generate_from_tokens(f"{one}, {one}, {one}.", voice=path, speed=speed))
+            parts = sound.apart(results[0].audio.numpy(), 24_000)
+            if len(parts) == 3:
+                for nth, part in enumerate(parts):
+                    yield f"{voice} speed={speed} {nth + 1} of three", part, 24_000
 
 
 class BritishKokoro:
@@ -162,8 +171,12 @@ def british():
     for name in ("gb_silver.json", "gb_gold.json"):
         table |= json.loads(importlib.resources.files("misaki").joinpath("data", name).read_text(encoding="utf-8"))
 
-    def sounds(word):
-        found = next((table[form] for form in (word, word.capitalize(), word.upper()) if form in table), word)
+    def sounds(text):
+        return " ".join(map(sound_of, text.split()))
+
+    def sound_of(word):
+        forms = (word, word.lower(), word.capitalize(), word.upper())
+        found = next((table[form] for form in forms if form in table), word)
         return found["DEFAULT"] if isinstance(found, dict) else found
 
     return sounds

@@ -201,9 +201,9 @@ private fun DrawScope.openWagon(colours: List<Color>) {
 
 private val PumpkinSize.spoken: String
     get() = when (this) {
-        PumpkinSize.SMALL -> "small"
+        PumpkinSize.SMALL -> "small-pumpkin"
         PumpkinSize.MIDDLE -> "pumpkin"
-        PumpkinSize.BIG -> "big"
+        PumpkinSize.BIG -> "big-pumpkin"
     }
 
 private val PumpkinSize.share: Float get() = 0.15f + ordinal * 0.08f

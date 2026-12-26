@@ -80,10 +80,19 @@ def finish(samples, path):
     return path
 
 
+def longest_quiet(samples):
+    """The longest pause between two sounds of a clip, in milliseconds."""
+    frames = samples[: len(samples) // FRAME * FRAME].reshape(-1, FRAME)
+    level = 20 * np.log10(np.sqrt((frames**2).mean(axis=1)) + 1e-9)
+    loud = np.flatnonzero(level > level.max() - 35)
+    return int(max(np.diff(loud), default=1) - 1) * 10
+
+
 def facts(path):
     samples = read(path)
     return {
         "ms": round(len(samples) / RATE * 1000),
+        "quiet_ms": longest_quiet(samples),
         "lufs": round(float(loudness(samples)), 1),
         "peak_db": round(float(20 * np.log10(np.abs(samples).max())), 1),
         "bytes": Path(path).stat().st_size,
