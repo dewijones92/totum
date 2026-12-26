@@ -4,6 +4,7 @@ import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.queue.QueueEntry
 import com.dewijones92.totum.data.queue.QueueGroup
 import com.dewijones92.totum.data.queue.QueueSnapshot
+import com.dewijones92.totum.domain.BYTES_PER_GB
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
@@ -182,7 +183,7 @@ class TripPlanTest {
 
     @Test
     fun `other files the Pi has ready are copied while there is room, and not the ones already queued`() {
-        val gb = 1024L * 1024 * 1024
+        val gb = BYTES_PER_GB
         val pi = listOf(
             PiFile(MediaItemId("e1"), "queued", gb),
             PiFile(MediaItemId("f1"), "a", 3 * gb),
@@ -196,7 +197,7 @@ class TripPlanTest {
 
     @Test
     fun `a queued Pi file that does not fit is skipped with its reason, and a smaller one after it is copied`() {
-        val gb = 1024L * 1024 * 1024
+        val gb = BYTES_PER_GB
         val pi = listOf(PiFile(MediaItemId("e1"), "film", 6 * gb), PiFile(MediaItemId("e2"), "short", 2 * gb))
 
         val plan = planTrip(inputs(queue, pi = pi, home = setOf("e1", "e2"), free = 7 * gb))
@@ -210,7 +211,7 @@ class TripPlanTest {
 
     @Test
     fun `queued Pi files share the room there is, they are not each measured against all of it`() {
-        val gb = 1024L * 1024 * 1024
+        val gb = BYTES_PER_GB
         val pi = listOf(PiFile(MediaItemId("e1"), "a", 3 * gb), PiFile(MediaItemId("e2"), "b", 3 * gb))
 
         val plan = planTrip(inputs(queue, pi = pi, home = setOf("e1", "e2"), free = 7 * gb))
@@ -221,7 +222,7 @@ class TripPlanTest {
 
     @Test
     fun `a copy still arriving keeps its room, so the film that did not fit is not asked for at the next look`() {
-        val gb = 1024L * 1024 * 1024
+        val gb = BYTES_PER_GB
         val pi = listOf("e1", "e2", "f1").map { PiFile(MediaItemId(it), it, 5 * gb) }
         val home = setOf("e1", "e2")
 
@@ -240,7 +241,7 @@ class TripPlanTest {
 
     @Test
     fun `a Pi file already on the phone or on its way is not copied again`() {
-        val gb = 1024L * 1024 * 1024
+        val gb = BYTES_PER_GB
         val pi = listOf(PiFile(MediaItemId("f1"), "a", gb), PiFile(MediaItemId("f2"), "b", gb))
 
         val plan = planTrip(
@@ -256,7 +257,7 @@ class TripPlanTest {
 
     @Test
     fun `under the reserve nothing is fetched or copied and the plan says so`() {
-        val gb = 1024L * 1024 * 1024
+        val gb = BYTES_PER_GB
         val plan = planTrip(
             inputs(queue, home = setOf("e1"), pi = listOf(PiFile(MediaItemId("f1"), "a", gb)), free = gb),
         )

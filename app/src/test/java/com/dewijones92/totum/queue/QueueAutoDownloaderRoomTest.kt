@@ -5,6 +5,7 @@ import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.download.fake.FakeDownloadManager
 import com.dewijones92.totum.data.queue.QueueEntry
 import com.dewijones92.totum.data.queue.QueueSnapshot
+import com.dewijones92.totum.domain.BYTES_PER_GB
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayHandle
@@ -26,7 +27,7 @@ class QueueAutoDownloaderRoomTest {
     private val dispatcher = StandardTestDispatcher()
     private val downloads = FakeDownloadManager()
     private val queue = MutableStateFlow(QueueSnapshot())
-    private val gb = 1024L * 1024 * 1024
+    private val gb = BYTES_PER_GB
     private var free: Long? = 5 * gb
 
     private fun entry(id: String) = QueueEntry(
@@ -80,7 +81,7 @@ class QueueAutoDownloaderRoomTest {
             assertTrue(downloads.requested.isEmpty())
             val line = said.single { "not fetching" in it }
             assertTrue(line, "paused for space: 1.4 GB free, needs 2 GB" in line)
-            assertTrue(line, "free=1.4 GB (1503238553 bytes) floor=2 GB (2147483648 bytes)" in line)
+            assertTrue(line, "free=1.4 GB (1400000000 bytes) floor=2 GB (2000000000 bytes)" in line)
         }
 
     @Test
@@ -153,7 +154,7 @@ class QueueAutoDownloaderRoomTest {
 
         val over = said.single { it.startsWith("pass over") }
         val done = said.single { it.startsWith("pass done") }
-        assertTrue(over, "free=5 GB (5368709120 bytes) floor=2 GB" in over)
-        assertTrue(done, "free=5 GB (5368709120 bytes) floor=2 GB" in done)
+        assertTrue(over, "free=5 GB (5000000000 bytes) floor=2 GB" in over)
+        assertTrue(done, "free=5 GB (5000000000 bytes) floor=2 GB" in done)
     }
 }

@@ -12,6 +12,7 @@ import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayState
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.domain.WATCH_PREFIX
 import com.dewijones92.totum.innertube.history.fake.FakeYouTubeWatchHistory
 import com.dewijones92.totum.innertube.music.MusicAlbum
 import com.dewijones92.totum.innertube.music.MusicReleaseKind
@@ -103,6 +104,16 @@ class PinsTest {
             listOf(Pin.Album("MPREb_x", "Guitar Recital", null), Pin.Artist(null, "Pablo", null, "RDEM")),
             read,
         )
+    }
+
+    @Test
+    fun `a video pinned under its old and its new id is one pin, the first of the two`() {
+        val album = Pin.Album("MPREb_x", "Guitar Recital", null)
+        val now = Pin.of(trainVideo) as Pin.Item
+        val old = now.copy(item = now.item.copy(itemId = WATCH_PREFIX + now.item.itemId))
+        assertEquals("both are the same row", now.key, old.key)
+
+        assertEquals(listOf(old, album), PinCodec.decode(PinCodec.encode(listOf(old, album, now))))
     }
 
     @Test

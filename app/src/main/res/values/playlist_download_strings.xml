@@ -10,10 +10,6 @@
         <item quantity="one">⬇️ 1 downloading</item>
         <item quantity="other">⬇️ %1$d downloading</item>
     </plurals>
-    <plurals name="offline_cannot">
-        <item quantity="one">🚫 1 can\'t be downloaded</item>
-        <item quantity="other">🚫 %1$d can\'t be downloaded</item>
-    </plurals>
     <string name="offline_cut_short">⚠️ The rest of the list couldn\'t be read, so these are only the ones found.</string>
 
     <string name="download_all">⬇️ Download all</string>

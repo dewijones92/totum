@@ -8,13 +8,13 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.text.format.DateUtils
-import android.text.format.Formatter
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.domain.formatBytes
 
 internal class RecorderNotifications(private val context: Context) {
 
@@ -72,7 +72,7 @@ internal class RecorderNotifications(private val context: Context) {
         val where = context.getString(
             R.string.recorder_saved_text,
             DateUtils.formatElapsedTime(durationMs / MILLIS_PER_SECOND),
-            Formatter.formatShortFileSize(context, bytes),
+            formatBytes(bytes),
         )
         val early = stoppedItself?.let { context.getString(it.said) }
         post(

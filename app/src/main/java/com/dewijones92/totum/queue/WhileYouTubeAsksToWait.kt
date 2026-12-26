@@ -18,18 +18,20 @@ import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.transformLatest
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 
 internal class WhileYouTubeAsksToWait(private val downloads: DownloadManager, private val mostWaiting: Int) {
 
     private val mayWait = MutableStateFlow(mostWaiting)
     private val oneMayTry = AtomicBoolean(false)
+    private val askedFor: MutableSet<MediaItemId> = ConcurrentHashMap.newKeySet()
 
     @Volatile
     private var enoughWaitNow = false
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    val lookAgain: Flow<Unit> = combine(downloads.observeDownloads(), mayWait, ::enoughWaitIn)
+    val lookAgain: Flow<Unit> = combine(downloads.observeDownloads().onEach(::noteLandings), mayWait, ::enoughWaitIn)
         .distinctUntilChanged()
         .onEach { enoughWaitNow = it }
         .mapLatest { enough -> enough.also { if (!it) delay(ASKED_AGAIN_WITHIN_MS) } }
@@ -57,17 +59,21 @@ internal class WhileYouTubeAsksToWait(private val downloads: DownloadManager, pr
         return !tries
     }
 
-    suspend fun wasAskedFor(item: PlayableItem) {
-        if (item.handle !is PlayHandle.Video) return
-        val states = downloads.observeDownloads().first()
-        if (states[item.item.id] !is DownloadState.Downloaded) return
+    fun asksFor(item: PlayableItem) {
+        if (item.handle is PlayHandle.Video) askedFor += item.item.id
+    }
+
+    private fun noteLandings(states: Map<MediaItemId, DownloadState>) {
+        val landed = askedFor.filter { states[it] is DownloadState.Downloaded }
+        if (landed.isEmpty()) return
+        askedFor.removeAll(landed.toSet())
         val before = mayWait.value
         mayWait.value = waitingIn(states) + mostWaiting
         if (mayWait.value > before) {
             Diag.log(
                 "download",
-                "dewidebug ${item.item.id.value} landed while others wait for YouTube, so videos are asked for until " +
-                    "$mostWaiting more in a row must wait [mayWait=$before -> ${mayWait.value}]",
+                "dewidebug ${landed.joinToString { it.value }} landed while others wait for YouTube, so videos are " +
+                    "asked for until $mostWaiting more in a row must wait [mayWait=$before -> ${mayWait.value}]",
             )
         }
     }

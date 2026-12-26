@@ -2,7 +2,7 @@
 title: Nearby device discovery on any Wi-Fi and shared pure-Kotlin DLNA and AirPlay controls
 kind: adr
 status: accepted
-updated: 2026-12-24
+updated: 2026-12-26
 ---
 
 # 201. Nearby device discovery on any Wi-Fi and shared pure-Kotlin DLNA and AirPlay controls
@@ -182,3 +182,11 @@ A device that is already connected stays connected until the new one takes over.
 `SafeXml.parse` of a string no longer turns it into UTF-8 bytes for the parser to read by the document's own label. It drops
 leading whitespace and a byte order mark, checks the text and parses those same characters. The checks, features and
 resolver are unchanged, and so is the bytes overload. Why, and where the text is decoded: [ADR 274](0274-a-found-thing-is-said-in-full-and-text-is-read-as-the-characters-it-was-sent-as.md).
+
+## Amendment 2026-12-26: nothing is looked for under the kid lock
+
+The bar that says where things play listens for nearby devices, and it stays composed under the kid lock's page. So the search
+went round every few seconds for a list nobody could see. `nearbySearchWanted` now pauses all three searches while the kid lock is
+on, over a video or over the kids' games, unless something is casting. The last list stands meanwhile. When the lock comes off the
+search starts again, as it does when a page with the list opens. Kid TV without the lock pauses nothing, because the grown-up is
+using the screen. Tests: `NearbySearchPauseTest`, `NearbyRuntimeSmokeTest`.

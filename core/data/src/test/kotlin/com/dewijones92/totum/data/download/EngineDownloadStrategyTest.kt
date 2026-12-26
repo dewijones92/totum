@@ -16,6 +16,7 @@ import com.dewijones92.totum.ytdlp.fake.FakeYtDlpEngine
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -151,6 +152,24 @@ class EngineDownloadStrategyTest {
             .download(videoItem(), temp.newFile("w.media"), audioOnly = false).toList()
 
         assertTrue(temp.root.resolve("w.part").isDirectory)
+    }
+
+    @Test
+    fun `a finished file that cannot be put in its place ends the download Failed instead of escaping`() = runTest {
+        val target = temp.newFile("gone.media")
+        val engine = object : YtDlpEngine by FakeYtDlpEngine() {
+            override fun download(request: DownloadRequest): Flow<DownloadEvent> =
+                flowOf(DownloadEvent.Completed(temp.root.resolve("never-written.mp4")))
+        }
+
+        val states = EngineDownloadStrategy(engine).download(videoItem(), target, audioOnly = false).toList()
+
+        val failed = states.single() as DownloadState.Failed
+
+        assertTrue("the reason must lead with its emoji: ${failed.reason}", failed.reason.startsWith("❌"))
+        assertFalse("it can be tried again: ${failed.reason}", failed.isPermanent || failed.isRefusal)
+        assertFalse("no half file is left where the finished one belongs", target.exists())
+        assertTrue("what was fetched stays for the next try", temp.root.resolve("gone.part").isDirectory)
     }
 
     @Test

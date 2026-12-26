@@ -65,8 +65,6 @@ internal fun heard(ms: Long): String {
     }
 }
 
-internal fun megabytes(bytes: Long): String = "%.1f MB".format(bytes / BYTES_PER_MB)
-
 internal val Period.label: Int
     get() = when (this) {
         Period.DAY -> R.string.stats_period_day
@@ -95,4 +93,3 @@ internal val TopKind.label: Int
 private const val MS_PER_SECOND = 1_000L
 private const val MS_PER_MINUTE = 60_000L
 private const val MINUTES_PER_HOUR = 60L
-private const val BYTES_PER_MB = 1_048_576.0

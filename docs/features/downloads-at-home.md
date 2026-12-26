@@ -3,7 +3,7 @@ title: 🏠 Downloads at home (the Pi fetches; the phone copies when you ask)
 kind: feature
 status: built — proven end to end 2026-10-31; the 2026-11-13 retry, Move to Phone and filing fixes (ADR 168) are unit-tested but not run against the live TorrServer; playing from the Pi's copy before the phone has its own is not yet proven live
 area: downloads
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 # 🏠 Downloads at home
@@ -19,9 +19,9 @@ phone now, or when you turn on the setting below. ADR 110.
 - **Every download says what moves and where**, in one wording on every surface (rows, the Library card, the strip,
   notifications): `⬇️ Web → 📱 Phone · 45%`, `⬇️ Web → 🏠 Pi · 45%`, `📥 🏠 Pi → 📱 Phone · 45%`,
   `📤 📱 Phone → 🏠 Pi · 45%`; waiting is `⏳ … · waiting`, failed is `❌ … · failed: why`. When it rests:
-  `✅ On 🏠 Pi · stays there until you copy it to 📱 Phone` (or `… copies to 📱 Phone on Wi-Fi`) and
-  `✅ On 📱 Phone and 🏠 Pi`. One pure `Transfer` in `:core:domain` and one mapper (`transferText` in `ui/common`).
-- The progress strip and a notification while it runs, in the same wording (`⬇️ Web → 🏠 Pi · title`); "✅ On 🏠 Pi · title" when done.
+  `🏠 Only on the Pi · stays there until you copy it to this phone` (or `… copies to this phone on Wi-Fi`) and
+  `📱 On this phone · 🏠 Also on the Pi`. One pure `Transfer` in `:core:domain` and one mapper (`transferText` in `ui/common`).
+- The progress strip and a notification while it runs, in the same wording (`⬇️ Web → 🏠 Pi · title`); "✅ Saved on the Pi · title" when done.
 - Library → Downloads → 🏠 On the Pi opens with the Pi's space, like the phone's: "🏠 Using 1.8 GB on the Pi ·
   139 GB free" and a meter (Totum's finished downloads, and the disk's free space, from every job-list read).
 - **What the Pi is downloading shows under In progress** (2026-12-08, findings 308-310, [ADR 219](../adr/0219-downloads-show-what-the-pi-is-doing-fold-one-torrent-into-one-row-and-cancel-from-every-place-a-running-download-is-shown.md)):
@@ -243,7 +243,7 @@ the phone, done on the Pi in 7 minutes, copied to the phone over Wi-Fi in ~70 s.
 - **Height of a finished video** (2026-12-04, [ADR 209](../adr/0209-every-row-and-the-item-page-say-where-copies-are-and-what-they-are.md)):
   `HomeJob.height` is the ffprobe height of the finished copy, optional both ways, so a phone and a Pi on different builds
   still talk (an old Pi's job reads as no height; a new Pi's extra field is ignored by an old phone: deploy order any).
-  The row says `🏠 On the Pi · Video · 1.8 GB` for a finished job, and a Pi job that is running or failed stays visible
+  The row says `🏠 Only on the Pi · Video · 1.8 GB` for a finished job, and a Pi job that is running or failed stays visible
   beside a phone copy. Tests: `HomeJobHeightTest`, `HomeJobCopyHeightTest`.
 
 ## When home cannot be reached (2026-12-08, [ADR 228](../adr/0228-when-the-phone-and-the-pi-cannot-reach-each-other.md))
@@ -288,7 +288,9 @@ the phone, done on the Pi in 7 minutes, copied to the phone over Wi-Fi in ~70 s.
 
 **When the Pi stops answering (2026-12-24, [ADR 262](../adr/0262-a-saved-place-a-download-part-and-a-server-job-each-say-what-they-know-so-an-older-or-failed-answer-cannot-replace-a-newer-one.md)):** after three failed reads the phone asks every 30 s instead of
 every 2, and while it is offline every 10 minutes; the network coming back or an answer to anything else picks the pace up at
-once. The log says each change of pace (`dewidebug asking home at a new pace`). Tests: `AVanishedPiIsAskedSlowlyTest`.
+once. The log says each change of pace (`dewidebug asking home at a new pace`). When the Pi took a download but its list could not
+be read just after, the phone asks every 30 s until it can (2026-12-26); it used to look again after 10 minutes, and the download
+was nowhere to be seen until then. Tests: `AVanishedPiIsAskedSlowlyTest`.
 
 **How often the phone asks, and for what (2026-12-25, [ADR 279](../adr/0279-the-phone-names-the-pi-job-list-it-holds-and-is-sent-only-what-changed.md)):** every 2 s while a job runs and a Totum screen is
 shown, every 15 s with no screen shown, and at once when one is shown again. The phone names the list it holds and gets only what changed; an app or a Pi from before this gets

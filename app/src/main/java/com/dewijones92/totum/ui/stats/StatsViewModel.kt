@@ -116,7 +116,7 @@ class StatsViewModel(
 
     fun reload() {
         viewModelScope.launch {
-            events = withContext(computation) { load() }
+            events = withContext(computation) { load().withEachPlayOnce() }
             show(_page.value?.period ?: Period.WEEK)
         }
     }
@@ -233,6 +233,11 @@ class StatsViewModel(
                 }
             }
     }
+}
+
+internal fun List<StatEvent>.withEachPlayOnce(): List<StatEvent> {
+    val plays = HashSet<String>()
+    return filter { it !is StatEvent.Listen || plays.add(it.playId) }
 }
 
 private fun BreakOutcome.record() = BreakRecord(

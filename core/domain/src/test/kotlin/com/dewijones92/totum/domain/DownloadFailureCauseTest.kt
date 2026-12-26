@@ -184,4 +184,15 @@ class DownloadFailureCauseTest {
         assertEquals(DownloadFailureCause.OTHER, causeOf("something nobody has seen before"))
         assertEquals(DownloadFailureCause.OTHER, causeOf(""))
     }
+
+    @Test
+    fun `a picture that stopped says how far it got, and is not tried again by itself`() {
+        for (at in listOf(StoppedAt(40), StoppedAt(40, refused = true))) {
+            val stopped = pictureStopped(at)
+
+            assertEquals(at, stopped.pictureStoppedAt)
+            assertEquals(DownloadFailureCause.PERMANENT, stopped.cause)
+        }
+        assertEquals(null, DownloadState.Failed(ONLY_ITS_SOUND).pictureStoppedAt)
+    }
 }

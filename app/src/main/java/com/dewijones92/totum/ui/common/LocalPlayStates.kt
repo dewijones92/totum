@@ -45,6 +45,9 @@ internal val LocalSetPlayed = staticCompositionLocalOf<((MediaItemId, Boolean) -
 internal val LocalDownloadStates =
     staticCompositionLocalOf<State<Map<MediaItemId, DownloadState>>> { mutableStateOf(emptyMap()) }
 
+/** False until the first list of downloads has been read: before that, "not here" is not known. */
+internal val LocalDownloadsRead = staticCompositionLocalOf<State<Boolean>> { mutableStateOf(true) }
+
 @Composable
 internal fun playStateOf(id: MediaItemId): PlayState {
     val states = LocalPlayStates.current

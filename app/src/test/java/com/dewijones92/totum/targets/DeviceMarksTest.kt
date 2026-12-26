@@ -1,5 +1,6 @@
 package com.dewijones92.totum.targets
 
+import com.dewijones92.totum.common.DeviceWord
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.backup.toBackup
 import com.dewijones92.totum.data.history.PlayedOn
@@ -188,6 +189,19 @@ class DeviceMarksTest {
             phrases.forEach { phrase ->
                 assertTrue("${file.name} words a device state ($phrase): use deviceStateWords", phrase !in text)
             }
+        }
+    }
+
+    @Test
+    fun `a play here is called by what this device is now, whatever its label said when it was written`() {
+        val mark = DeviceMark("phone", "📱 This phone", 0, DeviceMarkState.PLAYED)
+
+        assertEquals("📱 Played on this phone", mark.words())
+        try {
+            DeviceWord.word = "tablet"
+            assertEquals("📱 Played on this tablet", mark.words())
+        } finally {
+            DeviceWord.word = DeviceWord.PHONE
         }
     }
 

@@ -51,10 +51,13 @@ internal fun OfflineSummary(
 ) {
     if (readiness.total + readiness.streamOnly == 0) return
 
-    val streamOnly = readiness.streamOnly.takeIf { it > 0 }
-        ?.let { pluralStringResource(R.plurals.queue_offline_stream_only, it, it) }
-    if (readiness.total == 0 && streamOnly != null) {
-        return Banner(icon = Icons.Filled.CloudOff, text = streamOnly, playable = playable, modifier = modifier)
+    // Once nothing is left to fetch, what can never be here is named too, in one count: "62 of 66" would look as if
+    // something silently went missing.
+    val settled = with(readiness) { downloading + waiting + pausedForSignal + notAutomatic == 0 }
+    val onlineOnly = (readiness.streamOnly + if (settled) readiness.unavailableOffline else 0).takeIf { it > 0 }
+        ?.let { pluralStringResource(R.plurals.online_only_count, it, it) }
+    if (readiness.total == 0 && onlineOnly != null) {
+        return Banner(icon = Icons.Filled.CloudOff, text = onlineOnly, playable = playable, modifier = modifier)
     }
 
     val (icon, text) = when {
@@ -90,7 +93,7 @@ internal fun OfflineSummary(
             )
 
         // Downloadable, but only if asked — a film, which nothing fetches on your behalf. Said
-        // before the "can't be downloaded" line because the two are different answers and this one
+        // before what is online only, because the two are different answers and this one
         // has something the person can do about it.
         readiness.notAutomatic > 0 -> Icons.Filled.OfflinePin to pluralStringResource(
             R.plurals.queue_offline_manual_only,
@@ -99,16 +102,7 @@ internal fun OfflineSummary(
             readiness.notAutomatic,
         )
 
-        // Settled. The count of things that can never be offline is worth stating even in the
-        // good case, so "62 of 66" never looks like something silently went missing.
-        readiness.unavailableOffline > 0 -> Icons.Filled.OfflinePin to pluralStringResource(
-            R.plurals.queue_offline_ready_with_gaps,
-            readiness.unavailableOffline,
-            readiness.ready,
-            readiness.unavailableOffline,
-        )
-
-        streamOnly != null ->
+        onlineOnly != null ->
             Icons.Filled.OfflinePin to
                 pluralStringResource(R.plurals.queue_offline_ready_some, readiness.ready, readiness.ready)
 
@@ -117,7 +111,7 @@ internal fun OfflineSummary(
                 pluralStringResource(R.plurals.queue_offline_ready_all, readiness.ready, readiness.ready)
     }
 
-    val line = listOfNotNull(text, streamOnly).joinToString(" · ")
+    val line = listOfNotNull(text, onlineOnly).joinToString(" · ")
     Banner(icon = icon, text = line, playable = playable, modifier = modifier)
 }
 

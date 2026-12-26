@@ -110,7 +110,7 @@ class AppStateBuilderTest {
         val downloads = rows("downloads").associateBy { it.getValue("itemId").jsonPrimitive.content }
         val finished = downloads.getValue("v2")
         assertEquals("downloaded", finished.getValue("state").jsonPrimitive.content)
-        assertEquals("5.0 MB", finished.getValue("sizeText").jsonPrimitive.content)
+        assertEquals("5 MB", finished.getValue("sizeText").jsonPrimitive.content)
         assertTrue(finished.getValue("locked").jsonPrimitive.boolean)
         assertEquals(50, downloads.getValue("v1").getValue("percent").jsonPrimitive.int)
         assertEquals("failed", downloads.getValue("v3").getValue("state").jsonPrimitive.content)
@@ -199,10 +199,8 @@ class AppStateBuilderTest {
     }
 
     @Test
-    fun `durations and sizes read the way a person says them`() {
+    fun `durations read the way a person says them`() {
         assertEquals("0:05", AppStateBuilder.durationText(5_000))
         assertEquals("1:02:03", AppStateBuilder.durationText(3_723_000))
-        assertEquals("2.50 GB", AppStateBuilder.sizeText(2_500_000_000))
-        assertEquals("12 KB", AppStateBuilder.sizeText(12_000))
     }
 }

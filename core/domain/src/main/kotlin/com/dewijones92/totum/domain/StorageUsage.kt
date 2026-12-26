@@ -18,23 +18,28 @@ public data class StorageUsage(
     }
 }
 
+public const val BYTES_PER_MB: Long = 1_000_000L
+public const val BYTES_PER_GB: Long = 1_000_000_000L
+
 /**
- * Bytes as a short human string — "1.2 GB". Rounded to one decimal above a megabyte,
- * whole numbers below, since "0.4 MB" reads worse than "412 KB".
+ * Bytes as a short human string, "1.96 GB", counted in thousands as Android's own settings count them.
+ * Whole numbers below a megabyte, since "0.4 MB" reads worse than "412 KB". A limit shown with this is
+ * itself a round number of [BYTES_PER_MB] or [BYTES_PER_GB], so that what is shown is what is kept to.
  */
 public fun formatBytes(bytes: Long): String = when {
-    bytes < KB -> "$bytes B"
-    bytes < KB * KB -> "${(bytes / KB).toInt()} KB"
-    bytes < KB * KB * KB -> "${roundToOneDecimal(bytes / (KB * KB))} MB"
-    else -> "${roundToOneDecimal(bytes / (KB * KB * KB))} GB"
+    bytes < BYTES_PER_KB -> "$bytes B"
+    bytes < BYTES_PER_MB -> "${bytes / BYTES_PER_KB} KB"
+    bytes < BYTES_PER_GB -> "${rounded(bytes, BYTES_PER_MB, TENTHS)} MB"
+    else -> "${rounded(bytes, BYTES_PER_GB, HUNDREDTHS)} GB"
 }
 
-private const val KB = 1024.0
+private const val BYTES_PER_KB = 1_000L
 
-/** One decimal, dropped when it says nothing — "5 MB" reads better than "5.0 MB". */
-private fun roundToOneDecimal(value: Double): String {
-    val scaled = Math.round(value * TENTHS) / TENTHS
+/** Decimals are dropped when they say nothing: "5 MB" reads better than "5.0 MB". */
+private fun rounded(bytes: Long, unit: Long, steps: Double): String {
+    val scaled = Math.round(bytes.toDouble() / unit * steps) / steps
     return if (scaled == scaled.toLong().toDouble()) scaled.toLong().toString() else scaled.toString()
 }
 
 private const val TENTHS = 10.0
+private const val HUNDREDTHS = 100.0

@@ -1,12 +1,14 @@
 package com.dewijones92.totum
 
 import android.app.Application
+import android.content.res.Configuration
 import android.os.Build
 import androidx.core.content.edit
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import com.dewijones92.totum.cast.startCastScreens
+import com.dewijones92.totum.common.DeviceWord
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.FirstUses
 import com.dewijones92.totum.common.HomeServerAuth
@@ -51,8 +53,19 @@ class TotumApplication : Application(), SingletonImageLoader.Factory {
     private val screens = ScreensShown()
     val container: AppContainer by lazy { DefaultAppContainer(this, screens.shown) }
 
+    private fun nameThisDevice() {
+        DeviceWord.word = getString(R.string.device_word)
+        Diag.log("app", "dewidebug this device is called a ${DeviceWord.word} [${resources.configuration}]")
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (getString(R.string.device_word) != DeviceWord.word) nameThisDevice()
+    }
+
     override fun onCreate() {
         super.onCreate()
+        nameThisDevice()
         registerActivityLifecycleCallbacks(screens)
         OverAPin.watch(this)
         recordFirstUsesOnARealPhone()
@@ -129,13 +142,12 @@ class TotumApplication : Application(), SingletonImageLoader.Factory {
         cleanUpAfterAKilledRecording(this, container.applicationScope)
         warmTheEngineSoon()
         collectThePiPlaysSoon()
-        if (warmEngineAfterLaunch) {
-            EmbeddedSubtitleWarmer(
-                this,
-                container.downloadManager,
-                container.applicationScope
-            ).start(SUBTITLE_WARM_DELAY_MS)
-        }
+        if (warmEngineAfterLaunch) warmTheSubtitlesSoon()
+    }
+
+    private fun warmTheSubtitlesSoon() {
+        EmbeddedSubtitleWarmer(this, container.downloadManager, container.applicationScope)
+            .start(SUBTITLE_WARM_DELAY_MS)
     }
 
     private fun syncWithTheHomeServerEvery() {

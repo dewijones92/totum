@@ -2,12 +2,12 @@
 <resources>
     <string name="trip_title">🧳 Trip mode</string>
     <string name="trip_batch_title">🧳 your trip</string>
-    <string name="trip_intro">🧳 Tell Totum when you leave. Until then, on Wi-Fi, it puts the next few of every queue group on the phone, and copies what your Pi has ready. Films and torrents are never started for you.</string>
+    <string name="trip_intro">🧳 Tell Totum when you leave. Until then, on Wi-Fi, it puts the next few of every queue group on this phone, and copies what your Pi has ready. Films and torrents are never started for you.</string>
     <string name="trip_tile_off">🧳 Leaving soon? Get the phone ready</string>
     <string name="trip_tile_leaving">🧳 Leaving %1$s</string>
     <plurals name="trip_progress">
-        <item quantity="one">✅ %1$d of %2$d queued item is on the phone</item>
-        <item quantity="other">✅ %1$d of %2$d queued items are on the phone</item>
+        <item quantity="one">✅ %1$d of %2$d queued item is on this phone</item>
+        <item quantity="other">✅ %1$d of %2$d queued items are on this phone</item>
     </plurals>
     <string name="trip_progress_none">⏳ Looking at the queue…</string>
     <string name="trip_waiting_wifi">📶 Waiting for Wi-Fi: the phone fetches nothing on mobile data</string>
@@ -29,22 +29,22 @@
     </plurals>
     <string name="trip_low_space">⚠️ Under 2 GB is free, so nothing more is fetched</string>
     <plurals name="trip_notice_ready">
-        <item quantity="one">🧳 Ready to go: %1$d item is on the phone</item>
-        <item quantity="other">🧳 Ready to go: all %1$d items are on the phone</item>
+        <item quantity="one">🧳 Ready to go: %1$d item is on this phone</item>
+        <item quantity="other">🧳 Ready to go: all %1$d items are on this phone</item>
     </plurals>
     <plurals name="trip_notice_ready_low_space">
-        <item quantity="one">⚠️ The %1$d item is on the phone, but under 2 GB is free</item>
-        <item quantity="other">⚠️ All %1$d items are on the phone, but under 2 GB is free</item>
+        <item quantity="one">⚠️ The %1$d item is on this phone, but under 2 GB is free</item>
+        <item quantity="other">⚠️ All %1$d items are on this phone, but under 2 GB is free</item>
     </plurals>
     <plurals name="trip_notice_partial">
-        <item quantity="one">⚠️ Not all ready: %1$d of %2$d is on the phone</item>
-        <item quantity="other">⚠️ Not all ready: %1$d of %2$d are on the phone</item>
+        <item quantity="one">⚠️ Not all ready: %1$d of %2$d is on this phone</item>
+        <item quantity="other">⚠️ Not all ready: %1$d of %2$d are on this phone</item>
     </plurals>
     <plurals name="trip_notice_still_to_come">
         <item quantity="one">⬇️ %1$d more is still to come, and will finish on Wi-Fi</item>
         <item quantity="other">⬇️ %1$d more are still to come, and will finish on Wi-Fi</item>
     </plurals>
-    <string name="trip_notice_not_fetched">⚠️ Not on the phone: %1$s (%2$s)</string>
+    <string name="trip_notice_not_fetched">⚠️ Not on this phone: %1$s (%2$s)</string>
     <plurals name="trip_notice_more_not_fetched">
         <item quantity="one">⚠️ And %1$d more that was not fetched</item>
         <item quantity="other">⚠️ And %1$d more that were not fetched</item>

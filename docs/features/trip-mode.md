@@ -3,7 +3,7 @@ title: Trip mode: fill the phone before you leave
 kind: feature
 area: downloads
 status: built 2026-11-07, Batch A (tests written; not run on a device)
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 # 🧳 Trip mode
@@ -17,7 +17,7 @@ Decision: [ADR 149](../adr/0149-trip-mode-fills-the-phone-through-the-existing-d
   page.
 - **The page:** "When are you leaving?" (In 1, 2, 4 or 8 hours; 2 is chosen) and "How many from each group?" (3, 5 or
   10; 5 is chosen), then **🧳 Get ready**. Armed, the page and the tile say "🧳 Leaving 17:30" and, as it goes,
-  "✅ 12 of 18 queued items are on the phone", "⬇️ 4 more on the way", "🏠 2 files from the Pi are being copied",
+  "✅ 12 of 18 queued items are on this phone", "⬇️ 4 more on the way", "🏠 2 files from the Pi are being copied",
   "⚠️ 1 item skipped: a film, a torrent, or one that cannot be fetched", "❌ 1 item failed and will not be asked for
   again", "📶 Waiting for Wi-Fi: the phone fetches nothing on mobile data" and "⚠️ Under 2 GB is free, so nothing more
   is fetched". **⏹️ Stop trip mode** ends it.
@@ -33,7 +33,7 @@ Decision: [ADR 149](../adr/0149-trip-mode-fills-the-phone-through-the-existing-d
   fetch, the queued Pi copy and the other Pi files alike, and `trip: not fetching "<title>": you cancelled its download`
   says so once.
 - It ends at the departure time, and says how it went (9 December 2026, [ADR 149](../adr/0149-trip-mode-fills-the-phone-through-the-existing-download-paths.md)
-  amended): one notification, "🧳 Ready to go: all 12 items are on the phone", or "⚠️ Not all ready: 9 of 12 are on the phone"
+  amended): one notification, "🧳 Ready to go: all 12 items are on this phone", or "⚠️ Not all ready: 9 of 12 are on this phone"
   with how many are still to come and up to three items that were not fetched, each with its reason. Stopping the trip, or
   cancelling its batch in the strip, says nothing; neither does an empty queue. The titles in it go through the spoiler
   shield (`ItemShields.titleOf`, ADR 141), so a notification on the lock screen never shows a result.
@@ -74,7 +74,7 @@ has `trip.armed`, `trip.departureAtMs`, `trip.perGroup`, `trip.progress`.
   logged as `dewidebug trip departure verdict (late: the departure passed while the app was closed)`. Not run on a phone.
   Since 24 Dec 2026 it waits up to 30 seconds for the saved queue ([ADR 274](../adr/0274-a-found-thing-is-said-in-full-and-text-is-read-as-the-characters-it-was-sent-as.md)):
   at launch the queue was still empty, so the verdict wanted nothing and was never shown.
-- Everything on the phone with under 2 GB free reads "⚠️ All 12 items are on the phone, but under 2 GB is free"
+- Everything on the phone with under 2 GB free reads "⚠️ All 12 items are on this phone, but under 2 GB is free"
   (`Readiness.EVERYTHING_BUT_LOW_SPACE`), not "Not all ready: 12 of 12".
 - The hour and count choices, the 2 GB reserve and two attempts per item are the builder's calls. The two attempts apply
   to fetches, Pi copies and other Pi files alike, and are saved with the trip, so a restart does not reset them.

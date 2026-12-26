@@ -3,7 +3,7 @@ title: Download notifications
 kind: feature
 status: shipped
 area: downloads
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 # Download notifications
@@ -23,7 +23,7 @@ download slots) now has its own notification with its own bar and "⬇️ 56% ·
 under the "Downloading N" summary, which lists every running one and "⏳ N waiting for a free slot"
 (`RunningDownloadNotifications`, `DownloadNoticeTracker.running/waiting`). Every download
 notification opens Library → Downloads at its section (`DownloadsRequests`, extra
-`totum.openDownloads`): running ones at ⏳ In progress, "Downloaded" at ✅ On the phone, "failed" at
+`totum.openDownloads`): running ones at ⏳ In progress, "Downloaded" at 📱 On this phone, "failed" at
 ❌ Failed. A dismissed "Downloaded" or "failed" no longer comes back on the next event: it is
 re-posted only when its list changes. ADR 104.
 
@@ -31,8 +31,8 @@ re-posted only when its list changes. ADR 104.
 
 Each notification now says what moves and where, with the same words as every row and strip: a running one reads
 "⬇️ Web → 📱 Phone · 45% · 90 MB of 158.2 MB", or "📥 🏠 Pi → 📱 Phone · …" when the copy comes from the Pi (decided
-by whether the Pi has a finished job for it); the summary titles say "⬇️ Downloading 3 items to 📱 Phone" and
-"✅ Downloaded to 📱 Phone". See [downloads at home](downloads-at-home.md).
+by whether the Pi has a finished job for it); the summary titles say "⬇️ Downloading 3 items to this phone" and
+"✅ Saved on this phone". See [downloads at home](downloads-at-home.md).
 
 ## A paused download says why (2026-12-04)
 

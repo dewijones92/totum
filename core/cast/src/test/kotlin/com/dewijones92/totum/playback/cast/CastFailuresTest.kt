@@ -51,14 +51,14 @@ class CastFailuresTest {
 
         repeat(3) { f.failed("a", "manifest.mpd", NoReadableTracks("a", "0 track(s): none; seekability unknown")) }
 
-        assertEquals(CastFailures.TRACK_LIST_AT_THE_END, tv.failures.single().second)
+        assertEquals(CastFailures.trackListAtTheEnd, tv.failures.single().second)
     }
 
     @Test
     fun `the reason is found under a wrapping exception too`() {
         val wrapped = IOException("could not prepare", NoReadableTracks("a", "0 track(s)"))
 
-        assertEquals(CastFailures.TRACK_LIST_AT_THE_END, CastFailures.reasonOf(wrapped))
+        assertEquals(CastFailures.trackListAtTheEnd, CastFailures.reasonOf(wrapped))
     }
 
     @Test

@@ -2,7 +2,7 @@
 title: Automatic downloads pause under 2 GB free, the weekly tidy frees played downloads, and the channel freshen works in slices
 kind: adr
 status: accepted
-updated: 2026-12-12
+updated: 2026-12-26
 ---
 
 # 241. Automatic downloads pause under 2 GB free, the weekly tidy frees played downloads, and the channel freshen works in slices
@@ -120,3 +120,9 @@ trade the "400 a run" decision makes visible, not a defect in the slicing; the l
 - The weekly tidy gives space back on the phone, but only after the Undo window; the Pi's copy of a freed download stays, so
   other devices and targets can still play it.
 - The freshen's work per run is bounded by 400 channels whatever the list grows to.
+
+## Amendment 2026-12-26: 2 GB is two thousand million bytes
+
+The floor was 2,147 million bytes and the banner called it "2 GB", while Android's own settings called the same space 2.15 GB. The
+floor is now the 2 GB it says, so automatic downloads and trip mode run 147 MB further before they pause. Why every size changed:
+[ADR 292](0292-the-copy-in-your-hand-comes-first-and-says-so.md).

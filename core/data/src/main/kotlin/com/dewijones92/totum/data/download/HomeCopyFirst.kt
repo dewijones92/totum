@@ -9,6 +9,7 @@ import com.dewijones92.totum.domain.ONLY_ITS_SOUND
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.cause
 import com.dewijones92.totum.domain.comesInOneSize
+import com.dewijones92.totum.domain.pictureStoppedAt
 import com.dewijones92.totum.domain.playedFromHome
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
@@ -73,7 +74,8 @@ public class HomeCopyFirst(
         }
         val refused = refusal ?: return
         if (asked?.firm == true) {
-            val gone = refused.cause == DownloadFailureCause.PERMANENT && refused.reason != ONLY_ITS_SOUND
+            val gone = refused.cause == DownloadFailureCause.PERMANENT && refused.reason != ONLY_ITS_SOUND &&
+                refused.pictureStoppedAt == null
             return emit(if (gone) DownloadState.Failed("$NO_SMALLER_COPY: ${refused.reason}") else refused)
         }
         Diag.warn(

@@ -1,5 +1,6 @@
 package com.dewijones92.totum.mobiledata
 
+import com.dewijones92.totum.domain.BYTES_PER_MB
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
