@@ -459,6 +459,7 @@ class HomeDownloads(
                 outbox.remove(entry.key, "home accepted it as job ${answer.value}")
                 notices.started(ItemShields.titleOf(entry.request.item), MediaItemId(entry.key))
                 refresh("outbox sent ${answer.value}")
+                askSoonFor(answer.value)
                 wake.trySend("following ${answer.value}")
                 true
             }

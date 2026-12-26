@@ -149,6 +149,24 @@ class AVanishedPiIsAskedSlowlyTest {
     }
 
     @Test
+    fun `a film that waited for the Pi shows within half a minute after the Pi took it, too`() = runTest {
+        val home = watching()
+        api.away = true
+        assertTrue(home.startNow(film, choice = null) is Started.Held)
+        api.away = false
+        api.jobsRefusalAfterAStart = HomeAnswer.No("HTTP 502", httpCode = 502)
+        asksIn(3 * SLOW)
+        assertEquals("the Pi took it", listOf("abcdefghijk"), api.piJobs.keys.toList())
+        api.jobsRefusalAfterAStart = null
+        api.jobsRefusal = null
+        api.listed = listOf(downloading)
+
+        asksIn(SLOW + 1)
+
+        assertTrue("the film is not shown: ${home.jobs.value}", film.item.id in home.jobs.value)
+    }
+
+    @Test
     fun `once the list was read after a send, a Pi with nothing to do is left in peace again`() = runTest {
         val home = watching()
         api.jobsRefusal = HomeAnswer.No("HTTP 502", httpCode = 502)

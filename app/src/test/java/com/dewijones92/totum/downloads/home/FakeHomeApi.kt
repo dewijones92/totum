@@ -30,6 +30,7 @@ internal class FakeHomeApi : HomeJobsApi {
         started += job
         refuse?.let { return HomeAnswer.No(it) }
         piJobs.putIfAbsent(job.item.itemId, job)
+        jobsRefusalAfterAStart?.let { jobsRefusal = it }
         if (loseNextAnswer) {
             loseNextAnswer = false
             return gone()
@@ -38,6 +39,7 @@ internal class FakeHomeApi : HomeJobsApi {
     }
     var jobsAsked = 0
     var jobsRefusal: HomeAnswer.No? = null
+    var jobsRefusalAfterAStart: HomeAnswer.No? = null
     override suspend fun jobs(since: String?): HomeAnswer<HomeJobs> {
         jobsAsked++
         jobsRefusal?.let { return it }
