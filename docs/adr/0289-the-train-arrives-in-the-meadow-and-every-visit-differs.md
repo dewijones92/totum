@@ -79,8 +79,8 @@ compared (middle value, and what 90 of 100 stay under):
 | 🌧️ Rain, twice | 4.0 / 13.4 and 4.2 / 14.1 ms | 3.2 / 8.9 and 2.7 / 9.4 ms | 4.2 / 11.7 and 3.6 / 22.7 ms |
 | ❄️ Snow | 2.5 / 8.1 ms | 2.7 / 11.6 ms | 2.5 / 7.0 ms |
 
-The journey and the rain cost no more than the first screen. In an earlier run the slowest pictures of one of two equal rainy journeys took up to 54 ms and those of the
-other 21: such bursts come and go without a change here, and why is not known. Whether it runs smoothly on a weak phone nobody has seen yet; `Pace` is there to tell.
+In that run the journey and the rain cost no more than the first screen. In two other runs one of two equal rainy visits had bursts of slow pictures (90 of 100
+under 54 and 60 ms, the other visit 21 and 19): they come and go without a change here, and why is not known. Whether it runs smoothly on a weak phone nobody has seen yet; `Pace` is there to tell.
 
 ### An alarm on the way
 
