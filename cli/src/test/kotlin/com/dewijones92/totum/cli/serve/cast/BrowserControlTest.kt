@@ -43,9 +43,10 @@ class BrowserControlTest {
         ended: Int = 0,
         buffering: Int = 0,
         volume: Int? = null,
+        error: String? = null,
     ) = browser(
         "/screen/state?id=fire1&pos=$pos&playing=$playing&ended=$ended&buffering=$buffering&load=$load" +
-            (volume?.let { "&vol=$it" } ?: ""),
+            (volume?.let { "&vol=$it" } ?: "") + (error?.let { "&error=${it.replace(" ", "%20")}" } ?: ""),
     )
 
     @Test
@@ -84,8 +85,10 @@ class BrowserControlTest {
 
         report(load = 1, pos = 6_000, playing = 0)
         assertFalse(control.reading()?.playing == true)
+        assertFalse(control.reading()?.buffering == true)
         report(load = 1, pos = 6_000, buffering = 1)
         assertFalse(control.reading()?.playing == true)
+        assertTrue(control.reading()?.buffering == true)
     }
 
     @Test
@@ -111,6 +114,35 @@ class BrowserControlTest {
         control.load("u2", "application/dash+xml", "B", 0, picture = false)
         report(load = 2, pos = 30_000, playing = 0, ended = 1)
         assertEquals(listOf(false, false), ended)
+    }
+
+    @Test
+    fun `a page that waits for a tap has not failed, and its item is not over`() {
+        control.load("u1", "application/dash+xml", "A", 0, picture = false)
+
+        repeat(3) { report(load = 1, pos = 0, playing = 0, error = "play needs a click: not touched yet") }
+
+        assertTrue(ended.isEmpty())
+        assertNull(control.whyFailed)
+        report(load = 1, pos = 1_000)
+        assertTrue(control.reading()?.playing == true)
+    }
+
+    @Test
+    fun `what the browser cannot play ends once as failed with its reason, and the next item starts clean`() {
+        control.load("u1", "application/dash+xml", "A", 0, picture = false)
+        report(load = 1, pos = 0)
+        assertTrue(ended.isEmpty())
+        assertNull(control.whyFailed)
+
+        repeat(2) { report(load = 1, pos = 0, playing = 0, error = "cannot-play:FORMAT:shaka 4032") }
+        assertEquals(listOf(true), ended)
+        assertEquals("the browser cannot play this kind of file (shaka 4032)", control.whyFailed?.why)
+
+        control.load("u2", "application/dash+xml", "B", 0, picture = false)
+        assertNull(control.whyFailed)
+        report(load = 1, pos = 0, playing = 0, error = "cannot-play:FORMAT:shaka 4032")
+        assertEquals(listOf(true), ended)
     }
 
     @Test

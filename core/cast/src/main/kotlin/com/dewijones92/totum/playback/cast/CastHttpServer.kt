@@ -8,7 +8,9 @@ import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.net.SocketException
+import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.atomic.AtomicLong
 
 public class HttpRequest(
@@ -37,15 +39,24 @@ public sealed interface HttpReply {
     ) : HttpReply
 }
 
+public interface HttpDoor {
+    public fun enter(from: java.net.InetAddress): Boolean
+
+    public fun left()
+}
+
 public class CastHttpServer(
     private val handle: (HttpRequest) -> HttpReply,
     private val address: java.net.InetAddress? = null,
     /** Paths only a page served from here may read. Every other reply may be read from any origin: a TV needs that. */
     private val ownPageOnly: (HttpRequest) -> Boolean = { false },
+    private val door: HttpDoor? = null,
+    private val pool: ExecutorService = Executors.newCachedThreadPool { work ->
+        Thread(work, "cast-http").apply { isDaemon = true }
+    },
 ) {
 
     private var socket: ServerSocket? = null
-    private val pool = Executors.newCachedThreadPool { r -> Thread(r, "cast-http").apply { isDaemon = true } }
     private val served = AtomicLong()
     private val requests = AtomicLong()
 
@@ -98,8 +109,28 @@ public class CastHttpServer(
                 Diag.log("cast", "server socket closed: ${e.message}")
                 return
             }
-            pool.execute { serve(client) }
+            if (door?.enter(client.inetAddress) == false) {
+                runCatching { client.close() }
+            } else {
+                handOver(client)
+            }
         }
+    }
+
+    private fun handOver(client: Socket) {
+        try {
+            pool.execute { serveAndLeave(client) }
+        } catch (e: RejectedExecutionException) {
+            Diag.warn("cast", "dewidebug nobody is left to answer ${client.inetAddress.hostAddress}", e)
+            door?.left()
+            runCatching { client.close() }
+        }
+    }
+
+    private fun serveAndLeave(client: Socket) = try {
+        serve(client)
+    } finally {
+        door?.left()
     }
 
     private fun serve(client: Socket) {
@@ -133,6 +164,7 @@ public class CastHttpServer(
         if (parts.size < 2) return null
         val headers = generateSequence { readLine(input) }
             .takeWhile { it.isNotEmpty() }
+            .take(MAX_HEADERS)
             .filter { it.indexOf(':') > 0 }
             .associate { it.substringBefore(':').trim().lowercase() to it.substringAfter(':').trim() }
         return HttpRequest(parts[0], parts[1], headers, from)
@@ -186,6 +218,7 @@ public class CastHttpServer(
     private companion object {
         const val READ_TIMEOUT_MS = 30_000
         const val MAX_LINE = 16 * 1024
+        const val MAX_HEADERS = 100
         const val COPY_BUFFER = 64 * 1024
         const val ANY_ORIGIN = "Access-Control-Allow-Origin: *\r\n" +
             "Access-Control-Allow-Headers: *\r\n" +

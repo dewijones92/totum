@@ -12,10 +12,10 @@ import javax.crypto.spec.SecretKeySpec
 public object AirPlayCrypto {
 
     private val P: BigInteger = BigInteger.ONE.shiftLeft(255).subtract(BigInteger.valueOf(19))
-    private val P_MINUS_2: BigInteger = P.subtract(BigInteger.TWO)
+    private val P_MINUS_2: BigInteger = P.subtract(BigInteger.valueOf(2))
     private val P_MINUS_5_DIV_8: BigInteger = P.subtract(BigInteger.valueOf(5)).shiftRight(3)
     private val P_MINUS_1_DIV_4: BigInteger = P.subtract(BigInteger.ONE).shiftRight(2)
-    private val SQRT_M1: BigInteger = BigInteger.TWO.modPow(P_MINUS_1_DIV_4, P)
+    private val SQRT_M1: BigInteger = BigInteger.valueOf(2).modPow(P_MINUS_1_DIV_4, P)
     private val A24: BigInteger = BigInteger.valueOf(121665)
     private val L: BigInteger = BigInteger.ONE.shiftLeft(252)
         .add(BigInteger("27742317777372353535851937790883648493"))

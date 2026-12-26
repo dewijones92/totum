@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Totum TV</string>
+
+    <string name="waiting_title">📺 Ready for your phone</string>
+    <string name="waiting_name">This TV is called %1$s</string>
+    <string name="waiting_step_open">1️⃣ Open Totum on your phone, on the same Wi-Fi as this TV</string>
+    <string name="waiting_step_cast">2️⃣ Tap the Cast button</string>
+    <string name="waiting_step_choose">3️⃣ Choose this TV</string>
+    <string name="waiting_lost">📡 The connection to %1$s was lost. Send it again from the phone.</string>
+    <string name="waiting_no_network">📡 This TV is not on a network. Connect it to the same Wi-Fi as your phone.</string>
+    <string name="waiting_not_heard">📡 This TV cannot announce itself on the network just now, so a phone may not find it. Trying again…</string>
+    <string name="waiting_not_allowed">🔒 Totum TV may not use the local network, so no phone can find it.</string>
+    <string name="waiting_allow">🔓 Allow it</string>
+    <plurals name="waiting_forget">
+        <item quantity="one">🗑️ Forget the phone paired with this TV</item>
+        <item quantity="other">🗑️ Forget the %1$d phones paired with this TV</item>
+    </plurals>
+    <string name="waiting_forget_sure">⚠️ Press again to forget. They will need a new PIN.</string>
+
+    <string name="ready_always_on">✅ Always ready for your phone: on</string>
+    <string name="ready_always_off">⬜ Always ready for your phone: off</string>
+    <string name="ready_off_sure">⚠️ Press again to switch it off. Then this TV no longer opens by itself.</string>
+    <string name="ask_title">📺 May Totum TV open by itself?</string>
+    <string name="ask_why">Then what you send from your phone comes straight onto the screen, also while another app is open. Turn on Totum TV on the next page.</string>
+    <string name="ask_open">✅ Open that page</string>
+    <string name="ask_not_now">⏭️ Not now</string>
+    <string name="ask_no_page">📺 This TV does not let apps open by themselves</string>
+    <string name="ask_no_page_how">Open Totum TV here first, and then send something from your phone.</string>
+    <string name="ask_understood">👍 All right</string>
+    <string name="note_ready">✅ Ready for your phone</string>
+    <string name="note_could_not_open">📱 Your phone sent something. Open Totum TV to see it.</string>
+
+    <string name="pairing_title">🔐 %1$s wants to play on this TV</string>
+    <string name="pairing_how">Type this PIN on the phone</string>
+    <string name="pairing_not_you">Not you? Press Back.</string>
+    <string name="pairing_done">✅ Paired with %1$s</string>
+    <plurals name="pairing_too_many">
+        <item quantity="one">🔒 Too many wrong PINs from %1$s. Try again in %2$d second.</item>
+        <item quantity="other">🔒 Too many wrong PINs from %1$s. Try again in %2$d seconds.</item>
+    </plurals>
+
+    <string name="ready_title">✅ Connected to %1$s</string>
+    <string name="ready_how">Choose something to play on the phone.</string>
+
+    <string name="playing_loading">⏳ Loading…</string>
+    <string name="playing_paused">⏸️ Paused</string>
+    <string name="playing_ended">🏁 Finished</string>
+    <string name="playing_from">📱 From %1$s</string>
+    <string name="playing_back_again">⏹️ Press Back again to stop</string>
+</resources>

@@ -56,6 +56,17 @@ class ScreenLinkTest {
     }
 
     @Test
+    fun `what is sent the moment a screen appears is not skipped by the answer to its hello`() {
+        link.onScreensChanged = { link.send("pc1", """{"do":"pause"}""") }
+        val hello = get("/screen/hello?key=k3y&name=PC&id=pc1").text()
+        val after = Regex(""""after":(\d+)""").find(hello)!!.groupValues[1]
+
+        val polled = get("/screen/poll?key=k3y&id=pc1&after=$after").text()
+
+        assertTrue(polled, polled.contains("pause"))
+    }
+
+    @Test
     fun `a picture to show reaches the screen as a show command naming where to fetch it and what it is`() {
         get("/screen/hello?key=k3y&name=PC&id=pc1")
 

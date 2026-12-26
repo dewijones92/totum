@@ -29,7 +29,7 @@ internal class NearbyCastSession(
     private val streams: CastStreams,
     private val status: CastStatus,
     private val session: ScreenSession,
-    private val controlFactory: (DiscoveredDevice, HapCredentials?) -> CastControl? = ::defaultControlFor,
+    private val totumTv: (DiscoveredDevice) -> CastControl? = { null },
 ) {
     private val main = Handler(Looper.getMainLooper())
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -40,7 +40,10 @@ internal class NearbyCastSession(
     private val attempts = ConnectAttempts(ioScope) { action -> main.post(action) }
 
     private val controlPlayer = CastControlPlayer(
-        urlFor = { item, control -> streams.urlForNearby(item, control.model ?: activeDevice?.model, control.format) },
+        urlFor = { item, control ->
+            val model = control.model ?: activeDevice?.model
+            streams.urlForNearby(item, model, control.format, control.playsOnlyFromThePhone)
+        },
         onLost = { reason -> handleConnectionLost(reason) },
         onVolumeChanged = { percent -> status.nearbyVolume(percent) },
         onStoppedThere = { stopped -> status.nearbyProblem(if (stopped) stoppedThere() else null) },
@@ -60,7 +63,7 @@ internal class NearbyCastSession(
         )
         attempts.abandon("\"${device.name}\" was chosen")
         status.nearbyProblem(null)
-        val control = controlFactory(device, credentials)
+        val control = defaultControlFor(device, credentials, totumTv)
         if (control == null) {
             val problem = "❌ ${device.name}: unsupported or incomplete ${device.protocol.name} target"
             Diag.warn(TAG, "dewidebug nearby connect aborted: $problem")
@@ -91,8 +94,9 @@ internal class NearbyCastSession(
         controlPlayer.attach(control)
         val model = control.model ?: device.model
         val vol = if (control.volumeRefusal() == null) control.volumePercent() else null
-        val tv = CastTv(device.name, CastScreen.of(model), control.showsPictures)
-        status.connected(tv, device.receiver(model))
+        val screen = control.screen
+        val tv = CastTv(device.name, screen ?: CastScreen.of(model), control.showsPictures)
+        status.connected(tv, device.receiver(model, screen))
         status.nearby(deviceName = device.name, problem = null, volumePercent = vol, deviceId = device.id)
         val hadItem = session.hasItem()
         Diag.log(
@@ -207,8 +211,13 @@ internal class NearbyCastSession(
         const val EXTRA_NEARBY_WHY: String = "nearby_why"
         const val EXTRA_NEARBY_VOLUME_PERCENT: String = "nearby_volume_percent"
 
-        internal fun defaultControlFor(device: DiscoveredDevice, credentials: HapCredentials?): CastControl? =
+        internal fun defaultControlFor(
+            device: DiscoveredDevice,
+            credentials: HapCredentials?,
+            totumTv: (DiscoveredDevice) -> CastControl? = { null },
+        ): CastControl? =
             when (device.protocol) {
+                DiscoveredProtocol.TOTUM_TV -> totumTv(device)
                 DiscoveredProtocol.DLNA -> {
                     val descUrl = device.descriptionUrl?.takeIf { it.isNotBlank() } ?: return null
                     DlnaControl(descriptionUrl = descUrl, label = device.name)

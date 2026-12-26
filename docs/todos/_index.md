@@ -342,9 +342,11 @@ command).
 | [Media3 1.11 plays the silence at the end of an item](media3-1-11-trailing-silence.md) | playback | medium | fixed 2026-12-24: our players keep the fixed 10 ms work loop; soaked 2026-12-25, nothing worse (only a check by Dewi on the phone is still owed) |
 | [What the next library batch should take along](next-library-batch.md) | ci | low | open 2026-12-25: two CI runners, both Aerarium's, still on Ubuntu 24.04 |
 | [A TV that drops out during the hand-over loses the chosen item without a word](a-tv-that-drops-out-during-the-hand-over-loses-the-item.md) | casting | low | open 2026-12-26 |
-| [An item that waits while a PIN is typed is not on the card, and Cancel does not reach it](an-item-that-waits-for-a-pin-is-not-on-the-card.md) | casting | medium | open 2026-12-26; goes with whichever of the card and Totum TV comes second on main |
+| [An item that waits while a PIN is typed is not on the card, and Cancel does not reach it](an-item-that-waits-for-a-pin-is-not-on-the-card.md) | casting | medium | done 2026-12-26, with Totum TV |
 | [An item chosen for a TV just as that TV answers a tap without one may stay silent](an-item-chosen-just-as-its-tv-answers-an-empty-tap.md) | casting | low | open 2026-12-26 |
 | [The card does not name the app that answers on the device, or its version](the-card-does-not-name-the-app-on-the-device.md) | casting | low | open 2026-12-26 |
+| [When a browser page cannot play an item sent by the Pi, its own reason is not on the card](the-reason-of-a-browser-page-is-not-on-the-card.md) | casting | low | open 2026-12-26 |
+| [A DLNA TV that still loads an item is told as playing it](a-dlna-tv-that-still-loads-is-told-as-playing.md) | casting | low | open 2026-12-26 |
 | [Cancelling Kid TV while it starts leaves the TV connected](cancelling-kid-tv-leaves-the-tv-connected.md) | casting | medium | open 2026-12-25; waits until somebody can try it on a TV |
 | [Small things on the alarms, work apps and phone use pages](small-things-on-the-alarms-and-work-apps-pages.md) | side-quest | low | done 2026-12-26 (ADR 23 amended) |
 | [Quick alarm from the alarm notification, with saved presets](quick-alarm-presets.md) | side-quest | high | built 2026-10-30 (ADR 99), awaiting Dewi on the phone |
@@ -353,3 +355,6 @@ command).
 - [🔈 A second queue on the Pi's speakers](speaker-queues.md) — superseded 2026-11-07: folded into `TargetDeck` (ADR 152, [the Pi playing everywhere](pi-plays-everywhere.md)); `TargetDeckSpeakerTest` covers it
 - [🏠 Move or copy a phone download to home](move-to-home.md) — done 2026-11-01 (ADRs 110, 111)
 - [✨ Ask about anything, as a chat that knows your taste](ask-everything.md) — done 2026-11-01 (ADR 109; chats kept across restarts the same day)
+- [📺 Totum TV is found, and opens, while something else is on the TV](totum-tv-found-while-something-else-is-open.md) — done 2026-12-26, not tried on a real TV yet (ADR 297)
+- [🖼️ Photos on every nearby device, Totum TV first, and the album picture with a song](totum-tv-photos-and-album-pictures.md) — open, the first pull request after Totum TV (ADR 297)
+- [📺 Totum TV decodes for itself, and says what it can](totum-tv-decodes-for-itself.md) — open, after photos; sizes and licences measured (ADR 297)

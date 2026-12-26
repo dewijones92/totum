@@ -2,6 +2,7 @@ package com.dewijones92.totum.playback.cast
 
 import com.dewijones92.totum.playback.cast.control.CastControl
 import com.dewijones92.totum.playback.cast.control.CastReading
+import com.dewijones92.totum.playback.cast.control.WhyItFailed
 import java.io.IOException
 import java.util.concurrent.Executor
 
@@ -11,9 +12,16 @@ internal class FakeCastControl(
     private var currentVolume: Int? = 40,
     private val pauseFails: Boolean = false,
     private val now: () -> Long = { 10_000L },
+    override val whyFailed: WhyItFailed? = null,
+    private val canStartPaused: Boolean = false,
 ) : CastControl {
+    override var startsPaused: Boolean = false
+        set(value) {
+            field = value && canStartPaused
+        }
     val calls = mutableListOf<String>()
     val pictures = mutableListOf<Boolean>()
+    val rates = mutableListOf<Float>()
     var currentReading: CastReading? = null
     var onLoad: () -> Unit = {}
 
@@ -39,6 +47,10 @@ internal class FakeCastControl(
     override fun volume(percent: Int) {
         currentVolume = percent
         calls += "volume:$percent"
+    }
+
+    override fun rate(rate: Float) {
+        rates += rate
     }
 
     override fun volumeRefusal(): String? = refusal

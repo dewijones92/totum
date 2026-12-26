@@ -7,12 +7,22 @@ import androidx.core.content.edit
 import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import com.dewijones92.totum.common.DeviceWord
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.domain.sending.Receiver
 import com.dewijones92.totum.domain.sending.SendWay
 import com.dewijones92.totum.playback.SkipDirection
+import com.dewijones92.totum.playback.cast.control.CastControl
+import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
+import com.dewijones92.totum.playback.cast.tv.PairedTvs
+import com.dewijones92.totum.playback.cast.tv.PhoneForTvs
+import com.dewijones92.totum.playback.cast.tv.ScreenPort
+import com.dewijones92.totum.playback.cast.tv.TotumTvControl
+import com.dewijones92.totum.playback.cast.tv.TvCalls
+import com.dewijones92.totum.playback.cast.tv.TvGuests
 import java.io.File
 import java.math.BigInteger
+import java.net.URI
 import java.security.SecureRandom
 
 internal class ScreenSession(
@@ -31,9 +41,12 @@ internal class PcScreens(
     private val key: String,
     page: () -> ByteArray,
     private val session: ScreenSession,
+    private val paired: PairedTvs,
 ) {
     private val main = Handler(Looper.getMainLooper())
-    private val link = ScreenLink(key, page, queue = { ScreenQueues.current })
+    private val guests = TvGuests()
+    private val link = ScreenLink(key, page, queue = { ScreenQueues.current }, guest = guests::screenFor)
+    private val forTvs = PhoneForTvs(link, guests, screenPort = ::portForTvs)
     private val screen = ScreenPlayer(link, streams::urlForScreen)
     val player: TimeMappedCastPlayer = TimeMappedCastPlayer(screen, streams::timelineFor)
     private val controls = ScreenControls(session, ::whoPlays)
@@ -41,7 +54,12 @@ internal class PcScreens(
     init {
         streams.screens = link
         screen.follow()
-        link.onScreensChanged = { present -> status.screens(present) }
+        val toThePc = link.onReport
+        link.onReport = { id, report ->
+            toThePc(id, report)
+            forTvs.listeners.report(id, report)
+        }
+        link.onScreensChanged = { present -> status.screens(present.filterNot { guests.isTv(it.id) }) }
         link.onWatch = { id -> main.post { watch(id) } }
         link.onSeek = { id, positionMs -> main.post { seek(id, positionMs) } }
         link.onCommand = { id, command -> main.post { controls.run(id, command) } }
@@ -52,6 +70,20 @@ internal class PcScreens(
         target === player -> "PC screen ${screen.screenId}"
         target === session.phone -> "phone"
         else -> "TV or speaker"
+    }
+
+    fun totumTv(device: DiscoveredDevice): CastControl? {
+        val tvId = device.deviceId?.takeIf { it.isNotBlank() } ?: return null
+        return TotumTvControl(tvId, TvCalls(device.host, device.port, tvId), paired, forTvs)
+    }
+
+    private fun portForTvs(): ScreenPort {
+        val here = DeviceWord.thisDevice
+        val base = streams.serveScreens() ?: return ScreenPort.None("$here is not on a Wi-Fi network")
+        if (CastAddress.isRelay(base)) {
+            return ScreenPort.None("a VPN on $here is in the way. Turn it off, or leave Totum out of it, and try again")
+        }
+        return ScreenPort.At(URI(base).port)
     }
 
     fun refreshPage() = announcePage("screen page address refreshed:")
@@ -110,7 +142,11 @@ internal class PcScreens(
                 title = title?.toString() ?: it.mediaId,
                 by = (source.mediaMetadata.artist ?: it.mediaMetadata.artist)?.toString(),
                 playing = source.isPlaying,
-                onScreen = screen.screenId.takeIf { source === player },
+                onScreen = when {
+                    source === player -> screen.screenId
+                    source !== session.phone -> guests.here
+                    else -> null
+                },
                 positionMs = source.currentPosition,
                 durationMs = source.duration.takeIf { it != C.TIME_UNSET && it > 0 },
                 atMs = System.currentTimeMillis(),

@@ -1,7 +1,9 @@
 package com.dewijones92.totum.playback.cast.control
 
 import com.dewijones92.totum.domain.CastScreen
+import com.dewijones92.totum.domain.sending.Reason
 import com.dewijones92.totum.domain.sending.SendWay
+import com.dewijones92.totum.domain.sending.Why
 import com.dewijones92.totum.playback.cast.CastFormat
 
 public data class CastTrack(
@@ -17,6 +19,8 @@ public class CastReading(
     public val atMs: Long,
     public val paused: Boolean = false,
     public val isOwnGuess: Boolean = false,
+    public val rate: Float = 1f,
+    public val buffering: Boolean = false,
 ) {
     public val playsNow: Boolean?
         get() = when {
@@ -26,10 +30,20 @@ public class CastReading(
         }
 
     public fun movedTo(positionMs: Long, atMs: Long): CastReading =
-        CastReading(positionMs, durationMs, playing, atMs, paused, isOwnGuess = true)
+        CastReading(positionMs, durationMs, playing, atMs, paused, isOwnGuess = true, rate, buffering)
 
     public fun positionAt(now: Long): Long =
-        if (playing) positionMs + (now - atMs).coerceAtLeast(0) else positionMs
+        if (playing) positionMs + ((now - atMs).coerceAtLeast(0) * rate).toLong() else positionMs
+}
+
+public data class WhyItFailed(
+    public val why: String,
+    public val helps: String = "",
+    public val reason: Reason = Reason.STOPPED_WITH_AN_ERROR,
+) {
+    public val inFull: String get() = if (helps.isBlank()) why else "$why. $helps"
+
+    public val onTheCard: Why get() = Why(reason, inFull.removeSuffix("."))
 }
 
 @Suppress("TooManyFunctions")
@@ -37,6 +51,7 @@ public interface CastControl {
     public fun load(url: String, contentType: String, title: String, startAtMs: Long, picture: Boolean)
     public fun pause(paused: Boolean)
     public fun seek(positionMs: Long)
+    public fun rate(rate: Float) {}
     public fun volume(percent: Int)
     public fun volumeRefusal(): String? = null
     public fun volumePercent(): Int?
@@ -47,13 +62,18 @@ public interface CastControl {
     public var onLost: (reason: String) -> Unit
     public suspend fun reachable(): Boolean
     public val whyUnreachable: String? get() = null
+    public val whyFailed: WhyItFailed? get() = null
     public val way: SendWay get() = SendWay.UNKNOWN
     public val model: String? get() = null
     public val screen: CastScreen? get() = null
     public val keepsAddressesPrivate: Boolean get() = false
+    public val playsOnlyFromThePhone: Boolean get() = false
     public val format: CastFormat get() = CastFormat.DASH
     public val showsPictures: Boolean get() = true
     public val showsStills: Boolean get() = false
+    public var startsPaused: Boolean
+        get() = false
+        set(value) {}
     public fun captions(trackId: Int?) {}
     public val captionTracks: List<CastTrack> get() = emptyList()
     public val activeCaption: Int? get() = null

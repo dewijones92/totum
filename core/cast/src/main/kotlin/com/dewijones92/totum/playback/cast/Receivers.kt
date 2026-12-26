@@ -20,14 +20,18 @@ public fun CastScreen.plays(saidByIt: Boolean = false): Plays {
     }
 }
 
-/** [model] is the one the device gave when it was asked, where that differs from what the search found. */
-public fun DiscoveredDevice.receiver(model: String? = this.model): Receiver = Receiver(
+/**
+ * [model] is the one the device gave when it was asked, where that differs from what the search found. [screen] is what
+ * a device said it can show, where it says that.
+ */
+public fun DiscoveredDevice.receiver(model: String? = this.model, screen: CastScreen? = null): Receiver = Receiver(
     name = name,
     way = when (protocol) {
         DiscoveredProtocol.CHROMECAST -> SendWay.CHROMECAST
         DiscoveredProtocol.DLNA -> SendWay.DLNA
         DiscoveredProtocol.AIRPLAY -> SendWay.AIRPLAY
+        DiscoveredProtocol.TOTUM_TV -> SendWay.TOTUM_TV
     },
     model = model,
-    plays = CastScreen.of(model).plays(),
+    plays = screen?.plays(saidByIt = true) ?: CastScreen.of(model).plays(),
 )
