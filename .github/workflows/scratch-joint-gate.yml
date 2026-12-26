@@ -1,0 +1,47 @@
+name: Scratch joint gate
+on:
+  push:
+    branches: ["scratch/joint-gate"]
+permissions:
+  contents: read
+concurrency:
+  group: scratch-joint-gate-${{ github.sha }}
+  cancel-in-progress: true
+jobs:
+  gate:
+    name: ${{ matrix.part }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: rules
+            tasks: detekt cpdCheck
+          - part: app
+            tasks: :app:testDebugUnitTest :app:compileDebugAndroidTestKotlin
+          - part: old
+            tasks: :app:testDebugUnitTest --tests '*ThePictureOnAScreenTest' --tests '*ModeSwitchUsesThePlayingItemTest'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/gate-tools
+      - if: ${{ matrix.part == 'cli' }}
+        run: tools/ci/apt-install.sh ffmpeg mpv
+      - if: ${{ matrix.part == 'rules' }}
+        run: |
+          rm .github/workflows/scratch-*.yml
+          python3 tools/ci/preflight.py
+      - if: ${{ matrix.part == 'old' }}
+        run: |
+          sed -i '/_soundOrPicture.compareAndSet(id to now, id to wanted)/d' app/src/main/java/com/dewijones92/totum/queue/PlaybackQueue.kt
+          sed -i 's/listening(queue.nowPlaying.value?.item?.id)/listening()/' app/src/main/java/com/dewijones92/totum/playback/DataSaverSound.kt
+          git diff --stat
+      - if: ${{ !cancelled() }}
+        run: ./gradlew ${{ matrix.tasks }} --continue
+      - if: ${{ !cancelled() }}
+        run: git diff
+      - if: ${{ !cancelled() }}
+        run: grep -rhoE '<testsuite name="[^"]*Contract[^"]*" tests="[0-9]+" skipped="[0-9]+" failures="[0-9]+"|<testcase name="[^"]*contract[^"]*"' --include='TEST-*Contract*.xml' . || true
+      - name: why it failed
+        if: ${{ failure() }}
+        run: grep -rhA2 '<failure message' --include='TEST-*.xml' . | cut -c1-400 | head -80 || true
