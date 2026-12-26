@@ -299,5 +299,6 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 290 | [The driver of the kids' train has a name and a face, and they stay on this phone](0290-the-driver-of-the-train-stays-on-this-phone.md) | Accepted |
 | 292 | [The copy in your hand comes first, and says so](0292-the-copy-in-your-hand-comes-first-and-says-so.md) | Accepted |
 | 293 | [The kids' games change language at a touch, and show their words](0293-the-kids-games-change-language-at-a-touch-and-show-their-words.md) | Accepted |
+| 294 | [A TV that does not connect says so, and nothing starts until it is connected](0294-a-tv-that-does-not-connect-says-so-and-gets-nothing.md) | Accepted |
 | 295 | [One long journey carries what the child made from stop to stop](0295-one-long-journey-carries-what-the-child-made.md) | Accepted |
 | 300 | [Mango the otter is the mascot of the kids' corner, alive and everywhere in it](0300-mango-the-otter-is-the-mascot-of-the-kids-corner.md) | Accepted |

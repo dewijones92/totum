@@ -1,6 +1,7 @@
 package com.dewijones92.totum.cast
 
 import android.content.Context
+import android.os.SystemClock
 import androidx.mediarouter.media.MediaRouter
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
@@ -15,13 +16,12 @@ import com.dewijones92.totum.playback.cast.PlayServices
 import com.dewijones92.totum.playback.cast.SessionStartWatch
 import com.dewijones92.totum.queue.playCurrentOrNext
 import com.dewijones92.totum.queue.playForAScreen
+import com.google.android.gms.cast.CastDevice
 import com.google.android.gms.cast.CastStatusCodes
 import com.google.android.gms.cast.framework.CastContext
 import com.google.android.gms.cast.framework.CastSession
 import com.google.android.gms.cast.framework.SessionManagerListener
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
@@ -38,17 +38,11 @@ object CastTarget {
 
     val screens: StateFlow<CastScreen?> = current
 
-    private val deviceName = MutableStateFlow<String?>(null)
+    val starts = CastStarts(SystemClock::elapsedRealtime)
 
-    val device: StateFlow<String?> = deviceName
+    val device: StateFlow<String?> = starts.device
 
     val screen: CastScreen? get() = current.value
-
-    data class SilentStart(val device: String, val routeId: String?)
-
-    private val silent = MutableSharedFlow<SilentStart>(extraBufferCapacity = 1)
-
-    val silentStarts: SharedFlow<SilentStart> = silent
 
     @Volatile private var appContext: Context? = null
 
@@ -69,8 +63,10 @@ object CastTarget {
             Diag.log(
                 "cast",
                 "dewidebug the cast route ${route.name} (${route.id}) was selected (reason $reason); " +
-                    "waiting ${SessionStartWatch.WAIT_MS}ms for the Cast framework to say anything about a session",
+                    "waiting ${SessionStartWatch.WAIT_MS}ms for the Cast framework to say anything about a session " +
+                    "[${aboutItself(route)}]",
             )
+            starts.chosen(route.name, route.id)
             startWatch.routeSelected(route.name)
         }
     }
@@ -86,18 +82,20 @@ object CastTarget {
                 "${context?.let(PlayServices::describe) ?: "no context"}]",
         )
         Diag.saveTrail("cast-drop", "route $device selected, no session callback in ${waitedMs}ms")
-        silent.tryEmit(SilentStart(device, lastRoute?.id))
+        starts.saidNothing(device)
     }
 
-    fun retry(context: Context, start: SilentStart) {
-        val router = MediaRouter.getInstance(context)
-        val route = router.routes.firstOrNull { it.id == start.routeId } ?: run {
-            Diag.warn("cast", "dewidebug retry: the route ${start.device} is not on offer any more")
-            return
-        }
-        Diag.log("cast", "dewidebug retry: selecting ${route.name} again (${route.id})")
-        router.unselect(MediaRouter.UNSELECT_REASON_STOPPED)
-        router.selectRoute(route)
+    private fun aboutItself(route: MediaRouter.RouteInfo): String = runCatching {
+        val tv = CastDevice.getFromBundle(route.extras)
+        "the route says: connection=${route.connectionState} enabled=${route.isEnabled} type=${route.deviceType} " +
+            "model=${tv?.modelName} version=${tv?.deviceVersion} onLocalNetwork=${tv?.isOnLocalNetwork}"
+    }.getOrElse { "the route says nothing that can be read (${it.javaClass.simpleName})" }
+
+    private fun reasonFor(error: Int): String {
+        val reason = runCatching {
+            appContext?.let { CastContext.getSharedInstance(it).getCastReasonCodeForCastStatusCode(error) }
+        }.getOrNull()
+        return "code ${CastCodes.name(error)}, reason ${reason?.let(CastCodes::reason) ?: "not given"}"
     }
 
     private val listener = object : SessionManagerListener<CastSession> {
@@ -123,13 +121,15 @@ object CastTarget {
         override fun onSessionStarting(session: CastSession) {
             startWatch.sessionCallback()
             Diag.log("cast", "session starting on ${deviceOf(session)}")
+            starts.sessionStarting(session, nameOf(session))
         }
         override fun onSessionStartFailed(session: CastSession, error: Int) {
             startWatch.sessionCallback()
-            val code = CastCodes.name(error)
-            Diag.warn("cast", "session START FAILED on ${deviceOf(session)}: code $code")
-            Diag.saveTrail("cast-drop", "session failed to start with code $code")
-            stopped("failed to start (code $code)")
+            val why = reasonFor(error)
+            Diag.warn("cast", "session START FAILED on ${deviceOf(session)}: $why")
+            Diag.saveTrail("cast-drop", "session failed to start with $why")
+            starts.failed(session, why)
+            stopped("failed to start ($why)")
         }
         override fun onSessionEnding(session: CastSession) =
             Diag.log("cast", "session ending on ${deviceOf(session)}: connected=${session.isConnected}")
@@ -139,18 +139,25 @@ object CastTarget {
         }
         override fun onSessionResumeFailed(session: CastSession, error: Int) {
             startWatch.sessionCallback()
-            val code = CastCodes.name(error)
-            Diag.warn("cast", "session RESUME FAILED on ${deviceOf(session)}: code $code")
-            Diag.saveTrail("cast-drop", "session failed to resume with code $code")
-            stopped("failed to resume (code $code)")
+            val why = reasonFor(error)
+            Diag.warn("cast", "session RESUME FAILED on ${deviceOf(session)}: $why")
+            Diag.saveTrail("cast-drop", "session failed to resume with $why")
+            val name = nameOf(session)
+            starts.notPickedUp(name, name?.let(::routeIdOf), why)
+            stopped("failed to resume ($why)")
         }
     }
 
     fun pretendTo(screen: CastScreen?) {
         Diag.log("cast", "dewidebug debug: the app now treats the cast target as ${screen?.label ?: "the phone"}")
         current.value = screen
-        deviceName.value = screen?.let { "stand-in ${it.model}" }
+        starts.pretend(screen?.let { "stand-in ${it.model}" })
     }
+
+    private fun routeIdOf(name: String): String? =
+        appContext?.let(MediaRouter::getInstance)?.routes?.firstOrNull { it.name == name }?.id
+
+    private fun nameOf(session: CastSession): String? = session.castDevice?.friendlyName ?: lastRoute?.name
 
     private fun deviceOf(session: CastSession): String =
         "${session.castDevice?.friendlyName ?: "an unknown device"} (${session.castDevice?.modelName ?: "?"})"
@@ -175,16 +182,23 @@ object CastTarget {
 
     private fun casting(session: CastSession, how: String) {
         val chosen = CastScreen.of(session.castDevice?.modelName)
-        deviceName.value = session.castDevice?.friendlyName
         current.value = chosen
+        starts.connected(session, nameOf(session))
         Diag.log("cast", "session $how on ${session.castDevice?.friendlyName}: formats for ${chosen.label}")
     }
 
     private fun stopped(how: String) {
         if (current.value != null) Diag.log("cast", "session $how: formats are the phone's again")
         current.value = null
-        deviceName.value = null
+        starts.ended()
     }
+}
+
+internal fun MediaRouter.selectAfresh(route: MediaRouter.RouteInfo) {
+    val stuck = route.isSelected && CastTarget.device.value == null && !CastTarget.starts.underWay
+    Diag.log("cast", "dewidebug selecting ${route.name} (${route.id}) [it was selected with no session=$stuck]")
+    if (stuck) unselect(MediaRouter.UNSELECT_REASON_STOPPED)
+    selectRoute(route)
 }
 
 fun startCastScreens(container: AppContainer, context: Context) {
@@ -218,7 +232,7 @@ private class CastMoves(private val container: AppContainer, private val moving:
         }
         container.applicationScope.launch {
             CastTarget.screens.map { it != null }.distinctUntilChanged().drop(1).collect { onTv ->
-                container.operations.showingEach("cast-move", moving(onTv)) { moved(onTv) }
+                container.operations.showingEach(CAST_MOVE_KEY, moving(onTv)) { moved(onTv) }
             }
         }
     }

@@ -26,11 +26,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.dewijones92.totum.AnswerSharedPages
 import com.dewijones92.totum.R
-import com.dewijones92.totum.cast.CastTarget
+import com.dewijones92.totum.cast.ChromecastSends
+import com.dewijones92.totum.cast.words
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.subscription.PublishedItem
 import com.dewijones92.totum.di.AppContainer
@@ -89,6 +93,7 @@ import com.dewijones92.totum.ui.settings.DriveBackupPrompt
 import com.dewijones92.totum.ui.shorts.ShortsReelScreen
 import com.dewijones92.totum.ui.videos.VideosScreen
 import com.dewijones92.totum.video.VideoPlaybackLauncher
+import kotlinx.coroutines.flow.filterNotNull
 import java.time.Instant
 
 /**
@@ -153,7 +158,7 @@ fun AppShell(
     )
     AnswerOpenPlayerRequests(openPlayerRequest, controller, openPlayer)
     LaunchedEffect(openMusicPage) { openMusicPage?.let(tabs::open) }
-    AnswerCastStarts(offers)
+    AnswerCastStarts(container.nearbyDevices.chromecasts, offers)
     val uncover: (String) -> Unit = remember {
         {
                 why ->
@@ -248,19 +253,22 @@ private fun PictureInPicture(
 }
 
 @Suppress("LongParameterList")
-/** Offers a retry when a cast start could not make a sound (see CastTarget). */
+/** Says that a cast start failed, and offers to try it again. */
 @Composable
-private fun AnswerCastStarts(offers: SnackbarOffers) {
-    val castContext = LocalContext.current
+private fun AnswerCastStarts(chromecasts: ChromecastSends, offers: SnackbarOffers) {
     val castResources = LocalResources.current
-    LaunchedEffect(Unit) {
-        CastTarget.silentStarts.collect { start ->
-            offers.offer(
-                castResources.getString(R.string.cast_start_silent, start.device),
-                castResources.getString(R.string.cast_start_retry),
-                "cast",
-                SnackbarDuration.Long,
-            ) { CastTarget.retry(castContext, start) }
+    val lifecycle = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycle, chromecasts, offers) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            chromecasts.starts.toSay.filterNotNull().collect { problem ->
+                if (!chromecasts.starts.take(problem)) return@collect
+                offers.offer(
+                    problem.words(castResources),
+                    castResources.getString(R.string.cast_start_retry),
+                    "cast",
+                    SnackbarDuration.Long,
+                ) { chromecasts.tryAgain(problem) }
+            }
         }
     }
 }

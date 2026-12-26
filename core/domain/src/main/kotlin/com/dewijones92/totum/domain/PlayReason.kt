@@ -58,6 +58,14 @@ public sealed interface PlayReason {
     }
 }
 
+public val PlayReason.wentOnByItself: Boolean
+    get() = when (this) {
+        is PlayReason.Next, PlayReason.RepeatOne, is PlayReason.RepeatGroup, PlayReason.RepeatQueue -> true
+        is PlayReason.RelatedAfterQueue, PlayReason.NewUpload -> true
+        is PlayReason.Radio -> carriedOn
+        is PlayReason.Chosen, is PlayReason.Previous, is PlayReason.Explore -> false
+    }
+
 public fun PlayReason.describe(): String {
     val detail = when (this) {
         is PlayReason.Next -> group
