@@ -1,12 +1,8 @@
 package com.dewijones92.totum.ui
 
-import android.os.Looper
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.media3.common.Player
-import androidx.media3.common.SimpleBasePlayer
-import androidx.media3.common.util.UnstableApi
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.HttpUrl
@@ -84,13 +80,6 @@ class PlaybackTicksRedrawNoScreenTest {
         ),
         handle = PlayHandle.Podcast(),
     )
-
-    @androidx.annotation.OptIn(UnstableApi::class)
-    private class StubPlayer : SimpleBasePlayer(Looper.getMainLooper()) {
-        override fun getState(): State = State.Builder()
-            .setAvailableCommands(Player.Commands.EMPTY)
-            .build()
-    }
 
     private companion object {
         const val TICKS = 5

@@ -462,9 +462,10 @@ class FakeAppContainer(
             phonePicked = { nearbyDevices.chromecasts.giveUp("this phone was chosen") },
         )
     }
+    val nearbyScanner: EmptyNearbyScanner = EmptyNearbyScanner()
     override val nearbyDevices: NearbyDeviceController by lazy {
         NearbyDeviceController(
-            scanner = EmptyNearbyScanner(),
+            scanner = nearbyScanner,
             credentials = InMemoryAirPlayCredentialStore(),
             playbackController = playbackController,
             selectPhoneTarget = { targets.select(null) },

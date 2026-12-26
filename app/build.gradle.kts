@@ -235,6 +235,7 @@ dependencies {
   androidTestImplementation(libs.media3.exoplayer)
   androidTestImplementation(libs.media3.session)
   androidTestImplementation(testFixtures(project(":lib:ytdlp")))
+  androidTestImplementation(testFixtures(project(":core:cast")))
   androidTestImplementation(testFixtures(project(":core:data")))
   androidTestImplementation(testFixtures(project(":lib:common")))
   androidTestImplementation(libs.androidx.test.core)
