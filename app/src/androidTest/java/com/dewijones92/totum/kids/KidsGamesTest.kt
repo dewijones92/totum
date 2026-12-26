@@ -17,6 +17,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import com.dewijones92.totum.di.fake.FakeAppContainer
 import com.dewijones92.totum.kidlock.LockedOver
+import com.dewijones92.totum.support.PhoneInHand
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.TestShots
 import com.dewijones92.totum.ui.TopLayers
@@ -215,7 +216,8 @@ class KidsGamesTest {
         val focus = mutableListOf(page?.hasWindowFocus())
         val looks = List(LOOKS) { changesWithin(STILL_FOR_MS).also { focus += page?.hasWindowFocus() } }
         val moving = looks.map { it.distinct().take(NAMED) }
-        val told = "something still moves and keeps the phone busy: $moving; the window has the focus: $focus"
+        val told = "something still moves and keeps the phone busy: $moving; the window has the focus: $focus; " +
+            "the screen is on: ${PhoneInHand.screenOn}; ${PhoneInHand.inFront()}"
         assertTrue(told, looks.count { it.isNotEmpty() } <= 1)
     }
 
