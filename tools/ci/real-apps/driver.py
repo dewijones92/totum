@@ -25,6 +25,7 @@ LOOK_S = 0.2
 CELLS = 8
 HEADER_PX = 380
 FILM_S = 63
+HANDED_OVER = "Back to phone$"
 
 
 class Covered(Exception):
@@ -424,13 +425,17 @@ class Bench:
         self.hands.press(TOTUM, r"This phone.*▾$", "the list of devices to play on", 40)
         self.keep("the list of devices")
         self.hands.press(TOTUM, self.receiver.name, f"{self.receiver.name} in the list of devices", 30)
-        until = time.monotonic() + 3
-        while time.monotonic() < until and not self.hands.says(TOTUM, "Casting to"):
-            if self.hands.try_press(TOTUM, "^DLNA$"):
-                break
-            time.sleep(LOOK_S)
+        self.over_dlna(lambda: self.hands.says(TOTUM, HANDED_OVER))
         wait_for(lambda: f"the phone does not say that it casts; it said {self.hands.texts(TOTUM)[:40]}",
-                 lambda: self.hands.says(TOTUM, "Casting to"))
+                 lambda: self.hands.says(TOTUM, HANDED_OVER))
+
+    def over_dlna(self, already=lambda: False):
+        """Totum asks how to connect when it has found the receiver in more than one way."""
+        until = time.monotonic() + 3
+        while time.monotonic() < until and not already():
+            if self.hands.try_press(TOTUM, "^DLNA$"):
+                return
+            time.sleep(LOOK_S)
 
     def film_second(self):
         return second_on(screen())
@@ -528,7 +533,7 @@ class Bench:
         if not self.hands.says(TOTUM, "▾$"):
             shell("input -d 0 keyevent KEYCODE_BACK")
         before = wait_for("the film was not on the receiver any more", lambda: self.film_second() or 0)
-        self.hands.press(TOTUM, "Back to phone$", "the button that lets the receiver go")
+        self.hands.press(TOTUM, HANDED_OVER, "the button that lets the receiver go")
         wait_for(lambda: f"the phone does not say that it plays here again; it said {self.hands.texts(TOTUM)[:40]}",
                  lambda: self.hands.says(TOTUM, "This phone.*▾$"))
         wait_for(f"{self.receiver.name} still has a sound running", lambda: not sounding(self.receiver_uid))
@@ -581,9 +586,11 @@ class Bench:
         shell(f"kill -STOP $(pidof {self.receiver.app})")
         try:
             self.hands.press(TOTUM, self.receiver.name, f"{self.receiver.name} in the list of devices")
+            self.over_dlna()
             self.keep("after the first tap")
             self.hands.press(TOTUM, "▾$", "the list of devices, a second time")
             self.hands.press(TOTUM, self.receiver.name, f"{self.receiver.name} in the list, a second time")
+            self.over_dlna()
             self.keep("after the second tap")
         finally:
             shell(f"kill -CONT $(pidof {self.receiver.app})")
