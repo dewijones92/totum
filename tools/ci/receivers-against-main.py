@@ -25,7 +25,9 @@ def against(now, before):
     both = [step for step in now if NOT_TRIED not in (now[step], before.get(step, NOT_TRIED))]
     worse = [step for step in both if before[step] in WORKS and now[step] not in WORKS]
     better = [step for step in both if before[step] not in WORKS and now[step] in WORKS]
+    dropped = [step for step in before if before[step] in WORKS and now.get(step, NOT_TRIED) == NOT_TRIED]
     said = [f"❌ worse: {', '.join(worse)}"] if worse else []
+    said += [f"⚠️ no longer tried: {', '.join(dropped)}"] if dropped else []
     said += [f"🎉 better: {', '.join(better)}"] if better else []
     return "; ".join(said) or "same as main"
 
@@ -45,6 +47,7 @@ def report(now, main):
     gone = [f"{receiver}, {kind}" for receiver, kinds in main.items() if receiver in now
             for kind in kinds if kind not in now[receiver]]
     lines += [f"| {where.split(', ')[0]} | {where.split(', ', 1)[1]} | ❌ this row is gone |" for where in gone]
+    lines += [f"| {receiver} | everything | ❌ did not start |" for receiver in main if receiver not in now]
     return "\n".join(lines)
 
 

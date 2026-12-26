@@ -51,7 +51,8 @@ From many and fast to few and slow. Each layer catches what the one below cannot
 
 Every run says per row whether it is the same as on main, better or worse (`tools/ci/receivers-against-main.py`). A casting pull request
 is not merged when a row that worked on main does not, unless it is shown to be the receiver's own change. A fault written down as
-a known gap still shows as worse, so a gap cannot hide one.
+a known gap still shows as worse, so a gap cannot hide one. A step that is no longer tried and a receiver that did not start are said
+too.
 
 An app never gets a rule of its own in our code because of a row here. The cure is one that is right by the standard for every
 receiver, and the row shows whether it was.
@@ -60,4 +61,7 @@ receiver, and the row shows whether it was.
 
 - About 15 minutes of a runner per casting pull request, in two jobs beside each other.
 - Chromecast and the PC page keep their own tests; they are in the table with the tests that cover them.
+- **Not covered: the phone's own half.** The bench drives `:core:cast` (what is served and how a device is told) and the choice the Pi
+  makes of it. It does not drive `CastControlPlayer`, `PlayRoute` or the app. Those have the unit tests of `:core:playback` and
+  `:core:domain`, the contract (when it is there) for the controls they use, and the emulator tests.
 - **Not covered:** a real TV's own renderer, its decoder and its Wi-Fi. Kodi for Android is an ARM build that the emulator translates.
