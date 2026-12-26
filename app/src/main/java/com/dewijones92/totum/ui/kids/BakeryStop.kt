@@ -63,7 +63,10 @@ internal fun BakeryStop(travels: Travels, look: Look, voice: KidsVoice) {
         if (next.cake.baked) travels.keep(Luggage(friends, next.cake))
     }
     var rings: Noise? by remember { mutableStateOf(null) }
-    LaunchedEffect(baking.step) { asked?.let { travels.say(it, after = rings) } }
+    LaunchedEffect(baking.step) {
+        asked?.let { travels.say(it, after = rings) }
+        rings = null
+    }
     LaunchedEffect(baking.finished) {
         if (!baking.finished) return@LaunchedEffect
         delay(STANDS_MS * 2)

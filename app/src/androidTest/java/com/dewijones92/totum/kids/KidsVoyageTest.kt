@@ -65,6 +65,8 @@ class KidsVoyageTest {
 
     private fun theMapIsGone() = compose.onNodeWithTag(KIDS_MAP_TAG).assertDoesNotExist()
 
+    private fun bells() = games.voice.before.count { it === Noise.BELL.sound }
+
     private fun timesSaid(word: WordId) = games.voice.said.flatten().count { it.word == word }
 
     @Test
@@ -163,6 +165,7 @@ class KidsVoyageTest {
         compose.onNodeWithTag(KIDS_BOWL_TAG).performTouchInput { stirs() }
         compose.waitForIdle()
         TestShots.take("kids-bakery-oven")
+        assertEquals("the oven rings before anything is baked", 0, bells())
         games.touch(KIDS_TRAY_TAG)
         games.pass(ms = 3_000)
         games.touch("${KIDS_PAINT_TAG}blue")
@@ -187,6 +190,7 @@ class KidsVoyageTest {
             theseAreLeft(KIDS_CANDLE_TAG, (it + 1..candles.last).toList())
         }
         TestShots.take("kids-bakery-candles")
+        assertEquals("the oven rings once in a whole baking", 1, bells())
         games.pass(ms = 3_000)
         theMapIsBack()
         val made = games.voyage.luggage.cake
@@ -194,6 +198,16 @@ class KidsVoyageTest {
         assertEquals(listOf(WordId("blue")), made.lines.map(Line::colour))
         assertEquals(3, made.toppings.size)
         assertEquals(games.voyage.candles, made.candles)
+    }
+
+    @Test
+    fun theOvenDoesNotRingForACakeThatIsTakenUpAgain() {
+        games.showTheVoyage(Voyage(train = Stop.BAKERY, luggage = Luggage(friends, Cake(layers = 2))))
+        open(Stop.BAKERY)
+        assertEquals("the cake is asked for", 1, timesSaid(WordId("cake")))
+        repeat(2) { games.touch(KIDS_GO_ON_TAG) }
+        assertEquals("the candles are asked for", 1, timesSaid(WordId("candle")))
+        assertEquals("the oven rang", 0, bells())
     }
 
     @Test
