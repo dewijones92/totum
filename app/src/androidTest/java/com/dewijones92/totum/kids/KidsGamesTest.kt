@@ -13,7 +13,6 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
-import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.di.fake.FakeAppContainer
 import com.dewijones92.totum.kidlock.LockedOver
 import com.dewijones92.totum.theme.TotumTheme

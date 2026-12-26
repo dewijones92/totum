@@ -132,7 +132,7 @@ private fun Flowers(land: Land, clock: FloatState, travel: Travel) = Spacer(
         val gone = travel.by()
         repeat(FLOWERS) { nth ->
             val grows = (nth * 37 % 100) / 100f
-            val seen = (grows + gone + EDGE).mod(1f + 2 * EDGE) - EDGE
+            val seen = (grows + gone + MARGIN).mod(1f + 2 * MARGIN) - MARGIN
             val foot = NEAR.heightAt(seen - gone) + 0.03f + 0.035f * (nth % 3)
             flower(
                 at = Offset(seen * size.width, foot * size.height),
@@ -154,4 +154,4 @@ private const val FURTHER = 0.45f
 private val SEA = Ridge(level = 0.47f, swell = 0f, waves = 1f, phase = 0f)
 private val TREES = listOf(0.1f to 0.24f, 0.27f to 0.18f, 0.9f to 0.27f, 0.74f to 0.18f)
 private const val FLOWERS = 11
-private const val EDGE = 0.04f
+private const val MARGIN = 0.04f

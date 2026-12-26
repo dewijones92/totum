@@ -19,8 +19,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -46,35 +48,42 @@ internal fun Meadow(halt: Halt, clock: FloatState, tallest: Dp, voice: KidsVoice
     BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
         val side = min(maxWidth * MEADOW_SHARE / friends.size, LARGEST_FRIEND)
         val wagons = halt.aboard.size
+        val seat = with(LocalDensity.current) {
+            Seat(maxWidth.toPx(), wagons, wagonIn(maxWidth.toPx(), wagons, tallest.toPx()))
+        }
         Row(horizontalArrangement = Arrangement.Center) {
             friends.forEachIndexed { nth, friend ->
                 key(friend.drawn) {
-                    val hops = trip?.leaving?.indexOf(friend.drawn) ?: -1
-                    val wagon = trip?.aboard?.indexOf(friend.drawn) ?: -1
-                    val arrives = Modifier.graphicsLayer {
-                        if (trip == null || trip.over) return@graphicsLayer
-                        if (hops < 0) {
-                            translationX = trip.travelled(trip.scene + 1) * maxWidth.toPx()
-                            return@graphicsLayer
-                        }
-                        val late = 0.5f * hops / trip.leaving.size
-                        val hopped = ((trip.hopped.value - late) * 2f).coerceIn(0f, 1f)
-                        val unit = wagonIn(maxWidth.toPx(), wagons, tallest.toPx())
-                        val from = wagonAt(maxWidth.toPx(), wagons, unit, wagon)
-                        val to = maxWidth.toPx() / 2 + (nth - (friends.size - 1) / 2f) * side.toPx()
-                        translationX = (from - to) * (1f - hopped)
-                        translationY = unit * 1.34f * (1f - hopped) - sin(hopped * PI.toFloat()) * side.toPx() * 0.9f
-                        val aboard = unit * 0.72f / (side.toPx() * DRAWN_SHARE)
-                        scaleX = aboard + (1f - aboard) * hopped
-                        scaleY = scaleX
-                        alpha = if (trip.stands) 1f else 0f
-                        transformOrigin = TransformOrigin(0.5f, 1f)
-                    }
+                    val place = nth - (friends.size - 1) / 2f
+                    val arrives = Modifier.graphicsLayer { arrive(trip, friend, place, side, seat) }
                     Standing(friend, nth, side, clock, voice, arrives)
                 }
             }
         }
     }
+}
+
+private class Seat(val wide: Float, val wagons: Int, val unit: Float) {
+    fun at(wagon: Int) = wagonAt(wide, wagons, unit, wagon)
+}
+
+private fun GraphicsLayerScope.arrive(trip: Trip?, friend: Friend, place: Float, side: Dp, seat: Seat) {
+    if (trip == null || trip.over) return
+    val hops = trip.leaving.indexOf(friend.drawn)
+    if (hops < 0) {
+        translationX = trip.travelled(trip.scene + 1) * seat.wide
+        return
+    }
+    val late = 0.5f * hops / trip.leaving.size
+    val hopped = ((trip.hopped.value - late) * 2f).coerceIn(0f, 1f)
+    val to = seat.wide / 2 + place * side.toPx()
+    val aboard = seat.unit * 0.72f / (side.toPx() * DRAWN_SHARE)
+    translationX = (seat.at(trip.aboard.indexOf(friend.drawn)) - to) * (1f - hopped)
+    translationY = seat.unit * 1.34f * (1f - hopped) - sin(hopped * PI.toFloat()) * side.toPx() * 0.9f
+    scaleX = aboard + (1f - aboard) * hopped
+    scaleY = scaleX
+    alpha = if (trip.stands) 1f else 0f
+    transformOrigin = TransformOrigin(0.5f, 1f)
 }
 
 @Composable

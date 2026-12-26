@@ -25,7 +25,8 @@ class FriendTest {
             listOf(friend("train", Language.MANDARIN), friend("egg", Language.MANDARIN)),
             rounds.friends(FindRound(Language.MANDARIN, questions, found = 2)),
         )
-        val pairs = PairsRound(Language.ENGLISH, listOf("bear", "bear").map(::picture), matched = listOf(WordId("bear")))
+        val bears = listOf("bear", "bear").map(::picture)
+        val pairs = PairsRound(Language.ENGLISH, bears, matched = listOf(WordId("bear")))
         assertEquals(listOf(friend("bear", Language.ENGLISH)), rounds.friends(pairs))
     }
 
