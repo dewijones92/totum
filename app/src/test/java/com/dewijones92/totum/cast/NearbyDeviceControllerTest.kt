@@ -14,6 +14,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -341,6 +342,34 @@ class NearbyDeviceControllerTest {
             playback.nearbyConnects.single().third,
         )
         assertEquals(listOf(sampleItem.id), played.map { it.item.id })
+    }
+
+    @Test
+    fun `an item for a TV that is connected already waits until the new connection to it is there`() = runTest {
+        val airplay = airplayUnpaired.copy(requiresPairing = false, name = dlna.name, host = dlna.host)
+        val playback = FakePlaybackController()
+        val played = mutableListOf<PlayableItem>()
+        val controller = NearbyDeviceController(
+            scanner = EmptyNearbyScanner(listOf(airplay, dlna)),
+            credentials = InMemoryAirPlayCredentialStore(),
+            playbackController = playback,
+            selectPhoneTarget = {},
+            playOnPhone = { played += it },
+            scope = this,
+            ioDispatcher = StandardTestDispatcher(testScheduler),
+        )
+        controller.connect(airplay)
+        playback.nearbyAnswersAtOnce = false
+
+        listOf(dlna, dlna).forEachIndexed { taps, device ->
+            controller.playItemOnNearby(sampleItem, device)
+            runCurrent()
+            assertEquals("not on the connection from before", taps, played.size)
+
+            playback.nearbyAnswers(device)
+            runCurrent()
+            assertEquals("once, on the new one", taps + 1, played.size)
+        }
     }
 
     @Test

@@ -8,6 +8,7 @@ import com.dewijones92.totum.domain.QualityLabel
 import com.dewijones92.totum.playback.CastCodecStep
 import com.dewijones92.totum.playback.CastProblem
 import com.dewijones92.totum.playback.CastStage
+import com.dewijones92.totum.playback.NearbyConnection
 
 @Suppress("TooManyFunctions")
 internal class CastStatus(private val tellTheApp: (Bundle) -> Unit) : CastTvPort {
@@ -27,6 +28,8 @@ internal class CastStatus(private val tellTheApp: (Bundle) -> Unit) : CastTvPort
     private var screens: List<Screen> = emptyList()
     private var screenPage: String? = null
     private var nearbyDevice: String? = null
+    private var nearbyConnection: NearbyConnection? = null
+    private var nearbyConnections = 0
     private var nearbyProblem: String? = null
     private var nearbyVolume: Int? = null
     private var pictureParked = false
@@ -106,9 +109,10 @@ internal class CastStatus(private val tellTheApp: (Bundle) -> Unit) : CastTvPort
         }
     }
 
-    fun nearby(deviceName: String?, problem: String? = null, volumePercent: Int? = null) {
+    fun nearby(deviceName: String?, problem: String? = null, volumePercent: Int? = null, deviceId: String? = null) {
         main.post {
             nearbyDevice = deviceName
+            nearbyConnection = deviceId?.let { NearbyConnection(it, ++nearbyConnections) }
             nearbyProblem = problem
             nearbyVolume = volumePercent
             publish()
@@ -172,6 +176,10 @@ internal class CastStatus(private val tellTheApp: (Bundle) -> Unit) : CastTvPort
 
     private fun Bundle.putNearby() {
         nearbyDevice?.let { putString(EXTRA_NEARBY_DEVICE, it) }
+        nearbyConnection?.let {
+            putString(EXTRA_NEARBY_ID, it.deviceId)
+            putInt(EXTRA_NEARBY_COUNT, it.count)
+        }
         nearbyProblem?.let { putString(EXTRA_NEARBY_PROBLEM, it) }
         nearbyVolume?.let { putInt(EXTRA_NEARBY_VOLUME, it) }
     }
@@ -207,6 +215,8 @@ internal class CastStatus(private val tellTheApp: (Bundle) -> Unit) : CastTvPort
         const val EXTRA_SCREENS: String = "screens"
         const val EXTRA_SCREEN_PAGE: String = "screen_page"
         const val EXTRA_NEARBY_DEVICE: String = "nearby_device"
+        const val EXTRA_NEARBY_ID: String = "nearby_connection_id"
+        const val EXTRA_NEARBY_COUNT: String = "nearby_connection_count"
         const val EXTRA_NEARBY_PROBLEM: String = "nearby_problem"
         const val EXTRA_NEARBY_VOLUME: String = "nearby_volume"
         const val EXTRA_PICTURE_PARKED: String = "picture_parked"

@@ -13,6 +13,7 @@ import com.dewijones92.totum.domain.PlayReason
 import com.dewijones92.totum.domain.SkipSegment
 import com.dewijones92.totum.playback.CastVolume
 import com.dewijones92.totum.playback.ItemActionRequest
+import com.dewijones92.totum.playback.NearbyConnection
 import com.dewijones92.totum.playback.PlaybackContext
 import com.dewijones92.totum.playback.PlaybackController
 import com.dewijones92.totum.playback.PlaybackEvent
@@ -105,6 +106,17 @@ public class FakePlaybackController(override val player: Player? = null) : Playb
     public val nearbyDeviceFlow: MutableStateFlow<String?> = MutableStateFlow(null)
     override val nearbyDeviceName: StateFlow<String?> = nearbyDeviceFlow
 
+    public val nearbyConnectionFlow: MutableStateFlow<NearbyConnection?> = MutableStateFlow(null)
+    override val nearbyConnection: StateFlow<NearbyConnection?> = nearbyConnectionFlow
+
+    public var nearbyAnswersAtOnce: Boolean = true
+
+    public fun nearbyAnswers(device: DiscoveredDevice) {
+        nearbyConnectionFlow.value = NearbyConnection(device.id, nearbyConnects.size)
+        nearbyDeviceFlow.value = device.name
+        castDeviceFlow.value = device.name
+    }
+
     public val nearbyProblemFlow: MutableStateFlow<String?> = MutableStateFlow(null)
     override val nearbyProblem: StateFlow<String?> = nearbyProblemFlow
 
@@ -116,12 +128,12 @@ public class FakePlaybackController(override val player: Player? = null) : Playb
     override fun connectNearby(device: DiscoveredDevice, credentials: HapCredentials?, requestItemIfIdle: Boolean) {
         nearbyConnects += Triple(device, credentials, requestItemIfIdle)
         nearbyProblemFlow.value = null
-        nearbyDeviceFlow.value = device.name
-        castDeviceFlow.value = device.name
+        if (nearbyAnswersAtOnce) nearbyAnswers(device)
     }
 
     override fun disconnectNearby() {
         nearbyDisconnects++
+        nearbyConnectionFlow.value = null
         nearbyDeviceFlow.value = null
         castDeviceFlow.value = null
     }

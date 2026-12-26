@@ -67,6 +67,8 @@ public interface PlaybackController {
     /** Name of the currently connected nearby DLNA or AirPlay device, or null when not connected. */
     public val nearbyDeviceName: StateFlow<String?> get() = NO_NEARBY
 
+    public val nearbyConnection: StateFlow<NearbyConnection?> get() = NO_CONNECTION
+
     /** Latest user-visible problem connecting to or playing on a nearby DLNA or AirPlay device. */
     public val nearbyProblem: StateFlow<String?> get() = NO_NEARBY
 
@@ -367,3 +369,7 @@ public data class ScreenTarget(val id: String, val name: String)
 public data class ScreenTargets(val present: List<ScreenTarget> = emptyList(), val pageUrl: String? = null)
 
 private val NO_NEARBY: StateFlow<String?> = MutableStateFlow(null)
+
+private val NO_CONNECTION: StateFlow<NearbyConnection?> = MutableStateFlow(null)
+
+public data class NearbyConnection(public val deviceId: String, public val count: Int)

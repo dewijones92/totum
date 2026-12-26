@@ -230,6 +230,7 @@ class NearbyDeviceController(
         creds: HapCredentials?,
         pendingItem: PlayableItem?,
     ) {
+        val before = playbackController.nearbyConnection.value
         playbackController.connectNearby(
             device = device,
             credentials = creds,
@@ -238,7 +239,7 @@ class NearbyDeviceController(
         if (pendingItem != null) {
             scope.launch {
                 val connected = withTimeoutOrNull(CONNECT_WAIT_MS) {
-                    playbackController.nearbyDeviceName.first { it == device.name }
+                    playbackController.nearbyConnection.first { it != before && it?.deviceId == device.id }
                 }
                 if (connected != null && playbackController.nearbyProblem.value == null) {
                     Diag.log(
