@@ -421,9 +421,11 @@ class Bench:
                  f"{[second for _, second in seen][::10]}, and {self.receiver.name} shows {self.receiver.shows()}",
                  is_there, 25)
         first = seen[-1][1]
+        clock = [time.strftime("%H:%M:%S", time.localtime(time.time() - time.monotonic() + at)) for at, _ in seen]
         wait_for(f"the film stands still at second {first}", lambda: (self.film_second() or 0) > first, 10)
         if seen[0][1] != first:
-            self.note(f"the film began at second {seen[0][1]} and was at {first} after {seen[-1][0] - seen[0][0]:.1f} s")
+            self.note(f"the first picture was second {seen[0][1]} at {clock[0]}, and second {first} came at {clock[-1]}, "
+                      f"{seen[-1][0] - seen[0][0]:.1f} s later")
         return first
 
     # The journeys.
