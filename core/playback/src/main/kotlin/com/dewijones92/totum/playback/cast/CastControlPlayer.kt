@@ -464,6 +464,7 @@ internal class CastControlBridge<T>(
         val current: NearbyItemMeta?
         val stoppedAtMs: Long?
         val refusal: NearbyRefusal?
+        val byOurClock: Boolean
         synchronized(lock) {
             if (activeControl !== control) return
             if (!didFail && arrivedGeneration != loadGeneration) {
@@ -471,6 +472,7 @@ internal class CastControlBridge<T>(
                 return
             }
             cancelPollLocked()
+            byOurClock = place.tellsNoPlace
             current = items.getOrNull(index)?.let(itemMeta)
             refusal = current?.takeIf { didFail }?.let {
                 refusedLocked(it.mediaId, STOPPED_WITH_AN_ERROR, place.reachedMs())
@@ -483,7 +485,7 @@ internal class CastControlBridge<T>(
         val id = current?.mediaId
         Diag.log(
             TAG,
-            "dewidebug nearby onEnded item=${id ?: "?"} failed=$didFail" +
+            "dewidebug nearby onEnded item=${id ?: "?"} failed=$didFail placeByOurClock=$byOurClock" +
                 stoppedAtMs?.let { "; it was at ${it}ms, short of its end, so it waits here" }.orEmpty(),
         )
         refusal?.let(::tellOf)

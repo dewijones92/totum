@@ -8,6 +8,12 @@ internal class NearbyPlace(private val now: () -> Long) {
     private var askedAtMs = 0L
     private var isThere = false
     private var heard: CastReading? = null
+    private var firstToldMs: Long? = null
+    private var hasMoved = false
+    private var playedMs = 0L
+    private var playingAtMs: Long? = null
+
+    val tellsNoPlace: Boolean get() = !hasMoved && playedMs > SETTLES_MS
 
     val lengthMs: Long? get() = heard?.durationMs?.takeIf { it > 0 }
 
@@ -20,6 +26,10 @@ internal class NearbyPlace(private val now: () -> Long) {
         askedAtMs = now()
         isThere = false
         heard = null
+        firstToldMs = null
+        hasMoved = false
+        playedMs = 0L
+        playingAtMs = null
     }
 
     fun arrived() {
@@ -33,9 +43,17 @@ internal class NearbyPlace(private val now: () -> Long) {
     }
 
     fun believes(latest: CastReading): Boolean {
+        countWhatPlayed(latest)
         isThere = isThere || latest.positionMs >= askedMs - EARLY_MS || now() - askedAtMs > SETTLES_MS
         if (isThere && latest.playsNow != null) heard = latest
         return isThere
+    }
+
+    private fun countWhatPlayed(latest: CastReading) {
+        val first = firstToldMs ?: latest.positionMs.also { firstToldMs = it }
+        hasMoved = hasMoved || latest.positionMs != first
+        playingAtMs?.let { playedMs += (latest.atMs - it).coerceAtLeast(0L) }
+        playingAtMs = latest.atMs.takeIf { latest.playing }
     }
 
     fun movedOnAt(latest: CastReading): Boolean = latest.playing && latest.positionMs > askedMs + MOVED_MS
@@ -43,7 +61,8 @@ internal class NearbyPlace(private val now: () -> Long) {
     fun reachedMs(addedAtMost: Long = FRESH_MS): Long {
         val last = heard ?: return askedMs
         val since = if (last.playing) (now() - last.atMs).coerceIn(0L, addedAtMost) else 0L
-        return (last.positionMs + since).coerceAtLeast(0L)
+        val at = if (tellsNoPlace) askedMs + playedMs else last.positionMs
+        return (at + since).coerceAtLeast(0L)
     }
 
     private companion object {

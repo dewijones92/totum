@@ -93,6 +93,34 @@ class NearbyPlaceAndRefusalTest {
         assertEquals(Player.STATE_READY, stateAfterAStopAt(109_000L))
     }
 
+    private fun afterAStopOnATvThatTellsNoPlace(playedMs: Long): CastControlBridge<FakeItem> {
+        var clockMs = 1_000L
+        val control = FakeCastControl()
+        val player = bridge(now = { clockMs })
+        player.attach(control)
+        player.playsFromTheApp("film")
+        repeat((playedMs / 1_000L).toInt() + 1) {
+            control.currentReading = CastReading(0L, 120_000L, playing = true, atMs = clockMs)
+            player.pollOnce()
+            clockMs += 1_000L
+        }
+        control.onEnded(false)
+        return player
+    }
+
+    @Test
+    fun `a TV that never tells a place ends an item at its end, by the phone's own clock`() {
+        assertEquals(Player.STATE_ENDED, afterAStopOnATvThatTellsNoPlace(120_000L).snapshot().playbackState)
+    }
+
+    @Test
+    fun `a TV that never tells a place and is stopped halfway waits about where it was`() {
+        val player = afterAStopOnATvThatTellsNoPlace(60_000L)
+
+        assertEquals(Player.STATE_READY, player.snapshot().playbackState)
+        assertEquals(61_000L, player.positionNow())
+    }
+
     private fun playingFrom(
         startMs: Long,
         reachedMs: Long,
