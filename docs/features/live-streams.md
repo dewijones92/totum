@@ -3,7 +3,7 @@ title: Live streams
 kind: feature
 area: playback
 status: built 2026-11-06 (pushed; tests written: registry, live check, refresher, persistence, parser, wait schedule and watcher; not seen on a device)
-updated: 2026-12-12
+updated: 2026-12-26
 ---
 
 # Live streams
@@ -52,7 +52,7 @@ moments` and nothing showed. Now:
 - **The row says so.** `MediaItemRow` shows "🔴 STARTS SOON" (or "🔴 STARTS 20:30" / with a date when it is not today)
   instead of "🔴 LIVE", in every list, from `LocalStartsSoon`.
 - **The tap says so.** A refused tap (queue, or a peek, which now says why too) toasts "🔴 “…” has not started yet.
-  Totum will tell you when it is live." (with the time when known; "too far ahead to wait for" beyond 6 h).
+  Totum will tell you when it is live." (with the time when known; "🔴 Too early to wait for this" beyond 6 h).
 - **Totum waits politely.** `LiveStartWatcher` shows a "⏳ Waiting for “…” to go live" line with Cancel in the progress
   strip and checks through `VideoResolver.liveCheck` (the signed-in TV client, then the anonymous player: two gated
   requests, no yt-dlp). `LiveWaitSchedule`: with a scheduled time, one check a minute before it (never longer than 15 min

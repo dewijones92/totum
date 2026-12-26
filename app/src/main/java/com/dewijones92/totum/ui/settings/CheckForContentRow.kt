@@ -26,7 +26,7 @@ import com.dewijones92.totum.notifications.end
 import com.dewijones92.totum.notifications.newContentCheckOf
 import com.dewijones92.totum.operations.OperationKind
 import com.dewijones92.totum.operations.tracking
-import com.dewijones92.totum.ui.common.asAToast
+import com.dewijones92.totum.tell.Message
 import com.dewijones92.totum.ui.common.rememberWorkThatOutlivesThePage
 import kotlinx.coroutines.launch
 
@@ -47,7 +47,7 @@ internal const val CHECK_CONTENT_KEY = "check-content"
 @Composable
 internal fun CheckForContentRow(
     container: AppContainer,
-    tell: Context.(String) -> Unit = asAToast,
+    tell: (Message) -> Unit = container.teller::tell,
 ) {
     val work = rememberWorkThatOutlivesThePage(container.applicationScope, tell)
     val context = LocalContext.current.applicationContext
@@ -65,13 +65,15 @@ internal fun CheckForContentRow(
                 work.scope.launch {
                     val check = newContentCheckOf(container, context)
                     var said = ""
+                    var worked = false
                     container.operations.tracking(CHECK_CONTENT_KEY, OperationKind.TASK, label) {
                         val outcome = check.run()
                         said = context.describe(outcome)
+                        worked = outcome.worked
                         outcome.end(said)
                     }
                     result = said
-                    work.sayIfThePageIsLeft(said)
+                    work.sayIfThePageIsLeft(said, worked)
                 }
             }
             .padding(horizontal = 16.dp, vertical = 12.dp),
@@ -91,6 +93,16 @@ internal fun CheckForContentRow(
         }
     }
 }
+
+private val NewContentCheck.Outcome.worked: Boolean
+    get() = when (this) {
+        is NewContentCheck.Outcome.Notified -> failedSources == 0
+        is NewContentCheck.Outcome.NothingNew -> failedSources == 0
+        is NewContentCheck.Outcome.AlertsOff,
+        is NewContentCheck.Outcome.Undelivered,
+        is NewContentCheck.Outcome.Failed,
+        -> false
+    }
 
 /** One phrasing per outcome, so the screen and the log describe the same event. */
 private fun Context.describe(outcome: NewContentCheck.Outcome): String = when (outcome) {

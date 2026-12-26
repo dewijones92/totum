@@ -1482,7 +1482,7 @@ Playback and queue fixes ([todo](../todos/batch-c-playback-and-queue-fixes.md), 
 | `UpNextViewTest` (4) | the rows `upNextSkips` marks, a finished song, repeat on, and that the first unmarked row is what the advance and `NextLine` start |
 | `PlaybackProblemTest` (+2) | `format_supported=YES` is a stopped decoder, the size and mime are read |
 | `WayOutTest` (6) | Pi offers for a torrent, a Pi file and a Jellyfin-only device; the copy at the reach |
-| `ADuplicateProblemIsToldOnceTest`, `DuplicateTapsTest` | the doubled toast, dropped at both ends |
+| `ADuplicateProblemIsToldOnceTest`, `MessageBoardTest` | the doubled message, dropped at both ends |
 | `ABestDownloadIsTheBestThisDeviceDecodesTest` (4) | the capped "best" selector, uncapped on a Pixel, an explicit height wins, `reach` |
 | `LandscapeStageCapTest` (5) | the windowed landscape stage cap |
 | `EndlessLabelTest` (+2) | a non-live radio block is "📻 Radio", Discover keeps its mark |
@@ -2592,6 +2592,25 @@ A stand-in gives Google's session callbacks; no real TV was tried.
 |---|---|---|
 | How a cast start ends: at once, late, connected, nothing said, gone from the list, another TV chosen, let go, an old session's failure, a session that begins before its route is reported, an old cast not picked up again, said once and not when old, counted in a row, a TV known by the name of its session and by the one it was chosen under, and Kid TV told at once | JVM unit | `:app` `CastStartsTest` (18) |
 | An item for a TV, with the real queue behind it: a failure starts nothing and leaves the queue, what is loaded and the chosen device; the wait is in the strip; Cancel and another TV let go of the first; two fast taps are one try; Try again sends the same item and never an old one; one song; a whole list; a newer choice made while the TV connects or while the loaded item moves over wins, "This phone" is one as well (with the real `TargetsRepository`), so is the chosen home device picked once more or played on, and the queue going on by itself is none; a TV that is gone, or another one, after the hand-over does not start the item; a second item for a TV whose session has another name plays at once | JVM unit | `:app` `ChromecastSendsTest` (40) |
-| The message on the screen, its second wording, Try again, and a failure kept until the app is opened again; pictures `a-tv-that-does-not-connect` and `-again` | instrumented | `:app` `ATvThatDoesNotConnectIsSaidTest` (2) |
+| The message on the screen, told as a failure, its second wording, Try again, and one kept until the app is opened again and said once; at the largest letters every word and the button are on the screen; pictures `a-tv-that-does-not-connect` and `-again`, both also `-largest-letters` | instrumented | `:app` `ATvThatDoesNotConnectIsSaidTest` (3) |
 | Which plays someone asked for and which the queue went on to by itself | JVM unit | `:core:domain` `PlayReasonTest` (1) |
 | Google's socket errors and reasons by name | JVM unit | `:app` `CastCodesTest` (2 new) |
+
+## Messages that can be read (2026-12-26)
+
+| Behaviour | Kind | Test |
+|---|---|---|
+| Where a message is told, for how long, what gives way to what, an Undo before the failures that wait, one line for the rest of many failures, only the newer of two about the same TV, what is told just as a sheet opens, what is kept for the bar, and what is taken back | JVM | `:app` `MessageBoardTest` (30) |
+| The clock around those rules: it goes by itself, a toast nobody has to ask for, a button that runs once, and only the offers about one thing are withdrawn | JVM | `:app` `TellerTest` (7) |
+| An Undo goes once it can do nothing: its group, its playlist or its group of work apps is deleted, or the deleted files are gone for good. Not before, and not when the delete failed | JVM | `:app` `UndoPutsAMemberBackInItsSlotTest`, `PlaylistRemovalsTest`, `WorkAppsQuietHubTest`, `PendingDownloadDeletesTest` |
+| The same through the sheet: a channel removed, its group deleted, and no Undo on the next page | instrumented | `:app` `GroupEditSheetTest` (4) |
+| Every word at twice the letters, an endless reason that never covers the screen, a swipe, a tap beside it, an Undo before nine failures that wait and one line for the rest of them; pictures `message-at-twice-the-letters` and, in light with ordinary letters and in dark with the largest, `message-failure-…`, `message-undo-…`, `message-newest-…`, `message-more-…` | instrumented | `:app` `EveryWordOfAMessageTest` (7) |
+| Picked in a menu: told on the page. Under a sheet: a toast, and a long failure again on the bar. An Undo that a sheet covers is offered again, and once only when it had been seen. A screen reader is given the words | instrumented | `:app` `AMessageWaitsForItsPageTest` (5) |
+| An Undo offered while the keyboard is up is above it and can be tapped; picture `message-above-the-keyboard` | instrumented | `:app` `AMessageStaysAboveTheKeyboardTest` |
+| "Go to channel" that finds nothing, a row with nothing to play and a bulk add that leaves some out all say so | JVM and instrumented | `:app` `GoToChannelAsksWhichChannelTest` (3 new), `BatchAWordsTest` (1 new) |
+| Over a full-screen film it leaves the seek bar free; picture `message-above-the-controls` | instrumented | `:app` `AMessageStaysAboveTheControlsTest` |
+| Our own words, and the tablet's, fit a toast where one may be needed (36 characters), and take at most four lines of the bar at the largest letters | JVM and instrumented | `:app` `FixedWordsFitAToastTest` (2), `FixedWordsTakeFewLinesTest` |
+| A play that is refused while signed out says "Sign in" first and the title last | instrumented | `:app` `AnUnplayableVideoSaysWhyWordsTest` (1 new) |
+| No file makes a toast of its own | Python | `tools/ci/preflight_one_teller_test.py` (6) |
+
+Not covered: what TalkBack says aloud. The test sees the event that Android hands it, with the words in it.

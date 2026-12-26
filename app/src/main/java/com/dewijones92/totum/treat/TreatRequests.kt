@@ -2,9 +2,9 @@ package com.dewijones92.totum.treat
 
 import android.content.Context
 import android.content.Intent
-import android.widget.Toast
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.tell.teller
 
 object TreatRequests {
     const val ACTION_TREAT = "com.dewijones92.totum.TREAT"
@@ -17,7 +17,7 @@ object TreatRequests {
         }
         Diag.log("treat", "dewidebug treat asked for by the app-icon shortcut via $via; status ${treat.status.value}")
         if (treat.status.value is TreatStatus.NotSetUp) {
-            Toast.makeText(context, R.string.treat_tile_set_up, Toast.LENGTH_LONG).show()
+            context.teller.failed(context.getString(R.string.treat_tile_set_up), "treat")
             return
         }
         treat.tap("the app-icon shortcut")

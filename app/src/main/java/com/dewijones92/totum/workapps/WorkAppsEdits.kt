@@ -1,6 +1,7 @@
 package com.dewijones92.totum.workapps
 
 import com.dewijones92.totum.dailyalarms.QuietGroup
+import com.dewijones92.totum.tell.Withdraws
 import java.util.UUID
 
 fun WorkAppsQuiet.addGroup(name: String, emoji: String, source: String): QuietGroup {
@@ -9,10 +10,14 @@ fun WorkAppsQuiet.addGroup(name: String, emoji: String, source: String): QuietGr
     return group
 }
 
-fun WorkAppsQuiet.removeGroup(groupId: String, source: String): RemovedGroup? {
+/** What an Undo about an app of this group is about: it cannot be done once the group is gone. */
+internal fun offersAboutQuietGroup(id: String): String = "quiet group $id"
+
+fun WorkAppsQuiet.removeGroup(groupId: String, source: String, offers: Withdraws? = null): RemovedGroup? {
     val before = settings.value
     val group = before.group(groupId) ?: return null
     update(source) { it.withoutGroup(groupId) }
+    offers?.withdraw(offersAboutQuietGroup(groupId), "its group was deleted")
     return RemovedGroup(group, before.groups.indexOf(group))
 }
 

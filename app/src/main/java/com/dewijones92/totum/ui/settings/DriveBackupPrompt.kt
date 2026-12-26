@@ -1,7 +1,6 @@
 package com.dewijones92.totum.ui.settings
 
 import android.content.Context
-import android.widget.Toast
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -28,6 +27,7 @@ import com.dewijones92.totum.backup.drive.LaunchStep
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.diagnostics.runningUnderInstrumentation
+import com.dewijones92.totum.tell.Teller
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -61,13 +61,13 @@ private suspend fun whatToAsk(container: AppContainer): Ask = when {
     else -> Ask.BACK_UP
 }
 
-private fun Context.tell(ended: LaunchStep) {
-    val told = when (ended) {
-        is LaunchStep.Restored -> getString(R.string.drive_backup_restored, ended.summary.readable())
-        is LaunchStep.BackupFailed -> getString(R.string.drive_backup_first_failed, ended.why)
-        else -> return
+private fun Teller.tell(ended: LaunchStep, context: Context) {
+    when (ended) {
+        is LaunchStep.Restored ->
+            wentWell(context.getString(R.string.drive_backup_restored, ended.summary.readable()), "backup")
+        is LaunchStep.BackupFailed -> failed(context.getString(R.string.drive_backup_first_failed, ended.why), "backup")
+        else -> Unit
     }
-    Toast.makeText(this, told, Toast.LENGTH_LONG).show()
 }
 
 @Composable
@@ -87,7 +87,7 @@ fun DriveBackupPrompt(container: AppContainer) {
     val run = remember(drive) {
         LaunchRun(scope) { ended ->
             ask = Ask.NOTHING
-            context.tell(ended)
+            container.teller.tell(ended, context)
         }
     }
     val pickers = rememberDriveLocationPickers { location ->

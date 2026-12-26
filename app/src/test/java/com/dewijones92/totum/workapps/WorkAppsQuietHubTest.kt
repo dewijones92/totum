@@ -9,6 +9,7 @@ import com.dewijones92.totum.dailyalarms.WorkAppsSettings
 import com.dewijones92.totum.dailyalarms.WorkAppsStatus
 import com.dewijones92.totum.reminders.DayHours
 import com.dewijones92.totum.reminders.WeeklyWindow
+import com.dewijones92.totum.tell.Withdraws
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -260,10 +261,21 @@ class WorkAppsQuietHubTest {
     }
 
     @Test
+    fun `a deleted group takes back the Undo of an app removed from it`() {
+        val rig = rig(at(7, 10))
+        val withdrawn = mutableListOf<String>()
+        val removed = rig.hub.removeApp("work", QuietGroup.OUTLOOK, "page")!!
+
+        rig.hub.removeGroup("work", "page", Withdraws { about, _ -> withdrawn += about })
+
+        assertEquals(listOf(offersAboutQuietGroup(removed.groupId)), withdrawn)
+    }
+
+    @Test
     fun `removing something that is not there removes nothing and offers no undo`() {
         val rig = rig(at(7, 10))
 
-        assertNull(rig.hub.removeGroup("nope", "page"))
+        assertNull(rig.hub.removeGroup("nope", "page", Withdraws { _, _ -> error("nothing was deleted") }))
         assertNull(rig.hub.removeApp("work", "com.nobody", "page"))
         assertNull(rig.hub.removeApp("nope", QuietGroup.SLACK, "page"))
         assertTrue(rig.changes.isEmpty())

@@ -3,10 +3,10 @@ package com.dewijones92.totum.downloads.home
 import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
-import android.widget.Toast
 import com.dewijones92.totum.R
 import com.dewijones92.totum.TotumApplication
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.tell.Message
 import kotlinx.coroutines.launch
 
 class SendHomeActivity : Activity() {
@@ -22,9 +22,10 @@ class SendHomeActivity : Activity() {
         val app = application as TotumApplication
         val container = app.container
         val sender = container.sendHome()
-        Toast.makeText(app, R.string.send_home_sending, Toast.LENGTH_SHORT).show()
+        container.teller.wentWell(app.getString(R.string.send_home_sending), "home")
         container.applicationScope.launch {
-            val words = when (val sent = sender.send(text)) {
+            val sent = sender.send(text)
+            val words = when (sent) {
                 is Sent.Video -> app.getString(R.string.send_home_asked, sent.title)
                 is Sent.Torrent -> app.resources.getQuantityString(
                     R.plurals.send_home_torrent,
@@ -38,7 +39,8 @@ class SendHomeActivity : Activity() {
                 )
                 is Sent.Refused -> app.getString(R.string.send_home_refused, sent.why.words)
             }
-            Toast.makeText(app, words, Toast.LENGTH_LONG).show()
+            val refused = sent is Sent.Refused
+            container.teller.tell(if (refused) Message.Failure(words, "home") else Message.Plain(words, "home"))
         }
     }
 }

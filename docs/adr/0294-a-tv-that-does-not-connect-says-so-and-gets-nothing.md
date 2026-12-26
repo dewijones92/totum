@@ -27,9 +27,12 @@ asks it. A start ends as connected, as a problem (failed, said nothing, not ther
 
 - **A failed start is said at once,** with the TV's name and **Try again**, whichever way it was begun: the nearby list, the Cast button, the
   system's own picker. Kid TV has its own place to say it, so there it is said once, and now at once instead of after 20 s.
-- It is kept until a screen of the app can show it, for two minutes at most, and said once.
+- It is kept until a screen of the app can show it, for two minutes at most, and said once. `CastStarts` keeps it until then,
+  because it is taken back when the TV connects after all. From there the `Teller` tells it as a failure
+  ([ADR 291](0291-a-message-is-told-where-every-word-of-it-can-be-read.md)): nothing that went well cuts it short, and under a sheet it
+  waits for the page.
 - **From the second failure in a row it also says what may help:** unplug the TV for a few seconds, plug it in, wait two minutes. That is
-  Google's advice for a TV that is found but cannot be connected to
+  Google's advice, in fewer words, for a TV that is found but cannot be connected to
   ([Chromecast help](https://support.google.com/chromecast/answer/3249268)). It is no promise.
 - **An old cast that cannot be picked up again** is said only if Totum was casting since it was opened. Otherwise it is only logged.
 

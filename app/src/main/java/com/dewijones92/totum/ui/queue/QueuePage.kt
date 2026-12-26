@@ -1,6 +1,5 @@
 package com.dewijones92.totum.ui.queue
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -11,7 +10,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -23,7 +21,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -47,7 +44,7 @@ import com.dewijones92.totum.ui.common.ListFilter
 import com.dewijones92.totum.ui.common.LocalDownloadStates
 import com.dewijones92.totum.ui.common.LocalLongPressHeldElsewhere
 import com.dewijones92.totum.ui.common.MediaSort
-import com.dewijones92.totum.ui.common.MessageBar
+import com.dewijones92.totum.ui.common.MessagesHereOutsideTheShell
 import com.dewijones92.totum.ui.common.NoFilterMatches
 import com.dewijones92.totum.ui.common.SelectableMediaList
 import com.dewijones92.totum.ui.common.SortControl
@@ -60,15 +57,17 @@ import com.dewijones92.totum.ui.common.rememberItemFilters
 import com.dewijones92.totum.ui.common.rememberListFilter
 import com.dewijones92.totum.ui.common.rememberSelection
 import com.dewijones92.totum.ui.common.rememberShuffleAsk
-import com.dewijones92.totum.ui.common.rememberSnackbarOffers
 import com.dewijones92.totum.ui.common.scrollsAway
 import kotlinx.coroutines.flow.map
 
 @Composable
-internal fun QueuePage(container: AppContainer, surface: QueueSurface, modifier: Modifier = Modifier) {
+internal fun QueuePage(container: AppContainer, surface: QueueSurface, modifier: Modifier = Modifier) =
+    MessagesHereOutsideTheShell(container.teller, modifier.fillMaxSize()) { QueueAndItsHeader(container, surface) }
+
+@Composable
+private fun QueueAndItsHeader(container: AppContainer, surface: QueueSurface) {
     CountRecompositions("queue")
-    val snackbar = remember { SnackbarHostState() }
-    val changes = rememberQueueChanges(surface.queue, rememberSnackbarOffers(snackbar))
+    val changes = rememberQueueChanges(surface.queue)
     val entries = surface.snapshot.entries
     val listState = rememberLazyListState()
     val listFilter = rememberListFilter("queue")
@@ -87,21 +86,18 @@ internal fun QueuePage(container: AppContainer, surface: QueueSurface, modifier:
     val session = rememberQueueDragSession(changes)
     val actions = rememberQueueActions(container, surface, changes, session, groups, shuffles, selection, picks)
 
-    Box(modifier = modifier.fillMaxSize()) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            QueueHeader(container, actions, shuffles, jump, listFilter, filters)
-            if (picks.active) PutInOrderBar(picks, onDone = { changes.putInOrder(picks) })
-            if (entries.isEmpty()) {
-                surface.empty()
-            } else {
-                if (surface.phone != null) {
-                    val downloads = LocalDownloadStates.current
-                    QueueOfflineSummary(container, entries, downloads, filters, Modifier.scrollsAway())
-                }
-                FilterableQueue(listFilter, filters.value, listState, actions)
+    Column(modifier = Modifier.fillMaxSize()) {
+        QueueHeader(container, actions, shuffles, jump, listFilter, filters)
+        if (picks.active) PutInOrderBar(picks, onDone = { changes.putInOrder(picks) })
+        if (entries.isEmpty()) {
+            surface.empty()
+        } else {
+            if (surface.phone != null) {
+                val downloads = LocalDownloadStates.current
+                QueueOfflineSummary(container, entries, downloads, filters, Modifier.scrollsAway())
             }
+            FilterableQueue(listFilter, filters.value, listState, actions)
         }
-        MessageBar(snackbar, modifier = Modifier.align(Alignment.BottomCenter))
     }
 }
 

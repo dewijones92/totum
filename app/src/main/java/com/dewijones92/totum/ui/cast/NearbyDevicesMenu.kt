@@ -3,7 +3,6 @@ package com.dewijones92.totum.ui.cast
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
-import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -36,13 +35,14 @@ import com.dewijones92.totum.cast.NearbyDeviceController
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredProtocol
+import com.dewijones92.totum.tell.teller
 
 private fun openVpnSettings(context: Context) {
     runCatching {
         context.startActivity(Intent(Settings.ACTION_VPN_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }.onFailure {
         Diag.warn("nearby-cast", "dewidebug the VPN settings could not be opened", it)
-        Toast.makeText(context, R.string.cast_vpn_settings_failed, Toast.LENGTH_SHORT).show()
+        context.teller.failed(context.getString(R.string.cast_vpn_settings_failed), "nearby-cast")
     }
 }
 

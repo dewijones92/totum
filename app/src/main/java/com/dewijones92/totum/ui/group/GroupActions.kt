@@ -12,9 +12,13 @@ import com.dewijones92.totum.data.group.SourceGroupStore
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.MediaSource
 import com.dewijones92.totum.domain.SourceGroup
+import com.dewijones92.totum.tell.Withdraws
 import kotlinx.coroutines.launch
 
-internal class GroupActions(private val store: SourceGroupStore) {
+/** What an Undo about a channel of this group is about: it cannot be done once the group is gone. */
+internal val SourceGroup.offersAbout: String get() = "group ${id.value}"
+
+internal class GroupActions(private val store: SourceGroupStore, private val offers: Withdraws) {
 
     suspend fun toggle(group: SourceGroup, source: MediaSource) {
         val added = store.toggleMember(group.id, source)
@@ -41,6 +45,7 @@ internal class GroupActions(private val store: SourceGroupStore) {
     suspend fun delete(group: SourceGroup) {
         store.delete(group.id)
         Diag.log("group", "deleted \"${group.name}\" (${group.members.size} members)")
+        offers.withdraw(group.offersAbout, "its group was deleted")
     }
 
     suspend fun createWith(name: String, source: MediaSource) {
@@ -61,7 +66,7 @@ internal fun rememberGroupPicker(container: AppContainer): (MediaSource) -> Unit
 private fun GroupPickerFor(container: AppContainer, source: MediaSource, onDismiss: () -> Unit) {
     val store = container.sourceGroupStore
     val groups by store.observeGroups().collectAsStateWithLifecycle(emptyList())
-    val actions = remember(store) { GroupActions(store) }
+    val actions = remember(store) { GroupActions(store, container.teller) }
     val scope = container.applicationScope
     GroupPicker(
         sourceId = source.id,

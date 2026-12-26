@@ -63,6 +63,8 @@ class GoToChannelAsksWhichChannelTest {
         sourceUrl = HttpUrl.of("https://www.youtube.com/channel/${daily.channelId}"),
     )
 
+    private val refused = mutableListOf<RowRefusal>()
+
     private fun actions(scope: TestScope): MediaItemActions {
         val controller = FakePlaybackController()
         return MediaItemActions(
@@ -85,6 +87,9 @@ class GoToChannelAsksWhichChannelTest {
             },
             ui = object : UiEffects {
                 override fun announce(message: String) = Unit
+                override fun couldNot(refusal: RowRefusal) {
+                    refused += refusal
+                }
                 override fun expandPlayer() = Unit
             },
             channels = chooser,
@@ -114,6 +119,42 @@ class GoToChannelAsksWhichChannelTest {
             opened.map { it.title },
         )
         assertEquals(ronny.channelId, (opened.single() as MediaSource.VideoChannel).channelUrl.value.takeLast(24))
+    }
+
+    @Test
+    fun `a channel that cannot be found is said, and nothing opens`() = runTest {
+        val nameless = item("The Daily Show").copy(sourceUrl = null)
+        val opened = mutableListOf<MediaSource>()
+
+        actions(this).goToSource(nameless) { opened += it }
+        advanceUntilIdle()
+
+        assertEquals(listOf<RowRefusal>(RowRefusal.NoSource(nameless)), refused)
+        assertTrue(opened.isEmpty())
+    }
+
+    @Test
+    fun `a row with nothing to play says so however it is asked for`() = runTest {
+        val empty = item("The Daily Show").copy(mediaUrl = null)
+        val rows = actions(this)
+
+        rows.peek(empty)
+        rows.playNext(empty)
+        rows.addToQueue(empty)
+        advanceUntilIdle()
+
+        assertEquals(List<RowRefusal>(3) { RowRefusal.NothingToPlay(empty) }, refused)
+    }
+
+    @Test
+    fun `adding several says how many were left out, and nothing when none was`() = runTest {
+        val whole = item("The Daily Show")
+        val rows = actions(this)
+
+        rows.queueAll(listOf(whole, whole.copy(mediaUrl = null)), next = false)
+        rows.queueAll(listOf(whole), next = true)
+
+        assertEquals(listOf<RowRefusal>(RowRefusal.LeftOut(1)), refused)
     }
 
     @Test

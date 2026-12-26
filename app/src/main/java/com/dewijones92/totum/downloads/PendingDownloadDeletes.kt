@@ -11,6 +11,7 @@ import com.dewijones92.totum.domain.ItemShields
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.titleOf
+import com.dewijones92.totum.tell.Withdraws
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -48,13 +49,17 @@ class PrefsPendingDeletes(context: Context) : PendingDeleteStore {
     }
 }
 
-data class DeleteOffer(val ids: List<MediaItemId>, val title: String?)
+data class DeleteOffer(val ids: List<MediaItemId>, val title: String?) {
+    /** What its Undo is about: it cannot be done once the files are gone. */
+    val about: String get() = "deleted downloads ${ids.joinToString { it.value }}"
+}
 
 class PendingDownloadDeletes(
     private val inner: DownloadManager,
     private val scope: CoroutineScope,
     private val store: PendingDeleteStore,
     private val isLocked: (MediaItemId) -> Boolean,
+    private val undos: Withdraws,
     private val windowMs: Long = UNDO_WINDOW_MS,
     private val now: () -> Long = System::currentTimeMillis,
 ) : DownloadManager by inner {
@@ -140,6 +145,7 @@ class PendingDownloadDeletes(
             scope.launch {
                 delay((commitAt - now()).coerceAtLeast(0))
                 offer.ids.forEach { commit(it, "its batch's undo window ended") }
+                undos.withdraw(offer.about, "the files are gone for good")
             }
         }
     }

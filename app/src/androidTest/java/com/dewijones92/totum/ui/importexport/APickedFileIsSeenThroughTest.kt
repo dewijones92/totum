@@ -94,7 +94,7 @@ class APickedFileIsSeenThroughTest {
     private fun show() = compose.setContent {
         CompositionLocalProvider(LocalActivityResultRegistryOwner provides Picks(Uri.fromFile(picked))) {
             TotumTheme {
-                if (onPage) ImportExportScreen(container, onBack = {}, tell = { told += it })
+                if (onPage) ImportExportScreen(container, onBack = {}, tell = { told += it.words })
             }
         }
     }

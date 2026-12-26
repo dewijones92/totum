@@ -4,7 +4,6 @@ import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Intent
-import android.widget.Toast
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Row
@@ -79,7 +78,7 @@ fun CopyableText(
 @Composable
 fun rememberLinkOpener(): (String) -> Unit {
     val uriHandler = LocalUriHandler.current
-    val context = LocalContext.current
+    val telling = rememberTelling()
     val noBrowser = stringResource(R.string.link_no_app)
     return { url ->
         try {
@@ -87,7 +86,7 @@ fun rememberLinkOpener(): (String) -> Unit {
             Diag.log("ui", "opened the link $url")
         } catch (e: IllegalArgumentException) {
             Diag.warn("ui", "no app could open the link $url", e)
-            Toast.makeText(context, noBrowser, Toast.LENGTH_SHORT).show()
+            telling.failed(noBrowser, "ui")
         }
     }
 }
@@ -95,13 +94,13 @@ fun rememberLinkOpener(): (String) -> Unit {
 @Composable
 fun rememberSuspendCopier(): suspend (text: String, what: String) -> Unit {
     val clipboard = LocalClipboard.current
-    val context = LocalContext.current
+    val telling = rememberTelling()
     val resources = LocalResources.current
-    return remember(clipboard, context, resources) {
+    return remember(clipboard, telling, resources) {
         {
                 text: String, what: String ->
             clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(what, text)))
-            Toast.makeText(context, resources.getString(R.string.copied, what), Toast.LENGTH_SHORT).show()
+            telling.wentWell(resources.getString(R.string.copied, what), "ui")
             Diag.log("ui", "copied the $what")
         }
     }
@@ -130,7 +129,8 @@ fun rememberCopy(text: String, what: String): () -> Unit {
 fun rememberSharer(): (message: String, subject: String) -> Unit {
     val context = LocalContext.current
     val resources = LocalResources.current
-    return remember(context, resources) {
+    val telling = rememberTelling()
+    return remember(context, resources, telling) {
         {
                 message: String, subject: String ->
             val send = Intent(Intent.ACTION_SEND)
@@ -144,7 +144,7 @@ fun rememberSharer(): (message: String, subject: String) -> Unit {
                 Diag.log("ui", "dewidebug share sheet opened for \"$subject\" (${message.length} characters)")
             } catch (e: ActivityNotFoundException) {
                 Diag.warn("ui", "dewidebug no app could take the share of \"$subject\"", e)
-                Toast.makeText(context, resources.getString(R.string.share_no_app), Toast.LENGTH_SHORT).show()
+                telling.failed(resources.getString(R.string.share_no_app), "ui")
             }
             Unit
         }

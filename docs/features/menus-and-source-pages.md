@@ -3,7 +3,7 @@ title: Menus go where they say, and every source has its picture
 kind: feature
 status: shipped
 area: ui
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 # Menus go where they say, and every source has its picture
@@ -152,3 +152,10 @@ A book row's long-press menu (Share, Not for me, Details; no Star or queue entri
 The first of them is listed and the other is left out, for a followed podcast and for a preview alike. The page of a podcast you
 do not follow used to close the app, because two rows had one key. Log: `[podcast] "<show>" (…) names N episode(s) twice under one
 id; the first of each is kept, K of M`. Test: `DefaultPodcastRepositoryTest`.
+
+## What a row cannot do, it says (2026-12-26)
+
+"Go to channel" that found nothing ended in the log only, and Peek, Play next and Add to queue did the same (or nothing at all) for an
+item with nothing to play. Each is now a `RowRefusal`, told as a failure through `UiEffects.couldNot`: "🔍 Couldn't find the channel of
+“X”", "❌ There is nothing to play in “X”", and for several added at once "❌ 2 left out: nothing to play in them". A play that is asked
+for and does not start was already said by the queue. Tests: `GoToChannelAsksWhichChannelTest`, `BatchAWordsTest`.
