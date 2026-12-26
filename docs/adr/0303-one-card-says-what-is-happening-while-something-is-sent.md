@@ -51,6 +51,8 @@ and what does not work this way. What is not known is `Unknown` and the card say
 - **The card and the message bar say the same.** A message is told once, when something changes; the card holds as long as it is so. Where the
   queue goes on past a refusal, the message names the item and the card is already about the next one. Where it waits, the card keeps the
   failure and no message is told. That holds for a device of the Pi too: its failure stays on the card until Play, Next or Stop.
+- **A refusal can come while the item is still handed over** (DLNA, AirPlay, Kodi), or just before the phone has noted that it arrived (Totum
+  TV). The item was asked for then, and has failed. It is not waited for.
 - The recorder tells of a change, never of a tick, and the seconds on the card are counted by the card only while it is open and something
   is going on (ADR 61).
 

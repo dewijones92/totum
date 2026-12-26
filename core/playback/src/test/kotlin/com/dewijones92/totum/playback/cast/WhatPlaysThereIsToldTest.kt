@@ -9,8 +9,13 @@ import com.dewijones92.totum.domain.sending.SendingText
 import com.dewijones92.totum.domain.sending.StepKind
 import com.dewijones92.totum.domain.sending.StepState
 import com.dewijones92.totum.domain.sending.failure
+import com.dewijones92.totum.playback.cast.control.CastControl
+import com.dewijones92.totum.playback.cast.control.ScreenControl
 import com.dewijones92.totum.playback.cast.control.WhyItFailed
+import com.dewijones92.totum.playback.cast.tv.TotumTvControl
+import com.dewijones92.totum.playback.cast.tv.TvFailure
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -57,7 +62,7 @@ class WhatPlaysThereIsToldTest {
         assertTrue(state(StepKind.PLAYING) is StepState.Done)
     }
 
-    private fun loads(control: FakeCastControl, plays: Boolean = true) {
+    private fun loads(control: CastControl, plays: Boolean = true) {
         val player = bridge(
             urlFor = { item, _ ->
                 recorder.begin(item.id)
@@ -86,6 +91,41 @@ class WhatPlaysThereIsToldTest {
         val failed = state(StepKind.ASKED_TO_PLAY) as StepState.Failed
         assertEquals(Reason.REFUSED, failed.why.reason)
         assertEquals("701 transition not available", failed.why.said?.words)
+    }
+
+    @Test
+    fun `a device that refuses it while it is handed over has failed, and is not waited for`() {
+        val control = FakeCastControl()
+        control.onLoad = {
+            assertTrue(state(StepKind.ASKED_TO_PLAY) is StepState.Going)
+            control.onEnded(true)
+        }
+
+        loads(control)
+
+        assertEquals(Reason.STOPPED_WITH_AN_ERROR, (state(StepKind.PLAYING) as StepState.Failed).why.reason)
+    }
+
+    @Test
+    fun `a Totum TV whose refusal is there before its load is noted keeps its reason, and no step goes on`() {
+        val link = ScreenLink(key = null, page = { ByteArray(0) })
+        val listeners = ScreenListeners(link, "tv", ScreenWords(closed = "closed", silent = "silent"))
+        val tv = ScreenControl("tv", link, listeners, "tv", wordsFor = { TotumTvControl.wordsFor(TvFailure.read(it)) })
+        val why = TvFailure(TvFailure.Kind.PICTURE, "HEVC 2160p").onTheWire()
+        val refused = ScreenReport(0, playing = false, buffering = false, ended = false, why, atMs = 10_000, load = 1)
+        val answersAtOnce = object : CastControl by tv.listening() {
+            override fun load(url: String, contentType: String, title: String, startAtMs: Long, picture: Boolean) {
+                tv.load(url, contentType, title, startAtMs, picture)
+                listeners.report("tv", refused)
+            }
+        }
+
+        loads(answersAtOnce)
+
+        val failed = state(StepKind.PLAYING) as StepState.Failed
+        assertEquals(Reason.CANNOT_PLAY_THIS_FORMAT, failed.why.reason)
+        assertTrue(state(StepKind.ASKED_TO_PLAY) is StepState.Done)
+        assertFalse(told.single().steps.any { it.state is StepState.Going })
     }
 
     @Test

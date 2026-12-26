@@ -441,17 +441,15 @@ internal class CastControlBridge<T>(
     }
 
     private fun taken(control: CastControl, generation: Long, mediaId: String) {
-        var begins: Boolean? = null
         val playNow = synchronized(lock) {
             val newest = activeControl === control && loadGeneration == generation
             if (newest) {
-                begins = wantsToPlay || waiting
+                tellTaken(mediaId, begins = !failed && (wantsToPlay || waiting))
                 arrivedGeneration = generation
                 place.arrived()
             }
             wantsToPlay.takeIf { newest && !waiting && it == control.startsPaused }
         }
-        begins?.let { tellTaken(mediaId, begins = it) }
         if (playNow == null) return
         Diag.log(TAG, "dewidebug nearby pause(${!playNow}) immediately after its load")
         runCatching { control.pause(!playNow) }
