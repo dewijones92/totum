@@ -184,7 +184,7 @@ class EveryJobTest(unittest.TestCase):
 
     def test_no_job_installs_packages_past_these_scripts(self):
         root = HERE.parent.parent
-        files = [*(root / ".github/workflows").glob("*.yml"), *HERE.glob("*.sh")]
+        files = [*(root / ".github").glob("workflows/*.yml"), *(root / ".github").glob("actions/*/action.yml"), *HERE.glob("*.sh")]
         self.assertGreater(len(files), 10)
         past = [
             f"{file.relative_to(root)}: {line.strip()}"

@@ -111,14 +111,17 @@ private suspend fun AwaitPointerEventScope.waitForLetGo(down: PointerInputChange
     change?.consume()
 }
 
+/** With [lateFingersToo] false, a finger that comes down after this is called is left to whatever is under it. */
 internal suspend fun AwaitPointerEventScope.swallowRestOfGesture(
     down: PointerInputChange,
     pass: PointerEventPass = PointerEventPass.Main,
+    lateFingersToo: Boolean = true,
 ) {
+    val downNow = currentEvent.changes.filter { it.pressed }.map { it.id }.toSet() + down.id
     var change: PointerInputChange? = down
     while (change != null && change.pressed) {
         val event = awaitPointerEvent(pass)
-        event.changes.forEach { it.consume() }
+        event.changes.filter { lateFingersToo || it.id in downNow }.forEach { it.consume() }
         change = event.changes.firstOrNull { it.id == down.id }
     }
 }

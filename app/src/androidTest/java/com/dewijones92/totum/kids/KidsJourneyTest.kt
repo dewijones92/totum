@@ -10,10 +10,10 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import com.dewijones92.totum.di.fake.FakeAppContainer
-import com.dewijones92.totum.kidlock.UNLOCK_CORNER_TAG
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.TestShots
 import com.dewijones92.totum.ui.TopLayers
+import com.dewijones92.totum.ui.common.UNLOCK_ICON_TAG
 import com.dewijones92.totum.ui.kids.KIDS_CARD_TAG
 import com.dewijones92.totum.ui.kids.KIDS_FRIEND_TAG
 import com.dewijones92.totum.ui.kids.KIDS_JOURNEY_TAG
@@ -223,7 +223,7 @@ class KidsJourneyTest {
         }
         pass(ms = 2_000)
         assertTrue("the train is not on its way", rolling)
-        compose.onNodeWithTag(UNLOCK_CORNER_TAG).assertIsDisplayed().performTouchInput { down(center) }
+        compose.onNodeWithTag(UNLOCK_ICON_TAG).assertIsDisplayed().performTouchInput { down(center) }
         pass(ms = 3_500)
         assertFalse("the way out does not work on the way", container.kidLock.locked.value)
     }
