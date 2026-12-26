@@ -41,10 +41,15 @@ class ARefusedSubtitleDoesNotStarveThePlaybackTest {
     }
 
     @Test
-    fun aRefusedSubtitlePlaysOnWithoutRebuffering() {
+    fun aRefusedSubtitlePlaysOnWithoutRebuffering() = playsOnThough("429 Too Many Requests")
+
+    @Test
+    fun aForbiddenSubtitlePlaysOnToo() = playsOnThough("403 Forbidden")
+
+    private fun playsOnThough(refusal: String) {
         val wav = wav()
         LoopbackHttp { LoopbackHttp.Reply("200 OK", wav) }.use { media ->
-            LoopbackHttp { LoopbackHttp.Reply("429 Too Many Requests", ByteArray(0)) }.use { refusing ->
+            LoopbackHttp { LoopbackHttp.Reply(refusal, ByteArray(0)) }.use { refusing ->
                 val subtitleUrl = refusing.url.substringBeforeLast("/videoplayback") +
                     "/api/timedtext?v=x&lang=ar&tlang=en&fmt=ttml"
                 val rebuffers = AtomicInteger()

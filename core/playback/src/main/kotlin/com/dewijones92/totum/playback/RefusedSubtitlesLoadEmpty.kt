@@ -27,11 +27,12 @@ public class RefusedSubtitlesLoadEmpty(
                 fallback.open(dataSpec)
             } catch (e: IOException) {
                 val url = dataSpec.uri.toString()
-                if (!isRefusedSubtitle(e.httpStatus(), url)) throw e
-                Vitals.add("subtitles.refused429")
+                val status = e.httpStatus()
+                if (!isRefusedSubtitle(status, url)) throw e
+                Vitals.add("subtitles.refused$status")
                 Diag.warn(
                     "subtitles",
-                    "YouTube refused the ${captionLanguage(url)} subtitles with 429 (too many requests); " +
+                    "YouTube refused the ${captionLanguage(url)} subtitles with ${refusalWords(status)}; " +
                         "showing none for this item so the picture and sound keep loading",
                 )
                 ByteArrayDataSource(emptySubtitleFor(url)).also { empty = it }.open(dataSpec)
@@ -51,9 +52,13 @@ public class RefusedSubtitlesLoadEmpty(
 }
 
 private const val HTTP_TOO_MANY_REQUESTS = 429
+private const val HTTP_FIRST_REFUSAL = 400
 
 internal fun isRefusedSubtitle(status: Int?, url: String): Boolean =
-    status == HTTP_TOO_MANY_REQUESTS && "/api/timedtext" in url
+    status != null && status >= HTTP_FIRST_REFUSAL && "/api/timedtext" in url
+
+private fun refusalWords(status: Int?): String =
+    if (status == HTTP_TOO_MANY_REQUESTS) "429 (too many requests)" else "$status"
 
 internal fun emptySubtitleFor(url: String): ByteArray =
     when (Regex("""[?&]fmt=([^&]+)""").find(url)?.groupValues?.get(1)) {

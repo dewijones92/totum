@@ -5,7 +5,7 @@ status: a refusal now loads an empty subtitle (2026-10-14, evening); the on-scre
 area: playback
 priority: high
 requested: 2026-10-13
-updated: 2026-10-14
+updated: 2026-12-26
 ---
 
 # Subtitles refused with 429
@@ -51,6 +51,12 @@ for this item`, counted in `subtitles.refused429`. The back-off is gone. Tests:
 Separately, the refused track in those reports was a translation that should never have been offered: on a
 dubbed video `en` was Arabic translated to English, and the real `en-orig` (200 from the same network) lost
 to it. See `docs/features/subtitles.md`.
+
+## Every refusal, not only 429 (2026-12-26)
+
+Found by reading: a 403, a 404 or a server error on the captions still raised the error that a 429 no longer does, so the picture
+and the sound waited for them. Any refusal of the captions is now an empty file, counted as `subtitles.refused<status>`. A lost
+connection is not a refusal and is left as it was: the stream needs the same connection.
 
 ## Open
 
