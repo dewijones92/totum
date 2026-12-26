@@ -9,6 +9,7 @@ import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.MediaKind
+import com.dewijones92.totum.domain.Picture
 import com.dewijones92.totum.domain.PictureRung
 import com.dewijones92.totum.domain.PlayReason
 import com.dewijones92.totum.domain.SkipSegment
@@ -129,6 +130,7 @@ public interface PlaybackController {
         audioOnly: Boolean = false,
         videoLadder: List<VideoRung> = emptyList(),
         pinnedPicture: PictureRung? = null,
+        picture: Picture = Picture.UNKNOWN,
     )
 
     /**
@@ -222,6 +224,7 @@ public interface PlaybackController {
         subtitles: List<SubtitleTrack> = emptyList(),
         audioOnly: Boolean = false,
         pinnedPicture: PictureRung? = null,
+        picture: Picture = Picture.UNKNOWN,
     )
 
     public fun disarmNext(reason: String)

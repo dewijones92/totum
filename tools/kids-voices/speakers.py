@@ -15,6 +15,8 @@ SAMPLES_A_STEP = 600
 ROOM = 1_800
 STUBBORN_WAYS = list(itertools.product((0.667, 0.9), (0.3, 0.6), (1.1, 1.3, 1.5)))
 STUBBORN_FRAMES = ("{}.", "{}!", "{}, {}, {}.", "{}. {}. {}.")
+PAUSE_IN_A_PHRASE = 0.3
+SAID_WITHOUT_HYPHEN = str.maketrans("", "", "-")
 WRITTEN_OUT = {
     "tri": ("trrˈiː", "trrrˈiː", "tərˈiː"),
     "trên": ("trrˈeːn", "trrrˈeːn", "tərˈeːn", "tərrˈeːn", "tərˈeːnn"),
@@ -25,6 +27,8 @@ WRITTEN_OUT = {
     "cacen": ("kkˈakɛn", "kkˈakkɛn", "kkˈakkɛnn"),
     "ceg": ("kkˈeːɡ", "kkˈeːɡɡ", "kˈeːɡɡ"),
     "ear": ("ˈɪə", "ˈiːə", "ˈɪːə"),
+    "Mango": ("mˈaŋɡɔ", "mˈaŋɡɡɔ", "mˈaŋɡoː"),
+    "mefusen": ("mɛvˈiːsɛn", "mɛvvˈiːsɛn", "mɛˈviːssɛn", "mɛvˈɪːsɛnn"),
 }
 WRITTEN_OUT_WAYS = list(itertools.product((0.4, 0.667), (0.3, 0.6), (1.1, 1.3)))
 KOKORO_VOICES = ("zf_001", "zf_002", "zf_003", "zf_017")
@@ -85,10 +89,11 @@ class Piper:
         if text in WRITTEN_OUT:
             yield from self.written_out(text)
             return
+        said = text.translate(SAID_WITHOUT_HYPHEN)
         for way in STUBBORN_WAYS:
             for frame in STUBBORN_FRAMES:
-                samples, rate = self.said(frame.replace("{}", text), way)
-                parts = sound.apart(samples, rate)
+                samples, rate = self.said(frame.replace("{}", said), way)
+                parts = sound.apart(samples, rate, *([PAUSE_IN_A_PHRASE] if " " in said else []))
                 if len(parts) == frame.count("{}"):
                     for nth, part in enumerate(parts):
                         yield f"noise={way[0]} width={way[1]} length={way[2]} {nth + 1} of '{frame}'", part, rate

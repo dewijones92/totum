@@ -11,8 +11,10 @@ import com.dewijones92.totum.data.targets.StillPictures
 import com.dewijones92.totum.data.targets.TargetPower
 import com.dewijones92.totum.data.targets.TargetTrouble
 import com.dewijones92.totum.data.targets.TroubleKind
+import com.dewijones92.totum.domain.Picture
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.isStill
+import com.dewijones92.totum.domain.pictureOf
 import com.dewijones92.totum.playback.cast.CaptionPick
 import com.dewijones92.totum.playback.cast.CastFormat
 import com.dewijones92.totum.playback.cast.CastItem
@@ -199,7 +201,8 @@ internal class ChromecastPlayer(
         if (manifest != null) {
             mediaId = item.mediaId
             soundOnlyNote(request)
-            control.load(manifest, CastFormat.mimeOf(manifest, format), request.title, request.startAtMs)
+            val picture = !item.listening && sendsPicture(request, manifest, format)
+            control.load(manifest, CastFormat.mimeOf(manifest, format), request.title, request.startAtMs, picture)
             watchTheCutEnd(item.mediaId)
         } else {
             loadAsItComes(request)
@@ -227,7 +230,14 @@ internal class ChromecastPlayer(
         }
         rawUrl = url.takeIf { it != request.url }
         Diag.log("cast-target", "$label: ${request.title} loaded as it comes (${hostOrPath(url)})")
-        control.load(url, contentTypeOf(request.url, request.picture, false), request.title, request.startAtMs)
+        val type = contentTypeOf(request.url, request.picture, false)
+        control.load(url, type, request.title, request.startAtMs, picture = type.startsWith("video/"))
+    }
+
+    private fun sendsPicture(request: PlayRequest, manifest: String, format: CastFormat): Boolean {
+        val inTheStream = if (format == CastFormat.HLS) streams.sendsPicture(manifest) else null
+        return inTheStream
+            ?: (hasAPicture(request) || pictureOf(request.cast?.mediaId.orEmpty(), request.url) != Picture.NO)
     }
 
     override fun refuses(item: PlayableItem): String? =

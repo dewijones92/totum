@@ -46,7 +46,12 @@ internal class QueueArming(private val controller: PlaybackController, private v
                     "gapless",
                     "$id streams directly [listening=${sound.listening} pictureTrackOff=$withoutPicture]"
                 )
-                controller.armNext(route.playable.item, queued.pillar, audioOnly = withoutPicture)
+                controller.armNext(
+                    route.playable.item,
+                    queued.pillar,
+                    audioOnly = withoutPicture,
+                    picture = route.picture,
+                )
                 true
             }
             is PlayRoute.External, is PlayRoute.Refused -> false

@@ -71,12 +71,10 @@ class KidsSettingsTest {
     }
 
     @Test
-    fun `a recording gives a sound to a word that has none, and to one that was left out`() {
-        val ear = Clip(WordId("ear"), Language.ENGLISH)
+    fun `a recording gives a sound to a word that was left out`() {
+        val cat = Clip(WordId("cat"), Language.WELSH)
         val out = KidsSettings().leavingOut(dog, out = true)
-        assertFalse(ear.word in out.words(Language.ENGLISH).map(Word::id))
-        assertTrue(ear.word in out.words(Language.ENGLISH, recorded = setOf(ear)).map(Word::id))
         assertTrue(dog.word in out.words(Language.WELSH, recorded = setOf(dog)).map(Word::id))
-        assertFalse(dog.word in out.words(Language.WELSH, recorded = setOf(ear)).map(Word::id))
+        assertFalse(dog.word in out.words(Language.WELSH, recorded = setOf(cat)).map(Word::id))
     }
 }

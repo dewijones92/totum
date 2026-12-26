@@ -29,7 +29,7 @@ class ConnectAttemptsTest {
             released = true
         }
 
-        override fun load(url: String, contentType: String, title: String, startAtMs: Long) = Unit
+        override fun load(url: String, contentType: String, title: String, startAtMs: Long, picture: Boolean) = Unit
         override fun pause(paused: Boolean) = Unit
         override fun seek(positionMs: Long) = Unit
         override fun volume(percent: Int) = Unit

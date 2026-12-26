@@ -91,11 +91,13 @@ Mandarin one can be missing or need the internet.
   under a free licence. They are not used: one was misheard, and a word here and there in another voice was not worth it.
 - **English:** made with Kokoro's British voice Emma (64 words). A word said alone came out with a sound added in front or behind, so each is cut out of
   a longer line. Twelve words that still had something added (*frog* as "froggy", *hen* as "hens"), and *hello*, are in a second British voice, Piper's `cori`.
-  `cori` alone was tried first: it does those well and *egg*, *red*, *bread* and *baby* badly. ***Ear*** has no English sound, because neither voice was heard as
-  that word.
+  `cori` alone was tried first: it does those well and *egg*, *red*, *bread* and *baby* badly. *Ear* had no English sound at first; a later take
+  in `cori` was written as "ear" by one recogniser and "er" by the other.
 - **Nobody has listened to them.** Two speech recognisers did: one writes letters, one writes words. Each of the 80 Welsh and 77 English clips was nearer to its
   own word than to any other in the table, and the second recogniser wrote 70 and 75 of them as the word itself or as one that sounds the same. (*Taid* it wrote as "paid".) That
   finds a clip that says something else. It does not say that a word sounds natural.
+- **The eight words of the journey** (ADR 295) were made the same way. The Welsh voice gets *penblwydd hapus* without its hyphen; the screen keeps it. *Mefusen* is
+  one letter off in both recognisers. 蠟燭 is Yue Tan's recording. 阿嬤 was tried again, 40 takes, and still has no sound.
 - So the grown-up's page says this plainly, plays every clip, and has "🔇 Leave out" for each clip in each language. Every game works with
   whatever is left, and a game with too little left is not shown.
 - **The build never makes a clip.** The finished files are committed; `tools/kids-voices` made them on GitHub, with every model pinned by its hash.

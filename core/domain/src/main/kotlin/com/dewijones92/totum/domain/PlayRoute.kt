@@ -84,6 +84,7 @@ public sealed interface PlayRoute {
         public val playable: PlayableItem,
         public val viaAudioOnlyUrl: Boolean,
         public val fromHome: Boolean = false,
+        public val picture: Picture = if (viaAudioOnlyUrl) Picture.NO else playable.picture,
     ) : PlayRoute
 
     public data class External(public val playable: PlayableItem, public val url: HttpUrl) : PlayRoute
@@ -131,8 +132,7 @@ private fun PlayableItem.routeHere(
     val hasStream = handle is PlayHandle.Video || item.mediaUrl != null || audioUrl != null
     return when {
         usable != null -> fileRoute(usable, audioPreferred)
-        atHome != null && !offline && !streamRefused ->
-            PlayRoute.AudioStream(playedFromHome(atHome), viaAudioOnlyUrl = false, fromHome = true)
+        atHome != null && !offline && !streamRefused -> streamedFromHome(atHome)
         // Checked before the network, because "there is nothing to play" is true either way and
         // is the more useful thing to be told.
         !hasStream -> PlayRoute.Refused(Refusal.NothingToPlay)
@@ -145,6 +145,13 @@ private fun PlayableItem.routeHere(
         else -> PlayRoute.AudioStream(this, viaAudioOnlyUrl = false)
     }
 }
+
+private fun PlayableItem.streamedFromHome(home: HomeCopy) = PlayRoute.AudioStream(
+    playedFromHome(home),
+    viaAudioOnlyUrl = false,
+    fromHome = true,
+    picture = if (home.audioOnly) Picture.NO else picture,
+)
 
 private fun PlayableItem.fileRoute(copy: LocalCopy, audioPreferred: Boolean): PlayRoute.File {
     val local = playedFromDisk(copy)

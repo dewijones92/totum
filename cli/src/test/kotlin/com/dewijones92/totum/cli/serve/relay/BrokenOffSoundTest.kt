@@ -157,7 +157,7 @@ class BrokenOffSoundTest {
         player.play(PlayRequest(host.url("tone.${case.kind}"), "none", sound, 0, picture = false, title = "Tone"))
         try {
             val failed = ended.completeOnTimeout(null, LONGEST_S, TimeUnit.SECONDS).get()
-            Outcome(case, failed, out.length() / BYTES_PER_SECOND, player, streams.relayed())
+            Outcome(case, failed, out.length() / BYTES_PER_SECOND, player, streams.relayed)
         } finally {
             player.stop()
         }

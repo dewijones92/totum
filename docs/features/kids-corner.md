@@ -21,7 +21,7 @@ Decisions: [ADR 285](../adr/0285-the-kids-corner-is-pictures-and-voices-kept-in-
 - **Library → 🧸 Kids' corner** (below Stats, Downloads and the other everyday tiles) opens the grown-up's page: **🚂 Start and lock the phone to the games**, the languages, the games, **Check the voices**
   (play each one, 🔇 leave out what sounds wrong) and whose voices they are.
 - **Say a word yourself**: the microphone beside each word. Press, say it, press again (it stops by itself after 4 seconds), then ▶️ hear it, ✅ keep it,
-  🔁 again or ✖️ drop it. The games then use that recording, also for *ear*, which has no English sound otherwise. 🗑️ Delete brings the app's voice back, and
+  🔁 again or ✖️ drop it. The games then use that recording, also for 阿嬤, which has no sound otherwise. 🗑️ Delete brings the app's voice back, and
   🗑️ Delete all recordings asks first. The recordings stay on this phone and are not in a backup.
 - **Whose voice it is** stands once under the language buttons, and beside a word only where it is another one.
   Nobody who speaks these languages has listened to the app's voices yet; the page says that nobody has.
