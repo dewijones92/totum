@@ -6,13 +6,18 @@ public enum class Picture { YES, NO, UNKNOWN }
 
 public val MediaItem.picture: Picture
     get() = when {
-        pillar == MediaKind.VIDEO || isJellyfin || opensExternally -> Picture.YES
+        pillar == MediaKind.VIDEO || opensExternally -> Picture.YES
         phoneMediaKind == PhoneMediaKind.VIDEO || phoneMediaKind == PhoneMediaKind.PHOTO -> Picture.YES
         phoneMediaKind == PhoneMediaKind.AUDIO -> Picture.NO
-        HomeFileIds.kindOf(id.value) == PhoneMediaKind.VIDEO -> Picture.YES
-        HomeFileIds.kindOf(id.value) == PhoneMediaKind.AUDIO -> Picture.NO
-        else -> mediaUrl?.let(::pictureAt) ?: Picture.UNKNOWN
+        else -> pictureOf(id.value, mediaUrl?.value)
     }
+
+public fun pictureOf(id: String, address: String?): Picture = when {
+    id.startsWith(JellyfinIds.PREFIX) -> Picture.YES
+    HomeFileIds.kindOf(id) == PhoneMediaKind.VIDEO -> Picture.YES
+    HomeFileIds.kindOf(id) == PhoneMediaKind.AUDIO -> Picture.NO
+    else -> address?.let(::pictureAt) ?: Picture.UNKNOWN
+}
 
 public val PlayableItem.picture: Picture
     get() = when (handle) {

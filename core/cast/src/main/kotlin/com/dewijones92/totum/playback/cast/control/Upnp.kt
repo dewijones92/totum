@@ -180,11 +180,14 @@ public class UpnpSoap(private val http: UpnpHttp) {
 
 public object Didl {
 
+    public const val MUSIC: String = "object.item.audioItem.musicTrack"
+    public const val VIDEO: String = "object.item.videoItem"
+
     public fun item(
         title: String,
         url: String,
         protocolInfo: String,
-        upnpClass: String = "object.item.audioItem.musicTrack",
+        upnpClass: String,
     ): String =
         "<DIDL-Lite xmlns=\"urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/\" " +
             "xmlns:dc=\"http://purl.org/dc/elements/1.1/\" " +

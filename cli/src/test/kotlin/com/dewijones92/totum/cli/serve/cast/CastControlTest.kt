@@ -72,7 +72,7 @@ class CastControlTest {
         }
 
         runBlocking { control.reachable() }
-        control.load("https://new", "audio/mpeg", "New", 0)
+        control.load("https://new", "audio/mpeg", "New", 0, picture = false)
 
         Thread.sleep(SETTLE_MS)
         assertTrue("the stale ends of the old item ended nothing: ${ended.toList()}", ended.isEmpty())
@@ -121,7 +121,7 @@ class CastControlTest {
         control.onPlaysNow = { told += it }
         runBlocking { control.reachable() }
 
-        control.load("https://new", "audio/mpeg", "New", 0)
+        control.load("https://new", "audio/mpeg", "New", 0, picture = false)
         waitUntil { control.reading()?.positionMs == 2_000L }
         assertEquals("buffering is neither", null, control.reading()?.playsNow)
         assertEquals(listOf(true), told.toList())
@@ -183,7 +183,7 @@ class CastControlTest {
         runBlocking { control.reachable() }
 
         control.stop()
-        control.load("https://new", "audio/mpeg", "New", 0)
+        control.load("https://new", "audio/mpeg", "New", 0, picture = false)
         waitUntil { sent(log).isNotEmpty() }
 
         assertEquals(listOf("load"), sent(log))
@@ -198,7 +198,7 @@ class CastControlTest {
         val said = """{"event":"handback","quit":true,"why":"quit the receiver app Totum launched"}"""
         val control = control(recordingHelper(log, "echo '$said'"))
         runBlocking { control.reachable() }
-        control.load("https://new", "audio/mpeg", "New", 0)
+        control.load("https://new", "audio/mpeg", "New", 0, picture = false)
         control.stop()
 
         control.release()
@@ -232,7 +232,7 @@ class CastControlTest {
             latch.countDown()
         }
         runBlocking { control.reachable() }
-        control.load("https://new", "audio/mpeg", "New", 0)
+        control.load("https://new", "audio/mpeg", "New", 0, picture = false)
 
         assertTrue("the loss reached the player", latch.await(WAIT_S, TimeUnit.SECONDS))
         assertEquals(1, lost.size)
@@ -267,7 +267,7 @@ class CastControlTest {
             latch.countDown()
         }
         runBlocking { control.reachable() }
-        control.load("https://new", "audio/mpeg", "New", 0)
+        control.load("https://new", "audio/mpeg", "New", 0, picture = false)
 
         assertTrue("the player was told that the helper died", latch.await(WAIT_S, TimeUnit.SECONDS))
         assertEquals(1, lost.size)
@@ -294,7 +294,7 @@ class CastControlTest {
         )
         control.onLost = { lost += it }
         runBlocking { control.reachable() }
-        control.load("https://new", "audio/mpeg", "New", 0)
+        control.load("https://new", "audio/mpeg", "New", 0, picture = false)
         control.stop()
 
         waitUntil { sent(log).size == 2 }
@@ -321,7 +321,7 @@ class CastControlTest {
         )
         control.onLost = { lost += it }
         runBlocking { control.reachable() }
-        control.load("https://new", "audio/mpeg", "New", 0)
+        control.load("https://new", "audio/mpeg", "New", 0, picture = false)
         waitUntil { control.reading()?.positionMs == 90_000L }
 
         control.release()
