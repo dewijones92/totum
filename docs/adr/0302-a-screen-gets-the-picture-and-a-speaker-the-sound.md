@@ -5,7 +5,7 @@ status: accepted
 updated: 2026-12-26
 ---
 
-# 301. A screen gets the picture, a speaker the sound, and one rule decides
+# 302. A screen gets the picture, a speaker the sound, and one rule decides
 
 - Status: Accepted (26 Dec 2026; the choices are Claude's while Dewi is away). Tested with stand-ins. No real TV has been tried.
 - Date: 2026-12-26

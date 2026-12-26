@@ -573,7 +573,7 @@ the device … -> the queue goes on|it waits here: <why>`; `nearby onEnded … s
 took <n>ms`. Not seen on a real TV. Why:
 [ADR 201](../adr/0201-nearby-device-discovery-and-shared-kotlin-dlna-and-airplay.md)'s last amendment.
 
-## Sound or picture on a device (2026-12-26, [ADR 301](../adr/0301-a-screen-gets-the-picture-and-a-speaker-the-sound.md))
+## Sound or picture on a device (2026-12-26, [ADR 302](../adr/0302-a-screen-gets-the-picture-and-a-speaker-the-sound.md))
 
 A device with a screen gets the picture of whatever has one, music too, also when the phone is in Listen mode. A speaker gets the sound.
 
