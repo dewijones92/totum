@@ -59,7 +59,7 @@ public object NearbyDeduplicator {
                     "primary=${primary.protocol.name}, alternatives=[${others.joinToString { it.protocol.name }}]"
             }
             primary.copy(alternatives = others)
-        }
+        }.sortedByDescending { it.protocol == DiscoveredProtocol.TOTUM_TV }
         changes.log("merge", merged(discovered.size, result.size, excluded, grouped))
         return result
     }

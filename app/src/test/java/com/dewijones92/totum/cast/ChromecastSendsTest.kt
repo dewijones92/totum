@@ -15,6 +15,7 @@ import com.dewijones92.totum.innertube.history.fake.FakeYouTubeWatchHistory
 import com.dewijones92.totum.operations.Operations
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredProtocol
+import com.dewijones92.totum.playback.cast.tv.PairedTvsInMemory
 import com.dewijones92.totum.playback.fake.FakePlaybackController
 import com.dewijones92.totum.queue.PlaybackQueue
 import com.dewijones92.totum.targets.InMemoryTargetColours
@@ -107,6 +108,7 @@ class ChromecastSendsTest {
                 targets.select(null)
             },
             playOnPhone = { queue.playNow(it) },
+            tvs = PairedTvsInMemory("phone-1", "A phone"),
             chromecast = ChromecastPorts(
                 starts = starts,
                 operations = operations,

@@ -367,6 +367,7 @@ import com.dewijones92.totum.playback.StallWatchdog
 import com.dewijones92.totum.playback.StreamHold
 import com.dewijones92.totum.playback.activeModesFor
 import com.dewijones92.totum.playback.cast.LocalManifests
+import com.dewijones92.totum.playback.cast.PrefsPairedTvs
 import com.dewijones92.totum.playback.cast.ScreenQueues
 import com.dewijones92.totum.playback.cast.VideoHeightProbe
 import com.dewijones92.totum.playback.cast.castTools
@@ -1270,6 +1271,7 @@ class DefaultAppContainer(
                 homeDevice = { targets.lastUsed },
             ),
             scope = applicationScope,
+            tvs = PrefsPairedTvs(context),
         )
     }
 

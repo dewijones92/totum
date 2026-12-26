@@ -23,9 +23,11 @@ class CastControlPlayerTest {
         private val refusal: String? = null,
         private var currentVolume: Int? = 40,
         private val pauseFails: Boolean = false,
+        override val whyFailed: String? = null,
     ) : CastControl {
         val calls = mutableListOf<String>()
         val pictures = mutableListOf<Boolean>()
+        val rates = mutableListOf<Float>()
         var currentReading: CastReading? = null
 
         override var onEnded: (failed: Boolean) -> Unit = {}
@@ -48,6 +50,10 @@ class CastControlPlayerTest {
         override fun volume(percent: Int) {
             currentVolume = percent
             calls += "volume:$percent"
+        }
+
+        override fun rate(rate: Float) {
+            rates += rate
         }
 
         override fun volumeRefusal(): String? = refusal
@@ -119,6 +125,34 @@ class CastControlPlayerTest {
         assertEquals(300_000L, player.snapshot().durationMs)
         clockMs = 3_500L
         assertEquals(18_500L, player.positionNow())
+    }
+
+    @Test
+    fun `the speed reaches the device, and every item sent after it is told the speed first`() {
+        val control = FakeCastControl()
+        val player = bridge()
+        player.setRate(1.5f)
+        player.attach(control)
+        player.setMediaItems(listOf(FakeItem("ep1", "Episode 1")), startIndex = 0, startPositionMs = 0L)
+        player.prepare()
+
+        player.setRate(2f)
+
+        assertEquals(listOf(1.5f, 2f), control.rates)
+    }
+
+    @Test
+    fun `a device that says why it failed is quoted`() {
+        val failures = mutableListOf<String>()
+        val control = FakeCastControl(whyFailed = "the TV cannot show this picture")
+        val player = bridge(onLoadFailed = { _, why -> failures += why })
+        player.attach(control)
+        player.setMediaItems(listOf(FakeItem("ep1", "Episode 1")), startIndex = 0, startPositionMs = 0L)
+        player.prepare()
+
+        control.onEnded(true)
+
+        assertEquals(listOf("the TV cannot show this picture"), failures)
     }
 
     @Test

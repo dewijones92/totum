@@ -146,6 +146,7 @@ import com.dewijones92.totum.playback.NoOpPlaybackProgressStore
 import com.dewijones92.totum.playback.PlaybackController
 import com.dewijones92.totum.playback.PlaybackProgressStore
 import com.dewijones92.totum.playback.SleepTimer
+import com.dewijones92.totum.playback.cast.tv.PairedTvsInMemory
 import com.dewijones92.totum.playback.fake.FakePlaybackController
 import com.dewijones92.totum.queue.DownloadRoom
 import com.dewijones92.totum.queue.GroupDownloads
@@ -477,6 +478,7 @@ class FakeAppContainer(
                 homeDevice = { targets.lastUsed },
             ),
             scope = applicationScope,
+            tvs = PairedTvsInMemory("this-phone", "This phone"),
         )
     }
     override val deviceMarks: com.dewijones92.totum.targets.DeviceMarks by lazy {

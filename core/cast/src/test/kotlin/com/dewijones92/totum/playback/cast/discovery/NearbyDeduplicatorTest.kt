@@ -68,4 +68,32 @@ class NearbyDeduplicatorTest {
         assertEquals(listOf(DiscoveredProtocol.DLNA), result[1].alternatives.map { it.protocol })
         assertEquals(emptyList<DiscoveredDevice>(), result[2].alternatives)
     }
+
+    @Test
+    fun `a Totum TV comes first in the list, beside other TVs and before other apps on its own TV`() {
+        val discovered = listOf(
+            device("kodi", "Kodi", "10.0.0.10", DiscoveredProtocol.DLNA, 1285),
+            device("castbay", "CastBay", "10.0.0.20", DiscoveredProtocol.DLNA, 49152),
+            device("castbay-ap", "CastBay", "10.0.0.20", DiscoveredProtocol.AIRPLAY, 7000),
+            device("totum", "A TV", "10.0.0.20", DiscoveredProtocol.TOTUM_TV, 8766),
+        )
+
+        val result = NearbyDeduplicator.deduplicate(discovered, emptySet(), emptySet())
+
+        assertEquals(listOf("totum", "kodi"), result.map { it.id })
+        assertEquals(listOf("totum", "castbay-ap", "castbay"), result[0].allOptions.map { it.id })
+    }
+
+    @Test
+    fun `a Totum TV is offered although the Pi knows the same TV under another way in`() {
+        val discovered = listOf(
+            device("totum", "Living Room TV", "10.0.0.20", DiscoveredProtocol.TOTUM_TV, 8766),
+            device("dlna", "Living Room TV", "10.0.0.20", DiscoveredProtocol.DLNA, 1285),
+        )
+
+        val result = NearbyDeduplicator.deduplicate(discovered, setOf("10.0.0.20"), setOf("living room tv"))
+
+        assertEquals(listOf("totum"), result.map { it.id })
+        assertEquals(emptyList<DiscoveredDevice>(), result[0].alternatives)
+    }
 }

@@ -5,10 +5,10 @@ import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.toPlayableOrNull
 import com.dewijones92.totum.playback.PlaybackController
-import com.dewijones92.totum.playback.cast.airplay.AirPlayPairingSession
 import com.dewijones92.totum.playback.cast.airplay.HapCredentials
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredProtocol
+import com.dewijones92.totum.playback.cast.tv.PairedTvs
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -36,21 +36,9 @@ sealed interface NearbyPairingUiState {
     data class Failed(override val device: DiscoveredDevice, val reason: String) : NearbyPairingUiState
 }
 
-interface NearbyPairing : AutoCloseable {
-    fun begin()
-    fun finish(pin: String): HapCredentials
-}
-
-private class AirPlayPairing(host: String, port: Int) : NearbyPairing {
-    private val session = AirPlayPairingSession(host = host, port = port)
-    override fun begin() = session.begin()
-    override fun finish(pin: String): HapCredentials = session.finish(pin)
-    override fun close() = session.close()
-}
-
 /**
- * Coordinates tapping any discovered nearby LAN device across Chromecast, DLNA, and AirPlay,
- * including in-app HAP PIN pairing for unpaired AirPlay receivers.
+ * Coordinates tapping any discovered nearby LAN device across Totum TV, Chromecast, DLNA, and AirPlay,
+ * including in-app PIN pairing for a Totum TV or an AirPlay receiver this phone does not know yet.
  */
 @Suppress("LongParameterList")
 class NearbyDeviceController(
@@ -62,9 +50,8 @@ class NearbyDeviceController(
     chromecast: ChromecastPorts,
     private val scope: CoroutineScope,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
-    private val pairingFactory: (String, Int) -> NearbyPairing = { host, port ->
-        AirPlayPairing(host, port)
-    },
+    private val tvs: PairedTvs,
+    private val pairingFactory: (DiscoveredDevice) -> NearbyPairing = { nearbyPairing(it, tvs) },
 ) {
     val chromecasts: ChromecastSends =
         ChromecastSends(scanner, chromecast, playbackController, selectPhoneTarget, playOnPhone, scope)
@@ -88,9 +75,10 @@ class NearbyDeviceController(
 
     private var pairingJob: Job? = null
 
-    fun isPaired(device: DiscoveredDevice): Boolean {
-        if (device.protocol != DiscoveredProtocol.AIRPLAY || !device.requiresPairing) return true
-        return credentials.load(credentialKey(device)) != null
+    fun isPaired(device: DiscoveredDevice): Boolean = when (device.protocol) {
+        DiscoveredProtocol.TOTUM_TV -> tvs.secretFor(device.deviceId.orEmpty()) != null
+        DiscoveredProtocol.AIRPLAY -> !device.requiresPairing || credentials.load(credentialKey(device)) != null
+        DiscoveredProtocol.CHROMECAST, DiscoveredProtocol.DLNA -> true
     }
 
     fun connect(device: DiscoveredDevice) {
@@ -148,7 +136,7 @@ class NearbyDeviceController(
         val device = state.device
         val session = activeSession
         if (session == null) {
-            Diag.log(TAG, "dewidebug AirPlay submitPin with no open session for \"${device.name}\"; restarting")
+            Diag.log(TAG, "dewidebug nearby submitPin with no open session for \"${device.name}\"; restarting")
             startPairing(device, pendingItemAfterPairing)
             return
         }
@@ -160,15 +148,15 @@ class NearbyDeviceController(
             }
             closeActiveSession()
             result.onSuccess { creds ->
-                credentials.save(credentialKey(device), creds)
+                creds?.let { credentials.save(credentialKey(device), it) }
                 val item = pendingItemAfterPairing
                 pendingItemAfterPairing = null
                 _pairingState.value = null
-                Diag.log(TAG, "dewidebug AirPlay paired with \"${device.name}\"; connecting now")
+                Diag.log(TAG, "dewidebug nearby paired with \"${device.name}\"; connecting now")
                 connectAndMaybePlay(device, creds, item)
             }.onFailure { err ->
                 val reason = err.message?.takeIf { it.isNotBlank() } ?: "Wrong PIN or pairing refused"
-                Diag.warn(TAG, "dewidebug AirPlay PIN verification failed for \"${device.name}\": $reason")
+                Diag.warn(TAG, "dewidebug nearby PIN verification failed for \"${device.name}\": $reason")
                 _pairingState.value = NearbyPairingUiState.Failed(device, reason)
             }
         }
@@ -176,7 +164,7 @@ class NearbyDeviceController(
 
     fun retryPairing() {
         val device = _pairingState.value?.device ?: return
-        Diag.log(TAG, "dewidebug AirPlay retrying pairing for \"${device.name}\"")
+        Diag.log(TAG, "dewidebug nearby retrying pairing for \"${device.name}\"")
         startPairing(device, pendingItemAfterPairing)
     }
 
@@ -186,7 +174,7 @@ class NearbyDeviceController(
         closeActiveSession()
         pendingItemAfterPairing = null
         if (_pairingState.value != null) {
-            Diag.log(TAG, "dewidebug AirPlay pairing cancelled for \"${_pairingState.value?.device?.name}\"")
+            Diag.log(TAG, "dewidebug nearby pairing cancelled for \"${_pairingState.value?.device?.name}\"")
             _pairingState.value = null
         }
     }
@@ -211,6 +199,13 @@ class NearbyDeviceController(
             DiscoveredProtocol.CHROMECAST -> chromecasts.choose(device.name, device.routeId, pendingItem)
             DiscoveredProtocol.DLNA -> {
                 connectAndMaybePlay(device, creds = null, pendingItem = pendingItem)
+            }
+            DiscoveredProtocol.TOTUM_TV -> {
+                if (isPaired(device)) {
+                    connectAndMaybePlay(device, creds = null, pendingItem = pendingItem)
+                } else {
+                    startPairing(device, pendingItem)
+                }
             }
             DiscoveredProtocol.AIRPLAY -> {
                 val saved = credentials.load(credentialKey(device))
@@ -260,20 +255,21 @@ class NearbyDeviceController(
         closeActiveSession()
         pendingItemAfterPairing = pendingItem
         _pairingState.value = NearbyPairingUiState.Starting(device)
-        Diag.log(TAG, "dewidebug starting AirPlay PIN pairing for \"${device.name}\" (${device.host}:${device.port})")
+        val where = "${device.host}:${device.port}"
+        Diag.log(TAG, "dewidebug nearby starting ${device.protocol} PIN pairing for \"${device.name}\" ($where)")
         pairingJob = scope.launch {
-            val handle = pairingFactory(device.host, device.port)
+            val handle = pairingFactory(device)
             val result = withContext(ioDispatcher) {
                 runCatching { handle.begin() }
             }
             result.onSuccess {
                 activeSession = handle
                 _pairingState.value = NearbyPairingUiState.AwaitingPin(device)
-                Diag.log(TAG, "dewidebug AirPlay PIN prompt active on \"${device.name}\"")
+                Diag.log(TAG, "dewidebug nearby PIN prompt active on \"${device.name}\"")
             }.onFailure { err ->
                 runCatching { handle.close() }
                 val reason = err.message?.takeIf { it.isNotBlank() } ?: "Could not start pairing"
-                Diag.warn(TAG, "dewidebug AirPlay pairing begin failed for \"${device.name}\": $reason")
+                Diag.warn(TAG, "dewidebug nearby pairing begin failed for \"${device.name}\": $reason")
                 _pairingState.value = NearbyPairingUiState.Failed(device, reason)
             }
         }

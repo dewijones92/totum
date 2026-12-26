@@ -131,7 +131,7 @@ public class TotumTvControl private constructor(
         private const val LOOK_AGAIN_MS = 50L
         private const val NOT_PAIRED = "this phone is not paired with it. Tap it again, and type the PIN it shows"
         private const val NO_HELLO = "it could not reach this phone. Are both on the same Wi-Fi?"
-        private const val SILENT = "it does not answer. Open Totum TV on the TV, and try again"
+        public const val SILENT: String = "it does not answer. Open Totum TV on the TV, and try again"
 
         public fun wordsFor(no: TvAnswer.No): String = when (no.why) {
             TvRefusal.NOT_PAIRED -> NOT_PAIRED
