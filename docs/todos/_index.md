@@ -347,3 +347,4 @@ command).
 - [✨ Ask about anything, as a chat that knows your taste](ask-everything.md) — done 2026-11-01 (ADR 109; chats kept across restarts the same day)
 - [📺 Totum TV is found, and opens, while something else is on the TV](totum-tv-found-while-something-else-is-open.md) — open, not decided; what each way costs (ADR 297)
 - [📺 Totum TV shows photos, and the album picture with a song](totum-tv-photos-and-album-pictures.md) — open, the first pull request after Totum TV (ADR 297)
+- [📺 Totum TV decodes for itself, and says what it can](totum-tv-decodes-for-itself.md) — open, after photos; sizes and licences measured (ADR 297)

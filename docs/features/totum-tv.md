@@ -46,6 +46,8 @@ counts the Totum TVs.
 ## Not built yet
 
 - Photos, and the album picture with a song: [the next pull request](../todos/totum-tv-photos-and-album-pictures.md).
+- Sound the TV has no decoder for (Dolby, DTS), and telling the phone more exactly what it plays:
+  [Totum TV decodes for itself](../todos/totum-tv-decodes-for-itself.md).
 - Subtitles, an update check on the TV, and receiving while another app is open.
 - A paired TV whose Totum TV is closed is not in the list
   ([todo](../todos/totum-tv-found-while-something-else-is-open.md)).
