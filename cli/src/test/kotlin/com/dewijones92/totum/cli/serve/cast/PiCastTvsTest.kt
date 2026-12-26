@@ -43,8 +43,6 @@ class PiCastTvsTest {
         tvs.videos(
             mapOf("LG TV|a" to "in the MPEG-TS container, which Totum can't send"),
             emptyMap(),
-            emptyMap(),
-            emptyMap(),
         )
 
         assertEquals(
