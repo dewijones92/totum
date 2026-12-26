@@ -149,6 +149,7 @@ private fun InUseTargetChips(
                 label = stringResource(R.string.target_switch_off),
                 colour = Color.Gray,
                 selected = false,
+                role = Role.Button,
                 onClick = { targets.command(target.id, TargetAction.SWITCH_OFF) },
                 modifier = Modifier.heightIn(min = CHIP_ROW_HEIGHT),
             )
@@ -176,6 +177,7 @@ private fun MoreDevices(
         label = stringResource(R.string.target_chip_more),
         colour = Color.Gray,
         selected = false,
+        role = Role.DropdownList,
         onClick = { picking = true },
         modifier = Modifier.heightIn(min = CHIP_ROW_HEIGHT),
     )
@@ -268,6 +270,7 @@ private fun BoxScope.ScrollHints(scroll: ScrollState) {
     }
 }
 
+/** [selected] is how it looks. Only a [Role.Tab] says it aloud too, and once chosen a tab is nothing to press again. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun TargetChip(
@@ -276,6 +279,7 @@ internal fun TargetChip(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    role: Role = Role.Tab,
     connection: TargetConnection? = null,
     onLongClick: (() -> Unit)? = null,
     longClickLabel: String? = null,
@@ -292,12 +296,12 @@ internal fun TargetChip(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             modifier = Modifier
                 .combinedClickable(
-                    role = Role.Tab,
+                    role = role,
                     onClick = onClick,
                     onLongClick = onLongClick,
                     onLongClickLabel = longClickLabel,
                 )
-                .semantics { this.selected = selected }
+                .semantics { if (role == Role.Tab) this.selected = selected }
                 .padding(horizontal = 12.dp, vertical = 7.dp),
         ) {
             connection?.let { link ->
