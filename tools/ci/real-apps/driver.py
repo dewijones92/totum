@@ -1,0 +1,480 @@
+#!/usr/bin/env python3
+"""Plays from the installed Totum to a real receiver app on the same emulator, and judges by what the receiver does.
+
+    driver.py <folder for what was seen> <media folder> [rounds]
+
+Nothing here asks our own log whether it worked. The receiver's screen says whether the film is there and how far it is
+(media.sh draws the second into it), Android says which app's sound is running, and the network table says which address the
+receiver was given. Nothing sleeps for a fixed time: each step waits for a fact and says in one sentence what was missing.
+"""
+import json
+import os
+import pathlib
+import re
+import socket
+import struct
+import subprocess
+import sys
+import threading
+import time
+
+TOTUM = "com.dewijones92.totum"
+PORT = 8971
+LOOK_S = 0.2
+CELLS = 8
+HEADER_PX = 380
+
+
+class Covered(Exception):
+    """Something lies over the phone's page, so no journey can say anything."""
+
+
+class Red(Exception):
+    """What was missing, in one plain sentence."""
+
+
+def adb(*what, binary=False, limit=60):
+    done = subprocess.run(["adb", *what], capture_output=True, timeout=limit)
+    return done.stdout if binary else done.stdout.decode(errors="replace").strip()
+
+
+def shell(command, limit=60):
+    return adb("shell", command, limit=limit)
+
+
+def wait_for(missing, fact, limit=20.0):
+    """The first true answer of fact(). `missing` is the sentence for the report; a function is asked when it is too late."""
+    until = time.monotonic() + limit
+    while True:
+        answer = fact()
+        if answer:
+            return answer
+        if time.monotonic() > until:
+            raise Red(f"{missing() if callable(missing) else missing} (waited {limit:.0f} s)")
+        time.sleep(LOOK_S)
+
+
+REFUSALS = {
+    "absent": "was not on the screen",
+    "mute": "is on the screen, but Android is told of nothing to press there",
+    "refused": "is on the screen, but did not take the press",
+}
+
+
+class Hands:
+    """The small app that reads and presses every screen (hands/Hands.java)."""
+
+    def __init__(self):
+        self.run = subprocess.Popen(
+            ["adb", "shell", "am", "instrument", "-w", "com.dewijones92.totum.hands/.Hands"],
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        adb("forward", f"tcp:{PORT}", "localabstract:totum-hands")
+        wait_for("the test's own hands did not start", lambda: self.look() is not None, 30)
+
+    @staticmethod
+    def ask(line):
+        try:
+            with socket.create_connection(("127.0.0.1", PORT), timeout=15) as line_out:
+                line_out.sendall((line + "\n").encode())
+                parts = []
+                while part := line_out.recv(1 << 16):
+                    parts.append(part)
+        except OSError:
+            return ""
+        return b"".join(parts).decode(errors="replace")
+
+    def look(self):
+        try:
+            return json.loads(self.ask("look"))
+        except json.JSONDecodeError:
+            return None
+
+    def windows(self, app):
+        return [window for window in self.look() or [] if window["app"] == app]
+
+    def texts(self, app):
+        return [node["text"] for window in self.windows(app) for node in window["nodes"] if node.get("text")]
+
+    def says(self, app, pattern):
+        return next((text for text in self.texts(app) if re.search(pattern, text)), None)
+
+    def try_press(self, app, pattern):
+        self.answered = self.ask(f"press\t{app}\t{pattern}")
+        return self.answered == "pressed"
+
+    def press(self, app, pattern, what, limit=20.0):
+        wait_for(lambda: f"{what} {REFUSALS.get(self.answered, 'did not answer')}; it said {self.texts(app)[:40]}",
+                 lambda: self.try_press(app, pattern), limit)
+
+
+def screen():
+    raw = adb("exec-out", "screencap", binary=True)
+    if len(raw) < 16:
+        return 0, 0, b""
+    width, height = struct.unpack_from("<II", raw)
+    return width, height, raw[len(raw) - width * height * 4:]
+
+
+def second_on(picture, wide=0.25):
+    """The second written in the film in this picture of the screen, or None when no film is there."""
+    width, height, dots = picture
+
+    def dot(x, y):
+        at = (y * width + x) * 4
+        return dots[at], dots[at + 1], dots[at + 2]
+
+    best = None
+    for y in range(0, height, 8):
+        row = dots[y * width * 4:(y + 1) * width * 4]
+        marks = [x for x in range(0, width, 4)
+                 if row[x * 4] > 180 and row[x * 4 + 1] < 90 and row[x * 4 + 2] > 180]
+        if marks and marks[-1] - marks[0] > width * wide and (best is None or marks[-1] - marks[0] > best[2] - best[1]):
+            best = (y, marks[0], marks[-1])
+    if best is None:
+        return None
+    y, first, last = best
+    y = min(y + 16, height - 1)
+    cell = (last - first + 4) / CELLS
+    second = 0
+    for bit in range(CELLS - 2):
+        red, green, blue = dot(int(first + (bit + 1.5) * cell), y)
+        if red > 130 and green > 130 and blue < 110:
+            second |= 1 << bit
+        elif not (blue > 110 and red < 110 and green < 110):
+            return None
+    return second
+
+
+def uid_of(app):
+    found = re.search(rf"package:{re.escape(app)} uid:(\d+)", shell(f"pm list packages -U {app}"))
+    return int(found.group(1)) if found else None
+
+
+def sounding(uid):
+    """Whether Android says that this app has a sound running."""
+    return any(int(found.group(1)) == uid and found.group(2) == "started"
+               for found in re.finditer(r"u/pid:(\d+)/\d+ .*?state:(\w+)", shell("dumpsys audio")))
+
+
+class Wires:
+    """Remembers every connection seen, because a short one is over before anybody asks."""
+
+    def __init__(self):
+        self.seen = set()
+        self.listening = {}
+        threading.Thread(target=self.watch, daemon=True).start()
+
+    def watch(self):
+        while True:
+            try:
+                self.note(shell("cat /proc/net/tcp /proc/net/tcp6"))
+            except (subprocess.SubprocessError, OSError, ValueError):
+                pass
+            time.sleep(0.3)
+
+    def note(self, table):
+        for line in table.splitlines():
+            parts = line.split()
+            if len(parts) < 8 or ":" not in parts[1]:
+                continue
+            (here, port), (there, to) = self.ends(parts[1]), self.ends(parts[2])
+            if parts[3] == "0A":
+                self.listening[port] = int(parts[7])
+            else:
+                self.seen.add((here, port, there, to))
+
+    @staticmethod
+    def ends(text):
+        address, port = text.split(":")
+        address = address[-8:]
+        return ".".join(str(byte) for byte in reversed(bytes.fromhex(address))), int(port, 16)
+
+    def forget(self):
+        self.seen.clear()
+
+    def addresses_of(self, uid):
+        """Every address at which something reached a door that this app holds open."""
+        return {there for _, _, there, to in self.seen if self.listening.get(to) == uid}
+
+
+class CastBay:
+    """Android tells no reader what is on the second screen, so CastBay's own log says which page it shows, and of what."""
+    name = "CastBay"
+    app = "com.weenas.castbay"
+
+    def start(self, on):
+        shell(f"am start -W --display {on} -n {self.app}/.MainActivity")
+
+    def shows(self):
+        """("video" or "music", the title), or None when it was given nothing since it was started."""
+        given = re.findall(r"DLNA (video|music): ⟦(.*?)⟧ · ",
+                           shell(f"logcat -d -s AirPlayManager:I --pid=$(pidof {self.app})"))
+        return given[-1] if given else None
+
+
+class Bench:
+    def __init__(self, out, media):
+        self.out, self.media = pathlib.Path(out), pathlib.Path(media)
+        self.out.mkdir(parents=True, exist_ok=True)
+        self.receiver = CastBay()
+        self.hands = Hands()
+        self.wires = Wires()
+        self.phone_uid, self.receiver_uid = uid_of(TOTUM), uid_of(self.receiver.app)
+        self.address = wait_for("the emulator has no Wi-Fi address",
+                                lambda: re.search(r"inet ([\d.]+)", shell("ip -4 addr show wlan0")), 60).group(1)
+        self.ids = {}
+        self.display = 0
+        self.shots = 0
+        self.notes = []
+        self.told_doors = False
+        self.welcomed = False
+
+    def note(self, text):
+        line = f"dewidebug {time.strftime('%H:%M:%S')} {text}"
+        self.notes.append(line)
+        print(line, flush=True)
+
+    def keep(self, name):
+        self.shots += 1
+        stem = f"{self.shots:03d}-{re.sub('[^a-z0-9]+', '-', name.lower())}"
+        (self.out / f"{stem}.png").write_bytes(adb("exec-out", "screencap", "-p", binary=True))
+        (self.out / f"{stem}.json").write_text(json.dumps(self.hands.look(), indent=1, ensure_ascii=False))
+
+    # What is needed once.
+
+    def prepare(self):
+        self.no_way_out()
+        for file in sorted(self.media.glob("*.m*")):
+            adb("push", str(file), f"/sdcard/{'Movies' if file.suffix == '.mp4' else 'Music'}/")
+        shell("content call --uri content://media --method scan_volume --arg external_primary")
+        for kind in ("video", "audio"):
+            listed = shell(f"content query --uri content://media/external/{kind}/media --projection _id:_display_name")
+            for row in re.finditer(r"_id=(\d+), _display_name=(.+)\.\w+", listed):
+                self.ids[row.group(2)] = (kind, row.group(1))
+        self.note(f"media ids {self.ids}, phone uid {self.phone_uid} at {self.address}, receiver uid {self.receiver_uid}")
+
+    def no_way_out(self):
+        """The apps may reach this machine and each other, and nothing else: no YouTube, no update check, nobody."""
+        shell("settings put global captive_portal_mode 0")
+        doors = {"iptables": ["10.0.2.0/24", "224.0.0.0/4", "255.255.255.255"], "ip6tables": ["fe80::/10", "ff00::/8"]}
+        for tool, inside in doors.items():
+            rules = [f"{tool} -N outside", f"{tool} -A outside -o lo -j RETURN"]
+            if tool == "iptables":
+                rules.append(f"{tool} -A outside -d 10.0.2.3 -j REJECT")
+            rules += [f"{tool} -A outside -d {net} -j RETURN" for net in inside]
+            rules += [f"{tool} -A outside -j REJECT", f"{tool} -I OUTPUT -j outside"]
+            self.note(f"{tool}: {shell(' && '.join(rules) + ' && echo closed')}")
+        reached = shell("nc -w 3 1.1.1.1 443 < /dev/null && echo reached; ping -c 1 -W 2 example.org 2>&1")
+        self.note(f"outside: {reached}")
+        if "reached" in reached.split("\n")[0] or re.search(r"\d+ bytes from", reached):
+            raise Red("the emulator can still reach the outside, so nothing is played")
+
+    def second_screen(self):
+        shell("settings put global overlay_display_devices 1280x720/160")
+
+        def there():
+            listed = shell("cmd display get-displays")
+            return re.search(r"Display id (\d+)[^\n]*Overlay", listed)
+        try:
+            self.display = int(wait_for("no second screen", there, 15).group(1))
+        except Red as why:
+            self.note(f"{why}: {shell('cmd display get-displays')[:600]}")
+        self.note(f"the receiver goes on screen {self.display}")
+        if self.display:
+            self.out_of_the_header()
+
+    def out_of_the_header(self):
+        """The window of the second screen starts over the phone's list of devices, and takes every touch there."""
+        left, top, right, bottom = wait_for("the second screen has no window", self.second_window)
+        x, y = (left + right) // 2, (top + bottom) // 2
+        shell(f"input -d 0 swipe {x} {y} {x + 200} {y + 700} 600")
+        moved = wait_for(lambda: f"the second screen's window lies over the phone's header, at {self.second_window()}",
+                         lambda: (self.second_window() or (0, 0))[1] > HEADER_PX and self.second_window())
+        self.note(f"the second screen's window went from {(left, top, right, bottom)} to {moved}")
+
+    @staticmethod
+    def second_window():
+        found = re.search(r"Window\{\S+ u\d+ Overlay #1.*?\bframe=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]",
+                          shell("dumpsys window windows"), re.S)
+        return tuple(int(edge) for edge in found.groups()) if found else None
+
+    # The two apps.
+
+    def fresh(self):
+        for app in (TOTUM, self.receiver.app):
+            shell(f"am force-stop {app}")
+        self.receiver.start(self.display)
+        shell(f"am start -W --display 0 -n {TOTUM}/.MainActivity")
+        self.wires.forget()
+        wait_for("Totum did not come up", lambda: self.hands.texts(TOTUM), 60)
+        self.keep("both apps started")
+        try:
+            if not self.welcomed:
+                self.welcome()
+            self.back_on_the_phone()
+        except Red as why:
+            raise Covered(str(why)) from why
+        if not self.told_doors:
+            self.told_doors = True
+            self.note("who listens, and to which group:\n" + shell(
+                "ss -ltnup | grep -E 'castbay|totum'; dumpsys window displays | grep -E 'mCurrentFocus|mDisplayId'; "
+                "cat /proc/net/igmp; ps -A | grep -E 'castbay|totum'")[:3000])
+
+    def welcome(self):
+        """A new phone is asked about a backup. It lies over everything, so it is answered as a person would."""
+        self.hands.press(TOTUM, "^Don't ask again$", "the question about a backup", 30)
+        wait_for("the question about a backup does not go away",
+                 lambda: self.hands.texts(TOTUM) and not self.hands.says(TOTUM, "^Don't ask again$"))
+        self.welcomed = True
+
+    def back_on_the_phone(self):
+        """Totum remembers the device of the journey before."""
+        chip = wait_for(lambda: f"the phone does not say where it plays; it said {self.hands.texts(TOTUM)[:40]}",
+                        lambda: self.hands.says(TOTUM, "▾$"))
+        if "This phone" not in chip:
+            self.hands.press(TOTUM, "▾$", "the list of devices to play on")
+            self.hands.press(TOTUM, "This phone", "this phone in the list of devices")
+            wait_for("the phone does not go back to playing here", lambda: self.hands.says(TOTUM, "This phone.*▾$"))
+
+    def open_file(self, title):
+        kind, number = self.ids[title]
+        mime = "video/mp4" if kind == "video" else "audio/mp4"
+        shell(f"am start --display 0 -a android.intent.action.VIEW -t {mime} "
+              f"-d content://media/external/{kind}/media/{number} -n {TOTUM}/.MainActivity")
+        self.hands.press(TOTUM, r"^\S+ Play$", "the Play button for an opened file", 30)
+        until = time.monotonic() + 3
+        while time.monotonic() < until and not self.hands.says(TOTUM, r"^Pause$"):
+            if self.hands.try_press(TOTUM, r"^(Play now|\S+ Now)$"):
+                break
+            time.sleep(LOOK_S)
+        wait_for(lambda: f"the phone does not show \"{title}\"; it said {self.hands.texts(TOTUM)[:40]}",
+                 lambda: self.hands.says(TOTUM, re.escape(title)))
+
+    def choose_receiver(self):
+        self.hands.press(TOTUM, r"This phone.*▾$", "the list of devices to play on", 40)
+        self.keep("the list of devices")
+        self.hands.press(TOTUM, self.receiver.name, f"{self.receiver.name} in the list of devices", 30)
+        until = time.monotonic() + 3
+        while time.monotonic() < until and not self.hands.says(TOTUM, "Casting to"):
+            if self.hands.try_press(TOTUM, "^DLNA$"):
+                break
+            time.sleep(LOOK_S)
+        wait_for(lambda: f"the phone does not say that it casts; it said {self.hands.texts(TOTUM)[:40]}",
+                 lambda: self.hands.says(TOTUM, "Casting to"))
+
+    def film_second(self):
+        return second_on(screen())
+
+    def phone_share(self):
+        """How far the phone's own bar is, from 0 to 1."""
+        return next((node["at"] for window in self.hands.windows(TOTUM) for node in window["nodes"]
+                     if "ProgressBar" in node["kind"] and node.get("of") == 1), None)
+
+    def sound_runs(self, missing):
+        wait_for(missing, lambda: sounding(self.receiver_uid))
+
+    def right_address(self):
+        found = wait_for("nothing ever connected to the phone's door", lambda: self.wires.addresses_of(self.phone_uid))
+        self.note(f"the receiver reached the phone at {sorted(found)}")
+        if found != {self.address}:
+            raise Red(f"the receiver was given {sorted(found)}, but other devices reach this phone at {self.address}")
+
+    def film_runs(self, at_least=0, at_most=62):
+        first = wait_for(lambda: f"the film is not on {self.receiver.name}'s screen; it shows {self.receiver.shows()}",
+                         lambda: [second for second in [self.film_second()] if second is not None], 25)[0]
+        if not at_least <= first <= at_most:
+            raise Red(f"the film came up at second {first}, not between {at_least} and {at_most}")
+        wait_for(f"the film stands still at second {first}", lambda: (self.film_second() or 0) > first, 10)
+        return first
+
+    # The journeys.
+
+    def a_song_plays(self):
+        self.fresh()
+        self.open_file("Song of one note")
+        self.choose_receiver()
+        self.sound_runs(f"{self.receiver.name} has no sound running")
+        wait_for(lambda: f"{self.receiver.name} does not show the song; it shows {self.receiver.shows()}",
+                 lambda: self.receiver.shows() == ("music", "Song of one note"))
+        self.right_address()
+
+    def a_film_plays_with_its_picture(self):
+        self.fresh()
+        self.open_file("Film with seconds")
+        length = 63
+
+        def far_enough():
+            share = self.phone_share() or 0
+            return share if share * length > 8 else None
+        share = wait_for("the film does not play on the phone", far_enough, 30)
+        self.choose_receiver()
+        wait_for(lambda: f"{self.receiver.name} was not given the film with its picture; it shows {self.receiver.shows()}",
+                 lambda: self.receiver.shows() == ("video", "Film with seconds"))
+        first = self.film_runs(int(share * length) - 2, int(share * length) + 15)
+        self.note(f"the phone was at {share * length:.1f} s, the receiver came up at {first}")
+        self.sound_runs(f"the film has no sound running on {self.receiver.name}")
+        self.right_address()
+
+    def pause_jump_and_leave_the_app(self):
+        self.hands.press(TOTUM, "^Pause$", "Pause")
+        stood = wait_for("the film does not stand still after Pause", self.stands, 10)
+        self.hands.press(TOTUM, "^Play$", "Play")
+        self.film_runs(stood - 1, stood + 6)
+        self.hands.press(TOTUM, "Film with seconds", "the bar at the bottom, to open the player")
+        self.hands.press(TOTUM, "^Skip back 10 seconds$", "the button that jumps back")
+        self.keep("after the jump")
+        self.film_runs(max(0, stood - 14), stood + 2)
+        shell("input -d 0 keyevent KEYCODE_HOME")
+        wait_for("Totum did not go to the background", lambda: not self.hands.windows(TOTUM), 10)
+        left = self.film_runs()
+        wait_for("the film stopped when the phone left Totum", lambda: (self.film_second() or 0) >= left + 5, 12)
+        self.sound_runs("the sound stopped when the phone left Totum")
+
+    def stands(self):
+        first = self.film_second()
+        time.sleep(2.2)
+        return first if first is not None and first == self.film_second() else None
+
+    def run(self, rounds):
+        journeys = [self.a_song_plays, self.a_film_plays_with_its_picture, self.pause_jump_and_leave_the_app]
+        red = 0
+        covered = None
+        for number, journey in ((number, journey) for number in range(1, rounds + 1) for journey in journeys):
+            name, began = journey.__name__.replace("_", " "), time.monotonic()
+            try:
+                journey()
+                self.keep(name)
+                result = "✅"
+            except Covered as why:
+                covered = why
+                red += 1
+                self.keep("something lies over the page")
+                result = f"❌ something lies over the phone's page, so nothing more is tried: {why}"
+            except (Red, subprocess.SubprocessError, OSError, AttributeError, KeyError) as why:
+                red += 1
+                self.keep(f"red {name}")
+                result = f"❌ on {self.receiver.name}: {why if isinstance(why, Red) else repr(why)}"
+            self.note(f"round {number}, {name}: {result} [{time.monotonic() - began:.1f} s]")
+            if covered:
+                break
+        (self.out / "report.txt").write_text("\n".join(self.notes))
+        summary = os.environ.get("GITHUB_STEP_SUMMARY")
+        if summary:
+            with open(summary, "a") as page:
+                page.write("\n".join(f"- {line}" for line in self.notes if ", " in line and "round" in line) + "\n")
+        return red
+
+
+def main():
+    try:
+        bench = Bench(sys.argv[1], sys.argv[2])
+        bench.prepare()
+        bench.second_screen()
+    except Red as why:
+        print(f"::error::Nothing was played: {why}", flush=True)
+        sys.exit(1)
+    sys.exit(1 if bench.run(int(sys.argv[3]) if len(sys.argv) > 3 else 1) else 0)
+
+
+if __name__ == "__main__":
+    main()
