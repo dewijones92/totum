@@ -75,7 +75,7 @@ private fun Hanging(language: Language?, visit: Visit, look: Look, high: Dp, see
     Box(
         contentAlignment = Alignment.TopCenter,
         modifier = Modifier
-            .size(maxOf(high * FLAG_SHAPE * 1.26f, 64.dp), maxOf(high * 1.5f, 64.dp))
+            .size(if (look.room.low) 64.dp else maxOf(high * FLAG_SHAPE * 1.26f, 64.dp), maxOf(high * 1.5f, 64.dp))
             .testTag("$KIDS_FLAG_TAG${language?.code ?: EVERY}")
             .semantics { contentDescription = name }
             .selectable(
