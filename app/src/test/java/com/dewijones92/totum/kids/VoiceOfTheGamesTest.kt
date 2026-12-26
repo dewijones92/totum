@@ -47,8 +47,10 @@ class VoiceOfTheGamesTest {
         ringing = true
         voice.open()
         voice.say(dog)
+        voice.squeak(ShortArray(1))
         assertEquals(0, phone.asked)
         assertEquals(0, inner.said.size)
+        assertEquals("Mango is quiet too", 0, inner.squeaks)
         ringing = false
         voice.say(dog)
         assertEquals(1, inner.said.size)

@@ -48,6 +48,10 @@ class VoiceOfTheGames(
         if (maySpeak()) voice.say(clips)
     }
 
+    override fun squeak(sound: ShortArray) {
+        if (maySpeak()) voice.squeak(sound)
+    }
+
     override fun stop() = voice.stop()
 
     private fun maySpeak(): Boolean = when {

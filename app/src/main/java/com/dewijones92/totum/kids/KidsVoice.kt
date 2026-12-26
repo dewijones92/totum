@@ -2,6 +2,7 @@ package com.dewijones92.totum.kids
 
 import android.content.Context
 import android.media.AudioAttributes
+import android.media.MediaDataSource
 import android.media.MediaPlayer
 import com.dewijones92.totum.common.Diag
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -11,17 +12,24 @@ import kotlinx.coroutines.flow.asStateFlow
 interface KidsVoice {
     val saying: StateFlow<Clip?>
     fun say(clips: List<Clip>)
+    fun squeak(sound: ShortArray)
     fun stop()
 }
 
 class SilentKidsVoice : KidsVoice {
     val said = mutableListOf<List<Clip>>()
+    var squeaks = 0
+        private set
     var stops = 0
         private set
     override val saying = MutableStateFlow<Clip?>(null)
 
     override fun say(clips: List<Clip>) {
         said += clips
+    }
+
+    override fun squeak(sound: ShortArray) {
+        squeaks++
     }
 
     override fun stop() {
@@ -41,6 +49,14 @@ class AssetKidsVoice(context: Context, private val own: OwnSounds = NoOwnSounds)
         stop()
         waiting += clips
         next()
+    }
+
+    override fun squeak(sound: ShortArray) {
+        if (player != null) return
+        val wav = OwnTake.asWav(sound)
+        player = started("a squeak") { setDataSource(Held(wav)) }
+            .onFailure { Diag.warn(KidsCorner.TAG, "could not play a squeak", it) }
+            .getOrNull()
     }
 
     override fun stop() {
@@ -93,6 +109,19 @@ class AssetKidsVoice(context: Context, private val own: OwnSounds = NoOwnSounds)
                 start()
             }
         }.onFailure { made.release() }
+    }
+
+    private class Held(private val sound: ByteArray) : MediaDataSource() {
+        override fun readAt(position: Long, buffer: ByteArray, offset: Int, size: Int): Int {
+            val count = minOf(size.toLong(), sound.size - position).toInt()
+            if (count <= 0) return if (size == 0) 0 else -1
+            sound.copyInto(buffer, offset, position.toInt(), position.toInt() + count)
+            return count
+        }
+
+        override fun getSize(): Long = sound.size.toLong()
+
+        override fun close() = Unit
     }
 
     companion object {
