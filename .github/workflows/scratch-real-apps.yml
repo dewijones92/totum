@@ -1,0 +1,98 @@
+name: scratch real apps
+on:
+  push:
+    branches: [scratch/real-apps]
+permissions:
+  contents: read
+concurrency:
+  group: scratch-real-apps
+  cancel-in-progress: true
+jobs:
+  checks:
+    name: Style, compile and JVM
+    runs-on: ubuntu-26.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/gate-tools
+      - name: Style
+        shell: bash {0}
+        run: |
+          python3 tools/ci/preflight.py; first=$?
+          ./gradlew detekt cpdCheck --continue && exit $first
+      - name: Compiles and passes on the JVM
+        if: ${{ !cancelled() }}
+        run: >
+          ./gradlew --continue :core:domain:test :core:cast:test :cli:test :app:testDebugUnitTest :app:lintDebug
+          :app:compileDebugAndroidTestKotlin
+      - name: Keep what was seen
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: checks
+          path: |
+            **/build/test-results/**/*.xml
+            app/build/reports/lint-results-debug.txt
+          retention-days: 7
+  castbay:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: castbay, receiver: castbay, rounds: 2}
+          - {name: kodi, receiver: kodi-android, rounds: 1}
+          - {name: broken-on-purpose, receiver: castbay, rounds: 1, broken: true}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-read-only: true
+      - name: The hand-over forgets the place, on purpose
+        if: ${{ matrix.broken }}
+        run: |
+          sed -i 's/pendingSeekMs = startAtMs.takeIf { it > 0 }/pendingSeekMs = null.also { startAtMs }/' core/cast/src/main/kotlin/com/dewijones92/totum/playback/cast/control/RendererWatch.kt
+          ! git diff --quiet && git diff
+      - name: Build Totum while the emulator comes
+        run: |
+          nohup sh -c './gradlew :app:assembleDebug > build.log 2>&1; echo $? > build-done' > /dev/null 2>&1 &
+      - name: Let the emulator use the hardware, and get ffmpeg
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          tools/ci/apt-install.sh ffmpeg
+      - name: Download the emulator
+        run: tools/ci/install-emulator-sdk.sh 34 google_apis x86_64
+      - name: Play
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          ram-size: 4096M
+          disk-size: 6000M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: tools/ci/real-apps/run.sh seen ${{ matrix.rounds }} ${{ matrix.receiver }}
+      - name: Keep what was seen
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: real-apps-${{ matrix.name }}
+          path: |
+            seen/
+            build.log
+          retention-days: 7
