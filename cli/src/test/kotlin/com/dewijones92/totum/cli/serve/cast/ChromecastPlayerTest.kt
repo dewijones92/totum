@@ -20,7 +20,9 @@ import org.junit.Test
 import java.io.File
 import java.net.ServerSocket
 import java.nio.file.Files
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.TimeUnit
 
 class ChromecastPlayerTest {
 
@@ -60,7 +62,7 @@ class ChromecastPlayerTest {
     }
 
     private fun readingPlayer() =
-        player(PiStreams(ProcessedSound(weights = { null }), "http://pi:$port", port))
+        player(PiStreams(ProcessedSound(weights = { null }), "http://pi:$port", port, lookMs = 60_000))
 
     @Test
     fun `a device is told that a film is sent with its picture, and that a song and a film it only plays are not`() {
@@ -95,6 +97,20 @@ class ChromecastPlayerTest {
         control.format = CastFormat.DASH
         assertTrue("DASH carries VP9", player.tellsOfAPicture(vp9))
         player.stop()
+    }
+
+    @Test
+    fun `a film that is slow to open holds up neither its start nor a stop, and its name says what it is`() {
+        control.format = CastFormat.HLS
+        val streams = PiStreams(ProcessedSound(weights = { null }), "http://pi:$port", port, lookMs = 200)
+        val player = player(streams)
+        ServerSocket(0).use { silent ->
+            val film = "http://127.0.0.1:${silent.localPort}/film.mkv"
+
+            val told = CompletableFuture.supplyAsync { player.tellsOfAPicture(film).also { player.stop() } }
+
+            assertTrue(told.get(10, TimeUnit.SECONDS))
+        }
     }
 
     @Test
