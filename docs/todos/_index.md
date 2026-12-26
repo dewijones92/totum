@@ -23,6 +23,7 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 | [A size can break between its number and its unit](a-size-can-break-between-its-number-and-its-unit.md) | ui | low | open 2026-12-26 (seen in the largest letters) |
 | [An item finished on a TV may end a second time on the phone](an-item-finished-on-a-tv-may-end-again-on-the-phone.md) | casting | low | open 2026-12-26 (read in the code) |
 | [One answer to "has the item moved on this device?"](one-answer-to-has-it-moved-on-a-device.md) | casting | low | open 2026-12-26 |
+| [The WebM over HLS test went red once](a-webm-over-hls-test-went-red-once.md) | casting | low | open 2026-12-26 (seen once in CI, no cause proven) |
 | [The PC screen's page says "phone" when a tablet is behind it](the-pc-screens-page-says-phone-for-a-tablet.md) | casting | low | open 2026-12-26 (read in the code) |
 | [A very wide film's quality name needs its width](a-wide-films-quality-name-needs-its-width.md) | downloads | low | open 2026-12-26 (a schema change) |
 | [📡 A new home-server address reaches everything only after a restart](a-new-home-server-address-reaches-everything-only-after-a-restart.md) | home-server | medium | open 2026-12-25 (read in the code; waits for January) |
