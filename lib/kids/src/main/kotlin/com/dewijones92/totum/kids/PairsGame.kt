@@ -35,12 +35,12 @@ public data class PairsRound(
         val card = cards.getOrNull(spot) ?: return Turn(this, emptyList())
         val said = listOf(card.word.clip(language))
         val first = turned.singleOrNull()
-        val next = when {
-            faceUp(spot) -> this
-            first == null -> copy(turned = listOf(spot))
-            cards[first].word.id == card.word.id -> copy(matched = matched + card.word.id, turned = emptyList())
-            else -> copy(turned = listOf(first, spot))
+        return when {
+            faceUp(spot) -> Turn(this, said)
+            first == null -> Turn(copy(turned = listOf(spot)), said)
+            cards[first].word.id == card.word.id ->
+                Turn(copy(matched = matched + card.word.id, turned = emptyList()), said, Pick.RIGHT)
+            else -> Turn(copy(turned = listOf(first, spot)), said, Pick.SOMETHING_ELSE)
         }
-        return Turn(next, said)
     }
 }

@@ -9,6 +9,7 @@ import com.dewijones92.totum.kids.Game
 import com.dewijones92.totum.kids.KidsCorner
 import com.dewijones92.totum.kids.KidsVoice
 import com.dewijones92.totum.kids.Language
+import com.dewijones92.totum.kids.Pick
 import com.dewijones92.totum.kids.Round
 import com.dewijones92.totum.kids.Rounds
 import com.dewijones92.totum.kids.mango.Happening
@@ -45,10 +46,10 @@ internal class Visit(private val rounds: Rounds, private val voice: KidsVoice, f
         said = turn.say.lastOrNull() ?: said
         voice.say(turn.say)
         tells(
-            when {
-                turn.round.friends.size > before.friends.size -> Happening.Right
-                turn.round == before -> Happening.SomethingElse
-                else -> Happening.Touched
+            when (turn.pick) {
+                Pick.RIGHT -> Happening.Right
+                Pick.SOMETHING_ELSE -> Happening.SomethingElse
+                Pick.NEITHER -> Happening.Touched
             },
         )
     }

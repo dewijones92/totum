@@ -23,7 +23,7 @@ public data class ListenRound(
 
     override fun tap(spot: Int): Turn {
         val picture = pictures.getOrNull(spot) ?: return Turn(this, emptyList())
-        val next = if (spot in heard) this else copy(heard = heard + spot)
-        return Turn(next, listOf(picture.word.clip(language)))
+        val said = listOf(picture.word.clip(language))
+        return if (spot in heard) Turn(this, said) else Turn(copy(heard = heard + spot), said, Pick.RIGHT)
     }
 }

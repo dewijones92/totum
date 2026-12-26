@@ -9,6 +9,7 @@ import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -55,6 +56,7 @@ internal class Mascot(private val clock: FloatState, private val squeaks: (Mood)
     private val pen = MangoPen()
     private val began = SystemClock.uptimeMillis()
     private var place = Rect.Zero
+    var boardAt = Offset.Zero
     var wardrobe by mutableStateOf(Wardrobe())
     var felt by mutableIntStateOf(0)
         private set
@@ -72,6 +74,11 @@ internal class Mascot(private val clock: FloatState, private val squeaks: (Mood)
 
     fun stands(place: Rect) {
         this.place = place
+    }
+
+    fun shows(onTheBoard: Offset, high: Float) {
+        val toTheLeft = !place.isEmpty && boardAt.x + onTheBoard.x < place.center.x
+        feels(Happening.Shows(Dot(if (toTheLeft) -1f else 1f, high)))
     }
 
     fun looksAt(finger: Offset?) = mango.looksAt(
@@ -92,7 +99,7 @@ internal class Mascot(private val clock: FloatState, private val squeaks: (Mood)
         if (mood == before) return
         cheers = mood == Mood.Cheers
         felt++
-        Diag.log(KidsCorner.TAG, "Mango: ${mood::class.simpleName}")
+        if (mood != Mood.Cheers && mood != Mood.Curious) Diag.log(KidsCorner.TAG, "Mango: $mood")
         squeaks(mood)
     }
 
@@ -125,20 +132,23 @@ internal fun MangoHere(
     spoken: String? = null,
     tiny: Boolean = false,
     onTouch: (() -> Unit)? = null,
-) = Spacer(
-    modifier
-        .aspectRatio(Bones.WIDE / Bones.HIGH)
-        .testTag(KIDS_MANGO_TAG)
-        .semantics { if (spoken != null) contentDescription = spoken }
-        .onPlaced { mascot.stands(it.boundsInRoot()) }
-        .then(if (onTouch == null) Modifier else Modifier.tickled(mascot, onTouch))
-        .graphicsLayer()
-        .drawBehind {
-            clock.floatValue
-            mascot.felt + mascot.redrawn
-            standing(Offset(size.width * FOOT_X, size.height * FOOT_Y), size.width) { mascot.draw(this, tiny) }
-        },
-)
+) {
+    DisposableEffect(mascot) { onDispose { mascot.stands(Rect.Zero) } }
+    Spacer(
+        modifier
+            .aspectRatio(Bones.WIDE / Bones.HIGH)
+            .testTag(KIDS_MANGO_TAG)
+            .semantics { if (spoken != null) contentDescription = spoken }
+            .onPlaced { mascot.stands(it.boundsInRoot()) }
+            .then(if (onTouch == null) Modifier else Modifier.tickled(mascot, onTouch))
+            .graphicsLayer()
+            .drawBehind {
+                clock.floatValue
+                mascot.felt + mascot.redrawn
+                standing(Offset(size.width * FOOT_X, size.height * FOOT_Y), size.width) { mascot.draw(this, tiny) }
+            },
+    )
+}
 
 internal fun DrawScope.standing(foot: Offset, wide: Float, facesLeft: Boolean = false, draw: DrawScope.() -> Unit) {
     val larger = wide / Bones.WIDE

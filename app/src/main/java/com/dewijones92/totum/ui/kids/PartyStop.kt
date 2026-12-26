@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -69,6 +70,7 @@ internal fun PartyStop(travels: Travels, look: Look, voice: KidsVoice) {
         out = out + nth
         travels.count(out.size, after = Noise.PUFF)
     }
+    DisposableEffect(travels) { onDispose { travels.tells(Happening.MusicEnds) } }
     LaunchedEffect(dances) {
         if (dances) travels.tells(Happening.Music(BEAT_MS))
         if (dances) delay(STANDS_MS)

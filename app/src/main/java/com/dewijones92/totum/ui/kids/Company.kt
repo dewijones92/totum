@@ -39,11 +39,18 @@ internal fun rememberCompany(): Company {
     return company
 }
 
-internal fun Modifier.noticing(company: Company, finger: (Offset?) -> Unit = {}): Modifier = pointerInput(company) {
+internal fun Modifier.noticing(
+    company: Company,
+    finger: (Offset?) -> Unit = {},
+    pressed: () -> Unit = {},
+): Modifier = pointerInput(company) {
     awaitPointerEventScope {
         while (true) {
             val event = awaitPointerEvent(PointerEventPass.Initial)
-            if (event.type == PointerEventType.Press) company.touches++
+            if (event.type == PointerEventType.Press) {
+                company.touches++
+                pressed()
+            }
             company.held = event.changes.any { it.pressed }
             finger(event.changes.firstOrNull { it.pressed }?.position)
         }

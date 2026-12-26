@@ -56,6 +56,34 @@ class HeartTest {
     }
 
     @Test
+    fun `words that are said while it dances do not stop the dance`() {
+        val dancing = Heart().feels(Happening.Music(beatMs = 500), 1_000)
+        val said = listOf(Happening.Asked, Happening.AskedAndDone, Happening.Shows(left))
+        assertEquals(Mood.Listens, Heart().feels(Happening.Asked, 2_000).mood(2_000))
+        val moods = said.runningFold(dancing) { heart, what -> heart.feels(what, 2_000) }.map { it.mood(2_000) }
+        assertEquals(setOf(Mood.Dances(500)), moods.toSet())
+    }
+
+    @Test
+    fun `it points until that was enough, and nothing else ends with it`() {
+        val points = Heart().feels(Happening.Shows(left), 1_000)
+        assertEquals(Mood.Points(left), points.mood(2_000))
+        assertEquals(Mood.Rests, points.feels(Happening.ShownEnough, 2_000).mood(2_000))
+        val listens = Heart().feels(Happening.Asked, 1_000)
+        assertEquals(Mood.Listens, listens.feels(Happening.ShownEnough, 2_000).mood(2_000))
+    }
+
+    @Test
+    fun `a thing in its place is cheered, but it does not keep Mango awake and does not wake it`() {
+        val touched = Heart().feels(Happening.Touched, 1_000)
+        val late = 1_000 + Heart.SLEEPY_MS + Mood.Yawns.lastsMs
+        val placed = touched.feels(Happening.InPlace, late - 10_000)
+        assertEquals(Mood.Cheers, placed.mood(late - 10_000))
+        assertEquals(Mood.Sleeps, placed.mood(late))
+        assertEquals(Mood.Sleeps, placed.feels(Happening.InPlace, late).mood(late))
+    }
+
+    @Test
     fun `a mood knows how long it has been there`() {
         val heart = Heart().feels(Happening.Right, 1_000)
         assertEquals(300L, heart.sinceMs(1_300))
