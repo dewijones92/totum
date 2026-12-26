@@ -20,6 +20,11 @@ public class HttpRequest(
     public fun header(name: String): String? = headers[name.lowercase()]
 }
 
+internal fun replyStatus(reply: HttpReply): Int = when (reply) {
+    is HttpReply.Bytes -> reply.status
+    is HttpReply.Stream -> reply.status
+}
+
 public sealed interface HttpReply {
     public data class Bytes(
         val status: Int,

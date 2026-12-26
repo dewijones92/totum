@@ -68,17 +68,6 @@ internal class SendingFacts(private val tvs: CastTvPort) {
         }
     }
 
-    fun fetchesTheFile(mediaId: String, picture: Boolean) = tell(mediaId) {
-        done(StepKind.ASKED_TO_PLAY, mediaId)
-        if (picture) done(StepKind.FETCHES_PICTURE, mediaId)
-        done(StepKind.FETCHES_SOUND, mediaId)
-    }
-
-    fun anotherWayThanTheOriginal(mediaId: String, why: Why) = tell(mediaId) {
-        tryAnotherWay(mediaId, why)
-        about(mediaId) { copy(without = emptyList()) }
-    }
-
     fun noAddress(mediaId: String) = tell(mediaId) {
         begin(mediaId)
         failed(StepKind.MADE_READY, Why(Reason.NO_ADDRESS), mediaId)
@@ -133,6 +122,9 @@ internal class SendingFacts(private val tvs: CastTvPort) {
     companion object {
         private const val SOUND_START = "audio/init.mp4"
         val AS_IT_IS = Part.Sent(Shape(), Made.AsItIs)
+
+        fun noPicture(listening: Boolean): Part =
+            if (listening) Part.LeftOut(Why(Reason.ONLY_SOUND_WAS_ASKED_FOR)) else Part.NotThere
 
         fun containerOf(type: String): String =
             (SharedFiles.endingOf(type) ?: type.substringAfter('/')).uppercase()

@@ -7,18 +7,13 @@ import com.dewijones92.totum.domain.PictureCeiling
 import com.dewijones92.totum.domain.QualityLabel
 import com.dewijones92.totum.domain.VideoCodecFamily
 import com.dewijones92.totum.domain.pictureAt
-import com.dewijones92.totum.domain.sending.Extra
-import com.dewijones92.totum.domain.sending.Fetched
 import com.dewijones92.totum.domain.sending.Made
 import com.dewijones92.totum.domain.sending.Part
 import com.dewijones92.totum.domain.sending.Reason
 import com.dewijones92.totum.domain.sending.Shape
 import com.dewijones92.totum.domain.sending.Why
-import com.dewijones92.totum.domain.sending.Without
 import com.dewijones92.totum.playback.CastProblem
 import com.dewijones92.totum.playback.cast.control.CastLoad
-import com.dewijones92.totum.playback.cast.control.FileKind
-import com.dewijones92.totum.playback.cast.control.InsteadOfIt
 import com.dewijones92.totum.playback.cast.control.TakesFiles
 import java.io.File
 import java.io.IOException
@@ -95,7 +90,7 @@ public class CastStreamServer(
 
     private val server = CastHttpServer(
         handle = { request ->
-            alsoServes(request) ?: live.replyTo(request) ?: relayedHls(request) ?: original(request)
+            alsoServes(request) ?: live.replyTo(request) ?: relayedHls(request) ?: originals.replyTo(request)
                 ?: sharedFile(request)
                 ?: screens?.replyTo(request) ?: handle(request)
         },
@@ -113,8 +108,6 @@ public class CastStreamServer(
     private val latest = ConcurrentHashMap<String, Session>()
     private val live = LiveCasts()
     private val hlsCasts = HlsCasts(upstream, subtitlesFrom ?: upstream)
-    private val originals = OriginalCasts(upstream, lookMs, later, now, ::fetchedSoFar)
-    private val afterItsOriginal = ConcurrentHashMap.newKeySet<String>()
     private val files = SharedFiles(sharesFrom, now)
     private val holdingForFiles = AtomicBoolean(false)
 
@@ -285,6 +278,9 @@ public class CastStreamServer(
     private val random = SecureRandom()
     private val reach = CastReach(tvs, vpnInTheWay = { host.vpnInTheWay })
     private val failures = CastFailures(tvs, now)
+    private val originals = SentOriginals(tvs, reach, failures, boosts, skipSilence) { fetched ->
+        OriginalCasts(upstream, lookMs, later, now, fetched)
+    }
 
     @Suppress("TooManyFunctions", "LongParameterList")
     private inner class Session(
@@ -809,11 +805,8 @@ public class CastStreamServer(
 
     private fun Sources.pictureSoFar(): Part = when {
         video != null -> Part.Unknown
-        else -> noPictureIn(listening)
+        else -> SendingFacts.noPicture(listening)
     }
-
-    private fun noPictureIn(listening: Boolean): Part =
-        if (listening) Part.LeftOut(Why(Reason.ONLY_SOUND_WAS_ASKED_FOR)) else Part.NotThere
 
     private fun sourcesFor(item: CastItem): Sources? {
         val uri = item.uri
@@ -901,85 +894,20 @@ public class CastStreamServer(
     }
 
     public fun originalFor(item: CastItem, owner: String, takes: TakesFiles): Original {
-        val token = random.token()
-        val given = originals.open(item, owner, token, boundBase(), takes)
+        val given = originals.open(item, owner, random.token(), boundBase(), takes)
         if (given is Original.Given) {
             latest.remove(item.mediaId)
             host.hold(true)
-            tellOfTheOriginal(item, given.file.kind)
-            reach.handedOver(item.mediaId, token)
         }
         return given
     }
-
-    private fun fetchedSoFar(mediaId: String, soFar: Fetched): Unit = facts.about(mediaId) { copy(fetched = soFar) }
-
-    private fun tellOfTheOriginal(item: CastItem, kind: FileKind) {
-        val container = SendingFacts.containerOf(kind.type)
-        facts.givenAsItIs(
-            item.mediaId,
-            relayed = true,
-            itsPicture = if (kind.picture) {
-                Part.Sent(SendingFacts.shapeOf(kind.codec, height = null).copy(container = container), Made.AsItIs)
-            } else {
-                noPictureIn(item.listening)
-            },
-            itsSound = if (kind.picture) {
-                SendingFacts.AS_IT_IS
-            } else {
-                Part.Sent(Shape(container = container), Made.AsItIs)
-            },
-            lacks = notInTheOriginal(item, kind.picture),
-        )
-    }
-
-    private fun notInTheOriginal(item: CastItem, picture: Boolean): List<Without> = listOfNotNull(
-        Extra.BOOST.takeIf { boosts(item.mediaId) },
-        Extra.SILENCE_SKIPPING.takeIf { !picture && (item.skipsSilence ?: skipSilence()) },
-    ).map { Without(it, Why(Reason.THE_ORIGINAL_IS_SENT)) }
 
     public fun loadOf(
         given: Original.Given,
         title: String,
         startAtMs: Long,
         otherWay: (atMs: Long) -> CastLoad?,
-    ): CastLoad = CastLoad(given.url, given.type, title, startAtMs, given.file.kind.picture, given.file) { atMs ->
-        val refused = originals.refused(given.url)
-        insteadOf(refused) { otherWay(atMs) }?.let {
-            InsteadOfIt(it, theDeviceWouldNot = refused.why == OriginalRefusal.THE_DEVICE_WOULD_NOT)
-        }
-    }
-
-    private fun insteadOf(refused: RefusedOriginal, otherWay: () -> CastLoad?): CastLoad? {
-        val mediaId = refused.mediaId ?: return otherWay()
-        val reason = when (refused.why) {
-            OriginalRefusal.THE_DEVICE_WOULD_NOT -> Reason.REFUSED
-            OriginalRefusal.ITS_SOURCE_BROKE -> Reason.CANNOT_BE_READ
-        }
-        facts.anotherWayThanTheOriginal(mediaId, Why(reason))
-        afterItsOriginal.add(mediaId)
-        return try {
-            otherWay()
-        } finally {
-            afterItsOriginal.remove(mediaId)
-        }
-    }
-
-    private fun original(request: HttpRequest): HttpReply? {
-        val asked = originals.askedFor(request) ?: return null
-        reach.reached(asked.mediaId, request.from)
-        val reply = try {
-            asked.reply(request)
-        } catch (e: IOException) {
-            failures.failed(asked.mediaId, "the original", e)
-            throw e
-        }
-        failures.worked(asked.mediaId)
-        if (request.method == "HEAD" || replyStatus(reply) >= Http.CLIENT_ERROR) return reply
-        facts.fetchesTheFile(asked.mediaId, asked.picture)
-        facts.about(asked.mediaId) { copy(without = notInTheOriginal(asked.item, asked.picture)) }
-        return asked.meter.counting(reply, request)
-    }
+    ): CastLoad = originals.loadOf(given, title, startAtMs, otherWay)
 
     private fun noAddress(item: CastItem) {
         reach.noAddress()
@@ -1091,7 +1019,7 @@ public class CastStreamServer(
     private fun open(item: CastItem, sources: Sources, base: String, format: CastFormat): String {
         server.start(port)
         val token = random.token()
-        val again = item.mediaId in steppingDown || item.mediaId in afterItsOriginal
+        val again = item.mediaId in steppingDown || originals.isRefused(item.mediaId)
         val session = sessionFor(token, item, sources, format)
         facts.opened(item.mediaId, sources.pictureSoFar(), again)
         sessions[token] = session
@@ -1214,11 +1142,6 @@ public class CastStreamServer(
             what.startsWith("video") && session.rungs.rungs.isNotEmpty() && onTvNotStarting != null ->
                 startWatch.pictureFetched(session.item.mediaId, session.token)
         }
-    }
-
-    private fun replyStatus(reply: HttpReply): Int = when (reply) {
-        is HttpReply.Bytes -> reply.status
-        is HttpReply.Stream -> reply.status
     }
 
     private fun replyFor(session: Session, what: String, request: HttpRequest): HttpReply? = when {
