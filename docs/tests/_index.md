@@ -2577,7 +2577,7 @@ A stand-in gives Google's session callbacks; no real TV was tried.
 | Our own words, and the tablet's, fit a toast where one may be needed (36 characters), and take at most four lines of the bar at the largest letters | JVM and instrumented | `:app` `FixedWordsFitAToastTest` (2), `FixedWordsTakeFewLinesTest` |
 | A play that is refused while signed out says "Sign in" first and the title last | instrumented | `:app` `AnUnplayableVideoSaysWhyWordsTest` (1 new) |
 | No file makes a toast of its own | Python | `tools/ci/preflight_one_teller_test.py` (6) |
-| The five tab names are whole on one line at the largest letters, all of one size, untouched at the ordinary setting, and a long press shows a held-back name large | instrumented | `:app` `TheTabNamesStayWholeTest` (3) |
+| The five tab names are whole on one line at the largest letters, all of one size, untouched at the ordinary setting, and a long press shows a held-back name large | instrumented | `:app` `TheTabNamesStayWholeTest` (2), `AHeldTabNameIsShownLargeTest` (with the phone's own setting changed) |
 | A size in a text never has an ordinary space before its unit | JVM | `:app` `ASizeIsNeverPartedFromItsUnitTest`; the texts code makes are pinned where they are made |
 | The PC screen page a tablet serves says "tablet" | JVM and browser | `:core:cast` `ScreenOnThePiTest` (1 new); `tools/cast-bench/screen/queue-screen.sh`, whose relay path is a tablet |
 

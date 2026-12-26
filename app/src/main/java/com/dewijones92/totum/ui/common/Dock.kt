@@ -202,7 +202,6 @@ private fun DockItem(
             style = nameStyle,
             color = labelTint,
             softWrap = false,
-            maxLines = 1,
             modifier = Modifier.padding(top = 4.dp),
         )
     }

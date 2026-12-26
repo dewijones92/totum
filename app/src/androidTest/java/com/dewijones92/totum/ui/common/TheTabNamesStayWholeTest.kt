@@ -12,22 +12,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.hasAnyAncestor
-import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.navigation.TopLevelDestination
 import com.dewijones92.totum.theme.TotumTheme
-import com.dewijones92.totum.ui.TestShots
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -90,7 +83,9 @@ class TheTabNamesStayWholeTest {
                 val at = "$width with letters $letters"
                 names.forEach {
                     assertEquals("$at: lines of ${it.layoutInput.text}", 1, it.lineCount)
-                    assertFalse("$at: ${it.layoutInput.text} is cut", it.hasVisualOverflow)
+                    val needs = it.multiParagraph.maxIntrinsicWidth
+                    val has = it.size.width
+                    assertTrue("$at: ${it.layoutInput.text} needs $needs px and has $has", needs <= has)
                 }
                 assertEquals("$at: one size for all", 1, names.map { it.lettersInDp }.distinct().size)
                 val size = names.first().lettersInDp
@@ -111,22 +106,6 @@ class TheTabNamesStayWholeTest {
         assertEquals("nothing changes at the ordinary size", ORDINARY_LETTERS, shownAt(NARROW, 1f).first().lettersInDp)
     }
 
-    @Test
-    fun aLongPressShowsTheNameLargeAndChoosesNothing() {
-        letters = LARGEST
-        compose.setContent { TheDock() }
-        compose.waitForIdle()
-        TestShots.take("tab-names-narrow-largest-letters")
-
-        compose.onNodeWithText("Library").performTouchInput { down(center) }
-
-        val large = hasText("Library") and hasAnyAncestor(isPopup())
-        compose.waitUntil(WAIT_MS) { compose.onAllNodes(large).fetchSemanticsNodes().isNotEmpty() }
-        TestShots.take("tab-name-held-largest-letters")
-        compose.onNodeWithText("Videos").performTouchInput { up() }
-        compose.onNodeWithText("Videos").assertIsSelected()
-    }
-
     private companion object {
         val NAMES = listOf("Videos", "Podcasts", "Music", "Queue", "Library")
         val THIRD_OF_A_PHONE = 280.dp
@@ -137,6 +116,5 @@ class TheTabNamesStayWholeTest {
         const val SMALLEST = 0.85f
         const val LARGEST = 2f
         const val ORDINARY_LETTERS = 12f
-        const val WAIT_MS = 5_000L
     }
 }

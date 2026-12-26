@@ -29,7 +29,7 @@ internal fun rememberOneSizeForAll(names: List<String>, style: TextStyle, room: 
     return remember(names, style, room, density) {
         val most = with(density) { room.toPx() }
         fun widest(tried: TextStyle) =
-            names.maxOf { measurer.measure(it, tried, softWrap = false, maxLines = 1, density = density).size.width }
+            names.maxOf { measurer.measure(it, tried, softWrap = false, density = density).size.width }
 
         var fitting = style
         var letters = with(density) { style.fontSize.toPx() }
