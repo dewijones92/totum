@@ -46,14 +46,14 @@ class UnlockPeekTest {
     private fun icon() = compose.onNodeWithTag(UNLOCK_ICON_TAG)
     private fun after(ms: Long) = compose.mainClock.advanceTimeBy(ms)
 
-    private fun show(letters: Float) {
+    private fun show(letters: Float, look: UnlockLook = OVER_A_FILM) {
         compose.setContent {
             TotumTheme {
                 CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, letters)) {
                     Box(Modifier.fillMaxSize().background(Color.White)) {
                         val peek = rememberUnlockPeek("test", shows = "the unlock icon")
                         LockedSheet(peek, name = "locked")
-                        UnlockIcon(peek) { unlocked += it }
+                        UnlockIcon(peek, look) { unlocked += it }
                     }
                 }
             }
@@ -80,6 +80,16 @@ class UnlockPeekTest {
 
         after(UNLOCK_STAYS_MS + A_FEW_FRAMES_MS)
         icon().assertDoesNotExist()
+    }
+
+    @Test
+    fun theQuietIconIsSeenOnWhiteAndHasNoWordsUntilItIsTouched() {
+        show(letters = 1f, OVER_A_FILM.copy(quiet = true))
+        sheet().performTouchInput { click(topLeft) }
+        after(A_FEW_FRAMES_MS)
+        icon().assertIsDisplayed()
+        compose.onNodeWithTag(UNLOCK_WORDS_TAG, useUnmergedTree = true).assertDoesNotExist()
+        TestShots.take("unlock-icon-quiet-on-white", withoutToasts = true)
     }
 
     @Test

@@ -11,7 +11,7 @@ updated: 2026-12-26
 - Date: 2026-12-26
 - Amends: [ADR 251](0251-a-long-press-on-the-fullscreen-picture-locks-the-brightness-and-volume-swipes-until-switched-off.md)
   (its points 5, 6 and 8: the corner that unlocks and the badge that stays) and
-  [ADR 76](0076-kid-lock-pins-the-app-to-a-bare-video.md) (the corner that leaves the kid lock when Android has not pinned the app)
+  [ADR 76](0076-kid-lock-pins-the-app-to-a-bare-video.md) (the corner that leaves the kid lock when Android has not pinned the app); the same corner in the kids' games ([ADR 285](0285-the-kids-corner-is-pictures-and-voices-kept-in-the-app-under-the-kid-lock.md))
 - Source: Dewi, 26 Dec 2026: "the full screen lock. It's good, but … I don't want to press, like the top left of the screen where
   there's no icon to unlock it. I want icons, but … I want them to disappear if the screen's not being touched … I want to be able
   to press icons to lock and unlock." The details below are the coordinator's and Claude's, while Dewi is away.
@@ -44,6 +44,13 @@ unmarked corner, in a second copy of the code.
 9. **One shared piece**, `ui/common/UnlockPeek.kt`: `UnlockPeek` (what is shown, and until when), `LockedSheet` (takes every touch)
    and `UnlockIcon`. The hold is `holdToConfirm` over `HoldState`. The ring, the words and the count are now shared with the swipes
    switch (`ui/common/HoldRing.kt`, ADR 261).
+10. **In the kids' corner it is the same icon, made quiet**, because a child plays there and touches all the time. It is small and
+    pale with a dark edge, so that it reads on snow and on a night sky, and it does not move. It has no words until someone
+    touches it: a tap says to keep holding for 4 seconds, a hold shows the ring and the count on the dark round. It stays for
+    10 seconds after the last touch and fades slowly, so a grown-up who takes the phone back mostly finds it there. The touches
+    go on to the game (`bringsUpTheWayOut` watches and takes nothing). It stands in the one place the games leave free: top left
+    upright, under 🏠 sideways. Like the kid lock's, it is there only while Android has not pinned the app. This replaces the
+    unmarked corner there too (ADR 285).
 
 ## Consequences
 

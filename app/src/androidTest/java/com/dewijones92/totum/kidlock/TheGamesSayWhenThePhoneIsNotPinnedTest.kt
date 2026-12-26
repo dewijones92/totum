@@ -1,6 +1,7 @@
 package com.dewijones92.totum.kidlock
 
 import android.content.Context
+import android.graphics.Rect
 import android.view.accessibility.AccessibilityEvent
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -56,14 +57,14 @@ class TheGamesSayWhenThePhoneIsNotPinnedTest {
     }
 
     @Test
-    fun whenAndroidsQuestionIsDeclinedTheGamesSayOnceThatThePhoneIsNotPinnedAndTheCornerStillLetsYouOut() {
+    fun whenAndroidsQuestionIsDeclinedTheGamesSayOnceThatThePhoneIsNotPinnedAndTheIconLetsYouOut() {
         startAndDecline()
         TestShots.take("kids-not-pinned")
         assertFalse(PhoneInHand.pinned)
         assertEquals(LockedOver.GAMES, lock.over.value)
 
-        holdTheTopLeftCorner()
-        assertTrue("the corner did not let go", eventually { !lock.locked.value })
+        bringUpTheIconAndHoldIt()
+        assertTrue("the icon did not let go", eventually { !lock.locked.value })
         assertEquals("it was said more than once", 1, timesSaid.get())
     }
 
@@ -88,17 +89,27 @@ class TheGamesSayWhenThePhoneIsNotPinnedTest {
         assertTrue("nothing said that the phone is not pinned", eventually(SAID_WITHIN_MS) { timesSaid.get() > 0 })
     }
 
-    private fun holdTheTopLeftCorner() {
+    private fun bringUpTheIconAndHoldIt() {
         val dp = context.resources.displayMetrics.density
-        val at = "${(CORNER_X_DP * dp).toInt()} ${(CORNER_Y_DP * dp).toInt()}"
+        PhoneInHand.touch(FREE_X_DP * dp, FREE_Y_DP * dp)
+        var icon: Rect? = null
+        assertTrue(
+            "a touch brought no icon",
+            eventually {
+                icon = PhoneInHand.whereIsTheOneDescribedAs(context.getString(R.string.unlock_icon))
+                icon != null
+            },
+        )
+        TestShots.take("kids-not-pinned-icon")
+        val at = icon?.run { "${centerX()} ${centerY()}" }
         PhoneInHand.shell("input swipe $at $at $HOLD_MS")
     }
 
     private companion object {
         const val ANDROIDS_NO = "No thanks"
         const val SAID_WITHIN_MS = 60_000L
-        const val CORNER_X_DP = 36
-        const val CORNER_Y_DP = 54
+        const val FREE_X_DP = 36f
+        const val FREE_Y_DP = 54f
         const val HOLD_MS = 4_000
     }
 }
