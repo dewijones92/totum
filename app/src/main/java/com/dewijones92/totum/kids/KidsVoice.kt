@@ -1,6 +1,7 @@
 package com.dewijones92.totum.kids
 
 import android.content.Context
+import android.content.res.AssetManager
 import android.media.AudioAttributes
 import android.media.MediaDataSource
 import android.media.MediaPlayer
@@ -72,13 +73,10 @@ class AssetKidsVoice(context: Context, private val own: OwnSounds = NoOwnSounds)
 
     private fun heard(first: Sounding): MediaPlayer? = when (first) {
         is Noise -> made(first.sound)
-        is Call -> started("the voice of ${first.animal.value}") { opens(first.asset) }
+        is Call -> started("the voice of ${first.animal.value}") { opens(assets, first.asset) }
             .onFailure { Diag.warn(KidsCorner.TAG, "could not play the voice of ${first.animal.value}", it) }
             .getOrNull()
     }
-
-    private fun MediaPlayer.opens(asset: String) =
-        assets.openFd(asset).use { setDataSource(it.fileDescriptor, it.startOffset, it.length) }
 
     private fun made(sound: ShortArray): MediaPlayer? {
         val wav = OwnTake.asWav(sound)
@@ -93,12 +91,6 @@ class AssetKidsVoice(context: Context, private val own: OwnSounds = NoOwnSounds)
         backing?.release()
         backing = tune?.let { started("a tune", { stopsHumming() }) { loops(it) }.getOrNull() }
         if (sounding.value != null || waiting.isNotEmpty()) backing?.pause()
-    }
-
-    private fun MediaPlayer.loops(tune: ShortArray) {
-        setDataSource(Held(OwnTake.asWav(tune)))
-        isLooping = true
-        setVolume(BENEATH, BENEATH)
     }
 
     private fun stopsHumming() {
@@ -144,7 +136,7 @@ class AssetKidsVoice(context: Context, private val own: OwnSounds = NoOwnSounds)
 
     private fun fromTheApp(clip: Clip): MediaPlayer? {
         if (clip !in Clips.all) return null
-        return started("the clip ${clip.key}") { opens(clip.asset) }
+        return started("the clip ${clip.key}") { opens(assets, clip.asset) }
             .onFailure { Diag.warn(KidsCorner.TAG, "could not play the clip ${clip.key}", it) }
             .getOrNull()
     }
@@ -171,24 +163,34 @@ class AssetKidsVoice(context: Context, private val own: OwnSounds = NoOwnSounds)
         }.onFailure { made.release() }
     }
 
-    private class Held(private val sound: ByteArray) : MediaDataSource() {
-        override fun readAt(position: Long, buffer: ByteArray, offset: Int, size: Int): Int {
-            val count = minOf(size.toLong(), sound.size - position).toInt()
-            if (count <= 0) return if (size == 0) 0 else -1
-            sound.copyInto(buffer, offset, position.toInt(), position.toInt() + count)
-            return count
-        }
-
-        override fun getSize(): Long = sound.size.toLong()
-
-        override fun close() = Unit
-    }
-
     companion object {
-        private const val BENEATH = 0.4f
         val SPOKEN: AudioAttributes = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_MEDIA)
             .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
             .build()
     }
 }
+
+private fun MediaPlayer.opens(assets: AssetManager, asset: String) =
+    assets.openFd(asset).use { setDataSource(it.fileDescriptor, it.startOffset, it.length) }
+
+private fun MediaPlayer.loops(tune: ShortArray) {
+    setDataSource(Held(OwnTake.asWav(tune)))
+    isLooping = true
+    setVolume(BENEATH, BENEATH)
+}
+
+private class Held(private val sound: ByteArray) : MediaDataSource() {
+    override fun readAt(position: Long, buffer: ByteArray, offset: Int, size: Int): Int {
+        val count = minOf(size.toLong(), sound.size - position).toInt()
+        if (count <= 0) return if (size == 0) 0 else -1
+        sound.copyInto(buffer, offset, position.toInt(), position.toInt() + count)
+        return count
+    }
+
+    override fun getSize(): Long = sound.size.toLong()
+
+    override fun close() = Unit
+}
+
+private const val BENEATH = 0.4f

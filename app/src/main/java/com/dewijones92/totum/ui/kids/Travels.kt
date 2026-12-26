@@ -56,8 +56,6 @@ internal class Travels(
         voice.say(spoken.map(::clip), after)
     }
 
-    fun meets(word: String) = say(word, after = Calls.of(WordId(word)))
-
     fun count(number: Int, after: Sounding? = null) = say(Words.numbers[number - 1].id.value, after)
 
     fun sounds(noise: Noise) = plays(noise.sound)
@@ -113,6 +111,8 @@ internal class Travels(
         tells(Happening.StopDone)
     }
 }
+
+internal fun Travels.meets(word: String) = say(word, after = Calls.of(WordId(word)))
 
 internal val Passenger.drawn: String
     get() = when (this) {
