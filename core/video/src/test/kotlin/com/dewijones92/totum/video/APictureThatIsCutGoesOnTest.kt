@@ -2,6 +2,7 @@ package com.dewijones92.totum.video
 
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.download.DownloadStrategy
+import com.dewijones92.totum.data.download.FallbackDownloadStrategy
 import com.dewijones92.totum.domain.DownloadFailureCause
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.MediaItem
@@ -11,6 +12,7 @@ import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.StoppedAt
 import com.dewijones92.totum.domain.cause
+import com.dewijones92.totum.domain.deservesAnotherRoute
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
@@ -108,7 +110,11 @@ class APictureThatIsCutGoesOnTest {
     private suspend fun tryOnce(bytesUntilCut: Int = Int.MAX_VALUE, maxHeight: Int? = null): DownloadState {
         line.asked.clear()
         line.bytesUntilCut = bytesUntilCut.toLong()
-        return PlayerBackedDownloadStrategy(
+        return signedIn().download(item, target, audioOnly = false, maxHeight = maxHeight).toList().last()
+    }
+
+    private fun signedIn() =
+        PlayerBackedDownloadStrategy(
             resolveAudioUrl = { address("/audio", 251).takeUnless { lookupsFail } },
             http = nothingElse,
             resolveVideo = { _, _ ->
@@ -121,8 +127,7 @@ class APictureThatIsCutGoesOnTest {
                 lease++
                 lookupsFail = lookupsFail || lookupsFailAfterARefusal
             },
-        ).download(item, target, audioOnly = false, maxHeight = maxHeight).toList().last()
-    }
+        )
 
     private fun assertStoppedByTheNetwork(state: DownloadState) =
         assertEquals("$state", DownloadFailureCause.NETWORK, (state as DownloadState.Failed).cause)
@@ -292,6 +297,27 @@ class APictureThatIsCutGoesOnTest {
         assertFalse((tryOnce() as DownloadState.Downloaded).audioOnly)
         assertEquals("/video ${3 * MIB}", line.asked.first())
         assertArrayEquals(picture + sound, target.readBytes())
+    }
+
+    @Test
+    fun `lookups that find nothing while YouTube asks to wait wait as told, and never cost the picture`() = runTest {
+        assertStoppedByTheNetwork(tryOnce(bytesUntilCut = 1000 + 3 * MIB))
+        lookupsFail = true
+        val told = DownloadState.Failed("told to wait", DownloadFailureCause.TOLD_TO_WAIT, askAgainAtMs = 5)
+        val ytDlp = object : DownloadStrategy {
+            override fun download(item: PlayableItem, target: File, audioOnly: Boolean) = flowOf(told)
+        }
+        val both = FallbackDownloadStrategy(ytDlp, signedIn()) { it.deservesAnotherRoute }
+
+        repeat(6) {
+            val failed = both.download(item, target, audioOnly = false).toList().last() as DownloadState.Failed
+            assertEquals(DownloadFailureCause.TOLD_TO_WAIT, failed.cause)
+            assertEquals("the time it was told", 5L, failed.askAgainAtMs)
+        }
+
+        lookupsFail = false
+        assertFalse((tryOnce() as DownloadState.Downloaded).audioOnly)
+        assertEquals("/video ${3 * MIB}", line.asked.first())
     }
 
     @Test

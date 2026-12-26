@@ -325,7 +325,8 @@ the same picture would have been fetched from zero for ever.
   last one, or two refusals with no progress between them, the sound is given, the half picture stays, and the row says "🎧 The
   sound is here. The picture stopped at 40% because YouTube stopped giving it". A lookup that
   finds no picture while parts are kept is one more poor try, never the end at once: a phone that changes its network gets no answer
-  either, and it cannot tell that from a video that is gone. After four the sound that is here is given with the same sentence. A picture refused at its first byte gives the sound at once, as before.
+  either, and it cannot tell that from a video that is gone. After four the sound that is here is given with the same sentence. When
+  yt-dlp was told to wait just before, the empty lookup waits as told instead, and is no poor try. A picture refused at its first byte gives the sound at once, as before.
 - **The kept parts count as space taken** by the file they belong to (`bytesWithItsKeptParts`): on its row, in the storage line and in
   the clean-up suggestions. Deleting the file deletes them.
 - **No `clen`, no repeats.** One try, then the sound, and while that sound is still being fetched the picture is not asked for.

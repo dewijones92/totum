@@ -5,6 +5,7 @@ import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.download.KeptStream
 import com.dewijones92.totum.data.download.KeptStreams
 import com.dewijones92.totum.data.download.downloadFailedBy
+import com.dewijones92.totum.data.download.firstRouteWasToldToWait
 import com.dewijones92.totum.domain.DownloadFailureCause
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.StoppedAt
@@ -46,6 +47,7 @@ internal class PictureAndSound(
         val kept = KeptStreams(target)
         if (kept.begun) kept.open(asked)
         if (!kept.begun) return Ending.FetchItsSound(null)
+        firstRouteWasToldToWait()?.let { return Ending.TryAgain(it) }
         kept.stoppedByTheNetwork()
         if (kept.pictureGivenUp) return kept.givesThePictureUp(refused = true)
         val why = "no picture was found just now, and ${kept.bytes}B of it are kept"
