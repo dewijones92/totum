@@ -12,8 +12,7 @@ on:
       - "tools/ci/receivers-against-main.py"
       - ".github/workflows/receiver-matrix.yml"
   push:
-    branches: [main]
-    paths: *casting
+    branches: [scratch/original-matrix]
   schedule:
     - cron: "17 3 * * 0"
   workflow_dispatch:
