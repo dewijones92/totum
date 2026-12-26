@@ -1,8 +1,12 @@
 package com.dewijones92.totum.cli.serve.power
 
+import com.dewijones92.totum.common.Diag
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
+import java.util.Collections
 import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
 
@@ -11,6 +15,17 @@ class WatchPaceTest {
     @Volatile private var now = 0L
     private val phones = PhoneLooks(clock = { now })
     private val pace = WatchPace("LG TV", phones)
+
+    private val logged = Collections.synchronizedList(mutableListOf<String>())
+
+    init {
+        Diag.sink = Diag.Sink { _, tag, message, _ -> logged += "[$tag] $message" }
+    }
+
+    @After
+    fun tearDown() {
+        Diag.sink = Diag.Sink { _, _, _, _ -> }
+    }
 
     private fun checksInAnHour(everyCheck: () -> Unit = {}): Int {
         val end = now + HOUR_MS
@@ -84,6 +99,29 @@ class WatchPaceTest {
         phones.asked()
 
         assertTrue("a check for the phone that came back", checks.tryAcquire(SOON_S, TimeUnit.SECONDS))
+    }
+
+    @Test
+    fun `an update of the Pi does not take these lines for serving, except when something plays`() {
+        val script = File("../tools/pi/deploy-when-idle.sh").readText()
+        val notServing = Regex("""TOTUM_NOT_SERVED_PATTERN:-'(.*)'\}""").find(script)!!.groupValues[1].toRegex()
+
+        now += PhoneLooks.QUIET_AFTER_MS
+        pace.nextLookInMs(QUICK_MS)
+        phones.asked()
+        pace.nextLookInMs(QUICK_MS)
+
+        assertEquals("slower, a phone, quicker", 3, logged.size)
+        assertEquals(emptyList<String>(), logged.filterNot(notServing::containsMatchIn))
+
+        now += PhoneLooks.QUIET_AFTER_MS
+        pace.nextLookInMs(QUICK_MS)
+        logged.clear()
+        pace.inUse = { true }
+        pace.nextLookInMs(QUICK_MS)
+
+        assertEquals(1, logged.size)
+        assertEquals(emptyList<String>(), logged.filter(notServing::containsMatchIn))
     }
 
     private companion object {

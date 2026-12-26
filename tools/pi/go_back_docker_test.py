@@ -80,7 +80,7 @@ class GoBackWithRealDockerTest(unittest.TestCase):
         cli.mkdir(parents=True)
         (cli / "Dockerfile").write_text(DOCKERFILE)
         (cli / "server.py").write_text(SERVER)
-        (cli / "bad").write_text("0.1.2\n")
+        (cli / "bad").write_text("0.1.2 0.1.6\n")
         self.compose = self.work / "server" / "totum-fetch" / "docker-compose.yml"
         self.compose.parent.mkdir()
         self.compose.write_text(COMPOSE % "release 1")
@@ -144,6 +144,9 @@ class GoBackWithRealDockerTest(unittest.TestCase):
         came_from = next(e for e in json.loads(inside[2]) if e.startswith("COMPOSE_FROM="))
         return version, came_from.removeprefix("COMPOSE_FROM="), inside[0], inside[1]
 
+    def kept(self):
+        return set(self.docker("image", "ls", "--format", "{{.Tag}}", NAME).split())
+
     def test_a_good_release_then_one_that_never_gets_up_then_a_good_newer_one(self):
         self.assertEqual(7, self.run_tool("deploy-when-idle.sh", "0.1.1").returncode, "nothing says the server is down")
         self.assertEqual(0, self.run_tool("deploy-when-idle.sh", "0.1.1", TOTUM_SERVER_DOWN="1").returncode)
@@ -175,10 +178,22 @@ class GoBackWithRealDockerTest(unittest.TestCase):
         self.docker("stop", NAME)
         self.update("v0.1.4", 0)
         self.assertEqual(("0.1.4", "release 2"), self.running()[:2])
+        self.assertEqual({"0.1.4", "0.1.3", "0.1.2", "0.1.1", "previous"}, self.kept(), "four, so none is removed")
 
         self.docker("rm", "-f", NAME)
-        self.update("v0.1.5", 0)
+        said = self.update("v0.1.5", 0)
+        self.assertIn("removed totum-fetch:0.1.2 (1 of 1)", said)
         self.assertEqual("0.1.5", self.running()[0])
+        self.assertEqual({"0.1.5", "0.1.4", "0.1.3", "0.1.1", "previous"}, self.kept(), "0.1.1 is remembered")
+
+        said = self.update("v0.1.6", 18)
+        self.assertIn("went back: 0.1.6 was not healthy", said)
+        self.assertEqual("0.1.5", self.running()[0], "the image to go back to was still there")
+        self.assertIn("0.1.1", self.kept(), "an update that failed removes nothing")
+
+        self.update("v0.1.7", 0)
+        self.assertEqual("0.1.7", self.running()[0])
+        self.assertEqual({"0.1.7", "0.1.6", "0.1.5", "0.1.4", "previous"}, self.kept())
 
     def test_docker_says_when_a_running_container_answers_nobody_and_when_it_may_be_working(self):
         failing = ("--health-cmd", "false", "--health-interval", "1s", "--health-retries", "1")

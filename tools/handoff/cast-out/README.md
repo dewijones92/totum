@@ -35,7 +35,8 @@ Files in this folder:
 4. **fetch.env.** Add to `/var/lib/totum-fetch/fetch.env`:
    `TOTUM_CAST_PUBLIC_BASE=https://totum.<domain>/cast-out`, that is `https://`, the host the phone is signed in to (the `totum.<domain>`
    vhost) and `/cast-out`, no trailing slash. Nothing to add to the compose file: 8773 is not published; nginx reaches it as
-   `totum-fetch:8773` on `bin_private`. Then `TOTUM_VERSION=<the release> docker compose up -d --build` in `server/totum-fetch`
+   `totum-fetch:8773` on `bin_private`. Then, in `server/totum-fetch`,
+   `TOTUM_VERSION=<the release> docker compose build --build-arg "PACKAGES_WEEK=$(date +%G-%V)"` and `TOTUM_VERSION=<the release> docker compose up -d`
    (this also gives the container its new code). Read `docker logs totum-fetch | grep cast-out`: it must say
    `casting away from home is ON: links are https://totum.<domain>/cast-out/<link>/manifest.mpd` and `the public cast gate listens on 8773`.
 5. **Probe it from outside, with no token** (from a machine off the home network, or the laptop through the public name):
