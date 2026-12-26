@@ -2510,6 +2510,7 @@ Not covered: a real phone asleep (Doze), and an alarm due after a restart before
 | Every word at twice the letters, an endless reason that never covers the screen, a swipe, a tap beside it; picture `message-at-twice-the-letters` | instrumented | `:app` `EveryWordOfAMessageTest` (5) |
 | Picked in a menu: told on the page. Under a sheet: a toast, and a long failure again on the bar. A screen reader is given the words | instrumented | `:app` `AMessageWaitsForItsPageTest` (3) |
 | An Undo offered while the keyboard is up is above it and can be tapped; picture `message-above-the-keyboard` | instrumented | `:app` `AMessageStaysAboveTheKeyboardTest` |
+| "Go to channel" that finds nothing, a row with nothing to play and a bulk add that leaves some out all say so | JVM and instrumented | `:app` `GoToChannelAsksWhichChannelTest` (3 new), `BatchAWordsTest` (1 new) |
 | Over a full-screen film it leaves the seek bar free; picture `message-above-the-controls` | instrumented | `:app` `AMessageStaysAboveTheControlsTest` |
 
 Not covered: what TalkBack says aloud. The test sees the event that Android hands it, with the words in it.

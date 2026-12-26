@@ -15,10 +15,12 @@ import com.dewijones92.totum.queue.QueueNotice
 import com.dewijones92.totum.queue.QueueTidy
 import com.dewijones92.totum.queue.ReachedOn
 import com.dewijones92.totum.queue.SentTo
+import com.dewijones92.totum.ui.common.RowRefusal
 import com.dewijones92.totum.ui.common.backLabel
 import com.dewijones92.totum.ui.common.noticeMessage
 import com.dewijones92.totum.ui.common.phrase
 import com.dewijones92.totum.ui.common.shareListMessage
+import com.dewijones92.totum.ui.common.words
 import com.dewijones92.totum.video.LiveTag
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -51,6 +53,16 @@ class BatchAWordsTest {
             "📌 “Zog” is already queued at #7. Move it up?",
             context.noticeMessage(QueueNotice.AlreadyQueued(item, 7, false, false)),
         )
+    }
+
+    @Test
+    fun `what a row could not do is said with the name last`() {
+        val item = playable("Zog").item
+
+        assertEquals("❌ There is nothing to play in “Zog”", RowRefusal.NothingToPlay(item).words(context.resources))
+        assertTrue(RowRefusal.NoSource(item).words(context.resources).endsWith(" of “Zog”"))
+        assertEquals("❌ 1 left out: nothing to play in it", RowRefusal.LeftOut(1).words(context.resources))
+        assertEquals("❌ 3 left out: nothing to play in them", RowRefusal.LeftOut(3).words(context.resources))
     }
 
     @Test

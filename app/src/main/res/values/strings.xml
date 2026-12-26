@@ -152,6 +152,13 @@
     <string name="group_add_channel">Add channel to group</string>
     <string name="group_add_show">Add show to group</string>
     <string name="go_to_artist">Go to artist</string>
+    <string name="row_no_channel">🔍 Couldn\'t find the channel of “%1$s”</string>
+    <string name="row_no_podcast">🔍 Couldn\'t find the podcast of “%1$s”</string>
+    <string name="row_nothing_to_play">❌ There is nothing to play in “%1$s”</string>
+    <plurals name="row_left_out">
+        <item quantity="one">❌ %1$d left out: nothing to play in it</item>
+        <item quantity="other">❌ %1$d left out: nothing to play in them</item>
+    </plurals>
     <string name="go_to_album">Go to album</string>
     <string name="music_see_all_songs">See all songs</string>
     <string name="music_see_all_albums">See all albums</string>
