@@ -1,0 +1,29 @@
+name: Kids' corner animals
+
+on:
+  push:
+    branches: [scratch/kids-sounds]
+
+permissions:
+  contents: read
+
+jobs:
+  sounds:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: tools/ci/apt-install.sh ffmpeg
+      - run: tools/kids-voices/setup.sh > /dev/null
+      - run: python hear.py out | tee heard.txt
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: sounds
+          path: |
+            out
+            heard.txt
+          retention-days: 14
