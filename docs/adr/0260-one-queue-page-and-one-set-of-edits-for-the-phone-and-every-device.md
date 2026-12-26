@@ -2,7 +2,7 @@
 title: One queue page and one set of edits, for the phone and every device
 kind: adr
 status: accepted
-updated: 2026-12-24
+updated: 2026-12-26
 ---
 
 # 260. One queue page and one set of edits, for the phone and every device
@@ -56,6 +56,24 @@ A real device queue held more than 6,000 entries, and every POST answer carried 
 - Both POST routes take the same `have=<revision>@<device>` as `GET /targets`. A deck whose entries are unchanged is answered
   without them, and the phone fills them in from what it holds.
 - An answer of 8 KB or more is gzipped when the client accepts it.
+- **When the list did change, only the change is sent** (26 Dec 2026). Before, one new row sent all of them back. An answer is now made of
+  stretches the phone keeps ("41 rows from number 0") and rows it does not have (`QueueChange`), on both POST routes and on
+  `GET /targets`. Whole rows are compared, so a row with a new title, picture or length is sent again.
+  - *A revision never means two lists.* It starts at the Pi's clock, which can be behind after a restart. So each run of the Pi has a mark
+    of its own, and a number that goes back within a run gets a new one, unless the Pi still remembers that number with the same rows: then
+    two requests only came in the other order. The phone names the mark with the revision
+    (`mark=<mark>@<device>`), and another mark is answered in full.
+  - *The result is checked.* The answer says how many rows the list has and a number made from every field of every row
+    (`QueueChange.checkOf`). When what the phone made does not match, it reads that device in full, once. After two in a row it asks that
+    device for no more changes until the app starts again (`WholeQueues`, `QueueChangeTrust`). The list is made and checked off the main
+    thread.
+  - *The Pi remembers* the last 8 lists it answered for each device, and 24,000 rows in all, in memory only (`AnsweredLists`); the list
+    used longest ago goes first, and rows that stayed are shared. A list it does not remember is answered in full.
+  - *An edit refused as out of date* sends no list to such a phone, which never read it. The phone's next read gets the change.
+  - *The look after a lost answer* names what the phone holds, like every other read.
+  - Sizes, worked out with invented rows of about 750 bytes, not measured on the Pi: 6,000 rows are about 4.5 MB, or 0.9 MB gzipped; with
+    one new row the answer is about 1.5 KB.
+  - Not done: a list sent *to* a device still goes up whole and not gzipped.
 - An item is in a deck once, as in the phone's queue. A handed-over list with repeats keeps the first.
 
 ### Old and new together
@@ -63,6 +81,8 @@ A real device queue held more than 6,000 entries, and every POST answer carried 
 | Phone | Pi | What happens |
 |---|---|---|
 | new | old (`queueEdits` 0) | A change of order goes as `RESTORE_ORDER`, a removal as `REMOVE`, Clear as `REMOVE` with a stop. Play instead, Shuffle and play and Shuffle together cannot be done, and a tap says "⚠️ The home server needs updating for this". A removed row cannot be put back, so its message has no Undo |
+| old, names no mark | new | Answered as before: in full, or without entries when nothing changed |
+| new | old, gives no mark | No mark is named and no change is ever sent: read as before |
 | old | new | The older actions stay and are turned into the same `QueueEdit`. No new value was added to an answer's enums. No `have` means the full list |
 
 The controls are not greyed out for an older Pi: the page stays the same, and a tap says what is needed. It is a state that lasts

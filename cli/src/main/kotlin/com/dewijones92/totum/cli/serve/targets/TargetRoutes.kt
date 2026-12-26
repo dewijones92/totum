@@ -27,6 +27,7 @@ internal class TargetRoutes(
     private val browserAddress: () -> String? = { null },
     private val acceptHanded: suspend (TargetQueueRequest) -> Unit = {},
 ) : Routes {
+    private val lists = AnsweredLists()
     private val reads = TargetReadTally()
     private val writes = TargetReadTally("POST /targets/queue and /targets/control")
 
@@ -68,7 +69,7 @@ internal class TargetRoutes(
         val asked = exchange.queryAll("have")
         val have = TargetRevisions.decodeHave(asked)
         val held = decks.all()
-        val answered = TargetRevisions.answer(held, have)
+        val answered = TargetRevisions.answer(held, have, marksOf(exchange), lists)
         val answer = TargetsAnswer(answered, browserAddress(), queueEdits = QueueEdit.VERSION)
         val body = TargetsJson.encodeToString(TargetsAnswer.serializer(), answer)
         reads.note(asked.size, have.size, held, answered, body.length)
@@ -113,10 +114,10 @@ internal class TargetRoutes(
             decks.noteAnswered(answered)
             exchange.reply(OK, stateFor(exchange, answered))
         } catch (stale: StaleEdit) {
+            val state = if (id in marksOf(exchange)) "" else ""","state":""" + stateFor(exchange, stale.state)
             exchange.reply(
                 CONFLICT,
-                """{"error":"⚠️ The queue changed since you looked; showing it again","state":""" +
-                    stateFor(exchange, stale.state) + "}",
+                """{"error":"⚠️ The queue changed since you looked; showing it again"$state}""",
             )
         } catch (refused: Refusal) {
             exchange.reply(
@@ -130,11 +131,13 @@ internal class TargetRoutes(
         val asked = exchange.queryAll("have")
         val have = TargetRevisions.decodeHave(asked)
         val held = listOf(state)
-        val answered = TargetRevisions.answer(held, have)
+        val answered = TargetRevisions.answer(held, have, marksOf(exchange), lists)
         val body = TargetsJson.encodeToString(TargetState.serializer(), answered.single())
         writes.note(asked.size, have.size, held, answered, body.length)
         return body
     }
+
+    private fun marksOf(exchange: HttpExchange) = TargetRevisions.decodeMarks(exchange.queryAll("mark"))
 
     private class Refusal(override val message: String) : RuntimeException(message)
 

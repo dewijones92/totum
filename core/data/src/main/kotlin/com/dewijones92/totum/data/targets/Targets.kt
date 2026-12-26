@@ -196,6 +196,8 @@ public data class TargetState(
     @EncodeDefault(EncodeDefault.Mode.NEVER) val ranOut: Boolean = false,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val revision: Long = 0,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val entriesUnchanged: Boolean = false,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val revisionMark: String? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val change: QueueChange? = null,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val skips: TargetSkips? = null,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val lastStart: TargetStartTimes? = null,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val startsAt: Map<String, Long> = emptyMap(),

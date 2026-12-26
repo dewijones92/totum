@@ -412,6 +412,11 @@ this phone" with "⏮️ From the start" beside it (`CarriedOnLine`). The playin
 - `TargetAction.EDIT` carries a `QueueEdit`; `TargetAction.UNDO` names the revision to go back from. The answer's `queueEdits`
   tells the phone what this Pi takes. The older actions stay, for older phones.
 - `POST /targets/<id>/queue` and `/control` take `have=<revision>@<id>` like `GET /targets`: unchanged entries are not sent back.
+- When the list changed, only the change is sent (26 Dec 2026): stretches the phone keeps and rows it does not have, with a check of the
+  result. The phone names the Pi's mark beside the revision (`mark=<mark>@<id>`); without it, with another run's mark, or for a list the Pi
+  no longer remembers, the answer is in full. Code: `QueueChange`, `TargetRevisions`, `WholeQueues`, `AnsweredLists`.
+- Logged. Pi: every 30 answers, how many decks went without entries, with only what changed and in full, and the bytes; a line when a
+  revision goes back. Phone: the first and every 30th short answer with the entries not downloaded, and each change that did not add up.
 - An answer of 8 KB or more is gzipped when the client accepts it.
 - A deck holds an item once.
 - Not run against the real Pi or a real device. The Pi must be deployed for the new edits.

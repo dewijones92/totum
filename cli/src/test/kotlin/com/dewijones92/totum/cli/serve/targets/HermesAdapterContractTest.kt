@@ -99,6 +99,7 @@ class HermesAdapterContractTest {
         targets.forEach {
             val revision = it.jsonObject["revision"]?.jsonPrimitive?.longOrNull
             assertTrue("every deck carries a revision the phone can name, got $revision", (revision ?: 0) > 0)
+            assertTrue("and the mark of this run of the Pi", "revisionMark" in it.jsonObject)
         }
         val plain = JsonArray(
             targets.map { deck ->
@@ -107,7 +108,7 @@ class HermesAdapterContractTest {
                     assertTrue("every row says when it was added, got $added", (added ?: 0) > 0)
                     JsonObject(row.jsonObject - "addedAtMs")
                 }
-                JsonObject(deck.jsonObject - "revision" - "lastStart" + ("entries" to JsonArray(rows)))
+                JsonObject(deck.jsonObject - "revision" - "revisionMark" - "lastStart" + ("entries" to JsonArray(rows)))
             },
         )
         return JsonObject(answer.jsonObject + ("targets" to plain))
