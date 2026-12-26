@@ -108,11 +108,7 @@ internal class CastBayOverAirPlay : Receiver {
     override val name = "CastBay over AirPlay"
     override val gaps = listOf(
         Gap(setOf(Kind.PHOTO), Step.entries.toSet(), "Totum sends no photo over AirPlay yet"),
-        Gap(
-            Kind.entries.toSet() - Kind.PHOTO,
-            Step.entries.toSet(),
-            "CastBay answers 400 to every load: Totum's request names no session and no item",
-        ),
+        HEVC_GAP,
     )
 
     override fun control() = AirPlayControl("127.0.0.1", name, wanted("TOTUM_AIRPLAY_PORT").toInt())

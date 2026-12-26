@@ -50,8 +50,7 @@ screen, and Kodi says PLAYING while it shows nothing. Every unit test was green 
 From many and fast to few and slow. Each layer catches what the one below cannot.
 
 1. **The contract**, in the ordinary unit tests, so on every push and required: one suite of what a person notices, run against every
-   `CastControl` over its stand-in, and a check that fails when a control is in no contract run. It comes with the next pull request
-   (the one that changes those behaviours).
+   `CastControl` over its stand-in, and a check that fails when a control is in no contract run (`CastControlContract`, ADR 201).
 2. **Our own TV app, for real**, in the emulator tests of every casting change. It comes with that app.
 3. **This matrix.** Our own TV app becomes a row when it is on main.
 4. **A real TV**: [at most eight checks](../how-to/check-a-real-tv.md) for whoever stands before one.

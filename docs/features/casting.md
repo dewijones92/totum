@@ -581,11 +581,11 @@ worse than on main.
 
 | | CastBay 1.15.1, DLNA | CastBay, AirPlay | Kodi 21.3 for Android, DLNA | Ubuntu's Kodi (FFmpeg 8), DLNA |
 |---|---|---|---|---|
-| a song, a podcast | ✅ | 🟡 refused | 🟡 silent | ✅ |
-| a saved film (H.264) | ✅ | 🟡 refused | 🟡 starts, then breaks at every jump | ✅ |
-| the phone's own video (HEVC) | 🔇 | 🟡 refused | 🟡 nothing plays | 🔇 |
-| a YouTube video | ✅ | 🟡 refused | 🟡 starts, then breaks at every jump | ✅ |
-| a live stream | ✅ | 🟡 refused | ✅ | ✅ |
+| a song, a podcast | ✅ | ✅ | 🟡 silent | ✅ |
+| a saved film (H.264) | ✅ | ✅ | 🟡 starts, then breaks at every jump | ✅ |
+| the phone's own video (HEVC) | 🔇 | 🔇 | 🟡 nothing plays | 🔇 |
+| a YouTube video | ✅ | ✅ | 🟡 starts, then breaks at every jump | ✅ |
+| a live stream | ✅ | ✅ | ✅ | ✅ |
 | a photo | 🟡 not sent | 🟡 not sent | 🟡 not sent | 🟡 not sent |
 
 The same files from a plain server, without Totum, play on Kodi for Android in every step, HEVC too (run on 26 Dec 2026). The break at a
