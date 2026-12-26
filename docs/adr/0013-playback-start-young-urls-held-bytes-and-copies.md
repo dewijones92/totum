@@ -2,7 +2,7 @@
 title: A fresh YouTube URL is waited for, a preloaded source is played, and a copy on disk is used first
 kind: adr
 status: accepted
-updated: 2026-11-20
+updated: 2026-12-26
 ---
 
 # 13. A fresh YouTube URL is waited for, a preloaded source is played, and a copy on disk is used first
@@ -67,6 +67,13 @@ it is, the first frame takes ~0.3 s anyway. Only looking up earlier can beat the
 - Amended by [ADR 20](0020-gapless-queue-the-player-holds-the-next-item.md) (2026-10-07): with the gapless
   queue on, the next item is put in the player's own playlist instead, so the preloader serves only what
   gapless leaves alone.
+- The held copy is named by the item that is **played**, not by the one it was held as (2026-12-26). It is held with an id and an
+  address only, and Media3 names a source again when it has read the file's header. Is that after the player took it over, the playing
+  item is used and all is well. Is it before, the player gets the older, nameless answer, and the lock screen and the notification lose
+  title, maker and picture. So a next item that was held for a while lost its name every time, and a rescue, which takes the source over
+  within some 50 ms, only sometimes. `NamedAsPlayed` puts the playing item in front of whatever the held source says. That item comes from the
+  same `play` as always, through the spoiler shield, so the shield's answer at playing time counts, and holding ahead asks for nothing
+  more than before. Test, on the real player: `AHandOverKeepsTheNameTest`; its rescue case is a check only, because of that race.
 - Diagnostics: `403 on a stream issued Nms ago … retry k in Nms`, `playing X from the source held for
   Nms`, `replaying X from the copy on disk …`, `X finished downloading while streaming: switching …`.
 - Tests: `AYoungStreamUrlIsWaitedForTest`, `AYoungUrlPlaysWhenYouTubeAcceptsItTest` (instrumented, with

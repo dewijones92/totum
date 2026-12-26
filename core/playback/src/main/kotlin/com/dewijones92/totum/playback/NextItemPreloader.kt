@@ -125,7 +125,7 @@ internal class NextItemPreloader(private val manager: DefaultPreloadManager) {
             "playing $heldFor from the source held for ${SystemClock.elapsedRealtime() - heldSince}ms " +
                 "(its first ${BufferBudget.PRELOAD_MS}ms were loading ahead)",
         )
-        return source
+        return NamedAsPlayed(source, mediaItem)
     }
 
     /**

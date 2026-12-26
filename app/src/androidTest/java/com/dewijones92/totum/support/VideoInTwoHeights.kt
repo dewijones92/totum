@@ -26,6 +26,7 @@ class VideoInTwoHeights(id: String) : Closeable {
     }
     private val low = RangedMediaServer(media("two-heights-360.mp4"), contentType = "video/mp4")
     private val sound = RangedMediaServer(media("two-heights-sound.m4a"), contentType = "audio/mp4")
+    private val artwork = RangedMediaServer(aGreenPicture(), contentType = "image/png")
     private val watchUrl = HttpUrl.of(high.url("/watch/$id", statesLength = false))
 
     val item = PlayableItem(
@@ -36,6 +37,8 @@ class VideoInTwoHeights(id: String) : Closeable {
             publishedAt = null,
             duration = null,
             mediaUrl = watchUrl,
+            author = MAKER,
+            thumbnailUrl = HttpUrl.of(artwork.url("/picture.png", statesLength = false)),
         ),
         handle = PlayHandle.Video(watchUrl),
     )
@@ -52,7 +55,7 @@ class VideoInTwoHeights(id: String) : Closeable {
             app.playbackController.player?.clearMediaItems()
             app.videoResolver.forget(watchUrl)
         }
-        listOf(high, low, sound).forEach(RangedMediaServer::close)
+        listOf(high, low, sound, artwork).forEach(RangedMediaServer::close)
     }
 
     private fun media(name: String) = instrumentation.context.assets.open(name).use { it.readBytes() }
@@ -61,9 +64,9 @@ class VideoInTwoHeights(id: String) : Closeable {
         metadata = MediaMetadata(
             id = id,
             title = TITLE,
-            uploader = "Nobody",
+            uploader = MAKER,
             durationSeconds = SECONDS,
-            thumbnailUrl = null,
+            thumbnailUrl = artwork.url("/picture.png", statesLength = false),
             formats = listOf(
                 picture(HIGH, WIDTH_OF_HIGH, high.url("/high.mp4")),
                 picture(LOW, WIDTH_OF_LOW, low.url("/low.mp4")),
@@ -105,6 +108,7 @@ class VideoInTwoHeights(id: String) : Closeable {
         private const val SECONDS = 40L
         private const val PART_THAT_COMES_FREELY = 4
         private const val TITLE = "A test card in two heights"
+        private const val MAKER = "Nobody"
         private val SOURCE = SourceId("test")
     }
 }
