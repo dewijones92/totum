@@ -185,8 +185,13 @@ class ReportRedactorTest {
             "id=phone%3Aaudio%3A42.$path" to "id=phone%3Aaudio%3A42",
         )
         val alone = listOf(
-            "phone:audio:42", "it was phone:audio:42. Then", "home-file:audio:0a1b2c3d4e5f6071", "abcDEF12345",
-            "jellyfin:0a1b2c3d", "torrent:0123456789abcdef0123456789abcdef01234567:12", "my phone.is here",
+            "phone:audio:42",
+            "it was phone:audio:42. Then",
+            "home-file:audio:0a1b2c3d4e5f6071",
+            "abcDEF12345",
+            "jellyfin:0a1b2c3d",
+            "torrent:0123456789abcdef0123456789abcdef01234567:12",
+            "my phone.is here",
         )
         val picture = "https://phone-media.totum.invalid/audio/42"
 

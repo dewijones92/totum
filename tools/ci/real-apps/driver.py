@@ -364,7 +364,7 @@ class Bench:
         self.receiver.start(self.display)
         shell(f"am start -W --display 0 -n {TOTUM}/.MainActivity")
         self.wires.forget()
-        wait_for("Totum did not come up", lambda: self.hands.texts(TOTUM), 60)
+        wait_for("Totum did not come up", lambda: self.wait_for_android() or self.hands.texts(TOTUM), 60)
         self.keep("both apps started")
         try:
             if not self.welcomed:
@@ -377,6 +377,13 @@ class Bench:
             self.note("who listens, and to which group:\n" + shell(
                 "ss -ltnup | grep -E 'castbay|kodi|totum'; dumpsys window displays | grep -E 'mCurrentFocus|mDisplayId'; "
                 "cat /proc/net/igmp; ps -A | grep -E 'castbay|kodi|totum'")[:3000])
+
+    def wait_for_android(self):
+        """A slow machine makes Android ask whether to close its own System UI. Its "Wait" is pressed, as a person would."""
+        if self.hands.says("android", "isn't responding"):
+            self.note(f"Android said {self.hands.texts('android')}")
+            self.keep("Android asks")
+            self.hands.press("android", "^Wait$", "the button to wait for Android")
 
     def new_phone(self):
         """A second round must not carry on where the first left the film. Only ever on a CI machine's own emulator."""
@@ -571,6 +578,11 @@ class Bench:
             return self.receiver.shows() == ("music", "Second of two")
         wait_for(lambda: f"{self.receiver.name} did not get past the song that is gone; it shows {self.receiver.shows()}, "
                  f"and the phone said {self.hands.texts(TOTUM)[:40]}", went_on, 60)
+
+        def why():
+            went_on()
+            return any(text != "Song that is gone" for text in told)
+        wait_for(lambda: f"the phone did not say why it passed over the song that is gone; it said {sorted(told)}", why, 10)
         self.note(f"of the song that is gone the phone said {sorted(told)}")
         if raw:
             raise Red(f"the phone showed what the system said, not words for a person: {sorted(raw)}")
@@ -599,14 +611,24 @@ class Bench:
         if isinstance(self.receiver, CastBay) and len(self.receiver.given()) != 1:
             raise Red(f"{self.receiver.name} was given more than one song: {self.receiver.given()}")
 
-    def after_the_last_item_the_phone_lets_go(self):
-        """The song that the journey before left running is the last of the queue."""
-        wait_for(lambda: f"the queue is over, and the phone did not let go; it said {self.hands.texts(TOTUM)[:40]}",
-                 lambda: self.hands.says(TOTUM, "This phone.*▾$"), 45)
+    def after_the_last_item_nothing_starts_again(self):
+        """The song that the journey before left running is the last of the queue. The phone stays with the receiver when
+        it is over, and an item that finished there does not start on the phone when the receiver is let go (ADR 201)."""
+        wait_for(lambda: f"the last song is over, and {self.receiver.name} still has a sound running",
+                 lambda: not sounding(self.receiver_uid) and self.hands.says(TOTUM, "^Play$"), 45)
+        self.stays_quiet("after the last song was over")
+        self.hands.press(TOTUM, HANDED_OVER, "the button that lets the receiver go")
+        wait_for(lambda: f"the phone does not say that it plays here again; it said {self.hands.texts(TOTUM)[:40]}",
+                 lambda: self.hands.says(TOTUM, "This phone.*▾$"))
+        self.stays_quiet("after the receiver was let go")
+
+    def stays_quiet(self, when):
+        """That nothing comes can only be seen by looking for a while."""
         until = time.monotonic() + 4
         while time.monotonic() < until:
-            if sounding(self.phone_uid) or self.hands.says(TOTUM, "^Pause$"):
-                raise Red("the song that was over on the receiver started again on the phone")
+            for uid, where in ((self.phone_uid, "the phone"), (self.receiver_uid, self.receiver.name)):
+                if sounding(uid):
+                    raise Red(f"the song that was over started again on {where}, {when}")
             time.sleep(LOOK_S)
 
     def is_shown(self, screen, title, limit=20.0):
@@ -622,10 +644,10 @@ class Bench:
         journeys = [self.a_song_plays, self.a_film_plays_with_its_picture, self.pause_jump_and_leave_the_app,
                     self.let_go_of_the_receiver, self.a_queue_of_two_goes_on_by_itself,
                     self.a_slow_receiver_tapped_twice_gets_the_song_once,
-                    self.an_item_that_is_gone_is_told_and_passed_over, self.after_the_last_item_the_phone_lets_go]
+                    self.an_item_that_is_gone_is_told_and_passed_over, self.after_the_last_item_nothing_starts_again]
         goes_on_from = {self.pause_jump_and_leave_the_app: self.a_film_plays_with_its_picture,
                         self.let_go_of_the_receiver: self.a_film_plays_with_its_picture,
-                        self.after_the_last_item_the_phone_lets_go: self.an_item_that_is_gone_is_told_and_passed_over}
+                        self.after_the_last_item_nothing_starts_again: self.an_item_that_is_gone_is_told_and_passed_over}
         came_through = {}
         red = 0
         covered = None

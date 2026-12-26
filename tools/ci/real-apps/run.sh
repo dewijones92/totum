@@ -11,6 +11,8 @@ evidence() {
 }
 trap evidence EXIT
 since "the emulator is up"
+# "System UI isn't responding" on a slow machine would lie over both apps.
+adb shell settings put global hide_error_dialogs 1
 "$here/media.sh" media > /dev/null || exit 1
 "$here/hands/build.sh" hands.apk || exit 1
 since "film and hands are made"
