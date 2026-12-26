@@ -206,7 +206,7 @@ class CastDevicesTest {
         override var onEnded: (Boolean) -> Unit = {}
         override var onLost: (String) -> Unit = {}
         override suspend fun reachable() = answers.also { calls += "reachable=$it" }
-        override fun load(url: String, contentType: String, title: String, startAtMs: Long) {
+        override fun load(url: String, contentType: String, title: String, startAtMs: Long, picture: Boolean) {
             calls += "load $url"
         }
         override fun pause(paused: Boolean) {
@@ -239,7 +239,7 @@ class CastDevicesTest {
 
         assertEquals(CastFormat.DASH, both.format)
         assertTrue(both.reachable())
-        both.load("u", "t", "T", 0)
+        both.load("u", "t", "T", 0, picture = false)
         both.pause(true)
 
         assertEquals(CastFormat.HLS, both.format)

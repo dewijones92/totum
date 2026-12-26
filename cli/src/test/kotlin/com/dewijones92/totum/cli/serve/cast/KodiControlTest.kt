@@ -51,7 +51,7 @@ class KodiControlTest {
     private fun body(text: String): JsonObject = Json.parseToJsonElement(text) as JsonObject
 
     private fun playing(c: KodiControl, startAtMs: Long = 0) {
-        c.load("http://pi:8771/c/ab/hls.m3u8", "application/vnd.apple.mpegurl", "Film", startAtMs)
+        c.load("http://pi:8771/c/ab/hls.m3u8", "application/vnd.apple.mpegurl", "Film", startAtMs, picture = false)
     }
 
     @Test
