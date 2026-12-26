@@ -17,6 +17,7 @@ import com.dewijones92.totum.playback.cast.discovery.DiscoveredProtocol
 import com.dewijones92.totum.playback.cast.tv.FakeMemory
 import com.dewijones92.totum.playback.cast.tv.FakeTvPlayer
 import com.dewijones92.totum.playback.cast.tv.TV_ID
+import com.dewijones92.totum.playback.cast.tv.TotumTvControl
 import com.dewijones92.totum.playback.cast.tv.TvAnswer
 import com.dewijones92.totum.playback.cast.tv.TvCalls
 import com.dewijones92.totum.playback.cast.tv.TvFace
