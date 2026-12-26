@@ -288,6 +288,7 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 | [feed-pagination](feed-pagination.md) | video | high | shipped — feeds, channel tabs AND search; playlist/related still page one |
 | [queue-drag-reorder](queue-drag-reorder.md) | queue | high | shipped (auto-scroll); pickup + resilience open |
 | [public-domain-film-tv](public-domain-film-tv.md) | search | medium | **shipped** → [features/torrents.md](../features/torrents.md) |
+| [ai-examples-in-the-public-domain](ai-examples-in-the-public-domain.md) | tooling | low | open: the files that ask an AI move to films in the public domain, with dry runs before and after |
 | [age-restricted-videos](age-restricted-videos.md) | video | high | shipped — age-restricted videos play on-device |
 | [torrent-zero-config](torrent-zero-config.md) | torrent | high | **shipped** — host from a CI secret, sign-in one tap |
 | [testing-depth](testing-depth.md) | tests | medium | refined 2026-10-14 — the scenario half happened under other names; four named gaps remain |
