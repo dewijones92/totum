@@ -94,6 +94,21 @@ class MessageBoardTest {
     }
 
     @Test
+    fun `of two failures about the same thing that wait only the newer is told`() {
+        inFront()
+        board.tell(failure("on the bar"), 0)
+        board.look(0)
+        board.tell(Message.Failure("the TV refused one", "test", about = "the TV"), 100)
+        board.tell(Message.Failure("the speaker refused it", "test", about = "the speaker"), 200)
+        board.tell(Message.Failure("the TV refused two", "test", about = "the TV"), 300)
+
+        val told = wordsFrom(300, forMs = 5 * READING)
+
+        assertEquals(listOf("on the bar", "the speaker refused it", "the TV refused two"), told)
+        assertTrue("$notes", notes.any { "a newer one is about the same" in it })
+    }
+
+    @Test
     fun `an Undo behind ten failures is next, and of the failures the newest and one line for the rest`() {
         inFront()
         (1..10).forEach { n ->

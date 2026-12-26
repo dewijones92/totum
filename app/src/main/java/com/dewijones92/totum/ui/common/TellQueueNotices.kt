@@ -36,15 +36,15 @@ fun TellQueueNotices(queue: PlaybackQueue, teller: Teller, goBack: (QueueNotice.
                 else -> null
             }
             Diag.log("ui", "queue notice, told with ${button?.label ?: "no button"}: $words")
-            teller.tell(
-                if (notice is QueueNotice.SavePaused) {
-                    Message.Failure(words, "queue", button)
-                } else {
-                    Message.Plain(words, "queue", button)
-                },
-            )
+            teller.tell(notice.asMessage(words, button))
         }
     }
+}
+
+internal fun QueueNotice.asMessage(words: String, button: MessageButton? = null): Message = when (this) {
+    is QueueNotice.SavePaused -> Message.Failure(words, "queue", button)
+    is QueueNotice.WouldNotPlayThere -> Message.Failure(words, "queue", button, about = "would not play on $device")
+    else -> Message.Plain(words, "queue", button)
 }
 
 private fun Context.alreadyQueuedMessage(notice: QueueNotice.AlreadyQueued): String = getString(

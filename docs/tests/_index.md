@@ -2582,7 +2582,7 @@ A stand-in gives Google's session callbacks; no real TV was tried.
 
 | Behaviour | Kind | Test |
 |---|---|---|
-| Where a message is told, for how long, what gives way to what, an Undo before the failures that wait, one line for the rest of many failures, what is told just as a sheet opens, and what is kept for the bar | JVM | `:app` `MessageBoardTest` (27) |
+| Where a message is told, for how long, what gives way to what, an Undo before the failures that wait, one line for the rest of many failures, only the newer of two about the same TV, what is told just as a sheet opens, and what is kept for the bar | JVM | `:app` `MessageBoardTest` (28) |
 | The clock around those rules: it goes by itself, a toast nobody has to ask for, a button that runs once | JVM | `:app` `TellerTest` (6) |
 | Every word at twice the letters, an endless reason that never covers the screen, a swipe, a tap beside it, an Undo before nine failures that wait and one line for the rest of them; pictures `message-at-twice-the-letters` and, in light with ordinary letters and in dark with the largest, `message-failure-…`, `message-undo-…`, `message-newest-…`, `message-more-…` | instrumented | `:app` `EveryWordOfAMessageTest` (7) |
 | Picked in a menu: told on the page. Under a sheet: a toast, and a long failure again on the bar. An Undo that a sheet covers is offered again, and once only when it had been seen. A screen reader is given the words | instrumented | `:app` `AMessageWaitsForItsPageTest` (5) |

@@ -15,10 +15,12 @@ sealed interface Message {
         override val button: MessageButton? = null,
     ) : Message
 
+    /** Of several that wait and are [about] the same thing, only the newest is told. */
     data class Failure(
         override val words: String,
         override val tag: String,
         override val button: MessageButton? = null,
+        val about: String? = null,
     ) : Message
 }
 

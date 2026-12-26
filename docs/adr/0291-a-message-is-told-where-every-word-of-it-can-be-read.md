@@ -32,7 +32,8 @@ lay behind the keyboard: the Undo on the search page could not be tapped while t
   kept for the bar: 2 minutes for a failure, because it may have worked since, and 10 for an offer such as Undo.
 - **Time to read:** 1.5 s and 60 ms a character, from 4 to 10 s, and longer when Android's accessibility setting asks.
 - **Who gives way.** What went well gives way after 2 s once something waits. A failure and an offer keep their time. What
-  answers a tap of this moment comes before all that waits. Of what went well only the newest waits.
+  answers a tap of this moment comes before all that waits. Of what went well only the newest waits, and so it is with
+  failures about the same thing: of two items one TV would not play, the newer is told.
 - **Many failures.** Three wait as themselves. From the fourth on it is the newest, and one line for the others:
   "⚠️ 7 more could not be played", or "⚠️ 7 more did not work" when they are of several kinds. That line has no button.
 - **Covered while it is shown** (a sheet opens over it): a failure comes back with its whole time, an offer does so once.
