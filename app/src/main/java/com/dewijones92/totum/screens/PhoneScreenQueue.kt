@@ -73,7 +73,7 @@ class PhoneScreenQueue(
 
     override fun version(): Long = version.get()
 
-    override fun nextIsComing(): Boolean = choosesNext()
+    override fun nextIsComing(): Boolean = queue.findsAnother || choosesNext()
 
     override fun page(from: Int?, count: Int): ScreenQueuePage {
         val versionBeforeTheRows = version.get()

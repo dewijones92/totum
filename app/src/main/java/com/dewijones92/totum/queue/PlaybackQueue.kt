@@ -75,6 +75,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.Instant
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * The app's single queue, unified across both pillars, and the spine of playback:
@@ -1057,6 +1058,19 @@ class PlaybackQueue(
     }
 
     internal fun reorder(why: String, change: (QueueSnapshot) -> QueueSnapshot) = mutate(why, change)
+
+    private val searches = AtomicInteger()
+
+    val findsAnother: Boolean get() = searches.get() > 0
+
+    internal suspend fun <T> whileFindingAnother(find: suspend () -> T): T {
+        searches.incrementAndGet()
+        return try {
+            find()
+        } finally {
+            searches.decrementAndGet()
+        }
+    }
 
     fun clear() {
         mutate("clear") { QueueSnapshot() }
