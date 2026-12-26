@@ -17,7 +17,6 @@ import androidx.compose.ui.unit.width
 import com.dewijones92.totum.ui.TestShots
 import com.dewijones92.totum.ui.common.UNLOCK_ICON_TAG
 import com.dewijones92.totum.ui.kids.ARRIVES_FIRST_MS
-import com.dewijones92.totum.ui.kids.FALLS_MS
 import com.dewijones92.totum.ui.kids.KIDS_EVENING_TAG
 import com.dewijones92.totum.ui.kids.KIDS_GARLAND_TAG
 import com.dewijones92.totum.ui.kids.KIDS_HOME_TAG
@@ -26,6 +25,7 @@ import com.dewijones92.totum.ui.kids.KIDS_MAP_TAG
 import com.dewijones92.totum.ui.kids.KIDS_STOP_TAG
 import com.dewijones92.totum.ui.kids.KIDS_TRAIN_TAG
 import com.dewijones92.totum.ui.kids.KIDS_WORD_TAG
+import com.dewijones92.totum.ui.kids.NIGHT_FALLS_MS
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -47,7 +47,7 @@ class KidsEveningTest {
     private fun evening() = compose.onNodeWithTag(KIDS_EVENING_TAG)
 
     private fun nightHasFallen() {
-        games.pass(ARRIVES_FIRST_MS + FALLS_MS + YAWNS_MS)
+        games.pass(ARRIVES_FIRST_MS + NIGHT_FALLS_MS + YAWNS_MS)
         evening().assertIsDisplayed()
     }
 

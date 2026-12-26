@@ -16,20 +16,32 @@ public data class Heart(
         if (lasting == Mood.Sleeps && what !is Happening.ByTheChild) return this
         val slept = mood(nowMs) == Mood.Sleeps
         val awake = if (what is Happening.ByTheChild) copy(touchedMs = nowMs) else this
-        return when (what) {
-            Happening.Touched -> if (slept) awake.briefly(Mood.Surprised, nowMs) else awake
-            is Happening.Tickle -> awake.briefly(Mood.Tickled(what.spot, giggles), nowMs).copy(giggles = giggles + 1)
-            Happening.Right -> awake.briefly(Mood.Cheers, nowMs)
-            Happening.SomethingElse -> awake.briefly(Mood.Curious, nowMs)
-            Happening.StopDone -> awake.briefly(Mood.Slides, nowMs)
-            Happening.Wonder -> awake.briefly(Mood.Surprised, nowMs)
-            Happening.Asked -> awake.goesOn(Mood.Listens, nowMs)
-            Happening.AskedAndDone -> awake.goesOn(Mood.Thinks, nowMs)
-            is Happening.Shows -> awake.goesOn(Mood.Points(what.at), nowMs)
-            is Happening.Music -> awake.goesOn(Mood.Dances(what.beatMs), nowMs)
-            Happening.MusicEnds -> awake.goesOn(Mood.Rests, nowMs)
-            Happening.Bedtime -> awake.briefly(Mood.Yawns, nowMs).goesOn(Mood.Sleeps, nowMs)
-        }
+        val brief = passingAfter(what, slept)
+        val next = lastingAfter(what)
+        val moved = if (brief == null) awake else awake.briefly(brief, nowMs)
+        val after = if (next == null) moved else moved.goesOn(next, nowMs)
+        return if (what is Happening.Tickle) after.copy(giggles = giggles + 1) else after
+    }
+
+    private fun passingAfter(what: Happening, slept: Boolean): Mood.Passing? = when (what) {
+        Happening.Touched -> Mood.Surprised.takeIf { slept }
+        is Happening.Tickle -> Mood.Tickled(what.spot, giggles)
+        Happening.Right -> Mood.Cheers
+        Happening.SomethingElse -> Mood.Curious
+        Happening.StopDone -> Mood.Slides
+        Happening.Wonder -> Mood.Surprised
+        Happening.Bedtime -> Mood.Yawns
+        Happening.Asked, Happening.AskedAndDone, Happening.MusicEnds, is Happening.Shows, is Happening.Music -> null
+    }
+
+    private fun lastingAfter(what: Happening): Mood.Lasting? = when (what) {
+        Happening.Asked -> Mood.Listens
+        Happening.AskedAndDone -> Mood.Thinks
+        is Happening.Shows -> Mood.Points(what.at)
+        is Happening.Music -> Mood.Dances(what.beatMs)
+        Happening.MusicEnds -> Mood.Rests
+        Happening.Bedtime -> Mood.Sleeps
+        is Happening.ByTheChild, Happening.Wonder -> null
     }
 
     private fun briefly(mood: Mood.Passing, nowMs: Long) = copy(passing = mood, passingSinceMs = nowMs)

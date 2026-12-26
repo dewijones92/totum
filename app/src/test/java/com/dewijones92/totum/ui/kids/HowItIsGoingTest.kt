@@ -8,6 +8,7 @@ import com.dewijones92.totum.kids.Language
 import com.dewijones92.totum.kids.ListenRound
 import com.dewijones92.totum.kids.Progress
 import com.dewijones92.totum.kids.WordId
+import com.dewijones92.totum.kids.played
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

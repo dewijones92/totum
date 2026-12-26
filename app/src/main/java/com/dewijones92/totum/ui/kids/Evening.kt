@@ -95,7 +95,7 @@ internal fun Evening(goodNight: Clip?, abed: List<String>, air: Air, look: Look,
 private fun NightFalls(day: Air, night: Air, clock: FloatState) {
     var fallen by remember { mutableStateOf(day.night) }
     LaunchedEffect(Unit) { fallen = true }
-    Crossfade(fallen, animationSpec = tween(FALLS_MS), label = "the night falls") { dark ->
+    Crossfade(fallen, animationSpec = tween(NIGHT_FALLS_MS), label = "the night falls") { dark ->
         Scenery(Place.MEADOW, if (dark) night else day, clock)
     }
 }
@@ -171,6 +171,6 @@ private fun DrawScope.blanket(shot: Shot, nth: Int, seconds: Float) {
 
 internal const val KIDS_EVENING_TAG = "kids-evening"
 internal const val ARRIVES_FIRST_MS = 700L
-internal const val FALLS_MS = 2_500
+internal const val NIGHT_FALLS_MS = 2_500
 private const val SIDEWAYS_SHARE = 0.6f
 private const val UPRIGHT_SHARE = 0.86f
