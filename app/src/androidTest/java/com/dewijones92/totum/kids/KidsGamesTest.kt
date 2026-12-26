@@ -1,19 +1,11 @@
 package com.dewijones92.totum.kids
 
-import android.provider.Settings
-import android.view.View
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Surface
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -21,17 +13,13 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.di.fake.FakeAppContainer
 import com.dewijones92.totum.kidlock.LockedOver
-import com.dewijones92.totum.support.PhoneInHand
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.TestShots
 import com.dewijones92.totum.ui.TopLayers
 import com.dewijones92.totum.ui.kids.KIDS_AGAIN_TAG
-import com.dewijones92.totum.ui.kids.KIDS_CARD_TAG
 import com.dewijones92.totum.ui.kids.KIDS_CHECK_TAG
 import com.dewijones92.totum.ui.kids.KIDS_HOME_TAG
 import com.dewijones92.totum.ui.kids.KIDS_LANGUAGE_TAG
@@ -40,225 +28,171 @@ import com.dewijones92.totum.ui.kids.KIDS_PAGE_TAG
 import com.dewijones92.totum.ui.kids.KIDS_STAGE_TAG
 import com.dewijones92.totum.ui.kids.KIDS_START_TAG
 import com.dewijones92.totum.ui.kids.KidsCornerScreen
-import com.dewijones92.totum.ui.kids.KidsGames
 import com.dewijones92.totum.ui.kids.RESTS_AFTER_MS
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.util.concurrent.CopyOnWriteArrayList
-import kotlin.random.Random
 
 class KidsGamesTest {
 
     @get:Rule
     val compose = createComposeRule()
 
-    private val voice = SilentKidsVoice()
-    private var pxPerDp = 1f
-    private var view: View? = null
-
-    private fun show(
-        first: Round?,
-        widthDp: Int = 360,
-        heightDp: Int = 800,
-        letters: Float = 1f,
-        dark: Boolean = false,
-    ) = compose.setContent {
-        view = LocalView.current
-        pxPerDp = LocalWindowInfo.current.containerSize.width / widthDp.toFloat()
-        CompositionLocalProvider(LocalDensity provides Density(pxPerDp, letters)) {
-            TotumTheme(darkTheme = dark) {
-                Surface(Modifier.size(widthDp.dp, heightDp.dp)) {
-                    KidsGames(Rounds(KidsSettings(), Random(1)), voice, first)
-                }
-            }
-        }
-    }
-
-    private fun picture(id: String) = Words[WordId(id)].let { Picture(it, it.pictures.first()) }
-
-    private fun clip(id: String) = Clip(WordId(id), Language.WELSH)
-
-    private fun tap(spot: Int) {
-        compose.onNodeWithTag("$KIDS_CARD_TAG$spot").performClick()
-        compose.waitForIdle()
-    }
-
-    private fun cards(): List<Int> = compose.onAllNodes(
-        SemanticsMatcher("is a card") {
-            it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith(KIDS_CARD_TAG) == true
-        },
-    ).fetchSemanticsNodes().map { minOf(it.size.width, it.size.height) }
-
-    private fun assertBigEnough(count: Int) {
-        assertEquals(count, cards().size)
-        cards().forEach { assertTrue("a card is only ${it / pxPerDp} dp", it / pxPerDp >= SMALLEST_CARD_DP) }
-    }
-
-    private val listening = ListenRound(
-        Language.WELSH,
-        listOf("dog", "train", "dinosaur", "duck", "cat", "tractor").map(::picture),
-    )
-
-    private val finding = FindRound(
-        Language.WELSH,
-        listOf(
-            Question(picture("train"), listOf("dog", "egg", "cat").map(::picture), place = 0),
-            Question(picture("dinosaur"), listOf("dog", "egg", "cat").map(::picture), place = 1),
-        ),
-    )
+    private val games = KidsGamesShown(compose)
 
     @Test
     fun theChooserShowsTheFourGames() {
-        show(first = null)
-        assertBigEnough(count = 4)
+        games.show(first = null)
+        games.assertBigEnough(count = 4)
         TestShots.take("kids-chooser")
-        tap(0)
+        games.tap(0)
         compose.onNodeWithTag(KIDS_LANGUAGE_TAG).assertIsDisplayed()
         compose.onNodeWithTag(KIDS_HOME_TAG).performClick()
-        assertBigEnough(count = 4)
+        games.assertBigEnough(count = 4)
     }
 
     @Test
     fun atNightTheChooserShowsTheSameGames() {
-        show(first = null, dark = true)
-        assertBigEnough(count = 4)
+        games.show(first = null, dark = true)
+        games.assertBigEnough(count = 4)
         TestShots.take("kids-chooser-night")
     }
 
     @Test
     fun atNightThePairsShow() {
-        show(PairsRound(Language.WELSH, listOf("bear", "train", "bear", "train").map(::picture)), dark = true)
-        tap(0)
+        val pairs = listOf("bear", "train", "bear", "train").map(games::picture)
+        games.show(PairsRound(Language.WELSH, pairs), dark = true)
+        games.tap(0)
         TestShots.take("kids-pairs-night")
     }
 
     @Test
     fun touchingAPictureSaysItsWordAndPutsItAboard() {
-        show(listening)
-        assertBigEnough(count = 6)
-        tap(0)
-        tap(2)
-        assertEquals(listOf(listOf(clip("dog")), listOf(clip("dinosaur"))), voice.said)
+        games.show(games.listening)
+        games.assertBigEnough(count = 6)
+        games.tap(0)
+        games.tap(2)
+        assertEquals(listOf(listOf(games.clip("dog")), listOf(games.clip("dinosaur"))), games.voice.said)
         TestShots.take("kids-listen")
     }
 
     @Test
     fun aWrongTapIsAnsweredWithItsWordAndTheOneAskedForAgain() {
-        show(finding)
-        tap(1)
-        assertEquals(listOf(clip("dog"), clip("train")), voice.said.last())
+        games.show(games.finding)
+        games.tap(1)
+        assertEquals(listOf(games.clip("dog"), games.clip("train")), games.voice.said.last())
         TestShots.take("kids-find")
         compose.onNodeWithTag(KIDS_AGAIN_TAG).performClick()
-        assertEquals(listOf(clip("train")), voice.said.last())
-        tap(0)
-        assertEquals(listOf(clip("train"), clip("dinosaur")), voice.said.last())
+        assertEquals(listOf(games.clip("train")), games.voice.said.last())
+        games.tap(0)
+        assertEquals(listOf(games.clip("train"), games.clip("dinosaur")), games.voice.said.last())
     }
 
     @Test
     fun countingShowsAndSaysEachNumber() {
-        show(CountRound(Language.WELSH, "🦕", Words.numbers.take(5)))
-        listOf(4, 0, 2).forEach(::tap)
-        assertEquals(listOf("one", "two", "three").map { listOf(clip(it)) }, voice.said)
+        games.show(CountRound(Language.WELSH, "🦕", Words.numbers.take(5)))
+        listOf(4, 0, 2).forEach(games::tap)
+        assertEquals(listOf("one", "two", "three").map { listOf(games.clip(it)) }, games.voice.said)
         TestShots.take("kids-count")
     }
 
     @Test
     fun countingToTenStillHasBigEnoughCards() {
-        show(CountRound(Language.WELSH, "🦆", Words.numbers), heightDp = 640)
-        assertBigEnough(count = 10)
+        games.show(CountRound(Language.WELSH, "🦆", Words.numbers), heightDp = 640)
+        games.assertBigEnough(count = 10)
     }
 
     @Test
     fun pairsTurnOverAndStay() {
-        show(PairsRound(Language.WELSH, listOf("dog", "train", "dog", "train").map(::picture)))
-        tap(0)
-        tap(2)
-        tap(1)
+        games.show(PairsRound(Language.WELSH, listOf("dog", "train", "dog", "train").map(games::picture)))
+        games.tap(0)
+        games.tap(2)
+        games.tap(1)
         TestShots.take("kids-pairs")
-        tap(3)
-        compose.waitUntil(ROUND_ENDS_MS) { cards().size == Game.entries.size }
+        games.tap(3)
+        compose.waitUntil(KidsGamesShown.ROUND_ENDS_MS) { games.cards().size == Game.entries.size }
     }
 
     @Test
     fun aFinishedRoundRollsAwayToTheChooser() {
         compose.mainClock.autoAdvance = false
-        show(finding.copy(questions = finding.questions.take(1)))
+        games.show(games.finding.copy(questions = games.finding.questions.take(1)))
         compose.mainClock.advanceTimeByFrame()
-        tap(0)
+        games.tap(0)
         compose.mainClock.advanceTimeBy(1_000)
         TestShots.take("kids-round-over")
-        compose.mainClock.advanceTimeBy(ROUND_ENDS_MS)
-        assertEquals(Game.entries.size, cards().size)
+        compose.mainClock.advanceTimeBy(KidsGamesShown.ROUND_ENDS_MS)
+        assertEquals(Game.entries.size, games.cards().size)
     }
 
     @Test
     fun sidewaysEveryPictureStillShows() {
-        show(listening, widthDp = 800, heightDp = 360)
-        assertBigEnough(count = 6)
+        games.show(games.listening, widthDp = 800, heightDp = 360)
+        games.assertBigEnough(count = 6)
         TestShots.take("kids-listen-sideways")
     }
 
     @Test
     fun theLargestLettersChangeNothingTheChildUses() {
-        show(listening, letters = 2f)
-        assertBigEnough(count = 6)
+        games.show(games.listening, letters = 2f)
+        games.assertBigEnough(count = 6)
         TestShots.take("kids-listen-largest-letters")
     }
 
     @Test
     fun onAShortPhoneWithTheLargestLettersThePicturesStayBigEnough() {
-        show(finding, heightDp = 640, letters = 2f)
-        assertBigEnough(count = 2)
+        games.show(games.finding, heightDp = 640, letters = 2f)
+        games.assertBigEnough(count = 2)
         compose.onNodeWithTag(KIDS_AGAIN_TAG).assertIsDisplayed()
         TestShots.take("kids-find-short-phone")
     }
 
     @Test
     fun sidewaysTheChooserShowsTheFourGames() {
-        show(first = null, widthDp = 800, heightDp = 360)
-        assertBigEnough(count = 4)
+        games.show(first = null, widthDp = 800, heightDp = 360)
+        games.assertBigEnough(count = 4)
         TestShots.take("kids-chooser-sideways")
     }
 
     @Test
     fun sixPicturesFromTheOtherSetsShow() {
-        val others = listOf("rocket", "butterfly", "banana", "red", "eye", "whale").map(::picture)
-        show(ListenRound(Language.MANDARIN, others))
-        assertBigEnough(count = 6)
+        val others = listOf("rocket", "butterfly", "banana", "red", "eye", "whale").map(games::picture)
+        games.show(ListenRound(Language.MANDARIN, others))
+        games.assertBigEnough(count = 6)
         TestShots.take("kids-listen-more")
     }
 
     @Test
     fun sidewaysTheDragonStandsBesideThePictures() {
-        show(finding, widthDp = 800, heightDp = 360)
-        assertBigEnough(count = 2)
+        games.show(games.finding, widthDp = 800, heightDp = 360)
+        games.assertBigEnough(count = 2)
         compose.onNodeWithTag(KIDS_AGAIN_TAG).assertIsDisplayed()
         TestShots.take("kids-find-sideways")
     }
 
     @Test
     fun onATabletThePicturesAreBigger() {
-        show(listening, widthDp = 900, heightDp = 1200)
-        cards().forEach { assertTrue("${it / pxPerDp} dp", it / pxPerDp > 200) }
+        games.show(games.listening, widthDp = 900, heightDp = 1200)
+        games.cards().forEach { assertTrue("$it dp", it > 200) }
     }
 
     @Test
     fun leftAloneItLetsTheScreenSleepUntilTheNextTouch() {
         compose.mainClock.autoAdvance = false
-        show(first = null)
+        games.show(first = null)
         compose.mainClock.advanceTimeByFrame()
-        assertEquals(true, view?.keepScreenOn)
+        assertEquals(true, games.view?.keepScreenOn)
         compose.mainClock.advanceTimeBy(RESTS_AFTER_MS + 1_000)
-        assertEquals("nobody touched it for two minutes", false, view?.keepScreenOn)
-        tap(0)
+        assertEquals("nobody touched it for two minutes", false, games.view?.keepScreenOn)
+        games.tap(0)
         compose.mainClock.advanceTimeBy(1_000)
-        assertEquals(true, view?.keepScreenOn)
+        assertEquals(true, games.view?.keepScreenOn)
     }
 
     @Test
-    fun leftAloneNothingMovesNotEvenThePageUnderTheGames() = withAnimationsOn {
+    fun leftAloneNothingMovesNotEvenThePageUnderTheGames() = games.withAnimations(on = true) {
         val container = FakeAppContainer()
         compose.mainClock.autoAdvance = false
         compose.setContent {
@@ -278,23 +212,6 @@ class KidsGamesTest {
         val looks = List(LOOKS) { changesWithin(STILL_FOR_MS) }
         val moving = looks.map { it.distinct().take(NAMED) }
         assertTrue("something still moves and keeps the phone busy: $moving", looks.count { it.isNotEmpty() } <= 1)
-    }
-
-    private fun withAnimationsOn(check: () -> Unit) {
-        val settings = InstrumentationRegistry.getInstrumentation().targetContext.contentResolver
-        fun scale() = Settings.Global.getFloat(settings, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
-        fun change(to: Float) {
-            PhoneInHand.shell("settings put global ${Settings.Global.ANIMATOR_DURATION_SCALE} $to")
-            compose.waitUntil(SETTINGS_WITHIN_MS) { scale() == to }
-        }
-        val before = scale()
-        change(to = 1f)
-        try {
-            check()
-        } finally {
-            compose.mainClock.autoAdvance = true
-            change(to = before)
-        }
     }
 
     private fun changesWithin(ms: Long): List<String> {
@@ -336,18 +253,15 @@ class KidsGamesTest {
         page.performScrollToNode(tagged("${KIDS_LEAVE_OUT_TAG}cy/dog"))
         TestShots.take("kids-voice-check")
         compose.onNodeWithContentDescription("Play ci").performClick()
-        assertEquals(listOf(listOf(clip("dog"))), (container.kidsCorner.voice as SilentKidsVoice).said)
+        assertEquals(listOf(listOf(games.clip("dog"))), (container.kidsCorner.voice as SilentKidsVoice).said)
         compose.onNodeWithTag("${KIDS_LEAVE_OUT_TAG}cy/dog").performClick()
         compose.waitForIdle()
-        assertTrue(container.kidsCorner.settings.value.leavesOut(clip("dog")))
+        assertTrue(container.kidsCorner.settings.value.leavesOut(games.clip("dog")))
     }
 
     private fun tagged(tag: String) = SemanticsMatcher.expectValue(SemanticsProperties.TestTag, tag)
 
     private companion object {
-        const val SMALLEST_CARD_DP = 64
-        const val ROUND_ENDS_MS = 8_000L
-        const val SETTINGS_WITHIN_MS = 5_000L
         const val A_SECOND_MS = 1_000L
         const val STILL_FOR_MS = 5_000L
         const val LOOKS = 4

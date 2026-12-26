@@ -1,0 +1,137 @@
+package com.dewijones92.totum.kids
+
+import android.provider.Settings
+import android.view.View
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.junit4.ComposeContentTestRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import androidx.test.platform.app.InstrumentationRegistry
+import com.dewijones92.totum.support.PhoneInHand
+import com.dewijones92.totum.theme.TotumTheme
+import com.dewijones92.totum.ui.kids.KIDS_CARD_TAG
+import com.dewijones92.totum.ui.kids.KIDS_FRIEND_TAG
+import com.dewijones92.totum.ui.kids.KidsGames
+import com.dewijones92.totum.ui.kids.Weather
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import kotlin.random.Random
+
+internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
+    val voice = SilentKidsVoice()
+    var view: View? = null
+        private set
+    private var pxPerDp = 1f
+
+    val listening = ListenRound(
+        Language.WELSH,
+        listOf("dog", "train", "dinosaur", "duck", "cat", "tractor").map(::picture),
+    )
+
+    val finding = FindRound(
+        Language.WELSH,
+        listOf(
+            Question(picture("train"), listOf("dog", "egg", "cat").map(::picture), place = 0),
+            Question(picture("dinosaur"), listOf("dog", "egg", "cat").map(::picture), place = 1),
+        ),
+    )
+
+    fun picture(id: String) = Words[WordId(id)].let { Picture(it, it.pictures.first()) }
+
+    fun clip(id: String) = Clip(WordId(id), Language.WELSH)
+
+    fun show(
+        first: Round?,
+        widthDp: Int = 360,
+        heightDp: Int = 800,
+        letters: Float = 1f,
+        dark: Boolean = false,
+        weather: Weather = Weather.SUN,
+    ) = compose.setContent {
+        Phone(widthDp, letters, dark) { Games(first, widthDp, heightDp, weather) }
+    }
+
+    fun showFour(dark: Boolean, each: List<Pair<Round?, Weather>>) = compose.setContent {
+        Phone(widthDp = 2 * SMALL_WIDTH, letters = 1f, dark) {
+            Column {
+                each.chunked(2).forEach { two ->
+                    Row { two.forEach { (first, weather) -> Games(first, SMALL_WIDTH, SMALL_HEIGHT, weather) } }
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun Phone(widthDp: Int, letters: Float, dark: Boolean, content: @Composable () -> Unit) {
+        view = LocalView.current
+        pxPerDp = LocalWindowInfo.current.containerSize.width / widthDp.toFloat()
+        CompositionLocalProvider(LocalDensity provides Density(pxPerDp, letters)) {
+            TotumTheme(darkTheme = dark, content = content)
+        }
+    }
+
+    @Composable
+    private fun Games(first: Round?, widthDp: Int, heightDp: Int, weather: Weather) =
+        Surface(Modifier.size(widthDp.dp, heightDp.dp)) {
+            KidsGames(Rounds(KidsSettings(), Random(1)), voice, first, weather, firstToPass = 0)
+        }
+
+    fun tap(spot: Int) {
+        compose.onNodeWithTag("$KIDS_CARD_TAG$spot").performClick()
+        compose.waitForIdle()
+    }
+
+    fun cards(): List<Float> = sidesOf(KIDS_CARD_TAG)
+
+    fun friends(): List<Float> = sidesOf(KIDS_FRIEND_TAG)
+
+    private fun sidesOf(tag: String): List<Float> = compose.onAllNodes(
+        SemanticsMatcher("is a $tag") {
+            it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith(tag) == true
+        },
+    ).fetchSemanticsNodes().map { minOf(it.size.width, it.size.height) / pxPerDp }
+
+    fun assertBigEnough(count: Int, sides: List<Float> = cards()) {
+        assertEquals(count, sides.size)
+        sides.forEach { assertTrue("one is only $it dp", it >= SMALLEST_DP) }
+    }
+
+    fun withAnimations(on: Boolean, check: () -> Unit) {
+        val settings = InstrumentationRegistry.getInstrumentation().targetContext.contentResolver
+        fun scale() = Settings.Global.getFloat(settings, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+        fun change(to: Float) {
+            PhoneInHand.shell("settings put global ${Settings.Global.ANIMATOR_DURATION_SCALE} $to")
+            compose.waitUntil(SETTINGS_WITHIN_MS) { scale() == to }
+        }
+        val before = scale()
+        change(to = if (on) 1f else 0f)
+        try {
+            check()
+        } finally {
+            compose.mainClock.autoAdvance = true
+            change(to = before)
+        }
+    }
+
+    companion object {
+        const val ROUND_ENDS_MS = 9_000L
+        private const val SMALLEST_DP = 63.5f
+        private const val SETTINGS_WITHIN_MS = 5_000L
+        private const val SMALL_WIDTH = 360
+        private const val SMALL_HEIGHT = 780
+    }
+}

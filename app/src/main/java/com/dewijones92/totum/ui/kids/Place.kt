@@ -1,6 +1,9 @@
+@file:Suppress("MagicNumber")
+
 package com.dewijones92.totum.ui.kids
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import com.dewijones92.totum.kids.CountRound
 import com.dewijones92.totum.kids.FindRound
 import com.dewijones92.totum.kids.Game
@@ -9,6 +12,9 @@ import com.dewijones92.totum.kids.PairsRound
 import com.dewijones92.totum.kids.Round
 import com.dewijones92.totum.kids.WordSet
 import com.dewijones92.totum.theme.KidsCloud
+import com.dewijones92.totum.theme.KidsDusk
+import com.dewijones92.totum.theme.KidsEveningCloud
+import com.dewijones92.totum.theme.KidsEveningSky
 import com.dewijones92.totum.theme.KidsMeadowFar
 import com.dewijones92.totum.theme.KidsMeadowLeaf
 import com.dewijones92.totum.theme.KidsMeadowMid
@@ -23,12 +29,18 @@ import com.dewijones92.totum.theme.KidsNightMid
 import com.dewijones92.totum.theme.KidsNightNear
 import com.dewijones92.totum.theme.KidsNightPetals
 import com.dewijones92.totum.theme.KidsNightSky
+import com.dewijones92.totum.theme.KidsNightSnow
 import com.dewijones92.totum.theme.KidsNightTrack
+import com.dewijones92.totum.theme.KidsRainCloud
+import com.dewijones92.totum.theme.KidsRainSky
 import com.dewijones92.totum.theme.KidsSeasideLeaf
 import com.dewijones92.totum.theme.KidsSeasideNear
 import com.dewijones92.totum.theme.KidsSeasideSand
 import com.dewijones92.totum.theme.KidsSeasideSea
 import com.dewijones92.totum.theme.KidsSeasideSky
+import com.dewijones92.totum.theme.KidsSnow
+import com.dewijones92.totum.theme.KidsSnowShade
+import com.dewijones92.totum.theme.KidsSnowSky
 import com.dewijones92.totum.theme.KidsValleyFar
 import com.dewijones92.totum.theme.KidsValleyLeaf
 import com.dewijones92.totum.theme.KidsValleyMid
@@ -49,7 +61,44 @@ internal data class Land(
     val cloud: Color,
 )
 
-internal fun landOf(place: Place, night: Boolean): Land = when {
+internal fun landOf(place: Place, air: Air): Land {
+    val land = inTheSun(place, air.night)
+    return when (air.weather) {
+        Weather.SUN -> land
+        Weather.RAIN -> land.copy(
+            sky = land.sky.toward(KidsRainSky, if (air.night) 0.12f else 0.45f),
+            cloud = lerp(land.cloud, KidsRainCloud, if (air.night) 0.2f else 0.7f),
+        )
+        Weather.SNOW -> land.underSnow(place, air.night)
+        Weather.EVENING -> if (air.night) land else land.atDusk()
+    }
+}
+
+private fun Land.underSnow(place: Place, night: Boolean): Land {
+    val snow = if (night) KidsNightSnow else KidsSnow
+    val shade = if (night) lerp(KidsNightSnow, KidsNightNear.last(), 0.45f) else KidsSnowShade
+    return copy(
+        sky = if (night) sky else KidsSnowSky,
+        far = if (place == Place.SEASIDE) far else listOf(lerp(far.first(), snow, 0.6f), lerp(far.last(), shade, 0.6f)),
+        mid = listOf(snow, shade),
+        near = listOf(snow, shade),
+        leaf = listOf(lerp(leaf.first(), snow, 0.8f), lerp(leaf.last(), shade, 0.35f)),
+        petals = listOf(snow, shade),
+    )
+}
+
+private fun Land.atDusk(): Land = copy(
+    sky = KidsEveningSky,
+    far = far.toward(KidsDusk, 0.45f),
+    mid = mid.toward(KidsDusk, 0.3f),
+    near = near.toward(KidsDusk, 0.25f),
+    leaf = leaf.toward(KidsDusk, 0.3f),
+    cloud = KidsEveningCloud,
+)
+
+private fun List<Color>.toward(other: Color, share: Float): List<Color> = map { lerp(it, other, share) }
+
+private fun inTheSun(place: Place, night: Boolean): Land = when {
     night -> Land(
         sky = KidsNightSky,
         far = KidsNightFar,

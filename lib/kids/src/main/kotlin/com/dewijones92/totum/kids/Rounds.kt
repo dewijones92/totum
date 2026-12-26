@@ -30,9 +30,16 @@ public class Rounds(
         }
     }
 
+    public fun friends(round: Round): List<Friend> = when (round) {
+        is ListenRound -> round.heard.map(round.pictures::get)
+        is FindRound -> round.questions.take(round.found).map(Question::target)
+        is PairsRound -> round.matched.map { id -> round.cards.first { it.word.id == id } }
+        is CountRound -> words(round.language).filter { round.thing in it.pictures }.map { Picture(it, round.thing) }
+    }.map { Friend(it.drawn, Clip(it.word.id, round.language)) }
+
     private fun nextLanguage(possible: List<Language>): Language? {
-        val after = last?.let { possible.firstOrNull { next -> next > it } }
-        return after ?: possible.firstOrNull()
+        val before = last ?: return possible.randomOrNull(random)
+        return possible.firstOrNull { it > before } ?: possible.firstOrNull()
     }
 
     private fun possible(game: Game, language: Language): Boolean = when (game) {

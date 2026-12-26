@@ -49,6 +49,7 @@ import com.dewijones92.totum.ui.player.FullscreenEffect
 import kotlinx.coroutines.delay
 
 const val KID_LOCK_STAGE_TAG = "kid-lock-stage"
+internal const val UNLOCK_CORNER_TAG = "unlock-corner"
 private const val UNLOCK_HOLD_MS = 3_000L
 private const val DEFAULT_ASPECT = 16f / 9f
 
@@ -150,6 +151,7 @@ internal fun UnlockCorner(kidLock: KidLock, modifier: Modifier) {
     Box(
         modifier
             .size(72.dp)
+            .testTag(UNLOCK_CORNER_TAG)
             .pointerInput(Unit) {
                 awaitEachGesture {
                     awaitFirstDown().consume()

@@ -16,11 +16,11 @@ import androidx.compose.ui.unit.dp
 internal fun KidsBanner(modifier: Modifier = Modifier, clock: FloatState = remember { mutableFloatStateOf(STILL_AT) }) {
     val night = MaterialTheme.colorScheme.background.luminance() < DARK
     Box(modifier) {
-        Scenery(Place.MEADOW, night, clock, Modifier.fillMaxSize())
+        Scenery(Place.MEADOW, Air(night), clock, Modifier.fillMaxSize())
         Train(
             wagons = LOADS.size,
             aboard = LOADS,
-            track = landOf(Place.MEADOW, night).track,
+            track = landOf(Place.MEADOW, Air(night)).track,
             clock = clock,
             modifier = Modifier.align(Alignment.BottomCenter),
             tallest = TALLEST_HERE,

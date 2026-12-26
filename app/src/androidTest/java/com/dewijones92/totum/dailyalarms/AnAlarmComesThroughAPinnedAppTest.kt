@@ -5,6 +5,7 @@ import android.content.Context
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.os.SystemClock
+import android.provider.Settings
 import android.util.Log
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -23,6 +24,7 @@ import com.dewijones92.totum.kids.AndroidPhoneSound
 import com.dewijones92.totum.kids.Clip
 import com.dewijones92.totum.kids.Language
 import com.dewijones92.totum.kids.WordId
+import com.dewijones92.totum.kids.Words
 import com.dewijones92.totum.ownvoice.OwnRecordings
 import com.dewijones92.totum.ownvoice.OwnVoice
 import com.dewijones92.totum.ownvoice.OwnVoiceStep
@@ -71,6 +73,7 @@ class AnAlarmComesThroughAPinnedAppTest {
     private val dismiss = context.getString(R.string.dailyalarm_dismiss)
     private lateinit var main: ActivityScenario<MainActivity>
     private var ringing: String? = null
+    private var animationsWere: Float? = null
 
     @Before
     fun openTheApp() {
@@ -89,6 +92,7 @@ class AnAlarmComesThroughAPinnedAppTest {
         container.kidLock.unlock("test")
         PhoneInHand.leaveThePin()
         PhoneInHand.shell("settings put system font_scale 1.0")
+        animationsWere?.let { PhoneInHand.shell("$ANIMATIONS $it") }
         main.close()
         listOf(ringScreen, app).forEach((context as Application)::unregisterActivityLifecycleCallbacks)
     }
@@ -248,6 +252,35 @@ class AnAlarmComesThroughAPinnedAppTest {
     }
 
     @Test
+    fun inTheMiddleOfTheTrainsJourneyItRingsAndTheGamesAreBackAfterwards() {
+        val moves = Settings.Global.ANIMATOR_DURATION_SCALE
+        animationsWere = Settings.Global.getFloat(context.contentResolver, moves, 1f)
+        PhoneInHand.shell("$ANIMATIONS 1")
+        kidLockWithItsOwnPin { onMain { container.kidsCorner.start("test") } }
+        val tile = context.getString(R.string.kids_game_listen)
+        fun tiles() = PhoneInHand.describedOnTheScreen().filter { (says, _) -> says == tile }
+        ring(asItComes = {
+            assertTrue("no games", eventually { tiles().isNotEmpty() })
+            PhoneInHand.touch(tiles().first().second)
+            val words = Words.all.flatMap { it.written.values }.toSet()
+            fun cards() = PhoneInHand.describedOnTheScreen().filter { (says, _) -> says in words }
+            assertTrue("no pictures: ${PhoneInHand.describedOnTheScreen()}", eventually { cards().size == PICTURES })
+            cards().forEach { (_, at) -> PhoneInHand.touch(at) }
+            assertTrue("the train did not leave", eventually { cards().size < PICTURES })
+            assertTrue("it is there already", tiles().isEmpty())
+        })
+        assertItCanBeStopped()
+        TestShots.take("alarm-over-the-journey")
+        letTheFirstMomentsPass()
+        touchDismiss()
+        assertItStopped()
+        assertTrue("the app is not back", eventually { app.inFront })
+        assertTrue("the lock or its pin is gone", container.kidLock.locked.value && PhoneInHand.pinned)
+        assertTrue("the train never came to the meadow", eventually(JOURNEY_WITHIN_MS) { tiles().isNotEmpty() })
+        TestShots.take("alarm-over-the-journey-afterwards")
+    }
+
+    @Test
     fun theGamesPauseAnotherAppsMusicAndTakeNothingFromAnAlarm() {
         val audio = context.getSystemService(AudioManager::class.java)
         val heard = CopyOnWriteArrayList<Int>()
@@ -392,7 +425,7 @@ class AnAlarmComesThroughAPinnedAppTest {
         assertTrue("the kid lock did not see its pin", eventually { container.kidLock.pinnedBySystem.value })
     }
 
-    private fun ring(meanwhile: () -> Unit = {}) {
+    private fun ring(asItComes: () -> Unit = {}, meanwhile: () -> Unit = {}) {
         val at = alarms.localNow().plusSeconds(DUE_IN_S)
         assertTrue("no alarm was set", alarms.addOneOff(LABEL, at.toLocalDate(), at.toLocalTime(), "test"))
         val set = alarms.view.value.alarms.last { it.isOneOff && it.label == LABEL }
@@ -400,6 +433,7 @@ class AnAlarmComesThroughAPinnedAppTest {
         meanwhile()
         val due = eventually(DUE_WITHIN_MS) { alarms.view.value.state(set.id) is DayState.Ringing }
         assertTrue("Android's alarm clock never came: ${alarms.view.value.state(set.id)}", due)
+        asItComes()
         ports.ring(set, set.defaultTime)
     }
 
@@ -434,5 +468,8 @@ class AnAlarmComesThroughAPinnedAppTest {
         const val DUE_IN_S = 5L
         const val SOMEBODY_READS_THE_QUESTION_MS = 6_000L
         const val DUE_WITHIN_MS = 60_000L
+        const val JOURNEY_WITHIN_MS = 15_000L
+        const val PICTURES = 6
+        const val ANIMATIONS = "settings put global ${Settings.Global.ANIMATOR_DURATION_SCALE}"
     }
 }

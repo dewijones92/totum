@@ -2,23 +2,17 @@
 
 package com.dewijones92.totum.ui.kids
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.FloatState
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -39,41 +33,34 @@ import com.dewijones92.totum.theme.KidsSpoke
 import com.dewijones92.totum.theme.KidsSteel
 import com.dewijones92.totum.theme.KidsWagons
 import com.dewijones92.totum.theme.KidsWheel
-import kotlinx.coroutines.delay
 import kotlin.math.sin
 
 @Composable
 internal fun Train(
     wagons: Int,
-    aboard: List<String>,
+    aboard: List<String?>,
     track: Color,
     clock: FloatState,
     modifier: Modifier = Modifier,
     tallest: Dp = TALLEST,
-    leaving: Boolean = false,
-    onGone: () -> Unit = {},
+    travelled: () -> Float = { 0f },
 ) {
-    val away = remember { Animatable(0f) }
-    val gone by rememberUpdatedState(onGone)
-    LaunchedEffect(leaving) {
-        if (leaving) {
-            delay(STANDS_MS)
-            away.animateTo(1f, tween(ROLLS_MS, easing = FastOutLinearInEasing))
-            gone()
-        }
-    }
     val engine = rememberPicture("🚂")
     val loads = List(wagons) { wagon -> rememberLoad(aboard.getOrNull(wagon)) }
     BoxWithConstraints(modifier.fillMaxWidth().testTag(KIDS_TRAIN_TAG), contentAlignment = Alignment.BottomStart) {
-        val long = minOf(maxWidth * 0.94f / (wagons + ENGINE_LENGTH), tallest / TALL)
-        Spacer(Modifier.fillMaxWidth().height(long * TALL).drawBehind { rails(long.toPx(), track) })
+        val long = wagonIn(maxWidth.value, wagons, tallest.value).dp
+        Spacer(
+            Modifier.fillMaxWidth().height(long * TALL).drawBehind {
+                rails(long.toPx(), track, travelled() * size.width)
+            },
+        )
         Spacer(
             Modifier
                 .matchParentSize()
-                .graphicsLayer { translationX = -away.value * size.width * 1.4f }
+                .graphicsLayer()
                 .drawBehind {
                     val unit = long.toPx()
-                    val rolled = away.value * size.width * 1.4f
+                    val rolled = travelled() * size.width
                     val start = (size.width - unit * (wagons + ENGINE_LENGTH)) / 2
                     smoke(unit, start, clock.floatValue)
                     loads.forEachIndexed { nth, load ->
@@ -90,6 +77,14 @@ internal fun Train(
     }
 }
 
+internal fun tallestTrain(high: Dp): Dp = minOf(TALLEST, high * TRAIN_SHARE)
+
+internal fun wagonIn(width: Float, wagons: Int, tallest: Float): Float =
+    minOf(width * 0.94f / (wagons + ENGINE_LENGTH), tallest / TALL)
+
+internal fun wagonAt(width: Float, wagons: Int, unit: Float, nth: Int): Float =
+    (width - unit * (wagons + ENGINE_LENGTH)) / 2 + unit * (ENGINE_LENGTH + nth + 0.44f)
+
 private class Load(val picture: ImageBitmap?, val settled: State<Float>)
 
 @Composable
@@ -103,12 +98,12 @@ private fun rememberLoad(drawn: String?): Load {
     return remember(picture, settled) { Load(picture, settled) }
 }
 
-private fun DrawScope.rail(unit: Float) = size.height - unit * 0.14f
+private fun DrawScope.rail(unit: Float) = size.height - unit * RAIL
 
-private fun DrawScope.rails(unit: Float, track: Color) {
+private fun DrawScope.rails(unit: Float, track: Color, rolled: Float) {
     val top = rail(unit)
     drawRect(track, Offset(0f, top), Size(size.width, unit * 0.05f))
-    var x = 0f
+    var x = rolled % (unit * 0.24f) - unit * 0.24f
     while (x < size.width) {
         drawRect(track, Offset(x, top + unit * 0.05f), Size(unit * 0.12f, unit * 0.08f))
         x += unit * 0.24f
@@ -157,6 +152,6 @@ internal const val KIDS_TRAIN_TAG = "kids-train"
 internal val TALLEST = 150.dp
 private const val TALL = 1.7f
 private const val ENGINE_LENGTH = 1.38f
+internal const val RAIL = 0.14f
+private const val TRAIN_SHARE = 0.2f
 private const val PUFFS = 5
-private const val STANDS_MS = 2_000L
-private const val ROLLS_MS = 2_800

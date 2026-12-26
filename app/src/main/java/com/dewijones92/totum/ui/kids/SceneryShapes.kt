@@ -9,15 +9,22 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import com.dewijones92.totum.theme.KidsCarrot
+import com.dewijones92.totum.theme.KidsInk
 import com.dewijones92.totum.theme.KidsStalk
 import com.dewijones92.totum.theme.KidsSun
 import com.dewijones92.totum.theme.KidsTrunk
 import kotlin.math.PI
+import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -40,13 +47,14 @@ internal class Ridge(private val level: Float, private val swell: Float, waves: 
     fun heightAt(x: Float): Float =
         level + swell * (sin(x * turn + phase) + 0.3f * sin(x * turn * 2.3f + phase * 2f))
 
-    fun path(size: Size): Path = Path().apply {
-        moveTo(0f, size.height)
-        for (step in 0..STEPS) {
-            val x = step / STEPS.toFloat()
+    fun path(size: Size, beyond: Float = 0f): Path = Path().apply {
+        val steps = ceil(STEPS * (1f + 2f * beyond)).toInt()
+        moveTo(-beyond * size.width, size.height)
+        for (step in 0..steps) {
+            val x = -beyond + (1f + 2f * beyond) * step / steps
             lineTo(x * size.width, heightAt(x) * size.height)
         }
-        lineTo(size.width, size.height)
+        lineTo((1f + beyond) * size.width, size.height)
         close()
     }
 
@@ -87,6 +95,23 @@ internal fun DrawScope.tree(at: Offset, tall: Float, leaf: List<Color>) = transl
     }
 }
 
+internal fun DrawScope.snowman(at: Offset, tall: Float, snow: List<Color>) = translate(at.x, at.y) {
+    listOf(Triple(-0.26f, 0.29f, 0.42f), Triple(-0.72f, 0.2f, 0.3f)).forEach { (y, r, shine) ->
+        val middle = Offset(0f, y * tall)
+        val lit = middle - Offset(r * tall * 0.3f, r * tall * 0.4f)
+        drawCircle(Brush.radialGradient(snow, center = lit, radius = shine * tall * 1.6f), r * tall, middle)
+    }
+    listOf(-0.07f, 0.07f).forEach { x -> drawCircle(KidsInk, tall * 0.022f, Offset(x * tall, -0.77f * tall)) }
+    listOf(-0.4f, -0.26f).forEach { y -> drawCircle(KidsInk, tall * 0.022f, Offset(0f, y * tall)) }
+    val nose = Path().apply {
+        moveTo(0f, -0.73f * tall)
+        lineTo(-0.2f * tall, -0.69f * tall)
+        lineTo(0f, -0.66f * tall)
+        close()
+    }
+    drawPath(nose, KidsCarrot)
+}
+
 internal fun DrawScope.flower(at: Offset, tall: Float, petal: Color, sway: Float) = translate(at.x, at.y) {
     rotate(sway, Offset.Zero) {
         drawLine(KidsStalk, Offset.Zero, Offset(0f, -tall), strokeWidth = tall * 0.14f)
@@ -98,3 +123,15 @@ internal fun DrawScope.flower(at: Offset, tall: Float, petal: Color, sway: Float
         drawCircle(KidsSun, tall * 0.2f, Offset(0f, -tall))
     }
 }
+
+internal fun DrawScope.picture(picture: ImageBitmap, foot: Offset, side: Float) {
+    if (side < 1f) return
+    drawImage(
+        image = picture,
+        dstOffset = IntOffset((foot.x - side / 2).toInt(), (foot.y - side).toInt()),
+        dstSize = IntSize(side.toInt(), side.toInt()),
+        filterQuality = FilterQuality.Medium,
+    )
+}
+
+internal fun unitOf(size: Size) = minOf(size.width, size.height * 0.62f)

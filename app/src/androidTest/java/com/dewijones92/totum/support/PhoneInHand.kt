@@ -70,6 +70,15 @@ object PhoneInHand {
         return automation.windows.firstNotNullOfOrNull { it.root?.find(words) }
     }
 
+    fun describedOnTheScreen(): List<Pair<String, Rect>> =
+        automation.windows.flatMap { it.root?.described().orEmpty() }
+
+    private fun AccessibilityNodeInfo.described(): List<Pair<String, Rect>> {
+        val own = contentDescription?.takeIf { isVisibleToUser }
+            ?.let { it.toString() to Rect().also(::getBoundsInScreen) }
+        return listOfNotNull(own) + (0 until childCount).flatMap { getChild(it)?.described().orEmpty() }
+    }
+
     private fun AccessibilityNodeInfo.find(words: String): Rect? = when {
         !isVisibleToUser -> null
         text?.toString().equals(words, ignoreCase = true) -> Rect().also(::getBoundsInScreen)

@@ -24,7 +24,7 @@ import com.dewijones92.totum.kids.KidsCorner
 import com.dewijones92.totum.theme.KidsInk
 
 internal object KidsPictures {
-    private const val HELD = 32
+    private const val HELD = 48
     private const val JOINS_NOTHING = 0xFE0F
     private val held = LruCache<String, ImageBitmap>(HELD)
 

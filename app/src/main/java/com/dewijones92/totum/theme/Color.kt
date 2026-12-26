@@ -89,6 +89,33 @@ val KidsNightLeaf = listOf(Color(0xFF3F8F86), Color(0xFF1B4B55))
 val KidsNightPetals = listOf(Color(0xFF8E86D6), Color(0xFF6FA8D6), Color(0xFFD6A8E8))
 val KidsNightTrack = Color(0xFF3A2E4F)
 
+val KidsRainSky = Color(0xFF86AFC6)
+val KidsRainCloud = Color(0xFFC3D2DE)
+val KidsDrop = Color(0xFF5FA9DB)
+val KidsRainbow = listOf(
+    Color(0xFFFF7B7B),
+    Color(0xFFFFB25C),
+    Color(0xFFFFE573),
+    Color(0xFF7BDD8B),
+    Color(0xFF63B3F5),
+    Color(0xFFB9A0FA),
+)
+
+val KidsSnow = Color(0xFFF8FBFF)
+val KidsSnowShade = Color(0xFFC6DDF0)
+val KidsNightSnow = Color(0xFFA3B4E2)
+val KidsSnowSky = listOf(Color(0xFF8CC3E8), Color(0xFFC9E3F4), Color(0xFFF4F8FC))
+val KidsCarrot = Color(0xFFFF8C42)
+
+val KidsEveningSky = listOf(Color(0xFF7463B8), Color(0xFFF29A92), Color(0xFFFFD7A1))
+val KidsEveningSun = Color(0xFFFFA04F)
+val KidsEveningCloud = Color(0xFFFFD0C2)
+val KidsDusk = Color(0xFF6B4C86)
+
+val KidsBridge = listOf(Color(0xFFF0626B), Color(0xFFC23A48))
+val KidsStone = listOf(Color(0xFFE3D9CD), Color(0xFFA99B8D))
+val KidsTunnel = Color(0xFF2A2338)
+
 val KidsSun = Color(0xFFFFD84D)
 val KidsMoon = Color(0xFFFFF6D8)
 val KidsLight = Color(0xFFFFFDF2)
