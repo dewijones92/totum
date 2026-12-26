@@ -127,7 +127,7 @@ private fun whatItIs(game: Game, step: Step): String {
     val rung = Ladder.rung(game, step)
     return when {
         rung == null -> Ladder.newWords(step).let { pluralStringResource(R.plurals.kids_level_listen, it, it) }
-        rung.alike -> stringResource(R.string.kids_level_find_alike, rung.sizes.last)
+        rung.alike -> pluralStringResource(R.plurals.kids_level_find_alike, rung.sizes.last, rung.sizes.last)
         game == Game.COUNT -> stringResource(R.string.kids_level_count, rung.sizes.last)
         game == Game.PAIRS -> rung.sizes.last.let { pluralStringResource(R.plurals.kids_level_pairs, it, it) }
         else -> rung.sizes.last.let { pluralStringResource(R.plurals.kids_level_find, it, it) }

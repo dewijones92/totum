@@ -144,7 +144,8 @@ class HowItIsGoingOnThePageTest {
         show(widthDp = 1280, heightDp = 800)
         compose.onNodeWithTag(level).assertDoesNotExist()
         compose.openThePageAt(PageGroup.GOING)
+        compose.scrollThePageTo(level)
+        compose.onNodeWithTag(level).assertIsDisplayed()
         TestShots.take("kids-page-tablet")
-        compose.onNodeWithTag(level).assertExists()
     }
 }

@@ -134,7 +134,10 @@
         <item quantity="one">%1$d card</item>
         <item quantity="other">%1$d cards</item>
     </plurals>
-    <string name="kids_level_find_alike">%1$d cards of one kind</string>
+    <plurals name="kids_level_find_alike">
+        <item quantity="one">%1$d card of one kind</item>
+        <item quantity="other">%1$d cards of one kind</item>
+    </plurals>
     <string name="kids_level_count">counting to %1$d</string>
     <plurals name="kids_level_pairs">
         <item quantity="one">%1$d pair</item>
@@ -159,7 +162,10 @@
     <string name="kids_words_found">🔍 Looked for</string>
     <string name="kids_words_heard">🔊 Heard</string>
     <string name="kids_words_to_come">🌱 Not met yet</string>
-    <string name="kids_word_first_try">Found at the first try %1$d of the last %2$d times</string>
+    <plurals name="kids_word_first_try">
+        <item quantity="one">Found at the first try %1$d of %2$d time</item>
+        <item quantity="other">Found at the first try %1$d of the last %2$d times</item>
+    </plurals>
     <string name="kids_word_not_asked">Not looked for yet</string>
     <string name="kids_practise">⭐ Practise more</string>
     <string name="kids_practise_stop">✖️ Stop practising</string>

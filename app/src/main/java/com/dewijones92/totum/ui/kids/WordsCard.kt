@@ -129,7 +129,7 @@ private fun AboutTheWord(clip: Clip, corner: KidsCorner, settings: KidsSettings,
             if (tries.isEmpty()) {
                 stringResource(R.string.kids_word_not_asked)
             } else {
-                stringResource(R.string.kids_word_first_try, tries.count { it }, tries.size)
+                pluralStringResource(R.plurals.kids_word_first_try, tries.size, tries.count { it }, tries.size)
             },
         )
         if (full) Note(stringResource(R.string.kids_practise_full))

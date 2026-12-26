@@ -13,7 +13,7 @@ import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.theme.KidsPennants
 
 @Composable
-internal fun Pennants(flying: Int, of: Int, empty: Color, high: Dp = 20.dp, modifier: Modifier = Modifier) =
+internal fun Pennants(flying: Int, of: Int, empty: Color, modifier: Modifier = Modifier, high: Dp = 20.dp) =
     Canvas(modifier.size(high * of, high)) {
         repeat(of) { nth ->
             val shape = pennant(left = size.height * (nth + INSET), side = size.height * (1f - 2 * INSET))
