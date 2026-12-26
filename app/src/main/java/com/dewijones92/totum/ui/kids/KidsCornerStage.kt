@@ -57,8 +57,8 @@ import com.dewijones92.totum.theme.KidsLight
 import com.dewijones92.totum.theme.KidsMapSea
 import com.dewijones92.totum.ui.common.rememberAnimatorScale
 import com.dewijones92.totum.ui.player.FullscreenEffect
-import kotlin.random.Random
 import kotlinx.coroutines.withContext
+import kotlin.random.Random
 
 @Composable
 fun KidsCornerStage(corner: KidsCorner, kidLock: KidLock) {
