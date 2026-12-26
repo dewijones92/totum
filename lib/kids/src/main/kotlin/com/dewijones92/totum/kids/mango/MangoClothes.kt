@@ -67,11 +67,18 @@ private fun Pen.driversCap() = around(0f, -48f, -5f) {
 }
 
 private fun Pen.bakersHat() = around(0f, -52f, -6f) {
-    oval(-34f, -46f, 30f, 27f, Paint.WHITE)
-    oval(34f, -46f, 30f, 27f, Paint.WHITE)
-    oval(0f, -58f, 36f, 32f, Paint.WHITE)
+    puffs(EDGE_OF_THE_HAT, Paint.STRAW_DARK)
     shape(BAKER_BAND, Paint.WHITE)
-    line(BAKER_FOLD, Paint.CREAM, 5f)
+    stroke(Paint.STRAW_DARK, EDGE_OF_THE_HAT * 2)
+    puffs(0f, Paint.WHITE)
+    shape(BAKER_BAND, Paint.WHITE)
+    line(BAKER_FOLD, Paint.STRAW_DARK, 3.5f)
+}
+
+private fun Pen.puffs(more: Float, paint: Paint) {
+    oval(-34f, -46f, 30f + more, 27f + more, paint)
+    oval(34f, -46f, 30f + more, 27f + more, paint)
+    oval(0f, -58f, 36f + more, 32f + more, paint)
 }
 
 private fun Pen.crown() = around(0f, -50f, 7f) {
@@ -124,6 +131,7 @@ private val CAP_BAND = floatArrayOf(
     -62f, 10f, 0f, -10f, 58f, 10f, 60f, -4f, 58f, -8f, 0f, -26f, -62f, -8f, -66f, 0f, -62f, 10f,
 )
 private val CAP_PEAK = floatArrayOf(4f, -2f, 58f, -4f, 92f, 14f, 60f, 24f, 8f, 10f, 0f, 4f, 4f, -2f)
+private const val EDGE_OF_THE_HAT = 3f
 private val BAKER_BAND = floatArrayOf(
     -48f, -40f, 0f, -30f, 48f, -40f, 50f, -10f, 46f, 6f, 0f, -8f, -46f, 6f, -50f, -10f, -48f, -40f,
 )
