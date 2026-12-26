@@ -62,9 +62,9 @@ private class CakeAt(val board: Board) {
 }
 
 @Composable
-private fun CakeAt.Standing(cake: Cake, modifier: Modifier = Modifier) {
+private fun CakeAt.Standing(cake: Cake, modifier: Modifier = Modifier, candles: List<Int> = emptyList()) {
     val wide = with(LocalDensity.current) { side.toDp() }
-    CakeOnAPlate(cake, Modifier.offset { IntOffset(corner.x.roundToInt(), 0) }.size(wide).then(modifier))
+    CakeOnAPlate(cake, Modifier.offset { IntOffset(corner.x.roundToInt(), 0) }.size(wide).then(modifier), candles)
 }
 
 @Composable
@@ -134,24 +134,24 @@ internal fun Fruit(board: Board, cake: Cake, travels: Travels, onCake: (Cake) ->
 }
 
 @Composable
-internal fun Candles(board: Board, baking: Baking, travels: Travels, onCandle: () -> Unit) {
+internal fun Candles(board: Board, baking: Baking, travels: Travels, onCandle: (Int) -> Unit) {
     val at = remember(board) { CakeAt(board) }
-    val left = baking.candles - baking.cake.candles
-    at.Standing(baking.cake, Modifier.testTag(KIDS_CAKE_TAG))
+    at.Standing(baking.cake, Modifier.testTag(KIDS_CAKE_TAG), baking.onTheCake.sorted())
     val spoken = Words.written(travels.clip("candle"))
     Shelf(board, baking.candles) { nth, side, _ ->
-        if (nth >= left) return@Shelf
+        if (nth in baking.onTheCake) return@Shelf
         Carried(
             board = board,
             at = shelfAt(nth, baking.candles),
             side = side,
             spoken = spoken,
             tag = "$KIDS_CANDLE_TAG$nth",
-            onDrop = { there -> (there.y < 0.75f).also { if (it) onCandle() } },
-            onTap = onCandle,
+            onDrop = { there -> (there.y < 0.75f).also { if (it) onCandle(nth) } },
+            onTap = { onCandle(nth) },
         ) { Spacer(Modifier.fillMaxSize().drawBehind { waitingCandle(KidsPaints[nth % 4]) }) }
     }
-    if (left > 0) Helping(left, board, shelfAt(left - 1, baking.candles), Dot(0.5f, 0.2f), onCandle)
+    val next = (0 until baking.candles).firstOrNull { it !in baking.onTheCake } ?: return
+    Helping(baking.onTheCake, board, shelfAt(next, baking.candles), Dot(0.5f, 0.2f)) { onCandle(next) }
 }
 
 @Composable

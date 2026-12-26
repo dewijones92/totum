@@ -10,6 +10,7 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import com.dewijones92.totum.theme.KidsPaints
 import com.dewijones92.totum.ui.TestShots
 import com.dewijones92.totum.ui.kids.KIDS_BOWL_TAG
@@ -109,7 +110,14 @@ class KidsVoyageTest {
         games.showTheVoyage(Voyage(train = Stop.BAKERY, luggage = Luggage(friends)))
         open(Stop.BAKERY)
         TestShots.take("kids-bakery-eggs")
-        repeat(Baking.MOST_EGGS) { games.touch("$KIDS_EGG_TAG$it") }
+        compose.onNodeWithTag("${KIDS_EGG_TAG}2").performTouchInput {
+            swipe(center, center - Offset(width * 1f, height * 3f))
+        }
+        compose.waitForIdle()
+        theseAreLeft(KIDS_EGG_TAG, listOf(0, 1))
+        games.touch("${KIDS_EGG_TAG}1")
+        theseAreLeft(KIDS_EGG_TAG, listOf(0))
+        games.touch("${KIDS_EGG_TAG}0")
         compose.onNodeWithTag(KIDS_BOWL_TAG).performTouchInput { stirs() }
         compose.waitForIdle()
         TestShots.take("kids-bakery-oven")
@@ -131,7 +139,11 @@ class KidsVoyageTest {
         repeat(3) { games.touch("$KIDS_TOPPING_TAG$it") }
         TestShots.take("kids-bakery-fruit")
         games.touch(KIDS_GO_ON_TAG)
-        (games.voyage.candles - 1 downTo 0).forEach { games.touch("$KIDS_CANDLE_TAG$it") }
+        val candles = 0 until games.voyage.candles
+        candles.forEach {
+            games.touch("$KIDS_CANDLE_TAG$it")
+            theseAreLeft(KIDS_CANDLE_TAG, (it + 1..candles.last).toList())
+        }
         TestShots.take("kids-bakery-candles")
         games.pass(ms = 3_000)
         theMapIsBack()
@@ -237,6 +249,11 @@ class KidsVoyageTest {
         TestShots.take("kids-bakery-tablet-large")
     }
 
+    private fun theseAreLeft(tag: String, left: List<Int>) = repeat(MOST) { nth ->
+        val one = compose.onNodeWithTag("$tag$nth")
+        if (nth in left) one.assertIsDisplayed() else one.assertDoesNotExist()
+    }
+
     private fun SemanticsNodeInteraction.blue(): Int {
         val seen = captureToImage().toPixelMap()
         return (0 until seen.height).sumOf { y -> (0 until seen.width).count { x -> seen[x, y] == KidsPaints[3] } }
@@ -257,6 +274,7 @@ class KidsVoyageTest {
 
     private companion object {
         const val STEPS = 60
+        const val MOST = 5
         const val TURNS = 4f
         const val A_LINE = 500
     }

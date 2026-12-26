@@ -59,18 +59,25 @@ internal fun rememberCakePictures(): CakePictures {
 }
 
 @Composable
-internal fun CakeOnAPlate(cake: Cake, modifier: Modifier = Modifier, lit: (Int) -> Boolean = { false }) {
+internal fun CakeOnAPlate(
+    cake: Cake,
+    modifier: Modifier = Modifier,
+    candles: List<Int> = emptyList(),
+    lit: (Int) -> Boolean = { false },
+) {
     val pictures = rememberCakePictures()
-    Spacer(modifier.graphicsLayer().drawBehind { cake(cake, pictures, lit) })
+    Spacer(modifier.graphicsLayer().drawBehind { cake(cake, pictures, candles, lit) })
 }
 
-internal fun DrawScope.cake(cake: Cake, pictures: CakePictures, lit: (Int) -> Boolean) {
+internal fun DrawScope.cake(cake: Cake, pictures: CakePictures, candles: List<Int>, lit: (Int) -> Boolean) {
     val unit = size.width / CAKE
     scale(unit, unit, Offset.Zero) {
         drawOval(KidsLight, Offset(2f, 163f), Size(196f, 30f))
         drawOval(KidsPlate, Offset(8f, 163f), Size(184f, 24f))
         if (!cake.baked) return@scale
-        repeat(cake.candles) { nth -> candle(candleAt(nth, cake.candles), KidsPaints[nth % 4]) }
+        repeat(cake.candles) { nth ->
+            candle(candleAt(nth, cake.candles), KidsPaints[(candles.getOrNull(nth) ?: nth) % 4])
+        }
         val shapes = pictures.shapes
         drawPath(shapes.high, KidsSponge[1])
         drawPath(shapes.low, KidsSponge[0])
