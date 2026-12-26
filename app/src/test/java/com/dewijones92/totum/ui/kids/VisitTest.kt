@@ -6,8 +6,10 @@ import com.dewijones92.totum.kids.Game
 import com.dewijones92.totum.kids.KidsSettings
 import com.dewijones92.totum.kids.Language
 import com.dewijones92.totum.kids.ListenRound
+import com.dewijones92.totum.kids.Picture
 import com.dewijones92.totum.kids.Rounds
 import com.dewijones92.totum.kids.SilentKidsVoice
+import com.dewijones92.totum.kids.WordId
 import com.dewijones92.totum.kids.Words
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -74,6 +76,37 @@ class VisitTest {
         visit.play(Game.PAIRS)
         visit.turn()
         assertEquals(listOf(hello(Language.MANDARIN)), voice.said.last())
+    }
+
+    @Test
+    fun `a family's own word goes on as the word of the other language, and comes back as its own`() {
+        val settings = KidsSettings().with(Language.MANDARIN, "waipo").with(Language.WELSH, "nain")
+        val grandma = settings.words.first { it.id == WordId("grandma") }
+        val round = ListenRound(Language.MANDARIN, listOf(Picture(grandma, grandma.pictures.first())))
+        val family = Visit(Rounds(settings, Random(1)), voice, round)
+        family.tap(0)
+        assertEquals(listOf(Clip(WordId("grandma-waipo"), Language.MANDARIN)), voice.said.last())
+        listOf(Language.WELSH, Language.ENGLISH, Language.MANDARIN).forEach { language ->
+            family.turn()
+            assertEquals(listOf(grandma.clip(language)), voice.said.last())
+        }
+        assertEquals(WordId("grandma-waipo"), voice.said.last().single().word)
+    }
+
+    @Test
+    fun `a hello that was left out is not said, and the language changes all the same`() {
+        val settings = KidsSettings().leavingOut(hello(Language.WELSH), true)
+        val visit = Visit(Rounds(settings, Random(1)), voice)
+        visit.choose(null)
+        assertEquals(listOf(hello(Language.MANDARIN), hello(Language.ENGLISH)), voice.said.last())
+        visit.choose(Language.WELSH)
+        assertEquals(emptyList<Clip>(), voice.said.last())
+        assertEquals(Language.WELSH, visit.chosen)
+        visit.choose(Language.MANDARIN)
+        visit.play(Game.PAIRS)
+        visit.turn()
+        assertEquals(Language.WELSH, visit.round!!.language)
+        assertEquals(emptyList<Clip>(), voice.said.last())
     }
 
     @Test

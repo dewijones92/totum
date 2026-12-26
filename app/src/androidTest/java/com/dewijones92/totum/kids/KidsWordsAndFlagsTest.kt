@@ -33,6 +33,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 class KidsWordsAndFlagsTest {
 
@@ -73,7 +74,9 @@ class KidsWordsAndFlagsTest {
         games.assertBigEnough(count = 4)
         TestShots.take("kids-flag-chosen")
         games.tap(0)
-        assertTrue(tagsOf(KIDS_WORD_TAG).all { it.startsWith("cy/") })
+        val words = tagsOf(KIDS_WORD_TAG)
+        assertEquals(6, words.size)
+        assertTrue("$words", words.all { it.startsWith("cy/") })
     }
 
     @Test
@@ -141,8 +144,17 @@ class KidsWordsAndFlagsTest {
         assertEquals(listOf("cy", "en"), tagsOf(KIDS_FLAG_TAG))
         games.assertBigEnough(count = 2, games.flags())
         touch("${KIDS_FLAG_TAG}en")
-        assertTrue(tagsOf(KIDS_WORD_TAG).all { it.startsWith("en/") })
+        assertEquals(six.map { "en/${it.word.id.value}" }, tagsOf(KIDS_WORD_TAG))
         assertEquals(listOf("zh", "cy"), tagsOf(KIDS_FLAG_TAG))
+    }
+
+    @Test
+    fun theSmallFlagsAreBigEnoughOnAScreenBetweenAPhoneAndATablet() {
+        games.show(ListenRound(Language.MANDARIN, six), widthDp = 840, heightDp = 700)
+        games.assertBigEnough(count = 2, games.flags())
+        games.assertBigEnough(count = 6)
+        assertEquals("both are of one size", 1, games.flags().map { it.roundToInt() }.toSet().size)
+        TestShots.take("kids-between-phone-and-tablet")
     }
 
     @Test
@@ -218,6 +230,19 @@ class KidsWordsAndFlagsTest {
         assertEquals("its card is not", KidsLight, paperOf("bike", within = "${KIDS_CARD_TAG}1"))
         saying("dog", Language.WELSH)
         assertEquals("a card that was touched says its word", KidsSun, paperOf("dog", within = "${KIDS_CARD_TAG}0"))
+    }
+
+    @Test
+    fun theRightCardLightsUpOnceItIsTouched() = games.withAnimations(on = true) {
+        val bike = Question(games.picture("bike"), listOf(games.picture("dog")), place = 1)
+        val egg = Question(games.picture("egg"), listOf(games.picture("cat")), place = 1)
+        games.show(FindRound(Language.WELSH, listOf(bike, egg)))
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithTag("${KIDS_CARD_TAG}1").performClick()
+        compose.mainClock.advanceTimeBy(100)
+        saying("bike", Language.WELSH)
+        compose.mainClock.advanceTimeBy(400)
+        assertEquals("it says its word", KidsSun, paperOf("bike", within = "${KIDS_CARD_TAG}1"))
     }
 
     private fun paperOf(id: String, within: String): Color {

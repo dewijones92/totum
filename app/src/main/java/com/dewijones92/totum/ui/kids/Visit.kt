@@ -11,7 +11,6 @@ import com.dewijones92.totum.kids.KidsVoice
 import com.dewijones92.totum.kids.Language
 import com.dewijones92.totum.kids.Round
 import com.dewijones92.totum.kids.Rounds
-import com.dewijones92.totum.kids.Words
 
 internal class Visit(private val rounds: Rounds, private val voice: KidsVoice, first: Round? = null) {
     var round: Round? by mutableStateOf(first)
@@ -26,7 +25,7 @@ internal class Visit(private val rounds: Rounds, private val voice: KidsVoice, f
     fun choose(language: Language?) {
         Diag.log(KidsCorner.TAG, "the games are in ${language?.englishName ?: "every language in turn"} now")
         chosen = language
-        voice.say(listOfNotNull(language).ifEmpty { languages }.map(::hello))
+        voice.say(listOfNotNull(language).ifEmpty { languages }.mapNotNull(rounds::greeting))
     }
 
     fun play(game: Game) {
@@ -52,8 +51,8 @@ internal class Visit(private val rounds: Rounds, private val voice: KidsVoice, f
         Diag.log(KidsCorner.TAG, "the round goes on in ${next.language.englishName}")
         round = next
         if (chosen != null) chosen = next.language
-        said = said?.copy(language = next.language)
-        voice.say(listOf(next.question ?: said ?: hello(next.language)))
+        said = now.words.firstOrNull { it.clip(now.language) == said }?.clip(next.language)
+        voice.say(listOfNotNull(next.question ?: said ?: rounds.greeting(next.language)))
     }
 
     fun leave() {
@@ -64,6 +63,4 @@ internal class Visit(private val rounds: Rounds, private val voice: KidsVoice, f
     fun over() {
         round = null
     }
-
-    private fun hello(language: Language) = Clip(Words.greeting.id, language)
 }

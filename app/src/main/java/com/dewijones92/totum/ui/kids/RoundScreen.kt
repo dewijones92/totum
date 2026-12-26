@@ -29,6 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -88,7 +89,7 @@ internal fun RoundScreen(round: Round, visit: Visit, look: Look, voice: KidsVoic
 private fun RoundAt(round: Round, visit: Visit, look: Look, voice: KidsVoice, modifier: Modifier) = Column(modifier) {
     val asked = round.question
     if (look.room.wide) {
-        val sides = if (look.room.large) LARGE_SIDES else SIDES
+        val sides = if (look.room.large) LARGE_SIDES else if (look.room.flags) FLAG_SIDES else SIDES
         Row(Modifier.weight(1f).padding(horizontal = EDGE).padding(top = EDGE)) {
             Column(Modifier.width(sides.first).fillMaxHeight(), Arrangement.SpaceBetween) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -215,7 +216,9 @@ private fun ChangingBoard(round: Round, clock: FloatState, onTap: (Int) -> Unit)
     },
     label = "the next question",
 ) { shown ->
-    shown.game.look.Board(shown, clock) { spot -> if (!transition.isRunning) onTap(spot) }
+    CompositionLocalProvider(LocalAsked provides round.question) {
+        shown.game.look.Board(shown, clock) { spot -> if (!transition.isRunning) onTap(spot) }
+    }
 }
 
 internal const val KIDS_LANGUAGE_TAG = "kids-language"
@@ -223,6 +226,7 @@ internal const val KIDS_HOME_TAG = "kids-home"
 internal const val STANDS_MS = 1_000L
 internal const val FADES_MS = 400
 private val SIDES = 148.dp to 148.dp
+private val FLAG_SIDES = 184.dp to 88.dp
 private val LARGE_SIDES = 236.dp to 88.dp
 private val OTHER_FLAG = 54.dp
 private const val CHEERS_MS = 800
