@@ -2,6 +2,7 @@
 
 package com.dewijones92.totum.kids.mango
 
+import com.dewijones92.totum.kids.OwnTake
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sin
@@ -19,7 +20,7 @@ internal data class Chirp(
 )
 
 public object Squeak {
-    public const val RATE: Int = 24_000
+    public const val RATE: Int = OwnTake.RATE
     public const val LOUDEST: Double = 0.3
 
     public fun of(mood: Mood): ShortArray? = when (mood) {
@@ -35,7 +36,7 @@ public object Squeak {
     internal fun sung(chirps: List<Chirp>): ShortArray {
         val sound = DoubleArray(chirps.maxOf { it.startsMs + it.lastsMs } * RATE / 1_000)
         chirps.forEach { it.addTo(sound) }
-        val highest = sound.maxOf(::abs).coerceAtLeast(1e-6)
+        val highest = sound.maxOf { abs(it) }.coerceAtLeast(1e-6)
         return ShortArray(sound.size) { (sound[it] / highest * LOUDEST * Short.MAX_VALUE).toInt().toShort() }
     }
 
