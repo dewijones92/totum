@@ -118,6 +118,19 @@ class CastStreamServerHlsPictureTest {
     }
 
     @Test
+    fun `whether a picture is sent is known from the file and the choice, and not for an address that is no session`() {
+        val film = CastItem("film", resource("avc.mkv", "film.mkv").path, durationMs = 4_000)
+        fun sent(item: CastItem) = server.sendsPicture(server.urlFor(item, CastFormat.HLS)!!)
+
+        assertEquals(true, sent(film))
+        assertEquals("sound by choice", false, sent(film.soundOnly()))
+        assertEquals(false, sent(CastItem("song", resource("song.mp3").path)))
+        assertEquals("HLS carries no VP9", false, sent(CastItem("vp9", resource("vp9-320x180.webm").path)))
+        assertNull(server.sendsPicture("http://phone:$port/c/0123456789abcdef/hls.m3u8"))
+        assertNull(server.sendsPicture("https://home.example/cast-out/ab/hls.m3u8"))
+    }
+
+    @Test
     fun `a fragmented MP4 at an address is probed, indexed and relayed by range`() {
         val origin = RangeOrigin(mapOf("film.mp4" to resource("avc-fragmented-sidx.mp4"))).also { origins += it }
 

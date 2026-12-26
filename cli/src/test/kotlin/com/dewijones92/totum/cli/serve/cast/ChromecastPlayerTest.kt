@@ -55,6 +55,22 @@ class ChromecastPlayerTest {
     }
 
     @Test
+    fun `a device is told that a film is sent with its picture, and that a song and a film it only plays are not`() {
+        control.format = CastFormat.HLS
+        fun told(url: String, picture: Boolean): Boolean {
+            player().play(request(url = url, picture = picture))
+            return control.loads.last().picture
+        }
+
+        assertTrue(told("https://example.com/film.mp4", picture = true))
+        assertTrue("a name without an ending", told("https://example.com/items/42/stream", picture = true))
+        assertFalse(told("https://example.com/talk.mp3", picture = true))
+        assertFalse(told("https://example.com/film.mp4", picture = false))
+        control.showsPictures = false
+        assertFalse(told("https://example.com/film.mp4", picture = true))
+    }
+
+    @Test
     fun `a photo is loaded as it comes, as an image, with no manifest and no start place`() {
         control.showsStills = true
 

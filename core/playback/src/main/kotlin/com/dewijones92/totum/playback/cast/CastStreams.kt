@@ -3,6 +3,7 @@ package com.dewijones92.totum.playback.cast
 import android.content.Context
 import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.util.UnstableApi
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.SharedGate
@@ -111,17 +112,20 @@ internal class CastStreams(
         ) { urlFor(item) }
     }
 
-    fun urlForNearby(item: MediaItem, model: String?, format: CastFormat): RoutedStream? {
+    fun urlForNearby(item: MediaItem, model: String?, format: CastFormat): NearbyStream? {
         val uri = item.localConfiguration?.uri?.toString() ?: return null
         val castItem = item.toCastItem(uri)
-        return publicRoute.routedStream(
+        val routed = publicRoute.routedStream(
             item = castItem,
             model = model,
             boost = boostNow().name,
             audience = PublicCastAudience.NEARBY_TV,
             onPublic = { releasePhoneServing(item.mediaId, PublicCastAudience.NEARBY_TV) },
             format = format,
-        ) { server.urlFor(castItem, format) }
+        ) { server.urlFor(castItem, format) } ?: return null
+        val meantToBeWatched =
+            item.mediaMetadata.mediaType == MediaMetadata.MEDIA_TYPE_VIDEO && !castItem.listening
+        return NearbyStream(routed.url, routed.direct, server.sendsPicture(routed.url) ?: meantToBeWatched)
     }
 
     private fun releasePhoneServing(mediaId: String, audience: PublicCastAudience) {

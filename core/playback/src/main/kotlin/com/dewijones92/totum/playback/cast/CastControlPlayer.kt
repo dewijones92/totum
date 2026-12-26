@@ -31,6 +31,8 @@ internal data class NearbyItemMeta(
     val durationMs: Long?,
 )
 
+internal data class NearbyStream(val url: String, val direct: Boolean, val picture: Boolean)
+
 internal data class CastControlSnapshot<T>(
     val items: List<T>,
     val index: Int,
@@ -50,7 +52,7 @@ internal data class CastControlSnapshot<T>(
 @Suppress("TooManyFunctions", "LongParameterList")
 internal class CastControlBridge<T>(
     private val itemMeta: (T) -> NearbyItemMeta,
-    private val urlFor: (T, CastControl) -> RoutedStream?,
+    private val urlFor: (T, CastControl) -> NearbyStream?,
     private val onStateChanged: () -> Unit,
     private val onLost: (reason: String) -> Unit,
     private val onVolumeChanged: (Int?) -> Unit,
@@ -350,9 +352,10 @@ internal class CastControlBridge<T>(
             Diag.log(
                 TAG,
                 "dewidebug nearby load \"${meta.title}\" (${meta.mediaId}) format=${control.format} " +
-                    "mime=$mime direct=${stream.direct} startAtMs=$startAtMs wantsToPlay=${!shouldPause}",
+                    "mime=$mime picture=${stream.picture} direct=${stream.direct} " +
+                    "startAtMs=$startAtMs wantsToPlay=${!shouldPause}",
             )
-            val result = runCatching { control.load(stream.url, mime, meta.title, startAtMs) }
+            val result = runCatching { control.load(stream.url, mime, meta.title, startAtMs, stream.picture) }
             if (result.isFailure) {
                 val err = result.exceptionOrNull()?.message ?: "load failed"
                 Diag.warn(TAG, "dewidebug nearby load failed for ${meta.mediaId}: $err", result.exceptionOrNull())
@@ -463,7 +466,7 @@ internal class CastControlBridge<T>(
 @Suppress("TooManyFunctions")
 @UnstableApi
 internal class CastControlPlayer(
-    urlFor: (MediaItem, CastControl) -> RoutedStream?,
+    urlFor: (MediaItem, CastControl) -> NearbyStream?,
     onLost: (reason: String) -> Unit,
     onVolumeChanged: (Int?) -> Unit,
     onLoadFailed: (mediaId: String, reason: String) -> Unit = { _, _ -> },

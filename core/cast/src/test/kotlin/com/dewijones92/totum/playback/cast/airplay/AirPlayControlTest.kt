@@ -49,7 +49,7 @@ class AirPlayControlTest {
             assertTrue(runSuspend { control.reachable() })
             assertEquals("OLED65C24LA", control.model)
 
-            control.load("http://192.168.0.5:8771/c/ab/hls.m3u8", CastFormat.HLS.mime, "Test Video", 12_500L)
+            control.load("http://192.168.0.5:8771/c/ab/hls.m3u8", CastFormat.HLS.mime, "Test Video", 12_500L, false)
 
             // Verify SETUP base -> RECORD -> /feedback -> SETUP 130 -> insertPlayQueueItem -> setProperty -> setRate
             assertEquals(
@@ -97,7 +97,7 @@ class AirPlayControlTest {
             assertEquals(listOf(false), ended)
 
             // Stop cleans up cleanly and sends TEARDOWN when active
-            control.load("http://192.168.0.5:8771/c/cd/hls.m3u8", CastFormat.HLS.mime, "Second", 0L)
+            control.load("http://192.168.0.5:8771/c/cd/hls.m3u8", CastFormat.HLS.mime, "Second", 0L, picture = false)
             control.stop()
             assertTrue(server.requests.any { it.startsWith("TEARDOWN ") })
             assertNull(control.reading())
@@ -123,7 +123,7 @@ class AirPlayControlTest {
                 polls = false,
             ).also { it.onEnded = { failed -> ended += failed } }
 
-            control.load("http://192.168.0.5:8771/c/ab/hls.m3u8", CastFormat.HLS.mime, "Broken", 0L)
+            control.load("http://192.168.0.5:8771/c/ab/hls.m3u8", CastFormat.HLS.mime, "Broken", 0L, picture = false)
             server.pushEvent(
                 mapOf("type" to "notification", "name" to "itemFailedToPlayToEnd", "params" to "decode error")
             )
@@ -148,7 +148,7 @@ class AirPlayControlTest {
             assertTrue(runSuspend { control.reachable() })
             assertEquals("AppleTV3,2", control.model)
 
-            control.load("http://192.168.0.5:8771/c/v1/hls.m3u8", CastFormat.HLS.mime, "V1 Show", 12_500L)
+            control.load("http://192.168.0.5:8771/c/v1/hls.m3u8", CastFormat.HLS.mime, "V1 Show", 12_500L, false)
             assertTrue(server.v1Calls.any { it.startsWith("play:http://192.168.0.5:8771/c/v1/hls.m3u8@12.5") })
 
             server.positionMs = 15_000L
@@ -174,7 +174,7 @@ class AirPlayControlTest {
             assertEquals(listOf(false), ended)
 
             // Reload and stop sends POST /stop without firing onEnded
-            control.load("http://192.168.0.5:8771/c/v1/next.m3u8", CastFormat.HLS.mime, "Next", 0L)
+            control.load("http://192.168.0.5:8771/c/v1/next.m3u8", CastFormat.HLS.mime, "Next", 0L, picture = false)
             control.stop()
             assertTrue(server.v1Calls.contains("/stop"))
             assertEquals(1, ended.size)

@@ -628,6 +628,8 @@ public class CastStreamServer(
             )
         }
 
+        fun sendsPicture(): Boolean = hlsPicture() != null
+
         fun hls(what: String): String? {
             val picture = hlsPicture()
             val text = when {
@@ -798,6 +800,16 @@ public class CastStreamServer(
             return manifest?.let { live.open(item.mediaId, it, base, random.token()) }
         }
         return "$base/c/${open(item, sources, base, format)}/${format.file}"
+    }
+
+    public fun sendsPicture(url: String): Boolean? {
+        val session = sessions[url.substringAfter("/c/", "").substringBefore('/')] ?: return null
+        return try {
+            session.sendsPicture()
+        } catch (e: IOException) {
+            Diag.warn("cast", "dewidebug ${session.item.mediaId}: not known yet whether it has a picture", e)
+            null
+        }
     }
 
     public fun openFor(item: CastItem, format: CastFormat = CastFormat.DASH): OpenedCast? {

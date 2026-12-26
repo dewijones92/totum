@@ -199,7 +199,8 @@ internal class ChromecastPlayer(
         if (manifest != null) {
             mediaId = item.mediaId
             soundOnlyNote(request)
-            control.load(manifest, CastFormat.mimeOf(manifest, format), request.title, request.startAtMs)
+            val picture = !item.listening && typeOf(request).startsWith("video/")
+            control.load(manifest, CastFormat.mimeOf(manifest, format), request.title, request.startAtMs, picture)
             watchTheCutEnd(item.mediaId)
         } else {
             loadAsItComes(request)
@@ -227,8 +228,11 @@ internal class ChromecastPlayer(
         }
         rawUrl = url.takeIf { it != request.url }
         Diag.log("cast-target", "$label: ${request.title} loaded as it comes (${hostOrPath(url)})")
-        control.load(url, contentTypeOf(request.url, request.picture, false), request.title, request.startAtMs)
+        val type = typeOf(request)
+        control.load(url, type, request.title, request.startAtMs, picture = type.startsWith("video/"))
     }
+
+    private fun typeOf(request: PlayRequest) = contentTypeOf(request.url, request.picture, false)
 
     override fun refuses(item: PlayableItem): String? =
         if (item.isStill && !control.showsStills) StillPictures.NO_STILLS else super.refuses(item)

@@ -25,13 +25,15 @@ class CastControlPlayerTest {
         private val pauseFails: Boolean = false,
     ) : CastControl {
         val calls = mutableListOf<String>()
+        val pictures = mutableListOf<Boolean>()
         var currentReading: CastReading? = null
 
         override var onEnded: (failed: Boolean) -> Unit = {}
         override var onLost: (reason: String) -> Unit = {}
 
-        override fun load(url: String, contentType: String, title: String, startAtMs: Long) {
+        override fun load(url: String, contentType: String, title: String, startAtMs: Long, picture: Boolean) {
             calls += "load:$url|$contentType|$title|$startAtMs"
+            pictures += picture
         }
 
         override fun pause(paused: Boolean) {
@@ -70,8 +72,8 @@ class CastControlPlayerTest {
     private val directExecutor = Executor { it.run() }
 
     private fun bridge(
-        urlFor: (FakeItem, CastControl) -> RoutedStream? = { item, _ ->
-            RoutedStream("http://192.168.0.5:8765/c/${item.id}/hls.m3u8", direct = false)
+        urlFor: (FakeItem, CastControl) -> NearbyStream? = { item, _ ->
+            NearbyStream("http://192.168.0.5:8765/c/${item.id}/hls.m3u8", direct = false, picture = true)
         },
         now: () -> Long = { 10_000L },
         io: Executor = directExecutor,
@@ -117,6 +119,23 @@ class CastControlPlayerTest {
         assertEquals(300_000L, player.snapshot().durationMs)
         clockMs = 3_500L
         assertEquals(18_500L, player.positionNow())
+    }
+
+    @Test
+    fun `the device is told of every item whether it is sent with a picture`() {
+        val control = FakeCastControl()
+        val player = bridge(urlFor = { item, _ ->
+            NearbyStream("http://192.168.0.5:8765/c/${item.id}/hls.m3u8", direct = false, picture = item.id == "film")
+        })
+        player.attach(control)
+
+        listOf("film", "song").forEach { id ->
+            player.stop()
+            player.setMediaItems(listOf(FakeItem(id, id)), startIndex = 0, startPositionMs = 0L)
+            player.prepare()
+        }
+
+        assertEquals(listOf(true, false), control.pictures)
     }
 
     @Test
