@@ -21,11 +21,7 @@ import com.dewijones92.totum.playback.cast.ScreenLink
 import com.dewijones92.totum.playback.cast.UpstreamReply
 import com.dewijones92.totum.polite.Politeness
 import java.io.File
-import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.TimeUnit
-import java.util.concurrent.TimeoutException
-import kotlin.concurrent.thread
 
 internal class PiStreams(
     private val processed: ProcessedSound,
@@ -37,7 +33,7 @@ internal class PiStreams(
     upstream: (String, String?) -> UpstreamReply = PatientUpstream()::get,
     private val audioCache: SegmentCache? = null,
     private val mayAskYouTubeAgain: () -> Boolean = { true },
-    private val lookMs: Long = LOOK_MS,
+    lookMs: Long = CastStreamServer.LOOK_MS,
 ) {
     private class Playing(val sound: SoundSettings, val durationUs: Long?)
 
@@ -64,6 +60,7 @@ internal class PiStreams(
         port = port,
         alsoServes = { request -> lanCheck(request) ?: relay.handle(request) },
         upstream = upstream,
+        lookMs = lookMs,
     )
 
     val available: Boolean get() = base != null
@@ -95,20 +92,7 @@ internal class PiStreams(
         }
     }
 
-    fun sendsPicture(url: String): Boolean? {
-        val look = CompletableFuture<Boolean?>()
-        thread(name = "cast-look", isDaemon = true) { look.complete(server.sendsPicture(url)) }
-        return try {
-            look.get(lookMs, TimeUnit.MILLISECONDS)
-        } catch (e: TimeoutException) {
-            Diag.warn(
-                "cast-target",
-                "dewidebug the stream has not said within ${lookMs}ms whether it has a picture; its name decides",
-                e,
-            )
-            null
-        }
-    }
+    fun sendsPicture(url: String): Boolean? = server.sendsPicture(url)
 
     fun openForAnotherHost(
         tv: PiCastTv,
@@ -197,7 +181,6 @@ private fun lanCheck(request: HttpRequest): HttpReply? =
     }
 
 private const val HOST_SHOWN = 24
-private const val LOOK_MS = 3_000L
 
 private fun shownHost(url: String): String =
     runCatching { java.net.URI(url).host }.getOrNull() ?: url.take(HOST_SHOWN)

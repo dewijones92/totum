@@ -66,6 +66,7 @@ public class CastStreamServer(
     sharesFrom: List<File> = emptyList(),
     private val ahead: (() -> Unit) -> Unit = { work -> thread(name = "cast-ahead", isDaemon = true) { work() } },
     private val subtitlesFrom: ((String, String?) -> UpstreamReply)? = null,
+    private val lookMs: Long = LOOK_MS,
 ) {
     private val videos = TvVideos(tvs)
 
@@ -802,21 +803,11 @@ public class CastStreamServer(
         return "$base/c/${open(item, sources, base, format)}/${format.file}"
     }
 
-    @Suppress("TooGenericExceptionCaught")
     public fun sendsPicture(url: String): Boolean? {
         val session = sessions[url.substringAfter("/c/", "").substringBefore('/')] ?: return null
-        return try {
+        return awaiting("the look for a picture in ${session.item.mediaId}", lookMs, letItFinish = true) {
             session.sendsPicture()
-        } catch (e: IOException) {
-            pictureNotKnown(session, e)
-        } catch (e: RuntimeException) {
-            pictureNotKnown(session, e)
         }
-    }
-
-    private fun pictureNotKnown(session: Session, why: Exception): Boolean? {
-        Diag.warn("cast", "dewidebug ${session.item.mediaId}: not known yet whether it has a picture", why)
-        return null
     }
 
     public fun openFor(item: CastItem, format: CastFormat = CastFormat.DASH): OpenedCast? {
@@ -1114,6 +1105,7 @@ public class CastStreamServer(
         }
 
         public const val DEFAULT_PORT: Int = 8765
+        public const val LOOK_MS: Long = 3_000L
         private const val MAX_SESSIONS = 6
         private const val MAX_CODEC_STEPS = 2
         private const val HEARTBEAT_MS = 10_000L

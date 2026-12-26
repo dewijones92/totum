@@ -201,8 +201,10 @@ film on its music screen: it fetched the picture and never showed it. Now the cl
   picture HLS cannot carry, is music. For a stream the home server makes, the item decides: its pillar, its id and its address
   (`pictureOf`), because a torrent or Jellyfin film travels as a podcast episode. A finished copy on the home server is played from
   an address that names nothing, so the route keeps what was known before (`PlayRoute.AudioStream.picture`) and it travels with
-  the item to the player. The Pi asks its stream first when it sends HLS, for at most 3 s, because Stop waits for
-  a start. It goes by the name, the id and the address when the stream cannot be read or takes longer, and when it sends DASH.
+  the item to the player. The Pi asks its stream first when it sends HLS, and goes by the name, the id and the address
+  when the stream cannot be read, and when it sends DASH.
+- Neither the phone nor the Pi asks its stream for more than 3 s, because Stop and Next wait for a load. After that what the app
+  knows of the item decides. The look goes on by itself, and the TV's own request waits for it.
 - A picture is never sent under an `audio/` type, even when that is the only list the renderer names. A renderer that lists only
   sound is told of music, in a type it lists.
 
