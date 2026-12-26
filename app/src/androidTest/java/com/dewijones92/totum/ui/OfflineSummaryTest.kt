@@ -59,6 +59,13 @@ class OfflineSummaryTest {
     }
 
     @Test
+    fun whatCanNeverBeHereIsOneCountWhateverTheReason() {
+        show(OfflineReadiness(ready = 10, downloading = 0, waiting = 0, unavailableOffline = 2, streamOnly = 1))
+
+        composeTestRule.onNodeWithText("📱 10 on this phone · ☁️ 3 online only").assertIsDisplayed()
+    }
+
+    @Test
     fun workInProgressSaysHowMuchIsLeft() {
         show(OfflineReadiness(ready = 60, downloading = 1, waiting = 16, unavailableOffline = 0))
 

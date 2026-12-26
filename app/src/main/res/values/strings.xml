@@ -845,10 +845,6 @@
         <item quantity="one">✋ %1$d on this phone · 1 to download by hand</item>
         <item quantity="other">✋ %1$d on this phone · %2$d to download by hand</item>
     </plurals>
-    <plurals name="queue_offline_ready_with_gaps">
-        <item quantity="one">📱 %1$d on this phone · ☁️ 1 online only</item>
-        <item quantity="other">📱 %1$d on this phone · ☁️ %2$d online only</item>
-    </plurals>
     <!-- Shown on a queue row that cannot play because it is not on the device and there is no
          network. The queue skips these rather than stalling on each; without the label a skipped
          item reads as the app losing your place. -->

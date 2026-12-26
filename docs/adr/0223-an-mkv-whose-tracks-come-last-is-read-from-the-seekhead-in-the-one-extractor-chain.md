@@ -78,7 +78,7 @@ served as zeros by a range server on loopback; `ARealFilmWhoseTracksComeLastTest
   `PlaybackProblem.NoTrackList` even when `isPlaying` and the position moves. The check line now logs `isPlaying`, whether the
   clock advanced, and whether tracks are readable, and the warning carries the same.
 - **The toast's words** drop "The Pi will repair it when it is filed": true only for files filed after ADR 168, and this film was
-  not. The cast message (`CastFailures.TRACK_LIST_AT_THE_END`) now says the same words as the toast ("this file's track list is
+  not. The cast message (`CastFailures.trackListAtTheEnd`) now says the same words as the toast ("this file's track list is
   at its end, so this phone can't read it").
 
 ## Rejected
