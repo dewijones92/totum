@@ -5,8 +5,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -40,6 +38,8 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.input.pointer.changedToDown
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.testTag
@@ -135,18 +135,7 @@ internal fun BoxScope.LockedSheet(peek: UnlockPeek, name: String) {
                     true
                 }
             }
-            .pointerInput(peek) {
-                awaitEachGesture {
-                    val down = awaitFirstDown()
-                    down.consume()
-                    try {
-                        peek.press()
-                        swallowRestOfGesture(down)
-                    } finally {
-                        peek.release()
-                    }
-                }
-            },
+            .pointerInput(peek) { watchTheFingers(peek, PointerEventPass.Main, takeThem = true) },
     )
 }
 
@@ -158,19 +147,20 @@ internal fun Modifier.bringsUpTheWayOut(peek: UnlockPeek, showLabel: String): Mo
             true
         }
     }
-    .pointerInput(peek) {
-        awaitPointerEventScope {
-            var touched = false
-            try {
-                while (true) {
-                    val now = awaitPointerEvent(PointerEventPass.Initial).changes.any { it.pressed }
-                    if (now && !touched) peek.press()
-                    if (touched && !now) peek.release()
-                    touched = now
-                }
-            } finally {
-                peek.release()
+    .pointerInput(peek) { watchTheFingers(peek, PointerEventPass.Initial, takeThem = false) }
+
+/** A child may lift one finger of a resting hand, so the icon stays until the last one is up. */
+private suspend fun PointerInputScope.watchTheFingers(peek: UnlockPeek, pass: PointerEventPass, takeThem: Boolean) =
+    awaitPointerEventScope {
+        try {
+            while (true) {
+                val fingers = awaitPointerEvent(pass).changes
+                if (fingers.any { it.changedToDown() }) peek.press()
+                if (fingers.none { it.pressed }) peek.release()
+                if (takeThem) fingers.forEach { it.consume() }
             }
+        } finally {
+            peek.release()
         }
     }
 

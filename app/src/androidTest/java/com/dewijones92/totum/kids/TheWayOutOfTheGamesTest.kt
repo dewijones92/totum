@@ -194,6 +194,9 @@ class TheWayOutOfTheGamesTest {
     fun onATabletHeldSideways() = shownFree("tablet", games.finding, 1280, 800)
 
     @Test
+    fun onAWindowThatIsWideOnlyWithoutTheBarAtItsTop() = shownFree("nearly-square", games.finding, 1000, 1010)
+
+    @Test
     fun theWordsInTheLargestLetters() {
         shownFree("largest-letters", games.listening, 360, 800, letters = 2f)
         theWordsStandBesideTheIcon("largest-letters")

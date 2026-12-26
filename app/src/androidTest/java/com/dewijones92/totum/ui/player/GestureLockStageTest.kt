@@ -321,9 +321,12 @@ class GestureLockStageTest {
 
         restAHandOnThePicture()
         composeTestRule.mainClock.advanceTimeBy(LONG_PAST_ANY_FADE_MS)
+        stage().performTouchInput { up(0) }
+        composeTestRule.mainClock.advanceTimeBy(UNLOCK_STAYS_MS + LONG_PAST_ANY_FADE_MS)
+        icon().assertIsDisplayed()
         holdTheIconWithAnotherFinger()
         assertFalse("a resting hand kept another finger from unlocking", locked)
-        liftTheHand()
+        stage().performTouchInput { up(1) }
     }
 
     @Test

@@ -86,7 +86,7 @@ internal fun WithAWayOut(pinned: Boolean, onUnlock: (why: String) -> Unit, games
     ) {
         games()
         if (!pinned) {
-            val wide = constraints.maxWidth > constraints.maxHeight
+            val wide = roomIn(constraints).wide
             Box(Modifier.fillMaxSize().safeDrawingPadding()) {
                 UnlockIcon(peek, if (wide) UNDER_HOME else TOP_LEFT, onUnlock)
             }
