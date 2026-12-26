@@ -39,6 +39,7 @@ class TotumTestRunner : AndroidJUnitRunner() {
 
     override fun onStart() {
         grantNotifications()
+        com.dewijones92.totum.support.OffMain.watchApplies()
         super.onStart()
     }
 
