@@ -12,7 +12,9 @@ fun VideoCodecFamily.mimeType(): String = when (this) {
     VideoCodecFamily.AV1 -> AV1
 }
 
-fun MediaCodecList.tallestPicture(family: VideoCodecFamily): Int? = PROBE_HEIGHTS.firstOrNull { height ->
+fun tallestHeight(shows: (Int) -> Boolean): Int? = PROBE_HEIGHTS.firstOrNull(shows)
+
+fun MediaCodecList.tallestPicture(family: VideoCodecFamily): Int? = tallestHeight { height ->
     val format = MediaFormat.createVideoFormat(family.mimeType(), height * WIDE / TALL, height)
     runCatching { findDecoderForFormat(format) != null }.getOrDefault(true)
 }

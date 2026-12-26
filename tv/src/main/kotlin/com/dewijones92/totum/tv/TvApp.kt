@@ -3,7 +3,6 @@ package com.dewijones92.totum.tv
 import android.app.Application
 import android.content.Context
 import android.hardware.display.DisplayManager
-import android.media.MediaCodecList
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -14,11 +13,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.diagnostics.installAndroidLogSink
-import com.dewijones92.totum.domain.VideoCodecFamily
 import com.dewijones92.totum.playback.cast.tv.TvFace
 import com.dewijones92.totum.playback.cast.tv.TvFacts
 import com.dewijones92.totum.playback.cast.tv.TvReceiver
-import com.dewijones92.totum.video.tallestPicture
 import java.util.concurrent.Executors
 
 class TvApp : Application() {
@@ -104,11 +101,9 @@ internal class TvHome(private val context: Context) {
     }
 
     private fun codecs(): String {
-        val decoders = MediaCodecList(MediaCodecList.REGULAR_CODECS)
-        return VideoCodecFamily.entries
-            .mapNotNull { family -> decoders.tallestPicture(family)?.let { "${family.name}:$it" } }
-            .joinToString("+")
-            .also { Diag.log(TAG, "dewidebug this TV can decode $it") }
+        val decoders = pictureDecodersOfThisTv()
+        return picturesPlayedWell(decoders)
+            .also { Diag.log(TAG, "dewidebug this TV plays $it well, out of: ${describe(decoders)}") }
     }
 
     private fun panelHeight(): Int? = context.getSystemService(DisplayManager::class.java)

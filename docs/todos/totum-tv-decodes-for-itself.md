@@ -23,6 +23,9 @@ makes no sense: it has to decode first, and then it can simply show it.
 
 ## Sound: our own decoder
 
+Decided 26 Dec 2026: **Media3's own module, built on GitHub**, its versions pinned and moved together with Media3 by Renovate. It comes
+in one pull request with the original file, after photos. Replacing NextLib on the phone is a later step, with its soak.
+
 The gaps are AC-3, E-AC-3, DTS, TrueHD and ALAC. The phone already closes them with NextLib
 ([ADR 200](../adr/0200-software-ffmpeg-audio-decoder-for-dolby-and-dts.md)). Compressed sizes, read from the published files on
 26 Dec 2026. Many TVs are 32-bit, so the TV's APK needs both kinds; it is 2.0 MB today.
@@ -36,7 +39,7 @@ The gaps are AC-3, E-AC-3, DTS, TrueHD and ALAC. The phone already closes them w
 The sizes hold only while the libraries are packed (`useLegacyPackaging`, as `:app` does). Otherwise the APK carries them unpacked, about
 double.
 
-**Proposed: build Media3's own module**, sound only, and use the same one on the phone. There it would take the place of NextLib, of
+**Media3's own module** is sound only, and the phone can use the same one. There it would take the place of NextLib, of
 which the phone uses only the sound, and make the phone's APK about 5 MB smaller. The phone's change is a step of its own, with a soak.
 
 **Shared between phone and TV:** which kinds go to our decoder (`AudioDecoderRouting.kt`, which needs nothing but Media3 and the
@@ -54,8 +57,9 @@ of its own on many TVs, so measure those before adding any. Until then a picture
 
 ## What the TV says about itself
 
-Today's hello carries `codecs=AVC:1080+HEVC:2160` and the panel's height. `tallestPicture` counts Android's own software decoders
-as well, so a TV may say 1080 and stutter.
+Today's hello carries `codecs=AVC:1080+HEVC:2160` and the panel's height. `codecs` names **hardware decoders only**, as the player
+itself lists them, so no TV promises 1080p and stutters. A TV with no hardware for pictures says `AVC:480`: an empty list would make the
+phone assume H.264 as tall as the panel. Sound is not in the hello yet; Android's software decoders play it, which every TV can do.
 
 - One more field, `plays`, a small JSON: each kind of picture and sound, whether it is hardware, software or passed on, with height,
   frame rate, bits and HDR.
