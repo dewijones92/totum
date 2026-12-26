@@ -13,6 +13,7 @@ internal enum class Kind(val label: String, val shows: Shows) {
     PHONE_VIDEO("a video from the phone's camera (HEVC)", Shows.FILM),
     UPRIGHT_VIDEO("the same, filmed upright", Shows.FILM),
     YOUTUBE("a video whose picture and sound come apart, as YouTube gives it", Shows.FILM),
+    YOUTUBE_SOUND("only the sound of such a video", Shows.SONG),
     SONG_WITH_A_VIDEO("a song that has a video", Shows.FILM),
     LIVE("a live stream", Shows.FILM),
     PODCAST("a podcast from the web", Shows.SONG),
