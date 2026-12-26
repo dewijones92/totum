@@ -13,6 +13,7 @@ import com.dewijones92.totum.data.queue.QueueGroup
 import com.dewijones92.totum.data.queue.QueueSnapshot
 import com.dewijones92.totum.data.queue.fake.InMemoryQueueStore
 import com.dewijones92.totum.data.sponsorblock.SkipSegmentSource
+import com.dewijones92.totum.domain.BYTES_PER_MB
 import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
@@ -105,7 +106,7 @@ class QueueTidyTest {
         sizeOf = { path -> sizes[path] ?: DEFAULT_SIZE },
     )
 
-    private val mb = 1024L * 1024
+    private val mb = BYTES_PER_MB
     private val window = TidyUndoStore.UNDO_WINDOW_MS
 
     private suspend fun downloaded(

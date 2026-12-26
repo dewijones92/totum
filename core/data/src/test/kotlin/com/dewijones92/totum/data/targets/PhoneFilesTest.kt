@@ -95,7 +95,7 @@ class PhoneFilesTest {
     fun `a file the phone cannot share refuses the whole send with one line, naming the item`() = runBlocking {
         val result = PhoneFiles.share(listOf(video, song)) { path -> if (path == songPath) null else address }
 
-        assertEquals(PhoneShare.Refused(song.itemId, PhoneFiles.COULD_NOT_SHARE), result)
+        assertEquals(PhoneShare.Refused(song.itemId, PhoneFiles.couldNotShare), result)
     }
 
     @Test

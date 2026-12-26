@@ -117,6 +117,56 @@ kotlin {
     jvmToolchain(17)
 }
 
+/**
+ * Writes the texts of a tablet: the same texts, with "tablet" for "phone" (ADR 292). The texts are written once, in
+ * `res/values`, with the plain word "phone", and Android picks these on a screen at least 600 dp wide and high.
+ */
+@CacheableTask
+abstract class TabletTexts : DefaultTask() {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val texts: ConfigurableFileCollection
+
+    /** Texts that mean another phone, or name a file. Each must still say "phone", so the list cannot go stale. */
+    @get:Input
+    abstract val leftAlone: SetProperty<String>
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun write() {
+        val comment = Regex("<!--.*?-->", RegexOption.DOT_MATCHES_ALL)
+        val text = Regex(
+            """(<(string|plurals)\s[^>]*?name="([^"]+)"[^>]*>)(.*?)</\2>""",
+            RegexOption.DOT_MATCHES_ALL,
+        )
+        val phone = Regex("""\b[Pp]hone\b""")
+        val entries = texts.files.sortedBy { it.name }.flatMap { file ->
+            text.findAll(comment.replace(file.readText(), "")).map { it.groupValues[3] to it }
+        }.filter { (_, entry) -> phone.containsMatchIn(entry.groupValues[4]) }
+        val stale = leftAlone.get() - entries.map { it.first }.toSet()
+        check(stale.isEmpty()) { "these texts no longer say phone, so take them off the tablet texts' list: $stale" }
+        val written = entries.filter { it.first !in leftAlone.get() }.joinToString("\n") { (_, entry) ->
+            val (open, tag, _, inside) = entry.destructured
+            "    $open${phone.replace(inside) { if (it.value == "Phone") "Tablet" else "tablet" }}</$tag>"
+        }
+        val dir = outputDir.get().dir("values-sw600dp").asFile.apply { mkdirs() }
+        dir.resolve("tablet_texts.xml")
+            .writeText("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n$written\n</resources>\n")
+    }
+}
+
+androidComponents {
+    onVariants { variant ->
+        val tabletTexts = tasks.register<TabletTexts>("${variant.name}TabletTexts") {
+            texts.from(fileTree("src/main/res/values") { include("*.xml") })
+            leftAlone.set(setOf("send_to_phone", "send_picker_none", "google_setup_body"))
+        }
+        variant.sources.res?.addGeneratedSourceDirectory(tabletTexts, TabletTexts::outputDir)
+    }
+}
+
 dependencies {
   implementation(project(":core:data"))
   implementation(project(":core:database"))

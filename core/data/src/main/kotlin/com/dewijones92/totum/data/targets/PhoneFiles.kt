@@ -1,5 +1,6 @@
 package com.dewijones92.totum.data.targets
 
+import com.dewijones92.totum.common.DeviceWord
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.backup.BackupItem
 import com.dewijones92.totum.domain.MediaItemId
@@ -16,8 +17,8 @@ public sealed interface PhoneShare {
 }
 
 public object PhoneFiles {
-    public const val HOME_WIFI_ONLY: String = "📱 Only while this phone is on your home Wi-Fi"
-    public const val COULD_NOT_SHARE: String = "📱 That file could not be shared from this phone"
+    public val homeWifiOnly: String get() = "📱 Only while ${DeviceWord.thisDevice} is on your home Wi-Fi"
+    public val couldNotShare: String get() = "📱 That file could not be shared from ${DeviceWord.thisDevice}"
 
     public fun localPathOf(item: BackupItem): String? {
         if (!MediaItemId(item.itemId).isOnThisPhone) return null
@@ -35,7 +36,7 @@ public object PhoneFiles {
         val out = items.map { item ->
             val path = localPathOf(item) ?: return@map item
             val url = shareFile(path)?.let(HttpUrl::parse)
-                ?: return PhoneShare.Refused(item.itemId, COULD_NOT_SHARE)
+                ?: return PhoneShare.Refused(item.itemId, couldNotShare)
             shared++
             val (type, handle) = PlayHandle.Podcast(localPath = path, audioUrl = url).persisted()
             item.copy(mediaUrl = url.value, playbackType = type, handle = handle)

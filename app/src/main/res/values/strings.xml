@@ -187,14 +187,14 @@
     <string name="sort_by">🔃 Sort by</string>
     <string name="filter_show_only">🔍 Show only</string>
     <string name="filters_clear">Clear filters</string>
-    <string name="filter_downloaded">📥 On the phone</string>
+    <string name="filter_downloaded">📱 On this phone</string>
     <string name="filter_length">⏱️ Length</string>
     <string name="filter_kind">🏷️ Kind</string>
     <string name="filter_published">📅 Published</string>
     <string name="filter_any">Any</string>
     <string name="filter_any_time">Any time</string>
-    <string name="filter_downloaded_only">✅ Downloaded</string>
-    <string name="filter_not_downloaded">☁️ Not downloaded</string>
+    <string name="filter_downloaded_only">📱 Yes</string>
+    <string name="filter_not_downloaded">🌐 No</string>
     <string name="filter_under_10">Under 10 min</string>
     <string name="filter_10_to_30">10–30 min</string>
     <string name="filter_30_to_60">30–60 min</string>
@@ -265,7 +265,7 @@
     <string name="download_bytes_of">%1$s of %2$s</string>
     <string name="downloads_section_in_progress">⬇️ In progress (%1$d)</string>
     <string name="downloads_section_failed">❌ Failed (%1$d)</string>
-    <string name="downloads_section_on_the_phone">📥 On the phone (%1$d)</string>
+    <string name="downloads_section_on_the_phone">📱 On this phone (%1$d)</string>
     <string name="downloads_retrying_section">🔁 Retrying by themselves (%1$d)</string>
     <string name="downloads_retrying_row">🔁 Retry %1$d of %2$d at %3$s — %4$s</string>
     <string name="downloads_retry_now">Try again now</string>
@@ -535,7 +535,6 @@
     <string name="download_choice_title">⬇️ Download “%1$s”</string>
     <string name="download_choice_sound">🎧 The sound only</string>
     <string name="download_choice_video_best">🎬 The video, best quality</string>
-    <string name="download_choice_video_height">🎬 The video, %1$dp</string>
     <string name="download_choice_video_label">🎬 The video, %1$s</string>
     <string name="download_choice_video_best_label">🎬 The video, best quality (%1$s)</string>
     <string name="download_choice_remember">Remember for next time (press and hold ⬇️ to choose again)</string>
@@ -544,8 +543,8 @@
     <string name="download_the_song">🎧 Download the song</string>
     <string name="download_the_file">⬇️ Download the whole file</string>
     <string name="download_choose">⬇️ Download (sound or video)</string>
-    <string name="downloaded_delete">On phone — tap to delete from phone</string>
-    <string name="downloaded_delete_both">On phone and Pi — tap to delete from both</string>
+    <string name="downloaded_delete">On this phone, tap to delete</string>
+    <string name="downloaded_delete_both">On this phone and the Pi, tap to delete both</string>
     <string name="picture_offer">🎬 “%1$s” has a picture. You are listening.</string>
     <string name="picture_offer_watch">🎬 Watch</string>
     <string name="picture_offer_keep">🎧 Keep listening</string>
@@ -575,7 +574,7 @@
         <item quantity="other">🧹 Cleared %d play history entries</item>
     </plurals>
     <string name="library_downloads">Downloads</string>
-    <string name="downloads_on_the_phone">On the phone</string>
+    <string name="downloads_on_the_phone">On this phone</string>
     <string name="downloads_in_progress_title">In progress</string>
     <string name="downloads_failed_title">Failed</string>
     <string name="downloads_at_home_title">On the Pi</string>
@@ -650,16 +649,16 @@
     <string name="download_channel_name">Downloads</string>
     <string name="download_channel_description">Progress and results for offline downloads.</string>
     <plurals name="download_progress_title">
-        <item quantity="one">⬇️ Downloading to 📱 Phone</item>
-        <item quantity="other">⬇️ Downloading %d items to 📱 Phone</item>
+        <item quantity="one">⬇️ Downloading to this phone</item>
+        <item quantity="other">⬇️ Downloading %d items to this phone</item>
     </plurals>
     <plurals name="download_done_title">
-        <item quantity="one">✅ Downloaded to 📱 Phone</item>
-        <item quantity="other">✅ Downloaded %d items to 📱 Phone</item>
+        <item quantity="one">✅ Saved on this phone</item>
+        <item quantity="other">✅ %d items saved on this phone</item>
     </plurals>
     <plurals name="download_failed_title">
-        <item quantity="one">❌ Download to 📱 Phone failed</item>
-        <item quantity="other">❌ %d downloads to 📱 Phone failed</item>
+        <item quantity="one">❌ Download to this phone failed</item>
+        <item quantity="other">❌ %d downloads to this phone failed</item>
     </plurals>
     <string name="quality">Quality</string>
     <string name="subtitles">Subtitles</string>
@@ -785,8 +784,8 @@
     <string name="music_album_queued">⏭️ \"%1$s\" goes next</string>
     <string name="music_album_added">➕ \"%1$s\" added to the end of the queue</string>
     <string name="subtitles_off">⚪ Off</string>
-    <string name="status_offline_audio">Audio saved offline</string>
-    <string name="status_offline_video">Video saved offline</string>
+    <string name="status_offline_audio">Sound on this phone</string>
+    <string name="status_offline_video">Video on this phone</string>
     <string name="queue_move_to_top">Move to top</string>
     <string name="queue_shuffle_together">🔀 Shuffle together</string>
     <string name="download_lock">🔒 Lock this download</string>
@@ -836,19 +835,15 @@
          this with no signal?" at a glance, which a per-row glyph never could. Plurals rather
          than "item(s)", because the whole point of this line is that it reads like a sentence. -->
     <plurals name="queue_offline_ready_all">
-        <item quantity="one">📥 Ready to play offline</item>
-        <item quantity="other">📥 All %1$d ready to play offline</item>
+        <item quantity="one">📱 On this phone, ready to play offline</item>
+        <item quantity="other">📱 All %1$d on this phone, ready to play offline</item>
     </plurals>
     <!-- Shown when the queue holds something the automatic downloads will never fetch — a film,
          whose only audio-only form is a live stream that cannot be stored. Downloading it by hand
          works, which is why this is not the "can't be downloaded" line. -->
     <plurals name="queue_offline_manual_only">
-        <item quantity="one">✋ %1$d ready offline · 1 to download by hand</item>
-        <item quantity="other">✋ %1$d ready offline · %2$d to download by hand</item>
-    </plurals>
-    <plurals name="queue_offline_ready_with_gaps">
-        <item quantity="one">⚠️ %1$d ready offline · 1 can\'t be downloaded</item>
-        <item quantity="other">⚠️ %1$d ready offline · %2$d can\'t be downloaded</item>
+        <item quantity="one">✋ %1$d on this phone · 1 to download by hand</item>
+        <item quantity="other">✋ %1$d on this phone · %2$d to download by hand</item>
     </plurals>
     <!-- Shown on a queue row that cannot play because it is not on the device and there is no
          network. The queue skips these rather than stalling on each; without the label a skipped
@@ -861,30 +856,26 @@
     <string name="data_saver_whole_file_text">The 🏠 Pi could not go on with only the sound of “%1$s”, so it now plays from the whole file. For a film that is about 15 MB a minute instead of 2, on mobile data too.</string>
     <string name="data_saver_switched_title">🎧 Switched to listening only</string>
     <string name="data_saver_switched_text">📶 You are on mobile data, so “%1$s” is playing as audio to save data. Turn video back on in the player.</string>
-    <string name="queue_unavailable_offline">☁️ Not on the phone, so not playable offline</string>
+    <string name="queue_unavailable_offline">🌐 Not on this phone, so it can\'t play offline</string>
     <plurals name="queue_offline_ready_some">
-        <item quantity="one">📥 %1$d ready offline</item>
-        <item quantity="other">📥 %1$d ready offline</item>
-    </plurals>
-    <plurals name="queue_offline_stream_only">
-        <item quantity="one">📡 1 can only be streamed</item>
-        <item quantity="other">📡 %1$d can only be streamed</item>
+        <item quantity="one">📱 %1$d on this phone</item>
+        <item quantity="other">📱 %1$d on this phone</item>
     </plurals>
     <plurals name="queue_offline_in_progress">
-        <item quantity="one">⬇️ %1$d of %2$d ready offline · 1 still to fetch</item>
-        <item quantity="other">⬇️ %1$d of %2$d ready offline · %3$d still to fetch</item>
+        <item quantity="one">⬇️ %1$d of %2$d on this phone · 1 still to fetch</item>
+        <item quantity="other">⬇️ %1$d of %2$d on this phone · %3$d still to fetch</item>
     </plurals>
     <plurals name="queue_offline_paused_signal">
-        <item quantity="one">⏸️ Waiting for signal · %1$d of %2$d ready offline · 1 download paused</item>
-        <item quantity="other">⏸️ Waiting for signal · %1$d of %2$d ready offline · %3$d downloads paused</item>
+        <item quantity="one">⏸️ Waiting for signal · %1$d of %2$d on this phone · 1 download paused</item>
+        <item quantity="other">⏸️ Waiting for signal · %1$d of %2$d on this phone · %3$d downloads paused</item>
     </plurals>
     <plurals name="queue_offline_waiting_wifi">
         <item quantity="one">📶 Waiting for Wi-Fi to download 1 item</item>
         <item quantity="other">📶 Waiting for Wi-Fi to download %1$d items</item>
     </plurals>
     <plurals name="queue_offline_auto_off">
-        <item quantity="one">⚪ Automatic downloads are off · 1 item not saved offline</item>
-        <item quantity="other">⚪ Automatic downloads are off · %1$d items not saved offline</item>
+        <item quantity="one">⚪ Automatic downloads are off · 1 item not saved</item>
+        <item quantity="other">⚪ Automatic downloads are off · %1$d items not saved</item>
     </plurals>
     <plurals name="library_downloading_now">
         <item quantity="one">⬇️ Downloading now</item>
@@ -1045,12 +1036,12 @@
         <item quantity="other">⚠️ Remove %d items from the queue?</item>
     </plurals>
     <plurals name="download_delete_confirm">
-        <item quantity="one">⚠️ Delete the copy of %d item from this 📱 Phone?</item>
-        <item quantity="other">⚠️ Delete the copies of %d items from this 📱 Phone?</item>
+        <item quantity="one">⚠️ Delete the copy of %d item from this phone?</item>
+        <item quantity="other">⚠️ Delete the copies of %d items from this phone?</item>
     </plurals>
     <plurals name="home_delete_both_confirm">
-        <item quantity="one">⚠️ Delete the copy of %d item from this 📱 Phone and from the 🏠 Pi?</item>
-        <item quantity="other">⚠️ Delete the copies of %d items from this 📱 Phone, and from the 🏠 Pi where they have one?</item>
+        <item quantity="one">⚠️ Delete the copy of %d item from this phone and from the Pi?</item>
+        <item quantity="other">⚠️ Delete the copies of %d items from this phone, and from the Pi where they have one?</item>
     </plurals>
     <plurals name="playlist_remove_confirm">
         <item quantity="one">⚠️ Remove %d item from this playlist?</item>
@@ -1203,7 +1194,7 @@
     <string name="drive_backup_prompt_title">☁️ Back up to Google Drive?</string>
     <string name="drive_backup_prompt_body">Your subscriptions, playlists, groups, pins, history and settings, everything except downloads and the queue, kept in a Drive folder you choose.</string>
     <string name="drive_backup_prompt_restore_title">☁️ Restore from your Drive backup?</string>
-    <string name="drive_backup_prompt_restore_body">This phone looks new. Choose the Drive folder your other phone backs up to, and Totum restores it and keeps backing up there.</string>
+    <string name="drive_backup_prompt_restore_body">This phone looks new. Choose the Drive folder your other device backs up to, and Totum restores it and keeps backing up there.</string>
     <string name="drive_backup_not_now">Not now</string>
     <string name="drive_backup_never">Don\'t ask again</string>
     <string name="settings_diagnostics_add_screenshots">📎 Add screenshots</string>
@@ -1338,8 +1329,8 @@
     <string name="cast_strip_stage_repackaging">📦 Repackaging it for %1$s: %2$d%%</string>
     <string name="cast_strip_stage_starting">⏳ %1$s is starting it…</string>
     <plurals name="downloads_summary_on_phone">
-        <item quantity="one">📥 %d on the phone</item>
-        <item quantity="other">📥 %d on the phone</item>
+        <item quantity="one">📱 %d on this phone</item>
+        <item quantity="other">📱 %d on this phone</item>
     </plurals>
     <plurals name="downloads_summary_running">
         <item quantity="one">⬇️ %d downloading</item>
@@ -1392,11 +1383,11 @@
     <string name="episodes_extras">📎 Extras (%1$d · %2$s), unticked: show</string>
     <string name="episodes_extras_open">📎 Extras (%1$d · %2$s): hide</string>
     <string name="episodes_extra">📎 Extra</string>
-    <string name="episodes_on_phone">📥 %1$d of %2$d on the phone</string>
+    <string name="episodes_on_phone">📱 %1$d of %2$d on this phone</string>
     <string name="episodes_all">Select all</string>
     <string name="episodes_none">Select none</string>
     <string name="episodes_download">Download %1$d</string>
-    <string name="episodes_state_on_phone">📥 on the phone</string>
+    <string name="episodes_state_on_phone">📱 on this phone</string>
     <string name="episodes_state_downloading">⬇️ downloading</string>
     <string name="episodes_state_failed">❌ failed</string>
     <string name="episodes_state_watched">✅ watched</string>
@@ -1542,9 +1533,9 @@
     <string name="download_choice_go">⬇️ Download</string>
     <string name="download_choice_go_anyway">⬇️ Download it anyway</string>
     <string name="downloads_none_at_home">📭 Nothing on the Pi. Choose 🏠 On the Pi when you download.</string>
-    <string name="home_state_done">✅ On 🏠 Pi · copies to 📱 Phone on Wi-Fi</string>
-    <string name="home_state_done_kept">✅ On 🏠 Pi · stays there until you copy it to 📱 Phone</string>
-    <string name="home_state_done_on_phone">✅ On 📱 Phone and 🏠 Pi</string>
+    <string name="home_state_done">🏠 Only on the Pi · copies to this phone on Wi-Fi</string>
+    <string name="home_state_done_kept">🏠 Only on the Pi · stays there until you copy it to this phone</string>
+    <string name="home_state_done_on_phone">📱 On this phone · 🏠 Also on the Pi</string>
     <string name="home_delete">🗑️ Delete from Pi</string>
     <string name="home_copy_now">📥 Copy to 📱 Phone now</string>
     <string name="home_move_to_phone">📥 Move to 📱 Phone (delete it from 🏠 Pi once it is here)</string>
@@ -1555,7 +1546,7 @@
     <string name="item_copy_download_again">🔁 Download again…</string>
     <string name="settings_copy_home">🏠 Copy Pi downloads to the phone</string>
     <string name="settings_copy_home_summary">On: on Wi-Fi, by itself. Off (the default): they stay on the Pi until you choose 📥 Copy to 📱 Phone now.</string>
-    <string name="home_notice_ready">✅ On 🏠 Pi · %1$s</string>
+    <string name="home_notice_ready">✅ Saved on the Pi · %1$s</string>
     <string name="home_notice_refused">❌ Not sent to 🏠 Pi · %1$s · %2$s</string>
     <string name="home_notice_cut_off">⏹️ Not sent to 🏠 Pi: Totum was closed part-way · %1$s</string>
     <string name="home_notice_delete_unreached">⚠️ 🏠 Pi couldn\'t be reached, so its copy is still there · %1$s</string>
@@ -1566,13 +1557,13 @@
     <string name="share_link_not_opened">⚠️ Totum can\'t open that kind of link yet. It opens YouTube videos, channels, playlists and albums</string>
     <string name="share_channel_unnamed">YouTube channel</string>
     <string name="playlist_unnamed">YouTube playlist</string>
-    <string name="home_notice_larger">⚠️ Copied from 🏠 Pi at %1$dp, not %2$dp: there was no smaller one to be had · %3$s</string>
+    <string name="home_notice_larger">⚠️ Copied from 🏠 Pi at %1$s, not %2$s: there was no smaller one to be had · %3$s</string>
     <string name="home_notice_no_room">⚠️ Not enough space on the phone (needs %1$s, has %2$s) · %3$s</string>
     <string name="ops_home_percent">⏳ %1$d%%</string>
     <string name="ops_retrying">⏳ Retrying %1$d of %2$d at %3$s: %4$s</string>
     <plurals name="ops_home_done">
-        <item quantity="one">✅ On 🏠 Pi · %2$s</item>
-        <item quantity="other">✅ On 🏠 Pi · %2$s</item>
+        <item quantity="one">✅ Saved on the Pi · %2$s</item>
+        <item quantity="other">✅ Saved on the Pi · %2$s</item>
     </plurals>
     <plurals name="ops_ask_done">
         <item quantity="one">✅ %1$d pick ready to confirm: %2$s</item>
@@ -1632,8 +1623,8 @@
         <item quantity="other">Deleting %d downloads</item>
     </plurals>
     <plurals name="ops_step_downloads">
-        <item quantity="one">📥 %1$d of %2$d on the phone</item>
-        <item quantity="other">📥 %1$d of %2$d on the phone</item>
+        <item quantity="one">📱 %1$d of %2$d on this phone</item>
+        <item quantity="other">📱 %1$d of %2$d on this phone</item>
     </plurals>
     <plurals name="ops_torrent_ready">
         <item quantity="one">✅ %2$s: 1 file ready</item>

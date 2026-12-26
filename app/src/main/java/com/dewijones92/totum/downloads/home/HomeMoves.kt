@@ -1,5 +1,6 @@
 package com.dewijones92.totum.downloads.home
 
+import com.dewijones92.totum.common.DeviceWord
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.download.DownloadManager
 import com.dewijones92.totum.data.home.HomeJob
@@ -102,7 +103,7 @@ internal class HomeMoves(
         val keeps = if (copy.audioOnly) "sound" else "video"
         notices.refused(
             ItemShields.titleOf(copy.item),
-            "sending stopped when the app closed; the phone keeps its $keeps",
+            "sending stopped when the app closed; ${DeviceWord.thisDevice} keeps its $keeps",
         )
     }
 }

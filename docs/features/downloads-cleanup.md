@@ -3,7 +3,7 @@ title: Downloads clean-up suggestions
 kind: feature
 status: built 2026-10-13; on main since then and in every release from v0.1.606; whether Dewi has used it on his phone is not recorded here
 area: downloads
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 # Downloads clean-up suggestions
@@ -26,7 +26,7 @@ The weekly [queue tidy](queue-tidy-up.md) now applies the overlap of the finishe
 ## Seam
 
 - `core/domain/…/DownloadCleanup.kt`: `suggestCleanup` (the rule), `CleanupCandidate`, `CleanupRules`
-  (30 days, 500 MB), `finishedAndNotQueued()` (the overlap the weekly tidy frees) and `asCleanupCandidate` (the one mapping
+  (30 days, 500 MB of a million bytes), `finishedAndNotQueued()` (the overlap the weekly tidy frees) and `asCleanupCandidate` (the one mapping
   from a download, used by the Library and the tidy).
 - Dates on the download row (`DownloadEntity.downloadedAtEpochMs`, `openedAtEpochMs`, database v27),
   surfaced on `DownloadedMedia`; `DownloadManager.noteOpened`, called from the controller's `onPlay` in

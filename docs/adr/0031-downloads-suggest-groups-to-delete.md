@@ -2,7 +2,7 @@
 title: Downloads suggest groups to delete, reviewed before anything goes
 kind: adr
 status: accepted
-updated: 2026-10-13
+updated: 2026-12-26
 ---
 
 # 31. Downloads suggest groups to delete, reviewed before anything goes
@@ -30,7 +30,7 @@ default stamps a downloaded file with the server's date, so the file's own date 
   at the upgrade, so their 30 days start then.
 - One pure rule, `suggestCleanup` in `:core:domain`: "not opened" counts from the later of the download
   and the last open (a download with neither is never called unopened), exactly 30 days counts; "big" is
-  over 500 MB in the same 1024-based megabytes the screen shows; "finished" is a Played progress state;
+  over 500 MB in the same megabytes the screen shows (of a million bytes since 26 Dec 2026, [ADR 292](0292-the-copy-in-your-hand-comes-first-and-says-so.md)); "finished" is a Played progress state;
   "not queued" is absent from the current queue. A file can be in several groups; each lists its largest
   first and states the bytes it would free; empty groups are not shown.
 - Cards at the top of Downloads open a review dialog with every file ticked. Only what stays ticked is

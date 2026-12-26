@@ -1,5 +1,6 @@
 package com.dewijones92.totum.data.home
 
+import com.dewijones92.totum.common.DeviceWord
 import com.dewijones92.totum.data.update.AppVersion
 
 public sealed interface PiVersionVerdict {
@@ -66,10 +67,10 @@ public object PiVersionCheck {
         val phoneSays = phone?.takeIf { it.isNotBlank() } ?: "an unknown version"
         val piSays = pi?.takeIf { it.isNotBlank() } ?: "an unknown version"
         return "⚠️ The home server needs updating: it does not know $routes (the Pi runs Totum $piSays, " +
-            "this phone runs $phoneSays)"
+            "${DeviceWord.thisDevice} runs $phoneSays)"
     }
 
     private fun wording(phone: AppVersion, pi: AppVersion): String =
-        "⚠️ The Pi runs Totum $pi but this phone runs $phone: what is new on the phone may not work " +
+        "⚠️ The Pi runs Totum $pi but ${DeviceWord.thisDevice} runs $phone: what is new here may not work " +
             "until the Pi is updated"
 }

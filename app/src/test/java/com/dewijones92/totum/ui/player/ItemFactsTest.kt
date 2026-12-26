@@ -2,11 +2,8 @@ package com.dewijones92.totum.ui.player
 
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.domain.AlbumRef
-import com.dewijones92.totum.domain.CopyForm
-import com.dewijones92.totum.domain.CopyPlace
 import com.dewijones92.totum.domain.DownloadPhase
 import com.dewijones92.totum.domain.DownloadState
-import com.dewijones92.totum.domain.KeptCopy
 import com.dewijones92.totum.domain.KeptWhere
 import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.domain.MediaItem
@@ -20,6 +17,8 @@ import com.dewijones92.totum.targets.DeviceMark
 import com.dewijones92.totum.targets.DeviceMarkState
 import com.dewijones92.totum.targets.NotedPlace
 import com.dewijones92.totum.targets.OtherPlace
+import com.dewijones92.totum.ui.common.CopyLine
+import com.dewijones92.totum.ui.common.CopySays
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.time.Instant
@@ -66,7 +65,7 @@ class ItemFactsTest {
                 ItemFact.By("Channel 4 Comedy"),
                 ItemFact.Publisher("Channel 4"),
                 ItemFact.Kind(MediaContentKind.STANDARD, isVideo = true),
-                ItemFact.Copy(KeptCopy(CopyPlace.PHONE, CopyForm.SOUND, height = null, bytes = 48_000_000)),
+                ItemFact.Copy(CopyLine(CopySays.HERE, "Sound · 48 MB", playsOffline = true)),
                 ItemFact.Source("www.youtube.com"),
             ),
             facts,
@@ -210,7 +209,7 @@ class ItemFactsTest {
 
         assertEquals(ItemFact.Kind(MediaContentKind.STANDARD, isVideo = true), facts.single { it is ItemFact.Kind })
         assertEquals(
-            ItemFact.Copy(KeptCopy(CopyPlace.PI, CopyForm.VIDEO)),
+            ItemFact.Copy(CopyLine(CopySays.ONLY_ON_PI, "Video")),
             facts.single { it is ItemFact.Copy || it is ItemFact.NoCopy },
         )
     }
