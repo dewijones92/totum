@@ -183,7 +183,6 @@ public class RendererWatch(
                             "at ${seen.positionMs}ms",
                     )
                     seekNow(wanted)
-                    startJump = StartJump(wanted, fromMs = seen.positionMs)
                 }
             }
             if (seen.state == RendererState.OVER) {
