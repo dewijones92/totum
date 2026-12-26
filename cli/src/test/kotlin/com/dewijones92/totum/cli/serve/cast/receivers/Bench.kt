@@ -239,14 +239,14 @@ internal class Bench(private val receiver: Receiver, private val media: File, pr
 
 private fun short(kind: Kind) = if (kind.shows == Shows.SONG) "short.m4a" else "short.mp4"
 
-private data class Part(val left: Double, val right: Double, val top: Double, val bottom: Double)
+internal data class Part(val left: Double, val right: Double, val top: Double, val bottom: Double)
 
-private val LEFT_HALF = Part(left = 0.0, right = 0.5, top = 0.0, bottom = 1.0)
+internal val LEFT_HALF = Part(left = 0.0, right = 0.5, top = 0.0, bottom = 1.0)
 private val RIGHT_HALF = Part(left = 0.5, right = 1.0, top = 0.0, bottom = 1.0)
 private val TOP_OF_AN_UPRIGHT_ONE = Part(left = 0.42, right = 0.58, top = 0.0, bottom = 0.5)
 private val BOTTOM_OF_AN_UPRIGHT_ONE = Part(left = 0.42, right = 0.58, top = 0.5, bottom = 1.0)
 
-private class Shot(file: File) {
+internal class Shot(file: File) {
     private val image = checkNotNull(ImageIO.read(file)) { "$file is not a picture" }
 
     private fun share(part: Part, test: (x: Int, y: Int) -> Boolean): Double {
@@ -275,7 +275,7 @@ private class Shot(file: File) {
     }
 }
 
-private class FileWeb(private val folder: File) {
+internal class FileWeb(private val folder: File) {
     private val server = HttpServer.create(InetSocketAddress(PORT), 0)
 
     fun start() {

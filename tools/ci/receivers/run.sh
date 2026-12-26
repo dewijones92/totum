@@ -10,6 +10,7 @@ mkdir -p "$seen"
 TOTUM_RECEIVER_MEDIA=$(mktemp -d)
 export TOTUM_RECEIVER_MEDIA
 "$here/media.sh" "$TOTUM_RECEIVER_MEDIA" || exit 1
+"$here/shapes.sh" "$TOTUM_RECEIVER_MEDIA" || exit 1
 ffmpeg -loglevel error -re -stream_loop -1 -i "$TOTUM_RECEIVER_MEDIA/video.mp4" -c copy -f hls -hls_time 2 -hls_list_size 6 \
     -hls_flags delete_segments+omit_endlist "$TOTUM_RECEIVER_MEDIA/live/live.m3u8" < /dev/null > "$seen/live.log" 2>&1 &
 live=$!
@@ -27,10 +28,10 @@ for receiver in "$@"; do
         result=1
     else
         echo "dewidebug $receiver started after $((SECONDS - began)) s: $TOTUM_RECEIVER_VERSION"
-        ./gradlew :cli:test --rerun --tests '*.ReceiverMatrixTest' || result=1
+        ./gradlew :cli:test --rerun --tests '*.TsBenchTest' || result=1
         grep '=>' "$TOTUM_RECEIVER_OUT/report.txt"
         { echo "### $TOTUM_RECEIVER_VERSION"; echo; cat "$TOTUM_RECEIVER_OUT/table.md"; } | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
-        results=cli/build/test-results/test/TEST-com.dewijones92.totum.cli.serve.cast.receivers.ReceiverMatrixTest.xml
+        results=cli/build/test-results/test/TEST-com.dewijones92.totum.cli.serve.cast.receivers.TsBenchTest.xml
         if grep -q '<skipped' "$results"; then
             echo "::error::$receiver was skipped"
             result=1
@@ -38,6 +39,8 @@ for receiver in "$@"; do
         echo "dewidebug $receiver took $((SECONDS - began)) s"
     fi
     stop_receiver
+    if [ "$receiver" = castbay ]; then "$here/cpu.sh" "$(ls -d "$TOTUM_RECEIVER_OUT"/work/JOINED-* | tail -1)" 2>&1 | tee "$seen/cpu.txt"; fi
+    cat "$TOTUM_RECEIVER_OUT"/work/JOINED*/ffmpeg.log | sort | uniq -c | sort -rn | head -20 > "$TOTUM_RECEIVER_OUT/ffmpeg.txt"
     rm -rf "$TOTUM_RECEIVER_OUT/work"
 done
 kill "$live"
