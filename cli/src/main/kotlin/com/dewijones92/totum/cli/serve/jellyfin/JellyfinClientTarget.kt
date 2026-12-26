@@ -9,6 +9,7 @@ import com.dewijones92.totum.cli.serve.targets.TargetKit
 import com.dewijones92.totum.cli.serve.targets.TargetLink
 import com.dewijones92.totum.cli.serve.targets.TargetPlayer
 import com.dewijones92.totum.cli.serve.targets.TargetSource
+import com.dewijones92.totum.cli.serve.targets.TellsWhatItSends
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.jellyfin.jellyfinId
 import com.dewijones92.totum.data.targets.Target
@@ -43,7 +44,7 @@ internal class JellyfinClientPlayer(
     private val clock: () -> Long = System::currentTimeMillis,
     pollMs: Long = POLL_MS,
     polls: Boolean = true,
-) : TargetPlayer {
+) : TargetPlayer, TellsWhatItSends {
 
     private val watch = RendererWatch(label, clock, pollMs, polls, look = ::look, seekNow = ::seekNow)
 

@@ -37,7 +37,7 @@ class DeckSendingTest {
     private val recording = RecordingPlayer()
     private var onPlay: (SendingRecorder) -> Unit = {}
 
-    private val player = object : TargetPlayer by recording {
+    private val player = object : TargetPlayer by recording, TellsWhatItSends {
         private var recorder: SendingRecorder? = null
 
         override fun tellsWhatItSendsTo(recorder: SendingRecorder) {
@@ -127,8 +127,9 @@ class DeckSendingTest {
         val sending = DeckSending("A test target", TargetKind.SPEAKER) { now }
         assertNull(sending.now())
 
-        sending.begins(checkNotNull(youtubeItem("aaaaaaaaaaa").toPlayable()), false, SoundSettings())
-        sending.taken()
+        val item = checkNotNull(youtubeItem("aaaaaaaaaaa").toPlayable())
+        val request = PlayRequest("https://example.com/a", "sink", SoundSettings(), 0, false, "A")
+        sending.sends(item, request, recording::play)
         sending.plays()
         sending.failed("exit 2")
 

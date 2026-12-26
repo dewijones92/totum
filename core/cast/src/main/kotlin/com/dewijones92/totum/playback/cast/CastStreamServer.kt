@@ -317,7 +317,6 @@ public class CastStreamServer(
 
         val relay = VideoRelay(upstream, RelayLog(item.mediaId, sink = { Diag.log("cast", it) }))
 
-
         @Volatile var layout: StreamLayout? = null
 
         @Volatile var remuxed: RemuxedVideo? = null

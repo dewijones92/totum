@@ -105,7 +105,9 @@ internal class TargetDeck(
     private val pictureJudge = PictureStallJudge()
     private var showsPicture = false
     private var lastPictureKind: PictureStallJudge.Kind? = null
-    private val sending = DeckSending(target.label, target.kind, clock).also { player.tellsWhatItSendsTo(it.recorder) }
+    private val sending = DeckSending(target.label, target.kind, clock).also {
+        (player as? TellsWhatItSends)?.tellsWhatItSendsTo(it.recorder)
+    }
     private val startTimes = DeckStartTimes(target.id, clock, onHeard = sending::plays)
     private var early: EarlyLookUp? = null
     private var sound = SoundSettings()
@@ -1780,23 +1782,18 @@ internal class TargetDeck(
             forgetSeekAsked("a load from ${startAtMs}ms")
             val playBegan = clock()
             pauses.loaded()
-            sending.begins(item, picture, itemSound)
-            runCatching {
-                player.play(
-                    PlayRequest(
-                        stream.url,
-                        reached,
-                        itemSound,
-                        startAtMs,
-                        picture,
-                        item.item.title,
-                        stream.cast,
-                        item.item.id.value,
-                        item.isStill,
-                    ),
-                )
-            }.onFailure { sending.refused(it.message ?: "no reason") }.getOrThrow()
-            sending.taken()
+            val request = PlayRequest(
+                stream.url,
+                reached,
+                itemSound,
+                startAtMs,
+                picture,
+                item.item.title,
+                stream.cast,
+                item.item.id.value,
+                item.isStill,
+            )
+            sending.sends(item, request, player::play)
             stillTold = false
             val loadedInMs = clock() - playBegan
             loadingPlace.begin(startAtMs, player.positionMs, "${item.item.id.value} sent to $reached")

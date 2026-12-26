@@ -1,5 +1,7 @@
 package com.dewijones92.totum.playback.cast
 
+import com.dewijones92.totum.domain.sending.StepKind
+import com.dewijones92.totum.domain.sending.StepState
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -39,7 +41,9 @@ class CastManifestFailureTest {
         repeat(3) { assertEquals(502, get(url).first) }
 
         assertEquals(listOf<Pair<String, String?>>("a" to CastFailures.trackListAtTheEnd), tv.failures)
-        assertTrue(tv.stages.toString(), tv.stages.none { it.second == null })
+        val steps = tv.everythingTold.map { told -> told.steps.first { it.kind == StepKind.MADE_READY }.state }
+        assertTrue("$steps", steps.last() is StepState.Failed)
+        assertTrue("$steps", steps.none { it is StepState.Done })
     }
 
     @Test

@@ -5,6 +5,7 @@ import com.dewijones92.totum.cli.serve.power.WakeOnLan
 import com.dewijones92.totum.cli.serve.targets.PlayRequest
 import com.dewijones92.totum.cli.serve.targets.TargetLink
 import com.dewijones92.totum.cli.serve.targets.TargetPlayer
+import com.dewijones92.totum.cli.serve.targets.TellsWhatItSends
 import com.dewijones92.totum.cli.serve.targets.withoutApiKeys
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.targets.StillPictures
@@ -37,7 +38,7 @@ internal class ChromecastPlayer(
     private val wake: DevicePower? = null,
     private val clock: () -> Long = System::currentTimeMillis,
     private val watch: (check: () -> Boolean) -> Unit = ::watchWhileTrue,
-) : TargetPlayer {
+) : TargetPlayer, TellsWhatItSends {
 
     private val tv = PiCastTv(label, screen = { control.screen }) { control.model }
 

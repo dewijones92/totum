@@ -33,9 +33,6 @@ internal class TargetStream(val url: String, val cast: CastItem? = null, val noC
 
 internal interface TargetPlayer {
     fun play(request: PlayRequest)
-
-    /** For a player that knows more about what it sends than the deck does. Called once, before anything plays. */
-    fun tellsWhatItSendsTo(recorder: SendingRecorder) = Unit
     fun pause(paused: Boolean)
     fun seek(positionMs: Long)
     fun volume(percent: Int)
@@ -75,6 +72,12 @@ internal interface TargetPlayer {
     fun linkReport(): String? = null
 
     fun refuses(item: PlayableItem): String? = plays.refusal(item)
+}
+
+/** A [TargetPlayer] that knows more about what it sends than the deck does. */
+internal interface TellsWhatItSends {
+    /** Called once, before anything plays. */
+    fun tellsWhatItSendsTo(recorder: SendingRecorder)
 }
 
 internal sealed interface LinkPresence {

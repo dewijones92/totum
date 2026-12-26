@@ -7,7 +7,6 @@ import com.dewijones92.totum.domain.sending.Reason
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayInputStream
@@ -190,7 +189,7 @@ class CastStreamServerCodecStepTest {
         runStartWatch()
 
         assertTrue(steps.isEmpty())
-        assertNull(tv.codecSteps["yt"])
+        assertTrue(tv.told.single { it.itemId == "yt" }.tried.isEmpty())
         assertTrue(refusals.refusedFor("Only VP9").isEmpty())
     }
 

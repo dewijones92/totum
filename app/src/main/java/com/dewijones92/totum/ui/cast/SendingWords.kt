@@ -69,14 +69,19 @@ internal class SendingWords(private val resources: Resources) {
     fun stepsInShort(sending: Sending): String {
         val done = sending.steps.count { it.state.isOver }
         return when {
-            sending.isPlaying -> sending.playedAfterMs
-                ?.let { text(R.string.sending_steps_took, duration(it)) }
-                ?: text(R.string.sending_steps_plays)
+            sending.isPlaying -> playsNow(sending.playedAfterMs)
             sending.steps.any { it.state is StepState.Failed } -> text(R.string.sending_steps_failed)
             sending.steps.any { it.state is StepState.Hangs } -> text(R.string.sending_steps_hang)
             else -> text(R.string.sending_steps_done, done.toString(), sending.steps.size.toString())
         }
     }
+
+    private fun playsNow(afterMs: Long?): String =
+        if (afterMs == null) {
+            text(R.string.sending_steps_plays)
+        } else {
+            text(R.string.sending_steps_took, duration(afterMs))
+        }
 
     private fun timeOf(state: StepState, nowMs: Long): String? = when (state) {
         is StepState.Going -> {

@@ -58,15 +58,20 @@ private class CardParts(private val words: SendingWords, private val sending: Se
         val what = shape(part.what) ?: words.text(R.string.sending_shape_unknown)
         val how = when (val made = part.made) {
             Made.AsItIs -> words.text(R.string.sending_made_as_it_is, what)
-            is Made.Repackaged -> made.to
-                ?.let { words.text(R.string.sending_made_repackaged_to, what, it) }
-                ?: words.text(R.string.sending_made_repackaged, what)
+            is Made.Repackaged -> repackaged(what, made.to)
             is Made.Converted -> converted(what, made)
             Made.Unknown -> words.text(R.string.sending_made_unknown, what)
         }
         val now = part.heightNow?.let { words.text(R.string.sending_height_now, pictureHeightName(it)) }
         return listOfNotNull(how, now).joinToString(" ")
     }
+
+    private fun repackaged(what: String, to: String?): String =
+        if (to == null) {
+            words.text(R.string.sending_made_repackaged, what)
+        } else {
+            words.text(R.string.sending_made_repackaged_to, what, to)
+        }
 
     private fun converted(what: String, made: Made.Converted): String {
         val before = shape(made.from)

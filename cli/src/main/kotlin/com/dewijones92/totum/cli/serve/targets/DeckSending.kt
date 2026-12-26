@@ -48,7 +48,14 @@ internal class DeckSending(label: String, private val kind: TargetKind, clock: (
         }
     }
 
-    fun begins(item: PlayableItem, withPicture: Boolean, sound: SoundSettings) {
+    /** Tells that [item] is asked for, and then whether the device took it. */
+    fun sends(item: PlayableItem, request: PlayRequest, play: (PlayRequest) -> Unit) {
+        begins(item, request.picture, request.sound)
+        runCatching { play(request) }.onFailure { refused(it.message ?: "no reason") }.getOrThrow()
+        taken()
+    }
+
+    private fun begins(item: PlayableItem, withPicture: Boolean, sound: SoundSettings) {
         end()
         val id = item.item.id.value
         itemId = id
@@ -58,7 +65,7 @@ internal class DeckSending(label: String, private val kind: TargetKind, clock: (
     }
 
     /** The device took it. Where the player told nothing of its own, the device got the item as it is. */
-    fun taken() {
+    private fun taken() {
         val id = name ?: return
         if (id == itemId) {
             recorder.notNeeded(StepKind.MADE_READY, id)
@@ -73,7 +80,7 @@ internal class DeckSending(label: String, private val kind: TargetKind, clock: (
         recorder.going(StepKind.PLAYING, id)
     }
 
-    fun refused(said: String) {
+    private fun refused(said: String) {
         name?.let { recorder.failed(StepKind.ASKED_TO_PLAY, Why(Reason.REFUSED, said), it) }
     }
 
