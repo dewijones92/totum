@@ -32,6 +32,7 @@ import com.dewijones92.totum.ui.common.PLACEMENT_NOW_TAG
 import com.dewijones92.totum.ui.karaoke.KARAOKE_SONGS_TAG
 import com.dewijones92.totum.ui.karaoke.KARAOKE_TILE_TAG
 import com.dewijones92.totum.ui.library.LIBRARY_LIST_TAG
+import com.dewijones92.totum.ui.queue.GROUP_DOWNLOAD_YES_TAG
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -109,6 +110,7 @@ class AKaraokeFilmPlaysFromThePageTest {
 
         await("the film with the singer did not play") { it.hasVideo && it.positionMs > FAR_ENOUGH_MS }
         assertEquals(page.host + MadeUpKaraokePage.WITH_SINGER, source())
+        compose.onNodeWithTag(GROUP_DOWNLOAD_YES_TAG).assertDoesNotExist()
         val bar = hasText(MadeUpKaraokePage.TITLE) and hasAnyAncestor(hasTestTag(KARAOKE_SONGS_TAG)).not()
         compose.onAllNodes(bar).onFirst().performClick()
         compose.waitForIdle()

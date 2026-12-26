@@ -6,6 +6,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
+import com.dewijones92.totum.data.torrent.hasAudioOnlyFetch
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.queue.GroupDownload
 import com.dewijones92.totum.ui.common.HoldToConfirmDialog
@@ -20,7 +21,7 @@ fun GroupDownloadAsk(container: AppContainer) {
     val asking = choices.entries.firstOrNull { it.value == GroupDownload.ASK }?.key ?: return
     val members = queue.entries.filter { it.group?.id == asking }
     val title = members.firstOrNull()?.group?.title ?: return
-    val count = members.size
+    val count = members.count { it.item.hasAudioOnlyFetch }
     val choose = { choice: GroupDownload, why: String -> container.groupDownloads.choose(asking, choice, why) }
     HoldToConfirmDialog(
         texts = HoldToConfirmTexts(

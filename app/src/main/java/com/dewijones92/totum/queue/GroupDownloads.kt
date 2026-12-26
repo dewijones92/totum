@@ -46,7 +46,7 @@ class GroupDownloads(
     private var seeded = !firstRun
 
     fun track(snapshot: QueueSnapshot) {
-        val groups = snapshot.entries.mapNotNull { it.group?.id }.toSet()
+        val groups = snapshot.entries.filter { it.item.hasAudioOnlyFetch }.mapNotNull { it.group?.id }.toSet()
         val before = mutableChoices.value
         val seeding = !seeded
         seeded = true
@@ -59,7 +59,7 @@ class GroupDownloads(
         (before.keys - after.keys).forEach { id ->
             Diag.log(
                 "download",
-                "group $id left the queue; its choice is forgotten"
+                "group $id left the queue, or has nothing to download; its choice is forgotten"
             )
         }
         mutableChoices.value = after

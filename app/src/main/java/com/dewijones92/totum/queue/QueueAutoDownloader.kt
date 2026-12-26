@@ -550,8 +550,8 @@ class QueueAutoDownloader(
         )
         !fetchesAudioOnly(entry.item) -> Skip(
             "no audio-only fetch",
-            "there is no audio-only fetch for it (a film kept on the home server is a whole file), and fetching " +
-                "the whole thing is not this feature; a tap on Download still copies it",
+            "there is no audio-only fetch for it: a film kept on the home server is a whole file, which only a tap on " +
+                "Download copies, and a file on this phone or a karaoke song is not downloaded at all",
         )
         else -> null
     }

@@ -4,6 +4,7 @@ import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.jellyfin.JellyfinItem
 import com.dewijones92.totum.data.jellyfin.JellyfinKind
 import com.dewijones92.totum.data.jellyfin.toPlayable
+import com.dewijones92.totum.domain.KaraokeIds
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayHandle
@@ -60,6 +61,12 @@ class HasAudioOnlyFetchTest {
     @Test
     fun `a torrent still has none`() {
         assertFalse(playable("torrent:abc:0", TorrentIds.SOURCE).hasAudioOnlyFetch)
+    }
+
+    @Test
+    fun `what cannot be downloaded has none, a file on the phone or a karaoke song`() {
+        assertFalse(playable("karaoke:tin-boat", KaraokeIds.SOURCE).hasAudioOnlyFetch)
+        assertFalse(playable("phone:audio:42", SourceId("phone")).hasAudioOnlyFetch)
     }
 
     @Test

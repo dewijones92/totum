@@ -21,6 +21,7 @@ The songs of a karaoke page of your own, as films with the words in them. Decisi
   for that song only.
 - **🎤 Singer** in the player goes to the film without the singer and back, at the same place. It is there only when the song has both.
 - On a TV the film plays; on a speaker the sound. Through the Pi it does not play yet, and Totum says so.
+- A song is not kept on the phone, so Totum does not offer to download it, one by one or as a list.
 - When the page does not answer, is not there, is newer than Totum or cannot be read, the list says which, with **Try again**.
 
 ## Where it lives

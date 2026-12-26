@@ -25,6 +25,7 @@ import com.dewijones92.totum.data.queue.QueueEdit
 import com.dewijones92.totum.data.queue.QueueEntry
 import com.dewijones92.totum.data.queue.QueueSnapshot
 import com.dewijones92.totum.domain.unavailableOfflineNow
+import com.dewijones92.totum.queue.GroupDownload
 import com.dewijones92.totum.ui.common.EqualiserSize
 import com.dewijones92.totum.ui.common.LocalItemActions
 import com.dewijones92.totum.ui.common.LocalRowSelection
@@ -90,7 +91,7 @@ private fun LazyItemScope.GroupHeadingRow(
                 containsNowPlaying = layout.queue.current?.group?.id == group.id,
                 playing = actions.surface.isPlaying.value,
                 draggable = row.isFirstRun && layout.blockCount > 1,
-                downloading = phone?.downloading?.invoke(group.id) == true,
+                downloading = phone?.downloading?.invoke(group.id) == GroupDownload.YES,
                 timeLeft = layout.timesLeft[group.id],
                 liveRadio = phone?.liveRadioGroup == group.id,
                 topsUp = phone != null,

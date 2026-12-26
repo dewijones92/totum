@@ -88,6 +88,19 @@ class GroupDownloadsTest {
     }
 
     @Test
+    fun `a group is asked about only when something in it can be downloaded`() {
+        val songs = QueueGroup("karaoke:songs", "Songs")
+        val mixed = QueueGroup("mixed", "Both")
+        val downloads = GroupDownloads(file = null, scope = CoroutineScope(Job()))
+
+        downloads.track(QueueSnapshot(listOf(entry("karaoke:tin-boat", songs), entry("phone:audio:42", songs))))
+        assertEquals(emptyMap<String, GroupDownload>(), downloads.choices.value)
+
+        downloads.track(QueueSnapshot(listOf(entry("karaoke:tin-boat", mixed), entry("t1", mixed))))
+        assertEquals(mapOf("mixed" to GroupDownload.ASK), downloads.choices.value)
+    }
+
+    @Test
     fun `choices survive a restart, and the groups already queued on the first run keep downloading`() = runTest {
         val file = temp.root.resolve("group-downloads.txt")
         val queue = MutableStateFlow(QueueSnapshot(listOf(entry("t1", album))))

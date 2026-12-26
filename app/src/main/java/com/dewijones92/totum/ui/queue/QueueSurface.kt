@@ -7,6 +7,7 @@ import com.dewijones92.totum.data.queue.QueueSnapshot
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.queue.EditableQueue
+import com.dewijones92.totum.queue.GroupDownload
 
 internal class QueueSurface(
     val queue: EditableQueue,
@@ -30,7 +31,8 @@ internal data class TimeLeftRule(val speed: Float = 1f, val counts: (PlayableIte
 
 internal data class PhoneQueueTools(
     val offline: Boolean,
-    val downloading: (String) -> Boolean,
+    /** Null for a group with nothing in it to download. */
+    val downloading: (String) -> GroupDownload?,
     val onSetDownload: (String, Boolean) -> Unit,
     val onPullNew: suspend (String) -> String,
     val homeAheadOf: (String) -> Int?,
