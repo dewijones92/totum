@@ -11,8 +11,10 @@ import com.dewijones92.totum.data.targets.StillPictures
 import com.dewijones92.totum.data.targets.TargetPower
 import com.dewijones92.totum.data.targets.TargetTrouble
 import com.dewijones92.totum.data.targets.TroubleKind
+import com.dewijones92.totum.domain.Picture
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.isStill
+import com.dewijones92.totum.domain.pictureOf
 import com.dewijones92.totum.playback.cast.CaptionPick
 import com.dewijones92.totum.playback.cast.CastFormat
 import com.dewijones92.totum.playback.cast.CastItem
@@ -199,7 +201,7 @@ internal class ChromecastPlayer(
         if (manifest != null) {
             mediaId = item.mediaId
             soundOnlyNote(request)
-            val picture = !item.listening && typeOf(request).startsWith("video/")
+            val picture = !item.listening && sendsPicture(request, manifest, format)
             control.load(manifest, CastFormat.mimeOf(manifest, format), request.title, request.startAtMs, picture)
             watchTheCutEnd(item.mediaId)
         } else {
@@ -228,11 +230,16 @@ internal class ChromecastPlayer(
         }
         rawUrl = url.takeIf { it != request.url }
         Diag.log("cast-target", "$label: ${request.title} loaded as it comes (${hostOrPath(url)})")
-        val type = typeOf(request)
+        val type = contentTypeOf(request.url, request.picture, false)
         control.load(url, type, request.title, request.startAtMs, picture = type.startsWith("video/"))
     }
 
-    private fun typeOf(request: PlayRequest) = contentTypeOf(request.url, request.picture, false)
+    private fun sendsPicture(request: PlayRequest, manifest: String, format: CastFormat): Boolean =
+        when (if (hasAPicture(request)) Picture.YES else pictureOf(request.cast?.mediaId.orEmpty(), request.url)) {
+            Picture.YES -> true
+            Picture.NO -> false
+            Picture.UNKNOWN -> format != CastFormat.HLS || streams.sendsPicture(manifest) ?: true
+        }
 
     override fun refuses(item: PlayableItem): String? =
         if (item.isStill && !control.showsStills) StillPictures.NO_STILLS else super.refuses(item)

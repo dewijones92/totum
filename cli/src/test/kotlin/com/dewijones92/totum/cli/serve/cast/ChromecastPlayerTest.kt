@@ -63,11 +63,28 @@ class ChromecastPlayerTest {
         }
 
         assertTrue(told("https://example.com/film.mp4", picture = true))
-        assertTrue("a name without an ending", told("https://example.com/items/42/stream", picture = true))
         assertFalse(told("https://example.com/talk.mp3", picture = true))
         assertFalse(told("https://example.com/film.mp4", picture = false))
         control.showsPictures = false
         assertFalse(told("https://example.com/film.mp4", picture = true))
+    }
+
+    @Test
+    fun `an episode whose name has no ending is told by what is in it, not guessed to be a film`() {
+        val fixtures = CastFixtures()
+        val episode = fixtures.tone("episode.wav", 8).let { it.copyTo(File(dir, "episode")) }
+        val streams = PiStreams(ProcessedSound(weights = { null }), "http://pi:$port", port)
+        val player = player(streams)
+        fun told(id: String): Boolean {
+            val cast = CastItem(id, episode.path)
+            player.play(request(url = episode.path, picture = true).copy(cast = cast))
+            return control.loads.last().picture
+        }
+        control.format = CastFormat.HLS
+
+        assertFalse(told("episode"))
+        assertTrue("a film from Jellyfin is known by its id", told("jellyfin:42"))
+        player.stop()
     }
 
     @Test

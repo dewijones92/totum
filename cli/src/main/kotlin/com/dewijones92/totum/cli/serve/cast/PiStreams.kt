@@ -90,6 +90,8 @@ internal class PiStreams(
         }
     }
 
+    fun sendsPicture(url: String): Boolean? = server.sendsPicture(url)
+
     fun openForAnotherHost(
         tv: PiCastTv,
         item: CastItem,
