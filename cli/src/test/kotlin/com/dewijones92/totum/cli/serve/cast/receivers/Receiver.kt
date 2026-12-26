@@ -24,12 +24,14 @@ internal enum class Step(val label: String) {
     PAUSE("pause and on"),
     NEXT("next"),
     END("one end"),
+    QUEUE("queue goes on"),
     ;
 
     fun appliesTo(kind: Kind): Boolean = when (kind) {
         Kind.PHOTO -> this == START
         Kind.LIVE -> this == START || this == NEXT || this == END
-        else -> true
+        Kind.SONG, Kind.SAVED_FILM -> true
+        else -> this != QUEUE
     }
 }
 

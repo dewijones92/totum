@@ -530,7 +530,8 @@ report: `DLNA load sent as <type> <class>`, where the class is `object.item.vide
 
 ## Which receivers a change is tried on (2026-12-26, [ADR 299](../adr/0299-every-casting-change-is-played-to-real-receivers.md))
 
-Every casting change is played to these in CI (`.github/workflows/receiver-matrix.yml`): start, kept place, seek, pause, next and one end.
+Every casting change is played to these in CI (`.github/workflows/receiver-matrix.yml`): start, kept place, seek, pause, next, one
+end, and a queue of two that goes on by itself.
 ✅ all of them work, 🟡 a known gap, 🔇 the sound without the picture. The run's summary has the full table and says what is better or
 worse than on main.
 

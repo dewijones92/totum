@@ -33,7 +33,7 @@ class ReceiverMatrixTest(private val name: String) {
         val cells = Step.entries.map { step ->
             if (!step.appliesTo(kind)) return@map "➖"
             val wrong = never?.takeIf { step in ON_THE_SAME_ITEM }
-                ?: nextNever?.takeIf { step == Step.END }
+                ?: nextNever?.takeIf { step == Step.END || step == Step.QUEUE }
                 ?: bench.tried(kind, step)
             if (step == Step.START) never = wrong?.let { "it never started: $it" }
             if (step == Step.NEXT) nextNever = wrong?.let { "the next one never started: $it" }

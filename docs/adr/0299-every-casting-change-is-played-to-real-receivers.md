@@ -27,7 +27,8 @@ screen, and Kodi says PLAYING while it shows nothing. Every unit test was green 
   known gaps. The versions are pinned with a checksum. Today: CastBay over DLNA and over AirPlay, Kodi for Android, and the Kodi
   Ubuntu ships, which has a newer FFmpeg.
 - Every receiver gets every kind of thing (`Kind`) and every step (`Step`): start, start at a kept place, seek, pause and on, next, and
-  one end. `ReceiverMatrixTest` is the same code for all of them.
+  one end. "Next" is a fresh load. For a song and a saved film, "queue goes on" puts two short items into the Pi's own
+  `TargetDeck` and touches nothing: the second must play after the first one's end. `ReceiverMatrixTest` is the same code for all of them.
 - **PLAYING proves nothing.** What counts is the receiver's own log or its own API, the clock moving, and a picture of its screen with
   the test film on it.
 - **A known gap is written down with its reason** and shows as 🟡. When it starts to work the run goes red (🎉) until the gap is taken

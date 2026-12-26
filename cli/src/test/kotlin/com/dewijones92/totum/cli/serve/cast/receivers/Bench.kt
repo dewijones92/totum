@@ -46,10 +46,15 @@ internal class Bench(private val receiver: Receiver, private val media: File, pr
             }
             Step.PAUSE -> pausedAndOn(kind)
             Step.NEXT -> {
-                load(if (kind.shows == Shows.SONG) request("song", "short.m4a", 0) else request("film", "short.mp4", 0))
+                load(request(if (kind.shows == Shows.SONG) "song" else "film", short(kind), 0))
                 arrives(kind, 1_000L..ARRIVES_MS, step)
             }
             Step.END -> endsOnce()
+            Step.QUEUE -> TwoInAQueue(player, host, File(media, short(kind)), ++loads).use { queue ->
+                ended.clear()
+                title = queue.second
+                queue.goesOnByItself(LIMIT_MS * 2) ?: arrives(kind, 1_000L..ARRIVES_MS, step)
+            }
         }
     }.getOrElse { "failed: $it" }
 
@@ -80,6 +85,8 @@ internal class Bench(private val receiver: Receiver, private val media: File, pr
         Kind.PODCAST -> request("podcast", "", at).copy(url = web("podcast.mp3"), picture = false)
         Kind.PHOTO -> request("photo", "", at).copy(url = web("photo.jpg"), still = true)
     }
+
+    private fun short(kind: Kind) = if (kind.shows == Shows.SONG) "short.m4a" else "short.mp4"
 
     private fun web(path: String) = "http://$host:${FileWeb.PORT}/$path"
 
