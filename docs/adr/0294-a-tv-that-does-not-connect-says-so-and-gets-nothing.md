@@ -44,7 +44,8 @@ asks it. A start ends as connected, as a problem (failed, said nothing, not ther
 - **A newer choice wins,** from the tap until the item plays, so while the TV connects and while the loaded item moves over. Another item for
   that TV takes the place of the first. Something played in the ordinary way means that the item is dropped; so does a home device chosen
   under **Play on…**, which then also stays chosen. The TV may stay connected. The queue going on by itself is no choice
-  (`PlayReason.wentOnByItself`).
+  (`PlayReason.wentOnByItself`). One limit: "This phone" tapped in that time, when no home device was chosen, looks the same as no choice, so
+  the item still goes to the TV. Cancel in the strip does stop it.
 - A route that is still chosen with no session is let go before it is chosen again (`selectAfresh`). That is the case of ADR 179, where the
   framework says nothing: Android ignores a second choice of the same route. The Retry there did it already; now every way in does. The failures
   in the two reports were not this case: each later choice did begin a new session.
