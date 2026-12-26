@@ -64,7 +64,7 @@ A real device queue held more than 6,000 entries, and every POST answer carried 
     two requests only came in the other order. The phone names the mark with the revision
     (`mark=<mark>@<device>`), and another mark is answered in full.
   - *The result is checked.* The answer says how many rows the list has and a number made from every field of every row
-    (`QueueChange.checkOf`). When what the phone made does not match, it reads that device in full, once. After two in a row it asks that
+    (`QueueChange.checkOf`). When what the phone made does not match, it reads that device in full, once (no answer to that read is no answer at all). After two in a row it asks that
     device for no more changes until the app starts again (`WholeQueues`, `QueueChangeTrust`). The list is made and checked off the main
     thread.
   - *The Pi remembers* the last 8 lists it answered for each device, and 24,000 rows in all, in memory only (`AnsweredLists`); the list

@@ -33,14 +33,14 @@ class WholeQueuesTest {
     /** Answers with the change when the phone names a mark, and in full when it does not. */
     private inner class Pi(var now: List<TargetState>, var spoils: Boolean = false) : TargetsApi {
         val asked = mutableListOf<List<TargetState>>()
-        var answersReads = true
+        var readsAnswered = Int.MAX_VALUE
         var remembers: List<TargetEntry>? = null
 
         override suspend fun targets(): HomeAnswer<TargetsAnswer> = targets(emptyList())
 
         override suspend fun targets(held: List<TargetState>): HomeAnswer<TargetsAnswer> {
             asked += held
-            if (!answersReads) return HomeAnswer.No(HomePiCall.DID_NOT_ANSWER, unreachable = true)
+            if (readsAnswered-- <= 0) return HomeAnswer.No(HomePiCall.DID_NOT_ANSWER, unreachable = true)
             val told = now.map { state -> toldTo(held.firstOrNull { it.target == state.target }, state) }
             return HomeAnswer.Ok(TargetsAnswer(told))
         }
@@ -181,12 +181,22 @@ class WholeQueuesTest {
 
     @Test
     fun `when the read in full gets no answer, the play has no clear answer`() = runTest {
-        val pi = Pi(listOf(deck("aXbc", 6)), spoils = true).apply { answersReads = false }
+        val pi = Pi(listOf(deck("aXbc", 6)), spoils = true).apply { readsAnswered = 0 }
         val whole = WholeQueues(pi, Dispatchers.Unconfined)
 
         val answer = whole.queue("bar", play, held)
 
         assertTrue("$answer", answer is HomeAnswer.No && answer.unreachable && answer.httpCode == null)
+    }
+
+    @Test
+    fun `when the read in full after a read gets no answer, the old list is not given as a fresh one`() = runTest {
+        val pi = Pi(listOf(deck("aXbc", 6)), spoils = true).apply { readsAnswered = 1 }
+
+        val answer = WholeQueues(pi, Dispatchers.Unconfined).targets(listOf(held))
+
+        assertTrue("$answer", answer is HomeAnswer.No && answer.unreachable && answer.httpCode == null)
+        assertEquals(2, pi.asked.size)
     }
 
     @Test

@@ -28,14 +28,11 @@ public class WholeQueues(
         val first = pi.targets(held.map(trust::asking))
         if (first !is HomeAnswer.Ok) return first
         val restored = restore(first.value.targets, held)
-        val again = if (restored.wrong.isEmpty()) {
-            null
-        } else {
-            val others = restored.states.filterNot { it.target.id in restored.wrong }
-            (pi.targets(others.map(trust::asking)) as? HomeAnswer.Ok)
-                ?.let { it.value.copy(targets = restore(it.value.targets, restored.states).states) }
-        }
-        return HomeAnswer.Ok(again ?: first.value.copy(targets = restored.states))
+        if (restored.wrong.isEmpty()) return HomeAnswer.Ok(first.value.copy(targets = restored.states))
+        val others = restored.states.filterNot { it.target.id in restored.wrong }
+        val again = pi.targets(others.map(trust::asking))
+        if (again !is HomeAnswer.Ok) return again
+        return HomeAnswer.Ok(again.value.copy(targets = restore(again.value.targets, restored.states).states))
     }
 
     override suspend fun queue(
