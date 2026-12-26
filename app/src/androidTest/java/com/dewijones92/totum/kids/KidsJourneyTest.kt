@@ -17,6 +17,7 @@ import com.dewijones92.totum.ui.common.UNLOCK_ICON_TAG
 import com.dewijones92.totum.ui.kids.KIDS_CARD_TAG
 import com.dewijones92.totum.ui.kids.KIDS_FRIEND_TAG
 import com.dewijones92.totum.ui.kids.KIDS_JOURNEY_TAG
+import com.dewijones92.totum.ui.kids.KIDS_STOP_TAG
 import com.dewijones92.totum.ui.kids.Weather
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -215,6 +216,8 @@ class KidsJourneyTest {
         compose.setContent { TotumTheme(darkTheme = false) { Box { TopLayers(container, still = false) {} } } }
         compose.runOnIdle { container.kidsCorner.start("test") }
         pass(ms = 500)
+        games.touch("${KIDS_STOP_TAG}games")
+        pass(ms = 3_000)
         games.tap(0)
         pass(ms = 1_000)
         repeat(6) { spot ->

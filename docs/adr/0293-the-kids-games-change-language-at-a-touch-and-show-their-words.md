@@ -42,7 +42,7 @@ it to come up again. The words were only heard, although a child of three likes 
   without listening. Once that card was touched, it turns golden too. When counting, a number is written once it is counted. A pair card shows its word only face up.
   A friend in the meadow shows it while it speaks.
 - **Mandarin** is written with the locale `zh-Hant-TW`, so that a phone draws the characters the way Taiwan writes them. Beneath them stands the reading: pinyin,
-  ㄅㄆㄇ or nothing, chosen on the grown-up's page. ㄅㄆㄇ is made from the pinyin by a small table (`Zhuyin`); a test holds sixteen words against how they are
+  ㄅㄆㄇ or nothing, chosen on the grown-up's page. ㄅㄆㄇ is made from the pinyin by a small table (`Zhuyin`); a test holds eighteen words against how they are
   written, and every word must give one syllable for each character.
 - One switch on the grown-up's page turns all written words off. They are on by default.
 - Nothing asks a child to read. Every game is played by ear and picture as before.

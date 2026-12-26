@@ -220,6 +220,7 @@ class OwnVoiceOnThePageTest {
         touch("${KIDS_CHECK_TAG}en")
         touch("$KIDS_RECORD_TAG${ear.key}")
         assertEquals(OwnVoiceStep.Waiting(dog, alsoAskedFor = ear), own.step.value)
+        compose.onNodeWithText(text(R.string.kids_voice_not_sure)).assertExists()
         val words = InstrumentationRegistry.getInstrumentation().targetContext
             .getString(R.string.kids_own_first_the_other, "ci", Language.WELSH.ownName)
         compose.onNodeWithText(words).assertExists()

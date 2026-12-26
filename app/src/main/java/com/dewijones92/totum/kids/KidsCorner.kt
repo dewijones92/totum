@@ -31,6 +31,7 @@ class KidsCorner(
 ) {
     private val state = MutableStateFlow(store.read())
     val settings: StateFlow<KidsSettings> = state.asStateFlow()
+    val recorded: Set<Clip> get() = own.kept.value
     val inTheGames = VoiceOfTheGames(voice, phoneSound, alarmRings, alarms)
 
     val diagnostics: Map<String, String>
@@ -41,6 +42,7 @@ class KidsCorner(
             "kidsCorner.clipsLeftOut" to state.value.leftOut.size.toString(),
             "kidsCorner.ownRecordings" to own.kept.value.size.toString(),
             "kidsCorner.driver" to driver.seen.value.told(),
+            "kidsCorner.voyage" to store.voyage().train.name.lowercase(),
         )
 
     fun change(what: String, by: (KidsSettings) -> KidsSettings) {
@@ -50,7 +52,11 @@ class KidsCorner(
         state.value = next
     }
 
-    fun rounds(): Rounds = Rounds(state.value, recorded = own.kept.value)
+    fun voyage(): Voyage = store.voyage()
+
+    fun keep(voyage: Voyage) = store.keep(voyage)
+
+    fun rounds(): Rounds = Rounds(state.value, recorded = recorded)
 
     fun hear(clip: Clip) {
         if (lock.locked.value) return Diag.log(TAG, "locked for a child; the page plays nothing")

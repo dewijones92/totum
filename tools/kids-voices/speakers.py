@@ -15,6 +15,8 @@ SAMPLES_A_STEP = 600
 ROOM = 1_800
 STUBBORN_WAYS = list(itertools.product((0.667, 0.9), (0.3, 0.6), (1.1, 1.3, 1.5)))
 STUBBORN_FRAMES = ("{}.", "{}!", "{}, {}, {}.", "{}. {}. {}.")
+PAUSE_IN_A_PHRASE = 0.3
+SAID_WITHOUT_HYPHEN = str.maketrans("", "", "-")
 WRITTEN_OUT = {
     "tri": ("trrˈiː", "trrrˈiː", "tərˈiː"),
     "trên": ("trrˈeːn", "trrrˈeːn", "tərˈeːn", "tərrˈeːn", "tərˈeːnn"),
@@ -24,6 +26,9 @@ WRITTEN_OUT = {
     "broga": ("brrˈoːɡa", "bərˈoːɡa", "brrˈoːɡɡa"),
     "cacen": ("kkˈakɛn", "kkˈakkɛn", "kkˈakkɛnn"),
     "ceg": ("kkˈeːɡ", "kkˈeːɡɡ", "kˈeːɡɡ"),
+    "ear": ("ˈɪə", "ˈiːə", "ˈɪːə"),
+    "Mango": ("mˈaŋɡɔ", "mˈaŋɡɡɔ", "mˈaŋɡoː"),
+    "mefusen": ("mɛvˈiːsɛn", "mɛvvˈiːsɛn", "mɛˈviːssɛn", "mɛvˈɪːsɛnn"),
 }
 WRITTEN_OUT_WAYS = list(itertools.product((0.4, 0.667), (0.3, 0.6), (1.1, 1.3)))
 KOKORO_VOICES = ("zf_001", "zf_002", "zf_003", "zf_017")
@@ -84,10 +89,11 @@ class Piper:
         if text in WRITTEN_OUT:
             yield from self.written_out(text)
             return
+        said = text.translate(SAID_WITHOUT_HYPHEN)
         for way in STUBBORN_WAYS:
             for frame in STUBBORN_FRAMES:
-                samples, rate = self.said(frame.replace("{}", text), way)
-                parts = sound.apart(samples, rate)
+                samples, rate = self.said(frame.replace("{}", said), way)
+                parts = sound.apart(samples, rate, *([PAUSE_IN_A_PHRASE] if " " in said else []))
                 if len(parts) == frame.count("{}"):
                     for nth, part in enumerate(parts):
                         yield f"noise={way[0]} width={way[1]} length={way[2]} {nth + 1} of '{frame}'", part, rate
@@ -123,6 +129,14 @@ class Kokoro:
 
     def more_ways(self, text):
         yield from self.ways(text, KOKORO_MORE_WAYS)
+        one = self.sounds(text).rstrip(".")
+        for voice, speed in KOKORO_MORE_WAYS:
+            path = str(self.folder / f"{voice}.pt")
+            results = list(self.pipeline.generate_from_tokens(f"{one}, {one}, {one}.", voice=path, speed=speed))
+            parts = sound.apart(results[0].audio.numpy(), 24_000)
+            if len(parts) == 3:
+                for nth, part in enumerate(parts):
+                    yield f"{voice} speed={speed} {nth + 1} of three", part, 24_000
 
 
 class BritishKokoro:
@@ -162,8 +176,12 @@ def british():
     for name in ("gb_silver.json", "gb_gold.json"):
         table |= json.loads(importlib.resources.files("misaki").joinpath("data", name).read_text(encoding="utf-8"))
 
-    def sounds(word):
-        found = next((table[form] for form in (word, word.capitalize(), word.upper()) if form in table), word)
+    def sounds(text):
+        return " ".join(map(sound_of, text.split()))
+
+    def sound_of(word):
+        forms = (word, word.lower(), word.capitalize(), word.upper())
+        found = next((table[form] for form in forms if form in table), word)
         return found["DEFAULT"] if isinstance(found, dict) else found
 
     return sounds

@@ -301,6 +301,7 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 292 | [The copy in your hand comes first, and says so](0292-the-copy-in-your-hand-comes-first-and-says-so.md) | Accepted |
 | 293 | [The kids' games change language at a touch, and show their words](0293-the-kids-games-change-language-at-a-touch-and-show-their-words.md) | Accepted |
 | 294 | [A TV that does not connect says so, and nothing starts until it is connected](0294-a-tv-that-does-not-connect-says-so-and-gets-nothing.md) | Accepted |
+| 295 | [One long journey carries what the child made from stop to stop](0295-one-long-journey-carries-what-the-child-made.md) | Accepted |
 | 296 | [The same playlists on every device, through the Pi](0296-the-same-playlists-on-every-device-through-the-pi.md) | Accepted |
 | 297 | [Totum TV is a small app that follows the phone's screen link](0297-totum-tv-is-a-small-app-that-follows-the-phones-screen-link.md) | Accepted |
 | 298 | [An icon unlocks a locked screen, and at rest nothing lies over the picture](0298-an-icon-unlocks-and-nothing-lies-over-a-locked-picture-at-rest.md) | Accepted |

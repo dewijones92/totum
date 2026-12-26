@@ -118,9 +118,15 @@ private fun Spoken(
         }
         if (largeLetters) away(Modifier.align(Alignment.End))
         if (waiting) KeepIt(clip, recorder)
-        messageFor(clip, recorder.step)?.let { Note(it) }
-        recorder.earlier[clip]?.let { Note(stringResource(R.string.kids_own_earlier, it)) }
+        NotesOf(clip, recorder)
     }
+}
+
+@Composable
+private fun NotesOf(clip: Clip, recorder: Recorder) {
+    if (clip in Clips.notSure && clip !in recorder.kept) Note(stringResource(R.string.kids_voice_not_sure))
+    messageFor(clip, recorder.step)?.let { Note(it) }
+    recorder.earlier[clip]?.let { Note(stringResource(R.string.kids_own_earlier, it)) }
 }
 
 @Composable

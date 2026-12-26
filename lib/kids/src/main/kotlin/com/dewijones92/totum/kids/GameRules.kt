@@ -31,5 +31,5 @@ internal class Bag(val language: Language, val words: Set<Word>, val random: Ran
 
 public val FAVOURITES: Set<WordSet> = setOf(WordSet.ANIMALS, WordSet.VEHICLES, WordSet.DINOSAURS)
 internal const val FEWEST_PICTURES = 2
-private val NEVER_PICTURED = setOf(WordSet.NUMBERS, WordSet.GREETING)
+private val NEVER_PICTURED = setOf(WordSet.NUMBERS, WordSet.GREETING, WordSet.JOURNEY)
 private const val FAVOURITE_WEIGHT = 3.0
