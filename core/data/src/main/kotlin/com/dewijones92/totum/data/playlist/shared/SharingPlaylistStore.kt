@@ -6,7 +6,6 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.PlaylistId
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
@@ -17,7 +16,7 @@ import kotlin.coroutines.CoroutineContext
  */
 @Suppress("TooManyFunctions")
 public class SharingPlaylistStore internal constructor(
-    private val inner: LocalPlaylistStore,
+    private val inner: OwnPlaylists,
     private val notes: PlaylistNotes,
     private val scribe: PlaylistScribe,
     private val clock: () -> Long,
@@ -83,7 +82,7 @@ public class SharingPlaylistStore internal constructor(
     }
 
     override suspend fun insertItem(id: PlaylistId, item: PlayableItem, at: Int): Unit = notes.together {
-        val before = inner.observeItems(id).first()
+        val before = inner.items(id)
         inner.insertItem(id, item, at)
         if (before.none { it.item.id == item.item.id }) {
             val after = when {

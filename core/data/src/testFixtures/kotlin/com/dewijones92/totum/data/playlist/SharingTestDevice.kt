@@ -3,6 +3,8 @@ package com.dewijones92.totum.data.playlist
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.playlist.fake.InMemoryLocalPlaylistStore
 import com.dewijones92.totum.data.playlist.fake.InMemoryPlaylistNotes
+import com.dewijones92.totum.data.playlist.shared.OwnPlaylists
+import com.dewijones92.totum.data.playlist.shared.PlaylistNotes
 import com.dewijones92.totum.data.playlist.shared.PlaylistSharing
 import com.dewijones92.totum.data.playlist.shared.PlaylistSyncApi
 import com.dewijones92.totum.data.playlist.shared.SharingDevice
@@ -23,15 +25,14 @@ public class SharingTestDevice(
     api: PlaylistSyncApi,
     public val clock: () -> Long = System::currentTimeMillis,
     keepCopy: suspend () -> Unit = {},
+    own: OwnPlaylists = InMemoryLocalPlaylistStore(),
+    public val notes: PlaylistNotes = InMemoryPlaylistNotes(),
 ) {
-    private val own = InMemoryLocalPlaylistStore()
-    public val notes: InMemoryPlaylistNotes = InMemoryPlaylistNotes()
     public val on: MutableStateFlow<Boolean> = MutableStateFlow(true)
     public var api: PlaylistSyncApi? = api
 
     public val sharing: PlaylistSharing = PlaylistSharing(
         own = own,
-        places = own,
         notes = notes,
         api = { this.api },
         on = on,
@@ -54,7 +55,7 @@ public class SharingTestDevice(
     public suspend fun shows(): Map<String, List<String>> =
         lists().filter { it.id != NOT_SHARED }.associate { it.name to items(it.id) }
 
-    public suspend fun waiting(): Int = notes.observeWaiting().first()
+    public suspend fun waiting(): Int = notes.countWaiting()
 
     public companion object {
         public val NOT_SHARED: PlaylistId = PlaylistId("for-you")

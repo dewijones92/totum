@@ -1,17 +1,26 @@
 package com.dewijones92.totum.data.playlist.shared
 
+import com.dewijones92.totum.data.playlist.LocalPlaylistStore
+import com.dewijones92.totum.domain.LocalPlaylist
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.PlaylistId
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.Serializable
 
-/** Where an item stands, by number: the Pi gives the numbers out, so a device need not work an order out. */
-public interface PlaylistPlaces {
-    public suspend fun place(id: PlaylistId, itemId: MediaItemId, place: Long)
+/** The device's own playlists as sharing needs them: read once, also in the middle of [PlaylistNotes.together]. */
+public interface OwnPlaylists : LocalPlaylistStore {
+    public suspend fun lists(): List<LocalPlaylist>
+
+    public suspend fun items(id: PlaylistId): List<PlayableItem>
 
     public suspend fun itemsOf(id: PlaylistId, itemIds: List<MediaItemId>): List<PlayableItem>
+
+    /** The Pi gives out the numbers by which items stand, so a device need not work an order out. */
+    public suspend fun place(id: PlaylistId, itemId: MediaItemId, place: Long)
 }
+
+internal suspend fun OwnPlaylists.nameOf(id: PlaylistId): String? = lists().firstOrNull { it.id == id }?.name
 
 public data class ListLink(val list: String, val shared: String, val marks: List<String> = emptyList())
 
@@ -79,6 +88,8 @@ public interface PlaylistNotes {
     /** The rows whose file is on another device only, and what to call that device. */
     public fun observeOnlyOn(): Flow<Map<MediaItemId, String>>
 
+    public suspend fun onlyOn(key: String): String?
+
     public suspend fun queue(changes: List<NewChange>)
 
     public suspend fun waiting(limit: Int, upToSeq: Long = Long.MAX_VALUE): List<WaitingChange>
@@ -90,6 +101,8 @@ public interface PlaylistNotes {
     public suspend fun forgetWaiting(seqs: List<Long>)
 
     public fun observeWaiting(): Flow<Int>
+
+    public suspend fun countWaiting(): Int
 
     public suspend fun clear()
 }

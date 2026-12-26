@@ -1,19 +1,24 @@
-package com.dewijones92.totum.data.playlist.shared
+package com.dewijones92.totum.data.playlist
 
 import com.dewijones92.totum.data.home.HomeAnswer
 import com.dewijones92.totum.data.home.HomePiCall
+import com.dewijones92.totum.data.playlist.shared.PlaylistAsk
+import com.dewijones92.totum.data.playlist.shared.PlaylistNews
+import com.dewijones92.totum.data.playlist.shared.PlaylistSyncApi
+import com.dewijones92.totum.data.playlist.shared.SharedPlaylistBook
+import com.dewijones92.totum.data.playlist.shared.SharedPlaylistJson
 
 /** The Pi's side without HTTP, over a connection that a test can break. */
-internal class TestPi(var clock: Long = 1_750_000_000_000) : PlaylistSyncApi {
-    var book = SharedPlaylistBook.empty("book", "run0")
-    var asks = 0
+public class TestPi(public var clock: Long = 1_750_000_000_000) : PlaylistSyncApi {
+    public var book: SharedPlaylistBook = SharedPlaylistBook.empty("book", "run0")
+    public var asks: Int = 0
         private set
-    var refusing: HomeAnswer.No? = null
+    public var refusing: HomeAnswer.No? = null
 
     /** Called for each ask: true loses the answer after the Pi has done the work. */
-    var losesAnswer: (Int) -> Boolean = { false }
-    var losesAsk: (Int) -> Boolean = { false }
-    val heard = mutableListOf<PlaylistAsk>()
+    public var losesAnswer: (Int) -> Boolean = { false }
+    public var losesAsk: (Int) -> Boolean = { false }
+    public val heard: MutableList<PlaylistAsk> = mutableListOf()
     private var starts = 0
 
     override suspend fun sync(ask: PlaylistAsk): HomeAnswer<PlaylistNews> {
@@ -30,12 +35,12 @@ internal class TestPi(var clock: Long = 1_750_000_000_000) : PlaylistSyncApi {
         return HomeAnswer.Ok(SharedPlaylistJson.decodeFromString(PlaylistNews.serializer(), answer))
     }
 
-    fun restart() {
+    public fun restart() {
         book = book.withANewRun("run${++starts}")
     }
 
-    companion object {
-        val LOST = HomeAnswer.No(HomePiCall.DID_NOT_ANSWER, unreachable = true)
-        val TOO_OLD = HomeAnswer.No(HomePiCall.NEEDS_UPDATING, 404, piTooOld = true)
+    public companion object {
+        public val LOST: HomeAnswer.No = HomeAnswer.No(HomePiCall.DID_NOT_ANSWER, unreachable = true)
+        public val TOO_OLD: HomeAnswer.No = HomeAnswer.No(HomePiCall.NEEDS_UPDATING, 404, piTooOld = true)
     }
 }

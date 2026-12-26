@@ -2,7 +2,7 @@ package com.dewijones92.totum.data.playlist.fake
 
 import com.dewijones92.totum.data.playlist.LocalPlaylistStore
 import com.dewijones92.totum.data.playlist.RemovedPlaylist
-import com.dewijones92.totum.data.playlist.shared.PlaylistPlaces
+import com.dewijones92.totum.data.playlist.shared.OwnPlaylists
 import com.dewijones92.totum.domain.CollectionMember
 import com.dewijones92.totum.domain.LocalPlaylist
 import com.dewijones92.totum.domain.MediaItem
@@ -18,7 +18,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 
 /** In-memory [LocalPlaylistStore] for tests and previews. */
-public class InMemoryLocalPlaylistStore : LocalPlaylistStore, PlaylistPlaces {
+@Suppress("TooManyFunctions")
+public class InMemoryLocalPlaylistStore : OwnPlaylists {
 
     private data class Entry(
         val name: String,
@@ -31,9 +32,14 @@ public class InMemoryLocalPlaylistStore : LocalPlaylistStore, PlaylistPlaces {
     private var nextId = 0
     private var clock = 0L
 
-    override fun observePlaylists(): Flow<List<LocalPlaylist>> = playlists.map { map ->
+    override fun observePlaylists(): Flow<List<LocalPlaylist>> = playlists.map(::listsIn)
+
+    override suspend fun lists(): List<LocalPlaylist> = listsIn(playlists.value)
+
+    override suspend fun items(id: PlaylistId): List<PlayableItem> = playlists.value[id.value]?.items.orEmpty()
+
+    private fun listsIn(map: Map<String, Entry>): List<LocalPlaylist> =
         map.entries.reversed().map { (id, e) -> LocalPlaylist(PlaylistId(id), e.name, e.items.size, e.createdAt) }
-    }
 
     override fun observeItems(id: PlaylistId): Flow<List<PlayableItem>> =
         playlists.map { it[id.value]?.items.orEmpty() }

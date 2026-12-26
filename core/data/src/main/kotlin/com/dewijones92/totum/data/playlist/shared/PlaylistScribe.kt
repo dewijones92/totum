@@ -1,15 +1,13 @@
 package com.dewijones92.totum.data.playlist.shared
 
-import com.dewijones92.totum.data.playlist.LocalPlaylistStore
 import com.dewijones92.totum.domain.LocalPlaylist
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.PlaylistId
-import kotlinx.coroutines.flow.first
 import java.util.UUID
 
 /** Writes down what a person did here, for the Pi. Every call is made inside [PlaylistNotes.together]. */
 internal class PlaylistScribe(
-    private val store: LocalPlaylistStore,
+    private val store: OwnPlaylists,
     private val notes: PlaylistNotes,
     private val device: () -> String,
     private val leftOut: Set<PlaylistId>,
@@ -19,7 +17,7 @@ internal class PlaylistScribe(
 
     suspend fun made(id: PlaylistId, name: String, createdAtMs: Long, fromBackup: Boolean = false) {
         val links = notes.links()
-        val names = store.observePlaylists().first().associate { it.id.value to it.name }
+        val names = store.lists().associate { it.id.value to it.name }
         val before = links.firstOrNull { it.list == id.value }
         val shared = before?.shared ?: id.value
         val apart = links.filter { it.list != id.value && PlaylistPen.sameName(names[it.list].orEmpty(), name) }
@@ -59,8 +57,7 @@ internal class PlaylistScribe(
         return NewChange(change, item.item.id.value)
     }
 
-    private suspend fun onlyOn(key: String): String? =
-        if (HOME_FILE in key) notes.observeOnlyOn().first().entries.firstOrNull { it.key.value == key }?.value else null
+    private suspend fun onlyOn(key: String): String? = if (HOME_FILE in key) notes.onlyOn(key) else null
 
     suspend fun removed(id: PlaylistId, itemId: String) {
         val link = linkOf(id) ?: return
@@ -91,7 +88,7 @@ internal class PlaylistScribe(
 
     /** A first join, and a join with a Pi that went back: all there is here is said, and nothing is said to be gone. */
     suspend fun everything(fromBackup: Set<String>): Int {
-        val lists = store.observePlaylists().first().filter { shares(it.id) }
+        val lists = store.lists().filter { shares(it.id) }
         return lists.sumOf { list -> wholeList(list, fromBackup) }
     }
 
@@ -100,7 +97,7 @@ internal class PlaylistScribe(
         made(list.id, list.name, list.createdAtEpochMs, restoredMark(list.id, null) in fromBackup)
         val link = checkNotNull(linkOf(list.id))
         val waits = notes.waitingIn(link.shared).filter { it.change.does == Does.ADD }.mapTo(HashSet()) { it.itemId }
-        val adds = store.observeItems(list.id).first().filter { it.item.id.value !in waits }
+        val adds = store.items(list.id).filter { it.item.id.value !in waits }
             .mapNotNull { adding(link, list.name, it, fromBackup = restoredMark(list.id, it) in fromBackup) }
         notes.queue(adds)
         return adds.size
@@ -118,6 +115,3 @@ internal class PlaylistScribe(
         fun restoredMark(id: PlaylistId, item: PlayableItem?): String = "${id.value} ${item?.item?.id?.value.orEmpty()}"
     }
 }
-
-internal suspend fun LocalPlaylistStore.nameOf(id: PlaylistId): String? =
-    observePlaylists().first().firstOrNull { it.id == id }?.name

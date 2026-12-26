@@ -15,11 +15,18 @@ import kotlinx.coroutines.flow.Flow
 public interface LocalPlaylistDao {
 
     @Query(
-        "SELECT p.id AS id, p.name AS name, " +
+        "SELECT p.id AS id, p.name AS name, p.createdAtEpochMs AS createdAtEpochMs, " +
             "(SELECT COUNT(*) FROM local_playlist_items i WHERE i.playlistId = p.id) AS itemCount " +
             "FROM local_playlists p ORDER BY p.createdAtEpochMs DESC, p.rowid DESC",
     )
     public fun observePlaylists(): Flow<List<PlaylistCountRow>>
+
+    @Query(
+        "SELECT p.id AS id, p.name AS name, p.createdAtEpochMs AS createdAtEpochMs, " +
+            "(SELECT COUNT(*) FROM local_playlist_items i WHERE i.playlistId = p.id) AS itemCount " +
+            "FROM local_playlists p ORDER BY p.createdAtEpochMs DESC, p.rowid DESC",
+    )
+    public suspend fun playlists(): List<PlaylistCountRow>
 
     @Query("SELECT * FROM local_playlists WHERE id = :id")
     public suspend fun playlist(id: String): LocalPlaylistEntity?
@@ -65,6 +72,12 @@ public interface LocalPlaylistDao {
 
     @Query("DELETE FROM local_playlist_items WHERE playlistId = :playlistId AND itemId = :itemId")
     public suspend fun deleteItem(playlistId: String, itemId: String)
+
+    @Query("UPDATE local_playlist_items SET position = :position WHERE playlistId = :id AND itemId = :itemId")
+    public suspend fun place(id: String, itemId: String, position: Long)
+
+    @Query("SELECT * FROM local_playlist_items WHERE playlistId = :id AND itemId IN (:itemIds) ORDER BY position")
+    public suspend fun itemsOf(id: String, itemIds: List<String>): List<LocalPlaylistItemEntity>
 
     @Query("SELECT * FROM local_playlist_items WHERE itemId = :itemId")
     public suspend fun rowsOf(itemId: String): List<LocalPlaylistItemEntity>

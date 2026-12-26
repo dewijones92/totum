@@ -14,7 +14,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -56,8 +55,7 @@ public class SharingDevice(
  */
 @Suppress("TooManyFunctions", "LongParameterList")
 public class PlaylistSharing(
-    own: LocalPlaylistStore,
-    private val places: PlaylistPlaces,
+    private val own: OwnPlaylists,
     private val notes: PlaylistNotes,
     private val api: () -> PlaylistSyncApi?,
     private val on: StateFlow<Boolean>,
@@ -71,7 +69,7 @@ public class PlaylistSharing(
     private class Outgoing(val ask: PlaylistAsk, val sent: List<WaitingChange>)
 
     private val scribe = PlaylistScribe(own, notes, device.word, device.leftOut)
-    private val taker = PlaylistTaker(own, places, notes)
+    private val taker = PlaylistTaker(own, notes)
     private val lock = Mutex()
     private val trouble = MutableStateFlow<Trouble?>(null)
 
@@ -117,7 +115,7 @@ public class PlaylistSharing(
 
     /** The switch was turned off: every playlist stays as it is, and what sharing knew is forgotten. */
     public suspend fun stop(): Unit = lock.withLock {
-        val waits = notes.observeWaiting().first()
+        val waits = notes.countWaiting()
         notes.together { notes.clear() }
         trouble.value = null
         Diag.log(TAG, "dewidebug sharing is off: the playlists stay, $waits waiting change(s) are forgotten")
@@ -205,7 +203,7 @@ public class PlaylistSharing(
         val links = notes.links().associateBy { it.shared }
         return rows.filter { it.change.does == Does.ADD }.groupBy { it.change.list }.flatMap { (shared, adds) ->
             val list = links[shared]?.list ?: return@flatMap emptyList()
-            places.itemsOf(PlaylistId(list), adds.mapNotNull { it.itemId }.distinct().map(::MediaItemId))
+            own.itemsOf(PlaylistId(list), adds.mapNotNull { it.itemId }.distinct().map(::MediaItemId))
                 .mapNotNull { row -> row.sharedForm()?.let { (shared to row.item.id.value) to it.item } }
         }.toMap()
     }
@@ -223,7 +221,7 @@ public class PlaylistSharing(
                 together = if (state.joining) state.together + took.together else emptySet(),
             ),
         )
-        val waits = notes.waiting(Int.MAX_VALUE).size
+        val waits = notes.countWaiting()
         Diag.log(
             TAG,
             "dewidebug synced ($why): said ${out.sent.size}, heard ${news.lists.size} list(s) with " +

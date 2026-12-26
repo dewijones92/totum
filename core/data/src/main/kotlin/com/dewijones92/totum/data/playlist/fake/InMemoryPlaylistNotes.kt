@@ -61,6 +61,9 @@ public class InMemoryPlaylistNotes : PlaylistNotes {
             .mapNotNull { item -> item.onlyOn?.let { MediaItemId(item.itemId) to it } }.toMap()
     }
 
+    override suspend fun onlyOn(key: String): String? =
+        held.value.values.firstOrNull { it.key == key && it.itemId == key }?.onlyOn
+
     override suspend fun queue(changes: List<NewChange>) {
         waits.value += changes.map { WaitingChange(++seq, it.change, it.itemId) }
     }
@@ -83,6 +86,8 @@ public class InMemoryPlaylistNotes : PlaylistNotes {
     }
 
     override fun observeWaiting(): Flow<Int> = waits.map { it.size }
+
+    override suspend fun countWaiting(): Int = waits.value.size
 
     override suspend fun clear() {
         state.value = SharingState()

@@ -1,11 +1,9 @@
 package com.dewijones92.totum.data.playlist.shared
 
 import com.dewijones92.totum.common.Diag
-import com.dewijones92.totum.data.playlist.LocalPlaylistStore
 import com.dewijones92.totum.data.playlist.RemovedPlaylist
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlaylistId
-import kotlinx.coroutines.flow.first
 
 internal class TookNews(val together: Set<String>, val added: Int, val removed: Int, val missing: Int)
 
@@ -14,8 +12,7 @@ internal class TookNews(val together: Set<String>, val added: Int, val removed: 
  * inside [PlaylistNotes.together].
  */
 internal class PlaylistTaker(
-    private val store: LocalPlaylistStore,
-    private val places: PlaylistPlaces,
+    private val store: OwnPlaylists,
     private val notes: PlaylistNotes,
 ) {
     private var added = 0
@@ -59,7 +56,7 @@ internal class PlaylistTaker(
     private suspend fun moveInto(mine: ListLink, other: ListLink) {
         val from = PlaylistId(mine.list)
         val into = PlaylistId(other.list)
-        store.observeItems(from).first().forEach { store.addItem(into, it) }
+        store.items(from).forEach { store.addItem(into, it) }
         val there = notes.held(other.list).mapTo(HashSet()) { it.key }
         notes.hold(notes.held(mine.list).filter { it.key !in there }.map { it.copy(list = other.list) })
         notes.link(other.copy(marks = (other.marks + mine.marks).distinct()))
@@ -175,7 +172,7 @@ internal class PlaylistTaker(
             isNew = store.addItem(id, body)
             if (isNew) added++
         }
-        places.place(id, MediaItemId(itemId), item.place)
+        store.place(id, MediaItemId(itemId), item.place)
         return HeldItem(id.value, item.key, itemId, item.marks, item.onlyOn) to isNew
     }
 }
