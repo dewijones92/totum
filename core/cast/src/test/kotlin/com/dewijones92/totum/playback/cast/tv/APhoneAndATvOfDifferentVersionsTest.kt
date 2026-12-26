@@ -1,5 +1,6 @@
 package com.dewijones92.totum.playback.cast.tv
 
+import com.dewijones92.totum.domain.VideoCodecFamily
 import com.dewijones92.totum.playback.cast.CastHttpServer
 import com.dewijones92.totum.playback.cast.Http
 import com.dewijones92.totum.playback.cast.HttpReply
@@ -12,6 +13,7 @@ import com.dewijones92.totum.playback.cast.airplay.SrpServer
 import com.dewijones92.totum.playback.cast.control.JdkUpnpHttp
 import com.dewijones92.totum.playback.cast.control.runSuspend
 import com.dewijones92.totum.playback.cast.queryOf
+import com.dewijones92.totum.playback.cast.screenProfile
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -25,6 +27,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.net.InetAddress
+import java.net.URLEncoder
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.concurrent.thread
 
@@ -290,6 +293,23 @@ class APhoneAndATvOfDifferentVersionsTest {
         val said = TvCalls("127.0.0.1", port).startPairing(OLD_PHONE, "A phone")
 
         assertEquals(TvAnswer.No(TvRefusal.NOT_UNDERSTOOD), said)
+    }
+
+    @Test
+    fun `a newer TV that says more of what it plays is read as before`() {
+        val link = ScreenLink("the-page-key", { ByteArray(0) }, pollWaitMs = POLL_MS)
+        val port = serve { link.replyTo(it) ?: json("{}", Http.NOT_FOUND) }
+        val plays = """{"picture":[{"kind":"HEVC","by":"hardware","height":2160,"fps":60,"hdr":["HDR10"]}],""" +
+            """"sound":[{"kind":"EAC3","by":"software"}]}"""
+        val hello = all.last()["ask-hello"].with("key", "the-page-key")
+            .with("codecs", "AVC%3A1080%2BKIND_OF_LATER%3A2160")
+        val before = ask(port, hello)
+
+        assertStillSays(before, ask(port, "$hello&plays=${URLEncoder.encode(plays, "UTF-8")}"))
+
+        val screen = screenProfile(link.screen(TV_ID))
+        assertEquals(setOf(VideoCodecFamily.AVC), screen.codecs)
+        assertEquals(1080, screen.maxHeight)
     }
 
     private companion object {
