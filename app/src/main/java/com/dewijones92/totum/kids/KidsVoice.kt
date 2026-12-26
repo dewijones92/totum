@@ -13,12 +13,15 @@ interface KidsVoice {
     val saying: StateFlow<Clip?>
     fun say(clips: List<Clip>, after: ShortArray? = null)
     fun squeak(sound: ShortArray)
+    fun hums(tune: ShortArray?)
     fun stop()
 }
 
 class SilentKidsVoice : KidsVoice {
     val said = mutableListOf<List<Clip>>()
     val before = mutableListOf<ShortArray>()
+    var hummed: ShortArray? = null
+        private set
     var squeaks = 0
         private set
     var stops = 0
@@ -34,6 +37,10 @@ class SilentKidsVoice : KidsVoice {
         squeaks++
     }
 
+    override fun hums(tune: ShortArray?) {
+        hummed = tune
+    }
+
     override fun stop() {
         stops++
     }
@@ -43,13 +50,16 @@ class AssetKidsVoice(context: Context, private val own: OwnSounds = NoOwnSounds)
     private val assets = context.applicationContext.assets
     private val waiting = ArrayDeque<Clip>()
     private var player: MediaPlayer? = null
+    private var tune: ShortArray? = null
+    private var backing: MediaPlayer? = null
     private val sounding = MutableStateFlow<Clip?>(null)
     override val saying: StateFlow<Clip?> = sounding.asStateFlow()
 
     override fun say(clips: List<Clip>, after: ShortArray?) {
         if (clips.isEmpty()) return
-        stop()
+        clear()
         waiting += clips
+        backing?.pause()
         player = after?.let(::made)
         if (player == null) next()
     }
@@ -67,7 +77,32 @@ class AssetKidsVoice(context: Context, private val own: OwnSounds = NoOwnSounds)
             .getOrNull()
     }
 
+    override fun hums(tune: ShortArray?) {
+        if (tune === this.tune) return
+        this.tune = tune
+        backing?.release()
+        backing = tune?.let { started("a tune", { stopsHumming() }) { loops(it) }.getOrNull() }
+        if (sounding.value != null || waiting.isNotEmpty()) backing?.pause()
+    }
+
+    private fun MediaPlayer.loops(tune: ShortArray) {
+        setDataSource(Held(OwnTake.asWav(tune)))
+        isLooping = true
+        setVolume(BENEATH, BENEATH)
+    }
+
+    private fun stopsHumming() {
+        backing?.release()
+        backing = null
+        tune = null
+    }
+
     override fun stop() {
+        clear()
+        backing?.start()
+    }
+
+    private fun clear() {
         waiting.clear()
         player?.release()
         player = null
@@ -80,7 +115,10 @@ class AssetKidsVoice(context: Context, private val own: OwnSounds = NoOwnSounds)
         while (player == null) {
             val clip = waiting.removeFirstOrNull()
             sounding.value = clip
-            if (clip == null) return
+            if (clip == null) {
+                backing?.start()
+                return
+            }
             player = play(clip)
         }
     }
@@ -101,16 +139,20 @@ class AssetKidsVoice(context: Context, private val own: OwnSounds = NoOwnSounds)
         }.onFailure { Diag.warn(KidsCorner.TAG, "could not play the clip ${clip.key}", it) }.getOrNull()
     }
 
-    private fun started(what: String, open: MediaPlayer.() -> Unit): Result<MediaPlayer> {
+    private fun started(
+        what: String,
+        ended: () -> Unit = ::next,
+        open: MediaPlayer.() -> Unit,
+    ): Result<MediaPlayer> {
         val made = MediaPlayer()
         return runCatching {
             made.apply {
                 setAudioAttributes(SPOKEN)
                 open()
-                setOnCompletionListener { next() }
+                setOnCompletionListener { ended() }
                 setOnErrorListener { _, error, extra ->
                     Diag.warn(KidsCorner.TAG, "$what stopped: what=$error extra=$extra")
-                    next()
+                    ended()
                     true
                 }
                 prepare()
@@ -133,6 +175,7 @@ class AssetKidsVoice(context: Context, private val own: OwnSounds = NoOwnSounds)
     }
 
     companion object {
+        private const val BENEATH = 0.4f
         val SPOKEN: AudioAttributes = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_MEDIA)
             .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)

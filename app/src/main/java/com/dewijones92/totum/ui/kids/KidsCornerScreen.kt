@@ -137,6 +137,14 @@ private fun LazyListScope.choices(corner: KidsCorner, settings: KidsSettings, re
     item { Note(stringResource(R.string.kids_languages_detail)) }
     item { Grandparents(corner, settings, recorder) }
     item { WrittenChoices(corner, settings) }
+    item {
+        SwitchRow(
+            label = stringResource(R.string.kids_tunes),
+            summary = stringResource(R.string.kids_tunes_detail),
+            checked = settings.tunes,
+            onCheckedChange = { on -> corner.change("tunes=$on") { it.copy(tunes = on) } },
+        )
+    }
     item { Heading(R.string.kids_games) }
     items(Game.entries, key = { "game ${it.name}" }) { game ->
         SwitchRow(

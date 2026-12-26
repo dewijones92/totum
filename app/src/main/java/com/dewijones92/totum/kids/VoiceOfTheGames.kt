@@ -27,6 +27,8 @@ class VoiceOfTheGames(
     private enum class Sound { NOT_ASKED, OURS, WAITING }
 
     private var sound = Sound.NOT_ASKED
+    private var tune: ShortArray? = null
+    private var hushed = false
     override val saying: StateFlow<Clip?> = voice.saying
 
     fun open() {
@@ -34,6 +36,8 @@ class VoiceOfTheGames(
     }
 
     fun close() {
+        tune = null
+        voice.hums(null)
         voice.stop()
         phone.giveBack()
         sound = Sound.NOT_ASKED
@@ -41,6 +45,8 @@ class VoiceOfTheGames(
 
     suspend fun hushForAlarms() = alarms.filter { it }.collect {
         Diag.log(KidsCorner.TAG, "an alarm begins; the games stop speaking")
+        hushed = true
+        voice.hums(null)
         voice.stop()
     }
 
@@ -52,18 +58,29 @@ class VoiceOfTheGames(
         if (maySpeak()) voice.squeak(sound)
     }
 
+    override fun hums(tune: ShortArray?) {
+        this.tune = tune
+        if (tune == null) voice.hums(null) else if (maySpeak()) voice.hums(tune)
+    }
+
     override fun stop() = voice.stop()
 
     private fun maySpeak(): Boolean = when {
         alarmRings() -> quiet("an alarm rings")
-        sound == Sound.OURS -> true
+        sound == Sound.OURS -> true.also { if (hushed) humsAgain() }
         sound == Sound.WAITING -> quiet("something else sounds for a while")
         phone.ask(::changed) -> {
             Diag.log(KidsCorner.TAG, "the phone's sound is the games' now; other apps pause")
             sound = Sound.OURS
+            humsAgain()
             true
         }
         else -> quiet("Android did not give the games the sound")
+    }
+
+    private fun humsAgain() {
+        hushed = false
+        voice.hums(tune)
     }
 
     private fun quiet(why: String): Boolean {
@@ -79,6 +96,8 @@ class VoiceOfTheGames(
             SoundChange.LOST -> Sound.NOT_ASKED
             SoundChange.SPOKEN_OVER -> sound
         }
-        if (sound != Sound.OURS) voice.stop()
+        if (sound == Sound.OURS) return humsAgain()
+        voice.hums(null)
+        voice.stop()
     }
 }

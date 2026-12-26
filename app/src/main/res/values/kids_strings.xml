@@ -30,6 +30,8 @@
     <string name="kids_grandparents_silent">🔇 %1$s has no sound yet, so the games leave it out. Say it yourself here: press the microphone.</string>
     <string name="kids_written">🔤 Words on the pictures</string>
     <string name="kids_written_detail">Each picture shows its word in the language of the round. The word lights up when it is said.</string>
+    <string name="kids_tunes">🎵 A quiet tune</string>
+    <string name="kids_tunes_detail">A soft tune on the map and in the games. It stops whenever a word is said.</string>
     <string name="kids_reading">Beneath the Chinese characters:</string>
     <string name="kids_reading_pinyin">Pinyin · māo</string>
     <string name="kids_reading_zhuyin">ㄅㄆㄇ · ㄇㄠ</string>

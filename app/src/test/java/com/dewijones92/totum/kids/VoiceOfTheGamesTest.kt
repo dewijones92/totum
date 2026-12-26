@@ -5,6 +5,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -111,6 +113,40 @@ class VoiceOfTheGamesTest {
         phone.changed(SoundChange.LOST_FOR_A_WHILE)
         voice.say(dog, after = crack)
         assertEquals(1, inner.before.size)
+    }
+
+    @Test
+    fun `the tune keeps quiet with the words, and comes back when the games may sound again`() {
+        val tune = ShortArray(1)
+        voice.open()
+        voice.hums(tune)
+        assertSame(tune, inner.hummed)
+        phone.changed(SoundChange.LOST_FOR_A_WHILE)
+        assertNull(inner.hummed)
+        phone.changed(SoundChange.OURS_AGAIN)
+        assertSame(tune, inner.hummed)
+        voice.close()
+        assertNull(inner.hummed)
+    }
+
+    @Test
+    fun `an alarm stops the tune, and the first word after it brings the tune back`() = runBlocking {
+        val alarms = MutableStateFlow(false)
+        val games = VoiceOfTheGames(inner, phone, { alarms.value }, alarms)
+        val hushing = launch { games.hushForAlarms() }
+        val tune = ShortArray(1)
+        games.open()
+        games.hums(tune)
+        yield()
+        alarms.value = true
+        yield()
+        assertNull(inner.hummed)
+        games.hums(tune)
+        assertNull("no tune begins while it rings", inner.hummed)
+        alarms.value = false
+        games.say(dog)
+        assertSame(tune, inner.hummed)
+        hushing.cancel()
     }
 
     @Test

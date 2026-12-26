@@ -49,11 +49,13 @@ import com.dewijones92.totum.kidlock.KidLock
 import com.dewijones92.totum.kidlock.UNLOCK_CORNER_SIDE
 import com.dewijones92.totum.kidlock.UNLOCK_CORNER_TAG
 import com.dewijones92.totum.kidlock.unlockedByHolding
+import com.dewijones92.totum.kids.Backing
 import com.dewijones92.totum.kids.KidsCorner
 import com.dewijones92.totum.kids.KidsVoice
 import com.dewijones92.totum.kids.Noise
 import com.dewijones92.totum.kids.Round
 import com.dewijones92.totum.kids.Rounds
+import com.dewijones92.totum.kids.Stop
 import com.dewijones92.totum.kids.mango.Happening
 import com.dewijones92.totum.kids.mango.Squeak
 import com.dewijones92.totum.kids.mango.Wardrobe
@@ -61,6 +63,7 @@ import com.dewijones92.totum.theme.KidsLight
 import com.dewijones92.totum.theme.KidsMapSea
 import com.dewijones92.totum.ui.common.rememberAnimatorScale
 import com.dewijones92.totum.ui.player.FullscreenEffect
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
@@ -128,6 +131,7 @@ internal fun KidsGames(
     val clock = rememberSceneClock(watched = company.here)
     val mascot = rememberMascot(clock, travels?.voyage?.wardrobe ?: Wardrobe()) { Squeak.of(it)?.let(voice::squeak) }
     Listens(mascot, voice)
+    Hums(voice, backingOf(travels, visit, halt).takeIf { rounds.settings.tunes })
     val speed = rememberAnimatorScale()
     val moves = speed > 0f
     val now = visit.round
@@ -183,6 +187,21 @@ internal fun KidsGames(
 private fun Listens(mascot: Mascot, voice: KidsVoice) = LaunchedEffect(mascot, voice) {
     voice.saying.map { it != null }.distinctUntilChanged().drop(1).collect { speaks ->
         mascot.feels(if (speaks) Happening.Asked else Happening.AskedAndDone)
+    }
+}
+
+@Composable
+private fun Hums(voice: KidsVoice, backing: Backing?) = LaunchedEffect(voice, backing) {
+    voice.hums(backing?.let { withContext(Dispatchers.Default) { it.sound } })
+}
+
+private fun backingOf(travels: Travels?, visit: Visit, halt: Halt): Backing? {
+    val away = travels?.onTheMap(visit, halt) ?: return Backing.GAMES
+    return when (away.stop) {
+        null -> Backing.MAP
+        Stop.PATCH -> Backing.PATCH
+        Stop.BAKERY -> Backing.BAKERY
+        Stop.FLIGHT, Stop.PARTY -> null
     }
 }
 
