@@ -24,8 +24,10 @@ import com.dewijones92.totum.busy.BusyInterceptor
 import com.dewijones92.totum.busy.BusyYtDlpEngine
 import com.dewijones92.totum.cast.AndroidNearbyScanner
 import com.dewijones92.totum.cast.CastTarget
+import com.dewijones92.totum.cast.ChromecastPorts
 import com.dewijones92.totum.cast.NearbyDeviceController
 import com.dewijones92.totum.cast.SharedPrefsAirPlayCredentialStore
+import com.dewijones92.totum.cast.settleCastHandOver
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.FirstUses
 import com.dewijones92.totum.common.HomeServerAuth
@@ -1247,6 +1249,12 @@ class DefaultAppContainer(
             playbackController = playbackController,
             selectPhoneTarget = { targets.select(null) },
             playOnPhone = { playable -> playbackQueue.playNow(playable) },
+            chromecast = ChromecastPorts(
+                starts = CastTarget.starts,
+                operations = operations,
+                connecting = { device -> context.getString(R.string.cast_connecting, device) },
+                settleHandOver = { settleCastHandOver(operations, before = "the chosen item") },
+            ),
             scope = applicationScope,
         )
     }

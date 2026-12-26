@@ -2527,3 +2527,14 @@ and the tests of that have not been run against the older code), and on the emul
 | How many labels fit under a chart | JVM unit | `:app` `ChartLabelsFitTheirBarsTest` (3) |
 | On a screen 320 wide: seven whole day circles, chart labels on one line, the last hour in the grid, a quiet group's days and hours each on one line; pictures `narrow-alarm-days`, `narrow-charts` (both also `-largest-letters`), `narrow-work-apps-hours-largest-letters` | instrumented | `:app` `NarrowScreensTest` (7) |
 | The stores the app uses on the phone read back a declined night, the bedtime hours and an emptied alarm list as they were written, in files of the test's own | instrumented | `:app` `TheStoresOnThePhoneKeepWhatWasChosenTest` (2) |
+
+## A TV that does not connect (26 Dec 2026, ADR 294)
+
+A stand-in gives Google's session callbacks; no real TV was tried.
+
+| What | Kind | Test |
+|---|---|---|
+| How a cast start ends: at once, late, connected, nothing said, gone from the list, another TV chosen, let go, an old session's failure, a session that begins before its route is reported, an old cast not picked up again, said once and not when old, counted in a row, and Kid TV told at once | JVM unit | `:app` `CastStartsTest` (17) |
+| An item for a TV, with the real queue behind it: a failure starts nothing and leaves the queue, what is loaded and the chosen device; the wait is in the strip; Cancel and another TV let go of the first; two fast taps are one try; Try again sends the same item and never an old one; one song; a whole list | JVM unit | `:app` `ChromecastSendsTest` (15) |
+| The message on the screen, its second wording, Try again, and a failure kept until the app is opened again; pictures `a-tv-that-does-not-connect` and `-again` | instrumented | `:app` `ATvThatDoesNotConnectIsSaidTest` (2) |
+| Google's socket errors and reasons by name | JVM unit | `:app` `CastCodesTest` (2 new) |

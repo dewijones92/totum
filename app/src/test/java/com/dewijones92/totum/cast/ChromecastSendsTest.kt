@@ -1,0 +1,336 @@
+package com.dewijones92.totum.cast
+
+import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.data.history.fake.InMemoryPlayHistoryStore
+import com.dewijones92.totum.data.sponsorblock.SkipSegmentSource
+import com.dewijones92.totum.domain.MediaContentKind
+import com.dewijones92.totum.domain.MediaItem
+import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.PlayableItem
+import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.domain.asPlayable
+import com.dewijones92.totum.innertube.history.fake.FakeYouTubeWatchHistory
+import com.dewijones92.totum.operations.Operations
+import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
+import com.dewijones92.totum.playback.cast.discovery.DiscoveredProtocol
+import com.dewijones92.totum.playback.fake.FakePlaybackController
+import com.dewijones92.totum.queue.PlaybackQueue
+import com.dewijones92.totum.video.VideoPlaybackLauncher
+import com.dewijones92.totum.video.VideoResolver
+import com.dewijones92.totum.ytdlp.fake.FakeYtDlpEngine
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class ChromecastSendsTest {
+
+    private val tv = tv("Living Room")
+    private val kitchen = tv("Kitchen")
+    private val episode = item("ep-1")
+    private val song = item("song-1", MediaContentKind.MUSIC)
+    private val list = listOf(item("a"), item("b"), item("c")).map { it.asPlayable() }
+
+    private fun tv(name: String) = DiscoveredDevice(
+        id = "cc-$name",
+        name = name,
+        host = "192.168.1.10",
+        port = 8009,
+        protocol = DiscoveredProtocol.CHROMECAST,
+        routeId = "route-$name",
+    )
+
+    private fun item(id: String, kind: MediaContentKind = MediaContentKind.STANDARD) = MediaItem(
+        id = MediaItemId(id),
+        sourceId = SourceId("feed-1"),
+        title = "Title of $id",
+        publishedAt = null,
+        duration = null,
+        mediaUrl = HttpUrl.of("https://cdn.example.com/$id.mp3"),
+        contentKind = kind,
+    )
+
+    private class Rig(scope: TestScope) {
+        val work = CoroutineScope(scope.coroutineContext + SupervisorJob())
+        val starts = CastStarts { scope.currentTime }
+        val operations = Operations()
+        val scanner = EmptyNearbyScanner()
+        val playback = FakePlaybackController()
+        val queue = PlaybackQueue(
+            controller = playback,
+            launcher = VideoPlaybackLauncher(
+                VideoResolver(FakeYtDlpEngine(), SkipSegmentSource { emptyList() }),
+                playback,
+                FakeYouTubeWatchHistory(),
+                InMemoryPlayHistoryStore(),
+            ),
+            scope = work,
+        )
+        var phoneSelected = 0
+        var settled = 0
+        var session = Any()
+
+        val nearby = NearbyDeviceController(
+            scanner = scanner,
+            credentials = InMemoryAirPlayCredentialStore(),
+            playbackController = playback,
+            selectPhoneTarget = { phoneSelected++ },
+            playOnPhone = { queue.playNow(it) },
+            chromecast = ChromecastPorts(
+                starts = starts,
+                operations = operations,
+                connecting = { "Connecting to $it" },
+                settleHandOver = { settled++ },
+            ),
+            scope = work,
+        )
+
+        init {
+            scanner.onSelected = { route ->
+                starts.chosen(route.removePrefix("route-"), route)
+                session = Any()
+                starts.sessionStarting(session, null)
+                true
+            }
+        }
+
+        fun fails() = starts.failed(session, "code 2278")
+        fun connects(name: String = "Living Room") = starts.connected(session, name)
+        fun playsAListOnThePhone(list: List<PlayableItem>) = queue.playAll(list)
+    }
+
+    private fun rigged(body: TestScope.(Rig) -> Unit) = runTest {
+        val rig = Rig(this)
+        body(rig)
+        rig.work.cancel()
+    }
+
+    @Test
+    fun `an item for a TV that fails at once starts nowhere, and what was loaded stays as it was`() = rigged { rig ->
+        rig.playsAListOnThePhone(list)
+        runCurrent()
+        val before = rig.queue.state.value
+        val loaded = rig.playback.state.value
+
+        rig.nearby.playItemOnNearby(episode, tv)
+        advanceTimeBy(100)
+        rig.fails()
+        advanceTimeBy(60_000)
+
+        assertEquals(listOf("a"), rig.playback.played.toList())
+        assertEquals(loaded, rig.playback.state.value)
+        assertEquals(before.entries, rig.queue.state.value.entries)
+        assertEquals("the device chosen before is still the one that plays", 0, rig.phoneSelected)
+        assertEquals("Living Room", rig.starts.toSay.value?.device)
+    }
+
+    @Test
+    fun `nothing starts on the phone while the TV is still connecting`() = rigged { rig ->
+        rig.nearby.playItemOnNearby(episode, tv)
+        advanceTimeBy(19_000)
+
+        assertTrue(rig.playback.played.isEmpty())
+        assertEquals(listOf("Connecting to Living Room"), rig.operations.running.value.map { it.subject })
+    }
+
+    @Test
+    fun `an item for a TV that connects plays, after what was loaded has moved over`() = rigged { rig ->
+        rig.playsAListOnThePhone(list)
+        runCurrent()
+
+        rig.nearby.playItemOnNearby(episode, tv)
+        advanceTimeBy(3_000)
+        rig.connects()
+        runCurrent()
+
+        assertEquals(listOf("a", "ep-1"), rig.playback.played.toList())
+        assertEquals(1, rig.settled)
+        assertEquals(1, rig.phoneSelected)
+        assertTrue(rig.operations.running.value.isEmpty())
+    }
+
+    @Test
+    fun `with nothing loaded there is no hand-over to wait for`() = rigged { rig ->
+        rig.nearby.playItemOnNearby(episode, tv)
+        runCurrent()
+        rig.connects()
+        runCurrent()
+
+        assertEquals(listOf("ep-1"), rig.playback.played.toList())
+        assertEquals(0, rig.settled)
+    }
+
+    @Test
+    fun `an item for the TV that is connected already plays at once`() = rigged { rig ->
+        rig.connects()
+
+        rig.nearby.playItemOnNearby(episode, tv)
+        runCurrent()
+
+        assertEquals(listOf("ep-1"), rig.playback.played.toList())
+        assertTrue(rig.scanner.selectedRoutes.isEmpty())
+    }
+
+    @Test
+    fun `Try again sends the same item once more, and it plays when the TV connects`() = rigged { rig ->
+        rig.nearby.playItemOnNearby(episode, tv)
+        runCurrent()
+        rig.fails()
+        runCurrent()
+
+        rig.nearby.chromecasts.tryAgain(rig.starts.toSay.value!!)
+        runCurrent()
+        rig.connects()
+        runCurrent()
+
+        assertEquals(listOf("route-Living Room", "route-Living Room"), rig.scanner.selectedRoutes)
+        assertEquals(listOf("ep-1"), rig.playback.played.toList())
+    }
+
+    @Test
+    fun `Try again on a later start that had no item does not bring an old item back`() = rigged { rig ->
+        rig.nearby.playItemOnNearby(episode, tv)
+        runCurrent()
+        rig.fails()
+        runCurrent()
+        rig.starts.chosen("Living Room", "route-Living Room")
+        rig.starts.sessionStarting(rig.session, null)
+        rig.fails()
+
+        rig.nearby.chromecasts.tryAgain(rig.starts.toSay.value!!)
+        runCurrent()
+        rig.connects()
+        runCurrent()
+
+        assertTrue(rig.playback.played.isEmpty())
+        assertEquals("Living Room", rig.starts.device.value)
+    }
+
+    @Test
+    fun `two fast taps on the same TV are one try`() = rigged { rig ->
+        rig.nearby.playItemOnNearby(episode, tv)
+        runCurrent()
+        rig.nearby.playItemOnNearby(episode, tv)
+        runCurrent()
+        rig.connects()
+        runCurrent()
+
+        assertEquals(listOf("route-Living Room"), rig.scanner.selectedRoutes)
+        assertEquals(listOf("ep-1"), rig.playback.played.toList())
+    }
+
+    @Test
+    fun `another item for the TV that is connecting takes the first one's place`() = rigged { rig ->
+        rig.nearby.playItemOnNearby(episode, tv)
+        runCurrent()
+        rig.nearby.playItemOnNearby(song, tv)
+        runCurrent()
+        rig.connects()
+        runCurrent()
+
+        assertEquals(listOf("route-Living Room"), rig.scanner.selectedRoutes)
+        assertEquals(listOf("song-1"), rig.playback.played.toList())
+    }
+
+    @Test
+    fun `another TV chosen meanwhile lets go of the first, and only the second gets its item`() = rigged { rig ->
+        rig.nearby.playItemOnNearby(episode, tv)
+        runCurrent()
+        val first = rig.session
+        rig.nearby.playItemOnNearby(song, kitchen)
+        runCurrent()
+        rig.starts.failed(first, "code 2002")
+        rig.connects("Kitchen")
+        runCurrent()
+
+        assertEquals(listOf("route-Living Room"), rig.scanner.letGoRoutes)
+        assertEquals(listOf("song-1"), rig.playback.played.toList())
+        assertNull(rig.starts.toSay.value)
+    }
+
+    @Test
+    fun `Cancel lets go of the TV, starts nothing and says nothing`() = rigged { rig ->
+        rig.nearby.playItemOnNearby(episode, tv)
+        runCurrent()
+
+        rig.operations.cancel(rig.operations.running.value.single().id)
+        runCurrent()
+        rig.fails()
+        advanceTimeBy(60_000)
+
+        assertEquals(listOf("route-Living Room"), rig.scanner.letGoRoutes)
+        assertTrue(rig.playback.played.isEmpty())
+        assertNull(rig.starts.toSay.value)
+        assertTrue(rig.operations.running.value.isEmpty())
+    }
+
+    @Test
+    fun `a TV that connects after the wait is the device, and does not get the item by itself`() = rigged { rig ->
+        rig.nearby.playItemOnNearby(episode, tv)
+        advanceTimeBy(CastStarts.WAIT_MS + 1)
+        assertEquals(CastTrouble.SAID_NOTHING, rig.starts.toSay.value?.trouble)
+
+        rig.connects()
+        advanceTimeBy(60_000)
+
+        assertEquals("Living Room", rig.starts.device.value)
+        assertTrue(rig.playback.played.isEmpty())
+    }
+
+    @Test
+    fun `a TV that is gone from the list is said at once and starts nothing`() = rigged { rig ->
+        rig.scanner.onSelected = { false }
+        rig.nearby.playItemOnNearby(episode, tv)
+        runCurrent()
+
+        assertEquals(CastTrouble.NOT_THERE, rig.starts.toSay.value?.trouble)
+        assertTrue(rig.playback.played.isEmpty())
+    }
+
+    @Test
+    fun `a song goes the same way, a failure first and then the TV`() = rigged { rig ->
+        rig.nearby.playItemOnNearby(song, tv)
+        runCurrent()
+        rig.fails()
+        advanceTimeBy(60_000)
+        assertTrue(rig.playback.played.isEmpty())
+
+        rig.nearby.chromecasts.tryAgain(rig.starts.toSay.value!!)
+        runCurrent()
+        rig.connects()
+        runCurrent()
+
+        assertEquals(listOf("song-1"), rig.playback.played.toList())
+    }
+
+    @Test
+    fun `a TV chosen for a whole list starts nothing when it fails, and the list plays once it is there`() =
+        rigged { rig ->
+            rig.nearby.connect(tv)
+            runCurrent()
+            rig.fails()
+            advanceTimeBy(60_000)
+            assertTrue(rig.playback.played.isEmpty())
+            assertTrue(rig.queue.state.value.entries.isEmpty())
+
+            rig.nearby.chromecasts.tryAgain(rig.starts.toSay.value!!)
+            runCurrent()
+            rig.connects()
+            runCurrent()
+            rig.queue.playAll(list)
+            runCurrent()
+
+            assertEquals(listOf("a"), rig.playback.played.toList())
+            assertEquals(listOf("a", "b", "c"), rig.queue.state.value.entries.map { it.item.item.id.value })
+        }
+}

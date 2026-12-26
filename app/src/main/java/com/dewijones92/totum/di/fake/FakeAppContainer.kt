@@ -6,6 +6,8 @@ import com.dewijones92.totum.audiobooks.BookPlayer
 import com.dewijones92.totum.backup.BackupService
 import com.dewijones92.totum.bedtime.Bedtime
 import com.dewijones92.totum.bedtime.InMemoryBedtimeStore
+import com.dewijones92.totum.cast.CastStarts
+import com.dewijones92.totum.cast.ChromecastPorts
 import com.dewijones92.totum.cast.EmptyNearbyScanner
 import com.dewijones92.totum.cast.InMemoryAirPlayCredentialStore
 import com.dewijones92.totum.cast.NearbyDeviceController
@@ -465,6 +467,12 @@ class FakeAppContainer(
             playbackController = playbackController,
             selectPhoneTarget = { targets.select(null) },
             playOnPhone = { playable -> playbackQueue.playNow(playable) },
+            chromecast = ChromecastPorts(
+                starts = CastStarts(android.os.SystemClock::elapsedRealtime),
+                operations = operations,
+                connecting = { device -> "Connecting to $device" },
+                settleHandOver = {},
+            ),
             scope = applicationScope,
         )
     }
