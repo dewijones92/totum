@@ -5,8 +5,7 @@ import com.dewijones92.totum.playback.cast.CastItem
 import com.dewijones92.totum.playback.cast.CastStreamServer
 import com.dewijones92.totum.playback.cast.Original
 import com.dewijones92.totum.playback.cast.control.CastLoad
-import com.dewijones92.totum.playback.cast.control.FileKind
-import com.dewijones92.totum.playback.cast.control.TakesFile
+import com.dewijones92.totum.playback.cast.control.TakesFiles
 
 internal class PiOriginals(private val server: CastStreamServer, private val tvs: PiCastTvs) {
 
@@ -14,7 +13,7 @@ internal class PiOriginals(private val server: CastStreamServer, private val tvs
         tv: PiCastTv,
         item: CastItem,
         request: PlayRequest,
-        takes: (FileKind) -> TakesFile,
+        takes: TakesFiles,
         otherWay: (atMs: Long) -> CastLoad?,
     ): CastLoad? {
         tvs.expect(item.mediaId, tv)

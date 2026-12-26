@@ -21,6 +21,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 import java.net.ServerSocket
+import java.net.URL
 import java.nio.file.Files
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CopyOnWriteArrayList
@@ -123,6 +124,35 @@ class ChromecastPlayerTest {
         assertTrue(first.picture)
         assertEquals(FileKind("audio/wav") to song.length(), second.file?.let { it.kind to it.bytes })
         assertFalse(second.picture)
+        player.stop()
+    }
+
+    @Test
+    fun `a speaker goes on getting a podcast with its silences cut, and a TV gets the file`() {
+        val podcast = CastFixtures().tone("podcast.wav", 8).path
+        val streams = PiStreams(ProcessedSound(weights = { null }), "http://pi:$port", port, lookMs = 60_000)
+        val player = player(streams)
+        control.format = CastFormat.HLS
+        control.takesFiles = takesAll
+        val ask = request(url = podcast, sound = SoundSettings(boost = VolumeBoost.AUTO, skipSilence = true))
+            .copy(cast = CastItem("podcast", podcast, listening = true))
+
+        control.showsPictures = false
+        val said = logged {
+            player.play(ask)
+            URL(control.whole.last().url.replace("http://pi:", "http://127.0.0.1:")).readText()
+        }
+        val speaker = control.whole.last()
+        assertTrue(speaker.url, speaker.url.endsWith("/hls.m3u8"))
+        assertNull(speaker.file)
+        assertTrue(checkNotNull(streams.timelineFor("LG TV|podcast")).cutsSilences)
+        assertTrue(said, said.lines().any { " ready: LG TV|podcast " in it && "boost=AUTO" in it })
+
+        control.showsPictures = true
+        player.play(ask)
+        val tv = control.whole.last()
+        assertTrue(tv.url, tv.url.endsWith("/original.wav"))
+        assertNull(streams.timelineFor("LG TV|podcast"))
         player.stop()
     }
 

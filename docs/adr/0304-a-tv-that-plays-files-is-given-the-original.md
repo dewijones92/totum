@@ -28,7 +28,11 @@ The same file by its own address, with byte ranges, played on all of them, jumps
 
 **Where there is one file, the device is given that file.** `CastStreamServer.originalFor` answers `Original.Given` with an address, the
 type and the facts of the file, or `Original.None` with a typed reason (`NoOriginal`). The phone and the Pi ask it first and go on as before
-when the answer is a reason. It holds for DLNA, AirPlay and Kodi. A Chromecast keeps its DASH manifest.
+when the answer is a reason. It holds for Kodi and for a DLNA or AirPlay device with a screen. A Chromecast keeps its DASH manifest.
+
+**A device with no screen keeps what it had.** On a speaker or a soundbar nothing was broken, and Skip silences and the volume boost work
+there because Totum works on the sound. So it is given no original (`CastControl.takesNone`, from `showsPictures`, for the phone and the
+Pi alike), and nothing is fetched to find that out.
 
 | What | Is sent |
 |---|---|
@@ -61,8 +65,8 @@ meanwhile. That second try is not a second refusal for [ADR 201](0201-nearby-dev
 The kind of file (type and codec) is remembered until the device is let go, so the next one does not pay for it again. When the source broke,
 nothing is held against the device. A film that has played and then fails is told as before.
 
-**The volume boost and Skip silences do not reach a device that plays the original**, because the file is not touched. The choice is the
-picture or the song over the setting.
+**The volume boost and Skip silences do not reach a TV that plays the original**, because the file is not touched. The choice is the
+picture or the song over the setting. On a speaker they work as before.
 
 ## Limits
 
