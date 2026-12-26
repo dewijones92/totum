@@ -58,7 +58,7 @@ class ChromecastPlayerTest {
 
     private fun ChromecastPlayer.tellsOfAPicture(url: String, id: String = url, picture: Boolean = true): Boolean {
         play(request(url = url, picture = picture).copy(cast = CastItem(id, url, listening = !picture)))
-        return control.loads.last().picture
+        return this@ChromecastPlayerTest.control.loads.last().picture
     }
 
     private fun readingPlayer() =
