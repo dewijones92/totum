@@ -304,7 +304,7 @@ internal class CastControlBridge<T>(
         var volumeUpdated = false
         synchronized(lock) {
             if (activeControl !== control || !prepared || waiting) return
-            val latest = heard?.takeIf { arrivedGeneration == loadGeneration && place.believes(it) }
+            val latest = heard?.takeIf { arrivedGeneration == loadGeneration }?.let(place::believed)
             reading = latest
             if (latest != null && place.movedOnAt(latest)) tries.played()
             followTheDeviceLocked(latest)
@@ -472,7 +472,7 @@ internal class CastControlBridge<T>(
                 return
             }
             cancelPollLocked()
-            byOurClock = place.tellsNoPlace
+            byOurClock = place.hasPlayedByOurClock
             current = items.getOrNull(index)?.let(itemMeta)
             refusal = current?.takeIf { didFail }?.let {
                 refusedLocked(it.mediaId, STOPPED_WITH_AN_ERROR, place.reachedMs())
@@ -480,6 +480,7 @@ internal class CastControlBridge<T>(
             stoppedAtMs = current?.takeUnless { didFail }?.let(::shortOfItsEndLocked)
             stoppedAtMs?.let(::waitHereLocked)
             ended = refusal == null && stoppedAtMs == null
+            if (ended && byOurClock) tries.played()
             loadedOn = null
         }
         val id = current?.mediaId

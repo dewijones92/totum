@@ -246,8 +246,11 @@ A TV app went silent or lost the place in ways that looked like its own faults. 
   answer, the item is over; closed anywhere else, the TV is lost, as before. In a report: `poll failed: … so the item is over`.
 - **A DLNA TV that never tells a place is counted by the phone's own clock** (found by the review of the same day). The standard lets
   a renderer leave its time out, and Totum reads that as 0. Its natural end then looked like a stop at the start, so the queue
-  stood still. Once a TV has played for 10 s and its place has not moved at all, the time it has played is the place. In a
-  report: `placeByOurClock=true`.
+  stood still. Once a TV has played for 10 s and its place has not moved at all, the place is where Totum asked it to start
+  plus the time it has played. The same holds at once after a start or a jump to a later place when the TV goes on saying an
+  earlier one that does not move, so the screen, and the place that is saved, never fall back to 0. A TV that starts to tell
+  its place is believed from then on. An item heard to its end this way counts as played, so one refusal after it may be passed
+  over; an item that stops at once does not. In a report: `so the phone's own clock counts` and `placeByOurClock=true`.
 - **An item that finished on the TV does not start on the phone when the TV is let go.** The hand-over asks whether the item is over,
   not only whether it was to play.
 - **A live stream there has a place and no length** (the same day). Without a length Totum took no reading at all, so it never

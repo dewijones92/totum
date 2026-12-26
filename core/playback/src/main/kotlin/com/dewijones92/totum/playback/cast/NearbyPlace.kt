@@ -1,5 +1,6 @@
 package com.dewijones92.totum.playback.cast
 
+import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.playback.cast.control.CastReading
 
 internal class NearbyPlace(private val now: () -> Long) {
@@ -12,8 +13,12 @@ internal class NearbyPlace(private val now: () -> Long) {
     private var hasMoved = false
     private var playedMs = 0L
     private var playingAtMs: Long? = null
+    private var ourClockTold = false
 
-    val tellsNoPlace: Boolean get() = !hasMoved && playedMs > SETTLES_MS
+    val hasPlayedByOurClock: Boolean get() = !hasMoved && playedMs > SETTLES_MS
+
+    private val tellsNoPlace: Boolean
+        get() = !hasMoved && (playedMs > SETTLES_MS || isShortOfWhatWasAsked(firstToldMs))
 
     val lengthMs: Long? get() = heard?.durationMs?.takeIf { it > 0 }
 
@@ -30,6 +35,7 @@ internal class NearbyPlace(private val now: () -> Long) {
         hasMoved = false
         playedMs = 0L
         playingAtMs = null
+        ourClockTold = false
     }
 
     fun arrived() {
@@ -42,12 +48,28 @@ internal class NearbyPlace(private val now: () -> Long) {
         heard = before?.movedTo(askedMs, askedAtMs)
     }
 
-    fun believes(latest: CastReading): Boolean {
+    fun believed(latest: CastReading): CastReading? {
         countWhatPlayed(latest)
-        isThere = isThere || latest.positionMs >= askedMs - EARLY_MS || now() - askedAtMs > SETTLES_MS
-        if (isThere && latest.playsNow != null) heard = latest
-        return isThere
+        isThere = isThere || !isShortOfWhatWasAsked(latest.positionMs) || now() - askedAtMs > SETTLES_MS
+        if (!isThere) return null
+        val there = if (tellsNoPlace) byOurClock(latest) else latest
+        if (there.playsNow != null) heard = there
+        return there
     }
+
+    private fun byOurClock(latest: CastReading): CastReading {
+        if (!ourClockTold) {
+            Diag.log(
+                CastControlBridge.TAG,
+                "dewidebug nearby: the device says ${latest.positionMs}ms all the time, so the phone's own clock " +
+                    "counts [askedMs=$askedMs playedMs=$playedMs]",
+            )
+        }
+        ourClockTold = true
+        return latest.movedTo(askedMs + playedMs, latest.atMs)
+    }
+
+    private fun isShortOfWhatWasAsked(toldMs: Long?): Boolean = toldMs != null && toldMs < askedMs - EARLY_MS
 
     private fun countWhatPlayed(latest: CastReading) {
         val first = firstToldMs ?: latest.positionMs.also { firstToldMs = it }
@@ -56,13 +78,13 @@ internal class NearbyPlace(private val now: () -> Long) {
         playingAtMs = latest.atMs.takeIf { latest.playing }
     }
 
-    fun movedOnAt(latest: CastReading): Boolean = latest.playing && latest.positionMs > askedMs + MOVED_MS
+    fun movedOnAt(latest: CastReading): Boolean =
+        !tellsNoPlace && latest.playing && latest.positionMs > askedMs + MOVED_MS
 
     fun reachedMs(addedAtMost: Long = FRESH_MS): Long {
         val last = heard ?: return askedMs
         val since = if (last.playing) (now() - last.atMs).coerceIn(0L, addedAtMost) else 0L
-        val at = if (tellsNoPlace) askedMs + playedMs else last.positionMs
-        return (at + since).coerceAtLeast(0L)
+        return (last.positionMs + since).coerceAtLeast(0L)
     }
 
     private companion object {
