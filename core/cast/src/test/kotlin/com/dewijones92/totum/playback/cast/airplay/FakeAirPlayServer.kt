@@ -10,6 +10,7 @@ import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
@@ -33,6 +34,10 @@ internal class FakeAirPlayServer(
     private val eventServerSocket = ServerSocket(0, 4, InetAddress.getByName("127.0.0.1"))
     private val closed = AtomicBoolean(false)
     private val eventCSeq = AtomicInteger(0)
+    private val clients = CopyOnWriteArrayList<Socket>()
+    private val events = Executors.newSingleThreadExecutor { work ->
+        Thread(work, "fake-airplay-tells").apply { isDaemon = true }
+    }
 
     val port: Int get() = mainSocket.localPort
     val eventPort: Int get() = eventServerSocket.localPort
@@ -56,6 +61,14 @@ internal class FakeAirPlayServer(
 
     @Volatile var v1Ended: Boolean = false
 
+    @Volatile var refusesItems = false
+
+    @Volatile var away = false
+        set(value) {
+            field = value
+            if (value) clients.forEach { runCatching { it.close() } }
+        }
+
     @Volatile var lastEventChannel: HapCipherChannel? = null
 
     @Volatile var eventChannelConnected = CountDownLatch(1)
@@ -74,6 +87,8 @@ internal class FakeAirPlayServer(
             } catch (_: IOException) {
                 break
             }
+            clients += client
+            if (away) client.close()
             thread(name = "fake-airplay-conn-${client.port}", isDaemon = true) { handleClient(client) }
         }
     }
@@ -216,7 +231,8 @@ internal class FakeAirPlayServer(
                 ans
             }
             req.method == "SETUP" -> handleSetup(req.body)
-            req.method == "RECORD" || req.method == "TEARDOWN" -> Triple(200, ByteArray(0), "text/plain")
+            req.method == "RECORD" -> Triple(200, ByteArray(0), "text/plain")
+            req.method == "TEARDOWN" -> Triple(200, ByteArray(0), "text/plain").also { rate = 0.0 }
             req.method == "POST" && req.uri == "/feedback" -> Triple(200, ByteArray(0), "text/plain")
             req.method == "POST" && req.uri == "/command" -> handleV2Command(req.body)
             !v2Only -> dispatchV1(req)
@@ -456,6 +472,7 @@ internal class FakeAirPlayServer(
         val reply = if (streams != null) {
             mapOf("streams" to listOf(mapOf("streamID" to STREAM_ID, "type" to (streams[0]["type"] ?: 130))))
         } else {
+            eventChannelConnected = CountDownLatch(1)
             mapOf("eventPort" to eventPort, "timingPort" to 0)
         }
         return Triple(200, Bplist.encode(reply), AirPlayProtocol.BINARY_PLIST_MIME)
@@ -466,26 +483,11 @@ internal class FakeAirPlayServer(
         val inner = HapEventChannel.decodeVideoCommand(body) ?: return Triple(400, ByteArray(0), "text/plain")
         v2Commands += inner
         when (inner["type"]) {
-            "insertPlayQueueItem" -> {
-                val item = inner["item"] as? Map<String, Any>
-                itemUuid = item?.get("uuid") as? String
-                val uuid = itemUuid
-                if (uuid != null) {
-                    thread(isDaemon = true) {
-                        pushEvent(
-                            mapOf(
-                                "type" to "notification",
-                                "name" to "currentItemChanged",
-                                "itemCurrent" to mapOf("uuid" to uuid),
-                            ),
-                        )
-                    }
-                }
-            }
+            "insertPlayQueueItem" -> (inner["item"] as? Map<String, Any>)?.let(::itemCame)
             "setRate" -> {
                 rate = (inner["rate"] as? Number)?.toDouble() ?: 0.0
                 playbackState = if (rate > 0.0) "playing" else "paused"
-                thread(isDaemon = true) {
+                events.execute {
                     pushEvent(
                         mapOf(
                             "type" to "playbackState",
@@ -497,7 +499,7 @@ internal class FakeAirPlayServer(
             }
             "playbackInfo" -> {
                 val mid = inner["messageID"] ?: 0
-                thread(isDaemon = true) {
+                events.execute {
                     pushEvent(
                         mapOf(
                             "type" to "playbackInfo",
@@ -516,7 +518,7 @@ internal class FakeAirPlayServer(
                     val timescale = (time["timescale"] as Number).toDouble()
                     positionMs = (value * 1_000.0 / timescale).toLong()
                     val mid = inner["messageID"] ?: 0
-                    thread(isDaemon = true) {
+                    events.execute {
                         pushEvent(
                             mapOf(
                                 "type" to "seek",
@@ -532,6 +534,18 @@ internal class FakeAirPlayServer(
         return Triple(200, ByteArray(0), "text/plain")
     }
 
+    private fun itemCame(item: Map<String, Any>) {
+        val uuid = item["uuid"] as? String ?: return
+        itemUuid = uuid
+        positionMs = AirPlayProtocol.cmTimeSeconds(item["Start-Position"])?.let { (it * 1_000.0).toLong() } ?: 0L
+        val told = if (refusesItems) {
+            mapOf("type" to "notification", "name" to "itemFailedToPlayToEnd", "params" to "refused")
+        } else {
+            mapOf("type" to "notification", "name" to "currentItemChanged", "itemCurrent" to mapOf("uuid" to uuid))
+        }
+        events.execute { pushEvent(told) }
+    }
+
     private fun infoPayload(): Map<String, Any> = linkedMapOf(
         "rate" to rate,
         "readyToPlay" to (playbackState != "loading"),
@@ -545,6 +559,7 @@ internal class FakeAirPlayServer(
     private fun handleV1Play(req: RtspRequest): Triple<Int, ByteArray, String> {
         val plist = Bplist.decodeAny(req.body) as Map<String, Any>
         val uuid = plist["uuid"] as? String
+        if (refusesItems) return Triple(500, ByteArray(0), "text/plain")
         if (req.headers["x-apple-session-id"] == null || uuid == null || plist["Start-Position-Seconds"] !is Double) {
             return Triple(400, ByteArray(0), "text/plain")
         }
@@ -574,6 +589,7 @@ internal class FakeAirPlayServer(
         closed.set(true)
         runCatching { mainSocket.close() }
         runCatching { eventServerSocket.close() }
+        events.shutdownNow()
     }
 
     companion object {
