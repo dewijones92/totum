@@ -40,22 +40,19 @@
     <string name="tidy_notification_title">🧹 Queue tidied</string>
     <string name="tidy_undo">↩️ Undo</string>
     <plurals name="tidy_undone">
-        <item quantity="one">↩️ Put %d played item back in the queue</item>
-        <item quantity="other">↩️ Put %d played items back in the queue</item>
+        <item quantity="one">↩️ %d played item is back</item>
+        <item quantity="other">↩️ %d played items are back</item>
     </plurals>
-    <plurals name="tidy_undone_kept">
-        <item quantity="one">%d played download kept</item>
-        <item quantity="other">%d played downloads kept</item>
-    </plurals>
+    <string name="tidy_undone_both">↩️ Back in queue: %1$d, kept: %2$d</string>
     <plurals name="tidy_undone_only_kept">
-        <item quantity="one">↩️ Keeping %d played download on the phone</item>
-        <item quantity="other">↩️ Keeping %d played downloads on the phone</item>
+        <item quantity="one">↩️ %d download stays on the phone</item>
+        <item quantity="other">↩️ %d downloads stay on the phone</item>
     </plurals>
     <plurals name="tidy_downloads_freed">
         <item quantity="one">%1$d played download (%2$s) will be freed in %3$d hours unless you undo</item>
         <item quantity="other">%1$d played downloads (%2$s) will be freed in %3$d hours unless you undo</item>
     </plurals>
-    <string name="tidy_undo_nothing">⏳ Too late: the tidy-up can not be undone any more</string>
+    <string name="tidy_undo_nothing">⏳ Too late to undo the tidy-up</string>
 
     <string name="drive_backup_checked">✅ Backup checked %1$s</string>
     <string name="drive_backup_check_failed">❌ Backup could not be read: %1$s</string>

@@ -3,7 +3,7 @@ title: Smooth video at any speed
 kind: feature
 status: shipped
 area: playback
-updated: 2026-12-03
+updated: 2026-12-26
 ---
 
 # Smooth video at any speed
@@ -25,7 +25,7 @@ frames evenly. Decision and measurements: [ADR 139](../adr/0139-the-decoder-and-
 **Ask (Dewi, 2 Dec 2026, "1 yes"):** a Pixel 7 report showed AV1 1080p60 at 2x with Skip silences drawing nothing (`rendered=0
 droppedLate=1430` per 30 s) while the sound played. When the picture draws nothing for about 10 s while the sound plays,
 Totum steps down itself: the same height at a lower frame rate first, then the next lower height, never below the lowest
-rung, and says so ("📉 The picture kept freezing while the sound played, so this video now plays at 1080p30"). The drop is
+rung, and says so ("📉 The picture kept freezing, so it now plays at 1080p30"). The drop is
 for that video only: the Settings cap and a height chosen by hand are untouched, and a quality picked by hand lifts it.
 The Pi applies the same rule when casting. Decision: [ADR 204](../adr/0204-a-picture-that-stops-drawing-steps-down-its-frame-rate-then-its-height.md).
 

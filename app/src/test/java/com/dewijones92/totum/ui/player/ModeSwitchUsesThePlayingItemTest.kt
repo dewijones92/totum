@@ -24,6 +24,7 @@ import com.dewijones92.totum.settings.InMemoryAppPreferences
 import com.dewijones92.totum.settings.PlaybackMode
 import com.dewijones92.totum.ui.common.ListenMode
 import com.dewijones92.totum.ui.common.MediaItemActions
+import com.dewijones92.totum.ui.common.RowRefusal
 import com.dewijones92.totum.ui.common.UiEffects
 import com.dewijones92.totum.video.VideoPlaybackLauncher
 import com.dewijones92.totum.video.VideoResolver
@@ -93,6 +94,7 @@ class ModeSwitchUsesThePlayingItemTest {
                 )
             },
             object : UiEffects {
+                override fun couldNot(refusal: RowRefusal) = Unit
                 override fun announce(message: String) {
                     announced += message
                 }

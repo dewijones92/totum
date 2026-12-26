@@ -4,7 +4,6 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
@@ -13,6 +12,7 @@ import com.dewijones92.totum.R
 import com.dewijones92.totum.TotumApplication
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.reminders.kit.showOverLockScreen
+import com.dewijones92.totum.tell.teller
 import com.dewijones92.totum.theme.TotumTheme
 
 class QuickAlarmActivity : ComponentActivity() {
@@ -35,18 +35,19 @@ class QuickAlarmActivity : ComponentActivity() {
             TotumTheme(darkTheme = false) {
                 QuickAlarmScreen(view.presets, alarms::localNow, actions) { title, time ->
                     val at = alarms.setQuickAlarm(title, time, SOURCE)
-                    val message = if (at == null) {
-                        getString(R.string.quick_alarm_refused, DailyAlarmNotifications.hhmm(time))
+                    if (at == null) {
+                        val refused = getString(R.string.quick_alarm_refused, DailyAlarmNotifications.hhmm(time))
+                        teller.failed(refused, DailyAlarmController.TAG)
                     } else {
-                        getString(
+                        val set = getString(
                             R.string.quick_alarm_set_toast,
                             DailyAlarmNotifications.hhmm(time),
                             resources.dayPhrase(at.toLocalDate(), alarms.localNow().toLocalDate()),
                             title.ifBlank { getString(R.string.oneoff_new) },
                         )
+                        teller.wentWell(set, DailyAlarmController.TAG)
+                        finish()
                     }
-                    Toast.makeText(this, message, Toast.LENGTH_LONG).show()
-                    if (at != null) finish()
                 }
             }
         }

@@ -6,6 +6,8 @@ on:
     paths-ignore:
       - "aerarium/**"
       - ".github/workflows/aerarium.yml"
+      # The crash sink has its own workflow. A pull request still runs every check here (ADR 202).
+      - "tools/crashlog-server/**"
   pull_request:
   # A hand-startable run, because a push event is not guaranteed to produce one.
   #

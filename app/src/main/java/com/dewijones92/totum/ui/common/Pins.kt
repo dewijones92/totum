@@ -1,7 +1,6 @@
 package com.dewijones92.totum.ui.common
 
 import android.content.Context
-import android.widget.Toast
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.outlined.PushPin
@@ -118,8 +117,9 @@ private class ContainerPinActions(
 
     override fun rearrange(from: String) = openRearranging(from)
 
-    private fun say(res: Int, title: String) =
-        Toast.makeText(context, context.getString(res, title), Toast.LENGTH_SHORT).show()
+    private fun wentWell(res: Int, title: String) = container.teller.wentWell(context.getString(res, title), "pin")
+
+    private fun couldNot(res: Int, title: String) = container.teller.failed(context.getString(res, title), "pin")
 
     override fun toggle(pin: Pin) {
         if (isPinned(pin.key)) {
@@ -127,7 +127,7 @@ private class ContainerPinActions(
         } else {
             container.pinStore.pin(pin)
             container.statsLog.use(UseKind.PIN, pin.key)
-            say(R.string.pin_added, pin.title)
+            wentWell(R.string.pin_added, pin.title)
         }
     }
 
@@ -135,11 +135,11 @@ private class ContainerPinActions(
         if (!isPinned(pin.key)) container.pinStore.pin(pin)
         val shortcuts = container.homeScreenShortcuts
         if (shortcuts == null) {
-            say(R.string.pin_added, pin.title)
+            wentWell(R.string.pin_added, pin.title)
             return
         }
         container.applicationScope.launch {
-            if (!shortcuts.requestPin(pin, lockOnOpen)) say(R.string.pin_home_unsupported, pin.title)
+            if (!shortcuts.requestPin(pin, lockOnOpen)) couldNot(R.string.pin_home_unsupported, pin.title)
         }
     }
 
@@ -178,17 +178,10 @@ private class ContainerPinActions(
             val outcome = tileActions.run(pin, action, placement)
             withContext(Dispatchers.Main) {
                 when (outcome) {
-                    is PinOutcome.Done -> Toast.makeText(
-                        context,
-                        "✅ ${pin.titleThrough(ItemShields)}: ${outcome.what}",
-                        Toast.LENGTH_SHORT
-                    ).show()
+                    is PinOutcome.Done ->
+                        container.teller.wentWell("✅ ${pin.titleThrough(ItemShields)}: ${outcome.what}", "pin")
                     is PinOutcome.Failed ->
-                        Toast.makeText(
-                            context,
-                            "❌ ${pin.titleThrough(ItemShields)}: ${outcome.why}",
-                            Toast.LENGTH_LONG
-                        ).show()
+                        container.teller.failed("❌ ${pin.titleThrough(ItemShields)}: ${outcome.why}", "pin")
                     is PinOutcome.Open, is PinOutcome.OpenSource -> Unit
                 }
                 onOutcome(outcome)
@@ -212,7 +205,7 @@ private class ContainerPinActions(
                 is PinPlayed.Started -> if (played.showsPicture) expandPlayer()
                 is PinPlayed.Failed -> {
                     Diag.warn("pin", "${pin.key} did not play: ${played.why}")
-                    say(R.string.pin_could_not_play, pin.titleThrough(ItemShields))
+                    couldNot(R.string.pin_could_not_play, pin.titleThrough(ItemShields))
                 }
             }
         }

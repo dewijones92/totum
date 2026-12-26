@@ -87,7 +87,7 @@ class LocalPlaylistWithPhoneFilesTest {
             store = store,
             queue = queue,
             downloads = FakeDownloadManager(),
-            playlistRemovals = PlaylistRemovals(store, backgroundScope),
+            playlistRemovals = PlaylistRemovals(store, backgroundScope) { _, _ -> },
         )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.items.collect { } }
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.name.collect { } }

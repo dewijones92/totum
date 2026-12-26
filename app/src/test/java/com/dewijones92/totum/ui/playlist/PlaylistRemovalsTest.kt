@@ -9,6 +9,7 @@ import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.PlaylistId
 import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.tell.Withdraws
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -17,6 +18,9 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class PlaylistRemovalsTest {
+
+    private val withdrawn = mutableListOf<String>()
+    private val offers = Withdraws { about, _ -> withdrawn += about }
 
     private fun video(id: String) = PlayableItem(
         item = MediaItem(MediaItemId(id), SourceId("ch"), id, publishedAt = null, duration = null),
@@ -37,10 +41,12 @@ class PlaylistRemovalsTest {
         store.addItem(road, video("r1"))
         store.addItem(road, video("r2"))
         store.addItem(sleep, video("s1"))
-        val removals = PlaylistRemovals(store, this)
+        val removals = PlaylistRemovals(store, this, offers)
 
         val held = removals.delete(store.observePlaylists().first().filter { it.id != gym })!!
+        assertEquals("nothing is taken back before it is gone", emptyList<String>(), withdrawn)
         advanceUntilIdle()
+        assertEquals(setOf(road.offersAbout, sleep.offersAbout), withdrawn.toSet())
 
         assertEquals(listOf("Gym"), store.names())
         assertEquals(listOf("Sleep", "Road trip"), held.summary)
@@ -59,7 +65,7 @@ class PlaylistRemovalsTest {
         val store = InMemoryLocalPlaylistStore()
         val id = store.create("Quick")
         store.addItem(id, video("q1"))
-        val removals = PlaylistRemovals(store, this)
+        val removals = PlaylistRemovals(store, this, offers)
 
         val held = removals.delete(listOf(LocalPlaylist(id, "Quick", 1)))!!
         removals.restore(held)
@@ -74,7 +80,7 @@ class PlaylistRemovalsTest {
         val store = InMemoryLocalPlaylistStore()
         store.create("Keep")
 
-        assertNull(PlaylistRemovals(store, this).delete(emptyList()))
+        assertNull(PlaylistRemovals(store, this, offers).delete(emptyList()))
         advanceUntilIdle()
 
         assertEquals(listOf("Keep"), store.names())
@@ -85,7 +91,7 @@ class PlaylistRemovalsTest {
         val store = InMemoryLocalPlaylistStore()
         val real = store.create("Real")
         store.addItem(real, video("x"))
-        val removals = PlaylistRemovals(store, this)
+        val removals = PlaylistRemovals(store, this, offers)
 
         val held = removals.delete(
             listOf(LocalPlaylist(PlaylistId("ghost"), "Ghost", 0), LocalPlaylist(real, "Real", 1))
@@ -93,6 +99,7 @@ class PlaylistRemovalsTest {
         removals.restore(held)
         advanceUntilIdle()
 
+        assertEquals("only what was deleted takes its offers back", listOf(real.offersAbout), withdrawn)
         assertEquals(listOf("Real"), store.names())
         assertEquals(listOf("x"), store.observeItems(real).first().map { it.item.id.value })
     }

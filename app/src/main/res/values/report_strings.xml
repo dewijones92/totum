@@ -42,12 +42,11 @@
     <string name="settings_send_state_summary">Sends your queue, history, settings, alarms and stats to your Pi, without sign-in tokens, so it can be read there.</string>
     <string name="settings_send_state_sending">⏳ Sending your state…</string>
     <string name="settings_send_state_sent">✅ State sent to your Pi (%1$d KB)</string>
-    <string name="settings_send_state_no_sign_in">⚠️ Not signed in to your home server, so nothing was sent.</string>
-    <string name="settings_send_state_not_gathered">❌ The state could not be gathered. The event log says why.</string>
-    <string name="settings_send_state_low_memory">⚠️ The phone is low on memory, so nothing was sent. Try again in a while.</string>
-    <string name="settings_send_state_refused">❌ Your Pi did not take the state. Try again.</string>
+    <string name="settings_send_state_no_sign_in">⚠️ Not sent: no home server sign-in</string>
+    <string name="settings_send_state_not_gathered">❌ Your state couldn\'t be gathered</string>
+    <string name="settings_send_state_low_memory">⚠️ Not sent: phone low on memory</string>
+    <string name="settings_send_state_refused">❌ Your Pi didn\'t take it. Try again</string>
     <string name="settings_send_state_test_run">⚠️ A test run sends nothing.</string>
-    <string name="report_toast_sent">✅ Report sent. 📤 Extra details are on their way</string>
     <string name="report_status_sent">✅ Report sent</string>
     <string name="report_status_nothing_waiting">✅ No report is left to send</string>
     <string name="report_status_all_sent">✅ Report and details sent</string>
@@ -116,6 +115,14 @@
     <string name="report_waiting_pi_no_reply">⚠️ Report waiting, your Pi did not answer. It will try again by itself</string>
     <string name="report_waiting_pi_error">⚠️ Report waiting, your Pi answered with an error. It will try again by itself</string>
     <string name="report_waiting_by_hand">📤 Report waiting. Sending by itself is off, so tap send when you have signal</string>
+    <!-- The same, short enough for a toast. The Settings row has the long words, with what to do. -->
+    <string name="report_toast_by_itself">📤 Report waits and sends itself</string>
+    <string name="report_toast_no_network">📤 Report waits for signal</string>
+    <string name="report_toast_part_sent">📤 Report partly sent; it goes on</string>
+    <string name="report_toast_pi_no_reply">⚠️ No answer from Pi; report waits</string>
+    <string name="report_toast_pi_error">⚠️ Your Pi failed; report waits</string>
+    <string name="report_toast_by_hand">📤 Report waits: tap send later</string>
+    <string name="report_toast_refused">🔌 Your Pi refused this report</string>
     <plurals name="settings_waiting_reports_by_itself">
         <item quantity="one">📤 %1$d report waiting (%2$d KB), it will try again by itself</item>
         <item quantity="other">📤 %1$d reports waiting (%2$d KB), they will try again by themselves</item>

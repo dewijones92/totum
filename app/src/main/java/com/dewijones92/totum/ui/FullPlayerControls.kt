@@ -16,7 +16,6 @@ import com.dewijones92.totum.queue.PlaybackQueue
 import com.dewijones92.totum.queue.SkipWhy
 import com.dewijones92.totum.queue.watchUpNextSkips
 import com.dewijones92.totum.settings.AppPreferences
-import com.dewijones92.totum.ui.common.LocalSnackbarOffers
 import com.dewijones92.totum.ui.player.PlaybackToggles
 import com.dewijones92.totum.ui.player.PlayerActions
 import com.dewijones92.totum.ui.player.QualityControl
@@ -29,7 +28,7 @@ import com.dewijones92.totum.video.VideoPlaybackLauncher
 @Composable
 internal fun upNextControls(queue: PlaybackQueue, upNext: List<QueueEntry>): QueueControls {
     val edits = remember(queue) { PhoneQueueEdits(queue) }
-    val changes = rememberQueueChanges(edits, LocalSnackbarOffers.current)
+    val changes = rememberQueueChanges(edits)
     val skips by remember(queue) { queue.watchUpNextSkips() }.collectAsStateWithLifecycle(emptyMap())
     return queueControls(upNext, changes, skips) { entry ->
         val at = queue.state.value.entries.indexOfFirst { it.item.item.id == entry.item.item.id }

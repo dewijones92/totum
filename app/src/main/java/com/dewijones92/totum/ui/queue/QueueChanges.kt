@@ -1,7 +1,6 @@
 package com.dewijones92.totum.ui.queue
 
 import android.content.Context
-import android.widget.Toast
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
@@ -26,11 +25,12 @@ import com.dewijones92.totum.queue.EditableQueue
 import com.dewijones92.totum.queue.EditedQueue
 import com.dewijones92.totum.ui.common.MediaSort
 import com.dewijones92.totum.ui.common.SnackbarOffers
+import com.dewijones92.totum.ui.common.rememberTelling
 
 @Stable
 internal class QueueChanges(
     val queue: EditableQueue,
-    private val offers: SnackbarOffers?,
+    private val offers: SnackbarOffers,
     private val context: Context,
 ) {
     fun make(edit: QueueEdit, beforePlaying: (QueueSnapshot) -> Unit = {}): EditedQueue? {
@@ -38,7 +38,7 @@ internal class QueueChanges(
         val edited = if (allowed) queue.edit(edit, beforePlaying) else null
         if (edited == null) {
             Diag.log("queue", "dewidebug ${edit.summary} not made on ${queue.name} [the home server takes it=$allowed]")
-            if (!allowed) say(HomePiCall.NEEDS_UPDATING)
+            if (!allowed) couldNot(HomePiCall.NEEDS_UPDATING)
         }
         return edited
     }
@@ -73,13 +73,13 @@ internal class QueueChanges(
     fun putInOrder(picks: OrderPicks) {
         val edited = picks.done { make(it) } ?: return
         val placed = (edited.edit as QueueEdit.InOrder).ids.count { it != edited.before.placeId?.value }
-        if (placed == 0) return say(context.getString(R.string.queue_in_order_nothing))
+        if (placed == 0) return couldNot(context.getString(R.string.queue_in_order_nothing))
         offerUndo(edited, context.resources.getQuantityString(R.plurals.queue_in_order_done, placed, placed))
     }
 
     fun putPlayingAfter(anchor: MediaItem) {
         val edited = make(QueueEdit.CurrentAfter(anchor.id.value)) ?: return
-        if (!edited.changed) return say(context.getString(R.string.queue_playing_after_refused))
+        if (!edited.changed) return couldNot(context.getString(R.string.queue_playing_after_refused))
         offerUndo(edited, context.getString(R.string.queue_playing_after_done, ItemShields.titleOf(anchor)))
     }
 
@@ -92,26 +92,20 @@ internal class QueueChanges(
         shuffle({ seed -> QueueEdit.ShuffleTogether(chosen.map { it.item.item.id.value }, groupId, title, seed) })
     }
 
-    fun say(text: String) {
-        if (offers == null) toast(text) else offers.offer(text, null, "queue")
-    }
+    fun say(text: String) = offers.wentWell(text, "queue")
+
+    private fun couldNot(why: String) = offers.failed(why, "queue")
 
     private fun offerUndo(edited: EditedQueue, message: String, stays: SnackbarDuration = SnackbarDuration.Long) {
-        if (offers == null) {
-            Diag.log("queue", "dewidebug ${edited.edit.summary}: no snackbar here, so there is no undo")
-            return toast(message)
-        }
         if (!edited.canGoBack) {
             Diag.log("queue", "dewidebug ${edited.edit.summary} on ${queue.name}: it cannot go back, so no undo")
             return say(message)
         }
         offers.offer(message, context.getString(R.string.queue_undo), "queue", stays) {
             Diag.log("queue", "dewidebug ${edited.edit.summary} on ${queue.name}: undo asked")
-            if (!edited.undo()) say(context.getString(R.string.queue_undo_refused))
+            if (!edited.undo()) couldNot(context.getString(R.string.queue_undo_refused))
         }
     }
-
-    private fun toast(text: String) = Toast.makeText(context, text, Toast.LENGTH_LONG).show()
 }
 
 internal fun OrderPicks.done(make: (QueueEdit) -> EditedQueue?): EditedQueue? {
@@ -124,7 +118,8 @@ internal fun OrderPicks.done(make: (QueueEdit) -> EditedQueue?): EditedQueue? {
 }
 
 @Composable
-internal fun rememberQueueChanges(queue: EditableQueue, offers: SnackbarOffers?): QueueChanges {
+internal fun rememberQueueChanges(queue: EditableQueue): QueueChanges {
+    val offers = rememberTelling()
     val context = LocalContext.current
     return remember(queue, offers, context) { QueueChanges(queue, offers, context) }
 }

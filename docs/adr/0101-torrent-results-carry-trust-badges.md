@@ -2,13 +2,14 @@
 title: Torrent results carry trust badges
 kind: adr
 status: accepted
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 # 101. Torrent results carry trust badges
 
 - Status: Accepted
 - Date: 2026-10-30
+- Amended by: [ADR 291](0291-a-message-is-told-where-every-word-of-it-can-be-read.md) (messages are on a bar that shows every word)
 
 ## Context
 

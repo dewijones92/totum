@@ -4,17 +4,14 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.widget.Toast
 import androidx.core.app.NotificationManagerCompat
 import com.dewijones92.totum.R
 import com.dewijones92.totum.TotumApplication
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.notifications.HousekeepingNotifier
 import com.dewijones92.totum.queue.QueueTidy
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 class QueueTidyUndoReceiver : BroadcastReceiver() {
@@ -36,7 +33,11 @@ class QueueTidyUndoReceiver : BroadcastReceiver() {
                         }
                         NotificationManagerCompat.from(context).cancel(HousekeepingNotifier.TIDY_ID)
                         val said = undoneText(context, undone)
-                        withContext(Dispatchers.Main) { Toast.makeText(context, said, Toast.LENGTH_LONG).show() }
+                        if (undone.restored + undone.kept > 0) {
+                            container.teller.wentWell(said, "tidy")
+                        } else {
+                            container.teller.failed(said, "tidy")
+                        }
                     } finally {
                         pending.finish()
                     }
@@ -50,11 +51,8 @@ class QueueTidyUndoReceiver : BroadcastReceiver() {
     private fun undoneText(context: Context, undone: QueueTidy.Undone): String {
         val resources = context.resources
         return when {
-            undone.restored > 0 && undone.kept > 0 -> context.getString(
-                R.string.tidy_joined,
-                resources.getQuantityString(R.plurals.tidy_undone, undone.restored, undone.restored),
-                resources.getQuantityString(R.plurals.tidy_undone_kept, undone.kept, undone.kept),
-            )
+            undone.restored > 0 && undone.kept > 0 ->
+                context.getString(R.string.tidy_undone_both, undone.restored, undone.kept)
             undone.restored > 0 ->
                 resources.getQuantityString(R.plurals.tidy_undone, undone.restored, undone.restored)
             undone.kept > 0 ->

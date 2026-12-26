@@ -31,7 +31,10 @@ RULESET = {
 
 WORKFLOWS = {
     "ci.yml": {
-        True: {"push": {"branches": ["main"], "paths-ignore": ["aerarium/**"]}, "pull_request": None},
+        True: {
+            "push": {"branches": ["main"], "paths-ignore": ["aerarium/**", "tools/crashlog-server/**"]},
+            "pull_request": None,
+        },
         "jobs": {"changes": {"name": "What changed (Totum)"}, "build": {"name": "Quality gates + build"}},
     },
     "pr-quality.yml": {
