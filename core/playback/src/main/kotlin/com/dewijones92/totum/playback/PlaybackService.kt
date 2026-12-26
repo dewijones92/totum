@@ -43,8 +43,8 @@ import com.dewijones92.totum.playback.cast.CastTv
 import com.dewijones92.totum.playback.cast.CodecRefusals
 import com.dewijones92.totum.playback.cast.NearbyCastSession
 import com.dewijones92.totum.playback.cast.PcScreens
-import com.dewijones92.totum.playback.cast.PrefsPairedTvs
 import com.dewijones92.totum.playback.cast.PlayServices
+import com.dewijones92.totum.playback.cast.PrefsPairedTvs
 import com.dewijones92.totum.playback.cast.PrefsRefusalStore
 import com.dewijones92.totum.playback.cast.ScreenPage
 import com.dewijones92.totum.playback.cast.ScreenSession

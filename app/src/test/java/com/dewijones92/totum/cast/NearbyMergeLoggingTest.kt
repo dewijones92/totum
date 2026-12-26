@@ -40,7 +40,10 @@ class NearbyMergeLoggingTest {
         repeat(25) { AndroidNearbyScanner.logNearbyMerge(counts, changes) }
 
         assertEquals(said().toString(), 1, said().size)
-        assertTrue(said().single(), "raw=6 (tv=0, cc=2, ap=1, dlna=3)" in said().single() && "shown=4" in said().single())
+        assertTrue(
+            said().single(),
+            "raw=6 (tv=0, cc=2, ap=1, dlna=3)" in said().single() && "shown=4" in said().single()
+        )
     }
 
     @Test

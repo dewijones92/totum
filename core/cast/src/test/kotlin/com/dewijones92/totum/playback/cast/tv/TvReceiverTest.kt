@@ -2,6 +2,7 @@ package com.dewijones92.totum.playback.cast.tv
 
 import com.dewijones92.totum.playback.cast.NowPlaying
 import com.dewijones92.totum.playback.cast.ScreenTransportCommand
+import com.dewijones92.totum.playback.cast.showPictureCommand
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -118,6 +119,27 @@ class TvReceiverTest {
 
         assertEquals(listOf("load 1", "pause", "seek 61000", "play", "rate 1.5", "volume 40", "stop"), player.told)
         eventually("the volume is reported") { phone.reports.any { it.volumePercent == 40 } }
+    }
+
+    @Test
+    fun `a photo and an album picture from a later phone are passed over, and what plays goes on`() {
+        val phone = connect()
+        phone.stream(1)
+        eventually("the load arrives") { player.lastLoad?.load == 1L }
+        player.told.clear()
+
+        phone.send(showPictureCommand("/c/token/photo.jpg", "A photo", direct = true))
+        phone.send("""{"do":"show","url":"/c/token/2.jpg","turned":90,"next":"/c/token/3.jpg","everyMs":5000}""")
+        phone.send("""{"do":"pause"}""")
+        eventually("the TV still listens") { player.told.isNotEmpty() }
+        assertEquals(listOf("pause"), player.told)
+        assertEquals(null, phone.last?.error)
+
+        phone.send(
+            """{"do":"load","load":2,"url":"http://203.0.113.9:1234/c/token/manifest.mpd","pos":0,"play":true,""" +
+                """"rate":1.0,"title":"A song","subs":null,"art":{"url":"/c/token/cover.jpg"}}"""
+        )
+        eventually("a song with its album picture plays") { phone.last.let { it?.load == 2L && it.playing } }
     }
 
     @Test

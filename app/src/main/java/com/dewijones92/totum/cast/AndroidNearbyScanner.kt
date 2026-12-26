@@ -246,15 +246,18 @@ class AndroidNearbyScanner(
     }
 
     private fun serviceFlow(): Flow<List<DiscoveredDevice>> = combine(
-        serviceFlow(AIRPLAY_SERVICE_TYPE, "AirPlay", ::airPlayDeviceFrom).onStart { emit(emptyList()) },
-        serviceFlow(TvWire.SERVICE_TYPE, "Totum TV", ::totumTvFrom).onStart { emit(emptyList()) },
+        serviceFlow(Sought(AIRPLAY_SERVICE_TYPE, "AirPlay", ::airPlayDeviceFrom)).onStart { emit(emptyList()) },
+        serviceFlow(Sought(TvWire.SERVICE_TYPE, "Totum TV", ::totumTvFrom)).onStart { emit(emptyList()) },
     ) { airplays, tvs -> tvs + airplays }
 
-    private fun serviceFlow(
-        type: String,
-        kind: String,
-        read: (String, String, Int, Map<String, ByteArray?>) -> DiscoveredDevice?,
-    ): Flow<List<DiscoveredDevice>> = callbackFlow {
+    private class Sought(
+        val type: String,
+        val kind: String,
+        val read: (String, String, Int, Map<String, ByteArray?>) -> DiscoveredDevice?,
+    )
+
+    private fun serviceFlow(sought: Sought): Flow<List<DiscoveredDevice>> = callbackFlow {
+        val kind = sought.kind
         if (needsLocalNetwork(appContext)) {
             Diag.log(TAG, "dewidebug nearby $kind scan skipped: local network permission needed")
             trySend(emptyList())
@@ -279,7 +282,7 @@ class AndroidNearbyScanner(
             if (!closed.get()) trySend(resolved.values.sortedBy { it.name.lowercase() })
         }
 
-        val resolveContext = ResolveContext(kind, read, nsd, safeExecutor, api34Callbacks, resolved, ::publish)
+        val resolveContext = ResolveContext(sought, nsd, safeExecutor, api34Callbacks, resolved, ::publish)
 
         val discoveryListener = object : NsdManager.DiscoveryListener {
             override fun onDiscoveryStarted(serviceType: String) {
@@ -324,7 +327,7 @@ class AndroidNearbyScanner(
         }
 
         runCatching {
-            nsd.discoverServices(type, NsdManager.PROTOCOL_DNS_SD, discoveryListener)
+            nsd.discoverServices(sought.type, NsdManager.PROTOCOL_DNS_SD, discoveryListener)
         }.onFailure { err ->
             Diag.warn(TAG, "dewidebug nearby $kind NSD failed to start: ${err.message}", err)
             trySend(emptyList())
@@ -341,14 +344,15 @@ class AndroidNearbyScanner(
     }
 
     private class ResolveContext(
-        val kind: String,
-        val read: (String, String, Int, Map<String, ByteArray?>) -> DiscoveredDevice?,
+        val sought: Sought,
         val nsd: NsdManager,
         val executor: Executor,
         val callbacks: ConcurrentHashMap<String, Any>,
         val resolved: ConcurrentHashMap<String, DiscoveredDevice>,
         val onChanged: () -> Unit,
-    )
+    ) {
+        val kind: String get() = sought.kind
+    }
 
     @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     private fun registerInfoApi34(
@@ -363,7 +367,7 @@ class AndroidNearbyScanner(
 
             override fun onServiceUpdated(info: NsdServiceInfo) {
                 val host = pickBestHost(info.hostAddresses) ?: return
-                val device = ctx.read(serviceName, host, info.port, info.attributes)
+                val device = ctx.sought.read(serviceName, host, info.port, info.attributes)
                 if (device != null) {
                     ctx.resolved[serviceName] = device
                 } else {
@@ -416,7 +420,7 @@ class AndroidNearbyScanner(
 
                         override fun onServiceResolved(info: NsdServiceInfo) {
                             val host = info.host?.hostAddress ?: return
-                            val device = ctx.read(serviceName, host, info.port, info.attributes)
+                            val device = ctx.sought.read(serviceName, host, info.port, info.attributes)
                             if (device != null) {
                                 ctx.resolved[serviceName] = device
                                 ctx.onChanged()

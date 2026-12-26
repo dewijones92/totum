@@ -279,9 +279,9 @@ class APhoneAndATvOfDifferentVersionsTest {
     @Test
     fun `a newer TV that still understands this phone is not refused`() {
         val port = serve {
-            val about = TvAbout(TV_ID, "A test TV", TvWire.VERSION + 5, TvWire.VERSION)
             if (it.path == TvWire.ABOUT) {
-                json(TvWire.json.encodeToString(TvAbout.serializer(), about))
+                val spoken = """"version":${TvWire.VERSION + 5},"oldest":${TvWire.VERSION}"""
+                json("""{"id":"$TV_ID","name":"A test TV",$spoken,"shows":["image/jpeg","image/heic"]}""")
             } else {
                 json("""{"why":"A_REASON_OF_LATER","more":true}""", Http.FORBIDDEN)
             }
