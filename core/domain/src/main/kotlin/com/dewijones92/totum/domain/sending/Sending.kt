@@ -83,9 +83,10 @@ public sealed interface Part {
     @SerialName("sent")
     public data class Sent(val what: Shape, val made: Made = Made.Unknown, val heightNow: Int? = null) : Part
 
+    /** [what] is the picture or sound that the item has and the device does not get. */
     @Serializable
     @SerialName("left-out")
-    public data class LeftOut(val why: Why) : Part
+    public data class LeftOut(val why: Why, val what: Shape? = null) : Part
 
     @Serializable
     @SerialName("not-there")
@@ -160,5 +161,11 @@ public enum class Reason {
     VPN_IN_THE_WAY,
     SOURCE_NOT_REACHED,
     SOUND_CANNOT_BE_DECODED,
+
+    /** It was fetched and then nothing played. */
+    DID_NOT_START,
+
+    /** Totum gives every device this kind of sound. */
+    NEARLY_EVERY_DEVICE_PLAYS_IT,
     UNKNOWN,
 }

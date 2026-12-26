@@ -1,6 +1,7 @@
 package com.dewijones92.totum.playback.cast
 
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.domain.sending.ComesFrom
 import com.dewijones92.totum.domain.sending.Receiver
 import com.dewijones92.totum.domain.sending.SendWay
 import com.dewijones92.totum.domain.sending.Sending
@@ -16,7 +17,7 @@ import com.dewijones92.totum.domain.sending.inOneLine
  * Writes down what happens while items are sent to one device. The code that decides calls it, on the phone and on
  * the Pi alike, and nothing else makes a [Sending]. [tell] gets all of them after each change, and one without an item
  * while there is only the device. A step of the device needs no item id. What is told about an item that was not begun,
- * or was let go, is passed over: it comes from a try that is over.
+ * or was let go, is passed over: it comes from a try that is over. A device fetches [from] here unless told otherwise.
  *
  * [tell] is called while the recorder is locked, so that what is told comes in the order in which it happened. It must
  * only hand the list over, to a flow for example: whatever waits in it holds up the code that sends.
@@ -25,6 +26,7 @@ public class SendingRecorder(
     private var to: Receiver,
     private val times: UsualTimes = UsualTimes(),
     private val now: () -> Long = System::currentTimeMillis,
+    private val from: ComesFrom = ComesFrom.UNKNOWN,
     private val tell: (List<Sending>) -> Unit,
 ) {
     private var device = Sending(to = to, steps = StepKind.OF_THE_DEVICE.map(::Step), startedAtMs = now())
@@ -40,7 +42,7 @@ public class SendingRecorder(
 
     @Synchronized
     public fun begin(itemId: String) {
-        items[itemId] = fresh(itemId, to, now())
+        items[itemId] = anItem(itemId, to, from, now())
         publish(items.getValue(itemId))
     }
 
@@ -49,7 +51,7 @@ public class SendingRecorder(
     public fun tryAnotherWay(itemId: String, why: Why) {
         val before = items[itemId] ?: return
         val dropped = Tried(before.picture, before.sound, why, now() - before.startedAtMs)
-        items[itemId] = fresh(itemId, to, now()).copy(tried = before.tried + dropped, without = before.without)
+        items[itemId] = anItem(itemId, to, from, now()).copy(tried = before.tried + dropped, without = before.without)
         publish(items.getValue(itemId))
     }
 
@@ -63,7 +65,7 @@ public class SendingRecorder(
     public fun going(kind: StepKind, itemId: String? = null, percent: Int? = null): Unit = move(kind, itemId) { state ->
         when (state) {
             is StepState.Going -> state.copy(percent = percent ?: state.percent)
-            is StepState.Done, is StepState.Hangs -> state
+            is StepState.Done, is StepState.Hangs, StepState.NotNeeded -> state
             else -> StepState.Going(now(), percent)
         }
     }
@@ -126,8 +128,8 @@ public class SendingRecorder(
     }
 }
 
-private fun fresh(itemId: String, to: Receiver, atMs: Long) =
-    Sending(itemId, to, steps = StepKind.OF_AN_ITEM.map(::Step), startedAtMs = atMs)
+private fun anItem(itemId: String, to: Receiver, from: ComesFrom, atMs: Long): Sending =
+    Sending(itemId, to, steps = StepKind.OF_AN_ITEM.map(::Step), from = from, startedAtMs = atMs)
 
 /** Once it plays, no step before it can still be going on, whether its end was seen or not. */
 private fun Sending.nowThatItPlays(atMs: Long): Sending = copy(

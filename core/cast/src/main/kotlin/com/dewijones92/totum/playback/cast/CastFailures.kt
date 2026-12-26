@@ -2,6 +2,8 @@ package com.dewijones92.totum.playback.cast
 
 import com.dewijones92.totum.common.DeviceWord
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.domain.sending.Reason
+import com.dewijones92.totum.domain.sending.Why
 import java.util.concurrent.ConcurrentHashMap
 
 public class NoReadableTracks(public val label: String, public val summary: String) :
@@ -13,6 +15,7 @@ public class CastFailures(
     private val threshold: Int = THRESHOLD,
     private val windowMs: Long = WINDOW_MS,
 ) {
+    private val facts = SendingFacts(tvs)
     private val seen = ConcurrentHashMap<String, MutableList<Long>>()
     private val told = ConcurrentHashMap.newKeySet<String>()
 
@@ -31,6 +34,7 @@ public class CastFailures(
         if (recent.size < threshold || !told.add(mediaId)) return false
         Diag.warn("cast", "$mediaId: ${recent.size} failures in ${windowMs / MS_PER_S}s; telling the user: $reason")
         tvs.failed(mediaId, reason)
+        facts.failed(mediaId, what, Why(Reason.CANNOT_BE_READ, reason))
         return true
     }
 
@@ -47,6 +51,7 @@ public class CastFailures(
             cause,
         )
         tvs.sourceUnreachable(mediaId, cause.reason)
+        facts.failed(mediaId, what, Why(Reason.SOURCE_NOT_REACHED, cause.reason))
         return true
     }
 

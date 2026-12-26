@@ -56,7 +56,7 @@ private fun StepState.inShort(): String = when (this) {
 
 private fun Part.inShort(): String = when (this) {
     is Part.Sent -> "${what.inShort()} ${made.inShort()}${heightNow?.let { ", now ${it}p" }.orEmpty()}"
-    is Part.LeftOut -> "left out (${why.inShort()})"
+    is Part.LeftOut -> "left out${what?.let { " ${it.inShort()}" }.orEmpty()} (${why.inShort()})"
     Part.NotThere -> "none"
     Part.Unknown -> "?"
 }

@@ -21,6 +21,9 @@ public interface CastTvPort {
 
     public fun codecSteps(steps: Map<String, CastCodecStep>) {}
 
+    /** Who writes down what happens with this item on its device, for the card, the log and a report. */
+    public fun sendings(mediaId: String): SendingRecorder? = null
+
     public fun stage(mediaId: String, now: CastStage?, percent: Int? = null) {}
 
     public fun failed(mediaId: String, reason: String?) {}

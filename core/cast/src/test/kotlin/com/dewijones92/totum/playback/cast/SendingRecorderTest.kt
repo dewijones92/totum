@@ -26,7 +26,7 @@ class SendingRecorderTest {
     private var clock = 1_000L
     private val told = mutableListOf<List<Sending>>()
     private val times = UsualTimes()
-    private val recorder = SendingRecorder(Receiver("TV", SendWay.DLNA), times, { clock }, { told += it })
+    private val recorder = SendingRecorder(Receiver("TV", SendWay.DLNA), times, { clock }) { told += it }
 
     private val last: Sending get() = told.last().last()
 
@@ -62,6 +62,15 @@ class SendingRecorderTest {
         assertEquals(StepState.Done(400), state(StepKind.CONNECTED))
         assertEquals(StepState.Done(600), state(StepKind.ASKED_TO_PLAY))
         assertEquals("film", last.itemId)
+    }
+
+    @Test
+    fun `a step that is not needed does not begin`() {
+        recorder.begin("song")
+        recorder.notNeeded(StepKind.FETCHES_PICTURE, "song")
+        recorder.going(StepKind.FETCHES_PICTURE, "song")
+
+        assertEquals(StepState.NotNeeded, state(StepKind.FETCHES_PICTURE))
     }
 
     @Test

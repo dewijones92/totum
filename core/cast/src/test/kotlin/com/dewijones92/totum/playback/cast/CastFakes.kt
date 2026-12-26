@@ -2,6 +2,9 @@ package com.dewijones92.totum.playback.cast
 
 import com.dewijones92.totum.domain.CastScreen
 import com.dewijones92.totum.domain.QualityLabel
+import com.dewijones92.totum.domain.sending.ComesFrom
+import com.dewijones92.totum.domain.sending.Receiver
+import com.dewijones92.totum.domain.sending.Sending
 import com.dewijones92.totum.playback.CastProblem
 import com.dewijones92.totum.playback.CastStage
 import com.sun.net.httpserver.HttpServer
@@ -46,6 +49,11 @@ internal class FakeCastHost(var base: String?) : CastHostPort {
 
 internal class FakeCastTv(var screen: CastScreen? = null) : CastTvPort {
     val problems = mutableListOf<CastProblem?>()
+
+    @Volatile
+    var told: List<Sending> = emptyList()
+    private val recorder = SendingRecorder(Receiver("TV"), from = ComesFrom.PI) { told = it }
+    override fun sendings(mediaId: String): SendingRecorder = recorder
     val stages = mutableListOf<Pair<String, CastStage?>>()
     var refused: Map<String, String> = emptyMap()
     var sent: Map<String, QualityLabel> = emptyMap()
