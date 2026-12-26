@@ -28,7 +28,9 @@ screen. `tools/ci/real-apps/driver.py` plays these journeys, in the order a pers
 3. pause, on, jump back, leave the app;
 4. let go: the phone has the place;
 5. a queue of two goes on by itself;
-6. an item that is gone is told and passed over.
+6. a receiver that is slow to answer and is tapped a second time gets the song once;
+7. an item that is gone is told and passed over;
+8. after the last item the phone lets go, and that item does not start again on the phone.
 
 - **What counts is what the receiver does.** The film has its own second painted in it, so a picture of the screen says that the film is there, where it is and
   that it moves. Android says which app's sound runs. The table of connections says at which address the receiver reached the phone, which must be the
@@ -38,8 +40,10 @@ screen. `tools/ci/real-apps/driver.py` plays these journeys, in the order a pers
 - **The buttons are pressed through Android's accessibility**, by a small app of our own (`hands/`). So a button that a screen reader cannot press is red here
   too; that is how the chip that opens the list of devices was found.
 - **The emulator reaches nothing outside.** That is checked before the first journey. No account, no YouTube; all media are made for the test.
-- **One fault is one red.** A journey that needs the film is "not tried" when the film did not play.
-- It runs on pull requests that change what ships, one job. It is **not a required check** yet; that is Dewi's to switch.
+- **One fault is one red.** A journey that goes on from another one is "not tried" when that one was red.
+- **A new phone each round.** Totum is installed again before a second round, so that no round begins where the one before it stopped.
+- **CastBay on pull requests, Kodi at night.** One round to CastBay runs on every pull request that changes what ships. Kodi takes much longer to start, so it
+  plays every night, and a red night opens one issue. It is **not a required check** yet; that is Dewi's to switch.
 - **A journey that is red without a cause of ours twice in 20 runs is repaired or taken out.**
 
 ## Consequences

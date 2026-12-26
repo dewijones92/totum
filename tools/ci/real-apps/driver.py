@@ -216,6 +216,7 @@ class CastBay:
     """Android tells no reader what is on the second screen, so CastBay's own log says which page it shows, and of what."""
     name = "CastBay"
     app = "com.weenas.castbay"
+    gaps = {}
 
     def start(self, on):
         shell(f"am start -W --display {on} -n {self.app}/.MainActivity")
@@ -233,6 +234,7 @@ class Kodi:
     """Says over its own JSON-RPC what it shows (tools/ci/receivers/kodi-settings.sh switches that on)."""
     name = "Living room Kodi"
     app = "org.xbmc.kodi"
+    gaps = {}
 
     def start(self, on):
         shell(f"am start -W --display {on} -n {self.app}/.Splash")
@@ -634,11 +636,17 @@ class Bench:
                 self.keep("something lies over the page")
                 result = f"❌ something lies over the phone's page, so nothing more is tried: {why}"
             except (Red, subprocess.SubprocessError, OSError, AttributeError, KeyError) as why:
-                red += 1
                 self.keep(f"red {name}")
-                result = f"❌ on {self.receiver.name}: {why if isinstance(why, Red) else repr(why)}"
+                missing = f"on {self.receiver.name}: {why if isinstance(why, Red) else repr(why)}"
+                gap = self.receiver.gaps.get(journey.__name__)
+                red += not gap
+                result = f"🟡 a known gap, {gap}; {missing}" if gap else f"❌ {missing}"
+            else:
+                if journey.__name__ in self.receiver.gaps:
+                    red += 1
+                    result = f"🎉 works now, so its gap can go: {self.receiver.gaps[journey.__name__]}"
             self.note(f"round {number}, {name}: {result} [{time.monotonic() - began:.1f} s]")
-            came_through[journey] = result == "✅"
+            came_through[journey] = result[0] in "✅🎉"
             self.last_was_red = not came_through[journey]
             if covered:
                 break

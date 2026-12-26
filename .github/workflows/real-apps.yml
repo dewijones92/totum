@@ -8,10 +8,16 @@ on:
       - "lib/*/src/main/**"
       - "tools/ci/real-apps/**"
       - "tools/ci/receivers/castbay.sh"
+      - "tools/ci/receivers/kodi-*.sh"
       - "tools/ci/receivers/android.sh"
       - ".github/workflows/real-apps.yml"
+  schedule:
+    - cron: "43 2 * * *"
   workflow_dispatch:
     inputs:
+      receivers:
+        description: The receivers, as a JSON list
+        default: '["castbay", "kodi-android"]'
       rounds:
         description: How often every journey is played
         default: "1"
@@ -24,10 +30,15 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  castbay:
-    name: Totum to CastBay
+  play:
+    name: Totum to ${{ matrix.receiver }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # Kodi takes longer to start than a pull request may wait, so it plays at night.
+        receiver: ${{ fromJSON(inputs.receivers || (github.event_name == 'schedule' && '["castbay", "kodi-android"]' || '["castbay"]')) }}
     runs-on: ubuntu-26.04
-    timeout-minutes: 25
+    timeout-minutes: 30
     env:
       ROUNDS: ${{ inputs.rounds || 1 }}
     steps:
@@ -64,13 +75,36 @@ jobs:
           ram-size: 4096M
           disk-size: 6000M
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
-          script: tools/ci/real-apps/run.sh seen $ROUNDS
+          script: tools/ci/real-apps/run.sh seen $ROUNDS ${{ matrix.receiver }}
       - name: Keep what was seen
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: real-apps
+          name: real-apps-${{ matrix.receiver }}
           path: |
             seen/
             build.log
           retention-days: 7
+
+  nightly:
+    name: Say what was red at night
+    needs: play
+    if: ${{ always() && github.event_name == 'schedule' && needs.play.result == 'failure' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Open the one issue, or bring it up to date
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          tools/ci/one-issue.sh "The installed Totum did not play to a real receiver app at night" \
+              "The nightly run of the real apps (ADR 301) was red on $(date -u +%F): $RUN" \
+              "The run's summary says in one sentence what was missing, and its artifact has a picture and both apps' logs." \
+              "This text is replaced by every red nightly run."

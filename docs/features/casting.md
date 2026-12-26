@@ -630,6 +630,10 @@ jump is Kodi's own, for any list with fMP4 pieces: its FFmpeg 6.0.1 does not rea
 reason, because Kodi's song player tries a jump before it plays. The plain file and TS pieces do not have it, so what we send is what has
 to change.
 
+The matrix plays from the Pi's code. The installed phone app itself is tried too (`.github/workflows/real-apps.yml`,
+[ADR 301](../adr/0301-the-installed-app-plays-to-the-installed-tv-app-on-pull-requests.md)): its buttons are pressed on an emulator, and
+CastBay, or at night Kodi, has to do what was asked.
+
 The media are made for the test: "a YouTube video" is a file whose picture and sound come apart, as YouTube gives them. Chromecast and
 the PC page are not in the matrix; `CastStreamServer*Test`, the player soak and "PC screen page (browser)" cover them. Checks for a
 person: [eight checks in front of a real TV](../how-to/check-a-real-tv.md).
