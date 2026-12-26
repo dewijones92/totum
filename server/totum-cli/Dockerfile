@@ -1,6 +1,6 @@
 # What changes least comes first, and the release comes last (ADR 267). PACKAGES_WEEK makes the system packages anew once a
 # week, for their security updates: tools/pi/deploy-when-idle.sh gives the week, never the release.
-FROM eclipse-temurin:21-jre AS base
+FROM eclipse-temurin:25-jre AS base
 
 ARG PACKAGES_WEEK=unset
 
