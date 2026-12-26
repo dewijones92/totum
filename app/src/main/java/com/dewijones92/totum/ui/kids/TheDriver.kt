@@ -89,7 +89,7 @@ private fun DrawScope.drawFace(face: ImageBitmap, middle: Offset, round: Float, 
     }
 }
 
-private fun DrawScope.drawName(name: TextLayoutResult, inside: Rect) {
+internal fun DrawScope.drawName(name: TextLayoutResult, inside: Rect) {
     val scale = minOf(inside.width / name.size.width, inside.height / name.size.height)
     val at = inside.center - Offset(name.size.width * scale / 2, name.size.height * scale / 2)
     withTransform({

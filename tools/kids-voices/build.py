@@ -26,9 +26,9 @@ def recordings(language, work):
     people = {}
     if language == "mandarin":
         folder = sources.audio_cmn(work)
-        for word in sources.words():
+        for word in sources.words(language):
             path = folder / f"cmn-{word['mandarin']}.mp3"
-            if path.exists():
+            if path.exists() and not word["mandarin_tones"]:
                 people[word["id"]] = ("Yue Tan", path)
     for path in sorted(sources.fetch(f"human-{SHORT[language]}", work).iterdir()):
         people[path.stem] = ("Wikimedia Commons", path)
@@ -42,13 +42,14 @@ def machine(language, work, stubborn):
         return speakers.Piper(sources.fetch("cori", work) / "en_GB-cori-high.onnx")
     if language == "english":
         return speakers.BritishKokoro(sources.fetch("kokoro-en", work))
-    return speakers.Kokoro(sources.fetch("kokoro", work))
+    tones = {word["mandarin"]: word["mandarin_tones"] for word in sources.words(language) if word["mandarin_tones"]}
+    return speakers.Kokoro(sources.fetch("kokoro", work), tones)
 
 
 def main(language, work, out, stubborn=()):
     short = SHORT[language]
     rows, made = [], []
-    words = sources.words()
+    words = sources.words(language)
     spoken = {word["id"]: word[language] for word in words}
     people = recordings(language, work)
     maker = machine(language, work, stubborn)
@@ -63,6 +64,8 @@ def main(language, work, out, stubborn=()):
                 "margin": margin, "rival": rival, "letters_heard": heard, "path": str(path), **sound.facts(path)}
 
     for word_id, (who, path) in people.items():
+        if stubborn and word_id not in stubborn:
+            continue
         done = sound.finish(sound.read(path), out / "people" / f"{word_id}.ogg")
         rows.append(judge(word_id, who, "recording", done))
     for word_id, text in spoken.items():
@@ -88,12 +91,13 @@ def main(language, work, out, stubborn=()):
         folder = work / "audio-cmn/96k/hsk"
         for syllables in (2, 3):
             chosen = [row for row in rows + made if len(row["word"]) == syllables]
+            wanted = {row["word"]: maker.tones.get(row["word"]) or tones.pattern(row["word"]) for row in chosen}
             group = tones.People(folder, syllables, {row["word"] for row in chosen})
-            for name in sorted({tones.pattern(row["word"]) for row in chosen if row["by"] == "made"}):
+            for name in sorted({wanted[row["word"]] for row in chosen if row["by"] == "made"}):
                 if name in group.groups:
                     print("people", name, json.dumps(group.report(name)), flush=True)
             for row in chosen:
-                name, shape = tones.pattern(row["word"]), tones.melody(row["path"], syllables)
+                name, shape = wanted[row["word"]], tones.melody(row["path"], syllables)
                 row["tones"] = name
                 if name in group.groups and shape is not None:
                     row["tone_rank"], row["tone_distance"], nearest = group.rank(shape, name)

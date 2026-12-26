@@ -5,26 +5,40 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.scaleIn
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.FloatState
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.dewijones92.totum.kids.Game
 import com.dewijones92.totum.kids.KidsVoice
 
-internal data class Room(val wide: Boolean, val train: Dp, val friends: Int, val stage: Stage)
+internal data class Room(
+    val wide: Boolean,
+    val low: Boolean,
+    val large: Boolean,
+    val flags: Boolean,
+    val train: Dp,
+    val friends: Int,
+    val stage: Stage,
+) {
+    val teller: Dp get() = if (large) 116.dp else if (wide) 74.dp else 92.dp
+    val flag: Dp get() = if (large) 88.dp else if (low) 48.dp else 56.dp
+}
 
 internal class Look(val land: Land, val clock: FloatState, val room: Room)
 
@@ -38,6 +52,9 @@ internal fun roomIn(whole: Constraints): Room {
         val train = tallestTrain(high.toDp())
         Room(
             wide = wide > high,
+            low = wide > high && high.toDp() < LOW,
+            large = wide > high && high.toDp() >= LOW && wide.toDp() >= LARGE,
+            flags = high.toDp() >= LOW && wide.toDp() >= FLAGS,
             train = train,
             friends = roomFor(wide.toDp()),
             stage = Stage(wide.toFloat(), high.toFloat(), train.toPx()),
@@ -47,24 +64,23 @@ internal fun roomIn(whole: Constraints): Room {
 
 @Composable
 internal fun Station(
-    games: List<Game>,
+    visit: Visit,
     night: Boolean,
     halt: Halt,
     look: Look,
     voice: KidsVoice,
-    onChoose: (Game) -> Unit,
 ) {
     val stage = look.room.stage
     val sides = if (look.room.wide) CORNER else EDGE
     val top = if (look.room.wide) EDGE else CORNER
-    val largest = if (look.room.wide) SMALLEST_FRIEND else LARGEST_FRIEND
+    val largest = if (look.room.wide && !look.room.large) SMALLEST_FRIEND else LARGEST_FRIEND
     val friends = halt.friends.take(look.room.friends)
     val field = friends.takeIf { it.isNotEmpty() }
         ?.let { Field(stage, it.size, with(LocalDensity.current) { largest.toPx() }) }
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f).padding(horizontal = sides).padding(top = top, bottom = GAP)) {
-                Tiles(games, night, look.clock, there = halt.travelling == null, onChoose)
+                Tiles(visit, night, look, there = halt.travelling == null)
             }
             if (field != null) Spacer(Modifier.height(with(LocalDensity.current) { field.side.toDp() }))
             Train(
@@ -85,16 +101,32 @@ internal fun Station(
 }
 
 @Composable
-private fun Tiles(games: List<Game>, night: Boolean, clock: FloatState, there: Boolean, onChoose: (Game) -> Unit) =
+private fun Tiles(visit: Visit, night: Boolean, look: Look, there: Boolean) =
     AnimatedVisibility(
         visible = there,
         enter = fadeIn(tween(COMES_MS)) + scaleIn(tween(COMES_MS), initialScale = SMALL),
         exit = ExitTransition.None,
         label = "the games come back",
-    ) { GameChooser(games, night, clock, onChoose) }
+    ) {
+        val flags = visit.languages.size > 1
+        if (look.room.low) {
+            Row(Modifier.fillMaxSize(), Arrangement.spacedBy(EDGE), Alignment.CenterVertically) {
+                if (flags) FlagRope(visit, look, across = 2)
+                Box(Modifier.weight(1f)) { GameChooser(visit.games, night, look.clock, visit::play) }
+            }
+        } else {
+            Column(Modifier.fillMaxSize(), Arrangement.spacedBy(GAP)) {
+                if (flags) FlagRope(visit, look, across = visit.languages.size + 1, Modifier.fillMaxWidth())
+                Box(Modifier.weight(1f)) { GameChooser(visit.games, night, look.clock, visit::play) }
+            }
+        }
+    }
 
 internal val EDGE = 16.dp
 internal val CORNER = 72.dp
 private val GAP = 8.dp
+private val LOW = 500.dp
+private val LARGE = 900.dp
+private val FLAGS = 600.dp
 private const val SMALL = 0.8f
 private const val COMES_MS = 250

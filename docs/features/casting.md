@@ -521,11 +521,12 @@ the nearby list plays only once the TV is connected; until then the strip says "
 loaded and the chosen device stay as they were, and **Try again** sends the same item. A newer choice wins over
 the item that waits, while the TV connects and while the loaded item moves over to it: another item for that TV, something played in the
 ordinary way, or a home device or "This phone" chosen under **Play on…**. A TV that is gone by then gets nothing, and
-nothing starts on the phone. Kid TV fails at once too, in its own words.
+nothing starts on the phone. Kid TV fails at once too, in its own words, and stays in kid mode on a TV whose session has another name than the
+list, also after the app was restarted.
 
 In a report: `the cast route … was selected … [the route says: …]`, `session START FAILED on …: code …, reason …`, then `no cast on …: FAILED
 (…) …ms after it was chosen and …ms after the session began to start [failed in a row=…, the one before=…]`, and `connected after … failed
-start(s)` when a later try works. Tests: `CastStartsTest`, `ChromecastSendsTest`, `ATvThatDoesNotConnectIsSaidTest`. Not known: why the TV in
+start(s)` when a later try works. Tests: `CastStartsTest`, `ChromecastSendsTest`, `KidTvOnATvWithTwoNamesTest`, `ATvThatDoesNotConnectIsSaidTest`. Not known: why the TV in
 the reports refused (its number, 2278, has no public explanation). Not tried on a real TV.
 
 ## SponsorBlock on the TV and the speakers (2026-12-24)
@@ -539,3 +540,9 @@ sent. Not skipped on a target: a show's own intro and outro, and anything live.
 The app follows a pause or a resume made on the device: a TV over Chromecast, AirPlay, DLNA or Kodi, a Jellyfin app, a browser page,
 and a device the phone casts to by itself. Speakers cannot be paused except from Totum. See
 [ADR 217](../adr/0217-a-seek-on-a-processed-speaker-restarts-it-from-the-new-place-and-a-tvs-natural-end-counts-when-the-deck-thought-it-paused.md)'s amendment of the same day.
+
+## A film on a DLNA TV is called a video (2026-12-26)
+
+Totum tells a DLNA TV whether it gets a film or a song, so a TV app with a video screen and a music screen opens the right one. In a
+report: `DLNA load sent as <type> <class>`, where the class is `object.item.videoItem` with a picture. See
+[ADR 201](../adr/0201-nearby-device-discovery-and-shared-kotlin-dlna-and-airplay.md)'s amendment of the same day.

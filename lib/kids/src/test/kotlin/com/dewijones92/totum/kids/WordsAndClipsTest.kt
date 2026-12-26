@@ -1,6 +1,7 @@
 package com.dewijones92.totum.kids
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -16,17 +17,40 @@ class WordsAndClipsTest {
     }
 
     @Test
+    fun `the Mandarin words are in traditional characters`() {
+        val simplified = "猫马猪鸡鸭鱼鸟狮鲸龙车机飞护红蓝黄绿苹面饼饭妈爷脚齿头宝"
+        Words.clips.filter { it.language == Language.MANDARIN }.map(Words::written)
+            .forEach { word -> assertEquals(word, "", word.filter { it in simplified }) }
+    }
+
+    @Test
+    fun `a word that was there before is another one than now`() {
+        Words.before.forEach { (clip, word) -> assertNotEquals(Words[clip.word].written.getValue(clip.language), word) }
+    }
+
+    @Test
+    fun `the usual voice of a language is the one most of its words have`() {
+        assertEquals("Yue Tan", Clips.usualVoice.getValue(Language.MANDARIN))
+        assertEquals(Language.entries.toSet(), Clips.usualVoice.keys)
+    }
+
+    @Test
     fun `the numbers are one to ten, in order`() {
         assertEquals((1..10).map(Int::toString), Words.numbers.map { it.pictures.single() })
     }
 
     @Test
     fun `every sound is of a word there is, and every credit is used`() {
-        val words = Words.all.map(Word::id).toSet()
-        assertEquals(emptyList<Clip>(), Clips.all.filter { it.word !in words })
+        assertEquals(emptySet<Clip>(), Clips.all - Words.clips.toSet())
         val credits = Clips.credits.map(Credit::key)
         assertEquals(credits.distinct(), credits)
         assertEquals(credits.toSet(), Clips.creditOf.values.toSet())
+    }
+
+    @Test
+    fun `two words have no sound, and all others have one`() {
+        val silent = setOf(Clip(WordId("ear"), Language.ENGLISH), Clip(WordId("grandma-ama"), Language.MANDARIN))
+        assertEquals(silent, Words.clips.toSet() - Clips.all)
     }
 
     @Test

@@ -49,6 +49,7 @@ import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.common.HoldToConfirmDialog
 import com.dewijones92.totum.ui.common.LocalDownloadStates
+import com.dewijones92.totum.ui.common.LocalDownloadsRead
 import com.dewijones92.totum.ui.common.LocalPiKnowledge
 import com.dewijones92.totum.ui.common.ProvidePlayStates
 import com.dewijones92.totum.ui.common.destructiveTexts
@@ -89,6 +90,7 @@ class TheCopyInYourHandComesFirstTest {
             coming.item.id to DownloadState.Downloading(43, 100),
         ),
     )
+    private val downloadsRead = mutableStateOf(true)
     private val pi = mutableStateOf<PiKnowledge>(
         PiKnowledge.Heard(
             listOf(both, soundHere, onlyPi, coming).associate { it.item.id to job(it) },
@@ -134,7 +136,11 @@ class TheCopyInYourHandComesFirstTest {
         Screen(tablet, fontScale) {
             TotumTheme(darkTheme = dark) {
                 ProvidePlayStates(container, onOpenSource = {}) {
-                    CompositionLocalProvider(LocalDownloadStates provides downloads, LocalPiKnowledge provides pi) {
+                    CompositionLocalProvider(
+                        LocalDownloadStates provides downloads,
+                        LocalDownloadsRead provides downloadsRead,
+                        LocalPiKnowledge provides pi,
+                    ) {
                         Surface(Modifier.fillMaxSize()) {
                             LazyColumn {
                                 carryOnSection(LibraryCarryOn(films.map { CarryOnItem(it, HALF_PLAYED) }))
@@ -237,6 +243,19 @@ class TheCopyInYourHandComesFirstTest {
         says(onlyPi, "🏠 Only on the Pi · Video · 1080p · 1.96\u00A0GB")
         says(coming, "🏠 On the Pi · Video · 1080p · 1.96\u00A0GB")
         says(nowhere, "🌐 Not saved")
+    }
+
+    @Test
+    fun onlyIsSaidOnceTheDownloadsWereReadAndNothingIsOnItsWay() {
+        val onPi = "🏠 On the Pi · Video · 1080p · 1.96 GB"
+        downloadsRead.value = false
+        show(tablet = true)
+        compose.waitForNode(hasText(both.item.title), WAIT_MS)
+        says(onlyPi, onPi)
+
+        compose.runOnIdle { downloadsRead.value = true }
+        says(onlyPi, "🏠 Only on the Pi · Video · 1080p · 1.96 GB")
+        says(coming, onPi)
     }
 
     @Test

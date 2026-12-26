@@ -11,6 +11,7 @@ public class DlnaControl(
     private val clock: () -> Long = System::currentTimeMillis,
     private val pollMs: Long = POLL_MS,
     private val polls: Boolean = true,
+    loadHttp: UpnpHttp = JdkUpnpHttp(LOAD_TIMEOUT_MS),
 ) : CastControl {
 
     override val format: CastFormat get() = CastFormat.HLS
@@ -41,9 +42,11 @@ public class DlnaControl(
 
     private val soap = UpnpSoap(http)
 
+    private val patientSoap = UpnpSoap(loadHttp)
+
     @Volatile private var device: UpnpDevice? = null
 
-    @Volatile private var hlsMime: String? = null
+    @Volatile private var listed: String = ""
 
     @Volatile private var picturesListed = true
 
@@ -63,9 +66,13 @@ public class DlnaControl(
 
     private fun rendering() = device?.service(UpnpDevice.RENDERING_CONTROL)
 
-    private fun transport(action: String, vararg more: Pair<String, String>): Map<String, String> {
+    private fun transport(
+        action: String,
+        vararg more: Pair<String, String>,
+        by: UpnpSoap = soap,
+    ): Map<String, String> {
         val service = avTransport() ?: throw java.io.IOException("$label has no AVTransport service")
-        return soap.call(service, action, listOf("InstanceID" to "0") + more)
+        return by.call(service, action, listOf("InstanceID" to "0") + more)
     }
 
     override suspend fun reachable(): Boolean {
@@ -108,7 +115,7 @@ public class DlnaControl(
         val service = device?.service(UpnpDevice.CONNECTION_MANAGER) ?: return
         try {
             val sink = soap.call(service, "GetProtocolInfo")["Sink"].orEmpty()
-            hlsMime = hlsMimeFrom(sink)
+            listed = sink
             picturesListed = takesPictures(sink)
             val pictures = if (picturesListed) {
                 "video or HLS listed, so it is sent the picture"
@@ -118,7 +125,8 @@ public class DlnaControl(
             Diag.log(
                 "cast-target",
                 "$label: accepts ${sink.split(',').size} format(s); " +
-                    "HLS as ${hlsMime ?: "not listed, sending " + CastFormat.HLS_MIME}; $pictures " +
+                    "HLS as ${hlsMimeFrom(sink, picture = false) ?: "not listed, sending " + CastFormat.HLS_MIME}, " +
+                    "with a picture as ${hlsMimeFrom(sink, picture = true) ?: CastFormat.HLS_MIME}; $pictures " +
                     "(sink: ${sink.take(SINK_LOGGED)})",
             )
         } catch (e: java.io.IOException) {
@@ -141,24 +149,27 @@ public class DlnaControl(
         }
     }
 
-    override fun load(url: String, contentType: String, title: String, startAtMs: Long) {
+    override fun load(url: String, contentType: String, title: String, startAtMs: Long, picture: Boolean) {
         watch.beforeLoad()
-        val mime = hlsMime ?: contentType
+        val shown = picture && picturesListed
+        val mime = hlsMimeFrom(listed, shown) ?: contentType
+        val upnpClass = if (shown) Didl.VIDEO else Didl.MUSIC
         try {
-            runCatching { transport("Stop") }
+            runCatching { transport("Stop", by = patientSoap) }
             transport(
                 "SetAVTransportURI",
                 "CurrentURI" to url,
-                "CurrentURIMetaData" to Didl.item(title, url, Didl.protocolInfo(mime)),
+                "CurrentURIMetaData" to Didl.item(title, url, Didl.protocolInfo(mime), upnpClass),
+                by = patientSoap,
             )
-            transport("Play", "Speed" to "1")
+            transport("Play", "Speed" to "1", by = patientSoap)
         } catch (e: java.io.IOException) {
             Diag.warn("cast-target", "$label: load of \"$title\" was refused: ${e.message}")
             watch.refused()
             return
         }
         watch.loaded(startAtMs)
-        Diag.log("cast-target", "$label: DLNA load sent as $mime from=${startAtMs}ms \"$title\"")
+        Diag.log("cast-target", "$label: DLNA load sent as $mime $upnpClass from=${startAtMs}ms \"$title\"")
     }
 
     public fun poll(readVolumeToo: Boolean = false) {
@@ -251,6 +262,7 @@ public class DlnaControl(
 
     public companion object {
         private const val POLL_MS = 1_000L
+        private const val LOAD_TIMEOUT_MS = 20_000
         private const val SINK_LOGGED = 240
         private const val MAX_PERCENT = 100
         private val HTTP_OK = 200..299
@@ -266,13 +278,15 @@ public class DlnaControl(
             entry.trim().split(':').getOrNull(2)?.trim()?.lowercase()
         }
 
-        public fun hlsMimeFrom(sink: String): String? = sink.split(',').mapNotNull { entry ->
+        public fun hlsMimeFrom(sink: String, picture: Boolean): String? = sink.split(',').mapNotNull { entry ->
             entry.trim().split(':').getOrNull(2)?.trim()
-        }.firstOrNull { it.lowercase() in HLS_MIMES }
+        }.firstOrNull { it.lowercase() in HLS_MIMES && !(picture && it.startsWith("audio/", ignoreCase = true)) }
 
         public fun takesPictures(sink: String): Boolean {
             val mimes = mimesOf(sink)
-            return mimes.isEmpty() || mimes.any { it in HLS_MIMES || it.startsWith("video/") }
+            return mimes.isEmpty() || mimes.any { mime ->
+                mime == "*" || mime.startsWith("video/") || mime in HLS_MIMES && !mime.startsWith("audio/")
+            }
         }
     }
 }

@@ -283,56 +283,38 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Set up JDK 21
-        uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: 21
+      # `tools` is a success only when every part of it was, so the gates below ask for it.
+      - name: Set up the gate's tools
+        id: tools
+        timeout-minutes: 10
+        uses: ./.github/actions/gate-tools
 
-      - name: Set up the Python 3.12 that Chaquopy builds with
-        uses: actions/setup-python@v7
-        with:
-          python-version: "3.12"
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
-
-      # Before the slow gates: it costs milliseconds and catches the mistake that turned main red on
+      # Before the slow gates: it costs a minute or two and catches the mistake that turned main red on
       # 2026-08-18 — a live test added to neither CI list, so it ran against a datacentre IP.
       # Everything the Gradle gate cannot see: the workflow's own shell, the live-test list, and the
       # emulator-runner's one-shell-per-line rule. Two red builds on 2026-08-18 were both invisible to
-      # detekt/lint/test because neither was about Kotlin. Runs first because it takes under a second.
-      - name: Install the bundled yt-dlp and yt-dlp-ejs pins for the bridge's Python tests
-        run: python3 -m pip install $(python3 tools/ci/ytdlp_pins.py)
-
-      - name: Install the Pi image's pinned Python packages (AirPlay pairing smoke test)
-        run: python3 -m pip install -r server/totum-cli/requirements.txt
-
-      - name: Apply the pyatv patches the Pi image carries (AirPlay video v2)
-        run: sh server/totum-cli/patches/apply.sh python3
-
-      - name: Install ffmpeg and mpv for the Pi's sound tests
-        timeout-minutes: 6
-        run: tools/ci/apt-install.sh ffmpeg mpv
-
-      - name: Install PyYAML for the preflight (Python 3.12 is not the runner's own Python, which has it)
-        run: python3 -m pip install "PyYAML==6.0.3"
-
+      # detekt/lint/test because neither was about Kotlin.
       - name: Preflight (workflow + CI lists)
         shell: bash
         run: |
           mkdir -p evidence
           python3 tools/ci/preflight.py --evidence evidence 2>&1 | tee evidence/preflight.txt
 
+      # From here on a red gate does not skip the next one, so one round shows everything that is red (preflight check 22).
+      # The job still fails, and what comes after the gates has no `if:`, so no APK is built or kept after a red one.
       - name: Static analysis (detekt)
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: ./gradlew detekt --no-daemon --continue
 
       - name: Duplicate code (CPD)
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: ./gradlew cpdCheck --no-daemon
 
       # Before lint, which takes about as long and is red a third as often (9 against 29 of the 92 red gates on pull
-      # requests from 22 to 25 Dec 2026), so that a red test is known sooner. The first red step still stops the job.
+      # requests from 22 to 25 Dec 2026), so that a red test is known sooner.
       - name: Unit tests
+        id: tests
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: ./gradlew test --no-daemon --continue
 
       # Reads the JUnit XML the tasks above already wrote and puts a table on the run page —
@@ -350,19 +332,24 @@ jobs:
         with:
           reports: '**/build/test-results'
 
+      # Only after green tests: it measures what they ran, and would run the red ones again to say the same thing twice.
       - name: Coverage gate (logic modules)
+        if: ${{ !cancelled() && steps.tests.outcome == 'success' }}
         run: ./gradlew koverVerify --no-daemon
 
       - name: Android Lint
-        run: ./gradlew lint --no-daemon
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
+        run: ./gradlew lint --no-daemon --continue
 
       # Instrumented tests need a device to RUN, but they compile without one — and until
       # 2026-08-01 nothing compiled them at all, so AppShellTest sat red for an unknown time
       # asserting a string the app had stopped showing. A test that cannot compile is worse
       # than absent: it looks like coverage.
       - name: Compile instrumented tests
-        run: ./gradlew assembleDebugAndroidTest --no-daemon
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
+        run: ./gradlew assembleDebugAndroidTest --no-daemon --continue
 
+      # No `if:` here or on the upload: both run only when every gate above is green.
       - name: Assemble debug APK
         run: ./gradlew assembleDebug --no-daemon
 

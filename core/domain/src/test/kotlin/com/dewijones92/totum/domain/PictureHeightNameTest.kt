@@ -22,7 +22,7 @@ class PictureHeightNameTest {
     }
 
     @Test
-    fun `no name is more than 5 percent above what the file is`() {
+    fun `a file is never more than 5 percent below the height in its name`() {
         assertEquals("1025p", pictureHeightName(1025))
         assertEquals("804p", pictureHeightName(804))
         (1..4_320).forEach { height ->

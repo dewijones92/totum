@@ -215,13 +215,13 @@ private val offMain = Executors.newCachedThreadPool { runnable ->
     Thread(runnable, "cast-out").apply { isDaemon = true }
 }
 
-internal fun <T> awaiting(what: String, limitMs: Long, work: () -> T?): T? {
+internal fun <T> awaiting(what: String, limitMs: Long, letItFinish: Boolean = false, work: () -> T?): T? {
     val job = offMain.submit<T?> { work() }
     return try {
         job.get(limitMs, TimeUnit.MILLISECONDS)
     } catch (e: TimeoutException) {
-        job.cancel(true)
-        Diag.warn("cast-out", "dewidebug $what gave up after ${limitMs}ms", e)
+        if (!letItFinish) job.cancel(true)
+        Diag.warn("cast-out", "dewidebug $what gave up after ${limitMs}ms [goes on by itself=$letItFinish]", e)
         null
     } catch (e: java.util.concurrent.ExecutionException) {
         Diag.warn("cast-out", "dewidebug $what failed", e.cause ?: e)

@@ -72,7 +72,8 @@ STATE = {
 # The loop test needs audio focus, which the platform refuses to a background app or a locked screen, and a suppressed
 # player never ends, so the test would measure nothing while appearing to run. `stayon` matters as much as the unlock:
 # the build takes minutes, and a screen that slept meanwhile is locked again. Animations are off so Compose's idling
-# resource does not wait for them.
+# resource does not wait for them. Android explains a full screen the first time there is one, in a window that takes the
+# focus from the app; here that counts as read, so that no test meets it by its place in the order.
 SETUP = (
     "input keyevent 82",
     "svc power stayon true",
@@ -80,6 +81,7 @@ SETUP = (
     "settings put global transition_animation_scale 0",
     "settings put global animator_duration_scale 0",
     "settings put global heads_up_notifications_enabled 0",
+    "settings put secure immersive_mode_confirmations confirmed",
 )
 
 

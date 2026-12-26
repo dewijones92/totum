@@ -167,6 +167,25 @@ class OwnVoiceTest {
     }
 
     @Test
+    fun `a recording of a word that was there before is kept, never played for the new word, and can be deleted`() {
+        val bus = Clip(WordId("bus"), Language.MANDARIN)
+        folder.mkdirs()
+        File(folder, "zh-bus.wav").writeBytes(OwnTake.asWav(aTone(400)))
+        recorder {
+            assertEquals(emptySet<Clip>(), kept.value)
+            assertNull(soundOf(bus))
+            assertEquals(mapOf(bus to "公共汽車"), earlier.value)
+            records(bus)
+            keep()
+            assertEquals(setOf(bus), kept.value)
+            assertEquals(listOf("zh-bus-2.wav", "zh-bus.wav"), files)
+            deleteAll()
+            assertEquals(emptyMap<Clip, String>(), earlier.value)
+            assertEquals(emptyList<String>(), files)
+        }
+    }
+
+    @Test
     fun `what ends a recording is said, and nothing is kept`() = recorder {
         val ends = listOf<Pair<WhyStopped, () -> Unit>>(
             WhyStopped.ALARM to { alarm.value = true },

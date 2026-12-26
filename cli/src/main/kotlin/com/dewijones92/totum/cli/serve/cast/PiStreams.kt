@@ -33,6 +33,7 @@ internal class PiStreams(
     upstream: (String, String?) -> UpstreamReply = PatientUpstream()::get,
     private val audioCache: SegmentCache? = null,
     private val mayAskYouTubeAgain: () -> Boolean = { true },
+    lookMs: Long = CastStreamServer.LOOK_MS,
 ) {
     private class Playing(val sound: SoundSettings, val durationUs: Long?)
 
@@ -59,9 +60,12 @@ internal class PiStreams(
         port = port,
         alsoServes = { request -> lanCheck(request) ?: relay.handle(request) },
         upstream = upstream,
+        lookMs = lookMs,
     )
 
     val available: Boolean get() = base != null
+
+    val relayed: Int get() = relay.offered()
 
     fun start(): Int = server.start()
 
@@ -72,8 +76,6 @@ internal class PiStreams(
         Diag.log("cast-target", "the browser page is served at ${base.trimEnd('/')}/ (listening on $port)")
         return true
     }
-
-    fun relayed(): Int = relay.offered()
 
     fun urlFor(tv: PiCastTv, item: CastItem, sound: SoundSettings, format: CastFormat = CastFormat.DASH): String? {
         tvs.expect(item.mediaId, tv)
@@ -89,6 +91,8 @@ internal class PiStreams(
             )
         }
     }
+
+    fun sendsPicture(url: String): Boolean? = server.sendsPicture(url)
 
     fun openForAnotherHost(
         tv: PiCastTv,
