@@ -2,13 +2,11 @@ package com.dewijones92.totum.tv
 
 import android.app.Application
 import android.content.Context
-import android.content.Intent
 import android.hardware.display.DisplayManager
 import android.media.MediaCodecList
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import android.os.PowerManager
 import android.provider.Settings
 import android.view.Display
 import androidx.compose.runtime.getValue
@@ -33,12 +31,13 @@ class TvApp : Application() {
 }
 
 internal class TvHome(private val context: Context) {
+    enum class For { THE_SCREEN, THE_SERVICE }
+
     private val main = Handler(Looper.getMainLooper())
     private val desk = Executors.newSingleThreadExecutor { Thread(it, "tv-home") }
-    private val memory = PrefsTvMemory(context.getSharedPreferences("totum-tv", Context.MODE_PRIVATE))
+    private val prefs = context.getSharedPreferences("totum-tv", Context.MODE_PRIVATE)
+    private val memory = PrefsTvMemory(prefs) { main.post { ready.settle("the paired phones changed") } }
     private val facts by lazy { TvFacts(memory.tvId, tvName(), codecs(), panelHeight()) }
-
-    @Volatile var visible = false
 
     var face: TvFace by mutableStateOf(TvFace.Waiting("", 0))
         private set
@@ -46,19 +45,26 @@ internal class TvHome(private val context: Context) {
     var online by mutableStateOf(true)
         private set
 
-    val player = ExoTvPlayer(context, TvVolume(context), onScreen = { visible })
+    val notes = TvNotes(context)
+    val front = TvFront(context, notes)
+    val ready: TvReady = TvReady(context, prefs, memory)
+    val player = ExoTvPlayer(context, TvVolume(context), front::show)
 
     val receiver = TvReceiver(
         memory = memory,
         facts = { facts },
         player = player,
-        onScreen = { visible },
-        onInvited = { main.post(::comeToTheFront) },
-        onFace = { next -> main.post { face = next } },
+        onScreen = { front.visible },
+        onFace = { next ->
+            main.post {
+                face = next
+                front.follow(next)
+            }
+        },
     )
 
     private val announcer = TvAnnouncer(context) { online = it }
-    private var open = false
+    private val openFor = mutableSetOf<For>()
 
     private val ticking = object : Runnable {
         override fun run() {
@@ -67,37 +73,25 @@ internal class TvHome(private val context: Context) {
         }
     }
 
-    fun open() {
-        if (open) return
-        open = true
+    fun open(why: For) {
+        val first = openFor.isEmpty()
+        openFor += why
+        if (!first) return
         main.post(ticking)
         desk.execute {
             val port = receiver.start()
-            main.post { if (open) announcer.start(facts.id, facts.name, port) }
+            main.post { if (openFor.isNotEmpty()) announcer.start(facts.id, facts.name, port) }
         }
     }
 
-    fun close() {
-        if (!open) return
-        open = false
+    fun close(why: For) {
+        if (!openFor.remove(why)) return
+        if (why == For.THE_SCREEN) receiver.leave()
+        if (openFor.isNotEmpty()) return
         Diag.log(TAG, "dewidebug Totum TV was left, so phones cannot find it until it is opened again")
         main.removeCallbacks(ticking)
         announcer.stop()
         desk.execute(receiver::stop)
-    }
-
-    private fun comeToTheFront() {
-        if (visible) return
-        Diag.log(TAG, "dewidebug a phone calls while Totum TV is not on the screen; waking the TV and opening it")
-        @Suppress("DEPRECATION")
-        val wakes = PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP
-        runCatching {
-            context.getSystemService(PowerManager::class.java).newWakeLock(wakes, "totum:tv").acquire(WAKE_MS)
-            context.startActivity(
-                Intent(context, TvActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT),
-            )
-        }.onFailure { Diag.warn(TAG, "dewidebug Totum TV could not come to the front", it) }
     }
 
     private fun tvName(): String {
@@ -123,6 +117,5 @@ internal class TvHome(private val context: Context) {
     private companion object {
         const val TAG = "tv-receiver"
         const val TICK_MS = 1_000L
-        const val WAKE_MS = 10_000L
     }
 }

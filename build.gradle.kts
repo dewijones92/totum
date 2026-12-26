@@ -64,6 +64,7 @@ val optInTestPhases = mapOf(
   "com.dewijones92.totum.*.live.*" to liveTestsRequested,
   "com.dewijones92.totum.*.audioquality.*" to providers.gradleProperty("totum.audioQualityTests").isPresent,
   "com.dewijones92.totum.exsurge.*" to exsurgeTestsRequested,
+  "com.dewijones92.totum.tv.emulator.*" to providers.gradleProperty("totum.tvOnAnEmulator").isPresent,
 )
 
 // Every module gets the same static-analysis gate; adding a module adds its gate.

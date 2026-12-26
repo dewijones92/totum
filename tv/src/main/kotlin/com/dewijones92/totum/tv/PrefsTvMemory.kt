@@ -10,7 +10,7 @@ import org.json.JSONException
 import org.json.JSONObject
 import java.util.UUID
 
-internal class PrefsTvMemory(private val prefs: SharedPreferences) : TvMemory {
+internal class PrefsTvMemory(private val prefs: SharedPreferences, private val onChange: () -> Unit) : TvMemory {
 
     val tvId: String by lazy {
         prefs.getString(TV, null) ?: "tv-${UUID.randomUUID()}".also { prefs.edit { putString(TV, it) } }
@@ -35,6 +35,7 @@ internal class PrefsTvMemory(private val prefs: SharedPreferences) : TvMemory {
         val all = JSONArray()
         phones.forEach { all.put(JSONObject().put("id", it.id).put("name", it.name).put("secret", it.secret)) }
         prefs.edit { putString(PHONES, all.toString()) }
+        onChange()
     }
 
     private companion object {

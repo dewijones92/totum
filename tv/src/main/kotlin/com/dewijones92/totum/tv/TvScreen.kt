@@ -56,18 +56,20 @@ internal object TvTimes {
 @Composable
 internal fun TvScreen(
     face: TvFace,
-    player: Player,
+    player: Player?,
     network: TvNetwork,
     touchedAtMs: Long,
     backAtMs: Long,
+    ready: TvReady,
     onAllow: () -> Unit,
     onForget: () -> Unit,
 ) {
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        val ask = ready.ask
         when (face) {
-            is TvFace.Waiting -> Waiting(face, network, onAllow, onForget)
+            is TvFace.Waiting -> if (ask == null) Waiting(face, network, ready, onAllow, onForget) else Ask(ask, ready)
             is TvFace.Pairing -> Pairing(face.shown)
-            is TvFace.Ready -> Middle {
+            is TvFace.Ready -> if (ask != null) Ask(ask, ready) else Middle {
                 Big(stringResource(R.string.ready_title, face.phone))
                 Line(stringResource(R.string.ready_how))
             }
@@ -100,7 +102,30 @@ private fun Line(
 }
 
 @Composable
-private fun Waiting(face: TvFace.Waiting, network: TvNetwork, onAllow: () -> Unit, onForget: () -> Unit) = Middle {
+private fun Ask(ask: TvAsk, ready: TvReady) = Middle {
+    when (ask) {
+        TvAsk.OPEN_THE_PAGE -> {
+            Big(stringResource(R.string.ask_title))
+            Line(stringResource(R.string.ask_why))
+            Button(onClick = ready::openThePage) { Text(stringResource(R.string.ask_open)) }
+            Button(onClick = ready::answered) { Text(stringResource(R.string.ask_not_now)) }
+        }
+        TvAsk.THERE_IS_NO_PAGE -> {
+            Big(stringResource(R.string.ask_no_page))
+            Line(stringResource(R.string.ask_no_page_how))
+            Button(onClick = ready::answered) { Text(stringResource(R.string.ask_understood)) }
+        }
+    }
+}
+
+@Composable
+private fun Waiting(
+    face: TvFace.Waiting,
+    network: TvNetwork,
+    ready: TvReady,
+    onAllow: () -> Unit,
+    onForget: () -> Unit,
+) = Middle {
     Big(stringResource(R.string.waiting_title))
     when (network) {
         TvNetwork.THERE -> {
@@ -117,7 +142,12 @@ private fun Waiting(face: TvFace.Waiting, network: TvNetwork, onAllow: () -> Uni
             Button(onClick = onAllow) { Text(stringResource(R.string.waiting_allow)) }
         }
     }
-    if (face.phones > 0) Forget(face.phones, onForget)
+    if (face.phones > 0) {
+        Button(onClick = ready::turn) {
+            Text(stringResource(if (ready.wanted) R.string.ready_always_on else R.string.ready_always_off))
+        }
+        Forget(face.phones, onForget)
+    }
 }
 
 @Composable
@@ -164,10 +194,10 @@ private fun Pairing(shown: TvPairingShown) = Middle {
 
 @OptIn(UnstableApi::class)
 @Composable
-private fun Playing(face: TvFace.Playing, player: Player, touchedAtMs: Long, backAtMs: Long) {
+private fun Playing(face: TvFace.Playing, player: Player?, touchedAtMs: Long, backAtMs: Long) {
     val now = face.now
-    val picture = rememberPresentationState(player)
-    val hasPicture = picture.videoSizeDp != null && now.failure == null
+    val size = player?.let { rememberPresentationState(it).videoSizeDp }
+    val hasPicture = size != null && now.failure == null
     val moving = now.playing && !now.buffering
     KeepScreenOn(now.playing && now.failure == null)
     var words by remember { mutableStateOf(true) }
@@ -182,12 +212,12 @@ private fun Playing(face: TvFace.Playing, player: Player, touchedAtMs: Long, bac
         delay(TvTimes.BACK_AGAIN_MS)
         backAgain = false
     }
-    if (now.failure == null) {
+    if (now.failure == null && player != null) {
         Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
             PlayerSurface(
                 player = player,
                 surfaceType = SURFACE_TYPE_SURFACE_VIEW,
-                modifier = Modifier.resizeWithContentScale(ContentScale.Fit, picture.videoSizeDp),
+                modifier = Modifier.resizeWithContentScale(ContentScale.Fit, size),
             )
         }
     }

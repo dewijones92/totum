@@ -108,7 +108,7 @@ class ATvPlaysWhatThePhoneSendsTest {
         eventually("the film moves", SLOW_MS) {
             phone.last.let { it?.load == 1L && it.playing && it.positionMs > 1_000 }
         }
-        assertTrue("the picture has a size", onMain { home.player.exo.videoSize.width > 0 })
+        assertTrue("the picture has a size", onMain { home.player.exo!!.videoSize.width > 0 })
         shot("tv-film")
 
         phone.send("""{"do":"pause"}""")
@@ -118,7 +118,7 @@ class ATvPlaysWhatThePhoneSendsTest {
         Thread.sleep(DRAWN_MS)
         assertEquals(paused.toDouble(), phone.last!!.positionMs.toDouble(), 100.0)
 
-        val length = onMain { home.player.exo.duration }
+        val length = onMain { home.player.exo!!.duration }
         phone.send("""{"do":"seek","pos":${length - 1_500}}""")
         phone.send("""{"do":"play"}""")
         eventually("the end reaches the phone", SLOW_MS) { phone.last.let { it?.ended == true && it.error == null } }

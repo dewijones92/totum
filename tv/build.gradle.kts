@@ -71,9 +71,18 @@ dependencies {
     implementation(libs.media3.ui.compose)
     implementation(libs.okhttp)
 
+    testImplementation(testFixtures(project(":core:cast")))
+    testImplementation(libs.junit)
+
     androidTestImplementation(composeBom)
     androidTestImplementation(testFixtures(project(":core:cast")))
     androidTestImplementation(libs.androidx.test.core)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.runner)
+}
+
+tasks.withType<Test>().configureEach {
+    systemProperty("totum.tvApk", layout.buildDirectory.file("outputs/apk/debug/tv-debug.apk").get().asFile.path)
+    systemProperty("totum.tvShots", layout.buildDirectory.dir("tv-shots").get().asFile.path)
+    systemProperty("totum.tvFilm", "$rootDir/core/playback/src/androidTest/assets/keyframes-every-5s.mp4")
 }

@@ -17,6 +17,18 @@
     </plurals>
     <string name="waiting_forget_sure">⚠️ Press again to forget. They will need a new PIN.</string>
 
+    <string name="ready_always_on">🟢 Always ready for your phone: on</string>
+    <string name="ready_always_off">⚪ Always ready for your phone: off</string>
+    <string name="ask_title">📺 May Totum TV open by itself?</string>
+    <string name="ask_why">Then what you send from your phone comes straight onto the screen, also while another app is open. Turn on Totum TV on the next page.</string>
+    <string name="ask_open">✅ Open that page</string>
+    <string name="ask_not_now">⏭️ Not now</string>
+    <string name="ask_no_page">📺 This TV does not let apps open by themselves</string>
+    <string name="ask_no_page_how">Open Totum TV here first, and then send something from your phone.</string>
+    <string name="ask_understood">👍 All right</string>
+    <string name="note_ready">🟢 Ready for your phone</string>
+    <string name="note_could_not_open">📱 Your phone sent something. Open Totum TV to see it.</string>
+
     <string name="pairing_title">🔐 %1$s wants to play on this TV</string>
     <string name="pairing_how">Type this PIN on the phone</string>
     <string name="pairing_not_you">Not you? Press Back.</string>

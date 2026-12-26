@@ -29,7 +29,6 @@ public class TvReceiver(
     private val clock: () -> Long = { System.nanoTime() / NANOS_PER_MS },
     newPin: () -> String = TvPairing::randomPin,
     private val onScreen: () -> Boolean = { true },
-    private val onInvited: () -> Unit = {},
     private val onFace: (TvFace) -> Unit,
 ) {
     @Volatile private var session: TvSession? = null
@@ -139,7 +138,6 @@ public class TvReceiver(
         )
         session = next
         next.start()
-        onInvited()
         draw()
     }
 

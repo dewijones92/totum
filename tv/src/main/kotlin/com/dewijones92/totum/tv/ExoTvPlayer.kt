@@ -6,6 +6,9 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import androidx.annotation.OptIn
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.core.net.toUri
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -34,9 +37,9 @@ import java.util.concurrent.TimeUnit
 
 @OptIn(UnstableApi::class)
 internal class ExoTvPlayer(
-    context: Context,
+    private val context: Context,
     private val volume: TvVolume,
-    private val onScreen: () -> Boolean,
+    private val show: (then: (Boolean) -> Unit) -> Unit,
 ) : TvPlayer {
     private class Seen(val now: TvPlayerNow, val atMs: Long, val rate: Float)
 
@@ -48,10 +51,26 @@ internal class ExoTvPlayer(
 
     private var loaded: TvLoad? = null
     private var failure: TvFailure? = null
+    private var opening = false
+    private var wanted = false
 
     override var onChange: () -> Unit = {}
 
-    val exo: ExoPlayer = ExoPlayer.Builder(context)
+    var exo by mutableStateOf<ExoPlayer?>(null)
+        private set
+
+    private val putAway = Runnable {
+        Diag.log(TAG, "dewidebug nothing plays, so the player is put away")
+        exo?.release()
+        exo = null
+    }
+
+    private fun player(): ExoPlayer {
+        main.removeCallbacks(putAway)
+        return exo ?: newPlayer().also { exo = it }
+    }
+
+    private fun newPlayer(): ExoPlayer = ExoPlayer.Builder(context)
         .setMediaSourceFactory(DefaultMediaSourceFactory(phoneOnly()))
         .setLoadControl(
             DefaultLoadControl.Builder()
@@ -64,44 +83,57 @@ internal class ExoTvPlayer(
             true,
         )
         .build()
-
-    init {
-        exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
-            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
-            .build()
-        exo.addListener(Watcher())
-    }
+        .apply {
+            trackSelectionParameters = trackSelectionParameters.buildUpon()
+                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+                .build()
+            this@ExoTvPlayer.volume.applyTo(this)
+            addListener(Watcher())
+        }
 
     override fun load(load: TvLoad) = onMain {
         val address = load.url.toUri()
         phone = address.encodedAuthority
         loaded = load
         failure = null
+        opening = true
+        wanted = load.play
+        val exo = player()
         exo.setPlaybackSpeed(load.rate)
         exo.setMediaItem(MediaItem.fromUri(address), load.positionMs)
-        exo.playWhenReady = load.play
+        exo.playWhenReady = false
         exo.prepare()
         look()
-        main.postDelayed(
-            { if (loaded === load && !onScreen()) fail(TvFailure(TvFailure.Kind.NOT_ON_SCREEN)) },
-            OPENS_MS,
-        )
+        show { there -> if (loaded === load) opened(there) }
+    }
+
+    private fun opened(there: Boolean) {
+        opening = false
+        if (!there) return fail(TvFailure(TvFailure.Kind.NOT_ON_SCREEN))
+        exo?.playWhenReady = wanted
+        look()
     }
 
     override fun play() = onMain {
-        if (exo.playbackState == Player.STATE_IDLE && loaded != null && failure == null) exo.prepare()
-        exo.play()
+        wanted = true
+        val exo = exo?.takeIf { loaded != null } ?: return@onMain
+        if (exo.playbackState == Player.STATE_IDLE && failure == null) exo.prepare()
+        if (opening) look() else exo.play()
     }
 
-    override fun pause() = onMain(exo::pause)
+    override fun pause() = onMain {
+        wanted = false
+        exo?.pause()
+        look()
+    }
 
     override fun seekTo(positionMs: Long) = onMain {
-        exo.seekTo(positionMs)
+        exo?.seekTo(positionMs)
         look()
     }
 
     override fun rate(rate: Float) = onMain {
-        if (rate > 0f) exo.setPlaybackSpeed(rate)
+        if (rate > 0f) exo?.setPlaybackSpeed(rate)
         look()
     }
 
@@ -114,8 +146,13 @@ internal class ExoTvPlayer(
         loaded = null
         failure = null
         phone = null
-        exo.stop()
-        exo.clearMediaItems()
+        opening = false
+        exo?.run {
+            stop()
+            clearMediaItems()
+            main.removeCallbacks(putAway)
+            main.postDelayed(putAway, REST_MS)
+        }
         look()
     }
 
@@ -135,32 +172,37 @@ internal class ExoTvPlayer(
     }
 
     private fun look() {
-        val state = exo.playbackState
+        val exo = exo
+        val state = exo?.playbackState ?: Player.STATE_IDLE
+        val length = exo?.duration?.takeIf { it != C.TIME_UNSET && !exo.isCurrentMediaItemLive }
         seen = Seen(
             TvPlayerNow(
                 load = loaded?.load ?: 0L,
-                positionMs = exo.currentPosition.coerceAtLeast(0),
-                durationMs = exo.duration.takeIf { it != C.TIME_UNSET && !exo.isCurrentMediaItemLive },
+                positionMs = exo?.currentPosition?.coerceAtLeast(0) ?: 0L,
+                durationMs = length,
                 playing = wantsToPlay() && state != Player.STATE_ENDED && failure == null,
-                buffering = state == Player.STATE_BUFFERING && failure == null,
+                buffering = (opening || state == Player.STATE_BUFFERING) && failure == null,
                 ended = state == Player.STATE_ENDED && failure == null,
                 failure = failure,
-                volumePercent = volume.percent(exo),
+                volumePercent = volume.percent(),
             ),
             SystemClock.elapsedRealtime(),
-            exo.playbackParameters.speed,
+            exo?.playbackParameters?.speed ?: 1f,
         )
         onChange()
     }
 
-    private fun wantsToPlay(): Boolean = loaded != null && exo.playWhenReady &&
-        exo.playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_NONE
+    private fun wantsToPlay(): Boolean {
+        val exo = exo?.takeIf { loaded != null } ?: return false
+        if (opening) return wanted
+        return exo.playWhenReady && exo.playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_NONE
+    }
 
     private fun fail(why: TvFailure) {
         if (failure != null) return
         failure = why
         Diag.warn(TAG, "dewidebug load ${loaded?.load} cannot play here: ${why.kind} ${why.detail}")
-        exo.stop()
+        exo?.stop()
         look()
     }
 
@@ -207,7 +249,7 @@ internal class ExoTvPlayer(
         const val TAG = "tv-player"
         const val CONNECT_S = 10L
         const val READ_S = 40L
-        const val OPENS_MS = 6_000L
+        const val REST_MS = 10_000L
         const val BUFFER_SHARE = 3
         const val MB = 1024 * 1024
         val NETWORK_ERRORS = 2_000..2_999

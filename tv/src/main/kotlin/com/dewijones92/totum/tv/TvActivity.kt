@@ -24,12 +24,17 @@ class TvActivity : ComponentActivity() {
     private var touched by mutableLongStateOf(0L)
     private var backAt by mutableLongStateOf(0L)
     private var allowed by mutableStateOf(true)
+    private var stepsBack = false
     private val asking = registerForActivityResult(ActivityResultContracts.RequestPermission()) { allowed = it }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         allowed = mayUseTheNetwork()
         if (!allowed && savedInstanceState == null) ask()
+        home.front.stepsBack = {
+            stepsBack = true
+            moveTaskToBack(true)
+        }
         setContent {
             TotumTheme(darkTheme = true) {
                 TvScreen(
@@ -42,6 +47,7 @@ class TvActivity : ComponentActivity() {
                     },
                     touchedAtMs = touched,
                     backAtMs = backAt,
+                    ready = home.ready,
                     onAllow = ::ask,
                     onForget = home.receiver::forgetPhones,
                 )
@@ -51,28 +57,30 @@ class TvActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        home.visible = true
+        stepsBack = false
+        home.front.shown()
     }
 
     override fun onResume() {
         super.onResume()
         allowed = mayUseTheNetwork()
-        home.open()
+        home.open(TvHome.For.THE_SCREEN)
+        home.ready.settle("Totum TV is on the screen")
     }
 
     override fun onStop() {
         super.onStop()
-        home.visible = false
+        home.front.hidden()
         val asleep = !getSystemService(PowerManager::class.java).isInteractive
         when {
-            isFinishing -> home.close()
+            isFinishing -> home.close(TvHome.For.THE_SCREEN)
             asleep && home.face is TvFace.Playing -> home.receiver.leave()
         }
     }
 
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
-        home.close()
+        if (!home.ready.opensThePage && !stepsBack) home.close(TvHome.For.THE_SCREEN)
     }
 
     @SuppressLint("RestrictedApi")
