@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -189,7 +190,9 @@ private fun ChangingBoard(round: Round, clock: FloatState, onTap: (Int) -> Unit)
     },
     label = "the next question",
 ) { shown ->
-    shown.game.look.Board(shown, clock) { spot -> if (!transition.isRunning) onTap(spot) }
+    CompositionLocalProvider(LocalAsked provides round.question) {
+        shown.game.look.Board(shown, clock) { spot -> if (!transition.isRunning) onTap(spot) }
+    }
 }
 
 internal const val KIDS_LANGUAGE_TAG = "kids-language"

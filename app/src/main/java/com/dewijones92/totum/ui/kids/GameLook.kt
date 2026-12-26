@@ -3,8 +3,10 @@ package com.dewijones92.totum.ui.kids
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.FloatState
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.key
 import androidx.compose.ui.unit.Dp
+import com.dewijones92.totum.kids.Clip
 import com.dewijones92.totum.kids.Game
 import com.dewijones92.totum.kids.Picture
 import com.dewijones92.totum.kids.Round
@@ -46,6 +48,8 @@ internal val Game.look: GameLook<*>
 
 internal fun placeOf(round: Round): Place = round.game.look.whereIs(round)
 
+internal val LocalAsked = compositionLocalOf<Clip?> { null }
+
 @Composable
 internal fun Pictures(round: Round, pictures: List<Picture>, clock: FloatState, onTap: (Int) -> Unit) =
     PictureGrid(pictures.size) { spot, size ->
@@ -59,7 +63,7 @@ internal fun Pictures(round: Round, pictures: List<Picture>, clock: FloatState, 
                 onTap = { onTap(spot) },
                 language = round.language,
                 word = pictures[spot].word.clip(round.language),
-                asked = round.question,
+                asked = LocalAsked.current,
             )
         }
     }

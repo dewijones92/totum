@@ -17,14 +17,14 @@ Each of the four games ends after a few minutes and leaves nothing behind. A you
 
 ## Decision
 
-Mango the otter has a birthday, on an island over the sea. The train brings the cake.
+Mango the otter is visiting, and has a birthday soon. We take Mango home, to an island over the sea, and bring the cake. So Mango rides along from the map to the party.
 
 - **The map is the first screen.** Five places: the four games (always open), the pumpkin patch, the bakery, the plane, the party. The next one glows and breathes. A touch rolls
   the engine there. A place that was not reached yet does not open, and the next one wobbles instead.
 - **One thing travels, `Luggage`**: the friends who got on, and the cake exactly as the child made it, with every line of icing. Each stop reads it and adds to it.
 - **Pumpkin patch**: drive the tractor with a finger to the pumpkin and to two animals. Then a small, a middle and a big pumpkin go onto wagons of three sizes.
 - **Bakery**: crack three eggs, stir three times round, push it into the oven, paint with icing, lay fruit on it, put on the candles.
-- **The plane** flies by itself for about twenty seconds, with the friends in its windows, from the castle to the island. A whale says its word when touched.
+- **The plane** flies by itself for about twenty seconds, with Mango at the front and the friends in its windows, from the castle to the island. A whale says its word when touched.
 - **The party**: everybody stands behind the table. A finger wipes the candles out and they are counted. Then all dance.
 - **After the party the next ride begins**: other animals, another number of candles from one to five, never the same twice running. The last cake stands on the map as a sticker.
 

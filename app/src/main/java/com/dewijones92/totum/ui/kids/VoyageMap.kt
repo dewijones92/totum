@@ -152,11 +152,13 @@ private fun Ground(map: MapPlan.MapOn, night: Boolean) {
 @Composable
 private fun Engine(map: MapPlan.MapOn, along: () -> Float) {
     val engine = rememberPicture("🚂")
+    val mango = rememberPicture("mango waves")
     Spacer(
         Modifier.fillMaxSize().graphicsLayer().drawBehind {
             val foot = map.engine(along()) + Offset(0f, 14f * map.unit)
-            engine?.let {
-                scale(if (map.goesRight(along())) -1f else 1f, 1f, foot) { picture(it, foot, 104f * map.unit) }
+            scale(if (map.goesRight(along())) -1f else 1f, 1f, foot) {
+                mango?.let { picture(it, foot + Offset(58f, -16f) * map.unit, 80f * map.unit) }
+                engine?.let { picture(it, foot, 104f * map.unit) }
             }
         },
     )
@@ -261,7 +263,7 @@ private fun BoxScope.Inside(stop: Stop?, side: Dp, voyage: Voyage) {
         Stop.FLIGHT -> Drawn("plane", side * 0.84f, Modifier.align(Alignment.Center))
         Stop.PARTY -> {
             Drawn("🎈", side * 0.32f, Modifier.align(BiasAlignment(-0.7f, -0.45f)))
-            Drawn("mango waves", side * 0.76f, Modifier.align(BiasAlignment(0f, 0.5f)))
+            Drawn("temple", side * 0.6f, Modifier.align(BiasAlignment(0f, 0.3f)))
             Drawn("🎁", side * 0.28f, Modifier.align(BiasAlignment(0.65f, 0.6f)))
         }
     }

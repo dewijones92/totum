@@ -33,7 +33,7 @@ internal fun Framed(
     board: @Composable BoxScope.() -> Unit,
 ) = Column(modifier) {
     if (look.room.wide) {
-        val sides = if (look.room.large) LARGE_SIDES else SIDES
+        val sides = if (look.room.large) LARGE_SIDES else if (look.room.flags) FLAG_SIDES else SIDES
         Row(Modifier.weight(1f).padding(horizontal = EDGE).padding(top = EDGE)) {
             Column(Modifier.width(sides.first).fillMaxHeight(), Arrangement.SpaceBetween) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -66,4 +66,5 @@ internal fun Framed(
 }
 
 private val SIDES = 148.dp to 148.dp
+private val FLAG_SIDES = 184.dp to 88.dp
 private val LARGE_SIDES = 236.dp to 88.dp
