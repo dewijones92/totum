@@ -97,9 +97,9 @@ class KidsEveningTest {
     @Test
     fun mangoYawnsOnceAndSleepsOnWhenItIsTouched() = games.withAnimations(on = true) {
         games.endsInMs = 0
-        games.showTheVoyage(Voyage(), widthDp = 1280, heightDp = 800)
         compose.mainClock.autoAdvance = false
         Breadcrumbs.clear()
+        games.showTheVoyage(Voyage(), widthDp = 1280, heightDp = 800)
         compose.mainClock.advanceTimeBy(ARRIVES_FIRST_MS + NIGHT_FALLS_MS + YAWNS_MS + FALLS_ASLEEP_MS)
         evening().assertIsDisplayed()
         assertEquals(listOf("Yawns"), games.moods())
