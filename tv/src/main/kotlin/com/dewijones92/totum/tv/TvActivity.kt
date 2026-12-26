@@ -84,6 +84,7 @@ class TvActivity : ComponentActivity() {
 
     @SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN) home.front.touched()
         val face = home.face
         if (face is TvFace.Waiting) return super.dispatchKeyEvent(event)
         val key = KEYS[event.keyCode].takeIf { face is TvFace.Playing }

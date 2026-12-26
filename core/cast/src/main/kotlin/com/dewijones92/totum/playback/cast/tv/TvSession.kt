@@ -30,7 +30,7 @@ internal data class TvPhoneNow(
 private data class TvHelloAnswer(val after: Long = 0L, val now: TvPhoneNow? = null)
 
 @Serializable
-private data class TvStateAnswer(val now: TvPhoneNow? = null)
+private data class TvStateAnswer(val now: TvPhoneNow? = null, val coming: Boolean = false)
 
 @Serializable
 private data class TvCommand(
@@ -63,6 +63,9 @@ internal class TvSession(
     val phone: String get() = line.phone
 
     @Volatile var phoneNow: TvPhoneNow? = null
+        private set
+
+    @Volatile var coming: Boolean = false
         private set
 
     @Volatile var loaded: TvLoad? = null
@@ -220,7 +223,10 @@ internal class TvSession(
         )
         if (answer?.status != Http.OK) return
         heardAtMs = clock()
-        runCatching { TvWire.json.decodeFromString<TvStateAnswer>(answer.body) }.onSuccess { phoneNow = it.now }
+        runCatching { TvWire.json.decodeFromString<TvStateAnswer>(answer.body) }.onSuccess {
+            phoneNow = it.now
+            coming = it.coming
+        }
         onChange()
     }
 

@@ -52,6 +52,9 @@ internal class AutoAdvancer(
     private val explore: suspend (MediaItemId) -> Boolean = { false },
     private val otherKindLeft: () -> Pair<Listening, Int>? = { null },
 ) {
+    @Volatile var choosesNext: Boolean = false
+        private set
+
     fun start() {
         // Said out loud so "nothing ended" and "the advancer was not running" stop looking
         // identical in a report. Dewi asked whether a report showed auto-play-next failing;
@@ -64,7 +67,12 @@ internal class AutoAdvancer(
                     is PlaybackEvent.Ended -> if (sleepsAfter(event.itemId)) {
                         Diag.log("advance", "not advancing past ${event.itemId.value}: the sleep timer stops after it")
                     } else {
-                        advancePast(event)
+                        choosesNext = true
+                        try {
+                            advancePast(event)
+                        } finally {
+                            choosesNext = false
+                        }
                     }
                     is PlaybackEvent.CarriedOn -> Unit
                     is PlaybackEvent.CouldNotPlay -> Unit

@@ -173,6 +173,19 @@ class TvReceiverTest {
     }
 
     @Test
+    fun `the TV knows when the phone is still looking for the next one`() {
+        val phone = connect()
+        phone.stream(1)
+        eventually("the load arrives") { player.lastLoad != null }
+
+        phone.nextIsComing = true
+        eventually("the TV hears that more is coming") { (face as? TvFace.Playing)?.coming == true }
+
+        phone.nextIsComing = false
+        eventually("and that nothing is") { (face as? TvFace.Playing)?.coming == false }
+    }
+
+    @Test
     fun `the remote asks the phone, which stays in charge`() {
         val phone = connect()
         val asked = CopyOnWriteArrayList<ScreenTransportCommand>()

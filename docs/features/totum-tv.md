@@ -25,10 +25,12 @@ Wi-Fi could still do: [ADR 297](../adr/0297-totum-tv-is-a-small-app-that-follows
 
 - Once a phone is paired, a small service keeps the TV findable: while another app is open, after an update, and from the moment the TV
   starts. "Always ready for your phone" on the waiting screen turns it off.
-- **It opens by itself** when a paired phone sends something, not when a phone only connects. No sound is heard before it is on the
+- **It opens by itself**, and wakes the TV, when a paired phone plays something. Not when a phone only connects or sends something paused.
+  No sound is heard before it is on the
   screen. From Android 10 Android wants "Display over other apps" for this; Totum TV asks once.
 - **Where it may not open**, the phone hears that Totum TV is not on the screen, and nothing plays.
-- **The screen goes back** to what was there when the phone lets go, or half a minute after the end. Only if it opened by itself.
+- **The screen goes back** to what was there when the phone lets go, or half a minute after the end, if it opened by itself. While the
+  phone still looks up the next item, it stays. If anybody has used the remote in Totum TV since, it is theirs and stays.
 - The player is there only while something is sent, and ten seconds after.
 
 ## What the phone hears
@@ -40,7 +42,8 @@ Each second and at each change: the load it belongs to, the position, playing, l
 
 - **Finding it:** Totum TV stands first in the Cast list when it is ready on a TV in the same Wi-Fi. "Totum TV · asks for a PIN once"
   means this phone is not paired with it yet.
-- **Not found?** A paired TV stays in the list, last, and says what to do. A tap tries it at its last address.
+- **Not found?** A paired TV stays in the list, last, and says what to do. A tap tries it at its last address, where
+  it has to prove first that it is the same TV.
 - **Pairing:** type the PIN the TV shows. A TV that forgot the phone is forgotten by the phone too, and the next tap asks again. The
   secret is kept with the other credentials: never in a backup and never in a report.
 - **Playing:** as on any device chosen from the list. The TV gets the phone's own copy of the stream, never a link of the home server.

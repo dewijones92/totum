@@ -9,13 +9,14 @@ public sealed interface TvFace {
 
     public data class Pairing(val shown: TvPairingShown) : TvFace
 
-    public data class Ready(val phone: String) : TvFace
+    public data class Ready(val phone: String, val coming: Boolean = false) : TvFace
 
     public data class Playing(
         val phone: String,
         val title: String,
         val by: String?,
         val now: TvPlayerNow,
+        val coming: Boolean = false,
     ) : TvFace
 }
 
@@ -159,7 +160,7 @@ public class TvReceiver(
         return when {
             shown != null -> TvFace.Pairing(shown)
             current == null -> TvFace.Waiting(facts().name, memory.phones().size, lost)
-            loaded == null -> TvFace.Ready(current.phone)
+            loaded == null -> TvFace.Ready(current.phone, current.coming)
             else -> playing(current, loaded)
         }
     }
@@ -168,7 +169,7 @@ public class TvReceiver(
         val said = current.phoneNow?.takeIf { it.here && it.title.isNotBlank() }
         val now = player.now()
         val shown = current.refused?.let { now.copy(playing = false, buffering = false, failure = it) } ?: now
-        return TvFace.Playing(current.phone, said?.title ?: loaded.title, said?.by, shown)
+        return TvFace.Playing(current.phone, said?.title ?: loaded.title, said?.by, shown, current.coming)
     }
 
     private companion object {

@@ -52,6 +52,7 @@ class PhoneScreenQueue(
     private val shield: ItemShield = ItemShields,
     private val now: () -> Instant = Instant::now,
     private val work: CoroutineDispatcher = Dispatchers.Default,
+    private val choosesNext: () -> Boolean = { false },
 ) : ScreenQueue {
     private val version = AtomicLong()
     private val startLock = Any()
@@ -71,6 +72,8 @@ class PhoneScreenQueue(
     }
 
     override fun version(): Long = version.get()
+
+    override fun nextIsComing(): Boolean = choosesNext()
 
     override fun page(from: Int?, count: Int): ScreenQueuePage {
         val versionBeforeTheRows = version.get()

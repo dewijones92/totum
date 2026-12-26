@@ -31,15 +31,16 @@ None of it is tried on an emulator or a TV yet.
 1. One service owns the port and the announcing, from the first pairing on, at boot and after an update. A switch in Totum TV turns it
    off. Without a paired phone it does not run.
 2. The player is made when a phone comes and let go afterwards. Idle memory is measured.
-3. A paired phone calls: wake the screen, open, and look for up to 3 s whether Totum TV is in front. If not, a notification, and the
+3. A paired phone plays something (connecting or something paused is not enough): wake the screen, open, and look for up to 6 s whether
+   Totum TV is in front. If not, a notification, and the
    phone gets the failure `NOT_ON_SCREEN`, which every phone app knows.
 4. The permission is asked for once, after the first pairing, with one sentence and a button. Without such a page: how it works without.
-5. The screen goes back to what was there only if Totum TV opened by itself: at once when the phone lets go, or 30 s after the end if
-   nothing follows.
+5. The screen goes back to what was there only if Totum TV opened by itself: at once when the phone lets go, or 30 s after the phone
+   has nothing more to send. If somebody used the remote in it since, it stays.
 6. Home stops what plays; the TV stays findable.
 7. Strangers get the greeting, and a PIN only while Totum TV is on the screen (done).
-8. The phone keeps a paired TV that is not found in its list, last. A tap calls it at its last address, or says what to do. It needs the
-   TV's name and address kept beside the secret.
+8. The phone keeps a paired TV that is not found in its list, last. A tap calls it at its last address, or says what to do. It keeps the
+   TV's name and address beside the secret, and the TV has to prove that it is the same one before it is sent anything.
 9. Tests on TV emulators with Android 9, 12, 14 and 16.
 
 What no emulator shows: a TV in standby, and makers that stop such services.

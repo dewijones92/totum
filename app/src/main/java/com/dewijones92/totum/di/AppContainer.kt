@@ -1875,7 +1875,7 @@ class DefaultAppContainer(
     // collectAsStateWithLifecycle, which stops collecting when the activity stops — so a
     // phone in a pocket never advanced (proven: a 7-minute gap between an item ending
     // and the decision being reached).
-    private fun startAutoAdvance() {
+    private val autoAdvancer by lazy {
         AutoAdvancer(
             events = playbackController.events,
             advance = { playbackQueue.continueInKind() },
@@ -1889,8 +1889,10 @@ class DefaultAppContainer(
             sleepsAfter = sleepTimer::firesAfter,
             explore = { ended -> KidRules.explores(kidLock.playsForKids.value) && exploreMode.afterEnded(ended) },
             otherKindLeft = playbackQueue::onlyOtherKindAhead,
-        ).start()
+        )
     }
+
+    private fun startAutoAdvance() = autoAdvancer.start()
 
     private val reportedCrashes by lazy { FileReportedCrashes(File(context.filesDir, "reported-crashes.txt")) }
 
@@ -2190,6 +2192,7 @@ class DefaultAppContainer(
                     sourceArtwork = sourceArtworkNow,
                 ),
                 applicationScope,
+                choosesNext = { autoAdvancer.choosesNext },
             ),
         )
         announceScreens(this, httpClient, context)

@@ -277,8 +277,10 @@ public class ScreenLink(
         )
         report.error?.let { Diag.warn(TAG, "screen $id reports an error: $it") }
         onReport(id, report)
-        val version = queue()?.version()
-        return json(Http.OK, """{"now":${nowJson(nowPlaying, id)},"queue":${version ?: "null"}}""")
+        val queue = queue()
+        val coming = queue?.nextIsComing() == true
+        val version = queue?.version() ?: "null"
+        return json(Http.OK, """{"now":${nowJson(nowPlaying, id)},"coming":$coming,"queue":$version}""")
     }
 
     private fun watch(query: Map<String, String>, from: String): HttpReply {

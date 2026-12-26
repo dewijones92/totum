@@ -6,6 +6,8 @@ import com.dewijones92.totum.playback.cast.HttpReply
 import com.dewijones92.totum.playback.cast.RoutedStream
 import com.dewijones92.totum.playback.cast.ScreenLink
 import com.dewijones92.totum.playback.cast.ScreenLoad
+import com.dewijones92.totum.playback.cast.ScreenQueue
+import com.dewijones92.totum.playback.cast.ScreenQueuePage
 import com.dewijones92.totum.playback.cast.ScreenReport
 import com.dewijones92.totum.playback.cast.loadCommand
 import java.net.InetAddress
@@ -20,12 +22,15 @@ public class PretendPhone(
 ) {
     @Volatile public var guestKey: String? = null
 
+    @Volatile public var nextIsComing: Boolean = false
+
     public val reports: CopyOnWriteArrayList<ScreenReport> = CopyOnWriteArrayList()
 
     public val link: ScreenLink = ScreenLink(
         key = "the-page-key",
         page = { ByteArray(0) },
         pollWaitMs = POLL_MS,
+        queue = { ComingOnly { nextIsComing } },
         guest = { given -> tvId().takeIf { given == guestKey } },
     ).apply { onReport = { _, report -> reports += report } }
 
@@ -55,9 +60,10 @@ public class PretendPhone(
         positionMs: Long = 0L,
         title: String = "A song",
         direct: Boolean = false,
+        play: Boolean = true,
     ) {
         val stream = RoutedStream("http://203.0.113.9:1234$path", direct)
-        send(loadCommand(ScreenLoad(number, stream, positionMs, true, 1f, title, null)))
+        send(loadCommand(ScreenLoad(number, stream, positionMs, play, 1f, title, null)))
     }
 
     public fun gone(): Unit = server.stop()
@@ -66,6 +72,18 @@ public class PretendPhone(
         const val POLL_MS = 300L
         const val FOUND = 302
     }
+}
+
+private class ComingOnly(private val coming: () -> Boolean) : ScreenQueue {
+    override fun version(): Long = 1L
+
+    override fun page(from: Int?, count: Int): ScreenQueuePage = ScreenQueuePage(1L, 0, null, 0, emptyList())
+
+    override fun play(position: Int, key: String): String? = null
+
+    override fun startCurrent(): String? = null
+
+    override fun nextIsComing(): Boolean = coming()
 }
 
 public fun eventually(what: String, withinMs: Long = 10_000L, check: () -> Boolean) {

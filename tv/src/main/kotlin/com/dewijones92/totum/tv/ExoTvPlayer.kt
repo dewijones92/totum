@@ -69,29 +69,33 @@ internal class ExoTvPlayer(
         phone = address.encodedAuthority
         loaded = load
         failure = null
-        opening = true
+        opening = false
         wanted = load.play
         val exo = player()
         exo.setPlaybackSpeed(load.rate)
         exo.setMediaItem(MediaItem.fromUri(address), load.positionMs)
         exo.playWhenReady = false
         exo.prepare()
-        look()
-        show { there -> if (loaded === load) opened(there) }
+        if (load.play) comeToTheFront(load) else look()
     }
 
-    private fun opened(there: Boolean) {
-        opening = false
-        if (!there) return fail(TvFailure(TvFailure.Kind.NOT_ON_SCREEN))
-        exo?.playWhenReady = wanted
-        look()
+    private fun comeToTheFront(load: TvLoad) {
+        opening = true
+        show { there ->
+            if (loaded === load) {
+                opening = false
+                if (there) exo?.playWhenReady = wanted else fail(TvFailure(TvFailure.Kind.NOT_ON_SCREEN))
+                look()
+            }
+        }
+        if (opening) look()
     }
 
     override fun play() = onMain {
         wanted = true
-        val exo = exo?.takeIf { loaded != null } ?: return@onMain
-        if (exo.playbackState == Player.STATE_IDLE && failure == null) exo.prepare()
-        if (opening) look() else exo.play()
+        val load = loaded?.takeIf { failure == null && !opening } ?: return@onMain look()
+        exo?.run { if (playbackState == Player.STATE_IDLE) prepare() }
+        comeToTheFront(load)
     }
 
     override fun pause() = onMain {

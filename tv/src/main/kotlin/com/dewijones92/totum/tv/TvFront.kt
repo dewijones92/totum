@@ -41,6 +41,12 @@ internal class TvFront(private val context: Context, private val notes: TvNotes)
         if (waiting != null) answer(true)
     }
 
+    fun touched() {
+        if (cameByItself) Diag.log(TAG, "dewidebug somebody uses the remote here, so Totum TV keeps the screen")
+        cameByItself = false
+        stay()
+    }
+
     fun hidden() {
         visible = false
         stepsBack = {}
@@ -49,12 +55,7 @@ internal class TvFront(private val context: Context, private val notes: TvNotes)
     }
 
     fun follow(face: TvFace) {
-        val restsAfterMs = when (face) {
-            is TvFace.Waiting -> 0L
-            is TvFace.Ready -> RESTS_MS
-            is TvFace.Playing -> RESTS_MS.takeIf { face.now.ended || face.now.failure != null }
-            is TvFace.Pairing -> null
-        }
+        val restsAfterMs = restsAfterMs(face)
         if (!cameByItself || restsAfterMs == null) return stay()
         if (goesBack != null && restsAfterMs > 0) return
         stay()
@@ -91,6 +92,14 @@ internal class TvFront(private val context: Context, private val notes: TvNotes)
         const val TAG = "tv-receiver"
         const val OPENS_MS = 6_000L
         const val WAKE_MS = 10_000L
-        const val RESTS_MS = 30_000L
     }
 }
+
+internal fun restsAfterMs(face: TvFace): Long? = when (face) {
+    is TvFace.Waiting -> 0L
+    is TvFace.Ready -> RESTS_MS.takeUnless { face.coming }
+    is TvFace.Playing -> RESTS_MS.takeIf { !face.coming && (face.now.ended || face.now.failure != null) }
+    is TvFace.Pairing -> null
+}
+
+private const val RESTS_MS = 30_000L
