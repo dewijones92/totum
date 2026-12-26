@@ -110,7 +110,7 @@ internal fun KidsGames(
     rounds: Rounds,
     voice: KidsVoice,
     first: Round? = null,
-    weather: Weather = remember { Weather.entries.random() },
+    weather: Weather = askedWeather(),
     firstToPass: Int = remember { Random.nextInt(ANYBODY) },
     pace: Pace = remember { Pace() },
 ) {
@@ -125,7 +125,7 @@ internal fun KidsGames(
         night = MaterialTheme.colorScheme.background.luminance() < DARK,
         weather = weather,
         firstToPass = firstToPass.takeIf { now == null },
-        falls = pace.falls,
+        falls = pace.falls || asked("kids_falls") == "1",
     )
     SideEffect { pace.now(showing(now, halt), falling = weather.falls) }
     LaunchedEffect(Unit) { Diag.log(KidsCorner.TAG, "this visit has ${weather.name.lowercase()}, moving=$moves") }
@@ -407,3 +407,18 @@ private const val ANYBODY = 99
 private const val COMES_MS = 250
 private const val COUNTED_NOT_YET = 1
 private const val COUNTED = 0
+
+@Composable
+private fun asked(what: String): String? {
+    val settings = androidx.compose.ui.platform.LocalContext.current.contentResolver
+    return remember { android.provider.Settings.Global.getString(settings, what) }
+}
+
+@Composable
+private fun askedWeather(): Weather {
+    val settings = androidx.compose.ui.platform.LocalContext.current.contentResolver
+    return remember {
+        Weather.entries.firstOrNull { it.name == android.provider.Settings.Global.getString(settings, "kids_weather") }
+            ?: Weather.entries.random()
+    }
+}
