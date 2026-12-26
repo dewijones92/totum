@@ -6,6 +6,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,6 +30,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
 import com.dewijones92.totum.navigation.TopLevelDestination
@@ -103,21 +105,32 @@ private fun DockNavigation(
     onSelect: (TopLevelDestination) -> Unit,
     badges: Map<TopLevelDestination, Int>,
 ) {
-    Row(
-        horizontalArrangement = Arrangement.SpaceEvenly,
-        modifier = Modifier
-            .fillMaxWidth()
-            .selectableGroup()
-            .padding(horizontal = 4.dp, vertical = 6.dp),
-    ) {
-        TopLevelDestination.entries.forEach { destination ->
-            DockItem(
-                destination = destination,
-                selected = destination == selected,
-                onClick = { onSelect(destination) },
-                modifier = Modifier.weight(1f),
-                badge = badges[destination] ?: 0,
-            )
+    val names = TopLevelDestination.entries.map { stringResource(it.labelRes) }
+    val asked = MaterialTheme.typography.labelMedium
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp)) {
+        val fitting = rememberOneSizeForAll(names, asked, maxWidth / names.size)
+        Row(
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            modifier = Modifier.fillMaxWidth().selectableGroup(),
+        ) {
+            TopLevelDestination.entries.forEachIndexed { at, destination ->
+                val item = @Composable { modifier: Modifier ->
+                    DockItem(
+                        destination = destination,
+                        name = names[at],
+                        nameStyle = fitting,
+                        selected = destination == selected,
+                        onClick = { onSelect(destination) },
+                        modifier = modifier,
+                        badge = badges[destination] ?: 0,
+                    )
+                }
+                if (fitting == asked) {
+                    item(Modifier.weight(1f))
+                } else {
+                    LargeOnALongPress(names[at], Modifier.weight(1f)) { item(Modifier.fillMaxWidth()) }
+                }
+            }
         }
     }
 }
@@ -125,6 +138,8 @@ private fun DockNavigation(
 @Composable
 private fun DockItem(
     destination: TopLevelDestination,
+    name: String,
+    nameStyle: TextStyle,
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -144,7 +159,6 @@ private fun DockItem(
     // signal, and animating the size makes which tab you are on readable at a
     // glance rather than something you have to look for.
     val scale by animateFloatAsState(if (selected) SELECTED_SCALE else 1f, label = "dock-scale")
-    val label = stringResource(destination.labelRes)
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
@@ -184,9 +198,10 @@ private fun DockItem(
             }
         }
         Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
+            text = name,
+            style = nameStyle,
             color = labelTint,
+            softWrap = false,
             modifier = Modifier.padding(top = 4.dp),
         )
     }

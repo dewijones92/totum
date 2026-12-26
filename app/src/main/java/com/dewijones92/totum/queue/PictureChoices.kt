@@ -1,9 +1,7 @@
 package com.dewijones92.totum.queue
 
 import com.dewijones92.totum.common.Diag
-import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.domain.MediaItemId
-import com.dewijones92.totum.domain.PlayableItem
 
 /**
  * Items whose PICTURE has been given up on this session, so automatic routes ask for the sound.
@@ -34,7 +32,7 @@ internal class PictureChoices {
         }
     }
 
-    fun soundOnly(queued: PlayableItem): Boolean =
-        queued.item.id.value in pictureGivenUpOn ||
-            (queued.item.contentKind == MediaContentKind.MUSIC && queued.item.id.value !in pictureAskedFor)
+    fun gaveUp(id: MediaItemId): Boolean = id.value in pictureGivenUpOn
+
+    fun wasAskedFor(id: MediaItemId): Boolean = id.value in pictureAskedFor
 }

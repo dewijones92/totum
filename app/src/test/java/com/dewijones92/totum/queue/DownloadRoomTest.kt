@@ -39,9 +39,9 @@ class DownloadRoomTest {
     fun `it says the free space and the floor in the screen's gigabytes`() {
         val room = DownloadRoom((1.4 * gb).toLong())
 
-        assertEquals("1.4 GB", room.freeText)
-        assertEquals("2 GB", room.floorText)
-        assertTrue(room.describe(), room.describe().startsWith("free=1.4 GB (1400000000 bytes) floor=2 GB"))
+        assertEquals("1.4\u00A0GB", room.freeText)
+        assertEquals("2\u00A0GB", room.floorText)
+        assertTrue(room.describe(), room.describe().startsWith("free=1.4\u00A0GB (1400000000 bytes) floor=2\u00A0GB"))
     }
 
     @Test
@@ -60,7 +60,7 @@ class DownloadRoomTest {
         free = 3 * gb
         advanceTimeBy(1_000)
 
-        assertEquals(listOf("5 GB", "1 GB", "3 GB"), seen.map { it.freeText })
+        assertEquals(listOf("5\u00A0GB", "1\u00A0GB", "3\u00A0GB"), seen.map { it.freeText })
         assertEquals(listOf(false, true, false), seen.map { it.short })
     }
 

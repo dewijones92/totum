@@ -37,6 +37,7 @@ import com.dewijones92.totum.domain.SkipCategory
 import com.dewijones92.totum.domain.TorrentIds
 import com.dewijones92.totum.domain.isOnThisPhone
 import com.dewijones92.totum.domain.isTorrent
+import com.dewijones92.totum.domain.sizeText
 import com.dewijones92.totum.innertube.auth.AccessToken
 import com.dewijones92.totum.innertube.auth.AccessTokenResult
 import com.dewijones92.totum.innertube.auth.HttpYouTubeAuth
@@ -140,6 +141,9 @@ internal class HomeDownloads(
 
     @Volatile
     var itemsPlayingOnTargets: suspend () -> Set<String> = { emptySet() }
+
+    @Volatile
+    var playlistsNumber: () -> String? = { null }
     private val torrServer = TorrServerReset(http, ::otherFilesOfTorrentInUse)
     private val engine: YtDlpEngine = polite.gated(RescueWatchingEngine.forSystemYtDlp(rawEngine))
     private val tokens = FileTokenStore(File(dataDir, "youtube.json"))
@@ -274,7 +278,7 @@ internal class HomeDownloads(
         val again = if (request.byHand) holds.askedByHand(id, request.audioOnly) else JellyfinHolds.AskedAgain.AsEver
         if (again is JellyfinHolds.AskedAgain.Refused) return Started.Refused(again.why)
         if (again != JellyfinHolds.AskedAgain.AlreadyHere && free() < freeFloorBytes) {
-            return Started.Refused("❌ Not enough space on the Pi (${free() / GB} GB free)")
+            return Started.Refused("❌ Not enough space on the Pi (${sizeText(free() / GB, "GB")} free)")
         }
         if (again == JellyfinHolds.AskedAgain.Gone) holds.forgetRow(id)
         decodersOf[item.item.id.value] = request.decoders
@@ -312,6 +316,7 @@ internal class HomeDownloads(
             piVersion = BuildInfo.VERSION,
             listNumber = part.number,
             changesSince = part.changesSince,
+            playlists = playlistsNumber(),
             gone = part.gone,
         )
     }

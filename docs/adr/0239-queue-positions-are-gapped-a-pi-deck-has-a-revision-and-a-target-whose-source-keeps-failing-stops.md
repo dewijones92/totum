@@ -2,7 +2,7 @@
 title: Queue positions are gapped, a Pi deck has a revision, and a target whose source keeps failing stops
 kind: adr
 status: accepted
-updated: 2026-12-12
+updated: 2026-12-26
 ---
 
 # 239. Queue positions are gapped, a Pi deck has a revision, and a target whose source keeps failing stops
@@ -145,3 +145,18 @@ that is not unreachable breaks the run, the last item of a short queue is not a 
   asserts a position, and they are the ones to run on the emulator.
 - The revision is per read of a deck's whole entries; a change to one entry of a 1,548-entry deck still sends the whole deck. A
   per-entry delta would need an entry id on the wire and is not built.
+
+## Amendment 2026-12-26: a device that will not play is waited at
+
+**What happened.** A failure that is not about reaching the source always sent the deck to the next item. A device that plays nothing went
+through its whole queue in a minute, and the test for it said so on purpose ("any number of ordinary failures never trips it").
+
+**Decision** (Claude's while Dewi is away; the same rule as for a TV the phone casts to, [ADR 201](0201-nearby-device-discovery-and-shared-kotlin-dlna-and-airplay.md)).
+One failure after something played is the item's: the deck goes on, and the failed item stays named with its reason. The first item after
+the device was taken, or a second in a row, is the device's: the deck stops there, keeps the place and hands the device back. Play tries
+that item again. The counting is `DeviceTries` in `:core:cast`, used by the phone's `CastControlPlayer` and the Pi's `TargetDeck`.
+
+- Something has played when its place moved 2 s, when mpv says its sound was cut short, or when it ended well.
+- A source that cannot be reached counts for the brake above and not here. An item with no stream at all is passed over as before.
+- The last item of a queue that fails ends the queue, as before.
+- Logged: `<title> would not play there -> it waits here, because it is the device|the queue goes on [hasPlayed= failuresInARow= …]`.

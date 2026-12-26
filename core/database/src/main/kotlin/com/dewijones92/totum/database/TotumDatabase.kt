@@ -23,8 +23,12 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         AccountProgressOutboxEntity::class,
         ReconciledAccountProgressEntity::class,
         ChannelLatestEntity::class,
+        SharedPlaylistLinkEntity::class,
+        SharedPlaylistItemEntity::class,
+        SharedPlaylistWaitingEntity::class,
+        SharedPlaylistStateEntity::class,
     ],
-    version = 32,
+    version = 33,
     exportSchema = false,
 )
 @Suppress("TooManyFunctions")
@@ -51,6 +55,8 @@ public abstract class TotumDatabase : RoomDatabase() {
     public abstract fun reconciledAccountProgressDao(): ReconciledAccountProgressDao
 
     public abstract fun channelLatestDao(): ChannelLatestDao
+
+    public abstract fun sharedPlaylistDao(): SharedPlaylistDao
 
     public companion object {
         public fun build(context: Context): TotumDatabase =
@@ -92,7 +98,40 @@ public abstract class TotumDatabase : RoomDatabase() {
                 MIGRATION_29_30,
                 MIGRATION_30_31,
                 MIGRATION_31_32,
+                MIGRATION_32_33,
             )
+
+        /** What the shared playlists know (ADR 296): new tables only, no row that was there is touched. */
+        private val MIGRATION_32_33 = object : Migration(32, 33) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `shared_playlist_links` " +
+                        "(`list` TEXT NOT NULL, `shared` TEXT NOT NULL, `marks` TEXT NOT NULL, PRIMARY KEY(`list`))",
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `shared_playlist_items` " +
+                        "(`list` TEXT NOT NULL, `itemKey` TEXT NOT NULL, `itemId` TEXT NOT NULL, " +
+                        "`marks` TEXT NOT NULL, `onlyOn` TEXT, PRIMARY KEY(`list`, `itemKey`))",
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_shared_playlist_items_list_itemId` " +
+                        "ON `shared_playlist_items` (`list`, `itemId`)",
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `shared_playlist_waiting` " +
+                        "(`seq` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `shared` TEXT NOT NULL, " +
+                        "`itemId` TEXT, `change` TEXT NOT NULL)",
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_shared_playlist_waiting_shared` " +
+                        "ON `shared_playlist_waiting` (`shared`)",
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `shared_playlist_state` " +
+                        "(`id` INTEGER NOT NULL, `state` TEXT NOT NULL, PRIMARY KEY(`id`))",
+                )
+            }
+        }
 
         private val MIGRATION_31_32 = object : Migration(31, 32) {
             override fun migrate(db: SupportSQLiteDatabase) {

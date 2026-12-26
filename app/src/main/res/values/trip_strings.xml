@@ -27,14 +27,14 @@
         <item quantity="one">❌ %1$d item failed and will not be asked for again</item>
         <item quantity="other">❌ %1$d items failed and will not be asked for again</item>
     </plurals>
-    <string name="trip_low_space">⚠️ Under 2 GB is free, so nothing more is fetched</string>
+    <string name="trip_low_space">⚠️ Under 2\u00A0GB is free, so nothing more is fetched</string>
     <plurals name="trip_notice_ready">
         <item quantity="one">🧳 Ready to go: %1$d item is on this phone</item>
         <item quantity="other">🧳 Ready to go: all %1$d items are on this phone</item>
     </plurals>
     <plurals name="trip_notice_ready_low_space">
-        <item quantity="one">⚠️ The %1$d item is on this phone, but under 2 GB is free</item>
-        <item quantity="other">⚠️ All %1$d items are on this phone, but under 2 GB is free</item>
+        <item quantity="one">⚠️ The %1$d item is on this phone, but under 2\u00A0GB is free</item>
+        <item quantity="other">⚠️ All %1$d items are on this phone, but under 2\u00A0GB is free</item>
     </plurals>
     <plurals name="trip_notice_partial">
         <item quantity="one">⚠️ Not all ready: %1$d of %2$d is on this phone</item>
