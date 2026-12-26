@@ -1,12 +1,14 @@
 package com.dewijones92.totum.data.download
 
 import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.domain.DownloadFailureCause
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.domain.cause
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
@@ -102,6 +104,56 @@ class FallbackDownloadStrategyTest {
             ),
             states,
         )
+    }
+
+    private suspend fun bothFail(first: DownloadState.Failed, second: DownloadState.Failed) =
+        strategy(primary = listOf(first), secondary = listOf(second))
+            .download(item, target, audioOnly = true).toList().last() as DownloadState.Failed
+
+    private val membersOnly =
+        DownloadState.Failed("ERROR: [youtube] 77NdbZYoatg: Join this channel to get access to members-only content")
+
+    private val noStream = DownloadState.Failed("the signed-in path could not resolve an audio stream either")
+
+    @Test
+    fun `a second route that failed for something that passes decides, though the first can never have it`() = runTest {
+        listOf(
+            DownloadState.Failed("words nobody has seen", DownloadFailureCause.NETWORK) to DownloadFailureCause.NETWORK,
+            DownloadState.Failed("HTTP 503 at byte 0 of 4030") to DownloadFailureCause.NETWORK,
+            DownloadState.Failed("write failed: ENOSPC (No space left on device)") to DownloadFailureCause.OUT_OF_SPACE,
+            DownloadState.Failed("not a bot", askAgainAtMs = 60_000) to DownloadFailureCause.TOLD_TO_WAIT,
+        ).forEach { (second, cause) ->
+            val failed = bothFail(membersOnly, second)
+
+            assertEquals("the store keeps only the words, so they must not say members-only", second, failed)
+            assertEquals(cause, failed.cause)
+        }
+    }
+
+    @Test
+    fun `what the second route is not given either stays what the first one said`() = runTest {
+        val refused = DownloadState.Failed("ERROR: unable to download video data: HTTP Error 403: Forbidden")
+
+        listOf(noStream, DownloadState.Failed("HTTP 403 at byte 0 of 4030"), DownloadState.Failed("not signed in"))
+            .forEach { second ->
+                assertEquals(second.reason, DownloadFailureCause.PERMANENT, bothFail(membersOnly, second).cause)
+                assertEquals(second.reason, DownloadFailureCause.REFUSED, bothFail(refused, second).cause)
+            }
+    }
+
+    @Test
+    fun `told to wait on the first route and given nothing on the second, it still knows until when`() = runTest {
+        val told = DownloadState.Failed(
+            "Extractor(detail=ERROR: [youtube] C6pdB9oikdo: Video unavailable. This content isn't available, try " +
+                "again later. The current session has been rate-limited by YouTube for up to an hour.)",
+            askAgainAtMs = 60_000,
+        )
+
+        val failed = bothFail(told, noStream)
+
+        assertEquals(DownloadFailureCause.TOLD_TO_WAIT, failed.cause)
+        assertEquals(60_000L, failed.askAgainAtMs)
+        assertTrue(failed.reason, failed.reason.endsWith(noStream.reason))
     }
 
     /** Both reasons, because the first says why the ordinary path could not do it. */

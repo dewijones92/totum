@@ -39,6 +39,7 @@ public data class OfflineReadiness(
     public val notAutomatic: Int = 0,
     /** Started, then stopped for want of any connection; they go on by themselves when it returns. */
     public val pausedForSignal: Int = 0,
+    public val streamOnly: Int = 0,
 ) {
     public val total: Int get() = ready + downloading + pausedForSignal + waiting + unavailableOffline + notAutomatic
 
@@ -55,31 +56,47 @@ public data class OfflineReadiness(
             stateOf: (MediaItemId) -> DownloadState,
             /** False for an item nothing will fetch on its own; see [notAutomatic]. */
             fetchedAutomatically: (MediaItemId) -> Boolean = { true },
+            fetchable: (MediaItemId) -> Boolean = { true },
         ): OfflineReadiness {
-            var ready = 0
-            var downloading = 0
-            var pausedForSignal = 0
-            var waiting = 0
-            var unavailable = 0
-            var notAutomatic = 0
-            items.forEach { id ->
-                when (val state = stateOf(id)) {
-                    is DownloadState.Downloaded -> ready++
-                    is DownloadState.Downloading ->
-                        if (state.phase is DownloadPhase.WaitingForSignal) pausedForSignal++ else downloading++
-                    // A failure that could succeed later is still "waiting" to a person: the app
-                    // retries it, so telling them it failed would ask for a decision they do not
-                    // need to make.
-                    is DownloadState.Failed -> if (state.isPermanent) unavailable++ else waiting++
-                    // A manual download makes it ready like anything else, so only a not-yet-fetched
-                    // one counts here — and it counts as its own thing rather than as waiting.
-                    DownloadState.NotDownloaded -> if (fetchedAutomatically(id)) waiting++ else notAutomatic++
-                }
-            }
-            return OfflineReadiness(ready, downloading, waiting, unavailable, notAutomatic, pausedForSignal)
+            val piles = items.groupingBy { id ->
+                val state = stateOf(id)
+                pileOf(state, offlineStanding(id, state, fetchable(id))) { fetchedAutomatically(id) }
+            }.eachCount()
+            fun countOf(pile: Pile) = piles[pile] ?: 0
+            return OfflineReadiness(
+                ready = countOf(Pile.READY),
+                downloading = countOf(Pile.DOWNLOADING),
+                waiting = countOf(Pile.WAITING),
+                unavailableOffline = countOf(Pile.UNAVAILABLE),
+                notAutomatic = countOf(Pile.NOT_AUTOMATIC),
+                pausedForSignal = countOf(Pile.PAUSED_FOR_SIGNAL),
+                streamOnly = countOf(Pile.STREAM_ONLY),
+            )
         }
     }
 }
+
+private enum class Pile { READY, DOWNLOADING, PAUSED_FOR_SIGNAL, WAITING, UNAVAILABLE, NOT_AUTOMATIC, STREAM_ONLY }
+
+private fun pileOf(state: DownloadState, standing: OfflineStanding, fetchedAutomatically: () -> Boolean): Pile =
+    when (standing) {
+        OfflineStanding.ON_PHONE -> Pile.READY
+        OfflineStanding.COMING -> if (state.waitsForSignal) Pile.PAUSED_FOR_SIGNAL else Pile.DOWNLOADING
+        OfflineStanding.CANNOT -> Pile.STREAM_ONLY
+        OfflineStanding.MISSING -> when {
+            // A failure that could succeed later is still "waiting" to a person: the app
+            // retries it, so telling them it failed would ask for a decision they do not
+            // need to make.
+            state is DownloadState.Failed -> if (state.isPermanent) Pile.UNAVAILABLE else Pile.WAITING
+            // A manual download makes it ready like anything else, so only a not-yet-fetched
+            // one counts here — and it counts as its own thing rather than as waiting.
+            fetchedAutomatically() -> Pile.WAITING
+            else -> Pile.NOT_AUTOMATIC
+        }
+    }
+
+private val DownloadState.waitsForSignal: Boolean
+    get() = this is DownloadState.Downloading && phase is DownloadPhase.WaitingForSignal
 
 /**
  * Whether this item cannot be played right now because it is not on the device and there is no

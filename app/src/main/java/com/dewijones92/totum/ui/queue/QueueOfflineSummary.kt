@@ -15,9 +15,9 @@ import com.dewijones92.totum.domain.DownloadState.NotDownloaded
 import com.dewijones92.totum.domain.DownloadedFilter
 import com.dewijones92.totum.domain.ItemFilters
 import com.dewijones92.totum.domain.MediaItemId
-import com.dewijones92.totum.domain.OfflineReadiness
 import com.dewijones92.totum.domain.playsWithNoSignal
 import com.dewijones92.totum.queue.GroupDownloads
+import com.dewijones92.totum.queue.queueReadiness
 
 @Composable
 internal fun QueueOfflineSummary(
@@ -35,10 +35,9 @@ internal fun QueueOfflineSummary(
     val playable = entries.count { it.item.playsWithNoSignal(downloads.value[it.item.item.id] ?: NotDownloaded) }
     OfflineSummary(
         modifier = modifier,
-        readiness = readinessOf(
-            entries,
-            downloads.value
-        ) { GroupDownloads.fetchesAutomatically(it, groupChoices, cancelled) },
+        readiness = queueReadiness(entries, downloads.value) {
+            GroupDownloads.fetchesAutomatically(it, groupChoices, cancelled)
+        },
         autoDownloadOff = !settings.autoDownloadQueue,
         waitingForWifi = settings.autoDownloadQueue && !container.autoDownloadAllowedNow(),
         pausedForRoom = pausedForRoom != null,
@@ -58,19 +57,5 @@ internal fun QueueOfflineSummary(
                 )
             },
         ),
-    )
-}
-
-private fun readinessOf(
-    entries: List<QueueEntry>,
-    downloads: Map<MediaItemId, DownloadState>,
-    fetchesAutomatically: (QueueEntry) -> Boolean,
-): OfflineReadiness {
-    val firstEntry = LinkedHashMap<MediaItemId, QueueEntry>()
-    entries.forEach { firstEntry.putIfAbsent(it.item.item.id, it) }
-    return OfflineReadiness.of(
-        entries.map { it.item.item.id },
-        stateOf = { downloads[it] ?: DownloadState.NotDownloaded },
-        fetchedAutomatically = { id -> firstEntry[id]?.let(fetchesAutomatically) ?: true },
     )
 }

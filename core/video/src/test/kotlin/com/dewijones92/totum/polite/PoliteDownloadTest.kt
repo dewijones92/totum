@@ -88,6 +88,34 @@ class PoliteDownloadTest {
     }
 
     @Test
+    fun `a rate-limited session backs anonymous YouTube off, and the download hears until when`() = runTest {
+        upstream = refusedWith(
+            "ERROR: [youtube] C6pdB9oikdo: Video unavailable. This content isn't available, try again later. " +
+                "The current session has been rate-limited by YouTube for up to an hour.",
+        )
+
+        val told = engine.download(request).toList().last() as DownloadEvent.Failed
+        val untilMs = botBackOff.until.value
+        clock += 30_000
+        val held = engine.download(request).toList().single() as DownloadEvent.Failed
+
+        assertEquals(60_000L, untilMs)
+        assertEquals("the one that was refused", untilMs, told.askAgainAtMs)
+        assertEquals("the one that comes while we wait", untilMs, held.askAgainAtMs)
+        assertEquals("YouTube is asked once", 1, inFlightAtStart.size)
+    }
+
+    @Test
+    fun `a video that is unavailable, or a refused stream, is not a reason to wait`() = runTest {
+        listOf("ERROR: [youtube] x: Video unavailable", "ERROR: HTTP Error 403: Forbidden").forEach { said ->
+            upstream = refusedWith(said)
+
+            assertNull(said, (engine.download(request).toList().last() as DownloadEvent.Failed).askAgainAtMs)
+            assertNull(said, botBackOff.until.value)
+        }
+    }
+
+    @Test
     fun `a 429 inside a download slows every YouTube call down`() = runTest {
         upstream = refusedWith("ERROR: HTTP Error 429: Too Many Requests")
 

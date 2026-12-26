@@ -849,6 +849,31 @@ class ClientFallbackTest(unittest.TestCase):
 
         self.assertEqual([["web_embedded"]], [c for c, _ in seen])
 
+    def test_being_told_to_wait_is_not_answered_with_every_other_client(self):
+        for said in (
+            "Sign in to confirm you\u2019re not a bot. Use --cookies-from-browser",
+            "Video unavailable. This content isn't available, try again later. The current session has been "
+            "rate-limited by YouTube for up to an hour. It is recommended to use `-t sleep`",
+        ):
+            with self.subTest(said):
+                def answer(clients, stub):
+                    raise stub.utils.DownloadError(said)
+
+                result, seen, _ = self._run(answer)
+
+                self.assertFalse(result["ok"])
+                self.assertIn(said, result["detail"])
+                self.assertEqual([["web_embedded"]], [clients for clients, _ in seen])
+                self.assertIn("told to wait", result["steps"])
+
+    def test_a_video_that_is_unavailable_is_asked_for_with_every_client(self):
+        def answer(clients, stub):
+            raise stub.utils.DownloadError("Video unavailable. This video is no longer available")
+
+        _, seen, _ = self._run(answer)
+
+        self.assertEqual(2, len(seen))
+
     def test_when_both_fail_the_failure_says_both_were_tried(self):
         def answer(clients, stub):
             raise stub.utils.DownloadError("Private video")

@@ -135,6 +135,40 @@ class OfflineReadinessTest {
         assertEquals(true, summary.settled)
     }
 
+    @Test
+    fun `a file of the phone itself is ready, and nothing is waited for`() {
+        val onThePhone = PhoneMediaIds.id(PhoneMediaKind.VIDEO, "41")
+
+        val summary = OfflineReadiness.of(
+            listOf(onThePhone),
+            stateOf = { DownloadState.NotDownloaded },
+            fetchable = { false },
+        )
+
+        assertEquals(OfflineReadiness(ready = 1, downloading = 0, waiting = 0, unavailableOffline = 0), summary)
+        assertTrue(summary.complete)
+    }
+
+    @Test
+    fun `what can only be streamed is counted apart, and is not one of the items the line adds up`() {
+        val states = mapOf(
+            id(0) to DownloadState.Downloaded("/data/0.mp3"),
+            id(1) to DownloadState.NotDownloaded,
+            id(2) to DownloadState.NotDownloaded,
+        )
+
+        val summary = OfflineReadiness.of(
+            states.keys.toList(),
+            stateOf = { states.getValue(it) },
+            fetchable = { it != id(2) },
+        )
+
+        assertEquals(1, summary.ready)
+        assertEquals(1, summary.waiting)
+        assertEquals(1, summary.streamOnly)
+        assertEquals(2, summary.total)
+    }
+
     /** A film downloaded by hand is ready like anything else, and must not still be counted apart. */
     @Test
     fun `a manual download of such an item counts as ready`() {

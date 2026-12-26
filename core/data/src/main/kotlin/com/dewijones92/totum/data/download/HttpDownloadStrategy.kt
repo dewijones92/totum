@@ -77,7 +77,7 @@ public class HttpDownloadStrategy(
             // half-finished, so anything there is stale and goes.
             target.delete()
             Diag.warn("download", "\"${item.item.title}\" stopped with ${held.file.length()}B kept for next time")
-            emit(DownloadState.Failed(e.message ?: "network error"))
+            emit(downloadFailedBy(e))
         }
     }.flowOn(Dispatchers.IO)
 

@@ -41,7 +41,7 @@ internal class DownloadRetryLoop(
 
     private val slots = AdjustableSlots(health.now().downloadsAtOnce())
 
-    private val policy = RetryPolicy()
+    private val policy = RetryPolicy(clockMs = clockMs)
 
     fun adaptTo(link: LinkHealth) {
         val next = link.downloadsAtOnce()
@@ -104,7 +104,7 @@ internal class DownloadRetryLoop(
         !failed.stoppedForItsNetwork && rightNow(origin) == FetchRight.ALLOWED
 
     private fun landed(media: MediaItem, tally: AttemptTally) {
-        if (tally.withNetwork + tally.other + tally.pausedForSignal > 0) {
+        if (tally.withNetwork + tally.other + tally.toldToWait + tally.pausedForSignal > 0) {
             Diag.log(
                 "download",
                 "dewidebug \"${media.title}\" landed after ${describe(tally)}",
@@ -114,6 +114,7 @@ internal class DownloadRetryLoop(
 
     private fun describe(tally: AttemptTally): String =
         "${tally.withNetwork} network-trouble retries and ${tally.other} other retries made with a connection, " +
+            "${tally.toldToWait} waits YouTube asked for, " +
             "${tally.pausedForSignal} pauses with no signal (those do not count)"
 
     private fun announce(media: MediaItem, kept: Long, total: Long?, phase: DownloadPhase) {
@@ -154,7 +155,13 @@ internal class DownloadRetryLoop(
                 "${describe(tally)}; " +
                 "reason ${failed.failure.reason.take(REASON_CHARS)})",
         )
-        val phase = DownloadPhase.RetryingIn(next.attempt, atMs, failed.bytesKept, failed.failure.reason)
+        val phase = DownloadPhase.RetryingIn(
+            next.attempt,
+            atMs,
+            failed.bytesKept,
+            failed.failure.reason,
+            toldToWait = next.toldToWait,
+        )
         phases.set(media.id, phase)
         phases.plan(media.id, RetryPlan(next.attempt, next.of, atMs))
         announce(media, failed.bytesKept, failed.totalBytes, phase)

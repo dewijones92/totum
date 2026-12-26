@@ -209,12 +209,14 @@ three shares.
 
 | Where | What it says |
 |---|---|
-| Queue banner | `All 77 ready to play offline` · `62 ready offline · 2 to download by hand` · `73 ready offline · 4 can't be downloaded` · `60 of 77 ready offline · 17 still to fetch` · `Waiting for Wi-Fi to download 9 items` · `Automatic downloads are off · 5 items not saved offline` |
+| Queue banner | `All 77 ready to play offline` · `62 ready offline · 2 to download by hand` · `73 ready offline · 4 can't be downloaded` · `60 of 77 ready offline · 17 still to fetch` · `Waiting for Wi-Fi to download 9 items` · `Automatic downloads are off · 5 items not saved offline`. What can only be streamed is not in "x of y" and stands at the end: `60 of 77 ready offline · 17 still to fetch · 2 can only be streamed` |
 | Queue row, fetching | `Downloading 42%`, or `Downloading…` when the server sends no length |
 | Queue row, impossible | `Online only`, in words |
 | Library | An in-progress section at the top, with a bar **and** a percentage |
 
-`OfflineReadiness` (`:core:domain`) does the counting, so the screens only render. A **retryable**
+`OfflineReadiness` (`:core:domain`) does the counting, so the screens only render. It asks `offlineStanding`, the rule collections
+use, so a file of the phone itself is ready and an item with no address to fetch from is counted apart (`streamOnly`, 2026-12-25).
+The page and the diagnostics report count through one `queueReadiness`. A **retryable**
 failure counts as *waiting*, not as a problem — the app is still trying, and asking for a decision
 that is not the person's to make would read as a broken queue on a flaky connection.
 
@@ -226,6 +228,7 @@ tidy is not the app's call.
 
 - `OfflineReadinessTest` — the counting, including the case that bit: downloaded items plus
   permanent failures must read as *settled*, not as forever in progress.
+- `QueueReadinessTest` — phone files, streams and episodes in one queue.
 - `OfflineSummaryTest` (instrumented, runs on CI's emulator) — the wording itself, because that
   is what a person actually reads.
 - `QueueAutoDownloaderTest` — that lanes are used and that the limit holds, that one lane still

@@ -6,6 +6,7 @@ import com.dewijones92.totum.data.download.DownloadStrategy
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
+import com.dewijones92.totum.domain.cause
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
@@ -121,10 +122,10 @@ class PlayerBackedDownloadStrategy(
             )
             val expected = total.takeIf { it > 0 }
             emit(DownloadState.Downloading(0, expected))
-            val why = fetch.fetch(quality.videoUrl, video) { emit(DownloadState.Downloading(it, expected)) }
+            val why = fetch.fetch(quality.videoUrl, video) { emit(DownloadState.Downloading(it, expected)) }?.reason
                 ?: audioUrl?.let { url ->
                     val videoBytes = video.length()
-                    fetch.fetch(url, audio) { emit(DownloadState.Downloading(videoBytes + it, expected)) }
+                    fetch.fetch(url, audio) { emit(DownloadState.Downloading(videoBytes + it, expected)) }?.reason
                 }
                 ?: if (audioUrl == null) null else merge(video, audio, File(work, "merged"))
             if (why != null) {
@@ -154,15 +155,16 @@ class PlayerBackedDownloadStrategy(
             )
             val started = System.nanoTime()
             emit(DownloadState.Downloading(0, expected))
-            val why = ranged.fetch(url, target) { emit(DownloadState.Downloading(it, expected)) }
+            val failed = ranged.fetch(url, target) { emit(DownloadState.Downloading(it, expected)) }
             val seconds = (System.nanoTime() - started) / NANOS_PER_SECOND.toDouble()
-            if (why != null) {
+            if (failed != null) {
                 target.delete()
                 Diag.warn(
                     "download",
-                    "\"${item.item.title}\": the ranged fetch failed after ${"%.1f".format(seconds)}s ($why)"
+                    "\"${item.item.title}\": the ranged fetch failed after ${"%.1f".format(seconds)}s " +
+                        "(cause=${failed.cause}: ${failed.reason})",
                 )
-                emit(DownloadState.Failed("the signed-in audio fetch failed: $why"))
+                emit(failed.copy(reason = "the signed-in audio fetch failed: ${failed.reason}"))
                 return@flow
             }
             val bytes = target.length()

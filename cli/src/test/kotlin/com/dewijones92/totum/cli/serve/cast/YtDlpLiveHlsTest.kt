@@ -153,6 +153,18 @@ class YtDlpLiveHlsTest {
     }
 
     @Test
+    fun `a rate-limited session backs anonymous YouTube off too, however much yt-dlp says after it`() {
+        val said = "ERROR: Video unavailable. The current session has been rate-limited by YouTube for up to an hour. "
+        val lookup = hls(CommandOutput(1, "", said + "It is recommended to add a delay between requests. ".repeat(9)))
+
+        lookup.urlFor("Dx5qFachd3A")
+        lookup.urlFor("AAAAAAAAAAA")
+
+        assertEquals("the second lookup was not made", 1, asked.size)
+        assertTrue(botBackOff.until.value != null)
+    }
+
+    @Test
     fun `a 429 slows the whole gate down`() {
         val lookup = hls(CommandOutput(1, "", "ERROR: HTTP Error 429: Too Many Requests"))
 
