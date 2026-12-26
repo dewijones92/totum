@@ -31,6 +31,8 @@ internal class NearbySends(
 
     private var sending: Send? = null
 
+    val itemOnItsWay: Boolean @Synchronized get() = sending != null
+
     @Synchronized
     fun waitingFor(device: DiscoveredDevice): PlayableItem? = sending?.takeIf { it.device.id == device.id }?.item
 
