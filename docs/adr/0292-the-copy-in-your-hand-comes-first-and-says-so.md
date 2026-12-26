@@ -40,7 +40,8 @@ size was counted in units of 1024 with the names of units of 1000, so Android an
 | can never be saved | `☁️ Online only` | grey |
 | the Pi did not answer, nothing remembered | `❔ Not on this phone, maybe on the Pi` | grey |
 
-- **Colour is never the only sign.** The order and the words "On this", "Also" and "Only" say it without colour.
+- **Colour is never the only sign.** The order, the bold place and the words "On this", "Also" and "Only" say it without colour. Small labels
+  are bold in the theme, so `KeptText` draws the rest of the line lighter.
 - **"Only" is a claim, so it needs proof.** `nothingHere` is true when the list of downloads has been read and none is on its way.
 - **"plays offline"** is said on the item page and in Details, not on cards and rows.
 - **The pictures mean one thing each here.** 📱 is a copy here, 🏠 the Pi, 📥 fetching from the Pi, ✅ done or played. 📱 is also the
@@ -81,7 +82,8 @@ is: 804 stays "804p". Knowing the width would settle that one, and is a [todo](.
 
 ## Consequences
 
-- A card with a copy here and one on the Pi is as tall as before: two lines.
+- A card with a copy here and one on the Pi is as tall as before at phone size. One with a copy only here can be a line taller, because
+  its words are longer.
 - A new text that says "phone" says "tablet" on a tablet without any work. One that means another phone goes on the list.
 - `ATabletIsNeverCalledAPhoneTest` reads every text at both sizes. `TheCopyInYourHandComesFirstTest` shows Carry on, and
   `ItemCopiesTest` pins the lines.

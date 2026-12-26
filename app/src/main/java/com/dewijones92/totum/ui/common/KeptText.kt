@@ -37,11 +37,12 @@ internal fun KeptText(
     Column(modifier) { lines.forEach { KeptText(it, style) } }
 }
 
+/** Small labels are bold in this theme, and beside bold words the bold place would not stand out. */
 @Composable
 internal fun KeptText(line: KeptLine, style: TextStyle = MaterialTheme.typography.labelSmall) {
     Text(
         text = line.styled(),
-        style = style,
+        style = style.copy(fontWeight = minOf(style.fontWeight ?: FontWeight.Normal, FontWeight.Medium)),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.testTag(line.place.tag),
     )

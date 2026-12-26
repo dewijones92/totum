@@ -11,15 +11,23 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
@@ -47,13 +55,16 @@ import com.dewijones92.totum.ui.common.destructiveTexts
 import com.dewijones92.totum.ui.library.LibraryCarryOn
 import com.dewijones92.totum.ui.library.carryOnCardTag
 import com.dewijones92.totum.ui.library.carryOnSection
+import java.io.File
+import java.io.RandomAccessFile
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
-import java.io.File
-import java.io.RandomAccessFile
 
 class TheCopyInYourHandComesFirstTest {
 
@@ -136,7 +147,9 @@ class TheCopyInYourHandComesFirstTest {
         }
     }
 
-    /** A landscape tablet's 1280 by 800 dp, made small enough to fit here, with the texts Android gives a tablet. */
+    private var tabletScreen: GraphicsLayer? = null
+
+    /** A landscape tablet's 1280 by 800 dp with a tablet's texts, drawn whole though this screen is small. */
     @Composable
     private fun Screen(tablet: Boolean, fontScale: Float, content: @Composable () -> Unit) {
         val here = LocalDensity.current.density
@@ -150,14 +163,19 @@ class TheCopyInYourHandComesFirstTest {
             orientation = Configuration.ORIENTATION_LANDSCAPE
         }
         val tabletContext = context.createConfigurationContext(tabletConfiguration)
-        val fits = context.resources.displayMetrics.widthPixels / TABLET_WIDTH.toFloat()
+        val whole = rememberGraphicsLayer().also { tabletScreen = it }
         CompositionLocalProvider(
             LocalConfiguration provides tabletConfiguration,
             LocalResources provides tabletContext.resources,
-            LocalDensity provides Density(fits, fontScale),
+            LocalDensity provides Density(TABLET_DENSITY, fontScale),
         ) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopStart) {
-                Box(Modifier.requiredSize(TABLET_WIDTH.dp, TABLET_HEIGHT.dp)) { content() }
+                Box(
+                    Modifier.requiredSize(TABLET_WIDTH.dp, TABLET_HEIGHT.dp).drawWithContent {
+                        whole.record { this@drawWithContent.drawContent() }
+                        drawLayer(whole)
+                    },
+                ) { content() }
             }
         }
     }
@@ -165,10 +183,28 @@ class TheCopyInYourHandComesFirstTest {
     private fun says(film: PlayableItem, words: String) =
         compose.onNodeWithTag(carryOnCardTag(film.item.id.value)).assert(hasText(words))
 
-    private fun top(film: PlayableItem, words: String) = compose.onNode(
+    private fun tabletShot(name: String) {
+        compose.waitForIdle()
+        TestShots.keep(name) {
+            runBlocking(Dispatchers.Main) { checkNotNull(tabletScreen).toImageBitmap() }.asAndroidBitmap()
+        }
+    }
+
+    private fun line(film: PlayableItem, words: String) = compose.onNode(
         hasText(words) and hasAnyAncestor(hasTestTag(carryOnCardTag(film.item.id.value))),
         useUnmergedTree = true,
-    ).fetchSemanticsNode().boundsInRoot.top
+    ).fetchSemanticsNode()
+
+    private fun top(film: PlayableItem, words: String) = line(film, words).positionInRoot.y
+
+    private fun boldWords(film: PlayableItem, words: String): String {
+        val drawn = mutableListOf<TextLayoutResult>()
+        line(film, words).config[SemanticsActions.GetTextLayoutResult].action?.invoke(drawn)
+        val input = drawn.single().layoutInput
+        if ((input.style.fontWeight ?: FontWeight.Normal) >= FontWeight.Bold) return words
+        return input.text.spanStyles.filter { it.item.fontWeight == FontWeight.Bold }
+            .joinToString("") { input.text.text.substring(it.start, it.end) }
+    }
 
     private fun eachSaysWhereItIs(device: String) {
         val here = "📱 On this $device · Video · 1080p · 1.96 GB"
@@ -176,6 +212,8 @@ class TheCopyInYourHandComesFirstTest {
         says(both, here)
         says(both, "🏠 Also on the Pi")
         assertTrue("the copy in your hand is said first", top(both, here) < top(both, "🏠 Also on the Pi"))
+        assertEquals("only the place is bold", "📱 On this $device", boldWords(both, here))
+        assertEquals("the Pi's line is quiet", "", boldWords(both, "🏠 Also on the Pi"))
         says(soundHere, "📱 On this $device · Sound")
         says(soundHere, "🏠 Also on the Pi · Video · 1080p · 1.96 GB")
     }
@@ -193,7 +231,7 @@ class TheCopyInYourHandComesFirstTest {
     fun onATabletTheSameCardsSayTablet() {
         show(tablet = true)
         compose.waitForNode(hasText(both.item.title), WAIT_MS)
-        TestShots.take("carry-on-tablet-light")
+        tabletShot("carry-on-tablet-light")
 
         eachSaysWhereItIs("tablet")
         says(onlyPi, "🏠 Only on the Pi · Video · 1080p · 1.96 GB")
@@ -205,7 +243,7 @@ class TheCopyInYourHandComesFirstTest {
     fun onATabletInTheDark() {
         show(tablet = true, dark = true)
         compose.waitForNode(hasText(both.item.title), WAIT_MS)
-        TestShots.take("carry-on-tablet-dark")
+        tabletShot("carry-on-tablet-dark")
 
         eachSaysWhereItIs("tablet")
     }
@@ -214,7 +252,7 @@ class TheCopyInYourHandComesFirstTest {
     fun onATabletInTheLargestLetters() {
         show(tablet = true, fontScale = 2f)
         compose.waitForNode(hasText(both.item.title), WAIT_MS)
-        TestShots.take("carry-on-tablet-largest-letters")
+        tabletShot("carry-on-tablet-largest-letters")
 
         eachSaysWhereItIs("tablet")
     }
@@ -249,5 +287,6 @@ class TheCopyInYourHandComesFirstTest {
         const val WAIT_MS = 10_000L
         const val TABLET_WIDTH = 1280
         const val TABLET_HEIGHT = 800
+        const val TABLET_DENSITY = 1.5f
     }
 }
