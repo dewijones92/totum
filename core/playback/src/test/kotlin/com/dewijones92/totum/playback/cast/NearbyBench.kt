@@ -1,0 +1,109 @@
+package com.dewijones92.totum.playback.cast
+
+import com.dewijones92.totum.playback.cast.control.CastControl
+import com.dewijones92.totum.playback.cast.control.CastReading
+import java.io.IOException
+import java.util.concurrent.Executor
+
+internal class FakeCastControl(
+    override val format: CastFormat = CastFormat.HLS,
+    private val refusal: String? = null,
+    private var currentVolume: Int? = 40,
+    private val pauseFails: Boolean = false,
+    private val now: () -> Long = { 10_000L },
+) : CastControl {
+    val calls = mutableListOf<String>()
+    val pictures = mutableListOf<Boolean>()
+    var currentReading: CastReading? = null
+    var onLoad: () -> Unit = {}
+
+    override var onEnded: (failed: Boolean) -> Unit = {}
+    override var onLost: (reason: String) -> Unit = {}
+
+    override fun load(url: String, contentType: String, title: String, startAtMs: Long, picture: Boolean) {
+        calls += "load:$url|$contentType|$title|$startAtMs"
+        pictures += picture
+        onLoad()
+    }
+
+    override fun pause(paused: Boolean) {
+        if (pauseFails) throw IOException("the device did not answer")
+        calls += "pause:$paused"
+    }
+
+    override fun seek(positionMs: Long) {
+        calls += "seek:$positionMs"
+        currentReading = currentReading?.movedTo(positionMs, now())
+    }
+
+    override fun volume(percent: Int) {
+        currentVolume = percent
+        calls += "volume:$percent"
+    }
+
+    override fun volumeRefusal(): String? = refusal
+
+    override fun volumePercent(): Int? = currentVolume
+
+    override fun stop() {
+        calls += "stop"
+    }
+
+    override fun release() {
+        calls += "release"
+    }
+
+    override fun reading(): CastReading? = currentReading
+
+    override suspend fun reachable(): Boolean = true
+}
+
+internal data class FakeItem(val id: String, val title: String, val durationMs: Long? = 120_000L)
+
+private val directExecutor = Executor { it.run() }
+
+internal fun bridge(
+    urlFor: (FakeItem, CastControl) -> NearbyStream? = { item, _ ->
+        NearbyStream("http://192.168.0.5:8765/c/${item.id}/hls.m3u8", direct = false, picture = true)
+    },
+    now: () -> Long = { 10_000L },
+    io: Executor = directExecutor,
+    onStateChanged: () -> Unit = {},
+    onLost: (String) -> Unit = {},
+    onVolumeChanged: (Int?) -> Unit = {},
+    onLoadFailed: (String, String?) -> Unit = { _, _ -> },
+    onStoppedThere: (Boolean) -> Unit = {},
+    onRefused: (NearbyRefusal) -> Unit = {},
+    endsAtMs: (String) -> Long? = { null },
+): CastControlBridge<FakeItem> = CastControlBridge(
+    itemMeta = { NearbyItemMeta(it.id, it.title, it.durationMs) },
+    urlFor = urlFor,
+    onStateChanged = onStateChanged,
+    onLost = onLost,
+    onVolumeChanged = onVolumeChanged,
+    onLoadFailed = onLoadFailed,
+    onStoppedThere = onStoppedThere,
+    onRefused = onRefused,
+    endsAtMs = endsAtMs,
+    now = now,
+    io = io,
+    scheduler = null,
+)
+
+internal fun FakeCastControl.hears(
+    player: CastControlBridge<FakeItem>,
+    positionMs: Long,
+    durationMs: Long? = 120_000L,
+) {
+    currentReading = CastReading(positionMs, durationMs, playing = true, atMs = 10_000L)
+    player.pollOnce()
+}
+
+internal fun CastControlBridge<FakeItem>.playsFromTheApp(id: String, startAtMs: Long = 0L) {
+    setMediaItems(listOf(FakeItem(id, id)), startIndex = 0, startPositionMs = startAtMs)
+    prepare()
+    setPlayWhenReady(true)
+}
+
+internal val FakeCastControl.loads: List<String>
+    get() = calls.filter { it.startsWith("load:") }.map { it.substringAfter("/c/").substringBefore("/") }

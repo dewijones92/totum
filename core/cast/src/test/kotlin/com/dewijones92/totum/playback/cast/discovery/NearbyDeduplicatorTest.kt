@@ -68,4 +68,31 @@ class NearbyDeduplicatorTest {
         assertEquals(listOf(DiscoveredProtocol.DLNA), result[1].alternatives.map { it.protocol })
         assertEquals(emptyList<DiscoveredDevice>(), result[2].alternatives)
     }
+
+    @Test
+    fun `two apps on one TV are both offered, each by its own name with its own ways`() {
+        val discovered = listOf(
+            device("bay-dlna", "CastBay (TV)", "10.0.0.10", DiscoveredProtocol.DLNA, 41499),
+            device("kodi", "Kodi (TV)", "10.0.0.10", DiscoveredProtocol.DLNA, 1806),
+            device("bay-air", "CastBay (TV)", "10.0.0.10", DiscoveredProtocol.AIRPLAY, 7000),
+            device("own-cast", "Living Room", "10.0.0.10", DiscoveredProtocol.CHROMECAST, 8009),
+        )
+
+        val result = NearbyDeduplicator.deduplicate(discovered, emptySet(), emptySet())
+
+        assertEquals(
+            listOf(listOf("own-cast"), listOf("bay-air", "bay-dlna"), listOf("kodi")),
+            result.map { row -> row.allOptions.map { it.id } },
+        )
+    }
+
+    @Test
+    fun `two apps that have the same name are two rows, and one device heard twice is one`() {
+        val one = device("one", "TV", "10.0.0.10", DiscoveredProtocol.DLNA, 1000)
+        val other = device("other", "[TV]", "10.0.0.10", DiscoveredProtocol.DLNA, 2000)
+
+        val result = NearbyDeduplicator.deduplicate(listOf(one, other, one), emptySet(), emptySet())
+
+        assertEquals(listOf("one", "other"), result.map { it.id })
+    }
 }

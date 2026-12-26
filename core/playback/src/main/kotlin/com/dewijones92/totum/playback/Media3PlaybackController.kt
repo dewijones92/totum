@@ -53,8 +53,12 @@ import com.dewijones92.totum.playback.cast.CastStatus
 import com.dewijones92.totum.playback.cast.LocalManifests
 import com.dewijones92.totum.playback.cast.NearbyCastSession
 import com.dewijones92.totum.playback.cast.NearbyCommandWire
+import com.dewijones92.totum.playback.cast.RisingCount
 import com.dewijones92.totum.playback.cast.airplay.HapCredentials
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
+import com.dewijones92.totum.playback.cast.nearbyConnection
+import com.dewijones92.totum.playback.cast.nearbyMiss
+import com.dewijones92.totum.playback.cast.newRefusalThere
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
@@ -136,11 +140,16 @@ public class Media3PlaybackController(
 
     private val _nearbyDeviceName = MutableStateFlow<String?>(null)
     override val nearbyDeviceName: StateFlow<String?> = _nearbyDeviceName
+    private val _nearbyConnection = MutableStateFlow<NearbyConnection?>(null)
+    override val nearbyConnection: StateFlow<NearbyConnection?> = _nearbyConnection
+    private val _nearbyMiss = MutableStateFlow<NearbyMiss?>(null)
+    override val nearbyMiss: StateFlow<NearbyMiss?> = _nearbyMiss
     private val _nearbyProblem = MutableStateFlow<String?>(null)
     override val nearbyProblem: StateFlow<String?> = _nearbyProblem
 
     @Volatile
     private var nearbyVolumePercent: Int? = null
+    private val nearbyRefusals = RisingCount()
 
     @OptIn(markerClass = [UnstableApi::class])
     override fun connectNearby(device: DiscoveredDevice, credentials: HapCredentials?, requestItemIfIdle: Boolean) {
@@ -1135,14 +1144,19 @@ public class Media3PlaybackController(
 
     private fun applyNearbyExtras(extras: Bundle) {
         _nearbyDeviceName.value = extras.getString(CastStatus.EXTRA_NEARBY_DEVICE)
+        _nearbyConnection.value = extras.nearbyConnection()
         _nearbyProblem.value = extras.getString(CastStatus.EXTRA_NEARBY_PROBLEM)
+        _nearbyMiss.value = extras.nearbyMiss()
         nearbyVolumePercent = extras.getInt(CastStatus.EXTRA_NEARBY_VOLUME, -1).takeIf { it >= 0 }
+        extras.newRefusalThere(nearbyRefusals)?.let(_events::tryEmit)
     }
 
     private fun logCastStatus() {
         Diag.log(
             "cast",
             "cast status: device=${castDeviceName ?: "none"} nearby=${_nearbyDeviceName.value ?: "none"} " +
+                "nearbyConnection=${_nearbyConnection.value?.count ?: "none"} " +
+                "nearbyMiss=${_nearbyMiss.value?.count ?: "none"} " +
                 "nearbyProblem=${_nearbyProblem.value ?: "none"} nearbyVol=${nearbyVolumePercent ?: "none"} " +
                 "refused=$castRefused sentHeights=$castSentHeights " +
                 "sentCodecs=$castSentCodecs droppedFrom=$castDroppedFrom codecSteps=$castCodecSteps " +
