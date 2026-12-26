@@ -1,0 +1,38 @@
+name: Kids' corner voices
+
+on:
+  push:
+    branches: [scratch/kids-voices-night]
+
+permissions:
+  contents: read
+
+env:
+  PYTHONFAULTHANDLER: "1"
+  HF_HUB_OFFLINE: "1"
+  TRANSFORMERS_OFFLINE: "1"
+  WORDS: good-night
+
+jobs:
+  voices:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: tools/ci/apt-install.sh ffmpeg
+      - run: tools/kids-voices/setup.sh
+      - if: ${{ !cancelled() }}
+        run: python tools/kids-voices/build.py welsh "$RUNNER_TEMP/work" out "$WORDS" && mv out out-cy
+      - if: ${{ !cancelled() }}
+        run: python tools/kids-voices/build.py mandarin "$RUNNER_TEMP/work" out "$WORDS" && mv out out-zh
+      - if: ${{ !cancelled() }}
+        run: python tools/kids-voices/build.py english "$RUNNER_TEMP/work" out "$WORDS" usual && mv out out-en
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: voices
+          path: out-*
+          retention-days: 14
