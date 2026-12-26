@@ -234,6 +234,9 @@ class DlnaControlTest {
         assertEquals("PLAYING", renderer.transportState)
         c.seek(61_000)
         assertEquals("0:01:01", renderer.last("Seek").args["Target"])
+        assertEquals("until the next look the place is our guess", true, c.reading()?.isOwnGuess)
+        c.poll()
+        assertEquals("then it is the TV's word", false, c.reading()?.isOwnGuess)
         c.stop()
 
         assertEquals("STOPPED", renderer.transportState)

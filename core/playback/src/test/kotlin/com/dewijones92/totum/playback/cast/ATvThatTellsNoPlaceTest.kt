@@ -11,7 +11,7 @@ class ATvThatTellsNoPlaceTest {
 
     private var clockMs = 1_000L
     private val refusals = mutableListOf<NearbyRefusal>()
-    private val tv = FakeCastControl()
+    private val tv = FakeCastControl(now = { clockMs })
     private val player = bridge(onRefused = { refusals += it }, now = { clockMs }).also { it.attach(tv) }
 
     private fun theTvSays(placeMs: Long, lengthMs: Long? = FILM_MS) {
@@ -27,6 +27,11 @@ class ATvThatTellsNoPlaceTest {
 
     private fun isGivenTheNext() =
         player.setMediaItems(listOf(FakeItem("next", "Next")), startIndex = 0, startPositionMs = 0L)
+
+    private fun jumpsTo(placeMs: Long) {
+        player.seek(mediaItemIndex = 0, positionMs = placeMs)
+        player.pollOnce()
+    }
 
     private fun state() = player.snapshot().playbackState
 
@@ -65,12 +70,39 @@ class ATvThatTellsNoPlaceTest {
     fun `after a jump to 40 minutes it never shows less, and is at 41 a minute later`() {
         player.playsFromTheApp("film")
         playsWithoutAPlace(polls = 30)
-        player.seek(mediaItemIndex = 0, positionMs = FORTY_MINUTES_MS)
+        jumpsTo(FORTY_MINUTES_MS)
 
         val shown = playsWithoutAPlace(polls = 60)
 
         assertTrue("$shown", shown.all { it >= FORTY_MINUTES_MS })
         assertEquals(FORTY_MINUTES_MS + 60_000L, shown.last())
+    }
+
+    @Test
+    fun `of two jumps in a row the first one's guess, heard late, changes nothing`() {
+        player.playsFromTheApp("film")
+        playsWithoutAPlace(polls = 30)
+        player.seek(mediaItemIndex = 0, positionMs = FORTY_MINUTES_MS)
+        tv.seek(FORTY_MINUTES_MS / 2)
+        player.pollOnce()
+        tv.seek(FORTY_MINUTES_MS)
+
+        val shown = playsWithoutAPlace(polls = 60)
+
+        assertTrue("$shown", shown.all { it >= FORTY_MINUTES_MS })
+        assertEquals(FORTY_MINUTES_MS + 60_000L, shown.last())
+    }
+
+    @Test
+    fun `an item jumped in ends at its end`() {
+        player.playsFromTheApp("song")
+        playsWithoutAPlace(polls = 10, lengthMs = 120_000L)
+        jumpsTo(60_000L)
+        playsWithoutAPlace(polls = 61, lengthMs = 120_000L)
+
+        tv.onEnded(false)
+
+        assertEquals(Player.STATE_ENDED, state())
     }
 
     @Test

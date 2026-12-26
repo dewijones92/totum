@@ -15,6 +15,7 @@ public class CastReading(
     public val playing: Boolean,
     public val atMs: Long,
     public val paused: Boolean = false,
+    public val isOwnGuess: Boolean = false,
 ) {
     public val playsNow: Boolean?
         get() = when {
@@ -24,7 +25,7 @@ public class CastReading(
         }
 
     public fun movedTo(positionMs: Long, atMs: Long): CastReading =
-        CastReading(positionMs, durationMs, playing, atMs, paused)
+        CastReading(positionMs, durationMs, playing, atMs, paused, isOwnGuess = true)
 
     public fun positionAt(now: Long): Long =
         if (playing) positionMs + (now - atMs).coerceAtLeast(0) else positionMs

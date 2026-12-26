@@ -167,6 +167,9 @@ class AirPlayControlTest {
 
             control.seek(30_000L)
             assertEquals(30_000L, server.positionMs)
+            assertEquals("until the next look the place is our guess", true, control.reading()?.isOwnGuess)
+            control.pollOnce()
+            assertEquals("then it is the TV's word", false, control.reading()?.isOwnGuess)
 
             // Natural end when playback-info reports readyToPlay=false after playing
             server.v1Ended = true
