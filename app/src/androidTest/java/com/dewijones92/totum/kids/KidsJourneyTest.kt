@@ -171,6 +171,9 @@ class KidsJourneyTest {
         games.turn(widthDp = 360, heightDp = 800)
         pass(ms = 1_000)
         games.assertBigEnough(count = 5, games.friends())
+        games.turn(widthDp = 800, heightDp = 360)
+        pass(ms = 1_000)
+        assertEquals("the one who had no room is back", 6, games.friends().size)
     }
 
     @Test
