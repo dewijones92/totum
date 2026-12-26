@@ -135,7 +135,8 @@ class DeviceSends(
         if (droppedForNewer(send)) return
         selectPhoneTarget()
         noteWhatIsChosen(send)
-        if (wasThere || !send.road.loadedMovesFirst || send.item == null || playback.state.value == null) return
+        val somethingMovesOver = !wasThere && send.road.loadedMovesFirst && playback.state.value != null
+        if (!somethingMovesOver || send.item == null) return
         val tv = ports.starts.device.value
         ports.settleHandOver()
         droppedForNewer(send)

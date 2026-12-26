@@ -48,7 +48,6 @@ class AnItemForASlowTvTest {
         val playback = FakePlaybackController().apply { nearbyAnswersAtOnce = false }
         val played = mutableListOf<String>()
         val operations = Operations()
-        val starts = CastStarts { test.testScheduler.currentTime }
         var phoneSelected = 0
         val shown: List<String> get() = operations.running.value.map { it.subject }
         val playsAskedFor = MutableStateFlow(0L)

@@ -1,6 +1,5 @@
 package com.dewijones92.totum.ui.cast
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.rememberScrollState
@@ -98,7 +97,7 @@ class SendingCardTest {
                 TotumTheme(darkTheme = dark) {
                     Surface {
                         Column(Modifier.verticalScroll(rememberScrollState())) {
-                            Box(Modifier.requiredWidth(width).then(drawing.drawn())) {
+                            drawing.Of(Modifier.requiredWidth(width)) {
                                 CastStrip(state(sending), whole = whole)
                             }
                         }

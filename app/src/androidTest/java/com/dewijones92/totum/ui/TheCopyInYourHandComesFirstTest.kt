@@ -168,7 +168,7 @@ class TheCopyInYourHandComesFirstTest {
             LocalDensity provides Density(TABLET_DENSITY, fontScale),
         ) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopStart) {
-                Box(Modifier.requiredSize(TABLET_WIDTH.dp, TABLET_HEIGHT.dp).then(tabletScreen.drawn())) { content() }
+                tabletScreen.Of(Modifier.requiredSize(TABLET_WIDTH.dp, TABLET_HEIGHT.dp), content)
             }
         }
     }
