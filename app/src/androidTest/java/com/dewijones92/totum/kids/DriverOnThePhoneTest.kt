@@ -144,7 +144,7 @@ class DriverOnThePhoneTest {
     fun theLongestNameAtTheLargestLettersShrinksAndLeavesTheFaceFree() {
         val long = Driver().named("Wimmowammowummow").photographed()
         assertEquals(Driver.MOST_LETTERS, long.name.length)
-        games.show(first = null, letters = 2f, driver = aDriver().copy(driver = long))
+        games.show(first = null, letters = 2f, driver = DriverSeen(long, aDriver().photo))
         games.assertBigEnough(count = 4)
         compose.onNodeWithContentDescription(long.name).assertIsDisplayed()
         TestShots.take("kids-driver-longest-name")
