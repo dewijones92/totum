@@ -44,6 +44,7 @@ import com.dewijones92.totum.diagnostics.ReportFate
 import com.dewijones92.totum.diagnostics.ReportStatus
 import com.dewijones92.totum.diagnostics.WaitingReports
 import com.dewijones92.totum.diagnostics.diagnosticsNote
+import com.dewijones92.totum.domain.pictureHeightName
 import com.dewijones92.totum.phoneuse.PhoneUseScreen
 import com.dewijones92.totum.settings.AppPreferences
 import com.dewijones92.totum.ui.common.BackHeader
@@ -69,7 +70,7 @@ private val QUALITY_OPTIONS = listOf(
 )
 
 private fun labelFor(height: Int): String =
-    QUALITY_OPTIONS.firstOrNull { it.height == height }?.label ?: "${height}p"
+    QUALITY_OPTIONS.firstOrNull { it.height == height }?.label ?: pictureHeightName(height)
 
 /**
  * App settings. Currently the per-network default video-quality caps (the

@@ -535,7 +535,6 @@
     <string name="download_choice_title">⬇️ Download “%1$s”</string>
     <string name="download_choice_sound">🎧 The sound only</string>
     <string name="download_choice_video_best">🎬 The video, best quality</string>
-    <string name="download_choice_video_height">🎬 The video, %1$dp</string>
     <string name="download_choice_video_label">🎬 The video, %1$s</string>
     <string name="download_choice_video_best_label">🎬 The video, best quality (%1$s)</string>
     <string name="download_choice_remember">Remember for next time (press and hold ⬇️ to choose again)</string>
@@ -1561,7 +1560,7 @@
     <string name="share_link_not_opened">⚠️ Totum can\'t open that kind of link yet. It opens YouTube videos, channels, playlists and albums</string>
     <string name="share_channel_unnamed">YouTube channel</string>
     <string name="playlist_unnamed">YouTube playlist</string>
-    <string name="home_notice_larger">⚠️ Copied from 🏠 Pi at %1$dp, not %2$dp: there was no smaller one to be had · %3$s</string>
+    <string name="home_notice_larger">⚠️ Copied from 🏠 Pi at %1$s, not %2$s: there was no smaller one to be had · %3$s</string>
     <string name="home_notice_no_room">⚠️ Not enough space on the phone (needs %1$s, has %2$s) · %3$s</string>
     <string name="ops_home_percent">⏳ %1$d%%</string>
     <string name="ops_retrying">⏳ Retrying %1$d of %2$d at %3$s: %4$s</string>

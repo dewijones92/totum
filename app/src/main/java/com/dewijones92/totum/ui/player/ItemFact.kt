@@ -17,6 +17,7 @@ import com.dewijones92.totum.domain.formatBytes
 import com.dewijones92.totum.domain.keptWhere
 import com.dewijones92.totum.domain.opensExternally
 import com.dewijones92.totum.domain.picture
+import com.dewijones92.totum.domain.pictureHeightName
 import com.dewijones92.totum.domain.transfer
 import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.targets.DeviceMark
@@ -47,7 +48,7 @@ sealed interface ItemFact {
 
 fun KeptCopy.what(): String = listOfNotNull(
     form.words(),
-    height?.let { "${it}p" },
+    height?.let(::pictureHeightName),
     bytes?.let(::formatBytes),
 ).joinToString(SEPARATOR)
 

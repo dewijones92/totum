@@ -13,6 +13,7 @@ import com.dewijones92.totum.domain.ItemShields
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.TransferPlace
 import com.dewijones92.totum.domain.formatBytes
+import com.dewijones92.totum.domain.pictureHeightName
 import com.dewijones92.totum.domain.titleOf
 import com.dewijones92.totum.downloads.DownloadsRequests
 import com.dewijones92.totum.downloads.DownloadsSection
@@ -137,7 +138,9 @@ class HomeNotifications(private val context: Context) : HomeNotices {
 
 internal fun tellLargerThanAsked(context: Context, taken: LargerThanAsked) {
     val title = ItemShields.titleOf(taken.item.item)
-    val text = context.getString(R.string.home_notice_larger, taken.heldHeight, taken.askedHeight, title)
+    val held = pictureHeightName(taken.heldHeight)
+    val asked = pictureHeightName(taken.askedHeight)
+    val text = context.getString(R.string.home_notice_larger, held, asked, title)
     HomeNotifications(context).problem(title, text)
 }
 
