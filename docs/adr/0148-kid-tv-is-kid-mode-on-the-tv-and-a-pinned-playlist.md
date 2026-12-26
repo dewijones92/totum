@@ -2,7 +2,7 @@
 title: Kid TV: one tap casts a pinned playlist to a chosen TV in kid mode, and the phone stays free
 kind: adr
 status: accepted
-updated: 2026-11-07
+updated: 2026-12-26
 ---
 
 # 148. Kid TV: one tap casts a pinned playlist to a chosen TV in kid mode, and the phone stays free
@@ -38,7 +38,8 @@ playback rules (speed, silences, loop, no Explore) are exactly what the child's 
 - **Stopping pauses, waits 0.8 s, then ends the cast** so the hand-back to the phone does not resume the playlist in a
   pocket. The cast ending or moving to another TV by itself leaves kid mode without touching anything.
 - **`MediaRouterTvConnector`** finds the route by name with an active scan (20 s), selects it, and waits for the cast
-  session to start (20 s). It is the production form of the debug receiver's `castTo`. `CastTarget.device` now publishes
+  session to start (20 s; a start that fails ends the wait at once since 26 Dec 2026,
+  [ADR 294](0294-a-tv-that-does-not-connect-says-so-and-gets-nothing.md)). It is the production form of the debug receiver's `castTo`. `CastTarget.device` now publishes
   the connected device's name.
 - **One tap, and a page for the choices.** A Library tile, "👶📺 Kid TV", starts or stops with one tap, shows what it is
   doing in the ordinary status words, and has a gear for the page where the playlist and the TV are chosen (also in
