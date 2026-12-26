@@ -439,7 +439,7 @@ internal class CastControlBridge<T>(
                 wantsToPlay.takeIf { newest && !waiting && it == control.startsPaused }
             }
             if (playNow != null) {
-                Diag.log(TAG, "dewidebug nearby pause(${!playNow}) right after the load")
+                Diag.log(TAG, "dewidebug nearby pause(${!playNow}) immediately after its load")
                 runCatching { control.pause(!playNow) }
                     .onFailure { Diag.warn(TAG, "dewidebug nearby pause right after the load failed: ${it.message}") }
             }
