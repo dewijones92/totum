@@ -82,10 +82,11 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
     }
 
     fun showFour(dark: Boolean, each: List<Pair<Round?, Weather>>) = compose.setContent {
+        val small = DpSize(SMALL_WIDTH.dp, SMALL_HEIGHT.dp)
         Phone(widthDp = 2 * SMALL_WIDTH, letters = 1f, dark) {
             Column {
                 each.chunked(2).forEach { two ->
-                    Row { two.forEach { (first, weather) -> Games(first, DpSize(SMALL_WIDTH.dp, SMALL_HEIGHT.dp), weather) } }
+                    Row { two.forEach { (first, weather) -> Games(first, small, weather) } }
                 }
             }
         }
