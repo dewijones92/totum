@@ -66,7 +66,7 @@ video (1x, looping, auto-play) follows `playsForKids`, which is about a video or
 - **One message of Totum's appears over the games**, and no other: when Android has not pinned the phone after 30 seconds, how to leave and that
   the phone is not pinned, once, as over a video. The way out comes first, and it is short enough for the two lines Android gives it, at the largest letters too; what to do about pinning is on the grown-up's page. Without
   the message a grown-up may believe that the phone is locked while the Home gesture still leaves the games. It goes away by itself, a touch goes through
-  it, and the corner that is the way out stays free.
+  it, and the place of the icon that is the way out stays free ([ADR 298](0298-an-icon-unlocks-and-nothing-lies-over-a-locked-picture-at-rest.md)).
 - **Left alone, it rests.** After two minutes without a touch the landscape stands still and the phone may put its screen off as usual; the next touch
   wakes it. (Over a video the kid lock keeps the screen on, as before.)
 - An alarm rings over the games and can be stopped there ([ADR 286](0286-what-rings-opens-inside-the-app-that-is-pinned.md)).

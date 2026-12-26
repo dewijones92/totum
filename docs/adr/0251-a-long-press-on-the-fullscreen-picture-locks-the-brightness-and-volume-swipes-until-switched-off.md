@@ -2,12 +2,13 @@
 title: A 3-second hold on the fullscreen picture padlocks the screen; a 3-second hold on the top-left corner unlocks it
 kind: adr
 status: accepted
-updated: 2026-12-24
+updated: 2026-12-26
 ---
 
 # 251. A 3-second hold on the fullscreen picture padlocks the screen; a 3-second hold on the top-left corner unlocks it
 
-- Status: Accepted
+- Status: Accepted; the way to unlock and the badge (points 5, 6 and part of 8) are replaced by [ADR 298](0298-an-icon-unlocks-and-nothing-lies-over-a-locked-picture-at-rest.md): an icon
+  that comes up at a touch, and nothing over the picture at rest
 - Date: 2026-12-23
 - Related: [ADR 76](0076-kid-lock-pins-the-app-to-a-bare-video.md) (the kid lock: it pins the whole app to a
   bare video, is reached from a controls tile, and is not persisted — but its unlock, a 3-second hold on the
