@@ -36,6 +36,8 @@ internal fun phoneOnlyPlayer(context: Context, phone: () -> String?): ExoPlayer 
             .build()
     }
 
+internal class NotFromThePhone(host: String?) : IOException("not an address of the phone: $host")
+
 @OptIn(UnstableApi::class)
 private fun phoneOnly(phone: () -> String?): DataSource.Factory {
     val client = OkHttpClient.Builder()
@@ -45,7 +47,7 @@ private fun phoneOnly(phone: () -> String?): DataSource.Factory {
         .readTimeout(READ_S, TimeUnit.SECONDS)
         .build()
     return ResolvingDataSource.Factory(OkHttpDataSource.Factory(client)) { asked ->
-        if (asked.uri.encodedAuthority != phone()) throw IOException("not an address of the phone: ${asked.uri.host}")
+        if (asked.uri.encodedAuthority != phone()) throw NotFromThePhone(asked.uri.host)
         asked
     }
 }

@@ -112,7 +112,7 @@ class ATotumTvChosenOnThePhoneTest {
         compose.runOnIdle {
             controller.emitState(playing.copy(isPlaying = false, wantsToPlay = false, castFailure = why))
         }
-        compose.waitForNode(hasText("❌ $TV couldn't start “A test film”: $why"), WAIT_MS)
+        compose.waitForNode(hasText("❌ $TV couldn't play “A test film”: $why"), WAIT_MS)
         picture("phone-totum-tv-failure")
     }
 

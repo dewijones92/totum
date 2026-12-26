@@ -56,7 +56,8 @@ HEVC 2160p. Play it on the phone, or on another device."
   secret is kept with the other credentials: never in a backup and never in a report.
 - **Playing:** as on any device chosen from the list. The TV gets the phone's own copy of the stream, never a link of the home server.
 - **The place is kept** when the TV is let go, closed or lost, and when it is chosen again.
-- **When it fails** the phone says the same reason as the TV, and what helps.
+- **When it fails** the phone says the same reason as the TV, and what helps: "❌ TV couldn't play “X”: it has no decoder for
+  HEVC 2160p. Play it on this phone, or on another device."
 - **Phone and TV update apart.** An older one still plays, or the phone says which of the two to update.
 - **With the home VPN carrying the local network** the TV cannot reach the phone, and the phone says to turn it off.
 

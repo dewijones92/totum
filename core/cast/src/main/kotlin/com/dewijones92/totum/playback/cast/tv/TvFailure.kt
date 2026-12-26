@@ -34,7 +34,7 @@ public enum class TvTeller(internal val tv: String, internal val phone: String) 
 }
 
 public data class TvFailureWords(val what: String, val why: String, val helps: String) {
-    val line: String get() = "$what: $why. $helps"
+    val afterCouldNotPlay: String get() = "$why. $helps"
 }
 
 public fun TvFailure.words(by: TvTeller): TvFailureWords {
@@ -44,14 +44,17 @@ public fun TvFailure.words(by: TvTeller): TvFailureWords {
     return when (kind) {
         TvFailure.Kind.PICTURE -> TvFailureWords(
             "$tv cannot show this picture",
-            "it has no decoder for ${detail.ifBlank { "this kind" }}",
+            "it has no decoder for ${detail.ifBlank { "this kind of picture" }}",
             elsewhere,
         )
-        TvFailure.Kind.SOUND ->
-            TvFailureWords("$tv cannot play this sound", "it has no decoder for ${detail.ifBlank { "this kind" }}", elsewhere)
+        TvFailure.Kind.SOUND -> TvFailureWords(
+            "$tv cannot play this sound",
+            "it has no decoder for ${detail.ifBlank { "this kind of sound" }}",
+            elsewhere,
+        )
         TvFailure.Kind.DECODER -> TvFailureWords(
             "$tv stopped playing it",
-            "its decoder gave up on ${detail.ifBlank { "it" }}",
+            "its decoder gave up on ${detail.ifBlank { "this file" }}",
             "Try it once more. $elsewhere",
         )
         TvFailure.Kind.NOT_REACHED -> TvFailureWords(
@@ -71,17 +74,17 @@ public fun TvFailure.words(by: TvTeller): TvFailureWords {
         )
         TvFailure.Kind.FILE -> TvFailureWords(
             "$tv could not read the file",
-            "it is damaged, or of a kind $tv does not know",
+            "the file is damaged, or of a kind $tv does not know",
             "Try it on $phone. If it does not play there either, it is damaged.",
         )
         TvFailure.Kind.NOT_FROM_THE_PHONE -> TvFailureWords(
             "$tv did not open it",
-            "it is not at an address of $phone",
+            "the file is not at an address of $phone",
             "Is Totum up to date on both?",
         )
         TvFailure.Kind.NOT_ON_SCREEN -> TvFailureWords(
             "Totum TV is not on the TV's screen",
-            "the TV did not let it open by itself",
+            "the TV did not let Totum TV open by itself",
             "Open Totum TV on the TV, and send it again.",
         )
         TvFailure.Kind.OTHER -> TvFailureWords(

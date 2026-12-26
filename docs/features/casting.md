@@ -340,7 +340,7 @@ for already-filed downloads), so the first cast carries captions immediately. Te
   (see the last section).
 - **PC screen:** a seek bar with the time; back, forward, next and previous work from the phone; stale reports are counted
   (`stale reports in the last 30s: …`, `… sending load N to the page again`).
-- **Failures say why:** `❌ <TV> couldn't start “<title>”: <reason>` after three failed manifests or sound segments in a
+- **Failures say why:** `❌ <TV> couldn't play “<title>”: <reason>` after three failed manifests or sound segments in a
   minute (logs: `… failed (n of 3 before the user is told)`, `telling the user`). While casting, the phone no longer
   logs "the tail is not coming" for the TV's buffer.
 - **Needs a real TV:** the read-ahead on a throttled link, the 12 s step-down, the SubRip captions on the LG, and the seek

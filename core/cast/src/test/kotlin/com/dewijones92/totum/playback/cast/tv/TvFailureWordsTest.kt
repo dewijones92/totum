@@ -25,6 +25,15 @@ class TvFailureWordsTest {
     }
 
     @Test
+    fun `with no format told, it still says whether it is the picture or the sound`() {
+        val picture = TvFailure(TvFailure.Kind.PICTURE).words(TvTeller.THE_PHONE)
+        val sound = TvFailure(TvFailure.Kind.SOUND).words(TvTeller.THE_PHONE)
+
+        assertEquals("it has no decoder for this kind of picture", picture.why)
+        assertEquals("it has no decoder for this kind of sound", sound.why)
+    }
+
+    @Test
     fun `each side calls itself this one`() {
         val failure = TvFailure(TvFailure.Kind.NOT_REACHED)
 

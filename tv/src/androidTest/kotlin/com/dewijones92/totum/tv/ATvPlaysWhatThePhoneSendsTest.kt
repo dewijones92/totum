@@ -42,6 +42,7 @@ class ATvPlaysWhatThePhoneSendsTest {
         },
         InetAddress.getByName("127.0.0.1"),
     )
+    private val elsewherePort = elsewhere.start(0)
     private val phone = PretendPhone(
         id = "a-test-phone",
         name = "A test phone",
@@ -49,10 +50,14 @@ class ATvPlaysWhatThePhoneSendsTest {
         streams = mapOf(
             "/p/film.mp4" to { asset("keyframes-every-5s.mp4") },
             "/p/song.m4a" to { asset("speech-then-music.m4a") },
+            "/p/points-elsewhere.m3u8" to { listOfOnePiece("http://127.0.0.1:$elsewherePort/film.ts") },
             "/p/nonsense.mp4" to { ByteArray(NONSENSE_BYTES) { it.toByte() } },
         ),
-        sendsOn = mapOf("/p/sent-on.mp4" to "http://127.0.0.1:${elsewhere.start(0)}/film.mp4"),
+        sendsOn = mapOf("/p/sent-on.mp4" to "http://127.0.0.1:$elsewherePort/film.mp4"),
     )
+
+    private fun listOfOnePiece(address: String): ByteArray =
+        "#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXTINF:6,\n$address\n#EXT-X-ENDLIST\n".toByteArray()
 
     private fun asset(name: String): ByteArray = instrumentation.context.assets.open(name).use { it.readBytes() }
 
@@ -160,6 +165,17 @@ class ATvPlaysWhatThePhoneSendsTest {
         phone.load(1, "/p/sent-on.mp4")
 
         eventually("the phone hears that it did not play", SLOW_MS) { phone.last?.error != null }
+        assertEquals(0, askedElsewhere.get())
+    }
+
+    @Test
+    fun aListThatPointsElsewhereIsRefusedAndTheNetworkIsNotBlamed() {
+        pairAndConnect()
+
+        phone.load(1, "/p/points-elsewhere.m3u8")
+
+        eventually("the phone hears that it did not play", SLOW_MS) { phone.last?.error != null }
+        assertEquals(TvFailure.Kind.NOT_FROM_THE_PHONE, TvFailure.read(phone.last!!.error!!).kind)
         assertEquals(0, askedElsewhere.get())
     }
 

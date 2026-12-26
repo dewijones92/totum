@@ -147,6 +147,6 @@ public class TotumTvControl private constructor(
 
         private fun tooMany(waitS: Int) = "too many wrong PINs. Try again in $waitS seconds"
 
-        public fun wordsFor(failure: TvFailure): String = failure.words(TvTeller.THE_PHONE).line
+        public fun wordsFor(failure: TvFailure): String = failure.words(TvTeller.THE_PHONE).afterCouldNotPlay
     }
 }

@@ -4,6 +4,7 @@ import androidx.media3.common.PlaybackException
 import com.dewijones92.totum.playback.cast.tv.TvFailure.Kind
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import java.io.IOException
 
 class WhyItStoppedTest {
     @Test
@@ -14,6 +15,35 @@ class WhyItStoppedTest {
         assertEquals(Kind.BROKE_OFF, kindOf(lost, begun = true, mimeType = null))
         assertEquals(Kind.NOT_THERE, kindOf(PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS, true, null))
     }
+
+    @Test
+    fun `a wait that runs out counts as no answer`() {
+        val late = PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT
+
+        assertEquals(Kind.NOT_REACHED, kindOf(late, begun = false, mimeType = null))
+        assertEquals(Kind.BROKE_OFF, kindOf(late, begun = true, mimeType = null))
+    }
+
+    @Test
+    fun `an address the TV refuses itself is never the network's fault`() {
+        val wrapped = IOException("while loading", NotFromThePhone("203.0.113.7"))
+
+        listOf(true, false).forEach { begun ->
+            assertEquals(
+                Kind.NOT_FROM_THE_PHONE,
+                kindOf(PlaybackException.ERROR_CODE_IO_UNSPECIFIED, begun, null, wrapped),
+            )
+        }
+    }
+
+    @Test
+    fun `the other troubles while fetching do not blame the Wi-Fi`() = listOf(
+        PlaybackException.ERROR_CODE_IO_UNSPECIFIED,
+        PlaybackException.ERROR_CODE_IO_INVALID_HTTP_CONTENT_TYPE,
+        PlaybackException.ERROR_CODE_IO_NO_PERMISSION,
+        PlaybackException.ERROR_CODE_IO_CLEARTEXT_NOT_PERMITTED,
+        PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE,
+    ).forEach { code -> assertEquals("$code", Kind.OTHER, kindOf(code, false, null, IOException("no"))) }
 
     @Test
     fun `a file that makes no sense is the file's fault`() {

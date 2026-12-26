@@ -203,7 +203,7 @@ internal class ExoTvPlayer(
 
         override fun onPlayerError(error: PlaybackException) {
             val format = (error as? ExoPlaybackException)?.rendererFormat
-            val kind = kindOf(error.errorCode, begun, format?.sampleMimeType)
+            val kind = kindOf(error.errorCode, begun, format?.sampleMimeType, error.cause)
             Diag.warn(
                 TAG,
                 "dewidebug the player stopped: ${error.errorCodeName} kind=$kind begun=$begun " +
