@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Totum TV</string>
+
+    <string name="waiting_title">📺 Ready for your phone</string>
+    <string name="waiting_name">This TV is called %1$s</string>
+    <string name="waiting_step_open">1️⃣ Open Totum on your phone, on the same Wi-Fi as this TV</string>
+    <string name="waiting_step_cast">2️⃣ Tap the Cast button</string>
+    <string name="waiting_step_choose">3️⃣ Choose %1$s</string>
+    <string name="waiting_lost">📡 The connection to %1$s was lost. Send it again from the phone.</string>
+    <string name="waiting_no_network">📡 This TV is not on a network. Connect it to the same Wi-Fi as your phone.</string>
+    <string name="waiting_not_allowed">🔒 Totum TV may not use the local network, so no phone can find it.</string>
+    <string name="waiting_allow">🔓 Allow it</string>
+    <plurals name="waiting_forget">
+        <item quantity="one">🧹 Forget the phone paired with this TV</item>
+        <item quantity="other">🧹 Forget the %1$d phones paired with this TV</item>
+    </plurals>
+    <string name="waiting_forget_sure">⚠️ Press again to forget. They will need a new PIN.</string>
+
+    <string name="pairing_title">🔐 %1$s wants to play on this TV</string>
+    <string name="pairing_how">Type this PIN on the phone</string>
+    <string name="pairing_not_you">Not you? Press Back.</string>
+    <string name="pairing_done">✅ Paired with %1$s</string>
+    <string name="pairing_too_many">🔒 Too many wrong PINs from %1$s. Try again in %2$d seconds.</string>
+
+    <string name="ready_title">✅ Connected to %1$s</string>
+    <string name="ready_how">Choose something to play on the phone.</string>
+
+    <string name="playing_loading">⏳ Loading…</string>
+    <string name="playing_paused">⏸️ Paused</string>
+    <string name="playing_ended">🏁 Finished</string>
+    <string name="playing_from">📱 From %1$s</string>
+    <string name="playing_back_again">⏹️ Press Back again to stop</string>
+
+    <string name="cannot_picture">⚠️ This TV cannot show this picture</string>
+    <string name="cannot_sound">⚠️ This TV cannot play this sound</string>
+    <string name="cannot_reach">📡 This TV could not get it from the phone</string>
+    <string name="cannot_other_source">🔒 The phone sent an address that is not its own, so this TV did not open it</string>
+    <string name="cannot_not_on_screen">📺 Totum TV is not on the screen. Open it on the TV.</string>
+    <string name="cannot_other">⚠️ This TV could not play it</string>
+</resources>

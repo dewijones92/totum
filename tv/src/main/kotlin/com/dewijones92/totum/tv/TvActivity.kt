@@ -1,0 +1,128 @@
+package com.dewijones92.totum.tv
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
+import android.os.PowerManager
+import android.os.SystemClock
+import android.view.KeyEvent
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.dewijones92.totum.playback.cast.tv.TvFace
+import com.dewijones92.totum.playback.cast.tv.TvKey
+import com.dewijones92.totum.theme.TotumTheme
+
+class TvActivity : ComponentActivity() {
+    private val home: TvHome get() = (application as TvApp).home
+    private var touched by mutableLongStateOf(0L)
+    private var backAt by mutableLongStateOf(0L)
+    private var allowed by mutableStateOf(true)
+    private val asking = registerForActivityResult(ActivityResultContracts.RequestPermission()) { allowed = it }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        allowed = mayUseTheNetwork()
+        if (!allowed && savedInstanceState == null) ask()
+        setContent {
+            TotumTheme(darkTheme = true) {
+                TvScreen(
+                    face = home.face,
+                    player = home.player.exo,
+                    network = when {
+                        !allowed -> TvNetwork.NOT_ALLOWED
+                        !home.online -> TvNetwork.NONE
+                        else -> TvNetwork.THERE
+                    },
+                    touchedAtMs = touched,
+                    backAtMs = backAt,
+                    onAllow = ::ask,
+                    onForget = home.receiver::forgetPhones,
+                )
+            }
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        home.visible = true
+    }
+
+    override fun onResume() {
+        super.onResume()
+        allowed = mayUseTheNetwork()
+        home.open()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        home.visible = false
+        val asleep = !getSystemService(PowerManager::class.java).isInteractive
+        when {
+            isFinishing -> home.close()
+            asleep && home.face is TvFace.Playing -> home.receiver.leave()
+        }
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        home.close()
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val face = home.face
+        if (face is TvFace.Waiting) return super.dispatchKeyEvent(event)
+        val key = KEYS[event.keyCode].takeIf { face is TvFace.Playing }
+        val back = event.keyCode == KeyEvent.KEYCODE_BACK
+        val stop = event.keyCode == KeyEvent.KEYCODE_MEDIA_STOP
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+            touched = SystemClock.uptimeMillis()
+            when {
+                back -> back(face)
+                stop -> home.receiver.leave()
+                key != null -> home.receiver.press(key)
+            }
+        }
+        return back || stop || key != null || super.dispatchKeyEvent(event)
+    }
+
+    private fun back(face: TvFace) {
+        val now = SystemClock.uptimeMillis()
+        if (face !is TvFace.Playing || now - backAt < TvTimes.BACK_AGAIN_MS) {
+            backAt = 0L
+            home.receiver.leave()
+        } else {
+            backAt = now
+        }
+    }
+
+    private fun mayUseTheNetwork(): Boolean = Build.VERSION.SDK_INT < ANDROID_17 ||
+        checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED
+
+    private fun ask() {
+        if (Build.VERSION.SDK_INT >= ANDROID_17) asking.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
+    }
+
+    private companion object {
+        const val ANDROID_17 = 37
+        val KEYS = mapOf(
+            KeyEvent.KEYCODE_DPAD_CENTER to TvKey.PLAY_PAUSE,
+            KeyEvent.KEYCODE_ENTER to TvKey.PLAY_PAUSE,
+            KeyEvent.KEYCODE_SPACE to TvKey.PLAY_PAUSE,
+            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE to TvKey.PLAY_PAUSE,
+            KeyEvent.KEYCODE_MEDIA_PLAY to TvKey.PLAY,
+            KeyEvent.KEYCODE_MEDIA_PAUSE to TvKey.PAUSE,
+            KeyEvent.KEYCODE_DPAD_LEFT to TvKey.BACK,
+            KeyEvent.KEYCODE_MEDIA_REWIND to TvKey.BACK,
+            KeyEvent.KEYCODE_DPAD_RIGHT to TvKey.FORWARD,
+            KeyEvent.KEYCODE_MEDIA_FAST_FORWARD to TvKey.FORWARD,
+            KeyEvent.KEYCODE_MEDIA_PREVIOUS to TvKey.PREVIOUS,
+            KeyEvent.KEYCODE_MEDIA_NEXT to TvKey.NEXT,
+        )
+    }
+}
