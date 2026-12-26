@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="device_word">phone</string>
     <string name="kept_not_saved">🌐 Not saved</string>
     <string name="kept_not_known">❔ Not on the phone, maybe on the Pi</string>
     <string name="kept_streams">🌐 Streaming</string>

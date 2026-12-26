@@ -1,5 +1,6 @@
 package com.dewijones92.totum.data.download
 
+import com.dewijones92.totum.common.DeviceWord
 import com.dewijones92.totum.domain.DownloadFailureCause
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.cause
@@ -48,7 +49,8 @@ internal class RetryPolicy(
         val cause = failure.cause
         return when {
             cause == DownloadFailureCause.PERMANENT -> RetryDecision.GiveUp("it can never be fetched by this account")
-            cause == DownloadFailureCause.OUT_OF_SPACE -> RetryDecision.GiveUp("the phone is out of space")
+            cause == DownloadFailureCause.OUT_OF_SPACE ->
+                RetryDecision.GiveUp("${DeviceWord.thisDevice} is out of space")
             !online -> RetryDecision.PauseForSignal(++tally.pausedForSignal)
             cause == DownloadFailureCause.TOLD_TO_WAIT -> waitAsTold(failure, ++tally.toldToWait)
             cause == DownloadFailureCause.NETWORK -> {

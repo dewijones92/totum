@@ -1,5 +1,6 @@
 package com.dewijones92.totum.targets
 
+import com.dewijones92.totum.common.DeviceWord
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.FirstUses
 import com.dewijones92.totum.common.LogOnChange
@@ -730,8 +731,8 @@ class TargetsRepository(
         if (removeFromPi) removeSent(play)
         val plain = why.dropWhile { !it.isLetterOrDigit() }
         return OperationEnd.Failed(
-            said?.let { "$it. Playing on this phone instead." }
-                ?: "⚠️ ${play.label} didn't take it ($plain). Playing on this phone instead.",
+            said?.let { "$it. Playing on ${DeviceWord.thisDevice} instead." }
+                ?: "⚠️ ${play.label} didn't take it ($plain). Playing on ${DeviceWord.thisDevice} instead.",
         )
     }
 
@@ -777,7 +778,7 @@ class TargetsRepository(
 
     override fun switchOffNotChanged(id: String, refusal: SwitchOffTick.CannotNameItems) {
         val label = targetOf(id)?.label ?: id
-        val line = words?.switchOffNotChanged(label) ?: SWITCH_OFF_NOT_CHANGED
+        val line = words?.switchOffNotChanged(label) ?: switchOffNotChangedPlainly
         Diag.warn(
             "targets",
             "$id: the switch off was not changed on the Pi and not saved on this phone: ${refusal.why}; " +
@@ -928,9 +929,9 @@ class TargetsRepository(
         const val START_WATCH_MISSES = 3
         const val LOGGED_IDS = 6
         const val SIGN_IN_AGAIN = "🔑 Sign in to the home server again"
-        const val SWITCH_OFF_NOT_CHANGED =
-            "⚠️ The switch off wasn't changed: this phone can't name the items the timer counts yet. " +
-                "The timer stands as it was"
+        val switchOffNotChangedPlainly: String
+            get() = "⚠️ The switch off wasn't changed: ${DeviceWord.thisDevice} can't name the items the timer " +
+                "counts yet. The timer stands as it was"
         const val STOPPED_ANSWERING = "the home server stopped answering while it started"
         const val HEX = 16
         const val NANOS_PER_MILLI = 1_000_000L

@@ -1,5 +1,6 @@
 package com.dewijones92.totum.backup.drive
 
+import com.dewijones92.totum.common.DeviceWord
 import java.io.File
 
 data class BackupCopy(val name: String, val modifiedAtMs: Long)
@@ -25,7 +26,7 @@ interface BackupFolder {
 }
 
 class LocalBackupFolder(private val dir: File) : BackupFolder {
-    override val where: String = "this phone (${dir.name})"
+    override val where: String get() = "${DeviceWord.thisDevice} (${dir.name})"
 
     override suspend fun list(): List<BackupCopy> =
         dir.listFiles().orEmpty().filter { it.isFile }.map { BackupCopy(it.name, it.lastModified()) }

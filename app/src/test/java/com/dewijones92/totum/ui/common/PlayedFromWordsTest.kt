@@ -9,7 +9,7 @@ class PlayedFromWordsTest {
 
     @Test
     fun `each place says where the sound is coming from`() {
-        assertEquals("📱 Playing from this phone's copy", PlayedFrom.PHONE.words())
+        assertEquals("📱 Playing from the copy on this phone", PlayedFrom.PHONE.words())
         assertEquals("🏠 Playing from the Pi", PlayedFrom.PI.words())
         assertEquals("🌐 Streaming", PlayedFrom.STREAM.words())
     }

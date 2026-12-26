@@ -10,6 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import com.dewijones92.totum.common.DeviceWord
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayedFrom
 
@@ -23,7 +24,7 @@ internal fun playedFromOf(id: MediaItemId): PlayedFrom? {
 }
 
 internal fun PlayedFrom.words(): String = when (this) {
-    PlayedFrom.PHONE -> "📱 Playing from this phone's copy"
+    PlayedFrom.PHONE -> "📱 Playing from the copy on ${DeviceWord.thisDevice}"
     PlayedFrom.PI -> "🏠 Playing from the Pi"
     PlayedFrom.STREAM -> "🌐 Streaming"
 }

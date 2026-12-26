@@ -1,5 +1,6 @@
 package com.dewijones92.totum.trip
 
+import com.dewijones92.totum.common.DeviceWord
 import com.dewijones92.totum.data.queue.QueueEntry
 import com.dewijones92.totum.data.queue.QueueSnapshot
 import com.dewijones92.totum.domain.BYTES_PER_GB
@@ -109,7 +110,7 @@ private class Sorted(private val inputs: TripInputs, private val room: Room) {
 }
 
 private fun skipReason(item: PlayableItem, state: DownloadState?, inputs: TripInputs): String? = when {
-    item.handle is PlayHandle.LocalVideo -> "it is already a file on the phone"
+    item.handle is PlayHandle.LocalVideo -> "it is already a file on ${DeviceWord.thisDevice}"
     inputs.atHome(item) -> givenUpReason(item.item.id, state, inputs)
     !inputs.fetchesAudioOnly(item) -> "a film or a torrent is a download you ask for, never one the trip starts"
     item.fetchUrl == null -> "it has nothing to fetch yet"
