@@ -71,7 +71,15 @@ public data class WorkAppsSettings(
         if (hours != null && !hours.isUsable) return this
         return edited(groupId) { group ->
             val held = group.window.hours
-            group.copy(window = WeeklyWindow(if (hours == null) held - day else held + (day to hours)))
+            val last = held[day]
+            group.copy(
+                window = WeeklyWindow(if (hours == null) held - day else held + (day to hours)),
+                hoursWhenOff = when {
+                    hours != null -> group.hoursWhenOff - day
+                    last != null -> group.hoursWhenOff + (day to last)
+                    else -> group.hoursWhenOff
+                },
+            )
         }
     }
 

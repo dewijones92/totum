@@ -38,6 +38,7 @@ class UnlockNudgeNotifications(private val context: Context) {
             .setContentText(context.nudgeLine(request))
             .setCategory(Notification.CATEGORY_REMINDER)
             .setAutoCancel(true)
+            .setTimeoutAfter(NUDGE_LASTS_MS)
             .setColor(TANGERINE)
             .setFullScreenIntent(open, true)
             .setContentIntent(open)
@@ -68,5 +69,8 @@ fun Context.nudgeLine(request: NudgeRequest): String {
     }
     return resources.getQuantityString(R.plurals.phone_use_nudge_line, request.unlocksToday, ago, request.unlocksToday)
 }
+
+/** How long a nudge that nobody answers stays up, on the screen and in the shade: its "3 min ago" is soon untrue. */
+internal const val NUDGE_LASTS_MS = 90_000L
 
 private const val MS_PER_MINUTE = 60_000L

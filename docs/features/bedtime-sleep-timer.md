@@ -28,7 +28,8 @@ configurable. Decision: [ADR 133](../adr/0133-bedtime-arms-the-sleep-timer-and-e
   TV's own volume (from where it was, and put back after) when the device reports one; when it does not, the line
   `no fade: casting to <device>` is logged and playback still stops at the end of the item.
 - **Cancelling it sticks for the night.** Tap the moon button to cancel the armed timer and nothing re-arms it until
-  the next night (remembered across a restart). That the cancel lasts until the night ends is the coordinator's call;
+  the next night (remembered across a restart, and when you change the hours or the nights: the night itself is kept, not
+  only when it ended, and new hours that overlap it are the same night; 2026-12-25). That the cancel lasts until the night ends is the coordinator's call;
   Dewi delegated it, 2026-11-06. Only cancelling the timer bedtime armed counts: cancelling a timer you
   set yourself, after bedtime's own has fired or been replaced, does not turn bedtime off.
 - It ships **off**.
@@ -37,7 +38,7 @@ configurable. Decision: [ADR 133](../adr/0133-bedtime-arms-the-sleep-timer-and-e
 
 | Card | What you can change |
 |---|---|
-| Status | one line (`💤 off`, `🌙 Bedtime starts at 22:00`, `🌙 It is bedtime until 06:00: what you play next will stop when it ends`, `😴 Stopping after this item, then fading out`, `🙅 Turned off for tonight`), and the switch |
+| Status | one line (`💤 off`, `🌙 Bedtime starts at 22:00`, `🌙 It is bedtime until 06:00: what you play next will stop when it ends`, `😴 Stopping after this item, then fading out`, `🙅 Turned off for tonight`, `⚠️ Switched on, but no night is chosen, so it never starts`, `⚠️ Switched on, but it starts and ends at 22:00, so it never starts`), and the switch |
 | When | **Bedtime starts** (default 22:00), **Bedtime ends** (default 06:00), and the **Nights** it applies to (all seven by default; Friday means Friday evening to Saturday morning) |
 | Fade out | **Fade length**, 0 (off) to 60 s in 5 s steps, default 20 s |
 

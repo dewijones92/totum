@@ -43,7 +43,7 @@ screen, in the side-quest look ([ADR 34](../adr/0034-the-side-quests-look-roman-
 |---|---|
 | Status | the status (one segment per group), and the master switch |
 | Notification access | ✅ / ⚠️, why, **Open notification access** |
-| One card per group | its status line; a **name** and an **emoji**; **Hours**: per day, on/off and a start and end (a day off is quiet all day; a new group starts every day 08:00–22:00, Work starts Mon–Fri 09:00–17:30); **Apps**: ✕ to remove, **➕ Add an app** (launchable apps that declare the notification permission, or **Show every app**, or type a package name), one line suggesting turning those apps' own sound off; **Pause**: **⏸️ 1 hour · 3 hours · until the next hours start** lets that group through, **Back to quiet** ends it; **🗑️ Delete the group** |
+| One card per group | its status line; a **name** and an **emoji**; **Hours**: per day, on/off and a start and end (a day off is quiet all day; switched on again it gets the hours it had, else the ones most of the group's days have; a new group starts every day 08:00–22:00, Work starts Mon–Fri 09:00–17:30); **Apps**: ✕ to remove, **➕ Add an app** (launchable apps that declare the notification permission, or **Show every app**, or type a package name), one line suggesting turning those apps' own sound off; **Pause**: **⏸️ 1 hour · 3 hours · until the next hours start** lets that group through, **Back to quiet** ends it; **🗑️ Delete the group** |
 | ➕ Add a group | below the cards |
 
 Deleting a group, or removing an app from one, offers **Undo** (the shared helper,

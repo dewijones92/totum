@@ -29,13 +29,18 @@ internal fun treatEndWords(end: TreatEnd): String = stringResource(
 internal fun treatStatusText(status: TreatStatus, choice: TreatChoice, pinTitle: String?, nowMs: Long): String =
     when (status) {
         TreatStatus.NotSetUp -> stringResource(R.string.treat_tile_set_up)
-        TreatStatus.Ready -> stringResource(
-            R.string.treat_tile_ready,
-            pinTitle.orEmpty(),
-            choice.targetLabel ?: choice.targetId.orEmpty(),
-            choice.minutes,
-            treatEndWords(choice.end),
-        )
+        TreatStatus.Ready ->
+            if (pinTitle == null) {
+                stringResource(R.string.treat_failed_gone)
+            } else {
+                stringResource(
+                    R.string.treat_tile_ready,
+                    pinTitle,
+                    choice.targetLabel ?: choice.targetId.orEmpty(),
+                    choice.minutes,
+                    treatEndWords(choice.end),
+                )
+            }
         is TreatStatus.Starting -> stringResource(R.string.treat_tile_starting, status.title, status.tv)
         is TreatStatus.On -> stringResource(
             R.string.treat_tile_on,

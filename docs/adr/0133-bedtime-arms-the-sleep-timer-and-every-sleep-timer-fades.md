@@ -129,3 +129,10 @@ answer there stops the queue. This is one method in `SleepTimer`; how the queue 
 
 `[sleep]` says when it waits, for how long and why, and what it did with what followed. Tests: `SleepTimerBetweenItemsTest`, and with the real queue
 `ASleepCountdownBetweenTwoItemsStopsTheNextTest`. Not heard on a phone.
+
+## Amendment (2026-12-25): "not tonight" is about the night, whatever its hours become
+
+- What is remembered is the night itself, from its start to its end (`BedtimeNight`), not only when it ended. A new wake time or
+  start used to make it look like another night, and the timer came back the same evening.
+- New hours belong to the same night while they overlap it. The next night starts after it has ended, so a cancel never reaches it.
+  An end stored before this counts as that night.

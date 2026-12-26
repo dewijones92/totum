@@ -1,6 +1,5 @@
 package com.dewijones92.totum.phoneuse
 
-import android.app.Activity
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -12,7 +11,6 @@ import com.dewijones92.totum.TotumApplication
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.stats.UnlockNudgeWhat
 import com.dewijones92.totum.theme.TotumTheme
-import java.lang.ref.WeakReference
 
 class UnlockNudgeActivity : ComponentActivity() {
     private val phoneUse get() = (application as TotumApplication).container.phoneUse
@@ -20,7 +18,6 @@ class UnlockNudgeActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        current = WeakReference(this)
         val request = NudgeRequest(
             sinceLastMs = intent.getLongExtra(EXTRA_SINCE_MS, 0),
             unlocksToday = intent.getIntExtra(EXTRA_TODAY, 0),
@@ -65,11 +62,6 @@ class UnlockNudgeActivity : ComponentActivity() {
         super.onStop()
     }
 
-    override fun onDestroy() {
-        if (current?.get() === this) current = null
-        super.onDestroy()
-    }
-
     private fun carryOn() {
         record(UnlockNudgeWhat.CONTINUED)
         finish()
@@ -97,7 +89,6 @@ class UnlockNudgeActivity : ComponentActivity() {
         private const val EXTRA_TODAY = "phoneuse.today"
         private const val EXTRA_SHOWN_AT = "phoneuse.shownAt"
         private const val REQUEST_SHOW = 7341
-        private var current: WeakReference<Activity>? = null
 
         fun intent(context: Context, request: NudgeRequest): Intent = Intent(context, UnlockNudgeActivity::class.java)
             .addFlags(
@@ -113,9 +104,5 @@ class UnlockNudgeActivity : ComponentActivity() {
             intent(context, request),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-
-        fun finishAll() {
-            current?.get()?.finish()
-        }
     }
 }

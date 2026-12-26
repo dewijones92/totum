@@ -5,6 +5,7 @@ import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.playback.SleepTimer
 import com.dewijones92.totum.playback.SleepTimerState
 import com.dewijones92.totum.playback.fake.FakePlaybackController
+import com.dewijones92.totum.reminders.BedtimeNight
 import com.dewijones92.totum.reminders.BedtimeSettings
 import com.dewijones92.totum.reminders.BedtimeStatus
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -190,7 +191,10 @@ class BedtimeHubTest {
             runCurrent()
             rig.timer.cancel()
             runCurrent()
-            assertEquals(Instant.parse("2026-11-07T06:00:00Z"), rig.store.loadDeclined())
+            assertEquals(
+                BedtimeNight(Instant.parse("2026-11-06T22:00:00Z"), Instant.parse("2026-11-07T06:00:00Z")),
+                rig.store.loadDeclined(),
+            )
 
             val restarted = rig(
                 "2026-11-06T23:30:00Z",
@@ -210,8 +214,32 @@ class BedtimeHubTest {
         }
 
     @Test
+    fun `not tonight survives new hours and a restart, and the next night arms`() = runTest {
+        controller.emitState(playing("ep1"))
+        val rig = rig("2026-11-06T23:00:00Z")
+        runCurrent()
+        rig.timer.cancel()
+        runCurrent()
+
+        rig.bedtime.update("page: wake") { it.copy(wakeMinuteOfDay = 8 * 60) }
+        controller.emitState(playing("ep2"))
+        runCurrent()
+        assertEquals("the same night with a later end", SleepTimerState.Off, rig.timer.state.value)
+
+        fun startedAgain(at: String) =
+            rig(at, store = rig.store, timer = SleepTimer(controller, backgroundScope)).also { runCurrent() }
+        assertEquals(
+            "started again after the end it had",
+            SleepTimerState.Off,
+            startedAgain("2026-11-07T07:00:00Z").timer.state.value,
+        )
+        assertEquals(SleepTimerState.AfterCurrentItem, startedAgain("2026-11-07T22:30:00Z").timer.state.value)
+    }
+
+    @Test
     fun `a decline from a night that has passed is forgotten at start-up`() = runTest {
-        val store = InMemoryBedtimeStore(BedtimeSettings(enabled = true), Instant.parse("2026-11-05T06:00:00Z"))
+        val passed = BedtimeNight(Instant.parse("2026-11-04T22:00:00Z"), Instant.parse("2026-11-05T06:00:00Z"))
+        val store = InMemoryBedtimeStore(BedtimeSettings(enabled = true), passed)
         controller.emitState(playing("ep"))
         val rig = rig("2026-11-06T23:00:00Z", store = store)
         runCurrent()

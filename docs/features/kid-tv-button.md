@@ -3,7 +3,7 @@ title: Kid TV: one tap puts the kid playlist on the TV
 kind: feature
 area: casting/kids
 status: built 2026-11-07, Batch A (tests written; not run on a TV)
-updated: 2026-11-07
+updated: 2026-12-25
 ---
 
 # 👶📺 Kid TV
@@ -25,8 +25,10 @@ Decision: [ADR 148](../adr/0148-kid-tv-is-kid-mode-on-the-tv-and-a-pinned-playli
   item, when it has no group) loops, auto-play on, Explore off, and no sleep timer is armed by bedtime. The phone is not
   locked and carries on as the adult's phone; the ADR 76 lock is a separate door to the same rules.
 - The start is a task in the progress strip ("⏳ Starting <playlist> on <TV>", Cancel) and ends with a toast; a failure is
-  said in the tile and the page: ❌ playlist no longer pinned, ❌ the TV isn't showing up (with what was seen), ❌ Android
+  said in the tile and the page: ❌ playlist no longer pinned (said as soon as it is unpinned), ❌ the TV isn't showing up (with what was seen), ❌ Android
   hasn't given local-network access (tap Cast once), ❌ casting didn't start, ❌ the playlist wouldn't start.
+- The unlock nudge and the subscriptions export go on working on the phone while Kid TV is on (2026-12-25; before, both read
+  "kid mode" and stayed quiet). A phone that is itself kid locked still holds back both.
 - The cast ending (the TV turned off) or moving to another TV leaves kid mode by itself.
 
 ## Seams

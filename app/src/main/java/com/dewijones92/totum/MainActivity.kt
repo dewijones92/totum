@@ -197,26 +197,12 @@ class MainActivity : FragmentActivity() {
                 via,
                 arrival = { intent.arrival(restored) },
                 offer = {
-                    // Kid mode confines the handset to video; an external request must not
-                    // put the share chooser over that, so the lock is checked before the
-                    // work starts and again before the chooser is offered — it can engage
-                    // during the (bounded) channel wait in between.
-                    if (container.kidLock.modeOn.value) {
-                        Diag.log("subs", "subscriptions export refused: kid mode is on")
-                    } else {
-                        container.applicationScope.launch {
-                            val json = SubscriptionsExport.buildJson(container)
-                            if (container.kidLock.modeOn.value) {
-                                Diag.log(
-                                    "subs",
-                                    "kid mode came on while the subscriptions export was being " +
-                                        "prepared — the share sheet was not offered",
-                                )
-                            } else {
-                                SubscriptionsExport.share(this@MainActivity, json)
-                            }
-                        }
-                    }
+                    SubscriptionsExport.offerUnlessLocked(
+                        container.kidLock,
+                        container.applicationScope,
+                        build = { SubscriptionsExport.buildJson(container) },
+                        share = { SubscriptionsExport.share(this, it) },
+                    )
                 },
             ) { setIntent(Intent()) } ||
             handlePinIntent(intent, via, restored) || handleSharedFiles(intent, via, restored)
