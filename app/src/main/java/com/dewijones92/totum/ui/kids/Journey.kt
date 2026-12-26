@@ -117,9 +117,10 @@ private fun DrawScope.tunnel(hill: Hill) {
 }
 
 private fun DrawScope.darkness(hill: Hill) {
+    val dusk = listOf(KidsTunnel.copy(alpha = 0f), KidsTunnel)
     hill.ways.zip(listOf(-1f, 1f)).forEach { (way, side) ->
         val edge = way + side * hill.tall * HALF_AN_ARCH
-        val deeper = Brush.horizontalGradient(listOf(KidsTunnel.copy(alpha = 0f), KidsTunnel), startX = edge, endX = way)
+        val deeper = Brush.horizontalGradient(dusk, startX = edge, endX = way)
         clipRect(left = minOf(edge, way), right = maxOf(edge, way)) { arch(Offset(way, hill.rail), hill.tall, deeper) }
     }
 }
