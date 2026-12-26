@@ -36,6 +36,12 @@ public class DlnaControl(
             watch.onPlaysNow = value
         }
 
+    override var onStartMissed: (wantedMs: Long) -> Unit
+        get() = watch.onStartMissed
+        set(value) {
+            watch.onStartMissed = value
+        }
+
     override val model: String? get() = device?.model ?: device?.friendlyName
 
     override val showsPictures: Boolean get() = picturesListed
@@ -193,6 +199,7 @@ public class DlnaControl(
     private fun look(): RendererSnapshot {
         val state = said("GetTransportInfo")
         val position = said("GetPositionInfo")
+        val placeMs = UpnpTime.parse(position["RelTime"])
         val transportState = state["CurrentTransportState"].orEmpty()
         val status = state["CurrentTransportStatus"].orEmpty()
         return RendererSnapshot(
@@ -202,10 +209,11 @@ public class DlnaControl(
                 "STOPPED", "NO_MEDIA_PRESENT" -> RendererState.OVER
                 else -> RendererState.OTHER
             },
-            positionMs = UpnpTime.parse(position["RelTime"]) ?: 0,
+            positionMs = placeMs ?: 0,
             durationMs = UpnpTime.parse(position["TrackDuration"])?.takeIf { it > 0 },
             errored = status == "ERROR_OCCURRED",
             detail = "$transportState (status ${status.ifEmpty { "unreported" }})",
+            tellsItsPlace = placeMs != null,
         )
     }
 

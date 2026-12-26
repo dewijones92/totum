@@ -52,6 +52,12 @@ internal class KodiControl(
             watch.onPlaysNow = value
         }
 
+    override var onStartMissed: (wantedMs: Long) -> Unit
+        get() = watch.onStartMissed
+        set(value) {
+            watch.onStartMissed = value
+        }
+
     override val keepsAddressesPrivate: Boolean get() = true
 
     @Volatile override var format: CastFormat = CastFormat.HLS_FFMPEG
@@ -200,12 +206,14 @@ internal class KodiControl(
                 put("properties", JsonArray(listOf("time", "totaltime", "speed").map(::JsonPrimitive)))
             },
         ).objectOrEmpty()
+        val placeMs = millisOf(properties["time"])
         val speed = properties["speed"]?.jsonPrimitive?.doubleOrNull ?: 0.0
         return RendererSnapshot(
             state = if (speed != 0.0) RendererState.PLAYING else RendererState.PAUSED,
-            positionMs = millisOf(properties["time"]) ?: 0,
+            positionMs = placeMs ?: 0,
             durationMs = millisOf(properties["totaltime"])?.takeIf { it > 0 },
             detail = "playing at speed $speed",
+            tellsItsPlace = placeMs != null,
         )
     }
 

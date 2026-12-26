@@ -12,6 +12,7 @@ import com.dewijones92.totum.playback.cast.airplay.HapCredentials
 import com.dewijones92.totum.playback.cast.control.CastControl
 import com.dewijones92.totum.playback.cast.control.DlnaControl
 import com.dewijones92.totum.playback.cast.control.OriginalFirst
+import com.dewijones92.totum.playback.cast.control.startedFromTheBeginning
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredProtocol
 import kotlinx.coroutines.CoroutineScope
@@ -49,6 +50,7 @@ internal class NearbyCastSession(
         onLoadFailed = { mediaId, reason -> status.failed(mediaId, reason) },
         onStoppedThere = { stopped -> status.nearbyProblem(if (stopped) stoppedThere() else null) },
         onRefused = status::nearbyRefused,
+        onStartMissed = { mediaId, wantedMs -> status.nearbyProblem(startMissed(mediaId, wantedMs)) },
         endsAtMs = { mediaId -> streams.timelineFor(mediaId)?.endTvUs?.div(MICROS_PER_MS) },
     )
 
@@ -108,6 +110,12 @@ internal class NearbyCastSession(
         }
         session.switchTo(player)
         if (!hadItem) session.wantsAnItem()
+    }
+
+    private fun startMissed(mediaId: String, wantedMs: Long): String {
+        val sourceMs = streams.timelineFor(mediaId)?.takeIf { it.cutsSilences }
+            ?.sourceFor(wantedMs * MICROS_PER_MS)?.div(MICROS_PER_MS)
+        return startedFromTheBeginning(activeDevice?.name ?: "The TV", sourceMs ?: wantedMs)
     }
 
     private fun stoppedThere(): String =

@@ -259,6 +259,24 @@ class TargetDeckLoadingPlaceTest {
     }
 
     @Test
+    fun `a receiver that plays from the beginning does not write its place over the kept one`() = runBlocking {
+        val deck = deck()
+        val video = youtube("aaaaaaaaaaa")
+        deck.enqueue(TargetQueueRequest(listOf(video), QueueMode.REPLACE, from = owner, startAtMs = 300_000))
+        reported.clear()
+
+        repeat(60) { second ->
+            now += 1_000
+            player.receiverRunsAt(second * 1_000L)
+            deck.tick()
+        }
+        deck.control(TargetControl(TargetAction.PAUSE))
+
+        assertEquals(setOf("aaaaaaaaaaa@300000 finished=false"), reported.toSet())
+        assertEquals("also after a restart of the Pi", 300_000L, deck().state().positionMs)
+    }
+
+    @Test
     fun `a receiver that never starts is believed again after two minutes of playing`() = runBlocking {
         val deck = deck()
         deck.enqueue(TargetQueueRequest(listOf(film("aaaaaaaaaaa")), QueueMode.REPLACE))
