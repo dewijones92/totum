@@ -48,8 +48,8 @@ class WordsAndClipsTest {
     }
 
     @Test
-    fun `two words have no sound, and all others have one`() {
-        val silent = setOf(Clip(WordId("ear"), Language.ENGLISH), Clip(WordId("grandma-ama"), Language.MANDARIN))
+    fun `one word has no sound, and all others have one`() {
+        val silent = setOf(Clip(WordId("grandma-ama"), Language.MANDARIN))
         assertEquals(silent, Words.clips.toSet() - Clips.all)
     }
 
