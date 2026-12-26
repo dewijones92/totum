@@ -44,6 +44,9 @@ public interface LocalPlaylistStore {
     public suspend fun removeItem(id: PlaylistId, itemId: com.dewijones92.totum.domain.MediaItemId)
 
     public suspend fun learnFacts(resolved: MediaItem)
+
+    /** Runs [restore], whose writes come from a backup and are therefore old. */
+    public suspend fun <T> fromABackup(restore: suspend () -> T): T = restore()
 }
 
 public data class RemovedPlaylist(

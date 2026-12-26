@@ -140,6 +140,9 @@ internal class HomeDownloads(
 
     @Volatile
     var itemsPlayingOnTargets: suspend () -> Set<String> = { emptySet() }
+
+    @Volatile
+    var playlistsNumber: () -> String? = { null }
     private val torrServer = TorrServerReset(http, ::otherFilesOfTorrentInUse)
     private val engine: YtDlpEngine = polite.gated(RescueWatchingEngine.forSystemYtDlp(rawEngine))
     private val tokens = FileTokenStore(File(dataDir, "youtube.json"))
@@ -312,6 +315,7 @@ internal class HomeDownloads(
             piVersion = BuildInfo.VERSION,
             listNumber = part.number,
             changesSince = part.changesSince,
+            playlists = playlistsNumber(),
             gone = part.gone,
         )
     }
