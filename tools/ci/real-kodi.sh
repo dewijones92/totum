@@ -18,7 +18,8 @@ apart="-c copy -movflags +empty_moov+default_base_moof+dash+global_sidx"
     make_media -f lavfi -i sine=frequency=330:duration=30 $sound "$media/song.m4a"
     make_media $(picture 1920x1080 20) -c:v libx265 -preset ultrafast -pix_fmt yuv420p -tag:v hvc1 -g 30 \
         -x265-params log-level=error $sound "$media/flat.mp4"
-    make_media -display_rotation 270 -i "$media/flat.mp4" -c copy -tag:v hvc1 "$media/camera-hevc.mp4"
+    ffmpeg -y -loglevel error -display_rotation 270 -i "$media/flat.mp4" -c copy -tag:v hvc1 "$media/camera-hevc.mp4" ||
+        make_media -i "$media/flat.mp4" -c copy -tag:v hvc1 -metadata:s:v:0 rotate=90 "$media/camera-hevc.mp4"
     make_media $(picture 1280x720 20) -c:v libvpx-vp9 -deadline realtime -cpu-used 8 -g 60 -c:a libopus "$media/vp9.webm"
     make_media $(picture 1280x720 20) -c:v libsvtav1 -preset 12 -g 60 $sound "$media/av1.mp4"
     make_media -i "$media/video.mp4" -map 0:v $apart+frag_keyframe "$media/apart-picture.mp4"
