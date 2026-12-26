@@ -2,7 +2,7 @@
 title: Periodic jobs remember their last run, and mobile data is counted from the app's own byte counters
 kind: adr
 status: accepted
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 # 129. Periodic jobs remember their last run, and mobile data is counted from the app's own byte counters
@@ -70,3 +70,9 @@ OkHttp pool (downloads, feeds, the Pi), yt-dlp and ffmpeg inside the embedded Py
 
 See [mobile-data-budget](../features/mobile-data-budget.md), [queue-tidy-up](../features/queue-tidy-up.md) and
 [backup-checked](../features/backup-checked.md).
+
+## Amendment 2026-12-26: a megabyte is a million bytes
+
+The limit was offered as "500 MB" and kept to 524 million bytes. It is now kept to what it says, `limitText` is written from the
+same number the meter compares with, and `DataLimitTextTest` holds the two together. A limit of 500 MB so stops about 5% sooner
+than before, and one of 1 GB or more likewise. Why every size changed: [ADR 292](0292-the-copy-in-your-hand-comes-first-and-says-so.md).

@@ -2,7 +2,7 @@
 title: A TV that goes quiet is moved to the next codec, an unmeasured model gets H.264 first, and the receiver's own words are logged
 kind: adr
 status: accepted
-updated: 2026-12-08
+updated: 2026-12-26
 ---
 
 # 179. A TV that goes quiet is moved to the next codec, an unmeasured model gets H.264 first, and the receiver's own words are logged
@@ -72,7 +72,8 @@ Dewi's reports of 14 to 17 November (v0.1.927):
 - **A route selected with no session callback in five seconds is reported.** `SessionStartWatch` is armed by
   `MediaRouter.Callback.onRouteSelected` for a Cast route and cleared by any `SessionManagerListener` callback. When it
   fires, `CastTarget` logs the cast state and the Play Services version (`PlayServices.describe`) and shows
-  "⚠️ Cast didn't start on <TV>" with a Retry that selects the route again. A failing `CastContext.getSharedInstance` in
+  "⚠️ Cast didn't start on <TV>" with a Retry that selects the route again (since 26 Dec 2026 `CastStarts` says it, together with
+  a start that fails: [ADR 294](0294-a-tv-that-does-not-connect-says-so-and-gets-nothing.md)). A failing `CastContext.getSharedInstance` in
   the playback service, the app and the Cast button now logs its cause and the Play Services version.
 - **`NoTracksWatch` does not speak while the file is playing.** At the recheck it compares the position with the one at
   the first suspicion; if the controller says `isPlaying` and the position moved by 500 ms or more, nothing is said. It logs

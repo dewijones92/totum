@@ -39,9 +39,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withContext
 import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.NetworkInterface
@@ -66,7 +68,8 @@ internal data class NearbyMergeCounts(
 interface NearbyScanner {
     val devices: StateFlow<List<DiscoveredDevice>>
     val vpnBlockingLan: StateFlow<Boolean>
-    fun selectChromecastRoute(routeId: String): Boolean
+    suspend fun selectChromecastRoute(routeId: String): Boolean
+    fun letGoOfChromecastRoute(routeId: String)
 }
 
 class EmptyNearbyScanner(
@@ -78,10 +81,16 @@ class EmptyNearbyScanner(
     val mutableVpnBlockingLan: MutableStateFlow<Boolean> = MutableStateFlow(initialVpnBlocking)
     override val vpnBlockingLan: StateFlow<Boolean> = mutableVpnBlockingLan
     val selectedRoutes: MutableList<String> = mutableListOf()
+    val letGoRoutes: MutableList<String> = mutableListOf()
+    var onSelected: (String) -> Boolean = { true }
 
-    override fun selectChromecastRoute(routeId: String): Boolean {
+    override suspend fun selectChromecastRoute(routeId: String): Boolean {
         selectedRoutes += routeId
-        return true
+        return onSelected(routeId)
+    }
+
+    override fun letGoOfChromecastRoute(routeId: String) {
+        letGoRoutes += routeId
     }
 }
 
@@ -90,13 +99,15 @@ class EmptyNearbyScanner(
  * and DLNA (`SsdpDiscovery` under `MulticastLock`) into one deduplicated [StateFlow].
  *
  * Uses [SharingStarted.WhileSubscribed] so scanning starts ONLY while a picker/observer is subscribed
- * and tears down completely when idle (zero background battery drain).
+ * and tears down completely when idle (zero background battery drain). It also rests while [searchWanted]
+ * is false, keeping the last list.
  */
 class AndroidNearbyScanner(
     private val context: Context,
     homeTargets: StateFlow<List<TargetState>>,
     atHome: StateFlow<Boolean>,
     scope: CoroutineScope,
+    searchWanted: Flow<Boolean> = flowOf(true),
     private val ssdpScan: (NetworkInterface?) -> List<DiscoveredDevice> = { iface ->
         SsdpDiscovery.scan(bindInterface = iface)
     },
@@ -136,7 +147,7 @@ class AndroidNearbyScanner(
             ),
         )
         merged
-    }.stateIn(scope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
+    }.pausedUnless(searchWanted).stateIn(scope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
 
     override val vpnBlockingLan: StateFlow<Boolean> = vpnBlockingFlow()
         .stateIn(scope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), false)
@@ -164,15 +175,24 @@ class AndroidNearbyScanner(
         awaitClose { runCatching { cm.unregisterNetworkCallback(callback) } }
     }
 
-    override fun selectChromecastRoute(routeId: String): Boolean {
+    override suspend fun selectChromecastRoute(routeId: String): Boolean = withContext(Dispatchers.Main) {
         val router = MediaRouter.getInstance(appContext)
         val route = router.routes.firstOrNull { it.id == routeId } ?: run {
             Diag.warn(TAG, "dewidebug nearby chromecast route $routeId no longer available")
-            return false
+            return@withContext false
         }
         Diag.log(TAG, "dewidebug nearby selecting Chromecast route \"${route.name}\" ($routeId)")
-        main.post { router.selectRoute(route) }
-        return true
+        router.selectAfresh(route)
+        true
+    }
+
+    override fun letGoOfChromecastRoute(routeId: String) {
+        main.post {
+            val router = MediaRouter.getInstance(appContext)
+            val stillSelected = router.selectedRoute.id == routeId
+            Diag.log(TAG, "dewidebug nearby letting go of route $routeId [still selected=$stillSelected]")
+            if (stillSelected) router.unselect(MediaRouter.UNSELECT_REASON_STOPPED)
+        }
     }
 
     private fun chromecastFlow(): Flow<List<DiscoveredDevice>> = callbackFlow {

@@ -18,6 +18,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
+import com.dewijones92.totum.domain.BYTES_PER_MB
 import com.dewijones92.totum.domain.formatBytes
 import com.dewijones92.totum.jobs.LastRun
 import com.dewijones92.totum.jobs.LastRuns
@@ -33,7 +34,6 @@ internal val DATA_LIMITS_MB = listOf(0, 500, 1_000, 2_000, 5_000)
 internal const val TIDY_AGE_TAG = "tidyAge"
 internal const val DATA_LIMIT_TAG = "dataLimit"
 private const val SUGGESTED_LIMIT_MB = 1_000
-private const val MB_PER_GB = 1_000
 
 @Composable
 internal fun TidyQueueSettings(settings: AppPreferences.Settings, prefs: AppPreferences, lastRuns: LastRuns) {
@@ -103,12 +103,7 @@ internal fun DataLimitRow(meter: MobileDataMeter, settings: AppPreferences.Setti
     }
 }
 
-@Composable
-private fun limitText(megabytes: Int): String = if (megabytes >= MB_PER_GB) {
-    stringResource(R.string.settings_data_limit_gb, megabytes / MB_PER_GB)
-} else {
-    stringResource(R.string.settings_data_limit_mb, megabytes)
-}
+internal fun limitText(megabytes: Int): String = formatBytes(megabytes * BYTES_PER_MB)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

@@ -8,6 +8,7 @@ import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.download.DownloadManager
 import com.dewijones92.totum.data.download.RetryPlan
+import com.dewijones92.totum.data.download.bytesWithItsKeptParts
 import com.dewijones92.totum.data.download.clearFailed
 import com.dewijones92.totum.data.queue.PlayPlacement
 import com.dewijones92.totum.data.queue.QueueEdit
@@ -67,7 +68,7 @@ import java.time.Instant
 class LibraryViewModel(
     private val queue: PlaybackQueue,
     private val downloads: DownloadManager,
-    private val fileSize: (String) -> Long = { File(it).length() },
+    private val fileSize: (String) -> Long = { File(it).bytesWithItsKeptParts() },
     private val freeSpace: () -> Long? = { null },
     private val playStates: Flow<Map<MediaItemId, PlayState>> = flowOf(emptyMap()),
     private val locked: Flow<Set<MediaItemId>> = flowOf(emptySet()),

@@ -66,8 +66,6 @@
     <string name="settings_data_limit_today_of">📶 Today: %1$s of %2$s mobile data used</string>
     <string name="settings_data_limit_reached">📶 Data limit reached: %1$s of %2$s used today</string>
     <string name="settings_data_limit_off">Off</string>
-    <string name="settings_data_limit_mb">%d MB</string>
-    <string name="settings_data_limit_gb">%d GB</string>
     <string name="settings_data_limit_suggested">%1$s (suggested)</string>
     <string name="mode_data_limit">📶 Data limit reached</string>
     <string name="data_saver_limit_title">📶 Daily data limit reached</string>

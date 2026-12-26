@@ -125,9 +125,13 @@ class ARestoreRemovesNoAlarmFromAPhoneInUseTest {
             val phone = Phone()
             use(phone)
 
+            val before = phone.alarms.view.value.alarms
+            assertEquals(sign, listOf("pickup", "fridge"), before.map { it.id }.take(2))
+
             phone.backups.restore(backupWithNoAlarms())
 
-            assertEquals(sign, listOf("pickup", "fridge"), phone.idsAfterARestart().take(2))
+            assertEquals(sign, before, phone.alarms.view.value.alarms)
+            assertEquals("$sign, after a restart", before.map { it.id }, phone.idsAfterARestart())
         }
     }
 

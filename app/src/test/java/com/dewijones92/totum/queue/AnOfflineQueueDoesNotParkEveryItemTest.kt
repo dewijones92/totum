@@ -18,6 +18,7 @@ import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -243,6 +244,41 @@ class AnOfflineQueueDoesNotParkEveryItemTest {
             advanceTimeBy(5 * ONE_HOUR_MS)
 
             assertEquals(VIDEOS - HOPELESS, downloads.landed("video-"))
+        }
+
+    @Test
+    fun `a video still downloading when the last allowed one starts to wait opens the queue as it lands`() =
+        runTest(dispatcher) {
+            val hopeless = (1..PARKED).map { video(it).item.item.id }.toSet()
+            val takesLong = video(PARKED + 1).item.item.id
+            val waitsLast = video(PARKED).item.item.id
+            val waits = tellingToWait { it.item.id in hopeless }
+            val downloads = manager(
+                DownloadStrategy { item, target, audioOnly ->
+                    waits.download(item, target, audioOnly).onStart {
+                        when (item.item.id) {
+                            takesLong -> delay(TEN_MINUTES_MS)
+                            waitsLast -> delay(THIRTY_SECONDS_MS)
+                            else -> Unit
+                        }
+                    }
+                },
+                Connectivity.ALWAYS_ONLINE,
+            )
+            downloader(downloads, maxParked = PARKED).start()
+
+            queue.value = QueueSnapshot((1..PARKED + 1).map(::video))
+            runCurrent()
+            advanceTimeBy(2 * THIRTY_SECONDS_MS)
+            val states = downloads.observeDownloads().first()
+            assertEquals("all allowed ones wait", PARKED, states.values.count { it.wasToldToWait })
+            queue.value = QueueSnapshot((1..VIDEOS).map(::video))
+            advanceTimeBy(TEN_MINUTES_MS / 2)
+            assertEquals("nothing further is asked for yet", 0, downloads.landed("video-"))
+
+            advanceTimeBy(TEN_MINUTES_MS)
+
+            assertEquals(VIDEOS - PARKED, downloads.landed("video-"))
         }
 
     @Test

@@ -216,7 +216,7 @@ class MovingAPhoneDownloadToThePiTest {
         advanceUntilIdle()
 
         val said = notices.said.single()
-        assertTrue(said, said.startsWith("refused A film") && "the phone keeps its video" in said)
+        assertTrue(said, said.startsWith("refused A film") && "this phone keeps its video" in said)
         assertTrue(moving.ids.value.isEmpty())
 
         listed(HomeJobState.DONE, audioOnly = false)
@@ -238,7 +238,7 @@ class MovingAPhoneDownloadToThePiTest {
             advanceUntilIdle()
 
             assertEquals(
-                listOf("refused A film: sending stopped when the app closed; the phone keeps its $kept"),
+                listOf("refused A film: sending stopped when the app closed; this phone keeps its $kept"),
                 notices.said,
             )
             assertTrue(moving.ids.value.isEmpty())

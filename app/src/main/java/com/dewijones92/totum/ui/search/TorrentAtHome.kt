@@ -75,6 +75,12 @@ internal fun torrentKept(
     }
 }
 
+/** Whether no file of the torrent is on its way to this device. */
+internal fun noneComingHere(hash: String?, phone: Map<MediaItemId, DownloadState>): Boolean {
+    val prefix = hash?.let { "${TorrentIds.PREFIX}${it.lowercase()}:" } ?: return true
+    return phone.none { (id, state) -> id.value.startsWith(prefix) && state is DownloadState.Downloading }
+}
+
 private fun together(copies: List<KeptCopy>): KeptCopy {
     copies.singleOrNull()?.let { return it }
     val sizes = copies.mapNotNull { it.bytes }

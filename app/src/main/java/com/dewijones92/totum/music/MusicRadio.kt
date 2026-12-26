@@ -1,5 +1,6 @@
 package com.dewijones92.totum.music
 
+import com.dewijones92.totum.common.DeviceWord
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.FirstUses
 import com.dewijones92.totum.common.PoliteGate
@@ -533,7 +534,7 @@ class MusicRadio(
         val blocked = when {
             asked == null -> "no radio is live"
             asked.walk != null -> "Discover finds its own way, so it has no dial"
-            queuedSongs(asked.group).isEmpty() -> "its songs are not in this phone's queue$sentTo"
+            queuedSongs(asked.group).isEmpty() -> "its songs are not in ${DeviceWord.thisDevice}'s queue$sentTo"
             else -> null
         }
         if (blocked != null) return notRetuned(asked, blocked)
@@ -604,7 +605,9 @@ class MusicRadio(
         FirstUses.note(FirstUses.Feature.RADIO_RETUNED, inputs, "${stillGoing.size} replaced by ${wanted.size}")
         return OperationEnd.Done(
             wanted.size,
-            note = elsewhere?.let { "📱 Only this phone's queue changed: $it keeps the songs it was sent" },
+            note = elsewhere?.let {
+                "📱 Only ${DeviceWord.thisDevice}'s queue changed: $it keeps the songs it was sent"
+            },
         )
     }
 

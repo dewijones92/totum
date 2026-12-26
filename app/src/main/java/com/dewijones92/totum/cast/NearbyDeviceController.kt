@@ -54,17 +54,21 @@ private class RealAirPlayPairingHandle(host: String, port: Int) : AirPlayPairing
  */
 @Suppress("LongParameterList")
 class NearbyDeviceController(
-    private val scanner: NearbyScanner,
+    scanner: NearbyScanner,
     private val credentials: AirPlayCredentialStore,
     private val playbackController: PlaybackController,
     private val selectPhoneTarget: () -> Unit,
     private val playOnPhone: suspend (PlayableItem) -> Unit,
+    chromecast: ChromecastPorts,
     private val scope: CoroutineScope,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val pairingFactory: (String, Int) -> AirPlayPairingHandle = { host, port ->
         RealAirPlayPairingHandle(host, port)
     },
 ) {
+    val chromecasts: ChromecastSends =
+        ChromecastSends(scanner, chromecast, playbackController, selectPhoneTarget, playOnPhone, scope)
+
     val devices: StateFlow<List<DiscoveredDevice>> = scanner.devices
     val vpnBlockingLan: StateFlow<Boolean> = scanner.vpnBlockingLan
     val connectedDeviceName: StateFlow<String?> = playbackController.nearbyDeviceName
@@ -127,6 +131,7 @@ class NearbyDeviceController(
                     options.joinToString { it.protocol.name },
             )
             playbackController.abandonNearbyConnect("\"${device.name}\" was tapped, which asks how to connect")
+            chromecasts.giveUp("\"${device.name}\" was tapped, which asks how to connect")
             _protocolChoiceState.value = NearbyProtocolChoice(
                 device = device,
                 options = options,
@@ -198,19 +203,12 @@ class NearbyDeviceController(
                 "host=${device.host}:${device.port} pendingItem=${pendingItem?.item?.id?.value ?: "none"}",
         )
         playbackController.abandonNearbyConnect("\"${device.name}\" was chosen")
-        selectPhoneTarget()
+        if (device.protocol != DiscoveredProtocol.CHROMECAST) {
+            chromecasts.giveUp("\"${device.name}\" was chosen")
+            selectPhoneTarget()
+        }
         when (device.protocol) {
-            DiscoveredProtocol.CHROMECAST -> {
-                val routeId = device.routeId
-                if (routeId != null) {
-                    scanner.selectChromecastRoute(routeId)
-                } else {
-                    Diag.warn(TAG, "dewidebug nearby Chromecast \"${device.name}\" missing routeId")
-                }
-                if (pendingItem != null) {
-                    scope.launch { playOnPhone(pendingItem) }
-                }
-            }
+            DiscoveredProtocol.CHROMECAST -> chromecasts.choose(device.name, device.routeId, pendingItem)
             DiscoveredProtocol.DLNA -> {
                 connectAndMaybePlay(device, creds = null, pendingItem = pendingItem)
             }

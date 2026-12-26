@@ -48,7 +48,8 @@ evidence.
 ## Runbook: deploy on the Pi (the orchestrator runs these; nothing here has been run)
 
 1. Deploy the Totum release that contains this change, as usual: `cd ~/code/totum/server/totum-fetch && git pull &&
-   TOTUM_VERSION=0.1.N docker compose up -d --build`. With `TOTUM_JELLYFIN_CLIENTS` unset the Pi behaves as before, and
+   TOTUM_VERSION=0.1.N docker compose build --build-arg "PACKAGES_WEEK=$(date +%G-%V)" &&
+   TOTUM_VERSION=0.1.N docker compose up -d`. With `TOTUM_JELLYFIN_CLIENTS` unset the Pi behaves as before, and
    `GET /targets` gains a `plays` field on every target (`ANYTHING`).
 2. Open the Jellyfin app on the Fire Stick and find its device name (it prints nothing secret; the key stays in the container):
    ```

@@ -6,6 +6,7 @@ import android.os.Process
 import androidx.core.content.edit
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.Vitals
+import com.dewijones92.totum.domain.BYTES_PER_MB
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -20,8 +21,6 @@ data class MobileDataState(val day: LocalDate, val bytes: Long, val metered: Boo
 fun MobileDataState.reachedLimit(limitMb: Int): Boolean = limitMb > 0 && bytes >= limitMb * BYTES_PER_MB
 
 fun MobileDataState.holdingBack(limitMb: Int): Boolean = metered && reachedLimit(limitMb)
-
-const val BYTES_PER_MB = 1_048_576L
 
 fun appUidBytes(): Long? {
     val uid = Process.myUid()

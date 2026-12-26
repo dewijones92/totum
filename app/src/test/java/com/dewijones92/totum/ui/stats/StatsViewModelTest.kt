@@ -101,6 +101,19 @@ class StatsViewModelTest {
     }
 
     @Test
+    fun `a play that was written down twice counts once and is one row behind its bar`() = runTest(dispatcher) {
+        events += events.first()
+        val model = model()
+        model.reload()
+        advanceUntilIdle()
+
+        assertEquals(2, model.page.value?.totals?.all?.plays)
+        model.openBar(model.page.value!!.bars.last())
+        val rows = model.detail.value!!.listens.map { it.playId }
+        assertEquals(rows.distinct(), rows)
+    }
+
+    @Test
     fun `opening the page again reads what was recorded since`() = runTest(dispatcher) {
         val model = model()
         model.reload()

@@ -48,7 +48,7 @@ class SubscriptionShorts(
 
         val fetched = coroutineScope {
             wanted.map { channel -> async { shortsOf(channel) } }.map { it.await() }
-        }.flatten()
+        }.flatten().distinctBy { it.id }
         Diag.log(
             "shorts",
             "asked ${wanted.size} channel(s) for their Shorts, got ${fetched.size}",

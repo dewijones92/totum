@@ -44,7 +44,7 @@ class OfflineSummaryTest {
     fun aFullyDownloadedQueueSaysSoPlainly() {
         show(OfflineReadiness(ready = 12, downloading = 0, waiting = 0, unavailableOffline = 0))
 
-        composeTestRule.onNodeWithText("📥 All 12 ready to play offline").assertIsDisplayed()
+        composeTestRule.onNodeWithText("📱 All 12 on this phone, ready to play offline").assertIsDisplayed()
     }
 
     /**
@@ -55,14 +55,21 @@ class OfflineSummaryTest {
     fun itemsThatCanNeverDownloadAreCountedSeparately() {
         show(OfflineReadiness(ready = 73, downloading = 0, waiting = 0, unavailableOffline = 4))
 
-        composeTestRule.onNodeWithText("⚠️ 73 ready offline · 4 can't be downloaded").assertIsDisplayed()
+        composeTestRule.onNodeWithText("📱 73 on this phone · ☁️ 4 online only").assertIsDisplayed()
+    }
+
+    @Test
+    fun whatCanNeverBeHereIsOneCountWhateverTheReason() {
+        show(OfflineReadiness(ready = 10, downloading = 0, waiting = 0, unavailableOffline = 2, streamOnly = 1))
+
+        composeTestRule.onNodeWithText("📱 10 on this phone · ☁️ 3 online only").assertIsDisplayed()
     }
 
     @Test
     fun workInProgressSaysHowMuchIsLeft() {
         show(OfflineReadiness(ready = 60, downloading = 1, waiting = 16, unavailableOffline = 0))
 
-        composeTestRule.onNodeWithText("⬇️ 60 of 77 ready offline · 17 still to fetch").assertIsDisplayed()
+        composeTestRule.onNodeWithText("⬇️ 60 of 77 on this phone · 17 still to fetch").assertIsDisplayed()
     }
 
     @Test
@@ -70,7 +77,7 @@ class OfflineSummaryTest {
         show(OfflineReadiness(ready = 60, downloading = 1, waiting = 16, unavailableOffline = 0, streamOnly = 2))
 
         composeTestRule
-            .onNodeWithText("⬇️ 60 of 77 ready offline · 17 still to fetch · 📡 2 can only be streamed")
+            .onNodeWithText("⬇️ 60 of 77 on this phone · 17 still to fetch · ☁️ 2 online only")
             .assertIsDisplayed()
         TestShots.take("queue-offline-line-with-stream-only")
     }
@@ -79,21 +86,21 @@ class OfflineSummaryTest {
     fun aQueueThatIsReadyButForWhatCanOnlyBeStreamedDoesNotSayAll() {
         show(OfflineReadiness(ready = 12, downloading = 0, waiting = 0, unavailableOffline = 0, streamOnly = 1))
 
-        composeTestRule.onNodeWithText("📥 12 ready offline · 📡 1 can only be streamed").assertIsDisplayed()
+        composeTestRule.onNodeWithText("📱 12 on this phone · ☁️ 1 online only").assertIsDisplayed()
     }
 
     @Test
     fun aQueueOfNothingButStreamsSaysOnlyThat() {
         show(OfflineReadiness(ready = 0, downloading = 0, waiting = 0, unavailableOffline = 0, streamOnly = 3))
 
-        composeTestRule.onNodeWithText("📡 3 can only be streamed").assertIsDisplayed()
+        composeTestRule.onNodeWithText("☁️ 3 online only").assertIsDisplayed()
     }
 
     @Test
     fun downloadsPausedForSignalAreNamedNotCountedAsFetching() {
         show(OfflineReadiness(ready = 60, downloading = 0, waiting = 0, unavailableOffline = 0, pausedForSignal = 3))
 
-        composeTestRule.onNodeWithText("⏸️ Waiting for signal · 60 of 63 ready offline · 3 downloads paused")
+        composeTestRule.onNodeWithText("⏸️ Waiting for signal · 60 of 63 on this phone · 3 downloads paused")
             .assertIsDisplayed()
     }
 
@@ -140,7 +147,7 @@ class OfflineSummaryTest {
     fun oneItemDownloadingReadsAsProgress() {
         show(OfflineReadiness(ready = 40, downloading = 1, waiting = 36, unavailableOffline = 4))
 
-        composeTestRule.onNodeWithText("⬇️ 40 of 81 ready offline · 37 still to fetch").assertIsDisplayed()
+        composeTestRule.onNodeWithText("⬇️ 40 of 81 on this phone · 37 still to fetch").assertIsDisplayed()
     }
 
     /** Automatic downloads switched off must never be reported as "still to fetch". */
@@ -152,7 +159,7 @@ class OfflineSummaryTest {
         )
 
         composeTestRule
-            .onNodeWithText("⚪ Automatic downloads are off · 5 items not saved offline")
+            .onNodeWithText("⚪ Automatic downloads are off · 5 items not saved")
             .assertIsDisplayed()
     }
 }

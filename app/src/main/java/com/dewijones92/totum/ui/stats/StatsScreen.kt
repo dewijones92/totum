@@ -33,6 +33,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.dewijones92.totum.R
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.formatBytes
 import com.dewijones92.totum.domain.titleOf
 import com.dewijones92.totum.stats.ListenKind
 import com.dewijones92.totum.stats.Period
@@ -210,7 +211,7 @@ private fun UseCard(page: StatsViewModel.Page) = StatCard(R.string.stats_use) {
     val u = page.use
     CountLine(R.string.stats_searches, u.searches)
     CountLine(R.string.stats_downloads, u.downloads)
-    StatLine(stringResource(R.string.stats_downloaded), megabytes(u.downloadedBytes))
+    StatLine(stringResource(R.string.stats_downloaded), formatBytes(u.downloadedBytes))
     CountLine(R.string.stats_pins, u.pins)
     CountLine(R.string.stats_shuffles, u.shuffles)
     CountLine(R.string.stats_videos_shown, u.videosShown)

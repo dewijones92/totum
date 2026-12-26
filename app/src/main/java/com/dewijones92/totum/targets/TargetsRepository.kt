@@ -1,5 +1,6 @@
 package com.dewijones92.totum.targets
 
+import com.dewijones92.totum.common.DeviceWord
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.FirstUses
 import com.dewijones92.totum.common.LogOnChange
@@ -10,6 +11,7 @@ import com.dewijones92.totum.data.history.PlayedOn
 import com.dewijones92.totum.data.history.recordedAs
 import com.dewijones92.totum.data.home.HomeAnswer
 import com.dewijones92.totum.data.home.TargetsApi
+import com.dewijones92.totum.data.home.WholeQueues
 import com.dewijones92.totum.data.queue.QueueEdit
 import com.dewijones92.totum.data.queue.QueueGroup
 import com.dewijones92.totum.data.targets.HandedResolve
@@ -20,7 +22,6 @@ import com.dewijones92.totum.data.targets.PlayOn
 import com.dewijones92.totum.data.targets.PlayOnOption
 import com.dewijones92.totum.data.targets.QueueMode
 import com.dewijones92.totum.data.targets.Requester
-import com.dewijones92.totum.data.targets.RestoredTargets
 import com.dewijones92.totum.data.targets.SleepKind
 import com.dewijones92.totum.data.targets.SwitchOffTick
 import com.dewijones92.totum.data.targets.Target
@@ -32,7 +33,6 @@ import com.dewijones92.totum.data.targets.TargetPlays
 import com.dewijones92.totum.data.targets.TargetPlaysAnswer
 import com.dewijones92.totum.data.targets.TargetPower
 import com.dewijones92.totum.data.targets.TargetQueueRequest
-import com.dewijones92.totum.data.targets.TargetRevisions
 import com.dewijones92.totum.data.targets.TargetSleepAsk
 import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.data.targets.begunOf
@@ -48,7 +48,9 @@ import com.dewijones92.totum.playback.SleepFade
 import com.dewijones92.totum.playback.cast.HomeLan
 import com.dewijones92.totum.queue.QueueDestination
 import com.dewijones92.totum.queue.SentTo
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -65,7 +67,7 @@ enum class Polled { READ, FAILED, FRESH_ENOUGH }
 
 @Suppress("TooManyFunctions", "LargeClass")
 class TargetsRepository(
-    private val client: TargetsApi?,
+    client: TargetsApi?,
     private val requester: suspend () -> Requester,
     private val colourStore: TargetColourStore,
     private val scope: CoroutineScope,
@@ -85,15 +87,19 @@ class TargetsRepository(
     private val skipCategories: () -> Set<SkipCategory>? = { null },
     val places: PlacesFromDevices? = null,
     private val placesToSend: PlacesToSend? = null,
+    private val phonePicked: () -> Unit = {},
+    working: CoroutineDispatcher = Dispatchers.Default,
 ) : QueueDestination, TargetDeck {
 
-    val available: Boolean get() = client != null
+    private val pi: TargetsApi? = client?.let { WholeQueues(it, working) }
+
+    val available: Boolean get() = pi != null
 
     private val recordPlay: suspend (PlayableItem, PlayedOn, Long?) -> Unit = { item, on, atMs ->
         playLog(known.recordedAs(item, on), on, atMs)
     }
 
-    private val collector = client?.let { api ->
+    private val collector = pi?.let { api ->
         PiPlayCollector({ after -> playsAndPlaces(api, after) }, playCursor, recordPlay, nowMs)
     }
 
@@ -195,7 +201,12 @@ class TargetsRepository(
         playOn.save(id)
     }
 
-    fun choose(option: PlayOnOption) = select(option.target.id.takeUnless { option.isPhone }, wake = true)
+    fun choose(option: PlayOnOption) = if (option.isPhone) choosePhone() else select(option.target.id, wake = true)
+
+    fun choosePhone() {
+        phonePicked()
+        select(null)
+    }
 
     private fun destinationNow(): String? = PlayOn.destination(chosen.value, PlayOn.options(live.value, homeNow.value))
 
@@ -265,40 +276,10 @@ class TargetsRepository(
         return if (refresh(why)) Polled.READ else Polled.FAILED
     }
 
-    private var readsWithoutEntries = 0
-    private var entriesNotDownloaded = 0
-
-    private fun noteUnchangedDecks(
-        read: List<TargetState>,
-        restored: RestoredTargets,
-        held: List<TargetState>,
-    ) {
-        val heldEntries = held.associate { it.target.id to it.entries.size }
-        val unchanged = read.filter { it.entriesUnchanged }
-        if (unchanged.isEmpty()) return
-        readsWithoutEntries++
-        entriesNotDownloaded += unchanged.sumOf { heldEntries[it.target.id] ?: 0 }
-        if (restored.keptHeld.isNotEmpty()) {
-            Diag.log(
-                "targets",
-                "dewidebug targets: the Pi said the entries of ${restored.keptHeld} were unchanged but named a " +
-                    "revision this phone does not hold, so what it holds stays and the next read asks again",
-            )
-        }
-        if (readsWithoutEntries == 1 || readsWithoutEntries % FAILURE_LOG_EVERY == 0) {
-            Diag.log(
-                "targets",
-                "dewidebug targets: $readsWithoutEntries read(s) so far came back with at least one deck unchanged " +
-                    "(its entries not downloaded again), $entriesNotDownloaded entries not downloaded in all",
-            )
-        }
-    }
-
     suspend fun refresh(why: String): Boolean {
-        val home = client ?: return false
+        val home = pi ?: return false
         val seq = order.issue()
-        val held = live.value
-        val answer = home.targets(held)
+        val answer = home.targets(live.value)
         if (!order.admitsRead(seq, why, ok = answer is HomeAnswer.Ok)) return answer is HomeAnswer.Ok
         return when (answer) {
             is HomeAnswer.No -> {
@@ -321,9 +302,7 @@ class TargetsRepository(
                 failures = 0
                 noteOutage()
                 if (troubleFromRead) trouble.value = null
-                val restored = TargetRevisions.restore(answer.value.targets, held)
-                noteUnchangedDecks(answer.value.targets, restored, held)
-                val read = order.newestOnly(restored.states, live.value, seq, why)
+                val read = order.newestOnly(answer.value.targets, live.value, seq, why)
                 live.value = read
                 queues.piUnderstands(answer.value.queueEdits)
                 show()
@@ -365,7 +344,7 @@ class TargetsRepository(
     }
 
     suspend fun queue(id: String, asked: TargetQueueRequest): HomeAnswer<TargetState> {
-        val home = client ?: return HomeAnswer.No("❌ No home server set")
+        val home = pi ?: return HomeAnswer.No("❌ No home server set")
         val request = when (val prepared = phoneFiles.prepared(targetOf(id)?.label ?: id, asked)) {
             is Prepared.Send -> prepared.request
             is Prepared.Refuse -> return HomeAnswer.No(prepared.reason, PHONE_FILES_REFUSED)
@@ -403,7 +382,7 @@ class TargetsRepository(
     }
 
     suspend fun control(id: String, control: TargetControl): HomeAnswer<TargetState> {
-        val home = client ?: return HomeAnswer.No("❌ No home server set")
+        val home = pi ?: return HomeAnswer.No("❌ No home server set")
         Diag.log(
             "targets",
             "sending to $id: ${control.action} index=${control.index} itemId=${control.itemId} " +
@@ -598,7 +577,7 @@ class TargetsRepository(
                 "reading it before playing here, in case it took them",
         )
         val seq = order.issue()
-        val read = client?.targets()
+        val read = pi?.targets(live.value)
         val seen = (read as? HomeAnswer.Ok)?.value?.targets?.firstOrNull { it.target.id == play.id }
         val asked = play.items.mapTo(HashSet()) { it.item.id.value }
         val addedByThisSend = asked - play.heldBefore
@@ -730,8 +709,8 @@ class TargetsRepository(
         if (removeFromPi) removeSent(play)
         val plain = why.dropWhile { !it.isLetterOrDigit() }
         return OperationEnd.Failed(
-            said?.let { "$it. Playing on this phone instead." }
-                ?: "⚠️ ${play.label} didn't take it ($plain). Playing on this phone instead.",
+            said?.let { "$it. Playing on ${DeviceWord.thisDevice} instead." }
+                ?: "⚠️ ${play.label} didn't take it ($plain). Playing on ${DeviceWord.thisDevice} instead.",
         )
     }
 
@@ -777,7 +756,7 @@ class TargetsRepository(
 
     override fun switchOffNotChanged(id: String, refusal: SwitchOffTick.CannotNameItems) {
         val label = targetOf(id)?.label ?: id
-        val line = words?.switchOffNotChanged(label) ?: SWITCH_OFF_NOT_CHANGED
+        val line = words?.switchOffNotChanged(label) ?: switchOffNotChangedPlainly
         Diag.warn(
             "targets",
             "$id: the switch off was not changed on the Pi and not saved on this phone: ${refusal.why}; " +
@@ -928,9 +907,9 @@ class TargetsRepository(
         const val START_WATCH_MISSES = 3
         const val LOGGED_IDS = 6
         const val SIGN_IN_AGAIN = "🔑 Sign in to the home server again"
-        const val SWITCH_OFF_NOT_CHANGED =
-            "⚠️ The switch off wasn't changed: this phone can't name the items the timer counts yet. " +
-                "The timer stands as it was"
+        val switchOffNotChangedPlainly: String
+            get() = "⚠️ The switch off wasn't changed: ${DeviceWord.thisDevice} can't name the items the timer " +
+                "counts yet. The timer stands as it was"
         const val STOPPED_ANSWERING = "the home server stopped answering while it started"
         const val HEX = 16
         const val NANOS_PER_MILLI = 1_000_000L

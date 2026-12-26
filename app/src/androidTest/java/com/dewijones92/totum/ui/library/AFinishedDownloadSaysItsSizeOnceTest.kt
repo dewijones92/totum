@@ -3,6 +3,7 @@ package com.dewijones92.totum.ui.library
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.test.platform.app.InstrumentationRegistry
+import com.dewijones92.totum.domain.BYTES_PER_MB
 import com.dewijones92.totum.domain.DownloadedMedia
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
@@ -72,7 +73,7 @@ class AFinishedDownloadSaysItsSizeOnceTest {
         show(entryOf(FIVE_MB, audioOnly = true))
         composeTestRule.waitUntil(WAIT_MS) { linesSaying("Sound · 5 MB") == 1 }
 
-        assertEquals("the size is in the copy line", 1, linesSaying("📱 Sound · 5 MB"))
+        assertEquals("the size is in the copy line", 1, linesSaying("📱 On this phone · Sound · 5 MB"))
         assertEquals("no separate size fact on the row", 0, linesSaying("💾 5 MB"))
         assertEquals("the copy line and the storage total only", 2, linesSaying("5 MB"))
     }
@@ -82,13 +83,13 @@ class AFinishedDownloadSaysItsSizeOnceTest {
         show(entryOf(FIVE_MB, audioOnly = false))
         composeTestRule.waitUntil(WAIT_MS) { linesSaying("Video · 5 MB") == 1 }
 
-        assertEquals(1, linesSaying("📱 Video · 5 MB"))
+        assertEquals(1, linesSaying("📱 On this phone · Video · 5 MB"))
         assertEquals("no separate size fact on the row", 0, linesSaying("💾 5 MB"))
         assertEquals("the copy line and the storage total only", 2, linesSaying("5 MB"))
     }
 
     private companion object {
-        const val FIVE_MB = 5L * 1024 * 1024
+        const val FIVE_MB = 5 * BYTES_PER_MB
         const val WAIT_MS = 5_000L
     }
 }

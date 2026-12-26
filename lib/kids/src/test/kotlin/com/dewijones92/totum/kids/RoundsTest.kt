@@ -15,18 +15,34 @@ class RoundsTest {
         leftOut = Clips.all.filter { it.language == language && it.word.value !in kept }.map(Clip::key).toSet(),
     )
 
+    private fun choosing(nth: Int) = object : Random() {
+        override fun nextBits(bitCount: Int): Int = if (bitCount == Int.SIZE_BITS) nth * 2 else 0
+    }
+
     @Test
-    fun `the languages take turns, one to a round`() {
-        val rounds = Rounds(everything, Random(1))
-        val heard = List(6) { rounds.next(Game.LISTEN)!!.language }
-        assertEquals(Language.entries + Language.entries, heard)
+    fun `a visit starts in whichever language is chosen, and then they take turns in their order`() {
+        val turns = Language.entries + Language.entries + Language.entries
+        Language.entries.forEachIndexed { nth, chosen ->
+            val rounds = Rounds(everything, choosing(nth))
+            val heard = List(6) { rounds.next(Game.LISTEN)!!.language }
+            assertEquals("starting in $chosen", turns.drop(nth).take(6), heard)
+        }
     }
 
     @Test
     fun `they take turns across different games too`() {
-        val rounds = Rounds(everything, Random(1))
+        val rounds = Rounds(everything, choosing(1))
         val heard = listOf(Game.FIND, Game.PAIRS, Game.COUNT).map { rounds.next(it)!!.language }
-        assertEquals(Language.entries, heard)
+        assertEquals(listOf(Language.WELSH, Language.ENGLISH, Language.MANDARIN), heard)
+    }
+
+    @Test
+    fun `every language that is on starts some visits, and one that is off never does`() {
+        val on = setOf(Language.WELSH, Language.ENGLISH)
+        fun starts(settings: KidsSettings) =
+            (0 until ROUNDS).map { Rounds(settings, Random(it)).next(Game.LISTEN)!!.language }.toSet()
+        assertEquals(Language.entries.toSet(), starts(everything))
+        assertEquals(on, starts(everything.copy(languages = on)))
     }
 
     @Test
@@ -73,7 +89,7 @@ class RoundsTest {
     @Test
     fun `a language with too few numbers is passed over for counting only`() {
         val settings = everything.leavingOut(clip("two", Language.MANDARIN), true)
-        val rounds = Rounds(settings, Random(1))
+        val rounds = Rounds(settings, choosing(0))
         assertEquals(listOf(Language.WELSH, Language.ENGLISH), rounds.languages(Game.COUNT))
         assertEquals(Language.entries, rounds.languages(Game.LISTEN))
         assertEquals(Language.WELSH, rounds.next(Game.COUNT)!!.language)

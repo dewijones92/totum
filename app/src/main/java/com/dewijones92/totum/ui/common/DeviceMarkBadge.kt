@@ -16,6 +16,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.dewijones92.totum.common.DeviceWord
+import com.dewijones92.totum.data.targets.TargetColours
 import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.targets.DeviceMark
@@ -57,9 +59,13 @@ internal fun DeviceMarkBadge(id: MediaItemId, modifier: Modifier = Modifier) {
     }
 }
 
+/** The history keeps the label it was written with, so the word for this device is made now, from the id. */
+private val DeviceMark.name: String
+    get() = if (deviceId == TargetColours.PHONE_ID) DeviceWord.thisDevice else label.substringAfter(' ', label)
+
 fun DeviceMark.words(): String = deviceStateWords(
     state,
-    label.substringAfter(' ', label),
+    name,
     positionMs,
     playedGlyph = label.substringBefore(' '),
 )

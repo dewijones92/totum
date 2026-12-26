@@ -130,10 +130,10 @@ class KeptSideBySideTest {
 
     private fun eachSaysWhere(tag: (String) -> String) {
         fun says(pin: Pin, what: SemanticsMatcher) = compose.onNodeWithTag(tag(pin.key)).assert(what)
-        says(pins[0], hasText("🏠 On the Pi · Video"))
+        says(pins[0], hasText("🏠 Only on the Pi · Video"))
         says(pins[0], hasText("📅 1968"))
         says(pins[1], hasText(words(R.string.kept_not_saved)))
-        says(pins[2], hasText("📱 Video · 720p"))
+        says(pins[2], hasText("📱 On this phone · Video · 720p"))
         says(pins[3], hasText(words(R.string.kept_no_songs_here)))
     }
 
@@ -197,7 +197,7 @@ class KeptSideBySideTest {
         compose.waitForNode(hasText(words(R.string.kept_cannot_tell)), WAIT_MS)
 
         compose.onAllNodesWithText(words(R.string.kept_not_saved), useUnmergedTree = true).assertCountEquals(1)
-        compose.onAllNodesWithText("🏠 On the Pi · Video", useUnmergedTree = true).assertCountEquals(1)
+        compose.onAllNodesWithText("🏠 Only on the Pi · Video", useUnmergedTree = true).assertCountEquals(1)
         TestShots.take("kept-up-next-and-playlist")
     }
 
@@ -268,10 +268,10 @@ class KeptSideBySideTest {
         shown { Column { playing.forEach { ItemFactsCard(it) } } }
 
         fun card(index: Int) = compose.onAllNodesWithTag(ITEM_FACTS_TAG)[index]
-        card(0).assert(hasAnyDescendant(hasText("🏠 On the Pi")))
+        card(0).assert(hasAnyDescendant(hasText("🏠 Only on the Pi")))
         card(1).assert(hasAnyDescendant(hasText(words(R.string.item_fact_kept))))
         card(1).assert(hasAnyDescendant(hasText(words(R.string.kept_not_saved))))
-        card(2).assert(hasAnyDescendant(hasText("Video · 720p")))
+        card(2).assert(hasAnyDescendant(hasText("Video · 720p · plays offline")))
         TestShots.take("kept-item-page")
     }
 

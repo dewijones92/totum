@@ -56,11 +56,11 @@ public class TargetsClient(
         }
 
     override suspend fun targets(held: List<TargetState>): HomeAnswer<TargetsAnswer> {
-        val have = TargetRevisions.encodeHave(held)
-        if (have.isEmpty()) return targets()
-        val query = have.joinToString("&") { "have=${URLEncoder.encode(it, Charsets.UTF_8)}" }
-        val url = "$base/targets?$query"
-        return pi.call("GET /targets (holding ${have.size} revision(s))", { Request.Builder().url(url).get() }) {
+        val holding = holding(held)
+        if (holding.isEmpty()) return targets()
+        val url = "$base/targets?${holding.joinToString("&")}"
+        val named = held.count { it.revision > 0 }
+        return pi.call("GET /targets (holding $named revision(s))", { Request.Builder().url(url).get() }) {
             TargetsJson.decodeFromString(TargetsAnswer.serializer(), it)
         }
     }
@@ -115,13 +115,15 @@ public class TargetsClient(
         held: TargetState?,
     ): HomeAnswer<TargetState> {
         val json = TargetsJson.encodeToString(serializer, body).toRequestBody(JSON)
-        val kept = listOfNotNull(held)
-        val have = TargetRevisions.encodeHave(kept).joinToString("") { "&have=${encoded(it)}" }
-        return patient.call(what, { Request.Builder().url("$base/$path$have").post(json) }) {
-            val answered = TargetsJson.decodeFromString(TargetState.serializer(), it)
-            TargetRevisions.restore(listOf(answered), kept).states.firstOrNull() ?: answered
+        val holding = holding(listOfNotNull(held)).joinToString("") { "&$it" }
+        return patient.call(what, { Request.Builder().url("$base/$path$holding").post(json) }) {
+            TargetsJson.decodeFromString(TargetState.serializer(), it)
         }
     }
+
+    private fun holding(held: List<TargetState>): List<String> =
+        TargetRevisions.encodeHave(held).map { "have=${encoded(it)}" } +
+            TargetRevisions.encodeMarks(held).map { "mark=${encoded(it)}" }
 
     private fun encoded(id: String) = URLEncoder.encode(id, Charsets.UTF_8).replace("+", "%20")
 

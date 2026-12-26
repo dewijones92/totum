@@ -26,6 +26,10 @@ set -f
 # .git folder, TOTUM_SCRATCH_DIR). Only "enabled" goes on. A deploy by hand never asks and is never held. A hold set
 # after the last check, in the seconds before up -d, does not stop that replacement, and the log says so.
 #
+# The build is given the week (PACKAGES_WEEK, such as 2026-52; TOTUM_PACKAGES_WEEK), so the system packages in the image are
+# made anew once a week and a release in the same week adds only its own layer (server/totum-cli/Dockerfile). It is a build
+# argument, not an environment variable, because sudo --preserve-env=TOTUM_VERSION would drop that.
+#
 # After the pull it runs docker compose build, checks for quiet once more (busy: exit 3 with nothing replaced), and
 # only then docker compose up -d, which replaces the container. A request that starts in the seconds between that
 # last check and the replacement can still be cut (ADR 250). It then polls /health every TOTUM_HEALTHY_POLL_SECONDS
@@ -51,6 +55,16 @@ set -f
 # With nothing remembered it exits 8 or 11 as before. It does not go back while a target plays through the new release:
 # it exits 11 and the next run looks again. --finish (the updater's, whenever a pending record is there) takes up
 # a run that was killed: it waits for the pending release unless going back had begun, then goes back.
+#
+# Old images (ADR 267). Only once a release is proved healthy, and still under the lock, it removes images named
+# totum-fetch:<release> that are older than the one running, one at a time and by name. It keeps the running one, the
+# remembered one (the record and totum-fetch:previous), the two newest of the rest, and any image that a container uses,
+# stopped ones too. It never forces and never prunes, so no other project's image and no build cache is touched. It
+# looks before each one whether something plays, and then leaves the rest for the next good update. The release has only
+# just started, and its start-up lines ([cast-target], [cast], [cast-out]) would read as serving for 10 minutes, so here
+# only /targets and lines about something being sent count. If docker's lists cannot be read, or nothing is remembered, it
+# removes nothing. Each removal is said with its count and the free space before and after. Whatever happens here, the
+# deploy was good and the exit stays 0.
 #
 # TOTUM_SERVER_DOWN=1 (the updater's, once /health has been down for its grace, or by hand) lets a release be deployed
 # although /targets cannot be read, but only when the server is really down: /targets gave no HTTP answer, and docker
@@ -88,7 +102,8 @@ max_wait_minutes=${TOTUM_MAX_WAIT_MINUTES:-180}
 healthy_minutes=${TOTUM_HEALTHY_MINUTES:-5}
 healthy_poll_seconds=${TOTUM_HEALTHY_POLL_SECONDS:-10}
 served_pattern=${TOTUM_SERVED_PATTERN:-'^\[(home\] serving |jellyfin\] stream |cast\]|cast-out\]|cast-target\])'}
-not_served_pattern=${TOTUM_NOT_SERVED_PATTERN:-'^\[cast-target\] configured [0-9]+ cast target'}
+not_served_pattern=${TOTUM_NOT_SERVED_PATTERN:-'^\[cast-target\] (configured [0-9]+ cast target|dewidebug a phone asks again after |dewidebug .+: its power is now checked every [0-9]+ms \[no phone asked for [0-9]+ms, playing or paused=false\])'}
+sent_pattern='^\[(home\] serving |jellyfin\] stream |cast-out\] dewidebug session )'
 lock_file=${TOTUM_DEPLOY_LOCK:-$(clone_git_dir)/totum-deploy.lock}
 down_file=$(health_down_file)
 good_file=$(update_record good-compose)
@@ -97,12 +112,15 @@ pending_file=$(update_record pending)
 bad_file=$(update_record bad-release)
 note_file=${TOTUM_WENT_BACK_NOTE:-/var/lib/totum-fetch/home/.totum/pi-went-back.txt}
 image_name=${TOTUM_IMAGE:-totum-fetch}
+older_kept=2
+packages_week=${TOTUM_PACKAGES_WEEK:-$(date +%G-%V)}
 compose_file=$dir/docker-compose.yml
 only_if_pi_older=${TOTUM_ONLY_IF_PI_OLDER:-0}
 server_down_allowed=${TOTUM_SERVER_DOWN:-0}
 curl_cmd=${TOTUM_CURL:-curl}
 docker_cmd=${TOTUM_DOCKER:-docker}
 git_cmd=${TOTUM_GIT:-git}
+df_cmd=${TOTUM_DF:-df}
 python_cmd=${TOTUM_PYTHON:-python3}
 sleep_cmd=${TOTUM_SLEEP:-sleep}
 flock_cmd=${TOTUM_FLOCK:-flock}
@@ -511,6 +529,103 @@ $(cat "$compose_file" 2>/dev/null)") 9>&-; then
     clear_file "$pending_file"
 }
 
+free_space() {
+    free_kb=$($df_cmd -Pk "$images_dir" 2>/dev/null 9>&- | awk 'NR == 2 { print $4 }' 9>&-)
+    case $free_kb in
+        '' | *[!0-9]*) printf 'unknown' ;;
+        *) printf '%s MB' "$((free_kb / 1024))" ;;
+    esac
+}
+
+sort_old_images() {
+    old_releases=
+    old_count=0
+    kept_images=
+    older_seen=0
+    while read -r old_release old_id; do
+        is_release "$old_release" && [ "$(release_order "$old_release" "$version")" = older ] || continue
+        case $old_id in
+            sha256:?*) ;;
+            *) continue ;;
+        esac
+        if [ "$old_release" = "$back_release" ] || [ "$old_id" = "$back_image" ] || [ "$old_id" = "$previous_id" ]; then
+            kept_images="$kept_images $old_release (to go back to),"
+        elif [ "$older_seen" -lt "$older_kept" ]; then
+            older_seen=$((older_seen + 1))
+            kept_images="$kept_images $old_release,"
+        else
+            case " $used_images " in
+                *" $old_id "* | *" $image_name:$old_release "*)
+                    kept_images="$kept_images $old_release (a container uses it),"
+                    ;;
+                *)
+                    old_releases=" $old_release$old_releases"
+                    old_count=$((old_count + 1))
+                    ;;
+            esac
+        fi
+    done
+}
+
+remove_old_images() {
+    if [ -e "$pending_file" ]; then
+        say "old images: none removed, as $pending_file is still there"
+        return
+    fi
+    if ! load_previous; then
+        say "old images: none removed, as $previous_file holds nothing to go back to"
+        return
+    fi
+    listed=$($docker_cmd image ls --no-trunc --format '{{.Tag}} {{.ID}}' "$image_name" 2>&1 9>&-)
+    if [ $? -ne 0 ]; then
+        say "old images: none removed, as docker could not list them ($(one_line "$listed" 160))"
+        return
+    fi
+    containers=$($docker_cmd ps -aq --no-trunc 2>&1 9>&-)
+    if [ $? -ne 0 ] || [ -z "$containers" ]; then
+        say "old images: none removed, as docker could not list the containers ($(one_line "$containers" 160))"
+        return
+    fi
+    used_images=$($docker_cmd inspect -f '{{.Image}} {{.Config.Image}}' $containers 2>&1 9>&-)
+    if [ $? -ne 0 ]; then
+        say "old images: none removed, as docker could not say which are in use ($(one_line "$used_images" 160))"
+        return
+    fi
+    used_images=$(printf '%s' "$used_images" | tr '\n' ' ')
+    previous_id=$(printf '%s\n' "$listed" | sed -n 's/^previous //p')
+    newest_first=$(printf '%s\n' "$listed" | sort -t. -k1,1nr -k2,2nr -k3,3nr)
+    sort_old_images <<EOF
+$newest_first
+EOF
+    kept_images=${kept_images%,}
+    say "old images: running $version, keeping${kept_images:- no older one}; to remove, $old_count:${old_releases:- none}"
+    if [ "$old_count" -eq 0 ]; then
+        return
+    fi
+    images_dir=$($docker_cmd info -f '{{.DockerRootDir}}' 2>/dev/null 9>&-)
+    free_at_first=$(free_space)
+    removed=0
+    tried=0
+    served_pattern=$sent_pattern
+    for old_release in $old_releases; do
+        quiet_reason
+        if [ -n "$busy_now$unreadable_now" ] || [ "$server_is_down" = 1 ]; then
+            say "old images: stopping here, the rest goes after the next good update (${busy_now:-${unreadable_now:-$down_said}})"
+            break
+        fi
+        tried=$((tried + 1))
+        free_was=$(free_space)
+        answer=$($docker_cmd image rm "$image_name:$old_release" 2>&1 9>&-)
+        if [ $? -eq 0 ]; then
+            removed=$((removed + 1))
+            say "old images: removed $image_name:$old_release ($tried of $old_count), free space $free_was before, $(free_space) after"
+        else
+            say "old images: docker kept $image_name:$old_release ($tried of $old_count): $(one_line "$answer" 160)"
+        fi
+    done
+    say "old images: removed $removed of $old_count; free space in ${images_dir:-an unknown folder} $free_at_first before, $(free_space) after"
+}
+
 went_back() {
     if ! note_bad; then
         say "went back to $back_release, which answers on $health_url, but $version could not be noted as bad; $pending_file stays, so the next run notes it before anything else is deployed"
@@ -581,6 +696,7 @@ finish_pending() {
         if [ "$reported" = "$version" ]; then
             proved
             say "done: $container answers on $health_url with $version, so that deploy is good"
+            remove_old_images
             exit 0
         fi
         if [ "$reported" = "$back_release" ]; then
@@ -593,13 +709,14 @@ finish_pending() {
     if [ "$pending_phase" != going-back ] && wait_healthy "$version"; then
         proved
         say "done: $container answers on $health_url with $version after ${healthy_waited}s, so that deploy is good"
+        remove_old_images
         exit 0
     fi
     say "$version did not become healthy on $health_url"
     go_back 11
 }
 
-say "release=${version:-none} quiet-for=${quiet_minutes}min poll=${poll_seconds}s give-up-after=${max_wait_minutes}min healthy-within=${healthy_minutes}min healthy-poll=${healthy_poll_seconds}s only-if-pi-older=$only_if_pi_older server-down-allowed=$server_down_allowed finish=$finish_only lock=$lock_file health-down=$down_file previous=$previous_file pending=$pending_file bad-release=$bad_file hold-timer=$timer (asked on the timer's route only)"
+say "release=${version:-none} quiet-for=${quiet_minutes}min poll=${poll_seconds}s give-up-after=${max_wait_minutes}min healthy-within=${healthy_minutes}min healthy-poll=${healthy_poll_seconds}s only-if-pi-older=$only_if_pi_older server-down-allowed=$server_down_allowed finish=$finish_only lock=$lock_file health-down=$down_file packages-week=$packages_week previous=$previous_file pending=$pending_file bad-release=$bad_file hold-timer=$timer (asked on the timer's route only)"
 
 if [ "$check_only" = 0 ]; then
     if [ ! -e "$lock_file" ]; then
@@ -636,7 +753,7 @@ while :; do
             say "down: $targets_url gives no answer and $down_said, so nothing can be playing through it"
             break
         fi
-        say "quiet: nothing is playing or starting, and nothing was served in the last $quiet_minutes min ($not_served_now '[cast-target] configured' line(s) not counted as serving)"
+        say "quiet: nothing is playing or starting, and nothing was served in the last $quiet_minutes min ($not_served_now [cast-target] line(s) about nothing being served not counted)"
         break
     fi
     say "busy: $busy_now"
@@ -675,7 +792,7 @@ if [ -n "$busy_now" ]; then
     exit 3
 fi
 remember_running
-TOTUM_VERSION="$version" $docker_cmd compose build 9>&-
+TOTUM_VERSION="$version" $docker_cmd compose build --build-arg "PACKAGES_WEEK=$packages_week" 9>&-
 status=$?
 if [ "$status" -ne 0 ]; then
     say "docker compose build exited $status (this script exits 8 for it); nothing was replaced, $container still runs what it ran, check the build's lines above"
@@ -705,6 +822,7 @@ say "$container is replaced by $version"
 if wait_healthy "$version"; then
     proved
     say "done: $container answers on $health_url with $version after ${healthy_waited}s"
+    remove_old_images
     exit 0
 fi
 say "deployed but not healthy: $container was rebuilt on $version, but after ${healthy_waited}s $health_url $seen_said; look at: docker logs $container"

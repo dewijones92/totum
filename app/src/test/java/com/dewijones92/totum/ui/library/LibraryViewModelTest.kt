@@ -4,6 +4,7 @@ import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.download.fake.FakeDownloadManager
 import com.dewijones92.totum.data.history.fake.InMemoryPlayHistoryStore
 import com.dewijones92.totum.data.sponsorblock.SkipSegmentSource
+import com.dewijones92.totum.domain.DownloadedMedia
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.MediaKind
@@ -30,10 +31,16 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class LibraryViewModelTest {
+
+    @get:Rule
+    val temp = TemporaryFolder()
 
     private val dispatcher = StandardTestDispatcher()
     private val downloads = FakeDownloadManager()
@@ -145,6 +152,21 @@ class LibraryViewModelTest {
         advanceUntilIdle()
 
         assertEquals(FAKE_SIZE + 500L, model.storage.value.usedBytes)
+    }
+
+    @Test
+    fun `half a picture kept beside its sound is counted as space it takes`() = runTest(dispatcher) {
+        val sound = temp.newFile("film.media").apply { writeBytes(ByteArray(40)) }
+        File(temp.newFolder("film.parts"), "video").writeBytes(ByteArray(900))
+        downloads.place(
+            DownloadedMedia(PlayableItem(item("film", null), PlayHandle.Video(watchUrl)), sound.path, audioOnly = true),
+        )
+        val model = LibraryViewModel(queue, downloads, io = dispatcher)
+        backgroundScope.launch { model.storage.collect { } }
+        advanceUntilIdle()
+
+        assertEquals(940L, model.storage.value.usedBytes)
+        assertEquals(940L, model.downloaded.value.single().sizeBytes)
     }
 
     /** The point of the summary: it must agree with the rows, not be counted separately. */

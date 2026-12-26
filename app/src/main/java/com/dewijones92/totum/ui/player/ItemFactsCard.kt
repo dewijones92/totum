@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
 import com.dewijones92.totum.domain.MediaContentKind
@@ -40,11 +41,14 @@ import com.dewijones92.totum.ui.common.homeJobOf
 import com.dewijones92.totum.ui.common.lines
 import com.dewijones92.totum.ui.common.liveTagFor
 import com.dewijones92.totum.ui.common.liveTagLabel
+import com.dewijones92.totum.ui.common.nothingHere
 import com.dewijones92.totum.ui.common.otherPlaceOf
 import com.dewijones92.totum.ui.common.piSaysOf
 import com.dewijones92.totum.ui.common.publishedDateAndAge
 import com.dewijones92.totum.ui.common.reachedInThePlayer
 import com.dewijones92.totum.ui.common.rememberCopyBytes
+import com.dewijones92.totum.ui.common.shown
+import com.dewijones92.totum.ui.common.styled
 import com.dewijones92.totum.ui.common.transferText
 import com.dewijones92.totum.ui.common.words
 import com.dewijones92.totum.video.LiveTag
@@ -66,7 +70,8 @@ internal fun ItemFactsCard(
     val bytes = rememberCopyBytes(state.itemId, offline)
     val other = otherPlaceOf(state.itemId)
     val reached = reachedInThePlayer(state)
-    val facts = itemFacts(item, state, offline, bytes, pagePublished, pi, device, other, reached)
+    val nothingHere = nothingHere(offline)
+    val facts = itemFacts(item, state, offline, bytes, pagePublished, pi, device, other, reached, nothingHere)
     val kept = keptWhere(state.itemId, offline, bytes, pi, opensElsewhere = item?.opensExternally == true)
     NoteKept(ShownOn.ITEM_PAGE, state.itemId.value, kept.answer())
     val liveTag = liveTagFor(state.itemId, item?.contentKind ?: state.contentKind)
@@ -84,16 +89,18 @@ internal fun ItemFactsCard(
                 val row = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}
                 Row(row.opens(goingThere(fact, state, onSeekTo)).padding(top = 10.dp)) {
                     Text(
-                        text = label,
+                        text = styledLabel(fact) ?: AnnotatedString(label),
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(LABEL_WEIGHT),
+                        modifier = Modifier.weight(if (value.isEmpty()) WHOLE_WIDTH else LABEL_WEIGHT),
                     )
-                    Text(
-                        text = value,
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.weight(VALUE_WEIGHT)
-                    )
+                    if (value.isNotEmpty()) {
+                        Text(
+                            text = value,
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.weight(VALUE_WEIGHT)
+                        )
+                    }
                 }
             }
             ItemCopyActions(state.itemId, item, offline, home)
@@ -114,6 +121,10 @@ private fun goingThere(fact: ItemFact, state: PlaybackState, onSeekTo: ((SeekAsk
         onSeekTo(SeekAsk(SeekSource.OTHER_PLACE, place.positionMs, place.device ?: "this phone"))
     }
 }
+
+@Composable
+private fun styledLabel(fact: ItemFact): AnnotatedString? =
+    (fact as? ItemFact.Copy)?.line?.shown(LocalResources.current)?.copy(facts = "")?.styled()
 
 private fun Modifier.opens(go: (() -> Unit)?): Modifier =
     if (go == null) this else clickable(onClick = go).heightIn(min = 48.dp)
@@ -139,9 +150,9 @@ private fun describe(fact: ItemFact, liveTag: LiveTag?): Pair<String, String> = 
     is ItemFact.Chapters -> stringResource(R.string.item_fact_chapters) to fact.count.toString()
     is ItemFact.Subtitles -> stringResource(R.string.item_fact_subtitles) to fact.languages.joinToString(", ")
     is ItemFact.Skips -> stringResource(R.string.item_fact_skips) to fact.count.toString()
-    is ItemFact.Copy -> fact.copy.place.label() to fact.copy.what()
+    is ItemFact.Copy -> fact.line.shown(LocalResources.current, saysOffline = true).let { it.words to it.facts }
     is ItemFact.NoCopy -> stringResource(R.string.item_fact_kept) to
-        fact.kept.lines(LocalResources.current).joinToString("\n") { it.text }
+        fact.kept.lines(LocalResources.current, nothingHere = false).joinToString("\n") { it.text }
     is ItemFact.Downloading -> stringResource(R.string.item_fact_download) to transferText(fact.transfer)
     is ItemFact.Source -> stringResource(R.string.item_fact_source) to fact.host
     is ItemFact.Device -> stringResource(R.string.item_fact_device) to fact.mark.words()
@@ -172,3 +183,4 @@ private fun kindLabel(fact: ItemFact.Kind): Int = when (fact.kind) {
 internal const val ITEM_FACTS_TAG = "item-facts"
 private const val LABEL_WEIGHT = 0.4f
 private const val VALUE_WEIGHT = 0.6f
+private const val WHOLE_WIDTH = 1f

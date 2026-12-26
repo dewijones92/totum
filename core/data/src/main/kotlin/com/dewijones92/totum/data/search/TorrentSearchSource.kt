@@ -12,6 +12,7 @@ import com.dewijones92.totum.data.torrent.TorrentSearchResult
 import com.dewijones92.totum.data.torrent.TorrentTrust
 import com.dewijones92.totum.data.torrent.Uploader
 import com.dewijones92.totum.data.torrent.withSharedPosters
+import com.dewijones92.totum.domain.formatBytes
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.time.Instant
@@ -114,14 +115,13 @@ public class TorrentSearchSource(
 
     /** Seeders and size ARE the decision, so they are the subtitle rather than a detail view. */
     private fun TorrentResult.describe(): String =
-        (if (seedersReported) "$seeders seeders · " else "") + "%.2f GB".format(sizeBytes / BYTES_PER_GB) +
+        (if (seedersReported) "$seeders seeders · " else "") + formatBytes(sizeBytes) +
             (indexer?.let { " · $it" } ?: "")
 
     private fun healthBand(seeders: Int): Int = HEALTH_BANDS.count { seeders >= it }
 
     private companion object {
         val HEALTH_BANDS = listOf(1, 5, 20)
-        const val BYTES_PER_GB = 1_000_000_000.0
         const val FLAGGED_NAMED = 3
         val TRUSTED = setOf(Uploader.VIP, Uploader.TRUSTED, Uploader.OFFICIAL)
     }

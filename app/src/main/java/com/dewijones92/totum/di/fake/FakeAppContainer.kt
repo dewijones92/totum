@@ -6,6 +6,8 @@ import com.dewijones92.totum.audiobooks.BookPlayer
 import com.dewijones92.totum.backup.BackupService
 import com.dewijones92.totum.bedtime.Bedtime
 import com.dewijones92.totum.bedtime.InMemoryBedtimeStore
+import com.dewijones92.totum.cast.CastStarts
+import com.dewijones92.totum.cast.ChromecastPorts
 import com.dewijones92.totum.cast.EmptyNearbyScanner
 import com.dewijones92.totum.cast.InMemoryAirPlayCredentialStore
 import com.dewijones92.totum.cast.NearbyDeviceController
@@ -460,6 +462,7 @@ class FakeAppContainer(
             playLog = { item, on, atMs -> playHistoryStore.record(item, on, atMs) },
             known = com.dewijones92.totum.data.history.KnownItems.inHistory(playHistoryStore),
             words = targetWords,
+            phonePicked = { nearbyDevices.chromecasts.giveUp("this phone was chosen") },
         )
     }
     override val nearbyDevices: NearbyDeviceController by lazy {
@@ -469,6 +472,14 @@ class FakeAppContainer(
             playbackController = playbackController,
             selectPhoneTarget = { targets.select(null) },
             playOnPhone = { playable -> playbackQueue.playNow(playable) },
+            chromecast = ChromecastPorts(
+                starts = CastStarts(android.os.SystemClock::elapsedRealtime),
+                operations = operations,
+                connecting = { device -> "Connecting to $device" },
+                settleHandOver = {},
+                playsAskedFor = { playbackQueue.playsAskedFor },
+                homeDevice = { targets.lastUsed },
+            ),
             scope = applicationScope,
         )
     }

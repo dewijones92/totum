@@ -74,11 +74,11 @@ private fun World(
             .shadow(side * 0.06f, shape, ambientColor = KidsShade, spotColor = KidsShade)
             .clip(shape),
     ) {
-        Scenery(placeOf(game), night || game == Game.PAIRS, clock)
+        Scenery(placeOf(game), Air(night || game == Game.PAIRS), clock)
         val poses = Poses(clock, lively)
         when (game) {
             Game.LISTEN -> Listening(side, poses)
-            Game.FIND -> Finding(side, poses, landOf(placeOf(game), night))
+            Game.FIND -> Finding(side, poses, landOf(placeOf(game), Air(night)))
             Game.COUNT -> Counting(side, poses)
             Game.PAIRS -> Pairing(side, poses)
         }

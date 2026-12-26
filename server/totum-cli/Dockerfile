@@ -1,18 +1,13 @@
-FROM eclipse-temurin:21-jre AS cli
+# What changes least comes first, and the release comes last (ADR 267). PACKAGES_WEEK makes the system packages anew once a
+# week, for their security updates: tools/pi/deploy-when-idle.sh gives the week, never the release.
+FROM eclipse-temurin:21-jre AS base
 
-ARG TOTUM_VERSION
+ARG PACKAGES_WEEK=unset
 
-RUN apt-get update \
+RUN echo "system packages of week ${PACKAGES_WEEK}" \
+ && apt-get update \
  && apt-get install -y --no-install-recommends curl ca-certificates nodejs npm \
  && rm -rf /var/lib/apt/lists/*
-
-RUN test -n "$TOTUM_VERSION" \
- && cd /tmp \
- && curl -fsSLO --retry 3 "https://github.com/dewijones92/totum/releases/download/v${TOTUM_VERSION}/totum-cli.tar.gz" \
- && curl -fsSLO --retry 3 "https://github.com/dewijones92/totum/releases/download/v${TOTUM_VERSION}/totum-cli.tar.gz.sha256" \
- && sha256sum -c totum-cli.tar.gz.sha256 \
- && tar -xzf totum-cli.tar.gz -C /opt \
- && rm totum-cli.tar.gz totum-cli.tar.gz.sha256
 
 RUN (userdel --remove ubuntu 2>/dev/null || true) \
  && useradd --create-home --uid 1000 totum
@@ -20,7 +15,7 @@ RUN (userdel --remove ubuntu 2>/dev/null || true) \
 ENV HOME=/home/totum \
     TOTUM_DATA=/home/totum/.totum
 
-FROM cli AS ai
+FROM base AS ai
 
 ARG CLAUDE_CODE_VERSION=2.1.316
 
@@ -33,20 +28,24 @@ COPY --chmod=755 jq-sandbox.sh /usr/local/bin/jq
 RUN npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" \
  && npm cache clean --force
 
+ARG TOTUM_VERSION
+RUN --mount=type=bind,source=get-cli.sh,target=/tmp/get-cli.sh sh /tmp/get-cli.sh "$TOTUM_VERSION"
+
 USER totum
 ENV TOTUM_AI_MODEL=haiku
 EXPOSE 8780
 CMD ["/opt/totum/bin/totum", "ai-serve", "--port=8780"]
 
-FROM cli AS fetch
+FROM base AS fetch
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ffmpeg python3 python3-venv mpv bluez pulseaudio-utils systemd adb patch \
+ && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt /tmp/requirements.txt
 COPY patches /opt/totum/patches
 
-RUN apt-get update \
- && apt-get install -y --no-install-recommends ffmpeg python3 python3-venv mpv bluez pulseaudio-utils systemd adb patch \
- && rm -rf /var/lib/apt/lists/* \
- && python3 -m venv /opt/venv \
+RUN python3 -m venv /opt/venv \
  && /opt/venv/bin/pip install --no-cache-dir -r /tmp/requirements.txt "yt-dlp[default]" \
  && sh /opt/totum/patches/apply.sh /opt/venv/bin/python \
  && chown -R totum:totum /opt/venv
@@ -56,6 +55,9 @@ COPY airplay_helper.py /opt/totum/airplay_helper.py
 COPY airplay_helper_test.py /opt/totum/airplay_helper_test.py
 
 RUN CI=true PYTHONDONTWRITEBYTECODE=1 /opt/venv/bin/python /opt/totum/airplay_helper_test.py
+
+ARG TOTUM_VERSION
+RUN --mount=type=bind,source=get-cli.sh,target=/tmp/get-cli.sh sh /tmp/get-cli.sh "$TOTUM_VERSION"
 
 USER totum
 ENV TOTUM_PYTHON=/opt/venv/bin/python \

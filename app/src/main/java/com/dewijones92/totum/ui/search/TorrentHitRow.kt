@@ -45,6 +45,7 @@ import com.dewijones92.totum.ui.cast.LocalScreenControl
 import com.dewijones92.totum.ui.common.HoldingLines
 import com.dewijones92.totum.ui.common.KeptLines
 import com.dewijones92.totum.ui.common.LocalDownloadStates
+import com.dewijones92.totum.ui.common.LocalDownloadsRead
 import com.dewijones92.totum.ui.common.LocalHomeDownloads
 import com.dewijones92.totum.ui.common.LocalHomeJobs
 import com.dewijones92.totum.ui.common.LocalItemActions
@@ -85,13 +86,16 @@ internal fun TorrentHitRow(
     val kept = remember(hit, knowledge, local, extras) {
         torrentKept(TorrentProgress.hashOf(hit.link), knowledge, extras, local)
     }
+    val nothingHere = LocalDownloadsRead.current.value && remember(hit, local) {
+        noneComingHere(TorrentProgress.hashOf(hit.link), local)
+    }
     val chips = listOfNotNull(homeChip) + progress + hit.trust
     ListItem(
         headlineContent = { Text(hit.title.breakableAtDotsAndUnderscores()) },
         supportingContent = {
             Column {
                 hit.subtitle?.let { Text(it) }
-                TorrentKept(hit, kept)
+                TorrentKept(hit, kept, nothingHere)
                 if (chips.isNotEmpty()) TrustChips(chips)
                 soundOnly?.let {
                     Text(
@@ -109,10 +113,10 @@ internal fun TorrentHitRow(
 }
 
 @Composable
-private fun TorrentKept(hit: SearchHit.Torrent, kept: KeptWhere?) {
+private fun TorrentKept(hit: SearchHit.Torrent, kept: KeptWhere?, nothingHere: Boolean) {
     val style = MaterialTheme.typography.bodySmall
     if (kept != null) {
-        KeptLines(kept, hit.title, ShownOn.TORRENT, style = style)
+        KeptLines(kept, hit.title, ShownOn.TORRENT, nothingHere, style = style)
     } else {
         HoldingLines(PinHolding.CannotTell, hit.title, ShownOn.TORRENT, style = style)
     }

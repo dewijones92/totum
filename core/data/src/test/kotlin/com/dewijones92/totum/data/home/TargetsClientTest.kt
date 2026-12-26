@@ -233,7 +233,8 @@ class TargetsClientTest {
             ).build(),
         )
 
-        val answer = client().control("lg-tv", TargetControl(TargetAction.PAUSE), holding) as HomeAnswer.Ok
+        val whole = WholeQueues(client())
+        val answer = whole.control("lg-tv", TargetControl(TargetAction.PAUSE), holding) as HomeAnswer.Ok
 
         val asked = server.takeRequest().url
         assertEquals("lg-tv", asked.queryParameter("id"))
@@ -252,6 +253,22 @@ class TargetsClientTest {
 
         assertEquals(listOf("41@lg-tv"), server.takeRequest().url.queryParameterValues("have"))
         assertTrue(answer.value.entries.isEmpty())
+    }
+
+    @Test
+    fun `a list that came with a mark is named with it, on a read, a queue and a control`() = runTest {
+        repeat(3) { server.enqueue(MockResponse.Builder().code(200).body(state).build()) }
+        val marked = holding.copy(revisionMark = "9f3a11c2")
+
+        client().queue("lg-tv", TargetQueueRequest(listOf(item), QueueMode.PLAY), marked)
+        client().control("lg-tv", TargetControl(TargetAction.PAUSE), marked)
+        client().targets(listOf(marked))
+
+        repeat(3) {
+            val asked = server.takeRequest().url
+            assertEquals(listOf("41@lg-tv"), asked.queryParameterValues("have"))
+            assertEquals(listOf("9f3a11c2@lg-tv"), asked.queryParameterValues("mark"))
+        }
     }
 
     @Test

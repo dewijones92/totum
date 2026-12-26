@@ -2,7 +2,7 @@
 title: The Pi updates itself to each Latest release when it is idle
 kind: adr
 status: accepted
-updated: 2026-12-24
+updated: 2026-12-26
 ---
 
 # 250. The Pi updates itself to each Latest release when it is idle
@@ -264,7 +264,10 @@ Options weighed with Dewi:
 4. **The idle guard no longer counts the configured line.** `deploy-when-idle.sh` drops lines matching
    `^\[cast-target\] configured [0-9]+ cast target` (`TOTUM_NOT_SERVED_PATTERN`) before it applies the served pattern, which is
    otherwise unchanged and as over-inclusive as ADR 235 wants: any other `[cast-target]` line still counts as busy. The quiet
-   line says how many configured lines it left out.
+   line says how many configured lines it left out. Since 26 December 2026 it also leaves out the two lines of the lighter
+   power checks that say the opposite of serving: "a phone asks again after …" and "its power is now checked every …" when
+   it says `playing or paused=false`. They come 10 minutes after a phone last asked, or when one asks again, and each made an
+   update wait up to 10 minutes more (seen on the Pi that day). `WatchPaceTest` holds the pattern against the real lines.
 5. **The by-hand route stays** and now works as written: `server/README.md` gives
    `TOTUM_DOCKER="sudo --preserve-env=TOTUM_VERSION docker" tools/pi/deploy-when-idle.sh 0.1.N`, for a particular release or a
    prerelease without waiting for the timer. The script itself still holds no timer or cron (its test still asserts that); the
