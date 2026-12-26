@@ -89,7 +89,7 @@ Decisions: [ADR 285](../adr/0285-the-kids-corner-is-pictures-and-voices-kept-in-
 ## Diagnostics
 
 `dewidebug` lines tagged `kids`: opened, the weather of the visit, a round of which game in which language, a language chosen or changed, the train left and
-arrived (not who was on it), a stop opened or done, a step that did itself, Mango's mood when it changes (not that it cheers or is curious: that would say how a child played), the dressing-up box opened, that a level moved by itself (not which), something started again by hand, that evening came, closed, a clip that did not play, what was paused at the start. A report has
+arrived (not who was on it), a stop opened or done, a step that did itself, Mango's mood when it changes (not that it cheers, is curious or was tickled: that would say how a child played), the dressing-up box opened, that a level moved by itself (not which), something started again by hand, that evening came, closed, a clip that did not play, what was paused at the start. A report has
 `kidsCorner.languages`, `kidsCorner.games`, `kidsCorner.written` (off, or how Mandarin is read), `kidsCorner.clipsLeftOut`, `kidsCorner.ownRecordings` (a number), `kidsCorner.voyage` (the stop the train is at) and `kidsCorner.driver` (nobody, animal, photo, or not read yet; never the name).
 Its `vitals` have `kids.pictures.first_screen`, `.journey`, `.game`, `.voyage` and `.evening`: how many of a hundred pictures were late and the longest, never how many were drawn, and
 `kids.pictures.stopped_falling` when it stopped raining or snowing. Lines tagged `ownvoice` say recorded, kept,
