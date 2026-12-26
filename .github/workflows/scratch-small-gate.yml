@@ -1,0 +1,46 @@
+name: Scratch small gate
+on:
+  push:
+    branches: ["scratch/small-gate"]
+permissions:
+  contents: read
+concurrency:
+  group: scratch-small-gate
+  cancel-in-progress: true
+jobs:
+  gate:
+    name: ${{ matrix.part }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: rules
+            tasks: detekt cpdCheck
+          - part: core
+            tasks: :core:cast:test :core:playback:testDebugUnitTest :core:playback:compileDebugAndroidTestKotlin
+          - part: cli
+            tasks: :cli:test
+          - part: app
+            tasks: :app:compileDebugAndroidTestKotlin :app:compileDebugUnitTestKotlin
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/gate-tools
+      - if: ${{ matrix.part == 'cli' || matrix.part == 'core' }}
+        run: tools/ci/apt-install.sh ffmpeg mpv
+      - if: ${{ matrix.part == 'rules' }}
+        run: |
+          rm .github/workflows/scratch-*.yml
+          python3 tools/ci/preflight.py
+      - if: ${{ !cancelled() }}
+        run: ./gradlew ${{ matrix.tasks }} --continue
+      - if: ${{ !cancelled() }}
+        run: git diff
+      - name: why it failed
+        if: ${{ failure() }}
+        run: grep -rhB1 -A2 '<failure message' --include='TEST-*.xml' . | cut -c1-500 | head -120 || true
+      - name: what the failed classes said
+        if: ${{ failure() }}
+        run: |
+          for f in $(grep -rl '<failure message' --include='TEST-*.xml' .); do echo "== $f"; sed -n '/<system-out>/,$p' "$f" | cut -c1-300 | tail -200; done
