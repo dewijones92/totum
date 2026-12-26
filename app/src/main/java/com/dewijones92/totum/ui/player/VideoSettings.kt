@@ -11,6 +11,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -109,6 +110,7 @@ internal fun SubtitleMenu(settings: VideoSettings) {
                 text = { Text(stringResource(R.string.subtitles_refused)) },
                 onClick = {},
                 enabled = false,
+                colors = MenuDefaults.itemColors(disabledTextColor = MaterialTheme.colorScheme.onSurface),
             )
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.subtitles_ask_again)) },

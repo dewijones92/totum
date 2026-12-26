@@ -1,6 +1,7 @@
 package com.dewijones92.totum.ui.player
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -22,9 +23,9 @@ class RefusedSubtitlesAreSaidInTheMenuTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private var askedAgain = 0
 
-    private fun open(refused: Boolean) {
+    private fun open(refused: Boolean, byNight: Boolean = false) {
         compose.setContent {
-            TotumTheme {
+            TotumTheme(darkTheme = byNight) {
                 VideoSettingsControls(
                     VideoSettings(
                         quality = QualityControl.None.copy(onAskForSubtitlesAgain = { askedAgain++ }),
@@ -44,11 +45,19 @@ class RefusedSubtitlesAreSaidInTheMenuTest {
     fun theMenuSaysTheSubtitlesWereRefusedAndAsksAgain() {
         open(refused = true)
 
-        compose.onNodeWithText(context.getString(R.string.subtitles_refused)).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.subtitles_refused)).assertIsDisplayed().assertIsNotEnabled()
         TestShots.take("subtitles-refused")
         compose.onNodeWithText(context.getString(R.string.subtitles_ask_again)).performClick()
 
         assertEquals(1, askedAgain)
+    }
+
+    @Test
+    fun theRefusalIsReadableByNightToo() {
+        open(refused = true, byNight = true)
+
+        compose.onNodeWithText(context.getString(R.string.subtitles_refused)).assertIsDisplayed().assertIsNotEnabled()
+        TestShots.take("subtitles-refused-by-night")
     }
 
     @Test
