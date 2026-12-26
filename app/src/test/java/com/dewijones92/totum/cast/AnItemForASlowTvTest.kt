@@ -237,8 +237,8 @@ class AnItemForASlowTvTest {
         waits(1_000)
         chooses("c", on = otherTv)
 
-        answers(totumTv)
         answers(otherTv)
+        answers(totumTv)
 
         assertEquals(listOf("c"), played)
     }
