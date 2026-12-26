@@ -3,7 +3,7 @@ title: One visual language across the app
 kind: feature
 status: shipped
 area: ui
-updated: 2026-11-28
+updated: 2026-12-26
 ---
 
 # One visual language
@@ -69,6 +69,7 @@ title**. Before/after screenshots were taken on `totum-api35` in both themes.
 | Type | Bricolage Grotesque for display, headline, title and label styles; body stays on the system font | `theme/Type.kt` — see [brand.md](brand.md) |
 | Shape | 8 / 12 / 18 / 24 / 32dp, and the surface-container tones (lowest…highest) the scheme never set | `theme/Shape.kt`, `theme/Theme.kt` |
 | Shell | Mini player and tabs in ONE floating rounded card; the selected tab is a tangerine pill | `ui/common/Dock.kt` |
+| Tab names | Whole, on one line, at every letter size: the letters grow only until the longest name fills its fifth of the bar, the same for all five. When they are held back, a long press shows the name in full size (`TheTabNamesStayWholeTest`) | `rememberOneSizeForAll`, `LargeOnALongPress` in `ui/common/OneSizeForAll.kt` |
 | Tab titles | A big display title opens every tab. The Videos title is the feed you are on | `ui/common/ScreenHeader.kt` |
 | Header actions | Filter, sort and the notifications bell sit in the title row | `FilterToggle`, `SortControl` |
 | Headers on scroll | Scrolling down slides a tab's or page's header away (title, actions, the Queue's device chips and offline banner); any scroll up brings it back; the dock, the progress strip and the Play on row stay; fixed under TalkBack or with animations off ([ADR 198](../adr/0198-a-header-slides-away-on-scrolling-down-and-comes-back-on-scrolling-up.md)) | `ui/common/HeaderScroll.kt`, `TitleAndActions` |
