@@ -83,12 +83,19 @@ refused original stands under "Tried before".
 - **A refusal over DLNA is only sure after 20 s** when the device says nothing about an error, as before.
 - An original at more than the network carries is sent all the same: nothing here lowers the picture.
 - What a real TV's list says and what it plays are two things. The other way is for that.
+- **A film in pieces with no index starts slowly on Kodi for Android.** Kodi reads the head of every piece first, with one request each. For 10
+  minutes in 300 pieces that took about 20 s on the emulator of GitHub (21 s and just under 20 s in two runs); Ubuntu's Kodi took less than
+  one. Then it plays, and a kept place, a jump and a pause are right. It grows with the film: two hours would be about 4 minutes, which is
+  worked out and not measured. The old way plays nothing of such a film there. A real Fire Stick, and a far jump over a slow line, are not
+  tried.
+- **A film whose pieces of sound and picture do not line up falls back a little on Kodi**, at a kept place and at a jump: about 5 s on Ubuntu's
+  Kodi and 3 s on Kodi for Android. The old way is exact on Ubuntu's Kodi, so there it is a small step back, and loses its place on Kodi for
+  Android. CastBay is exact both ways. The bench made that file; ordinary ones do not do it.
 
 ## Consequences
 
 - A phone video in HEVC is a picture on every receiver of the matrix, and songs play on Kodi for Android.
 - Less work on the phone and the Pi: a file is copied, not cut.
 - **A film in pieces in one file** was the sound alone when it had no index, and lost its place at every jump on Kodi for Android when it had
-  one. Given as it is, both kinds play in every step on all four receivers. An early bench had seen both Kodis slide back 1 to 7 s after a jump in such
-  a file. That one was joined by the bench itself from a picture and a sound whose pieces do not line up, and is not tried here.
+  one. Given as it is, both kinds play in every step on all four receivers, and a film of 10 minutes keeps its place at 5:00 and 8:00.
 - YouTube still goes as a list of fMP4 pieces. TS pieces are the next step.

@@ -628,6 +628,8 @@ asked for. The device sees one address of ours, good for that item only.
 
 - A speaker or a soundbar goes on getting the sound Totum works on, so Skip silences and the volume boost work there.
 - A film in pieces inside (fMP4, as some recorders write it) goes as it is too, with an index or without one.
+  Without an index a long one starts slowly on Kodi for Android: about 20 s for 10 minutes on GitHub's emulator, and more the longer the film
+  is. If its pieces of sound and picture do not line up, both Kodis fall back 3 to 5 s at a kept place and at a jump.
 - What comes apart (YouTube with its picture), a live stream and only the sound of a film go as before, and so does every Chromecast and every Totum TV.
 - A device that does not list that kind of file is not offered it. One that refuses it is given what it got before, once, from the same
   place, and is not offered that kind again until it is let go.
