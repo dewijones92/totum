@@ -21,4 +21,6 @@ film() {
 song() { make -f lavfi -i "sine=frequency=$3" -t "$2" "${sound[@]}" -metadata title="$1" "$1.m4a"; }
 film "Film with seconds" 63 440
 song "Song of one note" 60 330
+song "First of two" 30 262
+song "Second of two" 20 392
 ls -l

@@ -23,6 +23,7 @@ PORT = 8971
 LOOK_S = 0.2
 CELLS = 8
 HEADER_PX = 380
+FILM_S = 63
 
 
 class Covered(Exception):
@@ -336,12 +337,15 @@ class Bench:
             self.hands.press(TOTUM, "This phone", "this phone in the list of devices")
             wait_for("the phone does not go back to playing here", lambda: self.hands.says(TOTUM, "This phone.*▾$"))
 
-    def open_file(self, title):
+    def open_file(self, title, after=False):
         kind, number = self.ids[title]
         mime = "video/mp4" if kind == "video" else "audio/mp4"
         shell(f"am start --display 0 -a android.intent.action.VIEW -t {mime} "
               f"-d content://media/external/{kind}/media/{number} -n {TOTUM}/.MainActivity")
         self.hands.press(TOTUM, r"^\S+ Play$", "the Play button for an opened file", 30)
+        if after:
+            self.hands.press(TOTUM, r"^(Play after the current item|\S+ After this one)$", "the button for after this one")
+            return
         until = time.monotonic() + 3
         while time.monotonic() < until and not self.hands.says(TOTUM, r"^Pause$"):
             if self.hands.try_press(TOTUM, r"^(Play now|\S+ Now)$"):
@@ -394,24 +398,21 @@ class Bench:
         self.open_file("Song of one note")
         self.choose_receiver()
         self.sound_runs(f"{self.receiver.name} has no sound running")
-        wait_for(lambda: f"{self.receiver.name} does not show the song; it shows {self.receiver.shows()}",
-                 lambda: self.receiver.shows() == ("music", "Song of one note"))
+        self.is_shown("music", "Song of one note")
         self.right_address()
 
     def a_film_plays_with_its_picture(self):
         self.fresh()
         self.open_file("Film with seconds")
-        length = 63
 
         def far_enough():
             share = self.phone_share() or 0
-            return share if share * length > 8 else None
+            return share if share * FILM_S > 8 else None
         share = wait_for("the film does not play on the phone", far_enough, 30)
         self.choose_receiver()
-        wait_for(lambda: f"{self.receiver.name} was not given the film with its picture; it shows {self.receiver.shows()}",
-                 lambda: self.receiver.shows() == ("video", "Film with seconds"))
-        first = self.film_runs(int(share * length) - 2, int(share * length) + 15)
-        self.note(f"the phone was at {share * length:.1f} s, the receiver came up at {first}")
+        self.is_shown("video", "Film with seconds")
+        first = self.film_runs(int(share * FILM_S) - 2, int(share * FILM_S) + 15)
+        self.note(f"the phone was at {share * FILM_S:.1f} s, the receiver came up at {first}")
         self.sound_runs(f"the film has no sound running on {self.receiver.name}")
         self.right_address()
 
@@ -430,13 +431,42 @@ class Bench:
         wait_for("the film stopped when the phone left Totum", lambda: (self.film_second() or 0) >= left + 5, 12)
         self.sound_runs("the sound stopped when the phone left Totum")
 
+    def let_go_of_the_receiver(self):
+        shell(f"am start -W --display 0 -n {TOTUM}/.MainActivity")
+        wait_for("Totum did not come back", lambda: self.hands.texts(TOTUM))
+        if not self.hands.says(TOTUM, "▾$"):
+            shell("input -d 0 keyevent KEYCODE_BACK")
+        before = wait_for("the film was not on the receiver any more", lambda: self.film_second() or 0)
+        self.hands.press(TOTUM, "Back to phone$", "the button that lets the receiver go")
+        wait_for(lambda: f"the phone does not say that it plays here again; it said {self.hands.texts(TOTUM)[:40]}",
+                 lambda: self.hands.says(TOTUM, "This phone.*▾$"))
+        wait_for(f"{self.receiver.name} still has a sound running", lambda: not sounding(self.receiver_uid))
+        now = (self.phone_share() or 0) * FILM_S
+        self.note(f"the receiver was at {before}, the phone is at {now:.1f} s and says "
+                  f"{self.hands.says(TOTUM, '^(Play|Pause)$')}")
+        if not before - 3 <= now <= before + 12:
+            raise Red(f"the receiver was at second {before} when it was let go, and the phone is at {now:.1f}")
+
+    def a_queue_of_two_goes_on_by_itself(self):
+        self.open_file("First of two")
+        self.choose_receiver()
+        self.is_shown("music", "First of two")
+        self.open_file("Second of two", after=True)
+        self.is_shown("music", "Second of two", 45)
+        self.sound_runs(f"the second song has no sound running on {self.receiver.name}")
+
+    def is_shown(self, screen, title, limit=20.0):
+        wait_for(lambda: f"{self.receiver.name} does not show \"{title}\"; it shows {self.receiver.shows()}",
+                 lambda: self.receiver.shows() == (screen, title), limit)
+
     def stands(self):
         first = self.film_second()
         time.sleep(2.2)
         return first if first is not None and first == self.film_second() else None
 
     def run(self, rounds):
-        journeys = [self.a_song_plays, self.a_film_plays_with_its_picture, self.pause_jump_and_leave_the_app]
+        journeys = [self.a_song_plays, self.a_film_plays_with_its_picture, self.pause_jump_and_leave_the_app,
+                    self.let_go_of_the_receiver, self.a_queue_of_two_goes_on_by_itself]
         red = 0
         covered = None
         for number, journey in ((number, journey) for number in range(1, rounds + 1) for journey in journeys):
