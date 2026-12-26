@@ -167,6 +167,9 @@ class AirPlayControlTest {
 
             control.seek(30_000L)
             assertEquals(30_000L, server.positionMs)
+            assertEquals("until the next look the place is our guess", true, control.reading()?.isOwnGuess)
+            control.pollOnce()
+            assertEquals("then it is the TV's word", false, control.reading()?.isOwnGuess)
 
             // Natural end when playback-info reports readyToPlay=false after playing
             server.v1Ended = true
@@ -178,6 +181,73 @@ class AirPlayControlTest {
             control.stop()
             assertTrue(server.v1Calls.contains("/stop"))
             assertEquals(1, ended.size)
+
+            assertEquals("each load is an item of its own", 2, server.v1Items.distinct().size)
+            assertEquals("and a session of its own", 2, server.v1Sessions.distinct().size)
+            val asked = server.requests.count { it.substringAfter(' ').substringBefore('?') in V1_ADDRESSES }
+            assertEquals("every request says which session it belongs to", asked, server.v1Sessions.size)
         }
+    }
+
+    private class V1Play(server: FakeAirPlayServer) {
+        var now = 0L
+        val told = mutableListOf<String>()
+        val control = AirPlayControl(
+            host = "127.0.0.1",
+            label = "AppleTV3",
+            port = server.port,
+            features = server.features,
+            clock = { now },
+            polls = false,
+        ).also {
+            it.onEnded = { failed -> told += "ended, failed=$failed" }
+            it.onLost = { told += "lost" }
+            it.load("http://192.168.0.5:8771/c/v1/hls.m3u8", CastFormat.HLS.mime, "V1 Show", 0L, picture = false)
+        }
+    }
+
+    private fun toldWhenItHangsUp(atMs: Long): List<String> = FakeAirPlayServer(v2Only = false).use { server ->
+        val play = V1Play(server)
+        server.positionMs = atMs
+        server.durationMs = 60_000L
+        play.control.pollOnce()
+
+        play.now += 1_000L
+        server.hangsUpWhenAsked = true
+        play.control.pollOnce()
+        play.told
+    }
+
+    @Test
+    fun `a v1 receiver that hangs up at the end of the item has finished it`() {
+        assertEquals(listOf("ended, failed=false"), toldWhenItHangsUp(atMs = 58_500L))
+    }
+
+    @Test
+    fun `a v1 receiver that hangs up in the middle of the item is lost`() {
+        assertEquals(listOf("lost"), toldWhenItHangsUp(atMs = 30_000L))
+    }
+
+    @Test
+    fun `a live stream on a v1 receiver has a place and no length, and a wait in it is not its end`() {
+        FakeAirPlayServer(v2Only = false).use { server ->
+            val play = V1Play(server)
+            server.durationMs = 0L
+            server.positionMs = 7_000L
+            play.control.pollOnce()
+
+            val reading = play.control.reading()
+            assertEquals(7_000L, reading?.positionMs)
+            assertEquals(null, reading?.durationMs)
+            assertEquals(true, reading?.playing)
+
+            server.v1Ended = true
+            play.control.pollOnce()
+            assertEquals(emptyList<String>(), play.told)
+        }
+    }
+
+    private companion object {
+        val V1_ADDRESSES = setOf("/play", "/playback-info", "/rate", "/scrub", "/stop")
     }
 }

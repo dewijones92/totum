@@ -462,7 +462,7 @@ class FakeAppContainer(
             playLog = { item, on, atMs -> playHistoryStore.record(item, on, atMs) },
             known = com.dewijones92.totum.data.history.KnownItems.inHistory(playHistoryStore),
             words = targetWords,
-            phonePicked = { nearbyDevices.chromecasts.giveUp("this phone was chosen") },
+            phonePicked = { nearbyDevices.giveUp("this phone was chosen") },
         )
     }
     override val nearbyDevices: NearbyDeviceController by lazy {
@@ -477,8 +477,8 @@ class FakeAppContainer(
                 operations = operations,
                 connecting = { device -> "Connecting to $device" },
                 settleHandOver = {},
-                playsAskedFor = { playbackQueue.playsAskedFor },
-                homeDevicePicks = { targets.devicePicks },
+                playsAskedFor = playbackQueue.playsAskedFor,
+                homeDevicePicks = targets.devicePicks,
             ),
             scope = applicationScope,
         )

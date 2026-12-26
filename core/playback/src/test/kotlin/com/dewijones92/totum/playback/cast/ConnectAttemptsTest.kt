@@ -6,6 +6,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
@@ -147,5 +148,39 @@ class ConnectAttemptsTest {
 
         assertEquals(listOf("Slow TV failed: could not reach Slow TV"), happened)
         assertTrue(slow.released)
+    }
+
+    @Test
+    fun `a TV that has not answered after half a minute says so once, and a later answer changes nothing`() = runTest {
+        val attempts = attempts()
+        attempts.begin(slow)
+        advanceTimeBy(29_000)
+        runMain()
+        assertEquals("a slow TV still has time", emptyList<String>(), happened)
+
+        advanceTimeBy(2_000)
+        runMain()
+        slow.answer.complete(true)
+        runMain()
+
+        assertEquals(
+            listOf("Slow TV failed: it did not answer within 30 seconds. Tap it to try again."),
+            happened,
+        )
+        assertTrue(slow.released)
+    }
+
+    @Test
+    fun `a TV that did answer is not given up half a minute later`() = runTest {
+        val attempts = attempts()
+        attempts.begin(quick)
+        quick.answer.complete(true)
+        runMain()
+
+        advanceTimeBy(60_000)
+        runMain()
+
+        assertEquals(listOf("Quick TV took over"), happened)
+        assertFalse(quick.released)
     }
 }
