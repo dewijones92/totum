@@ -125,6 +125,7 @@ class NearbyDeviceController(
     private fun selectOrConnect(device: DiscoveredDevice, pendingItem: PlayableItem?) {
         if (device.alternatives.isNotEmpty()) {
             val options = device.allOptions
+            val item = pendingItem ?: options.firstNotNullOfOrNull(sends::waitingFor)
             Diag.log(
                 TAG,
                 "dewidebug nearby opening protocol chooser for \"${device.name}\": " +
@@ -134,7 +135,7 @@ class NearbyDeviceController(
             _protocolChoiceState.value = NearbyProtocolChoice(
                 device = device,
                 options = options,
-                pendingItem = pendingItem,
+                pendingItem = item,
             )
             return
         }

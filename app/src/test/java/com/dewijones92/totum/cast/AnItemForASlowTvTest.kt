@@ -193,4 +193,20 @@ class AnItemForASlowTvTest {
         assertEquals(listOf("a"), played)
         assertEquals("the item from before is not asked for", false, playback.nearbyConnects.last().third)
     }
+
+    @Test
+    fun `a slow TV with two ways to connect keeps the item too when it is tapped and chosen again`() = rigged {
+        val bothWays = slowTv.copy(alternatives = listOf(tv("Slow TV, the other way")))
+        chooses("a", on = bothWays)
+        controller.chooseProtocol(slowTv)
+        waits(1_000)
+
+        controller.connect(bothWays)
+        controller.chooseProtocol(slowTv)
+        waits(1_000)
+        answers()
+
+        assertEquals(listOf("a"), played)
+        assertEquals("the item from before is not asked for", false, playback.nearbyConnects.last().third)
+    }
 }
