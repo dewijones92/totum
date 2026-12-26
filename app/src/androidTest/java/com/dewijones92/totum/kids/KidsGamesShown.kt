@@ -41,6 +41,7 @@ import com.dewijones92.totum.ui.kids.KidsGames
 import com.dewijones92.totum.ui.kids.LocalDriver
 import com.dewijones92.totum.ui.kids.Travels
 import com.dewijones92.totum.ui.kids.Weather
+import com.dewijones92.totum.ui.kids.WithAWayOut
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import kotlin.random.Random
@@ -55,6 +56,7 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
     var voyage = Voyage()
         private set
     private var travels: Travels? = null
+    var notPinned = false
 
     val listening = ListenRound(
         Language.WELSH,
@@ -79,10 +81,11 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
         heightDp: Int = 800,
         letters: Float = 1f,
         dark: Boolean = false,
+        driver: DriverSeen = DriverSeen(),
     ) {
         voyage = from
-        travels = Travels(from, KidsSettings(), voice) { voyage = it }
-        show(first = null, widthDp, heightDp, letters, dark)
+        travels = Travels(from, KidsSettings(), voice, recorded = emptySet()) { voyage = it }
+        show(first = null, widthDp, heightDp, letters, dark, driver = driver)
     }
 
     fun show(
@@ -139,7 +142,10 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
     @Composable
     private fun Games(first: Round?, size: DpSize, weather: Weather, settings: KidsSettings = KidsSettings()) =
         Surface(Modifier.size(size)) {
-            KidsGames(Rounds(settings, Random(1)), voice, first, weather, firstToPass = 0, travels = travels)
+            val games = @Composable {
+                KidsGames(Rounds(settings, Random(1)), voice, first, weather, firstToPass = 0, travels = travels)
+            }
+            if (notPinned) WithAWayOut(pinned = false, onUnlock = {}, games) else games()
         }
 
     fun tap(spot: Int) {

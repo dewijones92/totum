@@ -49,11 +49,13 @@ internal fun DressingRoom(travels: Travels, look: Look) = Box(
 ) {
     OnABoard { board ->
         val aside = board.wide > board.high
+        val low = look.room.low
         val thing = maxOf(board.share(if (aside) 0.19f else 0.2f), 64.dp)
-        val mango = board.share(if (aside) 0.95f else 0.9f)
+        val mango = board.share(if (low) 0.85f else if (aside) 0.95f else 0.9f)
         if (aside) {
             Dressed(look, Modifier.align(Alignment.CenterStart).padding(start = EDGE).size(mango, mango * HIGH_TO_WIDE))
-            Things(travels, thing, across = 2, Modifier.align(Alignment.CenterEnd).padding(end = CORNER + EDGE))
+            val beside = Modifier.align(Alignment.CenterEnd).padding(end = CORNER + EDGE)
+            Things(travels, thing, across = if (low) 3 else 2, beside)
         } else {
             Dressed(look, Modifier.align(Alignment.TopCenter).padding(top = CORNER).size(mango, mango * HIGH_TO_WIDE))
             Things(travels, thing, across = 4, Modifier.align(Alignment.BottomCenter).padding(bottom = EDGE * 2))
@@ -126,7 +128,7 @@ internal fun ToTheBox(travels: Travels, modifier: Modifier) {
     val shown = travels.voyage.wardrobe.box.lastOrNull() ?: return
     Box(
         modifier
-            .size(84.dp)
+            .size(CORNER)
             .testTag(KIDS_BOX_TAG)
             .semantics { contentDescription = spoken }
             .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button) {

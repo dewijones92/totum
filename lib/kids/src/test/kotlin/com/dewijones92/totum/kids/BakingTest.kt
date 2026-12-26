@@ -58,6 +58,25 @@ class BakingTest {
     }
 
     @Test
+    fun `whoever bakes ahead of the train goes on from where the cake was too`() {
+        fun back(cake: Cake) = Baking.of(Voyage(train = Stop.PATCH, luggage = Luggage(cake = cake)))
+        assertEquals(BakingStep.FRUIT, back(Cake(layers = 2, toppings = listOf(berry))).step)
+        val begun = back(Cake(layers = 2, toppings = listOf(berry), candles = 1))
+        assertEquals(BakingStep.CANDLES, begun.step)
+        assertEquals(1, begun.cake.candles)
+    }
+
+    @Test
+    fun `when the train comes to a finished cake the child goes on with it, and nothing ends by itself`() {
+        val done = Cake(layers = 2, toppings = listOf(berry), candles = 3)
+        val here = Baking.of(Voyage(train = Stop.BAKERY, luggage = Luggage(cake = done), candles = 3))
+        assertEquals(BakingStep.ICING, here.step)
+        assertFalse(here.finished)
+        assertEquals("its candles stay on", done, here.cake)
+        assertTrue("two touches of the train take it along", here.decorated().decorated().finished)
+    }
+
+    @Test
     fun `a cake that has travelled on is painted again, and its candles are put on anew`() {
         val done = Cake(layers = 2, toppings = listOf(berry), candles = 3)
         val again = Baking.of(Voyage(train = Stop.FLIGHT, luggage = Luggage(cake = done)))

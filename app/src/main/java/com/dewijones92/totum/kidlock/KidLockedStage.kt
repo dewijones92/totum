@@ -4,16 +4,12 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -24,40 +20,28 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.AwaitPointerEventScope
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.PointerId
-import androidx.compose.ui.input.pointer.PointerInputChange
-import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.util.UnstableApi
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.playback.PlaybackController
+import com.dewijones92.totum.ui.common.LockedSheet
+import com.dewijones92.totum.ui.common.UnlockIcon
 import com.dewijones92.totum.ui.common.VideoSurface
+import com.dewijones92.totum.ui.common.rememberUnlockPeek
 import com.dewijones92.totum.ui.player.FullscreenEffect
-import kotlinx.coroutines.delay
 
 const val KID_LOCK_STAGE_TAG = "kid-lock-stage"
-internal const val UNLOCK_CORNER_TAG = "unlock-corner"
-internal val UNLOCK_CORNER_SIDE = 72.dp
-private const val UNLOCK_HOLD_MS = 3_000L
 private const val DEFAULT_ASPECT = 16f / 9f
 
 @OptIn(UnstableApi::class)
@@ -68,44 +52,25 @@ fun KidLockedStage(controller: PlaybackController, kidLock: KidLock) {
     BackHandler { Diag.log("kidlock", "back pressed while locked; ignored") }
     FullscreenEffect(active = true, lockLandscape = true)
     val label = stringResource(R.string.kid_lock_stage)
-    var shownUntil by remember { mutableLongStateOf(0L) }
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(shownUntil) {
-        while (System.currentTimeMillis() < shownUntil) {
-            delay(SHOW_TICK_MS)
-            now = System.currentTimeMillis()
-        }
-        now = System.currentTimeMillis()
-    }
+    val peek = rememberUnlockPeek(
+        tag = "kidlock",
+        shows = "the kid-mode badge and brightness (and the unlock icon, unless Android has pinned the app)",
+    )
     Box(
         contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.Black)
-            .testTag(KID_LOCK_STAGE_TAG)
-            .semantics { contentDescription = label }
-            .pointerInput(Unit) {
-                awaitEachGesture {
-                    awaitFirstDown().consume()
-                    shownUntil = System.currentTimeMillis() + SHOWN_MS
-                    now = System.currentTimeMillis()
-                    Diag.log(
-                        "kidlock",
-                        "touched while locked: the kid-mode badge and brightness show for ${SHOWN_MS}ms"
-                    )
-                }
-            },
+        modifier = Modifier.fillMaxSize().background(Color.Black).testTag(KID_LOCK_STAGE_TAG),
     ) {
         controller.player?.let { player ->
             VideoSurface(player = player, modifier = Modifier.aspectRatio(state?.videoAspectRatio ?: DEFAULT_ASPECT))
         }
-        if (now < shownUntil) {
+        LockedSheet(peek, name = label)
+        if (peek.shown) {
             KidModeBadge(
-                onBrightness = { shownUntil = System.currentTimeMillis() + SHOWN_MS },
+                onBrightness = { peek.show("the brightness slider") },
                 modifier = Modifier.align(Alignment.TopCenter),
             )
         }
-        if (!pinned) UnlockCorner(kidLock, Modifier.align(Alignment.TopStart))
+        if (!pinned) UnlockIcon(peek) { why -> kidLock.unlock("$why (Android has not pinned the app)") }
     }
 }
 
@@ -147,57 +112,6 @@ private fun KidModeBadge(onBrightness: () -> Unit, modifier: Modifier = Modifier
 
 const val KID_MODE_BADGE_TAG = "kid-mode-badge"
 const val KID_MODE_BRIGHTNESS_TAG = "kid-mode-brightness"
-private const val SHOWN_MS = 3_000L
-private const val SHOW_TICK_MS = 250L
 private const val BADGE_ALPHA = 0.6f
 private const val MIN_BRIGHTNESS = 0.05f
 private const val DEFAULT_BRIGHTNESS = 0.6f
-
-@Composable
-internal fun UnlockCorner(kidLock: KidLock, modifier: Modifier) {
-    Box(
-        modifier
-            .size(UNLOCK_CORNER_SIDE)
-            .testTag(UNLOCK_CORNER_TAG)
-            .pointerInput(Unit) {
-                awaitEachGesture {
-                    awaitFirstDown().consume()
-                    val lifted = withTimeoutOrNull(UNLOCK_HOLD_MS) { waitForUpOrCancellation() != null }
-                    if (lifted == null) kidLock.unlock("the top-left corner held for 3 s (Android pinning off)")
-                }
-            },
-    )
-}
-
-internal fun Modifier.unlockedByHolding(corner: () -> Rect?, kidLock: KidLock): Modifier = pointerInput(kidLock) {
-    awaitPointerEventScope {
-        while (true) {
-            val finger = nextFingerIn(corner)
-            val letGo = withTimeoutOrNull(UNLOCK_HOLD_MS) {
-                follow(finger) { it.pressed && corner()?.contains(it.position) == true }
-            }
-            if (letGo == null) {
-                kidLock.unlock("the top-left corner of the games held for 3 s (Android pinning off)")
-                follow(finger) {
-                    it.consume()
-                    it.pressed
-                }
-            }
-        }
-    }
-}
-
-private suspend fun AwaitPointerEventScope.nextFingerIn(corner: () -> Rect?): PointerId {
-    while (true) {
-        val down = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull {
-            it.changedToDownIgnoreConsumed() && corner()?.contains(it.position) == true
-        }
-        if (down != null) return down.id
-    }
-}
-
-private suspend fun AwaitPointerEventScope.follow(finger: PointerId, goesOn: (PointerInputChange) -> Boolean) {
-    do {
-        val now = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == finger }
-    } while (now != null && goesOn(now))
-}

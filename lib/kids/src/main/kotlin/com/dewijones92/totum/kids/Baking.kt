@@ -51,15 +51,15 @@ public data class Baking(
 
         public fun of(voyage: Voyage): Baking {
             val cake = voyage.luggage.cake
+            val travelled = voyage.train > Stop.BAKERY
             val step = when {
                 !cake.baked -> BakingStep.EGGS
-                voyage.train != Stop.BAKERY -> BakingStep.ICING
+                travelled || cake.candles >= voyage.candles -> BakingStep.ICING
                 cake.candles > 0 -> BakingStep.CANDLES
                 cake.toppings.isNotEmpty() -> BakingStep.FRUIT
                 else -> BakingStep.ICING
             }
-            val again = voyage.train != Stop.BAKERY
-            return Baking(step, if (again) cake.copy(candles = 0) else cake, voyage.candles)
+            return Baking(step, if (travelled) cake.copy(candles = 0) else cake, voyage.candles)
         }
     }
 }
