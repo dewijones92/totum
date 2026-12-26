@@ -4,7 +4,7 @@ kind: todo
 status: built 2026-11-06, Batch A (tests written 2026-11-07: PendingDownloadDeletesTest, AskChatUndoTest, LocalPlaylistDetailUndoTest and the Room/store tests; playlist-page Delete then Undo and the snackbar not covered or seen on a device)
 batch: A (2026-11)
 priority: medium
-updated: 2026-11-14
+updated: 2026-12-26
 ---
 
 # Undo after every remove
@@ -45,7 +45,7 @@ with the code under it broken (undo made inert, the queued position changed, for
 slot ignored).
 
 Still owed: the helper's own no-host and nothing-removed branches and the snackbar itself (`rememberRemoveWithUndo`
-is a composable; it needs a Compose host with a `SnackbarHostState`), and the playlist page's Delete then Undo on a
+is a composable; it needs a Compose host inside `MessagesHere`), and the playlist page's Delete then Undo on a
 device with a screenshot.
 
 ## No new tests on 2026-11-14

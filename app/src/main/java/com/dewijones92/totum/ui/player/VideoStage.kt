@@ -49,6 +49,7 @@ import com.dewijones92.totum.playback.BufferAhead
 import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.playback.isLoading
 import com.dewijones92.totum.ui.common.CountRecompositions
+import com.dewijones92.totum.ui.common.KeepMessagesAbove
 import com.dewijones92.totum.ui.common.LiveBadge
 import com.dewijones92.totum.ui.common.VideoSurface
 import kotlinx.coroutines.delay
@@ -89,7 +90,8 @@ private const val LANDSCAPE_STAGE_SHARE = 0.5f
  * reads as "loading" rather than a frozen frame, and the subtitle cues.
  */
 @Composable
-private fun BoxScope.OverPicture(state: PlaybackState, player: Player, controlsVisible: Boolean) {
+private fun BoxScope.OverPicture(state: PlaybackState, player: Player, controlsVisible: Boolean, fullscreen: Boolean) {
+    KeepMessagesAbove(SEEK_BAR_AND_BUTTONS, shown = fullscreen && controlsVisible)
     LoadingOverlay(state.isLoading(), Modifier.align(Alignment.Center))
     // Cues lift clear of the seek bar while the controls show, so the two never overlap.
     SubtitleCues(
@@ -168,7 +170,7 @@ internal fun VideoStageWithControls(
                 Modifier.matchParentSize()
             },
         )
-        OverPicture(state, player, controlsVisible)
+        OverPicture(state, player, controlsVisible, fullscreen)
         gestures.feedback?.let { AdjustmentReadout(it, modifier = Modifier.align(Alignment.Center)) }
         AnimatedVisibility(
             visible = controlsVisible && !gestureLocked,
@@ -311,6 +313,9 @@ private const val FULLSCREEN_TITLE_WIDTH = 0.6f
 internal const val FULLSCREEN_TITLE_TAG = "fullscreen-title"
 internal const val VIDEO_STAGE_TAG = "video-stage"
 private val CUES_BOTTOM_WITH_CONTROLS = 56.dp
+
+/** Up to where the bottom controls take a touch, which is higher than they are drawn. */
+private val SEEK_BAR_AND_BUTTONS = 68.dp
 
 private const val CONTROLS_AUTOHIDE_MS = 3_000L
 private const val SCRIM_ALPHA = 0.35f

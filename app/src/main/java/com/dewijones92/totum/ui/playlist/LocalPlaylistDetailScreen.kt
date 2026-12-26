@@ -84,7 +84,7 @@ fun LocalPlaylistDetailScreen(
     var renaming by remember { mutableStateOf(false) }
     val listFilter = rememberListFilter("local-playlist")
     val shape = rememberListShape("local-playlist")
-    OfferUndoOfRemovals(viewModel)
+    OfferUndoOfRemovals(viewModel, id)
     val deletePlaylist = rememberDeletePlaylistsWithUndo(viewModel.playlistRemovals)
 
     Surface(modifier = modifier.fillMaxSize()) {
@@ -281,7 +281,7 @@ private fun DetailHeader(
 }
 
 @Composable
-private fun OfferUndoOfRemovals(viewModel: LocalPlaylistDetailViewModel) {
+private fun OfferUndoOfRemovals(viewModel: LocalPlaylistDetailViewModel, id: PlaylistId) {
     val offers = LocalSnackbarOffers.current
     val resources = LocalResources.current
     LaunchedEffect(viewModel, offers) {
@@ -292,6 +292,7 @@ private fun OfferUndoOfRemovals(viewModel: LocalPlaylistDetailViewModel) {
                 resources.getString(R.string.undo),
                 "playlist",
                 SnackbarDuration.Long,
+                about = id.offersAbout,
             ) { viewModel.restore(gone) }
         }
     }

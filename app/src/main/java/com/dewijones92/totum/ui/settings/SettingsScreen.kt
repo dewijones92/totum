@@ -193,6 +193,7 @@ private fun MainSettings(
                 container.operations,
                 container.lastRuns,
                 outlivesThePage = container.applicationScope,
+                tell = container.teller::tell,
             )
         }
         SponsorRow()

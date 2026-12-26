@@ -3,7 +3,6 @@ package com.dewijones92.totum.ui
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
@@ -40,15 +39,14 @@ import com.dewijones92.totum.domain.SourceActivity
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.Subscription
 import com.dewijones92.totum.theme.TotumTheme
-import com.dewijones92.totum.ui.common.LocalSnackbarOffers
 import com.dewijones92.totum.ui.common.MediaItemRow
+import com.dewijones92.totum.ui.common.MessagesHere
 import com.dewijones92.totum.ui.common.ProvidePlayStates
 import com.dewijones92.totum.ui.common.SELECTION_ACTIONS_TAG
 import com.dewijones92.totum.ui.common.SELECTION_BAR_TAG
 import com.dewijones92.totum.ui.common.SelectableList
 import com.dewijones92.totum.ui.common.mediaBulkActions
 import com.dewijones92.totum.ui.common.rememberSelection
-import com.dewijones92.totum.ui.common.rememberSnackbarOffers
 import com.dewijones92.totum.ui.playlist.LocalPlaylistsScreen
 import com.dewijones92.totum.ui.podcasts.PodcastFeedScreen
 import com.dewijones92.totum.ui.queue.QueueScreen
@@ -228,7 +226,6 @@ class MultiSelectTest {
     fun `deleting several playlists deletes them at once and Undo puts them back with their items`() {
         val container = FakeAppContainer()
         val store = container.localPlaylistStore
-        val host = SnackbarHostState()
         runBlocking {
             val road = store.create("Road trip")
             store.create("Gym")
@@ -238,7 +235,7 @@ class MultiSelectTest {
         }
         composeTestRule.setContent {
             TotumTheme {
-                CompositionLocalProvider(LocalSnackbarOffers provides rememberSnackbarOffers(host)) {
+                MessagesHere(container.teller) {
                     ProvidePlayStates(container, onOpenSource = {}) {
                         LocalPlaylistsScreen(container, onBack = {}, onOpen = {})
                     }
@@ -255,8 +252,8 @@ class MultiSelectTest {
         composeTestRule.waitUntil(TIMEOUT_MS) { names().size == 1 }
         assertEquals("no confirmation is asked", listOf("Gym"), names())
 
-        composeTestRule.waitUntil(TIMEOUT_MS) { host.currentSnackbarData != null }
-        composeTestRule.runOnUiThread { host.currentSnackbarData?.performAction() }
+        composeTestRule.waitUntil(TIMEOUT_MS) { container.teller.showing.value?.message?.button != null }
+        composeTestRule.runOnUiThread { container.teller.showing.value?.let(container.teller::buttonTapped) }
         composeTestRule.waitUntil(TIMEOUT_MS) { names().size == 3 }
 
         assertEquals(listOf("Gym", "Road trip", "Sleep"), names())

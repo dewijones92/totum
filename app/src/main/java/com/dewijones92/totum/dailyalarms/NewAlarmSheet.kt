@@ -1,7 +1,6 @@
 package com.dewijones92.totum.dailyalarms
 
 import android.content.res.Resources
-import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -30,7 +29,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -39,6 +37,7 @@ import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.reminders.kit.DayPickDialog
 import com.dewijones92.totum.reminders.kit.TimePickDialog
+import com.dewijones92.totum.ui.common.rememberTelling
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -249,7 +248,7 @@ private fun WhenItRings(choice: NewAlarmChoice, now: LocalDateTime) {
 
 @Composable
 private fun SetOrCancel(alarms: DailyAlarmController, choice: NewAlarmChoice, onDone: () -> Unit) {
-    val context = LocalContext.current
+    val telling = rememberTelling()
     val resources = LocalResources.current
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 16.dp)) {
         OutlinedButton(onClick = onDone) { Text(stringResource(R.string.oneoff_cancel)) }
@@ -261,8 +260,12 @@ private fun SetOrCancel(alarms: DailyAlarmController, choice: NewAlarmChoice, on
                     "dewidebug dailyalarm new alarm sheet: Set tapped (kind=${choice.kind})"
                 )
                 val message = choice.set(alarms, resources)
-                Toast.makeText(context, message.text, Toast.LENGTH_LONG).show()
-                if (message.ok) onDone()
+                if (message.ok) {
+                    telling.wentWell(message.text, DailyAlarmController.TAG)
+                    onDone()
+                } else {
+                    telling.failed(message.text, DailyAlarmController.TAG)
+                }
             },
             modifier = Modifier.testTag(NEW_ALARM_SET_TAG),
         ) {

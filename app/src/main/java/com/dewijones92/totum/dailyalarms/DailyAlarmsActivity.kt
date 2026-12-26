@@ -25,7 +25,7 @@ class DailyAlarmsActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val alarms = (application as TotumApplication).container.dailyAlarms
+        val container = (application as TotumApplication).container
         val startWithNewAlarm = savedInstanceState == null && intent?.action == ACTION_NEW_ALARM
         Diag.log(
             DailyAlarmController.TAG,
@@ -34,11 +34,12 @@ class DailyAlarmsActivity : ComponentActivity() {
         setContent {
             TotumTheme {
                 DailyAlarmsScreen(
-                    alarms,
+                    container.dailyAlarms,
                     onBack = ::finish,
                     modifier = Modifier.safeDrawingPadding(),
                     startWithNewAlarm = startWithNewAlarm,
                     newAlarmAsks = newAlarmAsks.intValue,
+                    teller = container.teller,
                 )
             }
         }

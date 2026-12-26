@@ -297,6 +297,7 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 288 | [A grown-up says a word of the kids' corner, and the recording stays on this phone](0288-a-grown-up-says-a-word-and-the-recording-stays-on-this-phone.md) | Accepted |
 | 289 | [The train arrives in the meadow, and every visit to the kids' corner is a little different](0289-the-train-arrives-in-the-meadow-and-every-visit-differs.md) | Accepted |
 | 290 | [The driver of the kids' train has a name and a face, and they stay on this phone](0290-the-driver-of-the-train-stays-on-this-phone.md) | Accepted |
+| 291 | [A message is told where every word of it can be read](0291-a-message-is-told-where-every-word-of-it-can-be-read.md) | Accepted |
 | 292 | [The copy in your hand comes first, and says so](0292-the-copy-in-your-hand-comes-first-and-says-so.md) | Accepted |
 | 293 | [The kids' games change language at a touch, and show their words](0293-the-kids-games-change-language-at-a-touch-and-show-their-words.md) | Accepted |
 | 294 | [A TV that does not connect says so, and nothing starts until it is connected](0294-a-tv-that-does-not-connect-says-so-and-gets-nothing.md) | Accepted |

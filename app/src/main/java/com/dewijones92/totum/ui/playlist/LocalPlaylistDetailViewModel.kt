@@ -203,7 +203,11 @@ class LocalPlaylistDetailViewModel(
                     downloads = container.downloadManager,
                     stars = container.stars,
                     accountLikes = container.youTubePlaylists,
-                    playlistRemovals = PlaylistRemovals(container.localPlaylistStore, container.applicationScope),
+                    playlistRemovals = PlaylistRemovals(
+                        container.localPlaylistStore,
+                        container.applicationScope,
+                        container.teller,
+                    ),
                     filesElsewhere = container.sharedPlaylists.filesElsewhere,
                 )
             }

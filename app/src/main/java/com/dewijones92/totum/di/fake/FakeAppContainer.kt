@@ -438,6 +438,10 @@ class FakeAppContainer(
     }
     override val askLatest: com.dewijones92.totum.ui.ask.AskLatest =
         com.dewijones92.totum.ui.ask.AskLatest({ emptyList() }, { null })
+
+    /** Without a page to show it a message is lost here: there is no phone to make a toast on. */
+    override val teller: com.dewijones92.totum.tell.Teller =
+        com.dewijones92.totum.tell.Teller(applicationScope, toast = {})
     override val homeAhead: com.dewijones92.totum.downloads.home.HomeAhead by lazy {
         com.dewijones92.totum.downloads.home.HomeAhead(null, applicationScope)
     }

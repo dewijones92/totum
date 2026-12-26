@@ -4,7 +4,6 @@ import androidx.work.WorkInfo
 import com.dewijones92.totum.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -13,15 +12,14 @@ import java.io.IOException
 class ReportWordingTest {
 
     @Test
-    fun `a report kept on the phone is worded the same in the toast and the Settings row`() {
+    fun `a report kept on the phone is told in short, and the Settings row says it in full`() {
         val byItself = ReportFate.WillRetry(waiting = 2, byItself = true)
         val byHand = ReportFate.WillRetry(waiting = 2, byItself = false)
 
-        assertEquals(R.string.report_waiting_by_itself, byItself.toastText())
-        assertEquals(byItself.toastText(), byItself.rowText())
-        assertEquals(R.string.report_waiting_by_hand, byHand.toastText())
-        assertEquals(byHand.toastText(), byHand.rowText())
-        assertNotEquals(byItself.toastText(), byHand.toastText())
+        assertEquals(R.string.report_toast_by_itself, byItself.toastText())
+        assertEquals(R.string.report_waiting_by_itself, byItself.rowText())
+        assertEquals(R.string.report_toast_by_hand, byHand.toastText())
+        assertEquals(R.string.report_waiting_by_hand, byHand.rowText())
     }
 
     @Test
@@ -40,15 +38,24 @@ class ReportWordingTest {
                 R.string.report_waiting_pi_no_reply,
                 R.string.report_waiting_pi_error,
             ),
+            wording.map { it.rowText() },
+        )
+        assertEquals(
+            listOf(
+                R.string.report_toast_no_network,
+                R.string.report_toast_part_sent,
+                R.string.report_toast_pi_no_reply,
+                R.string.report_toast_pi_error,
+            ),
             wording.map { it.toastText() },
         )
-        assertEquals(wording.map { it.toastText() }, wording.map { it.rowText() })
     }
 
     @Test
     fun `a reason about the extra details is never given for a report that waits`() {
         listOf(WaitReason.OUT_OF_MEMORY, WaitReason.LOW_MEMORY, WaitReason.STATE_NOT_GATHERED).forEach {
-            assertEquals(R.string.report_waiting_by_itself, ReportFate.WillRetry(1, why = it).toastText())
+            assertEquals(R.string.report_waiting_by_itself, ReportFate.WillRetry(1, why = it).rowText())
+            assertEquals(R.string.report_toast_by_itself, ReportFate.WillRetry(1, why = it).toastText())
         }
     }
 
@@ -56,12 +63,13 @@ class ReportWordingTest {
     fun `a reason is not worded when sending by itself is off, the hand wording stands`() {
         val byHand = ReportFate.WillRetry(1, byItself = false, why = WaitReason.OUT_OF_MEMORY)
 
-        assertEquals(R.string.report_waiting_by_hand, byHand.toastText())
+        assertEquals(R.string.report_waiting_by_hand, byHand.rowText())
+        assertEquals(R.string.report_toast_by_hand, byHand.toastText())
     }
 
     @Test
     fun `a wait with no known reason does not claim it is waiting for signal`() {
-        assertEquals(R.string.report_waiting_by_itself, ReportFate.WillRetry(1).toastText())
+        assertEquals(R.string.report_waiting_by_itself, ReportFate.WillRetry(1).rowText())
         assertEquals(
             ReportFate.WillRetry(1, true, WaitReason.OUT_OF_MEMORY),
             UploadOutcome(sent = 0, kept = 1, why = WaitReason.OUT_OF_MEMORY).fate()
@@ -72,7 +80,7 @@ class ReportWordingTest {
     fun `a refused report has its own wording, never the waiting one`() {
         val refused = ReportFate.Refused(setAside = 1)
 
-        assertEquals(R.string.report_refused, refused.toastText())
+        assertEquals(R.string.report_toast_refused, refused.toastText())
         assertEquals(R.string.report_refused, refused.rowText())
     }
 

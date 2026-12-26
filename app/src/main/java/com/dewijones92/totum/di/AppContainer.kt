@@ -187,7 +187,6 @@ import com.dewijones92.totum.diagnostics.StateDumpSource
 import com.dewijones92.totum.diagnostics.UploaderHomeReports
 import com.dewijones92.totum.diagnostics.WorkManagerReportRetry
 import com.dewijones92.totum.diagnostics.announceDeliveredReports
-import com.dewijones92.totum.diagnostics.announceReport
 import com.dewijones92.totum.diagnostics.fate
 import com.dewijones92.totum.diagnostics.featureDiagnostics
 import com.dewijones92.totum.diagnostics.installAndroidLogSink
@@ -196,6 +195,7 @@ import com.dewijones92.totum.diagnostics.knownHomeHosts
 import com.dewijones92.totum.diagnostics.memoryNow
 import com.dewijones92.totum.diagnostics.preferencesOf
 import com.dewijones92.totum.diagnostics.readProcessExits
+import com.dewijones92.totum.diagnostics.reportMessage
 import com.dewijones92.totum.diagnostics.reportRedactorFor
 import com.dewijones92.totum.diagnostics.reportSecrets
 import com.dewijones92.totum.diagnostics.reportsOwedAState
@@ -331,12 +331,12 @@ import com.dewijones92.totum.music.discoverEngine
 import com.dewijones92.totum.notforme.withNotForMe
 import com.dewijones92.totum.notifications.DataSaverNotifier
 import com.dewijones92.totum.notifications.DownloadNotifier
-import com.dewijones92.totum.notifications.ItemActionToasts
 import com.dewijones92.totum.notifications.ItemNotificationActions
 import com.dewijones92.totum.notifications.SharedPrefsSeenItemsTracker
 import com.dewijones92.totum.notifications.YouTubeSubscriptionItemsSource
 import com.dewijones92.totum.notifications.endWhatTheLastRunLeftGoing
 import com.dewijones92.totum.notifications.findNotifiedItems
+import com.dewijones92.totum.notifications.itemActionMessage
 import com.dewijones92.totum.operations.Operations
 import com.dewijones92.totum.ownvoice.OwnVoice
 import com.dewijones92.totum.ownvoice.ownVoiceFor
@@ -463,6 +463,7 @@ import com.dewijones92.totum.targets.phonePlayedOn
 import com.dewijones92.totum.targets.startOnADevice
 import com.dewijones92.totum.targets.withPlayOn
 import com.dewijones92.totum.targets.withTargetColours
+import com.dewijones92.totum.tell.Teller
 import com.dewijones92.totum.treat.Treat
 import com.dewijones92.totum.treat.treatFor
 import com.dewijones92.totum.treat.withTreat
@@ -568,6 +569,9 @@ interface AppContainer {
      * user switched tab 1.7s later, and nothing ever played.
      */
     val applicationScope: CoroutineScope
+
+    /** The one way to tell something in passing, whether or not a page is open. */
+    val teller: Teller
 
     /**
      * Whether we are LISTENING right now, resolving [PlaybackMode.AUTO] against the network.
@@ -1008,6 +1012,8 @@ class DefaultAppContainer(
             },
     )
 
+    override val teller: Teller = Teller.onThePhone(context, applicationScope)
+
     override val playbackProgressStore: PlaybackProgressStore by lazy {
         RoomPlaybackProgressStore(database.playbackProgressDao())
     }
@@ -1150,7 +1156,7 @@ class DefaultAppContainer(
             cacheable = BbcProgrammes::isBbcApi,
         )
     }
-    private val externalOpener by lazy { ExternalAppOpener(context) }
+    private val externalOpener by lazy { ExternalAppOpener(context, teller) }
     override val groupNews: GroupNews by lazy {
         GroupNews(
             FileGroupNewsStore(File(context.filesDir, "group_news.json")),
@@ -1535,6 +1541,7 @@ class DefaultAppContainer(
             scope = applicationScope,
             store = PrefsPendingDeletes(context),
             isLocked = { id -> id in lockingDownloads.locks.locked.value },
+            undos = teller,
         )
     }
 
@@ -2184,7 +2191,7 @@ class DefaultAppContainer(
             send = this::sendDiagnostics,
             operations = operations,
             subject = context.getString(R.string.send_report_working),
-            announce = { fate -> announceReport(context, fate) },
+            announce = { fate -> teller.tell(reportMessage(context, fate)) },
             howFar = homeReports.waiting.map { waiting ->
                 waiting.percentSent?.takeIf { waiting.reports > 0 }
                     ?.let { context.getString(R.string.report_sending_percent, it) }
@@ -2915,14 +2922,13 @@ class DefaultAppContainer(
     override val notForMe: NotForMe by lazy { NotForMe(FileNotForMeStore(File(context.filesDir, "not-for-me.json"))) }
     override val moments: Moments by lazy { Moments(FileMomentStore(File(context.filesDir, "moments.json"))) }
     override val itemNotificationActions: ItemNotificationActions by lazy {
-        val toasts = ItemActionToasts(context)
         ItemNotificationActions(
             queue = playbackQueue,
             downloads = downloadChooser,
             moments = moments,
             find = { ids -> findNotifiedItems(playbackQueue, downloadManager, ids) },
             momentLabel = { ms -> context.getString(R.string.moment_default_label, formatClock(ms.milliseconds)) },
-            reply = toasts::say,
+            reply = { teller.tell(itemActionMessage(context, it)) },
         )
     }
 
