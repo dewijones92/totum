@@ -7,8 +7,14 @@ import android.view.Display
 import androidx.annotation.OptIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.IntSize
 import androidx.media3.common.C
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
@@ -23,7 +29,13 @@ import kotlin.math.roundToInt
 @OptIn(UnstableApi::class)
 @Composable
 fun VideoSurface(player: Player, modifier: Modifier = Modifier) {
-    PlayerSurface(player = player, surfaceType = SURFACE_TYPE_SURFACE_VIEW, modifier = modifier)
+    var shownAt by remember { mutableStateOf(IntSize.Zero) }
+    PlayerSurface(
+        player = player,
+        surfaceType = SURFACE_TYPE_SURFACE_VIEW,
+        modifier = modifier.onSizeChanged { shownAt = it },
+    )
+    ReportTheSurface(player) { shownAt }
     val activity = LocalContext.current.findActivity() ?: return
     DisposableEffect(player, activity) {
         val preference = RefreshPreference(activity, player)
