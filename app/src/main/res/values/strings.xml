@@ -710,7 +710,7 @@
     <string name="unlock_icon">Unlock the screen</string>
     <string name="unlock_hint">🔒 Locked\nHold the padlock to unlock</string>
     <string name="unlock_holding">⏳ Unlocking\nKeep holding: %1$d</string>
-    <string name="unlock_keep_holding">✋ Keep holding the padlock for 3 seconds</string>
+    <string name="unlock_keep_holding">✋ Keep holding the lock for 3 seconds</string>
     <string name="locked_show_controls">Show the controls</string>
     <string name="swipes_switch_is_on">Brightness and volume swipes are on</string>
     <string name="swipes_switch_is_off">Brightness and volume swipes are off</string>
