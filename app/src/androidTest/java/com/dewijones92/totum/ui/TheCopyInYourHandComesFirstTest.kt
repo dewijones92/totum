@@ -55,8 +55,6 @@ import com.dewijones92.totum.ui.common.destructiveTexts
 import com.dewijones92.totum.ui.library.LibraryCarryOn
 import com.dewijones92.totum.ui.library.carryOnCardTag
 import com.dewijones92.totum.ui.library.carryOnSection
-import java.io.File
-import java.io.RandomAccessFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -65,6 +63,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import java.io.File
+import java.io.RandomAccessFile
 
 class TheCopyInYourHandComesFirstTest {
 
