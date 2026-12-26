@@ -247,14 +247,14 @@ class TheCopyInYourHandComesFirstTest {
 
     @Test
     fun onlyIsSaidOnceTheDownloadsWereReadAndNothingIsOnItsWay() {
-        val onPi = "🏠 On the Pi · Video · 1080p · 1.96 GB"
+        val onPi = "🏠 On the Pi · Video · 1080p · 1.96\u00A0GB"
         downloadsRead.value = false
         show(tablet = true)
         compose.waitForNode(hasText(both.item.title), WAIT_MS)
         says(onlyPi, onPi)
 
         compose.runOnIdle { downloadsRead.value = true }
-        says(onlyPi, "🏠 Only on the Pi · Video · 1080p · 1.96 GB")
+        says(onlyPi, "🏠 Only on the Pi · Video · 1080p · 1.96\u00A0GB")
         says(coming, onPi)
     }
 
