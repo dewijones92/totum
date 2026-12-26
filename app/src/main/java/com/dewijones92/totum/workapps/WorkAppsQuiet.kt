@@ -139,6 +139,8 @@ class WorkAppsQuiet(
 
     fun hasAccess(): Boolean = accessGranted()
 
+    fun now(): Instant = clock()
+
     fun status(): WorkAppsStatus? = _settings.value.status(accessGranted(), clock(), zone())
 
     fun pauseFor(groupId: String, hours: Int, source: String) =

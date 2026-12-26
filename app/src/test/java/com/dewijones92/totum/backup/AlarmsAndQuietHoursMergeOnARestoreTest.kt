@@ -5,6 +5,7 @@ import com.dewijones92.totum.dailyalarms.DailyAlarmController
 import com.dewijones92.totum.dailyalarms.QuietGroup
 import com.dewijones92.totum.dailyalarms.WorkAppsSettings
 import com.dewijones92.totum.dailyalarms.mergedAlarms
+import com.dewijones92.totum.dailyalarms.withoutTheDeleted
 import com.dewijones92.totum.workapps.mergedWorkApps
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -44,14 +45,31 @@ class AlarmsAndQuietHoursMergeOnARestoreTest {
         val todays = oneOff("once-2", today)
         val tomorrow = oneOff("once-3", today.plusDays(1))
 
-        val merged = mergedAlarms(listOf(factoryPickup), listOf(tomorrow, yesterday, todays), today)
+        val merged = mergedAlarms(listOf(savedPickup), listOf(tomorrow, yesterday, todays), today)
 
-        assertEquals(listOf(factoryPickup, tomorrow, todays), merged)
+        assertEquals(listOf(savedPickup, tomorrow, todays), merged)
     }
 
     @Test
-    fun `an empty backup takes no alarm away`() {
-        assertEquals(listOf(savedPickup), mergedAlarms(listOf(savedPickup), emptyList(), today))
+    fun `a backup without this phone's alarms takes none away, changed or not`() {
+        val phone = listOf(savedPickup, DailyAlarm.FRIDGE)
+        val bins = oneOff("once-4", today)
+
+        assertEquals(phone, mergedAlarms(phone, emptyList(), today))
+        assertEquals(phone + bins, mergedAlarms(phone, listOf(bins), today))
+        assertEquals(listOf(factoryPickup), mergedAlarms(listOf(factoryPickup), emptyList(), today))
+    }
+
+    @Test
+    fun `on a new phone the deleted ones go, a reminder that is on only for an empty list, a changed one never`() {
+        val bins = oneOff("once-4", today)
+
+        assertEquals(emptyList<DailyAlarm>(), withoutTheDeleted(listOf(factoryPickup, DailyAlarm.FRIDGE), emptyList()))
+        assertEquals(
+            listOf(DailyAlarm.FRIDGE, bins),
+            withoutTheDeleted(listOf(factoryPickup, DailyAlarm.FRIDGE, bins), listOf(bins)),
+        )
+        assertEquals(listOf(savedPickup), withoutTheDeleted(listOf(savedPickup), emptyList()))
     }
 
     private val until = Instant.parse("2026-12-24T15:00:00Z")

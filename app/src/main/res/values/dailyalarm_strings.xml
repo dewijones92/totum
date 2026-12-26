@@ -51,6 +51,8 @@
     <string name="dailyalarm_board_off">⚪ Alarms off</string>
     <string name="dailyalarm_board_none">📭 No alarms</string>
     <string name="dailyalarm_turn_on">Turn on</string>
+    <string name="dailyalarm_choose">Choose alarms</string>
+    <string name="dailyalarm_choose_which_on">Choose which to turn on</string>
     <string name="dailyalarm_board_row">%1$s %2$s · %3$s · %4$s</string>
     <string name="dailyalarm_board_today">today</string>
     <string name="dailyalarm_board_tomorrow">tomorrow</string>

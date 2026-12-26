@@ -179,7 +179,7 @@ class DailyAlarmControllerTest {
         val alarms = controller()
         alarms.tickAll("startup")
 
-        assertEquals(BoardHeading.AlarmsOff, ports.boards.last().heading)
+        assertEquals(BoardHeading.AlarmsOff(only = "pickup"), ports.boards.last().heading)
     }
 
     @Test

@@ -102,8 +102,15 @@ class AlarmBoardTest {
     fun `every alarm switched off is alarms off, with no rows`() {
         val board = board(emptyMap(), at(9), alarms = listOf(pickup.copy(enabled = false)))
 
-        assertEquals(BoardHeading.AlarmsOff, board.heading)
+        assertEquals(BoardHeading.AlarmsOff(only = "pickup"), board.heading)
         assertEquals(emptyList<BoardRow>(), board.rows)
+    }
+
+    @Test
+    fun `with several alarms switched off the board names none of them to turn on`() {
+        val off = listOf(pickup, gym).map { it.copy(enabled = false) }
+
+        assertEquals(BoardHeading.AlarmsOff(only = null), board(emptyMap(), at(9), off).heading)
     }
 
     @Test

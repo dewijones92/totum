@@ -1,8 +1,11 @@
 package com.dewijones92.totum.targets
 
+import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.backup.BackupItem
 import com.dewijones92.totum.data.home.HomeAnswer
 import com.dewijones92.totum.data.home.TargetsApi
+import com.dewijones92.totum.data.targets.QueueChange
+import com.dewijones92.totum.data.targets.QueueMode
 import com.dewijones92.totum.data.targets.Requester
 import com.dewijones92.totum.data.targets.Target
 import com.dewijones92.totum.data.targets.TargetControl
@@ -12,6 +15,13 @@ import com.dewijones92.totum.data.targets.TargetQueueRequest
 import com.dewijones92.totum.data.targets.TargetRevisions
 import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.data.targets.TargetsAnswer
+import com.dewijones92.totum.domain.MediaItem
+import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.PlayHandle
+import com.dewijones92.totum.domain.PlayableItem
+import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.operations.OperationEnd
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -65,6 +75,7 @@ class TargetsRepositoryRevisionTest {
         { Requester("me", "My phone") },
         InMemoryTargetColours(),
         TestScope(UnconfinedTestDispatcher()),
+        working = Dispatchers.Unconfined,
     )
 
     private fun entries(count: Int) = (0 until count).map {
@@ -158,5 +169,80 @@ class TargetsRepositoryRevisionTest {
         repository.refresh("second")
 
         assertEquals(listOf(emptyList(), emptyList<Pair<String, Long>>()), pi.asked)
+    }
+
+    /** Has one more row than the phone read, and answers a play with that change alone, or not at all. */
+    private inner class PiThatTookAPlay(private val answersThePlay: Boolean) : TargetsApi {
+        val read = deck(revision = 5, count = 3).copy(revisionMark = "m1")
+        private val now = deck(revision = 6, count = 4).copy(revisionMark = "m1", playing = true)
+        val heldAtEachRead = mutableListOf<List<String?>>()
+        private var taken = false
+
+        override suspend fun targets(): HomeAnswer<TargetsAnswer> = targets(emptyList())
+
+        override suspend fun targets(held: List<TargetState>): HomeAnswer<TargetsAnswer> {
+            heldAtEachRead += held.map { it.revisionMark }
+            return HomeAnswer.Ok(TargetsAnswer(listOf(if (taken) toldTo(held.firstOrNull()) else read)))
+        }
+
+        override suspend fun queue(id: String, request: TargetQueueRequest): HomeAnswer<TargetState> =
+            queue(id, request, null)
+
+        override suspend fun queue(
+            id: String,
+            request: TargetQueueRequest,
+            held: TargetState?,
+        ): HomeAnswer<TargetState> {
+            taken = true
+            return if (answersThePlay) HomeAnswer.Ok(toldTo(held)) else HomeAnswer.No("no answer", unreachable = true)
+        }
+
+        override suspend fun control(id: String, control: TargetControl): HomeAnswer<TargetState> =
+            HomeAnswer.No("not used")
+
+        private fun toldTo(held: TargetState?) = if (held?.revision == read.revision) {
+            now.copy(entries = emptyList(), change = QueueChange.between(5, read.entries, now.entries))
+        } else {
+            now
+        }
+    }
+
+    private fun playOf(id: String) = Redirected(
+        "lg-tv",
+        "LG TV",
+        listOf(
+            PlayableItem(
+                MediaItem(MediaItemId(id), SourceId("src"), "Title", publishedAt = null, duration = null),
+                PlayHandle.Video(HttpUrl.of("https://www.youtube.com/watch?v=$id")),
+            ),
+        ),
+        QueueMode.END,
+        null,
+        null,
+        heldBefore = entries(3).mapTo(HashSet()) { it.item.itemId },
+    )
+
+    @Test
+    fun `an add answered with only the new row shows the whole queue, and counts as taken`() = runTest {
+        val repository = repositoryOver(PiThatTookAPlay(answersThePlay = true))
+        repository.refresh("first")
+
+        val end = repository.redirect(playOf("item-3"))
+
+        assertEquals(OperationEnd.Done(1), end)
+        assertEquals(entries(4), repository.targets.value.single().entries)
+    }
+
+    @Test
+    fun `the look after a lost answer names the list this phone holds, and finds the add in the change`() = runTest {
+        val pi = PiThatTookAPlay(answersThePlay = false)
+        val repository = repositoryOver(pi)
+        repository.refresh("first")
+
+        val end = repository.redirect(playOf("item-3"))
+
+        assertEquals(OperationEnd.Done(1), end)
+        assertEquals(listOf(emptyList(), listOf("m1")), pi.heldAtEachRead)
+        assertEquals(entries(4), repository.targets.value.single().entries)
     }
 }

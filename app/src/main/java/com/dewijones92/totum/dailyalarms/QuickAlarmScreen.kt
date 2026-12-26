@@ -41,6 +41,7 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 
 const val QUICK_SET_TAG = "quick-set"
+const val QUICK_WHEN_TAG = "quick-when"
 const val QUICK_ADD_PRESET_TAG = "quick-add-preset"
 const val QUICK_PRESET_NAME_TAG = "quick-preset-name"
 const val QUICK_PRESET_SAVE_TAG = "quick-preset-save"
@@ -62,10 +63,11 @@ private sealed interface Editing {
 @Composable
 fun QuickAlarmScreen(
     presets: List<String>,
-    now: LocalDateTime,
+    clock: () -> LocalDateTime,
     actions: QuickPresetActions,
     onSet: (title: String, time: LocalTime) -> Unit,
 ) {
+    val now by rememberAlarmNow(clock)
     var chosen by rememberSaveable { mutableStateOf(presets.firstOrNull()) }
     var editing by remember { mutableStateOf<Editing?>(null) }
     val time = rememberPickedTime(now.plusMinutes(START_AHEAD_MINUTES).toLocalTime())
@@ -79,7 +81,11 @@ fun QuickAlarmScreen(
             Text(stringResource(R.string.quick_alarm), style = MaterialTheme.typography.headlineMedium)
             PresetChips(presets, picked, { chosen = it }, { editing = Editing.Existing(it) }) { editing = Editing.New }
             TimeDial(time)
-            Text(whenItRings(time.shown, now), style = MaterialTheme.typography.titleMedium)
+            Text(
+                whenItRings(time.shown, now),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.testTag(QUICK_WHEN_TAG),
+            )
             Button(
                 enabled = time.shown != null,
                 onClick = { time.take { onSet(picked.orEmpty(), it) } },

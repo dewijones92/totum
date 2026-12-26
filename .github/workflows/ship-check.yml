@@ -6,6 +6,7 @@ on:
       - "**/Dockerfile"
       - "server/totum-cli/requirements.txt"
       - "server/totum-cli/patches/**"
+      - "server/totum-cli/get-cli.sh"
       - "tools/crashlog-server/requirements.txt"
       - "aerarium/.nvmrc"
       - "aerarium/package.json"
@@ -82,13 +83,13 @@ jobs:
           - image: totum-cli-ai
             context: server/totum-cli
             target: ai
-            inputs: server/totum-cli/Dockerfile
+            inputs: server/totum-cli/Dockerfile server/totum-cli/get-cli.sh
             smoke: java -version && node --version && claude --version && /opt/totum/bin/totum --help
             health: "8780"
           - image: totum-cli-fetch
             context: server/totum-cli
             target: fetch
-            inputs: server/totum-cli/Dockerfile server/totum-cli/requirements.txt server/totum-cli/patches
+            inputs: server/totum-cli/Dockerfile server/totum-cli/get-cli.sh server/totum-cli/requirements.txt server/totum-cli/patches
             smoke: java -version && ffmpeg -version && mpv --version && /opt/venv/bin/yt-dlp --version && /opt/totum/bin/totum --help
             health: "8770"
           - image: totum-audio
@@ -148,6 +149,28 @@ jobs:
           done
           docker logs service
           exit 1
+      - name: Another release makes one layer, and a new week makes the system packages anew
+        if: steps.touched.outputs.yes == 'true' && matrix.target != ''
+        env:
+          CONTEXT: ${{ matrix.context }}
+          TARGET: ${{ matrix.target }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          layers() { docker image inspect -f '{{range .RootFS.Layers}}{{println .}}{{end}}' "$1" | grep .; }
+          other=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=60" --jq '.[] | select(any(.assets[]; .name == "totum-cli.tar.gz")) | .tag_name[1:]' | grep -vxF "$VERSION" | sed -n 1p)
+          docker buildx build --load --tag other-release --target "$TARGET" --build-arg "TOTUM_VERSION=$other" "$CONTEXT"
+          docker buildx build --load --tag new-week --target base --build-arg PACKAGES_WEEK=another "$CONTEXT"
+          layers ship-check > this.txt
+          layers other-release > other.txt
+          layers new-week > week.txt
+          new=$(grep -vxFc -f this.txt other.txt || true)
+          kept=$(grep -xFc -f this.txt week.txt || true)
+          echo "dewidebug ship-check $TARGET: $VERSION has $(wc -l < this.txt) layers, $other shares all but $new; another week shares $kept of the $(wc -l < week.txt) in base"
+          docker history --format 'table {{.Size}}\t{{.CreatedBy}}' other-release
+          test "$new" = 1
+          test "$(tail -n 1 this.txt)" != "$(tail -n 1 other.txt)"
+          test "$kept" -lt "$(wc -l < week.txt)"
       - name: Aerarium answers its health check
         if: steps.touched.outputs.yes == 'true' && matrix.image == 'aerarium'
         run: |
