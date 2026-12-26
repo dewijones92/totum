@@ -39,7 +39,7 @@ Decisions: [ADR 285](../adr/0285-the-kids-corner-is-pictures-and-voices-kept-in-
 - **🎵 A quiet tune** plays on the map, in the patch, the bakery and the four games, and stops for every word. A switch on the grown-up's page turns the tunes off.
 - **The map** has five places. One is the four games below; 🏠 and the small castle lead back to it. The others are the birthday journey: the train goes from one to the next, and the next one glows.
 - **🎃 The pumpkin patch**: drive the tractor to the pumpkin and two animals, then load three pumpkins onto wagons of their size.
-- **🎂 The bakery**: eggs, stirring, the oven, icing painted with a finger, fruit, candles.
+- **🎂 The bakery**: eggs, stirring, the oven, icing painted with a finger, fruit, candles. A cake made before the train is there waits for it.
 - **✈️ The plane**: put the cases into the holes of their shape and the cake aboard, then steer with a finger through the clouds, which play a tune. It arrives whether they are met or not. Touch a whale to hear its word.
 - **🎈 The party**: play the clouds' tune on the piano (the next key glows), stroke the guitar, or go on with the small train. Then wipe the candles out while they are counted, and everybody dances. The cake is the one the child made. Then a new ride begins, with other animals and another number of candles.
 - **Leave at any time**: the train and the cake are kept on this device, and the next visit goes on there. When nobody touches anything a hand shows what to do, and then the step does itself.

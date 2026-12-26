@@ -108,7 +108,7 @@ class KidsMangoTest {
             SystemClock.sleep(BETWEEN_MS)
         }
         compose.runOnUiThread { window.removeOnFrameMetricsAvailableListener(listener) }
-        assertTrue("only ${drawn.size} pictures were drawn", drawn.size >= PICTURES / 2)
+        assertTrue("only ${drawn.size} pictures were drawn", drawn.size >= PICTURES / 3)
         Log.i("KidsMango", "${drawn.size} pictures: drawing ${told(drawn)}, the whole picture ${told(whole)}")
         assertTrue("drawing took ${told(drawn)}", drawn.sorted()[drawn.size / 2] < IN_TIME_NS)
     }

@@ -128,7 +128,6 @@ internal fun ToTheBox(travels: Travels, modifier: Modifier) {
     val shown = travels.voyage.wardrobe.box.lastOrNull() ?: return
     Box(
         modifier
-            .size(CORNER)
             .testTag(KIDS_BOX_TAG)
             .semantics { contentDescription = spoken }
             .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button) {
