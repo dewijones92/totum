@@ -74,15 +74,17 @@ internal class Mp4Video private constructor(
                 Diag.log("cast", "$label: an MP4 that is not fragmented (${e.message}); remuxing it on demand")
                 null
             }
-            if (fragmented != null) return Choice.Fragmented(fragmented)
-            return probe(head, read)?.let(Choice::Remuxed) ?: Choice.NoVideo
+            return when {
+                fragmented == null -> probe(head, read)?.let(Choice::Remuxed) ?: Choice.NoVideo
+                fragmented.isVideo || holdsAPicture(head) -> Choice.Fragmented(fragmented)
+                else -> Choice.NoVideo
+            }
         }
 
         fun probe(head: ByteArray, read: RangeReader): RemuxedVideo? {
             val moov = moov(head, read)
             val root = Mp4Layout.Box("moov", 0, 8, moov.size)
-            val trak = Mp4Layout.boxes(moov, root.dataStart, root.end).filter { it.type == "trak" }
-                .firstOrNull { handler(moov, it) == "vide" } ?: return null
+            val trak = pictureIn(moov, root) ?: return null
             val mdhd = Mp4Layout.child(moov, trak, "mdia", "mdhd") ?: throw UnreadableLayout("MP4 video has no mdhd")
             val timescale = timescaleOf(moov, mdhd)
             val stbl = Mp4Layout.child(moov, trak, "mdia", "minf", "stbl")
@@ -155,6 +157,13 @@ internal class Mp4Video private constructor(
             }
             throw UnreadableLayout("MP4 has no moov in its first $MAX_TOP_BOXES boxes")
         }
+
+        private fun holdsAPicture(head: ByteArray): Boolean =
+            Mp4Layout.boxes(head, 0, head.size).firstOrNull { it.type == "moov" }?.let { pictureIn(head, it) } != null
+
+        private fun pictureIn(bytes: ByteArray, moov: Mp4Layout.Box): Mp4Layout.Box? =
+            Mp4Layout.boxes(bytes, moov.dataStart, moov.end).filter { it.type == "trak" }
+                .firstOrNull { handler(bytes, it) == "vide" }
 
         private fun handler(moov: ByteArray, trak: Mp4Layout.Box): String? =
             Mp4Layout.child(moov, trak, "mdia", "hdlr")?.let { Mp4Layout.type(moov, it.dataStart + 8) }
