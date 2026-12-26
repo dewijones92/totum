@@ -64,12 +64,23 @@ internal class Bench(private val receiver: Receiver, private val media: File, pr
                 title = queue.second
                 queue.goesOnByItself(LIMIT_MS * 2) ?: arrives(kind, 1_000L..ARRIVES_MS, step)
             }
+            Step.SOUND_FIRST -> soundThenPicture(kind)
         }
     }.getOrElse { "failed: $it" }
 
     fun stop() {
         player.stop()
         Thread.sleep(SETTLES_MS)
+    }
+
+    private fun soundThenPicture(kind: Kind): String? {
+        val soundPlaysMs = if (kind == Kind.SAVED_FILM) 0L else SOUND_PLAYS_MS
+        val film = requestFor(kind, KEPT_MS + soundPlaysMs)
+        load(request("song", "song.m4a", KEPT_MS).copy(title = film.title))
+        Thread.sleep(soundPlaysMs)
+        player.play(film)
+        val wrong = arrives(kind, film.startAtMs..film.startAtMs + ARRIVES_MS, Step.SOUND_FIRST)
+        return wrong ?: if (ended.isEmpty()) null else "it was called ended while its picture came: $ended"
     }
 
     private fun from(kind: Kind, startAtMs: Long, place: LongRange): String? {
@@ -98,8 +109,6 @@ internal class Bench(private val receiver: Receiver, private val media: File, pr
         Kind.PODCAST -> request("podcast", "", at).copy(url = web("podcast.mp3"), picture = false)
         Kind.PHOTO -> request("photo", "", at).copy(url = web("photo.jpg"), still = true)
     }
-
-    private fun short(kind: Kind) = if (kind.shows == Shows.SONG) "short.m4a" else "short.mp4"
 
     private fun web(path: String) = "http://$host:${FileWeb.PORT}/$path"
 
@@ -205,6 +214,7 @@ internal class Bench(private val receiver: Receiver, private val media: File, pr
         const val PLAYS_YOUTUBE = "googlevideo.com"
         const val KEPT_MS = 12_000L
         const val SOUGHT_MS = 30_000L
+        const val SOUND_PLAYS_MS = 2_000L
         const val ARRIVES_MS = 9_000L
         const val SETTLES_MS = 1_500L
         const val MOVES_MS = 4_000L
@@ -219,6 +229,8 @@ internal class Bench(private val receiver: Receiver, private val media: File, pr
         const val PERCENT = 100
     }
 }
+
+private fun short(kind: Kind) = if (kind.shows == Shows.SONG) "short.m4a" else "short.mp4"
 
 private class Shot(file: File) {
     private val image = checkNotNull(ImageIO.read(file)) { "$file is not a picture" }

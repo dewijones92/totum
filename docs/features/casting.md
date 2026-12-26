@@ -591,7 +591,8 @@ a real TV.
 ## Which receivers a change is tried on (2026-12-26, [ADR 299](../adr/0299-every-casting-change-is-played-to-real-receivers.md))
 
 Every casting change is played to these in CI (`.github/workflows/receiver-matrix.yml`): start, kept place, seek, pause, next, one
-end, and a queue of two that goes on by itself.
+end, a queue of two that goes on by itself, and a sound whose picture follows at once or 2 s later, as when a TV is chosen while a song
+plays.
 ✅ all of them work, 🟡 a known gap, 🔇 the sound without the picture. The run's summary has the full table and says what is better or
 worse than on main.
 
@@ -600,7 +601,7 @@ worse than on main.
 | a song, a podcast | ✅ | ✅ | 🟡 silent | ✅ |
 | a saved film (H.264) | ✅ | ✅ | 🟡 starts, then breaks at every jump | ✅ |
 | the phone's own video (HEVC) | 🔇 | 🔇 | 🟡 nothing plays | 🔇 |
-| a YouTube video | ✅ | ✅ | 🟡 starts, then breaks at every jump | ✅ |
+| a YouTube video, a song that has a video | ✅ | ✅ | 🟡 starts, then breaks at every jump | ✅ |
 | a live stream | ✅ | ✅ | ✅ | ✅ |
 | a photo | 🟡 not sent | 🟡 not sent | 🟡 not sent | 🟡 not sent |
 
