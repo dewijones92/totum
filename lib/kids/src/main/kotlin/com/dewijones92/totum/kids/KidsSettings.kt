@@ -26,6 +26,7 @@ public data class KidsSettings(
     val written: Boolean = true,
     val reading: Reading = Reading.PINYIN,
     val grandparents: Map<Language, String> = emptyMap(),
+    val practised: Set<String> = emptySet(),
 ) {
     public val games: Set<Game> get() = Game.entries.toSet() - gamesOff
 
@@ -33,6 +34,17 @@ public data class KidsSettings(
 
     public fun leavingOut(clip: Clip, out: Boolean): KidsSettings =
         copy(leftOut = if (out) leftOut + clip.key else leftOut - clip.key)
+
+    public fun practises(clip: Clip): Boolean = clip.key in practised
+
+    public fun canPractiseMore(language: Language): Boolean =
+        practised.count { it.startsWith("${language.code}/") } < MOST_PRACTISED
+
+    public fun practising(clip: Clip, on: Boolean): KidsSettings = when {
+        !on -> copy(practised = practised - clip.key)
+        practises(clip) || !canPractiseMore(clip.language) -> this
+        else -> copy(practised = practised + clip.key)
+    }
 
     public fun with(language: Language, on: Boolean): KidsSettings =
         copy(languages = if (on) languages + language else languages - language)
@@ -59,6 +71,7 @@ public data class KidsSettings(
         words.filter { sounds(it.clip(language), recorded) }
 
     public companion object {
+        public const val MOST_PRACTISED: Int = 8
         private val json = Json {
             ignoreUnknownKeys = true
             coerceInputValues = true

@@ -3,15 +3,10 @@ package com.dewijones92.totum.kids
 internal object PairsRules : GameRules {
     override fun possible(bag: Bag): Boolean = bag.looks >= FEWEST_PICTURES
 
-    override fun deal(bag: Bag, before: Int): Round {
-        val pairs = minOf(FEWEST_PAIRS + before / ROUNDS_BEFORE_MORE_PAIRS, MOST_PAIRS)
-        val pictures = bag.pictures().take(pairs)
+    override fun deal(bag: Bag, step: Step): Round {
+        val pictures = bag.pictures().take(checkNotNull(Ladder.rung(Game.PAIRS, step)).sizes.first)
         return PairsRound(bag.language, (pictures + pictures).shuffled(bag.random))
     }
-
-    private const val FEWEST_PAIRS = 2
-    private const val MOST_PAIRS = 4
-    private const val ROUNDS_BEFORE_MORE_PAIRS = 2
 }
 
 public data class PairsRound(
@@ -26,6 +21,9 @@ public data class PairsRound(
         get() = matched.map { id -> cards.first { it.word.id == id }.friend(language) }
 
     public fun faceUp(spot: Int): Boolean = spot in turned || cards[spot].word.id in matched
+
+    internal fun partnerOf(spot: Int): Int =
+        cards.indices.first { it != spot && cards[it].word.id == cards[spot].word.id }
 
     override val words: Set<Word> get() = cards.map(Picture::word).toSet()
 

@@ -120,7 +120,7 @@ class RoundsTest {
             val rounds = Rounds(everything, Random(seed))
             val counts = List(12) { (rounds.next(Game.COUNT) as CountRound).numbers }
             counts.forEach { assertEquals(Words.numbers.take(it.size), it) }
-            assertTrue(counts.take(3).all { it.size in 3..5 })
+            assertTrue(counts.all { it.size == 3 })
         }
     }
 
@@ -128,7 +128,8 @@ class RoundsTest {
     fun `a number left out ends the counting before it`() {
         val settings = KidsSettings(languages = setOf(Language.WELSH)).leavingOut(clip("five", Language.WELSH), true)
         repeat(ROUNDS) { seed ->
-            val rounds = Rounds(settings, Random(seed))
+            val top = Progress().set(Skill.of(Game.COUNT, Language.WELSH), Step.FOURTH)
+            val rounds = Rounds(settings, Random(seed), progress = { top })
             repeat(8) { assertTrue((rounds.next(Game.COUNT) as CountRound).numbers.size in 3..4) }
         }
     }
@@ -175,13 +176,6 @@ class RoundsTest {
     @Test
     fun `a game switched off is not offered`() {
         assertEquals(Game.entries - Game.PAIRS, Rounds(everything.with(Game.PAIRS, on = false)).games)
-    }
-
-    @Test
-    fun `pairs start with four cards and stop at eight`() {
-        val rounds = Rounds(everything, Random(1))
-        val sizes = List(8) { (rounds.next(Game.PAIRS) as PairsRound).cards.size }
-        assertEquals(listOf(4, 4, 6, 6, 8, 8, 8, 8), sizes)
     }
 
     private fun playedToItsEnd(start: Round, random: Random): List<Clip> {

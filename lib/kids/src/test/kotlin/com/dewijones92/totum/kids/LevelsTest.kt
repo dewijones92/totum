@@ -1,0 +1,222 @@
+package com.dewijones92.totum.kids
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.random.Random
+
+class LevelsTest {
+    private val graded = Game.entries - Game.LISTEN
+    private val welsh = KidsSettings(languages = setOf(Language.WELSH))
+
+    private class Child(settings: KidsSettings, seed: Int, var progress: Progress = Progress(), pairs: Int = 6) {
+        val random = Random(seed)
+        val rounds = Rounds(settings, random, mostPairs = { pairs }, progress = { progress })
+        var effort = Effort()
+
+        fun plays(game: Game, tap: (Round) -> Int): Round {
+            var round = checkNotNull(rounds.next(game))
+            effort = Effort()
+            repeat(TAPS) {
+                if (round.finished) {
+                    progress = progress.learnt(effort).ended(round, effort, TODAY)
+                    return round
+                }
+                val spot = tap(round)
+                val now = round.tap(spot).round
+                effort = effort.after(round, spot, now)
+                round = now
+            }
+            error("not finished: $round")
+        }
+
+        fun knows(game: Game) = plays(game, ::theRightOne)
+
+        fun taps(game: Game) = plays(game) { random.nextInt(spots(it)) }
+
+        fun step(game: Game) = progress.step(game, Language.WELSH)
+    }
+
+    @Test
+    fun `a child who knows the game climbs one level at a time to the last`() {
+        graded.forEach { game ->
+            val child = Child(welsh, seed = 1)
+            val steps = List(12) { child.knows(game).let { _ -> child.step(game) } }
+            steps.zipWithNext { before, after -> assertTrue("$game $steps", after == before || after == before.up()) }
+            assertEquals("$game", Step.FOURTH, steps.last())
+        }
+    }
+
+    @Test
+    fun `the table says how many easy rounds a level takes`() {
+        graded.forEach { game ->
+            Step.entries.dropLast(1).forEach { step ->
+                val skill = Skill.of(game, Language.WELSH)
+                val old = Level(step = step, pennants = step, rounds = Ladder.QUICK_ROUNDS)
+                val child = Child(welsh, seed = 2, progress = Progress(levels = mapOf(skill.key to old)))
+                val needed = Ladder.rung(game, step)!!.easyInARow
+                repeat(needed - 1) { child.knows(game) }
+                assertEquals("$game not yet", step, child.step(game))
+                child.knows(game)
+                assertEquals("$game after $needed", step.up(), child.step(game))
+            }
+        }
+    }
+
+    @Test
+    fun `in the first rounds one round without a second try is enough, where luck is rare`() {
+        val child = Child(welsh, seed = 3)
+        child.knows(Game.FIND)
+        assertEquals(Step.SECOND, child.step(Game.FIND))
+        listOf(Game.COUNT, Game.PAIRS).forEach {
+            child.knows(it)
+            assertEquals("$it is often right by luck at first", Step.FIRST, child.step(it))
+        }
+    }
+
+    @Test
+    fun `whoever only taps for fun does not climb by luck`() {
+        graded.forEach { game ->
+            val steps = (1..CHILDREN).flatMap { seed ->
+                val child = Child(welsh, seed)
+                List(ROUNDS) { child.step(game).also { child.taps(game) } }
+            }
+            val first = steps.count { it == Step.FIRST }.toDouble() / steps.size
+            val high = steps.count { it >= Step.THIRD }.toDouble() / steps.size
+            assertTrue("$game: $first of the rounds at the first level", first > 0.8)
+            assertTrue("$game: $high of the rounds at the third or above", high < 0.03)
+        }
+    }
+
+    @Test
+    fun `a hard round goes down one, and the pennant stays`() {
+        val find = Skill.of(Game.FIND, Language.WELSH)
+        val child = Child(welsh, seed = 4, progress = Progress().set(find, Step.THIRD))
+        child.plays(Game.FIND, ::theWrongOneFirst)
+        assertEquals(Step.SECOND, child.step(Game.FIND))
+        assertEquals(Step.THIRD, child.progress.level(find).pennants)
+        repeat(3) { child.plays(Game.FIND, ::theWrongOneFirst) }
+        assertEquals("there is nothing below the first", Step.FIRST, child.step(Game.FIND))
+    }
+
+    @Test
+    fun `a held level stays through easy and hard rounds`() {
+        val find = Skill.of(Game.FIND, Language.WELSH)
+        val held = Progress().set(find, Step.SECOND).hold(find, true)
+        val child = Child(welsh, seed = 5, progress = held)
+        repeat(4) { child.knows(Game.FIND) }
+        repeat(2) { child.plays(Game.FIND, ::theWrongOneFirst) }
+        assertEquals(Step.SECOND, child.step(Game.FIND))
+        child.progress = child.progress.hold(find, false)
+        child.plays(Game.FIND, ::theWrongOneFirst)
+        assertEquals("it moves by itself again", Step.FIRST, child.step(Game.FIND))
+    }
+
+    @Test
+    fun `a round that was left or that changed its language moves nothing`() {
+        val round = Rounds(welsh, Random(6)).next(Game.COUNT)!!
+        assertEquals(Progress(), Progress().ended(round, Effort(), TODAY))
+        val done = Rounds(welsh, Random(6)).next(Game.LISTEN)!!.let { (0..5).fold(it) { now, at -> now.tap(at).round } }
+        val both = Effort(languages = setOf(Language.WELSH, Language.ENGLISH))
+        assertTrue(done.finished)
+        assertEquals(Progress(), Progress().ended(done, both, TODAY))
+    }
+
+    @Test
+    fun `the cards follow the level, and the last one asks among one kind`() {
+        val sizes = Step.entries.associateWith { step ->
+            val child = Child(welsh, seed = 7, progress = Progress().set(Skill.of(Game.FIND, Language.WELSH), step))
+            val round = child.rounds.next(Game.FIND) as FindRound
+            if (step == Step.FOURTH) {
+                round.questions.filter { it.target.word.set in FAVOURITES }.forEach { question ->
+                    assertEquals(setOf(question.target.word.set), question.others.map { it.word.set }.toSet())
+                }
+            }
+            round.choices.size
+        }
+        assertEquals(listOf(2, 3, 4, 4), sizes.values.toList())
+    }
+
+    @Test
+    fun `six pairs are dealt only where they fit`() {
+        val top = Progress().set(Skill.of(Game.PAIRS, Language.WELSH), Step.FOURTH)
+        assertEquals(6, Child(welsh, 8, top).rounds.next(Game.PAIRS)!!.wagons)
+        assertEquals(4, Child(welsh, 8, top, pairs = 4).rounds.next(Game.PAIRS)!!.wagons)
+    }
+
+    @Test
+    fun `a level above the words that are left uses what there is and never climbs on it`() {
+        val kept = setOf("dog", "train", "one", "two", "three")
+        val few = welsh.copy(
+            leftOut = Clips.all.filter { it.language == Language.WELSH && it.word.value !in kept }.map(Clip::key).toSet(),
+        )
+        graded.forEach { game ->
+            Step.entries.forEach { step ->
+                val skill = Skill.of(game, Language.WELSH)
+                val child = Child(few, seed = 9, progress = Progress().set(skill, step))
+                assertNotNull("$game at $step", child.rounds.next(game))
+                repeat(3) { child.knows(game) }
+                val room = Ladder.rung(game, step)!!.sizes.first <= if (game == Game.COUNT) 3 else 2
+                if (!room) assertEquals("$game at $step", step, child.step(game))
+            }
+        }
+    }
+
+    @Test
+    fun `hearing words opens more new ones and never goes down`() {
+        val child = Child(welsh, seed = 10)
+        val steps = List(60) { child.knows(Game.LISTEN).let { _ -> child.step(Game.LISTEN) } }
+        assertEquals(steps.sorted(), steps)
+        assertEquals(Step.FOURTH, steps.last())
+    }
+
+    @Test
+    fun `a round of hearing has few new words among known ones`() {
+        val known = Words.all.take(12).map { it.clip(Language.WELSH) }.toSet()
+        val progress = Progress().learnt(Effort(heard = known))
+        repeat(20) { seed ->
+            val round = Child(welsh, seed, progress).rounds.next(Game.LISTEN) as ListenRound
+            assertEquals(6, round.pictures.size)
+            assertEquals(2, round.pictures.count { it.word.clip(Language.WELSH) !in known })
+        }
+    }
+
+    @Test
+    fun `a word to practise comes up far more often`() {
+        val egg = Clip(WordId("egg"), Language.WELSH)
+        fun asked(settings: KidsSettings) = (1..200).count { seed ->
+            (Rounds(settings, Random(seed)).next(Game.FIND) as FindRound).questions.any { it.target.word.id == egg.word }
+        }
+        val before = asked(welsh)
+        val after = asked(welsh.practising(egg, true))
+        assertTrue("$before before, $after after", after > before * 2)
+    }
+
+    private companion object {
+        const val TODAY = 20_000L
+        const val TAPS = 5_000
+        const val CHILDREN = 60
+        const val ROUNDS = 40
+
+        fun spots(round: Round): Int = when (round) {
+            is ListenRound -> round.pictures.size
+            is FindRound -> round.choices.size
+            is CountRound -> round.numbers.size
+            is PairsRound -> round.cards.size
+        }
+
+        fun theRightOne(round: Round): Int = when (round) {
+            is ListenRound -> round.heard.size
+            is FindRound -> round.choices.indexOf(round.questions[round.found].target)
+            is CountRound -> round.counted.size
+            is PairsRound -> round.turned.singleOrNull()?.let(round::partnerOf)
+                ?: round.cards.indices.first { !round.faceUp(it) }
+        }
+
+        fun theWrongOneFirst(round: Round): Int {
+            val right = theRightOne(round)
+            return if ((round as FindRound).missed) right else (right + 1) % round.choices.size
+        }
+    }
+}

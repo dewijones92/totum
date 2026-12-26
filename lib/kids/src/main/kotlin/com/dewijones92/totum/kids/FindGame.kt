@@ -3,16 +3,19 @@ package com.dewijones92.totum.kids
 internal object FindRules : GameRules {
     override fun possible(bag: Bag): Boolean = bag.looks >= FEWEST_PICTURES
 
-    override fun deal(bag: Bag, before: Int): Round {
+    override fun deal(bag: Bag, step: Step): Round {
+        val rung = checkNotNull(Ladder.rung(Game.FIND, step))
         val pictures = bag.pictures()
         val questions = pictures.take(FIND_QUESTIONS).map { target ->
             Question(
                 target = target,
-                others = (pictures - target).shuffled(bag.random).take(FindRound.MOST - 1),
+                others = (pictures - target).shuffled(bag.random)
+                    .sortedBy { rung.alike && it.word.set != target.word.set }
+                    .take(FindRound.MOST - 1),
                 place = bag.random.nextInt(PLACES),
             )
         }
-        return FindRound(bag.language, questions)
+        return FindRound(bag.language, questions, offered = rung.sizes.first)
     }
 
     private const val FIND_QUESTIONS = 5
@@ -58,7 +61,6 @@ public data class FindRound(
     private fun rightAfter(target: Picture): Turn {
         val next = copy(
             found = found + 1,
-            offered = (if (missed) offered - 1 else offered + 1).coerceIn(FEWEST, MOST),
             missed = false,
         )
         return Turn(next, listOfNotNull(clip(target), next.question))

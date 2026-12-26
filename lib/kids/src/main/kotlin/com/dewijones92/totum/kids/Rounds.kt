@@ -6,10 +6,12 @@ public class Rounds(
     public val settings: KidsSettings,
     private val random: Random = Random.Default,
     recorded: Set<Clip> = emptySet(),
+    private val mostPairs: () -> Int = { ALL_PAIRS },
+    private val progress: () -> Progress = ::Progress,
 ) {
     private val known = Language.entries.associateWith { settings.words(it, recorded).toSet() }
+    private val turns = Turns(settings.practised, progress)
     private val bags = Language.entries.associateWith(::bag)
-    private val played = mutableMapOf<Game, Int>()
     private var last: Language? = null
 
     public val games: List<Game> = Game.entries.filter { it in settings.games && languages(it).isNotEmpty() }
@@ -26,9 +28,12 @@ public class Rounds(
         val possible = languages(game)
         val language = chosen?.takeIf { it in possible } ?: nextLanguage(possible) ?: return null
         last = language
-        val before = played.getOrDefault(game, 0)
-        played[game] = before + 1
-        return game.rules.deal(bags.getValue(language), before)
+        return game.rules.deal(bags.getValue(language), stepThatFits(game, language))
+    }
+
+    private fun stepThatFits(game: Game, language: Language): Step {
+        val step = progress().step(game, language)
+        return if (game == Game.PAIRS && Ladder.pairs(step) > mostPairs()) step.down() else step
     }
 
     public fun others(round: Round): List<Language> {
@@ -51,10 +56,11 @@ public class Rounds(
         val own = known.getValue(language)
         val others = settings.languages.map { known.getValue(it) }
         val shared = own.filter { word -> word.set == WordSet.NUMBERS || others.all { word in it } }.toSet()
-        return Bag(language, shared, random).takeIf { it.looks >= PLENTY } ?: Bag(language, own, random)
+        return Bag(language, shared, random, turns).takeIf { it.looks >= PLENTY } ?: Bag(language, own, random, turns)
     }
 
     private companion object {
         const val PLENTY = 8
+        const val ALL_PAIRS = 6
     }
 }

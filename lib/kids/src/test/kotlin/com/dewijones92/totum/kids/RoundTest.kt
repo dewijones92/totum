@@ -48,18 +48,14 @@ class RoundTest {
     }
 
     @Test
-    fun `there are more choices while it goes well and fewer after a miss`() {
+    fun `the number of choices stays for the whole round`() {
         val others = listOf(train, egg, picture("milk"))
-        var round: Round = FindRound(Language.WELSH, List(6) { Question(dog, others, place = 0) })
-        val offered = mutableListOf<Int>()
-        fun choices() = (round as FindRound).choices.size.also(offered::add)
-        repeat(4) {
-            choices()
-            round = round.tap(0).round
+        var round: Round = FindRound(Language.WELSH, List(3) { Question(dog, others, place = 0) }, offered = 3)
+        listOf(0, 1, 0).forEach {
+            assertEquals(3, (round as FindRound).choices.size)
+            round = round.tap(it).round
         }
-        round = round.tap(1).round.tap(1).round.tap(0).round
-        choices()
-        assertEquals(listOf(2, 3, 4, 4, 3), offered)
+        assertEquals(3, (round as FindRound).choices.size)
     }
 
     @Test
