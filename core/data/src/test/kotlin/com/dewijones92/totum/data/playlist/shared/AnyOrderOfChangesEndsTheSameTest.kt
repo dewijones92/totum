@@ -5,6 +5,7 @@ import com.dewijones92.totum.data.playlist.SharingTestDevice.Companion.episode
 import com.dewijones92.totum.data.playlist.TestPi
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlaylistId
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -14,7 +15,7 @@ import kotlin.random.Random
 /** Three devices, each with a wrong clock of its own, over a connection that loses, repeats and delays. */
 class AnyOrderOfChangesEndsTheSameTest {
 
-    private class World(val random: Random, val bringsBack: Boolean) {
+    private class World(val random: Random, val bringsBack: Boolean, val crowded: Boolean) {
         val pi = TestPi().apply {
             losesAsk = { random.nextInt(LOSES_ONE_IN) == 0 }
             losesAnswer = { random.nextInt(LOSES_ONE_IN) == 0 }
@@ -29,11 +30,29 @@ class AnyOrderOfChangesEndsTheSameTest {
 
         suspend fun step() {
             val device = devices.random(random)
+            if (crowded && random.nextInt(CROWDED_ONE_IN) == 0) return crowd(device)
             when (val what = random.nextInt(STEPS)) {
                 in 0..1 -> device.sync()
                 2 -> device.store.create("list ${made++}")
                 3 -> if (random.nextInt(4) == 0) pi.restart() else pi.repeatsAnOldAsk()
                 else -> device.lists().randomOrNull(random)?.let { change(device, it.id, what) }
+            }
+        }
+
+        /** The same names and items on several devices, and sharing switched off and on again. */
+        private suspend fun crowd(device: SharingTestDevice) {
+            when (random.nextInt(5)) {
+                0 -> device.store.create("same ${random.nextInt(2)}")
+                1 -> device.sharing.recentlyDeleted.first().randomOrNull(random)
+                    ?.let { device.sharing.bringBack(it.id) }
+                2 -> {
+                    device.on.value = false
+                    device.sharing.stop()
+                    device.on.value = true
+                }
+                else -> device.lists().randomOrNull(random)?.let { list ->
+                    added.randomOrNull(random)?.let { device.store.addItem(list.id, episode(it)) }
+                }
             }
         }
 
@@ -81,16 +100,21 @@ class AnyOrderOfChangesEndsTheSameTest {
         suspend fun settle() {
             pi.losesAsk = { false }
             pi.losesAnswer = { false }
-            repeat(2) { devices.forEach { it.sync() } }
+            repeat(if (crowded) 4 else 2) { devices.forEach { it.sync() } }
         }
 
         suspend fun shown(device: SharingTestDevice): List<Pair<String, List<String>>> =
             device.lists().map { it.name to device.items(it.id) }.sortedBy { it.toString() }
     }
 
-    private fun worlds(count: Int, bringsBack: Boolean, check: suspend World.(seed: Int) -> Unit) = runBlocking {
+    private fun worlds(
+        count: Int,
+        bringsBack: Boolean,
+        crowded: Boolean = false,
+        check: suspend World.(seed: Int) -> Unit,
+    ) = runBlocking {
         repeat(count) { seed ->
-            val world = World(Random(seed), bringsBack)
+            val world = World(Random(seed), bringsBack, crowded)
             repeat(CHANGES) { world.step() }
             world.settle()
             world.check(seed)
@@ -116,6 +140,14 @@ class AnyOrderOfChangesEndsTheSameTest {
     @Test
     fun `with removals and deletes undone as well, no item that nobody removed is lost`() =
         worlds(WORLDS, bringsBack = true) { seed ->
+            areTheSame(seed)
+            val items = shown(devices.first()).flatMap { it.second }.toSet()
+            assertEquals("seed $seed: lost", emptySet<String>(), added - removed - items)
+        }
+
+    @Test
+    fun `with the same names and items on several devices they still end the same, and nothing is lost`() =
+        worlds(WORLDS, bringsBack = true, crowded = true) { seed ->
             areTheSame(seed)
             val items = shown(devices.first()).flatMap { it.second }.toSet()
             assertEquals("seed $seed: lost", emptySet<String>(), added - removed - items)
@@ -162,6 +194,7 @@ class AnyOrderOfChangesEndsTheSameTest {
         const val CHANGES = 60
         const val STEPS = 14
         const val LOSES_ONE_IN = 5
+        const val CROWDED_ONE_IN = 4
         const val MANY = 6_000
         const val WRONG_BY_MS = 400L * 24 * 60 * 60 * 1000
     }

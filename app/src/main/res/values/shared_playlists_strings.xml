@@ -8,6 +8,7 @@
     <string name="share_off">⏸️ Not shared with your other devices: it is off in Settings</string>
     <string name="share_not_signed_in">🔑 Not shared with your other devices: sign in to your home server in Settings</string>
     <string name="share_pi_too_old">⏳ Not shared yet: your Pi has to update itself first</string>
+    <string name="share_no_copy">⚠️ Not shared yet: no copy of your playlists could be saved in Downloads. Is there room on this phone?</string>
     <string name="share_not_reached">📴 The Pi does not answer. Your playlists here are as you left them</string>
     <string name="share_not_reached_since">📴 The Pi does not answer. Last the same: %1$s</string>
     <plurals name="share_waiting">

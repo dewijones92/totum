@@ -19,6 +19,14 @@ internal class PlaylistDesk(private val from: SharedPlaylistBook, private val no
 
     fun live(id: String): BookList? = lists[id] ?: lists.values.firstOrNull { id in it.aka }
 
+    fun joined(named: Set<String>): Map<String, String> =
+        named.mapNotNull { id -> live(id)?.id?.takeIf { it != id }?.let { id to it } }.toMap()
+
+    /** While it was deleted, a device may have joined its own copy of it to another list of that name. */
+    fun isItselfAgain(id: String) {
+        lists.values.filter { id in it.aka }.forEach { put(it.copy(aka = it.aka - id)) }
+    }
+
     fun remembered(id: String): BookDeleted? = deleted[id] ?: deleted.values.firstOrNull { id in it.list.aka }
 
     fun wasDeleted(id: String, name: String): Boolean =

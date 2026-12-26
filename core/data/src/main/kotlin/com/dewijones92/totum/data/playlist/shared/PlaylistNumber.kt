@@ -27,10 +27,6 @@ internal data class PlaylistNumber(val book: String, val run: String, val at: Lo
 internal sealed interface HeldNumber {
     val from: Long
 
-    data object Never : HeldNumber {
-        override val from: Long = 0
-    }
-
     data class Fits(override val from: Long, val removalsForgotten: Boolean) : HeldNumber
 
     data object NotOurs : HeldNumber {
@@ -42,10 +38,9 @@ internal fun SharedPlaylistBook.numberAt(at: Long): String =
     PlaylistNumber(book, (runs.lastOrNull { it.from < at } ?: runs.first()).id, at).text
 
 internal fun SharedPlaylistBook.judge(heard: String?): HeldNumber {
-    if (heard == null) return HeldNumber.Never
-    val number = PlaylistNumber.of(heard) ?: return HeldNumber.NotOurs
-    // It heard of nothing yet, so all it has to say still waits there. Nothing has to be said again.
-    if (number.at == 0L) return HeldNumber.Fits(0, removalsForgotten = forgottenUpTo > 0)
+    val number = heard?.let { PlaylistNumber.of(it) ?: return HeldNumber.NotOurs }
+    // It heard of nothing yet, so all it has to say still waits there, or its answer was lost. Nothing is said again.
+    if (number == null || number.at == 0L) return HeldNumber.Fits(0, removalsForgotten = forgottenUpTo > 0)
     if (number.book != book) return HeldNumber.NotOurs
     val index = runs.indexOfFirst { it.id == number.run }
     val fits = when {

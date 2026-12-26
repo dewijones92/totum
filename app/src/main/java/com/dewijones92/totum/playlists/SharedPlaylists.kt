@@ -95,6 +95,7 @@ class SharedPlaylists(
         SharingSign.Off -> "off"
         SharingSign.NoHomeServer -> "no home server"
         SharingSign.NotSignedIn -> "not signed in"
+        SharingSign.NoCopy -> "no copy could be kept in Downloads, so not joined"
         is SharingSign.Asking -> if (joining) "joining for the first time" else "asking"
         is SharingSign.Same -> "same everywhere at $atMs"
         is SharingSign.NotNow -> "not now: $waiting change(s) wait, last the same at $heardAtMs, Pi too old=$piTooOld"

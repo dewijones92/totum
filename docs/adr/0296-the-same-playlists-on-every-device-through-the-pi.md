@@ -29,6 +29,8 @@ same on the others, with no button and no Google account. ⭐ Starred is one of 
 - **The last new name to reach the Pi wins.** An item's place is a number the Pi gives, with room between the numbers.
 - **A delete is remembered for 30 days**, so a device from a drawer does not bring the playlist back, and "🗑️ Recently deleted" can. A device
   away longer than that gets the list of what is left, and keeps only what it never told anyone.
+- **A playlist brought back is itself again.** While it was deleted, a device may have joined its own copy to a newer playlist of that name.
+  The two then stay two, on that device too.
 - **A restore from a backup is old by definition** (`fromABackup`): it adds playlists and songs, but not what a device removed since.
 
 The rule is pure code in `:core:data` (`data/playlist/shared/`). The Pi runs `SharedPlaylistBook.hear`; the app runs `PlaylistTaker` on the
@@ -42,6 +44,10 @@ answer. `SharingPlaylistStore` decorates `LocalPlaylistStore`, so every way in (
   start, and the item appears in its place.
 - **An item the Pi left out because it should be here, but is not**: the device asks from the start the next time. It sends its number
   along, so the Pi also says what is left, and nothing that was removed meanwhile stays behind.
+- **An add that was taken back before it was sent** goes without its item. The device then has no row for it, so the Pi leaves nothing out,
+  and the device does not take the item for its own. The same item in another playlist does not count as this one either.
+- **The answer to a first join was lost**: the batch is sent again, and the Pi answers as it did, also which playlist became which. It says
+  what was removed since as well, although that device never got a number.
 
 ### What is sent, and when
 
@@ -68,9 +74,9 @@ happens once for each device with so much to say, so it stays simple.
 ## The ways back
 
 1. **The playlists as they were.** Before a device joins for the first time it writes them to `Download/Totum/Totum playlists before
-   sharing <date>.json` and keeps the file 30 days. No file, no join. To go back to it: Settings, switch **🔄 Same playlists on all your
-   devices** off, then Import and export, **Restore**, and choose the file. It only adds; a playlist that should not be there is deleted by hand.
-   With the switch off, neither reaches another device.
+   sharing <date>.json` and keeps the file 30 days. No file, no join, and the page says that this is why. To go back to it: Settings, switch
+   **🔄 Same playlists on all your devices** off, then Import and export, **Restore**, and choose the file. It only adds; a playlist that should
+   not be there is deleted by hand. With the switch off, neither reaches another device.
 2. **The switch.** Off stops every call and leaves every playlist as it is. On again is a first join.
 3. **A deleted playlist**: "🗑️ Recently deleted" at the end of the playlists page, 30 days, on every device.
 4. **The release.** An app with database version 32 does not open one of version 33. So a revert must keep `MIGRATION_32_33`, the four

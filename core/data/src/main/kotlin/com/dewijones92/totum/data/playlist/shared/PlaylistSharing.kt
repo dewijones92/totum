@@ -34,6 +34,9 @@ public sealed interface SharingSign {
 
     public data object NotSignedIn : SharingSign
 
+    /** No copy of the playlists could be kept, so this device does not join. */
+    public data object NoCopy : SharingSign
+
     public data class Asking(val joining: Boolean) : SharingSign
 
     public data class Same(val atMs: Long) : SharingSign
@@ -68,7 +71,7 @@ public class PlaylistSharing(
     private val pauseMs: Long = PAUSE_MS,
     private val work: CoroutineContext = Dispatchers.Default,
 ) {
-    private enum class Trouble { NO_HOME_SERVER, NOT_SIGNED_IN, PI_TOO_OLD, NO_ANSWER }
+    private enum class Trouble { NO_HOME_SERVER, NOT_SIGNED_IN, PI_TOO_OLD, NO_ANSWER, NO_COPY }
 
     private class Outgoing(val ask: PlaylistAsk, val sent: List<WaitingChange>)
 
@@ -101,6 +104,7 @@ public class PlaylistSharing(
                 !isOn -> SharingSign.Off
                 why == Trouble.NO_HOME_SERVER -> SharingSign.NoHomeServer
                 why == Trouble.NOT_SIGNED_IN -> SharingSign.NotSignedIn
+                why == Trouble.NO_COPY -> SharingSign.NoCopy
                 why != null -> SharingSign.NotNow(waits, state.heardAtMs, piTooOld = why == Trouble.PI_TOO_OLD)
                 state.heardAtMs == null || state.joining || waits > 0 -> SharingSign.Asking(state.joining)
                 else -> SharingSign.Same(state.heardAtMs)
@@ -167,7 +171,7 @@ public class PlaylistSharing(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
-            stuck(Trouble.NO_ANSWER, why, "no copy could be kept, so no join (${failure.javaClass.simpleName})")
+            stuck(Trouble.NO_COPY, why, "no copy could be kept, so no join (${failure.javaClass.simpleName})")
             return false
         }
         val items = notes.together {

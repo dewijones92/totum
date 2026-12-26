@@ -7,16 +7,16 @@ internal fun SharedPlaylistBook.newsFor(ask: PlaylistAsk, done: BookBatch): Play
     }
     val upTo = pageEnd(held.from)
     val range = (held.from + 1)..upTo
-    val names = ask.changes.mapTo(LinkedHashSet()) { it.list }
-        .mapNotNull { named -> lists.values.firstOrNull { named in it.aka }?.let { named to it.id } }.toMap()
-    val sent = ask.changes.filter { it.does == Does.ADD }.mapTo(HashSet()) { (names[it.list] ?: it.list) to it.key }
+    // An add without its item was taken back before it was sent, so that device has no row for it.
+    val sent = ask.changes.filter { it.does == Does.ADD && it.item != null }
+        .mapTo(HashSet()) { (done.joined[it.list] ?: it.list) to it.key }
     val fits = held is HeldNumber.Fits
     return PlaylistNews(
         number = numberAt(upTo),
         lists = lists.values.mapNotNull { it.newsIn(range, sent, withRemovals = fits) },
         goneLists = deleted.values.filter { fits && it.at in range && it.list.id !in lists }.map { it.list.id },
         onlyThese = keysLeft().takeIf { held is HeldNumber.Fits && held.removalsForgotten },
-        joined = names,
+        joined = done.joined,
         notKnown = done.notKnown,
         refused = done.refused,
         more = upTo < at,

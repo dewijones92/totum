@@ -5,6 +5,7 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.PlaylistId
 import kotlinx.serialization.json.JsonObject
+import java.util.UUID
 
 internal class TookNews(
     val together: Set<String>,
@@ -42,11 +43,12 @@ internal class PlaylistTaker(
         val unknown = news.notKnown.toSet()
         val taken = sent.filterIndexed { index, _ -> index !in unknown }
         notes.forgetWaiting(taken.map { it.seq })
-        holdMine(sent.filterIndexed { index, _ -> index !in unknown && index !in news.refused })
+        val mine = sent.filterIndexed { index, _ -> index !in unknown && index !in news.refused }.addsStillHere()
+        holdMine(mine)
         news.refused.mapNotNull(sent::getOrNull).forEach { refused(it) }
         news.onlyThese?.let { onlyThese(it) }
         news.goneLists.forEach { goneList(it) }
-        val rowsSent = sent.filter { it.itemId != null }.associate { it.change.key to it.itemId }
+        val rowsSent = mine.associate { (it.change.list to it.change.key) to it.itemId }
         news.lists.forEach { takeList(it, rowsSent, known = it.id in before) }
         return TookNews(together.toSet(), newLists.toSet(), added, removed, missing)
     }
@@ -76,8 +78,8 @@ internal class PlaylistTaker(
     }
 
     /** What the Pi took from here is confirmed at once: it may come back only some pages later. */
-    private suspend fun holdMine(taken: List<WaitingChange>) {
-        taken.filter { it.change.does == Does.ADD }.groupBy { it.change.list }.forEach { (shared, adds) ->
+    private suspend fun holdMine(mine: List<WaitingChange>) {
+        mine.groupBy { it.change.list }.forEach { (shared, adds) ->
             val link = linkTo(shared) ?: return@forEach
             val removedSince = notes.waitingIn(link.shared).filter { it.change.does == Does.REMOVE }
                 .mapTo(HashSet()) { it.change.key }
@@ -139,7 +141,7 @@ internal class PlaylistTaker(
         notes.drop(link.list, items.map { it.key })
     }
 
-    private suspend fun takeList(news: ListNews, rowsSent: Map<String?, String?>, known: Boolean) {
+    private suspend fun takeList(news: ListNews, rowsSent: Map<Pair<String, String?>, String?>, known: Boolean) {
         val waits = notes.waitingIn(news.id)
         val link = linkTo(news.id) ?: newList(news, waits) ?: return
         val id = PlaylistId(link.list)
@@ -150,7 +152,7 @@ internal class PlaylistTaker(
         leave(link, news.gone.mapNotNull(held::get))
         val last = waits.filter { it.change.key != null }.associateBy { it.change.key }
         val foreign = news.items.filter { last[it.key]?.change?.does != Does.REMOVE }.mapNotNull { item ->
-            val row = held[item.key]?.row ?: rowsSent[item.key] ?: last[item.key]?.itemId
+            val row = held[item.key]?.row ?: rowsSent[news.id to item.key] ?: last[item.key]?.itemId
             takeItem(id, item, row, heldUnread = held[item.key]?.itemId == HeldItem.UNREADABLE)
         }
         notes.hold(foreign.map { it.first })
@@ -159,13 +161,15 @@ internal class PlaylistTaker(
 
     private suspend fun newList(news: ListNews, waits: List<WaitingChange>): ListLink? {
         if (waits.any { it.change.does == Does.DELETE }) return null
-        val id = PlaylistId(news.id)
+        // A playlist made here keeps its id when it joins another's, and its old name at the Pi can come back.
+        val taken = notes.links().any { it.list == news.id }
+        val id = PlaylistId(if (taken) UUID.randomUUID().toString() else news.id)
         if (store.nameOf(id) == null) {
             store.restore(RemovedPlaylist(id, news.name, news.createdAtMs, emptyList()))
             newLists += id.value
             added++
         }
-        return ListLink(news.id, news.id)
+        return ListLink(id.value, news.id)
     }
 
     /** The item as the Pi confirmed it, and whether it is new here. [row] is what it is called here, if it is here. */
@@ -187,3 +191,11 @@ internal class PlaylistTaker(
         return HeldItem(id.value, item.key, itemId, item.marks, item.onlyOn) to isNew
     }
 }
+
+/** The adds that nothing later in the same batch took back: only their rows are here. */
+private fun List<WaitingChange>.addsStillHere(): List<WaitingChange> = filterIndexed { index, one ->
+    one.change.does == Does.ADD && subList(index + 1, size).none { it.change.takesBack(one.change) }
+}
+
+private fun PlaylistChange.takesBack(add: PlaylistChange): Boolean =
+    list == add.list && (does == Does.DELETE || (does == Does.REMOVE && key == add.key))

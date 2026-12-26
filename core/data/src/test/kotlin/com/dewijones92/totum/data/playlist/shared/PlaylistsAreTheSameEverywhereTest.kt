@@ -126,6 +126,49 @@ class PlaylistsAreTheSameEverywhereTest {
     }
 
     @Test
+    fun `an add taken back before it was sent hides nothing that another device adds`() = runTest {
+        val list = phone.has("Mix", "a")
+        bothSync()
+        tablet.store.addItem(tablet.list("Mix"), episode("before"))
+        tablet.sync()
+        listOf("before", "after").forEach {
+            phone.store.addItem(list, episode(it))
+            phone.store.removeItem(list, MediaItemId(it))
+        }
+        phone.sync()
+        assertEquals(listOf("a", "before"), phone.items(list))
+
+        tablet.store.addItem(tablet.list("Mix"), episode("after"))
+        tablet.sync()
+        bothSync()
+        sameEverywhere(mapOf("Mix" to listOf("a", "before", "after")))
+    }
+
+    @Test
+    fun `an add and a delete in one go hide nothing that another device added`() = runTest {
+        val list = phone.has("Mix", "a")
+        bothSync()
+        tablet.store.addItem(tablet.list("Mix"), episode("x"))
+        tablet.sync()
+        phone.store.addItem(list, episode("x"))
+        phone.store.delete(list)
+        bothSync()
+        sameEverywhere(mapOf("Mix" to listOf("x")))
+    }
+
+    @Test
+    fun `one item added to two playlists on two devices is in both`() = runTest {
+        phone.has("Mix", "a")
+        phone.has("Other", "b")
+        bothSync()
+        tablet.store.addItem(tablet.list("Other"), episode("x"))
+        tablet.sync()
+        phone.store.addItem(phone.list("Mix"), episode("x"))
+        bothSync()
+        sameEverywhere(mapOf("Mix" to listOf("a", "x"), "Other" to listOf("b", "x")))
+    }
+
+    @Test
     fun `a deleted playlist goes everywhere, and comes back with only what was added meanwhile`() = runTest {
         val list = phone.has("Mix", "a", "b")
         phone.has("Gone", "x")
@@ -198,6 +241,30 @@ class PlaylistsAreTheSameEverywhereTest {
 
         sameEverywhere(mapOf("Mix" to listOf("a", "b")))
         assertEquals(emptyList<DeletedPlaylist>(), tablet.sharing.recentlyDeleted.first())
+    }
+
+    @Test
+    fun `a playlist brought back stays apart from a newer one of its name`() = runTest {
+        phone.has("Party", "old")
+        bothSync()
+        val first = tablet.list("Party")
+        phone.on.value = false
+        phone.sharing.stop()
+        tablet.store.delete(first)
+        tablet.has("Party", "new")
+        tablet.sync()
+        phone.on.value = true
+        bothSync()
+        sameEverywhere(mapOf("Party" to listOf("new", "old")))
+
+        tablet.sharing.bringBack(first.value)
+        bothSync()
+        val back = tablet.lists().map { it.id }.single { it == first }
+        tablet.store.addItem(back, episode("later"))
+        bothSync()
+        val both = setOf(listOf("new", "old"), listOf("old", "later"))
+        assertEquals(both, tablet.lists().map { tablet.items(it.id) }.toSet())
+        assertEquals(both, phone.lists().map { phone.items(it.id) }.toSet())
     }
 
     @Test
@@ -307,6 +374,23 @@ class PlaylistsAreTheSameEverywhereTest {
         assertEquals("the same batch is not done again", before, pi.book.at)
 
         pi.losesAnswer = { false }
+        bothSync()
+        sameEverywhere(mapOf("Mix" to listOf("b")))
+    }
+
+    @Test
+    fun `what others removed before a lost first answer was asked for again goes here too`() = runTest {
+        tablet.has("Party", "t")
+        tablet.sync()
+        phone.has("Party", "p")
+        phone.has("Mix", "a", "b")
+        pi.losesAnswer = { pi.heard.last().changes.isNotEmpty() }
+        phone.sync()
+        pi.losesAnswer = { false }
+        tablet.sync()
+        tablet.store.delete(tablet.list("Party"))
+        tablet.store.removeItem(tablet.list("Mix"), MediaItemId("a"))
+        tablet.sync()
         bothSync()
         sameEverywhere(mapOf("Mix" to listOf("b")))
     }
@@ -531,6 +615,7 @@ class PlaylistsAreTheSameEverywhereTest {
         careful.store.create("Mix")
         careful.sync()
         assertFalse(careful.notes.state().joined)
+        assertEquals(SharingSign.NoCopy, careful.sharing.sign.first())
         assertEquals("only whether the Pi knows the route was asked", listOf(PlaylistAsk(peek = true)), pi.heard)
     }
 

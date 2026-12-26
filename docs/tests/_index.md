@@ -2567,8 +2567,8 @@ and the tests of that have not been run against the older code), and on the emul
 
 | What | Kind | Where |
 |---|---|---|
-| The rule: a first join, two devices apart, remove and add crossing, delete and undo, bring back, a restore, a lost answer, a Pi put back to an older file, a device away for longer than 30 days, an older Pi, a newer app, an item only a newer app can read, asking again from the start, the switch | JVM unit | `:core:data` `PlaylistsAreTheSameEverywhereTest` |
-| Three devices with wrong clocks, any order, lost and repeated calls: all end the same, nothing added is lost and nothing removed returns; 6,000 items | JVM unit | `:core:data` `AnyOrderOfChangesEndsTheSameTest` |
+| The rule: a first join, two devices apart, remove and add crossing, delete and undo, bring back, a restore, a lost answer, a Pi put back to an older file, a device away for longer than 30 days, an older Pi, a newer app, an item only a newer app can read, asking again from the start, an add taken back before it was sent, one item in two playlists, a playlist brought back beside a newer one of its name, a lost first answer, no copy, the switch | JVM unit | `:core:data` `PlaylistsAreTheSameEverywhereTest` |
+| Three devices with wrong clocks, any order, lost and repeated calls: all end the same, nothing added is lost and nothing removed returns; the same names and items on several devices, with the switch off and on; 6,000 items | JVM unit | `:core:data` `AnyOrderOfChangesEndsTheSameTest` |
 | The same through the real server, with its file, a restart, an older and an unreadable file, and the real token check in front | JVM, needs python3 | `:cli` `PlaylistsAreSharedThroughARealServerTest` |
 | When the Pi is asked: the front, the network, a sign-in, once after several changes, and never on a clock; off asks nothing | JVM unit | `:app` `PlaylistsAreSharedAtTheRightMomentsTest` |
 | A restore does not undo what another device removed; a new phone that only heard of playlists is still new; the copy before the join is read by Restore | JVM unit | `:app` `BackupServiceTest` |

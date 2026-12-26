@@ -86,6 +86,7 @@ internal fun SharingSign.words(resources: Resources, ago: (Long) -> String): Str
     SharingSign.NoHomeServer -> null
     SharingSign.Off -> resources.getString(R.string.share_off)
     SharingSign.NotSignedIn -> resources.getString(R.string.share_not_signed_in)
+    SharingSign.NoCopy -> resources.getString(R.string.share_no_copy)
     is SharingSign.Asking -> resources.getString(if (joining) R.string.share_joining else R.string.share_asking)
     is SharingSign.Same -> resources.getString(R.string.share_same, ago(atMs))
     is SharingSign.NotNow -> listOfNotNull(

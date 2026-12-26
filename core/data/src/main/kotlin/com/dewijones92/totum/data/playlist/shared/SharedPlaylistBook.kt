@@ -72,7 +72,13 @@ public data class BookGone(val at: Long, val atMs: Long, val was: BookItem)
 public data class BookDeleted(val list: BookList, val at: Long, val atMs: Long, val by: String? = null)
 
 @Serializable
-public data class BookBatch(val id: String, val notKnown: List<Int> = emptyList(), val refused: List<Int> = emptyList())
+public data class BookBatch(
+    val id: String,
+    val notKnown: List<Int> = emptyList(),
+    val refused: List<Int> = emptyList(),
+    /** Which list each one named became. Kept, because the answer may be lost and that list deleted meanwhile. */
+    val joined: Map<String, String> = emptyMap(),
+)
 
 public class HeardPlaylists(public val book: SharedPlaylistBook, public val news: PlaylistNews, public val said: String)
 

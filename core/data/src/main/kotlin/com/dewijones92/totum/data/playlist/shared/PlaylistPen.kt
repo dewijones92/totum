@@ -16,6 +16,7 @@ internal class PlaylistPen(from: SharedPlaylistBook, private val nowMs: Long) {
             id = ask.batch.orEmpty(),
             notKnown = taken.indices.filter { taken[it] == Taken.NOT_KNOWN },
             refused = taken.indices.filter { taken[it] == Taken.REFUSED },
+            joined = desk.joined(ask.changes.mapTo(LinkedHashSet()) { it.list }),
         )
     }
 
@@ -144,6 +145,7 @@ internal class PlaylistPen(from: SharedPlaylistBook, private val nowMs: Long) {
         val held = desk.remembered(change.list) ?: return
         val mark = change.mark ?: return
         desk.deleted.remove(held.list.id)
+        desk.isItselfAgain(held.list.id)
         val now = desk.lists[held.list.id]
         val there = now?.items.orEmpty()
         val back = held.list.items.filter { old -> there.none { it.key == old.key } }
