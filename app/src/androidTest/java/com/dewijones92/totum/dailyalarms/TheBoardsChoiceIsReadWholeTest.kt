@@ -91,19 +91,29 @@ class TheBoardsChoiceIsReadWholeTest {
     @Test
     fun inTheShadeWithTheLargestLetters() = inTheShade(2f, "board-choose-largest-letters")
 
+    private fun offered() = PhoneInHand.whereOnTheScreen("Choose alarms") != null
+
+    /** A paused player's card above the board can push its buttons off a small screen. */
+    private fun scrollTheShade() = with(context.resources.displayMetrics) {
+        val x = widthPixels / 2
+        PhoneInHand.shell("input swipe $x ${heightPixels * 4 / 5} $x ${heightPixels / 2} $SCROLLS_IN_MS")
+        Thread.sleep(OPENS_IN_MS)
+        PhoneInHand.shell("cmd statusbar expand-notifications")
+    }
+
     /** In a group of its own, or Android would fold it into one line with the app's other notifications. */
     private fun inTheShade(size: Float, name: String) {
         letters(size)
         manager.notify(ALONE, ALONE_ID, Notification.Builder.recoverBuilder(context, board()).setGroup(ALONE).build())
         PhoneInHand.shell("cmd statusbar expand-notifications")
 
-        val opened = PhoneInHand.eventually {
-            val seen = PhoneInHand.whereOnTheScreen("Choose alarms") != null
-            if (!seen) {
+        val opened = PhoneInHand.eventually(OPENED_WITHIN_MS) {
+            offered() || run {
                 PhoneInHand.whereIsTheOneDescribedAs("Expand")?.let(PhoneInHand::touch)
                 Thread.sleep(OPENS_IN_MS)
+                if (!offered()) scrollTheShade()
+                offered()
             }
-            seen
         }
         TestShots.take(name)
         assertTrue("the opened board was not in the shade", opened)
@@ -114,6 +124,8 @@ class TheBoardsChoiceIsReadWholeTest {
         const val ALONE = "board-alone"
         const val ALONE_ID = 7_396
         const val OPENS_IN_MS = 700L
+        const val OPENED_WITHIN_MS = 20_000L
+        const val SCROLLS_IN_MS = 400L
         const val CHANGES_IN_MS = 3_000L
         const val TRIES = 4
         const val A_LITTLE = 0.05f
