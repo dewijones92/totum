@@ -1,0 +1,9 @@
+package com.dewijones92.totum.cli.serve.cast
+
+import com.dewijones92.totum.playback.cast.CastFormat
+import com.dewijones92.totum.playback.cast.CastStreamServer
+import com.dewijones92.totum.playback.cast.control.DlnaControl
+
+@Suppress("UnusedParameter")
+internal fun DlnaControl.send(server: CastStreamServer, url: String, title: String, at: Long) =
+    load(url, CastFormat.mimeOf(url, format), title, at, checkNotNull(server.sendsPicture(url)))

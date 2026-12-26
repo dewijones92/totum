@@ -1,0 +1,42 @@
+name: Scratch CastBay
+on:
+  push:
+    branches: ["scratch/castbay"]
+permissions:
+  contents: read
+jobs:
+  castbay:
+    name: CastBay with the code of ${{ matrix.code }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        code: [main, fix]
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - if: matrix.code == 'main'
+        run: git checkout eea486a72 -- core cli/src
+      - run: cp tools/ci/castbay/${{ matrix.code }}.txt cli/src/test/kotlin/com/dewijones92/totum/cli/serve/cast/ScratchSend.kt
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with: { cache-read-only: true }
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - run: tools/ci/apt-install.sh ffmpeg
+      - run: ./gradlew :cli:testClasses
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          ram-size: 4096M
+          disk-size: 6000M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: bash tools/ci/castbay/run.sh seen ${{ matrix.code }}
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: castbay-${{ matrix.code }}, path: seen/, retention-days: 7 }
