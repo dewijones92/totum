@@ -17,4 +17,8 @@ data class PlaybackToggles(
     val onSetRepeatMode: (RepeatMode) -> Unit = {},
     val repeatOptions: List<RepeatMode> = RepeatMode.entries,
     val onKidLock: (() -> Unit)? = null,
+    /** Only for a karaoke song that has both versions. */
+    val singer: SingerSwitch? = null,
 )
+
+data class SingerSwitch(val on: Boolean, val onSet: (Boolean) -> Unit)

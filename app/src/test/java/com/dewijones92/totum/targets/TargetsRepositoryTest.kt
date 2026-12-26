@@ -28,6 +28,7 @@ import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.data.targets.TargetTrouble
 import com.dewijones92.totum.data.targets.TargetsAnswer
 import com.dewijones92.totum.data.targets.TroubleKind
+import com.dewijones92.totum.domain.KaraokeSongId
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PhoneMediaEntry
@@ -429,6 +430,20 @@ class TargetsRepositoryTest {
         assertEquals(1, playedHere.size)
         val end = ended.single().end as OperationEnd.Failed
         assertTrue(end.why, end.why.contains("could not be shared"))
+    }
+
+    @Test
+    fun `a karaoke song is not sent to the home server yet, and plays here with the reason`() = runTest {
+        selectTv()
+        val song = PlayableItem(item("karaoke:tin-boat").item, PlayHandle.Karaoke(KaraokeSongId.parse("tin-boat")!!))
+
+        repository.take(listOf(song), QueueMode.PLAY, null, null)
+        scope.advanceUntilIdle()
+
+        assertTrue(api.queued.isEmpty())
+        assertEquals(1, playedHere.size)
+        val end = ended.single().end as OperationEnd.Failed
+        assertTrue(end.why, PhoneFiles.noKaraokeYet in end.why)
     }
 
     @Test

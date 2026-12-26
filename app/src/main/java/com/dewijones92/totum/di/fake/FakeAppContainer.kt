@@ -116,6 +116,8 @@ import com.dewijones92.totum.innertube.related.fake.FakeYouTubeRelated
 import com.dewijones92.totum.innertube.subscriptions.fake.FakeYouTubeSubscriptions
 import com.dewijones92.totum.jobs.InMemoryLastRunStore
 import com.dewijones92.totum.jobs.LastRuns
+import com.dewijones92.totum.karaoke.InMemoryKaraokeChoices
+import com.dewijones92.totum.karaoke.Karaoke
 import com.dewijones92.totum.kidlock.KidLock
 import com.dewijones92.totum.kids.InMemoryKidsStore
 import com.dewijones92.totum.kids.KidsCorner
@@ -293,6 +295,7 @@ class FakeAppContainer(
         alarmRings = emptyFlow(),
         scope = applicationScope,
     ),
+    override val karaoke: Karaoke = Karaoke(InMemoryKaraokeChoices(), { FetchResult.Failure("no page here") }),
     override val kidsCorner: KidsCorner = KidsCorner(InMemoryKidsStore(), kidLock, SilentKidsVoice(), ownVoice),
     override val dailyAlarms: DailyAlarmController = DailyAlarmController(InMemoryDailyAlarmStore(), NoDailyAlarmPorts),
     override val phoneUse: PhoneUse = PhoneUse(

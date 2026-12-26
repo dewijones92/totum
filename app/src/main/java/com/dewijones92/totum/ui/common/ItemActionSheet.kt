@@ -6,6 +6,8 @@ import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaKind
+import com.dewijones92.totum.domain.canBeDownloaded
+import com.dewijones92.totum.domain.isKaraoke
 import com.dewijones92.totum.domain.offersDownloadChoice
 import com.dewijones92.totum.domain.offersListenAndWatch
 import com.dewijones92.totum.domain.pillar
@@ -47,9 +49,11 @@ internal fun ItemActionSheet(
         onDownloadVideo = { actions.chooseDownload(item, pillar, askAnyway = false, videoOnly = true) }
             .takeIf { video && local !is DownloadState.Downloading && local.mayStillGetThePicture() },
         onDownload = { actions.chooseDownload(item, pillar, askAnyway = false) }
-            .takeIf { local !is DownloadState.Downloaded && local !is DownloadState.Downloading },
+            .takeIf {
+                item.canBeDownloaded && local !is DownloadState.Downloaded && local !is DownloadState.Downloading
+            },
         onDeleteDownload = { actions.deleteDownload(item.id) }.takeIf { local is DownloadState.Downloaded },
-        onSwitchMode = { actions.switchMode(item) }.takeIf { item.offersListenAndWatch(pillar) },
+        onSwitchMode = { actions.switchMode(item) }.takeIf { item.offersListenAndWatch(pillar) && !item.isKaraoke },
         audioMode = actions.audioMode,
         onGoToSource = actions.sourceLink(item),
         sourcePillar = pillar,

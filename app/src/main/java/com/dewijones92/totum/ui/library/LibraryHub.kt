@@ -62,7 +62,7 @@ internal fun LibraryHub(
 ) {
     Column(modifier = modifier.fillMaxSize()) {
         ScreenHeader(stringResource(R.string.destination_library))
-        LazyColumn(modifier = Modifier.weight(1f)) {
+        LazyColumn(modifier = Modifier.weight(1f).testTag(LIBRARY_LIST_TAG)) {
             carryOnSection(carryOn)
             item { GroupTiles(groups) }
             item { kidTv() }
@@ -247,6 +247,7 @@ internal fun LibraryTile(
     }
 }
 
+internal const val LIBRARY_LIST_TAG = "library-list"
 internal const val DOWNLOADS_TILE_TAG = "library-downloads-tile"
 private val TILE_GAP = 12.dp
 private val TILE_HEIGHT = 104.dp

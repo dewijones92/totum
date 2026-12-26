@@ -13,6 +13,7 @@ import com.dewijones92.totum.data.home.HomeJobState
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.canBeDownloaded
 import com.dewijones92.totum.domain.isOnThisPhone
 import com.dewijones92.totum.domain.phoneFileForThePi
 import com.dewijones92.totum.domain.toPlayableOrNull
@@ -57,6 +58,7 @@ internal fun HomeDownloadActions(item: MediaItem?, onDismiss: () -> Unit) {
         PhoneFileHomeAction(item, home, onDismiss)
         return
     }
+    if (!item.canBeDownloaded) return
     val local = downloadStateOf(id)
     val anyJob = homeJobOf(id)
     if (anyJob == null && local is DownloadState.Downloaded && home.available) {

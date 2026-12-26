@@ -6,7 +6,7 @@ public enum class Picture { YES, NO, UNKNOWN }
 
 public val MediaItem.picture: Picture
     get() = when {
-        pillar == MediaKind.VIDEO || opensExternally -> Picture.YES
+        pillar == MediaKind.VIDEO || opensExternally || isKaraoke -> Picture.YES
         phoneMediaKind == PhoneMediaKind.VIDEO || phoneMediaKind == PhoneMediaKind.PHOTO -> Picture.YES
         phoneMediaKind == PhoneMediaKind.AUDIO -> Picture.NO
         else -> pictureOf(id.value, mediaUrl?.value)
@@ -21,7 +21,7 @@ public fun pictureOf(id: String, address: String?): Picture = when {
 
 public val PlayableItem.picture: Picture
     get() = when (handle) {
-        is PlayHandle.Video, is PlayHandle.LocalVideo, is PlayHandle.External -> Picture.YES
+        is PlayHandle.Video, is PlayHandle.LocalVideo, is PlayHandle.External, is PlayHandle.Karaoke -> Picture.YES
         is PlayHandle.Podcast -> item.picture
     }
 

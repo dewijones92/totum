@@ -227,6 +227,11 @@ internal enum class SettingsRow(
         R.string.settings_share_playlists_summary,
         "sync shared playlist tablet other phone pi",
     ),
+    KARAOKE(
+        R.string.settings_karaoke,
+        R.string.settings_diagnostics_section,
+        keywords = "karaoke sing songs words page address",
+    ),
     CHECK_CONTENT(
         R.string.settings_check_content,
         R.string.settings_diagnostics_section,

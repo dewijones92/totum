@@ -54,7 +54,7 @@ internal class QueueArming(private val controller: PlaybackController, private v
                 )
                 true
             }
-            is PlayRoute.External, is PlayRoute.Refused -> false
+            is PlayRoute.External, is PlayRoute.Refused, is PlayRoute.KaraokeStream -> false
         }
     }
 }

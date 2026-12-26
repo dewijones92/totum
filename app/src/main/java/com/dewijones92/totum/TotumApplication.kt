@@ -238,7 +238,7 @@ class TotumApplication : Application(), SingletonImageLoader.Factory {
      * rest of the app uses. Crossfade so images fade in rather than pop.
      */
     override fun newImageLoader(context: PlatformContext): ImageLoader =
-        homeServerAwareImageLoader(context, container.pictures)
+        homeServerAwareImageLoader(context, container.pictures, container.karaoke)
 }
 
 private fun Application.recordFirstUsesOnARealPhone() {

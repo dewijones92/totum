@@ -8,6 +8,7 @@ import com.dewijones92.totum.domain.PhoneMediaIds
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.canonicalItemId
+import com.dewijones92.totum.domain.karaokeOrNull
 import com.dewijones92.totum.domain.phoneFileForThePi
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
@@ -27,6 +28,7 @@ internal fun PlayableItem.sharedForm(): SharedForm? {
 private fun PlayableItem.withoutItsPath(): PlayableItem? = when (val how = handle) {
     is PlayHandle.LocalVideo -> youTubeWatchUrl(item.id.value)?.let { copy(handle = PlayHandle.Video(it)) }
     is PlayHandle.Podcast -> if (how.localPath == null) this else copy(handle = how.copy(localPath = null))
+    is PlayHandle.Karaoke -> item.karaokeOrNull()
     is PlayHandle.Video, is PlayHandle.External -> this
 }
 

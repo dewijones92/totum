@@ -9,7 +9,10 @@ import com.dewijones92.totum.data.queue.QueueEntry
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.RepeatMode
+import com.dewijones92.totum.domain.karaokeSong
+import com.dewijones92.totum.karaoke.Singer
 import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.queue.PhoneQueueEdits
 import com.dewijones92.totum.queue.PlaybackQueue
@@ -20,10 +23,12 @@ import com.dewijones92.totum.ui.player.PlaybackToggles
 import com.dewijones92.totum.ui.player.PlayerActions
 import com.dewijones92.totum.ui.player.QualityControl
 import com.dewijones92.totum.ui.player.QueueControls
+import com.dewijones92.totum.ui.player.SingerSwitch
 import com.dewijones92.totum.ui.player.WatchViewModel
 import com.dewijones92.totum.ui.queue.QueueChanges
 import com.dewijones92.totum.ui.queue.rememberQueueChanges
 import com.dewijones92.totum.video.VideoPlaybackLauncher
+import kotlinx.coroutines.launch
 
 @Composable
 internal fun upNextControls(queue: PlaybackQueue, upNext: List<QueueEntry>): QueueControls {
@@ -91,3 +96,15 @@ internal fun playbackToggles(
     repeatOptions = repeatOptions,
     onKidLock = { container.kidLock.lock("the player's Kid lock tile") },
 )
+
+/** With or without the singer, for the karaoke song that plays; it goes on from its place. */
+@Composable
+internal fun singerSwitch(container: AppContainer, playing: PlayableItem?): SingerSwitch? {
+    val withBoth by container.karaoke.withBothVersions.collectAsStateWithLifecycle()
+    val settings by container.karaoke.settings.collectAsStateWithLifecycle()
+    val id = playing?.item?.takeIf { it.karaokeSong in withBoth }?.id ?: return null
+    return SingerSwitch(on = settings.singer == Singer.ON) { on ->
+        container.karaoke.setSinger(if (on) Singer.ON else Singer.OFF)
+        container.applicationScope.launch { container.playbackQueue.switchCurrentMode(id) }
+    }
+}

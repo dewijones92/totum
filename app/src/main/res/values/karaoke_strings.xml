@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="karaoke_title">🎤 Karaoke</string>
+    <string name="karaoke_tile_detail">🎶 The songs on your karaoke page, as films with the words</string>
+    <string name="karaoke_empty">📭 There are no songs on the page yet.</string>
+    <string name="karaoke_retry">🔄 Try again</string>
+    <string name="karaoke_singer">Singer</string>
+    <string name="karaoke_no_address">⚪ No karaoke page is set. Add its address in Settings.</string>
+    <string name="karaoke_no_answer">📡 The karaoke page did not answer. Is there a connection?</string>
+    <string name="karaoke_not_there">❓ There is no karaoke page at that address. Check it in Settings.</string>
+    <string name="karaoke_newer">⬆️ The karaoke page is newer than this version of Totum. Update Totum to use it.</string>
+    <string name="karaoke_not_understood">❓ That page is not one Totum can read as a karaoke page.</string>
+    <string name="refused_karaoke">the karaoke page did not answer, or does not have this song any more</string>
+    <string name="settings_karaoke">Karaoke page</string>
+    <string name="settings_karaoke_off">⚪ Off. Tap to add the address of a karaoke page.</string>
+    <string name="settings_karaoke_on">✅ On. Its songs are in the Library.</string>
+    <string name="settings_karaoke_address">Address of the page</string>
+    <string name="settings_karaoke_private">🔒 The address stays on this phone. It is never in a report or a backup.</string>
+    <string name="settings_karaoke_wrong">❌ That is not an address.</string>
+    <string name="settings_karaoke_save">Save</string>
+    <string name="settings_karaoke_remove">Turn off</string>
+</resources>

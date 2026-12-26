@@ -69,6 +69,7 @@ public class FollowedSources(
             item.sourceId == TorrentIds.SOURCE -> "torrent files: they came from no channel or show"
             item.isJellyfin -> "Jellyfin films and episodes: they came from no channel or show"
             item.isOnThisPhone -> "files on this phone: they came from no channel or show"
+            item.isKaraoke -> "karaoke songs: they came from no channel or show"
             else -> null
         }
     }

@@ -170,6 +170,7 @@ private fun MainSettings(
         }
         AnchoredRow(SettingsRow.HOME_SERVER) { HomeServerRow(container) }
         AnchoredRow(SettingsRow.SHARE_PLAYLISTS) { SharePlaylistsRow(settings, prefs) }
+        AnchoredRow(SettingsRow.KARAOKE) { KaraokeRow(container.karaoke) }
         AnchoredRow(SettingsRow.CHECK_CONTENT) { CheckForContentRow(container) }
         AnchoredRow(SettingsRow.SEND_DIAGNOSTICS) { DiagnosticsRow(container) }
         AnchoredRow(SettingsRow.REPORT_GESTURE) {
@@ -442,7 +443,7 @@ internal fun SwitchRow(
 }
 
 @Composable
-internal fun NavRow(label: String, onClick: () -> Unit) {
+internal fun NavRow(label: String, summary: String? = null, onClick: () -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -451,7 +452,16 @@ internal fun NavRow(label: String, onClick: () -> Unit) {
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 16.dp),
     ) {
-        Text(text = label, style = MaterialTheme.typography.bodyLarge)
+        Column(Modifier.weight(1f)) {
+            Text(text = label, style = MaterialTheme.typography.bodyLarge)
+            if (summary != null) {
+                Text(
+                    text = summary,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
         Icon(
             Icons.AutoMirrored.Filled.KeyboardArrowRight,
             contentDescription = null,

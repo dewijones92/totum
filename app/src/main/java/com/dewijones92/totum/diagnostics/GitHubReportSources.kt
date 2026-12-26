@@ -28,8 +28,11 @@ internal object GitHubReportSources {
 internal fun knownHomeHosts(homeServerBase: String, builtInBase: String = BuildConfig.HOME_SERVER): List<String> =
     HomeServerHosts.allFor(listOf(homeServerBase, builtInBase))
 
-internal fun reportSecrets(homeServerToken: String, prowlarrKey: String): List<String> =
-    listOf(homeServerToken, prowlarrKey)
+internal fun reportSecrets(
+    homeServerToken: String,
+    prowlarrKey: String,
+    karaoke: List<String> = emptyList(),
+): List<String> = listOf(homeServerToken, prowlarrKey) + karaoke
 
 internal fun reportRedactorFor(
     homeServerBase: String,
@@ -37,8 +40,9 @@ internal fun reportRedactorFor(
     prowlarrKey: String,
     builtInBase: String = BuildConfig.HOME_SERVER,
     keepIdentifiers: Boolean = false,
+    karaoke: List<String> = emptyList(),
 ): ReportRedactor = ReportRedactor(
-    secrets = reportSecrets(homeServerToken, prowlarrKey),
+    secrets = reportSecrets(homeServerToken, prowlarrKey, karaoke),
     hosts = knownHomeHosts(homeServerBase, builtInBase),
     keepIdentifiers = keepIdentifiers,
 )

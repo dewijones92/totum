@@ -1,5 +1,6 @@
 package com.dewijones92.totum.data.playlist.shared
 
+import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.home.HomeAnswer
 import com.dewijones92.totum.data.home.HomePiCall
 import com.dewijones92.totum.data.playlist.SharingTestDevice
@@ -8,6 +9,8 @@ import com.dewijones92.totum.data.playlist.TestPi
 import com.dewijones92.totum.data.playlist.addAll
 import com.dewijones92.totum.data.playlist.fake.InMemoryLocalPlaylistStore
 import com.dewijones92.totum.data.playlist.fake.InMemoryPlaylistNotes
+import com.dewijones92.totum.domain.KaraokeIds
+import com.dewijones92.totum.domain.KaraokeSongId
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PhoneMediaIds
 import com.dewijones92.totum.domain.PhoneMediaKind
@@ -342,6 +345,23 @@ class PlaylistsAreTheSameEverywhereTest {
         phone.store.removeItem(list, song.item.id)
         bothSync()
         assertEquals(listOf("a"), tablet.items(list))
+    }
+
+    @Test
+    fun `a karaoke song is told to the others by its id, and never with an address of its page`() = runTest {
+        val song = requireNotNull(KaraokeSongId.parse("made-up-song"))
+        val list = phone.has("Party", "a")
+        val item = episode("x").item.copy(
+            id = KaraokeIds.id(song),
+            mediaUrl = HttpUrl.of("https://songs.example/secret/film.mp4"),
+            sourceUrl = HttpUrl.of("https://songs.example/secret"),
+        )
+        phone.store.addItem(list, PlayableItem(item, PlayHandle.Karaoke(song)))
+        bothSync()
+
+        assertEquals(listOf("a", "karaoke:made-up-song"), tablet.items(list))
+        val wire = pi.heard.joinToString { SharedPlaylistJson.encodeToString(PlaylistAsk.serializer(), it) }
+        assertFalse(wire, wire.contains("songs.example"))
     }
 
     @Test

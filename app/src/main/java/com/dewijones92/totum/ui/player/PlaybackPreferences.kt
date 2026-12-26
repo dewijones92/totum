@@ -9,6 +9,7 @@ import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.ChildCare
 import androidx.compose.material.icons.outlined.GraphicEq
+import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material.icons.outlined.RepeatOne
 import androidx.compose.material.icons.outlined.Speed
@@ -61,6 +62,11 @@ internal fun SkipSilenceTile(checked: Boolean, onChange: (Boolean) -> Unit, modi
         modifier,
         disabledReason = unavailableReason(PlayerFeature.SKIP_SILENCE),
     )
+}
+
+@Composable
+internal fun SingerTile(singer: SingerSwitch, modifier: Modifier = Modifier) {
+    ToggleTile(Icons.Outlined.Mic, stringResource(R.string.karaoke_singer), singer.on, singer.onSet, modifier)
 }
 
 @Composable

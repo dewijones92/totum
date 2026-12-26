@@ -15,7 +15,7 @@ import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.HomeFileIds
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
-import com.dewijones92.totum.domain.isOnThisPhone
+import com.dewijones92.totum.domain.canStart
 
 /** Files of another device that cannot be played here, and what to call that device (ADR 296). */
 internal val LocalFilesElsewhere =
@@ -54,4 +54,4 @@ internal fun alphaOf(item: MediaItem, otherwise: Float = 1f): Float =
 /** Whether a tap on the row plays it here. */
 @Composable
 internal fun playsOnATap(item: MediaItem): Boolean = fileElsewhere(item.id) == null &&
-    (item.mediaUrl != null || item.isOnThisPhone || HomeFileIds.kindOf(item.id.value) != null)
+    (item.canStart || HomeFileIds.kindOf(item.id.value) != null)
