@@ -81,7 +81,7 @@ internal class NearbyPlace(private val now: () -> Long) {
     }
 
     fun movedOnAt(latest: CastReading): Boolean =
-        !tellsNoPlace && latest.playing && latest.positionMs > askedMs + MOVED_MS
+        !tellsNoPlace && !latest.isOwnGuess && latest.playing && latest.positionMs > askedMs + MOVED_MS
 
     fun reachedMs(addedAtMost: Long = FRESH_MS): Long {
         val last = heard ?: return askedMs
