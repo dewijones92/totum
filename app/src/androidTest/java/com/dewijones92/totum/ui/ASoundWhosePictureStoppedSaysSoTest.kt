@@ -1,11 +1,16 @@
 package com.dewijones92.totum.ui
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.domain.DownloadState
@@ -41,7 +46,7 @@ class ASoundWhosePictureStoppedSaysSoTest {
             CompositionLocalProvider(LocalDensity provides Density(density.density, TWICE_AS_LARGE)) {
                 TotumTheme(darkTheme = false) {
                     Surface {
-                        Column {
+                        Column(Modifier.verticalScroll(rememberScrollState())) {
                             listOf(StoppedAt(40), StoppedAt(75, refused = true), null).forEach { stoppedAt ->
                                 MediaItemRow(
                                     item = item("stopped-${stoppedAt?.percent}"),
@@ -61,10 +66,14 @@ class ASoundWhosePictureStoppedSaysSoTest {
             }
         }
 
-        listOf(WORDS, WORDS_OF_A_REFUSAL).forEach {
-            assertEquals(1, compose.assertWordsShowWhole("the row", hasText(it)))
+        mapOf(
+            WORDS to "the-sound-is-here-the-picture-stopped-largest-letters",
+            WORDS_OF_A_REFUSAL to "the-sound-is-here-youtube-stopped-largest-letters",
+        ).forEach { (words, picture) ->
+            assertEquals(1, compose.assertWordsShowWhole("the row", hasText(words)))
+            compose.onNodeWithText(words, useUnmergedTree = true).performScrollTo()
+            TestShots.take(picture)
         }
-        TestShots.take("the-sound-is-here-the-picture-stopped-largest-letters")
     }
 
     private companion object {
