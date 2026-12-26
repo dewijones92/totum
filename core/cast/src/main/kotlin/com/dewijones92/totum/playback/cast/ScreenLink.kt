@@ -203,10 +203,10 @@ public class ScreenLink(
         }
         val codecs = query["codecs"].orEmpty()
         val height = query["height"]?.toDoubleOrNull()?.toInt()
+        val after = lock.withLock { sent[id]?.lastOrNull()?.first ?: 0L }
         screens[id] = Screen(id, name, clock(), codecs, height, tab)
         noteHello(before, screens.getValue(id), from)
         if (before == null || before.name != name) onScreensChanged(present())
-        val after = lock.withLock { sent[id]?.lastOrNull()?.first ?: 0L }
         val can = """{"queue":${queue() != null},"control":${onCommand != null}}"""
         return json(
             Http.OK,
