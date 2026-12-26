@@ -1423,15 +1423,15 @@ class PlaybackQueue(
 
     internal var plays = 0L
         private set
-    internal var playsAskedFor = 0L
-        private set
+    private val asksToPlay = MutableStateFlow(0L)
+    internal val playsAskedFor: StateFlow<Long> = asksToPlay.asStateFlow()
     private var choices = 0L
     private var armedAtChoice: Long? = null
 
     private fun becameCurrent(queued: PlayableItem, fresh: Boolean, reason: PlayReason?) {
         plays++
         if (fresh) choices++
-        if (fresh && reason?.wentOnByItself == false) playsAskedFor++
+        if (fresh && reason?.wentOnByItself == false) asksToPlay.update { it + 1 }
         deferredHandOver.drop()?.let {
             Diag.log(
                 "playback",

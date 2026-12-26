@@ -106,7 +106,8 @@ class PublicCastsTest {
         val base = pathOf(g.open("m1", "innertoken000001", "manifest.mpd").url).substringBeforeLast('/')
         val needed = listOf(
             "manifest.mpd", "hls.m3u8", "hls-video.m3u8", "hls-audio.m3u8", "audio/init.mp4", "audio/0.m4s",
-            "audio/412.m4s", "video", "video/init.mp4", "video/7.m4s", "video/r0", "video/r2", "subtitles/0.vtt",
+            "audio/412.m4s", "video", "video.mp4", "video.webm", "video/init.mp4", "video/7.m4s", "video/r0",
+            "video/r0.mp4", "video/r2.webm", "subtitles/0.vtt",
         )
         needed.forEach { assertEquals(it, 200, status(get(g, "$base/$it"))) }
 
@@ -114,6 +115,7 @@ class PublicCastsTest {
         val never = listOf(
             "screen", "screen/poll", "live.mpd", "live/0/1.m4s", "", "audio/../../c/x/manifest.mpd",
             "../c/innertoken000001/manifest.mpd", "audio/init.mp4/extra", "video/rX",
+            "video.mp4/../manifest.mpd", "video/r0.exe", "video.mp4x",
             "subtitles/../manifest.mpd", "manifest.mpd/", "y/token.mp4", "c/innertoken000001/manifest.mpd",
             "audio/%2e%2e/manifest.mpd",
         )

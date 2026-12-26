@@ -59,11 +59,11 @@ private const val PREFS_NAME = "totum_gesture_lock"
  * swipes — so handing the tablet to a child (or a bag, or an elbow) cannot change
  * anything. It is switched on by the padlock button in the fullscreen controls or by
  * holding the fullscreen picture for 3 seconds, and off
- * only by holding the top-left corner of the stage for 3 seconds, the corner being the
- * one place a child's hand does not rest for that long. This is NOT the kid lock
+ * only by holding the unlock icon for 3 seconds, which comes up where the padlock is when
+ * the locked picture is touched (ADR 298). This is NOT the kid lock
  * ([com.dewijones92.totum.kidlock.KidLock]), which pins the whole app to a bare video;
  * the padlock leaves the app and the video exactly where they were, behind a screen
- * that does not listen — though its unlock hold is the kid lock's, mirrored.
+ * that does not listen; the icon that unlocks is the kid lock's too.
  *
  * The state is the user's until they switch it off: no timeout, no auto-off when a video
  * ends or fullscreen closes, and it is written to the store the moment it changes, so it
@@ -90,7 +90,7 @@ class GestureLock(private val store: GestureLockStore) {
         Diag.log(
             TAG,
             if (locked) {
-                "locked from $why: the screen takes no touches until the top-left corner is held for 3 s"
+                "locked from $why: the screen takes no touches until the unlock icon is held for 3 s"
             } else {
                 "unlocked from $why: the screen takes touches again"
             },

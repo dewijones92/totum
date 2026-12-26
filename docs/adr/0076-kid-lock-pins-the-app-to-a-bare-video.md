@@ -2,7 +2,7 @@
 title: Kid lock pins the app to a bare full-screen video
 kind: adr
 status: accepted
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 # 76. Kid lock pins the app to a bare full-screen video
@@ -76,3 +76,9 @@ for each time it is locked, not each time the screen comes back to the front.
 
 The lock is over a video or over the kids' games (`LockedOver`, [ADR 285](0285-the-kids-corner-is-pictures-and-voices-kept-in-the-app-under-the-kid-lock.md)). The pin, the way out and Back are
 the same. The rules for what plays now follow `KidLock.playsForKids` (a locked video, or Kid TV), not `modeOn`.
+
+## Amended 2026-12-26
+
+Over a video, the unmarked corner that left the lock when Android had not pinned the app is gone. A touch shows an open padlock,
+and a 3-second hold on it leaves ([ADR 298](0298-an-icon-unlocks-and-nothing-lies-over-a-locked-picture-at-rest.md)). Pinned there is no icon. The badge and the brightness slider stay for 4
+seconds after the last touch, not 3.

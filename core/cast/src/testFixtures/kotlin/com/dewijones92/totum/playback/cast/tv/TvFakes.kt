@@ -20,6 +20,8 @@ public class FakeTvPlayer : TvPlayer {
 
     @Volatile public var state: TvPlayerNow = TvPlayerNow()
 
+    @Volatile public var refuses: TvFailure? = null
+
     public val told: CopyOnWriteArrayList<String> = CopyOnWriteArrayList()
 
     @Volatile public var lastLoad: TvLoad? = null
@@ -35,7 +37,8 @@ public class FakeTvPlayer : TvPlayer {
         state = TvPlayerNow(
             load = load.load,
             positionMs = load.positionMs,
-            playing = load.play,
+            playing = load.play && refuses == null,
+            failure = refuses,
             volumePercent = state.volumePercent,
         )
     }

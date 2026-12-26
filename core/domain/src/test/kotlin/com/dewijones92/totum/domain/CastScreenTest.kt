@@ -18,6 +18,21 @@ class CastScreenTest {
     }
 
     @Test
+    fun `a known TV says what it shows, and an assumed one promises nothing`() {
+        val tv = CastScreen(
+            "A TV",
+            setOf(VideoCodecFamily.AVC, VideoCodecFamily.HEVC),
+            2160,
+            known = true,
+            codecHeights = mapOf(VideoCodecFamily.AVC to 1080),
+        )
+
+        assertEquals("HEVC up to 2160p, H.264 up to 1080p", tv.whatItShows)
+        assertEquals("A TV (HEVC up to 2160p, AVC up to 1080p)", tv.label)
+        assertEquals(null, tv.copy(known = false).whatItShows)
+    }
+
+    @Test
     fun `with nothing known the bar is the TV's own maximum`() {
         assertEquals(2160, lg.bestOf(emptyList()))
     }

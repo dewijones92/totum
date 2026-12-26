@@ -20,7 +20,7 @@ public class ScreenControl(
     private val listeners: ScreenListeners,
     private val tag: String,
     private val clock: () -> Long = System::currentTimeMillis,
-    private val wordsFor: ((error: String) -> String)? = null,
+    private val wordsFor: ((error: String) -> WhyItFailed)? = null,
 ) : CastControl {
 
     private val stale = StaleReports(clock)
@@ -33,13 +33,14 @@ public class ScreenControl(
 
     @Volatile private var volume: Int? = null
 
-    @Volatile override var whyFailed: String? = null
+    @Volatile override var whyFailed: WhyItFailed? = null
         private set
 
     @Volatile private var volumeSetAt = NONE
 
     override var onEnded: (failed: Boolean) -> Unit = {}
     override var onLost: (reason: String) -> Unit = {}
+    override var onPlaysNow: (playing: Boolean) -> Unit = {}
 
     override val screen: CastScreen? get() = screenProfile(link.screen(screenId))
 
@@ -155,7 +156,7 @@ public class ScreenControl(
         if (endedFor == loads) return
         endedFor = loads
         whyFailed = words(error)
-        Diag.warn(tag, "dewidebug $screenId: load $loads cannot be played there: $whyFailed")
+        Diag.warn(tag, "dewidebug $screenId: load $loads cannot be played there: ${whyFailed?.inFull}")
         onEnded(true)
     }
 

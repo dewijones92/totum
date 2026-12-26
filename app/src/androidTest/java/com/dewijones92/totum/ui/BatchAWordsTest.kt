@@ -54,6 +54,18 @@ class BatchAWordsTest {
     }
 
     @Test
+    fun `an item the TV would not play is named with the TV and the reason`() {
+        assertEquals(
+            "⏭️ Zog would not play on Living room: cannot play this",
+            context.noticeMessage(QueueNotice.WouldNotPlayThere(playable("Zog"), "Living room", "cannot play this")),
+        )
+        assertEquals(
+            "⏭️ Zog would not play on the TV: cannot play this",
+            context.noticeMessage(QueueNotice.WouldNotPlayThere(playable("Zog"), null, "cannot play this")),
+        )
+    }
+
+    @Test
     fun `a bulk add says how many were already queued in the singular and the plural`() {
         assertEquals("📌 1 item was already queued", context.noticeMessage(QueueNotice.SomeAlreadyQueued(1)))
         assertEquals("📌 4 items were already queued", context.noticeMessage(QueueNotice.SomeAlreadyQueued(4)))

@@ -16,6 +16,7 @@ import com.dewijones92.totum.playback.cast.control.CastControl
 import com.dewijones92.totum.playback.cast.control.CastReading
 import com.dewijones92.totum.playback.cast.control.PauseMirror
 import com.dewijones92.totum.playback.cast.control.PauseVerdict
+import com.dewijones92.totum.playback.cast.control.WhyItFailed
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import java.util.concurrent.Executor
@@ -56,7 +57,10 @@ internal class CastControlBridge<T>(
     private val onStateChanged: () -> Unit,
     private val onLost: (reason: String) -> Unit,
     private val onVolumeChanged: (Int?) -> Unit,
-    private val onLoadFailed: (mediaId: String, reason: String) -> Unit = { _, _ -> },
+    private val onLoadFailed: (mediaId: String, reason: String?) -> Unit = { _, _ -> },
+    private val onStoppedThere: (stopped: Boolean) -> Unit = {},
+    private val onRefused: (NearbyRefusal) -> Unit = {},
+    private val endsAtMs: (mediaId: String) -> Long? = { null },
     private val now: () -> Long = System::currentTimeMillis,
     private val io: Executor = defaultIoExecutor(),
     private val scheduler: ScheduledExecutorService? = defaultPollScheduler(),
@@ -69,7 +73,6 @@ internal class CastControlBridge<T>(
     private var index: Int = 0
     private var prepared: Boolean = false
     private var wantsToPlay: Boolean = false
-    private var askedMs: Long = 0L
     private var reading: CastReading? = null
     private var ended: Boolean = false
     private var failed: Boolean = false
@@ -77,8 +80,13 @@ internal class CastControlBridge<T>(
     private var rate: Float = 1f
     private var loadGeneration: Long = 0L
     private var loadedOn: CastControl? = null
+    private var arrivedGeneration: Long = 0L
+    private var anotherFollows: Boolean = false
+    private var waiting: Boolean = false
     private var pollTask: ScheduledFuture<*>? = null
     private val pauses = PauseMirror(now)
+    private val place = NearbyPlace(now)
+    private val tries = NearbyTries()
 
     fun attach(control: CastControl) {
         val previous: CastControl?
@@ -89,7 +97,8 @@ internal class CastControlBridge<T>(
             previous?.let { clearCallbacks(it) }
             if (loadedOn !== control) loadedOn = null
             activeControl = control
-            keepThePlaceLocked { it.positionAt(now()) }
+            keepThePlaceLocked()
+            tries.newConnection()
             ended = false
             failed = false
             initialVolume = if (control.volumeRefusal() == null) control.volumePercent() else null
@@ -118,12 +127,13 @@ internal class CastControlBridge<T>(
             cancelPollLocked()
             old = activeControl
             activeControl = null
-            keepThePlaceLocked { it.positionAt(now()) }
+            keepThePlaceLocked()
             ended = false
             failed = false
             prepared = false
             volumePercent = null
             loadedOn = null
+            waiting = false
             loadGeneration++
         }
         if (old != null) {
@@ -139,40 +149,58 @@ internal class CastControlBridge<T>(
         onStateChanged()
     }
 
+    fun whileAnotherFollows(handOver: () -> Unit) {
+        synchronized(lock) { anotherFollows = true }
+        try {
+            handOver()
+        } finally {
+            synchronized(lock) {
+                anotherFollows = false
+                if (waiting) wantsToPlay = false
+            }
+        }
+    }
+
     fun setMediaItems(newItems: List<T>, startIndex: Int, startPositionMs: Long) {
         val shouldLoad: Boolean
         synchronized(lock) {
             items = newItems.toList()
             index = startIndex.coerceIn(0, (items.size - 1).coerceAtLeast(0))
-            askedMs = startPositionMs.coerceAtLeast(0L)
+            place.askFor(startPositionMs)
             reading = null
             ended = false
             failed = false
-            shouldLoad = prepared
+            waiting = anotherFollows
+            if (anotherFollows) loadedOn = null
+            shouldLoad = prepared && !anotherFollows
         }
         if (shouldLoad) loadCurrent() else onStateChanged()
     }
 
     fun prepare() {
-        val underWay = synchronized(lock) {
+        val shouldLoad = synchronized(lock) {
             prepared = true
             ended = false
             failed = false
-            loadedOn != null && loadedOn === activeControl
+            if (anotherFollows) waiting = true
+            !waiting && (loadedOn == null || loadedOn !== activeControl)
         }
-        if (underWay) {
-            Diag.log(TAG, "dewidebug nearby prepare: the item is loaded already, so it is not sent again")
-            return
-        }
-        loadCurrent()
+        Diag.log(TAG, "dewidebug nearby prepare: ${if (shouldLoad) "loads" else "loaded already, or waiting"}")
+        if (shouldLoad) loadCurrent() else onStateChanged()
     }
 
     fun setPlayWhenReady(playWhenReady: Boolean) {
         val controlToTell: CastControl?
+        val shouldLoad: Boolean
         synchronized(lock) {
             wantsToPlay = playWhenReady
             pauses.asked()
-            controlToTell = activeControl.takeIf { prepared }
+            shouldLoad = playWhenReady && prepared && waiting && !anotherFollows
+            controlToTell = activeControl.takeIf { prepared && !waiting && arrivedGeneration == loadGeneration }
+        }
+        if (shouldLoad) {
+            loadCurrent()
+            return
         }
         if (controlToTell != null) {
             io.execute {
@@ -190,7 +218,7 @@ internal class CastControlBridge<T>(
         val controlToSeek: CastControl?
         synchronized(lock) {
             pauses.asked()
-            askedMs = targetPos
+            place.seekTo(targetPos)
             reading = null
             ended = false
             failed = false
@@ -200,7 +228,7 @@ internal class CastControlBridge<T>(
                 controlToSeek = null
             } else {
                 switchedItem = false
-                controlToSeek = activeControl
+                controlToSeek = activeControl.takeUnless { waiting }
             }
         }
         if (switchedItem) {
@@ -252,7 +280,8 @@ internal class CastControlBridge<T>(
         synchronized(lock) {
             cancelPollLocked()
             prepared = false
-            keepThePlaceLocked { it.positionAt(now()) }
+            waiting = false
+            keepThePlaceLocked()
             ended = false
             failed = false
             loadedOn = null
@@ -284,12 +313,14 @@ internal class CastControlBridge<T>(
             if (!prepared) return
             activeControl
         } ?: return
-        val latest = control.reading()
+        val heard = control.reading()
         val vol = if (control.volumeRefusal() == null) control.volumePercent() else null
         var volumeUpdated = false
         synchronized(lock) {
-            if (activeControl !== control || !prepared) return
+            if (activeControl !== control || !prepared || waiting) return
+            val latest = heard?.takeIf { arrivedGeneration == loadGeneration }?.let(place::believed)
             reading = latest
+            if (latest != null && place.movedOnAt(latest)) tries.played()
             followTheDeviceLocked(latest)
             if (vol != null && vol != volumePercent) {
                 volumePercent = vol
@@ -315,6 +346,7 @@ internal class CastControlBridge<T>(
         val state = when {
             !prepared || current == null -> Player.STATE_IDLE
             ended -> Player.STATE_ENDED
+            waiting -> Player.STATE_READY
             reading == null -> Player.STATE_BUFFERING
             else -> Player.STATE_READY
         }
@@ -335,7 +367,7 @@ internal class CastControlBridge<T>(
     }
 
     fun positionNow(): Long = synchronized(lock) {
-        val latest = reading ?: return askedMs
+        val latest = reading ?: return place.reachedMs(addedAtMost = 0L)
         latest.positionAt(now()).coerceAtLeast(0L)
     }
 
@@ -350,8 +382,10 @@ internal class CastControlBridge<T>(
             rateNow = rate
             item = items.getOrNull(index) ?: return
             control = activeControl ?: return
-            startAtMs = askedMs
+            startAtMs = place.askedMs
             shouldPause = !wantsToPlay
+            waiting = false
+            place.startsNow()
             reading = null
             ended = false
             failed = false
@@ -361,6 +395,8 @@ internal class CastControlBridge<T>(
             startPollLocked()
         }
         val meta = itemMeta(item)
+        onStoppedThere(false)
+        onLoadFailed(meta.mediaId, null)
         onStateChanged()
         io.execute {
             if (replaced(control, generation, meta)) return@execute
@@ -393,7 +429,12 @@ internal class CastControlBridge<T>(
                 return@execute
             }
             val pauseNow = synchronized(lock) {
-                activeControl === control && loadGeneration == generation && !wantsToPlay
+                val newest = activeControl === control && loadGeneration == generation
+                if (newest) {
+                    arrivedGeneration = generation
+                    place.arrived()
+                }
+                newest && !wantsToPlay && !waiting
             }
             if (pauseNow) {
                 Diag.log(TAG, "dewidebug nearby pausing immediately after load (playWhenReady=false)")
@@ -412,35 +453,86 @@ internal class CastControlBridge<T>(
     }
 
     private fun markFailed(control: CastControl, generation: Long, mediaId: String, reason: String) {
-        val stillCurrent = synchronized(lock) {
+        val refusal = synchronized(lock) {
             if (activeControl !== control || loadGeneration != generation) return
             cancelPollLocked()
-            ended = true
-            failed = true
-            loadedOn = null
-            true
+            refusedLocked(mediaId, WhyItFailed(reason), place.askedMs)
         }
-        if (stillCurrent) {
-            onLoadFailed(mediaId, reason)
-            onStateChanged()
-        }
+        tellOf(refusal)
+        onStateChanged()
+    }
+
+    private fun refusedLocked(mediaId: String, reason: WhyItFailed, atMs: Long): NearbyRefusal {
+        val mayMoveOn = tries.failedAndMayMoveOn(wasToPlay = wantsToPlay)
+        waitHereLocked(atMs)
+        failed = true
+        return NearbyRefusal(mediaId, reason.why, atMs, mayMoveOn, reason.inFull)
+    }
+
+    private fun tellOf(refusal: NearbyRefusal) {
+        Diag.log(
+            TAG,
+            "dewidebug nearby ${refusal.mediaId} would not play at ${refusal.atMs}ms (${refusal.inFull}); " +
+                if (refusal.mayMoveOn) "the queue may go on" else "it waits here",
+        )
+        onLoadFailed(refusal.mediaId, refusal.inFull)
+        onRefused(refusal)
     }
 
     private fun handleEnded(control: CastControl, didFail: Boolean) {
-        val currentId: String?
+        val current: NearbyItemMeta?
+        val stoppedAtMs: Long?
+        val refusal: NearbyRefusal?
+        val byOurClock: Boolean
         synchronized(lock) {
             if (activeControl !== control) return
+            if (!didFail && arrivedGeneration != loadGeneration) {
+                Diag.log(TAG, "dewidebug nearby: an end heard before the newest load arrived is the last item's")
+                return
+            }
             cancelPollLocked()
-            ended = true
-            failed = didFail
+            byOurClock = place.hasPlayedByOurClock
+            current = items.getOrNull(index)?.let(itemMeta)
+            refusal = current?.takeIf { didFail }?.let {
+                refusedLocked(it.mediaId, control.whyFailed ?: STOPPED_WITH_AN_ERROR, place.reachedMs())
+            }
+            stoppedAtMs = current?.takeUnless { didFail }?.let(::shortOfItsEndLocked)
+            stoppedAtMs?.let(::waitHereLocked)
+            ended = refusal == null && stoppedAtMs == null
+            if (ended && byOurClock) tries.played()
             loadedOn = null
-            currentId = items.getOrNull(index)?.let { itemMeta(it).mediaId }
         }
-        Diag.log(TAG, "dewidebug nearby onEnded item=${currentId ?: "?"} failed=$didFail")
-        if (didFail && currentId != null) {
-            onLoadFailed(currentId, control.whyFailed ?: "the receiver stopped with an error")
-        }
+        val id = current?.mediaId
+        Diag.log(
+            TAG,
+            "dewidebug nearby onEnded item=${id ?: "?"} failed=$didFail placeByOurClock=$byOurClock" +
+                stoppedAtMs?.let { "; it was at ${it}ms, short of its end, so it waits here" }.orEmpty(),
+        )
+        refusal?.let(::tellOf)
+        if (stoppedAtMs != null) onStoppedThere(true)
         onStateChanged()
+    }
+
+    private fun waitHereLocked(atMs: Long) {
+        place.askFor(atMs)
+        reading = null
+        wantsToPlay = false
+        waiting = true
+        loadedOn = null
+    }
+
+    private fun keepThePlaceLocked(addedAtMost: Long = NEAR_THE_END_MS / 2) {
+        val reached = place.reachedMs(addedAtMost)
+        place.askFor(if (ended) maxOf(reached, place.lengthMs ?: 0L) else reached)
+        if (ended) wantsToPlay = false
+        reading = null
+    }
+
+    private fun shortOfItsEndLocked(meta: NearbyItemMeta): Long? {
+        val at = place.reachedMs()
+        val known = endsAtMs(meta.mediaId) ?: place.lengthMs
+        val end = known ?: meta.durationMs?.div(2) ?: return null
+        return at.takeIf { it < end - NEAR_THE_END_MS }
     }
 
     private fun handleLost(control: CastControl, reason: String) {
@@ -448,10 +540,11 @@ internal class CastControlBridge<T>(
             if (activeControl !== control) return
             cancelPollLocked()
             activeControl = null
-            keepThePlaceLocked { it.positionMs }
+            keepThePlaceLocked(addedAtMost = 0L)
             prepared = false
             ended = false
             failed = false
+            waiting = false
             volumePercent = null
             loadedOn = null
             loadGeneration++
@@ -461,11 +554,6 @@ internal class CastControlBridge<T>(
         onVolumeChanged(null)
         onStateChanged()
         onLost(reason)
-    }
-
-    private fun keepThePlaceLocked(at: (CastReading) -> Long) {
-        if (!ended || failed) reading?.let { askedMs = at(it).coerceAtLeast(0L) }
-        reading = null
     }
 
     private fun startPollLocked() {
@@ -493,6 +581,8 @@ internal class CastControlBridge<T>(
         const val TAG: String = "nearby-cast"
         const val POLL_INTERVAL_MS: Long = 1_000L
         const val MAX_VOLUME: Int = 100
+        const val NEAR_THE_END_MS: Long = 10_000L
+        private val STOPPED_WITH_AN_ERROR = WhyItFailed("the receiver stopped with an error")
 
         private fun defaultIoExecutor(): ExecutorService = Executors.newSingleThreadExecutor { runnable ->
             Thread(runnable, "nearby-cast-io").apply { isDaemon = true }
@@ -505,6 +595,8 @@ internal class CastControlBridge<T>(
     }
 }
 
+internal val Player.goesOnElsewhere: Boolean get() = playWhenReady && playbackState != Player.STATE_ENDED
+
 /**
  * Media3 [SimpleBasePlayer] driving ANY `:core:cast` [CastControl] (`DlnaControl`, `AirPlayControl`).
  * Wrapped in [TimeMappedCastPlayer] by [NearbyCastSession] just like [ScreenPlayer].
@@ -515,7 +607,10 @@ internal class CastControlPlayer(
     urlFor: (MediaItem, CastControl) -> NearbyStream?,
     onLost: (reason: String) -> Unit,
     onVolumeChanged: (Int?) -> Unit,
-    onLoadFailed: (mediaId: String, reason: String) -> Unit = { _, _ -> },
+    onLoadFailed: (mediaId: String, reason: String?) -> Unit = { _, _ -> },
+    onStoppedThere: (stopped: Boolean) -> Unit = {},
+    onRefused: (NearbyRefusal) -> Unit = {},
+    endsAtMs: (mediaId: String) -> Long? = { null },
     now: () -> Long = System::currentTimeMillis,
 ) : SimpleBasePlayer(Looper.getMainLooper()) {
 
@@ -536,8 +631,13 @@ internal class CastControlPlayer(
         onLost = { reason -> main.post { onLost(reason) } },
         onVolumeChanged = onVolumeChanged,
         onLoadFailed = onLoadFailed,
+        onStoppedThere = onStoppedThere,
+        onRefused = onRefused,
+        endsAtMs = endsAtMs,
         now = now,
     )
+
+    fun whileAnotherFollows(handOver: () -> Unit) = bridge.whileAnotherFollows(handOver)
 
     fun attach(control: CastControl) = bridge.attach(control)
 

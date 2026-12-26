@@ -52,6 +52,7 @@ import com.dewijones92.totum.playback.cast.TimeMappedCastPlayer
 import com.dewijones92.totum.playback.cast.TotumCastConverter
 import com.dewijones92.totum.playback.cast.TotumCastTrackSelector
 import com.dewijones92.totum.playback.cast.cachedHttpFactory
+import com.dewijones92.totum.playback.cast.goesOnElsewhere
 import com.dewijones92.totum.playback.cast.publicCastRoute
 import com.dewijones92.totum.playback.cast.standInScreen
 import com.google.android.gms.cast.framework.CastContext
@@ -658,8 +659,9 @@ public class PlaybackService : MediaSessionService() {
         // so ending a cast resumes locally where the TV was instead of dying.
         val item = handoff.itemFor(previous.currentMediaItem)
         val position = previous.currentMediaItem?.let { previous.currentPosition } ?: handoff.positionMs
+        val goesOn = if (previous === nearby?.player) previous.goesOnElsewhere else previous.playWhenReady
         item?.let {
-            target.playWhenReady = previous.playWhenReady
+            target.playWhenReady = goesOn
             target.trackSelectionParameters = previous.trackSelectionParameters
             target.setMediaItem(it, position)
             target.playbackParameters = previous.playbackParameters // carry playback speed across the handoff
@@ -669,7 +671,7 @@ public class PlaybackService : MediaSessionService() {
         val source = handoff.sourceOf(previous.currentMediaItem)
         Diag.log(
             "cast",
-            "handed ${item?.mediaId} over at ${position}ms, $source, with playWhenReady=${previous.playWhenReady}, " +
+            "handed ${item?.mediaId} over at ${position}ms, $source, with playWhenReady=$goesOn, " +
                 "captions=${previous.trackSelectionParameters.preferredTextLanguages.ifEmpty { listOf("off") }} " +
                 "(set before the load, so the receiver starts as the phone was)",
         )

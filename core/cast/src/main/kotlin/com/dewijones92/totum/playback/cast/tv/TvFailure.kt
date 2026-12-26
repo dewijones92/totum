@@ -33,9 +33,7 @@ public enum class TvTeller(internal val tv: String, internal val phone: String) 
     THE_PHONE("the TV", "this phone"),
 }
 
-public data class TvFailureWords(val what: String, val why: String, val helps: String) {
-    val afterCouldNotPlay: String get() = "$why. $helps"
-}
+public data class TvFailureWords(val what: String, val why: String, val helps: String)
 
 public fun TvFailure.words(by: TvTeller): TvFailureWords {
     val tv = by.tv

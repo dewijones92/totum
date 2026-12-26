@@ -126,6 +126,17 @@ class DlnaControlTest {
     }
 
     @Test
+    fun `a TV that needs longer than a question may take to open a stream has loaded it`() {
+        val c = ready()
+        renderer.slow = "SetAVTransportURI" to 8_500L
+
+        c.load("http://phone/c/a/hls.m3u8", "application/vnd.apple.mpegurl", "Film", 0, picture = true)
+
+        assertEquals(listOf("Stop", "SetAVTransportURI", "Play"), renderer.actions().drop(2))
+        assertEquals(emptyList<Boolean>(), ended)
+    }
+
+    @Test
     fun `a play never sets a volume, not at the load and not while it is polled`() {
         val c = ready()
 
@@ -223,6 +234,9 @@ class DlnaControlTest {
         assertEquals("PLAYING", renderer.transportState)
         c.seek(61_000)
         assertEquals("0:01:01", renderer.last("Seek").args["Target"])
+        assertEquals("until the next look the place is our guess", true, c.reading()?.isOwnGuess)
+        c.poll()
+        assertEquals("then it is the TV's word", false, c.reading()?.isOwnGuess)
         c.stop()
 
         assertEquals("STOPPED", renderer.transportState)

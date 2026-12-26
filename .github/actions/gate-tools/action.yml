@@ -1,0 +1,40 @@
+name: The gate's tools
+description: Everything "Quality gates + build" and "Style, early answer" need before their first check. One copy, so the two cannot differ.
+
+# GitHub allows no `timeout-minutes` on a step in here, so the step that uses this has one.
+runs:
+  using: composite
+  steps:
+    - name: Set up JDK 21
+      uses: actions/setup-java@v6
+      with:
+        distribution: temurin
+        java-version: 21
+
+    - name: Set up the Python 3.12 that Chaquopy builds with
+      uses: actions/setup-python@v7
+      with:
+        python-version: "3.12"
+
+    - name: Set up Gradle
+      uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+
+    - name: Install the bundled yt-dlp and yt-dlp-ejs pins for the bridge's Python tests
+      shell: bash
+      run: python3 -m pip install $(python3 tools/ci/ytdlp_pins.py)
+
+    - name: Install the Pi image's pinned Python packages (AirPlay pairing smoke test)
+      shell: bash
+      run: python3 -m pip install -r server/totum-cli/requirements.txt
+
+    - name: Apply the pyatv patches the Pi image carries (AirPlay video v2)
+      shell: bash
+      run: sh server/totum-cli/patches/apply.sh python3
+
+    - name: Install ffmpeg and mpv for the Pi's sound tests
+      shell: bash
+      run: tools/ci/apt-install.sh ffmpeg mpv
+
+    - name: Install PyYAML for the preflight (Python 3.12 is not the runner's own Python, which has it)
+      shell: bash
+      run: python3 -m pip install "PyYAML==6.0.3"

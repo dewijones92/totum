@@ -15,6 +15,7 @@ public class CastReading(
     public val playing: Boolean,
     public val atMs: Long,
     public val paused: Boolean = false,
+    public val isOwnGuess: Boolean = false,
     public val rate: Float = 1f,
 ) {
     public val playsNow: Boolean?
@@ -25,10 +26,14 @@ public class CastReading(
         }
 
     public fun movedTo(positionMs: Long, atMs: Long): CastReading =
-        CastReading(positionMs, durationMs, playing, atMs, paused, rate)
+        CastReading(positionMs, durationMs, playing, atMs, paused, isOwnGuess = true, rate = rate)
 
     public fun positionAt(now: Long): Long =
         if (playing) positionMs + ((now - atMs).coerceAtLeast(0) * rate).toLong() else positionMs
+}
+
+public data class WhyItFailed(public val why: String, public val helps: String = "") {
+    public val inFull: String get() = if (helps.isBlank()) why else "$why. $helps"
 }
 
 @Suppress("TooManyFunctions")
@@ -47,7 +52,7 @@ public interface CastControl {
     public var onLost: (reason: String) -> Unit
     public suspend fun reachable(): Boolean
     public val whyUnreachable: String? get() = null
-    public val whyFailed: String? get() = null
+    public val whyFailed: WhyItFailed? get() = null
     public val model: String? get() = null
     public val screen: CastScreen? get() = null
     public val keepsAddressesPrivate: Boolean get() = false

@@ -47,11 +47,7 @@ public object NearbyDeduplicator {
         }
 
         val grouped = mutableListOf<String>()
-        val result = byHost.values.map { group ->
-            val ordered = group
-                .sortedBy { PRIORITY[it.protocol] ?: Int.MAX_VALUE }
-                .distinctBy { it.protocol }
-                .map { it.copy(alternatives = emptyList()) }
+        val result = byHost.values.flatMap(::byName).map { ordered ->
             val primary = ordered.first()
             val others = ordered.drop(1)
             if (others.isNotEmpty()) {
@@ -62,6 +58,19 @@ public object NearbyDeduplicator {
         }.sortedByDescending { it.protocol == DiscoveredProtocol.TOTUM_TV }
         changes.log("merge", merged(discovered.size, result.size, excluded, grouped))
         return result
+    }
+
+    private fun byName(onOneHost: List<DiscoveredDevice>): List<List<DiscoveredDevice>> {
+        val rows = mutableListOf<MutableList<DiscoveredDevice>>()
+        val ordered = onOneHost.distinctBy { it.id }.sortedBy { PRIORITY[it.protocol] ?: Int.MAX_VALUE }
+        for (device in ordered.map { it.copy(alternatives = emptyList()) }) {
+            val name = normalizeLabel(device.name)
+            val row = rows.firstOrNull { row ->
+                normalizeLabel(row.first().name) == name && row.none { it.protocol == device.protocol }
+            }
+            if (row != null) row += device else rows += mutableListOf(device)
+        }
+        return rows
     }
 
     private fun merged(found: Int, shown: Int, excluded: List<String>, grouped: List<String>): String =

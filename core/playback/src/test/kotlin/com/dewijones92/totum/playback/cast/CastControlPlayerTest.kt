@@ -3,9 +3,9 @@ package com.dewijones92.totum.playback.cast
 import androidx.media3.common.Player
 import com.dewijones92.totum.common.Breadcrumbs
 import com.dewijones92.totum.playback.cast.airplay.AirPlayControl
-import com.dewijones92.totum.playback.cast.control.CastControl
 import com.dewijones92.totum.playback.cast.control.CastReading
 import com.dewijones92.totum.playback.cast.control.DlnaControl
+import com.dewijones92.totum.playback.cast.control.WhyItFailed
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredProtocol
 import org.junit.Assert.assertEquals
@@ -13,91 +13,9 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.IOException
 import java.util.concurrent.Executor
 
 class CastControlPlayerTest {
-
-    private class FakeCastControl(
-        override val format: CastFormat = CastFormat.HLS,
-        private val refusal: String? = null,
-        private var currentVolume: Int? = 40,
-        private val pauseFails: Boolean = false,
-        override val whyFailed: String? = null,
-    ) : CastControl {
-        val calls = mutableListOf<String>()
-        val pictures = mutableListOf<Boolean>()
-        val rates = mutableListOf<Float>()
-        var currentReading: CastReading? = null
-
-        override var onEnded: (failed: Boolean) -> Unit = {}
-        override var onLost: (reason: String) -> Unit = {}
-
-        override fun load(url: String, contentType: String, title: String, startAtMs: Long, picture: Boolean) {
-            calls += "load:$url|$contentType|$title|$startAtMs"
-            pictures += picture
-        }
-
-        override fun pause(paused: Boolean) {
-            if (pauseFails) throw IOException("the device did not answer")
-            calls += "pause:$paused"
-        }
-
-        override fun seek(positionMs: Long) {
-            calls += "seek:$positionMs"
-        }
-
-        override fun volume(percent: Int) {
-            currentVolume = percent
-            calls += "volume:$percent"
-        }
-
-        override fun rate(rate: Float) {
-            rates += rate
-        }
-
-        override fun volumeRefusal(): String? = refusal
-
-        override fun volumePercent(): Int? = currentVolume
-
-        override fun stop() {
-            calls += "stop"
-        }
-
-        override fun release() {
-            calls += "release"
-        }
-
-        override fun reading(): CastReading? = currentReading
-
-        override suspend fun reachable(): Boolean = true
-    }
-
-    private data class FakeItem(val id: String, val title: String, val durationMs: Long? = 120_000L)
-
-    private val directExecutor = Executor { it.run() }
-
-    private fun bridge(
-        urlFor: (FakeItem, CastControl) -> NearbyStream? = { item, _ ->
-            NearbyStream("http://192.168.0.5:8765/c/${item.id}/hls.m3u8", direct = false, picture = true)
-        },
-        now: () -> Long = { 10_000L },
-        io: Executor = directExecutor,
-        onStateChanged: () -> Unit = {},
-        onLost: (String) -> Unit = {},
-        onVolumeChanged: (Int?) -> Unit = {},
-        onLoadFailed: (String, String) -> Unit = { _, _ -> },
-    ): CastControlBridge<FakeItem> = CastControlBridge(
-        itemMeta = { NearbyItemMeta(it.id, it.title, it.durationMs) },
-        urlFor = urlFor,
-        onStateChanged = onStateChanged,
-        onLost = onLost,
-        onVolumeChanged = onVolumeChanged,
-        onLoadFailed = onLoadFailed,
-        now = now,
-        io = io,
-        scheduler = null,
-    )
 
     @Test
     fun `load transitions IDLE to BUFFERING to READY and extrapolates position smoothly`() {
@@ -142,17 +60,18 @@ class CastControlPlayerTest {
     }
 
     @Test
-    fun `a device that says why it failed is quoted`() {
-        val failures = mutableListOf<String>()
-        val control = FakeCastControl(whyFailed = "the TV cannot show this picture")
-        val player = bridge(onLoadFailed = { _, why -> failures += why })
+    fun `a device that says why it failed is quoted, and only its reason goes with the queue moving on`() {
+        val failures = mutableListOf<String?>()
+        val refusals = mutableListOf<NearbyRefusal>()
+        val control = FakeCastControl(whyFailed = WhyItFailed("it has no decoder for this", "Play it on this phone."))
+        val player = bridge(onLoadFailed = { _, why -> failures += why }, onRefused = { refusals += it })
         player.attach(control)
-        player.setMediaItems(listOf(FakeItem("ep1", "Episode 1")), startIndex = 0, startPositionMs = 0L)
-        player.prepare()
+        player.playsFromTheApp("film")
 
         control.onEnded(true)
 
-        assertEquals(listOf("the TV cannot show this picture"), failures)
+        assertEquals("it has no decoder for this. Play it on this phone.", failures.last())
+        assertEquals(listOf("it has no decoder for this"), refusals.map { it.reason })
     }
 
     @Test
@@ -259,35 +178,52 @@ class CastControlPlayerTest {
     }
 
     @Test
-    fun `onEnded maps clean end and failure end to STATE_ENDED`() {
-        val failures = mutableListOf<Pair<String, String>>()
+    fun `an end is an end, and a failure waits at its place with its reason until play is pressed`() {
+        val failures = mutableListOf<String?>()
         val control = FakeCastControl()
-        val player = bridge(onLoadFailed = { id, why -> failures += id to why })
+        val player = bridge(onLoadFailed = { _, why -> failures += why })
         player.attach(control)
         player.setMediaItems(listOf(FakeItem("ep1", "Finishing")), startIndex = 0, startPositionMs = 0L)
         player.prepare()
+        control.hears(player, positionMs = 119_000L)
 
         control.onEnded(false)
         assertEquals(Player.STATE_ENDED, player.snapshot().playbackState)
         assertFalse(player.snapshot().failed)
-        assertTrue(failures.isEmpty())
+        assertEquals("the load took the last reason away, and there is no new one", listOf(null), failures)
 
-        player.prepare()
+        player.playsFromTheApp("ep2")
+        control.hears(player, positionMs = 30_000L)
         control.onEnded(true)
-        assertEquals(Player.STATE_ENDED, player.snapshot().playbackState)
-        assertTrue(player.snapshot().failed)
-        assertEquals(1, failures.size)
-        assertEquals("ep1", failures.single().first)
+
+        val refused = player.snapshot()
+        assertEquals("not an end, so nothing counts it as played", Player.STATE_READY, refused.playbackState)
+        assertFalse(refused.playWhenReady)
+        assertTrue(refused.failed)
+        assertEquals(30_000L, player.positionNow())
+        assertEquals(listOf(null, null, "the receiver stopped with an error"), failures)
+
+        player.setPlayWhenReady(true)
+        assertTrue(control.calls.last().endsWith("|30000"))
+        assertNull(failures.last())
     }
 
-    private fun CastControlBridge<FakeItem>.playsFromTheApp(id: String) {
-        setMediaItems(listOf(FakeItem(id, id)), startIndex = 0, startPositionMs = 0L)
-        prepare()
-        setPlayWhenReady(true)
-    }
+    @Test
+    fun `a device that refuses the load gets no pause after it, and the item waits at the place it was asked for`() {
+        val control = FakeCastControl()
+        val player = bridge()
+        player.attach(control)
+        control.onLoad = { control.onEnded(true) }
 
-    private val FakeCastControl.loads: List<String>
-        get() = calls.filter { it.startsWith("load:") }.map { it.substringAfter("/c/").substringBefore("/") }
+        player.setPlayWhenReady(true)
+        player.setMediaItems(listOf(FakeItem("film", "Film")), startIndex = 0, startPositionMs = 40_000L)
+        player.prepare()
+
+        assertEquals(listOf("film"), control.loads)
+        assertEquals("nothing else was sent", 1, control.calls.size)
+        assertEquals(Player.STATE_READY, player.snapshot().playbackState)
+        assertEquals(40_000L, player.positionNow())
+    }
 
     @Test
     fun `one tap is one load, also for the second item on a device that is already in use`() {
@@ -296,12 +232,55 @@ class CastControlPlayerTest {
         val player = bridge(io = Executor { queued += it })
         player.attach(control)
 
-        listOf("first", "second").forEach { id ->
-            player.playsFromTheApp(id)
-            while (queued.isNotEmpty()) queued.removeFirst().run()
-        }
+        player.playsFromTheApp("first")
+        while (queued.isNotEmpty()) queued.removeFirst().run()
+        player.playsFromTheApp("second")
+        while (queued.isNotEmpty()) queued.removeFirst().run()
 
         assertEquals(listOf("first", "second"), control.loads)
+        assertEquals("and nothing but the loads was sent", 2, control.calls.size)
+    }
+
+    @Test
+    fun `what the phone had loaded and paused is never sent when a chosen item follows`() {
+        val queued = ArrayDeque<Runnable>()
+        val control = FakeCastControl()
+        val player = bridge(io = Executor { queued += it })
+        player.attach(control)
+
+        player.whileAnotherFollows {
+            player.setPlayWhenReady(false)
+            player.setMediaItems(listOf(FakeItem("dead", "Dead")), startIndex = 0, startPositionMs = 9_000L)
+            player.prepare()
+        }
+        assertTrue("nothing was asked of the device", queued.isEmpty())
+        assertEquals(Player.STATE_READY, player.snapshot().playbackState)
+        player.playsFromTheApp("chosen", startAtMs = 71_000L)
+        while (queued.isNotEmpty()) queued.removeFirst().run()
+
+        assertEquals(listOf("chosen"), control.loads)
+        assertTrue(control.calls.single().endsWith("|71000"))
+    }
+
+    @Test
+    fun `what was playing on the phone waits too, and starts at its place if play is pressed after all`() {
+        val control = FakeCastControl()
+        val player = bridge()
+        player.attach(control)
+
+        player.whileAnotherFollows {
+            player.setPlayWhenReady(true)
+            player.setMediaItems(listOf(FakeItem("held", "Held")), startIndex = 0, startPositionMs = 9_000L)
+            player.prepare()
+        }
+        assertFalse("it does not claim to play", player.snapshot().playWhenReady)
+        player.seek(mediaItemIndex = 0, positionMs = 30_000L)
+        assertTrue("a seek only moves the place", control.calls.isEmpty())
+
+        player.setPlayWhenReady(true)
+
+        assertEquals(listOf("held"), control.loads)
+        assertTrue(control.calls.single().endsWith("|30000"))
     }
 
     @Test
@@ -347,7 +326,7 @@ class CastControlPlayerTest {
         player.playsFromTheApp("film")
         control.onEnded(true)
 
-        player.prepare()
+        player.setPlayWhenReady(true)
 
         assertEquals(listOf("film", "film"), control.loads)
     }
@@ -358,6 +337,7 @@ class CastControlPlayerTest {
         val player = bridge()
         player.attach(control)
         player.playsFromTheApp("film")
+        control.hears(player, positionMs = 119_000L)
         control.onEnded(false)
 
         player.seek(mediaItemIndex = 0, positionMs = 0L)
@@ -395,6 +375,41 @@ class CastControlPlayerTest {
     }
 
     @Test
+    fun `an item handed over paused is told to pause and never to play`() {
+        val queued = ArrayDeque<Runnable>()
+        val control = FakeCastControl()
+        val player = bridge(io = Executor { queued += it })
+        player.attach(control)
+
+        player.setPlayWhenReady(true)
+        player.setMediaItems(listOf(FakeItem("paused", "Paused")), startIndex = 0, startPositionMs = 5_000L)
+        player.prepare()
+        player.setPlayWhenReady(false)
+        while (queued.isNotEmpty()) queued.removeFirst().run()
+
+        assertEquals(listOf("paused"), control.loads)
+        assertEquals(listOf("pause:true"), control.calls.drop(1))
+    }
+
+    @Test
+    fun `the last item's end and place are not the next one's while that is still on its way`() {
+        val queued = ArrayDeque<Runnable>()
+        val control = FakeCastControl()
+        val player = bridge(io = Executor { queued += it })
+        player.attach(control)
+        player.playsFromTheApp("first")
+        while (queued.isNotEmpty()) queued.removeFirst().run()
+        control.hears(player, positionMs = 119_000L)
+
+        player.playsFromTheApp("second", startAtMs = 7_000L)
+        control.hears(player, positionMs = 119_500L)
+        control.onEnded(false)
+
+        assertEquals(Player.STATE_BUFFERING, player.snapshot().playbackState)
+        assertEquals(7_000L, player.positionNow())
+    }
+
+    @Test
     fun `onLost disconnects cleanly and ignores stale callbacks`() {
         val lostReasons = mutableListOf<String>()
         val volumes = mutableListOf<Int?>()
@@ -412,55 +427,6 @@ class CastControlPlayerTest {
         // Stale callback after lost must not fire again
         control.onLost("second drop")
         assertEquals(1, lostReasons.size)
-    }
-
-    private fun playingFrom(
-        startMs: Long,
-        reachedMs: Long,
-        clock: () -> Long,
-    ): Pair<CastControlBridge<FakeItem>, FakeCastControl> {
-        val control = FakeCastControl()
-        val player = bridge(now = clock)
-        player.attach(control)
-        player.setPlayWhenReady(true)
-        player.setMediaItems(listOf(FakeItem("ep1", "Episode 1")), startIndex = 0, startPositionMs = startMs)
-        player.prepare()
-        control.currentReading = CastReading(reachedMs, 300_000L, playing = true, atMs = clock())
-        player.pollOnce()
-        return player to control
-    }
-
-    @Test
-    fun `letting go of a device keeps the place it had reached`() {
-        var clockMs = 1_000L
-        val (player, _) = playingFrom(15_000L, 60_000L) { clockMs }
-        clockMs = 1_500L
-
-        player.detach()
-
-        assertEquals(60_500L, player.positionNow())
-    }
-
-    @Test
-    fun `a device that goes silent leaves the last place it told, with no time added`() {
-        var clockMs = 1_000L
-        val (player, control) = playingFrom(15_000L, 60_000L) { clockMs }
-        clockMs = 31_000L
-
-        control.onLost("the TV stopped answering")
-
-        assertEquals(60_000L, player.positionNow())
-    }
-
-    @Test
-    fun `the same device chosen again is sent the item again, from the place it had reached`() {
-        val (player, _) = playingFrom(15_000L, 60_000L) { 1_000L }
-        val again = FakeCastControl()
-
-        player.attach(again)
-        player.prepare()
-
-        assertTrue(again.calls.toString(), again.calls.single().endsWith("|Episode 1|60000"))
     }
 
     @Test

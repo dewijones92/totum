@@ -12,6 +12,7 @@ import com.dewijones92.totum.playback.cast.discovery.DiscoveredProtocol
 import com.dewijones92.totum.playback.cast.tv.PairedTvsInMemory
 import com.dewijones92.totum.playback.fake.FakePlaybackController
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -90,8 +91,8 @@ class NearbyDeviceControllerTest {
             operations = null,
             connecting = { it },
             settleHandOver = {},
-            playsAskedFor = { 0 },
-            homeDevicePicks = { 0 },
+            playsAskedFor = MutableStateFlow(0L),
+            homeDevicePicks = MutableStateFlow(0L),
         )
 
     private class FakePairingHandle(
@@ -463,6 +464,35 @@ class NearbyDeviceControllerTest {
             playback.nearbyConnects.single().third,
         )
         assertEquals(listOf(sampleItem.id), played.map { it.item.id })
+    }
+
+    @Test
+    fun `an item for a TV that is connected already waits until the new connection to it is there`() = runTest {
+        val airplay = airplayUnpaired.copy(requiresPairing = false, name = dlna.name, host = dlna.host)
+        val playback = FakePlaybackController()
+        val played = mutableListOf<PlayableItem>()
+        val controller = NearbyDeviceController(
+            scanner = EmptyNearbyScanner(listOf(airplay, dlna)),
+            credentials = InMemoryAirPlayCredentialStore(),
+            playbackController = playback,
+            selectPhoneTarget = {},
+            playOnPhone = { played += it },
+            chromecast = chromecastPorts(),
+            scope = this,
+            ioDispatcher = StandardTestDispatcher(testScheduler),
+        )
+        controller.connect(airplay)
+        playback.nearbyAnswersAtOnce = false
+
+        listOf(dlna, dlna).forEachIndexed { taps, device ->
+            controller.playItemOnNearby(sampleItem, device)
+            runCurrent()
+            assertEquals("not on the connection from before", taps, played.size)
+
+            playback.nearbyAnswers(device)
+            runCurrent()
+            assertEquals("once, on the new one", taps + 1, played.size)
+        }
     }
 
     @Test

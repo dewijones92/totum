@@ -76,6 +76,7 @@ internal class AutoAdvancer(
                     }
                     is PlaybackEvent.CarriedOn -> Unit
                     is PlaybackEvent.CouldNotPlay -> Unit
+                    is PlaybackEvent.RefusedThere -> Unit
                     is PlaybackEvent.CrossedOver -> Diag.log(
                         "advance",
                         "${event.fromItemId.value} did not end here: the player crossed to ${event.itemId.value}",

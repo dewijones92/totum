@@ -6,6 +6,7 @@ import com.dewijones92.totum.playback.cast.ScreenListeners
 import com.dewijones92.totum.playback.cast.ScreenWords
 import com.dewijones92.totum.playback.cast.control.CastControl
 import com.dewijones92.totum.playback.cast.control.ScreenControl
+import com.dewijones92.totum.playback.cast.control.WhyItFailed
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
@@ -77,6 +78,7 @@ public class TotumTvControl private constructor(
             return false
         }
         there.listening()
+        sweeps?.shutdownNow()
         sweeps = Executors.newSingleThreadScheduledExecutor { Thread(it, "tv-sweep").apply { isDaemon = true } }.apply {
             val every = ScreenListeners.SWEEP_MS
             scheduleWithFixedDelay({ runCatching { phone.listeners.sweep() } }, every, every, TimeUnit.MILLISECONDS)
@@ -147,6 +149,7 @@ public class TotumTvControl private constructor(
 
         private fun tooMany(waitS: Int) = "too many wrong PINs. Try again in $waitS seconds"
 
-        public fun wordsFor(failure: TvFailure): String = failure.words(TvTeller.THE_PHONE).afterCouldNotPlay
+        public fun wordsFor(failure: TvFailure): WhyItFailed =
+            failure.words(TvTeller.THE_PHONE).let { WhyItFailed(it.why, it.helps) }
     }
 }

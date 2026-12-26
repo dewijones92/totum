@@ -1,9 +1,5 @@
 package com.dewijones92.totum.playback.cast.tv
 
-import com.dewijones92.totum.playback.cast.CastHttpServer
-import com.dewijones92.totum.playback.cast.Http
-import com.dewijones92.totum.playback.cast.HttpReply
-import com.dewijones92.totum.playback.cast.ScreenLink
 import com.dewijones92.totum.playback.cast.control.runSuspend
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -11,55 +7,30 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.net.InetAddress
 import java.util.concurrent.CopyOnWriteArrayList
 
 class TotumTvControlTest {
-    private val memory = FakeMemory()
-    private val player = FakeTvPlayer()
-
-    @Volatile private var face: TvFace? = null
-    private val receiver = TvReceiver(
-        memory = memory,
-        facts = { TvFacts(TV_ID, "A test TV", "AVC:1080", 1080) },
-        player = player,
-        timings = TvTimings(reportMs = 50, retryMs = 50, lostAfterMs = 60_000),
-        newPin = { "246810" },
-        onFace = { face = it },
-    )
-    private val tvPort = receiver.start(0)
-    private val paired = PairedTvsInMemory("phone-1", "A phone")
-    private val guests = TvGuests()
-    private val link = ScreenLink("the-page-key", { ByteArray(0) }, pollWaitMs = 300, guest = guests::screenFor)
-    private val server = CastHttpServer(
-        { link.replyTo(it) ?: HttpReply.Bytes(Http.NOT_FOUND, "text/plain", ByteArray(0)) },
-        InetAddress.getLoopbackAddress(),
-    )
-    private val phonePort = server.start(0)
-
-    @Volatile private var port: ScreenPort = ScreenPort.At(phonePort)
-    private val phone = PhoneForTvs(link, guests) { port }.also { link.onReport = it.listeners::report }
+    private val home = TvBesideAPhone()
+    private val player = home.player
+    private val receiver = home.receiver
+    private val tvPort = home.tvPort
+    private val paired = home.paired
+    private val guests = home.guests
+    private val server = home.server
+    private val phonePort = home.phonePort
+    private val phone = home.phone
     private val ended = CopyOnWriteArrayList<Boolean>()
     private val lost = CopyOnWriteArrayList<String>()
 
     @After
-    fun stop() {
-        receiver.stop()
-        server.stop()
+    fun stop() = home.close()
+
+    private fun control(helloWithinMs: Long = 5_000) = home.control(helloWithinMs).apply {
+        onEnded = { ended += it }
+        onLost = { lost += it }
     }
 
-    private fun control(at: Int = tvPort, helloWithinMs: Long = 5_000) =
-        TotumTvControl(TV_ID, TvCalls("127.0.0.1", at), paired, phone, helloWithinMs).apply {
-            onEnded = { ended += it }
-            onLost = { lost += it }
-        }
-
-    private fun pair() {
-        val calls = TvCalls("127.0.0.1", tvPort)
-        val asked = (calls.startPairing(paired.phoneId, paired.phoneName) as TvAnswer.Yes).value
-        val secret = (calls.finishPairing(asked, paired.phoneId, "246810") as TvAnswer.Yes).value
-        paired.keep(TV_ID, secret)
-    }
+    private fun pair() = home.pair()
 
     private fun connected(): TotumTvControl {
         pair()
@@ -107,7 +78,7 @@ class TotumTvControlTest {
         assertEquals(listOf(true), ended.toList())
         assertEquals(
             "it has no decoder for HEVC 2160p. Play it on this phone, or on another device.",
-            control.whyFailed,
+            control.whyFailed?.inFull,
         )
 
         control.loads()
@@ -146,7 +117,7 @@ class TotumTvControlTest {
 
         control.release()
 
-        eventually("the TV waits again") { face == TvFace.Waiting("A test TV", 1) }
+        eventually("the TV waits again") { home.face == TvFace.Waiting("A test TV", 1) }
         assertEquals("stop", player.told.last())
         assertNull(guests.here)
         assertTrue("it is still known as a TV, not as a PC", guests.isTv(TV_ID))
@@ -245,12 +216,12 @@ class TotumTvControlTest {
     @Test
     fun `a phone with no address on the Wi-Fi asks nothing of the TV`() {
         pair()
-        port = ScreenPort.None("this phone is not on a Wi-Fi")
+        home.port = ScreenPort.None("this phone is not on a Wi-Fi")
         val control = control()
 
         assertFalse(runSuspend { control.reachable() })
 
         assertEquals("this phone is not on a Wi-Fi", control.whyUnreachable)
-        assertEquals(TvFace.Pairing(TvPairingShown.Paired("A phone")), face)
+        assertEquals(TvFace.Pairing(TvPairingShown.Paired("A phone")), home.face)
     }
 }

@@ -366,6 +366,7 @@ import com.dewijones92.totum.playback.SharedPrefsVolumeBoostStore
 import com.dewijones92.totum.playback.SleepTimer
 import com.dewijones92.totum.playback.StallWatchdog
 import com.dewijones92.totum.playback.StreamHold
+import com.dewijones92.totum.playback.TvRefusals
 import com.dewijones92.totum.playback.activeModesFor
 import com.dewijones92.totum.playback.cast.LocalManifests
 import com.dewijones92.totum.playback.cast.PrefsPairedTvs
@@ -1242,7 +1243,7 @@ class DefaultAppContainer(
             skipCategories = { appPreferences.settings.value.skipCategories },
             places = placesFromDevices,
             placesToSend = PlacesToSend(placesFromDevices, { randomStarts.peek(it) != null }) { playStatesNow.value },
-            phonePicked = { nearbyDevices.chromecasts.giveUp("this phone was chosen") },
+            phonePicked = { nearbyDevices.giveUp("this phone was chosen") },
         )
     }
 
@@ -1274,8 +1275,8 @@ class DefaultAppContainer(
                 operations = operations,
                 connecting = { device -> context.getString(R.string.cast_connecting, device) },
                 settleHandOver = { settleCastHandOver(operations, before = "the chosen item") },
-                playsAskedFor = { playbackQueue.playsAskedFor },
-                homeDevicePicks = { targets.devicePicks },
+                playsAskedFor = playbackQueue.playsAskedFor,
+                homeDevicePicks = targets.devicePicks,
             ),
             scope = applicationScope,
             tvs = pairedTvs,
@@ -1892,7 +1893,16 @@ class DefaultAppContainer(
         )
     }
 
-    private fun startAutoAdvance() = autoAdvancer.start()
+    private fun startAutoAdvance() {
+        autoAdvancer.start()
+        TvRefusals(
+            events = playbackController.events,
+            queue = playbackQueue,
+            isEnabled = autoPlayNextEnabled,
+            sleepsAfter = sleepTimer::firesAfter,
+            scope = applicationScope,
+        ).start()
+    }
 
     private val reportedCrashes by lazy { FileReportedCrashes(File(context.filesDir, "reported-crashes.txt")) }
 
