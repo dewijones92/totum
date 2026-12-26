@@ -150,10 +150,16 @@ internal class CastControlBridge<T>(
     }
 
     fun prepare() {
-        synchronized(lock) {
+        val underWay = synchronized(lock) {
+            val already = prepared && !ended && !failed
             prepared = true
             ended = false
             failed = false
+            already
+        }
+        if (underWay) {
+            Diag.log(TAG, "dewidebug nearby prepare: the item is loaded already, so it is not sent again")
+            return
         }
         loadCurrent()
     }
@@ -338,6 +344,7 @@ internal class CastControlBridge<T>(
         val meta = itemMeta(item)
         onStateChanged()
         io.execute {
+            if (replaced(control, generation, meta)) return@execute
             val stream = urlFor(item, control)
             if (stream == null) {
                 Diag.warn(
@@ -348,6 +355,7 @@ internal class CastControlBridge<T>(
                 markFailed(control, generation, meta.mediaId, "no reachable stream address")
                 return@execute
             }
+            if (replaced(control, generation, meta)) return@execute
             val mime = CastFormat.mimeOf(stream.url, control.format)
             Diag.log(
                 TAG,
@@ -371,6 +379,14 @@ internal class CastControlBridge<T>(
                     .onFailure { Diag.warn(TAG, "dewidebug nearby pause right after the load failed: ${it.message}") }
             }
         }
+    }
+
+    private fun replaced(control: CastControl, generation: Long, meta: NearbyItemMeta): Boolean {
+        val stillWanted = synchronized(lock) { activeControl === control && loadGeneration == generation }
+        if (!stillWanted) {
+            Diag.log(TAG, "dewidebug nearby load of ${meta.mediaId} not sent: something newer was asked for since")
+        }
+        return !stillWanted
     }
 
     private fun markFailed(control: CastControl, generation: Long, mediaId: String, reason: String) {

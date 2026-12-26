@@ -246,6 +246,78 @@ class CastControlPlayerTest {
         assertEquals("ep1", failures.single().first)
     }
 
+    private fun CastControlBridge<FakeItem>.playsFromTheApp(id: String) {
+        setMediaItems(listOf(FakeItem(id, id)), startIndex = 0, startPositionMs = 0L)
+        prepare()
+        setPlayWhenReady(true)
+    }
+
+    private val FakeCastControl.loads: List<String>
+        get() = calls.filter { it.startsWith("load:") }.map { it.substringAfter("/c/").substringBefore("/") }
+
+    @Test
+    fun `one tap is one load, also for the second item on a device that is already in use`() {
+        val queued = ArrayDeque<Runnable>()
+        val control = FakeCastControl()
+        val player = bridge(io = Executor { queued += it })
+        player.attach(control)
+
+        listOf("first", "second").forEach { id ->
+            player.playsFromTheApp(id)
+            while (queued.isNotEmpty()) queued.removeFirst().run()
+        }
+
+        assertEquals(listOf("first", "second"), control.loads)
+    }
+
+    @Test
+    fun `a load that something newer replaced is not sent at all`() {
+        val queued = ArrayDeque<Runnable>()
+        val control = FakeCastControl()
+        val player = bridge(io = Executor { queued += it })
+        player.attach(control)
+
+        player.playsFromTheApp("first")
+        player.playsFromTheApp("second")
+        while (queued.isNotEmpty()) queued.removeFirst().run()
+
+        assertEquals(listOf("second"), control.loads)
+    }
+
+    @Test
+    fun `a load replaced while its address was being made is not sent either`() {
+        val queued = ArrayDeque<Runnable>()
+        val control = FakeCastControl()
+        var meanwhile: () -> Unit = {}
+        val player = bridge(
+            io = Executor { queued += it },
+            urlFor = { item, _ ->
+                meanwhile().also { meanwhile = {} }
+                NearbyStream("http://192.168.0.5:8765/c/${item.id}/hls.m3u8", direct = false, picture = true)
+            },
+        )
+        player.attach(control)
+
+        player.playsFromTheApp("first")
+        meanwhile = { player.playsFromTheApp("second") }
+        while (queued.isNotEmpty()) queued.removeFirst().run()
+
+        assertEquals(listOf("second"), control.loads)
+    }
+
+    @Test
+    fun `an item that failed is sent again when it is asked for again`() {
+        val control = FakeCastControl()
+        val player = bridge()
+        player.attach(control)
+        player.playsFromTheApp("film")
+        control.onEnded(true)
+
+        player.prepare()
+
+        assertEquals(listOf("film", "film"), control.loads)
+    }
+
     @Test
     fun `onLost disconnects cleanly and ignores stale callbacks`() {
         val lostReasons = mutableListOf<String>()
