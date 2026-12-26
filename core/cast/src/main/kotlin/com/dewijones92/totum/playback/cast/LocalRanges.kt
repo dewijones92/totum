@@ -20,10 +20,11 @@ public object LocalRanges {
         range: String?,
         type: String = if (file.extension == "mp4") "video/mp4" else "video/webm",
     ): HttpReply {
-        return replyFor(file.length(), range, type) { first, length ->
-            Bounded(FileInputStream(file).apply { skip(first) }, length)
-        }
+        return replyFor(file.length(), range, type) { first, length -> open(file, first, length) }
     }
+
+    internal fun open(file: File, first: Long, length: Long): InputStream =
+        Bounded(FileInputStream(file).apply { skip(first) }, length)
 
     public fun replyFor(
         total: Long,
