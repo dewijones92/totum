@@ -137,7 +137,7 @@ public class CastStreamServer(
         when {
             !holdingForFiles.get() -> Unit
             quietMs < FILES_QUIET_MS -> later(FILES_WATCH_MS) { releaseWhenFilesAreQuiet() }
-            sessions.isNotEmpty() || originals.inUse -> {
+            sessions.isNotEmpty() || originals.inUse || hlsCasts.inUse -> {
                 holdingForFiles.set(false)
                 Diag.log(
                     "cast",

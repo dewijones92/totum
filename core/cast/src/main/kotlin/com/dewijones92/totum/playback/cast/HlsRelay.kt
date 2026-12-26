@@ -272,6 +272,9 @@ internal class HlsCasts(
     private val relays = mutableMapOf<String, Entry>()
     private val kept = KeptStreams()
 
+    @get:Synchronized
+    val inUse: Boolean get() = relays.isNotEmpty()
+
     @Synchronized
     fun open(
         mediaId: String,

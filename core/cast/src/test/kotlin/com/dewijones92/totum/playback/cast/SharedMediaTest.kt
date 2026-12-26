@@ -203,17 +203,40 @@ class SharedMediaTest {
 
     @Test
     fun `the phone stays awake for a TV that plays an original, also when no shared file is asked for`() {
-        server.shareMedia(media("film.mp4"))
         val song = File(dir, "song.mp3").apply {
             writeBytes(checkNotNull(javaClass.getResourceAsStream("/cast/song.mp3")).use { it.readBytes() })
         }
-        val original = server.originalFor(CastItem("song", song.path), "TV", TakesFiles { TakesFile.As(it.type) })
-        assertTrue(original is Original.Given)
 
+        isHeldUntilLetGo("song") {
+            val original = server.originalFor(CastItem("song", song.path), "TV", TakesFiles { TakesFile.As(it.type) })
+            assertTrue(original is Original.Given)
+        }
+    }
+
+    @Test
+    fun `the phone stays awake for a TV that plays a list it passes on, also when no shared file is asked for`() {
+        val list = "https://manifest.googlevideo.com/api/manifest/hls_playlist/id/made-up/file/index.m3u8"
+
+        isHeldUntilLetGo("video") { assertNotNull(server.urlFor(CastItem("video", list))) }
+    }
+
+    private fun isHeldUntilLetGo(mediaId: String, send: () -> Unit) {
+        val shared = server.shareMedia(media("film.mp4"))!!
+        send()
+        sharedFilesGoQuiet()
+        assertTrue("held", host.holds.last())
+        assertFalse("let go while a TV still fetches", false in host.holds)
+
+        server.release(mediaId)
+        assertEquals(200, fetch(shared).status)
+        assertTrue("held for the shared file", host.holds.last())
+        sharedFilesGoQuiet()
+        assertFalse("nothing is sent any more", host.holds.last())
+    }
+
+    private fun sharedFilesGoQuiet() {
         clock.addAndGet(CastStreamServer.FILES_QUIET_MS + 1)
         ticks.removeLast().second()
-
-        assertFalse("let go while a TV still fetches", false in host.holds)
     }
 
     @Test
