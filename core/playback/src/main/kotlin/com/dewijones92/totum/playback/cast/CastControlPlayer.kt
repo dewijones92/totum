@@ -69,6 +69,7 @@ internal class CastControlBridge<T>(
     private val onLoadFailed: (mediaId: String, reason: String?) -> Unit = { _, _ -> },
     private val onStoppedThere: (stopped: Boolean) -> Unit = {},
     private val onRefused: (NearbyRefusal) -> Unit = {},
+    private val onStartMissed: (mediaId: String, wantedMs: Long) -> Unit = { _, _ -> },
     private val endsAtMs: (mediaId: String) -> Long? = { null },
     private val now: () -> Long = System::currentTimeMillis,
     private val io: Executor = defaultIoExecutor(),
@@ -91,6 +92,7 @@ internal class CastControlBridge<T>(
     private var arrivedGeneration: Long = 0L
     private var anotherFollows: Boolean = false
     private var waiting: Boolean = false
+    private var startWasMissed: Boolean = false
     private var pollTask: ScheduledFuture<*>? = null
     private val pauses = PauseMirror(now)
     private val place = NearbyPlace(now)
@@ -120,6 +122,7 @@ internal class CastControlBridge<T>(
         }
         control.onEnded = { didFail -> handleEnded(control, didFail) }
         control.onLost = { reason -> handleLost(control, reason) }
+        control.onStartMissed = { wantedMs -> handleStartMissed(control, wantedMs) }
         Diag.log(
             TAG,
             "dewidebug CastControlBridge attached format=${control.format} model=${control.model ?: "?"} " +
@@ -224,8 +227,11 @@ internal class CastControlBridge<T>(
         val targetPos = positionMs.coerceAtLeast(0L)
         val switchedItem: Boolean
         val controlToSeek: CastControl?
+        val wasMissed: Boolean
         synchronized(lock) {
             pauses.asked()
+            wasMissed = startWasMissed
+            startWasMissed = false
             place.seekTo(targetPos)
             reading = null
             ended = false
@@ -239,6 +245,7 @@ internal class CastControlBridge<T>(
                 controlToSeek = activeControl.takeUnless { waiting }
             }
         }
+        if (wasMissed) onStoppedThere(false)
         if (switchedItem) {
             loadCurrent()
         } else if (controlToSeek != null) {
@@ -363,7 +370,7 @@ internal class CastControlBridge<T>(
     }
 
     fun positionNow(): Long = synchronized(lock) {
-        val latest = reading ?: return place.reachedMs(addedAtMost = 0L)
+        val latest = reading?.takeUnless { place.isHeld } ?: return place.reachedMs(addedAtMost = 0L)
         latest.positionAt(now()).coerceAtLeast(0L)
     }
 
@@ -379,6 +386,7 @@ internal class CastControlBridge<T>(
             startAtMs = place.askedMs
             shouldPause = !wantsToPlay
             waiting = false
+            startWasMissed = false
             place.startsNow()
             reading = null
             ended = false
@@ -505,6 +513,15 @@ internal class CastControlBridge<T>(
         onStateChanged()
     }
 
+    private fun handleStartMissed(control: CastControl, wantedMs: Long) {
+        val meta = synchronized(lock) {
+            if (activeControl !== control || arrivedGeneration != loadGeneration) return
+            startWasMissed = true
+            items.getOrNull(index)?.let(itemMeta)
+        } ?: return
+        onStartMissed(meta.mediaId, wantedMs)
+    }
+
     private fun waitHereLocked(atMs: Long) {
         place.askFor(atMs)
         reading = null
@@ -567,6 +584,7 @@ internal class CastControlBridge<T>(
     private fun clearCallbacks(control: CastControl) {
         control.onEnded = {}
         control.onLost = {}
+        control.onStartMissed = {}
     }
 
     companion object {
@@ -602,6 +620,7 @@ internal class CastControlPlayer(
     onLoadFailed: (mediaId: String, reason: String?) -> Unit = { _, _ -> },
     onStoppedThere: (stopped: Boolean) -> Unit = {},
     onRefused: (NearbyRefusal) -> Unit = {},
+    onStartMissed: (mediaId: String, wantedMs: Long) -> Unit = { _, _ -> },
     endsAtMs: (mediaId: String) -> Long? = { null },
     now: () -> Long = System::currentTimeMillis,
 ) : SimpleBasePlayer(Looper.getMainLooper()) {
@@ -625,6 +644,7 @@ internal class CastControlPlayer(
         onLoadFailed = onLoadFailed,
         onStoppedThere = onStoppedThere,
         onRefused = onRefused,
+        onStartMissed = onStartMissed,
         endsAtMs = endsAtMs,
         now = now,
     )

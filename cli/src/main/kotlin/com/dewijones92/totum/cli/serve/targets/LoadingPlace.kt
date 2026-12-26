@@ -1,6 +1,7 @@
 package com.dewijones92.totum.cli.serve.targets
 
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.playback.cast.control.KEPT_PLACE_HOLDS_MS
 
 internal class LoadingPlace(
     private val label: String,
@@ -48,7 +49,7 @@ internal class LoadingPlace(
             )
             return receiverMs
         }
-        if (playing && waitedMs >= HOLD_MS) {
+        if (playing && waitedMs >= KEPT_PLACE_HOLDS_MS) {
             Diag.warn(
                 "targets",
                 "dewidebug $label: the receiver still says ${receiverMs ?: "unreadable"}ms, ${waitedMs}ms after " +
@@ -71,6 +72,5 @@ internal class LoadingPlace(
 
     private companion object {
         const val REACHED_SLACK_MS = 5_000L
-        const val HOLD_MS = 120_000L
     }
 }

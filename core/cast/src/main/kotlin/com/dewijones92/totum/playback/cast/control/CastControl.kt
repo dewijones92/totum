@@ -66,4 +66,7 @@ public interface CastControl {
     public var onPlaysNow: (playing: Boolean) -> Unit
         get() = {}
         set(value) {}
+    public var onStartMissed: (wantedMs: Long) -> Unit
+        get() = {}
+        set(value) {}
 }

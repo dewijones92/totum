@@ -34,24 +34,6 @@ internal class KodiControl(
     private val dashWhenAble: Boolean = false,
 ) : CastControl {
 
-    override var onEnded: (failed: Boolean) -> Unit
-        get() = watch.onEnded
-        set(value) {
-            watch.onEnded = value
-        }
-
-    override var onLost: (reason: String) -> Unit
-        get() = watch.onLost
-        set(value) {
-            watch.onLost = value
-        }
-
-    override var onPlaysNow: (playing: Boolean) -> Unit
-        get() = watch.onPlaysNow
-        set(value) {
-            watch.onPlaysNow = value
-        }
-
     override val keepsAddressesPrivate: Boolean get() = true
 
     @Volatile override var format: CastFormat = CastFormat.HLS_FFMPEG
@@ -81,6 +63,13 @@ internal class KodiControl(
         extras = ::readVolume,
     )
 
+    override val whyUnreachable: String? get() = unreachableBecause
+
+    override var onEnded: (failed: Boolean) -> Unit by watch::onEnded
+    override var onLost: (reason: String) -> Unit by watch::onLost
+    override var onPlaysNow: (playing: Boolean) -> Unit by watch::onPlaysNow
+    override var onStartMissed: (wantedMs: Long) -> Unit by watch::onStartMissed
+
     override suspend fun reachable(): Boolean {
         if (connected && !watch.isLoaded) return alive()
         if (connected) return true
@@ -105,8 +94,6 @@ internal class KodiControl(
             false
         }
     }
-
-    override val whyUnreachable: String? get() = unreachableBecause
 
     private fun alive(): Boolean = try {
         rpc.call("JSONRPC.Version")
@@ -200,12 +187,14 @@ internal class KodiControl(
                 put("properties", JsonArray(listOf("time", "totaltime", "speed").map(::JsonPrimitive)))
             },
         ).objectOrEmpty()
+        val placeMs = millisOf(properties["time"])
         val speed = properties["speed"]?.jsonPrimitive?.doubleOrNull ?: 0.0
         return RendererSnapshot(
             state = if (speed != 0.0) RendererState.PLAYING else RendererState.PAUSED,
-            positionMs = millisOf(properties["time"]) ?: 0,
+            positionMs = placeMs ?: 0,
             durationMs = millisOf(properties["totaltime"])?.takeIf { it > 0 },
             detail = "playing at speed $speed",
+            tellsItsPlace = placeMs != null,
         )
     }
 
