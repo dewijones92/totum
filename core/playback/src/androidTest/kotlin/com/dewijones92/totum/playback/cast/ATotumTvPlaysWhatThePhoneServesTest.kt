@@ -195,7 +195,7 @@ class ATotumTvPlaysWhatThePhoneServesTest {
         tvPlayer.becomes(TvPlayerNow(load = tvPlayer.lastLoad!!.load, failure = failure))
 
         eventually("the phone says why") { told.getString(CastStatus.EXTRA_CAST_FAILED_REASON) != null }
-        assertEquals(TotumTvControl.wordsFor(failure), told.getString(CastStatus.EXTRA_CAST_FAILED_REASON))
+        assertEquals(TotumTvControl.wordsFor(failure).inFull, told.getString(CastStatus.EXTRA_CAST_FAILED_REASON))
         assertEquals("a-film", told.getString(CastStatus.EXTRA_CAST_FAILED_ITEM))
     }
 
