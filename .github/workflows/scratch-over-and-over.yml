@@ -1,0 +1,19 @@
+name: Scratch over and over
+on:
+  push:
+    branches: ["scratch/over-and-over"]
+permissions:
+  contents: read
+concurrency:
+  group: scratch-over-and-over
+  cancel-in-progress: true
+jobs:
+  again:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/gate-tools
+      - run: ./gradlew :core:cast:test --tests '*ScratchOverAndOverTest'
+      - if: ${{ !cancelled() }}
+        run: sed -n '/<system-out>/,$p' core/cast/build/test-results/test/TEST-*ScratchOverAndOverTest.xml | cut -c1-1200 | head -400
