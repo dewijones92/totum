@@ -125,10 +125,11 @@ private val UPRIGHT = Seats(
 private fun Guests(board: Board, seats: Seats, travels: Travels, clock: FloatState, dances: Boolean) {
     val voyage = travels.voyage
     val others = listOf(GRANDMA, GRANDAD) + voyage.luggage.friends
-    others.zip(seats.guests).sortedBy { (_, seat) -> seat.at.y }.forEach { (guest, seat) ->
-        key(guest) { Guest(guest, seat, board, travels, clock, dances, others.indexOf(guest)) }
+    val seated = others.zip(seats.guests) + (voyage.birthday to seats.birthday)
+    seated.withIndex().sortedBy { it.value.second.at.y }.forEach { (nth, sits) ->
+        val (guest, seat) = sits
+        key(nth) { Guest(guest, seat, board, travels, clock, dances, nth) }
     }
-    Guest(voyage.birthday, seats.birthday, board, travels, clock, dances, others.size)
 }
 
 @Composable
