@@ -33,6 +33,7 @@ import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.MediaKind
 import com.dewijones92.totum.domain.NoShield
+import com.dewijones92.totum.domain.Picture
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayReason
 import com.dewijones92.totum.domain.PlayRoute
@@ -55,6 +56,7 @@ import com.dewijones92.totum.playback.PlayRoutes
 import com.dewijones92.totum.playback.PlaybackController
 import com.dewijones92.totum.playback.PlaybackEvent
 import com.dewijones92.totum.playback.PlaybackState
+import com.dewijones92.totum.settings.PlaybackMode
 import com.dewijones92.totum.video.PictureLimit
 import com.dewijones92.totum.video.VideoPlaybackLauncher
 import kotlinx.coroutines.CancellationException
@@ -158,7 +160,8 @@ class PlaybackQueue(
      * remuxed audio-only version at 2.1 MB/min against the video's 15.2, and this is what
      * decides to ask for it. Default false so tests and previews behave as before.
      */
-    private val audioPreferred: () -> Boolean = { false },
+    audioPreferred: () -> Boolean = { false },
+    val pictureRule: PictureRule = PictureRule({ if (audioPreferred()) PlaybackMode.AUDIO else PlaybackMode.VIDEO }),
     private val sourceArtwork: () -> Map<SourceId, HttpUrl> = { emptyMap() },
     internal val passOver: (PlayableItem) -> String? = { null },
     internal val passOverChanges: Flow<Any?> = flowOf(Unit),
@@ -233,12 +236,15 @@ class PlaybackQueue(
 
     private val _freshStarts = MutableSharedFlow<MediaItemId>(extraBufferCapacity = FRESH_START_BUFFER)
 
-    private val pictures = PictureChoices()
+    private val _soundOrPicture = MutableStateFlow<Pair<MediaItemId, SoundOrPicture>?>(null)
+
+    /** Why the item that was started last plays with or without its picture. */
+    val soundOrPicture: StateFlow<Pair<MediaItemId, SoundOrPicture>?> = _soundOrPicture.asStateFlow()
     private val soundOnlyGivenUpOn = mutableSetOf<MediaItemId>()
-    val pictureOffers = PictureOffers(clock, audioPreferred, pictures::soundOnly)
+    val pictureOffers = PictureOffers(clock, pictureRule) { controller.playsOn.value != null }
 
     /** Forgets the refusal for [id] — the person has asked for the picture back. */
-    fun wantsThePictureAgain(id: MediaItemId) = pictures.wantsThePictureAgain(id)
+    fun wantsThePictureAgain(id: MediaItemId) = pictureRule.wantsThePictureAgain(id)
 
     /**
      * Every play that was somebody's *intent* — a tap, an auto-advance, a peek — as opposed to
@@ -286,7 +292,7 @@ class PlaybackQueue(
             ?: _nowPlaying.value?.takeIf { it.item.id == event.itemId }
         val title = queued?.let { shield.titleOf(it.item) } ?: controller.state.value?.title ?: event.itemId.value
         val listen = queued?.takeIf {
-            event.problem.isPicture && event.hasSound && !audioPreferred() && !pictures.soundOnly(it)
+            event.problem.isPicture && event.hasSound && !pictureRule.of(it.item).isSound
         }
         refusals.announceProblem(title, event.itemId, event.problem, listen, queued)
     }
@@ -1138,7 +1144,7 @@ class PlaybackQueue(
             queued,
             decision.route,
             onDisk = decision.onDisk,
-            sound = ArmedSound(pictureRefused = pictures.soundOnly(queued), listening = decision.audio),
+            sound = ArmedSound(pictureRefused = decision.sound.isOfTheItemItself, listening = decision.audio),
             allowStream = allowStream,
         )
     }
@@ -1326,6 +1332,27 @@ class PlaybackQueue(
     suspend fun switchCurrentMode(expected: MediaItemId, forceVideo: Boolean = false): Boolean =
         modeSwitch.current(expected, forceVideo)
 
+    suspend fun followTheDevice(device: String?): Boolean {
+        val item = playingNow ?: return false
+        val id = item.item.id
+        val now = _soundOrPicture.value?.takeIf { it.first == id }?.second
+        val state = controller.state.value?.takeIf { it.itemId == id && !it.hasEnded }
+        if (now == null || state == null || item.pictureForSwitching != Picture.YES) return false
+        val wanted = decide(item).sound
+        if (wanted.isSound == now.isSound) {
+            _soundOrPicture.compareAndSet(id to now, id to wanted)
+            return false
+        }
+        Diag.log("playback", "dewidebug ${id.value} goes from $now to $wanted on ${device ?: "this phone"}")
+        controller.disarmNext("${id.value} changes between sound and picture for another device")
+        val changed = rescueIntent.keeping(id, "switch", "the device changed") {
+            play(item, state.positionMs, retry = true)
+        }
+        if (!changed) _soundOrPicture.compareAndSet(id to wanted, id to now)
+        if (!changed && !wanted.isSound) _notices.tryEmit(QueueNotice.StaysWithoutItsPicture(item, device))
+        return changed
+    }
+
     /**
      * Replays whatever is current from [positionMs] — how an expired stream is recovered.
      *
@@ -1425,7 +1452,7 @@ class PlaybackQueue(
     }
 
     private fun warnIfBeyondThisDevice(queued: PlayableItem) {
-        if (audioPreferred() || pictures.soundOnly(queued)) return
+        if (pictureRule.of(queued.item).isSound) return
         val limit = limitOf(queued.item) ?: return
         if (pictureIsElsewhere()) {
             Diag.log("queue", "${queued.item.id.value} is beyond this phone ($limit), but a TV shows it; no warning")
@@ -1526,7 +1553,7 @@ class PlaybackQueue(
         }
         val kept = launcher.listenIfPossible(item.item.id, positionMs)
         // STICKY, or the next automatic route undoes it -- see [PictureChoices].
-        if (kept) pictures.gaveUpOn(item.item.id)
+        if (kept) pictureRule.gaveUpOn(item.item.id)
         Diag.log(
             "playback",
             if (kept) {
@@ -1744,6 +1771,7 @@ class PlaybackQueue(
         val onDisk: LocalCopy?,
         val offline: Boolean,
         val audio: Boolean,
+        val sound: SoundOrPicture,
     )
 
     private suspend fun decide(
@@ -1754,7 +1782,13 @@ class PlaybackQueue(
     ): Decision {
         val onDisk = localCopy(queued.item.id)
         val offlineNow = offline()
-        val audioNow = !forceVideo && (forceAudio || pictures.soundOnly(queued) || audioPreferred())
+        val overTheNetwork = queued.comesOverTheNetwork(onDisk)
+        val asked = when {
+            forceVideo -> SoundOrPicture.Picture(PictureWhy.ASKED_FOR)
+            forceAudio -> SoundOrPicture.Sound(SoundWhy.PICTURE_GIVEN_UP)
+            else -> pictureRule.of(queued.item, overTheNetwork)
+        }
+        val audioNow = asked.isSound
         val home = atHome(queued).takeIf { onDisk == null }
         val offered = if (queued.item.id in soundOnlyGivenUpOn) queued.fromItsWholeFile() else queued
         val route = offered.routeNow(
@@ -1765,7 +1799,13 @@ class PlaybackQueue(
             atHome = home,
         )
         if (home != null) Diag.log("queue", "${queued.item.id.value}: a finished copy at home is offered (${home.url})")
-        return Decision(route, onDisk, offlineNow, audioNow)
+        val sound = if (!asked.isSound && offlineNow && (route as? PlayRoute.File)?.audioOnly == true) {
+            SoundOrPicture.Sound(SoundWhy.ONLY_THE_SOUND_IS_SAVED)
+        } else {
+            asked
+        }
+        Diag.log("playback", "dewidebug ${queued.item.id.value} as $sound [${pictureRule.inputs(overTheNetwork)}]")
+        return Decision(route, onDisk, offlineNow, audioNow, sound)
     }
 
     private suspend fun route(
@@ -1806,6 +1846,7 @@ class PlaybackQueue(
         Diag.log("playback", routeLine)
         recentRoutes.remember(routeLine)
         lastRoute = queued.item.id to route
+        _soundOrPicture.value = queued.item.id to decision.sound
         _playedFrom.value = route.playedFrom()?.let { queued.item.id to it }
         Diag.log("playback", "dewidebug ${queued.item.id.value} playing from ${route.playedFrom() ?: "nowhere"}")
         val streams = route is PlayRoute.VideoStream || route is PlayRoute.AudioStream
@@ -1858,7 +1899,7 @@ class PlaybackQueue(
                     route.watchUrl,
                     startPositionMs,
                     request,
-                    audioOnly = pictures.soundOnly(queued),
+                    audioOnly = pictureRule.of(queued.item).isOfTheItemItself,
                     forceVideo = forceVideo,
                 )
             is PlayRoute.AudioStream -> {

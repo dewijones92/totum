@@ -83,6 +83,9 @@
     <string name="watching_this_one">📺 Watching this one \u2014 audio mode kept</string>
     <string name="mode_audio_on">🎧 Listen mode on</string>
     <string name="mode_video_on">📺 Watch mode on</string>
+    <string name="listen_there">🎧 Listening on %1$s until you let it go</string>
+    <string name="watch_there">📺 Watching on %1$s</string>
+    <string name="watch_without_a_screen">📺 Watch mode on. %1$s has no screen, so it plays the sound only</string>
     <string name="play_audio_only">🎧 Listen only</string>
     <string name="play_with_video">📺 Watch with video</string>
     <string name="queue_empty_headline">📭 Nothing queued yet</string>
@@ -985,6 +988,8 @@
     </plurals>
     <string name="notice_nothing_to_explore_film">📭 Nothing to explore after a film: your queue carries on</string>
     <string name="notice_nothing_to_explore">📭 Nothing to explore after this: your queue carries on</string>
+    <string name="notice_stays_without_its_picture">🎧 %1$s goes on as sound on %2$s: its picture could not be loaded</string>
+    <string name="notice_stays_without_its_picture_here">🎧 %1$s goes on as sound: its picture could not be loaded</string>
     <string name="notice_picture_stepped_down">📉 The picture kept freezing, so it now plays at %1$s</string>
     <string name="notice_would_not_play_there">⏭️ %1$s would not play on %2$s: %3$s</string>
     <string name="notice_repeat_one_off">🔁 Repeat one is off for “%1$s”, so it can play on</string>
@@ -1381,6 +1386,8 @@
     <string name="cast_strip_sound_undecodable">🔇 This phone can\'t decode this film\'s sound, so %1$s can\'t play it. Pick another copy, one with AAC or MP3 sound.</string>
     <string name="cast_strip_not_fetching">⚠️ %1$s isn\'t fetching anything from the phone. Is the phone on the same Wi-Fi, and not on a guest network?</string>
     <string name="cast_strip_could_not_start">❌ %1$s couldn\'t play “%2$s”: %3$s</string>
+    <string name="cast_strip_saving_data">📶 Sound only, to save mobile data</string>
+    <string name="cast_strip_show_picture">Show the picture</string>
     <string name="cast_strip_sound_only">⚠️ %1$s can\'t show this video (%2$s), so it plays the sound only</string>
     <string name="library_starred">Starred</string>
     <string name="star">Star</string>

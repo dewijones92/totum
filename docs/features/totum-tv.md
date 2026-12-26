@@ -21,6 +21,8 @@ Wi-Fi could still do: [ADR 297](../adr/0297-totum-tv-is-a-small-app-that-follows
 - **Pairing:** the phone's name and a PIN of six digits, for two minutes. Back refuses.
 - **Playing:** the picture, or the title in the middle when there is only sound. The words go away five seconds after the last
   button while it plays, and stay while it loads, is paused or has failed. The screen stays on only while something plays.
+- **A song comes with its picture** where it has one: Totum TV counts as a screen (ADR 302), so the phone sends the picture unless Listen
+  was pressed there or it is on mobile data.
 - **The remote:** OK pauses and plays, left and right go back and forward, the next and previous buttons move the phone's queue, Back
   twice stops. Each asks the phone.
 

@@ -230,7 +230,7 @@ A TV app went silent or lost the place in ways that looked like its own faults. 
   the start, so a reading more than 3 s before the place asked for is not believed for the first 10 s. Letting go of a device,
   losing it or a stop keeps the place. An item that had finished has its end as its place and does not start on the phone.
 - **A refused item is not a played one.** It waits at its place with its reason; it used to look ended, so it was marked and the queue
-  went on without a word. Now (`NearbyTries`, `PlaybackEvent.RefusedThere`, `TvRefusals`) the queue goes on past it the way the phone
+  went on without a word. Now (`DeviceTries`, `PlaybackEvent.RefusedThere`, `TvRefusals`) the queue goes on past it the way the phone
   does after a stream it gives up on, and says which item and why. It does so only when something has played in this connection and
   this is the first refusal in a row. The first item of a connection, or a second refusal in a row, waits: then it is the device.
   Auto-play next off and a sleep timer that stops after this item both hold.

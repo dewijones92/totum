@@ -80,6 +80,8 @@ class FixedWordsTakeFewLinesTest {
             R.string.notice_queue_load_failed,
             R.string.notice_queue_save_failed,
             R.string.notice_nothing_to_explore_film,
+            R.string.notice_stays_without_its_picture,
+            R.string.watch_without_a_screen,
             R.string.queue_in_order_nothing,
             R.string.share_link_not_opened,
             R.string.drive_backup_first_failed,

@@ -81,7 +81,7 @@ internal class NearbyPlace(private val now: () -> Long) {
     }
 
     fun movedOnAt(latest: CastReading): Boolean =
-        !tellsNoPlace && latest.playing && latest.positionMs > askedMs + MOVED_MS
+        !tellsNoPlace && !latest.isOwnGuess && latest.playing && latest.positionMs > askedMs + MOVED_MS
 
     fun reachedMs(addedAtMost: Long = FRESH_MS): Long {
         val last = heard ?: return askedMs
@@ -94,26 +94,6 @@ internal class NearbyPlace(private val now: () -> Long) {
         const val SETTLES_MS = 10_000L
         const val FRESH_MS = 5_000L
         const val MOVED_MS = 2_000L
-    }
-}
-
-internal class NearbyTries {
-    private var hasPlayed = false
-    private var failuresInARow = 0
-
-    fun newConnection() {
-        hasPlayed = false
-        failuresInARow = 0
-    }
-
-    fun played() {
-        hasPlayed = true
-        failuresInARow = 0
-    }
-
-    fun failedAndMayMoveOn(wasToPlay: Boolean): Boolean {
-        failuresInARow++
-        return wasToPlay && hasPlayed && failuresInARow == 1
     }
 }
 

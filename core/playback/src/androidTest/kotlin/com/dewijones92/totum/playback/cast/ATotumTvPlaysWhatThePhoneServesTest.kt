@@ -170,6 +170,7 @@ class ATotumTvPlaysWhatThePhoneServesTest {
             (face as? TvFace.Playing).let { it?.title == "A film" && it.by == "A maker" }
         }
         assertEquals("A test TV", told.getString(CastStatus.EXTRA_NEARBY_DEVICE))
+        assertTrue("a TV gets the picture, for a song too", told.getBoolean(CastStatus.EXTRA_CAST_SHOWS_PICTURES))
         assertEquals("not a PC as well", 0, told.getBundle(CastStatus.EXTRA_SCREENS)?.size() ?: 0)
 
         tvIsAt(9_000)
