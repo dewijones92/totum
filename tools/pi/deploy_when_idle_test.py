@@ -1694,6 +1694,34 @@ class DeployWhenIdleTest(unittest.TestCase):
         self.assertEqual(["0.1.1000"], self.removed(calls))
         self.assertIn("stopping here, the rest goes after the next good update (playing or starting on", done.stdout)
 
+    def test_the_new_releases_own_start_up_lines_do_not_keep_the_old_images_but_something_sent_does(self):
+        start = (
+            "[cast-target] configured 1 cast target(s): LG TV=192.0.2.30 over Chromecast first\n"
+            "[cast] server listening on port 8771\n"
+            "[cast-target] the browser page is served at http://192.0.2.10:8771/ (listening on 8771)\n"
+            "[cast] dewidebug audio cache: removed 2 leftover folder(s) from an earlier run\n"
+            "[cast-out] dewidebug the public cast gate listens on 8773 and serves only /cast-out/<link>/\n"
+            "[cast-out] dewidebug casting away from home is ON: links are https://cast.example/<link>/manifest.mpd\n"
+            "[cast-target] LG TV: power wakes it, can switch off\n"
+        )
+        for sent, gone in (
+            ("", ["0.1.1048"]),
+            ("[home] serving film.mkv bytes 0-99 of 100\n", []),
+            ("[jellyfin] stream abc whole -> 200\n", []),
+            ("[cast-out] dewidebug session 1a2b GET v1.m4s -> 206 in 40ms (request 3, 900KB served so far)\n", []),
+        ):
+            with self.subTest(sent=sent):
+                self.setUp()
+                self.older_pi()
+                self.sequence("logs", ["", "", "", start + sent])
+
+                done, calls = self.update(FAKE_IMAGES=self.images("0.1.1050", "0.1.1049", "0.1.1048"))
+
+                self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+                self.assertEqual(gone, self.removed(calls), done.stdout)
+                if sent:
+                    self.assertIn("stopping here, the rest goes after the next good update (1 log line", done.stdout)
+
     def test_a_killed_update_that_the_next_run_finds_healthy_removes_old_images_then(self):
         self.older_pi()
         pile = self.images("0.1.1050", "0.1.1049", "0.1.1048")

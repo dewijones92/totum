@@ -124,7 +124,10 @@ in each belonged to it alone: about 0.9 GB by the layers' sizes. The cause was t
   than the one running. No force and no `prune`, so another project's image is never touched. If docker's lists cannot be read,
   nothing is removed. If docker refuses one, it is said and the next one goes.
 - **It stops when something plays.** Deleting many thousands of small files can make a film stutter on the Pi, and the first
-  run has a big pile. It looks before each image; the rest goes after the next good update.
+  run has a big pile. It looks before each image; the rest goes after the next good update. The wait before an update takes
+  any `[cast]`, `[cast-out]` or `[cast-target]` line for serving, and the new release has just written such lines while it
+  started. So here only `/targets` counts (a device plays or starts), and lines about something being sent: a file, a Jellyfin
+  stream, or a cast away from home.
 - **It is said** for each image: which of how many, and the free space before and after. The exit stays 0 whatever happens here.
 - **The room comes back at once.** On the Pi a separate builder (`docker-container` driver) makes the images and keeps its
   cache for itself, so a removed image shares its layers with no cache (looked at on 26 December 2026). With docker's own

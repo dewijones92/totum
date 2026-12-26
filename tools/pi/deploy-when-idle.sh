@@ -60,9 +60,11 @@ set -f
 # totum-fetch:<release> that are older than the one running, one at a time and by name. It keeps the running one, the
 # remembered one (the record and totum-fetch:previous), the two newest of the rest, and any image that a container uses,
 # stopped ones too. It never forces and never prunes, so no other project's image and no build cache is touched. It
-# looks before each one whether something plays, and then leaves the rest for the next good update. If docker's lists
-# cannot be read, or nothing is remembered, it removes nothing. Each removal is said with its count and the free space
-# before and after. Whatever happens here, the deploy was good and the exit stays 0.
+# looks before each one whether something plays, and then leaves the rest for the next good update. The release has only
+# just started, and its start-up lines ([cast-target], [cast], [cast-out]) would read as serving for 10 minutes, so here
+# only /targets and lines about something being sent count. If docker's lists cannot be read, or nothing is remembered, it
+# removes nothing. Each removal is said with its count and the free space before and after. Whatever happens here, the
+# deploy was good and the exit stays 0.
 #
 # TOTUM_SERVER_DOWN=1 (the updater's, once /health has been down for its grace, or by hand) lets a release be deployed
 # although /targets cannot be read, but only when the server is really down: /targets gave no HTTP answer, and docker
@@ -101,6 +103,7 @@ healthy_minutes=${TOTUM_HEALTHY_MINUTES:-5}
 healthy_poll_seconds=${TOTUM_HEALTHY_POLL_SECONDS:-10}
 served_pattern=${TOTUM_SERVED_PATTERN:-'^\[(home\] serving |jellyfin\] stream |cast\]|cast-out\]|cast-target\])'}
 not_served_pattern=${TOTUM_NOT_SERVED_PATTERN:-'^\[cast-target\] (configured [0-9]+ cast target|dewidebug a phone asks again after |dewidebug .+: its power is now checked every [0-9]+ms \[no phone asked for [0-9]+ms, playing or paused=false\])'}
+sent_pattern='^\[(home\] serving |jellyfin\] stream |cast-out\] dewidebug session )'
 lock_file=${TOTUM_DEPLOY_LOCK:-$(clone_git_dir)/totum-deploy.lock}
 down_file=$(health_down_file)
 good_file=$(update_record good-compose)
@@ -603,6 +606,7 @@ EOF
     free_at_first=$(free_space)
     removed=0
     tried=0
+    served_pattern=$sent_pattern
     for old_release in $old_releases; do
         quiet_reason
         if [ -n "$busy_now$unreadable_now" ] || [ "$server_is_down" = 1 ]; then
