@@ -7,6 +7,8 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.PlaylistId
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
@@ -21,6 +23,7 @@ public class SharingPlaylistStore internal constructor(
     private val notes: PlaylistNotes,
     private val scribe: PlaylistScribe,
     private val clock: () -> Long,
+    private val syncing: Mutex,
 ) : LocalPlaylistStore by inner {
 
     private class Restoring : AbstractCoroutineContextElement(Restoring) {
@@ -29,15 +32,18 @@ public class SharingPlaylistStore internal constructor(
         companion object : CoroutineContext.Key<Restoring>
     }
 
-    /** What [restore] writes is known to be old: it brings back nothing that a device removed since. */
-    override suspend fun <T> fromABackup(restore: suspend () -> T): T {
+    /**
+     * What [restore] writes is known to be old: it brings back nothing that a device removed since. It takes turns with
+     * the Pi's answers, because one of them can make a playlist that is half restored one with another's.
+     */
+    override suspend fun <T> fromABackup(restore: suspend () -> T): T = syncing.withLock {
         val restoring = Restoring()
         val done = withContext(restoring) { restore() }
         notes.together {
             val state = notes.state()
             if (!state.joined) notes.save(state.copy(fromBackup = state.fromBackup + restoring.wrote))
         }
-        return done
+        done
     }
 
     override suspend fun cameFromElsewhere(): Set<PlaylistId> =

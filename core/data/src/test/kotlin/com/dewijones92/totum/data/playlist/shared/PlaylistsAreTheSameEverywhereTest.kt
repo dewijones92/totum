@@ -14,8 +14,14 @@ import com.dewijones92.totum.domain.PhoneMediaKind
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.PlaylistId
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.yield
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
@@ -23,6 +29,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class PlaylistsAreTheSameEverywhereTest {
 
     private val pi = TestPi()
@@ -365,6 +372,33 @@ class PlaylistsAreTheSameEverywhereTest {
             mapOf("Mix" to listOf("a", "never seen"), "Never shared" to listOf("y")),
             newPhone.shows(),
         )
+    }
+
+    @Test
+    fun `a restore while the Pi answers loses nothing of a playlist that another device has too`() = runTest {
+        tablet.has("Road", "t")
+        tablet.sync()
+        val answered = CompletableDeferred<Unit>()
+        phone.api = object : PlaylistSyncApi {
+            override suspend fun sync(ask: PlaylistAsk) = pi.sync(ask).also { if (!ask.peek) answered.await() }
+        }
+        launch { phone.sync() }
+        runCurrent()
+        launch {
+            phone.store.fromABackup {
+                val road = phone.lists().firstOrNull { it.name == "Road" }?.id ?: phone.store.create("Road")
+                phone.store.addItem(road, episode("a"))
+                answered.complete(Unit)
+                yield()
+                phone.store.addItem(road, episode("b"))
+            }
+        }
+        runCurrent()
+        answered.complete(Unit)
+        advanceUntilIdle()
+
+        bothSync()
+        sameEverywhere(mapOf("Road" to listOf("t", "a", "b")))
     }
 
     @Test

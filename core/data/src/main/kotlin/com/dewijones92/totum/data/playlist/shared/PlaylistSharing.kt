@@ -83,7 +83,7 @@ public class PlaylistSharing(
     @Volatile
     private var lastHeardOf: String? = null
 
-    public val store: LocalPlaylistStore = SharingPlaylistStore(own, notes, scribe, clock)
+    public val store: LocalPlaylistStore = SharingPlaylistStore(own, notes, scribe, clock, lock)
 
     public val onlyOn: Flow<Map<MediaItemId, String>> = notes.observeOnlyOn()
 

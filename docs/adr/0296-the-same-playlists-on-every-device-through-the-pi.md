@@ -33,6 +33,7 @@ same on the others, with no button and no Google account. ⭐ Starred is one of 
   The two then stay two, on that device too. If that device later switches sharing off and on again, the songs of the two can come together
   in one playlist, because it then says them by name again. Nothing is lost.
 - **A restore from a backup is old by definition** (`fromABackup`): it adds playlists and songs, but not what a device removed since.
+  It takes turns with the Pi's answers, so that no playlist becomes one with another's while it is half restored.
 
 The rule is pure code in `:core:data` (`data/playlist/shared/`). The Pi runs `SharedPlaylistBook.hear`; the app runs `PlaylistTaker` on the
 answer. `SharingPlaylistStore` decorates `LocalPlaylistStore`, so every way in (the picker, a star, undo, a restore) is shared by itself.

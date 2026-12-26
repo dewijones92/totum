@@ -43,6 +43,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -84,8 +85,9 @@ class LocalPlaylistDetailViewModel(
     val downloadStates: StateFlow<Map<MediaItemId, DownloadState>> = downloads.observeDownloads()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), emptyMap())
 
+    /** The last one it had, should another device delete the playlist while its page is open. */
     val name: StateFlow<String> = store.observePlaylists()
-        .map { list -> list.firstOrNull { it.id == id }?.name ?: STARRED_PLAYLIST_NAME.takeIf { isStarred }.orEmpty() }
+        .mapNotNull { list -> list.firstOrNull { it.id == id }?.name ?: STARRED_PLAYLIST_NAME.takeIf { isStarred } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), "")
 
     val items: StateFlow<List<PlayableItem>> = combine(
