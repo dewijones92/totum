@@ -45,10 +45,14 @@ internal fun VoyageScreen(
         null -> VoyageMap(travels, visit, look, night)
         Stop.PATCH -> PatchStop(travels, look, voice)
         Stop.BAKERY -> BakeryStop(travels, look, voice)
-        Stop.FLIGHT -> FlightStop(travels, look, voice)
-        Stop.PARTY -> PartyStop(travels, look, voice)
+        Stop.FLIGHT -> MangoIsElsewhere { FlightStop(travels, look, voice) }
+        Stop.PARTY -> MangoIsElsewhere { PartyStop(travels, look, voice) }
     }
 }
+
+@Composable
+private fun MangoIsElsewhere(content: @Composable () -> Unit) =
+    CompositionLocalProvider(LocalMangoIsElsewhere provides true, content = content)
 
 @Composable
 internal fun StopScreen(

@@ -42,6 +42,7 @@ internal fun Teller(asked: Clip, voice: KidsVoice, look: Look, modifier: Modifie
     val speaking = saying != null
     val again = stringResource(R.string.kids_say_again)
     val side = look.room.teller
+    val elsewhere = LocalMangoIsElsewhere.current
     val touched = modifier
         .testTag(KIDS_AGAIN_TAG)
         .semantics { contentDescription = again }
@@ -49,7 +50,7 @@ internal fun Teller(asked: Clip, voice: KidsVoice, look: Look, modifier: Modifie
             voice.say(listOf(asked))
         }
     val mango = @Composable {
-        LocalMango.current?.let { mascot ->
+        LocalMango.current?.takeUnless { elsewhere }?.let { mascot ->
             MangoHere(mascot, look.clock, Modifier.height(side * WITH_ROOM_TO_JUMP)) { voice.say(listOf(asked)) }
         }
     }
@@ -63,12 +64,12 @@ internal fun Teller(asked: Clip, voice: KidsVoice, look: Look, modifier: Modifie
             )
         }
         look.room.wide -> Column(touched, Arrangement.spacedBy(side * 0.08f)) {
-            Asked(asked, Modifier.size(side * 1.9f, side * 2f * high).tailed(Offset(0.3f, 1.2f)))
+            Asked(asked, Modifier.size(side * 1.9f, side * 2f * high).tailed(Offset(0.3f, 1.2f), elsewhere))
             mango()
         }
         else -> Row(touched, Arrangement.spacedBy(side * 0.12f), Alignment.CenterVertically) {
             mango()
-            Asked(asked, Modifier.size(side * 2f, side * 2f * high).tailed(Offset(-0.06f, 0.9f)))
+            Asked(asked, Modifier.size(side * 2f, side * 2f * high).tailed(Offset(-0.06f, 0.9f), elsewhere))
         }
     }
 }
@@ -76,7 +77,7 @@ internal fun Teller(asked: Clip, voice: KidsVoice, look: Look, modifier: Modifie
 @Composable
 private fun Asked(word: Clip, modifier: Modifier) = NameTag(word, modifier, grows = 0.08f, middle = false)
 
-private fun Modifier.tailed(tip: Offset): Modifier = drawBehind {
+private fun Modifier.tailed(tip: Offset, nobody: Boolean): Modifier = if (nobody) this else drawBehind {
     val tail = Path().apply {
         moveTo(size.width * 0.12f, size.height * 0.5f)
         lineTo(size.width * tip.x, size.height * tip.y)
@@ -107,5 +108,4 @@ private fun DrawScope.bubble(speakingAt: Float?) {
     }
 }
 
-private const val WITH_ROOM_TO_JUMP = 1.12f
 internal const val KIDS_AGAIN_TAG = "kids-again"

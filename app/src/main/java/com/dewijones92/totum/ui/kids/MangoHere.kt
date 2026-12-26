@@ -47,6 +47,7 @@ import com.dewijones92.totum.ui.common.rememberAnimatorScale
 import kotlinx.coroutines.delay
 
 internal val LocalMango = compositionLocalOf<Mascot?> { null }
+internal val LocalMangoIsElsewhere = compositionLocalOf { false }
 
 internal class Mascot(private val clock: FloatState, private val squeaks: (Mood) -> Unit = {}) {
     private val mango = Mango()
@@ -57,6 +58,8 @@ internal class Mascot(private val clock: FloatState, private val squeaks: (Mood)
     var felt by mutableIntStateOf(0)
         private set
     var redrawn by mutableIntStateOf(0)
+    var cheers = false
+        private set
     var still: Boolean by mango::still
 
     private fun nowMs(): Long =
@@ -86,6 +89,7 @@ internal class Mascot(private val clock: FloatState, private val squeaks: (Mood)
         by(now)
         val mood = mango.mood(now)
         if (mood == before) return
+        cheers = mood == Mood.Cheers
         felt++
         Diag.log(KidsCorner.TAG, "Mango: ${mood::class.simpleName}")
         squeaks(mood)
@@ -164,6 +168,7 @@ private fun Offset.onMango(frame: Size): Dot {
     return Dot((x - frame.width * FOOT_X) / scale, (y - frame.height * FOOT_Y) / scale)
 }
 
+internal const val WITH_ROOM_TO_JUMP = 1.12f
 internal const val KIDS_MANGO_TAG = "kids-mango"
 private const val FOOT_X = 0.4f
 private const val FOOT_Y = 0.95f
