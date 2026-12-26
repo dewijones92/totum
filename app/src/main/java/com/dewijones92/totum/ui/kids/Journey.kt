@@ -117,8 +117,8 @@ private fun DrawScope.tunnel(hill: Hill) {
 
 private fun DrawScope.arch(foot: Offset, tall: Float, brush: Brush) {
     val half = tall * 0.46f
-    drawRoundRect(brush, foot - Offset(half, tall), Size(half * 2, tall + half), CornerRadius(half))
-    drawRect(brush, foot - Offset(half, tall - half), Size(half * 2, size.height - foot.y + tall - half))
+    drawRoundRect(brush, foot - Offset(half, tall), Size(half * 2, half * 2), CornerRadius(half))
+    drawRect(brush, foot - Offset(half, tall - half), Size(half * 2, tall - half + tall * 0.05f))
 }
 
 private fun riverPath(size: Size) = Path().apply {

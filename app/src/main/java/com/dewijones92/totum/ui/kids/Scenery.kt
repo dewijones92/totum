@@ -2,6 +2,9 @@
 
 package com.dewijones92.totum.ui.kids
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -119,13 +122,20 @@ private fun NearBy(land: Land, travel: Travel) = Spacer(
 )
 
 @Composable
-private fun Snowmen(snow: Color, travel: Travel) = Spacer(
-    Modifier.fillMaxSize().rolling(travel, 1f).drawBehind {
-        SNOWMEN.forEach { x ->
-            snowman(Offset(size.width * x, NEAR.heightAt(x) * size.height), unitOf(size) * 0.31f, snow)
-        }
-    },
-)
+private fun Snowmen(snow: Color, travel: Travel) = AnimatedVisibility(
+    visible = travel !== Travel.NONE,
+    enter = fadeIn(),
+    exit = fadeOut(),
+    label = "the snowmen come and go",
+) {
+    Spacer(
+        Modifier.fillMaxSize().rolling(travel, 1f).drawBehind {
+            SNOWMEN.forEach { x ->
+                snowman(Offset(size.width * x, NEAR.heightAt(x) * size.height), unitOf(size) * 0.31f, snow)
+            }
+        },
+    )
+}
 
 @Composable
 private fun Flowers(land: Land, clock: FloatState, travel: Travel) = Spacer(

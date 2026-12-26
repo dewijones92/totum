@@ -36,13 +36,6 @@ import com.dewijones92.totum.theme.KidsWagons
 import com.dewijones92.totum.theme.KidsWheel
 import kotlin.math.sin
 
-internal class Rolling(
-    val rest: Shot,
-    val shot: () -> Shot = { rest },
-    val by: () -> Float = { 0f },
-    val gone: (wagon: Int) -> Boolean = { false },
-)
-
 @Composable
 internal fun Train(
     wagons: Int,

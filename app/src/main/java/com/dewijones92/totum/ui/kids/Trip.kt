@@ -67,7 +67,7 @@ internal class Trip(
     }
 
     companion object {
-        const val WAY = 3.55f
+        const val WAY = 3.65f
         const val INSIDE = 2.25f
         const val ROLLS_MS = 4_900
         const val HOPS_MS = 1_700

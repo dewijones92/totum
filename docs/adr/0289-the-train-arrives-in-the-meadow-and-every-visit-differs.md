@@ -43,7 +43,7 @@ bridge, and a hill with a tunnel. Inside the hill the place becomes the meadow. 
 
 - **The first language is picked at random** among those that are switched on, and then they take turns in their order as before. Nothing about it is
   stored. (ADR 285 had each visit start with the first language that is on.)
-- **The weather is picked once a visit**: sun, light rain with a rainbow, snow on the trees with a snowman, or evening. When the phone is dark it is night, and rain and snow
+- **The weather is picked once a visit**: sun, light rain with a rainbow, snow on the trees with snowmen along the journey, or evening. When the phone is dark it is night, and rain and snow
   are at night too. The small worlds on the game tiles stay as they were, so that each tile still looks like itself.
 - **Now and then something passes** far off: a butterfly, an aeroplane, a helicopter, a flying dragon, a whale. Ten seconds, then at least fourteen without. Only on the first screen and on the journey, never during a round, and
   below the strip where the name, the house and the language are.

@@ -12,6 +12,13 @@ internal data class Shot(val unit: Float, val start: Float, val lift: Float) {
     )
 }
 
+internal class Rolling(
+    val rest: Shot,
+    val shot: () -> Shot = { rest },
+    val by: () -> Float = { 0f },
+    val gone: (wagon: Int) -> Boolean = { false },
+)
+
 internal data class Stage(val wide: Float, val high: Float, val tallest: Float) {
     private val raised = high * 0.24f
 
@@ -28,7 +35,7 @@ internal data class Stage(val wide: Float, val high: Float, val tallest: Float) 
     fun arrived(wagons: Int): Shot = atRest(wagons).copy(lift = raised)
 
     fun close(wagons: Int): Shot {
-        val unit = wagonIn(wide, 2, high * 0.36f)
+        val unit = minOf(wide * WIDTH_SHARE / (ENGINE_LENGTH + 1.4f), high * 0.36f / TALL)
         return Shot(unit, maxOf(wide * 0.04f, middled(unit, wagons)), raised)
     }
 
@@ -64,7 +71,7 @@ internal class Field(private val stage: Stage, private val friends: Int, largest
 
     fun large(nth: Int): Spot {
         val large =
-            if (sideways) minOf(stage.wide / 6.6f, stage.high * 0.3f) else minOf(stage.wide / 3.6f, stage.high * 0.15f)
+            if (sideways) minOf(stage.wide / 6.6f, stage.high * 0.3f) else minOf(stage.wide / 3.7f, stage.high * 0.15f)
         val apart = if (friends == 1) 0f else minOf(large * 1.2f, (stage.wide * 0.96f - large) / (friends - 1))
         val behind = if (sideways) 0.92f else 0.865f
         return Spot(
