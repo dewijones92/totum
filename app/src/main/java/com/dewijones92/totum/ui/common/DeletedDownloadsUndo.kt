@@ -16,7 +16,7 @@ fun DeletedDownloadsUndo(deletes: PendingDownloadDeletes?) {
         deletes.offers.collect { offer ->
             val message = offer.title?.let { resources.getString(R.string.download_deleted_titled, it) }
                 ?: resources.getQuantityString(R.plurals.download_deleted_count, offer.ids.size, offer.ids.size)
-            offers.offer(message, resources.getString(R.string.undo), "download", SnackbarDuration.Long) {
+            offers.offer(message, resources.getString(R.string.undo), "download", SnackbarDuration.Long, offer.about) {
                 deletes.undo(offer.ids, "the snackbar's Undo")
             }
         }

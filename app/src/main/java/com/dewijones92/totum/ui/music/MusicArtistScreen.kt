@@ -39,6 +39,7 @@ import com.dewijones92.totum.innertube.music.MusicAlbumRef
 import com.dewijones92.totum.innertube.music.MusicArtist
 import com.dewijones92.totum.pins.Pin
 import com.dewijones92.totum.queue.PlacementChooser
+import com.dewijones92.totum.tell.teller
 import com.dewijones92.totum.ui.common.BackHeader
 import com.dewijones92.totum.ui.common.FactEmoji
 import com.dewijones92.totum.ui.common.HoldingLines
@@ -49,6 +50,7 @@ import com.dewijones92.totum.ui.common.MediaItemRow
 import com.dewijones92.totum.ui.common.MediaThumbnail
 import com.dewijones92.totum.ui.common.MusicPage
 import com.dewijones92.totum.ui.common.ShownOn
+import com.dewijones92.totum.ui.common.rememberTelling
 import com.dewijones92.totum.ui.common.rowFacts
 
 @Composable
@@ -160,13 +162,13 @@ private fun ArtistFailed(
     page: MusicPage.Artist,
     viewModel: MusicArtistViewModel
 ) {
-    val context = LocalContext.current
+    val telling = rememberTelling()
     val started = stringResource(R.string.music_radio_started, page.name)
     MusicFailed(viewModel::load) {
         if (failed.canPlayMix) {
             TextButton(onClick = {
                 viewModel.mix()
-                toast(context, started)
+                telling.wentWell(started, "music")
             }) { Text(stringResource(R.string.music_mix)) }
         }
     }
@@ -193,11 +195,11 @@ private fun artistButtons(
         }.takeIf { artist.allSongs != null },
         MusicButton(R.string.music_shuffle_radio, Icons.Outlined.Radio) {
             viewModel.shuffle()
-            toast(context, context.getString(R.string.music_radio_started, artist.name))
+            context.teller.wentWell(context.getString(R.string.music_radio_started, artist.name), "music")
         }.takeIf { artist.shuffle != null || artist.radio != null },
         MusicButton(R.string.music_mix, Icons.Outlined.Radio) {
             viewModel.mix()
-            toast(context, context.getString(R.string.music_radio_started, artist.name))
+            context.teller.wentWell(context.getString(R.string.music_radio_started, artist.name), "music")
         }.takeIf { artist.radio != null },
         MusicButton(R.string.music_discover, Icons.Outlined.TravelExplore) { viewModel.discover() },
     )

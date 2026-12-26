@@ -1,7 +1,6 @@
 package com.dewijones92.totum.ui.importexport
 
 import android.content.ContentResolver
-import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -42,9 +41,9 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.LabelledText
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.importexport.ImportSummary
+import com.dewijones92.totum.tell.Message
 import com.dewijones92.totum.ui.common.LocalSnackbarOffers
 import com.dewijones92.totum.ui.common.WorkThatOutlivesThePage
-import com.dewijones92.totum.ui.common.asAToast
 import com.dewijones92.totum.ui.common.rememberWorkThatOutlivesThePage
 import com.dewijones92.totum.ui.importexport.ImportExportViewModel.OpmlExport
 import com.dewijones92.totum.ui.importexport.ImportExportViewModel.State
@@ -63,7 +62,7 @@ fun ImportExportScreen(
     container: AppContainer,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    tell: Context.(String) -> Unit = asAToast,
+    tell: (Message) -> Unit = container.teller::tell,
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
@@ -111,7 +110,7 @@ fun ImportExportScreen(
                 }
             }
             exportMessage = told.message
-            work.sayIfThePageIsLeft(told.message)
+            work.sayIfThePageIsLeft(told.message, told.worked)
         }
     }
 
@@ -163,7 +162,7 @@ private fun BackupControls(
                 Told(if (ok) written else failed, worked = ok)
             }
             message = told.message
-            work.sayIfThePageIsLeft(told.message)
+            work.sayIfThePageIsLeft(told.message, told.worked)
         }
     }
     val restorePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -176,7 +175,7 @@ private fun BackupControls(
                 if (content == null) Told(failed, worked = false) else viewModel.restore(content)
             }
             message = told.message
-            work.sayIfThePageIsLeft(told.message)
+            work.sayIfThePageIsLeft(told.message, told.worked)
             told.queue?.let { offers?.offerOldQueueBack(context, it) }
         }
     }

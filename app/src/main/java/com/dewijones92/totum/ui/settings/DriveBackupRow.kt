@@ -39,8 +39,8 @@ import com.dewijones92.totum.operations.OperationEnd
 import com.dewijones92.totum.operations.OperationKind
 import com.dewijones92.totum.operations.Operations
 import com.dewijones92.totum.operations.tracking
+import com.dewijones92.totum.tell.Message
 import com.dewijones92.totum.ui.common.LocalNow
-import com.dewijones92.totum.ui.common.asAToast
 import com.dewijones92.totum.ui.common.rememberWorkThatOutlivesThePage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.flowOf
@@ -55,7 +55,7 @@ fun DriveBackupRow(
     operations: Operations? = null,
     lastRuns: LastRuns? = null,
     outlivesThePage: CoroutineScope? = null,
-    tell: Context.(String) -> Unit = asAToast,
+    tell: (Message) -> Unit = {},
 ) {
     val status by drive.status.collectAsStateWithLifecycle()
     val place by drive.place.collectAsStateWithLifecycle()
@@ -122,10 +122,10 @@ fun DriveBackupRow(
         }
     }
     if (restoring) {
-        RestoreDialog(drive, operations, work.scope, onClosed = { restoring = false }, onDone = { summary ->
+        RestoreDialog(drive, operations, work.scope, onClosed = { restoring = false }, onDone = { summary, worked ->
             restoring = false
             restored = summary
-            work.sayIfThePageIsLeft(summary)
+            work.sayIfThePageIsLeft(summary, worked)
         })
     }
 }
@@ -136,7 +136,7 @@ private fun RestoreDialog(
     operations: Operations?,
     scope: CoroutineScope,
     onClosed: () -> Unit,
-    onDone: (String) -> Unit,
+    onDone: (String, Boolean) -> Unit,
 ) {
     val restoringText = stringResource(R.string.drive_backup_restoring)
     var copies by remember { mutableStateOf<BackupCopies?>(null) }
@@ -164,17 +164,19 @@ private fun RestoreDialog(
                         ) {
                             scope.launch {
                                 var said = failedText
+                                var worked = false
                                 operations.tracking(DRIVE_RESTORE_KEY, OperationKind.TASK, restoringText) {
                                     when (val result = drive.restore(copy, folder)) {
                                         is RestoreResult.Restored -> OperationEnd.Done(1).also {
                                             said = String.format(restoredText, result.summary.readable())
+                                            worked = true
                                         }
                                         is RestoreResult.Failed -> OperationEnd.Failed(result.why).also {
                                             said = String.format(failedWhyText, result.why)
                                         }
                                     }
                                 }
-                                onDone(said)
+                                onDone(said, worked)
                             }
                         }.padding(vertical = 10.dp),
                     )

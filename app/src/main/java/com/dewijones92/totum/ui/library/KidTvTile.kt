@@ -27,7 +27,7 @@ import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.kidlock.KidTvStatus
 import com.dewijones92.totum.pins.titleThrough
 import com.dewijones92.totum.ui.common.LocalItemShield
-import com.dewijones92.totum.ui.kidtv.KidTvToasts
+import com.dewijones92.totum.ui.kidtv.TellKidTv
 import com.dewijones92.totum.ui.kidtv.kidTvStatusText
 
 @Composable
@@ -36,7 +36,7 @@ internal fun KidTvTile(container: AppContainer, onSetUp: () -> Unit) {
     val choice by kidTv.choice.collectAsStateWithLifecycle()
     val status by kidTv.status.collectAsStateWithLifecycle()
     val pins by container.pinStore.pins.collectAsStateWithLifecycle()
-    KidTvToasts(status)
+    TellKidTv(status)
     val scheme = MaterialTheme.colorScheme
     val pinTitle = pins.firstOrNull { it.key == choice.pinKey }?.titleThrough(LocalItemShield.current)
     Row(

@@ -3,7 +3,7 @@ title: Two-way progress sync with YouTube
 kind: feature
 status: both halves shipped; the app's plays reached YouTube as fully watched until 2026-10-23, fixed
 area: video
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 # Two-way progress sync with YouTube
@@ -452,7 +452,7 @@ simply has nothing newer to offer. The history is re-read first when its copy is
 The seam is pillar-neutral: `PlaybackProgressStore.watchedFurtherElsewhereMs` answers null by default, and only the
 account-aware store (YouTube items) has anything to say. `Media3PlaybackController` seeks and emits
 `PlaybackEvent.CarriedOn`; `PlaybackQueue` turns it into `QueueNotice.CarriedOn`, shown by the existing
-`QueueNoticeToasts`.
+`TellQueueNotices`.
 
 | Line | Answers |
 |---|---|

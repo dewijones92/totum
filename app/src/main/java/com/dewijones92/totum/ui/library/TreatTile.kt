@@ -32,8 +32,8 @@ import com.dewijones92.totum.pins.titleThrough
 import com.dewijones92.totum.treat.TreatStatus
 import com.dewijones92.totum.ui.common.LocalItemShield
 import com.dewijones92.totum.ui.common.LocalNow
+import com.dewijones92.totum.ui.treat.TellTreat
 import com.dewijones92.totum.ui.treat.TreatSheet
-import com.dewijones92.totum.ui.treat.TreatToasts
 import com.dewijones92.totum.ui.treat.treatStatusText
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -44,7 +44,7 @@ internal fun TreatTile(container: AppContainer) {
     val status by treat.status.collectAsStateWithLifecycle()
     val pins by container.pinStore.pins.collectAsStateWithLifecycle()
     var sheet by remember { mutableStateOf(false) }
-    TreatToasts(status)
+    TellTreat(status)
     val scheme = MaterialTheme.colorScheme
     val pinTitle = pins.firstOrNull { it.key == choice.pinKey }?.titleThrough(LocalItemShield.current)
     Row(

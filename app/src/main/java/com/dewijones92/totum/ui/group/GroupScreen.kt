@@ -1,6 +1,5 @@
 package com.dewijones92.totum.ui.group
 
-import android.widget.Toast
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,7 +26,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -48,6 +46,7 @@ import com.dewijones92.totum.ui.common.MediaItemRow
 import com.dewijones92.totum.ui.common.applyTo
 import com.dewijones92.totum.ui.common.listToolsField
 import com.dewijones92.totum.ui.common.rememberListTools
+import com.dewijones92.totum.ui.common.rememberTelling
 import com.dewijones92.totum.ui.common.rowFacts
 import java.time.Instant
 
@@ -193,7 +192,7 @@ private fun GroupRow(container: AppContainer, item: MediaItem, isNew: Boolean) {
 @Composable
 private fun GroupBell(container: AppContainer, group: SourceGroup) {
     val settings by container.appPreferences.settings.collectAsStateWithLifecycle()
-    val context = LocalContext.current
+    val telling = rememberTelling()
     val resources = LocalResources.current
     val on = group.id.value !in settings.quietGroups
     IconButton(
@@ -201,7 +200,7 @@ private fun GroupBell(container: AppContainer, group: SourceGroup) {
             Diag.log("group", "\"${group.name}\" notifications ${if (on) "off" else "on"} from its page")
             container.appPreferences.setGroupNotifications(group.id.value, !on)
             val said = if (on) R.string.group_notifications_now_off else R.string.group_notifications_now_on
-            Toast.makeText(context, resources.getString(said, group.name), Toast.LENGTH_SHORT).show()
+            telling.wentWell(resources.getString(said, group.name), "group")
         },
         modifier = Modifier.testTag("group-bell"),
     ) {
