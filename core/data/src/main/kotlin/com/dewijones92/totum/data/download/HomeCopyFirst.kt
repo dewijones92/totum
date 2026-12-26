@@ -127,7 +127,11 @@ public class HomeCopyFirst(
     }
 
     private companion object {
-        val NOT_TO_BE_HAD_THERE = setOf(DownloadFailureCause.PERMANENT, DownloadFailureCause.REFUSED)
+        val NOT_TO_BE_HAD_THERE = setOf(
+            DownloadFailureCause.PERMANENT,
+            DownloadFailureCause.REFUSED,
+            DownloadFailureCause.TOLD_TO_WAIT,
+        )
 
         fun pickOf(home: HomeCopy?, asked: AskedHeight?, oneSize: Boolean): Pick {
             if (home == null) return Pick.ELSEWHERE

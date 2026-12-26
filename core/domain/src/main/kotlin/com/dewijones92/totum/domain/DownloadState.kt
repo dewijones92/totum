@@ -1,5 +1,7 @@
 package com.dewijones92.totum.domain
 
+import com.dewijones92.totum.common.toldToWait
+
 /**
  * How far a [MediaItem] has got towards being available offline. One concept
  * for both pillars — a podcast enclosure and a video stream download the same
@@ -48,7 +50,11 @@ public sealed interface DownloadState {
         }
     }
 
-    public data class Failed(val reason: String) : DownloadState
+    public data class Failed(
+        val reason: String,
+        val knownCause: DownloadFailureCause? = null,
+        val askAgainAtMs: Long? = null,
+    ) : DownloadState
 }
 
 /**
@@ -59,13 +65,13 @@ public sealed interface DownloadState {
  * visible in every diagnostics report sent on 2026-07-28, wasting data and burying the
  * event trail in failures that were never going to resolve.
  *
- * Matched on the extractor's own words, because that is all the failure carries. Deliberately
+ * Matched on the extractor's own words, unless the failure carries its cause. Deliberately
  * conservative: anything unrecognised is treated as transient and retried, since wrongly
  * giving up on a flaky connection is worse than one wasted request. A network blip, a 5xx or
  * a timeout says nothing about the content and must stay retryable.
  */
 public val DownloadState.Failed.isPermanent: Boolean
-    get() = reason.lowercase().let { text -> PERMANENT_MARKERS.any { it in text } }
+    get() = cause == DownloadFailureCause.PERMANENT
 
 /**
  * Whether the fetch reached YouTube and was **turned away** — so a different route could still get
@@ -85,7 +91,7 @@ public val DownloadState.Failed.isPermanent: Boolean
  * nothing there either and trying costs a whole extra fetch to learn it.
  */
 public val DownloadState.Failed.isRefusal: Boolean
-    get() = reason.lowercase().let { text -> !LINK_WAS_CUT.containsMatchIn(text) && REFUSAL_MARKERS.any { it in text } }
+    get() = cause == DownloadFailureCause.REFUSED || cause == DownloadFailureCause.TOLD_TO_WAIT
 
 private val LINK_WAS_CUT =
     Regex("""\b\d+ bytes read\b|\bdownloaded \d+ bytes, expected \d+|\bcontent too short\b|\bbrought no new byte\b""")
@@ -95,13 +101,12 @@ private val LINK_WAS_CUT =
  * status both appear in the wild.
  */
 private val REFUSAL_MARKERS = listOf(
-    "403",
     "forbidden",
-    "410",
     ": gone",
-    "not a bot",
-    "bot check",
 )
+
+private val REFUSED_STATUS =
+    Regex("""\b(?:http(?:/[\d.]+)?(?: error)?|status(?: code)?|response code)[: ]+(?:403|410)\b""")
 
 /**
  * Whether a failed fetch is worth trying by a **different route**.
@@ -125,6 +130,7 @@ public const val ONLY_ITS_SOUND: String = "only the sound of it was to be had, n
 public val DownloadState.Failed.saysNoSmallerCopy: Boolean get() = NO_SMALLER_COPY in reason
 
 public enum class DownloadFailureCause {
+    TOLD_TO_WAIT,
     PERMANENT,
     OUT_OF_SPACE,
     REFUSED,
@@ -133,17 +139,17 @@ public enum class DownloadFailureCause {
 }
 
 public val DownloadState.Failed.cause: DownloadFailureCause
-    get() {
-        val text = reason.lowercase()
-        return when {
-            isPermanent -> DownloadFailureCause.PERMANENT
-            OUT_OF_SPACE_MARKERS.any { it in text } -> DownloadFailureCause.OUT_OF_SPACE
-            isRefusal -> DownloadFailureCause.REFUSED
-            LINK_WAS_CUT.containsMatchIn(text) -> DownloadFailureCause.NETWORK
-            NETWORK_MARKERS.any { it in text } || SERVER_ERROR.containsMatchIn(text) -> DownloadFailureCause.NETWORK
-            else -> DownloadFailureCause.OTHER
-        }
-    }
+    get() = knownCause ?: causeReadFrom(reason.lowercase())
+
+private fun causeReadFrom(text: String): DownloadFailureCause = when {
+    toldToWait(text) -> DownloadFailureCause.TOLD_TO_WAIT
+    PERMANENT_MARKERS.any { it in text } -> DownloadFailureCause.PERMANENT
+    OUT_OF_SPACE_MARKERS.any { it in text } -> DownloadFailureCause.OUT_OF_SPACE
+    LINK_WAS_CUT.containsMatchIn(text) -> DownloadFailureCause.NETWORK
+    REFUSAL_MARKERS.any { it in text } || REFUSED_STATUS.containsMatchIn(text) -> DownloadFailureCause.REFUSED
+    NETWORK_MARKERS.any { it in text } || SERVER_ERROR.containsMatchIn(text) -> DownloadFailureCause.NETWORK
+    else -> DownloadFailureCause.OTHER
+}
 
 private val OUT_OF_SPACE_MARKERS = listOf("no space left on device", "enospc", "disk full", "not enough space")
 
@@ -165,6 +171,12 @@ private val NETWORK_MARKERS = listOf(
     "unable to resolve host",
     "unknownhost",
     "failed to establish a new connection",
+    "failed to connect to",
+    "stream was reset",
+    "closed by peer",
+    "socket closed",
+    "socket is closed",
+    "network error",
     "no route to host",
     "network is unreachable",
     "no address associated with hostname",

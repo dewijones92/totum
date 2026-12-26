@@ -98,9 +98,8 @@ class AnAlarmMadeAfterItsLastAskRingsTest {
             eventually { ringScreen.inFront && PhoneInHand.whereOnTheScreen(dismiss) != null },
         )
         PhoneInHand.touch(checkNotNull(PhoneInHand.whereOnTheScreen(dismiss)))
-        assertTrue("Dismiss did not stop it", eventually { alarms.view.value.state(made.id) is DayState.Done })
-        ports.stopRinging(made.id)
-        assertTrue("it still sounds", eventually { !PhoneInHand.anAlarmSounds })
+        assertTrue("Dismiss did not end it", eventually { alarms.view.value.state(made.id) is DayState.Done })
+        assertTrue("Dismiss left it sounding", eventually { !PhoneInHand.anAlarmSounds })
     }
 
     private fun makeItOnThePage(at: LocalTime) {

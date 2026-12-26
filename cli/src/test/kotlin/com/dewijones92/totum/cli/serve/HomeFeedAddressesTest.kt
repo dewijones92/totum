@@ -108,7 +108,10 @@ class HomeFeedAddressesTest {
     fun `an episode that redirects into the home is not followed there`() {
         outside.enqueue(movedTo(insideUrl))
 
-        assertEquals(HomeJobState.FAILED, home().fetched(outsideUrl).state)
+        val job = home().fetched(outsideUrl)
+
+        assertEquals(HomeJobState.FAILED, job.state)
+        assertNull("nothing is planned", job.retry)
         assertEquals(1, outside.requestCount)
         assertEquals(0, inside.requestCount)
     }

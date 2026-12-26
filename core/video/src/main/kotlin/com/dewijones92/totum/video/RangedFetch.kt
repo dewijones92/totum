@@ -1,6 +1,8 @@
 package com.dewijones92.totum.video
 
 import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.data.download.downloadFailedBy
+import com.dewijones92.totum.domain.DownloadState
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
@@ -9,19 +11,20 @@ import java.io.IOException
 class RangedFetch(private val client: OkHttpClient, private val chunkBytes: Long = CHUNK_BYTES) {
 
     /** Null when [into] holds the whole stream, else why not. */
-    suspend fun fetch(url: HttpUrl, into: File, onBytes: suspend (Long) -> Unit): String? {
+    suspend fun fetch(url: HttpUrl, into: File, onBytes: suspend (Long) -> Unit): DownloadState.Failed? {
         val total = lengthOf(url) ?: try {
             askedLength(url)
         } catch (e: IOException) {
-            return "could not ask the server for the length: $e"
-        } ?: return "neither the link nor the server states a length"
+            return downloadFailedBy(e, "could not ask the server for the length: $e")
+        } ?: return DownloadState.Failed("neither the link nor the server states a length")
         into.parentFile?.mkdirs()
         val failure = try {
-            writeAll(url, total, into, onBytes)
+            writeAll(url, total, into, onBytes)?.let { DownloadState.Failed(it) }
         } catch (e: IOException) {
-            "stopped at byte ${into.length()} of $total: $e"
+            downloadFailedBy(e, "stopped at byte ${into.length()} of $total: $e")
         }
-        return failure ?: if (into.length() == total) null else "got ${into.length()} of $total bytes"
+        val got = into.length()
+        return failure ?: if (got == total) null else DownloadState.Failed("got $got of $total bytes")
     }
 
     private suspend fun writeAll(url: HttpUrl, total: Long, into: File, onBytes: suspend (Long) -> Unit): String? =

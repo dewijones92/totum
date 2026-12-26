@@ -71,6 +71,7 @@ class StatsViewModel(
     private val computation: CoroutineDispatcher = Dispatchers.Default,
     private val phoneAccess: () -> Boolean = { true },
     private val screenOnNow: () -> Boolean = { true },
+    private val phoneReadUntil: () -> Instant? = { null },
     private val appLabel: (String) -> String = { it },
 ) : ViewModel() {
     private var showing: Job? = null
@@ -93,6 +94,7 @@ class StatsViewModel(
 
     data class PhonePage(
         val accessGranted: Boolean,
+        val readUntil: Instant?,
         val today: PhoneToday,
         val trend: PhoneTrend,
         val firstApps: List<TopEntry>,
@@ -157,18 +159,25 @@ class StatsViewModel(
 
     private fun phonePage(at: Instant): PhonePage {
         val screen = screenOnNow()
-        val trend = phoneTrend(events, phoneTrendDays, at, zone(), screen)
+        val readUntil = phoneReadUntil()
+        val trend = phoneTrend(events, phoneTrendDays, at, zone(), screen, readUntil)
         val since = trend.bars.first().key.let { LocalDate.parse(it).atStartOfDay(zone()).toInstant().toEpochMilli() }
         return PhonePage(
             accessGranted = phoneAccess(),
-            today = phoneToday(events, at, zone(), screen),
+            readUntil = readUntil,
+            today = phoneToday(events, at, zone(), screen, readUntil),
             trend = trend,
             firstApps = firstApps(phoneRows(at), since),
             nudges = unlockNudgeTotals(events, since),
         )
     }
 
-    private fun phoneRows(at: Instant = now()) = unlockRows(events, at.toEpochMilli(), screenOnNow())
+    private fun phoneRows(at: Instant = now()) = unlockRows(
+        events,
+        at.toEpochMilli(),
+        screenOnNow(),
+        phoneReadUntil()?.toEpochMilli(),
+    )
 
     fun openPhoneBar(bar: Bar) {
         val rows = phoneRows().inBar(bar, zone())
@@ -218,6 +227,7 @@ class StatsViewModel(
                         exsurgeOn = { container.exsurge.view.value.settings.enabled },
                         phoneAccess = container.phoneUse::accessGranted,
                         screenOnNow = container.phoneUse::screenOn,
+                        phoneReadUntil = container.phoneUse::stoppedReadingAt,
                         appLabel = appLabel,
                     )
                 }

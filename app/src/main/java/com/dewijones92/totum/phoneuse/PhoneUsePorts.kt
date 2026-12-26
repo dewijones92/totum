@@ -1,5 +1,6 @@
 package com.dewijones92.totum.phoneuse
 
+import com.dewijones92.totum.kidlock.KidLock
 import com.dewijones92.totum.stats.NudgeBlock
 import com.dewijones92.totum.stats.RawUsage
 
@@ -8,10 +9,13 @@ data class NudgeRequest(val sinceLastMs: Long, val unlocksToday: Int, val shownA
 class PhoneUseContext(
     val exsurgeActive: () -> Boolean,
     val alarmRinging: () -> Boolean,
-    val kidLocked: () -> Boolean,
+    private val kidLock: KidLock,
     val videoPlaying: () -> Boolean,
     val ownPackage: String,
-)
+) {
+    /** The phone itself, not a show on the TV: while Kid TV is on the phone stays the adult's. */
+    val kidLocked: () -> Boolean = { kidLock.locked.value }
+}
 
 interface PhoneUsePorts {
     fun accessGranted(): Boolean
@@ -21,7 +25,6 @@ interface PhoneUsePorts {
     fun appBlock(packageName: String?): NudgeBlock?
     fun listenForUnlocks(onUnlock: () -> Unit): AutoCloseable
     fun showNudge(request: NudgeRequest)
-    fun hideNudge()
 }
 
 object NoPhoneUsePorts : PhoneUsePorts {
@@ -32,5 +35,4 @@ object NoPhoneUsePorts : PhoneUsePorts {
     override fun appBlock(packageName: String?): NudgeBlock? = null
     override fun listenForUnlocks(onUnlock: () -> Unit) = AutoCloseable { }
     override fun showNudge(request: NudgeRequest) = Unit
-    override fun hideNudge() = Unit
 }

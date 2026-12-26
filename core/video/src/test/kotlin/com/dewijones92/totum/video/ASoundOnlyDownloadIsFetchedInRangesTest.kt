@@ -2,12 +2,14 @@ package com.dewijones92.totum.video
 
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.download.DownloadStrategy
+import com.dewijones92.totum.domain.DownloadFailureCause
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.domain.cause
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
@@ -26,6 +28,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.io.IOException
 
 class ASoundOnlyDownloadIsFetchedInRangesTest {
 
@@ -87,5 +90,19 @@ class ASoundOnlyDownloadIsFetchedInRangesTest {
         assertEquals(true, (done as DownloadState.Downloaded).audioOnly)
         assertEquals(listOf("0-9", "10-19", "20-26"), ranges)
         assertArrayEquals(audioBytes, target.readBytes())
+    }
+
+    @Test
+    fun `a sound cut off on the way says it was the network, whatever words the connection left`() = runTest {
+        val cut = OkHttpClient.Builder().addInterceptor { throw IOException("words nobody has seen") }.build()
+        val strategy = PlayerBackedDownloadStrategy(
+            resolveAudioUrl = { HttpUrl.of("https://rr1.example/videoplayback?itag=251&clen=4103") },
+            http = oneOpenGet,
+            fetch = RangedFetch(cut, chunkBytes = 10),
+        )
+
+        val failed = strategy.download(item, temp.newFile("cut.media"), audioOnly = true).toList().last()
+
+        assertEquals(DownloadFailureCause.NETWORK, (failed as DownloadState.Failed).cause)
     }
 }

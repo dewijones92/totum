@@ -99,7 +99,7 @@ public class EngineDownloadStrategy(
                         )
                     }
                     is DownloadEvent.Failed -> {
-                        val failed = DownloadState.Failed(event.reason.toString())
+                        val failed = DownloadState.Failed(event.reason.toString(), askAgainAtMs = event.askAgainAtMs)
                         keep = failed.cause !in CAUSES_THAT_KEEP_NOTHING
                         Diag.log(
                             "download",

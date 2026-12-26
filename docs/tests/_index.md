@@ -2014,6 +2014,12 @@ Not run by the builder (no Gradle, no emulator): CI runs them.
 | After an attempt that got 1 MiB further than any before it the next network retry waits 15 s again; less than that, the same bytes fetched again, a 429 and the ladder of other failures keep their place | JVM unit | `:core:data` `RetryPolicyTest`, `ABadConnectionPausesADownloadTest` |
 | Only a place further in the same file counts as moved: not what was here, not a file found whole, not the same bytes again; a whole film whose joining ends the app each time is given up on, sound that moves after a whole picture is not | JVM unit | `:core:data` `BytesMovedTest`, `ARestartedDownloadThatMadeProgressIsNotGivenUpOnTest` |
 | A connection cut in the middle is network trouble in every wording; a missing fragment is not | JVM unit | `:core:domain` `DownloadFailureCauseTest` |
+| A failure is judged by its type: any broken connection is the network, also without a word; a full disk is not, nor a file that cannot be written, a disk error, an untrusted certificate or an endless redirect; an address refused on purpose stays refused | JVM unit | `:core:data` `DownloadFailedByTest`; `:cli` `HomeFeedAddressesTest`; `:core:video` `ASoundOnlyDownloadIsFetchedInRangesTest` |
+| 403 and 410 are a refusal in the wordings of yt-dlp, OkHttp and Media3, and not in a port, an address, a length or an id | JVM unit | `:core:domain` `DownloadFailureCauseTest` |
+| YouTube asked us to wait (a bot check, a rate-limited session, our own back-off): the same back-off, asked once and not with every client, kept bytes, never given up, no try before the time is over; a plain "Video unavailable" stays permanent | JVM unit + Python + instrumented | `:lib:common` `ToldToWaitTest`; `:core:video` `PoliteDownloadTest`; `:core:data` `RetryPolicyTest`, `ABadConnectionPausesADownloadTest`, `AnEngineDownloadKeepsItsBytesTest`; `totum_ytdlp_test.py`; `:app` `TransferTextTest`, `DownloadsSectionsTest` (picture `downloads-youtube-asked-us-to-wait`) |
+| Videos that wait for YouTube do not hold up the podcasts behind them, only a few wait at once, and all land when it is over | JVM unit | `:app` `AnOfflineQueueDoesNotParkEveryItemTest` |
+| When both routes fail the second decides only for what passes (network, full disk, wait); members-only with nothing on the second stays permanent | JVM unit | `:core:data` `FallbackDownloadStrategyTest` |
+| The queue's offline line: a phone file is ready, what can only be streamed is named apart and the numbers add up | JVM unit + instrumented | `:core:domain` `OfflineReadinessTest`; `:app` `QueueReadinessTest`, `OfflineSummaryTest` (picture `queue-offline-line-with-stream-only`) |
 | On the Pi a cancel ends a child that says nothing, and what the child had started, at once | JVM unit | `:lib:ytdlp-process` `SystemCommandRunnerTest` |
 | The phone tells the running fetch to stop, and never one that is still wanted | JVM unit | `:lib:ytdlp-chaquopy` `AStoppedDownloadLetsGoTest` |
 | A fetch left on a network it may not use stops; a gap of seconds does not; the half file is kept; a landed file is not called stopped; a film whose bytes are all in is put together without a network | JVM unit (virtual time) | `:core:data` `AFetchStopsWhenItsNetworkIsNotAllowedTest` |
@@ -2396,6 +2402,24 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 | It is no pause: a queue's lane stays with it, it is not listed as waiting for a slot, and a report names it | JVM unit | `:app` `AnOfflineQueueDoesNotParkEveryItemTest`, `ActivitySnapshotterTest` (1 new each), `APausedDownloadIsNotWaitingForASlotTest`; `:core:domain` `TransferTest` (1 new) |
 | The same words after the percentage on a row of each pillar, on the Downloads page and in the notification, whole with letters twice as large, with pictures | Instrumented | `:app` `ADownloadSavedAsYouPlayItSaysSoTest` (3), `TransferTextTest` (1 new) |
 
+## What the phone use, work apps, Kid TV and bedtime pages say is true (25 Dec 2026)
+
+The JVM tests were run by GitHub before the first push. With the old behaviour put back, 10 were red: 3 in `BedtimeSettingsTest`, 2 in
+`PhoneUseStatsTest`, and 1 each in `WorkAppsSettingsTest`, `BedtimeHubTest`, `PhoneUseHubTest`, `TheExportAndTheKidLockTest` and
+`StatsViewModelTest`. The instrumented tests have not been seen red.
+
+| What | Kind | Test |
+|---|---|---|
+| Screen time and gaps end where reading stopped, for days on end; the average counts the days there are records for | JVM unit | `:lib:stats` `PhoneUseStatsTest` (3 new) |
+| With usage access taken away the hub knows where reading stopped, and the Stats page stands still from there | JVM unit | `:app` `PhoneUseHubTest`, `StatsViewModelTest` (1 new each) |
+| "Counted until …, usage access is off" and "over the N days counted"; pictures `phone-use-counted-until`, `phone-use-average` | instrumented | `:app` `PhoneUseStatsWordsTest` |
+| Android takes an ignored unlock nudge out of the shade after 90 s | instrumented | `:app` `AnIgnoredNudgeLeavesTheShadeTest` |
+| A day switched on gets its own last hours, else what most of the group's days have; the switch hands on the hours it is offered | JVM unit, instrumented | `:lib:dailyalarms` `WorkAppsSettingsTest` (1 new), `:app` `WorkAppsHoursRefusedTest` (1 new) |
+| Kid TV holds back neither the unlock nudge nor the subscriptions export; a kid lock on the phone holds back both, also one that comes while the export is built | JVM unit | `:app` `PhoneUseHubTest`, `TheExportAndTheKidLockTest` (2) |
+| The Kid TV and the Treat tile say that what was chosen is no longer pinned before they are tapped | instrumented | `:app` `KidTvWordsTest` (1 new), `TreatWordsTest` (2) |
+| "Not tonight" holds when the hours or the nights change, after midnight and across a restart, and never reaches the next night; a night stored as its end alone is still that night | JVM unit | `:lib:reminders` `BedtimeSettingsTest` (3 new), `:app` `BedtimeHubTest` (1 new) |
+| Bedtime switched on with no night, or with the same start and end, says why it never starts; pictures `bedtime-no-night-chosen`, `bedtime-starts-when-it-ends` | JVM unit, instrumented | `:lib:reminders` `BedtimeSettingsTest` (1 new), `:app` `BedtimeSaysWhyItNeverStartsTest` |
+
 ## An alarm over an app that is pinned (25 Dec 2026, ADR 286)
 
 | What | Kind | Where |
@@ -2485,6 +2509,6 @@ The JVM tests were run by GitHub before the first push. Against the rules of bef
 | The same as a person meets it, minute by minute: when it asks, rings, nags and falls silent; a new time while the question is up is what its Yes sets; a phone that slept through the asks still has no alarm; an undone delete, also with the question or the last nag up; a one-off is not called moved when the clock went back past its time | JVM unit | `:app` `AnAlarmRingsWhenThePageSaysTest` |
 | The card's and the editor's new sentences; pictures `alarm-set-without-asking`, `alarm-still-set-on-a-day-switched-off`, `reminder-day-switched-off`, `reminder-still-set-on-a-day-switched-off`, `alarm-new-time-has-gone`, `alarm-asks-once`, `oneoff-moved-while-snoozed` | instrumented | `:app` `TodayFollowsThePageTest` |
 | A question whose time is changed says the new time in its place | instrumented | `:app` `DailyAlarmDeviceTest` (1 new) |
-| An alarm made on the page after its last ask: Android's own alarm clock wakes it, it sounds, and Dismiss on the screen stops it; picture `alarm-made-after-the-last-ask` | instrumented | `:app` `AnAlarmMadeAfterItsLastAskRingsTest` |
+| An alarm made on the page after its last ask: Android's own alarm clock makes it due, the ring screen opens, and Dismiss there ends it and silences it. The test starts the sound itself, because the app keeps quiet in a test run; that the app starts it is shown after a restart, in `DailyAlarmDeviceTest`; picture `alarm-made-after-the-last-ask` | instrumented | `:app` `AnAlarmMadeAfterItsLastAskRingsTest` |
 
 Not covered: a real phone asleep (Doze), and an alarm due after a restart before the phone has been unlocked, which does not ring.

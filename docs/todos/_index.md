@@ -49,6 +49,7 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 | [📶 The Pi reads the Bluetooth signal far more often than it uses it](the-pi-reads-bluetooth-signal-more-than-it-uses-it.md) | performance | low | open 2026-12-25 (needs someone at the Pi; the steps are written down) |
 | [🔁 The Pi rebuilds every device's whole queue every two seconds](the-pi-rebuilds-every-queue-every-two-seconds.md) | performance | medium | done 2026-12-25 |
 | [💾 A playing device writes its whole queue to the Pi's disk every 30 seconds](a-playing-deck-writes-its-whole-queue-every-thirty-seconds.md) | performance | low | parked 2026-12-25 (only while playing; losing a place would be worse) |
+| [⏳ The wait YouTube asks for is not named everywhere](the-wait-youtube-asks-for-is-not-named-everywhere.md) | downloads | low | open 2026-12-25 (the 🤖 banner and the row of a download on the Pi still use the older words) |
 | [👀 Two places count whether a Totum screen is shown](two-counts-of-the-screens-shown.md) | platform | low | done 2026-12-25 (ADR 279) |
 | [🏠 The phone asks the Pi for every job every 2 seconds](the-phone-asks-the-pi-for-every-job-every-2-seconds.md) | downloads/home | medium | done 2026-12-25 (ADR 279; what it saves is still to be read from a report) |
 | [Open a shared channel or playlist link on its page](open-a-shared-channel-or-playlist.md) | app | low | done 2026-12-25 (ADR 274 amended; offering the list beside a video waits for Dewi) |
@@ -330,6 +331,8 @@ command).
 | [A model subscription of Dewi's own for the Pi, and a weekly value check](pi-model-subscription.md) | pi/infra | medium | to discuss 2026-11-01 |
 | [Media3 1.11 plays the silence at the end of an item](media3-1-11-trailing-silence.md) | playback | medium | fixed 2026-12-24: our players keep the fixed 10 ms work loop; soaked 2026-12-25, nothing worse (only a check by Dewi on the phone is still owed) |
 | [What the next library batch should take along](next-library-batch.md) | ci | low | open 2026-12-25: two CI runners, both Aerarium's, still on Ubuntu 24.04 |
+| [Cancelling Kid TV while it starts leaves the TV connected](cancelling-kid-tv-leaves-the-tv-connected.md) | casting | medium | open 2026-12-25; waits until somebody can try it on a TV |
+| [Small things on the alarms, work apps and phone use pages](small-things-on-the-alarms-and-work-apps-pages.md) | side-quest | low | open 2026-12-25 |
 | [Quick alarm from the alarm notification, with saved presets](quick-alarm-presets.md) | side-quest | high | built 2026-10-30 (ADR 99), awaiting Dewi on the phone |
 | [PO token minting works; it has not lifted the ceiling](po-token-minting.md) | playback | — | superseded 2026-09-06 — the ceiling was the request shape, not attestation; no PO token is minted in the app and none is needed (corrected 2026-11-14) |
 | [Switch the video track off while no picture is on screen](picture-off-screen-video-track.md) | playback | low | built 2026-12-11 (wave E pack M, ADR 204 amendment); battery saving and the on-device re-sync not measured |

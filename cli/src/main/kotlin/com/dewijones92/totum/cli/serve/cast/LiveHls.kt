@@ -3,6 +3,7 @@ package com.dewijones92.totum.cli.serve.cast
 import com.dewijones92.totum.common.BotBackOff
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.PoliteGate
+import com.dewijones92.totum.common.toldToWait
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
@@ -64,7 +65,7 @@ internal class YtDlpLiveHls(
             lastFailure = "yt-dlp exit ${output.exit}: $said"
             Diag.warn("live", "$videoId: no HLS manifest after ${took}ms: $lastFailure")
             when {
-                said.contains("not a bot", ignoreCase = true) -> botBackOff.refused(what)
+                toldToWait(output.err) -> botBackOff.refused(what)
                 TOO_MANY.containsMatchIn(said) -> gate.tooManyRequests(what, retryAfterMs = null)
             }
             return null

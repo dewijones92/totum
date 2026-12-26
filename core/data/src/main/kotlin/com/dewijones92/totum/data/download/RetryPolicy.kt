@@ -9,6 +9,7 @@ public data class RetryPlan(public val attempt: Int, public val of: Int, public 
 internal class AttemptTally {
     var withNetwork: Int = 0
     var other: Int = 0
+    var toldToWait: Int = 0
     var pausedForSignal: Int = 0
     private var networkSteps = 0
     private var furthest = 0L
@@ -28,7 +29,12 @@ internal class AttemptTally {
 internal sealed interface RetryDecision {
     data class PauseForSignal(val pauses: Int) : RetryDecision
 
-    data class WaitThenRetry(val delayMs: Long, val attempt: Int, val of: Int) : RetryDecision
+    data class WaitThenRetry(
+        val delayMs: Long,
+        val attempt: Int,
+        val of: Int,
+        val toldToWait: Boolean = false,
+    ) : RetryDecision
 
     data class GiveUp(val why: String) : RetryDecision
 }
@@ -36,6 +42,7 @@ internal sealed interface RetryDecision {
 internal class RetryPolicy(
     private val networkLadderMs: List<Long> = NETWORK_LADDER_MS,
     private val otherLadderMs: List<Long> = OTHER_LADDER_MS,
+    private val clockMs: () -> Long = System::currentTimeMillis,
 ) {
     fun decide(failure: DownloadState.Failed, online: Boolean, tally: AttemptTally): RetryDecision {
         val cause = failure.cause
@@ -43,10 +50,10 @@ internal class RetryPolicy(
             cause == DownloadFailureCause.PERMANENT -> RetryDecision.GiveUp("it can never be fetched by this account")
             cause == DownloadFailureCause.OUT_OF_SPACE -> RetryDecision.GiveUp("the phone is out of space")
             !online -> RetryDecision.PauseForSignal(++tally.pausedForSignal)
+            cause == DownloadFailureCause.TOLD_TO_WAIT -> waitAsTold(failure, ++tally.toldToWait)
             cause == DownloadFailureCause.NETWORK -> {
                 val attempt = tally.nextNetworkStep()
-                val delayMs = networkLadderMs[minOf(attempt, networkLadderMs.size) - 1]
-                RetryDecision.WaitThenRetry(delayMs, attempt, networkLadderMs.size)
+                RetryDecision.WaitThenRetry(networkStepMs(attempt), attempt, networkLadderMs.size)
             }
             else -> {
                 val attempt = ++tally.other
@@ -61,7 +68,16 @@ internal class RetryPolicy(
         }
     }
 
+    private fun waitAsTold(failure: DownloadState.Failed, attempt: Int): RetryDecision {
+        val leftMs = failure.askAgainAtMs?.minus(clockMs())?.takeIf { it > 0 }
+        val delayMs = leftMs?.plus(A_MOMENT_LATER_MS) ?: networkStepMs(attempt)
+        return RetryDecision.WaitThenRetry(delayMs, attempt, networkLadderMs.size, toldToWait = true)
+    }
+
+    private fun networkStepMs(attempt: Int): Long = networkLadderMs[minOf(attempt, networkLadderMs.size) - 1]
+
     internal companion object {
+        const val A_MOMENT_LATER_MS = 1_000L
         val NETWORK_LADDER_MS: List<Long> = listOf(15_000L, 60_000L, 240_000L, 900_000L, 1_800_000L)
         val OTHER_LADDER_MS: List<Long> = listOf(30_000L, 120_000L, 480_000L, 1_920_000L)
     }

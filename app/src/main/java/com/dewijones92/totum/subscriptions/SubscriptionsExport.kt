@@ -11,10 +11,13 @@ import com.dewijones92.totum.data.importexport.SubscriptionsJsonExporter
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.MediaSource
 import com.dewijones92.totum.innertube.subscriptions.SubscriptionsResult
+import com.dewijones92.totum.kidlock.KidLock
 import com.dewijones92.totum.operations.OperationKind
 import com.dewijones92.totum.operations.showing
 import com.dewijones92.totum.video.AccountSubscriptions
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
@@ -76,6 +79,33 @@ object SubscriptionsExport {
         // Consumed, so a process restart cannot offer the same export again.
         onConsumed()
         return true
+    }
+
+    /**
+     * The kid lock confines the phone to a video; an external request must not put the share
+     * chooser over that, so the lock is checked before the work starts and again before the
+     * chooser is offered — it can engage during the (bounded) channel wait in between. Kid TV
+     * plays on the TV and leaves the phone the adult's, so it refuses nothing.
+     */
+    internal fun offerUnlessLocked(
+        lock: KidLock,
+        scope: CoroutineScope,
+        build: suspend () -> String,
+        share: (String) -> Unit,
+    ) {
+        if (lock.locked.value) return Diag.log("subs", "subscriptions export refused: the phone is kid locked")
+        scope.launch {
+            val json = build()
+            if (lock.locked.value) {
+                Diag.log(
+                    "subs",
+                    "the phone was kid locked while the subscriptions export was being prepared — " +
+                        "the share sheet was not offered",
+                )
+            } else {
+                share(json)
+            }
+        }
     }
 
     /**

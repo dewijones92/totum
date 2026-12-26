@@ -1,5 +1,6 @@
 package com.dewijones92.totum.phoneuse
 
+import com.dewijones92.totum.kidlock.KidLock
 import com.dewijones92.totum.stats.NudgeBlock
 import com.dewijones92.totum.stats.RawKind
 import com.dewijones92.totum.stats.RawUsage
@@ -59,7 +60,6 @@ class PhoneUseHubTest {
         override fun showNudge(request: NudgeRequest) {
             shown += request
         }
-        override fun hideNudge() = Unit
 
         fun unlock() = callback?.invoke()
         val listening get() = callback != null
@@ -76,7 +76,7 @@ class PhoneUseHubTest {
     private class Situation {
         var exsurge = false
         var alarm = false
-        var kidLocked = false
+        val kidLock = KidLock()
         var video = false
     }
 
@@ -94,7 +94,7 @@ class PhoneUseHubTest {
             context = PhoneUseContext(
                 exsurgeActive = { state.exsurge },
                 alarmRinging = { state.alarm },
-                kidLocked = { state.kidLocked },
+                kidLock = state.kidLock,
                 videoPlaying = { state.video },
                 ownPackage = "com.dewijones92.totum",
             ),
@@ -169,6 +169,20 @@ class PhoneUseHubTest {
         assertTrue(rig.ports.queries.isEmpty())
         assertTrue(rig.recorded.isEmpty())
         assertNull(rig.store.cursor())
+    }
+
+    @Test
+    fun `with usage access taken away it knows where reading stopped`() = runTest {
+        val rig = rig()
+        assertNull("never read", rig.hub.stoppedReadingAt())
+        advanceTimeBy(60 * minute)
+        rig.hub.sync("the page")
+        assertNull("still reading", rig.hub.stoppedReadingAt())
+
+        rig.ports.granted = false
+        advanceTimeBy(600 * minute)
+
+        assertEquals(Instant.ofEpochMilli(at(60) - 5_000), rig.hub.stoppedReadingAt())
     }
 
     @Test
@@ -276,8 +290,19 @@ class PhoneUseHubTest {
     @Test
     fun `the kid lock holds it back`() = runTest {
         val rig = rig()
-        rig.state.kidLocked = true
+        rig.state.kidLock.lock("test")
         nudgeHeldBy(rig, "kid lock")
+    }
+
+    @Test
+    fun `a show on the TV in kid mode does not hold it back, since the phone is the adult's`() = runTest {
+        val rig = rig()
+        rig.state.kidLock.tvOn("Living room", "test")
+        advanceTimeBy(60 * minute)
+        rig.ports.unlockAt(57)
+        unlockNow(rig, "com.example.app")
+
+        assertEquals(1, rig.ports.shown.size)
     }
 
     @Test

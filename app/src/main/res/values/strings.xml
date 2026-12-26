@@ -862,6 +862,14 @@
     <string name="data_saver_switched_title">🎧 Switched to listening only</string>
     <string name="data_saver_switched_text">📶 You are on mobile data, so “%1$s” is playing as audio to save data. Turn video back on in the player.</string>
     <string name="queue_unavailable_offline">☁️ Not on the phone, so not playable offline</string>
+    <plurals name="queue_offline_ready_some">
+        <item quantity="one">📥 %1$d ready offline</item>
+        <item quantity="other">📥 %1$d ready offline</item>
+    </plurals>
+    <plurals name="queue_offline_stream_only">
+        <item quantity="one">📡 1 can only be streamed</item>
+        <item quantity="other">📡 %1$d can only be streamed</item>
+    </plurals>
     <plurals name="queue_offline_in_progress">
         <item quantity="one">⬇️ %1$d of %2$d ready offline · 1 still to fetch</item>
         <item quantity="other">⬇️ %1$d of %2$d ready offline · %3$d still to fetch</item>
@@ -906,6 +914,8 @@
     <string name="transfer_wifi_kept">%1$s · 📶 Waiting for Wi-Fi · %2$s kept</string>
     <string name="transfer_retry_at">%1$s · 🔁 Retrying at %2$s</string>
     <string name="transfer_retry_at_kept">%1$s · 🔁 Retrying at %2$s · %3$s kept</string>
+    <string name="transfer_told_to_wait_at">%1$s · ⏳ YouTube asked us to wait · trying again at %2$s</string>
+    <string name="transfer_told_to_wait_at_kept">%1$s · ⏳ YouTube asked us to wait · trying again at %2$s · %3$s kept</string>
     <string name="transfer_received">%1$s · ⬇️ %2$s received</string>
     <string name="transfer_saved_as_played">%1$s · 🎧 saved as you play it</string>
     <string name="transfer_waiting">⏳ %1$s · waiting</string>

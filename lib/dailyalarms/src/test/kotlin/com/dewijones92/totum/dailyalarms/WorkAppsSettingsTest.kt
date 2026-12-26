@@ -102,6 +102,29 @@ class WorkAppsSettingsTest {
     }
 
     @Test
+    fun `a day switched on gets its own last hours, else the group's usual ones`() {
+        val social = QuietGroup.blank("social", "Social", "📱")
+        val eightToTen = QuietGroup.NEW_GROUP_DAY
+        val short = DayHours(10 * 60, 12 * 60)
+        val both = WorkAppsSettings(true, listOf(QuietGroup.work(), social))
+        assertEquals(QuietGroup.DEFAULT_DAY, both.group("work")!!.hoursWhenOn(DayOfWeek.SATURDAY))
+
+        val off = both.withDay("social", DayOfWeek.MONDAY, short).withDay("social", DayOfWeek.MONDAY, null)
+        val stored = WorkAppsCodec.decode(WorkAppsCodec.encode(off))
+        assertNull(stored.group("social")!!.window.hoursOn(DayOfWeek.MONDAY))
+        assertEquals("its own last hours", short, stored.group("social")!!.hoursWhenOn(DayOfWeek.MONDAY))
+
+        val on = stored.withDay("social", DayOfWeek.MONDAY, short).group("social")!!
+        assertEquals("nothing kept for a day that is on", emptyMap<DayOfWeek, DayHours>(), on.hoursWhenOff)
+
+        val none = social.copy(window = WeeklyWindow())
+        assertEquals("a group with no day left", eightToTen, none.hoursWhenOn(DayOfWeek.MONDAY))
+        val sundayOff = social.window.hours - DayOfWeek.SUNDAY + (DayOfWeek.MONDAY to short)
+        val mostly = social.copy(window = WeeklyWindow(sundayOff))
+        assertEquals("what most of its days have", eightToTen, mostly.hoursWhenOn(DayOfWeek.SUNDAY))
+    }
+
+    @Test
     fun `hours that end before they start leave the day as it was, not switched off`() {
         val night = on.withDay("work", DayOfWeek.MONDAY, DayHours(22 * 60, 6 * 60))
 

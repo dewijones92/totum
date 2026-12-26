@@ -90,7 +90,7 @@ private fun StatusCard(
     val line = remember(settings, timer, now) { bedtime.status() }
     QuestCard(Icons.Outlined.Bedtime, stringResource(R.string.bedtime_status_title)) {
         Text(
-            statusText(line, now),
+            statusText(line, settings, now),
             style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier.testTag("bedtime-status"),
         )
@@ -113,10 +113,13 @@ private fun StatusCard(
 }
 
 @Composable
-private fun statusText(status: BedtimeStatus, now: Instant): String {
+internal fun statusText(status: BedtimeStatus, settings: BedtimeSettings, now: Instant): String {
     val zone = ZoneId.systemDefault()
     return when (status) {
         BedtimeStatus.Off -> stringResource(R.string.bedtime_status_off)
+        BedtimeStatus.NoNights -> stringResource(R.string.bedtime_status_no_nights)
+        BedtimeStatus.NoHours ->
+            stringResource(R.string.bedtime_status_no_hours, minuteText(settings.startMinuteOfDay))
         is BedtimeStatus.Upcoming ->
             stringResource(R.string.bedtime_status_upcoming, whenText(status.at, now, zone))
         is BedtimeStatus.Tonight -> {

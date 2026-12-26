@@ -1,8 +1,10 @@
 package com.dewijones92.totum.data.download
 
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.domain.DownloadFailureCause
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.PlayableItem
+import com.dewijones92.totum.domain.cause
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import java.io.File
@@ -54,17 +56,34 @@ public class FallbackDownloadStrategy(
                 "trying the app's own signed-in path",
         )
         secondary.download(item, target, audioOnly, maxHeight).collect { state ->
-            // The first failure is the more informative one: it says WHY the ordinary path could
-            // not do it. Kept alongside the second, rather than replaced by it.
-            if (state is DownloadState.Failed) {
-                emit(DownloadState.Failed("${refused.reason.take(REASON_CHARS)} → ${state.reason}"))
-            } else {
-                emit(state)
-            }
+            emit(if (state is DownloadState.Failed) theOneThatDecides(item, refused, state) else state)
         }
+    }
+
+    private fun theOneThatDecides(
+        item: PlayableItem,
+        refused: DownloadState.Failed,
+        second: DownloadState.Failed,
+    ): DownloadState.Failed {
+        val passes = second.cause in CAUSES_THAT_PASS
+        Diag.log(
+            "download",
+            "dewidebug \"${item.item.title}\" failed on both routes; the ${if (passes) "second" else "first"} " +
+                "decides [first=${refused.cause} second=${second.cause}: ${second.reason.take(REASON_CHARS)}]",
+        )
+        if (passes) return second
+        return refused.copy(
+            reason = "${refused.reason.take(REASON_CHARS)} → ${second.reason}",
+            knownCause = refused.cause,
+        )
     }
 
     private companion object {
         const val REASON_CHARS = 80
+        val CAUSES_THAT_PASS = setOf(
+            DownloadFailureCause.NETWORK,
+            DownloadFailureCause.OUT_OF_SPACE,
+            DownloadFailureCause.TOLD_TO_WAIT,
+        )
     }
 }

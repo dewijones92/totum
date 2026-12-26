@@ -74,10 +74,11 @@ class RescueProofTest {
     }
 
     @Test
-    fun `a network error or a bot check proves nothing either way`() {
+    fun `a network error, a bot check or a rate limit proves nothing either way`() {
         listOf(
             ExtractionResult.Failure.Network("offline"),
             ExtractionResult.Failure.Extractor("Sign in to confirm you're not a bot"),
+            ExtractionResult.Failure.Extractor("The current session has been rate-limited by YouTube"),
         ).forEach { result ->
             val update = cachedRescue()
 
