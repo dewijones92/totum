@@ -247,6 +247,48 @@ class PublicCastsTest {
         assertEquals(listOf("m1"), released)
     }
 
+    private fun usedThroughManyOthers(gate: PublicCasts): PublicCasts.Opened {
+        val playing = gate.open("playing", "inner0", "manifest.mpd")
+        assertEquals(200, status(get(gate, pathOf(playing.url))))
+        repeat(20) { gate.open("next$it", "next$it", "manifest.mpd") }
+        assertEquals(200, status(get(gate, pathOf(playing.url))))
+        return playing
+    }
+
+    @Test
+    fun `the link a TV plays from is not ended by new ones, and no more are held than before`() {
+        val g = gate()
+
+        usedThroughManyOthers(g)
+
+        assertEquals(8, g.active)
+        assertFalse("playing" in released)
+    }
+
+    @Test
+    fun `a link in use still ends when its time is up`() {
+        val g = gate()
+        val playing = usedThroughManyOthers(g)
+
+        now = playing.expiresAtMs - 1
+        assertEquals(200, status(get(g, pathOf(playing.url))))
+        now = playing.expiresAtMs
+
+        assertEquals(404, status(get(g, pathOf(playing.url))))
+        assertTrue("playing" in released)
+    }
+
+    @Test
+    fun `a link in use still ends when the phone ends the cast`() {
+        val g = gate()
+        val playing = usedThroughManyOthers(g)
+
+        assertTrue(g.revoke(playing.sessionId, "the phone ended the cast"))
+
+        assertEquals(404, status(get(g, pathOf(playing.url))))
+        assertTrue("playing" in released)
+    }
+
     @Test
     fun `guessing links is slowed to a stop for the one who guesses, and only for them`() {
         val g = gate()

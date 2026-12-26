@@ -582,7 +582,8 @@ start at <n>ms, so that place is kept`. Not seen on a real TV. Why:
 
 Totum keeps six prepared streams. The two a device asked for last are never closed for a new one, so changing the next item again and again
 near the end does not cut off what is playing. Of the others the one not asked for the longest goes first. In a report: `closed to make
-room, not asked for lately`. Found by reading the code, not seen on a TV.
+room, not asked for lately`. The home server's public links go by the same rule, eight of them. A link still ends after its six hours, and
+when the phone ends the cast. Found by reading the code, not seen on a TV.
 
 ## Sound or picture on a device (2026-12-26, [ADR 302](../adr/0302-a-screen-gets-the-picture-and-a-speaker-the-sound.md))
 
