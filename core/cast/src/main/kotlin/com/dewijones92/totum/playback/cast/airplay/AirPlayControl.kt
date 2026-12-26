@@ -125,17 +125,32 @@ internal object AirPlayProtocol {
 internal class AirPlayV2State {
     var itemUuid: String? = null
     var positionMs: Long = 0L
+        private set
+    private var placeIsOurGuess = false
     var durationMs: Long? = null
     var rate: Double = 0.0
     var bufferEmpty: Boolean = false
 
     val paused: Boolean get() = rate <= 0.0 && durationMs != null && !bufferEmpty
 
-    fun reading(atMs: Long): CastReading = CastReading(positionMs, durationMs, rate > 0.0, atMs, paused)
+    fun reading(atMs: Long): CastReading =
+        CastReading(positionMs, durationMs, rate > 0.0, atMs, paused, isOwnGuess = placeIsOurGuess)
+
+    fun askedFor(placeMs: Long) {
+        positionMs = placeMs
+        placeIsOurGuess = true
+    }
+
+    private fun told(place: Any?) {
+        val seconds = AirPlayProtocol.cmTimeSeconds(place) ?: return
+        positionMs = (seconds * AirPlayProtocol.MS_PER_SECOND).toLong()
+        placeIsOurGuess = false
+    }
 
     fun reset(initialItemUuid: String? = null) {
         itemUuid = initialItemUuid
         positionMs = 0L
+        placeIsOurGuess = false
         durationMs = null
         rate = 0.0
         bufferEmpty = false
@@ -178,9 +193,7 @@ internal class AirPlayV2State {
 
     private fun applySeekResponse(command: Map<*, *>): Outcome {
         if (command["kind"] != "response") return Outcome.NONE
-        AirPlayProtocol.cmTimeSeconds(command["position"])?.let {
-            positionMs = (it * AirPlayProtocol.MS_PER_SECOND).toLong()
-        }
+        told(command["position"])
         return Outcome.INFO
     }
 
@@ -210,9 +223,7 @@ internal class AirPlayV2State {
         if (!uuid.isNullOrEmpty()) itemUuid = uuid
         val stateName = payload["playbackState"] as? String
         val ready = payload["readyToPlay"] as? Boolean
-        AirPlayProtocol.cmTimeSeconds(payload["position"])?.let {
-            positionMs = (it * AirPlayProtocol.MS_PER_SECOND).toLong()
-        }
+        told(payload["position"])
         val dur = AirPlayProtocol.cmTimeSeconds(payload["duration"])
         if (ready == false || stateName == "loading") {
             durationMs = null
@@ -692,7 +703,9 @@ public class AirPlayControl(
                     protocol = "HTTP/1.1",
                     headers = v1Headers,
                 )
-                latest = latest?.let { CastReading(it.positionMs, it.durationMs, !paused, clock(), paused) }
+                latest = latest?.let {
+                    CastReading(it.positionMs, it.durationMs, !paused, clock(), paused, it.isOwnGuess)
+                }
             }
             Diag.log(TAG, "dewidebug airplay $label pause=$paused sent (route=$activeRoute)")
         } catch (e: IOException) {
@@ -720,7 +733,7 @@ public class AirPlayControl(
                     ),
                 )
                 synchronized(v2State) {
-                    v2State.positionMs = clamped
+                    v2State.askedFor(clamped)
                     latest = v2State.reading(clock())
                 }
             } else {
