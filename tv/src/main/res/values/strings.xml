@@ -20,6 +20,7 @@
 
     <string name="ready_always_on">✅ Always ready for your phone: on</string>
     <string name="ready_always_off">⬜ Always ready for your phone: off</string>
+    <string name="ready_off_sure">⚠️ Press again to switch it off. Then this TV no longer opens by itself.</string>
     <string name="ask_title">📺 May Totum TV open by itself?</string>
     <string name="ask_why">Then what you send from your phone comes straight onto the screen, also while another app is open. Turn on Totum TV on the next page.</string>
     <string name="ask_open">✅ Open that page</string>

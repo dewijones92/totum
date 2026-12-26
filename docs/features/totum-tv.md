@@ -27,7 +27,7 @@ Wi-Fi could still do: [ADR 297](../adr/0297-totum-tv-is-a-small-app-that-follows
 ## Ready without being open
 
 - Once a phone is paired, a small service keeps the TV findable: while another app is open, after an update, and from the moment the TV
-  starts. "Always ready for your phone" on the waiting screen turns it off.
+  starts. "Always ready for your phone" on the waiting screen turns it off after a second press, and on again with one.
 - **It opens by itself**, and wakes the TV, when a paired phone plays something. Not when a phone only connects or sends something paused.
   No sound is heard before it is on the
   screen. From Android 10 Android wants "Display over other apps" for this; Totum TV asks once.

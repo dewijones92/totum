@@ -10,6 +10,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
@@ -19,6 +20,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 
 @Composable
 internal fun TvButton(words: String, first: Boolean = false, onClick: () -> Unit) {
@@ -43,6 +45,24 @@ internal fun TvButton(words: String, first: Boolean = false, onClick: () -> Unit
             here.requestFocus()
         }
     }
+}
+
+@Composable
+internal fun CarefulButton(words: String, again: String?, first: Boolean = false, onSure: () -> Unit) {
+    var sure by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(sure) {
+        delay(TvTimes.WORDS_STAY_MS)
+        sure = false
+    }
+    TvButton(
+        again?.takeIf { sure } ?: words,
+        first = first,
+        onClick = {
+            val goes = sure || again == null
+            sure = !goes
+            if (goes) onSure()
+        },
+    )
 }
 
 private const val CHOSEN_SCALE = 1.1f

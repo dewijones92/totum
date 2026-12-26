@@ -104,6 +104,26 @@ class TheScreensFitTest {
     @Test
     fun inTheLargestLetters() = withTheLargestLetters { everyScreen("-largest-letters") }
 
+    @Test
+    fun alwaysReadyIsSwitchedOffOnlyByASecondPress() = ActivityScenario.launch(TvActivity::class.java).use { tv ->
+        val ready = (instrumentation.targetContext.applicationContext as TvApp).home.ready
+        fun ok() = instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
+        onMain { if (!ready.wanted) ready.turn() }
+        tv.shows("tv-switch-on", WAITING, listOf("phone: on")) {
+            TvScreen(TvFace.Waiting("Living room", 2), null, TvNetwork.THERE, 0L, 0L, it, {}, {})
+        }
+
+        ok()
+        eventually("one press only asks") { isChosen("Press again to switch it off") }
+        assertTrue("it is still on", ready.wanted)
+        shot("tv-switch-sure")
+
+        ok()
+        eventually("the second switches it off") { !ready.wanted && isChosen("phone: off") }
+        ok()
+        eventually("and one press switches it on") { ready.wanted && isChosen("phone: on") }
+    }
+
     private companion object {
         val WAITING = listOf("Ready for your phone")
         val WAITING_BUTTONS = listOf("Always ready", "Forget the 2 phones")

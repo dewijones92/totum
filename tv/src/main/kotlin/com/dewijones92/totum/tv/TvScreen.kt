@@ -11,11 +11,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -29,7 +24,6 @@ import androidx.compose.ui.unit.sp
 import androidx.media3.common.Player
 import com.dewijones92.totum.playback.cast.tv.TvFace
 import com.dewijones92.totum.playback.cast.tv.TvPairingShown
-import kotlinx.coroutines.delay
 
 internal enum class TvNetwork { THERE, NONE, NOT_HEARD, NOT_ALLOWED }
 
@@ -118,10 +112,11 @@ private fun Waiting(
         }
     }
     if (face.phones > 0) {
-        TvButton(
+        CarefulButton(
             stringResource(if (ready.wanted) R.string.ready_always_on else R.string.ready_always_off),
+            again = stringResource(R.string.ready_off_sure).takeIf { ready.wanted },
             first = network != TvNetwork.NOT_ALLOWED,
-            onClick = ready::turn,
+            onSure = ready::turn,
         )
         Forget(face.phones, onForget)
     }
@@ -132,24 +127,11 @@ private fun Steps() = listOf(R.string.waiting_step_open, R.string.waiting_step_c
     .forEach { Line(stringResource(it), style = MaterialTheme.typography.titleLarge) }
 
 @Composable
-private fun Forget(phones: Int, onForget: () -> Unit) {
-    var sure by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(sure) {
-        delay(TvTimes.WORDS_STAY_MS)
-        sure = false
-    }
-    TvButton(
-        if (sure) {
-            stringResource(R.string.waiting_forget_sure)
-        } else {
-            pluralStringResource(R.plurals.waiting_forget, phones, phones)
-        },
-        onClick = {
-            if (sure) onForget()
-            sure = !sure
-        },
-    )
-}
+private fun Forget(phones: Int, onForget: () -> Unit) = CarefulButton(
+    pluralStringResource(R.plurals.waiting_forget, phones, phones),
+    again = stringResource(R.string.waiting_forget_sure),
+    onSure = onForget,
+)
 
 @Composable
 private fun Pairing(shown: TvPairingShown) = Middle {
