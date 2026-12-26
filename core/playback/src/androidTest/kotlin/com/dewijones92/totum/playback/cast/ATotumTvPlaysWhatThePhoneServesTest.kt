@@ -9,6 +9,8 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.dewijones92.totum.domain.sending.Sending
+import com.dewijones92.totum.domain.sending.failure
 import com.dewijones92.totum.playback.SilenceCuttingAudioProcessor
 import com.dewijones92.totum.playback.SkipDirection
 import com.dewijones92.totum.playback.VolumeBoost
@@ -154,6 +156,9 @@ class ATotumTvPlaysWhatThePhoneServesTest {
         eventually("the TV is sent the film", SLOW_MS) { tvPlayer.lastLoad != null }
     }
 
+    private fun onTheCard(): Sending? =
+        SendingsHeard().apply { take(told.getStringArrayList(CastStatus.EXTRA_SENDINGS).orEmpty()) }.about("a-film")
+
     private fun tvIsAt(positionMs: Long) =
         tvPlayer.becomes(tvPlayer.state.copy(playing = true, positionMs = positionMs))
 
@@ -195,9 +200,9 @@ class ATotumTvPlaysWhatThePhoneServesTest {
         val failure = TvFailure(TvFailure.Kind.PICTURE, "HEVC 2160p")
         tvPlayer.becomes(TvPlayerNow(load = tvPlayer.lastLoad!!.load, failure = failure))
 
-        eventually("the phone says why") { told.getString(CastStatus.EXTRA_CAST_FAILED_REASON) != null }
-        assertEquals(TotumTvControl.wordsFor(failure).inFull, told.getString(CastStatus.EXTRA_CAST_FAILED_REASON))
-        assertEquals("a-film", told.getString(CastStatus.EXTRA_CAST_FAILED_ITEM))
+        eventually("the card says why") { onTheCard()?.failure != null }
+        assertEquals("a-film", onTheCard()?.itemId)
+        assertEquals(TotumTvControl.wordsFor(failure).onTheCard, onTheCard()?.failure)
     }
 
     @Test
