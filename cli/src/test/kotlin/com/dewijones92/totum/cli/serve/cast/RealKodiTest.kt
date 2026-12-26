@@ -65,7 +65,7 @@ class RealKodiTest {
             tools = piMediaTools(File(out, "work").also { it.mkdirs() }),
             port = PORT,
         )
-        control = DlnaControl(checkNotNull(found.descriptionUrl), found.name)
+        control = DlnaControl(System.getenv("TOTUM_KODI_DESCRIPTION") ?: checkNotNull(found.descriptionUrl), "Kodi")
         control.onEnded = { failed -> ended += failed }
         assertTrue(runBlocking { control.reachable() })
     }
@@ -87,7 +87,7 @@ class RealKodiTest {
 
     private fun rpc(method: String, params: String = "{}"): JsonObject = Json.parseToJsonElement(
         JdkUpnpHttp().post(
-            "http://127.0.0.1:8080/jsonrpc",
+            "http://127.0.0.1:${System.getenv("TOTUM_KODI_RPC_PORT") ?: "8080"}/jsonrpc",
             mapOf("Content-Type" to "application/json"),
             """{"jsonrpc":"2.0","id":1,"method":"$method","params":$params}""",
         ).body,
