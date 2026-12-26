@@ -152,15 +152,84 @@ class NearbyPlaceAndRefusalTest {
         assertEquals(40_000L, player.positionNow())
     }
 
-    @Test
-    fun `a device that never jumps to the start is believed after a while`() {
-        var clockMs = 1_000L
-        val (player, control) = playingFrom(startMs = 40_000L, reachedMs = 0L) { clockMs }
-        clockMs = 12_000L
-        control.currentReading = CastReading(11_000L, 300_000L, playing = true, atMs = clockMs)
-        player.pollOnce()
+    private class PlaysFromTheBeginning(startMs: Long, private val lengthMs: Long = 3_600_000L) {
+        private var clockMs = 1_000L
+        val stoppedThere = mutableListOf<Boolean>()
+        val missed = mutableListOf<Pair<String, Long>>()
+        val control = FakeCastControl(now = { clockMs })
+        val player = bridge(
+            now = { clockMs },
+            onStoppedThere = { stoppedThere += it },
+            onStartMissed = { id, wantedMs -> missed += id to wantedMs },
+        ).also {
+            it.attach(control)
+            it.playsFromTheApp("episode", startMs)
+        }
+        private var toldMs = 0L
 
-        assertEquals(11_000L, player.positionNow())
+        fun plays(seconds: Int): List<Long> = List(seconds) {
+            control.currentReading = CastReading(toldMs, lengthMs, playing = true, atMs = clockMs)
+            player.pollOnce()
+            clockMs += 1_000L
+            toldMs += 1_000L
+            player.positionNow()
+        }
+    }
+
+    @Test
+    fun `a device that plays from the beginning does not write its place over the kept one for two minutes`() {
+        val tv = PlaysFromTheBeginning(startMs = 300_000L)
+
+        assertEquals(setOf(300_000L), tv.plays(seconds = 120).toSet())
+        assertEquals("it plays, it does not load", Player.STATE_READY, tv.player.snapshot().playbackState)
+        assertEquals(3_600_000L, tv.player.snapshot().durationMs)
+
+        assertEquals("then it is believed", 123_000L, tv.plays(seconds = 3).last())
+    }
+
+    @Test
+    fun `let go of, stopped or lost in those two minutes, the kept place is still there`() {
+        val endings = listOf<(PlaysFromTheBeginning) -> Unit>(
+            { it.player.detach() },
+            { it.player.stop() },
+            { it.control.onLost("gone") },
+            { it.control.onEnded(false) },
+        )
+        endings.forEachIndexed { which, ends ->
+            val tv = PlaysFromTheBeginning(startMs = 3_000_000L)
+            tv.plays(seconds = 60)
+
+            ends(tv)
+
+            assertEquals("ending $which", 3_000_000L, tv.player.positionNow())
+            assertFalse("ending $which", tv.player.snapshot().playbackState == Player.STATE_ENDED)
+        }
+    }
+
+    @Test
+    fun `a jump there ends the wait, and a jump the device does not make is believed after ten seconds`() {
+        val tv = PlaysFromTheBeginning(startMs = 300_000L)
+        tv.plays(seconds = 30)
+
+        tv.player.seek(mediaItemIndex = 0, positionMs = 600_000L)
+
+        assertEquals(setOf(600_000L), tv.plays(seconds = 8).toSet())
+        assertEquals(43_000L, tv.plays(seconds = 5).last())
+    }
+
+    @Test
+    fun `a start the device missed is told once with its place, and the words go at the next jump`() {
+        val tv = PlaysFromTheBeginning(startMs = 300_000L)
+        tv.plays(seconds = 10)
+        tv.stoppedThere.clear()
+
+        tv.control.onStartMissed(300_000L)
+
+        assertEquals(listOf("episode" to 300_000L), tv.missed)
+        assertEquals(emptyList<Boolean>(), tv.stoppedThere)
+        tv.player.seek(mediaItemIndex = 0, positionMs = 300_000L)
+        tv.player.seek(mediaItemIndex = 0, positionMs = 400_000L)
+        assertEquals(listOf(false), tv.stoppedThere)
     }
 
     @Test

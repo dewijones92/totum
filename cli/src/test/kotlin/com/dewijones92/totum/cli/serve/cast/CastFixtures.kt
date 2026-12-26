@@ -141,6 +141,7 @@ internal class FakeCastControl : CastControl {
     override var captionTracks: List<CastTrack> = emptyList()
     override var activeCaption: Int? = null
     override var onTracks: () -> Unit = {}
+    override var onStartMissed: (wantedMs: Long) -> Unit = {}
     override var format: com.dewijones92.totum.playback.cast.CastFormat =
         com.dewijones92.totum.playback.cast.CastFormat.DASH
 
