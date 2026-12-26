@@ -1,0 +1,51 @@
+name: Scratch refuse gate
+on:
+  push:
+    branches: ["scratch/refuse-gate"]
+permissions:
+  contents: read
+concurrency:
+  group: scratch-refuse-gate-${{ github.sha }}
+  cancel-in-progress: true
+jobs:
+  gate:
+    name: ${{ matrix.part }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: rules
+            tasks: detekt cpdCheck
+          - part: core
+            tasks: :core:domain:test :core:cast:test :core:playback:testDebugUnitTest
+          - part: cli
+            tasks: :cli:test
+          - part: old
+            tasks: :core:playback:testDebugUnitTest --tests *ATvThatTellsNoPlaceTest :cli:test --tests *TargetDeckLaterItemsTest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-read-only: true
+      - if: ${{ matrix.part == 'cli' }}
+        run: tools/ci/apt-install.sh ffmpeg mpv
+      - if: ${{ matrix.part == 'old' }}
+        run: python3 .github/scratch/old.py && git diff
+      - if: ${{ !cancelled() }}
+        run: ./gradlew ${{ matrix.tasks }} --continue
+      - if: ${{ !cancelled() }}
+        run: git diff
+      - if: ${{ !cancelled() }}
+        run: grep -rhoE '<testsuite name="[^"]*Contract[^"]*" tests="[0-9]+" skipped="[0-9]+" failures="[0-9]+"|<testcase name="[^"]*contract[^"]*"' --include='TEST-*Contract*.xml' . || true
+      - name: why it failed
+        if: ${{ failure() }}
+        run: grep -rhA2 '<failure message' --include='TEST-*.xml' . | cut -c1-400 | head -80 || true
