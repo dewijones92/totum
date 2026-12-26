@@ -70,6 +70,7 @@ internal fun qualityControl(
     audioTracks = quality.audioTracks,
     audioLanguage = quality.audioLanguage,
     onSelectAudioTrack = watchViewModel::selectAudioTrack,
+    onAskForSubtitlesAgain = watchViewModel::askForSubtitlesAgain,
 )
 
 internal fun playbackToggles(

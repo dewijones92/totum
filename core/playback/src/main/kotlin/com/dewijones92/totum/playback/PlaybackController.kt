@@ -338,6 +338,7 @@ public data class PlaybackState(
     val subtitleChoices: List<SubtitleChoice> = emptyList(),
     /** Language code of the caption track showing, or null for off. */
     val subtitleLanguage: String? = null,
+    val refusedSubtitles: Set<String> = emptySet(),
     val showKey: SourceId? = null,
     val contentKind: MediaContentKind = MediaContentKind.STANDARD,
     val playReason: PlayReason? = null,

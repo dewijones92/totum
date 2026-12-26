@@ -225,6 +225,19 @@ class AStalledPictureStepsDownTest {
         assertEquals("a hand pick is the viewer's call", "1080p60", playedRung())
     }
 
+    @Test
+    fun `asking for the subtitles again plays the same picture on from where it is`() = runTest {
+        val launcher = launcher()
+        launcher.play(listing(FIRST), watch(FIRST))
+        launcher.selectQuality("720")
+        playback.seekTo(PLACE_MS)
+
+        launcher.askForSubtitlesAgain()
+
+        assertEquals("720p60", playedRung())
+        assertEquals(PLACE_MS, playback.lastStartPositionMs)
+    }
+
     private class LadderEngine : YtDlpEngine by FakeYtDlpEngine() {
         override suspend fun extract(url: HttpUrl): ExtractionResult {
             val id = url.value.substringAfterLast('=')
@@ -261,6 +274,7 @@ class AStalledPictureStepsDownTest {
         const val FIRST = "aaa"
         const val SECOND = "bbb"
         const val IDLE_MS = 10_000L
+        const val PLACE_MS = 61_000L
         const val NOW_MS = 1_000_000L
         const val WHY = "test"
         const val STEPS_TO_THE_BOTTOM = 3

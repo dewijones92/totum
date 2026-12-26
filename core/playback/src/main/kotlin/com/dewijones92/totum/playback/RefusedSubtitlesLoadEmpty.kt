@@ -24,11 +24,12 @@ public class RefusedSubtitlesLoadEmpty(
         override fun open(dataSpec: DataSpec): Long {
             empty = null
             return try {
-                fallback.open(dataSpec)
+                fallback.open(dataSpec).also { SubtitleRefusals.arrived(dataSpec.uri.toString()) }
             } catch (e: IOException) {
                 val url = dataSpec.uri.toString()
                 val status = e.httpStatus()
                 if (!isRefusedSubtitle(status, url)) throw e
+                SubtitleRefusals.refused(url)
                 Vitals.add("subtitles.refused$status")
                 Diag.warn(
                     "subtitles",

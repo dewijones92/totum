@@ -693,6 +693,14 @@ class VideoPlaybackLauncher(
         playVideoQuality(resolved, whereWeAre())
     }
 
+    fun askForSubtitlesAgain() {
+        val resolved = current
+        Diag.log("subtitles", "dewidebug asked again by hand for the subtitles of ${resolved?.item?.id?.value}")
+        if (resolved == null) return
+        val at = whereWeAre()
+        if (_quality.value.listening) listen(at) else playVideoQuality(resolved, at)
+    }
+
     /**
      * Switches the current video to another quality, replaying from where it
      * is now (the playback controller restores the saved position). No-op if

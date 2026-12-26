@@ -3,7 +3,7 @@ title: Subtitles and captions
 kind: feature
 status: shipped
 area: playback
-updated: 2026-12-24
+updated: 2026-12-26
 ---
 
 # Subtitles
@@ -148,3 +148,8 @@ until the app restarted, so the torrent's own subtitles never showed even once t
 keeps only a list with files in it, and an empty one never replaces a full one. The next play asks again and waits the short
 wait (1.5 s), not the 8 s one, which is for a list still on its way. In a report: `the home server gave an empty file list, so
 it is not kept`. Tests: `TorrentSidecarSubtitlesWaitTest`.
+
+## Refused subtitles are said in the menu (26 December 2026)
+
+When YouTube refuses the chosen subtitles, for whatever reason, the picture and the sound play on without them, and the menu says
+"⚠️ YouTube didn't give the subtitles" with "🔁 Try again". More in [the todo](../todos/subtitles-refused-429.md).

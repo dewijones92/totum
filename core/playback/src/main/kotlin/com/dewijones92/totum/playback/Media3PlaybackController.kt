@@ -1779,6 +1779,7 @@ public class Media3PlaybackController(
             subtitles = itemContext.subtitles,
             subtitleChoices = subtitleChoices(itemContext.subtitles, currentTracks.textTracksSeen()),
             subtitleLanguage = captions.languageFor(),
+            refusedSubtitles = SubtitleRefusals.among(itemContext.subtitles),
             skipSilence = tuning.skipSilence,
             volumeBoost = volumeBoost,
             chapters = itemContext.chapters,

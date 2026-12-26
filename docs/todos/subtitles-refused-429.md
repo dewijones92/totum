@@ -58,9 +58,14 @@ Found by reading: a 403, a 404 or a server error on the captions still raised th
 and the sound waited for them. Any refusal of the captions is now an empty file, counted as `subtitles.refused<status>`. A lost
 connection is not a refusal and is left as it was: the stream needs the same connection.
 
+## Said on the screen (2026-12-26)
+
+The subtitle menu says "⚠️ YouTube didn't give the subtitles" while the chosen language stands refused, with "🔁 Try again" under it.
+`SubtitleRefusals` keeps which caption addresses were refused, until they arrive; `PlaybackState.refusedSubtitles` carries the
+languages; trying again plays the same picture on from where it is, which asks for the captions once more and looks nothing
+else up. While casting it says nothing: the TV fetches its own.
+
 ## Open
 
-- **Say it on screen**: the subtitle menu should show "YouTube is refusing subtitles right now" while a
-  refusal stands. Needs a subtitle status carried from the playback layer to `VideoSettings`.
 - **A second source**: browser-impersonated fetching (curl_cffi is not on Android), the WEB
   `get_transcript` endpoint, or subtitles saved with downloads so a later refusal does not matter.

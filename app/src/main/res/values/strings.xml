@@ -785,6 +785,8 @@
     <string name="music_album_queued">⏭️ \"%1$s\" goes next</string>
     <string name="music_album_added">➕ \"%1$s\" added to the end of the queue</string>
     <string name="subtitles_off">⚪ Off</string>
+    <string name="subtitles_refused">⚠️ YouTube didn\'t give the subtitles</string>
+    <string name="subtitles_ask_again">🔁 Try again</string>
     <string name="status_offline_audio">Audio saved offline</string>
     <string name="status_offline_video">Video saved offline</string>
     <string name="queue_move_to_top">Move to top</string>

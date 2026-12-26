@@ -43,6 +43,7 @@ data class QualityControl(
     /** The track playing, or null for whichever language the app preferred. */
     val audioLanguage: String? = null,
     val onSelectAudioTrack: (String) -> Unit = {},
+    val onAskForSubtitlesAgain: () -> Unit = {},
 ) {
     companion object {
         val None: QualityControl = QualityControl(emptyList(), null, {})

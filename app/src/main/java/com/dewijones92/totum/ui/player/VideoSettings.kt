@@ -35,6 +35,7 @@ data class VideoSettings(
     val subtitleLanguage: String? = null,
     val onSetSubtitleLanguage: (String?) -> Unit = {},
     val castDeviceName: String? = null,
+    val subtitlesRefused: Boolean = false,
 ) {
     companion object {
         val None: VideoSettings = VideoSettings(QualityControl.None, 1f, {})
@@ -59,6 +60,7 @@ internal fun rememberVideoSettings(
     subtitleLanguage = state.subtitleLanguage,
     onSetSubtitleLanguage = onSetSubtitleLanguage,
     castDeviceName = state.castDeviceName,
+    subtitlesRefused = state.castDeviceName == null && state.subtitleLanguage in state.refusedSubtitles,
 )
 
 /**
@@ -100,6 +102,20 @@ internal fun SubtitleMenu(settings: VideoSettings) {
                 text = { Text(stringResource(R.string.subtitles_on_cast_device, device)) },
                 onClick = {},
                 enabled = false,
+            )
+        }
+        if (settings.subtitlesRefused) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.subtitles_refused)) },
+                onClick = {},
+                enabled = false,
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.subtitles_ask_again)) },
+                onClick = {
+                    open = false
+                    settings.quality.onAskForSubtitlesAgain()
+                },
             )
         }
         DropdownMenuItem(
