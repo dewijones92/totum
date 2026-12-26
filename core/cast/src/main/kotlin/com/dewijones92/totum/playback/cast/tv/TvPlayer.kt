@@ -41,7 +41,7 @@ public interface TvPlayer {
 }
 
 public data class TvFailure(val kind: Kind, val detail: String = "") {
-    public enum class Kind { PICTURE, SOUND, NOT_REACHED, NOT_FROM_THE_PHONE, OTHER }
+    public enum class Kind { PICTURE, SOUND, NOT_REACHED, NOT_FROM_THE_PHONE, NOT_ON_SCREEN, OTHER }
 
     public fun onTheWire(): String = "$MARK${kind.name}:${detail.take(DETAIL_CHARS)}"
 

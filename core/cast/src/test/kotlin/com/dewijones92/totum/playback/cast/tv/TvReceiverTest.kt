@@ -1,10 +1,7 @@
 package com.dewijones92.totum.playback.cast.tv
 
 import com.dewijones92.totum.playback.cast.NowPlaying
-import com.dewijones92.totum.playback.cast.RoutedStream
-import com.dewijones92.totum.playback.cast.ScreenLoad
 import com.dewijones92.totum.playback.cast.ScreenTransportCommand
-import com.dewijones92.totum.playback.cast.loadCommand
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -27,33 +24,27 @@ class TvReceiverTest {
         onFace = { face = it },
     )
     private val calls = TvCalls("127.0.0.1", receiver.start(0))
-    private val phones = mutableListOf<FakePhone>()
+    private val phones = mutableListOf<PretendPhone>()
 
     @After
     fun stop() {
         receiver.stop()
-        phones.forEach(FakePhone::gone)
+        phones.forEach(PretendPhone::gone)
     }
 
-    private fun phone(id: String = "phone-1") = FakePhone(id, "Phone $id").also { phones += it }
+    private fun phone(id: String = "phone-1") = PretendPhone(id, "Phone $id", { TV_ID }).also { phones += it }
 
-    private fun pair(phone: FakePhone): String {
+    private fun pair(phone: PretendPhone): String {
         val asked = (calls.startPairing(phone.id, phone.name) as TvAnswer.Yes).value
         assertEquals(TvFace.Pairing(TvPairingShown.Pin("246810", phone.name)), face)
         return (calls.finishPairing(asked, phone.id, "246810") as TvAnswer.Yes).value
     }
 
-    private fun connect(phone: FakePhone = phone(), secret: String = pair(phone)): FakePhone {
-        val before = phone.link.screen(TV_ID)?.tab
-        assertEquals(TvAnswer.Yes(Unit), calls.invite(phone.id, secret, phone.port) { phone.guestKey = it })
-        eventually("the TV says hello") { phone.link.screen(TV_ID)?.tab.let { it != null && it != before } }
-        return phone
-    }
+    private fun connect(phone: PretendPhone = phone(), secret: String = pair(phone)): PretendPhone =
+        phone.also { it.connect(calls, secret) }
 
-    private fun FakePhone.load(number: Long, path: String = "/c/token/manifest.mpd", direct: Boolean = false) {
-        val stream = RoutedStream("http://203.0.113.9:1234$path", direct)
-        link.send(TV_ID, loadCommand(ScreenLoad(number, stream, 5_000, true, 1f, "A song", null)))
-    }
+    private fun PretendPhone.stream(number: Long, path: String = "/c/token/manifest.mpd", direct: Boolean = false) =
+        load(number, path, positionMs = 5_000, direct = direct)
 
     @Test
     fun `a phone pairs once, is remembered, and the TV comes when it calls`() {
@@ -85,7 +76,7 @@ class TvReceiverTest {
     @Test
     fun `a load is fetched from the phone that called, whatever address it names`() {
         val phone = connect()
-        phone.load(1)
+        phone.stream(1)
 
         eventually("the load arrives") { player.lastLoad != null }
 
@@ -97,15 +88,15 @@ class TvReceiverTest {
     @Test
     fun `a load from anywhere but the phone's own streams is refused and the phone is told why`() {
         val phone = connect()
-        phone.load(1, direct = true)
+        phone.stream(1, direct = true)
         eventually("the refusal reaches the phone") { phone.reports.any { it.load == 1L && it.error != null } }
 
         assertEquals(TvFailure.Kind.NOT_FROM_THE_PHONE, TvFailure.read(phone.reports.last().error!!).kind)
-        phone.load(2, path = "/screen/state")
+        phone.stream(2, path = "/screen/state")
         eventually("so is a path that is no stream") { phone.reports.any { it.load == 2L && it.error != null } }
         assertEquals(null, player.lastLoad)
 
-        phone.load(3)
+        phone.stream(3)
         eventually("the next good one plays") { phone.reports.last().let { it.load == 3L && it.error == null } }
     }
 
@@ -113,7 +104,7 @@ class TvReceiverTest {
     fun `pause, play, seek, speed, volume and stop reach the player in order`() {
         val phone = connect()
         player.told.clear()
-        phone.load(1)
+        phone.stream(1)
         listOf(
             """{"do":"pause"}""",
             """{"do":"seek","pos":61000}""",
@@ -132,7 +123,7 @@ class TvReceiverTest {
     @Test
     fun `what the TV cannot play is a failure with its reason, never an end`() {
         val phone = connect()
-        phone.load(1)
+        phone.stream(1)
         eventually("the load arrives") { player.lastLoad != null }
         val failure = TvFailure(TvFailure.Kind.PICTURE, "HEVC 2160p")
 
@@ -148,7 +139,7 @@ class TvReceiverTest {
     @Test
     fun `an honest end reaches the phone with the load it belongs to`() {
         val phone = connect()
-        phone.load(7)
+        phone.stream(7)
         eventually("the load arrives") { player.lastLoad != null }
 
         player.becomes(TvPlayerNow(load = 7, positionMs = 180_000, ended = true))
@@ -163,7 +154,7 @@ class TvReceiverTest {
         phone.link.onCommand = { _, command -> asked += command }
         phone.link.nowPlaying = NowPlaying("A song", "A band", true, TV_ID)
         assertEquals(false, receiver.press(TvKey.PLAY_PAUSE))
-        phone.load(1)
+        phone.stream(1)
         eventually("the load arrives") { player.lastLoad != null }
         player.told.clear()
 
@@ -181,7 +172,7 @@ class TvReceiverTest {
     @Test
     fun `leaving on the TV tells the phone goodbye`() {
         val phone = connect()
-        phone.load(1)
+        phone.stream(1)
         eventually("the load arrives") { player.lastLoad != null }
 
         receiver.leave()
@@ -203,7 +194,7 @@ class TvReceiverTest {
     fun `the phone that called last has the TV`() {
         val first = connect()
         val second = connect(phone("phone-2"))
-        second.load(1)
+        second.stream(1)
 
         eventually("the second one plays") { (face as? TvFace.Playing)?.phone == second.name }
         eventually("the first hears goodbye") { first.link.screen(TV_ID)!!.byeAtMs != 0L }
@@ -214,11 +205,11 @@ class TvReceiverTest {
         val phone = phone()
         val secret = pair(phone)
         connect(phone, secret)
-        phone.load(1)
+        phone.stream(1)
         eventually("the first load arrives") { player.lastLoad?.load == 1L }
 
         connect(phone, secret)
-        phone.load(2)
+        phone.stream(2)
 
         eventually("the second load arrives") { player.lastLoad?.load == 2L }
     }

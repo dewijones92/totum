@@ -72,6 +72,7 @@ internal class TvSession(
         private set
 
     private val over = AtomicBoolean()
+    private val reportWaits = AtomicBoolean()
     private val desk = Executors.newSingleThreadScheduledExecutor { r ->
         Thread(r, "tv-report").apply { isDaemon = true }
     }
@@ -87,7 +88,14 @@ internal class TvSession(
         desk.scheduleWithFixedDelay(::beat, timings.reportMs, timings.reportMs, TimeUnit.MILLISECONDS)
     }
 
-    fun reportSoon() = onDesk(::report)
+    fun reportSoon() {
+        if (reportWaits.compareAndSet(false, true)) {
+            onDesk {
+                reportWaits.set(false)
+                report()
+            }
+        }
+    }
 
     fun ask(action: String, otherwise: () -> Unit) = onDesk {
         val answer = line.call("do", "action" to action)
