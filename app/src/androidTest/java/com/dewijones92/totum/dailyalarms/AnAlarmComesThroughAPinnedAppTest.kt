@@ -44,6 +44,7 @@ import com.dewijones92.totum.ui.TestShots
 import com.dewijones92.totum.ui.kids.KIDS_CARD_TAG
 import com.dewijones92.totum.ui.kids.KIDS_FRIEND_TAG
 import com.dewijones92.totum.ui.kids.KIDS_JOURNEY_TAG
+import com.dewijones92.totum.ui.kids.KIDS_STOP_TAG
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
@@ -264,6 +265,8 @@ class AnAlarmComesThroughAPinnedAppTest {
         kidLockWithItsOwnPin { onMain { container.kidsCorner.start("test") } }
         fun cards() = OwnScreen.tagged(KIDS_CARD_TAG)
         fun rolling() = OwnScreen.tagged(KIDS_JOURNEY_TAG).isNotEmpty()
+        assertTrue("no map", eventually { OwnScreen.tagged(THE_GAMES).isNotEmpty() })
+        PhoneInHand.touch(OwnScreen.tagged(THE_GAMES).single())
         assertTrue("no games", eventually { cards().size == Game.entries.size })
         PhoneInHand.touch(OwnScreen.tagged("$KIDS_CARD_TAG${Game.LISTEN.ordinal}").single())
         assertTrue("no pictures", eventually { cards().size == PICTURES })
@@ -476,6 +479,7 @@ class AnAlarmComesThroughAPinnedAppTest {
         const val ANDROIDS_SOONEST_S = 5L
         const val SOMEBODY_READS_THE_QUESTION_MS = 6_000L
         const val DUE_WITHIN_MS = 60_000L
+        const val THE_GAMES = "${KIDS_STOP_TAG}games"
         const val JOURNEY_WITHIN_MS = 15_000L
         const val PICTURES = 6
         const val ANIMATIONS = "settings put global ${Settings.Global.ANIMATOR_DURATION_SCALE}"

@@ -40,6 +40,7 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 | [🎙️ Save the recorded words to a file](save-the-recorded-words-to-a-file.md) | kids | low | open |
 | [🔓 A hold on the padlock in the kids' games is not shown to leave the game as it is](a-hold-on-the-games-padlock-changes-nothing-else.md) | kids | medium | done 2026-12-26 |
 | [🔍 Find and count in the landscape, not on cards](the-kids-games-in-the-landscape.md) | kids | low | open |
+| [🗺️ The flags on the kids' map beside a camera cut-out](the-flags-on-the-map-beside-a-camera.md) | kids | low | open |
 | [🦕 Feed the dinosaur](feed-the-dinosaur.md) | kids | low | open |
 | [📌 An alarm that rings while another app is pinned cannot be stopped on the screen](an-alarm-under-another-pinned-app-cannot-be-stopped-on-screen.md) | side-quest | medium | open 2026-12-25, waits for Dewi (it changes how an alarm ends) |
 | [📖 A book with many chapters can start late since Media3 1.11.1](a-book-with-many-chapters-can-start-late.md) | playback | medium | open 2026-12-25 (measured on the emulator; waits for January) |

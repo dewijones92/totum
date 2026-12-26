@@ -144,5 +144,7 @@ private fun inTheSun(place: Place, night: Boolean): Land = when {
 internal fun placeOf(set: WordSet): Place = when (set) {
     WordSet.DINOSAURS -> Place.VALLEY
     WordSet.VEHICLES, WordSet.COLOURS -> Place.SEASIDE
-    WordSet.ANIMALS, WordSet.NUMBERS, WordSet.FOOD, WordSet.FAMILY, WordSet.BODY, WordSet.GREETING -> Place.MEADOW
+    WordSet.ANIMALS, WordSet.NUMBERS, WordSet.FOOD, WordSet.FAMILY, WordSet.BODY, WordSet.GREETING,
+    WordSet.JOURNEY,
+    -> Place.MEADOW
 }

@@ -13,6 +13,7 @@ public object PreferenceFiles {
         "totum_test_holds",
         "totum_diagnostics",
         "totum_home_sign_in",
+        "totum_kids_voyage",
     )
 
     /** The files a dump carries. One in neither list is left out; `EveryPreferenceFileIsClassifiedTest` names it. */

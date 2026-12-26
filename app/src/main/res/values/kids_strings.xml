@@ -49,6 +49,7 @@
     <string name="kids_leave_out">🔇 Leave out</string>
     <string name="kids_put_back">🔊 Put back</string>
     <string name="kids_voice_by">Voice: %1$s</string>
+    <string name="kids_voice_not_sure">🤔 The computers that checked this one were not sure. Please listen to it first.</string>
     <string name="kids_voice_usual">Voice: %1$s, where a word names no other.</string>
     <string name="kids_own_detail">🎙️ Press the microphone to say a word yourself. The games then use your voice for it. Recordings stay on this phone. They are not in your backup and are gone if you delete Totum.</string>
     <string name="kids_own_record">Say %1$s yourself</string>
@@ -84,6 +85,15 @@
     <string name="kids_flags_credit">The flags: flag-icons, Copyright © 2013 Panayiotis Lipiridis. MIT licence. Changes: saved as Android vector drawings.\nhttps://github.com/lipis/flag-icons</string>
     <string name="kids_stage">Kids’ corner</string>
     <string name="kids_home">Choose another game</string>
+    <string name="kids_map">To the map</string>
+    <string name="kids_map_games">The four games</string>
+    <string name="kids_map_patch">The pumpkin patch</string>
+    <string name="kids_map_bakery">The bakery</string>
+    <string name="kids_map_flight">The plane</string>
+    <string name="kids_map_party">The birthday party</string>
+    <string name="kids_go_on">Go on with the train</string>
+    <string name="kids_an_egg">An egg</string>
+    <string name="kids_into_the_oven">The cake, to put in the oven</string>
     <string name="kids_say_again">Say it again</string>
     <string name="kids_card_hidden">A card face down</string>
 </resources>

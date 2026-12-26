@@ -1,8 +1,9 @@
 """Makes, checks and lists the clips of one language.
 
-build.py <welsh|mandarin|english> <work folder> <out folder> [<ids of stubborn words, with commas>]
+build.py <welsh|mandarin|english> <work folder> <out folder> [<ids of words> [usual]]
 
-Stubborn words get many more takes; the English ones in another British voice, cori, which says other words well.
+The words that are named count as stubborn and get many more takes; the English ones in another British voice, cori, which says
+other words well. With "usual" they get the usual takes in the usual voice, as new words do.
 """
 
 import csv
@@ -46,9 +47,10 @@ def machine(language, work, stubborn):
     return speakers.Kokoro(sources.fetch("kokoro", work), tones)
 
 
-def main(language, work, out, stubborn=()):
+def main(language, work, out, only=(), usual=False):
     short = SHORT[language]
     rows, made = [], []
+    stubborn = () if usual else only
     words = sources.words(language)
     spoken = {word["id"]: word[language] for word in words}
     people = recordings(language, work)
@@ -64,12 +66,12 @@ def main(language, work, out, stubborn=()):
                 "margin": margin, "rival": rival, "letters_heard": heard, "path": str(path), **sound.facts(path)}
 
     for word_id, (who, path) in people.items():
-        if stubborn and word_id not in stubborn:
+        if only and word_id not in only:
             continue
         done = sound.finish(sound.read(path), out / "people" / f"{word_id}.ogg")
         rows.append(judge(word_id, who, "recording", done))
     for word_id, text in spoken.items():
-        if stubborn and word_id not in stubborn:
+        if only and word_id not in only:
             continue
         if language == "mandarin" and word_id in people:
             continue
@@ -128,4 +130,5 @@ def save(out, short, rows, made):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], Path(sys.argv[2]), Path(sys.argv[3]), sys.argv[4].split(",") if len(sys.argv) > 4 else ())
+    named = sys.argv[4].split(",") if len(sys.argv) > 4 else ()
+    main(sys.argv[1], Path(sys.argv[2]), Path(sys.argv[3]), named, usual=sys.argv[5:] == ["usual"])
