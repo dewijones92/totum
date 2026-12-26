@@ -43,7 +43,7 @@
         <item quantity="one">↩️ %d played item is back</item>
         <item quantity="other">↩️ %d played items are back</item>
     </plurals>
-    <string name="tidy_undone_both">↩️ %1$d back in the queue, %2$d kept</string>
+    <string name="tidy_undone_both">↩️ Back in queue: %1$d, kept: %2$d</string>
     <plurals name="tidy_undone_only_kept">
         <item quantity="one">↩️ %d download stays on the phone</item>
         <item quantity="other">↩️ %d downloads stay on the phone</item>
