@@ -123,6 +123,7 @@ internal class StreamRecovery(
     },
     private val freshStarts: Flow<MediaItemId> = emptyFlow(),
     private val autoPlayNext: () -> Boolean = { true },
+    private val wantsToPlay: () -> Boolean = { true },
     private val isPlaying: (MediaItemId) -> Boolean = { false },
     private val forgetResolved: (MediaItemId) -> Unit = {},
     /**
@@ -480,6 +481,13 @@ internal class StreamRecovery(
             Diag.log(
                 "playback",
                 "not moving on from the failed stream — auto-play next is off, so the queue stops here"
+            )
+            return
+        }
+        if (!wantsToPlay()) {
+            Diag.log(
+                "playback",
+                "dewidebug not moving on from the failed stream: it was stopped or paused meanwhile, so nothing starts",
             )
             return
         }

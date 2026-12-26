@@ -54,6 +54,15 @@ class APausedServiceStaysInTheForegroundTest {
     }
 
     @Test
+    fun aStopAlsoTakesBackTheWishToPlaySoNoRescueStartsItAgain() {
+        playsSteadily()
+
+        instrumentation.runOnMainSync { controller.player?.stop() }
+
+        waitFor("the stop to be kept as a pause") { controller.state.value?.wantsToPlay == false }
+    }
+
+    @Test
     fun aRefusedForegroundStartThatMedia3KeepsToItselfIsInTheLog() {
         playsSteadily()
         Breadcrumbs.clear()

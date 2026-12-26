@@ -39,6 +39,8 @@ class StreamRecoveryTest {
     /** The user's setting; on by default, as in the app. */
     private var autoPlayNext = true
 
+    private var wantsToPlay = true
+
     /** Items whose cached resolution was dropped, in order. */
     private val forgotten = mutableListOf<MediaItemId>()
 
@@ -73,6 +75,7 @@ class StreamRecoveryTest {
             },
             freshStarts = freshStarts,
             autoPlayNext = { autoPlayNext },
+            wantsToPlay = { wantsToPlay },
             isPlaying = { it == playingNow },
             forgetResolved = { forgotten += it },
             forgetHeldStreams = { heldStreamsDropped += it },
@@ -199,6 +202,19 @@ class StreamRecoveryTest {
         runCurrent()
 
         assertEquals("the queue must not advance for someone who switched auto-play off", 0, movedOn)
+    }
+
+    @Test
+    fun `giving up on a stream that was stopped meanwhile does not start the next item`() = runTest {
+        recovery(maxAttempts = 1)
+        runCurrent()
+        failures.emit(expired("a", at = 500))
+        runCurrent()
+        wantsToPlay = false
+        repeat(2) { failures.emit(expired("a", at = 500)) }
+        runCurrent()
+
+        assertEquals("a stop must not be answered by the next item starting", 0, movedOn)
     }
 
     @Test

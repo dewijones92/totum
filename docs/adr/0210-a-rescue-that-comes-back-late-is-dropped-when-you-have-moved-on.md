@@ -2,7 +2,7 @@
 title: A rescue that comes back late is dropped when you have moved on
 kind: adr
 status: accepted
-updated: 2026-12-04
+updated: 2026-12-26
 ---
 
 # 210. A rescue that comes back late is dropped when you have moved on
@@ -71,5 +71,20 @@ was dropped, and routed B. Nothing asked whether B was still the item the person
   video he had left; now the same hang ends the moment he starts anything else.
 - The watchdog's sampling loop is no longer held for ten minutes inside a hung `replay`: a cancelled rescue returns, so the
   next 5-second check can see whether A is stalling.
-- A person who stops playback (which is not a fresh start) while a rescue is hung is not covered by this guard, and what
-  the rescue then does has not been tested. Recorded here rather than guessed at.
+- A person who stops playback (which is not a fresh start) while a rescue is hung was not covered by this guard. It is
+  since 26 December 2026, below.
+
+## Stop always wins (amended 26 December 2026)
+
+Found by reading, in no report. A stop from a headset, a watch or the lock screen is Media3's `stop`: the player goes idle and
+keeps `playWhenReady`. To the hold of `RescueIntent` the item still wanted to play, so a rescue that came back after the stop
+could start it again. In the app itself every way to stop is a pause, which the hold already kept.
+
+- **A stop is a pause too.** `AStopIsAPauseToo` takes back the wish to play just before the phone's player carries out a stop
+  asked through its session. The hold then does the rest: what the rescue brings starts paused, and play goes on from there.
+  Stops for a TV or a speaker are left as they were.
+- **Nothing starts in place of what was stopped.** When the ladder gives up on an item that was stopped or paused meanwhile,
+  `StreamRecovery` no longer moves on to the next one. Before, a paused item whose stream failed for good was answered by the
+  next item starting to play.
+- Logged: `dewidebug stop asked by … is kept as a pause too` and `dewidebug not moving on from the failed stream: it was
+  stopped or paused meanwhile`.

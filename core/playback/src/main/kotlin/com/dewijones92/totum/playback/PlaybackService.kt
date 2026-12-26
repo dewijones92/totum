@@ -310,6 +310,7 @@ public class PlaybackService : MediaSessionService() {
                         "(playWhenReady before it: ${session.player.playWhenReady})",
                 )
             }
+            if (session.player === player) AStopIsAPauseToo.before(playerCommand, session.player, who)
             return SessionResult.RESULT_SUCCESS
         }
 
