@@ -701,7 +701,7 @@
     <string name="gesture_lock_tip">🔒 Tap the padlock to lock the screen for a child</string>
     <string name="gesture_lock_off">🔓 Screen unlocked: taps and swipes work again</string>
     <string name="unlock_icon">Unlock the screen</string>
-    <string name="unlock_hint">🔒 Screen locked\nTo unlock, hold the padlock for 3 seconds</string>
+    <string name="unlock_hint">🔒 Locked\nHold the padlock to unlock</string>
     <string name="unlock_holding">⏳ Unlocking\nKeep holding: %1$d</string>
     <string name="unlock_keep_holding">✋ Keep holding the padlock for 3 seconds</string>
     <string name="locked_show_controls">Show the controls</string>

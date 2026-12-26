@@ -48,7 +48,7 @@ either shipped. It came back the next day as the [swipes switch](#the-swipes-swi
 The same in this lock and in the kid lock over a video.
 
 - **Touch the locked picture anywhere** and an open padlock comes up at the bottom right, where the padlock that locks is, with
-  "🔒 Screen locked / To unlock, hold the padlock for 3 seconds" beside it. It also comes up as the lock lands and when a locked
+  "🔒 Locked / Hold the padlock to unlock" beside it. It also comes up as the lock lands and when a locked
   video opens.
 - **Hold it for 3 seconds.** A ring fills round it and the words count down: "⏳ Unlocking / Keep holding: 2".
 - **A tap or a shorter hold does not unlock** and says "✋ Keep holding the padlock for 3 seconds". The touch that brought the icon
