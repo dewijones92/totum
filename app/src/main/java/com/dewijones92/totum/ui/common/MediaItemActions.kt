@@ -2,9 +2,8 @@ package com.dewijones92.totum.ui.common
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.stringResource
-import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.source.SourceLocator
 import com.dewijones92.totum.di.AppContainer
@@ -190,11 +189,10 @@ class MediaItemActions internal constructor(
 @Composable
 fun rememberMediaItemActions(container: AppContainer): MediaItemActions {
     val adder = com.dewijones92.totum.ui.playlist.rememberPlaylistPicker(container)
+    val context = LocalContext.current
     val resources = LocalResources.current
     val expandPlayer = LocalExpandPlayer.current
-    val audioOn = stringResource(R.string.mode_audio_on)
-    val videoOn = stringResource(R.string.mode_video_on)
-    return remember(container, adder, resources, expandPlayer, audioOn, videoOn) {
+    return remember(container, adder, context, resources, expandPlayer) {
         MediaItemActions(
             queue = container.playbackQueue,
             openPlaylistPicker = adder,
@@ -204,7 +202,7 @@ fun rememberMediaItemActions(container: AppContainer): MediaItemActions {
             mode = object : ListenMode {
                 override val listening: Boolean get() = container.listeningNow
                 override fun choose(audio: Boolean) =
-                    container.appPreferences.setPlaybackMode(if (audio) PlaybackMode.AUDIO else PlaybackMode.VIDEO)
+                    container.playbackQueue.pictureRule.choose(listen = audio, container.appPreferences)
             },
             ui = object : UiEffects {
                 override fun announce(message: String) = container.teller.wentWell(message, "mode")
@@ -213,7 +211,8 @@ fun rememberMediaItemActions(container: AppContainer): MediaItemActions {
 
                 override fun expandPlayer() = expandPlayer()
 
-                override fun modeMessage(audio: Boolean): String = if (audio) audioOn else videoOn
+                override fun modeMessage(audio: Boolean): String =
+                    context.modeWords(listen = audio, container.playbackController.playsOn.value)
             },
             channels = container.channelChooser,
         )

@@ -20,6 +20,7 @@ import com.dewijones92.totum.playback.PlaybackController
 import com.dewijones92.totum.playback.PlaybackEvent
 import com.dewijones92.totum.playback.PlaybackProblem
 import com.dewijones92.totum.playback.PlaybackState
+import com.dewijones92.totum.playback.PlaysOn
 import com.dewijones92.totum.playback.ScreenTargets
 import com.dewijones92.totum.playback.SeekSteps
 import com.dewijones92.totum.playback.SkipDirection
@@ -84,6 +85,9 @@ public class FakePlaybackController(override val player: Player? = null) : Playb
     public val castDeviceFlow: MutableStateFlow<String?> = MutableStateFlow(null)
     override val castDevice: StateFlow<String?> = castDeviceFlow
 
+    public val playsOnFlow: MutableStateFlow<PlaysOn?> = MutableStateFlow(null)
+    override val playsOn: StateFlow<PlaysOn?> = playsOnFlow
+
     public val screensFlow: MutableStateFlow<ScreenTargets> = MutableStateFlow(ScreenTargets())
     override val screens: StateFlow<ScreenTargets> = screensFlow
     public val screenRequests: MutableList<String?> = CopyOnWriteArrayList()
@@ -116,6 +120,7 @@ public class FakePlaybackController(override val player: Player? = null) : Playb
         nearbyConnectionFlow.value = NearbyConnection(device.id, nearbyConnects.size)
         nearbyDeviceFlow.value = device.name
         castDeviceFlow.value = device.name
+        playsOnFlow.value = PlaysOn(device.name, showsPictures = true)
     }
 
     public val nearbyMissFlow: MutableStateFlow<NearbyMiss?> = MutableStateFlow(null)
@@ -145,6 +150,7 @@ public class FakePlaybackController(override val player: Player? = null) : Playb
         nearbyConnectionFlow.value = null
         nearbyDeviceFlow.value = null
         castDeviceFlow.value = null
+        playsOnFlow.value = null
     }
 
     override fun abandonNearbyConnect(why: String) {

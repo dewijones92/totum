@@ -151,6 +151,10 @@ public enum class Reason {
     SILENCE_SKIPPING_IS_ON,
     ONLY_SOUND_WAS_ASKED_FOR,
     ON_MOBILE_DATA,
+
+    /** The picture was asked for and did not come, or it was given up on because it did not keep up. */
+    PICTURE_COULD_NOT_BE_LOADED,
+    ONLY_THE_SOUND_IS_SAVED,
     THE_ORIGINAL_IS_SENT,
     NOT_FOUND,
     DID_NOT_CONNECT,

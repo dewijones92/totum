@@ -29,6 +29,8 @@ import com.dewijones92.totum.playback.CastVolume
 import com.dewijones92.totum.playback.PlaybackController
 import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.playback.isLoading
+import com.dewijones92.totum.ui.common.LocalItemActions
+import com.dewijones92.totum.ui.common.LocalSoundToSaveData
 import com.dewijones92.totum.ui.common.PlayerStrip
 import com.dewijones92.totum.ui.common.rememberField
 
@@ -62,12 +64,34 @@ fun CastStrip(
                 },
                 buttons = { StripButtons(actions) },
             )
+            SoundToSaveData(state, words, paused)
             WhatIsInTheWay(sending, words, device, sayWhy = whole)
             state.castVolume?.let { volume -> CastVolumeRow(volume, device) }
             if (open && sending != null) {
                 SendingDetails(sending, words, paused, Modifier.padding(end = 8.dp, top = 4.dp, bottom = 6.dp))
             }
         }
+    }
+}
+
+/** Why there is no picture, and the way to get it. The reason is left out while the sentence above says it. */
+@Composable
+private fun SoundToSaveData(state: PlaybackState, words: SendingWords, paused: Boolean) {
+    val item = LocalSoundToSaveData.current?.takeIf { it.id == state.itemId } ?: return
+    val saidAbove = state.sending?.let { words.saysDataIsSaved(it, paused) } == true
+    val actions = LocalItemActions.current
+    val reason: @Composable () -> Unit = { StripLine(stringResource(R.string.cast_strip_saving_data)) }
+    when {
+        actions == null -> if (!saidAbove) reason()
+        saidAbove -> ShowThePicture { actions.watch(item) }
+        else -> SentenceBesideButtons(sentence = reason, buttons = { ShowThePicture { actions.watch(item) } })
+    }
+}
+
+@Composable
+private fun ShowThePicture(onClick: () -> Unit) {
+    TextButton(onClick = onClick, modifier = Modifier.semantics { testTag = SHOW_THE_PICTURE_TAG }) {
+        Text(stringResource(R.string.cast_strip_show_picture))
     }
 }
 
@@ -152,6 +176,7 @@ private const val PERCENT = 100f
 
 const val CAST_STRIP_TAG: String = "cast-strip"
 const val NEARBY_DISCONNECT_TAG: String = "nearby-disconnect"
+const val SHOW_THE_PICTURE_TAG: String = "show-the-picture"
 private val CAST_BUTTON_SIZE = 40.dp
 
 @Composable

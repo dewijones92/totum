@@ -2,6 +2,8 @@ package com.dewijones92.totum.playback.cast
 
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.domain.sending.ComesFrom
+import com.dewijones92.totum.domain.sending.Part
+import com.dewijones92.totum.domain.sending.Reason
 import com.dewijones92.totum.domain.sending.Receiver
 import com.dewijones92.totum.domain.sending.SendWay
 import com.dewijones92.totum.domain.sending.Sending
@@ -32,6 +34,15 @@ public class SendingRecorder(
     private var device = Sending(to = to, steps = StepKind.OF_THE_DEVICE.map(::Step), startedAtMs = now())
     private val items = LinkedHashMap<String, Sending>()
 
+    /** Can be set at any moment, also before the item is begun. */
+    @get:Synchronized
+    public var onlySound: OnlySound? = null
+        @Synchronized set(value) {
+            val before = field
+            field = value
+            items.values.filter { it.toldWith(before) != it.toldWith(value) }.forEach { publish(it) }
+        }
+
     /** What a step was before it failed, for when the failure turns out to be over. */
     internal val beforeFailing = HashMap<Pair<String?, StepKind>, StepState>()
 
@@ -55,7 +66,7 @@ public class SendingRecorder(
     public fun tryAnotherWay(itemId: String, why: Why) {
         val before = items[itemId] ?: return
         beforeFailing.keys.removeAll { it.first == itemId }
-        val dropped = Tried(before.picture, before.sound, why, now() - before.startedAtMs)
+        val dropped = Tried(before.toldWith(onlySound).picture, before.sound, why, now() - before.startedAtMs)
         items[itemId] = anItem(itemId, to, from, now()).copy(tried = before.tried + dropped, without = before.without)
         publish(items.getValue(itemId))
     }
@@ -124,7 +135,7 @@ public class SendingRecorder(
     private fun publish(changed: Sending, worthALine: Boolean = true) {
         val whole = { sending: Sending ->
             val steps = if (sending.itemId == null) sending.steps else device.steps + sending.steps
-            sending.copy(to = to, steps = steps, saidAtMs = now())
+            sending.toldWith(onlySound).copy(to = to, steps = steps, saidAtMs = now())
         }
         if (worthALine) Diag.log(TAG, "dewidebug sending ${whole(changed).inOneLine()}")
         tell(items.values.ifEmpty { listOf(device) }.map(whole))
@@ -141,6 +152,13 @@ internal fun SendingRecorder.takeBack(why: Why, itemId: String) = StepKind.OF_AN
         val before = beforeFailing[itemId to kind]
         if (state is StepState.Failed && state.why == why && before != null) before else state
     }
+}
+
+private fun Sending.toldWith(onlySound: OnlySound?): Sending {
+    if (onlySound == null || onlySound.itemId != itemId || picture is Part.Sent) return this
+    val left = picture as? Part.LeftOut
+    if (left != null && left.why.reason != Reason.ONLY_SOUND_WAS_ASKED_FOR) return this
+    return copy(picture = Part.LeftOut(Why(onlySound.reason), left?.what))
 }
 
 private fun anItem(itemId: String, to: Receiver, from: ComesFrom, atMs: Long): Sending =

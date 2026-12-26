@@ -53,11 +53,13 @@ import com.dewijones92.totum.playback.cast.SendingWatch
 import com.dewijones92.totum.playback.cast.TimeMappedCastPlayer
 import com.dewijones92.totum.playback.cast.TotumCastConverter
 import com.dewijones92.totum.playback.cast.TotumCastTrackSelector
+import com.dewijones92.totum.playback.cast.WhyOnlySound
 import com.dewijones92.totum.playback.cast.cachedHttpFactory
 import com.dewijones92.totum.playback.cast.goesOnElsewhere
 import com.dewijones92.totum.playback.cast.plays
 import com.dewijones92.totum.playback.cast.publicCastRoute
 import com.dewijones92.totum.playback.cast.standInScreen
+import com.google.android.gms.cast.CastDevice
 import com.google.android.gms.cast.framework.CastContext
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
@@ -486,6 +488,7 @@ public class PlaybackService : MediaSessionService() {
             publicRoute = publicCastRoute(),
         )
         castStreams = streams
+        WhyOnlySound.listen(castStatus::onlySound)
         val sessionHooks = ScreenSession(
             phone = localPlayer,
             switchTo = ::switchTo,
@@ -545,8 +548,9 @@ public class PlaybackService : MediaSessionService() {
                     receiverWatch.attach(castContext.sessionManager.currentCastSession?.remoteMediaClient)
                     val name = device?.friendlyName ?: "the TV"
                     val screen = CastScreen.of(device?.modelName)
+                    val showsPictures = device?.hasCapability(CastDevice.CAPABILITY_VIDEO_OUT) ?: true
                     castStatus.connected(
-                        CastTv(name, screen),
+                        CastTv(name, screen, showsPictures),
                         Receiver(name, SendWay.CHROMECAST, device?.modelName, plays = screen.plays()),
                     )
                     switchTo(cast)
@@ -957,6 +961,7 @@ public class PlaybackService : MediaSessionService() {
         nearby = null
         castStreams?.stopAll()
         CastStandIn.serveCurrent = null
+        WhyOnlySound.listen(null)
         castPlayer?.stopWatching()
         castRemote?.setSessionAvailabilityListener(null)
         castPlayer?.release()

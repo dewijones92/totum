@@ -506,6 +506,7 @@ class TargetDeckTest {
         assertEquals(listOf(true, true), deck().state().entries.map { it.loop })
 
         playedFor(60)
+        player.positionMs = 60_000
         deck.ended(failed = true)
 
         assertEquals("https://sound/b", lastUrl())
@@ -557,6 +558,7 @@ class TargetDeckTest {
         deck.enqueue(TargetQueueRequest(listOf(item("a"), item("b")), QueueMode.REPLACE, repeat = RepeatMode.ONE))
 
         playedFor(60)
+        player.positionMs = 60_000
         deck.ended(failed = true)
         assertEquals("moves on to the next", "https://sound/b", lastUrl())
         deck.ended(failed = true)
@@ -659,6 +661,7 @@ class TargetDeckTest {
             player.failureText = "mpv could not open the stream"
 
             playedFor(60)
+            player.positionMs = 60_000
             deck.ended(failed = true)
 
             assertTrue("b plays", deck.state().playing)

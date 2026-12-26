@@ -24,6 +24,14 @@ internal class PhoneSendings(
     var active: SendingRecorder? = null
         private set
 
+    @Volatile
+    private var onlySound: OnlySound? = null
+
+    fun onlySound(now: OnlySound?) {
+        onlySound = now
+        listOfNotNull(active, coming?.second).forEach { it.onlySound = now }
+    }
+
     fun connecting(to: Receiver) {
         val recorder = recorderFor(to)
         recorder.done(StepKind.FOUND)
@@ -55,6 +63,7 @@ internal class PhoneSendings(
         mine = SendingRecorder(to, times, now, ComesFrom.PHONE) { all ->
             onMain { if (active === mine) tell(all) }
         }
+        mine.onlySound = onlySound
         return mine
     }
 }

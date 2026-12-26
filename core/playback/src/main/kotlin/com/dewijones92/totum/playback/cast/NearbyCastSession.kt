@@ -91,13 +91,15 @@ internal class NearbyCastSession(
         controlPlayer.attach(control)
         val model = control.model ?: device.model
         val vol = if (control.volumeRefusal() == null) control.volumePercent() else null
-        status.connected(CastTv(device.name, CastScreen.of(model)), device.receiver(model))
+        val tv = CastTv(device.name, CastScreen.of(model), control.showsPictures)
+        status.connected(tv, device.receiver(model))
         status.nearby(deviceName = device.name, problem = null, volumePercent = vol, deviceId = device.id)
         val hadItem = session.hasItem()
         Diag.log(
             TAG,
             "dewidebug nearby connected to \"${device.name}\" (${device.protocol}) model=${model ?: "?"} " +
-                "volume=$vol hadItem=$hadItem requestItemIfIdle=$requestItemIfIdle",
+                "showsPictures=${control.showsPictures} volume=$vol " +
+                "hadItem=$hadItem requestItemIfIdle=$requestItemIfIdle",
         )
         if (!requestItemIfIdle) {
             controlPlayer.whileAnotherFollows { session.switchTo(player) }

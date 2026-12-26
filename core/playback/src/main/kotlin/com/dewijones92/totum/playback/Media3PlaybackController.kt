@@ -120,6 +120,8 @@ public class Media3PlaybackController(
     override val state: StateFlow<PlaybackState?> = _state
     private val _castDevice = MutableStateFlow<String?>(null)
     override val castDevice: StateFlow<String?> = _castDevice
+    private val _playsOn = MutableStateFlow<PlaysOn?>(null)
+    override val playsOn: StateFlow<PlaysOn?> = _playsOn
 
     private val _screens = MutableStateFlow(ScreenTargets())
     override val screens: StateFlow<ScreenTargets> = _screens
@@ -1084,6 +1086,9 @@ public class Media3PlaybackController(
     private fun applySessionExtras(controller: MediaController, extras: Bundle) {
         castDeviceName = extras.getString(CastStatus.EXTRA_CAST_DEVICE)
         _castDevice.value = castDeviceName
+        _playsOn.value = castDeviceName?.let {
+            PlaysOn(it, extras.getBoolean(CastStatus.EXTRA_CAST_SHOWS_PICTURES, true))
+        }
         val refused = extras.getBundle(CastStatus.EXTRA_CAST_REFUSED)
         castRefused = refused?.keySet()?.associateWith { refused.getString(it).orEmpty() }.orEmpty()
         val sent = extras.getBundle(CastStatus.EXTRA_CAST_SENT_HEIGHT)
@@ -1124,7 +1129,8 @@ public class Media3PlaybackController(
     private fun logCastStatus() {
         Diag.log(
             "cast",
-            "cast status: device=${castDeviceName ?: "none"} nearby=${_nearbyDeviceName.value ?: "none"} " +
+            "cast status: device=${castDeviceName ?: "none"} showsPictures=${_playsOn.value?.showsPictures} " +
+                "nearby=${_nearbyDeviceName.value ?: "none"} " +
                 "nearbyConnection=${_nearbyConnection.value?.count ?: "none"} " +
                 "nearbyMiss=${_nearbyMiss.value?.count ?: "none"} " +
                 "nearbyProblem=${_nearbyProblem.value ?: "none"} nearbyVol=${nearbyVolumePercent ?: "none"} " +

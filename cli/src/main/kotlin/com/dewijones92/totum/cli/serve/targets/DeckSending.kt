@@ -17,6 +17,7 @@ import com.dewijones92.totum.domain.sending.Shape
 import com.dewijones92.totum.domain.sending.StepKind
 import com.dewijones92.totum.domain.sending.Unseen
 import com.dewijones92.totum.domain.sending.Why
+import com.dewijones92.totum.domain.sending.failure
 import com.dewijones92.totum.playback.VolumeBoost
 import com.dewijones92.totum.playback.cast.SendingRecorder
 
@@ -105,6 +106,13 @@ internal class DeckSending(label: String, private val kind: TargetKind, clock: (
     }
 
     fun text(): String? = now()?.let(SendingText::write)
+
+    fun isAbout(id: String?): Boolean = id != null && id == itemId
+
+    /** What failed stays to be read while the deck waits at it. Anything else is over when the deck stops. */
+    fun stops(waitsAtTheFailure: Boolean) {
+        if (!waitsAtTheFailure || now()?.failure == null) end()
+    }
 
     private fun pictureOf(item: PlayableItem, withPicture: Boolean): Part = when {
         withPicture -> Part.Sent(Shape(), Made.AsItIs)

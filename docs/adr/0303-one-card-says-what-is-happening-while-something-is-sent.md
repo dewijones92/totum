@@ -39,6 +39,13 @@ and what does not work this way. What is not known is `Unknown` and the card say
   in the log. What a device fetches from the internet by itself is not counted.
 - **The sound is always converted when the phone or the Pi serves it.** The reason said is the volume boost when that is on, then the
   skipping of silences, then that nearly every device plays AAC. A boost switched off is off the card with the next piece.
+- **Why an item goes out as sound only is told by whoever chose it.** `PictureRule` decides that ([ADR 302](0302-a-screen-gets-the-picture-and-a-speaker-the-sound.md)),
+  and the code that sends sees only sound: it cannot know that there is a picture. So the queue's typed reason goes to the recorder as
+  `OnlySound`, and takes the place of "no picture" or "you chose to listen". It never covers a picture that is sent, or a reason the sender
+  saw itself. The reason can change while the same sound plays on, and the card follows.
+- **The card and the message bar say the same.** A message is told once, when something changes; the card holds as long as it is so. Where the
+  queue goes on past a refusal, the message names the item and the card is already about the next one. Where it waits, the card keeps the
+  failure and no message is told. That holds for a device of the Pi too: its failure stays on the card until Play, Next or Stop.
 - The recorder tells of a change, never of a tick, and the seconds on the card are counted by the card only while it is open and something
   is going on (ADR 61).
 
@@ -51,6 +58,9 @@ opens the player.
 - Every reason ends with what can be done, where there is something. Technical words are explained where they first stand.
 - **Copy these details** gives the card as text, through the one redactor. The log has the same facts in one line for each change, and a
   report has that line for the phone (`cast.sending`) and for each target of the Pi.
+
+- To save mobile data the sentence itself is `📶 Sound only, to save mobile data, on <TV>`, with **Show the picture** below it. Where the
+  sentence says something else, such as paused, the reason stands beside the button. It is never there twice.
 
 **One class sends to a device, whatever kind it is.** `DeviceSends` does what `ChromecastSends` and `NearbySends` each did, and only how a
 device is connected to stands behind `SendRoad`. So all of ADR 294 holds for DLNA and AirPlay too: the wait is in the progress strip with

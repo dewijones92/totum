@@ -17,6 +17,7 @@ import com.dewijones92.totum.domain.sending.Why
 import com.dewijones92.totum.playback.SeekSteps
 import com.dewijones92.totum.playback.cast.control.CastControl
 import com.dewijones92.totum.playback.cast.control.CastReading
+import com.dewijones92.totum.playback.cast.control.DeviceTries
 import com.dewijones92.totum.playback.cast.control.PauseMirror
 import com.dewijones92.totum.playback.cast.control.PauseVerdict
 import com.google.common.util.concurrent.Futures
@@ -87,7 +88,7 @@ internal class CastControlBridge<T>(
     private var pollTask: ScheduledFuture<*>? = null
     private val pauses = PauseMirror(now)
     private val place = NearbyPlace(now)
-    private val tries = NearbyTries()
+    private val tries = DeviceTries()
 
     fun attach(control: CastControl) {
         val previous: CastControl?

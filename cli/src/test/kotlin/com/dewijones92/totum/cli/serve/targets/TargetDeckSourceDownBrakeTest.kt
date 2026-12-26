@@ -93,23 +93,13 @@ class TargetDeckSourceDownBrakeTest {
         val deck = deck()
         deck.playing(10)
 
+        deck.endsWell()
         deck.endsUnreachable()
         deck.endsBroken()
         deck.endsUnreachable()
         deck.endsUnreachable()
 
         assertTrue(deck.state().playing)
-    }
-
-    @Test
-    fun `any number of ordinary failures never trips it`() = runBlocking {
-        val deck = deck()
-        deck.playing(10)
-
-        repeat(6) { deck.endsBroken() }
-
-        assertTrue(deck.state().playing)
-        assertEquals(6, deck.state().at)
     }
 
     @Test

@@ -83,6 +83,9 @@
     <string name="watching_this_one">📺 Watching this one \u2014 audio mode kept</string>
     <string name="mode_audio_on">🎧 Listen mode on</string>
     <string name="mode_video_on">📺 Watch mode on</string>
+    <string name="listen_there">🎧 Listening on %1$s until you let it go</string>
+    <string name="watch_there">📺 Watching on %1$s</string>
+    <string name="watch_without_a_screen">📺 Watch mode on. %1$s has no screen, so it plays the sound only</string>
     <string name="play_audio_only">🎧 Listen only</string>
     <string name="play_with_video">📺 Watch with video</string>
     <string name="queue_empty_headline">📭 Nothing queued yet</string>
@@ -985,6 +988,8 @@
     </plurals>
     <string name="notice_nothing_to_explore_film">📭 Nothing to explore after a film: your queue carries on</string>
     <string name="notice_nothing_to_explore">📭 Nothing to explore after this: your queue carries on</string>
+    <string name="notice_stays_without_its_picture">🎧 %1$s goes on as sound on %2$s: its picture could not be loaded</string>
+    <string name="notice_stays_without_its_picture_here">🎧 %1$s goes on as sound: its picture could not be loaded</string>
     <string name="notice_picture_stepped_down">📉 The picture kept freezing, so it now plays at %1$s</string>
     <string name="notice_would_not_play_there">⏭️ %1$s would not play on %2$s: %3$s</string>
     <string name="notice_repeat_one_off">🔁 Repeat one is off for “%1$s”, so it can play on</string>
@@ -1368,6 +1373,8 @@
     <string name="cast_vpn_banner_nearby_body">Your VPN is routing your local network, so nearby TVs may not be able to reach this phone. Turn off the VPN or exclude Totum in your VPN app.</string>
     <string name="cast_vpn_open_settings">VPN settings</string>
     <string name="cast_vpn_settings_failed">⚠️ The VPN settings could not be opened</string>
+    <string name="cast_strip_saving_data">📶 Sound only, to save mobile data</string>
+    <string name="cast_strip_show_picture">Show the picture</string>
     <string name="library_starred">Starred</string>
     <string name="star">Star</string>
     <string name="unstar">Unstar</string>
@@ -1819,6 +1826,7 @@
     <string name="sending_now_sound_converted">📺 Picture and sound play, only the sound converted, on %1$s</string>
     <string name="sending_now_picture_only">🔇 The picture plays, without sound, on %1$s</string>
     <string name="sending_now_sound_only">🔈 Only the sound plays, without the picture, on %1$s</string>
+    <string name="sending_now_saving_data">📶 Sound only, to save mobile data, on %1$s</string>
     <string name="sending_now_sound">🔊 The sound plays on %1$s</string>
     <string name="sending_hangs_connecting">⚠️ It takes longer than usual to connect to %1$s</string>
     <string name="sending_hangs_ready">⚠️ It takes longer than usual to get this ready for %1$s</string>
@@ -1934,6 +1942,8 @@
     <string name="sending_why_silence">Totum cuts out the silences, because skipping silence is on.</string>
     <string name="sending_why_sound_asked">You chose to listen, not to watch.</string>
     <string name="sending_why_mobile_data">This phone is on mobile data.</string>
+    <string name="sending_why_picture_not_loaded">Its picture could not be loaded.</string>
+    <string name="sending_why_only_sound_saved">Only its sound is saved on this phone, and there is no internet.</string>
     <string name="sending_why_original">The original goes to %1$s, so Totum changes nothing in it.</string>
     <string name="sending_why_not_found">It is not on this network: %1$s.</string>
     <string name="sending_why_no_connection">There was no connection to %1$s.</string>
@@ -1954,7 +1964,8 @@
     <string name="sending_try_lower_picture">👉 A lower picture quality may work.</string>
     <string name="sending_try_another_way">👉 Tap the cast button and choose another way or another device.</string>
     <string name="sending_try_watch">👉 Choose Watch to send the picture too.</string>
-    <string name="sending_try_wifi">👉 On Wi-Fi the picture is sent too.</string>
+    <string name="sending_try_watch_again">👉 Choose Watch to try its picture again.</string>
+    <string name="sending_try_wifi">👉 Tap “Show the picture” to send it now. On Wi-Fi it is sent without asking.</string>
     <string name="sending_try_it_is_on">👉 Look whether it is switched on and on the same Wi-Fi as this phone. Then try again.</string>
     <string name="sending_try_look_at_it">👉 It may show a question on its screen. If not, tap the cast button and choose another way.</string>
     <string name="sending_try_same_wifi">👉 Look whether this phone is on the same Wi-Fi, and not on a guest network.</string>

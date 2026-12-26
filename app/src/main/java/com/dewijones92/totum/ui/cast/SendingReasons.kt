@@ -19,6 +19,8 @@ internal fun Reason.wording(): Int = when (this) {
     Reason.SILENCE_SKIPPING_IS_ON -> R.string.sending_why_silence
     Reason.ONLY_SOUND_WAS_ASKED_FOR -> R.string.sending_why_sound_asked
     Reason.ON_MOBILE_DATA -> R.string.sending_why_mobile_data
+    Reason.PICTURE_COULD_NOT_BE_LOADED -> R.string.sending_why_picture_not_loaded
+    Reason.ONLY_THE_SOUND_IS_SAVED -> R.string.sending_why_only_sound_saved
     Reason.THE_ORIGINAL_IS_SENT -> R.string.sending_why_original
     Reason.NOT_FOUND -> R.string.sending_why_not_found
     Reason.DID_NOT_CONNECT -> R.string.sending_why_no_connection
@@ -46,6 +48,7 @@ internal fun Reason.advice(): Int? = when (this) {
     Reason.THIS_WAY_CANNOT_CARRY_IT -> R.string.sending_try_another_way
     Reason.ONLY_SOUND_WAS_ASKED_FOR -> R.string.sending_try_watch
     Reason.ON_MOBILE_DATA -> R.string.sending_try_wifi
+    Reason.PICTURE_COULD_NOT_BE_LOADED -> R.string.sending_try_watch_again
     Reason.NOT_FOUND, Reason.DID_NOT_CONNECT, Reason.NO_ANSWER -> R.string.sending_try_it_is_on
     Reason.REFUSED -> R.string.sending_try_look_at_it
     Reason.DID_NOT_FETCH_IT -> R.string.sending_try_same_wifi
@@ -53,7 +56,7 @@ internal fun Reason.advice(): Int? = when (this) {
     Reason.LOST -> R.string.sending_try_connect_again
     Reason.NO_ADDRESS -> R.string.sending_try_join_wifi
     Reason.VPN_IN_THE_WAY -> R.string.sending_try_vpn_off
-    Reason.SOURCE_NOT_REACHED -> R.string.sending_try_internet
+    Reason.SOURCE_NOT_REACHED, Reason.ONLY_THE_SOUND_IS_SAVED -> R.string.sending_try_internet
     Reason.SOUND_CANNOT_BE_DECODED -> R.string.sending_try_other_sound
     Reason.DID_NOT_START, Reason.STOPPED_WITH_AN_ERROR -> R.string.sending_try_again
     Reason.BOOST_IS_ON,

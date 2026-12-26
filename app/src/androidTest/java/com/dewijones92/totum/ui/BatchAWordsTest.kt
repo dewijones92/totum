@@ -11,6 +11,7 @@ import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.jobs.tidyDetail
 import com.dewijones92.totum.live.liveTagText
+import com.dewijones92.totum.playback.PlaysOn
 import com.dewijones92.totum.queue.QueueNotice
 import com.dewijones92.totum.queue.QueueTidy
 import com.dewijones92.totum.queue.ReachedOn
@@ -19,6 +20,7 @@ import com.dewijones92.totum.tell.Message
 import com.dewijones92.totum.ui.common.RowRefusal
 import com.dewijones92.totum.ui.common.asMessage
 import com.dewijones92.totum.ui.common.backLabel
+import com.dewijones92.totum.ui.common.modeWords
 import com.dewijones92.totum.ui.common.noticeMessage
 import com.dewijones92.totum.ui.common.phrase
 import com.dewijones92.totum.ui.common.shareListMessage
@@ -78,6 +80,31 @@ class BatchAWordsTest {
             "⏭️ Zog would not play on the TV: cannot play this",
             context.noticeMessage(QueueNotice.WouldNotPlayThere(playable("Zog"), null, "cannot play this")),
         )
+    }
+
+    @Test
+    fun `an item that goes on as sound names the device and nothing when that is this phone`() {
+        assertEquals(
+            "🎧 Zog goes on as sound on Living room: its picture could not be loaded",
+            context.noticeMessage(QueueNotice.StaysWithoutItsPicture(playable("Zog"), "Living room")),
+        )
+        assertEquals(
+            "🎧 Zog goes on as sound: its picture could not be loaded",
+            context.noticeMessage(QueueNotice.StaysWithoutItsPicture(playable("Zog"), null)),
+        )
+    }
+
+    @Test
+    fun `Listen and Watch say what they change where it plays`() {
+        val speaker = PlaysOn("Kitchen", showsPictures = false)
+        val tv = PlaysOn("Living room", showsPictures = true)
+        val noScreen = "📺 Watch mode on. Kitchen has no screen, so it plays the sound only"
+
+        assertEquals("📺 Watch mode on", context.modeWords(listen = false, on = null))
+        assertEquals("📺 Watching on Living room", context.modeWords(listen = false, on = tv))
+        assertEquals(noScreen, context.modeWords(listen = false, on = speaker))
+        assertEquals(noScreen, context.noticeMessage(QueueNotice.NoScreenThere(speaker)))
+        assertEquals("🎧 Listen mode on", context.modeWords(listen = true, on = speaker))
     }
 
     @Test

@@ -23,9 +23,14 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
 import com.dewijones92.totum.di.AppContainer
+import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.Picture
+import com.dewijones92.totum.domain.pictureForSwitching
 import com.dewijones92.totum.domain.titleOf
 import com.dewijones92.totum.queue.PictureOffer
+import com.dewijones92.totum.queue.SoundOrPicture
+import com.dewijones92.totum.queue.SoundWhy
 import kotlinx.coroutines.delay
 
 class PictureOfferUi(
@@ -35,6 +40,16 @@ class PictureOfferUi(
 )
 
 val LocalPictureOffer = compositionLocalOf<PictureOfferUi?> { null }
+
+val LocalSoundToSaveData = compositionLocalOf<MediaItem?> { null }
+
+@Composable
+fun soundToSaveData(container: AppContainer): MediaItem? {
+    val decided by container.playbackQueue.soundOrPicture.collectAsStateWithLifecycle()
+    val playing by container.playbackQueue.nowPlaying.collectAsStateWithLifecycle()
+    val item = playing?.takeIf { it.pictureForSwitching == Picture.YES }?.item ?: return null
+    return item.takeIf { decided == it.id to SoundOrPicture.Sound(SoundWhy.MOBILE_DATA) }
+}
 
 @Composable
 fun pictureOfferUi(container: AppContainer): PictureOfferUi {

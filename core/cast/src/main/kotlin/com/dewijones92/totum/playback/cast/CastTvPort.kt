@@ -4,7 +4,7 @@ import com.dewijones92.totum.domain.CastScreen
 import com.dewijones92.totum.domain.QualityLabel
 import com.dewijones92.totum.playback.CastProblem
 
-public class CastTv(public val name: String, public val screen: CastScreen)
+public class CastTv(public val name: String, public val screen: CastScreen, public val showsPictures: Boolean = true)
 
 public interface CastTvPort {
     public fun current(): CastTv?

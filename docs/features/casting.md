@@ -526,6 +526,10 @@ LG TV.", "📺 Picture and sound play, only the sound converted, on LG TV". A ta
 sent and why, how much of it was fetched and how fast, what the device is and what it says it can play, what was tried before and why it was dropped, what does not work this way,
 what to try, and **Copy these details**. It stays open until it is closed. In the mini player there is the sentence only.
 
+When only the sound goes out although there is a picture, the card says why: mobile data, Listen, a device without a screen, a picture that
+could not be loaded, or only the sound saved and no internet. The reason is the queue's own (`WhyOnlySound`). While a device waits at an item that
+failed, the failure stays on the card, on a device of the Pi too.
+
 A failure that is over goes from the card, and its step is again what it was. The code that decides fills it through `SendingRecorder`; `SendingWords` puts it into words. A device that says nothing gets "not known".
 In the log: `dewidebug sending <item> to "<device>" over <way> …`, one line for each change. In a report: `cast.sending` and
 `targets.<id>.sending`, the same line. While a device is being connected to, the progress strip says so, with Cancel.
@@ -585,3 +589,47 @@ In a report: `nearby <id> would not play at <n>ms (<reason>); the queue may go o
 the device … -> the queue goes on|it waits here: <why>`; `nearby onEnded … short of its end, so it waits here`; `the look for a picture
 took <n>ms`. Not seen on a real TV. Why:
 [ADR 201](../adr/0201-nearby-device-discovery-and-shared-kotlin-dlna-and-airplay.md)'s last amendment.
+
+## Sound or picture on a device (2026-12-26, [ADR 302](../adr/0302-a-screen-gets-the-picture-and-a-speaker-the-sound.md))
+
+A device with a screen gets the picture of whatever has one, music too, also when the phone is in Listen mode. A speaker gets the sound.
+
+- On mobile data a TV gets the sound, unless Watch is the mode or the item is saved on the phone. The card says
+  `📶 Sound only, to save mobile data, on <TV>`; **Show the picture** brings the picture for that one item.
+- Listen or Watch pressed while on a TV holds until the TV is let go. The phone's saved mode stays as it is.
+- Choosing a TV while a song plays as sound brings its picture at the same place, and back on the phone it is sound again. When the picture
+  cannot be loaded the sound goes on: `🎧 <title> goes on as sound on <TV>: its picture could not be loaded` (no name when it is the phone).
+- Watch pressed while a speaker plays: `📺 Watch mode on. <speaker> has no screen, so it plays the sound only`. The mode is kept for the phone.
+
+In a report: `<id> as Sound(why=…)` or `Picture(why=…)` with `mode=`, `metered=`, `on=`, `listenThere=` and `overTheNetwork=`; `<id> goes
+from … to … on <device>`; `it plays on <device> now; sound or picture changed=`; `Listen counts on <device> until it is let go`. Not seen on
+a real TV.
+
+## Which receivers a change is tried on (2026-12-26, [ADR 299](../adr/0299-every-casting-change-is-played-to-real-receivers.md))
+
+Every casting change is played to these in CI (`.github/workflows/receiver-matrix.yml`): start, kept place, seek, pause, next, one
+end, a queue of two that goes on by itself, and a sound whose picture follows at once or 2 s later, as when a TV is chosen while a song
+plays.
+✅ all of them work, 🟡 a known gap, 🔇 the sound without the picture. The run's summary has the full table and says what is better or
+worse than on main.
+
+| | CastBay 1.15.1, DLNA | CastBay, AirPlay | Kodi 21.3 for Android, DLNA | Ubuntu's Kodi (FFmpeg 8), DLNA |
+|---|---|---|---|---|
+| a song, a podcast | ✅ | ✅ | 🟡 silent | ✅ |
+| a saved film (H.264) | ✅ | ✅ | 🟡 starts, then breaks at every jump | ✅ |
+| the phone's own video (HEVC) | 🔇 | 🔇 | 🟡 nothing plays | 🔇 |
+| a YouTube video, a song that has a video | ✅ | ✅ | 🟡 starts, then breaks at every jump | ✅ |
+| a live stream | ✅ | ✅ | ✅ | ✅ |
+| a photo | 🟡 not sent | 🟡 not sent | 🟡 not sent | 🟡 not sent |
+
+The same files from a plain server, without Totum, play on Kodi for Android in every step, HEVC too (run on 26 Dec 2026). The break at a
+jump is Kodi's own, for any list with fMP4 pieces: its FFmpeg 6.0.1 does not read the header again after one. A song is silent for the same
+reason, because Kodi's song player tries a jump before it plays. The plain file and TS pieces do not have it, so what we send is what has
+to change.
+
+The media are made for the test: "a YouTube video" is a file whose picture and sound come apart, as YouTube gives them. Chromecast and
+the PC page are not in the matrix; `CastStreamServer*Test`, the player soak and "PC screen page (browser)" cover them. Checks for a
+person: [eight checks in front of a real TV](../how-to/check-a-real-tv.md).
+
+A relayed picture is called `video/r0.mp4` or `video.mp4`, because FFmpeg 6.1 and later refuse a piece of a list without a file ending.
+The matrix found that on its first day: Ubuntu's Kodi played such a video as sound alone.

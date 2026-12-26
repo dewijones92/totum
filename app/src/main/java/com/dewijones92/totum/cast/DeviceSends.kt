@@ -59,6 +59,9 @@ class DeviceSends(
     /** The last failure of each device: two of them can be waiting to be read, each with its own Try again. */
     private val unsent = HashMap<String, Unsent>()
 
+    /** Not while only a device was chosen: then what is loaded moves over, and nothing else is coming. */
+    val itemOnItsWay: Boolean @Synchronized get() = sending?.item != null
+
     @Synchronized
     fun waitingFor(devices: List<DiscoveredDevice>): PlayableItem? =
         sending?.takeIf { now -> devices.any { roads.to(it, credentials = null).id == now.road.id } }?.item

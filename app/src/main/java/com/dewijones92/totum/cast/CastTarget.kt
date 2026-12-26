@@ -14,6 +14,7 @@ import com.dewijones92.totum.operations.showingEach
 import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.playback.cast.PlayServices
 import com.dewijones92.totum.playback.cast.SessionStartWatch
+import com.dewijones92.totum.playback.cast.WhyOnlySound
 import com.dewijones92.totum.queue.playCurrentOrNext
 import com.dewijones92.totum.queue.playForAScreen
 import com.google.android.gms.cast.CastDevice
@@ -216,6 +217,14 @@ fun startCastScreens(container: AppContainer, context: Context) {
         container
     ) { onTv -> context.getString(if (onTv) R.string.cast_moving_to_tv else R.string.cast_moving_to_phone) }
         .start()
+    PictureFollowsTheDevice(
+        playsOn = container.playbackController.playsOn,
+        queue = container.playbackQueue,
+        castMoves = { CastTarget.screen != null },
+        itemOnItsWay = { container.nearbyDevices.itemOnItsWay },
+        scope = container.applicationScope,
+    ).start()
+    container.applicationScope.tellWhyOnlySound(container.playbackQueue, WhyOnlySound::tell)
 }
 
 private val PlaybackState.replayable: Boolean
@@ -296,7 +305,8 @@ private class CastMoves(private val container: AppContainer, private val moving:
         val screen = CastTarget.screen ?: return false
         val quality = container.videoPlaybackLauncher.quality.value
         if (quality.listening) {
-            Diag.log("cast", "${item.value} on the TV: sound only, by choice (Listen); no replay")
+            val changed = container.playbackQueue.followTheDevice(container.playbackController.playsOn.value?.device)
+            Diag.log("cast", "${item.value} played as sound; it has its picture on the TV now=$changed")
             return true
         }
         val best = screen.bestOf(quality.options.map { it.codec to it.height })

@@ -44,6 +44,8 @@ internal class CastStatus(private val tellTheApp: (Bundle) -> Unit) : CastTvPort
 
     fun connecting(to: Receiver) = sendings.connecting(to)
 
+    fun onlySound(why: OnlySound?) = sendings.onlySound(why)
+
     override fun videos(refused: Map<String, String>, sent: Map<String, QualityLabel>) {
         main.post {
             refusals = refused
@@ -127,7 +129,10 @@ internal class CastStatus(private val tellTheApp: (Bundle) -> Unit) : CastTvPort
 
     private fun publish() {
         val extras = Bundle().apply {
-            tv?.let { putString(EXTRA_CAST_DEVICE, it.name) }
+            tv?.let {
+                putString(EXTRA_CAST_DEVICE, it.name)
+                putBoolean(EXTRA_CAST_SHOWS_PICTURES, it.showsPictures)
+            }
             putBundle(EXTRA_CAST_REFUSED, Bundle().apply { refusals.forEach(::putString) })
             putBundle(
                 EXTRA_CAST_SENT_HEIGHT,
@@ -165,6 +170,7 @@ internal class CastStatus(private val tellTheApp: (Bundle) -> Unit) : CastTvPort
 
     companion object {
         const val EXTRA_CAST_DEVICE: String = "cast_device"
+        const val EXTRA_CAST_SHOWS_PICTURES: String = "cast_shows_pictures"
         const val EXTRA_CAST_REFUSED: String = "cast_refused"
         const val EXTRA_CAST_SENT_HEIGHT: String = "cast_sent_height"
         const val EXTRA_SENDINGS: String = "sendings"

@@ -48,6 +48,10 @@ internal class SendingWords(private val resources: Resources) {
         return text(wording, sending.to.name)
     }
 
+    /** Whether [sentence] itself says that the picture stays away to save mobile data. */
+    fun saysDataIsSaved(sending: Sending, paused: Boolean): Boolean =
+        (sending.now(paused) as? SendNow.OnTheDevice)?.wording() == R.string.sending_now_saving_data
+
     private fun makingReady(now: SendNow.MakingReady, device: String): String {
         val what = when {
             now.picture.isConverted -> R.string.sending_now_converting_picture
@@ -142,6 +146,7 @@ internal data class CardPart(val title: String, val lines: List<String>)
 
 private val Part.isConverted: Boolean get() = this is Part.Sent && made is Made.Converted
 private val Part.isRepackaged: Boolean get() = this is Part.Sent && made is Made.Repackaged
+private val Part.savesData: Boolean get() = this is Part.LeftOut && why.reason == Reason.ON_MOBILE_DATA
 
 private val StepState.isOver: Boolean get() = this is StepState.Done || this == StepState.NotNeeded
 
@@ -163,6 +168,7 @@ private fun SendNow.OnTheDevice.asEverywhere(device: String): String =
 @StringRes
 private fun SendNow.OnTheDevice.wording(): Int? = when {
     paused || picture == Part.Unknown -> null
+    picture.savesData -> R.string.sending_now_saving_data
     picture is Part.LeftOut -> R.string.sending_now_sound_only
     picture == Part.NotThere -> R.string.sending_now_sound
     sound == Part.NotThere || sound is Part.LeftOut -> R.string.sending_now_picture_only
