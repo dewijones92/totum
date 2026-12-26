@@ -92,7 +92,7 @@ max_wait_minutes=${TOTUM_MAX_WAIT_MINUTES:-180}
 healthy_minutes=${TOTUM_HEALTHY_MINUTES:-5}
 healthy_poll_seconds=${TOTUM_HEALTHY_POLL_SECONDS:-10}
 served_pattern=${TOTUM_SERVED_PATTERN:-'^\[(home\] serving |jellyfin\] stream |cast\]|cast-out\]|cast-target\])'}
-not_served_pattern=${TOTUM_NOT_SERVED_PATTERN:-'^\[cast-target\] configured [0-9]+ cast target'}
+not_served_pattern=${TOTUM_NOT_SERVED_PATTERN:-'^\[cast-target\] (configured [0-9]+ cast target|dewidebug a phone asks again after |dewidebug .+: its power is now checked every [0-9]+ms \[no phone asked for [0-9]+ms, playing or paused=false\])'}
 lock_file=${TOTUM_DEPLOY_LOCK:-$(clone_git_dir)/totum-deploy.lock}
 down_file=$(health_down_file)
 good_file=$(update_record good-compose)
@@ -641,7 +641,7 @@ while :; do
             say "down: $targets_url gives no answer and $down_said, so nothing can be playing through it"
             break
         fi
-        say "quiet: nothing is playing or starting, and nothing was served in the last $quiet_minutes min ($not_served_now '[cast-target] configured' line(s) not counted as serving)"
+        say "quiet: nothing is playing or starting, and nothing was served in the last $quiet_minutes min ($not_served_now [cast-target] line(s) about nothing being served not counted)"
         break
     fi
     say "busy: $busy_now"

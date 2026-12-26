@@ -356,7 +356,26 @@ class DeployWhenIdleTest(unittest.TestCase):
 
         self.assertEqual(0, done.returncode, done.stdout + done.stderr)
         self.assertIn("quiet: nothing is playing or starting", done.stdout)
-        self.assertIn("2 '[cast-target] configured' line(s) not counted as serving", done.stdout)
+        self.assertIn("2 [cast-target] line(s) about nothing being served not counted", done.stdout)
+
+    def test_the_lines_of_the_lighter_power_checks_count_as_quiet_unless_something_plays(self):
+        asks = "[cast-target] dewidebug a phone asks again after 609906ms; every device is checked now\n"
+        slower = "[cast-target] dewidebug LG TV: its power is now checked every 60000ms "
+        quicker = "[cast-target] dewidebug LG TV: its power is now checked every 5000ms "
+        for lines, code in (
+            (slower + "[no phone asked for 609906ms, playing or paused=false]\n", 0),
+            (asks + quicker + "[no phone asked for 3ms, playing or paused=false]\n", 0),
+            (quicker + "[no phone asked for 609906ms, playing or paused=true]\n", 1),
+            (asks + "[cast-target] LG TV: ASLEEP -> ON (power check)\n", 1),
+        ):
+            with self.subTest(lines=lines):
+                self.setUp()
+                self.sequence("targets", [IDLE])
+                self.sequence("logs", [lines])
+
+                done, calls = self.run_script("--check")
+
+                self.assertEqual(code, done.returncode, done.stdout + done.stderr)
 
     def test_a_real_cast_target_line_beside_the_configured_line_still_counts_as_busy(self):
         self.sequence("targets", [IDLE])

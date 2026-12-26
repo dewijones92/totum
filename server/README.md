@@ -108,7 +108,8 @@ while the Pi was off happens at boot). The service runs `tools/pi/update-to-late
   and stops (exit 4);
 - waits until no target is playing or starting (`127.0.0.1:8772/targets`) and nothing was served in the last 10 minutes
   (`docker logs`; the `[cast-target] configured N cast target(s)` line that `totum serve` repeats about twice an hour is not
-  counted). The unit sets `TOTUM_MAX_WAIT_MINUTES=60` (180 by hand): the timer tries again 15 minutes later anyway. If it
+  counted, nor are the lines of the lighter power checks, "a phone asks again" and "its power is now checked every …" with
+  nothing playing). The unit sets `TOTUM_MAX_WAIT_MINUTES=60` (180 by hand): the timer tries again 15 minutes later anyway. If it
   cannot read the targets or the logs at all (an HTTP error, JSON with no list of `targets`, or a served pattern `grep`
   cannot use), that is not "busy": it stops at once (exit 7). A server that is really down is told apart, below;
 - on the timer's route only, reads `/health` again after the wait and before the pull: if the Pi is no longer older than the
