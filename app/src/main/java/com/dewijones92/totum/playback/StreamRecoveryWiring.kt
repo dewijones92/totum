@@ -37,7 +37,7 @@ internal fun PlaybackQueue.startStreamRecovery(
         replay = this::replayCurrent,
         moveOn = { playNextInQueue() },
         autoPlayNext = autoPlayNext,
-        wantsToPlay = { controller.state.value?.wantsToPlay != false },
+        wantsToPlay = { controller.state.value?.let { it.wantsToPlay || it.onCastDevice } != false },
         // The last thing to try before abandoning the item: the copy already on the disk.
         playWithoutTheStream = this::playCurrentWithoutItsStream,
         dropUnreadableCopy = dropUnreadableCopy,

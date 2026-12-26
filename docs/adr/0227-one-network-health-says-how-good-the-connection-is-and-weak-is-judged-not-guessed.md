@@ -127,7 +127,11 @@ raises no error, so the step-down above, which waits for a failed stream, never 
   video opens at its best, and a height picked by hand lifts it.
 - **The screen says so**, for a height picked by hand and for an automatic one, and for the step after a failed stream too, which
   said nothing until now: "📉 The connection is too slow for this picture, so this video now plays at 480p30".
-- It uses the addresses the first rescue has just fetched, so it asks YouTube nothing.
+- It uses the addresses the first rescue has just fetched, so it asks YouTube nothing. The other side of that, accepted: when
+  the server holds back that very route ([ADR 231](0231-a-stream-the-server-holds-back-is-a-fact-about-its-route.md)), the second
+  rescue no longer looks for another one, as it did.
+- **A cast is left as it was.** The watchdog never rescues one, and the step after a failed stream says nothing about the
+  connection while a TV or a speaker plays: the cause may be there.
 - Logged: `dewidebug <id> last rescue one height lower=<true or false>: <what was loaded>`.
 
 ## Consequences

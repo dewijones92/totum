@@ -85,6 +85,6 @@ could start it again. In the app itself every way to stop is a pause, which the 
   Stops for a TV or a speaker are left as they were.
 - **Nothing starts in place of what was stopped.** When the ladder gives up on an item that was stopped or paused meanwhile,
   `StreamRecovery` no longer moves on to the next one. Before, a paused item whose stream failed for good was answered by the
-  next item starting to play.
+  next item starting to play. On a TV or a speaker it moves on as before: a cast that failed can look paused.
 - Logged: `dewidebug stop asked by … is kept as a pause too` and `dewidebug not moving on from the failed stream: it was
   stopped or paused meanwhile`.

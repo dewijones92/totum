@@ -1618,7 +1618,8 @@ class PlaybackQueue(
                 "dewidebug no lower height to step ${item.item.id.value} to"
             },
         )
-        rung?.let { _notices.tryEmit(QueueNotice.PictureLoweredForTheLink(it.text)) }
+        rung?.takeUnless { controller.state.value?.onCastDevice == true }
+            ?.let { _notices.tryEmit(QueueNotice.PictureLoweredForTheLink(it.text)) }
         return rung != null
     }
 

@@ -196,6 +196,17 @@ class StallWatchdogTest {
     }
 
     @Test
+    fun `a stall on a TV never lowers the picture, and is left to the cast as before`() = runTest {
+        watchdogThatCanLower()
+        states.value = state(positionMs = 500_000, buffering = true).copy(onCastDevice = true)
+        advanceTimeBy(600_000)
+
+        assertEquals(emptyList<Pair<String, Long>>(), loweredAt)
+        assertEquals(emptyList<Long>(), replayedAt)
+        assertEquals(0, advanced)
+    }
+
+    @Test
     fun `a stall with plenty loaded is the decoder, so the last rescue keeps the height`() = runTest {
         watchdogThatCanLower()
         states.value = state(positionMs = 500_000, buffering = true).copy(bufferedPositionMs = 512_000)

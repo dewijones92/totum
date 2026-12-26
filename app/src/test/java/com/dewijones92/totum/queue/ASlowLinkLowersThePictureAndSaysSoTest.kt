@@ -68,6 +68,20 @@ class ASlowLinkLowersThePictureAndSaysSoTest {
     }
 
     @Test
+    fun `a picture lowered on a TV does not blame this phone's connection`() = runTest(dispatcher) {
+        val heard = notices()
+        queue.playNow(video("aaa"))
+        advanceUntilIdle()
+        controller.emitState(controller.state.value?.copy(onCastDevice = true))
+
+        assertTrue(queue.playCurrentOneHeightLower(AT_MS))
+        advanceUntilIdle()
+
+        assertEquals("360p", playedHeight())
+        assertEquals(emptyList<QueueNotice>(), heard.lowered())
+    }
+
+    @Test
     fun `at the lowest height nothing changes and nothing is said`() = runTest(dispatcher) {
         val heard = notices()
         queue.playNow(video("aaa"))
