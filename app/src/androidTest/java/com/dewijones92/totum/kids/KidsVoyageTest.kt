@@ -61,7 +61,9 @@ class KidsVoyageTest {
 
     private fun theMapIsBack() = compose.onNodeWithTag(KIDS_MAP_TAG).assertIsDisplayed()
 
-    private fun said(word: String) = games.voice.said.flatten().any { it.word == WordId(word) }
+    private fun theMapIsGone() = compose.onNodeWithTag(KIDS_MAP_TAG).assertDoesNotExist()
+
+    private fun timesSaid(word: WordId) = games.voice.said.flatten().count { it.word == word }
 
     @Test
     fun theMapHasFivePlacesAndTheGamesAreOneOfThem() {
@@ -70,7 +72,9 @@ class KidsVoyageTest {
         TestShots.take("kids-map")
         open(Stop.PARTY)
         theMapIsBack()
+        assertEquals("no game before its place is touched", emptyList<Float>(), games.cards())
         games.touch("${KIDS_STOP_TAG}games")
+        theMapIsGone()
         games.assertBigEnough(count = 4)
         TestShots.take("kids-map-games")
         games.touch(KIDS_TO_THE_MAP_TAG)
@@ -101,11 +105,16 @@ class KidsVoyageTest {
         TestShots.take("kids-patch")
         PumpkinField.of(ride = 0).finds.forEach { find ->
             val field = compose.onNodeWithTag(KIDS_FIELD_TAG)
+            val word = (find.what as Passenger.Ours).word
+            val asked = timesSaid(word)
             field.performTouchInput { click(Offset(width * find.at.x, height * find.at.y)) }
             games.pass(ms = 3_000)
-            assertTrue("nobody said ${find.what}", said((find.what as Passenger.Ours).word.value))
+            assertEquals("${find.what} was not said again when it was fetched", asked + 1, timesSaid(word))
         }
         TestShots.take("kids-patch-wagons")
+        theMapIsGone()
+        assertEquals(Stop.PATCH, games.voyage.train)
+        assertEquals(emptyList<Passenger>(), games.voyage.luggage.friends)
         PumpkinSize.entries.forEach { games.touch("$KIDS_PUMPKIN_TAG${it.name}") }
         games.pass(ms = 2_000)
         theMapIsBack()
@@ -117,6 +126,8 @@ class KidsVoyageTest {
     fun theCakeIsBakedPaintedAndTravelsOn() {
         games.showTheVoyage(Voyage(train = Stop.BAKERY, luggage = Luggage(friends)))
         open(Stop.BAKERY)
+        theMapIsGone()
+        assertEquals(Cake(), games.voyage.luggage.cake)
         TestShots.take("kids-bakery-eggs")
         compose.onNodeWithTag("${KIDS_EGG_TAG}2").performTouchInput {
             swipe(center, center - Offset(width * 1f, height * 3f))
@@ -166,6 +177,8 @@ class KidsVoyageTest {
     fun whoeverLeavesTheBakeryFindsTheCakeAgain() {
         games.showTheVoyage(Voyage(train = Stop.BAKERY, luggage = Luggage(friends, cake.copy(candles = 0))))
         open(Stop.BAKERY)
+        theMapIsGone()
+        assertEquals(cake.toppings.size, games.voyage.luggage.cake.toppings.size)
         games.touch("${KIDS_TOPPING_TAG}4")
         games.touch(KIDS_HOME_TAG)
         theMapIsBack()
@@ -195,6 +208,8 @@ class KidsVoyageTest {
         compose.mainClock.advanceTimeBy(3_000)
         TestShots.take("kids-flight-1")
         compose.onNodeWithTag(KIDS_PLANE_TAG).assertIsDisplayed()
+        theMapIsGone()
+        assertEquals(Stop.FLIGHT, games.voyage.train)
         compose.mainClock.advanceTimeBy(6_000)
         TestShots.take("kids-flight-2")
         compose.mainClock.advanceTimeBy(12_000)
@@ -210,9 +225,14 @@ class KidsVoyageTest {
         games.showTheVoyage(packed.copy(train = Stop.PARTY), widthDp = 1280, heightDp = 800)
         open(Stop.PARTY)
         TestShots.take("kids-party-tablet")
+        val numbers = listOf("one", "two", "three").map(::WordId)
+        assertEquals("a number was said before a candle was out", listOf(0, 0, 0), numbers.map(::timesSaid))
         blowThemOut(cake.candles)
         TestShots.take("kids-party-dancing")
-        listOf("one", "two", "three").forEach { assertTrue("$it was not counted", said(it)) }
+        assertEquals("the candles were not counted once each", listOf(1, 1, 1), numbers.map(::timesSaid))
+        theMapIsGone()
+        assertEquals(0, games.voyage.ride)
+        assertEquals(null, games.voyage.lastCake)
         games.touch(KIDS_GO_ON_TAG)
         theMapIsBack()
         assertEquals(1, games.voyage.ride)
