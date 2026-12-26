@@ -28,6 +28,9 @@ sealed interface TvConnection {
 interface TvConnector {
     fun scan(): Flow<List<String>>
     suspend fun connect(tvName: String): TvConnection
+
+    /** Whether the connected TV is this one, by the name of its session or by the one it was chosen under. */
+    fun isOn(tvName: String): Boolean
 }
 
 sealed interface KidTvFailure {
@@ -65,8 +68,6 @@ sealed interface KidTvStatus {
 class KidTvPorts(
     val connector: TvConnector,
     val castDevice: StateFlow<String?>,
-    /** Whether the connected TV is this one, by the name of its session or by the one it was chosen under. */
-    val isOn: (tv: String) -> Boolean,
     val play: suspend (Pin) -> PinPlayed,
     val pause: () -> Unit,
     val endCast: () -> Unit,
@@ -232,14 +233,14 @@ class KidTv(
             return
         }
         state.value = KidTvStatus.On(tv, pin.title)
-        val session = ports.castDevice.value
+        val session = ports.castDevice.value?.takeIf { ports.connector.isOn(tv) }
         store.writeRunning(KidTvRunning(tv, pin.title, session))
         Diag.log(TAG, "Kid TV is on: \"${pin.title}\" on $tv, whose session is called $session (from $why)")
         watchCast(tv, session)
     }
 
     private suspend fun connectAndPlay(pin: Pin, tv: String, why: String): KidTvFailure? {
-        val castingThere = ports.isOn(tv)
+        val castingThere = ports.connector.isOn(tv)
         Diag.log(
             TAG,
             "starting \"${pin.title}\" (${pin.key}) on $tv from $why [castDevice=${ports.castDevice.value} " +
@@ -277,7 +278,7 @@ class KidTv(
 
     /** After a restart only the session's own name is known, so that one is kept as well. */
     private fun stillOn(tv: String, now: String?, session: String?): Boolean =
-        now != null && (now.equals(session, ignoreCase = true) || ports.isOn(tv))
+        now != null && (now.equals(session, ignoreCase = true) || ports.connector.isOn(tv))
 
     private companion object {
         const val TAG = "kidlock"

@@ -57,9 +57,10 @@ class KidTvTest {
                         (connection as? TvConnection.Connected)?.let { device.value = it.device }
                         return connection
                     }
+
+                    override fun isOn(tvName: String): Boolean = device.value.equals(tvName, ignoreCase = true)
                 },
                 castDevice = device,
-                isOn = { tv -> device.value.equals(tv, ignoreCase = true) },
                 play = { pin ->
                     played += pin
                     playResult

@@ -41,7 +41,7 @@ class KidTvOnATvWithTwoNamesTest {
         starts.connected(Any(), session)
     }
 
-    private fun TestScope.kidTv(): KidTv {
+    private fun TestScope.kidTv(whileItMovesOver: () -> Unit = {}): KidTv {
         val from = starts
         return KidTv(
             store = store,
@@ -57,9 +57,10 @@ class KidTvOnATvWithTwoNamesTest {
                             true
                         }.asTvConnection()
                     }
+
+                    override fun isOn(tvName: String): Boolean = from.isOn(tvName)
                 },
                 castDevice = from.device,
-                isOn = from::isOn,
                 play = {
                     played++
                     PinPlayed.Started(showsPicture = true)
@@ -67,6 +68,7 @@ class KidTvOnATvWithTwoNamesTest {
                 pause = {},
                 endCast = from::ended,
                 startingLabel = { title, tv -> "Starting $title on $tv" },
+                settleHandOver = { whileItMovesOver() },
             ),
             lock = lock,
             operations = null,
@@ -127,6 +129,18 @@ class KidTvOnATvWithTwoNamesTest {
 
         assertEquals(KidTvStatus.Ready, kidTv.status.value)
         assertFalse(lock.modeOn.value)
+    }
+
+    @Test
+    fun `another TV that takes over while it starts is not taken for the chosen one`() = runTest {
+        val kidTv = kidTv(whileItMovesOver = { connectAs("Bedroom", "Bedroom TV") })
+
+        kidTv.tap("test")
+        advanceUntilIdle()
+
+        assertEquals(KidTvStatus.Ready, kidTv.status.value)
+        assertFalse(lock.modeOn.value)
+        assertFalse(store.readRunning().on)
     }
 
     private companion object {
