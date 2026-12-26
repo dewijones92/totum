@@ -105,6 +105,7 @@ class APhoneAndATvOfDifferentVersionsTest {
         val secret = TvKeys.secret(old.bytes("session-key"), OLD_PHONE, TV_ID)
         assertEquals(old["secret"], secret)
         assertEquals(old["screen-key"], TvKeys.screenKey(secret, old["once"]))
+        assertEquals(old["once-proof"], TvKeys.prove(secret, old["once"], old["dare"]))
         val come = old["ask-come"].substringBefore(TvWire.SIGNATURE)
         assertEquals(old["signature"], TvKeys.sign(secret, "GET $come"))
     }
@@ -206,7 +207,12 @@ class APhoneAndATvOfDifferentVersionsTest {
         val port = serve {
             when (it.path.substringBefore('?')) {
                 old["ask-about"] -> json(old["about"])
-                old["ask-once"].substringBefore('?') -> json(old["given-once"])
+                old["ask-once"].substringBefore('?') -> {
+                    assertStillAsks(old["ask-once"], it.path)
+                    val dare = queryOf(it.path).getValue("dare")
+                    val proof = TvKeys.prove(old["secret"], old["once"], dare)
+                    json(old["given-once"].replace(old["once-proof"], proof))
+                }
                 else -> {
                     val signature = it.path.substringAfterLast("&sig=")
                     assertStillAsks(old["ask-come"], it.path)

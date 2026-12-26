@@ -58,7 +58,12 @@ public class TvPort(
         memory.phones().firstOrNull { it.id == query["phone"] }
 
     private fun once(request: HttpRequest, query: Map<String, String>): HttpReply {
-        if (phoneOf(query) != null) return yes(TvWire.json.encodeToString(TvOnce(newOnce())))
+        val phone = phoneOf(query)
+        if (phone != null) {
+            val once = newOnce()
+            val proof = TvKeys.prove(phone.secret, once, query["dare"].orEmpty())
+            return yes(TvWire.json.encodeToString(TvOnce(once, proof)))
+        }
         Diag.warn(TAG, "dewidebug ${request.from} asked for a one-use number, but is not a paired phone")
         return no(TvNo(TvRefusal.NOT_PAIRED.name))
     }

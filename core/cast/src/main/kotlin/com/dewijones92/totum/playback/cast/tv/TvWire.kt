@@ -48,7 +48,7 @@ internal data class TvPairingOffer(val attempt: String, val salt: String, val ke
 internal data class TvPairingProof(val proof: String)
 
 @Serializable
-internal data class TvOnce(val once: String)
+internal data class TvOnce(val once: String, val proof: String = "")
 
 @Serializable
 internal class TvNothing

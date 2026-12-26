@@ -14,6 +14,12 @@ internal object TvKeys {
     fun signed(secret: String, request: String, signature: String): Boolean =
         MessageDigest.isEqual(sign(secret, request).toByteArray(), signature.toByteArray())
 
+    fun prove(secret: String, once: String, dare: String): String =
+        TvWire.hex(AirPlayCrypto.hmacSha512(secret.toByteArray(), "$PROVING$once:$dare".toByteArray()))
+
+    fun proven(secret: String, given: TvOnce, dare: String): Boolean =
+        MessageDigest.isEqual(prove(secret, given.once, dare).toByteArray(), given.proof.toByteArray())
+
     fun screenKey(secret: String, once: String): String =
         derive(secret.toByteArray(), "screen", once, SCREEN_KEY_BYTES)
 
@@ -21,6 +27,7 @@ internal object TvKeys {
         TvWire.hex(AirPlayCrypto.hkdfSha512(from, "totum-tv-$use".toByteArray(), info.toByteArray(), size))
 
     private const val SIGNING = "totum-tv-request:"
+    private const val PROVING = "totum-tv-answer:"
     private const val SECRET_BYTES = 32
     private const val SCREEN_KEY_BYTES = 16
 }

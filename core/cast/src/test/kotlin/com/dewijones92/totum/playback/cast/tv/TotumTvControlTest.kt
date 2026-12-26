@@ -179,6 +179,19 @@ class TotumTvControlTest {
     }
 
     @Test
+    fun `what only says it is the TV gets nothing signed, and the pairing is kept`() {
+        pair()
+        paired.keep(TV_ID, "a secret the TV does not have")
+        val control = control()
+
+        assertFalse(runSuspend { control.reachable() })
+
+        assertEquals(TotumTvControl.SILENT, control.whyUnreachable)
+        assertEquals("a secret the TV does not have", paired.secretFor(TV_ID))
+        assertNull(guests.here)
+    }
+
+    @Test
     fun `a TV that forgot this phone is forgotten too, and the words say what to do`() {
         pair()
         receiver.forgetPhones()

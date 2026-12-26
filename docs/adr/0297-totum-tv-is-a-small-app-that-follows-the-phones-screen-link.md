@@ -38,12 +38,15 @@ has commands with numbers, a long poll, a report each second and buttons that as
   something plays.
 - **"Come here" is signed** with the pairing's secret, over its method and path and a number that is used once and lasts 30 s. It
   carries a port and no address: the TV goes to whoever called.
+- **The TV proves itself first.** The phone asks for that number with a random word of its own, and the TV answers with a proof made
+  from the secret. Another device at the TV's old address gets the phone's id and nothing else: no signed call, no stream.
 - **A stranger gets the greeting, and a PIN only while Totum TV is on the screen.** The number a phone signs its call with goes to
   paired phones only.
 - **The TV's calls to the phone use a key made for that visit**, which opens only hello, poll, state, do and bye, only as this TV,
   and never the queue.
 - **It loads only the phone's own streams**: paths under `/c/` or `/p/`, at the address that called. The player's data source refuses
-  any other address, a manifest's included, and does not follow a redirect (OkHttp, because Media3's own source always does). It runs nothing it is sent and holds no account.
+  any other address, a manifest's included, and does not follow a redirect (OkHttp, because Media3's own source always does). It runs
+  nothing it is sent and holds no account.
 - **What it cannot play is a failure with its reason**, on the TV and in the report to the phone, and never an end.
 - **The phone stays in charge.** The remote's buttons ask the phone. The TV acts by itself only when the phone does not answer.
 

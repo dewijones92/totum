@@ -62,9 +62,7 @@ public class TvCalls(
     }
 
     public fun invite(phoneId: String, secret: String, screenPort: Int, expect: (String) -> Unit): TvAnswer<Unit> =
-        aboutOneWeUnderstand().then {
-            ask(TvWire.path(TvWire.ONCE, "phone" to phoneId), TvOnce.serializer())
-        }.then { given ->
+        aboutOneWeUnderstand().then { provenBy(secret, phoneId) }.then { given ->
             val path = TvWire.path(
                 TvWire.COME,
                 "phone" to phoneId,
@@ -75,6 +73,15 @@ public class TvCalls(
             expect(TvKeys.screenKey(secret, given.once))
             ask(signed, TvNothing.serializer()).then { TvAnswer.Yes(Unit) }
         }
+
+    private fun provenBy(secret: String, phoneId: String): TvAnswer<TvOnce> {
+        val dare = TvPairing.randomId()
+        return ask(TvWire.path(TvWire.ONCE, "phone" to phoneId, "dare" to dare), TvOnce.serializer()).then { given ->
+            if (TvKeys.proven(secret, given, dare)) return@then TvAnswer.Yes(given)
+            Diag.warn(TAG, "dewidebug what answers at $base cannot prove it is the TV of this pairing; nothing is sent")
+            TvAnswer.Silent("it is not the TV this phone is paired with")
+        }
+    }
 
     private fun theOneWeKnow(): TvAnswer<TvAbout> = about().then { tv ->
         if (tvId == null || tv.id == tvId) return@then TvAnswer.Yes(tv)
