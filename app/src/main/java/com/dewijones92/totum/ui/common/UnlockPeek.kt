@@ -150,7 +150,7 @@ internal fun Modifier.bringsUpTheWayOut(peek: UnlockPeek, showLabel: String): Mo
     .pointerInput(peek) { watchTheFingers(peek, PointerEventPass.Initial, takeThem = false) }
 
 /** A child may lift one finger of a resting hand, so the icon stays until the last one is up. */
-private suspend fun PointerInputScope.watchTheFingers(peek: UnlockPeek, pass: PointerEventPass, takeThem: Boolean) =
+private suspend fun PointerInputScope.watchTheFingers(peek: UnlockPeek, pass: PointerEventPass, takeThem: Boolean) {
     awaitPointerEventScope {
         try {
             while (true) {
@@ -163,6 +163,7 @@ private suspend fun PointerInputScope.watchTheFingers(peek: UnlockPeek, pass: Po
             peek.release()
         }
     }
+}
 
 @Composable
 private fun HidesAfterTheLastTouch(peek: UnlockPeek) {
