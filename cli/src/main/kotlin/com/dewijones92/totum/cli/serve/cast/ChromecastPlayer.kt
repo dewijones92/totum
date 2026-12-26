@@ -20,6 +20,7 @@ import com.dewijones92.totum.playback.cast.CastFormat
 import com.dewijones92.totum.playback.cast.CastItem
 import com.dewijones92.totum.playback.cast.LocalManifests
 import com.dewijones92.totum.playback.cast.control.CastControl
+import com.dewijones92.totum.playback.cast.control.CastLoad
 import com.dewijones92.totum.playback.cast.soundOnly
 import kotlin.concurrent.thread
 
@@ -196,17 +197,38 @@ internal class ChromecastPlayer(
         liveNow = LocalManifests.isLive(wanted.uri)
         val named = wanted.copy(mediaId = "$label|${wanted.mediaId}", skipsSilence = request.sound.skipSilence)
         val item = if (control.showsPictures) named else named.soundOnly()
-        val format = control.format
-        val manifest = if (streams.available) streams.urlFor(tv, item, request.sound, format) else null
-        if (manifest != null) {
+        val whole = theOriginal(request, item)
+        val load = whole ?: processed(request, item, request.startAtMs)
+        if (load != null) {
             mediaId = item.mediaId
             soundOnlyNote(request)
-            val picture = !item.listening && sendsPicture(request, manifest, format)
-            control.load(manifest, CastFormat.mimeOf(manifest, format), request.title, request.startAtMs, picture)
-            watchTheCutEnd(item.mediaId)
+            control.load(load)
+            if (whole == null) watchTheCutEnd(item.mediaId)
         } else {
             loadAsItComes(request)
         }
+    }
+
+    private fun theOriginal(request: PlayRequest, item: CastItem): CastLoad? {
+        if (!streams.available || control.format == CastFormat.DASH) return null
+        return streams.originals.loadOf(tv, item, request, control::takes) { theOtherWay(request, item, it) }
+    }
+
+    private fun theOtherWay(request: PlayRequest, item: CastItem, atMs: Long): CastLoad? {
+        val load = processed(request, item, atMs)
+        if (mediaId != item.mediaId) {
+            streams.release(item.mediaId)
+            return null
+        }
+        watchTheCutEnd(item.mediaId)
+        return load
+    }
+
+    private fun processed(request: PlayRequest, item: CastItem, atMs: Long): CastLoad? {
+        val format = control.format
+        val manifest = (if (streams.available) streams.urlFor(tv, item, request.sound, format) else null) ?: return null
+        val picture = !item.listening && sendsPicture(request, manifest, format)
+        return CastLoad(manifest, CastFormat.mimeOf(manifest, format), request.title, atMs, picture)
     }
 
     private fun playStill(request: PlayRequest) {

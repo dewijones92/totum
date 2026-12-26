@@ -2,9 +2,12 @@ package com.dewijones92.totum.cli.serve.cast
 
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.playback.cast.CastFormat
+import com.dewijones92.totum.playback.cast.airplay.AirPlayFiles
 import com.dewijones92.totum.playback.cast.control.CastControl
 import com.dewijones92.totum.playback.cast.control.CastReading
 import com.dewijones92.totum.playback.cast.control.CastTrack
+import com.dewijones92.totum.playback.cast.control.FileKind
+import com.dewijones92.totum.playback.cast.control.TakesFile
 import kotlinx.coroutines.delay
 import java.io.BufferedWriter
 import java.io.IOException
@@ -54,6 +57,9 @@ internal class PyCastControl(
         private set
 
     override var onTracks: () -> Unit = {}
+
+    override fun takes(file: FileKind): TakesFile =
+        if (kind == CHROMECAST_KIND) super.takes(file) else AirPlayFiles.takes(file)
 
     override var onSeekRefused: (positionMs: Long, why: String) -> Unit = { _, _ -> }
 

@@ -1,8 +1,12 @@
 package com.dewijones92.totum.cli.serve.cast
 
 import com.dewijones92.totum.playback.cast.control.CastControl
+import com.dewijones92.totum.playback.cast.control.CastLoad
 import com.dewijones92.totum.playback.cast.control.CastReading
 import com.dewijones92.totum.playback.cast.control.CastTrack
+import com.dewijones92.totum.playback.cast.control.FileKind
+import com.dewijones92.totum.playback.cast.control.NoOriginal
+import com.dewijones92.totum.playback.cast.control.TakesFile
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import org.junit.Assert.assertEquals
@@ -124,6 +128,8 @@ internal class Loaded(
 
 internal class FakeCastControl : CastControl {
     val loads = mutableListOf<Loaded>()
+    val whole = mutableListOf<CastLoad>()
+    var takesFiles: (FileKind) -> TakesFile = { TakesFile.No(NoOriginal.NOT_ON_ITS_LIST) }
     val calls = mutableListOf<String>()
     var reading: CastReading? = null
     var reachable = true
@@ -141,6 +147,13 @@ internal class FakeCastControl : CastControl {
     override fun load(url: String, contentType: String, title: String, startAtMs: Long, picture: Boolean) {
         loads += Loaded(url, contentType, title, startAtMs, picture)
     }
+
+    override fun load(what: CastLoad) {
+        whole += what
+        super.load(what)
+    }
+
+    override fun takes(file: FileKind): TakesFile = takesFiles(file)
 
     override fun pause(paused: Boolean) {
         calls += "pause=$paused"

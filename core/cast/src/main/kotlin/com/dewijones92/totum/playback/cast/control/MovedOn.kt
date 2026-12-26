@@ -1,22 +1,22 @@
-package com.dewijones92.totum.cli.serve.targets
+package com.dewijones92.totum.playback.cast.control
 
 import kotlin.math.abs
 
-internal class MovedOn {
+public class MovedOn {
     private var fromMs = 0L
     private var isThere = true
 
-    fun loadedFrom(ms: Long) {
+    public fun loadedFrom(ms: Long) {
         fromMs = ms
         isThere = true
     }
 
-    fun soughtTo(ms: Long) {
+    public fun soughtTo(ms: Long) {
         fromMs = ms
         isThere = false
     }
 
-    fun hasMovedAt(readMs: Long): Boolean {
+    public fun hasMovedAt(readMs: Long): Boolean {
         val away = abs(readMs - fromMs)
         if (away <= REACHED_SLACK_MS) isThere = true
         return isThere && away >= MOVED_MS

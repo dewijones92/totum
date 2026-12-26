@@ -10,8 +10,12 @@ import com.dewijones92.totum.data.targets.TargetKind
 import com.dewijones92.totum.domain.CastScreen
 import com.dewijones92.totum.playback.cast.CastFormat
 import com.dewijones92.totum.playback.cast.control.CastControl
+import com.dewijones92.totum.playback.cast.control.CastLoad
 import com.dewijones92.totum.playback.cast.control.CastReading
 import com.dewijones92.totum.playback.cast.control.DlnaControl
+import com.dewijones92.totum.playback.cast.control.FileKind
+import com.dewijones92.totum.playback.cast.control.OriginalFirst
+import com.dewijones92.totum.playback.cast.control.TakesFile
 import java.io.File
 import java.net.URI
 
@@ -168,6 +172,10 @@ internal class FirstReachableControl(
     override fun load(url: String, contentType: String, title: String, startAtMs: Long, picture: Boolean) =
         current.load(url, contentType, title, startAtMs, picture)
 
+    override fun load(what: CastLoad) = current.load(what)
+
+    override fun takes(file: FileKind): TakesFile = current.takes(file)
+
     override fun pause(paused: Boolean) = current.pause(paused)
 
     override fun seek(positionMs: Long) = current.seek(positionMs)
@@ -211,7 +219,8 @@ internal class CastDeviceSource(
     override suspend fun find(fresh: Boolean): List<FoundTarget> = devices.map { device ->
         FoundTarget(Target(device.id, device.name, device.kind, host = device.host)) {
             val controls = device.order.map { protocol -> protocol to controlFor(device, protocol) }
-            val control = controls.singleOrNull()?.second ?: FirstReachableControl(device.name, controls)
+            val reached = controls.singleOrNull()?.second ?: FirstReachableControl(device.name, controls)
+            val control = OriginalFirst(device.name, reached)
             val power = powers.powerFor(device)
             TargetKit(ChromecastPlayer(device.name, control, streams, power), CastLink(device.host, control, power))
         }

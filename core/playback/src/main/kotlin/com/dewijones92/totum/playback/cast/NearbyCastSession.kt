@@ -11,6 +11,7 @@ import com.dewijones92.totum.playback.cast.airplay.AirPlayControl
 import com.dewijones92.totum.playback.cast.airplay.HapCredentials
 import com.dewijones92.totum.playback.cast.control.CastControl
 import com.dewijones92.totum.playback.cast.control.DlnaControl
+import com.dewijones92.totum.playback.cast.control.OriginalFirst
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredProtocol
 import kotlinx.coroutines.CoroutineScope
@@ -40,7 +41,9 @@ internal class NearbyCastSession(
     private val attempts = ConnectAttempts(ioScope) { action -> main.post(action) }
 
     private val controlPlayer = CastControlPlayer(
-        urlFor = { item, control -> streams.urlForNearby(item, control.model ?: activeDevice?.model, control.format) },
+        urlFor = { item, control ->
+            streams.urlForNearby(item, control.model ?: activeDevice?.model, control.format, control::takes)
+        },
         onLost = { reason -> handleConnectionLost(reason) },
         onVolumeChanged = { percent -> status.nearbyVolume(percent) },
         onLoadFailed = { mediaId, reason -> status.failed(mediaId, reason) },
@@ -60,7 +63,7 @@ internal class NearbyCastSession(
         )
         attempts.abandon("\"${device.name}\" was chosen")
         status.nearbyProblem(null)
-        val control = controlFactory(device, credentials)
+        val control = controlFactory(device, credentials)?.let { OriginalFirst(device.name, it) }
         if (control == null) {
             val problem = "❌ ${device.name}: unsupported or incomplete ${device.protocol.name} target"
             Diag.warn(TAG, "dewidebug nearby connect aborted: $problem")

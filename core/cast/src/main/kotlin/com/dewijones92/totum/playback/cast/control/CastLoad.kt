@@ -19,8 +19,10 @@ public class CastLoad(
     public val startAtMs: Long,
     public val picture: Boolean,
     public val file: FileFacts? = null,
-    public val ifRefused: ((atMs: Long) -> CastLoad?)? = null,
+    public val ifRefused: ((atMs: Long) -> InsteadOfIt?)? = null,
 )
+
+public class InsteadOfIt(public val what: CastLoad, public val theDeviceWouldNot: Boolean)
 
 public enum class NoOriginal(public val why: String) {
     COMES_APART("its picture and its sound come apart"),

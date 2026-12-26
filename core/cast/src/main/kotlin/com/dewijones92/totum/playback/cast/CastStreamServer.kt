@@ -10,7 +10,9 @@ import com.dewijones92.totum.domain.pictureAt
 import com.dewijones92.totum.playback.CastCodecStep
 import com.dewijones92.totum.playback.CastProblem
 import com.dewijones92.totum.playback.CastStage
+import com.dewijones92.totum.playback.cast.control.CastLoad
 import com.dewijones92.totum.playback.cast.control.FileKind
+import com.dewijones92.totum.playback.cast.control.InsteadOfIt
 import com.dewijones92.totum.playback.cast.control.TakesFile
 import java.io.File
 import java.io.IOException
@@ -821,7 +823,15 @@ public class CastStreamServer(
         return given
     }
 
-    public fun originalRefused(url: String): OriginalRefusal = originals.refused(url)
+    public fun loadOf(
+        given: Original.Given,
+        title: String,
+        startAtMs: Long,
+        otherWay: (atMs: Long) -> CastLoad?,
+    ): CastLoad = CastLoad(given.url, given.type, title, startAtMs, given.file.kind.picture, given.file) { atMs ->
+        val why = originals.refused(given.url)
+        otherWay(atMs)?.let { InsteadOfIt(it, theDeviceWouldNot = why == OriginalRefusal.THE_DEVICE_WOULD_NOT) }
+    }
 
     private fun original(request: HttpRequest): HttpReply? {
         val asked = originals.askedFor(request) ?: return null

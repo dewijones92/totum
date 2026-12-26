@@ -13,6 +13,7 @@ import androidx.media3.common.util.UnstableApi
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.playback.SeekSteps
 import com.dewijones92.totum.playback.cast.control.CastControl
+import com.dewijones92.totum.playback.cast.control.CastLoad
 import com.dewijones92.totum.playback.cast.control.CastReading
 import com.dewijones92.totum.playback.cast.control.DeviceTries
 import com.dewijones92.totum.playback.cast.control.PauseMirror
@@ -32,7 +33,15 @@ internal data class NearbyItemMeta(
     val durationMs: Long?,
 )
 
-internal data class NearbyStream(val url: String, val direct: Boolean, val picture: Boolean)
+internal data class NearbyStream(
+    val url: String,
+    val direct: Boolean,
+    val picture: Boolean,
+    val whole: ((title: String, startAtMs: Long) -> CastLoad)? = null,
+) {
+    fun load(title: String, startAtMs: Long, format: CastFormat): CastLoad =
+        whole?.invoke(title, startAtMs) ?: CastLoad(url, CastFormat.mimeOf(url, format), title, startAtMs, picture)
+}
 
 internal data class CastControlSnapshot<T>(
     val items: List<T>,
@@ -396,14 +405,15 @@ internal class CastControlBridge<T>(
                 return@execute
             }
             if (replaced(control, generation, meta)) return@execute
-            val mime = CastFormat.mimeOf(stream.url, control.format)
+            val load = stream.load(meta.title, startAtMs, control.format)
             Diag.log(
                 TAG,
                 "dewidebug nearby load \"${meta.title}\" (${meta.mediaId}) format=${control.format} " +
-                    "mime=$mime picture=${stream.picture} direct=${stream.direct} " +
+                    "mime=${load.contentType} picture=${stream.picture} direct=${stream.direct} " +
+                    "original=${load.file} " +
                     "startAtMs=$startAtMs wantsToPlay=${!shouldPause}",
             )
-            val result = runCatching { control.load(stream.url, mime, meta.title, startAtMs, stream.picture) }
+            val result = runCatching { control.load(load) }
             if (result.isFailure) {
                 val err = result.exceptionOrNull()?.message ?: "load failed"
                 Diag.warn(TAG, "dewidebug nearby load failed for ${meta.mediaId}: $err", result.exceptionOrNull())
