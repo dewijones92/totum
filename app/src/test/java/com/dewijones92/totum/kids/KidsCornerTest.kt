@@ -160,6 +160,15 @@ class KidsCornerTest {
     }
 
     @Test
+    fun `a report says whether words are shown and how Mandarin is read`() {
+        assertEquals("pinyin", corner.diagnostics.getValue("kidsCorner.written"))
+        corner.change("test") { it.copy(reading = Reading.ZHUYIN) }
+        assertEquals("zhuyin", corner.diagnostics.getValue("kidsCorner.written"))
+        corner.change("test") { it.copy(written = false) }
+        assertEquals("off", corner.diagnostics.getValue("kidsCorner.written"))
+    }
+
+    @Test
     fun `the name of the driver is in no report, no backup and no log`() {
         val before = Breadcrumbs.snapshot().size
         corner.driver.change { it.named("Pippin").drawnAs("🐶") }

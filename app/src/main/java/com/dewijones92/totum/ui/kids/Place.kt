@@ -4,12 +4,6 @@ package com.dewijones92.totum.ui.kids
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
-import com.dewijones92.totum.kids.CountRound
-import com.dewijones92.totum.kids.FindRound
-import com.dewijones92.totum.kids.Game
-import com.dewijones92.totum.kids.ListenRound
-import com.dewijones92.totum.kids.PairsRound
-import com.dewijones92.totum.kids.Round
 import com.dewijones92.totum.kids.WordSet
 import com.dewijones92.totum.theme.KidsCloud
 import com.dewijones92.totum.theme.KidsDusk
@@ -147,21 +141,8 @@ private fun inTheSun(place: Place, night: Boolean): Land = when {
     )
 }
 
-internal fun placeOf(round: Round): Place = when (round) {
-    is ListenRound -> placeOf(round.pictures.first().word.set)
-    is FindRound -> placeOf(round.questions.first().target.word.set)
-    is PairsRound -> placeOf(round.cards.first().word.set)
-    is CountRound -> if (round.thing == "🦕") Place.VALLEY else Place.SEASIDE
-}
-
-internal fun placeOf(game: Game): Place = when (game) {
-    Game.LISTEN, Game.PAIRS -> Place.MEADOW
-    Game.FIND -> Place.VALLEY
-    Game.COUNT -> Place.SEASIDE
-}
-
-private fun placeOf(set: WordSet): Place = when (set) {
+internal fun placeOf(set: WordSet): Place = when (set) {
     WordSet.DINOSAURS -> Place.VALLEY
     WordSet.VEHICLES, WordSet.COLOURS -> Place.SEASIDE
-    WordSet.ANIMALS, WordSet.NUMBERS, WordSet.FOOD, WordSet.FAMILY, WordSet.BODY -> Place.MEADOW
+    WordSet.ANIMALS, WordSet.NUMBERS, WordSet.FOOD, WordSet.FAMILY, WordSet.BODY, WordSet.GREETING -> Place.MEADOW
 }

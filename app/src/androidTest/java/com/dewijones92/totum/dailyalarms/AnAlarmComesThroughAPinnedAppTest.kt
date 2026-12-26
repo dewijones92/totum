@@ -405,7 +405,7 @@ class AnAlarmComesThroughAPinnedAppTest {
         var speaks = false
         onMain {
             voice.say(listOf(Clip(WordId("dog"), Language.WELSH)))
-            speaks = voice.speaking.value
+            speaks = voice.saying.value != null
         }
         return speaks
     }

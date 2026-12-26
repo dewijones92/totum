@@ -1,0 +1,221 @@
+package com.dewijones92.totum.kids
+
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import com.dewijones92.totum.di.fake.FakeAppContainer
+import com.dewijones92.totum.theme.TotumTheme
+import com.dewijones92.totum.ui.TestShots
+import com.dewijones92.totum.ui.kids.EVERY
+import com.dewijones92.totum.ui.kids.KIDS_FLAG_TAG
+import com.dewijones92.totum.ui.kids.KIDS_LANGUAGE_TAG
+import com.dewijones92.totum.ui.kids.KIDS_PAGE_TAG
+import com.dewijones92.totum.ui.kids.KIDS_PICTURE_TAG
+import com.dewijones92.totum.ui.kids.KIDS_READING_TAG
+import com.dewijones92.totum.ui.kids.KIDS_WORD_TAG
+import com.dewijones92.totum.ui.kids.KidsCornerScreen
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+class KidsWordsAndFlagsTest {
+
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val games = KidsGamesShown(compose)
+    private val zhuyin = KidsSettings(reading = Reading.ZHUYIN)
+    private val six = listOf("bike", "dragon", "dinosaur", "helicopter", "tomato", "dog").map(games::picture)
+
+    private fun tagsOf(kind: String) = compose.onAllNodes(startingWith(kind), useUnmergedTree = true)
+        .fetchSemanticsNodes()
+        .map { it.config[SemanticsProperties.TestTag].removePrefix(kind) }
+
+    private fun startingWith(kind: String) = SemanticsMatcher("is a $kind") {
+        it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith(kind) == true
+    }
+
+    private fun touch(tag: String) {
+        compose.onNodeWithTag(tag).performClick()
+        compose.waitForIdle()
+    }
+
+    private fun saying(id: String, language: Language) {
+        compose.runOnIdle { games.voice.saying.value = Clip(WordId(id), language) }
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun aFlagIsChosenAndTheNextGameIsInItsLanguage() {
+        games.show(first = null)
+        assertEquals(listOf("zh", "cy", "en", EVERY), tagsOf(KIDS_FLAG_TAG))
+        compose.onNodeWithTag("$KIDS_FLAG_TAG$EVERY").assertIsSelected()
+        touch("${KIDS_FLAG_TAG}cy")
+        compose.onNodeWithTag("${KIDS_FLAG_TAG}cy").assertIsSelected()
+        assertEquals(listOf(Clip(Words.greeting.id, Language.WELSH)), games.voice.said.last())
+        games.assertBigEnough(count = 4, games.flags())
+        games.assertBigEnough(count = 4)
+        TestShots.take("kids-flag-chosen")
+        games.tap(0)
+        assertTrue(tagsOf(KIDS_WORD_TAG).all { it.startsWith("cy/") })
+    }
+
+    @Test
+    fun sidewaysTheFlagsStandBesideTheGames() {
+        games.show(first = null, widthDp = 800, heightDp = 360)
+        games.assertBigEnough(count = 4, games.flags())
+        games.assertBigEnough(count = 4)
+    }
+
+    @Test
+    fun withOneLanguageThereAreNoFlagsToChooseFrom() {
+        games.show(first = null, settings = KidsSettings(languages = setOf(Language.WELSH)))
+        assertEquals(emptyList<String>(), tagsOf(KIDS_FLAG_TAG))
+        games.assertBigEnough(count = 4)
+    }
+
+    @Test
+    fun theSignOfTheRoundGoesOnInTheNextLanguageWithTheSamePictures() {
+        games.show(ListenRound(Language.ENGLISH, six))
+        games.tap(0)
+        Language.entries.forEach { language ->
+            touch(KIDS_LANGUAGE_TAG)
+            assertEquals(listOf(Clip(WordId("bike"), language)), games.voice.said.last())
+            assertEquals(six.map { "${language.code}/${it.word.id.value}" }, tagsOf(KIDS_WORD_TAG))
+            saying("bike", language)
+            TestShots.take("kids-words-${language.code}")
+        }
+    }
+
+    @Test
+    fun wordsMakeNoCardSmaller() {
+        games.show(games.listening, settings = KidsSettings(written = false))
+        val plain = games.cards()
+        assertEquals(emptyList<String>(), tagsOf(KIDS_WORD_TAG))
+        compose.runOnIdle { games.settings = KidsSettings() }
+        compose.waitForIdle()
+        assertEquals(6, tagsOf(KIDS_WORD_TAG).size)
+        assertEquals(plain, games.cards())
+    }
+
+    private fun boundsOf(tag: String) =
+        compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+
+    @Test
+    fun theLongestWordsNeverCoverThePictureNotEvenWhileTheyGrow() {
+        games.show(ListenRound(Language.ENGLISH, six), letters = 2f)
+        repeat(Language.entries.size) {
+            touch(KIDS_LANGUAGE_TAG)
+            val language = Language.entries.first { it.code == tagsOf(KIDS_WORD_TAG).first().substringBefore('/') }
+            six.forEachIndexed { spot, picture ->
+                val clip = picture.word.clip(language)
+                fun covers() = boundsOf("$KIDS_PICTURE_TAG$spot").bottom - boundsOf("$KIDS_WORD_TAG${clip.key}").top
+                assertTrue("${clip.key} covers ${covers()} px", covers() <= 1f)
+                saying(clip.word.value, language)
+                assertTrue("${clip.key} covers ${covers()} px while it is said", covers() <= 1f)
+            }
+            saying("bike", language)
+            TestShots.take("kids-longest-words-${language.code}")
+        }
+    }
+
+    @Test
+    fun onATabletEachSmallFlagGoesStraightToItsLanguage() {
+        games.show(ListenRound(Language.MANDARIN, six), widthDp = 1280, heightDp = 800)
+        assertEquals(listOf("cy", "en"), tagsOf(KIDS_FLAG_TAG))
+        games.assertBigEnough(count = 2, games.flags())
+        touch("${KIDS_FLAG_TAG}en")
+        assertTrue(tagsOf(KIDS_WORD_TAG).all { it.startsWith("en/") })
+        assertEquals(listOf("zh", "cy"), tagsOf(KIDS_FLAG_TAG))
+    }
+
+    @Test
+    fun onAPhoneTheLargeFlagIsTheOnlyOne() {
+        games.show(ListenRound(Language.MANDARIN, six))
+        assertEquals(emptyList<String>(), tagsOf(KIDS_FLAG_TAG))
+    }
+
+    @Test
+    fun aPairCardShowsItsWordOnlyFaceUp() {
+        val pairs = listOf("dog", "train", "dog", "train").map(games::picture)
+        games.show(PairsRound(Language.WELSH, pairs))
+        assertEquals(emptyList<String>(), tagsOf(KIDS_WORD_TAG))
+        games.tap(1)
+        assertEquals(listOf("cy/train"), tagsOf(KIDS_WORD_TAG))
+    }
+
+    @Test
+    fun onALargeTabletHeldSideways() {
+        games.show(first = null, widthDp = 1280, heightDp = 800)
+        games.assertBigEnough(count = 4, games.flags())
+        TestShots.take("kids-tablet-first-screen")
+    }
+
+    @Test
+    fun onALargeTabletSixPicturesAreNoSmallerThanTheyWere() {
+        games.show(ListenRound(Language.MANDARIN, six), widthDp = 1280, heightDp = 800)
+        games.cards().forEach { assertTrue("$it dp", it >= 259f) }
+        saying("bike", Language.MANDARIN)
+        TestShots.take("kids-tablet-listen")
+    }
+
+    private fun everyReading(picture: String) = Reading.entries.forEach { reading ->
+        compose.runOnIdle { games.settings = KidsSettings(reading = reading) }
+        saying("bike", Language.MANDARIN)
+        TestShots.take("$picture-${reading.name.lowercase()}")
+    }
+
+    @Test
+    fun everyWayToReadMandarinOnATablet() {
+        games.show(ListenRound(Language.MANDARIN, six), widthDp = 1280, heightDp = 800)
+        everyReading("kids-reading-tablet")
+    }
+
+    @Test
+    fun everyWayToReadMandarinInTheLargestLetters() {
+        games.show(ListenRound(Language.MANDARIN, six), letters = 2f)
+        everyReading("kids-reading-largest-letters")
+    }
+
+    @Test
+    fun theFlagsInTheLargestLetters() {
+        games.show(first = null, letters = 2f)
+        games.assertBigEnough(count = 4, games.flags())
+        TestShots.take("kids-flags-largest-letters")
+    }
+
+    @Test
+    fun onALargeTabletTheDragonAsks() {
+        val asked = Question(games.picture("bike"), listOf("dog", "helicopter", "egg").map(games::picture), place = 2)
+        val round = FindRound(Language.MANDARIN, listOf(asked), offered = FindRound.MOST)
+        games.show(round, widthDp = 1280, heightDp = 800, settings = zhuyin)
+        saying("bike", Language.MANDARIN)
+        TestShots.take("kids-tablet-find")
+    }
+
+    @Test
+    fun onALargeTabletTheyCount() {
+        val round = CountRound(Language.MANDARIN, "🦆", Words.numbers.take(7), counted = listOf(0, 1, 2, 3))
+        games.show(round, widthDp = 1280, heightDp = 800)
+        TestShots.take("kids-tablet-count")
+    }
+
+    @Test
+    fun theGrownUpChoosesWhatStandsBeneathTheCharacters() {
+        val container = FakeAppContainer()
+        compose.setContent { TotumTheme(darkTheme = false) { KidsCornerScreen(container, onBack = {}) } }
+        val chip = "$KIDS_READING_TAG${Reading.ZHUYIN.name}"
+        compose.onNodeWithTag(KIDS_PAGE_TAG)
+            .performScrollToNode(SemanticsMatcher.expectValue(SemanticsProperties.TestTag, chip))
+        touch(chip)
+        compose.onNodeWithTag(chip).assertIsSelected()
+        assertEquals(Reading.ZHUYIN, container.kidsCorner.settings.value.reading)
+        TestShots.take("kids-written-choices")
+    }
+}

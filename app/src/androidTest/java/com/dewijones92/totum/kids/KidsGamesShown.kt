@@ -9,6 +9,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -28,6 +29,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.support.PhoneInHand
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.kids.KIDS_CARD_TAG
+import com.dewijones92.totum.ui.kids.KIDS_FLAG_TAG
 import com.dewijones92.totum.ui.kids.KIDS_FRIEND_TAG
 import com.dewijones92.totum.ui.kids.KidsGames
 import com.dewijones92.totum.ui.kids.LocalDriver
@@ -42,6 +44,7 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
         private set
     private var pxPerDp = 1f
     private var held by mutableStateOf(DpSize.Zero)
+    var settings by mutableStateOf(KidsSettings())
 
     val listening = ListenRound(
         Language.WELSH,
@@ -68,11 +71,15 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
         dark: Boolean = false,
         weather: Weather = Weather.SUN,
         driver: DriverSeen = DriverSeen(),
+        settings: KidsSettings = KidsSettings(),
     ) {
         turn(widthDp, heightDp)
+        this.settings = settings
         compose.setContent {
             Phone(held.width.value.toInt(), letters, dark) {
-                CompositionLocalProvider(LocalDriver provides driver) { Games(first, held, weather) }
+                CompositionLocalProvider(LocalDriver provides driver) {
+                    key(this.settings) { Games(first, held, weather, this.settings) }
+                }
             }
         }
     }
@@ -102,9 +109,9 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
     }
 
     @Composable
-    private fun Games(first: Round?, size: DpSize, weather: Weather) =
+    private fun Games(first: Round?, size: DpSize, weather: Weather, settings: KidsSettings = KidsSettings()) =
         Surface(Modifier.size(size)) {
-            KidsGames(Rounds(KidsSettings(), Random(1)), voice, first, weather, firstToPass = 0)
+            KidsGames(Rounds(settings, Random(1)), voice, first, weather, firstToPass = 0)
         }
 
     fun tap(spot: Int) {
@@ -115,6 +122,8 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
     fun cards(): List<Float> = sidesOf(KIDS_CARD_TAG)
 
     fun friends(): List<Float> = sidesOf(KIDS_FRIEND_TAG)
+
+    fun flags(): List<Float> = sidesOf(KIDS_FLAG_TAG)
 
     private fun sidesOf(tag: String): List<Float> = compose.onAllNodes(
         SemanticsMatcher("is a $tag") {

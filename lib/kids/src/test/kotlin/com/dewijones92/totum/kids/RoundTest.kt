@@ -31,7 +31,7 @@ class RoundTest {
         assertEquals(listOf(clip("train"), clip("dog")), wrong.say)
         assertEquals(start.aboard, wrong.round.aboard)
         assertEquals(start.choices, (wrong.round as FindRound).choices)
-        assertEquals(start.prompt, wrong.round.prompt)
+        assertEquals(start.question, wrong.round.question)
     }
 
     @Test
