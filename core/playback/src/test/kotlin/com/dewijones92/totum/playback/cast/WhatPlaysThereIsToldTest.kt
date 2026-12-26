@@ -8,6 +8,7 @@ import com.dewijones92.totum.domain.sending.Sending
 import com.dewijones92.totum.domain.sending.SendingText
 import com.dewijones92.totum.domain.sending.StepKind
 import com.dewijones92.totum.domain.sending.StepState
+import com.dewijones92.totum.domain.sending.failure
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -84,6 +85,32 @@ class WhatPlaysThereIsToldTest {
         val failed = state(StepKind.ASKED_TO_PLAY) as StepState.Failed
         assertEquals(Reason.REFUSED, failed.why.reason)
         assertEquals("701 transition not available", failed.why.said?.words)
+    }
+
+    @Test
+    fun `where the queue goes on past a refusal, the message has it and the card is about the next item`() {
+        val forTheMessage = mutableListOf<NearbyRefusal>()
+        val tv = FakeCastControl()
+        val player = bridge(
+            urlFor = { item, _ ->
+                recorder.begin(item.id)
+                NearbyStream("http://192.0.2.5/c/${item.id}/hls.m3u8", direct = false, picture = true)
+            },
+            onRefused = { forTheMessage += it },
+            sendings = { recorder },
+        )
+        player.attach(tv)
+        player.playsFromTheApp("song")
+        listOf(1_000L, 30_000L).forEach { tv.hears(player, it) }
+        tv.onLoad = { throw IOException("cannot play this") }
+        player.setMediaItems(listOf(FakeItem("film", "film")), startIndex = 0, startPositionMs = 0)
+        tv.onLoad = {}
+        player.playsFromTheApp("next")
+
+        assertEquals(listOf(NearbyRefusal("film", "cannot play this", 0L, mayMoveOn = true)), forTheMessage)
+        val card = SendingsHeard().apply { take(told.map(SendingText::write)) }.about("next")
+        assertEquals("next", card?.itemId)
+        assertNull(card?.failure)
     }
 
     @Test
