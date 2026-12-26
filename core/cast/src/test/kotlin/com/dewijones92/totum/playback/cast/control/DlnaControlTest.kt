@@ -95,6 +95,18 @@ class DlnaControlTest {
     }
 
     @Test
+    fun `a speaker that lists only sound is told of music in a type it lists, also for a film`() {
+        FakeRenderer(sink = "http-get:*:audio/mpeg:*,http-get:*:audio/mpegurl:*").use { r ->
+            val c = ready(control(r))
+
+            c.load("http://phone/c/a/hls.m3u8", "application/vnd.apple.mpegurl", "Film", 0, picture = true)
+
+            assertFalse(c.showsPictures)
+            assertEquals("object.item.audioItem.musicTrack" to "audio/mpegurl", described(r))
+        }
+    }
+
+    @Test
     fun `a load waits longer than a question does, so a TV that is slow to open a stream has not refused it`() {
         val patient = JdkUpnpHttp()
         val hasty = object : UpnpHttp by patient {
@@ -401,6 +413,8 @@ class DlnaControlTest {
         assertTrue(DlnaControl.takesPictures("http-get:*:application/x-mpegURL:*"))
         assertTrue(DlnaControl.takesPictures("http-get:*:audio/mpeg:*, http-get:*:video/x-matroska:*"))
         assertFalse(DlnaControl.takesPictures("http-get:*:audio/mpeg:*,http-get:*:audio/x-wav:*"))
+        assertFalse(DlnaControl.takesPictures("http-get:*:audio/mpeg:*,http-get:*:audio/mpegurl:*"))
+        assertTrue("anything", DlnaControl.takesPictures("http-get:*:*:*,http-get:*:audio/mpegurl:*"))
         assertTrue(DlnaControl.takesPictures(""))
     }
 }

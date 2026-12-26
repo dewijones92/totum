@@ -151,8 +151,9 @@ public class DlnaControl(
 
     override fun load(url: String, contentType: String, title: String, startAtMs: Long, picture: Boolean) {
         watch.beforeLoad()
-        val mime = hlsMimeFrom(listed, picture) ?: contentType
-        val upnpClass = if (picture) Didl.VIDEO else Didl.MUSIC
+        val shown = picture && picturesListed
+        val mime = hlsMimeFrom(listed, shown) ?: contentType
+        val upnpClass = if (shown) Didl.VIDEO else Didl.MUSIC
         try {
             runCatching { transport("Stop", by = patientSoap) }
             transport(
@@ -283,7 +284,9 @@ public class DlnaControl(
 
         public fun takesPictures(sink: String): Boolean {
             val mimes = mimesOf(sink)
-            return mimes.isEmpty() || mimes.any { it in HLS_MIMES || it.startsWith("video/") }
+            return mimes.isEmpty() || mimes.any { mime ->
+                mime == "*" || mime.startsWith("video/") || mime in HLS_MIMES && !mime.startsWith("audio/")
+            }
         }
     }
 }
