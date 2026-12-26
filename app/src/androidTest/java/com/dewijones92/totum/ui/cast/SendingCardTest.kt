@@ -224,6 +224,12 @@ class SendingCardTest {
     }
 
     @Test
+    fun pausedAndPlayingAreSaidInTheWordsOfTheRestOfTheApp() {
+        assertEquals("⏸️ Paused on $TV", words.sentence(playing(), paused = true))
+        assertEquals("▶️ Playing on $TV", words.sentence(playing().copy(picture = Part.Unknown)))
+    }
+
+    @Test
     fun whatIsNotKnownIsSaidToBeUnknownAndNotGuessed() {
         val lines = words.parts(Sending(itemId = "film", to = Receiver(TV))).flatMap { it.lines }
 

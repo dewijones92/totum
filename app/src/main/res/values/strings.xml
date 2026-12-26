@@ -1795,8 +1795,6 @@
     <string name="sending_percent_done">%1$d%% done.</string>
     <string name="sending_now_asking">📨 Handing it over to %1$s</string>
     <string name="sending_now_starting">⏳ Handed over. Waiting for it to start on %1$s</string>
-    <string name="sending_now_paused">⏸️ Paused on %1$s</string>
-    <string name="sending_now_plays">📺 Playing on %1$s</string>
     <string name="sending_now_both">📺 Picture and sound play on %1$s</string>
     <string name="sending_now_as_it_is">📺 Picture and sound play, nothing converted, on %1$s</string>
     <string name="sending_now_picture_converted">📺 Picture and sound play, the picture converted, on %1$s</string>

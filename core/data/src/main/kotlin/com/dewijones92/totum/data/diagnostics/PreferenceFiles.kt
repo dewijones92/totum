@@ -54,6 +54,7 @@ public object PreferenceFiles {
         "totum_queue_place",
         "totum_recent_actions",
         "totum_search_history",
+        "totum_sending_card",
         "totum_settings",
         "totum_tab_seen",
         "totum_target_colours",

@@ -19,6 +19,8 @@ import com.dewijones92.totum.domain.sending.failure
 import com.dewijones92.totum.domain.sending.inOneLine
 import com.dewijones92.totum.domain.sending.isPlaying
 import com.dewijones92.totum.domain.sending.now
+import com.dewijones92.totum.targets.DeviceMarkState
+import com.dewijones92.totum.ui.common.deviceStateWords
 import java.util.Locale
 
 @Composable
@@ -40,7 +42,7 @@ internal class SendingWords(private val resources: Resources) {
             is SendNow.Hangs -> now.step.hangsWording()
             is SendNow.MakingReady -> return makingReady(now, sending.to.name)
             is SendNow.Doing -> now.step.doingWording()
-            is SendNow.OnTheDevice -> now.wording()
+            is SendNow.OnTheDevice -> now.wording() ?: return now.asEverywhere(sending.to.name)
             SendNow.Unknown -> R.string.cast_strip_casting
         }
         return text(wording, sending.to.name)
@@ -154,12 +156,15 @@ private val StepState.mark: String
         is StepState.CannotSee, StepState.Unknown -> "❔"
     }
 
+/** Where there is nothing to add to what the rest of the app calls it, the card uses the same words. */
+private fun SendNow.OnTheDevice.asEverywhere(device: String): String =
+    deviceStateWords(if (paused) DeviceMarkState.PAUSED else DeviceMarkState.PLAYING, device)
+
 @StringRes
-private fun SendNow.OnTheDevice.wording(): Int = when {
-    paused -> R.string.sending_now_paused
+private fun SendNow.OnTheDevice.wording(): Int? = when {
+    paused || picture == Part.Unknown -> null
     picture is Part.LeftOut -> R.string.sending_now_sound_only
     picture == Part.NotThere -> R.string.sending_now_sound
-    picture !is Part.Sent -> R.string.sending_now_plays
     sound == Part.NotThere || sound is Part.LeftOut -> R.string.sending_now_picture_only
     nothingWasChanged -> R.string.sending_now_as_it_is
     picture.isConverted -> R.string.sending_now_picture_converted
