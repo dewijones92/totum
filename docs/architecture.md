@@ -33,6 +33,7 @@ for a genuinely strong technical reason, which must be surfaced to Dewi.
 | `:lib:innertube` | pure JVM | YouTube InnerTube seams: auth (TV device-code OAuth), feeds, comments, related, actions, playlists, subscriptions, history. `InnerTubeClient`. |
 | `:lib:common` | pure JVM | `HttpUrl` — the one validated URL type; `SafeXml` — the one parser for network XML (ADR 201, amended 2026-12-02); `LabelledText` — bytes to text by the encoding they name (ADR 274). |
 | `:lib:exsurge` | pure JVM | Exsurge et Disce, the side quest: one sealed state machine and the stats. Android adapters in `app/…/exsurge/`. Deliberately not the shared seam in two places (ADRs 2, 3). |
+| `:core:karaoke` | pure JVM | The owner's karaoke page: its address, its format, which file plays (`KaraokePage`). `explicitApi()`. The app fetches the text and keeps what was chosen (`app/…/karaoke/`, ADR 305). |
 | `:lib:kids` | pure JVM | The kids' corner: `Round` and its four games, `Rounds`, the words and who made each clip. Screens in `app/…/ui/kids/` (ADR 285). `explicitApi()`. |
 | `:lib:reminders` | pure JVM | The reminder kit shared by the side quests (ADR 17); its Android half is `app/…/reminders/kit/`. |
 | `:lib:dailyalarms` | pure JVM | Daily alarms (ADR 18): `DailyAlarm` and the per-day state machine. Android half in `app/…/dailyalarms/`. |
@@ -46,7 +47,7 @@ for a genuinely strong technical reason, which must be surfaced to Dewi.
 |---|---|---|
 | Media item | `MediaItem` | a podcast episode *is* a video — same type |
 | Playback | `PlaybackController` + one `MediaSession` + one mini/full player | anything with `mediaUrl` plays |
-| Play routing | `routeNow` in `:core:domain` → `VideoFile` \| `AudioFile` \| `VideoStream` \| `AudioStream` \| `Refused` | "disk or network, picture or not" is answered once for both pillars |
+| Play routing | `routeNow` in `:core:domain` → `VideoFile` \| `AudioFile` \| `VideoStream` \| `AudioStream` \| `KaraokeStream` \| `External` \| `Refused` | "disk or network, picture or not" is answered once for both pillars |
 | Search | `SearchSource` → sealed `SearchHit` (Podcast \| Video) | iTunes + `ytsearch` adapters |
 | Subscriptions freshness | `ContentRefresher` + `SeenItemsTracker` | podcast RSS + YouTube subs adapters |
 | Downloads | `DownloadManager` + `RoutedDownloadStrategy`, routed on `PlayHandle.pillar` | `EngineDownloadStrategy` (video) / `HttpDownloadStrategy` (enclosure) |
@@ -150,8 +151,8 @@ Chaquopy and Exsurge exceptions) and wins if the two ever disagree.
   one as `LocalVideo`.
 - **"How do I play this, right now?" is answered once**, by `routeNow` in
   `:core:domain` (`PlayRoute.kt`), for both pillars: it takes any copy on disk,
-  whether there is a network and whether Listen mode is on, and returns one of
-  four routes (`VideoFile` | `AudioFile` | `VideoStream` | `AudioStream`) or a
+  whether there is a network and whether Listen mode is on, and returns a
+  route (`VideoFile` | `AudioFile` | `VideoStream` | `AudioStream` | `KaraokeStream` | `External`) or a
   `Refused` with its reason. `PlaybackQueue.route` is the only caller and does
   nothing but carry it out. It exists because the question had **one branch per
   pillar and the branches disagreed**: the podcast branch asked the download store

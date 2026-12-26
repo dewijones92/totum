@@ -620,6 +620,7 @@ worse than on main.
 |---|---|---|---|---|
 | a song, a podcast | ✅ | ✅ | 🟡 silent | ✅ |
 | a saved film (H.264) | ✅ | ✅ | 🟡 starts, then breaks at every jump | ✅ |
+| a karaoke film from its page | ⏳ | ⏳ | ⏳ | ⏳ |
 | the phone's own video (HEVC) | 🔇 | 🔇 | 🟡 nothing plays | 🔇 |
 | a YouTube video, a song that has a video | ✅ | ✅ | 🟡 starts, then breaks at every jump | ✅ |
 | a live stream | ✅ | ✅ | ✅ | ✅ |

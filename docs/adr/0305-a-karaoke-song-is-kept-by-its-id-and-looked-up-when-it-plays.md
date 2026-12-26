@@ -1,0 +1,59 @@
+---
+title: A karaoke song is kept by its id, and looked up when it plays
+kind: adr
+status: accepted
+updated: 2026-12-26
+---
+
+# 305. A karaoke song is kept by its id, and looked up when it plays
+
+- Status: Accepted (Dewi asked for karaoke and left the choices to Claude on 26 Dec 2026)
+- Date: 2026-12-26
+- Extends: [ADR 302](0302-a-screen-gets-the-picture-and-a-speaker-the-sound.md) (sound or picture)
+
+## Context
+
+The owner has a web page of their own with karaoke songs. Each song has finished films with the words in the picture, with and without the
+singer, and the same as sound. Totum should play them like anything else: in the queue, on the phone and on a TV.
+
+- The songs are other people's, and the page's address is private. Neither may be in this repository, a test, a log or a report.
+- Only the page's list of songs has a fixed address. All other addresses change each time the page is released. A song's id never changes.
+- Totum plays music on the phone as sound only. A karaoke song without its picture has no words.
+
+## Decision
+
+**The owner types the page's address in Settings.** Without one, nothing about karaoke is shown and nothing is asked. The address is in a
+file of its own that no backup reads. The shared redactor takes it out of everything that leaves the phone, with the ids, titles and credits
+of the songs read last. Settings says on or off, never the address, because a picture of the page can be in a report.
+
+**A song is its id: `PlayHandle.Karaoke(song)`.** The queue, the history and a shared playlist hold that and no address. An address that
+looks real and leads nowhere would be a trap for every place that reads one. A new case of the sealed type makes each of those places decide:
+
+| Place | What it does |
+|---|---|
+| The queue | `PlayRoute.KaraokeStream`; the song is looked up at each start, as a video is resolved, and plays as an ordinary stream |
+| History | the id is written, whatever address the player held |
+| Share | the title alone |
+| Saving on the phone | not offered yet |
+| The Pi's devices | refused with a sentence, and the song plays on the phone; the Pi cannot look a song up yet |
+| An older version of Totum | finds nothing to play, not a file called after the song |
+
+**`:core:karaoke` reads the page's format.** A file with a higher `format` is refused with "update Totum". A song, a file or a field that this
+version does not know is left out, and the rest works. An address in the page's files is followed only below the page, on its own host.
+
+**One song is one entry.** The film with the singer and the one without are two versions of it, chosen with **🎤 Singer**. The switch keeps the
+place and holds for the next songs. A song with one version has no switch.
+
+**`PictureRule` decides about the picture, from the typed fact that the item is karaoke.** On the phone the film opens in every mode. On mobile
+data it is the page's sound, unless Watch is the mode, with **Show the picture** as for any item. Listen counts for this song alone and does not
+change the phone's mode. A TV and a speaker get what they always get.
+
+## Consequences
+
+- Every start asks the page for two small files. Without a connection a song does not start, even if it was heard before.
+- A phone file and a karaoke song now both have no address of their own, so "can this be started?" and "can this be saved?" have one answer
+  each: `MediaItem.canStart` and `MediaItem.canBeDownloaded`.
+- The picture of a song in a list is written as `https://karaoke.totum.invalid/<id>`, as phone media has its own host that leads nowhere, and is
+  found through the list of songs when it is drawn. A list read in the last five minutes is used again.
+- The report's text loses a word that happens to be the title of a song on the page. That is the safe side.
+- Not done: slow films and other keys, the words as text in the player, saving a song, the Pi.
