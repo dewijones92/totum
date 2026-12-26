@@ -108,12 +108,25 @@ class CastFailuresTest {
     }
 
     @Test
+    fun `a file that is gone is told at the first miss, and once`() {
+        val f = failures()
+        val gone = SourceGone(IOException("boom"))
+
+        assertTrue(f.failed("a", "manifest.mpd", gone))
+        repeat(3) { assertFalse(f.failed("a", "manifest.mpd", gone)) }
+
+        assertEquals(listOf<Pair<String, String?>>("a" to "the file is no longer there"), tv.failures)
+    }
+
+    @Test
     fun `a file counts as gone only when it is a file and is not there`() {
         val cause = IOException("boom")
         val there = File.createTempFile("made-up", ".m4a").apply { deleteOnExit() }
 
         assertSame(cause, SourceGone.orSame(there.path, cause))
-        assertSame(cause, SourceGone.orSame("https://songs.example/tin-boat.m4a", cause))
+        listOf("https://songs.example/tin-boat.m4a", "content://media/external/audio/media/42").forEach {
+            assertSame(it, cause, SourceGone.orSame(it, cause))
+        }
         assertTrue(there.delete())
         assertTrue(SourceGone.orSame(there.path, cause) is SourceGone)
         assertTrue(SourceGone.orSame(there.toURI().toString(), cause) is SourceGone)

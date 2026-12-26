@@ -12,7 +12,7 @@ updated: 2026-12-26
 Seen in the real-app test (ADR 301), 2026-12-26: the middle one of three songs was deleted from the phone while the first one played on
 CastBay. The queue does go on, and the phone does tell, in plain words since then. But there are about 21 s of silence.
 
-The phone knows after 0.1 s that the file is not there, and says so after 1.5 s (three failed requests, `CastFailures`). The queue waits
+The phone knows after 0.1 s that the file is not there, and says so at the first failed request (`CastFailures`). The queue waits
 until CastBay gives up by itself, 21 s after the load. A TV that never gives up was not tried.
 
 The cure: when the phone knows, the queue goes on at once and says why (Claude's choice, 26 Dec 2026; the rule of ADR 201 stays). It waits

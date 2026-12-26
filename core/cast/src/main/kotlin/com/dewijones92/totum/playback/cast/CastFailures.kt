@@ -21,21 +21,23 @@ public class CastFailures(
 
     private class Told(val why: Why, var failedLastAt: Long)
 
+    /** Told after [threshold] failures, but at the first when the file is gone: asking again does not bring it back. */
     @Synchronized
     public fun failed(mediaId: String, what: String, cause: Throwable): Boolean {
         val at = now()
         val recent = seen.getOrPut(mediaId) { mutableListOf() }
         recent.removeAll { at - it > windowMs }
         recent += at
+        val enough = if (cause.has<SourceGone>()) 1 else threshold
         Diag.warn(
             "cast",
-            "$mediaId: $what failed (${recent.size} of $threshold before the user is told): $cause",
+            "$mediaId: $what failed (${recent.size} of $enough before the user is told): $cause",
             cause,
         )
         told[mediaId]?.failedLastAt = at
-        if (recent.size < threshold || told.containsKey(mediaId)) return false
+        if (recent.size < enough || told.containsKey(mediaId)) return false
         val reason = reasonOf(cause)
-        Diag.warn("cast", "$mediaId: ${recent.size} failures in ${windowMs / MS_PER_S}s; telling the user: $reason")
+        Diag.warn("cast", "$mediaId: ${recent.size} failure(s) in ${windowMs / MS_PER_S}s; telling the user: $reason")
         tvs.failed(mediaId, reason)
         tell(mediaId, what, whyOf(cause))
         return true

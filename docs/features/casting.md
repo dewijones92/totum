@@ -532,7 +532,8 @@ could not be loaded, or only the sound saved and no internet. The reason is the 
 failed, the failure stays on the card, on a device of the Pi too.
 
 What the system says about a file, with its path, goes to the log only. The card says "Totum could not read the file" or "The file is no
-longer there" (`CastFailures.whyOf`; Claude's choice, 26 Dec 2026).
+longer there" (`CastFailures.whyOf`; Claude's choice, 26 Dec 2026). A file that is gone is told at the first miss, because asking again does
+not bring it back; anything else after three failures in a minute.
 
 A failure that is over goes from the card, and its step is again what it was. The code that decides fills it through `SendingRecorder`; `SendingWords` puts it into words. A device that says nothing gets "not known".
 In the log: `dewidebug sending <item> to "<device>" over <way> …`, one line for each change. In a report: `cast.sending` and

@@ -40,6 +40,9 @@ and what does not work this way. What is not known is `Unknown` and the card say
   exact one was told already.
 - **Only the last four items are kept, the one that plays always among them**, because all of them are told with each change and a speaker can
   play hundreds of songs in one go. A next item that is replaced before it plays is not let go on the phone, so the oldest can be the one that plays.
+- **A file that is gone is said in plain words, at the first miss** (`Reason.FILE_IS_GONE`; Claude's choice, 26 Dec 2026). Whether it is gone
+  is asked of the disk, not read out of the error. A `content:` address has no path to look at, so there Totum says only that it could not
+  read the file. Neither the error nor the path is shown, copied or put in the report's line of the card; the log has both.
 - **How much the device fetched** is counted where the server answers it, and told at most every 5 s while something comes. It gets no line
   in the log. What a device fetches from the internet by itself is not counted.
 - **The sound is always converted when the phone or the Pi serves it.** The reason said is the volume boost when that is on, then the

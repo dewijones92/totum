@@ -44,7 +44,8 @@ internal fun Reason.wording(): Int = when (this) {
 @StringRes
 @Suppress("CyclomaticComplexMethod")
 internal fun Reason.advice(): Int? = when (this) {
-    Reason.CANNOT_PLAY_THIS_FORMAT, Reason.CANNOT_BE_READ, Reason.FILE_IS_GONE -> R.string.sending_try_another_copy
+    Reason.CANNOT_PLAY_THIS_FORMAT, Reason.CANNOT_BE_READ -> R.string.sending_try_another_copy
+    Reason.FILE_IS_GONE -> R.string.sending_try_download_again
     Reason.CANNOT_PLAY_THIS_SIZE -> R.string.sending_try_lower_picture
     Reason.THIS_WAY_CANNOT_CARRY_IT -> R.string.sending_try_another_way
     Reason.ONLY_SOUND_WAS_ASKED_FOR -> R.string.sending_try_watch

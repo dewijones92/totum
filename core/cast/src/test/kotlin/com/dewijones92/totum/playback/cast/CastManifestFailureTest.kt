@@ -1,11 +1,16 @@
 package com.dewijones92.totum.playback.cast
 
+import com.dewijones92.totum.domain.sending.Reason
 import com.dewijones92.totum.domain.sending.StepKind
 import com.dewijones92.totum.domain.sending.StepState
+import com.dewijones92.totum.domain.sending.Why
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
+import java.io.FileNotFoundException
 import java.net.ServerSocket
 
 class CastManifestFailureTest {
@@ -13,11 +18,11 @@ class CastManifestFailureTest {
     private val port = ServerSocket(0).use { it.localPort }
     private val host = FakeCastHost("http://pi:$port")
     private val tv = FakeCastTv()
+    private var cannotRead: Exception = NoReadableTracks("a", "0 track(s): none; seekability unknown")
     private val server = CastStreamServer(
         engines = {
             object : AudioEngine by FakeAudioEngine() {
-                override fun probe(): AudioProbe =
-                    throw NoReadableTracks("a", "0 track(s): none; seekability unknown")
+                override fun probe(): AudioProbe = throw cannotRead
             }
         },
         skipSilence = { false },
@@ -54,4 +59,33 @@ class CastManifestFailureTest {
 
         assertTrue(tv.failures.isEmpty())
     }
+
+    @Test
+    fun `a file deleted after it was sent is said to be gone at once, and nobody sees its path or the error`() {
+        val file = File.createTempFile("made-up", ".mp3")
+        val url = server.urlFor(CastItem("a", file.path, listening = true))!!
+        cannotRead = FileNotFoundException("${file.path}: open failed: ENOENT (No such file or directory)")
+        assertTrue(file.delete())
+        assertNull("nothing is told before it is asked for", whyNotMadeReady())
+
+        assertEquals(502, get(url).first)
+
+        assertEquals(listOf<Pair<String, String?>>("a" to "the file is no longer there"), tv.failures)
+        assertEquals(Why(Reason.FILE_IS_GONE), whyNotMadeReady())
+    }
+
+    @Test
+    fun `a file that is there and cannot be read is not said to be gone`() {
+        val file = File.createTempFile("made-up", ".mp3").apply { deleteOnExit() }
+        val url = server.urlFor(CastItem("a", file.path, listening = true))!!
+        cannotRead = FileNotFoundException("${file.path}: open failed: EACCES (Permission denied)")
+
+        repeat(3) { get(url) }
+
+        assertEquals(Why(Reason.CANNOT_BE_READ), whyNotMadeReady())
+    }
+
+    private fun whyNotMadeReady(): Why? = tv.told.lastOrNull()?.steps
+        ?.firstOrNull { it.kind == StepKind.MADE_READY }
+        ?.let { (it.state as? StepState.Failed)?.why }
 }

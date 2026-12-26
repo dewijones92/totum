@@ -1962,6 +1962,7 @@
     <string name="sending_why_nearly_every">Totum sends every device this kind of sound, because nearly all of them play it.</string>
     <string name="sending_why_unknown">Totum does not know why.</string>
     <string name="sending_try_another_copy">👉 Another copy of it may work.</string>
+    <string name="sending_try_download_again">👉 If it was a download, download it again.</string>
     <string name="sending_try_lower_picture">👉 A lower picture quality may work.</string>
     <string name="sending_try_another_way">👉 Tap the cast button and choose another way or another device.</string>
     <string name="sending_try_watch">👉 Choose Watch to send the picture too.</string>

@@ -10,8 +10,13 @@ public class SourceSaidNo(status: Int) : IOException("the source answered $statu
 public class SourceGone(cause: Throwable) : IOException("the file is no longer there", cause) {
 
     public companion object {
-        /** [cause] when [url] is an address or its file is still there. */
-        public fun orSame(url: String, cause: Throwable): Throwable =
-            if (url.startsWith("http") || File(CastStreamServer.pathOf(url)).exists()) cause else SourceGone(cause)
+        /**
+         * [cause], unless [url] is a file and the disk says that it is not there. A `content:` address has no path to
+         * look at, and its owner words "gone" and "not allowed" alike, so it is never said to be gone.
+         */
+        public fun orSame(url: String, cause: Throwable): Throwable {
+            val isFile = url.startsWith("file:") || url.startsWith("/")
+            return if (isFile && !File(CastStreamServer.pathOf(url)).exists()) SourceGone(cause) else cause
+        }
     }
 }
