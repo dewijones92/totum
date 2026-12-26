@@ -1,6 +1,6 @@
 package com.dewijones92.totum.ui.kids
 
-import android.content.res.AssetManager
+import android.content.Context
 import android.graphics.BitmapFactory
 import android.util.LruCache
 import androidx.compose.foundation.Image
@@ -19,6 +19,8 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.core.graphics.drawable.toBitmap
+import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.kids.KidsCorner
 import com.dewijones92.totum.theme.KidsInk
@@ -26,25 +28,44 @@ import com.dewijones92.totum.theme.KidsInk
 internal object KidsPictures {
     private const val HELD = 48
     private const val JOINS_NOTHING = 0xFE0F
+    private const val OWN_SIDE = 512
+    val OWN = mapOf(
+        "mango" to R.drawable.kids_mango,
+        "mango waves" to R.drawable.kids_mango_wave,
+        "mango laughs" to R.drawable.kids_mango_joy,
+        "temple" to R.drawable.kids_temple,
+        "temple lit" to R.drawable.kids_temple_lit,
+        "castle" to R.drawable.kids_castle,
+        "barn" to R.drawable.kids_barn,
+        "pumpkin" to R.drawable.kids_pumpkin,
+        "plane" to R.drawable.kids_plane,
+        "stall" to R.drawable.kids_stall,
+        "trailer" to R.drawable.kids_trailer,
+        "bowl" to R.drawable.kids_bowl,
+        "oven" to R.drawable.kids_oven,
+        "oven hot" to R.drawable.kids_oven_hot,
+        "shell" to R.drawable.kids_shell,
+    )
     private val held = LruCache<String, ImageBitmap>(HELD)
 
     fun fileOf(drawn: String): String = drawn.codePoints().toArray()
         .filter { it != JOINS_NOTHING }
         .joinToString("-", prefix = "kids/pictures/", postfix = ".webp") { it.toString(radix = 16) }
 
-    fun of(assets: AssetManager, drawn: String): ImageBitmap? = held[drawn] ?: read(assets, drawn)?.also {
+    fun of(context: Context, drawn: String): ImageBitmap? = held[drawn] ?: read(context, drawn)?.also {
         held.put(drawn, it)
     }
 
-    private fun read(assets: AssetManager, drawn: String): ImageBitmap? = runCatching {
-        assets.open(fileOf(drawn)).use(BitmapFactory::decodeStream).asImageBitmap()
+    private fun read(context: Context, drawn: String): ImageBitmap? = runCatching {
+        val own = OWN[drawn]?.let { checkNotNull(context.getDrawable(it)).toBitmap(OWN_SIDE, OWN_SIDE) }
+        (own ?: context.assets.open(fileOf(drawn)).use(BitmapFactory::decodeStream)).asImageBitmap()
     }.onFailure { Diag.warn(KidsCorner.TAG, "no picture for $drawn; its emoji is shown", it) }.getOrNull()
 }
 
 @Composable
 internal fun rememberPicture(drawn: String): ImageBitmap? {
-    val assets = LocalContext.current.assets
-    return remember(drawn) { KidsPictures.of(assets, drawn) }
+    val context = LocalContext.current
+    return remember(drawn) { KidsPictures.of(context, drawn) }
 }
 
 @Composable

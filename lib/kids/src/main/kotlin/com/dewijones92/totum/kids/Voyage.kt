@@ -12,6 +12,7 @@ public enum class Stop {
     ;
 
     public val next: Stop? get() = entries.getOrNull(ordinal + 1)
+    public val previous: Stop? get() = entries.getOrNull(ordinal - 1)
 }
 
 @Serializable

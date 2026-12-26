@@ -53,11 +53,13 @@ public data class Baking(
             val cake = voyage.luggage.cake
             val step = when {
                 !cake.baked -> BakingStep.EGGS
+                voyage.train != Stop.BAKERY -> BakingStep.ICING
                 cake.candles > 0 -> BakingStep.CANDLES
                 cake.toppings.isNotEmpty() -> BakingStep.FRUIT
                 else -> BakingStep.ICING
             }
-            return Baking(step, cake, voyage.candles)
+            val again = voyage.train != Stop.BAKERY
+            return Baking(step, if (again) cake.copy(candles = 0) else cake, voyage.candles)
         }
     }
 }

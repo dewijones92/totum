@@ -41,6 +41,7 @@ class KidsCorner(
             "kidsCorner.clipsLeftOut" to state.value.leftOut.size.toString(),
             "kidsCorner.ownRecordings" to own.kept.value.size.toString(),
             "kidsCorner.driver" to driver.seen.value.told(),
+            "kidsCorner.voyage" to store.voyage().train.name.lowercase(),
         )
 
     fun change(what: String, by: (KidsSettings) -> KidsSettings) {
@@ -49,6 +50,10 @@ class KidsCorner(
         store.write(next)
         state.value = next
     }
+
+    fun voyage(): Voyage = store.voyage()
+
+    fun keep(voyage: Voyage) = store.keep(voyage)
 
     fun rounds(): Rounds = Rounds(state.value, recorded = own.kept.value)
 

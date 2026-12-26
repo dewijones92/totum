@@ -6,10 +6,15 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -21,11 +26,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
@@ -37,6 +45,7 @@ import com.dewijones92.totum.kids.KidsVoice
 import com.dewijones92.totum.kids.Round
 import com.dewijones92.totum.kids.Rounds
 import com.dewijones92.totum.theme.KidsLight
+import com.dewijones92.totum.theme.KidsMapSea
 import com.dewijones92.totum.ui.common.rememberAnimatorScale
 import com.dewijones92.totum.ui.player.FullscreenEffect
 import kotlinx.coroutines.withContext
@@ -62,7 +71,10 @@ fun KidsCornerStage(corner: KidsCorner, kidLock: KidLock) {
     val label = stringResource(R.string.kids_stage)
     Box(Modifier.fillMaxSize().testTag(KIDS_STAGE_TAG).semantics { contentDescription = label }) {
         CompositionLocalProvider(LocalDriver provides driver) {
-            KidsGames(remember { corner.rounds() }, corner.inTheGames, pace = rememberPace())
+            val travels = remember {
+                Travels(corner.voyage(), corner.settings.value, corner.inTheGames, corner::keep)
+            }
+            KidsGames(remember { corner.rounds() }, corner.inTheGames, pace = rememberPace(), travels = travels)
         }
         if (!pinned) UnlockCorner(kidLock, Modifier.align(Alignment.TopStart).safeDrawingPadding())
     }
@@ -76,6 +88,7 @@ internal fun KidsGames(
     weather: Weather = remember { Weather.entries.random() },
     firstToPass: Int = remember { Random.nextInt(ANYBODY) },
     pace: Pace = remember { Pace() },
+    travels: Travels? = null,
 ) {
     val visit = remember { Visit(rounds, voice, first) }
     val halt = remember { Halt() }
@@ -84,6 +97,7 @@ internal fun KidsGames(
     val speed = rememberAnimatorScale()
     val moves = speed > 0f
     val now = visit.round
+    val away = travels?.takeIf { !it.playground && now == null && halt.travelling == null }
     val saying = voice.saying.collectAsStateWithLifecycle()
     val written = remember { Written(rounds.settings, saying) }
     val air = Air(
@@ -92,13 +106,17 @@ internal fun KidsGames(
         firstToPass = firstToPass.takeIf { now == null },
         falls = pace.falls,
     )
-    SideEffect { pace.now(showing(now, halt), falling = weather.falls) }
+    SideEffect { pace.now(if (away != null) Showing.VOYAGE else showing(now, halt), falling = weather.falls) }
     LaunchedEffect(Unit) { Diag.log(KidsCorner.TAG, "this visit has ${weather.name.lowercase()}, moving=$moves") }
     val land = landOf(now?.let(::placeOf) ?: halt.place, air)
     CompositionLocalProvider(LocalWritten provides written) {
         BoxWithConstraints(Modifier.fillMaxSize().background(land.sky.last()).noticing(company)) {
             val room = roomIn(constraints)
             val look = Look(land, clock, room)
+            if (away != null) {
+                VoyageScreen(away, visit, look, air.night, voice, company)
+                return@BoxWithConstraints
+            }
             Landscape(now?.let(::placeOf) ?: halt.place, air, clock, halt)
             halt.travelling?.let { BehindTheTrain(it, room.stage, air) }
             Blooms(land.petals)
@@ -109,6 +127,9 @@ internal fun KidsGames(
                         WhoDrives(room)
                     }
                     Station(visit, air.night, halt, look, voice)
+                    if (travels != null && halt.travelling == null) {
+                        ToTheMap(travels, Modifier.align(if (room.wide) Alignment.CenterEnd else Alignment.TopEnd))
+                    }
                 } else {
                     RoundScreen(now, visit, look, voice) {
                         halt.depart(now, room.friends, moves)
@@ -124,6 +145,24 @@ internal fun KidsGames(
         }
     }
     halt.trip?.let { Rolls(it, speed) }
+}
+
+@Composable
+private fun ToTheMap(travels: Travels, modifier: Modifier) {
+    val spoken = stringResource(R.string.kids_map)
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .size(CORNER)
+            .testTag(KIDS_TO_THE_MAP_TAG)
+            .semantics { contentDescription = spoken }
+            .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button) {
+                travels.toTheMap()
+            }
+            .padding(6.dp)
+            .shadow(4.dp, CircleShape)
+            .background(KidsMapSea, CircleShape),
+    ) { Drawn("castle", 42.dp) }
 }
 
 @Composable
@@ -153,5 +192,6 @@ private fun Landscape(place: Place, air: Air, clock: FloatState, halt: Halt) {
 }
 
 const val KIDS_STAGE_TAG = "kids-stage"
+internal const val KIDS_TO_THE_MAP_TAG = "kids-to-the-map"
 internal val KIDS_PAPER = KidsLight.copy(alpha = 0.95f)
 private const val ANYBODY = 99

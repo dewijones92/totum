@@ -18,12 +18,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -85,41 +83,17 @@ internal fun RoundScreen(round: Round, visit: Visit, look: Look, voice: KidsVoic
 }
 
 @Composable
-private fun RoundAt(round: Round, visit: Visit, look: Look, voice: KidsVoice, modifier: Modifier) = Column(modifier) {
-    val asked = round.question
-    if (look.room.wide) {
-        val sides = if (look.room.large) LARGE_SIDES else SIDES
-        Row(Modifier.weight(1f).padding(horizontal = EDGE).padding(top = EDGE)) {
-            Column(Modifier.width(sides.first).fillMaxHeight(), Arrangement.SpaceBetween) {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    LanguageSign(round, visit, look.room)
-                    if (look.room.flags) OtherFlags(round, visit)
-                }
-                if (asked != null) Teller(asked, voice, look)
-            }
-            Box(Modifier.weight(1f)) { ChangingBoard(round, look.clock, visit::tap) }
-            Box(Modifier.width(sides.second), contentAlignment = Alignment.TopEnd) { HomeButton(visit::leave) }
-        }
-    } else {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = EDGE)) {
-            Spacer(Modifier.size(CORNER))
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(EDGE, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.weight(1f),
-            ) {
-                LanguageSign(round, visit, look.room)
-                if (look.room.flags) OtherFlags(round, visit)
-            }
-            HomeButton(visit::leave)
-        }
-        Box(Modifier.weight(1f).padding(horizontal = EDGE)) { ChangingBoard(round, look.clock, visit::tap) }
-        if (asked != null) Teller(asked, voice, look, Modifier.padding(start = EDGE, top = EDGE))
-    }
-}
+private fun RoundAt(round: Round, visit: Visit, look: Look, voice: KidsVoice, modifier: Modifier) = Framed(
+    look = look,
+    sign = Sign(round.language, visit.others(round), visit::turn),
+    asked = round.question,
+    voice = voice,
+    onHome = visit::leave,
+    modifier = modifier,
+) { ChangingBoard(round, look.clock, visit::tap) }
 
 @Composable
-private fun LanguageSign(round: Round, visit: Visit, room: Room) = FlowRow(
+internal fun LanguageSign(sign: Sign, room: Room) = FlowRow(
     horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
     itemVerticalAlignment = Alignment.CenterVertically,
     modifier = Modifier
@@ -127,26 +101,26 @@ private fun LanguageSign(round: Round, visit: Visit, room: Room) = FlowRow(
         .clickable(
             interactionSource = remember { MutableInteractionSource() },
             indication = null,
-            enabled = visit.others(round).isNotEmpty(),
+            enabled = sign.others.isNotEmpty(),
             onClickLabel = stringResource(R.string.kids_next_language),
             role = Role.Button,
-            onClick = { visit.turn() },
+            onClick = { sign.onTurn(null) },
         )
         .background(KIDS_PAPER, RoundedCornerShape(20.dp))
         .padding(horizontal = 12.dp, vertical = 8.dp),
 ) {
     Box {
-        WavingFlag(round.language, room.flag)
-        if (!room.flags && visit.others(round).isNotEmpty()) {
+        WavingFlag(sign.now, room.flag)
+        if (!room.flags && sign.others.isNotEmpty()) {
             Turning(Modifier.align(Alignment.BottomEnd).offset(x = 8.dp, y = 6.dp))
         }
     }
-    val names = listOf(round.language.ownName, round.language.englishName).distinct().take(if (room.low) 1 else 2)
+    val names = listOf(sign.now.ownName, sign.now.englishName).distinct().take(if (room.low) 1 else 2)
     Column {
         names.forEachIndexed { nth, name ->
             Text(
                 text = name,
-                style = MaterialTheme.typography.titleMedium.copy(localeList = round.language.letters),
+                style = MaterialTheme.typography.titleMedium.copy(localeList = sign.now.letters),
                 fontWeight = if (nth == 0) FontWeight.Bold else FontWeight.Normal,
                 color = KidsInk,
             )
@@ -155,8 +129,8 @@ private fun LanguageSign(round: Round, visit: Visit, room: Room) = FlowRow(
 }
 
 @Composable
-private fun OtherFlags(round: Round, visit: Visit) = Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-    visit.others(round).forEach { language ->
+internal fun OtherFlags(sign: Sign) = Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    sign.others.forEach { language ->
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
@@ -164,7 +138,7 @@ private fun OtherFlags(round: Round, visit: Visit) = Row(horizontalArrangement =
                 .testTag("$KIDS_FLAG_TAG${language.code}")
                 .semantics { contentDescription = language.ownName }
                 .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button) {
-                    visit.turn(language)
+                    sign.onTurn(language)
                 }
                 .background(KIDS_PAPER, RoundedCornerShape(16.dp)),
         ) { Flag(language, OTHER_FLAG) }
@@ -190,7 +164,7 @@ private fun DrawScope.turningArrow() {
 }
 
 @Composable
-private fun HomeButton(onOver: () -> Unit) {
+internal fun HomeButton(onOver: () -> Unit) {
     val home = stringResource(R.string.kids_home)
     Box(
         contentAlignment = Alignment.Center,
@@ -222,8 +196,6 @@ internal const val KIDS_LANGUAGE_TAG = "kids-language"
 internal const val KIDS_HOME_TAG = "kids-home"
 internal const val STANDS_MS = 1_000L
 internal const val FADES_MS = 400
-private val SIDES = 148.dp to 148.dp
-private val LARGE_SIDES = 236.dp to 88.dp
 private val OTHER_FLAG = 54.dp
 private const val CHEERS_MS = 800
 private const val RISES = 0.08f

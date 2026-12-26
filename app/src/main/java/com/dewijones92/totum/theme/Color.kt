@@ -120,6 +120,34 @@ val KidsTunnel = Color(0xFF2A2338)
 val KidsSun = Color(0xFFFFD84D)
 val KidsMoon = Color(0xFFFFF6D8)
 val KidsLight = Color(0xFFFFFDF2)
+
+val KidsMapGrass = Color(0xFF8BD06A)
+val KidsMapSea = Color(0xFF6CC7EE)
+val KidsMapSand = Color(0xFFFBE6B0)
+val KidsMapIsland = Color(0xFFA4DC7F)
+val KidsMountain = listOf(Color(0xFF55B06C), Color(0xFF469D5D))
+val KidsMountainFar = listOf(Color(0xFF5FB98A), Color(0xFF4FA87A))
+val KidsMountainNight = listOf(Color(0xFF3D5A94), Color(0xFF36508A))
+val KidsPartySky = listOf(Color(0xFF322C78), Color(0xFF4E3FA0))
+val KidsPartyGrass = Color(0xFF1E5B52)
+val KidsLanterns = listOf(Color(0xFFF2583E), Color(0xFFFF9A2B), Color(0xFFFFD84D))
+val KidsCloth = Color(0xFFFF9DBC)
+val KidsJumpers = listOf(Color(0xFFC86B9B), Color(0xFF4B8FE2), Color(0xFFF4EFE6), Color(0xFF7A5FD6))
+val KidsKitchen = listOf(Color(0xFFFFE3EA), Color(0xFFFFD3DF))
+val KidsCounter = listOf(Color(0xFFEAB27C), Color(0xFFD99A62))
+val KidsBatter = listOf(Color(0xFFFFE9A8), Color(0xFFF7A53D))
+val KidsSpoon = Color(0xFFB9773F)
+val KidsSponge = listOf(Color(0xFFFFD98A), Color(0xFFFFB45C))
+val KidsCream = listOf(Color(0xFF8FD3FF), Color(0xFFFFB3CB))
+val KidsPlate = Color(0xFFDFE9F5)
+val KidsFlame = Color(0xFFFF9A2B)
+val KidsPaints = listOf(
+    Color(0xFFF2583E),
+    Color(0xFFFFD84D),
+    Color(0xFF4FB54A),
+    Color(0xFF3F7FE0),
+    Color(0xFFFFFDF2),
+)
 val KidsCloud = Color(0xFFFFFFFF)
 val KidsNightCloud = Color(0xFF6A6BB5)
 val KidsTrunk = Color(0xFF8A5A3C)

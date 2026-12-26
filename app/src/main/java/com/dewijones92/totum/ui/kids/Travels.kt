@@ -1,0 +1,99 @@
+package com.dewijones92.totum.ui.kids
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.kids.Clip
+import com.dewijones92.totum.kids.KidsCorner
+import com.dewijones92.totum.kids.KidsSettings
+import com.dewijones92.totum.kids.KidsVoice
+import com.dewijones92.totum.kids.Language
+import com.dewijones92.totum.kids.Luggage
+import com.dewijones92.totum.kids.Passenger
+import com.dewijones92.totum.kids.Stop
+import com.dewijones92.totum.kids.Voyage
+import com.dewijones92.totum.kids.Word
+import com.dewijones92.totum.kids.WordId
+import com.dewijones92.totum.kids.Words
+
+internal class Travels(
+    first: Voyage,
+    settings: KidsSettings,
+    private val voice: KidsVoice,
+    private val keep: (Voyage) -> Unit,
+) {
+    var voyage by mutableStateOf(first)
+        private set
+    var stop: Stop? by mutableStateOf(null)
+        private set
+    var at: Stop? by mutableStateOf(first.train.previous)
+        private set
+    var playground by mutableStateOf(false)
+        private set
+    var language by mutableStateOf(settings.languages.minOrNull() ?: Language.ENGLISH)
+        private set
+    private val words = settings.words.associateBy(Word::id)
+    private val spoken = settings.languages.sorted()
+    private var asked: List<String> = emptyList()
+
+    val others: List<Language> get() = spoken.filter { it > language } + spoken.filter { it < language }
+
+    fun clip(word: String): Clip = (words[WordId(word)] ?: Words[WordId(word)]).clip(language)
+
+    fun say(vararg spoken: String) {
+        asked = listOfNotNull(spoken.lastOrNull())
+        voice.say(spoken.map(::clip))
+    }
+
+    fun count(number: Int) = say(Words.numbers[number - 1].id.value)
+
+    fun arrive(at: Stop, chosen: Language?) {
+        language = chosen ?: others.firstOrNull() ?: language
+        Diag.log(KidsCorner.TAG, "the journey stops at ${at.name.lowercase()} in ${language.englishName}")
+        asked = emptyList()
+        this.at = at
+        stop = at
+    }
+
+    fun play() {
+        Diag.log(KidsCorner.TAG, "from the map to the four games")
+        at = null
+        playground = true
+    }
+
+    fun toTheMap() {
+        voice.stop()
+        stop = null
+        playground = false
+    }
+
+    fun turn(to: Language? = null) {
+        language = to ?: others.firstOrNull() ?: return
+        voice.say(asked.ifEmpty { listOf(Words.greeting.id.value) }.map(::clip))
+    }
+
+    fun keep(luggage: Luggage) {
+        val at = stop ?: return
+        voyage = voyage.keeping(at, luggage).also(keep)
+    }
+
+    fun finish(luggage: Luggage) {
+        val at = stop ?: return
+        voyage = voyage.finished(at, luggage).also(keep)
+        Diag.log(KidsCorner.TAG, "done at ${at.name.lowercase()}; the train is at ${voyage.train.name.lowercase()} now")
+        stop = null
+    }
+}
+
+internal val Passenger.drawn: String
+    get() = when (this) {
+        is Passenger.Ours -> drawn
+        is Passenger.Own -> "🐶"
+    }
+
+internal val Passenger.word: String
+    get() = when (this) {
+        is Passenger.Ours -> word.value
+        is Passenger.Own -> Words.greeting.id.value
+    }

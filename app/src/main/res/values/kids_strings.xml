@@ -84,6 +84,15 @@
     <string name="kids_flags_credit">The flags: flag-icons, Copyright © 2013 Panayiotis Lipiridis. MIT licence. Changes: saved as Android vector drawings.\nhttps://github.com/lipis/flag-icons</string>
     <string name="kids_stage">Kids’ corner</string>
     <string name="kids_home">Choose another game</string>
+    <string name="kids_map">To the map</string>
+    <string name="kids_map_games">The four games</string>
+    <string name="kids_map_patch">The pumpkin patch</string>
+    <string name="kids_map_bakery">The bakery</string>
+    <string name="kids_map_flight">The plane</string>
+    <string name="kids_map_party">The birthday party</string>
+    <string name="kids_go_on">Go on with the train</string>
+    <string name="kids_an_egg">An egg</string>
+    <string name="kids_into_the_oven">The cake, to put in the oven</string>
     <string name="kids_say_again">Say it again</string>
     <string name="kids_card_hidden">A card face down</string>
 </resources>

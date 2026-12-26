@@ -18,6 +18,7 @@ import kotlinx.coroutines.delay
 internal class Company {
     var here by mutableStateOf(true)
     var touches by mutableIntStateOf(0)
+    var held by mutableStateOf(false)
 }
 
 @Composable
@@ -40,7 +41,9 @@ internal fun rememberCompany(): Company {
 internal fun Modifier.noticing(company: Company): Modifier = pointerInput(company) {
     awaitPointerEventScope {
         while (true) {
-            if (awaitPointerEvent(PointerEventPass.Initial).type == PointerEventType.Press) company.touches++
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            if (event.type == PointerEventType.Press) company.touches++
+            company.held = event.changes.any { it.pressed }
         }
     }
 }
