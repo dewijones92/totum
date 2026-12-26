@@ -33,6 +33,8 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 | [🏁 An item finished on the phone can still start where it broke off on a speaker or TV](a-finished-item-can-start-where-it-broke-off-on-a-device.md) | casting/pi | low | done 2026-12-25 (ADRs 282 and 284 amended; not seen on a device) |
 | [🔈 Another app goes on playing under the kids' games](the-kids-games-leave-other-apps-playing.md) | kids | low | done 2026-12-25 (ADR 285; not tried on a real phone) |
 | [🎙️ Save the recorded words to a file](save-the-recorded-words-to-a-file.md) | kids | low | open |
+| [🔍 Find and count in the landscape, not on cards](the-kids-games-in-the-landscape.md) | kids | low | open |
+| [🦕 Feed the dinosaur](feed-the-dinosaur.md) | kids | low | open |
 | [📌 An alarm that rings while another app is pinned cannot be stopped on the screen](an-alarm-under-another-pinned-app-cannot-be-stopped-on-screen.md) | side-quest | medium | open 2026-12-25, waits for Dewi (it changes how an alarm ends) |
 | [📖 A book with many chapters can start late since Media3 1.11.1](a-book-with-many-chapters-can-start-late.md) | playback | medium | open 2026-12-25 (measured on the emulator; waits for January) |
 | [🎧 Say on the row why the download of a playing item creeps](say-why-a-playing-items-download-creeps.md) | downloads | low | done 2026-12-25 (ADR 186 amended; not seen on a phone) |

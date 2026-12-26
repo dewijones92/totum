@@ -418,6 +418,7 @@ internal fun SwitchRow(
     onCheckedChange: (Boolean) -> Unit,
     enabled: Boolean = true,
     inset: Dp = 16.dp,
+    leading: @Composable () -> Unit = {},
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -425,6 +426,7 @@ internal fun SwitchRow(
             .fillMaxWidth()
             .padding(horizontal = inset, vertical = 12.dp),
     ) {
+        leading()
         Column(Modifier.weight(1f)) {
             Text(text = label, style = MaterialTheme.typography.bodyLarge)
             Text(

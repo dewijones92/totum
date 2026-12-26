@@ -31,8 +31,8 @@ public class Rounds(
     }
 
     private fun nextLanguage(possible: List<Language>): Language? {
-        val after = last?.let { possible.firstOrNull { next -> next > it } }
-        return after ?: possible.firstOrNull()
+        val before = last ?: return possible.randomOrNull(random)
+        return possible.firstOrNull { it > before } ?: possible.firstOrNull()
     }
 
     private fun possible(game: Game, language: Language): Boolean = when (game) {
