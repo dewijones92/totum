@@ -20,7 +20,7 @@ public class ScreenControl(
     private val listeners: ScreenListeners,
     private val tag: String,
     private val clock: () -> Long = System::currentTimeMillis,
-    private val wordsFor: ((error: String) -> WhyItFailed)? = null,
+    private val wordsFor: (error: String) -> WhyItFailed? = { null },
 ) : CastControl {
 
     private val stale = StaleReports(clock)
@@ -155,11 +155,11 @@ public class ScreenControl(
     }
 
     private fun failed(error: String) {
-        val words = wordsFor ?: return
         if (endedFor == loads) return
+        val why = wordsFor(error) ?: return
         endedFor = loads
-        whyFailed = words(error)
-        Diag.warn(tag, "dewidebug $screenId: load $loads cannot be played there: ${whyFailed?.inFull}")
+        whyFailed = why
+        Diag.warn(tag, "dewidebug $screenId: load $loads cannot be played there: ${why.inFull}")
         onEnded(true)
     }
 

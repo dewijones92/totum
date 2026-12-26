@@ -13,6 +13,7 @@ import com.dewijones92.totum.playback.cast.ScreenListeners
 import com.dewijones92.totum.playback.cast.ScreenPage
 import com.dewijones92.totum.playback.cast.ScreenWords
 import com.dewijones92.totum.playback.cast.control.CastControl
+import com.dewijones92.totum.playback.cast.control.PageFailure
 import com.dewijones92.totum.playback.cast.control.ScreenControl
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -83,7 +84,14 @@ internal class BrowserControl(
     screenId: String,
     screens: BrowserScreens,
     clock: () -> Long = System::currentTimeMillis,
-) : CastControl by ScreenControl(screenId, screens.link, screens.listeners, TAG, clock).listening()
+) : CastControl by ScreenControl(
+    screenId,
+    screens.link,
+    screens.listeners,
+    TAG,
+    clock,
+    wordsFor = { PageFailure.read(it)?.words() },
+).listening()
 
 internal class BrowserSource(
     private val screens: BrowserScreens,

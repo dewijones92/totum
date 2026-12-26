@@ -135,6 +135,10 @@ def standin_hook(path):
                           "play": True, "rate": 1.0, "title": "A home film", "subs": None})
         elif path == "/standin/stop-here":
             send_to_page({"do": "stop"})
+        elif path == "/standin/press-play":
+            send_to_page({"do": "play"})
+        elif path == "/standin/errors":
+            return 200, [report["error"] for report in state["reports"] if report["error"]]
         elif path != "/standin/starts":
             return 404, {"error": "no such hook"}
     say(f"test hook {path}: version={queue['version']} idle={queue['idle']} blip={queue['blip']} "

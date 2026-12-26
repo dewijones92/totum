@@ -270,5 +270,7 @@ deck only at its next look, and a DLNA TV that offers no volume was not said to 
 
 **Not covered:** a load that fails within milliseconds, before the play command has arrived, is tried once more and then waits. The
 contract stops at the lines the Chromecast helper reads and writes: the helper itself has its own tests, and a real Chromecast
-is not in it. Only DLNA has a word for a film. A page that cannot play an item writes the reason to the log and tells nobody (a gap in
-the contract). A control in an Android module would not be seen by the class check; there is none.
+is not in it. Only DLNA has a word for a film. A control in an Android module would not be seen by the class check; there is none.
+
+**The browser page's gap is closed (26 Dec 2026).** A page that could not play an item wrote the reason to the log and told nobody. Now
+it marks such an error, the item ends as failed with its reason, and waiting for a tap is told apart (`PageFailure`).

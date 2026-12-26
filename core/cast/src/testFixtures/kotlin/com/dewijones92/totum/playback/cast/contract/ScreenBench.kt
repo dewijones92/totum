@@ -18,6 +18,7 @@ public class ScreenBench(
     private val link: ScreenLink,
     override val control: CastControl,
     private val sweep: () -> Unit,
+    private val refusal: String = "format",
     private val passes: (ms: Long) -> Unit,
 ) : CastBench {
     private var heardUpTo = 0L
@@ -106,7 +107,7 @@ public class ScreenBench(
     private fun report() = ask(
         "state",
         "load=$load&pos=$placeMs&playing=${flag(playing)}&ended=${flag(over)}&buffering=0&vol=$volume" +
-            if (wrong) "&error=format" else "",
+            if (wrong) "&error=$refusal" else "",
     )
 
     private fun flag(on: Boolean) = if (on) 1 else 0
