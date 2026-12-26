@@ -58,6 +58,7 @@ internal fun ProvidePlayStates(
         LocalDigests provides container.aiFeatures.digestRuns,
         LocalListeningSwitch provides listeningSwitchUi(container),
         LocalPictureOffer provides pictureOfferUi(container),
+        LocalSoundToSaveData provides soundToSaveData(container),
         LocalDownloadStates provides downloads,
         LocalDownloadsRead provides downloadsRead,
         LocalHomeJobs provides homeJobs,

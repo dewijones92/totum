@@ -387,6 +387,7 @@ import com.dewijones92.totum.queue.FetchWindow
 import com.dewijones92.totum.queue.GroupDownloads
 import com.dewijones92.totum.queue.ListeningSwitcher
 import com.dewijones92.totum.queue.MetadataLookups
+import com.dewijones92.totum.queue.PictureRule
 import com.dewijones92.totum.queue.PlacementChooser
 import com.dewijones92.totum.queue.PlayTrail
 import com.dewijones92.totum.queue.PlaybackQueue
@@ -400,6 +401,7 @@ import com.dewijones92.totum.queue.RepeatOneRule
 import com.dewijones92.totum.queue.SavedRows
 import com.dewijones92.totum.queue.TidyUndoStore
 import com.dewijones92.totum.queue.TrailNavigation
+import com.dewijones92.totum.queue.isSound
 import com.dewijones92.totum.queue.keepTheQueuesPlace
 import com.dewijones92.totum.queue.onlyOtherKindAhead
 import com.dewijones92.totum.queue.passOverReason
@@ -1944,7 +1946,9 @@ class DefaultAppContainer(
                 switchTo = {
                     // The real "listen only" mode, not a private one — so the player's own toggle is
                     // the undo, and the choice survives to the next item as the person would expect.
-                    appPreferences.setPlaybackMode(PlaybackMode.AUDIO)
+                    val there = playsOnAScreen()
+                    if (there && !listeningNow) return@Sound false
+                    if (!there) appPreferences.setPlaybackMode(PlaybackMode.AUDIO)
                     val state = playbackController.state.value
                     playbackQueue.replayCurrent(
                         state?.positionMs ?: 0L,
@@ -1952,7 +1956,13 @@ class DefaultAppContainer(
                         askedBy = "data-saver",
                     )
                 },
-                isChosen = { appPreferences.settings.value.playbackMode == PlaybackMode.AUDIO },
+                isChosen = {
+                    if (playsOnAScreen()) {
+                        listeningNow
+                    } else {
+                        appPreferences.settings.value.playbackMode == PlaybackMode.AUDIO
+                    }
+                },
             ),
             announce = { id ->
                 dataSaverNotifier.switchedToAudio(
@@ -2239,8 +2249,7 @@ class DefaultAppContainer(
                 saveToWatchLater(queued)
                 learnAccountProgressOf(queued)
             },
-            // The same rule the video path uses, so Listen means one thing on both pillars.
-            audioPreferred = ::audioPlaybackPreferred,
+            pictureRule = pictureRule,
             // Asked per play, so an item downloaded after it was queued still plays from disk.
             localCopy = { id -> realCopyFor(id) },
             atHome = homeDownloads::atHome,
@@ -2269,7 +2278,7 @@ class DefaultAppContainer(
             ) { repeat, states, here -> Triple(repeat, states, here) },
             liveRadioGroup = { musicRadio.activeGroupId },
             limitOf = ::pictureLimitOf,
-            pictureIsElsewhere = { CastTarget.screen != null },
+            pictureIsElsewhere = ::playsOnAScreen,
             repeatOneOffForRun = RepeatOneRule(
                 chosen = { appPreferences.settings.value.repeatMode },
                 kidLocked = { kidLock.playsForKids.value },
@@ -2424,9 +2433,17 @@ class DefaultAppContainer(
     }
 
     override val listeningNow: Boolean
-        get() = listeningIn(appPreferences.settings.value.playbackMode, networkHealth.now().metered)
+        get() = pictureRule.listening()
 
-    private fun audioPlaybackPreferred(): Boolean = listeningNow
+    private fun playsOnAScreen(): Boolean = playbackController.playsOn.value?.showsPictures == true
+
+    private val pictureRule by lazy {
+        PictureRule(
+            mode = { appPreferences.settings.value.playbackMode },
+            metered = { networkHealth.now().metered },
+            playsOn = { playbackController.playsOn.value },
+        )
+    }
 
     private suspend fun warmTheNextPicture(item: PlayableItem, handle: PlayHandle.Podcast) {
         val server = homeTorrentServer ?: return
@@ -2547,9 +2564,7 @@ class DefaultAppContainer(
             playbackController,
             youTubeWatchHistory,
             playHistory = playHistoryStore,
-            // Auto means "video on Wi-Fi, audio on mobile data"; the launcher only ever
-            // sees the resolved answer.
-            audioPreferred = ::audioPlaybackPreferred,
+            audioPreferred = { pictureRule.of(it).isSound },
             preferredMaxHeight = {
                 val settings = appPreferences.settings.value
                 CastTarget.screen?.maxHeight

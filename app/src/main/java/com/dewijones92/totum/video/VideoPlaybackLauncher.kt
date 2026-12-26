@@ -64,7 +64,7 @@ class VideoPlaybackLauncher(
      * (Auto having already been turned into audio-or-video by whoever knows about the
      * network). Consulted in exactly one place, so the mode covers every entry point.
      */
-    private val audioPreferred: () -> Boolean = { false },
+    private val audioPreferred: (MediaItem) -> Boolean = { false },
     /**
      * The quality and audio track the user picked by hand, carried to the next video.
      *
@@ -292,7 +292,7 @@ class VideoPlaybackLauncher(
                 return false
             }
         Diag.log("gapless", "dewidebug ${listing.id.value} armed ${armedPick(resolved, url, audioOnly)}")
-        val wantsPicture = !audioOnly && !audioPreferred()
+        val wantsPicture = !audioOnly && !audioPreferred(listing)
         playback.armNext(
             resolved.item.copy(mediaUrl = url),
             skipSegments = resolved.skipSegments,
@@ -305,7 +305,8 @@ class VideoPlaybackLauncher(
 
     private fun armedPick(resolved: VideoResolver.Resolved, url: HttpUrl, pictureRefused: Boolean): String {
         if (url == resolved.audioOnlyUrl) {
-            return "as sound only (picture refused earlier=$pictureRefused, listening mode=${audioPreferred()}) " +
+            val listening = audioPreferred(resolved.item)
+            return "as sound only (picture refused earlier=$pictureRefused, listening mode=$listening) " +
                 whyThisQuality(resolved)
         }
         return "as ${pictureLine(resolved, chosenQuality(resolved))}"
@@ -380,7 +381,7 @@ class VideoPlaybackLauncher(
         // startPositionMs on BOTH branches. The audio branch dropped it, so a rescue that asked to
         // resume an hour in restarted from zero whenever the mode was audio -- which every diagnostics
         // report from Dewi's phone says it is.
-        val soundWanted = audioOnly || (!attempt.forceVideo && audioPreferred())
+        val soundWanted = audioOnly || (!attempt.forceVideo && audioPreferred(listing))
         if (soundWanted && resolved.audioOnlyUrl != null) {
             if (audioOnly) {
                 Diag.log(
@@ -478,7 +479,7 @@ class VideoPlaybackLauncher(
         return when {
             // The cheap stream when listening: an audio-only track is a fraction of the video's size,
             // and holding the picture for a mode that will not show it spends the data twice over.
-            audioPreferred() && audioOnly != null -> audioOnly to null
+            audioPreferred(resolved.item) && audioOnly != null -> audioOnly to null
             else -> chosenQuality(resolved)?.let { it.videoUrl to it.audioUrl }
                 ?: resolved.item.mediaUrl?.let { it to null }
         }

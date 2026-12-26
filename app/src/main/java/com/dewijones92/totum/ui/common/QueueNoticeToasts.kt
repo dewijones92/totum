@@ -91,6 +91,11 @@ internal fun Context.noticeMessage(notice: QueueNotice): String = when (notice) 
         notice.device ?: getString(R.string.cast_strip_unnamed_device),
         notice.reason,
     )
+    is QueueNotice.StaysWithoutItsPicture -> getString(
+        R.string.notice_stays_without_its_picture,
+        ItemShields.titleOf(notice.item.item),
+        notice.device ?: getString(R.string.cast_strip_unnamed_device),
+    )
     is QueueNotice.SavePaused -> savePausedMessage(notice.reason)
 }
 

@@ -24,7 +24,6 @@ import com.dewijones92.totum.innertube.related.YouTubeRelated
 import com.dewijones92.totum.playback.PlaybackIntent
 import com.dewijones92.totum.queue.PlaybackQueue
 import com.dewijones92.totum.settings.AppPreferences
-import com.dewijones92.totum.settings.PlaybackMode
 import com.dewijones92.totum.stars.Stars
 import com.dewijones92.totum.ui.common.toMediaItem
 import com.dewijones92.totum.video.VideoPlaybackLauncher
@@ -81,7 +80,7 @@ constructor(
      */
     fun listen() {
         PlaybackIntent.mark("listen (player)")
-        preferences.setPlaybackMode(PlaybackMode.AUDIO)
+        queue.pictureRule.choose(listen = true, preferences)
         changePlayingMode()
     }
 
@@ -89,7 +88,7 @@ constructor(
     /** Switches to video and makes that the mode. */
     fun watch() {
         PlaybackIntent.mark("watch (player)")
-        preferences.setPlaybackMode(PlaybackMode.VIDEO)
+        queue.pictureRule.choose(listen = false, preferences)
         clearAnyEarlierRefusal()
         changePlayingMode()
     }

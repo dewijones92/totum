@@ -12,8 +12,8 @@ data class PictureOffer(val item: PlayableItem, val atMs: Long)
 
 class PictureOffers internal constructor(
     private val clock: () -> Long,
-    private val listening: () -> Boolean,
-    private val soundOnly: (PlayableItem) -> Boolean,
+    private val rule: PictureRule,
+    private val playsElsewhere: () -> Boolean,
 ) {
     private val _offer = MutableStateFlow<PictureOffer?>(null)
     val offer: StateFlow<PictureOffer?> = _offer.asStateFlow()
@@ -23,9 +23,11 @@ class PictureOffers internal constructor(
     internal fun started(item: PlayableItem, how: String) {
         val id = item.item.id.value
         val picture = item.pictureForSwitching
+        val now = rule.of(item.item)
         val refused = when {
-            !listening() -> "already watching"
-            soundOnly(item) -> "music, or its picture was given up on"
+            playsElsewhere() -> "it plays on a device, and the strip of that device offers it"
+            !now.isSound -> "already watching"
+            now.isOfTheItemItself -> "music, or its picture was given up on"
             picture != Picture.YES -> "picture=$picture"
             else -> null
         }

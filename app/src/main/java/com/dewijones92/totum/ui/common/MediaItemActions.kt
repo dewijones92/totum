@@ -206,7 +206,7 @@ fun rememberMediaItemActions(
             mode = object : ListenMode {
                 override val listening: Boolean get() = container.listeningNow
                 override fun choose(audio: Boolean) =
-                    container.appPreferences.setPlaybackMode(if (audio) PlaybackMode.AUDIO else PlaybackMode.VIDEO)
+                    container.playbackQueue.pictureRule.choose(listen = audio, container.appPreferences)
             },
             ui = object : UiEffects {
                 override fun announce(message: String) {
@@ -219,7 +219,14 @@ fun rememberMediaItemActions(
 
                 override fun expandPlayer() = expandPlayer()
 
-                override fun modeMessage(audio: Boolean): String = if (audio) audioOn else videoOn
+                override fun modeMessage(audio: Boolean): String {
+                    val there = container.playbackController.playsOn.value?.takeIf { it.showsPictures }?.device
+                    return when {
+                        there != null -> context.getString(if (audio) R.string.listen_there else R.string.watch_there, there)
+                        audio -> audioOn
+                        else -> videoOn
+                    }
+                }
             },
             channels = container.channelChooser,
         )
