@@ -40,6 +40,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -217,11 +218,11 @@ class ModeSwitchUsesThePlayingItemTest {
         backgroundScope.launch { queue.notices.collect { told += it } }
         controller.playsOnFlow.value = SPEAKER
         queue.peek(video("current"))
-        advanceUntilIdle()
+        runCurrent()
         val before = controller.played.size
 
         model.watch()
-        advanceUntilIdle()
+        runCurrent()
 
         assertEquals(listOf(QueueNotice.NoScreenThere(SPEAKER)), told.filterIsInstance<QueueNotice.NoScreenThere>())
         assertEquals(before, controller.played.size)
