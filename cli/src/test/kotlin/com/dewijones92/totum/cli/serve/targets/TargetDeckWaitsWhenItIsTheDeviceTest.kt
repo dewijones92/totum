@@ -87,6 +87,22 @@ class TargetDeckWaitsWhenItIsTheDeviceTest {
     }
 
     @Test
+    fun `after a jump the device still counts as playing once it moves on from there`() = runBlocking {
+        val deck = deck()
+        deck.playing("a", "b")
+        deck.control(TargetControl(TargetAction.SEEK, positionMs = 1_200_000))
+        listOf(1_000L, 1_200_000L, 1_203_000L).forEach {
+            player.positionMs = it
+            deck.state()
+        }
+
+        deck.wouldNotPlay()
+
+        assertEquals(listOf("a", "b"), tried())
+        assertTrue(deck.state().playing)
+    }
+
+    @Test
     fun `an item that plays in between starts the count again`() = runBlocking {
         val deck = deck()
         deck.playing("a", "b", "c", "d")
