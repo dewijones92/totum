@@ -46,7 +46,7 @@ import com.dewijones92.totum.domain.sending.Without
 import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.playback.fake.FakePlaybackController
 import com.dewijones92.totum.theme.TotumTheme
-import com.dewijones92.totum.ui.TestShots
+import com.dewijones92.totum.ui.WholeDrawing
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -63,6 +63,7 @@ class SendingCardTest {
     private val control = FakePlaybackController().apply { nearbyDeviceFlow.value = TV }
     private val card = SendingCardOpen()
     private var sending by mutableStateOf<Sending?>(null)
+    private val drawing = WholeDrawing()
 
     private fun state(of: Sending?) = PlaybackState(
         itemId = MediaItemId("film"),
@@ -84,10 +85,11 @@ class SendingCardTest {
         width: Dp = 380.dp,
         letters: Float = 1f,
         dark: Boolean = false,
+        forAPicture: Boolean = false,
     ) {
         sending = what
         compose.setContent {
-            val pxPerDp = LocalDensity.current.density
+            val pxPerDp = if (forAPicture) SHARP else LocalDensity.current.density
             CompositionLocalProvider(
                 LocalDensity provides Density(pxPerDp, letters),
                 LocalScreenControl provides control,
@@ -96,7 +98,9 @@ class SendingCardTest {
                 TotumTheme(darkTheme = dark) {
                     Surface {
                         Column(Modifier.verticalScroll(rememberScrollState())) {
-                            Box(Modifier.requiredWidth(width)) { CastStrip(state(sending), whole = whole) }
+                            Box(Modifier.requiredWidth(width).then(drawing.drawn())) {
+                                CastStrip(state(sending), whole = whole)
+                            }
                         }
                     }
                 }
@@ -107,12 +111,12 @@ class SendingCardTest {
 
     @Test
     fun theClosedCardIsOneSentenceThatSaysThePictureFirst() {
-        show(playing())
+        show(playing(), forAPicture = true)
 
         compose.onNodeWithTag(SENDING_SENTENCE_TAG)
             .assertTextContains("📺 Picture and sound play, only the sound converted, on $TV")
         compose.onNodeWithTag(SENDING_DETAILS_TAG).assertDoesNotExist()
-        TestShots.take("the-card-closed")
+        drawing.keep("the-card-closed")
     }
 
     @Test
@@ -156,22 +160,22 @@ class SendingCardTest {
 
     @Test
     fun aFailureSaysWhyAndWhatCanBeDoneWithoutBeingOpened() {
-        show(failed())
+        show(failed(), forAPicture = true)
 
         compose.onNodeWithTag(SENDING_SENTENCE_TAG).assertTextContains("❌ It does not play on $TV")
         compose.onNodeWithText(
             "It was refused by $TV. The answer was: “format not supported”. " +
                 "👉 It may show a question on its screen. If not, tap the cast button and choose another way.",
         ).assertIsDisplayed()
-        TestShots.take("the-card-failed")
+        drawing.keep("the-card-failed")
     }
 
     @Test
     fun onANarrowPhoneTheButtonGoesBelowTheSentence() {
-        show(short(), width = 320.dp)
+        show(short(), width = 320.dp, forAPicture = true)
 
         assertTrue(buttonTop() >= sentence().bottom)
-        TestShots.take("the-card-on-a-narrow-phone")
+        drawing.keep("the-card-on-a-narrow-phone")
     }
 
     @Test
@@ -186,28 +190,28 @@ class SendingCardTest {
     @Test
     fun theOpenCardInTheDark() {
         card.set(true)
-        show(converting(), dark = true)
+        show(converting(), dark = true, forAPicture = true)
         compose.onNodeWithTag(SENDING_DETAILS_TAG).assertExists()
-        TestShots.take("the-card-open-dark")
+        drawing.keep("the-card-open-dark")
     }
 
     @Test
     fun theOpenCardInTheLight() {
         card.set(true)
-        show(converting())
+        show(converting(), forAPicture = true)
         compose.onNodeWithTag(SENDING_DETAILS_TAG).assertExists()
-        TestShots.take("the-card-open-light")
+        drawing.keep("the-card-open-light")
     }
 
     @Test
     fun theOpenCardInTheLargestLettersStaysInsideItsPlace() {
         card.set(true)
-        show(converting(), width = 320.dp, letters = 2f)
+        show(converting(), width = 320.dp, letters = 2f, forAPicture = true)
 
         val strip = compose.onNodeWithTag(CAST_STRIP_TAG).getUnclippedBoundsInRoot()
         val details = compose.onNodeWithTag(SENDING_DETAILS_TAG).getUnclippedBoundsInRoot()
         assertTrue(details.right <= strip.right && details.bottom <= strip.bottom)
-        TestShots.take("the-card-open-largest-letters")
+        drawing.keep("the-card-open-largest-letters")
     }
 
     @Test
@@ -313,6 +317,7 @@ class SendingCardTest {
 
     private companion object {
         const val TV = "A test TV"
+        const val SHARP = 2f
         val SHAPES = listOf(Shape("AVC", height = 1080), Shape("HEVC", height = 2160))
     }
 }
