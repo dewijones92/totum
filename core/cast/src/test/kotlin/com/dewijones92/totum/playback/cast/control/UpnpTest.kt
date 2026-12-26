@@ -95,11 +95,13 @@ class UpnpTest {
 
     @Test
     fun `DIDL carries the title and address escaped, and the protocol info the renderer will check`() {
-        val text = Didl.item("A <b> & \"c\"", "http://pi/x?a=1&b=2", Didl.protocolInfo("application/x-mpegURL"))
+        val format = Didl.protocolInfo("application/x-mpegURL")
+        val text = Didl.item("A <b> & \"c\"", "http://pi/x?a=1&b=2", format, Didl.VIDEO)
 
         assertTrue(text, text.contains("<dc:title>A &lt;b&gt; &amp; &quot;c&quot;</dc:title>"))
         assertTrue(text, text.contains(">http://pi/x?a=1&amp;b=2</res>"))
         assertTrue(text, text.contains("protocolInfo=\"http-get:*:application/x-mpegURL:*\""))
+        assertTrue(text, text.contains("<upnp:class>object.item.videoItem</upnp:class>"))
         assertTrue(UpnpXml.parse(text).documentElement != null)
     }
 

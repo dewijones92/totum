@@ -31,6 +31,8 @@ internal data class NearbyItemMeta(
     val durationMs: Long?,
 )
 
+internal data class NearbyStream(val url: String, val direct: Boolean, val picture: Boolean)
+
 internal data class CastControlSnapshot<T>(
     val items: List<T>,
     val index: Int,
@@ -50,7 +52,7 @@ internal data class CastControlSnapshot<T>(
 @Suppress("TooManyFunctions", "LongParameterList")
 internal class CastControlBridge<T>(
     private val itemMeta: (T) -> NearbyItemMeta,
-    private val urlFor: (T, CastControl) -> RoutedStream?,
+    private val urlFor: (T, CastControl) -> NearbyStream?,
     private val onStateChanged: () -> Unit,
     private val onLost: (reason: String) -> Unit,
     private val onVolumeChanged: (Int?) -> Unit,
@@ -73,6 +75,7 @@ internal class CastControlBridge<T>(
     private var failed: Boolean = false
     private var volumePercent: Int? = null
     private var loadGeneration: Long = 0L
+    private var loadedOn: CastControl? = null
     private var pollTask: ScheduledFuture<*>? = null
     private val pauses = PauseMirror(now)
 
@@ -83,6 +86,7 @@ internal class CastControlBridge<T>(
             cancelPollLocked()
             previous = activeControl.takeIf { it !== control }
             previous?.let { clearCallbacks(it) }
+            if (loadedOn !== control) loadedOn = null
             activeControl = control
             reading = null
             ended = false
@@ -118,6 +122,7 @@ internal class CastControlBridge<T>(
             failed = false
             prepared = false
             volumePercent = null
+            loadedOn = null
             loadGeneration++
         }
         if (old != null) {
@@ -148,10 +153,15 @@ internal class CastControlBridge<T>(
     }
 
     fun prepare() {
-        synchronized(lock) {
+        val underWay = synchronized(lock) {
             prepared = true
             ended = false
             failed = false
+            loadedOn != null && loadedOn === activeControl
+        }
+        if (underWay) {
+            Diag.log(TAG, "dewidebug nearby prepare: the item is loaded already, so it is not sent again")
+            return
         }
         loadCurrent()
     }
@@ -232,6 +242,7 @@ internal class CastControlBridge<T>(
             reading = null
             ended = false
             failed = false
+            loadedOn = null
             loadGeneration++
             controlToStop = activeControl
         }
@@ -330,12 +341,14 @@ internal class CastControlBridge<T>(
             ended = false
             failed = false
             generation = ++loadGeneration
+            loadedOn = control
             pauses.loaded()
             startPollLocked()
         }
         val meta = itemMeta(item)
         onStateChanged()
         io.execute {
+            if (replaced(control, generation, meta)) return@execute
             val stream = urlFor(item, control)
             if (stream == null) {
                 Diag.warn(
@@ -346,13 +359,15 @@ internal class CastControlBridge<T>(
                 markFailed(control, generation, meta.mediaId, "no reachable stream address")
                 return@execute
             }
+            if (replaced(control, generation, meta)) return@execute
             val mime = CastFormat.mimeOf(stream.url, control.format)
             Diag.log(
                 TAG,
                 "dewidebug nearby load \"${meta.title}\" (${meta.mediaId}) format=${control.format} " +
-                    "mime=$mime direct=${stream.direct} startAtMs=$startAtMs wantsToPlay=${!shouldPause}",
+                    "mime=$mime picture=${stream.picture} direct=${stream.direct} " +
+                    "startAtMs=$startAtMs wantsToPlay=${!shouldPause}",
             )
-            val result = runCatching { control.load(stream.url, mime, meta.title, startAtMs) }
+            val result = runCatching { control.load(stream.url, mime, meta.title, startAtMs, stream.picture) }
             if (result.isFailure) {
                 val err = result.exceptionOrNull()?.message ?: "load failed"
                 Diag.warn(TAG, "dewidebug nearby load failed for ${meta.mediaId}: $err", result.exceptionOrNull())
@@ -370,12 +385,21 @@ internal class CastControlBridge<T>(
         }
     }
 
+    private fun replaced(control: CastControl, generation: Long, meta: NearbyItemMeta): Boolean {
+        val stillWanted = synchronized(lock) { activeControl === control && loadGeneration == generation }
+        if (!stillWanted) {
+            Diag.log(TAG, "dewidebug nearby load of ${meta.mediaId} not sent: something newer was asked for since")
+        }
+        return !stillWanted
+    }
+
     private fun markFailed(control: CastControl, generation: Long, mediaId: String, reason: String) {
         val stillCurrent = synchronized(lock) {
             if (activeControl !== control || loadGeneration != generation) return
             cancelPollLocked()
             ended = true
             failed = true
+            loadedOn = null
             true
         }
         if (stillCurrent) {
@@ -391,6 +415,7 @@ internal class CastControlBridge<T>(
             cancelPollLocked()
             ended = true
             failed = didFail
+            loadedOn = null
             currentId = items.getOrNull(index)?.let { itemMeta(it).mediaId }
         }
         Diag.log(TAG, "dewidebug nearby onEnded item=${currentId ?: "?"} failed=$didFail")
@@ -410,6 +435,7 @@ internal class CastControlBridge<T>(
             ended = false
             failed = false
             volumePercent = null
+            loadedOn = null
             loadGeneration++
         }
         clearCallbacks(control)
@@ -463,7 +489,7 @@ internal class CastControlBridge<T>(
 @Suppress("TooManyFunctions")
 @UnstableApi
 internal class CastControlPlayer(
-    urlFor: (MediaItem, CastControl) -> RoutedStream?,
+    urlFor: (MediaItem, CastControl) -> NearbyStream?,
     onLost: (reason: String) -> Unit,
     onVolumeChanged: (Int?) -> Unit,
     onLoadFailed: (mediaId: String, reason: String) -> Unit = { _, _ -> },

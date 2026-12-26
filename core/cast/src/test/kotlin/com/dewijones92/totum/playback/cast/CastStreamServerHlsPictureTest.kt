@@ -13,6 +13,7 @@ import java.io.File
 import java.net.ServerSocket
 import java.nio.file.Files
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
 
 class CastStreamServerHlsPictureTest {
 
@@ -115,6 +116,69 @@ class CastStreamServerHlsPictureTest {
         val init = get("$base/video", "bytes=0-777")
         assertEquals("ftyp", String(init.second, 4, 4))
         assertTrue(init.second.contentEquals(bytes.copyOfRange(0, 778)))
+    }
+
+    @Test
+    fun `whether a picture is sent is known from the file and the choice, and not for an address that is no session`() {
+        val film = CastItem("film", resource("avc.mkv", "film.mkv").path, durationMs = 4_000)
+        fun sent(item: CastItem) = server.sendsPicture(server.urlFor(item, CastFormat.HLS)!!)
+
+        assertEquals(true, sent(film))
+        assertEquals("sound by choice", false, sent(film.soundOnly()))
+        assertEquals(false, sent(CastItem("song", resource("song.mp3").path)))
+        assertEquals("HLS carries no VP9", false, sent(CastItem("vp9", resource("vp9-320x180.webm").path)))
+        assertNull(server.sendsPicture("http://phone:$port/c/0123456789abcdef/hls.m3u8"))
+        assertNull(server.sendsPicture("https://home.example/cast-out/ab/hls.m3u8"))
+    }
+
+    @Test
+    fun `a file that breaks its reader leaves the picture unknown and ends nothing`() {
+        val broken = object : AudioEngine by FakeAudioEngine() {
+            override fun probe(): AudioProbe = error("a box of a length that cannot be")
+        }
+        val itsPort = ServerSocket(0).use { it.localPort }
+        val its = CastStreamServer(
+            engines = { broken },
+            skipSilence = { false },
+            host = FakeCastHost("http://pi:$itsPort"),
+            tvs = tv,
+            tools = null,
+            port = itsPort,
+        )
+        try {
+            assertNull(its.sendsPicture(its.urlFor(CastItem("bad", resource("avc.mkv").path), CastFormat.HLS)!!))
+        } finally {
+            its.stopAll()
+        }
+    }
+
+    @Test
+    fun `a film that is slow to get ready is asked no longer than the limit, and the TV still gets its picture`() {
+        val opened = CountDownLatch(1)
+        val slow = object : AudioEngine by FakeAudioEngine() {
+            override fun probe(): AudioProbe = FakeAudioEngine().probe().also { opened.await() }
+        }
+        val itsPort = ServerSocket(0).use { it.localPort }
+        val its = CastStreamServer(
+            engines = { slow },
+            skipSilence = { false },
+            host = FakeCastHost("http://127.0.0.1:$itsPort"),
+            tvs = tv,
+            tools = null,
+            port = itsPort,
+            lookMs = 50,
+        )
+        try {
+            val url = its.urlFor(CastItem("slow", resource("avc.mkv").path, durationMs = 4_000), CastFormat.HLS)!!
+
+            assertNull(its.sendsPicture(url))
+
+            opened.countDown()
+            assertEquals("hls-video.m3u8", lines(String(fetchFrom(url).second)).last())
+        } finally {
+            opened.countDown()
+            its.stopAll()
+        }
     }
 
     @Test

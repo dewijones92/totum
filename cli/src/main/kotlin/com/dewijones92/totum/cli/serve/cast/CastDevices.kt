@@ -165,8 +165,8 @@ internal class FirstReachableControl(
         return false
     }
 
-    override fun load(url: String, contentType: String, title: String, startAtMs: Long) =
-        current.load(url, contentType, title, startAtMs)
+    override fun load(url: String, contentType: String, title: String, startAtMs: Long, picture: Boolean) =
+        current.load(url, contentType, title, startAtMs, picture)
 
     override fun pause(paused: Boolean) = current.pause(paused)
 

@@ -537,3 +537,9 @@ sent. Not skipped on a target: a show's own intro and outro, and anything live.
 The app follows a pause or a resume made on the device: a TV over Chromecast, AirPlay, DLNA or Kodi, a Jellyfin app, a browser page,
 and a device the phone casts to by itself. Speakers cannot be paused except from Totum. See
 [ADR 217](../adr/0217-a-seek-on-a-processed-speaker-restarts-it-from-the-new-place-and-a-tvs-natural-end-counts-when-the-deck-thought-it-paused.md)'s amendment of the same day.
+
+## A film on a DLNA TV is called a video (2026-12-26)
+
+Totum tells a DLNA TV whether it gets a film or a song, so a TV app with a video screen and a music screen opens the right one. In a
+report: `DLNA load sent as <type> <class>`, where the class is `object.item.videoItem` with a picture. See
+[ADR 201](../adr/0201-nearby-device-discovery-and-shared-kotlin-dlna-and-airplay.md)'s amendment of the same day.

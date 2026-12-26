@@ -40,6 +40,18 @@ class PictureTest {
     }
 
     @Test
+    fun `an id and an address say whether there is a picture when that is all that is known`() {
+        val film = HomeFileIds.id(PhoneMediaKind.VIDEO, "/storage/a").value
+        val song = HomeFileIds.id(PhoneMediaKind.AUDIO, "/storage/b").value
+        assertEquals(Picture.YES, pictureOf("jellyfin:42", "https://home.test/jellyfin/Videos/42/stream"))
+        assertEquals(Picture.YES, pictureOf(film, "https://home.test/files/1"))
+        assertEquals(Picture.NO, pictureOf(song, "https://home.test/files/2"))
+        assertEquals(Picture.YES, pictureOf("x", torrentStream))
+        assertEquals(Picture.UNKNOWN, pictureOf("x", remux.value))
+        assertEquals(Picture.UNKNOWN, pictureOf("x", null))
+    }
+
+    @Test
     fun `listening switches the picture off only when there is no audio-only address and there may be a picture`() {
         val episode = PlayableItem(item("https://feeds.test/ep/1.mp4"), PlayHandle.Podcast())
         val plain = PlayRoute.AudioStream(episode, viaAudioOnlyUrl = false)
