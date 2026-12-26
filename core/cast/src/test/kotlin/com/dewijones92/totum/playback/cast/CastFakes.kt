@@ -38,7 +38,8 @@ internal class FakeAudioEngine(
 internal class FakeCastHost(var base: String?) : CastHostPort {
     override val vpnInTheWay = false
     val holds = mutableListOf<Boolean>()
-    override fun baseUrl(port: Int): String? = base
+    override fun baseUrl(port: Int): String? =
+        base?.also { check(it.endsWith(":$port")) { "the server under test got port $port, and the test asks $it" } }
     override fun hold(active: Boolean) {
         holds += active
     }
