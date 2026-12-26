@@ -1,0 +1,55 @@
+name: Real Kodi
+
+on:
+  pull_request:
+    paths:
+      - "core/cast/src/main/**"
+      - "core/domain/src/main/kotlin/com/dewijones92/totum/domain/CastScreen.kt"
+      - "cli/src/main/kotlin/com/dewijones92/totum/cli/serve/cast/FfmpegAudioEngine.kt"
+      - "cli/src/test/kotlin/com/dewijones92/totum/cli/serve/cast/RealKodiTest.kt"
+      - "tools/ci/real-kodi.sh"
+      - ".github/workflows/real-kodi.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  real-kodi:
+    name: A real Kodi over DLNA
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+
+      - name: Install Kodi, while the tests compile
+        run: |
+          ./gradlew :cli:testClasses > compile.txt 2>&1 &
+          compiling=$!
+          tools/ci/apt-install.sh kodi xvfb ffmpeg pulseaudio libgl1-mesa-dri
+          wait "$compiling" || { cat compile.txt; exit 1; }
+          dpkg-query -W kodi ffmpeg
+
+      - name: Play to it
+        run: tools/ci/real-kodi.sh kodi-seen
+
+      - name: Keep what was seen
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: real-kodi
+          path: kodi-seen/
+          retention-days: 7
