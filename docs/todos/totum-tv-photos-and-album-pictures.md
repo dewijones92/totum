@@ -1,5 +1,5 @@
 ---
-title: Totum TV shows photos, and the album picture with a song
+title: Photos on every nearby device, Totum TV first, and the album picture with a song
 kind: todo
 area: cast
 priority: high
@@ -7,7 +7,7 @@ status: open — the first pull request after the one that brings Totum TV (ADR 
 updated: 2026-12-26
 ---
 
-# Totum TV shows photos, and the album picture with a song
+# Photos on every nearby device, Totum TV first, and the album picture with a song
 
 Dewi, 26 Dec 2026: every kind of thing must play on every receiver. The first Totum TV plays video and sound only.
 
@@ -25,7 +25,17 @@ Dewi, 26 Dec 2026: every kind of thing must play on every receiver. The first To
   phone's screen page and the Pi. Use it, so the TV never has to read a HEIC or turn a picture.
 - `ScreenControl.load` already sends `{"do":"show"}` for an `image/` type.
 - What a phone can send a photo to today is the screen page and the Pi's devices (`PhotoScreens`). A device the phone found nearby has
-  no way in yet, whichever kind it is: that way in is one seam for all of them, not one for Totum TV. Settle first who builds it.
+  no way in yet, whichever kind it is.
+
+## One way in for every nearby device
+
+Settled on 26 Dec 2026: this pull request builds it, for Chromecast, DLNA (`imageItem`), AirPlay, Kodi and Totum TV alike, with one
+screen on the phone for all of them.
+
+- JPEG goes as it is; HEIC and AVIF go as JPEG; every photo the right way up. The next one is made ready ahead.
+- **A receiver that plays only video** gets a photo as a still video later, from the casting ladder, as one more step behind the same
+  seam. Leave a clear place for it. Until then the phone says "<TV> cannot show photos yet".
+- A plan of about twenty lines, with the seam as types, is read before any code. It starts when the first pull request is in review.
 
 ## How it fits today's messages
 
