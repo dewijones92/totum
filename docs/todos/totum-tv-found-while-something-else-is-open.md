@@ -29,7 +29,14 @@ A service that announces the TV and keeps its port open while another app is on 
   then only a computer with `adb` can give it. The same permission lets an app draw over everything, which is a lot to ask.
 - **Without it:** a notification that somebody has to open. Many TVs show notifications badly or not at all.
 
+## 3. The cheap half: the phone remembers
+
+The phone knows the TVs it is paired with. It could list one that is closed, last in the list, with "Open Totum TV on it first". That
+costs nothing on the TV, and tells somebody why the TV is not there. It needs the TV's name kept beside the secret.
+
 ## Suggested order
+
+0. The phone lists the paired TVs that are closed (3).
 
 1. Learn the Android version of the TV. Up to Android 9 the service alone does everything.
 2. Build the service, off until it is switched on in Totum TV ("Let phones find this TV all the time").

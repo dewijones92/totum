@@ -2,7 +2,7 @@
 title: Totum TV
 kind: feature
 area: cast
-status: in progress — the TV app is written and has not been compiled or run; the phone's side is not written; no real TV has been tried
+status: in progress — both halves are written; no real TV has been tried
 updated: 2026-12-26
 ---
 
@@ -26,7 +26,24 @@ Wi-Fi could still do: [ADR 297](../adr/0297-totum-tv-is-a-small-app-that-follows
 Each second and at each change: the load it belongs to, the position, playing, loading, ended, the TV's volume, or why it failed
 (`TvFailure`: the picture, the sound, not reached, not from the phone, not on the screen, other).
 
+## On the phone
+
+- **Finding it:** Totum TV stands first in the Cast list while it is open on a TV in the same Wi-Fi. "Totum TV · asks for a PIN once"
+  means this phone is not paired with it yet.
+- **Pairing:** type the PIN the TV shows. A TV that forgot the phone is forgotten by the phone too, and the next tap asks again. The
+  secret is kept with the other credentials: never in a backup and never in a report.
+- **Playing:** as on any device chosen from the list. The TV gets the phone's own copy of the stream, never a link of the home server.
+- **The place is kept** when the TV is let go, closed or lost, and when it is chosen again.
+- **When it fails** the phone says the TV's reason ("the TV cannot show this picture").
+- **With the home VPN carrying the local network** the TV cannot reach the phone, and the phone says to turn it off.
+
+## In a report
+
+`[tv-receiver]`: `"<name>" is here [codecs=… height=…]`, each load, and why a TV did not come. `tv=` in the line about found devices
+counts the Totum TVs.
+
 ## Not built yet
 
-- On the phone: finding the TV, its place in the Cast list, typing the PIN, sending, and showing the reason of a failure.
 - Photos, subtitles, artwork, an update check on the TV, and receiving while another app is open.
+- A paired TV whose Totum TV is closed is not in the list
+  ([todo](../todos/totum-tv-found-while-something-else-is-open.md)).

@@ -7,7 +7,7 @@ updated: 2026-12-26
 
 # 297. Totum TV is a small app that follows the phone's screen link
 
-- Status: Accepted. The TV app is written; the phone's side is not. Nothing here has been tried on a real TV.
+- Status: Accepted. Nothing here has been tried on a real TV.
 - Date: 2026-12-26
 - Builds on: [ADR 68](0068-cast-a-stream-the-phone-serves.md) (the phone serves the stream),
   [ADR 119](0119-cast-and-sound-code-shared-with-the-pi.md) (the shared cast code) and the PC screen page's link
@@ -45,6 +45,15 @@ has commands with numbers, a long poll, a report each second and buttons that as
 - **What it cannot play is a failure with its reason**, on the TV and in the report to the phone, and never an end.
 - **The phone stays in charge.** The remote's buttons ask the phone. The TV acts by itself only when the phone does not answer.
 
+**On the phone, a Totum TV is one more nearby device** ([ADR 201](0201-nearby-device-discovery-and-shared-kotlin-dlna-and-airplay.md)).
+
+- `TotumTvControl` is one more `CastControl` behind the one nearby player. It and the Pi's browser pages share `ScreenControl` and
+  `ScreenListeners`, which moved from the Pi's code to `:core:cast`.
+- Connecting makes a key for the visit, signs "come here", and counts as connected only when the TV has said hello after that call.
+- The PIN dialog is the one AirPlay uses.
+- It is sent only what the phone serves (`playsOnlyFromThePhone`), so a home server's public link is not used.
+- It stands first in the list, and is never merged away because the Pi knows a device at the same address.
+
 **The phone app's release never waits for the TV app's.**
 
 - The phone's APK is built first. The TV's is built after it in the same signing step, in at most eight minutes, and a failure there
@@ -76,4 +85,6 @@ Somebody who can also change the traffic on the way could replace the stream its
 - From Android 10 an app may not open itself over another. If the phone calls then, the phone is told that Totum TV is not on the
   screen.
 - Not in this version: photos, subtitles, artwork, an update check on the TV, and receiving in the background.
-- `CastControl.load` and the receivers of other people are unchanged.
+- A phone whose home VPN carries the local network cannot send to it yet, and says so.
+- `CastControl.load` and the receivers of other people are unchanged. What did change for every nearby device: the place is kept when it
+  is let go or lost, and choosing it again plays on.

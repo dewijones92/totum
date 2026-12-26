@@ -39,7 +39,7 @@ for a genuinely strong technical reason, which must be surfaced to Dewi.
 | `:lib:dailyalarms` | pure JVM | Daily alarms (ADR 18): `DailyAlarm` and the per-day state machine. Android half in `app/…/dailyalarms/`. |
 | `:lib:stats` | pure JVM | The stats log's events and every aggregation (ADR 44). |
 | `server/` | the Pi | What the app talks to on the home Pi, one compose project each (ADR 85). See `server/README.md`. |
-| `:tv` | Android/Compose | Totum TV, the receiver app: `TvActivity`, `TvScreen`, `ExoTvPlayer`, `TvAnnouncer`. Its brain (`TvReceiver`, `TvPairing`, `TvPort`, `TvCalls`) is in `:core:cast`, package `…playback.cast.tv` (ADR 297). |
+| `:tv` | Android/Compose | Totum TV, the receiver app: `TvActivity`, `TvScreen`, `ExoTvPlayer`, `TvAnnouncer`. Its brain (`TvReceiver`, `TvPairing`, `TvPort`, `TvCalls`) is in `:core:cast`, package `…playback.cast.tv`, beside the phone's half (`TotumTvControl`, `PairedTvs`, `TvGuests`) (ADR 297). |
 | `:app` | Android/Compose | UI (`AppShell`, screens), ViewModels, manual DI (`AppContainer`), SharedPrefs impls, video resolve/launch, queue, notifications. |
 
 ## The one-seam-per-capability map
