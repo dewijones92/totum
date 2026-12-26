@@ -990,7 +990,8 @@ public class CastStreamServer(
         latest.remove(mediaId)
         videos.forget(mediaId)
         failures.forget(mediaId)
-        tvs.sendings(mediaId)?.forget(mediaId)
+        // An item that steps down is let go only to be sent again, so what was tried stays told.
+        if (mediaId !in steppingDown) tvs.sendings(mediaId)?.forget(mediaId)
         Diag.log("cast", "$mediaId: released ${mine.size} session(s)")
     }
 

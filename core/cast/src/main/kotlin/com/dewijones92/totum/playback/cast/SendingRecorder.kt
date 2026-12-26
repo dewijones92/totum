@@ -13,13 +13,15 @@ import com.dewijones92.totum.domain.sending.StepState
 import com.dewijones92.totum.domain.sending.Tried
 import com.dewijones92.totum.domain.sending.Unseen
 import com.dewijones92.totum.domain.sending.Why
+import com.dewijones92.totum.domain.sending.failure
 import com.dewijones92.totum.domain.sending.inOneLine
 
 /**
  * Writes down what happens while items are sent to one device. The code that decides calls it, on the phone and on
  * the Pi alike, and nothing else makes a [Sending]. [tell] gets all of them after each change, and one without an item
  * while there is only the device. A step of the device needs no item id. What is told about an item that was not begun,
- * or was let go, is passed over: it comes from a try that is over. A device fetches [from] here unless told otherwise.
+ * or was let go, is passed over: it comes from a try that is over. Only the last few items are kept, for they are all
+ * told each time. A device fetches [from] here unless told otherwise.
  *
  * [tell] is called while the recorder is locked, so that what is told comes in the order in which it happened. It must
  * only hand the list over, to a flow for example: whatever waits in it holds up the code that sends.
@@ -32,7 +34,7 @@ public class SendingRecorder(
     private val tell: (List<Sending>) -> Unit,
 ) {
     private var device = Sending(to = to, steps = StepKind.OF_THE_DEVICE.map(::Step), startedAtMs = now())
-    private val items = LinkedHashMap<String, Sending>()
+    internal val items = LinkedHashMap<String, Sending>()
 
     /** Can be set at any moment, also before the item is begun. */
     @get:Synchronized
@@ -56,7 +58,9 @@ public class SendingRecorder(
 
     @Synchronized
     public fun begin(itemId: String) {
-        beforeFailing.keys.removeAll { it.first == itemId }
+        items.remove(itemId)
+        while (items.size >= ITEMS_KEPT) items.remove(items.keys.first())
+        beforeFailing.keys.removeAll { (id, _) -> id != null && id !in items }
         items[itemId] = anItem(itemId, to, from, now())
         publish(items.getValue(itemId))
     }
@@ -143,7 +147,16 @@ public class SendingRecorder(
 
     private companion object {
         const val TAG = "cast"
+
+        /** The one that plays, the next one, and under a second name the same two on the Pi. */
+        const val ITEMS_KEPT = 4
     }
+}
+
+/** No way to send it was found. A failure that was told before this says more, so that one stays. */
+public fun SendingRecorder.cannotBeSent(itemId: String, why: Why): Unit = synchronized(this) {
+    if (itemId !in items) begin(itemId)
+    if (items.getValue(itemId).failure == null) failed(StepKind.MADE_READY, why, itemId)
 }
 
 /** What failed because of [why] is over: the step is again what it was. A failure for another reason stays. */

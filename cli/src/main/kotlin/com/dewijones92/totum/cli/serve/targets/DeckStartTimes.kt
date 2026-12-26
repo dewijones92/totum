@@ -18,6 +18,7 @@ internal class DeckStartTimes(
     private var resolveWaitedMs = 0L
     private var loadMs = 0L
     private var fromMs = 0L
+    private var again = false
     private var last: TargetStartTimes? = null
 
     @Synchronized
@@ -49,6 +50,7 @@ internal class DeckStartTimes(
     fun loaded(itemId: String, fromMs: Long, tookMs: Long) {
         loadMs += tookMs
         this.fromMs = fromMs
+        again = false
         last = TargetStartTimes(
             itemId = itemId,
             sentAtMs = clock(),
@@ -62,6 +64,13 @@ internal class DeckStartTimes(
         )
     }
 
+    /** The same item goes out once more. How long its start took stays, and it is told again when it plays. */
+    @Synchronized
+    fun loadedAgain(fromMs: Long) {
+        this.fromMs = fromMs
+        again = true
+    }
+
     @Synchronized
     fun placeRead(itemId: String, placeMs: Long) {
         if (placeMs > fromMs) heard(itemId, "its place reached ${placeMs}ms, from ${fromMs}ms")
@@ -71,10 +80,15 @@ internal class DeckStartTimes(
     fun saysItPlays(itemId: String) = heard(itemId, "the device said it plays")
 
     private fun heard(itemId: String, how: String) {
-        val waiting = last?.takeIf { it.itemId == itemId && it.firstPlaceMs == null } ?: return
-        val known = waiting.copy(firstPlaceMs = clock() - waiting.sentAtMs)
-        last = known
-        Diag.log("targets", "$label: $itemId ${known.inWords()} [$how]")
+        val sent = last?.takeIf { it.itemId == itemId && (it.firstPlaceMs == null || again) } ?: return
+        if (sent.firstPlaceMs == null) {
+            val known = sent.copy(firstPlaceMs = clock() - sent.sentAtMs)
+            last = known
+            Diag.log("targets", "$label: $itemId ${known.inWords()} [$how]")
+        } else {
+            Diag.log("targets", "dewidebug $label: $itemId plays again after it was sent another way [$how]")
+        }
+        again = false
         onHeard()
     }
 

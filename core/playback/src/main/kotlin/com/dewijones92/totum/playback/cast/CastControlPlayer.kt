@@ -394,7 +394,9 @@ internal class CastControlBridge<T>(
                     "dewidebug nearby load aborted for ${meta.mediaId}: no routable stream URL " +
                         "(format=${control.format}, not on Wi-Fi or unsupported)",
                 )
-                markFailed(control, generation, meta.mediaId, "no reachable stream address")
+                markFailed(control, generation, meta.mediaId, "no reachable stream address") {
+                    cannotBeSent(meta.mediaId, Why(Reason.THIS_WAY_CANNOT_CARRY_IT))
+                }
                 return@execute
             }
             if (replaced(control, generation, meta)) return@execute
@@ -410,7 +412,9 @@ internal class CastControlBridge<T>(
             if (result.isFailure) {
                 val err = result.exceptionOrNull()?.message ?: "load failed"
                 Diag.warn(TAG, "dewidebug nearby load failed for ${meta.mediaId}: $err", result.exceptionOrNull())
-                markFailed(control, generation, meta.mediaId, err, Why(Reason.REFUSED, err))
+                markFailed(control, generation, meta.mediaId, err) {
+                    failed(StepKind.ASKED_TO_PLAY, Why(Reason.REFUSED, err), meta.mediaId)
+                }
                 return@execute
             }
             var arrived = false
@@ -451,14 +455,14 @@ internal class CastControlBridge<T>(
         generation: Long,
         mediaId: String,
         reason: String,
-        refused: Why? = null,
+        tell: SendingRecorder.() -> Unit,
     ) {
         val refusal = synchronized(lock) {
             if (activeControl !== control || loadGeneration != generation) return
             cancelPollLocked()
             refusedLocked(mediaId, reason, place.askedMs)
         }
-        refused?.let { sendings(mediaId)?.failed(StepKind.ASKED_TO_PLAY, it, mediaId) }
+        sendings(mediaId)?.tell()
         tellOf(refusal)
         onStateChanged()
     }

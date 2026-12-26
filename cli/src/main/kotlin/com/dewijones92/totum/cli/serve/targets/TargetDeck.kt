@@ -1472,7 +1472,7 @@ internal class TargetDeck(
         }
         if (!verdict.stepDown) return
         val from = positionNow()
-        val note = player.stepPictureDown(from)
+        val note = sending.sendsAgain { player.stepPictureDown(from) }
         pictureJudge.handled(stepped = note != null)
         Diag.warn(
             "targets",
@@ -1483,6 +1483,7 @@ internal class TargetDeck(
             pictureJudge.loaded(clock(), from)
             pauses.loaded()
             loadingPlace.begin(from, player.positionMs, "the picture was stepped down")
+            startTimes.loadedAgain(from)
             lastSeenMs = null
             movedAtMs = clock()
         }

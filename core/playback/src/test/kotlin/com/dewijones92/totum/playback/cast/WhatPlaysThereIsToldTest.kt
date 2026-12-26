@@ -88,6 +88,19 @@ class WhatPlaysThereIsToldTest {
     }
 
     @Test
+    fun `an item with no address for this device fails on the card, with what can be done`() {
+        val tv = FakeCastControl()
+        val player = bridge(urlFor = { _, _ -> null }, sendings = { recorder })
+        player.attach(tv)
+
+        player.playsFromTheApp("live")
+
+        assertEquals(emptyList<String>(), tv.loads)
+        assertEquals("live", told.single().itemId)
+        assertEquals(Reason.THIS_WAY_CANNOT_CARRY_IT, told.single().failure?.reason)
+    }
+
+    @Test
     fun `where the queue goes on past a refusal, the message has it and the card is about the next item`() {
         val forTheMessage = mutableListOf<NearbyRefusal>()
         val tv = FakeCastControl()

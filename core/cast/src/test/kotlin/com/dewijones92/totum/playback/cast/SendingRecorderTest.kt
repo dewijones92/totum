@@ -150,6 +150,31 @@ class SendingRecorderTest {
     }
 
     @Test
+    fun `only the last few items are told, however many are sent to one device`() {
+        (1..300).forEach { recorder.begin("song $it") }
+        assertEquals((297..300).map { "song $it" }, told.last().map { it.itemId })
+
+        recorder.begin("song 297")
+
+        assertEquals("one that begins anew is the newest", "song 297", last.itemId)
+        assertEquals(4, told.last().size)
+    }
+
+    @Test
+    fun `an item that cannot be sent says so, whether it was begun or not, and a failure told before stays`() {
+        val why = Why(Reason.THIS_WAY_CANNOT_CARRY_IT)
+        recorder.cannotBeSent("live", why)
+        assertEquals("live", last.itemId)
+        assertEquals(SendNow.Failed(StepKind.MADE_READY, why), last.now())
+
+        recorder.begin("film")
+        recorder.failed(StepKind.MADE_READY, Why(Reason.NO_ADDRESS), "film")
+        recorder.cannotBeSent("film", why)
+
+        assertEquals(SendNow.Failed(StepKind.MADE_READY, Why(Reason.NO_ADDRESS)), last.now())
+    }
+
+    @Test
     fun `a device that is lost is a failure for every item on it`() {
         connect()
         recorder.begin("film")

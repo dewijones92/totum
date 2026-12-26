@@ -38,6 +38,7 @@ class DeckSendingTest {
     private var now = 1_000_000L
     private val recording = RecordingPlayer()
     private var onPlay: (SendingRecorder) -> Unit = {}
+    private var onStepDown: (SendingRecorder) -> String? = { null }
 
     private val player = object : TargetPlayer by recording, TellsWhatItSends {
         private var recorder: SendingRecorder? = null
@@ -51,6 +52,8 @@ class DeckSendingTest {
             recording.play(request)
             recorder?.let(onPlay)
         }
+
+        override fun stepPictureDown(fromMs: Long?): String? = recorder?.let(onStepDown)
     }
 
     private fun deck(kind: TargetKind) = TargetDeck(
@@ -122,6 +125,33 @@ class DeckSendingTest {
         assertEquals(720, (told.picture as Part.Sent).what.height)
         assertTrue(told.stateOf(StepKind.ASKED_TO_PLAY) is StepState.Done)
         assertEquals("nothing is ticked that nobody saw", StepState.Waiting, told.stateOf(StepKind.MADE_READY))
+    }
+
+    @Test
+    fun `a picture sent smaller is asked for once more, and plays only once its place moves again`() = runBlocking {
+        val name = "there|aaaaaaaaaaa"
+        onPlay = { it.begin(name) }
+        onStepDown = { recorder ->
+            recorder.tryAnotherWay(name, Why(Reason.TOO_SLOW))
+            "📉 It is sent smaller now"
+        }
+        val deck = started(TargetKind.TV)
+        now += 600
+        recording.positionMs = 1_000
+        deck.watch()
+        assertTrue(checkNotNull(deck.toldToAPhone()).isPlaying)
+
+        now += 10_000
+        deck.watch()
+        val again = checkNotNull(deck.toldToAPhone())
+        assertEquals(Reason.TOO_SLOW, again.tried.single().why.reason)
+        assertTrue(again.stateOf(StepKind.ASKED_TO_PLAY) is StepState.Done)
+        assertTrue(again.stateOf(StepKind.PLAYING) is StepState.Going)
+
+        now += 600
+        recording.positionMs = 1_500
+        deck.state()
+        assertTrue(checkNotNull(deck.toldToAPhone()).isPlaying)
     }
 
     @Test

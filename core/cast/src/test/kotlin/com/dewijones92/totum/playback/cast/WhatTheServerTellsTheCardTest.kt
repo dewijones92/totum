@@ -198,6 +198,23 @@ class WhatTheServerTellsTheCardTest {
     }
 
     @Test
+    fun `an item let go only to be sent smaller keeps what was tried, and the next steps are told`() {
+        val rungs = listOf(1080, 720).map { CastRung("https://rr.googlevideo.com/$it", it, "avc1.64001f", fps = 30) }
+        val item = CastItem("yt", rungs[0].url, "https://rr.googlevideo.com/audio", ladder = rungs, durationMs = 6_000)
+        startedOf(item)
+
+        server.stepDown("yt")
+        server.release("yt")
+        startedOf(item)
+
+        assertEquals(Reason.TOO_SLOW, told.tried.single().why.reason)
+        assertEquals(720, (told.picture as Part.Sent).what.height)
+        assertTrue(state(StepKind.MADE_READY) is StepState.Done)
+        server.release("yt")
+        assertEquals("a later end is an end", null, told.itemId)
+    }
+
+    @Test
     fun `an item that is let go is told about no more`() {
         startedOf(song)
 

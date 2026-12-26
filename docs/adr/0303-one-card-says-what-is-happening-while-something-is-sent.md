@@ -35,6 +35,10 @@ and what does not work this way. What is not known is `Unknown` and the card say
 - **A failure that is over is taken back.** Whoever clears the notice of a failure (`CastFailures`, `CastReach`) tells the recorder too, and
   the step is again what it was before it failed. Where the pieces of a relayed stream fail, other pieces that come are not enough: the
   sound can fail while the picture comes. So it counts as over once nothing has failed for 10 s.
+- **Sent another way, it is still the same item.** What was tried before stays on the card, and the steps are ticked anew, also where a device
+  of the Pi first lets the item go. An item for which there is no address of the right kind fails on the card with its reason, unless a more
+  exact one was told already.
+- **Only the last four items are kept**, because all of them are told with each change and a speaker can play hundreds of songs in one go.
 - **How much the device fetched** is counted where the server answers it, and told at most every 5 s while something comes. It gets no line
   in the log. What a device fetches from the internet by itself is not counted.
 - **The sound is always converted when the phone or the Pi serves it.** The reason said is the volume boost when that is on, then the
