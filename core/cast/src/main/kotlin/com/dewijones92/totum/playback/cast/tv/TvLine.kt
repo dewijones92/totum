@@ -27,9 +27,9 @@ internal class TvLine(
         "height" to facts.height?.toString().orEmpty(),
     )
 
-    fun poll(after: Long): UpnpAnswer? = attempt(polls, "poll", "after" to after.toString())
+    fun poll(after: Long): UpnpAnswer? = attempt(polls, "poll", listOf("after" to after.toString()))
 
-    fun call(name: String, vararg query: Pair<String, String>): UpnpAnswer? = attempt(calls, name, *query)
+    fun call(name: String, vararg query: Pair<String, String>): UpnpAnswer? = attempt(calls, name, query.asList())
 
     fun sentAway(answer: UpnpAnswer): Boolean =
         answer.status == Http.FORBIDDEN || answer.status == Http.CONFLICT || SCREEN_WRONG_KEY in answer.body
@@ -41,9 +41,9 @@ internal class TvLine(
         return invitation.base + path + given.rawQuery?.let { "?$it" }.orEmpty()
     }
 
-    private fun attempt(http: UpnpHttp, name: String, vararg query: Pair<String, String>): UpnpAnswer? = try {
-        val own = arrayOf("key" to invitation.key, "id" to facts.id, "tab" to tab)
-        http.get(invitation.base + TvWire.path("/screen/$name", *own, *query)).also { unanswered.set(0) }
+    private fun attempt(http: UpnpHttp, name: String, query: List<Pair<String, String>>): UpnpAnswer? = try {
+        val own = listOf("key" to invitation.key, "id" to facts.id, "tab" to tab)
+        http.get(invitation.base + TvWire.path("/screen/$name", own + query)).also { unanswered.set(0) }
     } catch (e: IOException) {
         val inARow = unanswered.incrementAndGet()
         if (inARow == 1 || inARow % LOG_EVERY == 0) {

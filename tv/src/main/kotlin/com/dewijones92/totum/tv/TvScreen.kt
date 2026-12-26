@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
@@ -158,7 +159,7 @@ private fun Pairing(shown: TvPairingShown) = Middle {
         }
         is TvPairingShown.Paired -> Big(stringResource(R.string.pairing_done, shown.phone))
         is TvPairingShown.TooManyTries ->
-            Big(stringResource(R.string.pairing_too_many, shown.phone, shown.waitS))
+            Big(pluralStringResource(R.plurals.pairing_too_many, shown.waitS, shown.phone, shown.waitS))
     }
 }
 

@@ -1,6 +1,7 @@
 package com.dewijones92.totum.tv
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -74,6 +75,7 @@ class TvActivity : ComponentActivity() {
         home.close()
     }
 
+    @SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val face = home.face
         if (face is TvFace.Waiting) return super.dispatchKeyEvent(event)

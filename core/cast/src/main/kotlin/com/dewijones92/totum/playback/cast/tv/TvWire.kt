@@ -21,7 +21,9 @@ public object TvWire {
         encodeDefaults = true
     }
 
-    internal fun path(path: String, vararg query: Pair<String, String>): String =
+    internal fun path(path: String, vararg query: Pair<String, String>): String = path(path, query.asList())
+
+    internal fun path(path: String, query: List<Pair<String, String>>): String =
         path + query.joinToString("&", "?") { (name, value) -> "$name=${URLEncoder.encode(value, "UTF-8")}" }
 
     internal fun hex(bytes: ByteArray): String = bytes.joinToString("") { "%02x".format(it) }

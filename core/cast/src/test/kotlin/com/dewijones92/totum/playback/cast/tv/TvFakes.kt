@@ -32,7 +32,12 @@ internal class FakeTvPlayer : TvPlayer {
     override fun load(load: TvLoad) {
         lastLoad = load
         told += "load ${load.load}"
-        state = TvPlayerNow(load = load.load, positionMs = load.positionMs, playing = load.play)
+        state = TvPlayerNow(
+            load = load.load,
+            positionMs = load.positionMs,
+            playing = load.play,
+            volumePercent = state.volumePercent,
+        )
     }
 
     override fun play() {
@@ -61,7 +66,7 @@ internal class FakeTvPlayer : TvPlayer {
 
     override fun stop() {
         told += "stop"
-        state = TvPlayerNow()
+        state = TvPlayerNow(volumePercent = state.volumePercent)
     }
 
     override fun now(): TvPlayerNow = state
