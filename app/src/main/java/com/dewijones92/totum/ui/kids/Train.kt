@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -35,57 +36,59 @@ import com.dewijones92.totum.theme.KidsWagons
 import com.dewijones92.totum.theme.KidsWheel
 import kotlin.math.sin
 
+internal class Rolling(
+    val rest: Shot,
+    val shot: () -> Shot = { rest },
+    val by: () -> Float = { 0f },
+    val gone: (wagon: Int) -> Boolean = { false },
+)
+
 @Composable
 internal fun Train(
     wagons: Int,
     aboard: List<String?>,
-    track: Color,
+    land: Land,
     clock: FloatState,
     modifier: Modifier = Modifier,
     tallest: Dp = TALLEST,
-    travelled: () -> Float = { 0f },
+    rolling: Rolling? = null,
 ) {
     val engine = rememberPicture("🚂")
     val crew = rememberCrew()
     val loads = List(wagons) { wagon -> rememberLoad(aboard.getOrNull(wagon)) }
     BoxWithConstraints(modifier.fillMaxWidth().testTag(KIDS_TRAIN_TAG), contentAlignment = Alignment.BottomStart) {
-        val long = wagonIn(maxWidth.value, wagons, tallest.value).dp
-        Spacer(
-            Modifier.fillMaxWidth().height(long * TALL).drawBehind {
-                rails(long.toPx(), track, travelled() * size.width)
-            },
-        )
+        val density = LocalDensity.current
+        val rolls = rolling
+            ?: with(density) { Rolling(Stage(maxWidth.toPx(), 0f, tallest.toPx()).whole(wagons)) }
         Spacer(
             Modifier
-                .matchParentSize()
-                .graphicsLayer()
-                .drawBehind {
-                    val unit = long.toPx()
-                    val rolled = travelled() * size.width
-                    val start = (size.width - unit * (wagons + ENGINE_LENGTH)) / 2
-                    smoke(unit, start, clock.floatValue)
-                    loads.forEachIndexed { nth, load ->
-                        val at = Offset(start + unit * (ENGINE_LENGTH + nth), rail(unit))
-                        val foot = at + Offset(unit * 0.44f, -unit * (0.22f + (1f - load.settled.value)))
-                        load.picture?.let { picture(it, foot, unit * 0.72f) }
-                        wagon(at, unit, KidsWagons[nth % KidsWagons.size], rolled)
-                    }
-                    val hum = sin(clock.floatValue * 5f) * unit * 0.01f
-                    val foot = Offset(start + unit * 0.66f, rail(unit) + unit * 0.08f + hum)
-                    engine?.let { picture(it, foot, unit * 1.3f) }
-                    drawCrew(crew, foot, unit * 1.3f)
-                },
+                .fillMaxWidth()
+                .height(with(density) { (rolls.rest.unit * TALL).toDp() })
+                .drawBehind { rails(rolls.shot(), land.track, rolls.by() * size.width) },
+        )
+        Spacer(
+            Modifier.matchParentSize().graphicsLayer().drawBehind {
+                val shot = rolls.shot()
+                val unit = shot.unit
+                val rail = size.height - shot.lift
+                smoke(shot, rail, land.smoke, clock.floatValue)
+                loads.forEachIndexed { nth, load ->
+                    val at = Offset(shot.start + unit * (ENGINE_LENGTH + nth), rail)
+                    if (at.x > size.width + unit) return@forEachIndexed
+                    val foot = at + Offset(unit * 0.44f, -unit * (0.22f + (1f - load.settled.value)))
+                    load.picture?.takeUnless { rolls.gone(nth) }?.let { picture(it, foot, unit * 0.72f) }
+                    wagon(at, unit, KidsWagons[nth % KidsWagons.size], rolls.by() * size.width)
+                }
+                val hum = sin(clock.floatValue * 5f) * unit * 0.01f
+                val foot = Offset(shot.start + unit * 0.66f, rail + unit * 0.08f + hum)
+                engine?.let { picture(it, foot, unit * 1.3f) }
+                drawCrew(crew, foot, unit * 1.3f)
+            },
         )
     }
 }
 
 internal fun tallestTrain(high: Dp): Dp = minOf(TALLEST, high * TRAIN_SHARE)
-
-internal fun wagonIn(width: Float, wagons: Int, tallest: Float): Float =
-    minOf(width * 0.94f / (wagons + ENGINE_LENGTH), tallest / TALL)
-
-internal fun wagonAt(width: Float, wagons: Int, unit: Float, nth: Int): Float =
-    (width - unit * (wagons + ENGINE_LENGTH)) / 2 + unit * (ENGINE_LENGTH + nth + 0.44f)
 
 private class Load(val picture: ImageBitmap?, val settled: State<Float>)
 
@@ -100,22 +103,21 @@ private fun rememberLoad(drawn: String?): Load {
     return remember(picture, settled) { Load(picture, settled) }
 }
 
-private fun DrawScope.rail(unit: Float) = size.height - unit * RAIL
-
-private fun DrawScope.rails(unit: Float, track: Color, rolled: Float) {
-    val top = rail(unit)
-    drawRect(track, Offset(0f, top), Size(size.width, unit * 0.05f))
-    var x = rolled % (unit * 0.24f) - unit * 0.24f
-    while (x < size.width) {
+private fun DrawScope.rails(shot: Shot, track: Color, rolled: Float) {
+    val unit = shot.unit
+    val top = size.height - shot.lift
+    drawRect(track, Offset(-size.width, top), Size(size.width * 3, unit * 0.05f))
+    var x = rolled % (unit * 0.24f) - unit * 0.24f - size.width * 0.12f
+    while (x < size.width * 1.12f) {
         drawRect(track, Offset(x, top + unit * 0.05f), Size(unit * 0.12f, unit * 0.08f))
         x += unit * 0.24f
     }
 }
 
-private fun DrawScope.smoke(unit: Float, start: Float, seconds: Float) = repeat(PUFFS) { nth ->
+private fun DrawScope.smoke(shot: Shot, rail: Float, colour: Color, seconds: Float) = repeat(PUFFS) { nth ->
     val risen = (seconds * 0.45f + nth / PUFFS.toFloat()) % 1f
-    val at = Offset(start + unit * (0.42f + risen * 0.7f), rail(unit) - unit * (1.08f + risen * 0.5f))
-    drawCircle(KidsLight, unit * (0.08f + risen * 0.17f), at, alpha = (1f - risen) * 0.8f)
+    val at = Offset(shot.start + shot.unit * (0.42f + risen * 0.7f), rail - shot.unit * (1.08f + risen * 0.5f))
+    drawCircle(colour, shot.unit * (0.08f + risen * 0.17f), at, alpha = (1f - risen) * 0.8f)
 }
 
 private fun DrawScope.wagon(at: Offset, unit: Float, colours: List<Color>, rolled: Float) {
@@ -152,8 +154,5 @@ private fun DrawScope.wheel(middle: Offset, radius: Float, rolled: Float) {
 
 internal const val KIDS_TRAIN_TAG = "kids-train"
 internal val TALLEST = 150.dp
-private const val TALL = 1.7f
-private const val ENGINE_LENGTH = 1.38f
-internal const val RAIL = 0.14f
 private const val TRAIN_SHARE = 0.2f
 private const val PUFFS = 5

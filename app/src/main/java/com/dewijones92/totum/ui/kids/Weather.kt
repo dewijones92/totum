@@ -2,6 +2,10 @@
 
 package com.dewijones92.totum.ui.kids
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -17,18 +21,30 @@ import com.dewijones92.totum.theme.KidsSnow
 import com.dewijones92.totum.ui.common.rememberAnimatorScale
 import kotlin.math.sin
 
-internal enum class Weather { SUN, RAIN, SNOW, EVENING }
+internal enum class Weather(val falls: Boolean = false) { SUN, RAIN(falls = true), SNOW(falls = true), EVENING }
 
-internal data class Air(val night: Boolean, val weather: Weather = Weather.SUN, val firstToPass: Int? = null)
+internal data class Air(
+    val night: Boolean,
+    val weather: Weather = Weather.SUN,
+    val firstToPass: Int? = null,
+    val falls: Boolean = true,
+)
 
 @Composable
-internal fun Falling(weather: Weather, clock: FloatState) {
-    if (weather != Weather.RAIN && weather != Weather.SNOW || rememberAnimatorScale() == 0f) return
-    Spacer(
-        Modifier.fillMaxSize().graphicsLayer().drawBehind {
-            if (weather == Weather.RAIN) rain(clock.floatValue) else snow(clock.floatValue)
-        },
-    )
+internal fun Falling(air: Air, clock: FloatState) {
+    if (!air.weather.falls || rememberAnimatorScale() == 0f) return
+    AnimatedVisibility(
+        visible = air.falls,
+        enter = EnterTransition.None,
+        exit = fadeOut(tween(STOPS_MS)),
+        label = "it stops falling",
+    ) {
+        Spacer(
+            Modifier.fillMaxSize().graphicsLayer().drawBehind {
+                if (air.weather == Weather.RAIN) rain(clock.floatValue) else snow(clock.floatValue)
+            },
+        )
+    }
 }
 
 private fun DrawScope.rain(seconds: Float) = repeat(DROPS) { nth ->
@@ -47,3 +63,4 @@ private fun DrawScope.snow(seconds: Float) = repeat(FLAKES) { nth ->
 
 private const val DROPS = 34
 private const val FLAKES = 40
+private const val STOPS_MS = 2_000

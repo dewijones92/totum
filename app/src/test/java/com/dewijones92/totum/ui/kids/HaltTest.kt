@@ -2,6 +2,7 @@ package com.dewijones92.totum.ui.kids
 
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.kids.Clip
+import com.dewijones92.totum.kids.CountRound
 import com.dewijones92.totum.kids.Friend
 import com.dewijones92.totum.kids.Language
 import com.dewijones92.totum.kids.ListenRound
@@ -25,16 +26,20 @@ class HaltTest {
     @Test
     fun `the train keeps its load on the way and is empty once everybody got off`() = runTest {
         val halt = Halt()
-        halt.depart(round, everybody, room = 6, moves = true)
+        halt.depart(round, room = 6, moves = true)
         val trip = checkNotNull(halt.travelling)
         assertEquals(drawn.map { it.drawn }, halt.aboard)
         assertEquals(Place.VALLEY, halt.place)
         trip.way.snapTo(Trip.INSIDE)
         assertEquals("inside the hill the meadow comes", Place.MEADOW, halt.place)
         assertEquals(drawn.map { it.drawn }, halt.aboard)
-        trip.hopped.snapTo(0.1f)
-        assertEquals(listOf(null, null, null), halt.aboard)
+        assertEquals("nobody jumps from a train that rolls", listOf(0f, 0f, 0f), listOf(0, 1, 2).map(trip::hop))
+        trip.hopped.snapTo(0.4f)
+        assertEquals("each hops in its own time", listOf(true, true, false), listOf(0, 1, 2).map(trip::gone))
+        trip.hopped.snapTo(1f)
+        assertEquals(listOf(1f, 1f, 1f), listOf(0, 1, 2).map(trip::hop))
         trip.skip()
+        assertEquals(listOf(null, null, null), halt.aboard)
         assertNull(halt.travelling)
         assertEquals(everybody, halt.friends)
     }
@@ -42,7 +47,7 @@ class HaltTest {
     @Test
     fun `whoever finds no room stays aboard`() {
         val halt = Halt()
-        halt.depart(round, everybody, room = 2, moves = false)
+        halt.depart(round, room = 2, moves = false)
         assertNull("with animations off nobody travels", halt.travelling)
         assertEquals(everybody.take(2), halt.friends)
         assertEquals(listOf(null, null, drawn[2].drawn), halt.aboard)
@@ -52,7 +57,7 @@ class HaltTest {
     @Test
     fun `where the meadow stands when the train arrives is where it stands without a journey`() = runTest {
         val halt = Halt()
-        halt.depart(round, everybody, room = 6, moves = true)
+        halt.depart(round, room = 6, moves = true)
         val trip = checkNotNull(halt.trip)
         trip.way.snapTo(Trip.WAY)
         assertEquals(0f, trip.travelled(trip.scene + 1), 0f)
@@ -62,7 +67,7 @@ class HaltTest {
 
     @Test
     fun `the whole journey is over within eight seconds of the last touch`() {
-        assertTrue(STANDS_MS + Trip.ROLLS_MS + Trip.HOPS_MS <= 8_000)
+        assertTrue(STANDS_MS + FADES_MS + Trip.ROLLS_MS + Trip.HOPS_MS <= 8_000)
     }
 
     @Test
@@ -74,6 +79,11 @@ class HaltTest {
     }
 
     @Test
-    fun `of several alike one gets off`() =
-        assertEquals(listOf(null, "🦆"), stillAboard(listOf("🦆", "🦆"), leaving = listOf("🦆")))
+    fun `of ten ducks six get off and four ride on`() {
+        val halt = Halt()
+        val ducks = CountRound(Language.WELSH, "🦆", Words.numbers.take(10), counted = (0..9).toList())
+        halt.depart(ducks, room = MOST_FRIENDS, moves = false)
+        assertEquals(Words.numbers.take(6).map { Clip(it.id, Language.WELSH) }, halt.friends.map(Friend::says))
+        assertEquals(List(6) { null } + List(4) { "🦆" }, halt.aboard)
+    }
 }

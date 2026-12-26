@@ -48,12 +48,12 @@ class KidsJourneyTest {
 
     @Test
     fun aFullTrainRollsToTheMeadowAndEverybodyGetsOffWithinEightSeconds() = moving(full) {
-        pass(ms = 1_900)
+        pass(ms = 1_200)
         assertFalse("it left before the last word was over", rolling)
-        pass(ms = 300)
+        pass(ms = 400)
         assertTrue("it did not leave", rolling)
         assertEquals("a game can be chosen on the way", 0, games.cards().size)
-        pass(ms = 6_200)
+        pass(ms = 6_600)
         assertFalse("it takes longer than eight seconds", rolling)
         pass(ms = 400)
         games.assertBigEnough(count = 4)
@@ -80,6 +80,16 @@ class KidsJourneyTest {
         games.assertBigEnough(count = 2, games.friends())
         compose.onNodeWithTag("${KIDS_FRIEND_TAG}1").performClick()
         assertEquals(listOf(games.clip("dinosaur")), games.voice.said.last())
+    }
+
+    @Test
+    fun everyCountedDuckGetsOffAndSaysItsOwnNumber() = moving(counted) {
+        pass(ms = 9_000)
+        games.assertBigEnough(count = 4, games.friends())
+        listOf("one", "two", "three", "four").forEachIndexed { nth, number ->
+            compose.onNodeWithTag("$KIDS_FRIEND_TAG$nth").performClick()
+            assertEquals(listOf(games.clip(number)), games.voice.said.last())
+        }
     }
 
     @Test
@@ -132,15 +142,15 @@ class KidsJourneyTest {
         compose.mainClock.autoAdvance = false
         games.showFour(dark, listOf(full, found, counted, full).zip(Weather.entries))
         compose.mainClock.advanceTimeByFrame()
-        pass(ms = 3_500)
+        pass(ms = 3_200)
         TestShots.take("kids-journey-1-bridge$night")
-        pass(ms = 1_100)
+        pass(ms = 600)
         TestShots.take("kids-journey-2-tunnel$night")
-        pass(ms = 1_300)
+        pass(ms = 1_200)
         TestShots.take("kids-journey-3-arriving$night")
-        pass(ms = 1_500)
+        pass(ms = 2_100)
         TestShots.take("kids-journey-4-hopping$night")
-        pass(ms = 1_600)
+        pass(ms = 2_000)
         TestShots.take("kids-journey-5-there$night")
     }
 

@@ -105,6 +105,7 @@ val KidsSnow = Color(0xFFF8FBFF)
 val KidsSnowShade = Color(0xFFC6DDF0)
 val KidsNightSnow = Color(0xFFA3B4E2)
 val KidsSnowSky = listOf(Color(0xFF8CC3E8), Color(0xFFC9E3F4), Color(0xFFF4F8FC))
+val KidsSnowSmoke = Color(0xFF7F95B0)
 val KidsCarrot = Color(0xFFFF8C42)
 
 val KidsEveningSky = listOf(Color(0xFF7463B8), Color(0xFFF29A92), Color(0xFFFFD7A1))

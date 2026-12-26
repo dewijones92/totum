@@ -2,7 +2,10 @@ package com.dewijones92.totum.ui.kids
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -33,6 +36,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -42,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -93,7 +98,7 @@ fun KidsCornerStage(corner: KidsCorner, kidLock: KidLock) {
     val label = stringResource(R.string.kids_stage)
     Box(Modifier.fillMaxSize().testTag(KIDS_STAGE_TAG).semantics { contentDescription = label }) {
         CompositionLocalProvider(LocalDriver provides driver) {
-            KidsGames(remember { corner.rounds() }, corner.inTheGames)
+            KidsGames(remember { corner.rounds() }, corner.inTheGames, pace = rememberPace())
         }
         if (!pinned) UnlockCorner(kidLock, Modifier.align(Alignment.TopStart).safeDrawingPadding())
     }
@@ -106,26 +111,33 @@ internal fun KidsGames(
     first: Round? = null,
     weather: Weather = remember { Weather.entries.random() },
     firstToPass: Int = remember { Random.nextInt(ANYBODY) },
+    pace: Pace = remember { Pace() },
 ) {
     var round by remember { mutableStateOf(first) }
     val halt = remember { Halt() }
     val company = rememberCompany()
     val clock = rememberSceneClock(watched = company.here)
-    val air = Air(MaterialTheme.colorScheme.background.luminance() < DARK, weather, firstToPass)
     val moves = rememberAnimatorScale() > 0f
     val now = round
+    val air = Air(
+        night = MaterialTheme.colorScheme.background.luminance() < DARK,
+        weather = weather,
+        firstToPass = firstToPass.takeIf { now == null },
+        falls = pace.falls,
+    )
+    SideEffect { pace.now(showing(now, halt), falling = weather.falls) }
     LaunchedEffect(Unit) { Diag.log(KidsCorner.TAG, "this visit has ${weather.name.lowercase()}, moving=$moves") }
-    val place = now?.let(::placeOf) ?: halt.place
-    val land = landOf(place, air)
-    Box(Modifier.fillMaxSize().background(land.sky.last()).noticing(company)) {
-        Landscape(place, air, clock, halt)
-        halt.travelling?.let { BehindTheTrain(it, air) }
+    val land = landOf(now?.let(::placeOf) ?: halt.place, air)
+    BoxWithConstraints(Modifier.fillMaxSize().background(land.sky.last()).noticing(company)) {
+        val room = roomIn(constraints)
+        val look = Look(land, clock, room)
+        Landscape(now?.let(::placeOf) ?: halt.place, air, clock, halt)
+        halt.travelling?.let { BehindTheTrain(it, room.stage, air) }
         Blooms(land.petals)
-        BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
-            val room = Room(wide = maxWidth > maxHeight, train = tallestTrain(maxHeight))
-            val look = Look(land, clock, room)
+        Box(Modifier.fillMaxSize().safeDrawingPadding()) {
             if (now == null) {
-                WhoDrives(room, Modifier.align(if (room.wide) Alignment.TopEnd else Alignment.TopCenter))
+                val corner = Modifier.align(if (room.wide) Alignment.TopEnd else Alignment.TopCenter)
+                AnimatedVisibility(halt.travelling == null, corner, fadeIn(), ExitTransition.None) { WhoDrives(room) }
                 Station(rounds.games, air.night, halt, look, voice) { game ->
                     round = rounds.next(game)?.also { next ->
                         Diag.log(KidsCorner.TAG, "a round of ${game.name.lowercase()} in ${next.language.englishName}")
@@ -147,7 +159,7 @@ internal fun KidsGames(
                         round = null
                     },
                     onFull = {
-                        halt.depart(now, rounds.friends(now), roomFor(maxWidth), moves)
+                        halt.depart(now, room.friends, moves)
                         round = null
                     },
                 )
@@ -155,16 +167,23 @@ internal fun KidsGames(
         }
         if (now?.finished == true || halt.travelling != null) Petals()
         halt.travelling?.let {
-            BeforeTheTrain(it, air)
+            BeforeTheTrain(it, room.stage, air)
             AnyTouchSkips(it)
         }
     }
-    halt.trip?.let { trip ->
-        LaunchedEffect(trip, trip.over) {
-            Diag.log(KidsCorner.TAG, if (trip.over) "the train is in the meadow" else "the train leaves for the meadow")
-            trip.go()
-        }
-    }
+    halt.trip?.let { Rolls(it) }
+}
+
+@Composable
+private fun Rolls(trip: Trip) = LaunchedEffect(trip, trip.over) {
+    Diag.log(KidsCorner.TAG, if (trip.over) "the train is in the meadow" else "the train leaves for the meadow")
+    if (trip.over) trip.settle() else trip.go()
+}
+
+private fun showing(round: Round?, halt: Halt): Showing = when {
+    round != null -> Showing.GAME
+    halt.travelling != null -> Showing.JOURNEY
+    else -> Showing.FIRST_SCREEN
 }
 
 private data class Sight(val place: Place, val scene: Int)
@@ -191,39 +210,57 @@ private fun RoundScreen(
     onFull: () -> Unit,
 ) {
     val full by rememberUpdatedState(onFull)
+    val here = remember { Animatable(1f) }
     LaunchedEffect(round.finished) {
         if (round.finished) {
             delay(STANDS_MS)
+            here.animateTo(0f, tween(FADES_MS))
             full()
         }
     }
-    val again = { voice.say(listOfNotNull(round.prompt)) }.takeIf { round is FindRound && !round.finished }
+    val fades = Modifier.graphicsLayer {
+        alpha = here.value
+        translationY = (here.value - 1f) * size.height * RISES
+    }
     Column(Modifier.fillMaxSize()) {
-        if (look.room.wide) {
-            Row(Modifier.weight(1f).padding(horizontal = EDGE).padding(top = EDGE)) {
-                Column(Modifier.width(WIDE_SIDE).fillMaxHeight(), Arrangement.SpaceBetween) {
-                    LanguageName(round)
-                    if (again != null) Teller(voice, look.clock, TELLER * WIDE_TELLER, again)
-                }
-                Box(Modifier.weight(1f)) { ChangingBoard(round, look.clock, onTap) }
-                Box(Modifier.width(WIDE_SIDE), contentAlignment = Alignment.TopEnd) { HomeButton(onHome) }
-            }
-        } else {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = EDGE)) {
-                Spacer(Modifier.size(CORNER))
-                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { LanguageName(round) }
-                HomeButton(onHome)
-            }
-            Box(Modifier.weight(1f).padding(horizontal = EDGE)) { ChangingBoard(round, look.clock, onTap) }
-            if (again != null) Teller(voice, look.clock, TELLER, again, Modifier.padding(start = EDGE, top = EDGE))
-        }
+        RoundAt(round, look, voice, onTap, onHome, Modifier.weight(1f).then(fades))
         Train(
             wagons = round.wagons,
             aboard = round.aboard,
-            track = look.land.track,
+            land = look.land,
             clock = look.clock,
             tallest = look.room.train,
         )
+    }
+}
+
+@Composable
+private fun RoundAt(
+    round: Round,
+    look: Look,
+    voice: KidsVoice,
+    onTap: (Int) -> Unit,
+    onHome: () -> Unit,
+    modifier: Modifier,
+) = Column(modifier) {
+    val again = { voice.say(listOfNotNull(round.prompt)) }.takeIf { round is FindRound && !round.finished }
+    if (look.room.wide) {
+        Row(Modifier.weight(1f).padding(horizontal = EDGE).padding(top = EDGE)) {
+            Column(Modifier.width(WIDE_SIDE).fillMaxHeight(), Arrangement.SpaceBetween) {
+                LanguageName(round)
+                if (again != null) Teller(voice, look.clock, TELLER * WIDE_TELLER, again)
+            }
+            Box(Modifier.weight(1f)) { ChangingBoard(round, look.clock, onTap) }
+            Box(Modifier.width(WIDE_SIDE), contentAlignment = Alignment.TopEnd) { HomeButton(onHome) }
+        }
+    } else {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = EDGE)) {
+            Spacer(Modifier.size(CORNER))
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { LanguageName(round) }
+            HomeButton(onHome)
+        }
+        Box(Modifier.weight(1f).padding(horizontal = EDGE)) { ChangingBoard(round, look.clock, onTap) }
+        if (again != null) Teller(voice, look.clock, TELLER, again, Modifier.padding(start = EDGE, top = EDGE))
     }
 }
 
@@ -356,7 +393,9 @@ private val WIDE_SIDE = 148.dp
 private const val WIDE_TELLER = 0.8f
 private const val CHEERS_MS = 800
 internal val KIDS_PAPER = KidsLight.copy(alpha = 0.95f)
-internal const val STANDS_MS = 2_000L
+internal const val STANDS_MS = 1_000L
+internal const val FADES_MS = 400
+private const val RISES = 0.08f
 private const val ANYBODY = 99
 private const val COMES_MS = 250
 private const val COUNTED_NOT_YET = 1

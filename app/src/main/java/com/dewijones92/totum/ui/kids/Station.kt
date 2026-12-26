@@ -7,19 +7,43 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.FloatState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.kids.Game
 import com.dewijones92.totum.kids.KidsVoice
 
-internal data class Room(val wide: Boolean, val train: Dp)
+internal data class Room(val wide: Boolean, val train: Dp, val friends: Int, val stage: Stage)
 
 internal class Look(val land: Land, val clock: FloatState, val room: Room)
+
+@Composable
+internal fun roomIn(whole: Constraints): Room {
+    val insets = WindowInsets.safeDrawing
+    val direction = LocalLayoutDirection.current
+    return with(LocalDensity.current) {
+        val wide = whole.maxWidth - insets.getLeft(this, direction) - insets.getRight(this, direction)
+        val high = whole.maxHeight - insets.getTop(this) - insets.getBottom(this)
+        val train = tallestTrain(high.toDp())
+        Room(
+            wide = wide > high,
+            train = train,
+            friends = roomFor(wide.toDp()),
+            stage = Stage(wide.toFloat(), high.toFloat(), train.toPx()),
+        )
+    }
+}
 
 @Composable
 internal fun Station(
@@ -29,21 +53,33 @@ internal fun Station(
     look: Look,
     voice: KidsVoice,
     onChoose: (Game) -> Unit,
-) = Column(Modifier.fillMaxSize()) {
+) {
+    val stage = look.room.stage
     val sides = if (look.room.wide) CORNER else EDGE
     val top = if (look.room.wide) EDGE else CORNER
-    Box(Modifier.weight(1f).padding(horizontal = sides).padding(top = top, bottom = GAP)) {
-        Tiles(games, night, look.clock, there = halt.travelling == null, onChoose)
+    val field = halt.friends.takeIf { it.isNotEmpty() }
+        ?.let { Field(stage, it.size, with(LocalDensity.current) { LARGEST_FRIEND.toPx() }) }
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize()) {
+            Box(Modifier.weight(1f).padding(horizontal = sides).padding(top = top, bottom = GAP)) {
+                Tiles(games, night, look.clock, there = halt.travelling == null, onChoose)
+            }
+            if (field != null) Spacer(Modifier.height(with(LocalDensity.current) { field.side.toDp() }))
+            Train(
+                wagons = halt.aboard.size,
+                aboard = halt.aboard,
+                land = look.land,
+                clock = look.clock,
+                rolling = Rolling(
+                    rest = stage.atRest(halt.aboard.size),
+                    shot = { halt.shot(stage) },
+                    by = { halt.trip?.way?.value ?: 0f },
+                    gone = { wagon -> halt.trip?.gone(wagon) == true },
+                ),
+            )
+        }
+        if (field != null) Meadow(halt, field, stage, look.clock, voice)
     }
-    Meadow(halt, look.clock, look.room.train, voice)
-    Train(
-        wagons = halt.aboard.size,
-        aboard = halt.aboard,
-        track = look.land.track,
-        clock = look.clock,
-        tallest = look.room.train,
-        travelled = { halt.trip?.way?.value ?: 0f },
-    )
 }
 
 @Composable

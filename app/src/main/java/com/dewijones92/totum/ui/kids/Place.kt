@@ -15,6 +15,7 @@ import com.dewijones92.totum.theme.KidsCloud
 import com.dewijones92.totum.theme.KidsDusk
 import com.dewijones92.totum.theme.KidsEveningCloud
 import com.dewijones92.totum.theme.KidsEveningSky
+import com.dewijones92.totum.theme.KidsLight
 import com.dewijones92.totum.theme.KidsMeadowFar
 import com.dewijones92.totum.theme.KidsMeadowLeaf
 import com.dewijones92.totum.theme.KidsMeadowMid
@@ -41,6 +42,7 @@ import com.dewijones92.totum.theme.KidsSeasideSky
 import com.dewijones92.totum.theme.KidsSnow
 import com.dewijones92.totum.theme.KidsSnowShade
 import com.dewijones92.totum.theme.KidsSnowSky
+import com.dewijones92.totum.theme.KidsSnowSmoke
 import com.dewijones92.totum.theme.KidsValleyFar
 import com.dewijones92.totum.theme.KidsValleyLeaf
 import com.dewijones92.totum.theme.KidsValleyMid
@@ -59,6 +61,8 @@ internal data class Land(
     val petals: List<Color>,
     val track: Color,
     val cloud: Color,
+    val snow: Color? = null,
+    val smoke: Color = KidsLight,
 )
 
 internal fun landOf(place: Place, air: Air): Land {
@@ -82,8 +86,10 @@ private fun Land.underSnow(place: Place, night: Boolean): Land {
         far = if (place == Place.SEASIDE) far else listOf(lerp(far.first(), snow, 0.6f), lerp(far.last(), shade, 0.6f)),
         mid = listOf(snow, shade),
         near = listOf(snow, shade),
-        leaf = listOf(lerp(leaf.first(), snow, 0.8f), lerp(leaf.last(), shade, 0.35f)),
+        leaf = listOf(lerp(leaf.first(), snow, 0.55f), lerp(leaf.last(), shade, 0.45f)),
         petals = listOf(snow, shade),
+        snow = snow,
+        smoke = KidsSnowSmoke,
     )
 }
 

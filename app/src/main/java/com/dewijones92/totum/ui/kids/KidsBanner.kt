@@ -20,7 +20,7 @@ internal fun KidsBanner(modifier: Modifier = Modifier, clock: FloatState = remem
         Train(
             wagons = LOADS.size,
             aboard = LOADS,
-            track = landOf(Place.MEADOW, Air(night)).track,
+            land = landOf(Place.MEADOW, Air(night)),
             clock = clock,
             modifier = Modifier.align(Alignment.BottomCenter),
             tallest = TALLEST_HERE,

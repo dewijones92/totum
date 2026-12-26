@@ -8,8 +8,10 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.CacheDrawScope
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -33,20 +35,21 @@ import com.dewijones92.totum.theme.KidsTunnel
 import kotlin.math.sqrt
 
 @Composable
-internal fun BehindTheTrain(trip: Trip, air: Air) {
+internal fun BehindTheTrain(trip: Trip, stage: Stage, air: Air) {
     val ahead = landOf(Place.MEADOW, air)
     val track = landOf(trip.from, air).track
     val water = landOf(Place.SEASIDE, air).far
     val duck = rememberPicture("🦆")
+    val lift by remember(trip, stage) { derivedStateOf { trip.shot(stage).lift } }
     val insets = WindowInsets.safeDrawing
     Spacer(
         Modifier.fillMaxSize().along(trip).drawWithCache {
-            val rail = railAt(trip, insets)
+            val bottom = size.height - insets.getBottom(this)
             val bed = riverPath(size)
-            val hill = Hill(size, rail, ahead)
+            val hill = Hill(size, stage, bottom, ahead)
             onDrawBehind {
                 river(bed, water, duck)
-                bridge(rail, track)
+                bridge(bottom - lift, track)
                 tunnel(hill)
             }
         },
@@ -54,12 +57,12 @@ internal fun BehindTheTrain(trip: Trip, air: Air) {
 }
 
 @Composable
-internal fun BeforeTheTrain(trip: Trip, air: Air) {
+internal fun BeforeTheTrain(trip: Trip, stage: Stage, air: Air) {
     val ahead = landOf(Place.MEADOW, air)
     val insets = WindowInsets.safeDrawing
     Spacer(
         Modifier.fillMaxSize().along(trip).drawWithCache {
-            val hill = Hill(size, railAt(trip, insets), ahead)
+            val hill = Hill(size, stage, size.height - insets.getBottom(this), ahead)
             onDrawBehind {
                 clipRect(left = hill.ways.first(), right = hill.ways.last()) { tunnel(hill) }
             }
@@ -77,17 +80,12 @@ internal fun AnyTouchSkips(trip: Trip) = Spacer(
 
 private fun Modifier.along(trip: Trip) = graphicsLayer { translationX = trip.way.value * size.width }
 
-private fun CacheDrawScope.railAt(trip: Trip, insets: WindowInsets): Float {
-    val high = size.height - insets.getTop(this) - insets.getBottom(this)
-    val wide = size.width - insets.getLeft(this, layoutDirection) - insets.getRight(this, layoutDirection)
-    val wagon = wagonIn(wide, trip.aboard.size, tallestTrain(high.toDp()).toPx())
-    return size.height - insets.getBottom(this) - wagon * RAIL
-}
-
-private class Hill(size: Size, val rail: Float, land: Land) {
+private class Hill(size: Size, stage: Stage, bottom: Float, land: Land) {
+    private val near = stage.close(wagons = 2)
+    val rail = bottom - near.lift
     val stands = NEAR.heightAt(0.5f) * size.height
     val ways = listOf(-1f, 1f).map { side -> (MIDDLE + side * 0.6f) * size.width }
-    val tall = minOf(size.height * 0.24f, size.width * 0.34f)
+    val tall = near.unit * 1.45f
     val outline = Path().apply {
         fun at(x: Float) = (MIDDLE + x) * size.width
         val top = size.height * 0.26f
@@ -103,13 +101,14 @@ private class Hill(size: Size, val rail: Float, land: Land) {
         endY = size.height,
     )
     val leaf: List<Color> = land.leaf
+    val snow: Color? = land.snow
     val trees = listOf(-0.36f to 0.5f, -0.12f to 0.38f, 0.14f to 0.52f, 0.36f to 0.42f, 0.02f to 0.66f, -0.3f to 0.72f)
         .map { (x, y) -> Offset((MIDDLE + x) * size.width, y * size.height) }
 }
 
 private fun DrawScope.tunnel(hill: Hill) {
     drawPath(hill.outline, hill.slope)
-    hill.trees.forEachIndexed { nth, at -> tree(at, unitOf(size) * (0.2f + 0.04f * (nth % 3)), hill.leaf) }
+    hill.trees.forEachIndexed { nth, at -> tree(at, unitOf(size) * (0.2f + 0.04f * (nth % 3)), hill.leaf, hill.snow) }
     hill.ways.forEach { way ->
         arch(Offset(way, hill.rail), hill.tall * 1.16f, Brush.verticalGradient(KidsStone, startY = hill.stands))
         arch(Offset(way, hill.rail), hill.tall, Brush.verticalGradient(listOf(KidsTunnel, KidsTunnel)))

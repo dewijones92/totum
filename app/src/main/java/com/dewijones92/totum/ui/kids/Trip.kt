@@ -4,6 +4,7 @@ package com.dewijones92.totum.ui.kids
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.derivedStateOf
@@ -12,21 +13,22 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.dewijones92.totum.kids.Friend
 import com.dewijones92.totum.kids.Round
+import com.dewijones92.totum.kids.friends
 import com.dewijones92.totum.kids.joinedBy
 
 internal class Trip(
     val scene: Int,
     val from: Place,
     val aboard: List<String>,
-    val leaving: List<String>,
+    val leaving: List<Friend>,
     straightThere: Boolean,
 ) {
     val way = Animatable(0f)
     val hopped = Animatable(0f)
+    val settled = Animatable(if (straightThere) 1f else 0f)
     var over by mutableStateOf(straightThere)
         private set
     val through by derivedStateOf { over || way.value >= INSIDE }
-    val stands by derivedStateOf { hopped.value > 0f }
     val seen: Int get() = if (through) scene + 1 else scene
 
     fun travelled(inScene: Int): Float = when {
@@ -35,11 +37,29 @@ internal class Trip(
         else -> way.value - WAY
     }
 
+    fun hop(wagon: Int): Float {
+        if (over) return 1f
+        val starts = (1f - ONE_HOP) * wagon / leaving.lastIndex.coerceAtLeast(1)
+        return ((hopped.value - starts) / ONE_HOP).coerceIn(0f, 1f)
+    }
+
+    fun gone(wagon: Int): Boolean = wagon < leaving.size && hop(wagon) > 0f
+
+    fun shot(stage: Stage): Shot =
+        if (over) {
+            stage.arrived(aboard.size).toward(stage.atRest(aboard.size), settled.value)
+        } else {
+            stage.onTheWay(way.value, aboard.size)
+        }
+
     suspend fun go() {
-        if (over) return
         way.animateTo(WAY, tween(ROLLS_MS, easing = CubicBezierEasing(0.35f, 0.05f, 0.6f, 0.95f)))
         hopped.animateTo(1f, tween(HOPS_MS, easing = LinearEasing))
         over = true
+    }
+
+    suspend fun settle() {
+        settled.animateTo(1f, tween(SETTLES_MS, easing = FastOutSlowInEasing))
     }
 
     fun skip() {
@@ -47,10 +67,12 @@ internal class Trip(
     }
 
     companion object {
-        const val WAY = 3.25f
-        const val INSIDE = 1.87f
-        const val ROLLS_MS = 5_000
-        const val HOPS_MS = 1_000
+        const val WAY = 3.55f
+        const val INSIDE = 2.25f
+        const val ROLLS_MS = 4_900
+        const val HOPS_MS = 1_700
+        const val SETTLES_MS = 450
+        private const val ONE_HOP = 0.45f
     }
 }
 
@@ -64,16 +86,18 @@ internal class Halt {
     val place: Place get() = trip?.takeUnless(Trip::through)?.from ?: Place.MEADOW
 
     val aboard: List<String?>
-        get() = trip?.let { if (it.over || it.stands) stillAboard(it.aboard, it.leaving) else it.aboard } ?: FIRST_LOADS
+        get() = trip?.let { if (it.over) stillAboard(it.aboard, it.leaving.size) else it.aboard } ?: FIRST_LOADS
 
-    fun depart(round: Round, arriving: List<Friend>, room: Int, moves: Boolean) {
-        val before = friends
-        friends = before.joinedBy(arriving, room)
+    fun shot(stage: Stage): Shot = trip?.shot(stage) ?: stage.atRest(FIRST_LOADS.size)
+
+    fun depart(round: Round, room: Int, moves: Boolean) {
+        val arriving = round.friends()
+        friends = friends.joinedBy(arriving, room)
         trip = Trip(
             scene = scene,
             from = placeOf(round),
             aboard = round.aboard,
-            leaving = friends.filter { it in arriving }.map(Friend::drawn),
+            leaving = arriving.take(room),
             straightThere = !moves,
         )
     }
@@ -83,7 +107,5 @@ internal class Halt {
     }
 }
 
-internal fun stillAboard(aboard: List<String>, leaving: List<String>): List<String?> {
-    val off = leaving.map(aboard::indexOf)
-    return aboard.mapIndexed { wagon, load -> load.takeUnless { wagon in off } }
-}
+internal fun stillAboard(aboard: List<String>, left: Int): List<String?> =
+    aboard.mapIndexed { wagon, load -> load.takeUnless { wagon < left } }

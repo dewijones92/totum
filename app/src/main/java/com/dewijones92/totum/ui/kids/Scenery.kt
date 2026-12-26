@@ -14,6 +14,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
@@ -42,8 +43,8 @@ internal fun Scenery(
         air.firstToPass?.let { Passers(place, it, clock) }
         FurtherOff(land, travel)
         NearBy(land, travel)
-        if (air.weather == Weather.SNOW) Snowman(land, travel) else Flowers(land, clock, travel)
-        Falling(air.weather, clock)
+        if (land.snow != null) Snowmen(land.snow, travel) else Flowers(land, clock, travel)
+        Falling(air, clock)
     }
 }
 
@@ -52,7 +53,7 @@ internal class Travel(private val far: Boolean, val by: () -> Float) {
 
     companion object {
         val NONE = Travel(far = false) { 0f }
-        private const val REACH = 2f
+        private const val REACH = 2.4f
     }
 }
 
@@ -101,7 +102,8 @@ private fun FurtherOff(land: Land, travel: Travel) = Spacer(
         onDrawBehind {
             drawPath(path, brush)
             trees.forEach { (x, tall) ->
-                tree(Offset(x * size.width, mid.heightAt(x) * size.height + unit * 0.01f), tall * unit, land.leaf)
+                val foot = Offset(x * size.width, mid.heightAt(x) * size.height + unit * 0.01f)
+                tree(foot, tall * unit, land.leaf, land.snow)
             }
         }
     },
@@ -117,10 +119,11 @@ private fun NearBy(land: Land, travel: Travel) = Spacer(
 )
 
 @Composable
-private fun Snowman(land: Land, travel: Travel) = Spacer(
+private fun Snowmen(snow: Color, travel: Travel) = Spacer(
     Modifier.fillMaxSize().rolling(travel, 1f).drawBehind {
-        val foot = Offset(size.width * 0.9f, (NEAR.heightAt(0.9f) + 0.015f) * size.height)
-        snowman(foot, unitOf(size) * 0.17f, land.near)
+        SNOWMEN.forEach { x ->
+            snowman(Offset(size.width * x, NEAR.heightAt(x) * size.height), unitOf(size) * 0.31f, snow)
+        }
     },
 )
 
@@ -153,5 +156,6 @@ private const val FAR = 0.15f
 private const val FURTHER = 0.45f
 private val SEA = Ridge(level = 0.47f, swell = 0f, waves = 1f, phase = 0f)
 private val TREES = listOf(0.1f to 0.24f, 0.27f to 0.18f, 0.9f to 0.27f, 0.74f to 0.18f)
+private val SNOWMEN = listOf(0.84f, -0.7f)
 private const val FLOWERS = 11
 private const val MARGIN = 0.04f

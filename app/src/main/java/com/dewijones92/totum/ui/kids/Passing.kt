@@ -50,7 +50,7 @@ internal fun Passers(place: Place, first: Int, clock: FloatState) {
 
 private fun DrawScope.flies(picture: ImageBitmap, across: Float, tilt: Float, going: Float) {
     val side = unitOf(size) * 0.17f
-    val foot = Offset((across * 1.4f - 0.2f) * size.width, size.height * (0.13f + sin(going * 10f) * 0.012f))
+    val foot = Offset((across * 1.4f - 0.2f) * size.width, size.height * (LOWEST_SKY + sin(going * 10f) * 0.012f))
     rotate(tilt, foot - Offset(0f, side / 2)) { picture(picture, foot, side) }
 }
 
@@ -59,5 +59,6 @@ private fun DrawScope.surfaces(picture: ImageBitmap, going: Float) {
     picture(picture, Offset(size.width * 0.2f, size.height * (0.68f - 0.12f * up)), unitOf(size) * 0.24f)
 }
 
+private const val LOWEST_SKY = 0.21f
 private const val EVERY_S = 24f
 private const val RESTS_S = 14f
