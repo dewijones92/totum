@@ -1,0 +1,166 @@
+name: Receiver matrix
+
+on:
+  pull_request:
+    paths: &casting
+      - "core/cast/**"
+      - "core/playback/src/main/kotlin/com/dewijones92/totum/playback/cast/**"
+      - "cli/src/main/kotlin/com/dewijones92/totum/cli/serve/cast/**"
+      - "cli/src/test/kotlin/com/dewijones92/totum/cli/serve/cast/receivers/**"
+      - "tools/ci/receivers/**"
+      - "tools/ci/receivers-against-main.py"
+      - ".github/workflows/receiver-matrix.yml"
+  push:
+    branches: [main]
+    paths: *casting
+  schedule:
+    - cron: "17 3 * * 0"
+  workflow_dispatch:
+    inputs:
+      newest:
+        description: Take the newest release of each receiver instead of the pinned one
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  RECEIVERS: ${{ (github.event_name == 'schedule' || inputs.newest) && 'newest' || 'pinned' }}
+
+jobs:
+  android:
+    name: CastBay and Kodi for Android
+    runs-on: ubuntu-26.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-read-only: true
+
+      - name: Let the emulator use the hardware
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+
+      - name: Install ffmpeg and compile
+        run: |
+          tools/ci/apt-install.sh ffmpeg
+          ./gradlew :cli:testClasses
+
+      - name: Play to them
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        env:
+          GH_TOKEN: ${{ github.token }}
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          ram-size: 4096M
+          disk-size: 6000M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: tools/ci/receivers/run.sh seen castbay castbay-airplay kodi-android
+
+      - name: Say what is better or worse than on main
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run=$(gh run list -w receiver-matrix.yml -b main -e push -L 20 --json databaseId,conclusion \
+              -q '[.[] | select(.conclusion == "success" or .conclusion == "failure")][0].databaseId // empty')
+          mkdir -p main-seen
+          [ -z "$run" ] || gh run download "$run" -n receivers-android -D main-seen || echo "main's tables are not kept any more"
+          python3 tools/ci/receivers-against-main.py seen main-seen | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep what was seen
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: receivers-android
+          path: seen/
+          retention-days: ${{ github.ref == 'refs/heads/main' && 90 || 7 }}
+
+  kodi:
+    name: Kodi from Ubuntu
+    runs-on: ubuntu-26.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-read-only: true
+
+      - name: Install Kodi and compile
+        run: |
+          tools/ci/apt-install.sh kodi xvfb ffmpeg pulseaudio libgl1-mesa-dri
+          ./gradlew :cli:testClasses
+
+      - name: Play to it
+        run: tools/ci/receivers/run.sh seen kodi-ubuntu
+
+      - name: Say what is better or worse than on main
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run=$(gh run list -w receiver-matrix.yml -b main -e push -L 20 --json databaseId,conclusion \
+              -q '[.[] | select(.conclusion == "success" or .conclusion == "failure")][0].databaseId // empty')
+          mkdir -p main-seen
+          [ -z "$run" ] || gh run download "$run" -n receivers-ubuntu -D main-seen || echo "main's tables are not kept any more"
+          python3 tools/ci/receivers-against-main.py seen main-seen | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep what was seen
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: receivers-ubuntu
+          path: seen/
+          retention-days: ${{ github.ref == 'refs/heads/main' && 90 || 7 }}
+
+  weekly:
+    name: Say what the newest receivers no longer do
+    needs: [android, kodi]
+    if: ${{ always() && github.event_name == 'schedule' && contains(needs.*.result, 'failure') }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Open the one issue, or bring it up to date
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ANDROID: ${{ needs.android.result }}
+          UBUNTU: ${{ needs.kodi.result }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: tools/ci/receivers/weekly-issue.sh

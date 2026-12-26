@@ -1,0 +1,145 @@
+package com.dewijones92.totum.cli.serve.cast.receivers
+
+import com.dewijones92.totum.playback.cast.airplay.AirPlayControl
+import com.dewijones92.totum.playback.cast.control.CastControl
+import com.dewijones92.totum.playback.cast.control.DlnaControl
+import java.io.File
+
+internal enum class Shows { FILM, SONG, PHOTO, NOTHING }
+
+internal enum class Kind(val label: String, val shows: Shows) {
+    SONG("a song", Shows.SONG),
+    SAVED_FILM("a film saved on the phone (H.264)", Shows.FILM),
+    PHONE_VIDEO("a video from the phone's camera (HEVC)", Shows.FILM),
+    YOUTUBE("a video whose picture and sound come apart, as YouTube gives it", Shows.FILM),
+    LIVE("a live stream", Shows.FILM),
+    PODCAST("a podcast from the web", Shows.SONG),
+    PHOTO("a photo", Shows.PHOTO),
+}
+
+internal enum class Step(val label: String) {
+    START("start"),
+    KEPT_PLACE("kept place"),
+    SEEK("seek"),
+    PAUSE("pause and on"),
+    NEXT("next"),
+    END("one end"),
+    QUEUE("queue goes on"),
+    ;
+
+    fun appliesTo(kind: Kind): Boolean = when (kind) {
+        Kind.PHOTO -> this == START
+        Kind.LIVE -> this == START || this == NEXT || this == END
+        Kind.SONG, Kind.SAVED_FILM -> true
+        else -> this != QUEUE
+    }
+}
+
+internal class Gap(private val kinds: Set<Kind>, private val steps: Set<Step>, val why: String) {
+    fun covers(kind: Kind, step: Step): Boolean = kind in kinds && step in steps
+}
+
+internal class Seen(val shows: Shows, val title: String?, val positionMs: Long?) {
+    override fun toString() = "$shows \"${title ?: "no title"}\" at ${positionMs ?: "its own word only"}"
+}
+
+internal interface Receiver {
+    val name: String
+    val gaps: List<Gap>
+    fun control(): CastControl = DlnaControl(wanted("TOTUM_RECEIVER_DESCRIPTION"), name)
+    fun seen(): Seen
+    fun screenshot(to: File)
+}
+
+internal fun receiverNamed(name: String): Receiver = when (name) {
+    "castbay" -> CastBay()
+    "castbay-airplay" -> CastBayOverAirPlay()
+    "kodi-android" -> Kodi("Kodi for Android", ::androidScreen, KODI_GAPS + ANDROID_KODI_GAPS)
+    "kodi-ubuntu" -> Kodi("Kodi from Ubuntu", ::virtualScreen, KODI_GAPS)
+    else -> error("no receiver is called $name")
+}
+
+private const val NO_PHOTOS = "Totum sends no photo over DLNA yet"
+
+private val PHOTO_GAP = Gap(setOf(Kind.PHOTO), Step.entries.toSet(), NO_PHOTOS)
+
+private val PLAYS = setOf(Step.START, Step.KEPT_PLACE, Step.SEEK, Step.PAUSE)
+
+private val HEVC_GAP = Gap(
+    setOf(Kind.PHONE_VIDEO),
+    PLAYS,
+    "Totum takes a TV it does not know for one that shows no HEVC, so it sends the sound alone",
+)
+
+private val ANDROID_KODI_GAPS = listOf(
+    Gap(
+        setOf(Kind.SONG, Kind.PODCAST),
+        Step.entries.toSet(),
+        "Kodi's song player tries a jump before it plays, and a jump breaks any list of fMP4 pieces there",
+    ),
+    Gap(
+        setOf(Kind.SAVED_FILM, Kind.YOUTUBE),
+        setOf(Step.KEPT_PLACE, Step.SEEK, Step.PAUSE),
+        "Kodi 21.3 for Android loses any list of fMP4 pieces at a jump; the plain file and TS pieces work",
+    ),
+)
+
+private val KODI_GAPS = listOf(PHOTO_GAP, HEVC_GAP)
+
+internal class CastBay : Receiver {
+    override val name = "CastBay"
+    override val gaps = listOf(PHOTO_GAP, HEVC_GAP)
+
+    override fun seen(): Seen {
+        val loaded = said("adb", "logcat", "-d", "-s", "AirPlayManager:I").lines()
+            .mapNotNull(LOADED::find).lastOrNull() ?: return Seen(Shows.NOTHING, null, null)
+        val (screen, title) = loaded.destructured
+        return Seen(if (screen == "video") Shows.FILM else Shows.SONG, title, null)
+    }
+
+    override fun screenshot(to: File) = androidScreen(to)
+
+    private companion object {
+        val LOADED = Regex("""DLNA (video|music): ⟦(.*?)⟧ · """)
+    }
+}
+
+internal class CastBayOverAirPlay : Receiver {
+    override val name = "CastBay over AirPlay"
+    override val gaps = listOf(
+        Gap(setOf(Kind.PHOTO), Step.entries.toSet(), "Totum sends no photo over AirPlay yet"),
+        HEVC_GAP,
+    )
+
+    override fun control() = AirPlayControl("127.0.0.1", name, wanted("TOTUM_AIRPLAY_PORT").toInt())
+
+    override fun seen(): Seen {
+        val lines = said("adb", "logcat", "-d", "-s", "CastBayHls:I").lines()
+        val last = lines.drop(lines.indexOfLast { "Playing " in it }.takeIf { it >= 0 } ?: lines.size)
+        return when {
+            last.isEmpty() || last.any { "Playback failed" in it || "Playback ended" in it } -> Shows.NOTHING
+            last.any { "Video quality" in it } -> Shows.FILM
+            else -> Shows.SONG
+        }.let { Seen(it, null, null) }
+    }
+
+    override fun screenshot(to: File) = androidScreen(to)
+}
+
+internal fun wanted(name: String): String = checkNotNull(System.getenv(name)) { "$name is not set" }
+
+internal fun said(vararg command: String): String {
+    val process = ProcessBuilder(*command).redirectErrorStream(true).start()
+    return process.inputStream.bufferedReader().use { it.readText() }.also { process.waitFor() }
+}
+
+private fun androidScreen(to: File) {
+    ProcessBuilder("adb", "exec-out", "screencap", "-p").redirectOutput(to).start().waitFor()
+}
+
+private fun virtualScreen(to: File) {
+    said(
+        "ffmpeg", "-y", "-loglevel", "error", "-f", "x11grab", "-video_size", "1280x720",
+        "-i", wanted("DISPLAY"), "-frames:v", "1", to.path,
+    )
+}

@@ -587,3 +587,31 @@ A device with a screen gets the picture of whatever has one, music too, also whe
 In a report: `<id> as Sound(why=…)` or `Picture(why=…)` with `mode=`, `metered=`, `on=`, `listenThere=` and `overTheNetwork=`; `<id> goes
 from … to … on <device>`; `it plays on <device> now; sound or picture changed=`; `Listen counts on <device> until it is let go`. Not seen on
 a real TV.
+
+## Which receivers a change is tried on (2026-12-26, [ADR 299](../adr/0299-every-casting-change-is-played-to-real-receivers.md))
+
+Every casting change is played to these in CI (`.github/workflows/receiver-matrix.yml`): start, kept place, seek, pause, next, one
+end, and a queue of two that goes on by itself.
+✅ all of them work, 🟡 a known gap, 🔇 the sound without the picture. The run's summary has the full table and says what is better or
+worse than on main.
+
+| | CastBay 1.15.1, DLNA | CastBay, AirPlay | Kodi 21.3 for Android, DLNA | Ubuntu's Kodi (FFmpeg 8), DLNA |
+|---|---|---|---|---|
+| a song, a podcast | ✅ | ✅ | 🟡 silent | ✅ |
+| a saved film (H.264) | ✅ | ✅ | 🟡 starts, then breaks at every jump | ✅ |
+| the phone's own video (HEVC) | 🔇 | 🔇 | 🟡 nothing plays | 🔇 |
+| a YouTube video | ✅ | ✅ | 🟡 starts, then breaks at every jump | ✅ |
+| a live stream | ✅ | ✅ | ✅ | ✅ |
+| a photo | 🟡 not sent | 🟡 not sent | 🟡 not sent | 🟡 not sent |
+
+The same files from a plain server, without Totum, play on Kodi for Android in every step, HEVC too (run on 26 Dec 2026). The break at a
+jump is Kodi's own, for any list with fMP4 pieces: its FFmpeg 6.0.1 does not read the header again after one. A song is silent for the same
+reason, because Kodi's song player tries a jump before it plays. The plain file and TS pieces do not have it, so what we send is what has
+to change.
+
+The media are made for the test: "a YouTube video" is a file whose picture and sound come apart, as YouTube gives them. Chromecast and
+the PC page are not in the matrix; `CastStreamServer*Test`, the player soak and "PC screen page (browser)" cover them. Checks for a
+person: [eight checks in front of a real TV](../how-to/check-a-real-tv.md).
+
+A relayed picture is called `video/r0.mp4` or `video.mp4`, because FFmpeg 6.1 and later refuse a piece of a list without a file ending.
+The matrix found that on its first day: Ubuntu's Kodi played such a video as sound alone.
