@@ -562,6 +562,7 @@ For every DLNA and AirPlay device the phone casts to by itself:
   says `⏭️ <title> would not play on <TV>: <reason>`. A second in a row, or the first item of a connection, waits.
 - An item stopped on the TV waits where it was: `⏹️ It stopped on <TV>. Press play to go on from there.`
 - Letting go of a device, or losing it, keeps the place.
+- An older AirPlay receiver that hangs up when an item is over has finished it, and the next one plays.
 - A DLNA device that offers no volume says `it takes no volume from Totum, so use its own remote`.
 
 In a report: `nearby <id> would not play at <n>ms (<reason>); the queue may go on|it waits here`, then `[advance] <id> would not play on
