@@ -3,6 +3,7 @@ package com.dewijones92.totum.ai
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.ask.Taste
 import com.dewijones92.totum.data.ask.tasteOf
+import com.dewijones92.totum.data.notforme.SuppressedItem
 import com.dewijones92.totum.data.podcast.subscribedSources
 import com.dewijones92.totum.data.spoiler.SpoilerRules
 import com.dewijones92.totum.di.AppContainer
@@ -23,11 +24,15 @@ private const val LIKED_KEPT_MS = 15 * 60_000L
 private var likedAt = 0L
 private var likedTitles: List<String> = emptyList()
 
-/** A karaoke page is the owner's own, so an AI is not told what was played or starred from it (ADR 305). */
+/** A karaoke page is the owner's own, so an AI is told of nothing from it (ADR 305). */
 internal fun List<StatEvent>.listensToTell(): List<StatEvent.Listen> =
-    filterIsInstance<StatEvent.Listen>().filter { KaraokeIds.parse(MediaItemId(it.itemId)) == null }
+    filterIsInstance<StatEvent.Listen>().filterNot { it.itemId.isOfKaraoke() }
 
 internal fun List<PlayableItem>.itemsToTell(): List<PlayableItem> = filterNot { it.item.isKaraoke }
+
+internal fun List<SuppressedItem>.titlesToTell(): List<String> = filterNot { it.id.isOfKaraoke() }.map { it.title }
+
+private fun String.isOfKaraoke() = KaraokeIds.parse(MediaItemId(this)) != null
 
 private fun List<String>.visible(): List<String> = filterNot { it == SpoilerRules.NEUTRAL }
 

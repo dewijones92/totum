@@ -44,7 +44,7 @@ The songs of a karaoke page of your own, as films with the words in them. Decisi
 | The real queue and picture rule with a made-up page: modes, mobile data, TV, speaker, the singer, a moved page, a silent page, a report | `:app` `KaraokeOnThePhoneTest`, `PictureRuleTest` |
 | Not sent to the Pi | `:app` `TargetsRepositoryTest` |
 | Late answers: a newer choice wins, a changed address, a page that is asked once for all rows | `:app` `KaraokeOnThePhoneTest` |
-| Nothing goes to an AI or to YouTube Music | `:app` `WhatAnAiIsToldOfKaraokeTest`, `GoToArtistAndAlbumTest` |
+| Nothing goes to an AI or to YouTube Music | `:app` `WhatAnAiIsToldOfKaraokeTest`, `AskViewModelTest`, `GoToArtistAndAlbumTest`; `:core:data` `SpoilerShieldTest` |
 | On an emulator: the menu of a song; what a report leaves out is kept over a new start | `:app` `TheMenuOfAKaraokeSongTest`, `WhatWasOncePrivateIsKeptTest` |
 | On an emulator: from the tile to a playing film, then without the singer at its place, one entry, no address kept | `:app` `AKaraokeFilmPlaysFromThePageTest` |
 | A film from a plain web address on real receivers | `:cli` `ReceiverMatrixTest`, "a karaoke film from its page" |

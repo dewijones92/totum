@@ -15,6 +15,9 @@ import com.dewijones92.totum.data.ask.Taste
 import com.dewijones92.totum.data.ask.Verdict
 import com.dewijones92.totum.data.ask.VetAnswer
 import com.dewijones92.totum.data.ask.VetRequest
+import com.dewijones92.totum.data.notforme.InMemoryNotForMeStore
+import com.dewijones92.totum.data.notforme.NotForMe
+import com.dewijones92.totum.data.notforme.SuppressedItem
 import com.dewijones92.totum.data.search.SearchHit
 import com.dewijones92.totum.data.search.SearchOutcome
 import com.dewijones92.totum.data.search.SearchSource
@@ -113,6 +116,25 @@ class AskViewModelTest {
         assertEquals(null, turn.cards[1].best)
         assertEquals("only suggestions with copies are checked", 1, service.vetted.single().items.size)
         assertEquals(listOf(OperationEnd.Done(1)), ended)
+    }
+
+    @Test
+    fun `what is not for me is told, but not a song of the owner's karaoke page`() = runTest(dispatcher) {
+        service.answer = AskOutcome.Answered(AskAnswer(listOf(zog)), 1)
+        val rejected = listOf("karaoke:tin-boat" to "Tin boat", "an-episode" to "The long lunch")
+            .map { (id, title) -> SuppressedItem(id, title, atMs = 1) }
+        val vm = AskViewModel(
+            service,
+            AskCopies({ listOf(torrents) }),
+            { listOf("The Gruffalo") },
+            operations,
+            notForMe = NotForMe(InMemoryNotForMeStore(rejected)),
+        )
+
+        vm.ask("a Gruffalo film", "typed")
+        advanceUntilIdle()
+
+        assertEquals(listOf("The long lunch", "The Gruffalo"), service.asked.single().have)
     }
 
     @Test

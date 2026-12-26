@@ -49,8 +49,9 @@ place and holds for the next songs. A song with one version has no switch.
 data it is the page's sound, unless Watch is the mode, with **Show the picture** as for any item. Listen counts for this song alone and does not
 change the phone's mode. A TV and a speaker get what they always get.
 
-**Nothing about the songs is told to a service.** What was sung or starred is left out of what an AI is told of the owner's taste. There is no
-"Go to artist", because that asks YouTube Music for the name. Radio and Discover start from a song of YouTube, so they are not offered.
+**Nothing about the songs is told to a service.** What was sung, starred or marked "not for me" is left out of what an AI is told. No song goes to
+the spoiler shield or to the summaries made in the night. What Ask is given of the app passes the shared redactor, which knows the songs. There is
+no "Go to artist", because that asks YouTube Music for the name. Radio and Discover start from a song of YouTube, so they are not offered.
 
 **A newer choice wins over a page that is slow.** An answer that comes after another play has begun starts nothing and says nothing, and
 does not put the song in line. A list that comes after the address was changed is dropped.

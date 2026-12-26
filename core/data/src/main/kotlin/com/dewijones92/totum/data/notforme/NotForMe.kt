@@ -63,8 +63,6 @@ public class NotForMe(
         return wanted.isNotEmpty() && state.value.any { it.title.squashed() == wanted }
     }
 
-    public fun titles(): List<String> = state.value.map { it.title }
-
     public fun suppress(item: MediaItem, from: String) {
         val id = canonicalItemId(item.id.value)
         if (state.value.any { it.id == id }) {

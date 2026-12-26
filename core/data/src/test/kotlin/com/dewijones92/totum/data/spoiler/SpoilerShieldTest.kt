@@ -71,6 +71,20 @@ class SpoilerShieldTest {
     }
 
     @Test
+    fun `a karaoke song is never hidden and never asked about, even by the name of a shielded channel`() = runTest {
+        val shield = shield()
+        shield.setChannel(ShieldedChannel("UCaaaaaaaaaaaaaaaaaaaaaa", "Tennis TV"), on = true)
+        val song = item("karaoke:tin-boat", "Tin boat", sourceUrl = null)
+
+        assertEquals("Tin boat", shield.face(song).title)
+        assertFalse(shield.isShielded(song))
+        assertTrue(shield.face(item("a", "Alcaraz beats Sinner", sourceUrl = null)).shielded)
+        advanceUntilIdle()
+
+        assertEquals(listOf("a"), asked.flatten().map { it.id })
+    }
+
+    @Test
     fun `a shielded item is hidden at once, blurred, with no length, and asked about once`() = runTest {
         val shield = shield()
         shield.setChannel(ShieldedChannel("UCaaaaaaaaaaaaaaaaaaaaaa", "Tennis TV"), on = true)

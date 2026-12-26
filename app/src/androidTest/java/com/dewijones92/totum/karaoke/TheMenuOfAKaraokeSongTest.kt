@@ -9,6 +9,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.data.spoiler.ShieldedChannel
 import com.dewijones92.totum.di.fake.FakeAppContainer
 import com.dewijones92.totum.domain.KaraokeIds
 import com.dewijones92.totum.domain.MediaContentKind
@@ -63,8 +64,7 @@ class TheMenuOfAKaraokeSongTest {
         compose.onNodeWithContentDescription(text(R.string.queue_menu)).performClick()
     }
 
-    private fun sheetOf(item: MediaItem) {
-        val container = FakeAppContainer()
+    private fun sheetOf(item: MediaItem, container: FakeAppContainer = FakeAppContainer()) {
         compose.setContent {
             TotumTheme {
                 ProvidePlayStates(container, onOpenSource = {}) { ItemActionSheet(item, onDismiss = {}) }
@@ -89,6 +89,18 @@ class TheMenuOfAKaraokeSongTest {
     fun theSheetOfAKaraokeSongOffersNeitherEither() {
         sheetOf(karaoke)
         assertNothingOfYouTube()
+    }
+
+    @Test
+    fun resultsAreHiddenForAChannelAndNeverForAKaraokeSongOfThatName() {
+        val container = FakeAppContainer()
+        container.aiFeatures.spoilerShield.setChannel(ShieldedChannel(id = null, name = "Nobody"), on = true)
+
+        sheetOf(karaoke, container)
+
+        compose.onNodeWithText(text(R.string.queue_play_next)).assertExists()
+        compose.onNodeWithText(text(R.string.spoiler_reveal)).assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.spoiler_channel_off)).assertDoesNotExist()
     }
 
     @Test

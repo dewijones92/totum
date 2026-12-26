@@ -1,5 +1,8 @@
 package com.dewijones92.totum.ai
 
+import com.dewijones92.totum.data.notforme.SuppressedItem
+import com.dewijones92.totum.data.queue.QueueEntry
+import com.dewijones92.totum.data.queue.QueueSnapshot
 import com.dewijones92.totum.domain.KaraokeIds
 import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.domain.MediaItem
@@ -11,8 +14,10 @@ import com.dewijones92.totum.stats.ListenKind
 import com.dewijones92.totum.stats.StatEvent
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 
-/** The songs of a karaoke page are the owner's own (ADR 305): neither played nor starred ones go to an AI. */
+/** The songs of a karaoke page are the owner's own (ADR 305), so an AI is told of none of them. */
 class WhatAnAiIsToldOfKaraokeTest {
 
     private fun listen(id: String) = StatEvent.Listen(
@@ -25,13 +30,17 @@ class WhatAnAiIsToldOfKaraokeTest {
         heardMs = 60_000,
     )
 
-    private fun starred(id: String, source: SourceId = SourceId("s")) = PlayableItem(
+    private fun starred(
+        id: String,
+        source: SourceId = SourceId("s"),
+        length: Duration? = null,
+    ) = PlayableItem(
         MediaItem(
             id = MediaItemId(id),
             sourceId = source,
             title = "title of $id",
             publishedAt = null,
-            duration = null,
+            duration = length,
             contentKind = MediaContentKind.MUSIC,
         ),
         PlayHandle.Podcast(),
@@ -49,5 +58,23 @@ class WhatAnAiIsToldOfKaraokeTest {
         val told = listOf(starred("karaoke:tin-boat", KaraokeIds.SOURCE), starred("episode")).itemsToTell()
 
         assertEquals(listOf("episode"), told.map { it.item.id.value })
+    }
+
+    @Test
+    fun `a karaoke song that is not for me is not told, and another title is`() {
+        val told = listOf("karaoke:tin-boat", "episode").map { SuppressedItem(it, "title of $it", atMs = 1) }
+            .titlesToTell()
+
+        assertEquals(listOf("title of episode"), told)
+    }
+
+    @Test
+    fun `a long karaoke film in the queue is not summarised in the night, and a long episode is`() {
+        val queue = QueueSnapshot(
+            listOf(starred("karaoke:tin-boat", KaraokeIds.SOURCE, 20.minutes), starred("episode", length = 20.minutes))
+                .map { QueueEntry(it) },
+        )
+
+        assertEquals(listOf("episode"), queue.longOnesToTell().map { it.item.id.value })
     }
 }
