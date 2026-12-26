@@ -1,0 +1,290 @@
+diff -ru cured/app/src/main/java/com/dewijones92/totum/ai/AppTaste.kt uncured/app/src/main/java/com/dewijones92/totum/ai/AppTaste.kt
+--- cured/app/src/main/java/com/dewijones92/totum/ai/AppTaste.kt	2026-12-26 20:16:58.000000000 +0000
++++ uncured/app/src/main/java/com/dewijones92/totum/ai/AppTaste.kt	2026-12-26 20:17:08.256938490 +0000
+@@ -26,11 +26,11 @@
+ 
+ /** A karaoke page is the owner's own, so an AI is told of nothing from it (ADR 305). */
+ internal fun List<StatEvent>.listensToTell(): List<StatEvent.Listen> =
+-    filterIsInstance<StatEvent.Listen>().filterNot { it.itemId.isOfKaraoke() }
++    filterIsInstance<StatEvent.Listen>()
+ 
+-internal fun List<PlayableItem>.itemsToTell(): List<PlayableItem> = filterNot { it.item.isKaraoke }
++internal fun List<PlayableItem>.itemsToTell(): List<PlayableItem> = this
+ 
+-internal fun List<SuppressedItem>.titlesToTell(): List<String> = filterNot { it.id.isOfKaraoke() }.map { it.title }
++internal fun List<SuppressedItem>.titlesToTell(): List<String> = map { it.title }
+ 
+ private fun String.isOfKaraoke() = KaraokeIds.parse(MediaItemId(this)) != null
+ 
+diff -ru cured/app/src/main/java/com/dewijones92/totum/karaoke/Karaoke.kt uncured/app/src/main/java/com/dewijones92/totum/karaoke/Karaoke.kt
+--- cured/app/src/main/java/com/dewijones92/totum/karaoke/Karaoke.kt	2026-12-26 20:16:58.000000000 +0000
++++ uncured/app/src/main/java/com/dewijones92/totum/karaoke/Karaoke.kt	2026-12-26 20:16:59.417033029 +0000
+@@ -20,11 +20,9 @@
+     fetcher: HttpTextFetcher,
+     private val clock: () -> Long = System::currentTimeMillis,
+ ) {
+-    private val reader = KaraokeReader { address -> fetcher.fetch(address).asAnswer() }
++    private val page = KaraokePage({ choices.settings.value.address }) { address -> fetcher.fetch(address).asAnswer() }
+     private val reading = Mutex()
+-
+-    @Volatile
+-    private var last: LastRead? = null
++    private var held: Pair<Long, List<KaraokeSong>>? = null
+ 
+     val settings: StateFlow<KaraokeSettings> = choices.settings
+ 
+@@ -34,86 +32,58 @@
+     val withBothVersions: StateFlow<Set<KaraokeSongId>> = _withBothVersions.asStateFlow()
+ 
+     fun setAddress(address: String) {
++        held = null
+         choices.setAddress(address)
+-        last = null
+-        _withBothVersions.value = emptySet()
+     }
+ 
+     fun setSinger(singer: Singer) = choices.setSinger(singer)
+ 
+-    /** Always asks the page. When the address was changed meanwhile, the answer is dropped and the new page is asked. */
+-    suspend fun songs(): KaraokeAnswer<List<KaraokeSong>> {
+-        while (true) {
+-            val asked = settings.value.address
+-            val answer = KaraokePage({ asked }, reader).songs()
+-            if (asked == settings.value.address) {
+-                Diag.log("karaoke", "dewidebug the list of songs: ${answer.inWords { "${it.size} song(s)" }}")
+-                keep(asked, answer.orNull())
+-                return answer
+-            }
+-            Diag.log("karaoke", "dewidebug the address was changed while the list was read, so that list is not kept")
+-        }
+-    }
+-
+-    /**
+-     * The picture of [song] today. A list that is a few minutes old will do, so that a page of rows asks once, and
+-     * for a short while so does the news that the page does not answer: else each row would wait for it in turn.
+-     */
++    suspend fun songs(): KaraokeAnswer<List<KaraokeSong>> = page.songs().also { answer ->
++        answer.orNull()?.let(::keep)
++        Diag.log("karaoke", "dewidebug the list of songs: ${answer.inWords { "${it.size} song(s)" }}")
++    }
++
++    /** The picture of [song] today; a list that is a few minutes old will do, so that a page of rows asks once. */
+     suspend fun pictureOf(song: KaraokeSongId): HttpUrl? = reading.withLock {
+-        val good = last?.takeIf(::isGood)
+-        val songs = if (good != null) good.songs else songs().orNull()
+-        songs?.firstOrNull { it.id == song }?.picture
++        val fresh = held?.takeIf { clock() - it.first < LIST_GOOD_FOR_MS }?.second ?: songs().orNull()
++        fresh?.firstOrNull { it.id == song }?.picture
+     }
+ 
+     /** Where [route]'s song plays from right now, or null when the page cannot say. */
+     suspend fun lookUp(route: PlayRoute.KaraokeStream): PlayRoute.AudioStream? {
+         val kind = if (route.soundOnly) KaraokeFileKind.SOUND else KaraokeFileKind.FILM
+-        val (asked, singer) = settings.value
+-        val answer = KaraokePage({ asked }, reader).lookUp(route.song, kind, singer)
++        val singer = settings.value.singer
++        val answer = page.lookUp(route.song, kind, singer)
+         Diag.log(
+             "karaoke",
+             "dewidebug ${route.playable.item.id.value} $kind singer=$singer -> " +
+                 answer.inWords { "singer=${it.choice.file.singer} canSwitch=${it.choice.canSwitch}" },
+         )
+-        val found = answer.orNull()?.takeIf { asked == settings.value.address } ?: return null
+-        choices.remember(found.song.names())
++        val found = answer.orNull() ?: return null
+         _withBothVersions.update { if (found.choice.canSwitch) it + route.song else it - route.song }
+         val item = route.playable.item.copy(mediaUrl = found.choice.file.address, thumbnailUrl = found.song.picture)
+         return PlayRoute.AudioStream(route.playable.copy(item = item), viaAudioOnlyUrl = route.soundOnly)
+     }
+ 
+-    private fun keep(address: String, songs: List<KaraokeSong>?) {
+-        if (songs == null && last?.takeIf(::isGood)?.songs != null) return
+-        last = LastRead(address, clock(), songs)
+-        choices.remember(songs.orEmpty().flatMapTo(mutableSetOf()) { it.names() })
++    private fun keep(songs: List<KaraokeSong>) {
++        held = clock() to songs
++        choices.remember(songs.flatMapTo(mutableSetOf()) { it.names() })
+     }
+ 
+-    private fun isGood(read: LastRead): Boolean {
+-        val goodFor = if (read.songs == null) NO_ANSWER_GOOD_FOR_MS else LIST_GOOD_FOR_MS
+-        return read.address == settings.value.address && clock() - read.atMs < goodFor
+-    }
+-
+-    /** [songs] is null when the page gave none. */
+-    private class LastRead(val address: String, val atMs: Long, val songs: List<KaraokeSong>?)
+-
+     private companion object {
+         const val LIST_GOOD_FOR_MS = 5 * 60_000L
+-        const val NO_ANSWER_GOOD_FOR_MS = 30_000L
+     }
+ }
+ 
+-private fun KaraokeSong.names() = setOf(KaraokeIds.id(id).value, "/${id.value}/", title.both, credit.both)
++private fun KaraokeSong.names() = listOf(KaraokeIds.id(id).value, "/${id.value}/", title.both, credit.both)
+ 
+ private fun FetchResult.asAnswer(): KaraokeAnswer<String> = when (this) {
+     is FetchResult.Success -> KaraokeAnswer.Ok(body)
+     is FetchResult.Failure -> KaraokeAnswer.No(
+-        if (httpStatus in NOT_THERE) KaraokeProblem.NOT_THERE else KaraokeProblem.NO_ANSWER,
++        if (httpStatus == null) KaraokeProblem.NO_ANSWER else KaraokeProblem.NOT_THERE,
+     )
+ }
+ 
+-/** Not found, and gone. Anything else is trouble at the page, which says nothing about its address. */
+-private val NOT_THERE = setOf(404, 410)
+-
+ private fun <T> KaraokeAnswer<T>.inWords(ok: (T) -> String): String = when (this) {
+     is KaraokeAnswer.Ok -> ok(value)
+     is KaraokeAnswer.No -> "no: $why"
+diff -ru cured/app/src/main/java/com/dewijones92/totum/karaoke/KaraokeChoices.kt uncured/app/src/main/java/com/dewijones92/totum/karaoke/KaraokeChoices.kt
+--- cured/app/src/main/java/com/dewijones92/totum/karaoke/KaraokeChoices.kt	2026-12-26 20:16:58.000000000 +0000
++++ uncured/app/src/main/java/com/dewijones92/totum/karaoke/KaraokeChoices.kt	2026-12-26 20:16:59.417033029 +0000
+@@ -24,7 +24,7 @@
+ }
+ 
+ private fun KaraokeSettings.movedTo(typed: String) =
+-    copy(address = typed.trim(), onceSeen = onceSeen + KaraokeAddress.secretsIn(address))
++    copy(address = typed.trim())
+ 
+ interface KaraokeChoices {
+     val settings: StateFlow<KaraokeSettings>
+@@ -63,7 +63,7 @@
+ 
+     override fun remember(names: Set<String>) {
+         if (settings.value.onceSeen.containsAll(names)) return
+-        val now = _settings.updateAndGet { it.copy(onceSeen = it.onceSeen + names) }
++        val now = _settings.updateAndGet { it.copy(onceSeen = names) }
+         prefs.edit { putStringSet(ONCE_SEEN, now.onceSeen) }
+     }
+ 
+@@ -79,5 +79,5 @@
+     override val settings: StateFlow<KaraokeSettings> = _settings.asStateFlow()
+     override fun setAddress(address: String) = _settings.update { it.movedTo(address) }
+     override fun setSinger(singer: Singer) = _settings.update { it.copy(singer = singer) }
+-    override fun remember(names: Set<String>) = _settings.update { it.copy(onceSeen = it.onceSeen + names) }
++    override fun remember(names: Set<String>) = _settings.update { it.copy(onceSeen = names) }
+ }
+diff -ru cured/app/src/main/java/com/dewijones92/totum/music/ArtistCredits.kt uncured/app/src/main/java/com/dewijones92/totum/music/ArtistCredits.kt
+--- cured/app/src/main/java/com/dewijones92/totum/music/ArtistCredits.kt	2026-12-26 20:16:58.000000000 +0000
++++ uncured/app/src/main/java/com/dewijones92/totum/music/ArtistCredits.kt	2026-12-26 20:17:08.256938490 +0000
+@@ -24,7 +24,7 @@
+     fun needsAsking(item: MediaItem): Boolean = idToAsk(item) != null
+ 
+     private fun idToAsk(item: MediaItem): String? =
+-        item.radioVideoId()?.takeIf { item.author?.let(SEVERAL_ARTISTS::containsMatchIn) == true }
++        item.id.value.takeIf { item.author?.let(SEVERAL_ARTISTS::containsMatchIn) == true }
+ 
+     private val known = HashMap<String, MusicPage?>()
+ 
+diff -ru cured/app/src/main/java/com/dewijones92/totum/queue/PlaybackQueue.kt uncured/app/src/main/java/com/dewijones92/totum/queue/PlaybackQueue.kt
+--- cured/app/src/main/java/com/dewijones92/totum/queue/PlaybackQueue.kt	2026-12-26 20:16:58.000000000 +0000
++++ uncured/app/src/main/java/com/dewijones92/totum/queue/PlaybackQueue.kt	2026-12-26 20:16:59.417033029 +0000
+@@ -1118,8 +1118,6 @@
+             .labelledForPlay(_state.value, liveRadioGroup())
+         val chosenBefore = choices
+         val decision = decide(queued)
+-        val route = (decision.route as? PlayRoute.KaraokeStream)?.takeIf { allowStream }?.let { lookUpKaraoke(it) }
+-            ?: decision.route
+         if (chosenBefore != choices) {
+             Diag.log(
+                 "gapless",
+@@ -1128,6 +1126,7 @@
+             )
+             return false
+         }
++        val route = (decision.route as? PlayRoute.KaraokeStream)?.let { lookUpKaraoke(it) } ?: decision.route
+         armedAtChoice = choices
+         return QueueArming(controller, launcher).arm(
+             queued,
+@@ -1911,7 +1910,6 @@
+             }
+             is PlayRoute.KaraokeStream -> {
+                 val found = lookUpKaraoke(route)
+-                if (launcher.supersededWhileLookedUp(queued.item.id, request)) return true
+                 if (found == null) {
+                     refusals.note(Refusal.SongNotFound)
+                 } else {
+diff -ru cured/app/src/main/java/com/dewijones92/totum/ui/common/ItemActionSheet.kt uncured/app/src/main/java/com/dewijones92/totum/ui/common/ItemActionSheet.kt
+--- cured/app/src/main/java/com/dewijones92/totum/ui/common/ItemActionSheet.kt	2026-12-26 20:16:58.000000000 +0000
++++ uncured/app/src/main/java/com/dewijones92/totum/ui/common/ItemActionSheet.kt	2026-12-26 20:16:59.417033029 +0000
+@@ -3,6 +3,7 @@
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.LaunchedEffect
+ import com.dewijones92.totum.domain.DownloadState
++import com.dewijones92.totum.domain.MediaContentKind
+ import com.dewijones92.totum.domain.MediaItem
+ import com.dewijones92.totum.domain.MediaKind
+ import com.dewijones92.totum.domain.canBeDownloaded
+@@ -64,7 +65,7 @@
+         onDismiss = onDismiss,
+         extras = sheetExtrasFor(
+             item,
+-            onStartRadio = LocalStartRadio.current?.takeIf { item.canStartRadio }
++            onStartRadio = LocalStartRadio.current?.takeIf { item.contentKind == MediaContentKind.MUSIC }
+                 ?.let { start -> { start(item) } },
+             onStartDiscover = LocalStartDiscover.current?.takeIf { item.discoverSeed() != null }
+                 ?.let { start -> { start(item) } },
+diff -ru cured/app/src/main/java/com/dewijones92/totum/ui/common/MediaItemRow.kt uncured/app/src/main/java/com/dewijones92/totum/ui/common/MediaItemRow.kt
+--- cured/app/src/main/java/com/dewijones92/totum/ui/common/MediaItemRow.kt	2026-12-26 20:16:58.000000000 +0000
++++ uncured/app/src/main/java/com/dewijones92/totum/ui/common/MediaItemRow.kt	2026-12-26 20:16:59.417033029 +0000
+@@ -165,7 +165,13 @@
+     cardInset: Dp = ROW_CARD_MARGIN_H,
+     followMark: FollowMarkSpec? = LocalRowFollowing.current?.markFor(item, pillar),
+     onStartRadio: (() -> Unit)? =
+-        LocalStartRadio.current?.takeIf { item.canStartRadio }?.let { start -> { start(item) } },
++        LocalStartRadio.current?.takeIf { item.contentKind == MediaContentKind.MUSIC }?.let { start ->
++            {
++                start(
++                    item
++                )
++            }
++        },
+     onStartDiscover: (() -> Unit)? =
+         LocalStartDiscover.current?.takeIf { item.discoverSeed() != null }?.let { start -> { start(item) } },
+     /** Queue-only: starts "put in order" with this row numbered 1. */
+diff -ru cured/app/src/main/java/com/dewijones92/totum/ui/common/MusicPage.kt uncured/app/src/main/java/com/dewijones92/totum/ui/common/MusicPage.kt
+--- cured/app/src/main/java/com/dewijones92/totum/ui/common/MusicPage.kt	2026-12-26 20:16:58.000000000 +0000
++++ uncured/app/src/main/java/com/dewijones92/totum/ui/common/MusicPage.kt	2026-12-26 20:16:59.417033029 +0000
+@@ -2,7 +2,6 @@
+ 
+ import com.dewijones92.totum.domain.MediaContentKind
+ import com.dewijones92.totum.domain.MediaItem
+-import com.dewijones92.totum.domain.isKaraoke
+ import com.dewijones92.totum.domain.youTubeChannelId
+ import com.dewijones92.totum.innertube.music.ArtistLink
+ import com.dewijones92.totum.innertube.music.MusicArtist
+@@ -48,9 +47,8 @@
+     }
+ }
+ 
+-/** None for a karaoke song: who made it is on the owner's own page, and YouTube is not asked about them. */
+ fun MediaItem.artistPage(): MusicPage.Artist? {
+-    if (contentKind != MediaContentKind.MUSIC || isKaraoke) return null
++    if (contentKind != MediaContentKind.MUSIC) return null
+     val channelId = sourceUrl?.youTubeChannelId
+     val name = author ?: return channelId?.let { MusicPage.Artist(it, title) }
+     return MusicPage.Artist(channelId, name)
+diff -ru cured/app/src/main/java/com/dewijones92/totum/ui/common/SpoilerShieldUi.kt uncured/app/src/main/java/com/dewijones92/totum/ui/common/SpoilerShieldUi.kt
+--- cured/app/src/main/java/com/dewijones92/totum/ui/common/SpoilerShieldUi.kt	2026-12-26 20:16:58.000000000 +0000
++++ uncured/app/src/main/java/com/dewijones92/totum/ui/common/SpoilerShieldUi.kt	2026-12-26 20:17:08.256938490 +0000
+@@ -86,7 +86,7 @@
+ @Composable
+ internal fun SpoilerShieldActions(item: MediaItem?, pillar: MediaKind, onDismiss: () -> Unit) {
+     val shield = LocalSpoilerShield.current ?: return
+-    if (item == null || item.isKaraoke) return
++    if (item == null) return
+     val setChannel = rememberSetShieldedChannel()
+     val shielded = shield.isShielded(item)
+     val revealed = shield.revealedByHand(item.id)
+diff -ru cured/core/data/src/main/kotlin/com/dewijones92/totum/data/spoiler/SpoilerShield.kt uncured/core/data/src/main/kotlin/com/dewijones92/totum/data/spoiler/SpoilerShield.kt
+--- cured/core/data/src/main/kotlin/com/dewijones92/totum/data/spoiler/SpoilerShield.kt	2026-12-26 20:16:58.000000000 +0000
++++ uncured/core/data/src/main/kotlin/com/dewijones92/totum/data/spoiler/SpoilerShield.kt	2026-12-26 20:17:08.256938490 +0000
+@@ -139,7 +139,6 @@
+     private fun whyNot(state: ShieldState, item: MediaItem): String? {
+         val channelId = item.sourceUrl?.youTubeChannelId
+         return when {
+-            item.isKaraoke -> "a song of the owner's own karaoke page, which no AI is told of"
+             !state.shieldsChannel(channelId, item.author) -> "its channel is not shielded"
+             item.id.value in state.revealed -> "revealed by hand"
+             watched(item.id) -> "already watched"
