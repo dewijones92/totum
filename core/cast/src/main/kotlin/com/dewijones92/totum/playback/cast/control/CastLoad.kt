@@ -28,6 +28,7 @@ public enum class NoOriginal(public val why: String) {
     NO_SCREEN("the device has no screen, so its sound goes on being worked on here"),
     COMES_APART("its picture and its sound come apart"),
     A_LIST("it is live, or a list of pieces"),
+    A_FILM_IN_PIECES("it is a film in pieces, and a device can lose such a file at a jump"),
     ONLY_THE_SOUND_OF_A_FILM("only the sound of a film was asked for"),
     NO_PLACE_TO_FETCH_IT("there is no address a device can reach"),
     NOT_IN_PARTS("its length is not known, or no part of it can be asked for"),
