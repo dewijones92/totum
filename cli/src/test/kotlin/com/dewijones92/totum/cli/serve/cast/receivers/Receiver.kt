@@ -11,6 +11,7 @@ internal enum class Kind(val label: String, val shows: Shows) {
     SONG("a song", Shows.SONG),
     SAVED_FILM("a film saved on the phone (H.264)", Shows.FILM),
     PHONE_VIDEO("a video from the phone's camera (HEVC)", Shows.FILM),
+    UPRIGHT_VIDEO("the same, filmed upright", Shows.FILM),
     YOUTUBE("a video whose picture and sound come apart, as YouTube gives it", Shows.FILM),
     SONG_WITH_A_VIDEO("a song that has a video", Shows.FILM),
     LIVE("a live stream", Shows.FILM),
@@ -30,7 +31,7 @@ internal enum class Step(val label: String) {
     ;
 
     fun appliesTo(kind: Kind): Boolean = when (kind) {
-        Kind.PHOTO -> this == START
+        Kind.PHOTO, Kind.UPRIGHT_VIDEO -> this == START
         Kind.LIVE -> this == START || this == NEXT || this == END
         Kind.SONG -> this != SOUND_FIRST
         Kind.SAVED_FILM -> true
