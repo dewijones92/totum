@@ -28,7 +28,7 @@ plus Totum's own controls hidden, full screen.
   unpinning" is on), the lock lifts by itself.
 - With app pinning off (Android's default) or declined, Totum alone stays locked; after 30 s a message says so and how to
   leave: holding the top-left corner for 3 s unlocks. (Until 25 Dec 2026 it also said how to turn pinning on. Android 12
-  and later cut such a message to two lines, so its last sentence, the way out, could be lost. The advice about pinning is
+  and later cut such a message to two lines, so its last sentence, the way out, could be lost; now it comes first. The advice about pinning is
   now on the grown-up's page of the kids' corner only, ADR 285.) That corner does nothing while Android's pin is on.
 - While locked the shell's "open the player" does nothing, so rotation, the mini player and shortcut requests cannot
   reopen it underneath.

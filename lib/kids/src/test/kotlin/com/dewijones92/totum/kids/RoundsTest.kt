@@ -141,4 +141,13 @@ class RoundsTest {
         const val TAPS = 5_000
         const val MOST_SPOTS = 10
     }
+
+    @Test
+    fun `a game can be played with recordings alone`() {
+        val none = only(Language.WELSH)
+        assertEquals(emptyList<Game>(), Rounds(none).games)
+        val recorded = listOf("dog", "train", "cat").map { Clip(WordId(it), Language.WELSH) }.toSet()
+        val round = Rounds(none, Random(1), recorded).next(Game.LISTEN) as ListenRound
+        assertEquals(recorded.map(Clip::word).toSet(), round.pictures.map { it.word.id }.toSet())
+    }
 }

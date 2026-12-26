@@ -3,7 +3,11 @@ package com.dewijones92.totum.kids
 import kotlin.math.ln
 import kotlin.random.Random
 
-public class Rounds(private val settings: KidsSettings, private val random: Random = Random.Default) {
+public class Rounds(
+    private val settings: KidsSettings,
+    private val random: Random = Random.Default,
+    private val recorded: Set<Clip> = emptySet(),
+) {
     private val played = mutableMapOf<Game, Int>()
     private var last: Language? = null
 
@@ -36,12 +40,14 @@ public class Rounds(private val settings: KidsSettings, private val random: Rand
         Game.COUNT -> countable(language).size >= FEWEST_COUNTED
     }
 
+    private fun words(language: Language) = settings.words(language, recorded)
+
     private fun looks(language: Language) = pictured(language).distinctBy(Word::looksLike).size
 
-    private fun pictured(language: Language) = settings.words(language).filter { it.set != WordSet.NUMBERS }
+    private fun pictured(language: Language) = words(language).filter { it.set != WordSet.NUMBERS }
 
     private fun countable(language: Language): List<Word> {
-        val said = settings.words(language).toSet()
+        val said = words(language).toSet()
         return Words.numbers.takeWhile { it in said }
     }
 
