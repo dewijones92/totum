@@ -60,6 +60,9 @@ public interface CastControl {
     public val format: CastFormat get() = CastFormat.DASH
     public val showsPictures: Boolean get() = true
     public val showsStills: Boolean get() = false
+    public var startsPaused: Boolean
+        get() = false
+        set(value) {}
     public fun captions(trackId: Int?) {}
     public val captionTracks: List<CastTrack> get() = emptyList()
     public val activeCaption: Int? get() = null

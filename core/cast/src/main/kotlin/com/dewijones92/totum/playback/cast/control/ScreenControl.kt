@@ -28,6 +28,7 @@ public class ScreenControl(
     private var endedFor = NONE
     private var rate = 1f
     private var wanted: Wanted? = null
+    private var plays = true
 
     @Volatile private var latest: CastReading? = null
 
@@ -48,6 +49,8 @@ public class ScreenControl(
 
     override val showsStills: Boolean get() = true
 
+    @Volatile override var startsPaused: Boolean = false
+
     private class Wanted(val url: String, val title: String, val startAtMs: Long)
 
     public fun listening(): ScreenControl = apply {
@@ -67,7 +70,8 @@ public class ScreenControl(
             return
         }
         wanted = Wanted(url, title, startAtMs)
-        Diag.log(tag, "$screenId: load $loads of \"$title\" from ${startAtMs}ms ($contentType)")
+        plays = !startsPaused
+        Diag.log(tag, "$screenId: load $loads of \"$title\" from ${startAtMs}ms ($contentType) plays=$plays")
         sendLoad()
     }
 
@@ -76,12 +80,14 @@ public class ScreenControl(
         link.send(
             screenId,
             loadCommand(
-                ScreenLoad(loads, RoutedStream(now.url, direct = false), now.startAtMs, true, rate, now.title, null)
+                ScreenLoad(loads, RoutedStream(now.url, direct = false), now.startAtMs, plays, rate, now.title, null)
             ),
         )
     }
 
+    @Synchronized
     override fun pause(paused: Boolean) {
+        plays = !paused
         link.send(screenId, if (paused) """{"do":"pause"}""" else """{"do":"play"}""")
     }
 

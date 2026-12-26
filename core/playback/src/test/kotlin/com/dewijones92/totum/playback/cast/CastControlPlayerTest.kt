@@ -410,6 +410,33 @@ class CastControlPlayerTest {
     }
 
     @Test
+    fun `a device that can start paused is sent a paused item as paused, with nothing after it`() {
+        val control = FakeCastControl(canStartPaused = true)
+        val player = bridge()
+        player.attach(control)
+        player.setMediaItems(listOf(FakeItem("paused", "Paused")), startIndex = 0, startPositionMs = 5_000L)
+        player.prepare()
+
+        assertTrue(control.startsPaused)
+        assertEquals(1, control.calls.size)
+
+        player.setPlayWhenReady(true)
+        assertEquals(listOf("pause:false"), control.calls.drop(1))
+    }
+
+    @Test
+    fun `play pressed while a paused item is on its way is not lost`() {
+        val control = FakeCastControl(canStartPaused = true)
+        val player = bridge()
+        player.attach(control)
+        control.onLoad = { player.setPlayWhenReady(true) }
+        player.setMediaItems(listOf(FakeItem("paused", "Paused")), startIndex = 0, startPositionMs = 5_000L)
+        player.prepare()
+
+        assertEquals(listOf("pause:false"), control.calls.drop(1))
+    }
+
+    @Test
     fun `onLost disconnects cleanly and ignores stale callbacks`() {
         val lostReasons = mutableListOf<String>()
         val volumes = mutableListOf<Int?>()

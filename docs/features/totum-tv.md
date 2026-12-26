@@ -86,7 +86,8 @@ HEVC 2160p. Play it on the phone, or on another device."
 - **Pairing:** type the PIN the TV shows. A TV that forgot the phone is forgotten by the phone too, and the next tap asks again. The
   secret is kept with the other credentials: never in a backup and never in a report.
 - **Playing:** as on any device chosen from the list. The TV gets the phone's own copy of the stream, never a link of the home server.
-- **The place is kept** when the TV is let go, closed or lost, and when it is chosen again.
+- **The place is kept** when the TV is let go, closed or lost, and when it is chosen again. A TV that was given up as lost (30 s of
+  silence) goes back to waiting when it is heard again; its remote no longer reaches the phone.
 - **When it fails** the phone says the same reason as the TV, and what helps: "❌ TV couldn't play “X”: it has no decoder for
   HEVC 2160p. Play it on this phone, or on another device."
 - **Phone and TV update apart.** An older one still plays, or the phone says which of the two to update.

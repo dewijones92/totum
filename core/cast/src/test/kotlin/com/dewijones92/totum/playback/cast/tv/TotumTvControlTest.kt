@@ -37,6 +37,8 @@ class TotumTvControlTest {
         return control().also { assertTrue(it.whyUnreachable, runSuspend { it.reachable() }) }
     }
 
+    private fun sweeps(): Set<Thread> = Thread.getAllStackTraces().keys.filter { it.name == "tv-sweep" }.toSet()
+
     private fun TotumTvControl.loads(path: String = "/c/token/manifest.mpd", atMs: Long = 0) =
         load("http://203.0.113.9:1234$path", "application/dash+xml", "A song", atMs, picture = false)
 
@@ -122,6 +124,7 @@ class TotumTvControlTest {
 
     @Test
     fun `leaving on the TV is told to the phone`() {
+        val before = sweeps()
         connected().loads()
         eventually("the load arrives") { player.lastLoad != null }
 
@@ -129,6 +132,38 @@ class TotumTvControlTest {
 
         eventually("the phone hears it") { lost.isNotEmpty() }
         assertEquals(listOf("Totum TV was closed on the TV"), lost.toList())
+        assertNull("its key opens nothing any more", guests.here)
+        eventually("nobody looks after it any more") { (sweeps() - before).isEmpty() }
+    }
+
+    @Test
+    fun `a TV that was given up goes back to waiting when it is heard again`() {
+        val control = connected()
+        control.loads()
+        eventually("the TV plays it") { control.reading()?.playing == true }
+
+        home.thePhoneHearsNothingFor(ms = 31_000)
+        eventually("the phone gives it up") { lost.isNotEmpty() }
+        assertEquals(listOf("the TV stopped answering"), lost.toList())
+        home.thePhoneHearsAgain()
+
+        eventually("the TV waits again") { home.face == TvFace.Waiting("A test TV", 1) }
+        assertEquals("stop", player.told.last())
+        assertNull(guests.here)
+    }
+
+    @Test
+    fun `something sent paused does not play on the TV until it is asked to`() {
+        val control = connected()
+        control.startsPaused = true
+        control.loads()
+
+        eventually("the phone sees it paused") { control.reading()?.playsNow == false }
+        assertFalse(player.lastLoad!!.play)
+
+        control.pause(false)
+        eventually("then it plays") { control.reading()?.playing == true }
+        assertEquals(listOf("load 1", "play"), player.told.toList().takeLast(2))
     }
 
     @Test

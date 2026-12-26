@@ -18,9 +18,24 @@ internal class TvBesideAPhone : AutoCloseable {
     val tvPort = receiver.start(0)
     val paired = PairedTvsInMemory("phone-1", "A phone")
     val guests = TvGuests()
-    private val link = ScreenLink("the-page-key", { ByteArray(0) }, pollWaitMs = 300, guest = guests::screenFor)
+
+    @Volatile private var aheadMs = 0L
+
+    @Volatile private var hearsNothing = false
+    private val link = ScreenLink(
+        "the-page-key",
+        { ByteArray(0) },
+        clock = { System.currentTimeMillis() + aheadMs },
+        pollWaitMs = 300,
+        guest = guests::screenFor,
+    )
     val server = CastHttpServer(
-        { link.replyTo(it) ?: HttpReply.Bytes(Http.NOT_FOUND, "text/plain", ByteArray(0)) },
+        {
+            when {
+                hearsNothing -> HttpReply.Bytes(UNAVAILABLE, "text/plain", ByteArray(0))
+                else -> link.replyTo(it) ?: HttpReply.Bytes(Http.NOT_FOUND, "text/plain", ByteArray(0))
+            }
+        },
         InetAddress.getLoopbackAddress(),
     )
     val phonePort = server.start(0)
@@ -42,6 +57,16 @@ internal class TvBesideAPhone : AutoCloseable {
         check(receiver.start(tvPort) == tvPort) { "the TV came back at another port" }
     }
 
+    fun thePhoneHearsNothingFor(ms: Long) {
+        hearsNothing = true
+        Thread.sleep(UNDER_WAY_MS)
+        aheadMs += ms
+    }
+
+    fun thePhoneHearsAgain() {
+        hearsNothing = false
+    }
+
     fun pair() {
         val calls = TvCalls("127.0.0.1", tvPort)
         val asked = (calls.startPairing(paired.phoneId, paired.phoneName) as TvAnswer.Yes).value
@@ -59,5 +84,7 @@ internal class TvBesideAPhone : AutoCloseable {
 
     private companion object {
         const val PIN = "246810"
+        const val UNAVAILABLE = 503
+        const val UNDER_WAY_MS = 500L
     }
 }

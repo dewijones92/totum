@@ -67,6 +67,15 @@ public class TotumTvControl private constructor(
     @Volatile override var whyUnreachable: String? = null
         private set
 
+    override var onLost: (reason: String) -> Unit = {}
+
+    init {
+        there.onLost = { reason ->
+            letGo()
+            onLost(reason)
+        }
+    }
+
     override val playsOnlyFromThePhone: Boolean get() = true
 
     override val showsStills: Boolean get() = false
@@ -88,9 +97,13 @@ public class TotumTvControl private constructor(
     }
 
     override fun release() {
-        sweeps?.shutdownNow()
-        sweeps = null
         there.release()
+        letGo()
+    }
+
+    private fun letGo() {
+        sweeps?.shutdown()
+        sweeps = null
         phone.guests.sendAway(key)
     }
 

@@ -13,7 +13,12 @@ internal class FakeCastControl(
     private val pauseFails: Boolean = false,
     private val now: () -> Long = { 10_000L },
     override val whyFailed: WhyItFailed? = null,
+    private val canStartPaused: Boolean = false,
 ) : CastControl {
+    override var startsPaused: Boolean = false
+        set(value) {
+            field = value && canStartPaused
+        }
     val calls = mutableListOf<String>()
     val pictures = mutableListOf<Boolean>()
     val rates = mutableListOf<Float>()

@@ -421,6 +421,7 @@ internal class CastControlBridge<T>(
             )
             val result = runCatching {
                 control.rate(rateNow)
+                control.startsPaused = synchronized(lock) { !wantsToPlay }
                 control.load(stream.url, mime, meta.title, startAtMs, stream.picture)
             }
             if (result.isFailure) {
@@ -429,17 +430,17 @@ internal class CastControlBridge<T>(
                 markFailed(control, generation, meta.mediaId, err)
                 return@execute
             }
-            val pauseNow = synchronized(lock) {
+            val playNow = synchronized(lock) {
                 val newest = activeControl === control && loadGeneration == generation
                 if (newest) {
                     arrivedGeneration = generation
                     place.arrived()
                 }
-                newest && !wantsToPlay && !waiting
+                wantsToPlay.takeIf { newest && !waiting && it == control.startsPaused }
             }
-            if (pauseNow) {
-                Diag.log(TAG, "dewidebug nearby pausing immediately after load (playWhenReady=false)")
-                runCatching { control.pause(true) }
+            if (playNow != null) {
+                Diag.log(TAG, "dewidebug nearby pause(${!playNow}) right after the load")
+                runCatching { control.pause(!playNow) }
                     .onFailure { Diag.warn(TAG, "dewidebug nearby pause right after the load failed: ${it.message}") }
             }
         }
