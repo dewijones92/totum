@@ -97,6 +97,9 @@ class FixedWordsTakeFewLinesTest {
             R.string.gesture_lock_off,
             R.string.music_favourite_not_confirmed,
             R.string.music_favourite_no_playlist,
+            R.string.cast_start_failed,
+            R.string.cast_start_failed_again,
+            R.string.cast_start_lost,
         )
     }
 }

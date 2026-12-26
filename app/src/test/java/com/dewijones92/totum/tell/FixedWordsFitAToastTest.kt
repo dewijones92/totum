@@ -7,7 +7,8 @@ import java.io.File
 
 /**
  * What is told where no page of Totum may be open is a toast, and Android cuts a toast after two lines. So the words of
- * our own must fit in it at the largest letters, and a name or a reason comes after them.
+ * our own must fit in it at the largest letters, and a name or a reason comes after them. On a tablet the build writes
+ * "tablet" for "phone" (ADR 292), which is a letter longer, so both are measured.
  */
 class FixedWordsFitAToastTest {
     private val texts: Map<String, List<String>> = File("src/main/res/values")
@@ -23,13 +24,17 @@ class FixedWordsFitAToastTest {
         .replace(NUMBER, "1234")
         .substringBefore("%")
 
+    private fun onATablet(text: String): String =
+        PHONE.replace(text) { if (it.value == "Phone") "Tablet" else "tablet" }
+
     @Test
     fun `the fixed words of everything that may be a toast fit in one`() {
         val missing = TOLD_WITHOUT_A_PAGE - texts.keys
         assertEquals("no such text", emptyList<String>(), missing)
 
         val tooLong = TOLD_WITHOUT_A_PAGE
-            .flatMap { name -> texts.getValue(name).map { name to fixedPartOf(it) } }
+            .flatMap { name -> texts.getValue(name).map { name to it } }
+            .flatMap { (name, text) -> setOf(text, onATablet(text)).map { name to fixedPartOf(it) } }
             .filter { (_, words) -> words.length > A_TOAST_SHOWS }
 
         assertEquals("over $A_TOAST_SHOWS characters", emptyList<Pair<String, String>>(), tooLong)
@@ -39,12 +44,14 @@ class FixedWordsFitAToastTest {
     fun `the measure counts a number as four digits and stops at a name`() {
         assertEquals("⚠️ Not installed: ", fixedPartOf("⚠️ Not installed: %1\$s"))
         assertEquals("↩️ 1234 back, 1234 kept", fixedPartOf("↩️ %1\$d back, %d kept"))
+        assertEquals("📭 Not on this tablet", onATablet("📭 Not on this phone"))
         assertTrue(texts.size > MANY)
     }
 
     private companion object {
         val RESOURCE = Regex("""<(string|plurals) name="([^"]+)"[^>]*>(.*?)</\1>""", RegexOption.DOT_MATCHES_ALL)
         val ITEM = Regex("""<item [^>]*>(.*?)</item>""", RegexOption.DOT_MATCHES_ALL)
+        val PHONE = Regex("""\b[Pp]hone\b""")
         val NUMBER = Regex("""%(\d\$)?d""")
         const val MANY = 1_000
 

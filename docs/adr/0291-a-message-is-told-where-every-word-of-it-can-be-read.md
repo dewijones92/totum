@@ -38,7 +38,8 @@ lay behind the keyboard: the Undo on the search page could not be tapped while t
 - **Covered while it is shown** (a sheet opens over it): a failure comes back with its whole time, an offer does so once.
   Covered within half a second it was not told at all, so it waits again.
 - **The words.** What may be a toast has at most 36 characters of ours, and a name or a reason comes last. On the bar our
-  own words take at most four lines at the largest letters.
+  own words take at most four lines at the largest letters. The 36 hold for a tablet's words too: "tablet" is a letter longer
+  than "phone" (ADR 292).
 - **A toast is made in `tell/Teller.kt` only.** `preflight.py` checks it. The kid lock is the one exception: its stage lies
   over the bar.
 
@@ -54,4 +55,7 @@ lay behind the keyboard: the Undo on the search page could not be tapped while t
 - A message can wait: for a failure being read, at most 10 s.
 - When the app is left while a message is on the bar, it is a toast if it was there for under half a second. After that a
   failure or an offer comes back with the app, within its 2 or 10 minutes, and what went well does not.
+- What is told is not taken back. Whoever can learn that it is no longer true keeps it until a page is open, as `CastStarts`
+  does with a TV that did not connect ([ADR 294](0294-a-tv-that-does-not-connect-says-so-and-gets-nothing.md)). Left as it is: under a sheet that stays open, the
+  message can still come after the TV has connected.
 - A screen reader reads the bar out by itself, as it did a toast (`paneTitle`). What TalkBack says aloud was not heard.

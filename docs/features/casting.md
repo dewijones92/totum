@@ -514,7 +514,8 @@ covered: see the next section). Not tried on a real slow TV.
 ## A TV that does not connect (2026-12-26, [ADR 294](../adr/0294-a-tv-that-does-not-connect-says-so-and-gets-nothing.md))
 
 Totum says so at once, with the TV's name and **Try again**, whether the TV failed, said nothing, or is gone from the list. From the second
-failure in a row it also gives Google's advice: unplug the TV for a few seconds, plug it in, wait two minutes. An item chosen for a TV from
+failure in a row it also gives Google's advice: unplug the TV, plug it in, wait two minutes. The one `Teller` tells it, as a failure
+([ADR 291](../adr/0291-a-message-is-told-where-every-word-of-it-can-be-read.md)). An item chosen for a TV from
 the nearby list plays only once the TV is connected; until then the strip says "Connecting to …", with Cancel. If it fails, the queue, what is
 loaded and the chosen device stay as they were, and **Try again** sends the same item. A newer choice wins over
 the item that waits, while the TV connects and while the loaded item moves over to it: another item for that TV, something played in the

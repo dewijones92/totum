@@ -2,7 +2,7 @@
 title: Every async operation shows itself, and an artist's shuffle plays at once
 kind: adr
 status: accepted
-updated: 2026-10-28
+updated: 2026-12-26
 ---
 
 # 82. Every async operation shows itself, and an artist's shuffle plays at once
@@ -26,7 +26,7 @@ and then made it a rule: *"all async ops in this repo should have ui indicators 
   failure is caught and reported, never lost. Logged under `[ops]` with how long it took.
 - **The strip**: `OperationsStrip` sits in the shell's banners on every tab, one row per operation (🔀 what, the
   found count, "📀 12 of 201 albums and singles", ▶️ when already playing, a bar that fills when the steps are known,
-  Cancel). The result is a toast (`OperationResultToasts`). The per-screen "gathering songs…" and "shuffled N" toasts
+  Cancel). The result is told in passing (`TellOperationResults`, ADR 291). The per-screen "gathering songs…" and "shuffled N" toasts
   went, and shuffle-all's button reads the seam rather than its own loading map.
 - **An artist's shuffle plays at once**: the top songs are shuffled and played as soon as they arrive; the albums are
   walked in the background and shuffled in behind what is playing (`addToGroup`, then `shuffleGroup`, which leaves

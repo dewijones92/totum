@@ -2559,7 +2559,7 @@ A stand-in gives Google's session callbacks; no real TV was tried.
 |---|---|---|
 | How a cast start ends: at once, late, connected, nothing said, gone from the list, another TV chosen, let go, an old session's failure, a session that begins before its route is reported, an old cast not picked up again, said once and not when old, counted in a row, and Kid TV told at once | JVM unit | `:app` `CastStartsTest` (17) |
 | An item for a TV, with the real queue behind it: a failure starts nothing and leaves the queue, what is loaded and the chosen device; the wait is in the strip; Cancel and another TV let go of the first; two fast taps are one try; Try again sends the same item and never an old one; one song; a whole list; a newer choice made while the TV connects or while the loaded item moves over wins, "This phone" is one as well (with the real `TargetsRepository`), and the queue going on by itself is none; a TV that is gone, or another one, after the hand-over does not start the item | JVM unit | `:app` `ChromecastSendsTest` (37) |
-| The message on the screen, its second wording, Try again, and a failure kept until the app is opened again; pictures `a-tv-that-does-not-connect` and `-again` | instrumented | `:app` `ATvThatDoesNotConnectIsSaidTest` (2) |
+| The message on the screen, told as a failure, its second wording, Try again, and one kept until the app is opened again and said once; at the largest letters every word and the button are on the screen; pictures `a-tv-that-does-not-connect` and `-again`, both also `-largest-letters` | instrumented | `:app` `ATvThatDoesNotConnectIsSaidTest` (3) |
 | Which plays someone asked for and which the queue went on to by itself | JVM unit | `:core:domain` `PlayReasonTest` (1) |
 | Google's socket errors and reasons by name | JVM unit | `:app` `CastCodesTest` (2 new) |
 
@@ -2574,7 +2574,7 @@ A stand-in gives Google's session callbacks; no real TV was tried.
 | An Undo offered while the keyboard is up is above it and can be tapped; picture `message-above-the-keyboard` | instrumented | `:app` `AMessageStaysAboveTheKeyboardTest` |
 | "Go to channel" that finds nothing, a row with nothing to play and a bulk add that leaves some out all say so | JVM and instrumented | `:app` `GoToChannelAsksWhichChannelTest` (3 new), `BatchAWordsTest` (1 new) |
 | Over a full-screen film it leaves the seek bar free; picture `message-above-the-controls` | instrumented | `:app` `AMessageStaysAboveTheControlsTest` |
-| Our own words fit a toast where one may be needed (36 characters), and take at most four lines of the bar at the largest letters | JVM and instrumented | `:app` `FixedWordsFitAToastTest` (2), `FixedWordsTakeFewLinesTest` |
+| Our own words, and the tablet's, fit a toast where one may be needed (36 characters), and take at most four lines of the bar at the largest letters | JVM and instrumented | `:app` `FixedWordsFitAToastTest` (2), `FixedWordsTakeFewLinesTest` |
 | A play that is refused while signed out says "Sign in" first and the title last | instrumented | `:app` `AnUnplayableVideoSaysWhyWordsTest` (1 new) |
 | No file makes a toast of its own | Python | `tools/ci/preflight_one_teller_test.py` (6) |
 
