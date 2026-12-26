@@ -18,13 +18,17 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.WindowInsets
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.Insets
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.support.PhoneInHand
 import com.dewijones92.totum.theme.TotumTheme
@@ -103,9 +107,15 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
     private fun Phone(widthDp: Int, letters: Float, dark: Boolean, content: @Composable () -> Unit) {
         view = LocalView.current
         pxPerDp = LocalWindowInfo.current.containerSize.width / widthDp.toFloat()
-        CompositionLocalProvider(LocalDensity provides Density(pxPerDp, letters)) {
-            TotumTheme(darkTheme = dark, content = content)
+        val phone = @Composable {
+            CompositionLocalProvider(LocalDensity provides Density(pxPerDp, letters)) {
+                TotumTheme(darkTheme = dark, content = content)
+            }
         }
+        if (widthDp < TABLET_WIDTH) return phone()
+        val bar = Insets.of(0, (TABLET_BAR * pxPerDp).toInt(), 0, 0)
+        val edges = WindowInsetsCompat.Builder().setInsets(WindowInsetsCompat.Type.statusBars(), bar).build()
+        DeviceConfigurationOverride(DeviceConfigurationOverride.WindowInsets(edges)) { phone() }
     }
 
     @Composable
@@ -158,6 +168,8 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
         private const val SMALLEST_DP = 63.5f
         private const val SETTINGS_WITHIN_MS = 5_000L
         private const val SMALL_WIDTH = 360
+        private const val TABLET_WIDTH = 1_000
+        private const val TABLET_BAR = 24
         private const val SMALL_HEIGHT = 780
     }
 }
