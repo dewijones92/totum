@@ -7,7 +7,10 @@ import com.dewijones92.totum.data.playlist.shared.SharingSign
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PiSays
+import com.dewijones92.totum.domain.PlaylistId
 import com.dewijones92.totum.domain.idOnThePi
+import com.dewijones92.totum.tell.Withdraws
+import com.dewijones92.totum.ui.playlist.offersAbout
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
@@ -41,6 +44,7 @@ class SharedPlaylists(
     private val moments: SharingMoments,
     copies: CopiesOfFiles,
     private val scope: CoroutineScope,
+    private val offers: Withdraws,
     private val afterAChangeMs: Long = AFTER_A_CHANGE_MS,
     private val atTheStart: suspend () -> Unit = {},
 ) {
@@ -57,6 +61,7 @@ class SharedPlaylists(
     @OptIn(FlowPreview::class)
     fun start() {
         scope.launch { atTheStart() }
+        scope.launch { takeBackOffersOfWhatGoes() }
         moments.on.drop(1).onEach { on -> if (on) sharing.sync("it was switched on") else sharing.stop() }
             .launchIn(scope)
         moments.screenShown.distinctUntilChanged().filter { it }.onEach { sharing.sync("the app came to the front") }
@@ -68,6 +73,16 @@ class SharedPlaylists(
         sharing.waiting.distinctUntilChanged().filter { it > 0 }.debounce(afterAChangeMs)
             .onEach { if (sharing.waiting.first() > 0) sharing.sync("a change here") }
             .launchIn(scope)
+    }
+
+    /** A playlist also goes because another device deleted it, and then nothing can be put back in it here. */
+    private suspend fun takeBackOffersOfWhatGoes() {
+        var before = emptySet<PlaylistId>()
+        sharing.store.observePlaylists().collect { lists ->
+            val now = lists.mapTo(HashSet()) { it.id }
+            (before - now).forEach { offers.withdraw(it.offersAbout, "its playlist is gone, here or elsewhere") }
+            before = now
+        }
     }
 
     fun syncSoon(why: String) {

@@ -1,5 +1,6 @@
 package com.dewijones92.totum.data.playlist.shared
 
+import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.playlist.LocalPlaylistStore
 import com.dewijones92.totum.data.playlist.RemovedPlaylist
 import com.dewijones92.totum.domain.MediaItemId
@@ -82,13 +83,20 @@ public class SharingPlaylistStore internal constructor(
         }
     }
 
+    /** Another device can delete a playlist while something here still wants to add to it. */
+    private suspend fun isGone(id: PlaylistId): Boolean = (inner.nameOf(id) == null).also { gone ->
+        if (gone) Diag.log("playlists", "dewidebug nothing is added to ${id.value}: that playlist is gone")
+    }
+
     override suspend fun addItem(id: PlaylistId, item: PlayableItem): Boolean = notes.together {
+        if (isGone(id)) return@together false
         inner.addItem(id, item).also { new ->
             if (new) recording(id, item) { scribe.added(id, item, fromBackup = it) }
         }
     }
 
     override suspend fun insertItem(id: PlaylistId, item: PlayableItem, at: Int): Unit = notes.together {
+        if (isGone(id)) return@together
         val before = inner.items(id)
         inner.insertItem(id, item, at)
         if (before.none { it.item.id == item.item.id }) {

@@ -13,6 +13,7 @@ import com.dewijones92.totum.domain.PhoneMediaKind
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.idOnThePi
 import com.dewijones92.totum.domain.toPlayableOrNull
+import com.dewijones92.totum.ui.playlist.offersAbout
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
@@ -36,11 +37,14 @@ class PlaylistsAreSharedAtTheRightMomentsTest {
     private val knowledge = MutableStateFlow<PiKnowledge>(PiKnowledge.Asking)
     private val downloads = MutableStateFlow<Map<MediaItemId, DownloadState>>(emptyMap())
 
+    private val withdrawn = mutableListOf<String>()
+
     private fun TestScope.shared() = SharedPlaylists(
         device.sharing,
         SharingMoments(device.on, signedIn, shown, online),
         CopiesOfFiles(knowledge, downloads),
         backgroundScope,
+        offers = { about, _ -> withdrawn += about },
     )
 
     private fun testing(test: suspend TestScope.() -> Unit) = runTest(UnconfinedTestDispatcher()) { test() }
@@ -151,6 +155,25 @@ class PlaylistsAreSharedAtTheRightMomentsTest {
         assertEquals(emptyMap<MediaItemId, String>(), shared.filesElsewhere.value)
         downloads.value = emptyMap()
         assertEquals(mapOf(id to "phone"), shared.filesElsewhere.value)
+    }
+
+    @Test
+    fun `a playlist that another device deleted takes back the offers about it, and no other`() = testing {
+        val other = SharingTestDevice("phone", pi)
+        listOf("Road", "Gym").forEach { other.store.addItem(other.store.create(it), episode("one")) }
+        other.sync()
+        shared().start()
+        shown.value = true
+        val road = device.list("Road")
+        assertEquals(emptyList<String>(), withdrawn)
+
+        other.store.delete(other.list("Road"))
+        other.sync()
+        online.value = false
+        online.value = true
+
+        assertEquals(setOf("Gym"), device.shows().keys)
+        assertEquals(listOf(road.offersAbout), withdrawn)
     }
 
     private fun aFile(): PlayableItem {

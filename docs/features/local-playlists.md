@@ -31,6 +31,7 @@ the request that began it is [the todo](../todos/playlists-from-phone-files-and-
   your other devices".
 - **One line under the title** says "🔄 Same on all your devices · just now", or why not: the Pi does not answer (and how many changes wait), not
   signed in, the Pi has to update, no copy of the playlists could be saved in Downloads before the first join, or off. Without a home server there is no line.
+- **An Undo about a song goes away** when another device deletes its playlist: there is nothing left to put the song back in.
 - **🗑️ Recently deleted (n)** at the end of the page: what was deleted on any device in the last 30 days, on which one, and **Bring back**.
 - **A file of another device** is grey and says "📱 Only on the phone". Tapping it does nothing and *Play all* passes it over. With a copy on the Pi
   it plays like anything else.

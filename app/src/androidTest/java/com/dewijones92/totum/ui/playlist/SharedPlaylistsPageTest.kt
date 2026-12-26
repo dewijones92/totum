@@ -62,6 +62,7 @@ class SharedPlaylistsPageTest {
                 SharingMoments(phone.on, emptyFlow(), emptyFlow(), emptyFlow()),
                 CopiesOfFiles(MutableStateFlow(PiKnowledge.NotHeard), flowOf(emptyMap())),
                 scope,
+                offers = { _, _ -> },
             ).also { it.start() },
         )
     }

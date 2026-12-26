@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -133,6 +134,25 @@ class SharedPlaylistsStorageTest {
 
         assertEquals(emptyList<PlaylistId>(), own.lists().map { it.id })
         assertEquals(0, notes.countWaiting())
+    }
+
+    @Test
+    fun whatStillWantsToAddToAPlaylistDeletedElsewhereAddsNothing() = runBlocking {
+        val phone = open(PHONE).device("phone")
+        val tablet = open(TABLET).device("tablet")
+        val road = phone.store.create("Road")
+        phone.store.addItem(road, episode("one"))
+        phone.sync()
+        tablet.sync()
+        tablet.store.delete(tablet.list("Road"))
+        tablet.sync()
+        phone.sync()
+
+        phone.store.insertItem(road, episode("one"), 0)
+        assertFalse(phone.store.addItem(road, episode("two")))
+
+        assertEquals(emptyMap<String, List<String>>(), phone.shows())
+        assertEquals(0, phone.waiting())
     }
 
     @Test

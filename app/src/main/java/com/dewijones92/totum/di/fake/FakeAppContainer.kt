@@ -687,4 +687,5 @@ fun notSharedPlaylists(scope: CoroutineScope = CoroutineScope(SupervisorJob())):
     SharingMoments(MutableStateFlow(true), emptyFlow(), emptyFlow(), emptyFlow()),
     CopiesOfFiles(flowOf(PiKnowledge.NoPi), flowOf(emptyMap())),
     scope,
+    offers = { _, _ -> },
 )

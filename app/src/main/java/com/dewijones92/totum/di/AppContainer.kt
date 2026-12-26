@@ -2362,6 +2362,7 @@ class DefaultAppContainer(
             ),
             CopiesOfFiles(homeDownloads.knowledge, downloadManager.observeStandings()),
             applicationScope,
+            teller,
             atTheStart = { playlistsBeforeSharing.deleteOld() },
         )
     }
