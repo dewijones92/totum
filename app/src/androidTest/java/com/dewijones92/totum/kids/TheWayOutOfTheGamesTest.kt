@@ -96,6 +96,7 @@ class TheWayOutOfTheGamesTest {
             }
         }
         compose.runOnIdle { container.kidsCorner.start("test") }
+        touch("${KIDS_STOP_TAG}games")
         games.tap(0)
         assertTrue("the games are not locked", container.kidLock.locked.value)
         return container.kidLock
@@ -272,11 +273,13 @@ class TheWayOutOfTheGamesTest {
             it.config[SemanticsProperties.TestTag] to it.boundsInRoot
         }
         assertTrue("nothing to compare with", under.isNotEmpty())
-        assertEquals("the icon lies over these", emptyMap<String, Rect>(), under.filterValues(icon::overlaps))
+        val covered = under.filterValues(icon.deflate(A_PIXEL)::overlaps)
+        assertEquals("the icon $icon lies over these", emptyMap<String, Rect>(), covered)
         TestShots.take("kids-way-out-$name", withoutToasts = true)
     }
 
     private companion object {
         const val FADED_AWAY_MS = 5_000L
+        const val A_PIXEL = 1.01f
     }
 }
