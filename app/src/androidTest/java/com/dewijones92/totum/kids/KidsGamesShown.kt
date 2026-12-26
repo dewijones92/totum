@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.DeviceConfigurationOverride
@@ -35,8 +36,10 @@ import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.kids.KIDS_CARD_TAG
 import com.dewijones92.totum.ui.kids.KIDS_FLAG_TAG
 import com.dewijones92.totum.ui.kids.KIDS_FRIEND_TAG
+import com.dewijones92.totum.ui.kids.KIDS_STOP_TAG
 import com.dewijones92.totum.ui.kids.KidsGames
 import com.dewijones92.totum.ui.kids.LocalDriver
+import com.dewijones92.totum.ui.kids.Travels
 import com.dewijones92.totum.ui.kids.Weather
 import com.dewijones92.totum.ui.kids.WithAWayOut
 import org.junit.Assert.assertEquals
@@ -50,7 +53,11 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
     private var pxPerDp = 1f
     private var held by mutableStateOf(DpSize.Zero)
     var settings by mutableStateOf(KidsSettings())
+    var voyage = Voyage()
+        private set
+    private var travels: Travels? = null
     var notPinned = false
+    var barsDp by mutableStateOf<Int?>(null)
     var unlocks = 0
         private set
 
@@ -70,6 +77,19 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
     fun picture(id: String) = Words[WordId(id)].let { Picture(it, it.pictures.first()) }
 
     fun clip(id: String) = Clip(WordId(id), Language.WELSH)
+
+    fun showTheVoyage(
+        from: Voyage,
+        widthDp: Int = 360,
+        heightDp: Int = 800,
+        letters: Float = 1f,
+        dark: Boolean = false,
+        driver: DriverSeen = DriverSeen(),
+    ) {
+        voyage = from
+        travels = Travels(from, KidsSettings(), voice, recorded = emptySet()) { voyage = it }
+        show(first = null, widthDp, heightDp, letters, dark, driver = driver)
+    }
 
     fun show(
         first: Round?,
@@ -116,8 +136,12 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
                 TotumTheme(darkTheme = dark, content = content)
             }
         }
-        if (widthDp < TABLET_WIDTH) return phone()
-        val bar = Insets.of(0, (TABLET_BAR * pxPerDp).toInt(), 0, 0)
+        val asked = barsDp?.let { (it * pxPerDp).toInt() }
+        val bar = when {
+            asked != null -> Insets.of(0, asked, 0, asked)
+            widthDp >= TABLET_WIDTH -> Insets.of(0, (TABLET_BAR * pxPerDp).toInt(), 0, 0)
+            else -> return phone()
+        }
         val edges = WindowInsetsCompat.Builder().setInsets(WindowInsetsCompat.Type.statusBars(), bar).build()
         DeviceConfigurationOverride(DeviceConfigurationOverride.WindowInsets(edges)) { phone() }
     }
@@ -125,7 +149,9 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
     @Composable
     private fun Games(first: Round?, size: DpSize, weather: Weather, settings: KidsSettings = KidsSettings()) =
         Surface(Modifier.size(size)) {
-            val games = @Composable { KidsGames(Rounds(settings, Random(1)), voice, first, weather, firstToPass = 0) }
+            val games = @Composable {
+                KidsGames(Rounds(settings, Random(1)), voice, first, weather, firstToPass = 0, travels = travels)
+            }
             if (notPinned) WithAWayOut(pinned = false, onUnlock = { unlocks++ }, games) else games()
         }
 
@@ -134,21 +160,47 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
         compose.waitForIdle()
     }
 
+    fun touch(tag: String) {
+        compose.onNodeWithTag(tag).performClick()
+        compose.waitForIdle()
+    }
+
+    fun pass(ms: Long) {
+        compose.mainClock.advanceTimeBy(ms)
+        compose.waitForIdle()
+    }
+
+    fun stops(): List<Float> = sidesOf(KIDS_STOP_TAG)
+
     fun cards(): List<Float> = sidesOf(KIDS_CARD_TAG)
 
     fun friends(): List<Float> = sidesOf(KIDS_FRIEND_TAG)
 
     fun flags(): List<Float> = sidesOf(KIDS_FLAG_TAG)
 
-    private fun sidesOf(tag: String): List<Float> = compose.onAllNodes(
+    fun flagsOverPlaces(): List<String> {
+        val places = shown(KIDS_STOP_TAG)
+        return shown(KIDS_FLAG_TAG).flatMap { flag ->
+            val at = flag.boundsInRoot.deflate(A_PIXEL)
+            places.filter { at.overlaps(it.boundsInRoot) }.map {
+                fun told(node: SemanticsNode) = "${node.config[SemanticsProperties.TestTag]} ${node.boundsInRoot}"
+                "${told(flag)} lies over ${told(it)}"
+            }
+        }
+    }
+
+    private fun sidesOf(tag: String): List<Float> = shown(tag).map { minOf(it.size.width, it.size.height) / pxPerDp }
+
+    private fun shown(tag: String): List<SemanticsNode> = compose.onAllNodes(
         SemanticsMatcher("is a $tag") {
             it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith(tag) == true
         },
-    ).fetchSemanticsNodes().map { minOf(it.size.width, it.size.height) / pxPerDp }
+    ).fetchSemanticsNodes()
 
     fun assertBigEnough(count: Int, sides: List<Float> = cards()) {
         assertEquals(count, sides.size)
-        sides.forEach { assertTrue("one is only $it dp", it >= SMALLEST_DP) }
+        val smallest = minOf(SMALLEST_DP, TOUCHED_DP - A_PIXEL / pxPerDp)
+        sides.forEach { assertTrue("one is only $it dp, a pixel here is ${1 / pxPerDp} dp", it >= smallest) }
     }
 
     fun withAnimations(on: Boolean, check: () -> Unit) {
@@ -170,7 +222,9 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
 
     companion object {
         const val ROUND_ENDS_MS = 9_000L
+        private const val TOUCHED_DP = 64f
         private const val SMALLEST_DP = 63.5f
+        private const val A_PIXEL = 1.01f
         private const val SETTINGS_WITHIN_MS = 5_000L
         private const val SMALL_WIDTH = 360
         private const val TABLET_WIDTH = 1_000

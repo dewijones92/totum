@@ -18,7 +18,11 @@ public interface UpnpHttp {
     public fun post(url: String, headers: Map<String, String>, body: String): UpnpAnswer
 }
 
-public class JdkUpnpHttp(private val timeoutMs: Int = TIMEOUT_MS) : UpnpHttp {
+public class JdkUpnpHttp(
+    private val timeoutMs: Int = TIMEOUT_MS,
+    private val connectMs: Int = timeoutMs,
+    private val followsRedirects: Boolean = true,
+) : UpnpHttp {
 
     override fun get(url: String): UpnpAnswer = exchange(url, "GET", emptyMap(), null)
 
@@ -29,7 +33,8 @@ public class JdkUpnpHttp(private val timeoutMs: Int = TIMEOUT_MS) : UpnpHttp {
         val connection = URL(url).openConnection() as HttpURLConnection
         try {
             connection.requestMethod = method
-            connection.connectTimeout = timeoutMs
+            connection.connectTimeout = connectMs
+            connection.instanceFollowRedirects = followsRedirects
             connection.readTimeout = timeoutMs
             headers.forEach { (name, value) -> connection.setRequestProperty(name, value) }
             if (body != null) {

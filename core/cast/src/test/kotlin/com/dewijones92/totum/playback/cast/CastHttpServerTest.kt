@@ -1,5 +1,6 @@
 package com.dewijones92.totum.playback.cast
 
+import com.dewijones92.totum.playback.cast.tv.eventually
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -8,6 +9,8 @@ import org.junit.Test
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
 
 class CastHttpServerTest {
 
@@ -26,6 +29,44 @@ class CastHttpServerTest {
         }, InetAddress.getLoopbackAddress())
         server = s
         return s.start(0)
+    }
+
+    private class CountingDoor : HttpDoor {
+        val inside = AtomicInteger()
+        val entered = AtomicInteger()
+
+        override fun enter(from: InetAddress): Boolean {
+            entered.incrementAndGet()
+            inside.incrementAndGet()
+            return true
+        }
+
+        override fun left() {
+            inside.decrementAndGet()
+        }
+    }
+
+    @Test
+    fun `whoever came in is counted out, also when nobody is left to answer`() {
+        val loopback = InetAddress.getLoopbackAddress()
+        val nobody = Executors.newSingleThreadExecutor().apply { shutdown() }
+        for (pool in listOf(Executors.newCachedThreadPool(), nobody)) {
+            val door = CountingDoor()
+            val s = CastHttpServer(
+                handle = { HttpReply.Bytes(200, "text/plain", ByteArray(0)) },
+                address = loopback,
+                door = door,
+                pool = pool,
+            )
+            server = s
+            val port = s.start(0)
+
+            repeat(2) {
+                runCatching { Socket(loopback, port).use { socket -> socket.getInputStream().close() } }
+                eventually("caller ${it + 1} came and went") { door.entered.get() == it + 1 && door.inside.get() == 0 }
+            }
+            s.stop()
+        }
     }
 
     private class Raw(val head: String, val body: ByteArray) {

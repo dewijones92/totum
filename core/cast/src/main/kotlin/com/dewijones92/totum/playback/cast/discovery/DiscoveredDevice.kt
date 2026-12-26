@@ -1,6 +1,7 @@
 package com.dewijones92.totum.playback.cast.discovery
 
 public enum class DiscoveredProtocol {
+    TOTUM_TV,
     CHROMECAST,
     DLNA,
     AIRPLAY,
@@ -19,6 +20,7 @@ public data class DiscoveredDevice(
     public val requiresPairing: Boolean = false,
     public val routeId: String? = null,
     public val alternatives: List<DiscoveredDevice> = emptyList(),
+    public val remembered: Boolean = false,
 ) {
     public val allOptions: List<DiscoveredDevice>
         get() = listOf(this.copy(alternatives = emptyList())) + alternatives

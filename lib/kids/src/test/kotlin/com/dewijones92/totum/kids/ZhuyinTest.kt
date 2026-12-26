@@ -24,6 +24,8 @@ class ZhuyinTest {
             "jiǎotàchē" to "ㄐㄧㄠˇ ㄊㄚˋ ㄔㄜ",
             "yǎnjīng" to "ㄧㄢˇ ㄐㄧㄥ",
             "sì" to "ㄙˋ",
+            "dànánguā" to "ㄉㄚˋ ㄋㄢˊ ㄍㄨㄚ",
+            "xiǎonánguā" to "ㄒㄧㄠˇ ㄋㄢˊ ㄍㄨㄚ",
         )
         assertEquals(known, known.mapValues { (pinyin, _) -> Zhuyin.of(pinyin) })
     }

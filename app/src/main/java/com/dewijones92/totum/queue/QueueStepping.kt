@@ -10,7 +10,10 @@ import com.dewijones92.totum.domain.word
 internal const val FORWARD = 1
 internal const val BACKWARD = -1
 
-internal suspend fun PlaybackQueue.step(direction: Int, keepTo: Listening? = null, landOn: Int = 1): Boolean {
+internal suspend fun PlaybackQueue.step(direction: Int, keepTo: Listening? = null, landOn: Int = 1): Boolean =
+    whileFindingAnother { findAndPlay(direction, keepTo, landOn) }
+
+private suspend fun PlaybackQueue.findAndPlay(direction: Int, keepTo: Listening?, landOn: Int): Boolean {
     awaitLoad(if (direction == FORWARD) "play-next-in-queue" else "play-previous-in-queue")
     val snapshot = state.value
     val playingId = nowPlaying.value?.item?.id

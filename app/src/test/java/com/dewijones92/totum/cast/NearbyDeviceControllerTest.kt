@@ -9,11 +9,14 @@ import com.dewijones92.totum.playback.cast.airplay.HapCredentials
 import com.dewijones92.totum.playback.cast.airplay.HapPairingException
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredProtocol
+import com.dewijones92.totum.playback.cast.tv.PairedTvsInMemory
 import com.dewijones92.totum.playback.fake.FakePlaybackController
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -26,6 +29,8 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class NearbyDeviceControllerTest {
+
+    private val tvs = PairedTvsInMemory("phone-1", "A phone")
 
     private val sampleCreds = HapCredentials(
         ltpk = ByteArray(32) { 0x11 },
@@ -63,6 +68,16 @@ class NearbyDeviceControllerTest {
         requiresPairing = true,
     )
 
+    private val totumTv = DiscoveredDevice(
+        id = "totum-tv-tv-1",
+        name = "A test TV",
+        host = "192.168.1.40",
+        port = 8766,
+        protocol = DiscoveredProtocol.TOTUM_TV,
+        deviceId = "tv-1",
+        requiresPairing = true,
+    )
+
     private val sampleItem = MediaItem(
         id = MediaItemId("ep-42"),
         sourceId = SourceId("feed-1"),
@@ -84,8 +99,8 @@ class NearbyDeviceControllerTest {
 
     private class FakePairingHandle(
         private val onBegin: () -> Unit = {},
-        private val onFinish: (String) -> HapCredentials,
-    ) : AirPlayPairingHandle {
+        private val onFinish: (String) -> HapCredentials?,
+    ) : NearbyPairing {
         var begun = false
         var closed = false
         var submittedPin: String? = null
@@ -95,7 +110,7 @@ class NearbyDeviceControllerTest {
             onBegin()
         }
 
-        override fun finish(pin: String): HapCredentials {
+        override fun finish(pin: String): HapCredentials? {
             submittedPin = pin
             return onFinish(pin)
         }
@@ -119,6 +134,7 @@ class NearbyDeviceControllerTest {
             selectPhoneTarget = { phoneSelected++ },
             playOnPhone = {},
             ports = sendPorts(starts),
+            tvs = tvs,
             scope = this,
             ioDispatcher = dispatcher,
         )
@@ -145,6 +161,7 @@ class NearbyDeviceControllerTest {
             selectPhoneTarget = {},
             playOnPhone = {},
             ports = sendPorts(),
+            tvs = tvs,
             scope = this,
             ioDispatcher = dispatcher,
         )
@@ -171,9 +188,10 @@ class NearbyDeviceControllerTest {
             selectPhoneTarget = {},
             playOnPhone = {},
             ports = sendPorts(),
+            tvs = tvs,
             scope = this,
             ioDispatcher = dispatcher,
-            pairingFactory = { _, _ ->
+            pairingFactory = {
                 FakePairingHandle(onFinish = { pin ->
                     check(pin == "4829") { "unexpected pin" }
                     sampleCreds
@@ -181,13 +199,17 @@ class NearbyDeviceControllerTest {
             },
         )
 
+        val seen = mutableListOf<NearbyPairingUiState?>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            controller.pairingState.collect { seen += it }
+        }
+
         assertFalse(controller.isPaired(airplayUnpaired))
         controller.connect(airplayUnpaired)
-        assertEquals(AirPlayPairingUiState.Starting(airplayUnpaired), controller.pairingState.value)
-
         advanceUntilIdle()
+        assertEquals(listOf(null, NearbyPairingUiState.Starting(airplayUnpaired)), seen.take(2))
         assertTrue(handle.begun)
-        assertEquals(AirPlayPairingUiState.AwaitingPin(airplayUnpaired), controller.pairingState.value)
+        assertEquals(NearbyPairingUiState.AwaitingPin(airplayUnpaired), controller.pairingState.value)
 
         controller.submitPin(" 4829 ")
         advanceUntilIdle()
@@ -198,6 +220,86 @@ class NearbyDeviceControllerTest {
         assertTrue(controller.isPaired(airplayUnpaired))
         assertEquals(1, playback.nearbyConnects.size)
         assertEquals(sampleCreds, playback.nearbyConnects.single().second)
+    }
+
+    @Test
+    fun `a Totum TV asks for its PIN once, and is connected to at once from then on`() = runTest {
+        val playback = FakePlaybackController()
+        var pinsAsked = 0
+        val controller = NearbyDeviceController(
+            scanner = EmptyNearbyScanner(listOf(totumTv)),
+            credentials = InMemoryAirPlayCredentialStore(),
+            playbackController = playback,
+            selectPhoneTarget = {},
+            playOnPhone = {},
+            ports = sendPorts(),
+            tvs = tvs,
+            scope = this,
+            ioDispatcher = StandardTestDispatcher(testScheduler),
+            pairingFactory = { device ->
+                pinsAsked++
+                FakePairingHandle(onFinish = {
+                    tvs.keep(device.deviceId!!, "a secret")
+                    null
+                })
+            },
+        )
+        assertFalse(controller.isPaired(totumTv))
+
+        controller.connect(totumTv)
+        advanceUntilIdle()
+        assertEquals(NearbyPairingUiState.AwaitingPin(totumTv), controller.pairingState.value)
+        controller.submitPin("246810")
+        advanceUntilIdle()
+        assertNull(controller.pairingState.value)
+        assertTrue(controller.isPaired(totumTv))
+        controller.connect(totumTv)
+        advanceUntilIdle()
+
+        assertEquals(1, pinsAsked)
+        assertEquals(listOf(totumTv, totumTv), playback.nearbyConnects.map { it.first })
+        assertNull(playback.nearbyConnects.first().second)
+
+        tvs.forget("tv-1")
+        controller.connect(totumTv)
+        advanceUntilIdle()
+        assertEquals("forgotten, it asks again", 2, pinsAsked)
+        controller.cancelPairing()
+    }
+
+    @Test
+    fun `a Totum TV that is not open says what to do`() = runTest {
+        val controller = NearbyDeviceController(
+            scanner = EmptyNearbyScanner(listOf(totumTv)),
+            credentials = InMemoryAirPlayCredentialStore(),
+            playbackController = FakePlaybackController(),
+            selectPhoneTarget = {},
+            playOnPhone = {},
+            ports = sendPorts(),
+            tvs = tvs,
+            scope = this,
+            ioDispatcher = StandardTestDispatcher(testScheduler),
+        )
+
+        controller.connect(totumTv.copy(host = "127.0.0.1", port = 1))
+        advanceUntilIdle()
+
+        val failed = controller.pairingState.value as NearbyPairingUiState.Failed
+        assertEquals("It does not answer. Open Totum TV on the TV, and try again", failed.reason)
+        controller.cancelPairing()
+    }
+
+    @Test
+    fun `a Totum TV is known by the id it announces, and is nothing without one`() {
+        val found = AndroidNearbyScanner.totumTvFrom(
+            serviceName = "A test TV",
+            host = "192.168.1.40",
+            port = 8766,
+            attributes = mapOf("id" to "tv-1".toByteArray(), "v" to "1".toByteArray()),
+        )
+
+        assertEquals(totumTv, found)
+        assertNull(AndroidNearbyScanner.totumTvFrom("A test TV", "192.168.1.40", 8766, emptyMap()))
     }
 
     @Test
@@ -227,14 +329,15 @@ class NearbyDeviceControllerTest {
             selectPhoneTarget = {},
             playOnPhone = {},
             ports = sendPorts(),
-            scope = this,
+            tvs = tvs,
+            scope = backgroundScope,
             ioDispatcher = StandardTestDispatcher(testScheduler),
-            pairingFactory = { _, _ -> FakePairingHandle(onFinish = { sampleCreds }) },
+            pairingFactory = { FakePairingHandle(onFinish = { sampleCreds }) },
         )
         controller.connect(dlna)
-        advanceUntilIdle()
+        runCurrent()
         controller.connect(second)
-        advanceUntilIdle()
+        runCurrent()
         return playback
     }
 
@@ -251,9 +354,10 @@ class NearbyDeviceControllerTest {
             selectPhoneTarget = {},
             playOnPhone = {},
             ports = sendPorts(),
+            tvs = tvs,
             scope = this,
             ioDispatcher = dispatcher,
-            pairingFactory = { _, _ ->
+            pairingFactory = {
                 pairingStarted = true
                 error("should not pair when already paired")
             },
@@ -282,9 +386,10 @@ class NearbyDeviceControllerTest {
             selectPhoneTarget = {},
             playOnPhone = {},
             ports = sendPorts(),
+            tvs = tvs,
             scope = this,
             ioDispatcher = dispatcher,
-            pairingFactory = { _, _ ->
+            pairingFactory = {
                 FakePairingHandle(onFinish = { pin ->
                     if (pin != "9999") throw HapPairingException("wrong PIN")
                     sampleCreds
@@ -298,7 +403,7 @@ class NearbyDeviceControllerTest {
         controller.submitPin("0000")
         advanceUntilIdle()
 
-        val failed = controller.pairingState.value as? AirPlayPairingUiState.Failed
+        val failed = controller.pairingState.value as? NearbyPairingUiState.Failed
         assertNotNull(failed)
         assertEquals("wrong PIN", failed!!.reason)
         assertTrue(handles[0].closed)
@@ -306,7 +411,7 @@ class NearbyDeviceControllerTest {
 
         controller.retryPairing()
         advanceUntilIdle()
-        assertEquals(AirPlayPairingUiState.AwaitingPin(airplayUnpaired), controller.pairingState.value)
+        assertEquals(NearbyPairingUiState.AwaitingPin(airplayUnpaired), controller.pairingState.value)
 
         controller.submitPin("9999")
         advanceUntilIdle()
@@ -326,18 +431,20 @@ class NearbyDeviceControllerTest {
             selectPhoneTarget = {},
             playOnPhone = {},
             ports = sendPorts(),
+            tvs = tvs,
             scope = this,
             ioDispatcher = dispatcher,
-            pairingFactory = { _, _ -> FakePairingHandle(onFinish = { sampleCreds }).also { handle = it } },
+            pairingFactory = { FakePairingHandle(onFinish = { sampleCreds }).also { handle = it } },
         )
 
         controller.connect(airplayUnpaired)
         advanceUntilIdle()
-        assertEquals(AirPlayPairingUiState.AwaitingPin(airplayUnpaired), controller.pairingState.value)
+        assertEquals(NearbyPairingUiState.AwaitingPin(airplayUnpaired), controller.pairingState.value)
 
         controller.cancelPairing()
+        assertNull("the dialog goes at once", controller.pairingState.value)
+        advanceUntilIdle()
         assertTrue(handle.closed)
-        assertNull(controller.pairingState.value)
     }
 
     @Test
@@ -352,6 +459,7 @@ class NearbyDeviceControllerTest {
             selectPhoneTarget = {},
             playOnPhone = { played += it },
             ports = sendPorts(),
+            tvs = tvs,
             scope = this,
             ioDispatcher = dispatcher,
         )
@@ -379,6 +487,7 @@ class NearbyDeviceControllerTest {
             selectPhoneTarget = {},
             playOnPhone = { played += it },
             ports = sendPorts(),
+            tvs = tvs,
             scope = this,
             ioDispatcher = StandardTestDispatcher(testScheduler),
         )
@@ -437,6 +546,7 @@ class NearbyDeviceControllerTest {
             selectPhoneTarget = {},
             playOnPhone = {},
             ports = sendPorts(),
+            tvs = tvs,
             scope = this,
             ioDispatcher = StandardTestDispatcher(testScheduler),
         )
@@ -484,6 +594,7 @@ class NearbyDeviceControllerTest {
             selectPhoneTarget = {},
             playOnPhone = { played += it },
             ports = sendPorts(),
+            tvs = tvs,
             scope = this,
             ioDispatcher = dispatcher,
         )
@@ -521,6 +632,7 @@ class NearbyDeviceControllerTest {
             selectPhoneTarget = {},
             playOnPhone = {},
             ports = sendPorts(),
+            tvs = tvs,
             scope = this,
             ioDispatcher = dispatcher,
         )

@@ -21,11 +21,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
 import com.dewijones92.totum.kids.Clip
@@ -52,7 +55,8 @@ internal fun Teller(asked: Clip, voice: KidsVoice, look: Look, modifier: Modifie
             voice.say(listOf(asked))
         }
     val dragon = @Composable {
-        Drawn("🐉", side, Modifier.posed { poseOf(Manner.SWAY, lively.at, look.clock.floatValue, seed = 3) })
+        val sways = Modifier.posed { poseOf(Manner.SWAY, lively.at, look.clock.floatValue, seed = 3) }
+        Drawn("🐉", side, Modifier.whereItFits(SMALLEST_DRAGON).then(sways))
     }
     val high = LocalWritten.current.high(asked.language)
     when {
@@ -76,6 +80,15 @@ internal fun Teller(asked: Clip, voice: KidsVoice, look: Look, modifier: Modifie
 
 @Composable
 private fun Asked(word: Clip, modifier: Modifier) = NameTag(word, modifier, grows = 0.08f, middle = false)
+
+private fun Modifier.whereItFits(smallest: Dp): Modifier = layout { measurable, room ->
+    val placeable = measurable.measure(room)
+    if (room.maxHeight < smallest.roundToPx()) {
+        layout(0, 0) {}
+    } else {
+        layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+    }
+}
 
 private fun Modifier.tailed(tip: Offset): Modifier = drawBehind {
     val tail = Path().apply {
@@ -109,3 +122,4 @@ private fun DrawScope.bubble(speakingAt: Float?) {
 }
 
 internal const val KIDS_AGAIN_TAG = "kids-again"
+private val SMALLEST_DRAGON = 40.dp

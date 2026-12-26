@@ -230,7 +230,7 @@ A TV app went silent or lost the place in ways that looked like its own faults. 
   the start, so a reading more than 3 s before the place asked for is not believed for the first 10 s. Letting go of a device,
   losing it or a stop keeps the place. An item that had finished has its end as its place and does not start on the phone.
 - **A refused item is not a played one.** It waits at its place with its reason; it used to look ended, so it was marked and the queue
-  went on without a word. Now (`NearbyTries`, `PlaybackEvent.RefusedThere`, `TvRefusals`) the queue goes on past it the way the phone
+  went on without a word. Now (`DeviceTries`, `PlaybackEvent.RefusedThere`, `TvRefusals`) the queue goes on past it the way the phone
   does after a stream it gives up on, and says which item and why. It does so only when something has played in this connection and
   this is the first refusal in a row. The first item of a connection, or a second refusal in a row, waits: then it is the device.
   Auto-play next off and a sleep timer that stops after this item both hold.
@@ -270,8 +270,10 @@ deck only at its next look, and a DLNA TV that offers no volume was not said to 
 
 **Not covered:** a load that fails within milliseconds, before the play command has arrived, is tried once more and then waits. The
 contract stops at the lines the Chromecast helper reads and writes: the helper itself has its own tests, and a real Chromecast
-is not in it. Only DLNA has a word for a film. A page that cannot play an item writes the reason to the log and tells nobody (a gap in
-the contract). A control in an Android module would not be seen by the class check; there is none.
+is not in it. Only DLNA has a word for a film. A control in an Android module would not be seen by the class check; there is none.
+
+**The browser page's gap is closed (26 Dec 2026).** A page that could not play an item wrote the reason to the log and told nobody. Now
+it marks such an error, the item ends as failed with its reason, and waiting for a tap is told apart (`PageFailure`).
 
 ## Amendment (26 Dec 2026): a start place the device did not go to
 

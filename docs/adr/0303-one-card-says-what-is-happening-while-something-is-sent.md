@@ -51,8 +51,8 @@ and what does not work this way. What is not known is `Unknown` and the card say
 - **The card and the message bar say the same.** A message is told once, when something changes; the card holds as long as it is so. Where the
   queue goes on past a refusal, the message names the item and the card is already about the next one. Where it waits, the card keeps the
   failure and no message is told. That holds for a device of the Pi too: its failure stays on the card until Play, Next or Stop.
-- **A refusal can come while the item is still handed over** (DLNA, AirPlay, Kodi). The item was asked for then, and has failed. It is not
-  waited for.
+- **A refusal can come while the item is still handed over** (DLNA, AirPlay, Kodi), or just before the phone has noted that it arrived (Totum
+  TV). The item was asked for then, and has failed. It is not waited for.
 - The recorder tells of a change, never of a tick, and the seconds on the card are counted by the card only while it is open and something
   is going on (ADR 61).
 
@@ -76,6 +76,10 @@ the messages of two of them can wait at once), and the home device chosen before
 connected. A nearby device's failure is said in its own words; Google's advice to unplug the TV is for a Chromecast only. A device tapped again
 while it connects is one try. One difference stays: a Chromecast that connects although something newer was played stays connected, and the
 connecting to a nearby device is given up.
+
+**A PIN is part of the wait** (Totum TV and AirPlay, same day). The item is in `DeviceSends` from the tap on, and its road asks for the PIN
+before it connects. So Cancel and a newer choice let go of it there too. The card has no step for it: before a device is connected there is
+no card of it. The dialog has the PIN and the strip has the wait.
 
 **On a narrow screen the buttons of the strip go below the words** when there is no room beside them (`SentenceBesideButtons`). On every
 strip the buttons have the colour of its words (`PlayerStrip`): the brand's orange on its blue was 2.3 to 1 in the light and 4.4 in the

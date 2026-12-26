@@ -80,13 +80,22 @@ def queue_button_becomes(page, opacity, clickable, here):
     return now == wanted, str(now)
 
 
-def hook(name):
-    root = urlparse(base)
+def hook(name, at=base):
+    root = urlparse(at)
     return urlopen(f"{root.scheme}://{root.netloc}/standin/{name}", timeout=5).read()
 
 
 def standin_counts():
     return json.loads(hook("starts"))
+
+
+def errors_told(page, since, wanted, seconds=20):
+    deadline = time.time() + seconds
+    told = []
+    while time.time() < deadline and not any(error.startswith(wanted) for error in told):
+        page.wait_for_timeout(250)
+        told = json.loads(hook("errors", plain))[since:]
+    return told
 
 
 def asked_of(calls, path):
@@ -366,13 +375,26 @@ with sync_playwright() as p:
     check("every call to the phone carries the key", api_calls and not unkeyed,
           f"{len(api_calls)} calls, unkeyed: {sorted(set(unkeyed))}")
 
+    told_before = len(json.loads(hook("errors", plain)))
     other = browser.new_page(viewport={"width": 1366, "height": 768})
+    other.add_init_script("HTMLMediaElement.prototype.play = () => "
+                          "Promise.reject(new DOMException('not touched yet', 'NotAllowedError'))")
     other.goto(plain + "/screen#key=standin")
     other.wait_for_function("document.getElementById('who').textContent.includes('Connected')", timeout=20000)
     other.wait_for_timeout(1200)
     check("a host offering no queue shows no panel", not other.evaluate("document.body.classList.contains('queue')")
           and not other.is_visible("#qshow"))
     check("a host offering no controls shows no keys", not other.is_visible("#keys"))
+    told = errors_told(other, told_before, "cannot-play:")
+    check("an item the page cannot fetch is told as not playable, once",
+          len([error for error in told if error.startswith("cannot-play:FETCH:")]) == 1, str(told))
+    told_before += len(told)
+    hook("press-play", plain)
+    told = errors_told(other, told_before, "play needs a click")
+    check("a page that waits for a tap says so, and not that it cannot play",
+          any(error.startswith("play needs a click") for error in told)
+          and not any(error.startswith("cannot-play:") for error in told), str(told))
+    check("and asks for the tap", other.evaluate("document.getElementById('tap').classList.contains('on')"))
     browser.close()
 
 print(f"{len(made)} checks, {len(failures)} failed" + "".join(f"\n  FAIL {name}" for name in failures), flush=True)

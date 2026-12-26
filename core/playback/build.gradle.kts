@@ -51,6 +51,7 @@ dependencies {
     // ChunkedDataSource can only be driven with a real DataSpec, which needs an android.net.Uri.
     // No device behaviour and no network in these — see ChunkedDataSourceTest.
     androidTestImplementation(testFixtures(project(":lib:common")))
+    androidTestImplementation(testFixtures(project(":core:cast")))
     androidTestImplementation(libs.junit)
     androidTestImplementation(libs.androidx.test.core)
     androidTestImplementation(libs.androidx.test.ext.junit)

@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Drawn for Totum; written by tools/kids-pictures/own.py -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:width="200dp"
+    android:height="200dp"
+    android:viewportWidth="200"
+    android:viewportHeight="200"
+    tools:ignore="VectorPath,VectorRaster">
+    <path
+        android:fillColor="#8d5b43"
+        android:pathData="M10 60h9v138h-9z" />
+    <path
+        android:fillColor="#8d5b43"
+        android:pathData="M181 60h9v138h-9z" />
+    <path
+        android:fillColor="#f2583e"
+        android:pathData="M15 22H185L200 52H0Z" />
+    <path
+        android:fillColor="#f2583e"
+        android:pathData="M0 50h25v22a12.5 12.5 0 0 1-25 0z" />
+    <path
+        android:fillColor="#fffdf2"
+        android:pathData="M25 50h25v22a12.5 12.5 0 0 1-25 0z" />
+    <path
+        android:fillColor="#f2583e"
+        android:pathData="M50 50h25v22a12.5 12.5 0 0 1-25 0z" />
+    <path
+        android:fillColor="#fffdf2"
+        android:pathData="M75 50h25v22a12.5 12.5 0 0 1-25 0z" />
+    <path
+        android:fillColor="#f2583e"
+        android:pathData="M100 50h25v22a12.5 12.5 0 0 1-25 0z" />
+    <path
+        android:fillColor="#fffdf2"
+        android:pathData="M125 50h25v22a12.5 12.5 0 0 1-25 0z" />
+    <path
+        android:fillColor="#f2583e"
+        android:pathData="M150 50h25v22a12.5 12.5 0 0 1-25 0z" />
+    <path
+        android:fillColor="#fffdf2"
+        android:pathData="M175 50h25v22a12.5 12.5 0 0 1-25 0z" />
+    <path
+        android:fillColor="#c98850"
+        android:pathData="M13 135h174a8 8 0 0 1 8 8v47a8 8 0 0 1 -8 8h-174a8 8 0 0 1 -8 -8v-47a8 8 0 0 1 8 -8z" />
+    <path
+        android:fillColor="#e0a56a"
+        android:pathData="M6 127h188a6 6 0 0 1 6 6v3a6 6 0 0 1 -6 6h-188a6 6 0 0 1 -6 -6v-3a6 6 0 0 1 6 -6z" />
+</vector>

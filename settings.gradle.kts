@@ -31,6 +31,7 @@ plugins {
 
 rootProject.name = "Totum"
 include(":app")
+include(":core:android")
 include(":core:data")
 include(":core:database")
 include(":core:domain")
@@ -50,3 +51,4 @@ include(":lib:ytdlp")
 include(":lib:ytdlp-chaquopy")
 include(":lib:ytdlp-process")
 include(":cli")
+include(":tv")

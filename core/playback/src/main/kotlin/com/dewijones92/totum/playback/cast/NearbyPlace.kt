@@ -114,8 +114,8 @@ internal class NearbyPlace(private val now: () -> Long) {
 
     fun reachedMs(addedAtMost: Long = FRESH_MS): Long {
         val last = heard ?: return askedMs
-        val since = if (last.playing) (now() - last.atMs).coerceIn(0L, addedAtMost) else 0L
-        return (last.positionMs + since).coerceAtLeast(0L)
+        val since = (now() - last.atMs).coerceIn(0L, addedAtMost)
+        return last.positionAt(last.atMs + since).coerceAtLeast(0L)
     }
 
     private companion object {

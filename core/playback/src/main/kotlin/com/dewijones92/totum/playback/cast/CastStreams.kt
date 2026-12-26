@@ -127,11 +127,12 @@ internal class CastStreams(
         model: String?,
         format: CastFormat,
         takes: TakesFiles = TakesFiles { TakesFile.As(it.type) },
+        onlyFromThePhone: Boolean = false,
     ): NearbyStream? {
         val uri = item.localConfiguration?.uri?.toString() ?: return null
         val castItem = item.toCastItem(uri)
         var given: Original.Given? = null
-        val routed = publicRoute.routedStream(
+        val routed = publicRoute.takeUnless { onlyFromThePhone }.routedStream(
             item = castItem,
             model = model,
             boost = boostNow().name,

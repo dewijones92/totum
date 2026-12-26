@@ -1,0 +1,49 @@
+package com.dewijones92.totum.tv
+
+import android.graphics.Bitmap
+import androidx.test.platform.app.InstrumentationRegistry
+import com.dewijones92.totum.playback.cast.tv.eventually
+import java.io.File
+import java.io.FileInputStream
+
+internal const val SLOW_MS = 60_000L
+internal const val DRAWN_MS = 1_500L
+
+internal fun shot(name: String) {
+    val instrumentation = InstrumentationRegistry.getInstrumentation()
+    Thread.sleep(DRAWN_MS)
+    val picture = instrumentation.uiAutomation.takeScreenshot() ?: return
+    val folder = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")?.let(::File)
+        ?: File(instrumentation.targetContext.getExternalFilesDir(null), "shots")
+    folder.mkdirs()
+    File(folder, "$name.png").outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, FULL_QUALITY, it) }
+}
+
+internal fun <T> onMain(ask: () -> T): T {
+    var answer: Result<T>? = null
+    InstrumentationRegistry.getInstrumentation().runOnMainSync { answer = runCatching(ask) }
+    return answer!!.getOrThrow()
+}
+
+internal fun withTheLargestLetters(look: () -> Unit) {
+    try {
+        letters(LARGEST)
+        look()
+    } finally {
+        letters(ORDINARY)
+    }
+}
+
+private fun letters(scale: String) {
+    val instrumentation = InstrumentationRegistry.getInstrumentation()
+    instrumentation.uiAutomation.executeShellCommand("settings put system font_scale $scale").use { answer ->
+        FileInputStream(answer.fileDescriptor).use { it.readBytes() }
+    }
+    eventually("Android has the size", SLOW_MS) {
+        onMain { instrumentation.targetContext.resources.configuration.fontScale } == scale.toFloat()
+    }
+}
+
+private const val LARGEST = "1.3"
+private const val ORDINARY = "1.0"
+private const val FULL_QUALITY = 100

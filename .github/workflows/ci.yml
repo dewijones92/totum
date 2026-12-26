@@ -410,6 +410,20 @@ jobs:
         with:
           cache-read-only: true
 
+      # The TV app is built again only when something it is made of has changed since the one in the release called tv, so
+      # an ordinary release of the phone app does not wait for it. In doubt it is built (ADR 297).
+      - name: Is there anything new for the TV app?
+        id: tv
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          now="$(tools/ci/tv-app-made-of.sh || true)"
+          before="$(timeout 60 gh release download tv --pattern totum-tv-made-of.txt --output - 2>/dev/null || true)"
+          build=true
+          if [ -n "${now}" ] && [ "${now}" = "${before}" ]; then build=false; fi
+          echo "the TV app: build=${build} [made of ${now:-unknown}, published ${before:-none}]"
+          echo "build=${build}" >> "$GITHUB_OUTPUT"
+
       # Only this step and the build's are given the key. A part of it that is missing stops the job here, so that nothing
       # is ever built with another key instead: no installed Totum would accept that APK as an update.
       - name: Unpack the signing key, or stop if any part of it is missing
@@ -440,11 +454,18 @@ jobs:
           TOTUM_HOME_SERVER: ${{ secrets.TOTUM_HOME_SERVER }}
           TOTUM_PHOTOS_CLIENT_ID: ${{ secrets.TOTUM_PHOTOS_CLIENT_ID }}
           TOTUM_PHOTOS_CLIENT_SECRET: ${{ secrets.TOTUM_PHOTOS_CLIENT_SECRET }}
+          BUILD_TV: ${{ steps.tv.outputs.build }}
         run: |
-          ./gradlew assembleRelease --no-daemon \
-            -PversionCode=$((100 + GITHUB_RUN_NUMBER)) \
-            -PversionName="0.1.${GITHUB_RUN_NUMBER}" \
-            -PgitSha="${GITHUB_SHA:0:7}"
+          version="-PversionCode=$((100 + GITHUB_RUN_NUMBER)) -PversionName=0.1.${GITHUB_RUN_NUMBER} -PgitSha=${GITHUB_SHA:0:7}"
+          ./gradlew :app:assembleRelease --no-daemon ${version}
+          # The TV app comes second, in at most eight minutes, and whatever goes wrong with it is a warning: the phone
+          # app's APK is made by then and its release goes on without the TV app's (ADR 297).
+          if [ "${BUILD_TV}" != false ]; then
+            began=$SECONDS
+            timeout -k 10 480 ./gradlew :tv:assembleRelease --no-daemon ${version} \
+              || echo "::warning::the TV app was not built, so the TV keeps the version it has"
+            echo "the TV app took $((SECONDS - began)) s"
+          fi
 
       - name: Remove the signing key, whatever happened before this
         if: always()
@@ -476,6 +497,10 @@ jobs:
           # to match against). Costs nothing and is useless if fetched later.
           cp app/build/outputs/mapping/release/mapping.txt "$out/totum-mapping.txt" || true
           cp totum-cli.tar.gz totum-cli.tar.gz.sha256 install.sh "$out/"
+          if [ -f tv/build/outputs/apk/release/tv-release.apk ]; then
+            cp tv/build/outputs/apk/release/tv-release.apk "$out/totum-tv.apk"
+            tools/ci/tv-app-made-of.sh > "$out/totum-tv-made-of.txt" || true
+          fi
           previous="$(gh release list --limit 1 --json tagName --jq '.[0].tagName' 2>/dev/null || true)"
           echo "release notes compare against the previous release of any kind: '${previous:-none}'"
           changes=""
@@ -516,7 +541,13 @@ jobs:
       # An APK signed with another key cannot be installed over the one on the phone. So the very file that is handed on is
       # asked who signed it, and any other answer than every release so far stops the release.
       - name: The APK is signed with the key of every release so far
-        run: python3 tools/ci/release-signature.py "${RUNNER_TEMP}/release/totum.apk"
+        run: |
+          python3 tools/ci/release-signature.py "${RUNNER_TEMP}/release/totum.apk"
+          tv="${RUNNER_TEMP}/release/totum-tv.apk"
+          if [ -f "${tv}" ] && ! python3 tools/ci/release-signature.py "${tv}"; then
+            rm -f "${tv}"
+            echo "::warning::the TV app is not signed with Totum's key, so it is not published"
+          fi
 
       - name: Hand the release to the job that publishes it
         uses: actions/upload-artifact@v7
@@ -560,6 +591,27 @@ jobs:
             --prerelease \
             --latest=false
           echo "published v0.1.${GITHUB_RUN_NUMBER} as a prerelease (canary); the promote job decides on Latest"
+
+      # The TV app has one release of its own, called tv, whose file is replaced: an address short enough to type on a TV,
+      # and never a second APK in the phone app's releases, where Obtainium would have to choose. It is made once, before
+      # it has a file, so it is older than every phone release after it. Nothing here can fail the job (ADR 297).
+      - name: Publish the TV app beside it
+        working-directory: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if [ ! -f totum-tv.apk ]; then
+            echo "there is no new TV app in this build; the one in the release called tv stays"
+            exit 0
+          fi
+          # What it is made of goes last: without that line, the next build makes the TV app again.
+          if timeout 120 gh release upload tv totum-tv.apk --clobber \
+            && timeout 60 gh release upload tv totum-tv-made-of.txt --clobber; then
+            echo "published the TV app 0.1.${GITHUB_RUN_NUMBER}"
+          else
+            echo "::warning::the TV app was not published; is there a release called tv?"
+          fi
 
   promote:
     name: Promote to Latest (stable channel)

@@ -3,6 +3,7 @@ package com.dewijones92.totum.playback
 import com.dewijones92.totum.domain.Listening
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.RepeatMode
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.test.TestScope
@@ -29,6 +30,7 @@ class AutoAdvancerTest {
     // real controller — it emits from the player's callback thread and must never block it.
     private val events = MutableSharedFlow<PlaybackEvent>(extraBufferCapacity = EVENTS)
     private var advanced = 0
+    private var nextIsFound = CompletableDeferred(Unit)
     private var fellBackToRelated = 0
     private var enabled = true
     private var queueHasNext = true
@@ -44,6 +46,7 @@ class AutoAdvancerTest {
         events = events,
         advance = {
             advanced++
+            nextIsFound.await()
             queueHasNext
         },
         whenQueueEmpty = { fellBackToRelated++ },
@@ -65,6 +68,21 @@ class AutoAdvancerTest {
         },
         otherKindLeft = { otherKindLeft },
     ).also { it.start() }
+
+    @Test
+    fun `it says that something is coming for as long as the next one is looked up, and no longer`() = runTest {
+        nextIsFound = CompletableDeferred()
+        val advancer = advancer()
+        runCurrent()
+        assertEquals(false, advancer.choosesNext)
+
+        end("a")
+        assertEquals(true, advancer.choosesNext)
+
+        nextIsFound.complete(Unit)
+        runCurrent()
+        assertEquals(false, advancer.choosesNext)
+    }
 
     @Test
     fun `talk with only music left after it stops there rather than fetching a related video`() = runTest {
