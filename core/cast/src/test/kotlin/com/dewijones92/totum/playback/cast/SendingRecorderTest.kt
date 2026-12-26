@@ -178,12 +178,30 @@ class SendingRecorderTest {
     fun `what the device says of itself later is on every item, and a step that is done stays done`() {
         connect()
         recorder.begin("film")
-        recorder.receiver { it.copy(app = "Kodi", version = "21") }
+        recorder.receiver { it.copy(model = "Kodi 21") }
         recorder.done(StepKind.ASKED_TO_PLAY, "film")
         recorder.going(StepKind.ASKED_TO_PLAY, "film")
         recorder.hangs(StepKind.ASKED_TO_PLAY, "film")
 
-        assertEquals("Kodi" to "21", last.to.app to last.to.version)
+        assertEquals("Kodi 21", last.to.model)
         assertEquals(StepState.Done(null), state(StepKind.ASKED_TO_PLAY))
+    }
+
+    @Test
+    fun `a failure that is over puts its step back to what it was, and one with another reason stays`() {
+        val boom = Why(Reason.CANNOT_BE_READ, "boom")
+        recorder.begin("film")
+        recorder.done(StepKind.MADE_READY, "film")
+        recorder.cannotSee(StepKind.FETCHES_SOUND, Unseen.FETCHED_ELSEWHERE, "film")
+        recorder.failed(StepKind.MADE_READY, Why(Reason.SOURCE_NOT_REACHED), "film")
+        recorder.failed(StepKind.FETCHES_SOUND, boom, "film")
+        recorder.failed(StepKind.FETCHES_SOUND, boom, "film")
+
+        recorder.takeBack(boom, "film")
+
+        assertEquals(StepState.CannotSee(Unseen.FETCHED_ELSEWHERE), state(StepKind.FETCHES_SOUND))
+        assertTrue(state(StepKind.MADE_READY) is StepState.Failed)
+        recorder.takeBack(Why(Reason.SOURCE_NOT_REACHED), "film")
+        assertTrue(state(StepKind.MADE_READY) is StepState.Done)
     }
 }

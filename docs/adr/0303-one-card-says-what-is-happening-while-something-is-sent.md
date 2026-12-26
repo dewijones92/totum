@@ -30,7 +30,15 @@ and what does not work this way. What is not known is `Unknown` and the card say
   AirPlay, Kodi, a browser, a Jellyfin app. A new way of sending gets a card by calling the recorder, and has no words of its own.
 - The Pi sends it as one text inside `TargetState`. Both sides pass over what they do not know, so an old phone and a new Pi, or the other
   way round, still understand the rest. The Pi's `problem` stays, because older phones read it.
-- **What a device answered is somebody else's text.** It is cut short and cleaned as it is taken in (`Said`): no address, no token.
+- **What a device answered is somebody else's text.** It is cleaned as it is taken in (`Said`), so no address and no token,
+  and then cut to 200 characters with "…", because it can be a whole page.
+- **A failure that is over is taken back.** Whoever clears the notice of a failure (`CastFailures`, `CastReach`) tells the recorder too, and
+  the step is again what it was before it failed. Where the pieces of a relayed stream fail, other pieces that come are not enough: the
+  sound can fail while the picture comes. So it counts as over once nothing has failed for 10 s.
+- **How much the device fetched** is counted where the server answers it, and told at most every 5 s while something comes. It gets no line
+  in the log. What a device fetches from the internet by itself is not counted.
+- **The sound is always converted when the phone or the Pi serves it.** The reason said is the volume boost when that is on, then the
+  skipping of silences, then that nearly every device plays AAC. A boost switched off is off the card with the next piece.
 - The recorder tells of a change, never of a tick, and the seconds on the card are counted by the card only while it is open and something
   is going on (ADR 61).
 
@@ -46,12 +54,15 @@ opens the player.
 
 **One class sends to a device, whatever kind it is.** `DeviceSends` does what `ChromecastSends` and `NearbySends` each did, and only how a
 device is connected to stands behind `SendRoad`. So all of ADR 294 holds for DLNA and AirPlay too: the wait is in the progress strip with
-Cancel, a failure is said once with **Try again**, which sends the same item, and the home device chosen before stays chosen until the new one is
+Cancel, a failure is said once with **Try again**, which sends the same item (what was not sent is kept for each device, because
+the messages of two of them can wait at once), and the home device chosen before stays chosen until the new one is
 connected. A nearby device's failure is said in its own words; Google's advice to unplug the TV is for a Chromecast only. A device tapped again
 while it connects is one try. One difference stays: a Chromecast that connects although something newer was played stays connected, and the
 connecting to a nearby device is given up.
 
-**On a narrow screen the buttons of the strip go below the words** when there is no room beside them (`SentenceBesideButtons`).
+**On a narrow screen the buttons of the strip go below the words** when there is no room beside them (`SentenceBesideButtons`). On every
+strip the buttons have the colour of its words (`PlayerStrip`): the brand's orange on its blue was 2.3 to 1 in the light and 4.4 in the
+dark, and text needs 4.5.
 
 ## Consequences
 
@@ -60,4 +71,5 @@ connecting to a nearby device is given up.
 - A device that takes an address and fetches it from the internet shows nothing of the fetching, and a Jellyfin app does not say what it does
   with the file. The card says that this cannot be seen.
 - The times of a device of the Pi are by the Pi's clock. While something is still going on there, a phone whose clock is wrong counts wrongly.
+- Which app answers on the device, and its version, is not on the card: nobody asks for it yet ([todo](../todos/the-card-does-not-name-the-app-on-the-device.md)).
 - Not looked at on a real TV yet.

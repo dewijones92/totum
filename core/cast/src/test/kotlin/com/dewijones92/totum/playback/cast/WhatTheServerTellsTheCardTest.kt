@@ -27,6 +27,7 @@ class WhatTheServerTellsTheCardTest {
     private val tv = FakeCastTv(CastScreen("Plain TV", setOf(VideoCodecFamily.AVC), 1080, known = true))
     private val dir = Files.createTempDirectory("cast-card").toFile()
     private var skips = false
+    private var boosted = false
     private val server = CastStreamServer(
         engines = { FakeAudioEngine() },
         skipSilence = { skips },
@@ -44,6 +45,7 @@ class WhatTheServerTellsTheCardTest {
                 height = rung.height,
             )
         },
+        boosts = { boosted },
     )
 
     @After
@@ -65,6 +67,8 @@ class WhatTheServerTellsTheCardTest {
     private fun startedOf(item: CastItem): String = server.urlFor(item)!!.also { get(it) }.substringBeforeLast('/')
 
     private val told: Sending get() = tv.told.single()
+
+    private fun why() = ((told.sound as Part.Sent).made as Made.Converted).why.reason
 
     private fun state(kind: StepKind) = told.steps.first { it.kind == kind }.state
 
@@ -128,8 +132,6 @@ class WhatTheServerTellsTheCardTest {
 
     @Test
     fun `the sound is always made anew, and the reason is the silences only while they are cut`() {
-        fun why() = ((told.sound as Part.Sent).made as Made.Converted).why.reason
-
         startedOf(song)
         assertEquals(Shape("AAC", "MP4", channels = 2), (told.sound as Part.Sent).what)
         assertEquals(Reason.NEARLY_EVERY_DEVICE_PLAYS_IT, why())
@@ -138,6 +140,19 @@ class WhatTheServerTellsTheCardTest {
         server.release("song")
         skips = true
         startedOf(song)
+        assertEquals(Reason.SILENCE_SKIPPING_IS_ON, why())
+    }
+
+    @Test
+    fun `a volume boost is the reason before the silences, and the next piece says so when it is switched off`() {
+        skips = true
+        boosted = true
+        val base = startedOf(song)
+        assertEquals(Reason.BOOST_IS_ON, why())
+
+        boosted = false
+        get("$base/audio/0.m4s")
+
         assertEquals(Reason.SILENCE_SKIPPING_IS_ON, why())
     }
 

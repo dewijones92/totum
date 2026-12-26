@@ -85,7 +85,7 @@ class SendingTest {
             StepKind.FETCHES_SOUND to StepState.Hangs(5, 6),
             StepKind.PLAYING to StepState.Going(7, 8),
         ).copy(
-            to = Receiver("TV", SendWay.TOTUM_TV, "A model", "Totum TV", "1.2", Plays.SaidByIt(listOf(Shape("avc1")))),
+            to = Receiver("TV", SendWay.TOTUM_TV, "A model", Plays.SaidByIt(listOf(Shape("avc1")))),
             picture = film.copy(made = Made.Repackaged("mkv", "mp4"), heightNow = 720),
             sound = Part.LeftOut(Why(Reason.CANNOT_BE_READ)),
             from = ComesFrom.PI,
@@ -163,10 +163,35 @@ class SendingTest {
         ).inOneLine()
 
         listOf(
-            "film to \"TV\" over DLNA [model=? app=? version=?]",
+            "film to \"TV\" over DLNA [model=?]",
             "FETCHES_SOUND HANGS (usually 2000ms)",
             "hvc1/mp4/1080p converted from av01 (CANNOT_PLAY_THIS_FORMAT)",
             "dropped after 3000ms (REFUSED: 701)",
         ).forEach { part -> assertTrue("$part is not in: $line", part in line) }
+    }
+
+    @Test
+    fun `a whole page as an answer is cut, with a sign that it was, and reads back as the same`() {
+        val said = Said.by("Not found. ".repeat(500))
+
+        assertEquals(Said.MOST, said.words.length)
+        assertTrue(said.words, said.words.endsWith("…"))
+        assertEquals(said, Said.by(said.words))
+        val short = "701 Transition not available"
+        assertEquals(short, Said.by(short).words)
+    }
+
+    @Test
+    fun `an answer is cleaned before it is cut, so a key on the edge is not left there in half`() {
+        val said = Said.by("x ".repeat(92) + "Bearer k3yInTheHead0123456789")
+
+        assertFalse(said.words, "k3y" in said.words)
+    }
+
+    @Test
+    fun `an emoji on the edge is kept whole or not at all`() {
+        val words = Said.by("😀".repeat(150)).words
+
+        assertEquals("😀".repeat(99) + "…", words)
     }
 }

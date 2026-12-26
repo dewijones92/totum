@@ -523,10 +523,10 @@ still connects after a home device was chosen. Not tried on a real slow TV.
 
 Over the player, for the phone's own casting and for a device of the Pi alike, one sentence says what goes on: "🔄 Converting the sound for
 LG TV.", "📺 Picture and sound play, only the sound converted, on LG TV". A tap opens the card: the steps with their times, what is
-sent and why, what the device is and what it says it can play, what was tried before and why it was dropped, what does not work this way,
+sent and why, how much of it was fetched and how fast, what the device is and what it says it can play, what was tried before and why it was dropped, what does not work this way,
 what to try, and **Copy these details**. It stays open until it is closed. In the mini player there is the sentence only.
 
-The code that decides fills it through `SendingRecorder`; `SendingWords` puts it into words. A device that says nothing gets "not known".
+A failure that is over goes from the card, and its step is again what it was. The code that decides fills it through `SendingRecorder`; `SendingWords` puts it into words. A device that says nothing gets "not known".
 In the log: `dewidebug sending <item> to "<device>" over <way> …`, one line for each change. In a report: `cast.sending` and
 `targets.<id>.sending`, the same line. While a device is being connected to, the progress strip says so, with Cancel.
 

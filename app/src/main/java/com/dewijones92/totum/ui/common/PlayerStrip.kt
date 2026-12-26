@@ -18,8 +18,8 @@ import com.dewijones92.totum.R
 import com.dewijones92.totum.playback.PlaybackState
 
 /**
- * What stands in the brand's orange elsewhere, a button for example, takes the colour of the words on a strip: orange on
- * its blue is hard to read (2.3 to 1 in the light, where text needs 4.5).
+ * What stands in the brand's orange elsewhere, a button for example, takes the colour of the words on a strip: orange
+ * on its blue is hard to read (2.3 to 1 in the light, where text needs 4.5).
  */
 internal fun ColorScheme.onAStrip(): ColorScheme =
     copy(primary = onSecondaryContainer, onPrimary = secondaryContainer)

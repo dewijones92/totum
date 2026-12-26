@@ -2,8 +2,8 @@ package com.dewijones92.totum.ui.kids
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.graphics.luminance
 import com.dewijones92.totum.theme.KidsInk
+import com.dewijones92.totum.theme.contrast
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -12,11 +12,6 @@ import java.io.File
 
 class AirTest {
     private val everyAir = listOf(false, true).flatMap { night -> Weather.entries.map { Air(night, it) } }
-
-    private fun contrast(one: Color, other: Color): Float {
-        val (dark, light) = listOf(one.luminance(), other.luminance()).sorted()
-        return (light + 0.05f) / (dark + 0.05f)
-    }
 
     @Test
     fun `the name of the language is easy to read in every place and weather`() = Place.entries.forEach { place ->

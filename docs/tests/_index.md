@@ -2570,15 +2570,18 @@ and the tests of that have not been run against the older code), and on the emul
 
 | What | Kind | Test |
 |---|---|---|
-| The model: what is said now, a failure before a step that hangs, handed over while paused is paused, the line for the log; read back as written, with words a newer side knows passed over; no address or key from what a device answered | JVM unit | `:core:domain` `SendingTest` |
-| The recorder: steps and their times, how long a step usually takes only after three, another way after a dropped one, nothing told for an item let go | JVM unit | `:core:cast` `SendingRecorderTest` |
-| What the real stream server tells: made ready, repackaged, a picture left out and why, stepped down, another codec, no address, what is fetched from elsewhere not ticked | JVM unit | `:core:cast` `WhatTheServerTellsTheCardTest`, `CastStreamServerCodecStepTest`, `CastStreamServerHlsPictureTest` |
+| The model: what is said now, a failure before a step that hangs, handed over while paused is paused, the line for the log; read back as written, with words a newer side knows passed over; no address or key from what a device answered, which is cleaned and then cut to 200 characters | JVM unit | `:core:domain` `SendingTest` |
+| The recorder: steps and their times, how long a step usually takes only after three, another way after a dropped one, nothing told for an item let go, and a failure that is over puts its step back | JVM unit | `:core:cast` `SendingRecorderTest` |
+| A failure that is over is off the card: three that failed and then it works, a source reached again, a VPN that lets the TV through after all, and a relayed stream once nothing has failed for 10 s, there through the real server | JVM unit | `:core:cast` `CastFailuresTest`, `VpnInTheWayTest`, `CastStreamServerHlsRelayTest` |
+| How much was fetched: every 5 s while something comes, the speed of the last stretch, a last time without one | JVM unit | `:core:cast` `FetchedMeterTest`, `CastStreamServerHlsRelayTest` |
+| What the real stream server tells: made ready, repackaged, a picture left out and why, stepped down, another codec, no address, what is fetched from elsewhere not ticked, and the volume boost as the reason for a converted sound | JVM unit | `:core:cast` `WhatTheServerTellsTheCardTest`, `CastStreamServerCodecStepTest`, `CastStreamServerHlsPictureTest` |
 | The phone's side: a refusal in the device's own words, an error there, playing only when it plays, nothing about another item | JVM unit | `:core:playback` `WhatPlaysThereIsToldTest` |
 | The Pi's side: each deck tells its own, and its state carries it to the phone | JVM unit | `:cli` `DeckSendingTest` |
-| Connecting to a nearby device is in the progress strip until it answers, with and without an item; Cancel gives it up and lets go of the item, for DLNA and AirPlay, and a TV that answers after it gets nothing; a failure is said once in the TV's words and Try again sends the same item, also from an older message | JVM unit | `:app` `AnItemForASlowTvTest` (7 new) |
+| Connecting to a nearby device is in the progress strip until it answers, with and without an item; Cancel gives it up and lets go of the item, for DLNA and AirPlay, and a TV that answers after it gets nothing; a failure is said once in the TV's words and Try again sends the same item, also from an older message, and each of two TVs that failed gets its own | JVM unit | `:app` `AnItemForASlowTvTest` (9 new) |
 | A nearby TV that does not connect is said on the screen with Try again; picture `a-nearby-tv-that-does-not-connect` | instrumented | `:app` `ATvThatDoesNotConnectIsSaidTest` (1 new) |
 | A report has the line for the phone and for each target | JVM unit | `:app` `FeatureDiagnosticsTest` (1 new) |
 | The card: closed, open, open for the next item, a failure with what to try, steps that hang, nothing cut off in the largest letters, buttons below on a narrow screen; pictures `the-card-*` | instrumented | `:app` `SendingCardTest` |
+| The words of a button on a strip stand out from it, light and dark | JVM unit | `:app` `AButtonOnAStripCanBeReadTest` |
 | The strip of a device of the Pi says the same sentence | instrumented | `:app` `RemoteQueueTest` (1 new) |
 
 ## A TV that does not connect (26 Dec 2026, ADR 294)

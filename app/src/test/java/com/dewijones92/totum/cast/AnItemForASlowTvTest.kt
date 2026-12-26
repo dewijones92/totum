@@ -256,6 +256,46 @@ class AnItemForASlowTvTest {
     }
 
     @Test
+    fun `two TVs that failed one after the other each get their own item from their own message`() = rigged {
+        chooses("a")
+        playback.nearbyFails(slowTv, "❌ Slow TV: could not reach Slow TV")
+        waits(1_000)
+        val first = starts.toSay.value!!
+        chooses("b", on = otherTv)
+        playback.nearbyFails(otherTv, "❌ Other TV: could not reach Other TV")
+        waits(1_000)
+        val second = starts.toSay.value!!
+
+        controller.sends.tryAgain(first)
+        waits(1_000)
+        assertEquals("over DLNA, as it was chosen", slowTv, playback.nearbyConnects.last().first)
+        answers()
+        assertEquals(listOf("a"), played)
+
+        controller.sends.tryAgain(second)
+        waits(1_000)
+        answers(otherTv)
+        assertEquals(listOf("a", "b"), played)
+    }
+
+    @Test
+    fun `an older message of the same TV sends what was chosen for it since`() = rigged {
+        chooses("a")
+        playback.nearbyFails(slowTv, "❌ Slow TV: could not reach Slow TV")
+        waits(1_000)
+        val older = starts.toSay.value!!
+        chooses("b")
+        playback.nearbyFails(slowTv, "❌ Slow TV: could not reach Slow TV")
+        waits(1_000)
+
+        controller.sends.tryAgain(older)
+        waits(1_000)
+        answers()
+
+        assertEquals(listOf("b"), played)
+    }
+
+    @Test
     fun `an item that comes after a tap without one is asked for afresh`() = rigged {
         controller.connect(slowTv)
         waits(1_000)

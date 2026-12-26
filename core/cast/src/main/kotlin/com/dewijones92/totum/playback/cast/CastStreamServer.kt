@@ -334,7 +334,9 @@ public class CastStreamServer(
 
         @Volatile private var letGo = false
 
-        val meter = FetchedMeter(later, now) { soFar -> ifLatest { facts.about(item.mediaId) { copy(fetched = soFar) } } }
+        val meter = FetchedMeter(later, now) { soFar ->
+            ifLatest { facts.about(item.mediaId) { copy(fetched = soFar) } }
+        }
 
         /** An older session of the same item says nothing about it any more. */
         inline fun ifLatest(tell: () -> Unit) {
