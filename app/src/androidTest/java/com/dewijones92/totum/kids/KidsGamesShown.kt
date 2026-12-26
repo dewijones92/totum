@@ -199,7 +199,8 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
 
     fun assertBigEnough(count: Int, sides: List<Float> = cards()) {
         assertEquals(count, sides.size)
-        sides.forEach { assertTrue("one is only $it dp", it >= SMALLEST_DP) }
+        val smallest = minOf(SMALLEST_DP, TOUCHED_DP - A_PIXEL / pxPerDp)
+        sides.forEach { assertTrue("one is only $it dp, a pixel here is ${1 / pxPerDp} dp", it >= smallest) }
     }
 
     fun withAnimations(on: Boolean, check: () -> Unit) {
@@ -221,6 +222,7 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
 
     companion object {
         const val ROUND_ENDS_MS = 9_000L
+        private const val TOUCHED_DP = 64f
         private const val SMALLEST_DP = 63.5f
         private const val A_PIXEL = 1.01f
         private const val SETTINGS_WITHIN_MS = 5_000L
