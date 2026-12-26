@@ -48,7 +48,9 @@ import com.dewijones92.totum.ui.common.MessageBar
 import com.dewijones92.totum.ui.common.SnackbarOffers
 import com.dewijones92.totum.ui.common.rememberRemoveWithUndo
 import com.dewijones92.totum.ui.common.rememberSnackbarOffers
+import com.dewijones92.totum.ui.common.rememberTickingNow
 import com.dewijones92.totum.ui.settings.QuestCard
+import java.time.Instant
 
 @Composable
 fun WorkAppsQuietScreen(workApps: WorkAppsQuiet, onBack: () -> Unit, modifier: Modifier = Modifier) {
@@ -56,6 +58,8 @@ fun WorkAppsQuietScreen(workApps: WorkAppsQuiet, onBack: () -> Unit, modifier: M
     val settings by workApps.settings.collectAsStateWithLifecycle()
     var generation by remember { mutableIntStateOf(0) }
     val access = remember(generation) { workApps.hasAccess() }
+    val tick = rememberTickingNow()
+    val now = remember(tick, settings, generation) { workApps.now() }
     LifecycleResumeEffect(Unit) {
         generation++
         workApps.accessChanged("page resumed")
@@ -76,7 +80,7 @@ fun WorkAppsQuietScreen(workApps: WorkAppsQuiet, onBack: () -> Unit, modifier: M
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
-                StatusCard(workApps, settings, access, generation, update)
+                StatusCard(workApps, settings, access, now, update)
                 AccessCard(access)
                 if (settings.groups.isEmpty()) {
                     Text(
@@ -86,7 +90,7 @@ fun WorkAppsQuietScreen(workApps: WorkAppsQuiet, onBack: () -> Unit, modifier: M
                     )
                 }
                 settings.groups.forEach { group ->
-                    key(group.id) { WorkAppsGroupCard(workApps, group, settings, update, removals) }
+                    key(group.id) { WorkAppsGroupCard(workApps, group, settings, now, update, removals) }
                 }
                 AddGroupButton(workApps, settings)
                 Spacer(Modifier.size(32.dp))
@@ -151,12 +155,12 @@ private fun StatusCard(
     workApps: WorkAppsQuiet,
     settings: WorkAppsSettings,
     access: Boolean,
-    generation: Int,
+    now: Instant,
     update: SettingsUpdate,
 ) {
     val context = LocalContext.current
-    val line = remember(settings, access, generation) {
-        workApps.status()?.let { context.workAppsLine(it) }
+    val line = remember(settings, access, now) {
+        workApps.status()?.let { context.workAppsLine(it, now) }
     } ?: stringResource(R.string.work_apps_status_off)
     QuestCard(Icons.Outlined.NotificationsOff, stringResource(R.string.work_apps_status_title)) {
         Text(line, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.testTag("work-apps-status"))

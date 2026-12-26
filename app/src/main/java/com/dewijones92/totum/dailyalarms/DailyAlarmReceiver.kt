@@ -36,11 +36,10 @@ class DailyAlarmReceiver : BroadcastReceiver() {
                 else -> alarms.dispatch(id, AlarmEvent.Tick, "alarm")
             }
             TURN_ON -> {
-                Diag.log(
-                    DailyAlarmController.TAG,
-                    "dewidebug dailyalarm Turn on from the board: switching every alarm on"
-                )
-                alarms.update("board turn on") { list -> list.map { it.copy(enabled = true) } }
+                Diag.log(DailyAlarmController.TAG, "dewidebug dailyalarm Turn on from the board: switching $id on")
+                alarms.update("board turn on") { list ->
+                    list.map { if (it.id == id) it.copy(enabled = true) else it }
+                }
             }
             REPOST -> {
                 Diag.log(DailyAlarmController.TAG, "dewidebug dailyalarm board swiped away; putting it back")
