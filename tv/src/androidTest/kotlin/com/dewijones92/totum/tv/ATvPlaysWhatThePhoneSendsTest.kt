@@ -43,7 +43,7 @@ class ATvPlaysWhatThePhoneSendsTest {
             askedElsewhere.incrementAndGet()
             HttpReply.Bytes(Http.OK, "video/mp4", asset("keyframes-every-5s.mp4"))
         },
-        InetAddress.getLoopbackAddress(),
+        InetAddress.getByName("127.0.0.1"),
     )
     private val phone = PretendPhone(
         id = "a-test-phone",

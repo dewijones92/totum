@@ -29,7 +29,7 @@ public class PretendPhone(
         guest = { given -> tvId().takeIf { given == guestKey } },
     ).apply { onReport = { _, report -> reports += report } }
 
-    private val server = CastHttpServer({ link.replyTo(it) ?: stream(it.path) }, InetAddress.getLoopbackAddress())
+    private val server = CastHttpServer({ link.replyTo(it) ?: stream(it.path) }, InetAddress.getByName("127.0.0.1"))
 
     public val port: Int = server.start(0)
 
