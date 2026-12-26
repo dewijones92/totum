@@ -30,7 +30,6 @@ public data class Heart(
         Happening.InPlace -> Mood.Cheers.takeUnless { slept }
         Happening.SomethingElse -> Mood.Curious
         Happening.StopDone -> Mood.Slides
-        Happening.Wonder -> Mood.Surprised
         Happening.Bedtime -> Mood.Yawns
         is Happening.Shows, Happening.ShownEnough, Happening.Asked, Happening.AskedAndDone -> null
         is Happening.Music, Happening.MusicEnds -> null
@@ -44,7 +43,7 @@ public data class Heart(
         is Happening.Music -> Mood.Dances(what.beatMs)
         Happening.MusicEnds -> Mood.Rests
         Happening.Bedtime -> Mood.Sleeps
-        is Happening.ByTheChild, Happening.Wonder, Happening.InPlace -> null
+        is Happening.ByTheChild, Happening.InPlace -> null
     }
 
     private fun Mood.Lasting.unlessItDances(): Mood.Lasting? = takeUnless { lasting is Mood.Dances }
