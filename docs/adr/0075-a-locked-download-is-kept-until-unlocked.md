@@ -12,7 +12,7 @@ updated: 2026-10-22
 
 ## Context
 
-Dewi, 2026-10-22: a download such as Miss Rachel should not be easy to delete by accident: never suggested for
+Dewi, 2026-10-22: a download such as Miss Rowena should not be easy to delete by accident: never suggested for
 clean-up or removed automatically, and deleting it should ask to unlock first. Deletes reach the download manager from
 six places (row menus, Library, podcasts, history, playlists, clean-up cards).
 

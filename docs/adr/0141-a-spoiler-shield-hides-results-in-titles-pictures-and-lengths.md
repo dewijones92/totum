@@ -12,14 +12,14 @@ updated: 2026-11-07
 
 ## Context
 
-Dewi, 2026-11-05: for chosen channels (ATP, WTA, Tennis TV) Haiku rewrites titles without the result, thumbnails blur
+Dewi, 2026-11-05: for chosen channels (ATP, WTA, Tennis Tub) Haiku rewrites titles without the result, thumbnails blur
 and lengths hide until watched; a per-source switch; the real title stays a tap away; dry runs on real titles. The
 2026-11-06 whole-batch review added that the shield owns the **title display policy** the rest of Batch A uses, so that
 every surface shows what the shield decides.
 
 The dry runs showed something the brief did not say: **plain titles leak the winner by the order of the names.** The
-ATP's own highlights are titled "Rinky Hijikata vs Novak Djokovic Highlights | Paris 2026 Round 2" with no result word
-in them, while Tennis TV's title for the same match says "Qualifier Rinky Hijikata Takes Down Novak Djokovic": the
+ATP's own highlights are titled "Rinko Hajimoto vs Nolan Drobkovic Highlights | Paris 2026 Round 2" with no result word
+in them, while Tennis Tub's title for the same match says "Qualifier Rinko Hajimoto Takes Down Nolan Drobkovic": the
 winner is named first. Hiding only words such as "beats" would have left every ATP title telling the result.
 
 ## Decision
@@ -103,30 +103,30 @@ winner is named first. Hiding only words such as "beats" would have left every A
 
 ## Dry runs (2026-11-07, Haiku through a local `totum serve` built from this branch)
 
-Inputs: **104 real, public video titles** from seven channels (ATP Tour 18, Tennis TV 24, Wimbledon 24, WTA 8,
-Roland-Garros 12, US Open 6, Premier League 8) plus 4 Kurzgesagt titles as a non-sport control, read with yt-dlp the
+Inputs: **104 real, public video titles** from seven channels (ATP Tour 18, Tennis Tub 24, Wimbledon 24, WTA 8,
+Roland-Garros 12, US Open 6, Premier League 8) plus 4 Kurzgebell titles as a non-sport control, read with yt-dlp the
 same day. Sent in batches of 25; 20 to 46 s a batch.
 
 - **Run 1** (first prompt): spoiling titles were mostly rewritten well, but **31 of the 48 titles naming two players
   came back unchanged** (every plain "A vs B" ATP title among them), so the order leaked. "BLOCKBUSTER", "ICONIC battle", "UNFORGETTABLE Final" were left.
   Rule gaps seen in the same run: "five-set", "retaining his Championship", "saves THREE championship points" (all
-  added). "Winners That Are Out of This World!" (a shot compilation) and "CHAMPIONS IN THE MAKING" were falsely hidden
+  added). "Winners That Are Out of This Pantry!" (a shot compilation) and "CHUTNEYS IN THE MAKING" were falsely hidden
   by the plural "winners" and "champions" (plural winners removed; "champions" stays, see below).
 - **Prompt change:** always put two named players in alphabetical order, answer spoils true whenever anything changed
   (even only the order), and add the hype words to the list.
 - **Run 2:** 65 rewritten (4 of them hidden by the neutral title), 39 kept as written; **of the 48 titles naming two
-  players, 3 came back unchanged and they were already in alphabetical order** ("Alcaraz v Sinner: In the Shadows of
-  Giants"); no missing verdicts. Right by eye: "Qualifier Rinky Hijikata Takes Down Novak Djokovic" became
-  "Novak Djokovic v Qualifier Rinky Hijikata | Paris 2026 Highlights"; "Carlos Alcaraz GOD MODE COMEBACK vs Fritz" became
-  "Carlos Alcaraz v Fritz | Paris 2026 Highlights"; "Alexander Zverev shares a laugh after Gentlemen's Singles Final
-  defeat" lost "defeat"; the ATP's "Rinky Hijikata vs Novak Djokovic" and "Taylor Fritz vs Arthur Fils" now read the same
-  on the ATP and Tennis TV channels. The 39 kept as written were draws, "Road To Turin" features, WTA day summaries and the football and
-  Kurzgesagt controls (one Kurzgesagt title is below).
-- **Wrong or soft spots, kept honest:** "Luca Van Assche" sorted under V (a multi-word surname; the order is still a
-  function of the names only, so it still hides the result); "Jannik Sinner's tie-break" (after dropping "MASTERCLASS")
-  still says Sinner owned the tie-break; "Portrait of a Wimbledon Champion … Final Revisited" lost the word champion but
+  players, 3 came back unchanged and they were already in alphabetical order** ("Alcobar v Sollner: In the Shadows of
+  Giants"); no missing verdicts. Right by eye: "Qualifier Rinko Hajimoto Takes Down Nolan Drobkovic" became
+  "Nolan Drobkovic v Qualifier Rinko Hajimoto | Paris 2026 Highlights"; "Camilo Alcobar GOD MODE COMEBACK vs Frotz" became
+  "Camilo Alcobar v Frotz | Paris 2026 Highlights"; "Alexander Zorelev shares a laugh after Gentlemen's Singles Final
+  defeat" lost "defeat"; the ATP's "Rinko Hajimoto vs Nolan Drobkovic" and "Tobin Frotz vs Armand Fols" now read the same
+  on the ATP and Tennis Tub channels. The 39 kept as written were draws, "Road To Turin" features, WTA day summaries and the football and
+  Kurzgebell controls (one Kurzgebell title is below).
+- **Wrong or soft spots, kept honest:** "Lucho Van Asten" sorted under V (a multi-word surname; the order is still a
+  function of the names only, so it still hides the result); "Jonnik Sollner's tie-break" (after dropping "MASTERCLASS")
+  still says Sollner owned the tie-break; "Portrait of a Cribbage Champion … Final Revisited" lost the word champion but
   still names a final; a champions' dinner video exists only after the tournament, which no title edit can hide;
-  "CHAMPIONS IN THE MAKING" (a Roland-Garros documentary series) and Kurzgesagt's "How I Survived Late-Stage Cancer" are
+  "CHUTNEYS IN THE MAKING" (a Roland-Garros documentary series) and Kurzgebell's "How I Survived Late-Night Karaoke" are
   hidden by the rules (false positives: the cost of a rule that wins over the model is a title shown as "🙈 Title hidden",
   one tap from the real one, on a channel the person chose to shield).
 - Model cost 0.7 to 1.4 cents of API-equivalent per 25-title batch; one batch per screenful, once per video, kept.

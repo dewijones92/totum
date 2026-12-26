@@ -15,7 +15,7 @@ updated: 2026-12-25
 
 ## Context
 
-Dewi reported Peep Show videos stuttering while watching, fullscreen or not, on both the Pixel 4a and the Pixel 7. A
+Dewi reported Pond Show videos stuttering while watching, fullscreen or not, on both the Pixel 4a and the Pixel 7. A
 perfetto trace on the 4a showed 43 frames of 130–150 ms, one every ~500 ms, while the Queue tab sat under the player,
 and none with Library underneath. The 500 ms was the playback controller's position tick. Causes found:
 

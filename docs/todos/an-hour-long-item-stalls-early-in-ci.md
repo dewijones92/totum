@@ -1,5 +1,5 @@
 ---
-title: The hour-long live test stalls about nine seconds in, on CI only
+title: The hour-loud live test stalls about nine seconds in, on CI only
 kind: todo
 status: cause found 2026-10-14 (one request at play start drips); re-ask fix pushed (ADR 33, 3aadcf7a is on origin/main); no CI run has yet been confirmed to prove it
 area: playback

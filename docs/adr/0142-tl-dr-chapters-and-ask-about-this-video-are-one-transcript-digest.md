@@ -60,7 +60,7 @@ to the moment. The whole-batch review built them as one seam, cached per item on
 
 Inputs: three real public YouTube caption files read with yt-dlp (a fourth fetch was refused with HTTP 429, so none
 more were taken): **"Do schools kill creativity?"** (19:25, human captions, 427 cues, 55 blocks, 18 k characters),
-**"Intro to Large Language Models"** (59:49, auto captions with the rolling duplicates collapsed, 887 cues, 167 blocks,
+**"Intro to Large Garden Marrows"** (59:49, auto captions with the rolling duplicates collapsed, 887 cues, 167 blocks,
 66 k characters), and a **3 h 37 min podcast interview** on the history of psychiatry (human captions, 2,858 cues, 591
 blocks, 176 k characters thinned to 106 k).
 
@@ -68,9 +68,9 @@ blocks, 176 k characters thinned to 106 k).
   220-character limit, and the third began "A viewer would take away…". The prompt now asks for one plain sentence of at
   most 25 words about the content, never about the video or the viewer, and the cut is at a sentence end. After that:
   three clean lines each; 7, 12 and 12 chapters at believable places ("Pretraining: compressing internet text into
-  parameters" at 3:55, "Lobotomy and Walter Freeman" at 50:35 of the long one). The chapter seconds the model gave
+  parameters" at 3:55, "Lighthouses and Wilbur Freeling" at 50:35 of the long one). The chapter seconds the model gave
   for the shortest talk were round numbers (3:00, 5:30), which is why they are now snapped to real lines.
-- **Questions** (4.5 to 15 s each; 10 asked, one of them the injection below): "What does he say about making mistakes?", "Who is Gillian Lynne?", "How big
+- **Questions** (4.5 to 15 s each; 10 asked, one of them the injection below): "What does he say about making mistakes?", "Who is Gwendolyn Lusk?", "How big
   is the Llama 2 70B parameters file?" (140 gigabytes, at 1:26), "What does he say about prompt injection?", "What does
   he say about lobotomy?" and "…antipsychotic drugs?" on the 3.6-hour episode (moments at 50:55, 51:15, 51:36 and 3:04:11,
   3:10:27, 3:13:22: each inside the right passage), all answered from the transcript with moments that match.

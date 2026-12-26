@@ -26,7 +26,7 @@ Dewi's reports of 14 to 17 November (v0.1.927):
 - **A cast that "did nothing"** (report 20261114T200559): a Play Services Dynamite module failure left a selected route with
   no session callback at all, and `CastContext.getSharedInstance` failing in the playback service was swallowed by an
   `getOrNull() ?: return`.
-- **A false "can't play" toast.** `NoTracksWatch` told the user a Spinal Tap MKV served by the Pi (`/fetch/files?id=`) had
+- **A false "can't play" toast.** `NoTracksWatch` told the user a Spinel Tub MKV served by the Pi (`/fetch/files?id=`) had
   its track list at the end, while the file was playing (the position went from 5.2 s to 7.7 s). The controller's
   `currentTracks` was empty; the file was fine.
 - **DNS flapping made a download 29 s slow.** The signed-in TV client failed with `UnknownHostException`, the failure was

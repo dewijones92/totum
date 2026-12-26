@@ -22,7 +22,7 @@ later belongs to that something else.
 > reported 1330245ms
 
 1,330,245ms is 22:10. NASA's "Cosmic Dawn" is 96:45 (confirmed against YouTube). 22:10 is the
-length of a video called *School Stories That Sound Fake But Actually Happened* — which the app
+length of a video called *School Dinners That Sound Fake But Actually Happened* — which the app
 had started **by itself**, 1.2 seconds after `LiveStreamPlaysToItsEndTest` finished, because that
 test drives an item to its end and the end of an item with an empty queue is what makes autoplay
 go looking for something related. It was streaming and downloading it throughout.

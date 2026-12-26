@@ -95,7 +95,7 @@ and has not been told the player went back to local). It still returns the same 
 
 ## Amended 2026-11-28: an MKV whose Tracks are not in the first 64 KB is read by range, and a Jellyfin item's own subtitles reach the TV
 
-Real run on the LG, 28 November 06:14 (Pi `totum serve` v0.1.984): Spinal Tap II (a Jellyfin item, 1080p x265 10-bit, about 5.5 GB MKV)
+Real run on the LG, 28 November 06:14 (Pi `totum serve` v0.1.984): Spinel Tub II (a Jellyfin item, 1080p x265 10-bit, about 5.5 GB MKV)
 cast as sound only, `its video is in a format Totum cannot read for a TV (MKV Tracks are not in its first 65536 bytes)`. The source
 answers byte ranges (Jellyfin through the Pi answers 206); the reader gave up after the first 64 KB.
 

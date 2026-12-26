@@ -29,14 +29,14 @@ field descriptions and counts, derived from the data for the spike. Six question
 | Question | jq calls | Failed | Largest result | Time | Cost |
 |---|---|---|---|---|---|
 | Unfinished videos from the 🎾 tennis group in the queue | 2 | 0 | 1.1 KB | 14 s | $0.0014 |
-| Unfinished Peep Show episodes, time at 2x | 8 | 0 | 15 KB | 49 s | $0.0099 |
+| Unfinished Pond Show episodes, time at 2x | 8 | 0 | 15 KB | 49 s | $0.0099 |
 | Chopin pianists with the most tracks | 4 | 0 | 5 KB | 26 s | $0.0038 |
 | What have I starred? | 1 | 0 | 2.3 KB | 13 s | $0.0011 |
 | Why didn't the WorldofAI video carry on from Chrome? | 3 | 0 | 8.8 KB | 32 s | $0.0051 |
 | Which settings might surprise me? | 2 | 0 | 6.5 KB | 17 s | $0.0028 |
 
 Checked against the data by hand: tennis (3 of 9 unfinished), starred (13) and the Chopin ranking were right; one
-position was wrong (Hong Kong "about 5 min in", really 19 s). Peep Show was answered two ways across runs (YouTube
+position was wrong (Hong Kong "about 5 min in", really 19 s). Pond Show was answered two ways across runs (YouTube
 clips vs the torrent's 61 episodes), so an ambiguous question should get a one-line "I counted X; say if you meant
 Y". The "why" answer found the real cause (no check against YouTube on resume). Haiku never read the whole file.
 

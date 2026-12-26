@@ -120,7 +120,7 @@ starts at each stop, the first 12 songs of each start counted as heard). Songs t
 The dial works, and the lists showed three faults. All three fixes are in `RadioPicker`, above Familiar only. Familiar is still
 the radio from before.
 
-1. **An artist's radio always opened with the same song**: Arctic Monkeys' and Broadcast's each opened with one song 10 times of
+1. **An artist's radio always opened with the same song**: Arctic Magpies' and Broadcast's each opened with one song 10 times of
    10. YouTube Music's button for an artist's radio names a song, and Totum always kept that song first. Now only a radio started
    from a song (`RadioSeed.openingSong`: its playlist is `RDAMVM` plus that song) opens with it, and a mix with its chosen songs.
    Every other radio (an artist's, an album's, a playlist's, a pin of one) opens with a **fresh song by the seed's artist**, drawn
@@ -142,7 +142,7 @@ upload or a double does not stop its official track from coming later; a station
 queue.
 
 Checked on real YouTube Music (24 Dec 2026, five seeds, three starts on each stop of the dial): the replies held 963 `ATV`, 291 `OMV`
-and 13 `UGC` songs, so `UGC` is a user's upload, and none of those was played. On Balanced and Adventurous, Arctic Monkeys' and
+and 13 `UGC` songs, so `UGC` is a user's upload, and none of those was played. On Balanced and Adventurous, Arctic Magpies' and
 Broadcast's radios opened with a different song each time.
 **What is left**: YouTube labels some covers, remixes and little-known uploads `OMV` too, so the label cannot tell them from an
 official video, and a radio for a very popular song still plays a few. The log line counts every label by name. It also has the doubles, the uploads left out and put back,

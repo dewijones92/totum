@@ -12,7 +12,7 @@ updated: 2026-12-24
 
 ## Context
 
-Dewi, 2026-11-27: "Toy Story on the TV for 15 minutes, then off", one tap, with the choices configurable. It builds
+Dewi, 2026-11-27: "[Tin Stork] on the TV for 15 minutes, then off", one tap, with the choices configurable. It builds
 on three things that already exist: Kid TV ([ADR 148](0148-kid-tv-is-kid-mode-on-the-tv-and-a-pinned-playlist.md)), which
 casts a pinned playlist to a TV from the phone; the sleep timer and its fade on the Pi's targets
 ([ADR 166](0166-the-sleep-timer-fades-by-how-loud-it-sounds-on-the-phone-and-on-a-target.md), `DeckSleep`); and device
@@ -42,7 +42,7 @@ the LG off over webOS. The point of the feature is that it ends by itself, so th
 - **Fail closed.** If the timer cannot be set after the TV has started playing, the TV is stopped and the failure says so:
   playing with no end is the one outcome this feature must not have. If the Pi refuses the play, nothing is stopped on
   it (what is playing there is somebody else's).
-- **While it runs:** a progress-strip entry ("🧸 Toy Story on LG TV", "⏳ 12 min left, then it switches off", **Stop**;
+- **While it runs:** a progress-strip entry ("🧸 Tin Stork on LG TV", "⏳ 12 min left, then it switches off", **Stop**;
   `OperationKind.TREAT` and a free-text `Operation.detail`, which any operation can now set) and a silent notification
   that counts down by itself (`setChronometerCountDown`, timed out a minute after the end), so it cannot go stale if the
   app is killed. Stop (strip or tile) cancels the timer and stops the TV; it does not switch it off, because that is

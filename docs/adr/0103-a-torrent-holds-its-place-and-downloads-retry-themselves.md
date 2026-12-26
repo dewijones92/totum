@@ -13,10 +13,10 @@ updated: 2026-12-04
 ## Context
 
 Two reports from 0.1.766 (2026-10-30). *"it just buffered then restarted???? I was like 20 mins in"*:
-The Matrix (a torrent) stalled at 14:26 on TorrServer timeouts, the stall watchdog spent its two
+The Mallet (a torrent) stalled at 14:26 on TorrServer timeouts, the stall watchdog spent its two
 rescues and then, as for any stream, "gave up and moved on" to the next film from 0; earlier the same
 film had jumped from 31:31 to 0 by a seek nothing logged. *"the torrent downloads failed and can we
-make sure it downloads a resilience and they retry … from the same place"*: the Matrix pack fetched
+make sure it downloads a resilience and they retry … from the same place"*: the Mallet pack fetched
 1 of 4; one stopped on a timeout with 1.72 GB kept and stayed failed (ADR 80 only restarts downloads
 interrupted by the app stopping, and only at the next launch). Meanwhile the preloader held the
 film's audio-only HLS playlist, re-reading it every ~6 s during the stall. Dewi: "make good decisions,

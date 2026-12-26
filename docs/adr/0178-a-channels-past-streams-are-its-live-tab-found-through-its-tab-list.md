@@ -13,15 +13,15 @@ updated: 2026-12-24
 ## Context
 
 Dewi, 2026-11-20: past live streams were missing from channel pages. A channel's Videos tab does not list them;
-YouTube keeps them under the channel's **Live** tab (`/streams`). Checked anonymously against The Tennis Podcast: the
+YouTube keeps them under the channel's **Live** tab (`/streams`). Checked anonymously against The Racquet Podcast: the
 streams tab holds 30 items, the first being `atn53OrYlZU`, which the Videos tab lacks. The channel's RSS feed already
 carries lives, so groups and New uploads showed them while the channel page and Shuffle all did not
 ([ADR 108](0108-consistent-everywhere-and-its-recorded-exceptions.md)).
 
 Two things measured on 2026-11-20 (anonymous WEB `browse`, nothing sent but a public channel id) shaped the design:
 
-- **A channel with no Live tab does not answer "no".** Asked for the streams params, kurzgesagt and Veritasium came back
-  with their **Home** tab selected (1.9 MB and 2.2 MB, 98 and 119 tiles) and The Beyond Tennis Podcast with its
+- **A channel with no Live tab does not answer "no".** Asked for the streams params, kurzgebell and Verisophium came back
+  with their **Home** tab selected (1.9 MB and 2.2 MB, 98 and 119 tiles) and The Beyond Racquet Podcast with its
   **Videos** tab selected (20 tiles). Parsed like a Live tab, those would list a channel's featured and recent uploads
   under "Live", and cost megabytes to do it.
 - **Every channel page already says whether it has a Live tab.** The Videos, Shorts and Playlists responses carry the

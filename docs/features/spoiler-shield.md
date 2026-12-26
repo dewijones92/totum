@@ -8,7 +8,7 @@ updated: 2026-12-25
 
 # 🙈 Spoiler shield
 
-For channels Dewi chooses (ATP, WTA, Tennis TV, any), Haiku rewrites each title without the result, thumbnails blur and
+For channels Dewi chooses (ATP, WTA, Tennis Tub, any), Haiku rewrites each title without the result, thumbnails blur and
 lengths hide until the video has been watched. The real title is one tap away. Decisions, the dry runs and what is not
 covered: [ADR 141](../adr/0141-a-spoiler-shield-hides-results-in-titles-pictures-and-lengths.md); the brief and the
 tests and what is still owed: [the todo](../todos/tennis-spoiler-shield.md).

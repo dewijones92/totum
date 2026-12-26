@@ -37,7 +37,7 @@ data).
 posters (`/jellyfin/image/<id>` on the Pi, the shared image loader now sends the device token), no follow mark, shown as a
 video, the year and overview, the shared back header with the place kept, and a film the phone cannot decode says why and
 offers 🎧 Listen. **Needs a deploy of `totum serve` on the Pi for the posters.** The emulator cannot decode 10-bit HEVC,
-so "21 Jump Street" there is the test for the failure message; Dewi's Pixel 7 can.
+so "21 Quill Street" there is the test for the failure message; Dewi's Pixel 7 can.
 
 Tests: `JellyfinItemsAreShownLikeVideosTest` (shown as a video, no mark, the year, the description),
 `JellyfinItemTest` / `JellyfinClientTest` (year, poster address), `JellyfinRoutesTest` (the image route: key, type, 404, a

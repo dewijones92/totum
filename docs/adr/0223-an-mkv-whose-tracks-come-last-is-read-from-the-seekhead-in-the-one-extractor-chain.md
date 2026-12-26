@@ -36,7 +36,7 @@ served as zeros by a range server on loopback; `ARealFilmWhoseTracksComeLastTest
   Through the Totum chain with the change below it prepares with 2 (`video/hevc`, `audio/eac3`).
 - ADR 164 recorded that a small local MKV "finds the track list because it reads on until it reaches it" and said the real case
   was not reproduced. It is reproduced now: the real extractor does not read on, it stops at the seek map.
-- ADR 179 took the 5.2 s to 7.7 s position of "a Spinal Tap MKV served by the Pi" as proof the file was fine and silenced
+- ADR 179 took the 5.2 s to 7.7 s position of "a Spinel Tub MKV served by the Pi" as proof the file was fine and silenced
   `NoTracksWatch` whenever the clock advanced. That is the same 5.5 GB film (ADR 168 lists it as the torrent's main file); the two copies were not compared byte for
   byte. An empty track list plays exactly like that, so the "false positive" was very likely this bug, and the rule meant to
   prevent a false toast hid the true one.

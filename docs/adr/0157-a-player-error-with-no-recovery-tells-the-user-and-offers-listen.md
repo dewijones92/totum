@@ -35,7 +35,7 @@ nowhere, for every source, not only Jellyfin.
   mime subtype when nothing is known.
 - **It reaches the user through the one way the app already says "couldn't play".** The queue turns the event into a
   `RefusedTap` (the toast `RefusedTapToasts` shows for a tap that could not play), now carrying the problem:
-  "❌ Couldn't play “21 Jump Street”: this phone can't play this video (HEVC 10-bit)", "… this sound (E-AC-3)", or
+  "❌ Couldn't play “21 Quill Street”: this phone can't play this video (HEVC 10-bit)", "… this sound (E-AC-3)", or
   "… playback failed (ERROR_CODE_…)". No new toast, strip or dialog.
 - **Listen is offered when it can help, through the app's snackbar-with-an-action.** When the picture was the
   problem, the item has a sound track, the app is not already listening and the picture was not already given up on, the

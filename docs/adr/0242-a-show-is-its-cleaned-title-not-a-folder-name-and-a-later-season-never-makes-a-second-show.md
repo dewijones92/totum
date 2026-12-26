@@ -12,14 +12,14 @@ updated: 2026-12-12
 - Extends: [ADR 111](0111-finished-torrents-at-home-are-filed-into-jellyfin.md) (filing a finished torrent into Jellyfin),
   [ADR 168](0168-home-torrents-hold-together-retries-shown-main-file-first-and-a-fixed-remux.md) (an unwritable folder is skipped for a fresh one)
 
-Dewi, 2026-12-12: *"My life is murder is not categorized properly on jellyfin. Why is that? What can we do better in the future?
+Dewi, 2026-12-12: *"[My lamp is mended] is not categorized properly on jellyfin. Why is that? What can we do better in the future?
 It's like series 2 is a different show"*.
 
 ## Context
 
 The incident, read from the code (the Pi's evidence is the orchestrator's, not re-checked here):
 
-- Series 1 arrived as one torrent folder, `My.Life.Is.Murder.S01.COMPLETE.720p.BluRay.x264-GalaxyTV[TGx]`, files loose at its top,
+- Series 1 arrived as one torrent folder, `My.Lamp.Is.Mended.S01.COMPLETE.720p.BluRay.x264-GalaxyTV[TGx]`, files loose at its top,
   owned by uid 911, so the Pi user that `totum serve` files as could not write into it.
 - On 2026-12-08 series 2 was filed. `Filing.byRules` scored that release folder 1.0 (`titleWords` cuts at `S01`) and planned
   `<release folder>/Season 02`; the Haiku prompt also said "use an existing folder exactly as written".
@@ -37,8 +37,8 @@ Checked against the brief: `downloads.json` does **not** carry an IMDb id (it is
 
 1. **`ShowIdentity` is the one seam for "which show is this".** Two names are the same show when `Filing.titleWords` agree
    (non-empty) and their years do not disagree. The year is read only from the title part of a name (the first marker, when it is
-   a year: `Doctor.Who.2005.S01` and `Doctor Who (2005)` have 2005; `Slow.Horses.S02E03.2160p.2022` has none), so a release folder
-   and `Title (Year)` are one show, and `Doctor Who (1963)` and `Doctor Who (2005)` are two. `ShowIdentity.foldersFor` lists the
+   a year: `Doctor.Owl.2005.S01` and `Doctor Owl (2005)` have 2005; `Slow.Otters.S02E03.2160p.2022` has none), so a release folder
+   and `Title (Year)` are one show, and `Doctor Owl (1963)` and `Doctor Owl (2005)` are two. `ShowIdentity.foldersFor` lists the
    same-show top-level folders, a **clean** one (`Title` or `Title (Year)`, no release markers, no dotted release style) before
    a release-named one. It is used by `Filing.byRules` (the old fuzzy score `>= 0.5` stays as the second choice, years permitting),
    by `PlanCheck.snapped` (the brain's show folder is snapped onto the preferred same-show folder, so a brain that invents a
@@ -76,15 +76,15 @@ Checked against the brief: `downloads.json` does **not** carry an IMDb id (it is
 ## Dry runs of the prompt (CLAUDE.md: anything that asks an AI)
 
 Real Haiku through `totum file-check --try`, against a made-up listing (a locked release folder, a clean `Title (2019)` folder, a
-`Slow Horses/Season 1` and a release-named `Bodies` folder):
+`Slow Otters/Season 1` and a release-named `Bobbins` folder):
 
 | File (from) | Plan | Right? |
 |---|---|---|
-| `My.Life.Is.Murder.S02E02...` (a series 2 torrent), clean and release folders both there | `My Life Is Murder (2019)/Season 02` | yes, the clean one |
-| `Bodies.S01E02...` (release folder only) | `Bodies.S01.COMPLETE.1080p.WEB.H264-X/Season 01` | yes, the show's one folder |
-| `Severance.S01E01...`, none there | `Severance (2022)/Season 01` | yes (the year is the brain's, and right) |
-| `Doctor.Who.2005.S03E04...`, none there | `Doctor Who (2005)/Season 03` | yes |
-| `Slow.Horses.S02E01...`, existing `Season 1` | `Slow Horses/Season 02` | the show right; season folder named `Season 02` beside `Season 1` (the prompt asks for the same style; it kept `Season NN`, as before this change) |
+| `My.Lamp.Is.Mended.S02E02...` (a series 2 torrent), clean and release folders both there | `My Lamp Is Mended (2019)/Season 02` | yes, the clean one |
+| `Bodies.S01E02...` (release folder only) | `Bobbins.S01.COMPLETE.1080p.WEB.H264-X/Season 01` | yes, the show's one folder |
+| `Severnside.S01E01...`, none there | `Severnside (2022)/Season 01` | yes (the year is the brain's, and right) |
+| `Doctor.Owl.2005.S03E04...`, none there | `Doctor Owl (2005)/Season 03` | yes |
+| `Slow.Otters.S02E01...`, existing `Season 1` | `Slow Otters/Season 02` | the show right; season folder named `Season 02` beside `Season 1` (the prompt asks for the same style; it kept `Season NN`, as before this change) |
 
 The rules (not the brain) are what the code enforces after the call: `PlanCheck.snapped` and the placer do not depend on the
 brain obeying.

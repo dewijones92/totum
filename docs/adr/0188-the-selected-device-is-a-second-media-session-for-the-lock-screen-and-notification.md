@@ -103,7 +103,7 @@ reason (`RemoteSessionPlan`: started, moved between devices, moved on to another
   `SeekSteps`), next and previous become `RemoteCommand`s, then the same `TargetAction`s the dock bar sends through
   `TargetsRepository.act`, so the answer replaces the polled state at once. A seek is kept inside the item. The player holds the shown
   state until the device answers or 2.5 s, so a tap does not snap back for the length of a round trip.
-- **Name and colour:** the artist line is `📺 LG TV · ▶️ Playing · The Rest Is Football` (the lock screen shows title and artist); the
+- **Name and colour:** the artist line is `📺 LG TV · ▶️ Playing · The Rest Is Footwear` (the lock screen shows title and artist); the
   notification carries the device's name as its sub-text and its colour as the notification colour (`RemoteTintedNotificationProvider`
   re-tints Media3's notification, including its late artwork update). Android draws the colour only where it draws one.
 - **Own notification id (1002)** beside the phone's 1001, and the phone's context lines ("Next: …") are not added to the device's.

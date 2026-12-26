@@ -136,8 +136,8 @@ different colours"*, and, on 27 Nov, that the device in use should be obvious at
   `PlayRequest.sound` carries the boost into that engine. `TargetState.offersBoost` is now always true and `offersSkipSilence` is false
   only while a picture shows (`TargetRulesTest`; red first against the old "hide both" rule). Changing it restarts the item at the same
   place, as for sound-only items. Not seen on a real TV from here.
-- **What each device is doing, on the chips and the picker.** `TargetState.doingLine(title)` in `:core:data`: `▶️ Toy Story`, `⏸️ Toy Story`,
-  `⏳ Toy Story` while starting, `⚪ Idle` when nothing is queued or the device is asleep with a saved queue, with the title through the
+- **What each device is doing, on the chips and the picker.** `TargetState.doingLine(title)` in `:core:data`: `▶️ Tin Stork`, `⏸️ Tin Stork`,
+  `⏳ Tin Stork` while starting, `⚪ Idle` when nothing is queued or the device is asleep with a saved queue, with the title through the
   spoiler shield like every row. It sits under the device's name on its chip and in the Play on row and picker (a second line that wraps, a
   chip is at most 220 dp wide), from the same polled `TargetState` the bar and the page read, in the device's tinted, bordered chip.
 - **Amended 2026-11-28 (Dewi's option A, report 20261128T021751 finding 245): a chip says the state, never the title.** A playing device's
@@ -147,7 +147,7 @@ different colours"*, and, on 27 Nov, that the device in use should be obvious at
   `doingLine(null)`, so the words and the emoji come from the one function. This applies to every `TargetChip` that is given a `doing`
   line: the Queue's chips and the chip in the shell's Play on row (both fed by `stateLines`). The title is still shown where it can
   be read: the dock bar (`📺 LG TV · ▶️ Playing` over the title), the remote card (title under the heading), and the Play on menu,
-  whose items keep `doingLine(title)` (`▶️ Toy Story`, from `doingLines`) so you can see what each device plays before you pick one. A
+  whose items keep `doingLine(title)` (`▶️ Tin Stork`, from `doingLines`) so you can see what each device plays before you pick one. A
   chip's other markers are unchanged: 💤 and ⏰ on the name, the connection dot. The 220 dp cap stays for a long device name, which still
   wraps (ADR text rule). The chips in the Queue's row take a 50 dp minimum (the height of a two-line chip), so the single-line chips
   (This phone, ➕ Play on…, Switch off) match the two-line ones instead of the row being as tall as its tallest chip with blank under the
