@@ -3,6 +3,7 @@ package com.dewijones92.totum.kids.mango
 public enum class Paint {
     HONEY,
     FUR,
+    ARM,
     TIP,
     CREAM,
     BROW,

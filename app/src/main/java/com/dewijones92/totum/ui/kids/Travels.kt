@@ -16,6 +16,8 @@ import com.dewijones92.totum.kids.Voyage
 import com.dewijones92.totum.kids.Word
 import com.dewijones92.totum.kids.WordId
 import com.dewijones92.totum.kids.Words
+import com.dewijones92.totum.kids.mango.Happening
+import com.dewijones92.totum.kids.mango.Treasure
 
 internal class Travels(
     first: Voyage,
@@ -36,6 +38,9 @@ internal class Travels(
     private val words = settings.words.associateBy(Word::id)
     private val spoken = settings.languages.sorted()
     private var asked: List<String> = emptyList()
+    var tells: (Happening) -> Unit = {}
+    var dressing by mutableStateOf(false)
+        private set
 
     val others: List<Language> get() = spoken.filter { it > language } + spoken.filter { it < language }
 
@@ -68,6 +73,17 @@ internal class Travels(
         voice.stop()
         stop = null
         playground = false
+        dressing = false
+    }
+
+    fun toTheBox() {
+        Diag.log(KidsCorner.TAG, "the dressing-up box is open; ${voyage.wardrobe.box.size} things in it")
+        dressing = true
+    }
+
+    fun dress(treasure: Treasure) {
+        voyage = voyage.copy(wardrobe = voyage.wardrobe.touched(treasure)).also(keep)
+        tells(if (voyage.wardrobe.wears(treasure)) Happening.Right else Happening.SomethingElse)
     }
 
     fun turn(to: Language? = null) {
@@ -85,6 +101,7 @@ internal class Travels(
         voyage = voyage.finished(at, luggage).also(keep)
         Diag.log(KidsCorner.TAG, "done at ${at.name.lowercase()}; the train is at ${voyage.train.name.lowercase()} now")
         stop = null
+        tells(Happening.StopDone)
     }
 }
 

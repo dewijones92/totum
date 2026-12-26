@@ -7,6 +7,7 @@ public class Mango(still: Boolean = false) {
     private val bones = Bones()
     private val shapes = MangoBody()
     private var heart = Heart()
+    public var still: Boolean by rig::still
     private var lastMs = 0L
 
     public fun mood(nowMs: Long): Mood = heart.mood(nowMs)
@@ -34,16 +35,17 @@ public class Mango(still: Boolean = false) {
     public fun draw(pen: Pen, nowMs: Long, wardrobe: Wardrobe = Wardrobe(), tiny: Boolean = false) {
         val lies = rig[Joint.LIES]
         val held = wardrobe.wearing(Wears.IN_THE_HAND)
-        shapes.tail(pen, bones)
+        shapes.tail(pen, bones, rig)
         shapes.feet(pen, bones, rig)
         shapes.trunk(pen, bones, rig)
         pen.onTheTummy(held, bones.body, lies)
-        shapes.arm(pen, bones.leftArm)
         shapes.scarf(pen, bones, rig, tiny)
+        shapes.arm(pen, bones.leftArm)
         pen.around(bones.headX, bones.headY, bones.headTurned, wide = HEAD_SIZE, high = HEAD_SIZE) {
-            pen.head(rig, tiny)
+            val hat = wardrobe.wearing(Wears.ON_THE_HEAD)
+            pen.head(rig, tiny, tuft = hat?.coversTheTuft != true)
             pen.overTheEyes(wardrobe.wearing(Wears.OVER_THE_EYES))
-            pen.onTheHead(wardrobe.wearing(Wears.ON_THE_HEAD))
+            pen.onTheHead(hat)
         }
         pen.inTheHand(held, bones.rightArm)
         shapes.arm(pen, bones.rightArm)

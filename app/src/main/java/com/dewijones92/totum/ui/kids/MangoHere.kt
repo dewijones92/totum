@@ -11,18 +11,24 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -40,40 +46,48 @@ import com.dewijones92.totum.kids.mango.Wardrobe
 import com.dewijones92.totum.ui.common.rememberAnimatorScale
 import kotlinx.coroutines.delay
 
-internal class Mascot(private val still: Boolean, private val clock: FloatState, private val squeaks: (Mood) -> Unit) {
-    private val mango = Mango(still)
+internal val LocalMango = compositionLocalOf<Mascot?> { null }
+
+internal class Mascot(private val clock: FloatState, private val squeaks: (Mood) -> Unit = {}) {
+    private val mango = Mango()
     private val pen = MangoPen()
     private val began = SystemClock.uptimeMillis()
+    private var place = Rect.Zero
+    var wardrobe by mutableStateOf(Wardrobe())
     var felt by mutableIntStateOf(0)
         private set
     var redrawn by mutableIntStateOf(0)
+    var still: Boolean by mango::still
 
     private fun nowMs(): Long =
         if (still) SystemClock.uptimeMillis() - began else (clock.floatValue * MS).toLong()
 
-    fun feels(what: Happening) {
-        val now = nowMs()
-        mango.feels(what, now)
-        said(mango.mood(now))
+    fun feels(what: Happening) = changes { mango.feels(what, it) }
+
+    fun touched(at: Dot) = changes { mango.touched(at, it) }
+
+    fun stands(place: Rect) {
+        this.place = place
     }
 
-    fun touched(at: Dot) {
-        val now = nowMs()
-        mango.touched(at, now)
-        said(mango.mood(now))
-    }
+    fun looksAt(finger: Offset?) = mango.looksAt(
+        finger?.takeUnless { place.isEmpty }?.let { (it - place.topLeft).onMango(place.size) },
+    )
 
-    fun looksAt(finger: Dot?) = mango.looksAt(finger)
-
-    fun draw(page: DrawScope, wardrobe: Wardrobe, tiny: Boolean) {
+    fun draw(page: DrawScope, tiny: Boolean) {
         val now = nowMs()
         mango.moves(now)
         pen.on(page) { mango.draw(this, now, wardrobe, tiny) }
     }
 
-    private fun said(mood: Mood) {
+    private fun changes(by: (Long) -> Unit) {
+        val now = nowMs()
+        val before = mango.mood(now)
+        by(now)
+        val mood = mango.mood(now)
+        if (mood == before) return
         felt++
-        Diag.log(KidsCorner.TAG, "Mango is ${mood::class.simpleName?.lowercase()} now")
+        Diag.log(KidsCorner.TAG, "Mango: ${mood::class.simpleName}")
         squeaks(mood)
     }
 
@@ -83,14 +97,17 @@ internal class Mascot(private val still: Boolean, private val clock: FloatState,
 }
 
 @Composable
-internal fun rememberMascot(clock: FloatState, squeaks: (Mood) -> Unit = {}): Mascot {
+internal fun rememberMascot(clock: FloatState, wardrobe: Wardrobe, squeaks: (Mood) -> Unit = {}): Mascot {
     val still = rememberAnimatorScale() == 0f
-    val mascot = remember(still, clock) { Mascot(still, clock, squeaks) }
-    if (still) {
-        LaunchedEffect(mascot, mascot.felt) {
-            delay(LONGEST_MOOD_MS)
-            mascot.redrawn++
-        }
+    val mascot = remember(clock) { Mascot(clock, squeaks) }
+    SideEffect {
+        mascot.still = still
+        mascot.wardrobe = wardrobe
+    }
+    LaunchedEffect(mascot, still, mascot.felt) {
+        if (!still) return@LaunchedEffect
+        delay(LONGEST_MOOD_MS)
+        mascot.redrawn++
     }
     return mascot
 }
@@ -99,28 +116,32 @@ internal fun rememberMascot(clock: FloatState, squeaks: (Mood) -> Unit = {}): Ma
 internal fun MangoHere(
     mascot: Mascot,
     clock: FloatState,
-    spoken: String,
     modifier: Modifier = Modifier,
-    wardrobe: Wardrobe = Wardrobe(),
+    spoken: String? = null,
     tiny: Boolean = false,
     onTouch: (() -> Unit)? = null,
 ) = Spacer(
     modifier
         .aspectRatio(Bones.WIDE / Bones.HIGH)
         .testTag(KIDS_MANGO_TAG)
-        .semantics { contentDescription = spoken }
+        .semantics { if (spoken != null) contentDescription = spoken }
+        .onPlaced { mascot.stands(it.boundsInRoot()) }
         .then(if (onTouch == null) Modifier else Modifier.tickled(mascot, onTouch))
         .graphicsLayer()
         .drawBehind {
             clock.floatValue
             mascot.felt + mascot.redrawn
-            val scale = size.width / Bones.WIDE
-            withTransform({
-                translate(size.width * FOOT_X, size.height * FOOT_Y)
-                scale(scale, scale, Offset.Zero)
-            }) { mascot.draw(this, wardrobe, tiny) }
+            standing(Offset(size.width * FOOT_X, size.height * FOOT_Y), size.width) { mascot.draw(this, tiny) }
         },
 )
+
+internal fun DrawScope.standing(foot: Offset, wide: Float, facesLeft: Boolean = false, draw: DrawScope.() -> Unit) {
+    val scale = wide / Bones.WIDE
+    withTransform({
+        translate(foot.x, foot.y)
+        scale(if (facesLeft) -scale else scale, scale, Offset.Zero)
+    }) { draw() }
+}
 
 private fun Modifier.tickled(mascot: Mascot, onTouch: () -> Unit): Modifier = semantics {
     role = Role.Button

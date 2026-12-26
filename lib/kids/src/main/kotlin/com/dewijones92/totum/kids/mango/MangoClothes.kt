@@ -6,6 +6,14 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
+public fun Treasure.draw(pen: Pen): Unit = when (wears) {
+    Wears.ON_THE_HEAD -> pen.around(0f, 84f, 0f) { pen.onTheHead(this) }
+    Wears.OVER_THE_EYES -> pen.around(0f, 17f, 0f) { pen.overTheEyes(this) }
+    Wears.IN_THE_HAND -> if (this == Treasure.TINY_GUITAR) pen.guitar(-20f, 10f) else pen.spoon(0f, 26f)
+}
+
+internal val Treasure.coversTheTuft: Boolean get() = this == Treasure.BAKERS_HAT || this == Treasure.STRAW_HAT
+
 internal fun Pen.onTheHead(hat: Treasure?) = when (hat) {
     Treasure.DRIVERS_CAP -> driversCap()
     Treasure.BAKERS_HAT -> bakersHat()
@@ -15,38 +23,40 @@ internal fun Pen.onTheHead(hat: Treasure?) = when (hat) {
 }
 
 internal fun Pen.overTheEyes(glasses: Treasure?) = when (glasses) {
-    Treasure.GOGGLES -> glasses(Paint.GLASS, 0.3f, Paint.STRAW_DARK)
-    Treasure.SUNGLASSES -> glasses(Paint.INK, 0.72f, Paint.RED)
+    Treasure.GOGGLES -> glasses(Paint.GLASS, 0.34f, Paint.STRAW_DARK, thick = 10f)
+    Treasure.SUNGLASSES -> glasses(Paint.INK, 0.72f, Paint.RED, thick = 6f)
     else -> Unit
 }
 
 internal fun Pen.inTheHand(held: Treasure?, hand: Chain) {
-    if (held != Treasure.WOODEN_SPOON) return
-    around(hand.x(2), hand.y(2), 14f) {
-        from(0f, 26f)
-        to(0f, -44f)
-        stroke(Paint.STRAW_DARK, 8f)
-        oval(0f, -58f, 15f, 20f, Paint.STRAW_DARK)
-        oval(0f, -58f, 9f, 13f, Paint.STRAW)
-    }
+    if (held == Treasure.WOODEN_SPOON) spoon(hand.x(2), hand.y(2))
+}
+
+private fun Pen.spoon(x: Float, y: Float) = around(x, y, 14f) {
+    from(0f, 26f)
+    to(0f, -44f)
+    stroke(Paint.STRAW_DARK, 8f)
+    oval(0f, -58f, 15f, 20f, Paint.STRAW_DARK)
+    oval(0f, -58f, 9f, 13f, Paint.STRAW)
 }
 
 internal fun Pen.onTheTummy(held: Treasure?, body: Chain, lies: Float) {
-    if (held != Treasure.TINY_GUITAR || lies > 0.5f) return
-    around(body.x(1), body.y(1) + 4f, -28f) {
-        from(20f, 0f)
-        to(92f, 0f)
-        stroke(Paint.STRAW_DARK, 11f)
-        oval(-24f, 0f, 32f, 29f, Paint.RED)
-        oval(14f, 0f, 24f, 22f, Paint.RED)
-        oval(4f, 0f, 11f, 11f, Paint.INK)
-        for (string in -1..1) {
-            from(-36f, string * 3f)
-            to(98f, string * 2f)
-            stroke(Paint.WHITE, 1.2f)
-        }
-        oval(98f, 0f, 12f, 9f, Paint.STRAW_DARK)
+    if (held == Treasure.TINY_GUITAR && lies < 0.5f) guitar(body.x(1), body.y(1) + 4f)
+}
+
+private fun Pen.guitar(x: Float, y: Float) = around(x, y, -28f) {
+    from(20f, 0f)
+    to(92f, 0f)
+    stroke(Paint.STRAW_DARK, 11f)
+    oval(-24f, 0f, 32f, 29f, Paint.RED)
+    oval(14f, 0f, 24f, 22f, Paint.RED)
+    oval(4f, 0f, 11f, 11f, Paint.INK)
+    for (string in -1..1) {
+        from(-36f, string * 3f)
+        to(98f, string * 2f)
+        stroke(Paint.WHITE, 1.2f)
     }
+    oval(98f, 0f, 12f, 9f, Paint.STRAW_DARK)
 }
 
 private fun Pen.driversCap() = around(0f, -48f, -5f) {
@@ -79,16 +89,20 @@ private fun Pen.strawHat() = around(0f, -46f, -6f) {
     line(STRAW_RIBBON, Paint.RED, 10f)
 }
 
-private fun Pen.glasses(lens: Paint, alpha: Float, rim: Paint) {
-    line(BRIDGE, rim, 7f)
+private fun Pen.glasses(lens: Paint, alpha: Float, rim: Paint, thick: Float) {
+    for (side in SIDEWAYS) {
+        from(side * 54f, -20f)
+        to(side * 76f, -21f)
+        stroke(rim, thick)
+    }
     for (x in EYES) {
         oval(x, -17f, 25f, 25f, lens, alpha)
         oval(x - 9f, -27f, 6f, 4f, Paint.WHITE, 0.7f)
-        ring(x, -17f, 25f, rim)
+        ring(x, -17f, 25f, rim, thick)
     }
 }
 
-private fun Pen.ring(x: Float, y: Float, far: Float, rim: Paint) {
+private fun Pen.ring(x: Float, y: Float, far: Float, rim: Paint, thick: Float) {
     from(x + far, y)
     repeat(SIDES) { nth ->
         val half = (nth * 2 + 1) * PI.toFloat() / SIDES
@@ -96,11 +110,11 @@ private fun Pen.ring(x: Float, y: Float, far: Float, rim: Paint) {
         val out = far / cos(PI.toFloat() / SIDES)
         bend(x + cos(half) * out, y + sin(half) * out, x + cos(whole) * far, y + sin(whole) * far)
     }
-    stroke(rim, 6f)
+    stroke(rim, thick)
 }
 
 private const val SIDES = 8
-private val BRIDGE = floatArrayOf(-76f, -20f, 0f, -26f, 76f, -20f)
+private val SIDEWAYS = floatArrayOf(-1f, 1f)
 private val EYES = floatArrayOf(-28f, 28f)
 private val CROWN_TOPS = listOf(-54f to -44f, -28f to -20f, 0f to -56f, 28f to -20f, 54f to -44f)
 private val CAP = floatArrayOf(

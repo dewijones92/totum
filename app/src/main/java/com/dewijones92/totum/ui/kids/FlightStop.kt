@@ -36,7 +36,6 @@ import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.kids.Dot
 import com.dewijones92.totum.kids.KidsVoice
 import com.dewijones92.totum.kids.Passenger
-import com.dewijones92.totum.kids.Voyage
 import com.dewijones92.totum.kids.Words
 import com.dewijones92.totum.theme.KidsCloud
 import com.dewijones92.totum.theme.KidsEveningCloud
@@ -79,7 +78,8 @@ internal fun FlightStop(travels: Travels, look: Look, voice: KidsVoice) {
                     .testTag(KIDS_PLANE_TAG),
             ) {
                 Drawn("plane", side)
-                Windows(listOf(Voyage.MANGO) + luggage.friends, side)
+                Windows(luggage.friends, side)
+                Pilot(side, look.clock)
             }
         }
     }
@@ -101,6 +101,24 @@ private fun BoxScope.Windows(friends: List<Passenger>, side: Dp) = friends.zip(W
             .background(KidsMeadowSky[1], CircleShape)
             .border(side * 0.012f, KidsLight, CircleShape),
     ) { Drawn(friend.drawn, side * 0.11f) }
+}
+
+@Composable
+private fun BoxScope.Pilot(side: Dp, clock: FloatState) = Box(
+    Modifier
+        .align(BiasAlignment(PILOT, -0.12f))
+        .size(side * 0.14f)
+        .clip(CircleShape)
+        .background(KidsMeadowSky[1])
+        .border(side * 0.012f, KidsLight, CircleShape),
+) {
+    val mascot = LocalMango.current ?: return@Box
+    Spacer(
+        Modifier.fillMaxSize().drawBehind {
+            clock.floatValue
+            standing(Offset(size.width * 0.5f, size.height * 2f), size.width * 2.6f) { mascot.draw(this, tiny = true) }
+        },
+    )
 }
 
 @Composable
@@ -181,7 +199,8 @@ private val CLOUDS = listOf(
     Triple(2.7f, 0.22f, 0.13f),
     Triple(3.2f, 0.1f, 0.14f),
 )
-private val WINDOWS = listOf(0.82f, 0.49f, -0.13f, 0.18f)
+private val WINDOWS = listOf(0.49f, -0.13f, 0.18f)
+private const val PILOT = 0.82f
 private val WHALES = listOf(0.34f, 0.66f)
 internal const val KIDS_PLANE_TAG = "kids-plane"
 internal const val KIDS_WHALE_TAG = "kids-whale-"

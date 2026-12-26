@@ -43,12 +43,14 @@ public data class Heart(
         return when {
             alone >= asleep -> Mood.Sleeps to touchedMs + asleep
             alone >= SLEEPY_MS -> Mood.Yawns to touchedMs + SLEEPY_MS
-            lasting != Mood.Rests -> lasting to lastingSinceMs
+            !lasting.givesWay -> lasting to lastingSinceMs
             nowMs - maxOf(touchedMs, lastingSinceMs) >= PLAYFUL_MS ->
                 Mood.Juggles to maxOf(touchedMs, lastingSinceMs) + PLAYFUL_MS
-            else -> Mood.Rests to maxOf(touchedMs, lastingSinceMs)
+            else -> lasting to maxOf(touchedMs, lastingSinceMs)
         }
     }
+
+    private val Mood.Lasting.givesWay: Boolean get() = this == Mood.Rests || this == Mood.Thinks
 
     public companion object {
         public const val PLAYFUL_MS: Long = 6_000

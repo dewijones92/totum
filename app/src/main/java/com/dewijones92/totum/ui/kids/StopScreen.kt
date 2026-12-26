@@ -40,6 +40,7 @@ internal fun VoyageScreen(
     voice: KidsVoice,
     company: Company,
 ) = CompositionLocalProvider(LocalCompany provides company) {
+    if (travels.dressing) return@CompositionLocalProvider DressingRoom(travels, look)
     when (travels.stop) {
         null -> VoyageMap(travels, visit, look, night)
         Stop.PATCH -> PatchStop(travels, look, voice)

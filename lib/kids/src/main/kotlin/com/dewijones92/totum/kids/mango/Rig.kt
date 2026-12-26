@@ -14,14 +14,14 @@ public enum class Joint(internal val quick: Float, internal val damped: Float, i
     LIDS(9f, 1f, rest = 1f),
     BROWS(5f, 0.7f),
     CHEEK(5f, 0.9f),
-    JAW(6f, 0.65f, rest = 0.55f),
+    JAW(6f, 0.65f, rest = 0.45f),
     ROUND_MOUTH(6f, 0.9f),
     LEFT_EAR(3f, 0.3f),
     RIGHT_EAR(2.2f, 0.28f),
     LEFT_SHOULDER(2.8f, 0.5f, rest = 38f),
     LEFT_ELBOW(3.2f, 0.45f, rest = -86f),
-    RIGHT_SHOULDER(2.8f, 0.5f, rest = 24f),
-    RIGHT_ELBOW(3.2f, 0.45f, rest = 20f),
+    RIGHT_SHOULDER(2.8f, 0.5f, rest = 40f),
+    RIGHT_ELBOW(3.2f, 0.45f, rest = -92f),
     TAIL_ROOT(1.9f, 0.5f),
     TAIL_MIDDLE(1.4f, 0.4f),
     TAIL_TIP(1.05f, 0.32f),
@@ -29,7 +29,7 @@ public enum class Joint(internal val quick: Float, internal val damped: Float, i
     SCARF(1.2f, 0.28f),
 }
 
-public class Rig(private val still: Boolean = false) {
+public class Rig(public var still: Boolean = false) {
     private val at = FloatArray(Joint.entries.size) { Joint.entries[it].rest }
     private val speed = FloatArray(at.size)
     private val aims = FloatArray(at.size)

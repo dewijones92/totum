@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -38,12 +39,13 @@ internal fun rememberCompany(): Company {
     return company
 }
 
-internal fun Modifier.noticing(company: Company): Modifier = pointerInput(company) {
+internal fun Modifier.noticing(company: Company, finger: (Offset?) -> Unit = {}): Modifier = pointerInput(company) {
     awaitPointerEventScope {
         while (true) {
             val event = awaitPointerEvent(PointerEventPass.Initial)
             if (event.type == PointerEventType.Press) company.touches++
             company.held = event.changes.any { it.pressed }
+            finger(event.changes.firstOrNull { it.pressed }?.position)
         }
     }
 }

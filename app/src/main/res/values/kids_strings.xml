@@ -90,6 +90,17 @@
     <string name="kids_map_bakery">The bakery</string>
     <string name="kids_map_flight">The plane</string>
     <string name="kids_map_party">The birthday party</string>
+    <string name="kids_mango">Mango the otter</string>
+    <string name="kids_box">The dressing-up box</string>
+    <string name="kids_thing_not_yet">Not found yet</string>
+    <string name="kids_thing_cap">Train driver\u2019s cap</string>
+    <string name="kids_thing_bakers_hat">Baker\u2019s hat</string>
+    <string name="kids_thing_goggles">Flying goggles</string>
+    <string name="kids_thing_crown">Party crown</string>
+    <string name="kids_thing_straw_hat">Straw hat</string>
+    <string name="kids_thing_spoon">Wooden spoon</string>
+    <string name="kids_thing_sunglasses">Sunglasses</string>
+    <string name="kids_thing_guitar">Tiny guitar</string>
     <string name="kids_go_on">Go on with the train</string>
     <string name="kids_an_egg">An egg</string>
     <string name="kids_into_the_oven">The cake, to put in the oven</string>

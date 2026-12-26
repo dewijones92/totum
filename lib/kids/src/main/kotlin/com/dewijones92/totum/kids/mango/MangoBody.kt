@@ -12,11 +12,14 @@ internal class MangoBody {
     private val brush = Ribbon(7)
     private val arm = Ribbon(3)
     private val widths = FloatArray(4)
+    private val tailWidths = FloatArray(TAIL_WIDE.size)
 
-    fun tail(pen: Pen, bones: Bones) {
-        brush.along(bones.tail, TAIL_WIDE)
+    fun tail(pen: Pen, bones: Bones, rig: Rig) {
+        val thin = 1f - 0.6f * rig[Joint.COILS].coerceIn(0f, 1f)
+        repeat(tailWidths.size) { tailWidths[it] = TAIL_WIDE[it] * thin }
+        brush.along(bones.tail, tailWidths)
         brush.draw(pen, Paint.FUR)
-        repeat(RUNS) { nth -> brush.draw(pen, Paint.TIP, alpha = 0.2f, from = 0.5f + nth * 0.065f) }
+        repeat(RUNS) { nth -> brush.draw(pen, Paint.TIP, alpha = 0.11f, from = 0.46f + nth * 0.033f) }
     }
 
     fun trunk(pen: Pen, bones: Bones, rig: Rig) {
@@ -26,24 +29,26 @@ internal class MangoBody {
         val middleX = (bones.body.x(1) + bones.body.x(2)) / 2f
         val middleY = (bones.body.y(1) + bones.body.y(2)) / 2f
         trunk.along(bones.body, widths, middleX, middleY)
-        pen.around(middleX, middleY, 0f) { trunk.draw(pen, Paint.HONEY, flat = 0.62f) }
-        trunk.along(bones.body, widths, middleX, middleY - 16f * lies)
-        pen.around(middleX, middleY, 0f) { trunk.draw(pen, Paint.CREAM, thick = 0.7f - 0.2f * lies, flat = 0.55f) }
+        pen.around(middleX, middleY, 0f) { trunk.draw(pen, Paint.HONEY, flat = 0.62f + 0.38f * lies) }
+        trunk.along(bones.body, widths, middleX, middleY - 20f * lies)
+        pen.around(middleX, middleY, 0f) {
+            trunk.draw(pen, Paint.CREAM, thick = 0.7f - 0.24f * lies, flat = 0.55f + 0.45f * lies)
+        }
     }
 
     fun feet(pen: Pen, bones: Bones, rig: Rig) {
         val lies = rig[Joint.LIES].coerceIn(0f, 1f)
-        val kicks = (rig[Joint.LIFT] / 74f).coerceIn(0f, 1f) * 30f
+        val kicks = (rig[Joint.LIFT] / 104f).coerceIn(0f, 1f) * 30f
         pen.foot(bones.feet.x(0), bones.feet.y(0), kicks + 170f * lies, if (lies > 0.5f) 1f else -1f)
         pen.foot(bones.feet.x(1), bones.feet.y(1), -kicks + 170f * lies, 1f)
     }
 
     fun arm(pen: Pen, bones: Chain) {
         arm.along(bones, ARM_WIDE)
-        arm.draw(pen, Paint.FUR)
+        arm.draw(pen, Paint.ARM)
         val turned = atan2(bones.y(2) - bones.y(1), bones.x(2) - bones.x(1)) * 180f / PI.toFloat() + 90f
         pen.around(bones.x(2), bones.y(2), turned) {
-            pen.oval(0f, -3f, 16f, 15f, Paint.FUR)
+            pen.oval(0f, -3f, 16f, 15f, Paint.ARM)
             for (side in FINGERS) {
                 pen.from(side, -8f)
                 pen.to(side, -14f)
@@ -69,7 +74,7 @@ internal class MangoBody {
 }
 
 private fun Pen.foot(x: Float, y: Float, turned: Float, side: Float) = around(x, y, turned, wide = side) {
-    shape(FOOT, Paint.FUR)
+    shape(FOOT, Paint.ARM)
     for (toe in TOES) {
         from(toe, 6f)
         to(toe, 0f)
@@ -86,7 +91,7 @@ private fun Pen.leaf(x: Float, y: Float, turned: Float, nth: Int, tiny: Boolean)
     }
 }
 
-private const val RUNS = 7
+private const val RUNS = 15
 private const val LEAVES = 3
 private val STANDS_WIDE = floatArrayOf(61f, 65f, 52f, 34f)
 private val LIES_WIDE = floatArrayOf(40f, 49f, 47f, 38f)

@@ -119,6 +119,8 @@ internal fun KidsGames(
     val halt = remember { Halt() }
     val company = rememberCompany()
     val clock = rememberSceneClock(watched = company.here)
+    val mascot = rememberMascot(clock, travels?.voyage?.wardrobe ?: Wardrobe()) { Squeak.of(it)?.let(voice::squeak) }
+    Listens(mascot, voice)
     val speed = rememberAnimatorScale()
     val moves = speed > 0f
     val now = visit.round
@@ -131,11 +133,15 @@ internal fun KidsGames(
         firstToPass = firstToPass.takeIf { now == null },
         falls = pace.falls,
     )
+    SideEffect {
+        visit.tells = mascot::feels
+        travels?.tells = mascot::feels
+    }
     SideEffect { pace.now(if (away != null) Showing.VOYAGE else showing(now, halt), falling = weather.falls) }
     LaunchedEffect(Unit) { Diag.log(KidsCorner.TAG, "this visit has ${weather.name.lowercase()}, moving=$moves") }
     val land = landOf(now?.let(::placeOf) ?: halt.place, air)
-    CompositionLocalProvider(LocalWritten provides written) {
-        BoxWithConstraints(Modifier.fillMaxSize().background(land.sky.last()).noticing(company)) {
+    CompositionLocalProvider(LocalWritten provides written, LocalMango provides mascot) {
+        BoxWithConstraints(Modifier.fillMaxSize().background(land.sky.last()).noticing(company, mascot::looksAt)) {
             val room = roomIn(constraints)
             val look = Look(land, clock, room)
             if (away != null) {
@@ -163,6 +169,13 @@ internal fun KidsGames(
         }
     }
     halt.trip?.let { Rolls(it, speed) }
+}
+
+@Composable
+private fun Listens(mascot: Mascot, voice: KidsVoice) = LaunchedEffect(mascot, voice) {
+    voice.saying.map { it != null }.distinctUntilChanged().drop(1).collect { speaks ->
+        mascot.feels(if (speaks) Happening.Asked else Happening.AskedAndDone)
+    }
 }
 
 private fun Travels.onTheMap(visit: Visit, halt: Halt): Travels? =

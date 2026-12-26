@@ -8,9 +8,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -40,24 +40,21 @@ import kotlin.math.sin
 internal fun Teller(asked: Clip, voice: KidsVoice, look: Look, modifier: Modifier = Modifier) {
     val saying by voice.saying.collectAsStateWithLifecycle()
     val speaking = saying != null
-    val lively = rememberLively()
-    LaunchedEffect(speaking) { if (speaking) lively.touch() }
     val again = stringResource(R.string.kids_say_again)
     val side = look.room.teller
     val touched = modifier
         .testTag(KIDS_AGAIN_TAG)
         .semantics { contentDescription = again }
-        .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button) {
-            lively.touch()
-            voice.say(listOf(asked))
+        .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button) { voice.say(listOf(asked)) }
+    val mango = @Composable {
+        LocalMango.current?.let { mascot ->
+            MangoHere(mascot, look.clock, Modifier.height(side)) { voice.say(listOf(asked)) }
         }
-    val dragon = @Composable {
-        Drawn("🐉", side, Modifier.posed { poseOf(Manner.SWAY, lively.at, look.clock.floatValue, seed = 3) })
     }
     val high = LocalWritten.current.high(asked.language)
     when {
         high == 0f -> Row(touched, verticalAlignment = Alignment.Top) {
-            dragon()
+            mango()
             Spacer(
                 Modifier.size(side * 0.86f, side * 0.62f)
                     .drawBehind { bubble(if (speaking) look.clock.floatValue else null) },
@@ -65,10 +62,10 @@ internal fun Teller(asked: Clip, voice: KidsVoice, look: Look, modifier: Modifie
         }
         look.room.wide -> Column(touched, Arrangement.spacedBy(side * 0.08f)) {
             Asked(asked, Modifier.size(side * 1.9f, side * 2f * high).tailed(Offset(0.3f, 1.2f)))
-            dragon()
+            mango()
         }
         else -> Row(touched, Arrangement.spacedBy(side * 0.12f), Alignment.CenterVertically) {
-            dragon()
+            mango()
             Asked(asked, Modifier.size(side * 2f, side * 2f * high).tailed(Offset(-0.06f, 0.9f)))
         }
     }

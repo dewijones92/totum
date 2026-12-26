@@ -44,6 +44,8 @@ import com.dewijones92.totum.kids.Passenger
 import com.dewijones92.totum.kids.Voyage
 import com.dewijones92.totum.kids.WordId
 import com.dewijones92.totum.kids.Words
+import com.dewijones92.totum.kids.mango.Bones
+import com.dewijones92.totum.kids.mango.Happening
 import com.dewijones92.totum.theme.KidsCloth
 import com.dewijones92.totum.theme.KidsJumpers
 import com.dewijones92.totum.theme.KidsLight
@@ -66,6 +68,7 @@ internal fun PartyStop(travels: Travels, look: Look, voice: KidsVoice) {
         travels.count(out.size)
     }
     LaunchedEffect(dances) {
+        if (dances) travels.tells(Happening.Music(BEAT_MS))
         if (dances) delay(STANDS_MS)
         travels.say("happy-birthday")
     }
@@ -86,6 +89,8 @@ private fun partyCake(voyage: Voyage): Cake {
     val made = voyage.luggage.cake.takeIf(Cake::baked) ?: voyage.lastCake?.copy(candles = 0) ?: Cake(layers = 2)
     return made.copy(candles = made.candles.takeIf { it > 0 } ?: voyage.candles)
 }
+
+private const val BEAT_MS = 520L
 
 private class Seat(val at: Dot, val share: Float)
 
@@ -135,11 +140,11 @@ private fun Guest(
     nth: Int,
 ) {
     val side = maxOf(board.share(seat.share), 64.dp)
-    val mango = guest == Voyage.MANGO
-    val jumper = KidsJumpers[nth % KidsJumpers.size].takeIf { !mango && guest.drawn !in WHOLE }
+    if (guest == Voyage.MANGO) return AtTheParty(seat, side, board, travels, clock)
+    val jumper = KidsJumpers[nth % KidsJumpers.size].takeIf { guest.drawn !in WHOLE }
     val tall = if (jumper == null) 1f else TALL_GUEST
     Greeting(
-        drawn = if (mango) "mango laughs" else guest.drawn,
+        drawn = guest.drawn,
         side = side,
         spoken = Words.written(travels.clip(guest.word)),
         tag = "$KIDS_GUEST_TAG$nth",
@@ -153,6 +158,18 @@ private fun Guest(
         dances = dances,
         jumper = jumper,
     )
+}
+
+@Composable
+private fun AtTheParty(seat: Seat, side: Dp, board: Board, travels: Travels, clock: FloatState) {
+    val mascot = LocalMango.current ?: return
+    val wide = side * (Bones.WIDE / Bones.HIGH)
+    val spoken = Words.written(travels.clip("mango"))
+    val place = Modifier.offset {
+        val foot = board.spot(seat.at)
+        IntOffset((foot.x - wide.toPx() * 0.4f).roundToInt(), (foot.y - side.toPx()).roundToInt())
+    }.size(wide, side)
+    MangoHere(mascot, clock, place, spoken) { travels.say("mango") }
 }
 
 @Composable

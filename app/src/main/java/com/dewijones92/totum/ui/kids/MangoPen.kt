@@ -81,6 +81,7 @@ private val PAINTS: Map<Paint, Brush> = mapOf(
     Paint.CREAM to lit(KidsMuzzle, Offset(-8f, -20f), 130f),
     Paint.FUR to SolidColor(KidsFur[0]),
     Paint.TIP to SolidColor(KidsFur[1]),
+    Paint.ARM to SolidColor(KidsFur[2]),
     Paint.BROW to SolidColor(KidsBrow),
     Paint.INK to SolidColor(KidsLook),
     Paint.WHITE to SolidColor(KidsLight),

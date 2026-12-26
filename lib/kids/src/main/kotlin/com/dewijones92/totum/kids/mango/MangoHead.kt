@@ -2,7 +2,12 @@
 
 package com.dewijones92.totum.kids.mango
 
-internal fun Pen.head(rig: Rig, tiny: Boolean) {
+import kotlin.math.PI
+import kotlin.math.asin
+import kotlin.math.cos
+import kotlin.math.sin
+
+internal fun Pen.head(rig: Rig, tiny: Boolean, tuft: Boolean) {
     around(-60f, -42f, rig[Joint.LEFT_EAR]) {
         oval(0f, 0f, 20f, 20f, Paint.FUR)
         oval(1f, 2f, 11f, 12f, Paint.CREAM)
@@ -11,7 +16,7 @@ internal fun Pen.head(rig: Rig, tiny: Boolean) {
         shape(FLOPS, Paint.FUR)
         shape(FLOPS_INSIDE, Paint.CREAM)
     }
-    around(0f, -48f, rig[Joint.HEAD] * -0.25f) { shape(TUFT, Paint.HONEY) }
+    if (tuft) around(0f, -48f, rig[Joint.HEAD] * -0.25f) { shape(TUFT, Paint.HONEY) }
     shape(FACE, Paint.HONEY)
     shape(MUZZLE, Paint.CREAM)
     oval(-58f, 19f, 12f, 8f, Paint.BLUSH, 0.55f)
@@ -43,14 +48,22 @@ private fun Pen.eye(x: Float, rig: Rig, cheeky: Boolean) {
         oval(toX + pupil * 0.36f, toY + pupil * 0.34f, pupil * 0.17f, pupil * 0.17f, Paint.WHITE)
         val lid = rig[Joint.CHEEK].coerceIn(0f, 1f)
         if (cheeky && lid > 0.12f) {
-            val edge = -26f + 17f * lid
-            from(-wide - 4f, edge)
-            bend(-wide * 0.95f, -31f, 0f, -31f)
-            bend(wide * 0.95f, -31f, wide + 4f, edge)
-            bend(0f, edge + 5f, -wide - 4f, edge)
-            fill(Paint.HONEY)
+            lid(wide + 3f, edge = -26f + 17f * lid)
         }
     }
+}
+
+private fun Pen.lid(wide: Float, edge: Float) {
+    val half = asin(-edge / LID_HIGH)
+    from(-cos(half) * wide, edge)
+    for (nth in 1..LID_STEPS) {
+        val turned = half + (PI.toFloat() - 2 * half) * nth / LID_STEPS
+        to(-cos(turned) * wide, -sin(turned) * LID_HIGH)
+    }
+    fill(Paint.ARM)
+    from(-cos(half) * wide, edge)
+    bend(0f, edge + 5f, cos(half) * wide, edge)
+    stroke(Paint.TIP, 3f)
 }
 
 private fun Pen.shutEye(x: Float, laughs: Boolean) {
@@ -125,6 +138,8 @@ internal fun Pen.pebble(x: Float, y: Float, turned: Float) = around(x, y, turned
 }
 
 private const val SHUT = 0.28f
+private const val LID_HIGH = 27f
+private const val LID_STEPS = 10
 private val PEBBLE_SMILE = floatArrayOf(-7f, 4f, 0f, 10f, 7f, 4f)
 private val FACE = floatArrayOf(
     0f, -60f, 46f, -61f, 64f, -34f, 72f, -20f, 76f, -4f, 85f, 0f, 94f, 6f, 87f, 10f, 80f, 14f, 85f, 21f, 90f, 28f,

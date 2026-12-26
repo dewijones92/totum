@@ -20,6 +20,8 @@ public enum class Treasure(public val wears: Wears, public val from: Stop, publi
 public data class Wardrobe(val box: Set<Treasure> = emptySet(), val worn: Set<Treasure> = emptySet()) {
     public fun wearing(where: Wears): Treasure? = worn.firstOrNull { it.wears == where }
 
+    public fun wears(treasure: Treasure): Boolean = treasure in worn
+
     public fun after(stop: Stop, ride: Int): Wardrobe =
         Treasure.entries.filter { it.from == stop && it.ride <= ride && it !in box }.fold(this) { now, found ->
             now.copy(box = now.box + found).puts(found)

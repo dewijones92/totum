@@ -53,7 +53,7 @@ private fun aimsOf(mood: Mood): Map<Joint, Float> = when (mood) {
 
 private fun FloatArray.pointing(mood: Mood.Points) {
     val right = mood.at.x >= 0f
-    val up = 90f - mood.at.y.coerceIn(-1f, 1f) * 70f
+    val up = 86f - mood.at.y.coerceIn(-1f, 1f) * 26f
     this[(if (right) RIGHT_SHOULDER else LEFT_SHOULDER).ordinal] = up
     this[(if (right) RIGHT_ELBOW else LEFT_ELBOW).ordinal] = 4f
     this[LOOK_X.ordinal] = mood.at.x.coerceIn(-1f, 1f)
@@ -85,8 +85,8 @@ private fun FloatArray.dancing(beats: Float) {
     this[HEAD.ordinal] -= sway * 13f
     this[LIFT.ordinal] += abs(wave(beats / 2f)) * 12f
     this[TALL.ordinal] -= (1f - abs(wave(beats / 2f))) * 0.07f
-    this[LEFT_SHOULDER.ordinal] += sway * 46f
-    this[RIGHT_SHOULDER.ordinal] -= sway * 46f
+    this[LEFT_SHOULDER.ordinal] += sway * 34f
+    this[RIGHT_SHOULDER.ordinal] -= sway * 34f
     this[TAIL_ROOT.ordinal] -= sway * 22f
 }
 
@@ -118,7 +118,7 @@ private const val BLINK_MS = 130L
 
 private val LISTENS = mapOf(
     HEAD to 13f, LEAN to 4f, RIGHT_EAR to -62f, LEFT_EAR to 10f, BROWS to 0.5f, JAW to 0.12f,
-    RIGHT_SHOULDER to 118f, RIGHT_ELBOW to 78f, LOOK_X to 0.25f,
+    RIGHT_SHOULDER to 126f, RIGHT_ELBOW to 28f, LOOK_X to 0.25f,
 )
 private val THINKS = mapOf(
     HEAD to -9f, LOOK_X to 0.5f, LOOK_Y to -0.8f, BROWS to 0.35f, CHEEK to 0.35f, JAW to 0.05f,
@@ -126,23 +126,23 @@ private val THINKS = mapOf(
 )
 private val POINTS = mapOf(JAW to 0.6f, BROWS to 0.5f, TAIL_ROOT to -10f)
 private val DANCES = mapOf(
-    JAW to 0.8f, BROWS to 0.4f, LEFT_SHOULDER to 108f, LEFT_ELBOW to 60f, RIGHT_SHOULDER to 108f, RIGHT_ELBOW to 60f,
+    JAW to 0.8f, BROWS to 0.4f, LEFT_SHOULDER to 96f, LEFT_ELBOW to 30f, RIGHT_SHOULDER to 96f, RIGHT_ELBOW to 30f,
 )
 private val JUGGLES = mapOf(
     HEAD to 5f, LOOK_X to 0.5f, LOOK_Y to -0.7f, CHEEK to 0.8f, BROWS to 0.2f,
-    RIGHT_SHOULDER to 74f, RIGHT_ELBOW to 74f,
+    RIGHT_SHOULDER to 82f, RIGHT_ELBOW to 34f,
 )
 private val SLEEPS = mapOf(
-    LIES to 1f, LIDS to 0f, HEAD to 14f, TALL to 0.94f, JAW to 0f, BROWS to 0.1f, RIGHT_EAR to 12f, LEFT_EAR to 14f,
+    LIES to 1f, LIDS to 0f, HEAD to 14f, TALL to 0.8f, JAW to 0f, BROWS to 0.1f, RIGHT_EAR to 12f, LEFT_EAR to 14f,
     LEFT_SHOULDER to 82f, LEFT_ELBOW to -6f, RIGHT_SHOULDER to 74f, RIGHT_ELBOW to 6f, TAIL_ROOT to 20f,
     TAIL_MIDDLE to 34f, TAIL_TIP to 40f,
 )
 private val YAWNS = mapOf(
     LIDS to 0f, HEAD to -14f, LEAN to -7f, TALL to 1.07f, JAW to 1.15f, ROUND_MOUTH to 0.7f, BROWS to 0.8f,
-    LEFT_SHOULDER to 142f, LEFT_ELBOW to 34f, RIGHT_SHOULDER to 142f, RIGHT_ELBOW to 34f,
+    LEFT_SHOULDER to 112f, LEFT_ELBOW to 34f, RIGHT_SHOULDER to 112f, RIGHT_ELBOW to 34f,
 )
 private val CHEERS = mapOf(
-    LIDS to 0f, JAW to 1f, BROWS to 0.6f, LEFT_SHOULDER to 138f, LEFT_ELBOW to 24f, RIGHT_SHOULDER to 138f,
+    LIDS to 0f, JAW to 1f, BROWS to 0.6f, LEFT_SHOULDER to 106f, LEFT_ELBOW to 24f, RIGHT_SHOULDER to 106f,
     RIGHT_ELBOW to 24f, TAIL_ROOT to -24f, TAIL_TIP to -20f, RIGHT_EAR to -30f, SCARF to 24f,
 )
 private val CURIOUS = mapOf(
@@ -150,8 +150,8 @@ private val CURIOUS = mapOf(
     RIGHT_EAR to -48f, TAIL_TIP to 34f,
 )
 private val SURPRISED = mapOf(
-    LIFT to 74f, COILS to 1f, LIDS to 1.2f, BROWS to 1.2f, JAW to 0.8f, ROUND_MOUTH to 1f, RIGHT_EAR to -84f,
-    LEFT_EAR to -14f, LEFT_SHOULDER to 124f, LEFT_ELBOW to 36f, RIGHT_SHOULDER to 124f, RIGHT_ELBOW to 36f,
+    LIFT to 104f, COILS to 1f, LIDS to 1.2f, BROWS to 1.2f, JAW to 0.8f, ROUND_MOUTH to 1f, RIGHT_EAR to -84f,
+    LEFT_EAR to -14f, LEFT_SHOULDER to 102f, LEFT_ELBOW to 32f, RIGHT_SHOULDER to 102f, RIGHT_ELBOW to 32f,
     SCARF to 40f,
 )
 private val SLIDES = mapOf(
@@ -165,7 +165,10 @@ private val HOLDS_THE_TUMMY = LAUGHS + mapOf(
 private val GIGGLES = mapOf(
     Spot.BELLY to listOf(
         HOLDS_THE_TUMMY,
-        LAUGHS + mapOf(LEAN to -16f, HEAD to -10f, LEFT_SHOULDER to 116f, RIGHT_SHOULDER to 116f),
+        LAUGHS + mapOf(
+            LEAN to -16f, HEAD to -10f, LEFT_SHOULDER to 100f, LEFT_ELBOW to 26f,
+            RIGHT_SHOULDER to 100f, RIGHT_ELBOW to 26f,
+        ),
         HOLDS_THE_TUMMY + mapOf(TALL to 0.88f, HEAD to 14f),
     ),
     Spot.NOSE to listOf(

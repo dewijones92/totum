@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.kids.Dot
 import com.dewijones92.totum.kids.KidsCorner
+import com.dewijones92.totum.kids.mango.Happening
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -118,6 +119,7 @@ internal fun Carried(
 @Composable
 internal fun Helping(step: Any, board: Board, from: Dot, to: Dot, help: (() -> Unit)?) {
     val company = LocalCompany.current
+    val mango = LocalMango.current
     val way = remember { Animatable(0f) }
     var shows by remember { mutableStateOf(false) }
     val helps by rememberUpdatedState(help)
@@ -128,6 +130,7 @@ internal fun Helping(step: Any, board: Board, from: Dot, to: Dot, help: (() -> U
             delay(WAITS_MS)
             way.snapTo(0f)
             shows = true
+            mango?.feels(Happening.Shows(Dot(1f, (to.y - MANGO_AT) * 2f)))
             way.animateTo(1f, tween(SHOWS_MS, easing = FastOutSlowInEasing))
             delay(STAYS_MS)
             shows = false
@@ -150,3 +153,4 @@ private const val SHOWN_TIMES = 2
 private const val WAITS_MS = 8_000L
 private const val SHOWS_MS = 1_600
 private const val STAYS_MS = 700L
+private const val MANGO_AT = 0.8f

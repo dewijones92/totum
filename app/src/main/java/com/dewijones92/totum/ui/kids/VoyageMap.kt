@@ -104,8 +104,11 @@ private fun TheMap(board: Board, travels: Travels, visit: Visit, look: Look, nig
     map.places().forEach { stop ->
         key(stop) { OnTheMap(stop, map, travels, look.clock, wobbles) { go(stop) } }
     }
-    Engine(map) { rolls.value }
+    Engine(map, look.clock) { rolls.value }
     if (going) Flying(map) { flies.value }
+    Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+        ToTheBox(travels, Modifier.align(Alignment.TopEnd).padding(EDGE))
+    }
     if (visit.languages.size > 1) FlagsOnTheMap(visit, look, upright)
     val next = travels.voyage.train
     val at = map.middle(next).let { Dot(it.x / board.wide, it.y / board.high) }
@@ -150,16 +153,17 @@ private fun Ground(map: MapPlan.MapOn, night: Boolean) {
 }
 
 @Composable
-private fun Engine(map: MapPlan.MapOn, along: () -> Float) {
+private fun Engine(map: MapPlan.MapOn, clock: FloatState, along: () -> Float) {
     val engine = rememberPicture("🚂")
-    val mango = rememberPicture("mango waves")
+    val mascot = LocalMango.current
     Spacer(
         Modifier.fillMaxSize().graphicsLayer().drawBehind {
             val foot = map.engine(along()) + Offset(0f, 14f * map.unit)
-            scale(if (map.goesRight(along())) -1f else 1f, 1f, foot) {
-                mango?.let { picture(it, foot + Offset(58f, -16f) * map.unit, 80f * map.unit) }
-                engine?.let { picture(it, foot, 104f * map.unit) }
-            }
+            val right = map.goesRight(along())
+            clock.floatValue
+            val behind = foot + Offset(if (right) -62f else 62f, -14f) * map.unit
+            standing(behind, 150f * map.unit, facesLeft = !right) { mascot?.draw(this, tiny = true) }
+            scale(if (right) -1f else 1f, 1f, foot) { engine?.let { picture(it, foot, 104f * map.unit) } }
         },
     )
 }

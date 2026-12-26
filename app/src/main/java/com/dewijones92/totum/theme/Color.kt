@@ -143,7 +143,7 @@ val KidsPlate = Color(0xFFDFE9F5)
 
 val KidsHoney = listOf(Color(0xFFFFCB66), Color(0xFFF3A63A), Color(0xFFD47D22))
 val KidsMuzzle = listOf(Color(0xFFFFF8E6), Color(0xFFFBD9A0))
-val KidsFur = listOf(Color(0xFFB06527), Color(0xFF7D4216))
+val KidsFur = listOf(Color(0xFFB06527), Color(0xFF7D4216), Color(0xFFC98038))
 val KidsBrow = Color(0xFFB87324)
 val KidsLook = Color(0xFF33243F)
 val KidsBlush = Color(0xFFFF8F6B)

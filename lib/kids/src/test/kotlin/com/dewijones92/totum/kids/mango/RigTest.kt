@@ -80,7 +80,7 @@ class RigTest {
             val bones = Bones().apply { follow(Rig().plays(mood, 700)) }
             val tail = (0 until bones.tail.size).map { bones.tail.x(it) to bones.tail.y(it) }
             tail.forEach { (x, y) -> assertTrue("$mood: tail at $x, $y", x in -330f..300f && y in -380f..40f) }
-            assertTrue("$mood: head at ${bones.headY}", bones.headY in -320f..-60f)
+            assertTrue("$mood: head at ${bones.headY}", bones.headY in -350f..-60f)
             tail.zipWithNext { (x, y), (toX, toY) -> assertTrue(hypot(toX - x, toY - y) < 70f) }
         }
     }

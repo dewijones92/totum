@@ -11,6 +11,7 @@ import com.dewijones92.totum.kids.KidsVoice
 import com.dewijones92.totum.kids.Language
 import com.dewijones92.totum.kids.Round
 import com.dewijones92.totum.kids.Rounds
+import com.dewijones92.totum.kids.mango.Happening
 
 internal class Visit(private val rounds: Rounds, private val voice: KidsVoice, first: Round? = null) {
     var round: Round? by mutableStateOf(first)
@@ -18,6 +19,7 @@ internal class Visit(private val rounds: Rounds, private val voice: KidsVoice, f
     var chosen: Language? by mutableStateOf(null)
         private set
     private var said: Clip? = null
+    var tells: (Happening) -> Unit = {}
 
     val games: List<Game> get() = rounds.games
     val languages: List<Language> get() = rounds.languages
@@ -37,10 +39,18 @@ internal class Visit(private val rounds: Rounds, private val voice: KidsVoice, f
     }
 
     fun tap(spot: Int) {
-        val turn = round?.tap(spot) ?: return
+        val before = round ?: return
+        val turn = before.tap(spot)
         round = turn.round
         said = turn.say.lastOrNull() ?: said
         voice.say(turn.say)
+        tells(
+            when {
+                turn.round.friends.size > before.friends.size -> Happening.Right
+                turn.round == before -> Happening.SomethingElse
+                else -> Happening.Touched
+            },
+        )
     }
 
     fun others(round: Round): List<Language> = rounds.others(round)
