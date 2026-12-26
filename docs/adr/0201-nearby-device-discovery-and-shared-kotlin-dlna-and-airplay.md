@@ -198,9 +198,11 @@ film on its music screen: it fetched the picture and never showed it. Now the cl
 
 - `Didl.item` has no default class and `CastControl.load` takes `picture`, so no caller can leave it out.
 - On the phone the answer comes from the stream itself (`CastStreamServer.sendsPicture`): a film sent as sound by choice, or whose
-  picture HLS cannot carry, is music. For a stream the home server makes, what the app meant to play decides. On the Pi it is what
-  the target was asked to play.
-- A picture is never sent under an `audio/` type, even when that is the only list the renderer names.
+  picture HLS cannot carry, is music. For a stream the home server makes, the item decides: its pillar, its id and its address
+  (`pictureOf`), because a torrent or Jellyfin film travels as a podcast episode. The Pi goes by the same rule, and asks its stream
+  when that says nothing.
+- A picture is never sent under an `audio/` type, even when that is the only list the renderer names. A renderer that lists only
+  sound is told of music, in a type it lists.
 
 A slow TV took six to eight seconds to answer a load, about as long as we waited (8 s). A load now waits 20 s. Questions still wait
 8 s. One tap also sent the same item twice, because the player loads when it is given an item and again when it is prepared. A
