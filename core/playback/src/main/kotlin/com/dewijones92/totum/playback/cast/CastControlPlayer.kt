@@ -439,7 +439,7 @@ internal class CastControlBridge<T>(
             val pauseNow = synchronized(lock) {
                 val newest = activeControl === control && loadGeneration == generation
                 if (newest) {
-                    arrived = true
+                    arrived = !failed
                     arrivedGeneration = generation
                     place.arrived()
                 }

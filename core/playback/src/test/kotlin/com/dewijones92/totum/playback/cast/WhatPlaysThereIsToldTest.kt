@@ -8,8 +8,15 @@ import com.dewijones92.totum.domain.sending.Sending
 import com.dewijones92.totum.domain.sending.SendingText
 import com.dewijones92.totum.domain.sending.StepKind
 import com.dewijones92.totum.domain.sending.StepState
+import com.dewijones92.totum.domain.sending.Why
 import com.dewijones92.totum.domain.sending.failure
+import com.dewijones92.totum.playback.cast.control.CastControl
+import com.dewijones92.totum.playback.cast.control.CastLoad
+import com.dewijones92.totum.playback.cast.control.FileFacts
+import com.dewijones92.totum.playback.cast.control.FileKind
+import com.dewijones92.totum.playback.cast.control.OriginalFirst
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -56,11 +63,14 @@ class WhatPlaysThereIsToldTest {
         assertTrue(state(StepKind.PLAYING) is StepState.Done)
     }
 
-    private fun loads(control: FakeCastControl) {
+    private fun loads(
+        control: CastControl,
+        stream: NearbyStream = NearbyStream("http://192.0.2.5/c/film/hls.m3u8", direct = false, picture = true),
+    ) {
         val player = bridge(
             urlFor = { item, _ ->
                 recorder.begin(item.id)
-                NearbyStream("http://192.0.2.5/c/${item.id}/hls.m3u8", direct = false, picture = true)
+                stream
             },
             sendings = { recorder },
         )
@@ -85,6 +95,40 @@ class WhatPlaysThereIsToldTest {
         val failed = state(StepKind.ASKED_TO_PLAY) as StepState.Failed
         assertEquals(Reason.REFUSED, failed.why.reason)
         assertEquals("701 transition not available", failed.why.said?.words)
+    }
+
+    @Test
+    fun `a device that refuses it while it is handed over has failed, and is not waited for`() {
+        val control = FakeCastControl()
+        control.onLoad = {
+            assertTrue(state(StepKind.ASKED_TO_PLAY) is StepState.Going)
+            control.onEnded(true)
+        }
+
+        loads(control)
+
+        assertEquals(Reason.STOPPED_WITH_AN_ERROR, (state(StepKind.PLAYING) as StepState.Failed).why.reason)
+    }
+
+    @Test
+    fun `a refused original with no other way ends as a failure, and is not waited for`() {
+        val device = FakeCastControl().apply { onLoad = { onEnded(true) } }
+        val url = "http://192.0.2.5/c/film/original.mp4"
+        val file = FileFacts(FileKind("video/mp4", "hvc1"), bytes = 9)
+        val original = NearbyStream(url, direct = false, picture = true) { title, startAtMs ->
+            CastLoad(url, "video/mp4", title, startAtMs, picture = true, file = file) {
+                assertNull("it has not failed yet", told.single().failure)
+                recorder.tryAnotherWay("film", Why(Reason.REFUSED))
+                null
+            }
+        }
+
+        loads(OriginalFirst("TV", device) { goOn -> goOn() }, original)
+
+        assertEquals(1, device.whole.size)
+        assertEquals(Reason.REFUSED, told.single().tried.single().why.reason)
+        assertEquals(Reason.STOPPED_WITH_AN_ERROR, told.single().failure?.reason)
+        assertFalse(told.single().steps.any { it.state is StepState.Going })
     }
 
     @Test
