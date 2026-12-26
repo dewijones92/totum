@@ -109,10 +109,7 @@ private fun TheMap(board: Board, travels: Travels, visit: Visit, look: Look, nig
     }
     Engine(map, look.clock) { rolls.value }
     if (going) Flying(map) { flies.value }
-    Box(Modifier.fillMaxSize().safeDrawingPadding()) {
-        val (away, side) = if (look.room.low) 8.dp to 64.dp else EDGE to CORNER
-        ToTheBox(travels, Modifier.align(Alignment.TopEnd).padding(away).size(side))
-    }
+    TheBoxOnTheMap(travels, look)
     if (visit.languages.size > 1) FlagsOnTheMap(visit, look, upright)
     val next = travels.voyage.train
     val at = map.middle(next).let { Dot(it.x / board.wide, it.y / board.high) }
@@ -120,12 +117,19 @@ private fun TheMap(board: Board, travels: Travels, visit: Visit, look: Look, nig
 }
 
 @Composable
+private fun TheBoxOnTheMap(travels: Travels, look: Look) =
+    Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+        val (away, side) = if (look.room.low) 8.dp to 64.dp else EDGE to CORNER
+        ToTheBox(travels, Modifier.align(Alignment.TopEnd).padding(away).size(side))
+    }
+
+@Composable
 private fun FlagsOnTheMap(visit: Visit, look: Look, upright: Boolean) =
     Box(Modifier.fillMaxSize().safeDrawingPadding()) {
         val across = if (upright) visit.languages.size + 1 else 2
         val place = if (upright) Alignment.BottomCenter else Alignment.BottomEnd
-        val below = if (look.room.low) 0.dp else EDGE
-        Box(Modifier.align(place).padding(horizontal = EDGE).padding(bottom = below)) { FlagRope(visit, look, across) }
+        val (beside, below) = if (look.room.low) BESIDE_THE_PADLOCK to 0.dp else EDGE to EDGE
+        Box(Modifier.align(place).padding(start = EDGE, end = beside, bottom = below)) { FlagRope(visit, look, across) }
     }
 
 private fun MapPlan.MapOn.places(): List<Stop?> = listOf(null) + Stop.entries
@@ -289,6 +293,7 @@ private val Stop?.title: Int
 
 internal const val KIDS_MAP_TAG = "kids-map"
 internal const val KIDS_STOP_TAG = "kids-stop-"
+private val BESIDE_THE_PADLOCK = 76.dp
 private const val ROLLS_MS = 1_400
 private const val FLIES_MS = 1_200
 private val SAMPLE = Cake(

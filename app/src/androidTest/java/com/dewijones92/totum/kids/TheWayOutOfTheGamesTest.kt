@@ -257,6 +257,11 @@ class TheWayOutOfTheGamesTest {
         val aCap = Wardrobe().after(Stop.PATCH, ride = 0)
         games.showTheVoyage(Voyage(train = Stop.BAKERY, wardrobe = aCap), widthDp, heightDp, driver = aDriver())
         theIconIsFree("map-$name")
+        val places = placesOf(tagged(KIDS_STOP_TAG))
+        placesOf(tagged(KIDS_FLAG_TAG)).forEach { (flag, at) ->
+            val covered = places.filterValues(at.deflate(A_PIXEL)::overlaps)
+            assertEquals("$flag at $at lies over these", emptyMap<String, Rect>(), covered)
+        }
         touch(KIDS_BOX_TAG)
         theIconIsFree("box-$name")
         touch(KIDS_HOME_TAG)
@@ -266,6 +271,10 @@ class TheWayOutOfTheGamesTest {
         touch("${KIDS_STOP_TAG}games")
         theIconIsFree("games-$name")
         compose.onNodeWithTag(KIDS_TO_THE_MAP_TAG).assertIsDisplayed()
+    }
+
+    private fun placesOf(which: SemanticsMatcher) = compose.onAllNodes(which).fetchSemanticsNodes().associate {
+        it.config[SemanticsProperties.TestTag] to it.boundsInRoot
     }
 
     private fun theIconIsFree(name: String) {
@@ -278,9 +287,7 @@ class TheWayOutOfTheGamesTest {
         val others = tagged(KIDS_CARD_TAG, KIDS_DRIVER_TAG, KIDS_FLAG_TAG, KIDS_HOME_TAG, KIDS_LANGUAGE_TAG) or
             tagged(KIDS_STOP_TAG, KIDS_TO_THE_MAP_TAG, KIDS_EGG_TAG, KIDS_AGAIN_TAG) or
             tagged(KIDS_BOX_TAG, KIDS_MANGO_TAG, KIDS_THING_TAG)
-        val under = compose.onAllNodes(others).fetchSemanticsNodes().associate {
-            it.config[SemanticsProperties.TestTag] to it.boundsInRoot
-        }
+        val under = placesOf(others)
         assertTrue("nothing to compare with", under.isNotEmpty())
         val covered = under.filterValues(icon.deflate(A_PIXEL)::overlaps)
         assertEquals("the icon $icon lies over these", emptyMap<String, Rect>(), covered)
