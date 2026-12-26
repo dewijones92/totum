@@ -6,6 +6,7 @@ on:
       - "core/cast/**"
       - "core/playback/src/main/kotlin/com/dewijones92/totum/playback/cast/**"
       - "cli/src/main/kotlin/com/dewijones92/totum/cli/serve/cast/**"
+      - "cli/src/main/kotlin/com/dewijones92/totum/cli/serve/targets/**"
       - "cli/src/test/kotlin/com/dewijones92/totum/cli/serve/cast/receivers/**"
       - "tools/ci/receivers/**"
       - "tools/ci/receivers-against-main.py"
