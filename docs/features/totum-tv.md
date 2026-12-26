@@ -45,6 +45,7 @@ counts the Totum TVs.
 
 ## Not built yet
 
-- Photos, subtitles, artwork, an update check on the TV, and receiving while another app is open.
+- Photos, and the album picture with a song: [the next pull request](../todos/totum-tv-photos-and-album-pictures.md).
+- Subtitles, an update check on the TV, and receiving while another app is open.
 - A paired TV whose Totum TV is closed is not in the list
   ([todo](../todos/totum-tv-found-while-something-else-is-open.md)).

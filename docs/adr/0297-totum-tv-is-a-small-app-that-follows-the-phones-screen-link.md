@@ -94,7 +94,8 @@ Somebody who can also change the traffic on the way could replace the stream its
   screen saver does not stop it.
 - From Android 10 an app may not open itself over another. If the phone calls then, the phone is told that Totum TV is not on the
   screen.
-- Not in this version: photos, subtitles, artwork, an update check on the TV, and receiving in the background.
+- Not in this version: photos and album pictures ([first after it](../todos/totum-tv-photos-and-album-pictures.md); today's messages can
+  carry them without a new version), subtitles, an update check on the TV, and receiving in the background.
 - A phone whose home VPN carries the local network cannot send to it yet, and says so.
 - `CastControl.load` and the receivers of other people are unchanged. What did change for every nearby device: the place is kept when it
   is let go or lost, and choosing it again plays on.
