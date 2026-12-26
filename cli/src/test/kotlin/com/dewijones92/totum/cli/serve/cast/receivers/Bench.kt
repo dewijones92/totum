@@ -126,7 +126,7 @@ internal class Bench(private val receiver: Receiver, private val media: File, pr
         web("$PLAYS_YOUTUBE/picture.mp4"),
         separateAudioUrl = web("$PLAYS_YOUTUBE/sound.m4a"),
         ladder = listOf(CastRung(web("$PLAYS_YOUTUBE/picture.mp4"), 720, "avc1.64001f")),
-        durationMs = 60_000,
+        durationMs = 90_000,
     )
 
     private val aSongWithAVideo = PlayableItem(
@@ -212,8 +212,8 @@ internal class Bench(private val receiver: Receiver, private val media: File, pr
     private companion object {
         const val STREAMS = 8099
         const val PLAYS_YOUTUBE = "googlevideo.com"
-        const val KEPT_MS = 12_000L
-        const val SOUGHT_MS = 30_000L
+        const val KEPT_MS = 25_000L
+        const val SOUGHT_MS = 45_000L
         const val SOUND_PLAYS_MS = 2_000L
         const val ARRIVES_MS = 9_000L
         const val SETTLES_MS = 1_500L
@@ -269,6 +269,7 @@ private class FileWeb(private val folder: File) {
     }
 
     private fun answer(exchange: HttpExchange) {
+        Thread.sleep(FAR_AWAY_MS)
         val file = File(folder, exchange.requestURI.path.trimStart('/').removePrefix("googlevideo.com/"))
         if (!file.isFile) return exchange.sendResponseHeaders(NOT_FOUND, -1)
         val range = exchange.requestHeaders.getFirst("Range")?.removePrefix("bytes=")?.split('-')
@@ -299,6 +300,7 @@ private class FileWeb(private val folder: File) {
 
     companion object {
         const val PORT = 8097
+        private const val FAR_AWAY_MS = 100L
         private const val BUFFER = 65_536
         private const val OK = 200
         private const val PARTIAL = 206
