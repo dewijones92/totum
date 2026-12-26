@@ -92,12 +92,14 @@ Somebody who can also change the traffic on the way could replace the stream its
 
 ## Consequences
 
-- Totum TV has to be opened once on the TV. Leaving it with Home stops it, and phones cannot find it until it is opened again. A
-  screen saver does not stop it.
-- From Android 10 an app may not open itself over another. If the phone calls then, the phone is told that Totum TV is not on the
-  screen.
+- Totum TV has to be opened once on the TV, to pair. From then on a foreground service (`connectedDevice`, which Android 15 still lets
+  start at boot) keeps its port open day and night, with a notification that stays. Dewi asked for it on 26 Dec 2026.
+- From Android 10 an app may open itself over another only with "Display over other apps". Totum TV asks once. Android does not say when
+  it refuses, so the app looks whether it got on the screen, and tells the phone if not.
+- A test inside the app cannot show that: Android gives an app under test the right to open itself. `ATvIsReadyWithoutBeingOpenTest`
+  drives the plain app over adb, on Android 9, 12, 14 and 16.
 - Not in this version: photos and album pictures ([first after it](../todos/totum-tv-photos-and-album-pictures.md); today's messages can
-  carry them without a new version), subtitles, an update check on the TV, and receiving in the background.
+  carry them without a new version), subtitles, and an update check on the TV.
 - A phone whose home VPN carries the local network cannot send to it yet, and says so.
 - `CastControl.load` and the receivers of other people are unchanged. What did change for every nearby device: the place is kept when it
   is let go or lost, and choosing it again plays on.

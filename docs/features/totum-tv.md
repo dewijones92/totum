@@ -21,6 +21,16 @@ Wi-Fi could still do: [ADR 297](../adr/0297-totum-tv-is-a-small-app-that-follows
 - **The remote:** OK pauses and plays, left and right go back and forward, the next and previous buttons move the phone's queue, Back
   twice stops. Each asks the phone.
 
+## Ready without being open
+
+- Once a phone is paired, a small service keeps the TV findable: while another app is open, after an update, and from the moment the TV
+  starts. "Always ready for your phone" on the waiting screen turns it off.
+- **It opens by itself** when a paired phone sends something, not when a phone only connects. No sound is heard before it is on the
+  screen. From Android 10 Android wants "Display over other apps" for this; Totum TV asks once.
+- **Where it may not open**, the phone hears that Totum TV is not on the screen, and nothing plays.
+- **The screen goes back** to what was there when the phone lets go, or half a minute after the end. Only if it opened by itself.
+- The player is there only while something is sent, and ten seconds after.
+
 ## What the phone hears
 
 Each second and at each change: the load it belongs to, the position, playing, loading, ended, the TV's volume, or why it failed
@@ -28,7 +38,7 @@ Each second and at each change: the load it belongs to, the position, playing, l
 
 ## On the phone
 
-- **Finding it:** Totum TV stands first in the Cast list while it is open on a TV in the same Wi-Fi. "Totum TV · asks for a PIN once"
+- **Finding it:** Totum TV stands first in the Cast list when it is ready on a TV in the same Wi-Fi. "Totum TV · asks for a PIN once"
   means this phone is not paired with it yet.
 - **Pairing:** type the PIN the TV shows. A TV that forgot the phone is forgotten by the phone too, and the next tap asks again. The
   secret is kept with the other credentials: never in a backup and never in a report.
@@ -48,6 +58,6 @@ counts the Totum TVs.
 - Photos, and the album picture with a song: [the next pull request](../todos/totum-tv-photos-and-album-pictures.md).
 - Sound the TV has no decoder for (Dolby, DTS), and telling the phone more exactly what it plays:
   [Totum TV decodes for itself](../todos/totum-tv-decodes-for-itself.md).
-- Subtitles, an update check on the TV, and receiving while another app is open.
+- Subtitles, and an update check on the TV.
 - A paired TV whose Totum TV is closed is not in the list
   ([todo](../todos/totum-tv-found-while-something-else-is-open.md)).

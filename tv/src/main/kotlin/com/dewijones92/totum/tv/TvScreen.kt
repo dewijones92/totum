@@ -69,10 +69,7 @@ internal fun TvScreen(
         when (face) {
             is TvFace.Waiting -> if (ask == null) Waiting(face, network, ready, onAllow, onForget) else Ask(ask, ready)
             is TvFace.Pairing -> Pairing(face.shown)
-            is TvFace.Ready -> if (ask != null) Ask(ask, ready) else Middle {
-                Big(stringResource(R.string.ready_title, face.phone))
-                Line(stringResource(R.string.ready_how))
-            }
+            is TvFace.Ready -> if (ask == null) Connected(face.phone) else Ask(ask, ready)
             is TvFace.Playing -> Playing(face, player, touchedAtMs, backAtMs)
         }
     }
@@ -99,6 +96,12 @@ private fun Line(
     style: TextStyle = MaterialTheme.typography.headlineSmall,
 ) {
     Text(text, color = color, style = style, textAlign = TextAlign.Center)
+}
+
+@Composable
+private fun Connected(phone: String) = Middle {
+    Big(stringResource(R.string.ready_title, phone))
+    Line(stringResource(R.string.ready_how))
 }
 
 @Composable

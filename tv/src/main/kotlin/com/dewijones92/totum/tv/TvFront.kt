@@ -14,7 +14,7 @@ internal class TvFront(private val context: Context, private val notes: TvNotes)
     private var cameByItself = false
     private var goesBack: Runnable? = null
 
-    var stepsBack: () -> Unit = {}
+    private var stepsBack: () -> Unit = {}
 
     @Volatile var visible = false
         private set
@@ -33,7 +33,8 @@ internal class TvFront(private val context: Context, private val notes: TvNotes)
         main.postDelayed({ if (waiting === then) answer(false) }, OPENS_MS)
     }
 
-    fun shown() {
+    fun shown(stepsBack: () -> Unit) {
+        this.stepsBack = stepsBack
         visible = true
         cameByItself = waiting != null
         notes.opened()
@@ -42,6 +43,7 @@ internal class TvFront(private val context: Context, private val notes: TvNotes)
 
     fun hidden() {
         visible = false
+        stepsBack = {}
         cameByItself = false
         stay()
     }

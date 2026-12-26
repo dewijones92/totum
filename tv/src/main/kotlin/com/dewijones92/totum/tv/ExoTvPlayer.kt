@@ -193,9 +193,12 @@ internal class ExoTvPlayer(
     }
 
     private fun wantsToPlay(): Boolean {
-        val exo = exo?.takeIf { loaded != null } ?: return false
-        if (opening) return wanted
-        return exo.playWhenReady && exo.playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_NONE
+        val exo = exo
+        return when {
+            exo == null || loaded == null -> false
+            opening -> wanted
+            else -> exo.playWhenReady && exo.playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_NONE
+        }
     }
 
     private fun fail(why: TvFailure) {

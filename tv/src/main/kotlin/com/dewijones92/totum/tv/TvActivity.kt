@@ -31,10 +31,6 @@ class TvActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         allowed = mayUseTheNetwork()
         if (!allowed && savedInstanceState == null) ask()
-        home.front.stepsBack = {
-            stepsBack = true
-            moveTaskToBack(true)
-        }
         setContent {
             TotumTheme(darkTheme = true) {
                 TvScreen(
@@ -58,7 +54,10 @@ class TvActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         stepsBack = false
-        home.front.shown()
+        home.front.shown {
+            stepsBack = true
+            moveTaskToBack(true)
+        }
     }
 
     override fun onResume() {
