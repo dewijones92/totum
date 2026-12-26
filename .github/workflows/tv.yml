@@ -103,3 +103,21 @@ jobs:
             tv/build/test-results/**
             tv/build/tv-shots/**
             build/ci-logs/**
+
+      - name: Collect the pictures of the TV
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        env:
+          CLAIMS: ${{ github.event.pull_request.body }}
+        run: |
+          mkdir -p evidence
+          find tv/build/outputs tv/build/tv-shots -name '*.png' -exec cp -t evidence {} + || true
+          printf '%s\n' "${CLAIMS}" > "${RUNNER_TEMP}/description.md"
+          python3 tools/ci/pick-evidence.py --folder evidence --most 50 --description "${RUNNER_TEMP}/description.md"
+
+      - name: Keep them as evidence for the pull request
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        uses: dewijones92/semel-scriptum-ubique-valet/evidence@main
+        with:
+          reports: |
+            tv/build/outputs/androidTest-results
+            tv/build/test-results
