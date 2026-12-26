@@ -252,11 +252,7 @@ class TheWayOutOfTheGamesTest {
         games.notPinned = true
         games.showTheVoyage(Voyage(train = Stop.BAKERY), widthDp, heightDp, driver = aDriver())
         theIconIsFree("map-$name")
-        val places = placesOf(tagged(KIDS_STOP_TAG))
-        placesOf(tagged(KIDS_FLAG_TAG)).forEach { (flag, at) ->
-            val covered = places.filterValues(at.deflate(A_PIXEL)::overlaps)
-            assertEquals("$flag at $at lies over these", emptyMap<String, Rect>(), covered)
-        }
+        assertEquals(emptyList<String>(), games.flagsOverPlaces())
         touch("${KIDS_STOP_TAG}bakery")
         theIconIsFree("stop-$name")
         touch(KIDS_HOME_TAG)
