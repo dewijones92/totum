@@ -87,7 +87,7 @@ private fun FloatArray.dancing(beats: Float) {
     this[TALL.ordinal] -= (1f - abs(wave(beats / 2f))) * 0.07f
     this[LEFT_SHOULDER.ordinal] += sway * 34f
     this[RIGHT_SHOULDER.ordinal] -= sway * 34f
-    this[TAIL_ROOT.ordinal] -= sway * 22f
+    this[TAIL_ROOT.ordinal] -= sway * 16f
 }
 
 private fun FloatArray.shaking(since: Float, by: Float) {
@@ -127,6 +127,7 @@ private val THINKS = mapOf(
 private val POINTS = mapOf(JAW to 0.6f, BROWS to 0.5f, TAIL_ROOT to -10f)
 private val DANCES = mapOf(
     JAW to 0.8f, BROWS to 0.4f, LEFT_SHOULDER to 96f, LEFT_ELBOW to 30f, RIGHT_SHOULDER to 96f, RIGHT_ELBOW to 30f,
+    TAIL_ROOT to 12f, TAIL_TIP to 20f,
 )
 private val JUGGLES = mapOf(
     HEAD to 5f, LOOK_X to 0.5f, LOOK_Y to -0.7f, CHEEK to 0.8f, BROWS to 0.2f,
@@ -135,7 +136,7 @@ private val JUGGLES = mapOf(
 private val SLEEPS = mapOf(
     LIES to 1f, LIDS to 0f, HEAD to 14f, TALL to 0.8f, JAW to 0f, BROWS to 0.1f, RIGHT_EAR to 12f, LEFT_EAR to 14f,
     LEFT_SHOULDER to 82f, LEFT_ELBOW to -6f, RIGHT_SHOULDER to 74f, RIGHT_ELBOW to 6f, TAIL_ROOT to 20f,
-    TAIL_MIDDLE to 34f, TAIL_TIP to 40f,
+    TAIL_MIDDLE to 30f, TAIL_TIP to 36f,
 )
 private val YAWNS = mapOf(
     LIDS to 0f, HEAD to -14f, LEAN to -7f, TALL to 1.07f, JAW to 1.15f, ROUND_MOUTH to 0.7f, BROWS to 0.8f,
@@ -143,7 +144,7 @@ private val YAWNS = mapOf(
 )
 private val CHEERS = mapOf(
     LIDS to 0f, JAW to 1f, BROWS to 0.6f, LEFT_SHOULDER to 106f, LEFT_ELBOW to 24f, RIGHT_SHOULDER to 106f,
-    RIGHT_ELBOW to 24f, TAIL_ROOT to -24f, TAIL_TIP to -20f, RIGHT_EAR to -30f, SCARF to 24f,
+    RIGHT_ELBOW to 24f, TAIL_ROOT to 4f, TAIL_TIP to 24f, RIGHT_EAR to -30f, SCARF to 24f,
 )
 private val CURIOUS = mapOf(
     HEAD to 19f, LEAN to 7f, LIDS to 1.12f, BROWS to 0.9f, CHEEK to 0.3f, JAW to 0.3f,

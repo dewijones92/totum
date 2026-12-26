@@ -93,10 +93,10 @@ public class Bones {
         tail.put(0, hipX + between(26f, 0f, maxOf(lies, coils)), hipY + between(6f, 22f, coils))
         var bent = rig[Joint.TAIL_ROOT]
         TAIL_FAR.forEachIndexed { nth, far ->
-            if (nth == 2) bent += rig[Joint.TAIL_MIDDLE]
-            if (nth == 4) bent += rig[Joint.TAIL_TIP]
+            if (nth in 1..2) bent += rig[Joint.TAIL_MIDDLE] / 2f
+            if (nth in 3..5) bent += rig[Joint.TAIL_TIP] / 3f
             val rests = between(TAIL_STANDS[nth], TAIL_LIES[nth], lies) + bent * (1f - coils)
-            tail.goes(nth + 1, between(rests, TAIL_COILS[nth], coils), between(far, COIL, coils))
+            tail.goes(nth + 1, between(rests, TAIL_COILS[nth], coils), between(far, if (nth == 0) COIL / 2f else COIL, coils))
         }
     }
 
@@ -117,12 +117,12 @@ public class Bones {
         private const val HEAD_UP = 58f
         private const val HIP_UP = -38f
         private const val SEES = 220f
-        private const val COIL = 44f
+        private const val COIL = 62f
         private val STANDS = listOf(0f to -40f, 0f to -84f, 0f to -122f, 0f to -150f)
-        private val BELLY_DOWN = listOf(-104f to -44f, -40f to -46f, 28f to -56f, 60f to -78f)
-        private val TAIL_FAR = floatArrayOf(66f, 62f, 58f, 54f, 48f, 42f)
-        private val TAIL_STANDS = floatArrayOf(14f, -20f, -62f, -92f, -76f, -30f)
+        private val BELLY_DOWN = listOf(-98f to -46f, -38f to -56f, 24f to -56f, 60f to -80f)
+        private val TAIL_FAR = floatArrayOf(66f, 62f, 58f, 54f, 46f, 36f)
+        private val TAIL_STANDS = floatArrayOf(14f, -22f, -58f, -84f, -84f, -62f)
         private val TAIL_LIES = floatArrayOf(-176f, -154f, -122f, -86f, -46f, -6f)
-        private val TAIL_COILS = floatArrayOf(150f, 24f, 156f, 24f, 156f, 24f)
+        private val TAIL_COILS = floatArrayOf(160f, 20f, 160f, 20f, 160f, 20f)
     }
 }

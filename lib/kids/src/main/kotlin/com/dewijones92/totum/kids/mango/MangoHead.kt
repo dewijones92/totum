@@ -48,7 +48,7 @@ private fun Pen.eye(x: Float, rig: Rig, cheeky: Boolean) {
         oval(toX + pupil * 0.36f, toY + pupil * 0.34f, pupil * 0.17f, pupil * 0.17f, Paint.WHITE)
         val lid = rig[Joint.CHEEK].coerceIn(0f, 1f)
         if (cheeky && lid > 0.12f) {
-            lid(wide + 3f, edge = -26f + 17f * lid)
+            lid(wide + 3f, edge = -26f + 14f * lid)
         }
     }
 }
@@ -60,10 +60,10 @@ private fun Pen.lid(wide: Float, edge: Float) {
         val turned = half + (PI.toFloat() - 2 * half) * nth / LID_STEPS
         to(-cos(turned) * wide, -sin(turned) * LID_HIGH)
     }
-    fill(Paint.ARM)
+    fill(Paint.HONEY)
     from(-cos(half) * wide, edge)
     bend(0f, edge + 5f, cos(half) * wide, edge)
-    stroke(Paint.TIP, 3f)
+    stroke(Paint.TIP, 2.4f)
 }
 
 private fun Pen.shutEye(x: Float, laughs: Boolean) {
@@ -76,8 +76,8 @@ private fun Pen.shutEye(x: Float, laughs: Boolean) {
 private fun Pen.brow(x: Float, rig: Rig, slant: Float) {
     val up = rig[Joint.BROWS]
     val cheek = rig[Joint.CHEEK].coerceIn(0f, 1f)
-    val turned = slant * (-7f - 6f * up + 20f * cheek)
-    around(x, -49f - 9f * up + (if (slant > 0f) 7f else -5f) * cheek, turned) {
+    val turned = slant * (-7f - 6f * up + 15f * cheek)
+    around(x, -49f - 9f * up + (if (slant > 0f) 2f else -5f) * cheek, turned) {
         from(-15f, 2f)
         bend(0f, -7f, 15f, 2f)
         stroke(Paint.BROW, 6.5f)
