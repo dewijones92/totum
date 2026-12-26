@@ -126,7 +126,7 @@ internal class Bench(private val receiver: Receiver, private val media: File, pr
         web("$PLAYS_YOUTUBE/picture.mp4"),
         separateAudioUrl = web("$PLAYS_YOUTUBE/sound.m4a"),
         ladder = listOf(CastRung(web("$PLAYS_YOUTUBE/picture.mp4"), 720, "avc1.64001f")),
-        durationMs = 90_000,
+        durationMs = 120_000,
     )
 
     private val aSongWithAVideo = PlayableItem(
@@ -213,7 +213,7 @@ internal class Bench(private val receiver: Receiver, private val media: File, pr
         const val STREAMS = 8099
         const val PLAYS_YOUTUBE = "googlevideo.com"
         const val KEPT_MS = 25_000L
-        const val SOUGHT_MS = 45_000L
+        const val SOUGHT_MS = 65_000L
         const val SOUND_PLAYS_MS = 2_000L
         const val ARRIVES_MS = 9_000L
         const val SETTLES_MS = 1_500L
