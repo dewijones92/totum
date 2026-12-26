@@ -187,6 +187,17 @@ class CastStreamServerTest {
     }
 
     @Test
+    fun `the stream a TV plays from is still there after the next item was changed many times`() {
+        val playing = server.urlFor(sound("playing"))!!.substringBeforeLast('/')
+        assertEquals(200, get("$playing/audio/0.m4s").first)
+
+        repeat(12) { server.urlFor(sound("next$it")) }
+
+        assertEquals(200, get("$playing/audio/1.m4s").first)
+        assertEquals((1..7).toList(), engines.indices.filter { engines[it].closed })
+    }
+
+    @Test
     fun `with no lower picture to send a step down is nothing`() {
         server.urlFor(sound("a"))
 

@@ -15,7 +15,6 @@ import java.io.IOException
 import java.net.URI
 import java.security.SecureRandom
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.ConcurrentLinkedDeque
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
@@ -97,7 +96,7 @@ public class CastStreamServer(
     private fun boundBase(): String? = host.baseUrl(server.start(port))
 
     private val sessions = ConcurrentHashMap<String, Session>()
-    private val order = ConcurrentLinkedDeque<String>()
+    private val kept = KeptStreams()
     private val latest = ConcurrentHashMap<String, Session>()
     private val live = LiveCasts()
     private val hlsCasts = HlsCasts(upstream, subtitlesFrom ?: upstream)
@@ -885,7 +884,7 @@ public class CastStreamServer(
         val mine = sessions.entries.filter { it.value.item.mediaId == mediaId }
         mine.forEach { (token, session) ->
             sessions.remove(token)
-            order.remove(token)
+            kept.gone(token)
             session.close()
         }
         latest.remove(mediaId)
@@ -901,8 +900,10 @@ public class CastStreamServer(
         tvs.stage(item.mediaId, CastStage.PREPARING)
         sessions[token] = session
         latest[item.mediaId] = session
-        order.addLast(token)
-        while (order.size > MAX_SESSIONS) order.pollFirst()?.let { sessions.remove(it)?.close() }
+        kept.opened(token).mapNotNull { sessions.remove(it) }.forEach { left ->
+            Diag.log("cast", "dewidebug ${left.item.mediaId}/${left.token}: closed to make room, not asked for lately")
+            left.close()
+        }
         host.hold(true)
         if (heartbeating.compareAndSet(false, true)) later(HEARTBEAT_MS) { beat() }
         val url = "$base/c/$token/${format.file}"
@@ -952,7 +953,7 @@ public class CastStreamServer(
         sessions.clear()
         ceilings.clear()
         steppingDown.clear()
-        order.clear()
+        kept.clear()
         latest.clear()
         videos.clear()
         if (screens == null) {
@@ -974,6 +975,7 @@ public class CastStreamServer(
             Diag.log("cast", "${request.from} asked for ${request.path}: no such session")
             return HttpReply.Bytes(Http.NOT_FOUND, "text/plain", "no such cast".toByteArray())
         }
+        kept.askedFor(session.token)
         val what = parts.drop(2).joinToString("/")
         reach.reached(session.item.mediaId, request.from)
         val started = System.currentTimeMillis()
@@ -1117,7 +1119,6 @@ public class CastStreamServer(
 
         public const val DEFAULT_PORT: Int = 8765
         public const val LOOK_MS: Long = 3_000L
-        private const val MAX_SESSIONS = 6
         private const val MAX_CODEC_STEPS = 2
         private const val HEARTBEAT_MS = 10_000L
         private const val MINUTE_MS = 60_000L

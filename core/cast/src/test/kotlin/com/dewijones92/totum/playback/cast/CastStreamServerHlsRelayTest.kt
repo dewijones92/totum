@@ -107,6 +107,19 @@ class CastStreamServerHlsRelayTest {
         serve("https://rr1---sn-abc.googlevideo.com/key/k1", "application/octet-stream", ByteArray(KEY_BYTES) { 7 })
     }
 
+    @Test
+    fun `the relayed stream a TV plays from is still there after the next item was changed many times`() {
+        youtubeHls()
+        val playing = server.urlFor(CastItem("playing", MASTER))!!
+        assertEquals(OK, get(playing).status)
+
+        val later = List(12) { server.urlFor(CastItem("next$it", MASTER))!! }
+
+        assertEquals(OK, get(playing).status)
+        assertEquals(NOT_FOUND, get(later.first()).status)
+        assertEquals(OK, get(later.last()).status)
+    }
+
     private fun names(playlist: String): List<String> = playlist.lines().filter { it.isNotBlank() && it[0] != '#' }
 
     @Test
