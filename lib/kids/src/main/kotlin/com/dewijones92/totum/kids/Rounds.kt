@@ -6,13 +6,13 @@ public class Rounds(
     public val settings: KidsSettings,
     private val random: Random = Random.Default,
     recorded: Set<Clip> = emptySet(),
-    private val mostPairs: () -> Int = { ALL_PAIRS },
     private val progress: () -> Progress = ::Progress,
 ) {
     private val known = Language.entries.associateWith { settings.words(it, recorded).toSet() }
     private val turns = Turns(progress)
     private val bags = Language.entries.associateWith(::bag)
     private var last: Language? = null
+    public var mostPairs: Int = ALL_PAIRS
 
     public val games: List<Game> = Game.entries.filter { it in settings.games && languages(it).isNotEmpty() }
 
@@ -38,7 +38,7 @@ public class Rounds(
 
     private fun stepThatFits(game: Game, language: Language): Step {
         val step = progress().step(game, language)
-        return if (game == Game.PAIRS && Ladder.pairs(step) > mostPairs()) step.down() else step
+        return if (game == Game.PAIRS && Ladder.pairs(step) > mostPairs) step.down() else step
     }
 
     public fun others(round: Round): List<Language> {

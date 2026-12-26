@@ -67,8 +67,7 @@ class KidsCorner(
         ride.value = voyage
     }
 
-    fun rounds(mostPairs: () -> Int = { Rounds.ALL_PAIRS }): Rounds =
-        Rounds(state.value, recorded = recorded, mostPairs = mostPairs, progress = { goes.value })
+    fun rounds(): Rounds = Rounds(state.value, recorded = recorded, progress = { goes.value })
 
     fun played(round: Round, effort: Effort): Boolean {
         val before = goes.value

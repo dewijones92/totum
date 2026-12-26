@@ -30,6 +30,10 @@ internal class Visit(
     var pennant: Game? by mutableStateOf(null)
         private set
 
+    fun fits(low: Boolean) {
+        rounds.mostPairs = if (low) PAIRS_ON_A_LOW_SCREEN else Rounds.ALL_PAIRS
+    }
+
     val games: List<Game> get() = rounds.games
     val languages: List<Language> get() = rounds.languages
 
@@ -88,3 +92,5 @@ internal class Visit(
         round = null
     }
 }
+
+private const val PAIRS_ON_A_LOW_SCREEN = 4

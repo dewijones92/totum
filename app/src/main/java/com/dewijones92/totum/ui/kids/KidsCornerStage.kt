@@ -41,6 +41,7 @@ import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.diagnostics.quick.KeepOutOfReports
 import com.dewijones92.totum.kidlock.KidLock
+import com.dewijones92.totum.kids.Effort
 import com.dewijones92.totum.kids.KidsCorner
 import com.dewijones92.totum.kids.KidsVoice
 import com.dewijones92.totum.kids.Noise
@@ -85,7 +86,13 @@ fun KidsCornerStage(corner: KidsCorner, kidLock: KidLock) {
             val travels = remember {
                 Travels(corner.voyage(), corner.settings.value, corner.inTheGames, corner.recorded, corner::keep)
             }
-            KidsGames(remember { corner.rounds() }, corner.inTheGames, pace = rememberPace(), travels = travels)
+            KidsGames(
+                rounds = remember { corner.rounds() },
+                voice = corner.inTheGames,
+                pace = rememberPace(),
+                travels = travels,
+                played = corner::played,
+            )
         }
     }
 }
@@ -122,8 +129,9 @@ internal fun KidsGames(
     firstToPass: Int = remember { Random.nextInt(ANYBODY) },
     pace: Pace = remember { Pace() },
     travels: Travels? = null,
+    played: (Round, Effort) -> Boolean = { _, _ -> false },
 ) {
-    val visit = remember { Visit(rounds, voice, first) }
+    val visit = remember { Visit(rounds, voice, first, played) }
     val halt = remember { Halt() }
     val company = rememberCompany()
     val clock = rememberSceneClock(watched = company.here)
@@ -152,6 +160,7 @@ internal fun KidsGames(
         BoxWithConstraints(Modifier.fillMaxSize().background(land.sky.last()).noticing(company, mascot::looksAt)) {
             val room = roomIn(constraints)
             val look = Look(land, clock, room)
+            SideEffect { visit.fits(room.low) }
             if (away != null) {
                 VoyageScreen(away, visit, look, air.night, company)
                 return@BoxWithConstraints

@@ -1,6 +1,11 @@
 package com.dewijones92.totum.ui.kids
 
 import com.dewijones92.totum.kids.Clip
+import com.dewijones92.totum.kids.Step
+import com.dewijones92.totum.kids.Skill
+import com.dewijones92.totum.kids.Round
+import com.dewijones92.totum.kids.Progress
+import com.dewijones92.totum.kids.Effort
 import com.dewijones92.totum.kids.FindRound
 import com.dewijones92.totum.kids.Game
 import com.dewijones92.totum.kids.KidsSettings
@@ -120,5 +125,30 @@ class VisitTest {
         alone.turn()
         assertEquals(round, alone.round)
         assertEquals(emptyList<List<Clip>>(), voice.said.filter(List<Clip>::isNotEmpty))
+    }
+
+    @Test
+    fun `a finished round is told once, with the words that were heard`() {
+        val told = mutableListOf<Pair<Round, Effort>>()
+        val visit = Visit(Rounds(KidsSettings(), Random(1)), voice) { round, effort -> told.add(round to effort) }
+        visit.choose(Language.WELSH)
+        visit.play(Game.LISTEN)
+        repeat(5) { visit.tap(it) }
+        assertEquals(emptyList<Pair<Round, Effort>>(), told)
+        repeat(2) { visit.tap(5) }
+        val (round, effort) = told.single()
+        assertEquals(round.words.map { it.clip(Language.WELSH) }.toSet(), effort.heard)
+        assertEquals("that was a new pennant", Game.LISTEN, visit.pennant)
+    }
+
+    @Test
+    fun `on a low screen there are never six pairs`() {
+        val top = Progress().set(Skill.of(Game.PAIRS, Language.WELSH), Step.FOURTH)
+        val visit = Visit(Rounds(KidsSettings(), Random(1), progress = { top }), voice)
+        listOf(true to 4, false to 6).forEach { (low, pairs) ->
+            visit.fits(low)
+            visit.play(Game.PAIRS)
+            assertEquals(pairs, visit.round!!.wagons)
+        }
     }
 }

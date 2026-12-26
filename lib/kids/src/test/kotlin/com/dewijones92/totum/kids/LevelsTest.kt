@@ -12,7 +12,7 @@ class LevelsTest {
 
     private class Child(settings: KidsSettings, seed: Int, var progress: Progress = Progress(), pairs: Int = 6) {
         val random = Random(seed)
-        val rounds = Rounds(settings, random, mostPairs = { pairs }, progress = { progress })
+        val rounds = Rounds(settings, random, progress = { progress }).apply { mostPairs = pairs }
         var effort = Effort()
 
         fun plays(game: Game, tap: (Round) -> Int): Round {
