@@ -79,7 +79,7 @@ internal class MapPlan(
                 null to Dot(0.258f, 0.815f),
                 Stop.PATCH to Dot(0.17f, 0.34f),
                 Stop.BAKERY to Dot(0.39f, 0.52f),
-                Stop.FLIGHT to Dot(0.608f, 0.74f),
+                Stop.FLIGHT to Dot(0.575f, 0.69f),
                 Stop.PARTY to Dot(0.82f, 0.36f),
             ),
             water = Water(
@@ -87,8 +87,8 @@ internal class MapPlan(
                 island = "M880 250Q880 90 1060 90T1262 260T1090 450T880 250Z",
             ),
             ways = Ways(
-                track = "M330 652C300 520 140 450 218 272C330 180 470 240 500 416C540 560 640 640 770 592",
-                flight = "M800 560Q900 500 1010 390",
+                track = "M330 652C300 520 140 450 218 272C330 180 470 240 500 416C530 530 620 620 736 552",
+                flight = "M770 520Q890 480 1010 390",
             ),
             stands = Stands(
                 castle = Dot(0.09f, 0.93f),
@@ -98,9 +98,8 @@ internal class MapPlan(
                     Dot(0.45f, 0.17f),
                     Dot(0.33f, 0.15f),
                     Dot(0.05f, 0.62f),
-                    Dot(0.47f, 0.84f),
-                    Dot(0.37f, 0.97f),
-                    Dot(0.26f, 0.57f),
+                    Dot(0.42f, 0.93f),
+                    Dot(0.265f, 0.6f),
                 ),
             ),
         )
@@ -122,14 +121,14 @@ internal class MapPlan(
                 flight = "M576 490Q600 350 440 260",
             ),
             stands = Stands(
-                castle = Dot(0.62f, 0.9f),
+                castle = Dot(0.78f, 0.86f),
                 peaks = listOf(Dot(0.3f, 0.17f), Dot(0.7f, 0.17f), Dot(0.5f, 0.13f)),
                 trees = listOf(
                     Dot(0.07f, 0.45f),
-                    Dot(0.5f, 0.47f),
+                    Dot(0.5f, 0.53f),
                     Dot(0.93f, 0.55f),
                     Dot(0.07f, 0.7f),
-                    Dot(0.92f, 0.82f),
+                    Dot(0.53f, 0.86f),
                 ),
             ),
         )

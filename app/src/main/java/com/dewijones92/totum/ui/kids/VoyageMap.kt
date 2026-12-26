@@ -112,14 +112,12 @@ private fun TheMap(board: Board, travels: Travels, visit: Visit, look: Look, nig
 }
 
 @Composable
-private fun FlagsOnTheMap(visit: Visit, look: Look, upright: Boolean) = Box(Modifier.fillMaxSize().safeDrawingPadding()) {
-    FlagRope(
-        visit = visit,
-        look = look,
-        across = if (upright) visit.languages.size + 1 else 2,
-        modifier = Modifier.align(if (upright) Alignment.BottomCenter else Alignment.BottomEnd).padding(EDGE),
-    )
-}
+private fun FlagsOnTheMap(visit: Visit, look: Look, upright: Boolean) =
+    Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+        val across = if (upright || look.room.low) visit.languages.size + 1 else 2
+        val place = if (upright) Alignment.BottomCenter else Alignment.BottomEnd
+        Box(Modifier.align(place).padding(EDGE)) { FlagRope(visit, look, across) }
+    }
 
 private fun MapPlan.MapOn.places(): List<Stop?> = listOf(null) + Stop.entries
 
@@ -208,10 +206,13 @@ private fun OnTheMap(
         Box(
             Modifier
                 .fillMaxSize()
-                .graphicsLayer { alpha = if (open) 1f else 0.72f }
                 .shadow(side * 0.04f, CircleShape)
                 .clip(CircleShape)
-                .drawBehind { worldOf(stop) },
+                .drawWithContent {
+                    worldOf(stop)
+                    drawContent()
+                    if (!open) drawRect(KidsLight, alpha = 0.5f)
+                },
         ) { Inside(stop, side, voyage) }
         Spacer(Modifier.fillMaxSize().border(side * 0.045f, KidsLight, CircleShape))
         if (stop != null && stop in voyage.stickers) Sticker(stop, side, voyage.lastCake)

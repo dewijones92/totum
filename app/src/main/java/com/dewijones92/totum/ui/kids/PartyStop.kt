@@ -94,12 +94,12 @@ private class Seats(val table: Float, val cake: Float, val birthday: Seat, val g
 private val SIDEWAYS = Seats(
     table = 0.84f,
     cake = 0.52f,
-    birthday = Seat(Dot(0.78f, 0.86f), 0.4f),
+    birthday = Seat(Dot(0.75f, 0.86f), 0.4f),
     guests = listOf(
         Seat(Dot(0.08f, 0.9f), 0.24f),
-        Seat(Dot(0.94f, 0.9f), 0.24f),
+        Seat(Dot(0.925f, 0.9f), 0.22f),
         Seat(Dot(0.24f, 0.88f), 0.2f),
-        Seat(Dot(0.62f, 0.7f), 0.14f),
+        Seat(Dot(0.17f, 0.68f), 0.18f),
     ),
 )
 private val UPRIGHT = Seats(
@@ -108,9 +108,9 @@ private val UPRIGHT = Seats(
     birthday = Seat(Dot(0.84f, 0.86f), 0.32f),
     guests = listOf(
         Seat(Dot(0.13f, 0.88f), 0.24f),
-        Seat(Dot(0.12f, 0.62f), 0.22f),
-        Seat(Dot(0.86f, 0.6f), 0.2f),
-        Seat(Dot(0.36f, 0.58f), 0.18f),
+        Seat(Dot(0.13f, 0.68f), 0.22f),
+        Seat(Dot(0.86f, 0.68f), 0.2f),
+        Seat(Dot(0.33f, 0.66f), 0.17f),
     ),
 )
 
@@ -175,9 +175,11 @@ private fun Evening() {
             drawOval(KidsPartyGrass, Offset(-size.width * 0.1f, ground - unit * 0.05f), hill)
             temple?.let { picture(it, Offset(size.width * 0.11f, ground + unit * 0.03f), unit * 0.3f) }
             stall?.let { picture(it, Offset(size.width * 0.9f, ground + unit * 0.05f), unit * 0.26f) }
-            val high = size.height * 0.05f
-            lanterns(Offset(size.width * 0.28f, high), Offset(size.width * 0.72f, high), unit * 0.12f, 5, unit * 0.055f)
-            lanterns(Offset(size.width * 0.72f, high), Offset(size.width * 1.04f, high), unit * 0.08f, 3, unit * 0.055f)
+            val high = size.height * if (size.height > size.width) 0.27f else 0.05f
+            listOf(-0.04f, 0.32f, 0.68f, 1.04f).zipWithNext { from, to ->
+                val left = Offset(size.width * from, high)
+                lanterns(left, Offset(size.width * to, high), unit * 0.12f, 3, unit * 0.055f)
+            }
         },
     )
 }
@@ -220,6 +222,7 @@ private fun Candlelight(
     val side = board.share(seats.cake)
     val wide = board.side * seats.cake
     val corner = Offset((board.wide - wide) / 2, board.high * (seats.table + 0.02f) - wide * 0.95f)
+    val around = Offset(corner.x, corner.y - wide * 0.47f)
     val flames = remember(board, cake) {
         List(cake.candles) { nth -> flameAt(nth, cake.candles).let { corner + Offset(it.x * wide, it.y * wide) } }
     }
@@ -238,7 +241,7 @@ private fun Candlelight(
     if (out.size >= cake.candles) return
     Spacer(
         Modifier
-            .offset { IntOffset(corner.x.roundToInt(), (corner.y - wide * 0.3f).roundToInt()) }
+            .offset { IntOffset(around.x.roundToInt(), around.y.roundToInt()) }
             .size(side)
             .testTag(KIDS_CANDLES_TAG)
             .semantics {
@@ -250,11 +253,10 @@ private fun Candlelight(
                 }
             }
             .pointerInput(flames) {
-                val from = Offset(corner.x, corner.y - wide * 0.3f)
                 awaitEachGesture {
                     val down = awaitFirstDown()
-                    wipe(from + down.position, TOUCH.toPx())
-                    drag(down.id) { wipe(from + it.position, WIPE.toPx()) }
+                    wipe(around + down.position, TOUCH.toPx())
+                    drag(down.id) { wipe(around + it.position, WIPE.toPx()) }
                 }
             },
     )
@@ -267,7 +269,7 @@ private fun Candlelight(
 private val GRANDMA = Passenger.Ours("👵", WordId("grandma"))
 private val GRANDAD = Passenger.Ours("👴", WordId("grandad"))
 private val WHOLE = setOf("🦆", "🐑")
-private val TOUCH = 44.dp
+private val TOUCH = 64.dp
 private val WIPE = 16.dp
 internal const val KIDS_GUEST_TAG = "kids-guest-"
 internal const val KIDS_CANDLES_TAG = "kids-candles"

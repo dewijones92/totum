@@ -1,9 +1,14 @@
 package com.dewijones92.totum.kids
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import com.dewijones92.totum.kids.Baking
+import com.dewijones92.totum.kids.BakingStep
+import com.dewijones92.totum.kids.Cake
+import com.dewijones92.totum.kids.Dot
+import com.dewijones92.totum.kids.Luggage
+import com.dewijones92.totum.kids.Stirring
+import com.dewijones92.totum.kids.Stop
+import com.dewijones92.totum.kids.Topping
+import com.dewijones92.totum.kids.Voyage
 
 class BakingTest {
     private val middle = Dot(0.5f, 0.5f)
@@ -50,10 +55,18 @@ class BakingTest {
 
     @Test
     fun `whoever comes back goes on from where the cake was`() {
-        fun back(cake: Cake) = Baking.of(Voyage(luggage = Luggage(cake = cake))).step
+        fun back(cake: Cake) = Baking.of(Voyage(train = Stop.BAKERY, luggage = Luggage(cake = cake))).step
         assertEquals(BakingStep.EGGS, back(Cake()))
         assertEquals(BakingStep.ICING, back(Cake(layers = 2)))
         assertEquals(BakingStep.FRUIT, back(Cake(layers = 2, toppings = listOf(berry))))
         assertEquals(BakingStep.CANDLES, back(Cake(layers = 2, toppings = listOf(berry), candles = 1)))
+    }
+
+    @Test
+    fun `a cake that has travelled on is painted again, and its candles are put on anew`() {
+        val done = Cake(layers = 2, toppings = listOf(berry), candles = 3)
+        val again = Baking.of(Voyage(train = Stop.FLIGHT, luggage = Luggage(cake = done)))
+        assertEquals(BakingStep.ICING, again.step)
+        assertEquals(done.copy(candles = 0), again.cake)
     }
 }

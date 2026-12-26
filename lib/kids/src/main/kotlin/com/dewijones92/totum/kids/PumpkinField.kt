@@ -1,5 +1,8 @@
 package com.dewijones92.totum.kids
 
+import com.dewijones92.totum.kids.Passenger
+import com.dewijones92.totum.kids.WordId
+
 public enum class PumpkinSize { SMALL, MIDDLE, BIG }
 
 public data class Find(val what: Passenger, val at: Dot)
@@ -19,7 +22,7 @@ public data class PumpkinField(
     }
 
     public companion object {
-        public val GATE: Dot = Dot(0.12f, 0.9f)
+        public val GATE: Dot = Dot(0.34f, 0.96f)
         public val PUMPKIN: Passenger = Passenger.Ours("pumpkin", WordId("pumpkin"))
         private const val REACH = 0.13f
         private val VISITORS = listOf(
@@ -27,7 +30,7 @@ public data class PumpkinField(
             listOf("🦆" to "duck", "🐑" to "sheep"),
             listOf("🐴" to "horse", "🐰" to "rabbit"),
         )
-        private val PLACES = listOf(Dot(0.78f, 0.5f), Dot(0.42f, 0.38f), Dot(0.86f, 0.92f))
+        private val PLACES = listOf(Dot(0.78f, 0.72f), Dot(0.45f, 0.66f), Dot(0.86f, 0.98f))
 
         public fun of(ride: Int): PumpkinField {
             val friends = VISITORS[ride % VISITORS.size].map { (drawn, word) -> Passenger.Ours(drawn, WordId(word)) }

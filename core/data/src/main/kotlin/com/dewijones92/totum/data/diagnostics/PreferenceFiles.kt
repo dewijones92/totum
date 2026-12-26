@@ -1,5 +1,7 @@
 package com.dewijones92.totum.data.diagnostics
 
+
+
 /** Which of the app's preference files a [StateDump] carries. */
 public object PreferenceFiles {
 
@@ -13,6 +15,7 @@ public object PreferenceFiles {
         "totum_test_holds",
         "totum_diagnostics",
         "totum_home_sign_in",
+        "totum_kids_voyage",
     )
 
     /** The files a dump carries. One in neither list is left out; `EveryPreferenceFileIsClassifiedTest` names it. */

@@ -65,9 +65,14 @@ internal fun StopScreen(
         voice = voice,
         onHome = travels::toTheMap,
         modifier = Modifier.fillMaxSize(),
+        below = look.room.teller + EDGE,
         board = board,
     )
-    if (onDone != null) OnWithTheTrain(look.clock, onDone, Modifier.align(Alignment.BottomEnd).padding(EDGE))
+    if (onDone != null) {
+        val above = if (look.room.wide || asked == null) 0.dp else look.room.teller + EDGE
+        val place = Modifier.align(Alignment.BottomEnd).padding(EDGE).padding(bottom = above)
+        OnWithTheTrain(look.clock, onDone, place)
+    }
 }
 
 @Composable

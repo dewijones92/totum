@@ -96,10 +96,10 @@ private fun BoxScope.Windows(friends: List<Passenger>, side: Dp) = friends.zip(W
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .align(BiasAlignment(across, -0.12f))
-            .size(side * 0.15f)
+            .size(side * 0.14f)
             .background(KidsMeadowSky[1], CircleShape)
             .border(side * 0.012f, KidsLight, CircleShape),
-    ) { Drawn(friend.drawn, side * 0.12f) }
+    ) { Drawn(friend.drawn, side * 0.11f) }
 }
 
 @Composable
@@ -180,7 +180,7 @@ private val CLOUDS = listOf(
     Triple(2.7f, 0.22f, 0.13f),
     Triple(3.2f, 0.1f, 0.14f),
 )
-private val WINDOWS = listOf(0.34f, 0f, -0.34f)
+private val WINDOWS = listOf(0.49f, -0.13f, 0.18f)
 private val WHALES = listOf(0.34f, 0.66f)
 internal const val KIDS_PLANE_TAG = "kids-plane"
 internal const val KIDS_WHALE_TAG = "kids-whale-"

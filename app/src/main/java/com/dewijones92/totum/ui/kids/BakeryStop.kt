@@ -74,7 +74,12 @@ internal fun BakeryStop(travels: Travels, look: Look, voice: KidsVoice) {
                     now(baking.crack())
                     travels.count(baking.cracked)
                 }
-                BakingStep.STIR -> Bowl(board, baking, ::now)
+                BakingStep.STIR -> Bowl(
+                    board = board,
+                    baking = baking,
+                    onStir = { at, middle -> now(baking.stir(at, middle)) },
+                    onLift = { now(baking.copy(stirring = baking.stirring.lifted())) },
+                )
                 BakingStep.OVEN -> Oven(board) { now(baking.bake(LAYERS)) }
                 BakingStep.ICING -> Icing(board, baking.cake, travels) { now(baking.copy(cake = it)) }
                 BakingStep.FRUIT -> Fruit(board, baking.cake, travels) { now(baking.copy(cake = it)) }
@@ -161,14 +166,13 @@ private fun Mixture(board: Board, baking: Baking, turned: Float) {
 }
 
 @Composable
-private fun Bowl(board: Board, baking: Baking, onStir: (Baking) -> Unit) {
+private fun Bowl(board: Board, baking: Baking, onStir: (Dot, Dot) -> Unit, onLift: () -> Unit) {
     var turned by remember { mutableFloatStateOf(0f) }
-    val now by rememberUpdatedState(baking)
     val middle = board.spot(MIDDLE) - Offset(0f, board.side * BOWL * 0.69f)
     val scope = rememberCoroutineScope()
     fun stir(at: Offset) {
         turned = atan2(at.y - middle.y, at.x - middle.x)
-        onStir(now.stir(Dot(at.x, at.y), Dot(middle.x, middle.y)))
+        onStir(Dot(at.x, at.y), Dot(middle.x, middle.y))
     }
     Box(
         Modifier.fillMaxSize().testTag(KIDS_BOWL_TAG).pointerInput(board) {
@@ -176,7 +180,7 @@ private fun Bowl(board: Board, baking: Baking, onStir: (Baking) -> Unit) {
                 val down = awaitFirstDown()
                 stir(down.position)
                 drag(down.id) { stir(it.position) }
-                onStir(now.copy(stirring = now.stirring.lifted()))
+                onLift()
             }
         },
     ) {
@@ -185,7 +189,7 @@ private fun Bowl(board: Board, baking: Baking, onStir: (Baking) -> Unit) {
             scope.launch {
                 Animatable(0f).animateTo(Stirring.ENOUGH + 0.1f, tween(STIRS_MS, easing = LinearEasing)) {
                     val angle = value * 2 * PI.toFloat()
-                    if (now.step == BakingStep.STIR) stir(middle + Offset(cos(angle), sin(angle)) * board.side * 0.2f)
+                    stir(middle + Offset(cos(angle), sin(angle)) * board.side * 0.2f)
                 }
             }
         }

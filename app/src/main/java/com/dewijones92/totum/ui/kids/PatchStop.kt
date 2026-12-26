@@ -93,8 +93,8 @@ internal fun PatchStop(travels: Travels, look: Look, voice: KidsVoice) {
 
 @Composable
 private fun Farm(board: Board) {
-    Drawn("castle", board.share(0.34f), Modifier.standing(board, board.share(0.34f)) { Dot(0.88f, 0.34f) })
-    Drawn("barn", board.share(0.4f), Modifier.standing(board, board.share(0.4f)) { Dot(0.16f, 0.46f) })
+    Drawn("castle", board.share(0.3f), Modifier.standing(board, board.share(0.3f)) { Dot(0.88f, 0.5f) })
+    Drawn("barn", board.share(0.4f), Modifier.standing(board, board.share(0.4f)) { Dot(0.16f, 0.6f) })
 }
 
 @Composable
@@ -157,7 +157,7 @@ private fun Wagons(board: Board, loading: Loading, travels: Travels, onPut: (Pum
     val roll = remember { Animatable(1f) }
     LaunchedEffect(Unit) { roll.animateTo(0f, tween(ROLLS_IN_MS, easing = FastOutSlowInEasing)) }
     PumpkinSize.entries.forEach { size ->
-        val side = board.share(size.share * 1.5f)
+        val side = board.share(size.share * 1.35f)
         Box(Modifier.standing(board, side) { Dot(size.across + roll.value, 0.98f) }) {
             if (size in loading.placed) {
                 Drawn("pumpkin", side * 0.62f, Modifier.align(BiasAlignment(0f, -0.35f)))
@@ -207,8 +207,8 @@ private val PumpkinSize.spoken: String
     }
 
 private val PumpkinSize.share: Float get() = 0.15f + ordinal * 0.08f
-private val PumpkinSize.across: Float get() = listOf(0.16f, 0.46f, 0.82f)[ordinal]
-private val PumpkinSize.waits: Dot get() = listOf(Dot(0.7f, 0.52f), Dot(0.2f, 0.56f), Dot(0.45f, 0.54f))[ordinal]
+private val PumpkinSize.across: Float get() = listOf(0.11f, 0.385f, 0.77f)[ordinal]
+private val PumpkinSize.waits: Dot get() = listOf(Dot(0.72f, 0.68f), Dot(0.18f, 0.7f), Dot(0.45f, 0.72f))[ordinal]
 
 private val ROLLS = spring<Offset>(Spring.DampingRatioNoBouncy, Spring.StiffnessVeryLow)
 internal const val KIDS_FIELD_TAG = "kids-field"

@@ -1,25 +1,14 @@
 package com.dewijones92.totum.ui.kids
 
-import android.content.Context
-import android.graphics.BitmapFactory
-import android.util.LruCache
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.Dp
-import androidx.core.graphics.drawable.toBitmap
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.kids.KidsCorner
@@ -56,8 +45,11 @@ internal object KidsPictures {
         held.put(drawn, it)
     }
 
+    private fun drawable(context: Context, id: Int): Drawable =
+        checkNotNull(ResourcesCompat.getDrawable(context.resources, id, context.theme))
+
     private fun read(context: Context, drawn: String): ImageBitmap? = runCatching {
-        val own = OWN[drawn]?.let { checkNotNull(context.getDrawable(it)).toBitmap(OWN_SIDE, OWN_SIDE) }
+        val own = OWN[drawn]?.let { drawable(context, it).toBitmap(OWN_SIDE, OWN_SIDE) }
         (own ?: context.assets.open(fileOf(drawn)).use(BitmapFactory::decodeStream)).asImageBitmap()
     }.onFailure { Diag.warn(KidsCorner.TAG, "no picture for $drawn; its emoji is shown", it) }.getOrNull()
 }

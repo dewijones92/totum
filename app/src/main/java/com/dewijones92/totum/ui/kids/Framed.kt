@@ -8,13 +8,13 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.kids.Clip
 import com.dewijones92.totum.kids.KidsVoice
@@ -27,6 +27,7 @@ internal fun Framed(
     voice: KidsVoice,
     onHome: () -> Unit,
     modifier: Modifier = Modifier,
+    below: Dp = 0.dp,
     board: @Composable BoxScope.() -> Unit,
 ) = Column(modifier) {
     if (look.room.wide) {
@@ -56,7 +57,9 @@ internal fun Framed(
             HomeButton(onHome)
         }
         Box(Modifier.weight(1f).padding(horizontal = EDGE), content = board)
-        if (asked != null) Teller(asked, voice, look, Modifier.padding(start = EDGE, top = EDGE))
+        Box(Modifier.heightIn(min = below)) {
+            if (asked != null) Teller(asked, voice, look, Modifier.padding(start = EDGE, top = EDGE))
+        }
     }
 }
 
