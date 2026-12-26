@@ -3,41 +3,43 @@ title: Totum TV is found, and opens, while something else is on the TV
 kind: todo
 area: cast
 priority: medium
-status: open — not decided; for the second pull request of Totum TV (ADR 297)
+status: open — decided 2026-12-26, being built; first after, or with, the pull request that brings Totum TV (ADR 297)
 updated: 2026-12-26
 ---
 
 # Totum TV is found, and opens, while something else is on the TV
 
-Today Totum TV has to be opened on the TV. Home stops it. Two separate things are missing, and each has a price. The Android facts
-below are from its documentation as remembered on 2026-12-26: check each on a TV emulator before building.
+Dewi asked for it on 26 Dec 2026: ready when the TV starts, and it opens by itself when a phone sends something. Today Totum TV has to be
+opened on the TV, and Home stops it.
 
-## 1. Being found: a foreground service
+## What Android allows, read on 2026-12-26
 
-A service that announces the TV and keeps its port open while another app is on the screen.
+- **A service at boot.** Android 15 blocks some kinds from starting at boot; `connectedDevice` is not one of them
+  ([Android 15](https://developer.android.com/about/versions/15/behavior-changes-15)). Its precondition is met by declaring
+  `CHANGE_WIFI_MULTICAST_STATE` ([kinds](https://developer.android.com/develop/background-work/services/fgs/service-types)). A start
+  after boot or after an update is allowed.
+- **Opening over another app.** Android 7 to 9: free. From Android 10 it needs "Display over other apps"
+  ([rules](https://developer.android.com/guide/components/activities/background-starts)). Android's own source still allows it that way
+  in 15 and 16 (`BackgroundActivityStartController`, `BAL_ALLOW_SAW_PERMISSION`).
+- **The page for that permission** is in Google's TV settings from Android 11 on, not in 10. A maker may differ.
+- Android tells nobody when it refuses such a start, so the app has to look whether it is really in front.
 
-- **It costs** a notification that stays, a permission for the kind of service, and memory all the time on a TV that may have
-  1 to 2 GB. It also leaves a port open day and night, where today it is open only while Totum TV is on the screen.
-- **After the TV is switched on** it needs a start at boot. Android 15 no longer lets a media playback service start there, so the
-  kind would have to be `connectedDevice`.
-- **Makers stop such services** on some TVs, so the phone must still say plainly when the TV is not there.
+None of it is tried on an emulator or a TV yet.
 
-## 2. Opening over another app
+## How
 
-- **Android 7 to 9:** an app may open its own screen from the background. Nothing more is needed.
-- **Android 10 and newer:** it needs "Display over other apps", asked for once. Some TVs have no page for that in their settings, and
-  then only a computer with `adb` can give it. The same permission lets an app draw over everything, which is a lot to ask.
-- **Without it:** a notification that somebody has to open. Many TVs show notifications badly or not at all.
+1. One service owns the port and the announcing, from the first pairing on, at boot and after an update. A switch in Totum TV turns it
+   off. Without a paired phone it does not run.
+2. The player is made when a phone comes and let go afterwards. Idle memory is measured.
+3. A paired phone calls: wake the screen, open, and look for up to 3 s whether Totum TV is in front. If not, a notification, and the
+   phone gets the failure `NOT_ON_SCREEN`, which every phone app knows.
+4. The permission is asked for once, after the first pairing, with one sentence and a button. Without such a page: how it works without.
+5. The screen goes back to what was there only if Totum TV opened by itself: at once when the phone lets go, or 30 s after the end if
+   nothing follows.
+6. Home stops what plays; the TV stays findable.
+7. Strangers get the greeting, and a PIN only while Totum TV is on the screen (done).
+8. The phone keeps a paired TV that is not found in its list, last. A tap calls it at its last address, or says what to do. It needs the
+   TV's name and address kept beside the secret.
+9. Tests on TV emulators with Android 9, 12, 14 and 16.
 
-## 3. The cheap half: the phone remembers
-
-The phone knows the TVs it is paired with. It could list one that is closed, last in the list, with "Open Totum TV on it first". That
-costs nothing on the TV, and tells somebody why the TV is not there. It needs the TV's name kept beside the secret.
-
-## Suggested order
-
-0. The phone lists the paired TVs that are closed (3).
-
-1. Learn the Android version of the TV. Up to Android 9 the service alone does everything.
-2. Build the service, off until it is switched on in Totum TV ("Let phones find this TV all the time").
-3. Ask for the permission only on Android 10 and newer, and only after a phone has called in vain.
+What no emulator shows: a TV in standby, and makers that stop such services.

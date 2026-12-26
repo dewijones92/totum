@@ -345,6 +345,6 @@ command).
 - [🔈 A second queue on the Pi's speakers](speaker-queues.md) — superseded 2026-11-07: folded into `TargetDeck` (ADR 152, [the Pi playing everywhere](pi-plays-everywhere.md)); `TargetDeckSpeakerTest` covers it
 - [🏠 Move or copy a phone download to home](move-to-home.md) — done 2026-11-01 (ADRs 110, 111)
 - [✨ Ask about anything, as a chat that knows your taste](ask-everything.md) — done 2026-11-01 (ADR 109; chats kept across restarts the same day)
-- [📺 Totum TV is found, and opens, while something else is on the TV](totum-tv-found-while-something-else-is-open.md) — open, not decided; what each way costs (ADR 297)
+- [📺 Totum TV is found, and opens, while something else is on the TV](totum-tv-found-while-something-else-is-open.md) — open, decided and being built (ADR 297)
 - [🖼️ Photos on every nearby device, Totum TV first, and the album picture with a song](totum-tv-photos-and-album-pictures.md) — open, the first pull request after Totum TV (ADR 297)
 - [📺 Totum TV decodes for itself, and says what it can](totum-tv-decodes-for-itself.md) — open, after photos; sizes and licences measured (ADR 297)

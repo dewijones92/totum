@@ -38,6 +38,8 @@ has commands with numbers, a long poll, a report each second and buttons that as
   something plays.
 - **"Come here" is signed** with the pairing's secret, over its method and path and a number that is used once and lasts 30 s. It
   carries a port and no address: the TV goes to whoever called.
+- **A stranger gets the greeting, and a PIN only while Totum TV is on the screen.** The number a phone signs its call with goes to
+  paired phones only.
 - **The TV's calls to the phone use a key made for that visit**, which opens only hello, poll, state, do and bye, only as this TV,
   and never the queue.
 - **It loads only the phone's own streams**: paths under `/c/` or `/p/`, at the address that called. The player's data source refuses
