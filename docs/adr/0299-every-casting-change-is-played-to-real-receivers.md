@@ -29,8 +29,8 @@ screen, and Kodi says PLAYING while it shows nothing. Every unit test was green 
 - Every receiver gets every kind of thing (`Kind`) and every step (`Step`): start, start at a kept place, seek, pause and on, next, and
   one end. "Next" is a fresh load. For a song and a saved film, "queue goes on" puts two short items into the Pi's own
   `TargetDeck` and touches nothing: the second must play after the first one's end. `ReceiverMatrixTest` is the same code for all of them.
-- A pause is looked at three times, 3 s apart. The last two places must be the same and the first may be a second earlier, because a
-  receiver that tells whole seconds can settle one late. A place that goes on growing is no pause.
+- A pause is looked at three times, 3 s apart, and the three places must lie within a second of each other: some receivers tell whole
+  seconds only, and one paused at the edge of a second goes back and forth between two. A clock that goes on is 6 s further by then.
 - **PLAYING proves nothing.** What counts is the receiver's own log or its own API, the clock moving, and a picture of its screen with
   the test film on it.
 - **A known gap is written down with its reason** and shows as 🟡. When it starts to work the run goes red (🎉) until the gap is taken
