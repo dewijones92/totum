@@ -190,3 +190,20 @@ went round every few seconds for a list nobody could see. `nearbySearchWanted` n
 on, over a video or over the kids' games, unless something is casting. The last list stands meanwhile. When the lock comes off the
 search starts again, as it does when a page with the list opens. Kid TV without the lock pauses nothing, because the grown-up is
 using the screen. Tests: `NearbySearchPauseTest`, `NearbyRuntimeSmokeTest`.
+
+## Amendment 2026-12-26: a film is called a video, to every DLNA renderer
+
+Every load called itself `object.item.audioItem.musicTrack`, whatever was sent. A TV app that chooses its screen by that class put a
+film on its music screen: it fetched the picture and never showed it. Now the class says what is sent.
+
+- `Didl.item` has no default class and `CastControl.load` takes `picture`, so no caller can leave it out.
+- On the phone the answer comes from the stream itself (`CastStreamServer.sendsPicture`): a film sent as sound by choice, or whose
+  picture HLS cannot carry, is music. For a stream the home server makes, what the app meant to play decides. On the Pi it is what
+  the target was asked to play.
+- A picture is never sent under an `audio/` type, even when that is the only list the renderer names.
+
+A slow TV took six to eight seconds to answer a load, about as long as we waited (8 s). A load now waits 20 s. Questions still wait
+8 s. One tap also sent the same item twice, because the player loads when it is given an item and again when it is prepared. A
+prepare of an item that is already under way now sends nothing, and a load that something newer replaced is dropped before it is sent.
+
+**Not covered:** changing from AirPlay to DLNA on the same TV still sends the item to the old connection first.
