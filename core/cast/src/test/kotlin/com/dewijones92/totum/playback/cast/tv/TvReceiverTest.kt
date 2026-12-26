@@ -125,6 +125,17 @@ class TvReceiverTest {
     }
 
     @Test
+    fun `every volume arrives as it was sent`() {
+        val phone = connect()
+        val sent = listOf(0, 29, 57, 58, 100)
+
+        sent.forEach { percent -> phone.link.send(TV_ID, """{"do":"volume","level":${percent / 100.0}}""") }
+
+        eventually("the last one arrives") { "volume 100" in player.told }
+        assertEquals(sent.map { "volume $it" }, player.told.filter { it.startsWith("volume") })
+    }
+
+    @Test
     fun `a photo and an album picture from a later phone are passed over, and what plays goes on`() {
         val phone = connect()
         phone.stream(1)

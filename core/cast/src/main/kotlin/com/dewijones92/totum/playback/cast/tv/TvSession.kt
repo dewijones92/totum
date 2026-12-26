@@ -9,6 +9,7 @@ import kotlinx.serialization.SerializationException
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.roundToInt
 
 public data class TvFacts(val id: String, val name: String, val codecs: String, val height: Int?)
 
@@ -169,7 +170,7 @@ internal class TvSession(
             "pause" -> player.pause()
             "seek" -> player.seekTo(command.pos.coerceAtLeast(0))
             "rate" -> player.rate(command.rate)
-            "volume" -> player.volume((command.level.coerceIn(0.0, 1.0) * PERCENT).toInt())
+            "volume" -> player.volume((command.level.coerceIn(0.0, 1.0) * PERCENT).roundToInt())
             "stop" -> {
                 loaded = null
                 refused = null
