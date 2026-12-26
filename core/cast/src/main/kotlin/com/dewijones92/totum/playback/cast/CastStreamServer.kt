@@ -10,6 +10,8 @@ import com.dewijones92.totum.domain.pictureAt
 import com.dewijones92.totum.playback.CastCodecStep
 import com.dewijones92.totum.playback.CastProblem
 import com.dewijones92.totum.playback.CastStage
+import com.dewijones92.totum.playback.cast.control.FileKind
+import com.dewijones92.totum.playback.cast.control.TakesFile
 import java.io.File
 import java.io.IOException
 import java.net.URI
@@ -84,7 +86,8 @@ public class CastStreamServer(
 
     private val server = CastHttpServer(
         handle = { request ->
-            alsoServes(request) ?: live.replyTo(request) ?: relayedHls(request) ?: sharedFile(request)
+            alsoServes(request) ?: live.replyTo(request) ?: relayedHls(request) ?: original(request)
+                ?: sharedFile(request)
                 ?: screens?.replyTo(request) ?: handle(request)
         },
         ownPageOnly = { request -> screens?.owns(request.path) == true },
@@ -101,6 +104,7 @@ public class CastStreamServer(
     private val latest = ConcurrentHashMap<String, Session>()
     private val live = LiveCasts()
     private val hlsCasts = HlsCasts(upstream, subtitlesFrom ?: upstream)
+    private val originals = OriginalCasts(upstream, lookMs, later)
     private val files = SharedFiles(sharesFrom, now)
     private val holdingForFiles = AtomicBoolean(false)
 
@@ -805,6 +809,34 @@ public class CastStreamServer(
         return "$base/c/${open(item, sources, base, format)}/${format.file}"
     }
 
+    public fun originalFor(item: CastItem, owner: String, takes: (FileKind) -> TakesFile): Original {
+        val token = random.token()
+        val given = originals.open(item, owner, token, boundBase(), takes)
+        if (given is Original.Given) {
+            latest.remove(item.mediaId)
+            host.hold(true)
+            tvs.stage(item.mediaId, CastStage.PREPARING)
+            reach.handedOver(item.mediaId, token)
+        }
+        return given
+    }
+
+    public fun originalRefused(url: String): OriginalRefusal = originals.refused(url)
+
+    private fun original(request: HttpRequest): HttpReply? {
+        val asked = originals.askedFor(request) ?: return null
+        reach.reached(asked.mediaId, request.from)
+        val reply = try {
+            asked.reply(request)
+        } catch (e: IOException) {
+            failures.failed(asked.mediaId, "the original", e)
+            throw e
+        }
+        failures.worked(asked.mediaId)
+        if (asked.startsNow()) tvs.stage(asked.mediaId, null)
+        return reply
+    }
+
     public fun sendsPicture(url: String): Boolean? {
         val session = sessions[url.substringAfter("/c/", "").substringBefore('/')] ?: return null
         val startedAt = System.nanoTime()
@@ -882,6 +914,7 @@ public class CastStreamServer(
     public fun release(mediaId: String) {
         val relayed = hlsCasts.release(mediaId)
         if (relayed > 0) Diag.log("cast", "$mediaId: released $relayed relayed HLS stream(s)")
+        originals.release(mediaId)
         val mine = sessions.entries.filter { it.value.item.mediaId == mediaId }
         mine.forEach { (token, session) ->
             sessions.remove(token)
@@ -948,6 +981,7 @@ public class CastStreamServer(
         triedAfterwards.clear()
         live.clear()
         hlsCasts.clear()
+        originals.clear()
         sessions.values.forEach { it.close() }
         sessions.clear()
         ceilings.clear()
@@ -1108,6 +1142,9 @@ public class CastStreamServer(
                 "a single muxed stream"
             else -> null
         }
+
+        internal fun isAList(uri: String): Boolean =
+            MANIFEST_HINTS.any(uri::contains) || HlsRelay.needs(uri) || LocalManifests.isLive(uri)
 
         internal fun pathOf(url: String): String {
             if (!url.startsWith("file:")) return url

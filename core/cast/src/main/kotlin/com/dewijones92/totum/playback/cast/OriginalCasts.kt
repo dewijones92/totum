@@ -1,0 +1,238 @@
+package com.dewijones92.totum.playback.cast
+
+import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.playback.cast.control.DlnaFile
+import com.dewijones92.totum.playback.cast.control.FileFacts
+import com.dewijones92.totum.playback.cast.control.FileKind
+import com.dewijones92.totum.playback.cast.control.NoOriginal
+import com.dewijones92.totum.playback.cast.control.TakesFile
+import java.io.File
+import java.io.FilterInputStream
+import java.io.IOException
+import java.io.InputStream
+import java.net.URLDecoder
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+
+public sealed interface Original {
+    public class Given(public val url: String, public val type: String, public val file: FileFacts) : Original
+
+    public class None(public val why: NoOriginal) : Original
+}
+
+public enum class OriginalRefusal { THE_DEVICE_WOULD_NOT, ITS_SOURCE_BROKE }
+
+internal class OriginalCasts(
+    private val upstream: (String, String?) -> UpstreamReply,
+    private val lookMs: Long,
+    private val later: (Long, () -> Unit) -> Unit,
+) {
+    private val entries = ConcurrentHashMap<String, Entry>()
+
+    fun open(
+        item: CastItem,
+        owner: String,
+        token: String,
+        base: String?,
+        takes: (FileKind) -> TakesFile,
+    ): Original {
+        letGoOfWhat(owner)
+        val address = item.wholeAddress()
+        return when {
+            address == null -> noneOf(item, NoOriginal.COMES_APART)
+            CastStreamServer.isAList(address) -> noneOf(item, NoOriginal.A_LIST)
+            base == null -> noneOf(item, NoOriginal.NO_PLACE_TO_FETCH_IT)
+            else -> readable(item, address) { file, kind ->
+                when (val taken = takes(kind)) {
+                    is TakesFile.No -> noneOf(item, taken.why, kind)
+                    is TakesFile.As -> {
+                        entries[token] = Entry(item.mediaId, owner, file, taken.type)
+                        val url = "$base/c/$token/$NAME${endingOf(kind.type)}"
+                        Diag.log(
+                            "cast",
+                            "dewidebug ${item.mediaId} -> $url: the original, $kind, ${file.bytes} bytes, " +
+                                "${item.durationMs ?: "unknown"}ms, given to $owner as ${taken.type}, " +
+                                "from ${if (address.startsWith("http")) "the web" else "disk"}",
+                        )
+                        Original.Given(url, taken.type, FileFacts(kind, file.bytes, item.durationMs))
+                    }
+                }
+            }
+        }
+    }
+
+    private fun readable(item: CastItem, address: String, use: (WholeFile, FileKind) -> Original): Original {
+        val looked = awaiting("the look at the original of ${item.mediaId}", lookMs, letItFinish = true) {
+            Looked(WholeFile.at(address, upstream))
+        }
+        val file = looked?.file
+        if (looked == null || file == null) {
+            return noneOf(item, if (looked == null) NoOriginal.NOT_READ_IN_TIME else NoOriginal.NOT_IN_PARTS)
+        }
+        val kind = kindOf(item, address, file)
+        return when {
+            kind == null -> noneOf(item, NoOriginal.NOT_READ_IN_TIME)
+            item.listening && kind.picture -> noneOf(item, NoOriginal.ONLY_THE_SOUND_OF_A_FILM)
+            else -> use(file, kind)
+        }
+    }
+
+    private class Looked(val file: WholeFile?)
+
+    private fun noneOf(item: CastItem, why: NoOriginal, kind: FileKind? = null): Original.None {
+        val what = kind?.let { " ($it)" }.orEmpty()
+        Diag.log("cast", "dewidebug ${item.mediaId}: not given as its original$what: ${why.why}")
+        return Original.None(why)
+    }
+
+    private fun letGoOfWhat(owner: String) {
+        val before = entries.filterValues { it.owner == owner }.keys
+        if (before.isNotEmpty()) later(STILL_ASKED_FOR_MS) { before.forEach(entries::remove) }
+    }
+
+    fun askedFor(request: HttpRequest): Entry? = entries[tokenIn(request.path)]
+
+    fun refused(url: String): OriginalRefusal {
+        val entry = entries.remove(tokenIn("/c/" + url.substringAfter("/c/", "")))
+        val why = if (entry?.broke == true) OriginalRefusal.ITS_SOURCE_BROKE else OriginalRefusal.THE_DEVICE_WOULD_NOT
+        Diag.warn("cast", "dewidebug ${entry?.mediaId ?: "an item let go"}: the original was not played ($why)")
+        return why
+    }
+
+    fun release(mediaId: String) {
+        entries.values.removeAll { it.mediaId == mediaId }
+    }
+
+    fun clear() = entries.clear()
+
+    private fun kindOf(item: CastItem, address: String, file: WholeFile): FileKind? {
+        val found = awaiting("the look for a picture in the original of ${item.mediaId}", lookMs, letItFinish = true) {
+            try {
+                VideoProbe.of(file::read, item.mediaId)
+            } catch (e: UnreadableLayout) {
+                FoundVideo.Unsendable("a film Totum cannot cut (${e.message})")
+            }
+        }
+        val named = typeByName(address) ?: file.saidType?.takeIf { it.startsWith(VIDEO) || it.startsWith(AUDIO) }
+        val picture = when (found) {
+            null -> named?.startsWith(VIDEO) ?: return null
+            is FoundVideo.NoPicture -> false
+            else -> true
+        }
+        val codec = when (found) {
+            is FoundVideo.Remuxed -> found.video.codecs
+            is FoundVideo.Fragmented -> found.layout.codecs
+            else -> null
+        }
+        return FileKind(typeOf(named ?: typeOfBytes(file), picture), codec?.substringBefore('.'))
+    }
+
+    private fun typeOfBytes(file: WholeFile): String? {
+        val head = file.read(ByteSpan(0, FIRST_FEW - 1))
+        return when {
+            Mp4Layout.isMp4(head) -> "video/mp4"
+            Ebml.isEbml(head) -> "video/x-matroska"
+            else -> null
+        }
+    }
+
+    internal class Entry(
+        val mediaId: String,
+        val owner: String,
+        private val file: WholeFile,
+        private val type: String,
+    ) {
+        private val asked = AtomicInteger()
+
+        private val flowing = AtomicBoolean(false)
+
+        fun startsNow(): Boolean = flowing.compareAndSet(false, true)
+
+        @Volatile
+        var broke = false
+            private set
+
+        fun reply(request: HttpRequest): HttpReply {
+            val range = request.header("range")
+            val number = asked.incrementAndGet()
+            if (number <= LOG_FIRST || number % LOG_EVERY == 0) {
+                Diag.log(
+                    "cast",
+                    "dewidebug $mediaId: ${request.from} ${request.method} #$number of the original, range=$range",
+                )
+            }
+            val part = LocalRanges.Part.of(range, file.bytes)
+            val body = if (request.method == "HEAD") null else opened(part)
+            val reply = LocalRanges.replyFor(file.bytes, range, type) { _, _ -> body ?: ByteArray(0).inputStream() }
+            return reply.with(whatItSaysToDlna(request))
+        }
+
+        private fun opened(part: LocalRanges.Part): InputStream? = when (part) {
+            LocalRanges.Part.None -> null
+            LocalRanges.Part.Whole -> from(0, file.bytes)
+            is LocalRanges.Part.Of -> from(part.first, part.length)
+        }
+
+        private fun from(first: Long, length: Long): InputStream =
+            noted { Noted(file.from(first, length)) }.also { broke = false }
+
+        private fun <T> noted(read: () -> T): T = try {
+            read()
+        } catch (e: IOException) {
+            broke = true
+            Diag.warn("cast", "dewidebug $mediaId: the source of the original broke: ${e.message}")
+            throw e
+        }
+
+        private inner class Noted(source: InputStream) : FilterInputStream(source) {
+            override fun read(): Int = noted { super.read() }
+            override fun read(b: ByteArray, off: Int, len: Int): Int = noted { super.read(b, off, len) }
+        }
+
+        private fun whatItSaysToDlna(request: HttpRequest): Map<String, String> = buildMap {
+            put("transferMode.dlna.org", request.header("transferMode.dlna.org") ?: "Streaming")
+            if (request.header("getcontentFeatures.dlna.org") == "1") put("contentFeatures.dlna.org", DlnaFile.FEATURES)
+        }
+    }
+
+    private companion object {
+        const val NAME = "original"
+        const val VIDEO = "video/"
+        const val AUDIO = "audio/"
+        const val STILL_ASKED_FOR_MS = 30_000L
+        const val LOG_FIRST = 10
+        const val LOG_EVERY = 50
+        const val FIRST_FEW = 64L
+
+        fun CastItem.wholeAddress(): String? = when {
+            listening -> separateAudioUrl ?: uri
+            separateAudioUrl == null -> uri
+            else -> null
+        }
+
+        fun tokenIn(path: String): String {
+            val parts = path.substringBefore('?').trim('/').split('/')
+            return if (parts.first() == "c") parts.getOrNull(1).orEmpty() else ""
+        }
+
+        fun typeByName(address: String): String? {
+            val said = Regex("[?&]mime=([^&]+)").find(address)?.takeIf { isYouTubes(address) }?.groupValues?.get(1)
+            if (said != null) return URLDecoder.decode(said, Charsets.UTF_8.name())
+            val name = address.substringBefore('?').substringBefore('#').substringAfterLast('/')
+            return SharedFiles.typeOf(File(name), Sharing.MEDIA)?.takeUnless { it.startsWith("image/") }
+        }
+
+        fun typeOf(named: String?, picture: Boolean): String = when {
+            named == null -> if (picture) "video/mp4" else "audio/mpeg"
+            else -> (if (picture) VIDEO else AUDIO) + named.substringAfter('/')
+        }
+
+        fun endingOf(type: String): String = "." + (SharedFiles.endingOf(type) ?: type.substringAfter('/'))
+    }
+}
+
+private fun HttpReply.with(more: Map<String, String>): HttpReply = when (this) {
+    is HttpReply.Bytes -> copy(extra = extra + more)
+    is HttpReply.Stream -> HttpReply.Stream(status, type, length, extra + more, open)
+}
