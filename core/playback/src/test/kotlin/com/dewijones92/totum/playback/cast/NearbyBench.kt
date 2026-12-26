@@ -21,6 +21,7 @@ internal class FakeCastControl(
 
     override var onEnded: (failed: Boolean) -> Unit = {}
     override var onLost: (reason: String) -> Unit = {}
+    override var onStartMissed: (wantedMs: Long) -> Unit = {}
 
     override fun load(url: String, contentType: String, title: String, startAtMs: Long, picture: Boolean) {
         calls += "load:$url|$contentType|$title|$startAtMs"
@@ -81,6 +82,7 @@ internal fun bridge(
     onLoadFailed: (String, String?) -> Unit = { _, _ -> },
     onStoppedThere: (Boolean) -> Unit = {},
     onRefused: (NearbyRefusal) -> Unit = {},
+    onStartMissed: (String, Long) -> Unit = { _, _ -> },
     endsAtMs: (String) -> Long? = { null },
 ): CastControlBridge<FakeItem> = CastControlBridge(
     itemMeta = { NearbyItemMeta(it.id, it.title, it.durationMs) },
@@ -91,6 +93,7 @@ internal fun bridge(
     onLoadFailed = onLoadFailed,
     onStoppedThere = onStoppedThere,
     onRefused = onRefused,
+    onStartMissed = onStartMissed,
     endsAtMs = endsAtMs,
     now = now,
     io = io,

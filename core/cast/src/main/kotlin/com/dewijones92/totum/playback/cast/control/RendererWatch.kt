@@ -12,6 +12,7 @@ public class RendererSnapshot(
     public val durationMs: Long?,
     public val errored: Boolean = false,
     public val detail: String = "",
+    public val tellsItsPlace: Boolean = true,
 )
 
 public class RendererWatch(
@@ -29,6 +30,8 @@ public class RendererWatch(
 
     public var onPlaysNow: (playing: Boolean) -> Unit = {}
 
+    public var onStartMissed: (wantedMs: Long) -> Unit = {}
+
     private val lock = Any()
 
     @Volatile private var latest: CastReading? = null
@@ -40,6 +43,8 @@ public class RendererWatch(
     @Volatile private var sawPlaying = false
 
     @Volatile private var pendingSeekMs: Long? = null
+
+    private var startJump: StartJump? = null
 
     @Volatile private var settled = false
 
@@ -59,6 +64,7 @@ public class RendererWatch(
             loaded = false
             sawPlaying = false
             settled = false
+            startJump = null
             latest = null
             misses = 0
         }
@@ -79,6 +85,7 @@ public class RendererWatch(
         var replaced: Long? = null
         val held = synchronized(lock) {
             val holding = loaded && !settled
+            startJump = null
             if (holding) {
                 replaced = pendingSeekMs
                 pendingSeekMs = positionMs
@@ -104,6 +111,7 @@ public class RendererWatch(
     public fun stopped(): Boolean {
         val was = synchronized(lock) {
             generation++
+            startJump = null
             loaded.also { loaded = false }
         }
         latest = null
@@ -154,6 +162,7 @@ public class RendererWatch(
         if (extrasToo) extras()
         var verdict: Boolean? = null
         var changedTo: Boolean? = null
+        var missedMs: Long? = null
         synchronized(lock) {
             if (generation != mine || !loaded) return
             misses = 0
@@ -163,6 +172,7 @@ public class RendererWatch(
             latest = CastReading(seen.positionMs, seen.durationMs, playing, clock(), paused)
             changedTo = latest?.playsNow?.takeIf { it != before }
             if (playing) sawPlaying = true
+            missedMs = startMissedAt(seen)
             if (playing || paused) {
                 settled = true
                 pendingSeekMs?.let { wanted ->
@@ -173,6 +183,7 @@ public class RendererWatch(
                             "at ${seen.positionMs}ms",
                     )
                     seekNow(wanted)
+                    startJump = StartJump(wanted, fromMs = seen.positionMs)
                 }
             }
             if (seen.state == RendererState.OVER) {
@@ -190,7 +201,22 @@ public class RendererWatch(
             }
         }
         changedTo?.let(onPlaysNow)
+        missedMs?.let(onStartMissed)
         verdict?.let(onEnded)
+    }
+
+    private fun startMissedAt(seen: RendererSnapshot): Long? {
+        val asked = startJump ?: return null
+        val verdict = asked.heard(seen, clock())
+        if (verdict == StartJump.Verdict.WAIT) return null
+        val told = "the renderer is ${seen.state} at ${seen.positionMs}ms after ${asked.sent} time(s)"
+        Diag.log("cast-target", "dewidebug $label: the start at ${asked.wantedMs}ms: $verdict ($told)")
+        if (verdict == StartJump.Verdict.AGAIN) {
+            seekNow(asked.wantedMs)
+            return null
+        }
+        startJump = null
+        return asked.wantedMs.takeIf { verdict == StartJump.Verdict.MISSED }
     }
 
     private fun missed(mine: Int, e: IOException) {
