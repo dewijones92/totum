@@ -94,19 +94,21 @@ class VisitTest {
     }
 
     @Test
-    fun `a hello that was left out is not said, and the language changes all the same`() {
+    fun `a hello that was left out is not said, what was being said stops, and the language changes`() {
         val settings = KidsSettings().leavingOut(hello(Language.WELSH), true)
         val visit = Visit(Rounds(settings, Random(1)), voice)
         visit.choose(null)
         assertEquals(listOf(hello(Language.MANDARIN), hello(Language.ENGLISH)), voice.said.last())
+        val before = voice.said.size
         visit.choose(Language.WELSH)
-        assertEquals(emptyList<Clip>(), voice.said.last())
+        assertEquals(before to 1, voice.said.size to voice.stops)
         assertEquals(Language.WELSH, visit.chosen)
         visit.choose(Language.MANDARIN)
         visit.play(Game.PAIRS)
+        val dealt = voice.said.size
         visit.turn()
         assertEquals(Language.WELSH, visit.round!!.language)
-        assertEquals(emptyList<Clip>(), voice.said.last())
+        assertEquals(dealt to 2, voice.said.size to voice.stops)
     }
 
     @Test

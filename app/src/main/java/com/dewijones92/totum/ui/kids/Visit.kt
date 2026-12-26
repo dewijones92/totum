@@ -25,7 +25,7 @@ internal class Visit(private val rounds: Rounds, private val voice: KidsVoice, f
     fun choose(language: Language?) {
         Diag.log(KidsCorner.TAG, "the games are in ${language?.englishName ?: "every language in turn"} now")
         chosen = language
-        voice.say(listOfNotNull(language).ifEmpty { languages }.mapNotNull(rounds::greeting))
+        sayOnly(listOfNotNull(language).ifEmpty { languages }.mapNotNull(rounds::greeting))
     }
 
     fun play(game: Game) {
@@ -52,8 +52,10 @@ internal class Visit(private val rounds: Rounds, private val voice: KidsVoice, f
         round = next
         if (chosen != null) chosen = next.language
         said = now.words.firstOrNull { it.clip(now.language) == said }?.clip(next.language)
-        voice.say(listOfNotNull(next.question ?: said ?: rounds.greeting(next.language)))
+        sayOnly(listOfNotNull(next.question ?: said ?: rounds.greeting(next.language)))
     }
+
+    private fun sayOnly(clips: List<Clip>) = if (clips.isEmpty()) voice.stop() else voice.say(clips)
 
     fun leave() {
         voice.stop()

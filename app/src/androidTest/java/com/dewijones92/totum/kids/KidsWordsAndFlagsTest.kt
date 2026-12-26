@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
@@ -24,6 +25,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.di.fake.FakeAppContainer
+import com.dewijones92.totum.kidlock.KidLock
 import com.dewijones92.totum.kidlock.UNLOCK_CORNER_TAG
 import com.dewijones92.totum.theme.KidsLight
 import com.dewijones92.totum.theme.KidsSun
@@ -122,6 +124,44 @@ class KidsWordsAndFlagsTest {
 
     @Test
     fun sidewaysAndNotPinnedATapOnTheSignChangesTheLanguageAndAHoldOnlyUnlocks() {
+        val lock = lockedSideways()
+        val before = language()
+        val corner = compose.onNodeWithTag(UNLOCK_CORNER_TAG)
+
+        corner.performTouchInput { click(center) }
+        compose.waitForIdle()
+        val after = language()
+        assertNotEquals("the tap did not reach the sign", before, after)
+        assertTrue("a tap unlocked", lock.locked.value)
+
+        corner.performTouchInput { down(center) }
+        compose.mainClock.advanceTimeBy(3_500)
+        compose.waitForIdle()
+        assertFalse("the hold did not unlock", lock.locked.value)
+        corner.performTouchInput { up() }
+        compose.waitForIdle()
+        assertEquals("the hold changed the language too", after, language())
+    }
+
+    @Test
+    fun aHandThatRestsOnThePicturesDoesNotKeepAGrownUpIn() {
+        val lock = lockedSideways()
+        val corner = compose.onNodeWithTag(UNLOCK_CORNER_TAG)
+        corner.performTouchInput { down(1, Offset(width * 5f, height * 2.5f)) }
+        compose.mainClock.advanceTimeBy(500)
+        corner.performTouchInput { down(2, center) }
+        compose.mainClock.advanceTimeBy(3_500)
+        compose.waitForIdle()
+        assertFalse("the hold did not unlock", lock.locked.value)
+        corner.performTouchInput {
+            up(2)
+            up(1)
+        }
+    }
+
+    private fun language() = tagsOf(KIDS_WORD_TAG).first().substringBefore('/')
+
+    private fun lockedSideways(): KidLock {
         val container = FakeAppContainer()
         compose.setContent {
             val pxPerDp = LocalWindowInfo.current.containerSize.width / 800f
@@ -133,23 +173,8 @@ class KidsWordsAndFlagsTest {
         }
         compose.runOnIdle { container.kidsCorner.start("test") }
         games.tap(0)
-        fun language() = tagsOf(KIDS_WORD_TAG).first().substringBefore('/')
-        val before = language()
-        val corner = compose.onNodeWithTag(UNLOCK_CORNER_TAG)
-
-        corner.performTouchInput { click(center) }
-        compose.waitForIdle()
-        val after = language()
-        assertNotEquals("the tap did not reach the sign", before, after)
-        assertTrue("a tap unlocked", container.kidLock.locked.value)
-
-        corner.performTouchInput { down(center) }
-        compose.mainClock.advanceTimeBy(3_500)
-        compose.waitForIdle()
-        assertFalse("the hold did not unlock", container.kidLock.locked.value)
-        corner.performTouchInput { up() }
-        compose.waitForIdle()
-        assertEquals("the hold changed the language too", after, language())
+        assertTrue("the games are not locked", container.kidLock.locked.value)
+        return container.kidLock
     }
 
     @Test

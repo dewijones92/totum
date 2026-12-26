@@ -34,7 +34,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerId
+import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -166,19 +170,34 @@ internal fun UnlockCorner(kidLock: KidLock, modifier: Modifier) {
 }
 
 internal fun Modifier.unlockedByHolding(corner: () -> Rect?, kidLock: KidLock): Modifier = pointerInput(kidLock) {
-    awaitEachGesture {
-        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-        if (corner()?.contains(down.position) != true) return@awaitEachGesture
-        val letGo = withTimeoutOrNull(UNLOCK_HOLD_MS) {
-            do {
-                val finger = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id }
-            } while (finger?.pressed == true && corner()?.contains(finger.position) == true)
+    awaitPointerEventScope {
+        while (true) {
+            val finger = nextFingerIn(corner)
+            val letGo = withTimeoutOrNull(UNLOCK_HOLD_MS) {
+                follow(finger) { it.pressed && corner()?.contains(it.position) == true }
+            }
+            if (letGo == null) {
+                kidLock.unlock("the top-left corner of the games held for 3 s (Android pinning off)")
+                follow(finger) {
+                    it.consume()
+                    it.pressed
+                }
+            }
         }
-        if (letGo != null) return@awaitEachGesture
-        kidLock.unlock("the top-left corner of the games held for 3 s (Android pinning off)")
-        do {
-            val rest = awaitPointerEvent(PointerEventPass.Initial).changes
-            rest.forEach { it.consume() }
-        } while (rest.any { it.pressed })
     }
+}
+
+private suspend fun AwaitPointerEventScope.nextFingerIn(corner: () -> Rect?): PointerId {
+    while (true) {
+        val down = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull {
+            it.changedToDownIgnoreConsumed() && corner()?.contains(it.position) == true
+        }
+        if (down != null) return down.id
+    }
+}
+
+private suspend fun AwaitPointerEventScope.follow(finger: PointerId, goesOn: (PointerInputChange) -> Boolean) {
+    do {
+        val now = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == finger }
+    } while (now != null && goesOn(now))
 }
