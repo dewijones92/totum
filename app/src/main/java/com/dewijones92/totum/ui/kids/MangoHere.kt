@@ -48,6 +48,7 @@ import kotlinx.coroutines.delay
 
 internal val LocalMango = compositionLocalOf<Mascot?> { null }
 internal val LocalMangoIsElsewhere = compositionLocalOf { false }
+internal val LocalAWayOutMayCome = compositionLocalOf { false }
 
 internal class Mascot(private val clock: FloatState, private val squeaks: (Mood) -> Unit = {}) {
     private val mango = Mango()

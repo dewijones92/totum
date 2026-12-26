@@ -26,6 +26,7 @@ internal fun MangoStandsBy(look: Look, modifier: Modifier = Modifier) {
 @Composable
 internal fun MangoPeeksIn(look: Look) {
     val mascot = LocalMango.current ?: return
+    if (LocalAWayOutMayCome.current) return
     val way = remember { Animatable(0f) }
     val there by remember { derivedStateOf { way.value > 0f } }
     LaunchedEffect(mascot.felt) {

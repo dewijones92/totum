@@ -93,7 +93,7 @@ fun KidsCornerStage(corner: KidsCorner, kidLock: KidLock) {
             .semantics { contentDescription = label }
             .unlockedByHolding({ wayOut.takeIf { !pinned } }, kidLock),
     ) {
-        CompositionLocalProvider(LocalDriver provides driver) {
+        CompositionLocalProvider(LocalDriver provides driver, LocalAWayOutMayCome provides !pinned) {
             val travels = remember {
                 Travels(corner.voyage(), corner.settings.value, corner.inTheGames, corner::keep)
             }
