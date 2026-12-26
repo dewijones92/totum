@@ -527,3 +527,17 @@ and a device the phone casts to by itself. Speakers cannot be paused except from
 Totum tells a DLNA TV whether it gets a film or a song, so a TV app with a video screen and a music screen opens the right one. In a
 report: `DLNA load sent as <type> <class>`, where the class is `object.item.videoItem` with a picture. See
 [ADR 201](../adr/0201-nearby-device-discovery-and-shared-kotlin-dlna-and-airplay.md)'s amendment of the same day.
+
+## What a TV refuses, and where it stops (2026-12-26)
+
+For every DLNA and AirPlay device the phone casts to by itself:
+
+- An item the device refuses waits at its place with the reason. Once something has played there, the queue goes on past one refusal and
+  says `⏭️ <title> would not play on <TV>: <reason>`. A second in a row, or the first item of a connection, waits.
+- An item stopped on the TV waits where it was: `⏹️ It stopped on <TV>. Press play to go on from there.`
+- Letting go of a device, or losing it, keeps the place.
+
+In a report: `nearby <id> would not play at <n>ms (<reason>); the queue may go on|it waits here`, then `[advance] <id> would not play on
+the device … -> the queue goes on|it waits here: <why>`; `nearby onEnded … short of its end, so it waits here`; `the look for a picture
+took <n>ms`. Not seen on a real TV. Why:
+[ADR 201](../adr/0201-nearby-device-discovery-and-shared-kotlin-dlna-and-airplay.md)'s last amendment.

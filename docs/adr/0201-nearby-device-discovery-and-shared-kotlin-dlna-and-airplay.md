@@ -212,4 +212,33 @@ A slow TV took six to eight seconds to answer a load, about as long as we waited
 8 s. One tap also sent the same item twice, because the player loads when it is given an item and again when it is prepared. A
 prepare of an item that is already under way now sends nothing, and a load that something newer replaced is dropped before it is sent.
 
-**Not covered:** changing from AirPlay to DLNA on the same TV still sends the item to the old connection first.
+Changing from AirPlay to DLNA on the same TV sent the item to the old connection first; the amendment below cures that.
+
+## Amendment 2026-12-26: the connection first, the place kept, and an honest end
+
+A TV app went silent or lost the place in ways that looked like its own faults. Most were ours, so nothing here is made for one app.
+
+- **The connection is there before anything plays on it.** Changing devices sent the item to the old connection first, and choosing
+  an item on a TV sent what the phone had loaded, then the item. `CastControlBridge.whileAnotherFollows` holds what was loaded until
+  the chosen item comes. What was paused stays paused.
+- **A stop is not an end.** An item counts as finished when the device stops within 10 s of its end: two polls of a second, one
+  piece of up to 4 s and rounding. The end is where the sound we cut ends, or the length the device tells. With only a promised
+  length a stop in the second half counts as the end, and with none every stop does, so nothing is stuck. Any other stop waits
+  at its place, the queue does not move, and the app says so. That includes a stop made with the TV's own remote.
+- **The place is the last one heard** (`NearbyPlace`), with at most a few seconds added. A TV says 0 between a load and its jump to
+  the start, so a reading more than 3 s before the place asked for is not believed for the first 10 s. Letting go of a device,
+  losing it or a stop keeps the place. An item that had finished has its end as its place and does not start on the phone.
+- **A refused item is not a played one.** It waits at its place with its reason; it used to look ended, so it was marked and the queue
+  went on without a word. Now (`NearbyTries`, `PlaybackEvent.RefusedThere`, `TvRefusals`) the queue goes on past it the way the phone
+  does after a stream it gives up on, and says which item and why. It does so only when something has played in this connection and
+  this is the first refusal in a row. The first item of a connection, or a second refusal in a row, waits: then it is the device.
+  Auto-play next off and a sleep timer that stops after this item both hold.
+- **A refused picture says what does work** when the model is known ("720p · VP9; it shows H.264 up to 1080p").
+- **A film is not repackaged for a TV that cannot show its picture**, because the picture would only be dropped afterwards.
+- **A relayed picture has a file ending** (`video/r0.mp4`). FFmpeg 6.1 and later refuse a piece of an HLS list without one, so a
+  player built on it played the sound alone. The names without one are still answered, for a list a device already has.
+- **AirPlay's first form names its session and the item** (`X-Apple-Session-ID`, `uuid`). UxPlay, and apps built on it, answer 400
+  without them.
+- **Two apps on one TV are two rows**, each with its own name; before, one hid the other because they share an address.
+
+**Not covered:** a load that fails within milliseconds, before the play command has arrived, is tried once more and then waits.
