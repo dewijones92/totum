@@ -2,7 +2,7 @@
 title: When the phone and the Pi cannot reach each other, the phone says what it last heard, holds what you sent, and can hand a failed download home
 kind: adr
 status: accepted
-updated: 2026-12-11
+updated: 2026-12-26
 ---
 
 # 228. When the phone and the Pi cannot reach each other
@@ -48,7 +48,8 @@ phone download that kept failing had no way to be given to the Pi, which is the 
   top of the Pi section with "Don't send", in the Pi chip's count, and as a notification that says whether the phone
   has no signal or only home cannot be reached (`PhoneSide.online`, from the existing `NetworkStatus`).
 - It is sent after every successful read of the Pi's jobs, and while any entry waits the app checks every 30 s
-  (`Pacing.outboxMs`) instead of every ten minutes; a network change triggers a read at once. Nothing is attempted
+  (`Pacing.outboxMs`) instead of every ten minutes; a network change triggers a read at once. The first entry that waits wakes
+  the check (2026-12-26): it used to begin only when the ten minutes already begun were over. Nothing is attempted
   while the phone itself is offline. The sign-in handover runs before a waiting video is sent, as for a direct send.
 - An entry leaves the outbox only when the Pi answers: accepted (the job is then followed like any other), or
   refused (told, not retried for ever). A send whose answer was lost stays, and its resend reaches the Pi again.
