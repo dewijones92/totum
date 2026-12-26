@@ -346,6 +346,7 @@ command).
 | [An item chosen for a TV just as that TV answers a tap without one may stay silent](an-item-chosen-just-as-its-tv-answers-an-empty-tap.md) | casting | low | open 2026-12-26 |
 | [The card does not name the app that answers on the device, or its version](the-card-does-not-name-the-app-on-the-device.md) | casting | low | open 2026-12-26 |
 | [When a browser page cannot play an item sent by the Pi, its own reason is not on the card](the-reason-of-a-browser-page-is-not-on-the-card.md) | casting | low | open 2026-12-26 |
+| [A DLNA TV that still loads an item is told as playing it](a-dlna-tv-that-still-loads-is-told-as-playing.md) | casting | low | open 2026-12-26 |
 | [Cancelling Kid TV while it starts leaves the TV connected](cancelling-kid-tv-leaves-the-tv-connected.md) | casting | medium | open 2026-12-25; waits until somebody can try it on a TV |
 | [Small things on the alarms, work apps and phone use pages](small-things-on-the-alarms-and-work-apps-pages.md) | side-quest | low | done 2026-12-26 (ADR 23 amended) |
 | [Quick alarm from the alarm notification, with saved presets](quick-alarm-presets.md) | side-quest | high | built 2026-10-30 (ADR 99), awaiting Dewi on the phone |
