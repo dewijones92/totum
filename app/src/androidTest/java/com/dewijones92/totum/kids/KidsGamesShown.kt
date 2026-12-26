@@ -51,6 +51,8 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
     private var held by mutableStateOf(DpSize.Zero)
     var settings by mutableStateOf(KidsSettings())
     var notPinned = false
+    var unlocks = 0
+        private set
 
     val listening = ListenRound(
         Language.WELSH,
@@ -124,7 +126,7 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
     private fun Games(first: Round?, size: DpSize, weather: Weather, settings: KidsSettings = KidsSettings()) =
         Surface(Modifier.size(size)) {
             val games = @Composable { KidsGames(Rounds(settings, Random(1)), voice, first, weather, firstToPass = 0) }
-            if (notPinned) WithAWayOut(pinned = false, onUnlock = {}, games) else games()
+            if (notPinned) WithAWayOut(pinned = false, onUnlock = { unlocks++ }, games) else games()
         }
 
     fun tap(spot: Int) {

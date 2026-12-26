@@ -26,6 +26,10 @@ fun SnackbarOffers?.sayAdded(resources: Resources, done: PlaylistAddition) {
         "dewidebug added ${done.added} to \"${done.name}\" (${done.id.value}): ${done.already} already there, " +
             "${done.couldNot} could not be added${if (this == null) "; no snackbar here to say so" else ""}",
     )
+    if (done.added + done.already == 0) {
+        this?.failed(addedText(resources, done), "playlist")
+        return
+    }
     this?.offer(addedText(resources, done), resources.getString(R.string.playlist_added_open), "playlist") {
         PlaylistRequests.open(done.id, "the added-to-playlist message")
     }

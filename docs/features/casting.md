@@ -210,6 +210,7 @@ the only one playing; otherwise a chooser lists them, and the page's "🔀 Switc
 **From the private area (2026-10-29, [ADR 93](../adr/0093-the-private-area-opens-the-pc-screen-and-watch-here-takes-over.md)):**
 private area → **📱 Dewi's Totum** → the page says what the phone is playing ("▶️ On your phone: …", or "📭 Nothing
 playing") → **▶️ Watch here** moves it to the PC with sound, or plays the queue's current item when nothing is loaded.
+A page that a tablet serves says "tablet" in all of these ([ADR 292](../adr/0292-the-copy-in-your-hand-comes-first-and-says-so.md)).
 Nothing to tap on the phone. While the phone is charging on Wi-Fi it shows a quiet "🖥️ Ready for your PC" notice.
 Logs: `[screen] Watch here pressed …`, `Watch here on screen …: moving what the phone has …` or `… the queue is asked …`,
 `[queue] the PC screen's Watch here …: played=…`, `PC screen ready/not ready (charging=… wifi=…)`.

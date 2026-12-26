@@ -1,30 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="inbox_title">📥 New from my phones</string>
-    <string name="inbox_tile_blurb">Things you sent from your other phones, waiting here until you play, queue or dismiss them.</string>
+    <string name="inbox_title">📥 New from my devices</string>
+    <string name="inbox_tile_blurb">Things you sent from your other devices, waiting here until you play, queue or dismiss them.</string>
     <plurals name="inbox_tile_ready">
         <item quantity="one">📥 %1$d item waiting</item>
         <item quantity="other">📥 %1$d items waiting</item>
     </plurals>
     <plurals name="inbox_notice_received">
-        <item quantity="one">📥 %1$d item from %2$s is in Library, under New from my phones</item>
-        <item quantity="other">📥 %1$d items from %2$s are in Library, under New from my phones</item>
+        <item quantity="one">📥 %1$d item from %2$s is in Library, under New from my devices</item>
+        <item quantity="other">📥 %1$d items from %2$s are in Library, under New from my devices</item>
     </plurals>
     <string name="inbox_intro">Sent to this phone through the home server. Playing or queueing one takes it off this list.</string>
-    <string name="inbox_empty">📭 Nothing new from your other phones</string>
-    <string name="inbox_pi_too_old">⚠️ The home server needs updating before it can pass things between your phones. It does not know the inbox yet.</string>
+    <string name="inbox_empty">📭 Nothing new from your other devices</string>
+    <string name="inbox_pi_too_old">⚠️ The home server needs updating before it can pass things between your devices. It does not know the inbox yet.</string>
     <string name="inbox_from">📲 From %1$s · %2$s</string>
     <string name="inbox_add">➕ Add to queue</string>
     <string name="inbox_dismiss">Dismiss</string>
     <string name="inbox_dismiss_all">Dismiss all</string>
     <string name="inbox_refresh">Check now</string>
-    <string name="inbox_strip">Checking for things sent from your other phones</string>
-    <string name="send_to_phone">📲 Send to another phone</string>
+    <string name="inbox_strip">Checking for things sent from your other devices</string>
+    <string name="send_to_phone">📲 Send to another device</string>
     <string name="send_picker_title">📲 Send %1$s to…</string>
-    <string name="send_picker_none">ℹ️ No other phone has signed in to the home server yet. Open Totum on it once, then try again.</string>
-    <string name="send_picker_loading">⏳ Looking for your other phones…</string>
-    <string name="send_picker_unreachable">⚠️ The home server did not answer, so the list of phones could not be read.</string>
-    <string name="send_picker_needs_updating">⚠️ The home server needs updating before it can send things between your phones. It does not know the inbox yet.</string>
+    <string name="send_picker_none">ℹ️ No other device has signed in to the home server yet. Open Totum on it once, then try again.</string>
+    <string name="send_picker_loading">⏳ Looking for your other devices…</string>
+    <string name="send_picker_unreachable">⚠️ The home server did not answer, so the list of devices could not be read.</string>
+    <string name="send_picker_needs_updating">⚠️ The home server needs updating before it can send things between your devices. It does not know the inbox yet.</string>
     <string name="send_picker_phone_seen">%1$s · seen %2$s</string>
     <string name="send_cancel">Cancel</string>
     <string name="send_done">✅ Sent to %1$s</string>

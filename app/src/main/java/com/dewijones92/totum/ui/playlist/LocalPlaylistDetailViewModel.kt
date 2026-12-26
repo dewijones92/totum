@@ -34,6 +34,7 @@ import com.dewijones92.totum.stars.Stars
 import com.dewijones92.totum.stars.starredWithLikes
 import com.dewijones92.totum.ui.common.toMediaItem
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -42,6 +43,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -54,6 +56,7 @@ class LocalPlaylistDetailViewModel(
     private val stars: Stars? = null,
     accountLikes: YouTubePlaylists? = null,
     val playlistRemovals: PlaylistRemovals,
+    private val filesElsewhere: StateFlow<Map<MediaItemId, String>> = MutableStateFlow(emptyMap()),
 ) : ViewModel() {
 
     val isStarred: Boolean = id == STARRED_PLAYLIST
@@ -82,8 +85,9 @@ class LocalPlaylistDetailViewModel(
     val downloadStates: StateFlow<Map<MediaItemId, DownloadState>> = downloads.observeDownloads()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), emptyMap())
 
+    /** The last one it had, should another device delete the playlist while its page is open. */
     val name: StateFlow<String> = store.observePlaylists()
-        .map { list -> list.firstOrNull { it.id == id }?.name ?: STARRED_PLAYLIST_NAME.takeIf { isStarred }.orEmpty() }
+        .mapNotNull { list -> list.firstOrNull { it.id == id }?.name ?: STARRED_PLAYLIST_NAME.takeIf { isStarred } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), "")
 
     val items: StateFlow<List<PlayableItem>> = combine(
@@ -106,9 +110,19 @@ class LocalPlaylistDetailViewModel(
         )
     }
 
+    /** Without the files that only another device can play. */
+    fun playable(): List<PlayableItem> {
+        val elsewhere = filesElsewhere.value
+        val here = items.value.filter { it.item.id !in elsewhere }
+        if (here.size < items.value.size) {
+            Diag.log("playlist", "dewidebug ${items.value.size - here.size} file(s) of another device are passed over")
+        }
+        return here
+    }
+
     /** Queues the whole playlist as one removable run, placed where [placement] says. */
     fun playAll(placement: PlayPlacement = PlayPlacement.NOW) {
-        queue.placeAll(placement, items.value, group())
+        queue.placeAll(placement, playable(), group())
     }
 
     /** Play from [item] to the end (the tapped item now, the rest queued as a run). */
@@ -117,7 +131,7 @@ class LocalPlaylistDetailViewModel(
             chooser,
             "local playlist row",
             name.value,
-            RunFromRow(items.value, item.item.id, group(), nowKeepsTheListAbove = false),
+            RunFromRow(playable(), item.item.id, group(), nowKeepsTheListAbove = false),
         )
     }
 
@@ -196,6 +210,7 @@ class LocalPlaylistDetailViewModel(
                         container.applicationScope,
                         container.teller,
                     ),
+                    filesElsewhere = container.sharedPlaylists.filesElsewhere,
                 )
             }
         }

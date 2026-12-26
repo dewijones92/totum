@@ -131,6 +131,7 @@ class HomeDownloads(
     phoneVersion: String? = null,
     private val misses: PiRouteMisses = PiRouteMisses.process,
     private val onNewerPi: suspend (AppVersion) -> Unit = {},
+    private val onPlaylistsNumber: (String?) -> Unit = {},
 ) {
     private val saver = LastHeardSaver(memory)
     private val outbox = SendOutbox(memory, operations, scope) { notices.waitingWords(it) }
@@ -646,6 +647,7 @@ class HomeDownloads(
         shownRead.value = oneRowPerFile
         uploadLimitBytes = answer.uploadLimitBytes
         status.read(answer.copy(jobs = oneRowPerFile))
+        onPlaylistsNumber(answer.playlists)
         return Shown(now, oneRowPerFile)
     }
 

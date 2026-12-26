@@ -221,6 +221,12 @@ internal enum class SettingsRow(
         R.string.settings_diagnostics_section,
         keywords = "pi prowlarr sign in domain torrent",
     ),
+    SHARE_PLAYLISTS(
+        R.string.settings_share_playlists,
+        R.string.settings_diagnostics_section,
+        R.string.settings_share_playlists_summary,
+        "sync shared playlist tablet other phone pi",
+    ),
     CHECK_CONTENT(
         R.string.settings_check_content,
         R.string.settings_diagnostics_section,

@@ -3,10 +3,11 @@
 (ADR 254): the queue panel, the play controls, the seek bar while the phone plays, and a row tap. Prints one line per
 check, then how many there were, and exits 1 if any fails.
 
-  queue-screen-check.py <base url> <plain base url> <shots dir>
+  queue-screen-check.py <base url> <plain base url> <shots dir> <phone or tablet>
 
 <base url> is a stand-in in queue mode (with or without a relay session prefix); <plain base url> is one that offers no
-queue (as the Pi's page does), where the panel and the controls must stay hidden.
+queue (as the Pi's page does), where the panel and the controls must stay hidden. The last word is what the page must
+call the device that serves it, everywhere it names it.
 """
 import json
 import sys
@@ -17,7 +18,8 @@ from urllib.request import urlopen
 from playwright.sync_api import TimeoutError as PlaywrightTimeout
 from playwright.sync_api import sync_playwright
 
-base, plain, shots = sys.argv[1], sys.argv[2], sys.argv[3]
+base, plain, shots, device = sys.argv[1:5]
+other_device = {"phone": "tablet", "tablet": "phone"}[device]
 failures = []
 made = []
 
@@ -147,6 +149,9 @@ with sync_playwright() as p:
     check("the seek bar shows what the phone plays", page.is_visible("#bar") and page.text_content("#clock") != "0:00 / 0:00",
           page.text_content("#clock"))
     page.screenshot(path=f"{shots}/queue-pc.png")
+    says = page.text_content("#now") + " / " + page.text_content("#hint")
+    check(f"the page says what the {device} plays and where the menu is, and calls it a {device}",
+          f"On your {device}: " in says and f"menu on the {device}." in says and other_device not in says, says)
     shielded = page.evaluate(SHIELDED_PICTURE)
     app_sigma = APP_BLUR_RADIUS_DP / 3 ** 0.5 + 0.5
     wanted = app_sigma / APP_THUMBNAIL_WIDTH_DP * shielded["width"]
@@ -297,6 +302,9 @@ with sync_playwright() as p:
     refused, clock = page.text_content("#status"), page.text_content("#clock")
     check("a start the phone refuses says why, and the bar stops saying it starts",
           "is empty" in refused and "Nothing loaded" in clock, f"{refused} / {clock}")
+    idle = page.text_content("#now")
+    check(f"with nothing loaded it names the {device} too",
+          f"Nothing playing on the {device}." in idle and f"queue on the {device} is" in refused, f"{idle} / {refused}")
     page.click("#keys button[data-action=playpause]")
     page.wait_for_timeout(300)
     check("▶️ asks the phone to play", last_do(calls).get("action") == "playpause", str(last_do(calls)))

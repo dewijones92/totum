@@ -110,7 +110,7 @@ class AppStateBuilderTest {
         val downloads = rows("downloads").associateBy { it.getValue("itemId").jsonPrimitive.content }
         val finished = downloads.getValue("v2")
         assertEquals("downloaded", finished.getValue("state").jsonPrimitive.content)
-        assertEquals("5 MB", finished.getValue("sizeText").jsonPrimitive.content)
+        assertEquals("5\u00A0MB", finished.getValue("sizeText").jsonPrimitive.content)
         assertTrue(finished.getValue("locked").jsonPrimitive.boolean)
         assertEquals(50, downloads.getValue("v1").getValue("percent").jsonPrimitive.int)
         assertEquals("failed", downloads.getValue("v3").getValue("state").jsonPrimitive.content)

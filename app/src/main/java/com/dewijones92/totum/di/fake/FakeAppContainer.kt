@@ -11,6 +11,7 @@ import com.dewijones92.totum.cast.DeviceSendPorts
 import com.dewijones92.totum.cast.EmptyNearbyScanner
 import com.dewijones92.totum.cast.InMemoryAirPlayCredentialStore
 import com.dewijones92.totum.cast.NearbyDeviceController
+import com.dewijones92.totum.common.DeviceWord
 import com.dewijones92.totum.common.Page
 import com.dewijones92.totum.dailyalarms.DailyAlarmController
 import com.dewijones92.totum.dailyalarms.InMemoryDailyAlarmStore
@@ -38,11 +39,15 @@ import com.dewijones92.totum.data.history.fake.InMemoryPlayHistoryStore
 import com.dewijones92.totum.data.home.HomeSignIn
 import com.dewijones92.totum.data.home.HomeSignInClient
 import com.dewijones92.totum.data.home.InMemoryHomeSignInStore
+import com.dewijones92.totum.data.home.PiKnowledge
 import com.dewijones92.totum.data.importexport.OpmlExporter
 import com.dewijones92.totum.data.importexport.SubscriptionImportParser
 import com.dewijones92.totum.data.net.FetchResult
 import com.dewijones92.totum.data.playlist.LocalPlaylistStore
 import com.dewijones92.totum.data.playlist.fake.InMemoryLocalPlaylistStore
+import com.dewijones92.totum.data.playlist.fake.InMemoryPlaylistNotes
+import com.dewijones92.totum.data.playlist.shared.PlaylistSharing
+import com.dewijones92.totum.data.playlist.shared.SharingDevice
 import com.dewijones92.totum.data.podcast.PodcastRepository
 import com.dewijones92.totum.data.podcast.fake.FakePodcastRepository
 import com.dewijones92.totum.data.queue.QueueStore
@@ -147,6 +152,9 @@ import com.dewijones92.totum.playback.PlaybackController
 import com.dewijones92.totum.playback.PlaybackProgressStore
 import com.dewijones92.totum.playback.SleepTimer
 import com.dewijones92.totum.playback.fake.FakePlaybackController
+import com.dewijones92.totum.playlists.CopiesOfFiles
+import com.dewijones92.totum.playlists.SharedPlaylists
+import com.dewijones92.totum.playlists.SharingMoments
 import com.dewijones92.totum.queue.DownloadRoom
 import com.dewijones92.totum.queue.GroupDownloads
 import com.dewijones92.totum.queue.ListeningSwitcher
@@ -193,6 +201,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import okhttp3.OkHttpClient
 import java.io.File
 
@@ -314,6 +323,7 @@ class FakeAppContainer(
             ),
         ),
     override val localPlaylistStore: LocalPlaylistStore = InMemoryLocalPlaylistStore(),
+    override val sharedPlaylists: SharedPlaylists = notSharedPlaylists(),
     override val appPreferences: AppPreferences = InMemoryAppPreferences(),
     override val youTubeAccount: YouTubeAccount = YouTubeAccount(FakeYouTubeAuth(), InMemoryTokenStore()),
     override val accountSubscriptions: AccountSubscriptions = AccountSubscriptions(
@@ -666,3 +676,18 @@ class FakeAppContainer(
         )
     }
 }
+
+/** Sharing without a home server, as most installs have it. */
+fun notSharedPlaylists(scope: CoroutineScope = CoroutineScope(SupervisorJob())): SharedPlaylists = SharedPlaylists(
+    PlaylistSharing(
+        own = InMemoryLocalPlaylistStore(),
+        notes = InMemoryPlaylistNotes(),
+        api = { null },
+        on = MutableStateFlow(true),
+        device = SharingDevice({ DeviceWord.PHONE }, emptySet(), {}),
+    ),
+    SharingMoments(MutableStateFlow(true), emptyFlow(), emptyFlow(), emptyFlow()),
+    CopiesOfFiles(flowOf(PiKnowledge.NoPi), flowOf(emptyMap())),
+    scope,
+    offers = { _, _ -> },
+)

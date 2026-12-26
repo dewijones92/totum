@@ -306,6 +306,8 @@ internal suspend fun serveAsk(port: Int, out: (String) -> Unit, polite: Politene
         places = DevicePlacesKeeper.open(File(targetsDir, "places.jsonl")),
     )
     home.itemsPlayingOnTargets = { targets.itemsInUse() }
+    val sharedPlaylists = SharedPlaylistsFile(File(home.dataDir, "playlists/shared.json"))
+    home.playlistsNumber = sharedPlaylists::number
     targets.saveOnShutdown()
     browsers.onEvicted = { screenId -> targets.forget(BrowserSource.idOf(screenId)) }
     browsers.keepWatching(this, targets::sourcesChanged)
@@ -317,6 +319,7 @@ internal suspend fun serveAsk(port: Int, out: (String) -> Unit, polite: Politene
         phones.hearing(targetRoutes),
         overnightDigestsFrom(home, completer),
         PhoneInboxRoutes(PhoneInboxStore(File(home.dataDir, "phone-inbox/inbox.json"))),
+        PlaylistRoutes(sharedPlaylists),
         castOutFromEnv(this, streams, jellyfin, home::fileOf),
         jellyfinRoutesFrom(jellyfin),
         AskStateRoutes(states),

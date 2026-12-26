@@ -1,5 +1,6 @@
 package com.dewijones92.totum.screens
 
+import com.dewijones92.totum.common.DeviceWord
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.queue.QueueEntry
@@ -153,7 +154,7 @@ class PhoneScreenQueue(
                 TAG,
                 "dewidebug play from the PC screen page with nothing loaded: the queue is empty, nothing played"
             )
-            return "the queue on the phone is empty"
+            return "the queue on the ${DeviceWord.word} is empty"
         }
         synchronized(startLock) {
             val askedAtMs = now().toEpochMilli()

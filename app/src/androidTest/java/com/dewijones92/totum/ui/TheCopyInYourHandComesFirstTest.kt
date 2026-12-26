@@ -198,7 +198,7 @@ class TheCopyInYourHandComesFirstTest {
     }
 
     private fun eachSaysWhereItIs(device: String) {
-        val here = "📱 On this $device · Video · 1080p · 1.96 GB"
+        val here = "📱 On this $device · Video · 1080p · 1.96\u00A0GB"
         compose.waitForNode(hasText(here), WAIT_MS)
         says(both, here)
         says(both, "🏠 Also on the Pi")
@@ -206,7 +206,7 @@ class TheCopyInYourHandComesFirstTest {
         assertEquals("only the place is bold", "📱 On this $device", boldWords(both, here))
         assertEquals("the Pi's line is quiet", "", boldWords(both, "🏠 Also on the Pi"))
         says(soundHere, "📱 On this $device · Sound")
-        says(soundHere, "🏠 Also on the Pi · Video · 1080p · 1.96 GB")
+        says(soundHere, "🏠 Also on the Pi · Video · 1080p · 1.96\u00A0GB")
     }
 
     @Test
@@ -225,21 +225,21 @@ class TheCopyInYourHandComesFirstTest {
         tabletShot("carry-on-tablet-light")
 
         eachSaysWhereItIs("tablet")
-        says(onlyPi, "🏠 Only on the Pi · Video · 1080p · 1.96 GB")
-        says(coming, "🏠 On the Pi · Video · 1080p · 1.96 GB")
+        says(onlyPi, "🏠 Only on the Pi · Video · 1080p · 1.96\u00A0GB")
+        says(coming, "🏠 On the Pi · Video · 1080p · 1.96\u00A0GB")
         says(nowhere, "🌐 Not saved")
     }
 
     @Test
     fun onlyIsSaidOnceTheDownloadsWereReadAndNothingIsOnItsWay() {
-        val onPi = "🏠 On the Pi · Video · 1080p · 1.96 GB"
+        val onPi = "🏠 On the Pi · Video · 1080p · 1.96\u00A0GB"
         downloadsRead.value = false
         show(tablet = true)
         compose.waitForNode(hasText(both.item.title), WAIT_MS)
         says(onlyPi, onPi)
 
         compose.runOnIdle { downloadsRead.value = true }
-        says(onlyPi, "🏠 Only on the Pi · Video · 1080p · 1.96 GB")
+        says(onlyPi, "🏠 Only on the Pi · Video · 1080p · 1.96\u00A0GB")
         says(coming, onPi)
     }
 
