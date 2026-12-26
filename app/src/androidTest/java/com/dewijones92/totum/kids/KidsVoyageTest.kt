@@ -215,6 +215,20 @@ class KidsVoyageTest {
         TestShots.take("kids-bakery-sideways")
     }
 
+    @Test
+    fun theFirstStopsInTheLargestLetters() {
+        games.showTheVoyage(Voyage(train = Stop.BAKERY, luggage = Luggage(friends)), letters = 2f)
+        TestShots.take("kids-map-large")
+        open(Stop.PATCH)
+        TestShots.take("kids-patch-large")
+        games.touch(KIDS_HOME_TAG)
+        open(Stop.BAKERY)
+        TestShots.take("kids-bakery-large")
+        games.turn(widthDp = 1280, heightDp = 800)
+        compose.waitForIdle()
+        TestShots.take("kids-bakery-tablet-large")
+    }
+
     private fun blowThemOut(many: Int) = repeat(many) {
         compose.onNodeWithTag(KIDS_CANDLES_TAG).performTouchInput { click(center) }
         compose.waitForIdle()
