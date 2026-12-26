@@ -1,6 +1,7 @@
 package com.dewijones92.totum.playback.cast
 
 import com.dewijones92.totum.domain.sending.ComesFrom
+import com.dewijones92.totum.domain.sending.Part
 import com.dewijones92.totum.domain.sending.Reason
 import com.dewijones92.totum.domain.sending.Receiver
 import com.dewijones92.totum.domain.sending.SendWay
@@ -82,5 +83,18 @@ class PhoneSendingsTest {
 
         assertNull(sendings.active)
         assertEquals(emptyList<Sending>(), told.last())
+    }
+
+    @Test
+    fun `why only the sound goes out is known to a device that is connected to later, and to the one that plays`() {
+        sendings.onlySound(OnlySound("song", Reason.ON_MOBILE_DATA))
+        sendings.connected(kitchen)
+        sendings.active!!.begin("song")
+        main()
+        assertEquals(Part.LeftOut(Why(Reason.ON_MOBILE_DATA)), told.last().single().picture)
+
+        sendings.onlySound(OnlySound("song", Reason.PICTURE_COULD_NOT_BE_LOADED))
+        main()
+        assertEquals(Part.LeftOut(Why(Reason.PICTURE_COULD_NOT_BE_LOADED)), told.last().single().picture)
     }
 }

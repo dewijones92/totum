@@ -254,6 +254,14 @@ class SendingCardTest {
         assertFalse(copied, "abcdef123456" in copied)
     }
 
+    @Test
+    fun aPictureLeftOutToSaveMobileDataIsSaidInTheSentenceAndNotAgainBelow() {
+        val saving = playing().copy(picture = Part.LeftOut(Why(Reason.ON_MOBILE_DATA)))
+        assertEquals("📶 Sound only, to save mobile data, on $TV", words.sentence(saving))
+        assertTrue(words.saysDataIsSaved(saving, paused = false))
+        assertEquals("⏸️ Paused on $TV", words.sentence(saving, paused = true))
+        assertFalse(words.saysDataIsSaved(saving, paused = true))
+    }
     private fun sentence() = compose.onNodeWithTag(SENDING_SENTENCE_TAG).getUnclippedBoundsInRoot()
 
     private fun buttonTop() = compose.onNodeWithTag(NEARBY_DISCONNECT_TAG).getUnclippedBoundsInRoot().top

@@ -204,4 +204,45 @@ class SendingRecorderTest {
         recorder.takeBack(Why(Reason.SOURCE_NOT_REACHED), "film")
         assertTrue(state(StepKind.MADE_READY) is StepState.Done)
     }
+
+    @Test
+    fun `why only the sound goes out is told by whoever chose it, also before the item is begun`() {
+        recorder.onlySound = OnlySound("song", Reason.ON_MOBILE_DATA)
+        recorder.begin("song")
+        assertEquals(Part.LeftOut(Why(Reason.ON_MOBILE_DATA)), last.picture)
+
+        recorder.about("song") { copy(picture = Part.NotThere) }
+        assertEquals(Part.LeftOut(Why(Reason.ON_MOBILE_DATA)), last.picture)
+
+        recorder.onlySound = null
+        assertEquals("what the sender itself saw is there again", Part.NotThere, last.picture)
+    }
+
+    @Test
+    fun `a reason that changes while it plays is told at once, and the same one again is not`() {
+        recorder.begin("song")
+        recorder.about("song") { copy(picture = Part.LeftOut(Why(Reason.ONLY_SOUND_WAS_ASKED_FOR))) }
+
+        recorder.onlySound = OnlySound("song", Reason.PICTURE_COULD_NOT_BE_LOADED)
+        assertEquals(Part.LeftOut(Why(Reason.PICTURE_COULD_NOT_BE_LOADED)), last.picture)
+
+        val before = told.size
+        recorder.onlySound = OnlySound("song", Reason.PICTURE_COULD_NOT_BE_LOADED)
+        assertEquals(before, told.size)
+    }
+
+    @Test
+    fun `a picture that is sent, a reason the sender saw and another item are left alone`() {
+        val sent = Part.Sent(Shape("AVC"), Made.AsItIs)
+        val refused = Part.LeftOut(Why(Reason.CANNOT_PLAY_THIS_FORMAT), Shape("HEVC"))
+        recorder.onlySound = OnlySound("film", Reason.ON_MOBILE_DATA)
+        recorder.begin("film")
+
+        listOf(sent, refused).forEach { seen ->
+            recorder.about("film") { copy(picture = seen) }
+            assertEquals(seen, last.picture)
+        }
+        recorder.begin("another")
+        assertEquals(Part.Unknown, last.picture)
+    }
 }

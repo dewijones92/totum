@@ -5,6 +5,8 @@ import com.dewijones92.totum.data.targets.QueueMode
 import com.dewijones92.totum.data.targets.Requester
 import com.dewijones92.totum.data.targets.SoundSettings
 import com.dewijones92.totum.data.targets.Target
+import com.dewijones92.totum.data.targets.TargetAction
+import com.dewijones92.totum.data.targets.TargetControl
 import com.dewijones92.totum.data.targets.TargetKind
 import com.dewijones92.totum.data.targets.TargetQueueRequest
 import com.dewijones92.totum.data.targets.TargetState
@@ -137,5 +139,32 @@ class DeckSendingTest {
         sending.end()
         assertNull(sending.text())
         assertFalse(sending.now()?.isPlaying == true)
+    }
+
+    @Test
+    fun `a failure stays on the card while the deck waits at it, until something new is asked`() = runBlocking {
+        val deck = deck(TargetKind.SPEAKER)
+        val items = listOf(youtubeItem("aaaaaaaaaaa"), youtubeItem("bbbbbbbbbbb"))
+        deck.accept(TargetQueueRequest(items, QueueMode.REPLACE, from = Requester("a", "A phone")))
+        deck.startPending()
+        recording.failure = "it cannot play this"
+
+        deck.ended(failed = true)
+
+        val waiting = checkNotNull(deck.toldToAPhone())
+        assertEquals("aaaaaaaaaaa", waiting.itemId)
+        assertEquals(Why(Reason.STOPPED_WITH_AN_ERROR, "it cannot play this"), waiting.failure)
+
+        deck.control(TargetControl(TargetAction.PLAY))
+        assertNull("a new try has no failure yet", checkNotNull(deck.toldToAPhone()).failure)
+
+        deck.ended(failed = true)
+        deck.control(TargetControl(TargetAction.NEXT))
+        val next = checkNotNull(deck.toldToAPhone())
+        assertEquals("bbbbbbbbbbb", next.itemId)
+        assertNull(next.failure)
+
+        deck.control(TargetControl(TargetAction.STOP))
+        assertNull(deck.toldToAPhone())
     }
 }

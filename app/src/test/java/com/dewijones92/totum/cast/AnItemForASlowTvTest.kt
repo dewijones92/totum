@@ -402,4 +402,20 @@ class AnItemForASlowTvTest {
 
         assertEquals(listOf("a"), played)
     }
+
+    @Test
+    fun `an item is on its way only while one was chosen and has not been handed over`() = rigged {
+        assertEquals(false, controller.itemOnItsWay)
+        controller.connect(otherTv)
+        waits(1_000)
+        assertEquals("only a device was chosen", false, controller.itemOnItsWay)
+
+        chooses("a")
+        assertEquals(true, controller.itemOnItsWay)
+
+        answers()
+        waits(60_000)
+        assertEquals(listOf("a"), played)
+        assertEquals(false, controller.itemOnItsWay)
+    }
 }
