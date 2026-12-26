@@ -37,10 +37,33 @@ class PlayRouteTest {
         val home = HomeCopy(HttpUrl.of("https://home.test/fetch/files/aaaaaaaaaaa"), audioOnly = false)
         val route = video().routeNow(onDisk = null, offline = false, audioPreferred = false, atHome = home)
         assertEquals(
-            PlayRoute.AudioStream(video().playedFromHome(home), viaAudioOnlyUrl = false, fromHome = true),
+            PlayRoute.AudioStream(
+                video().playedFromHome(home),
+                viaAudioOnlyUrl = false,
+                fromHome = true,
+                picture = Picture.YES,
+            ),
             route,
         )
         assertEquals(home.url, (route as PlayRoute.AudioStream).playable.item.mediaUrl)
+    }
+
+    @Test
+    fun `a copy at home keeps what was known about its picture, which its own address does not say`() {
+        val address = HttpUrl.of("https://home.test/fetch/files?id=torrent%3Aab12%3A0")
+        val film = PlayableItem(item(HttpUrl.of("https://home.test/torrent/stream/film.mkv")), PlayHandle.Podcast())
+        val song = PlayableItem(item(HttpUrl.of("https://home.test/torrent/stream/song.mp3")), PlayHandle.Podcast())
+        fun pictureOf(item: PlayableItem, soundOnly: Boolean): Picture {
+            val home = HomeCopy(address, audioOnly = soundOnly)
+            val route = item.routeNow(onDisk = null, offline = false, audioPreferred = false, atHome = home)
+            return (route as PlayRoute.AudioStream).picture
+        }
+
+        assertEquals(Picture.YES, pictureOf(film, soundOnly = false))
+        assertEquals(Picture.NO, pictureOf(film, soundOnly = true))
+        assertEquals(Picture.NO, pictureOf(song, soundOnly = false))
+        assertEquals(Picture.YES, pictureOf(video(), soundOnly = false))
+        assertEquals(Picture.NO, pictureOf(video(), soundOnly = true))
     }
 
     @Test

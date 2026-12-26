@@ -19,6 +19,7 @@ import com.dewijones92.totum.playback.PlaybackCache
 import com.dewijones92.totum.playback.SilenceCuttingAudioProcessor
 import com.dewijones92.totum.playback.SpeechGate
 import com.dewijones92.totum.playback.VolumeBoost
+import com.dewijones92.totum.playback.picture
 import java.io.File
 
 @OptIn(markerClass = [UnstableApi::class])
@@ -126,7 +127,11 @@ internal class CastStreams(
             format = format,
         ) { server.urlFor(castItem, format) } ?: return null
         val isVideo = item.mediaMetadata.mediaType == MediaMetadata.MEDIA_TYPE_VIDEO
-        val meantToBeWatched = !castItem.listening && (isVideo || pictureOf(item.mediaId, uri) == Picture.YES)
+        val meantToBeWatched = !castItem.listening && when (item.requestMetadata.extras.picture()) {
+            Picture.YES -> true
+            Picture.NO -> false
+            Picture.UNKNOWN -> isVideo || pictureOf(item.mediaId, uri) == Picture.YES
+        }
         return NearbyStream(routed.url, routed.direct, server.sendsPicture(routed.url) ?: meantToBeWatched)
     }
 
