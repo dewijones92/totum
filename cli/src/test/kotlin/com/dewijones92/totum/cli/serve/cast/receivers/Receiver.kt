@@ -14,6 +14,8 @@ internal enum class Kind(val label: String, val shows: Shows) {
     UPRIGHT_VIDEO("the same, filmed upright", Shows.FILM),
     FILM_IN_PIECES("a film in pieces, picture and sound in one file", Shows.FILM),
     PIECES_WITH_NO_INDEX("the same, with no index", Shows.FILM),
+    PIECES_NOT_IN_LINE("a film whose pieces do not line up", Shows.FILM),
+    PIECES_NOT_IN_LINE_OLD_WAY("the same, the old way", Shows.FILM),
     YOUTUBE("a video whose picture and sound come apart, as YouTube gives it", Shows.FILM),
     YOUTUBE_SOUND("only the sound of such a video", Shows.SONG),
     SONG_WITH_A_VIDEO("a song that has a video", Shows.FILM),

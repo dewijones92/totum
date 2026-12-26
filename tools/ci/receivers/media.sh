@@ -1,6 +1,7 @@
 #!/bin/bash
 # Makes what ReceiverMatrixTest plays: media.sh <folder>. A film is green on the left and moves on the right, so a screenshot can tell.
 set -eu
+here=$(dirname "$(realpath "$0")")
 cd "$1"
 mkdir -p live
 make() { ffmpeg -y -hide_banner -loglevel error "$@" < /dev/null; }
@@ -23,4 +24,7 @@ make -stream_loop 4 -i video.mp4 -c copy -t 600 long.mp4
 make -i long.mp4 "${apart[@]}+frag_keyframe" pieces.mp4
 make -i long.mp4 -c copy -movflags +empty_moov+default_base_moof+frag_keyframe noindex.mp4
 make -i video.mp4 -map 0:a "${apart[@]}" -frag_duration 5000000 sound.m4a
+make -i long.mp4 -map 0:v "${apart[@]}+frag_keyframe" long-picture.mp4
+make -i long.mp4 -map 0:a "${apart[@]}" -frag_duration 5000000 long-sound.m4a
+python3 -I "$here/onefile.py" long-picture.mp4 long-sound.m4a onefile.mp4
 ls -l

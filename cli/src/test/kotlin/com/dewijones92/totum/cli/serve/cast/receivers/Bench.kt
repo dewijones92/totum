@@ -17,6 +17,7 @@ import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.picture
 import com.dewijones92.totum.playback.cast.CastItem
 import com.dewijones92.totum.playback.cast.CastRung
+import com.dewijones92.totum.playback.cast.Trial
 import com.dewijones92.totum.playback.cast.control.OriginalFirst
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
@@ -97,7 +98,13 @@ internal class Bench(private val receiver: Receiver, private val media: File, pr
         player.play(request)
     }
 
-    private fun requestFor(kind: Kind, at: Long): PlayRequest = when (kind) {
+    private fun requestFor(kind: Kind, at: Long): PlayRequest {
+        Trial.theOldWay = kind == Kind.PIECES_NOT_IN_LINE_OLD_WAY
+        return requested(kind, at)
+    }
+
+    private fun requested(kind: Kind, at: Long): PlayRequest = when (kind) {
+        Kind.PIECES_NOT_IN_LINE, Kind.PIECES_NOT_IN_LINE_OLD_WAY -> request("not in line", "onefile.mp4", at)
         Kind.SONG -> request("song", "song.m4a", at)
         Kind.SAVED_FILM -> request("saved", "video.mp4", at)
         Kind.PHONE_VIDEO -> request("camera", "camera.mp4", at)

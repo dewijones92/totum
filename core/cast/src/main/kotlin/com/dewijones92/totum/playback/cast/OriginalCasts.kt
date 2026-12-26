@@ -22,6 +22,11 @@ public sealed interface Original {
     public class None(public val why: NoOriginal) : Original
 }
 
+public object Trial {
+    @Volatile
+    public var theOldWay: Boolean = false
+}
+
 internal enum class OriginalRefusal { THE_DEVICE_WOULD_NOT, ITS_SOURCE_BROKE }
 
 internal class RefusedOriginal(val mediaId: String?, val why: OriginalRefusal)
@@ -49,6 +54,7 @@ internal class OriginalCasts(
         val takesNone = takes.takesNone
         return when {
             takesNone != null -> noneOf(item, takesNone)
+            Trial.theOldWay -> noneOf(item, NoOriginal.NOT_IN_PARTS)
             address == null -> noneOf(item, NoOriginal.COMES_APART)
             CastStreamServer.isAList(address) -> noneOf(item, NoOriginal.A_LIST)
             base == null -> noneOf(item, NoOriginal.NO_PLACE_TO_FETCH_IT)
