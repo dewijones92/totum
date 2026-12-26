@@ -1,0 +1,40 @@
+name: Style
+
+# The early answer. "Quality gates + build" goes on after a red detekt, to show everything that is red in one round, so its
+# own result comes 20 minutes later. This says preflight and detekt within a few, to whoever waits for a check to finish.
+# The gate runs both again and stays the one that counts: this is no required check, and nothing waits for it. In a file
+# of its own, because every job in ci.yml has to be waited for before a release becomes Latest (preflight check 11).
+on:
+  pull_request:
+    paths-ignore:
+      - "aerarium/**"
+      - ".github/workflows/aerarium.yml"
+
+concurrency:
+  group: style-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # The gate's own job id: Gradle's cache is kept per job id, and under a name of its own this job started without detekt's
+  # earlier results and took longer than the gate (26 Dec 2026).
+  build:
+    name: Style, early answer
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up the gate's tools
+        id: tools
+        timeout-minutes: 10
+        uses: ./.github/actions/gate-tools
+
+      - name: Preflight (workflow + CI lists)
+        run: python3 tools/ci/preflight.py
+
+      - name: Static analysis (detekt)
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
+        run: ./gradlew detekt --no-daemon --continue

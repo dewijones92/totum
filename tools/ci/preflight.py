@@ -71,7 +71,7 @@ Checks, cheapest first:
     have no `if:`, because a skipped one reports under its own name alone. `AI review` is a commit status that the
     shared workflow posts, so the job that calls it must grant what the posting needs. What happens inside a shared
     workflow, the called job's name included, cannot be seen from here.
-19. A third-party action in any workflow is named by its commit, with its version in a comment for Renovate to move
+19. A third-party action in any workflow, or in an action of our own (`.github/actions`), is named by its commit, with its version in a comment for Renovate to move
     with it (ADR 41); `actions/*` and our own repositories may use a tag or a branch. Every job in `ci.yml` that may
     write to the repo's contents is limited to a push to main, and the way home (`WG_*`) is given only to a run started
     by hand or by the clock, whose live phase uses it.
@@ -83,6 +83,11 @@ Checks, cheapest first:
     (`release-signature.py`) before it hands anything on. A job that creates a release needs that job and the gate, and
     says that each must have succeeded, because `!cancelled()` alone also runs it after one that failed. Like check 11 it
     reads names: a secret whose name is computed, or handed on whole, is not seen.
+22. A red gate in the "Quality gates + build" job does not hide the next one: each of `GATE_TASKS` runs with
+    `!cancelled()`, so one round shows everything that is red. None of them may hide its own red with
+    `continue-on-error:`, and the steps that build and keep the APK have no `if:`, so they never run after a red gate.
+    `style.yml` gives the early answer on a pull request, and only the gate's own: the same tools (`TOOLS_ACTION`), the
+    preflight and the gate's detekt command, so the two cannot come to say different things.
 """
 import argparse
 import fnmatch
@@ -803,6 +808,88 @@ def check_signing_key() -> int:
     return len(problems)
 
 
+GATE_TASKS = ("detekt", "cpdCheck", "test", "koverVerify", "lint", "assembleDebugAndroidTest")
+APK_TASK = "assembleDebug"
+APK_FOLDER = "outputs/apk"
+EARLY_WORKFLOW = ROOT / ".github/workflows/style.yml"
+EARLY_JOB = "the early answer"
+TOOLS_ACTION = "./.github/actions/gate-tools"
+PREFLIGHT_SCRIPT = "tools/ci/preflight.py"
+GRADLE_LINE = re.compile(r"^\s*\./gradlew[ \t]+(.+)$", re.MULTILINE)
+
+
+def gradle_tasks(step: dict) -> list[str]:
+    return [word for line in GRADLE_LINE.findall(step.get("run") or "") for word in line.split()]
+
+
+def gate_round_problems(job: dict) -> list[str]:
+    job_steps = job.get("steps") or []
+    problems = [
+        f"{GATE_JOB} must not have continue-on-error: ({where}), which reports a red gate as a success"
+        for where, part in [("the job", job), *((str(step.get("name")), step) for step in job_steps)]
+        if "continue-on-error" in part
+    ]
+    for task in GATE_TASKS:
+        runs = [step for step in job_steps if task in gradle_tasks(step)]
+        if not runs:
+            problems.append(f"{GATE_JOB} no longer runs the gate {task}")
+        problems += [
+            f"{GATE_JOB}'s gate {task} must have '!cancelled()' in its if:, or a red step before it hides what it would find"
+            for step in runs if "!cancelled()" not in (and_terms(step.get("if")) or [])
+        ]
+    makes = [
+        step for step in job_steps
+        if APK_TASK in gradle_tasks(step) or APK_FOLDER in str((step.get("with") or {}).get("path", ""))
+    ]
+    if not makes:
+        problems.append(f"{GATE_JOB} no longer runs {APK_TASK}")
+    problems += [
+        f"{GATE_JOB}'s step {str(step.get('name'))!r} must have no if:, so it never runs after a red gate"
+        for step in makes if "if" in step
+    ]
+    return problems
+
+
+def gradle_lines(job: dict) -> list[str]:
+    return [line.strip() for step in job.get("steps") or [] for line in GRADLE_LINE.findall(step.get("run") or "")]
+
+
+def early_id_problems(jobs: dict) -> list[str]:
+    if list(jobs) == [GATE_JOB]:
+        return []
+    return [
+        f"{EARLY_WORKFLOW.name} must have one job, with the gate's own id {GATE_JOB!r}: Gradle's cache is kept per job id, "
+        "so under another one it has none of detekt's earlier results"
+    ]
+
+
+def early_answer_problems(early: dict, gate: dict) -> list[str]:
+    problems = [
+        f"{name} must set up its tools with {TOOLS_ACTION}, the one copy both use"
+        for name, job in ((EARLY_JOB, early), (GATE_JOB, gate))
+        if TOOLS_ACTION not in [step.get("uses") for step in job.get("steps") or []]
+    ]
+    wanted = [line for line in gradle_lines(gate) if "detekt" in line.split()]
+    if gradle_lines(early) != wanted:
+        problems.append(f"{EARLY_JOB} must run the gate's own detekt and no other Gradle task: {wanted}")
+    if not any(PREFLIGHT_SCRIPT in (step.get("run") or "") for step in early.get("steps") or []):
+        problems.append(f"{EARLY_JOB} must run {PREFLIGHT_SCRIPT}")
+    if any("continue-on-error" in part for part in (early, *(early.get("steps") or []))):
+        problems.append(f"{EARLY_JOB} must not have continue-on-error:, which reports a red check as a success")
+    return problems
+
+
+def check_gate_shows_everything_red(workflow: dict) -> int:
+    gate = workflow["jobs"].get(GATE_JOB) or {}
+    early = yaml.safe_load(EARLY_WORKFLOW.read_text())["jobs"]
+    problems = gate_round_problems(gate) + early_id_problems(early) + early_answer_problems(early.get(GATE_JOB) or {}, gate)
+    for message in problems:
+        fail(message)
+    if not problems:
+        print("  ok: a red gate hides no other gate, no APK is built after one, and the early answer is the gate's own")
+    return len(problems)
+
+
 USES_LINE = re.compile(r"^\s*(?:-\s+)?uses:\s*(?P<action>[^\s#]+)\s*(?:#\s*(?P<comment>.*\S))?\s*$")
 OUR_ACTIONS = ("actions/", "dewijones92/", "./")
 PINNED_ACTION = re.compile(r"^[^@]+@[0-9a-f]{40}$")
@@ -854,8 +941,8 @@ def step_values(job: dict) -> list[str]:
 
 def check_workflow_reach(workflow: dict) -> int:
     problems = workflow_reach_problems(workflow)
-    for path in sorted(WORKFLOWS.glob("*.yml")):
-        problems += [f"{path.name}, {problem}" for problem in unpinned_actions(path.read_text())]
+    for path in (*sorted(WORKFLOWS.glob("*.yml")), *sorted(ACTIONS.glob("*/action.yml"))):
+        problems += [f"{path.relative_to(ROOT)}, {problem}" for problem in unpinned_actions(path.read_text())]
     for message in problems:
         fail(message)
     if not problems:
@@ -1332,6 +1419,7 @@ def check_no_file_that_must_not_be_pushed() -> int:
 
 RULESET = ROOT / ".github/rulesets/main.json"
 WORKFLOWS = ROOT / ".github/workflows"
+ACTIONS = ROOT / ".github/actions"
 PATH_FILTERS = ("paths", "paths-ignore")
 DEFAULT_PR_TYPES = {"opened", "synchronize", "reopened"}
 STATUS_POSTERS = {"AI review": "dewijones92/semel-scriptum-ubique-valet/.github/workflows/ai-review.yml@"}
@@ -1454,6 +1542,7 @@ def main() -> int:
     problems += check_shell_syntax(workflow)
     problems += check_release_channels(workflow)
     problems += check_signing_key()
+    problems += check_gate_shows_everything_red(workflow)
     problems += check_text_wraps_instead_of_truncating()
     problems += check_instrumented_test_names_dex()
     problems += check_compose_tests_stay_on_the_main_thread()

@@ -26,7 +26,7 @@ Decisions: [ADR 285](../adr/0285-the-kids-corner-is-pictures-and-voices-kept-in-
 - **Who drives the train**: a name, a face (a photo or an animal) and a "Hello, …" in a grown-up's own voice, all optional. The face looks out of the engine's window, the name is on its
   side and on the first screen, and the hello is said as the games open. They stay on this phone ([ADR 290](../adr/0290-the-driver-of-the-train-stays-on-this-phone.md)); one tap deletes them.
 - **Start** pauses what plays on the phone, in Totum and in other apps, asks Android to pin the app and shows four little worlds to touch. To leave: unpin
-  the app; when Android did not pin it, hold the top left corner for 3 seconds (a tap there goes to what is under it). Not pinned after 30 seconds, it says so once, as over a video: the only
+  the app; when Android did not pin it, hold the small pale 🔓 for 3 seconds. It comes with a touch anywhere, top left on a phone held upright and under 🏠 sideways, and goes again 10 seconds after the last touch ([ADR 298](../adr/0298-an-icon-unlocks-and-nothing-lies-over-a-locked-picture-at-rest.md)). Not pinned after 30 seconds, it says so once, as over a video: the only
   message of Totum's on this screen.
 - **👂 Tap and hear**: six pictures; each says its word and hops into the train.
 - **🔍 Where is…?**: a word is said, the child finds the picture. The dragon says it again when touched.
