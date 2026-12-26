@@ -9,6 +9,7 @@ internal class TargetReadTally(private val what: String = "GET /targets", privat
     private var revisionsNotUnderstood = 0
     private var decksWithoutEntries = 0
     private var entriesNotSentAgain = 0
+    private var decksChanged = 0
     private var decksInFull = 0
     private var entriesSent = 0
     private var bytes = 0L
@@ -19,13 +20,15 @@ internal class TargetReadTally(private val what: String = "GET /targets", privat
         if (asked > 0) readsNamingRevisions++
         revisionsNotUnderstood += asked - understood
         held.zip(answered).forEach { (whole, sent) ->
-            if (sent.entriesUnchanged) {
-                decksWithoutEntries++
-                entriesNotSentAgain += whole.entries.size
-            } else {
-                decksInFull++
-                entriesSent += sent.entries.size
+            val change = sent.change
+            val rowsSent = change?.rowsSent ?: sent.entries.size
+            when {
+                sent.entriesUnchanged -> decksWithoutEntries++
+                change != null -> decksChanged++
+                else -> decksInFull++
             }
+            entriesSent += rowsSent
+            entriesNotSentAgain += whole.entries.size - rowsSent
         }
         bytes += bytesSent
         if (reads == 1 || reads % every == 0) report()
@@ -36,8 +39,8 @@ internal class TargetReadTally(private val what: String = "GET /targets", privat
             "targets",
             "dewidebug $what: $reads read(s) so far, $readsNamingRevisions of them named revisions the phone " +
                 "holds ($revisionsNotUnderstood revision(s) not understood); decks answered without entries: " +
-                "$decksWithoutEntries ($entriesNotSentAgain entries not sent again), in full: $decksInFull " +
-                "($entriesSent entries); $bytes bytes of answer sent in all",
+                "$decksWithoutEntries, with only what changed: $decksChanged, in full: $decksInFull " +
+                "($entriesSent entries sent, $entriesNotSentAgain not sent again); $bytes bytes of answer sent in all",
         )
     }
 
