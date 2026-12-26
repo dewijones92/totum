@@ -1,9 +1,11 @@
 package com.dewijones92.totum.kids
 
+import android.view.View
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -15,6 +17,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import com.dewijones92.totum.di.fake.FakeAppContainer
 import com.dewijones92.totum.kidlock.LockedOver
+import com.dewijones92.totum.support.PhoneInHand
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.TestShots
 import com.dewijones92.totum.ui.TopLayers
@@ -194,7 +197,9 @@ class KidsGamesTest {
     fun leftAloneNothingMovesNotEvenThePageUnderTheGames() = games.withAnimations(on = true) {
         val container = FakeAppContainer()
         compose.mainClock.autoAdvance = false
+        var page: View? = null
         compose.setContent {
+            page = LocalView.current
             TotumTheme(darkTheme = false) {
                 Box {
                     KidsCornerScreen(container, onBack = {})
@@ -208,9 +213,12 @@ class KidsGamesTest {
         compose.mainClock.advanceTimeBy(3_000)
         assertTrue("the games move", changesWithin(A_SECOND_MS).isNotEmpty())
         compose.mainClock.advanceTimeBy(RESTS_AFTER_MS)
-        val looks = List(LOOKS) { changesWithin(STILL_FOR_MS) }
+        val focus = mutableListOf(page?.hasWindowFocus())
+        val looks = List(LOOKS) { changesWithin(STILL_FOR_MS).also { focus += page?.hasWindowFocus() } }
         val moving = looks.map { it.distinct().take(NAMED) }
-        assertTrue("something still moves and keeps the phone busy: $moving", looks.count { it.isNotEmpty() } <= 1)
+        val told = "something still moves and keeps the phone busy: $moving; the window has the focus: $focus; " +
+            "the screen is on: ${PhoneInHand.screenOn}; ${PhoneInHand.inFront()}"
+        assertTrue(told, looks.count { it.isNotEmpty() } <= 1)
     }
 
     private fun changesWithin(ms: Long): List<String> {

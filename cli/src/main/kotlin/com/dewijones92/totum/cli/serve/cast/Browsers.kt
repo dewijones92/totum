@@ -161,7 +161,7 @@ internal class BrowserControl(
     }
 
     @Synchronized
-    override fun load(url: String, contentType: String, title: String, startAtMs: Long) {
+    override fun load(url: String, contentType: String, title: String, startAtMs: Long, picture: Boolean) {
         loads++
         stale.current()
         latest = null

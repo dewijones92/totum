@@ -327,7 +327,7 @@ class SpeakerRelayTest {
         assertNotNull(s.doneWith(broken))
         assertNull(s.doneWith(whole))
 
-        assertEquals(0, s.relayed())
+        assertEquals(0, s.relayed)
         assertEquals(404, get(broken).use { it.code })
     }
 

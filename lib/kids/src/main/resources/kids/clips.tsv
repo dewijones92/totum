@@ -25,10 +25,10 @@ zh	whale	yue-tan
 zh	dragon	yue-tan
 zh	train	yue-tan
 zh	car	yue-tan
-zh	bus	yue-tan
+zh	bus	kokoro
 zh	lorry	yue-tan
 zh	tractor	yue-tan
-zh	bike	yue-tan
+zh	bike	kokoro
 zh	aeroplane	yue-tan
 zh	boat	yue-tan
 zh	rocket	yue-tan
@@ -36,7 +36,7 @@ zh	helicopter	kokoro
 zh	ambulance	kokoro
 zh	dinosaur	kokoro
 zh	egg	yue-tan
-zh	bone	yue-tan
+zh	bone	kokoro
 zh	volcano	yue-tan
 zh	one	yue-tan
 zh	two	yue-tan
@@ -76,6 +76,10 @@ zh	mouth	yue-tan
 zh	hand	yue-tan
 zh	foot	yue-tan
 zh	tooth	yue-tan
+zh	greeting	kokoro
+zh	grandma-waipo	yue-tan
+zh	grandad-waigong	kokoro
+zh	grandad-agong	kokoro
 cy	dog	bangor
 cy	cat	bangor
 cy	horse	bangor
@@ -153,6 +157,9 @@ cy	mouth	bangor
 cy	hand	bangor
 cy	foot	bangor
 cy	tooth	bangor
+cy	greeting	bangor
+cy	grandma-nain	bangor
+cy	grandad-taid	bangor
 en	dog	kokoro-british
 en	cat	kokoro-british
 en	horse	kokoro-british
@@ -229,3 +236,4 @@ en	mouth	kokoro-british
 en	hand	kokoro-british
 en	foot	kokoro-british
 en	tooth	kokoro-british
+en	greeting	cori

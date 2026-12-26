@@ -6,6 +6,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.net.SocketTimeoutException
 
 class DlnaControlTest {
 
@@ -49,7 +50,7 @@ class DlnaControlTest {
     fun `a load stops what was there, sets the address with DIDL naming the advertised format, and plays`() {
         val c = ready()
 
-        c.load("http://pi:8771/c/ab/hls.m3u8", "application/vnd.apple.mpegurl", "Talk & Tea", 0)
+        c.load("http://pi:8771/c/ab/hls.m3u8", "application/vnd.apple.mpegurl", "Talk & Tea", 0, picture = false)
 
         assertEquals(listOf("Stop", "SetAVTransportURI", "Play"), renderer.actions().drop(2))
         val set = renderer.last("SetAVTransportURI")
@@ -60,11 +61,75 @@ class DlnaControlTest {
         assertEquals("1", renderer.last("Play").args["Speed"])
     }
 
+    private fun described(r: FakeRenderer): Pair<String, String> {
+        val didl = r.last("SetAVTransportURI").args.getValue("CurrentURIMetaData")
+        return didl.substringAfter("<upnp:class>").substringBefore("</upnp:class>") to
+            didl.substringAfter("protocolInfo=\"http-get:*:").substringBefore(":*\"")
+    }
+
+    @Test
+    fun `what is sent with its picture is a video to every renderer, and what is sent as sound is music`() {
+        val lists = "http-get:*:video/mp4:*,http-get:*:application/vnd.apple.mpegurl:*,http-get:*:audio/mpeg:*"
+        FakeRenderer(sink = lists).use { r ->
+            val c = ready(control(r))
+
+            c.load("http://phone/c/a/hls.m3u8", "application/vnd.apple.mpegurl", "Film", 0, picture = true)
+            assertEquals("object.item.videoItem" to "application/vnd.apple.mpegurl", described(r))
+
+            c.load("http://phone/c/b/hls.m3u8", "application/vnd.apple.mpegurl", "Song", 0, picture = false)
+            assertEquals("object.item.audioItem.musicTrack" to "application/vnd.apple.mpegurl", described(r))
+        }
+    }
+
+    @Test
+    fun `a picture is never sent under a name for sound, though it is the only list the renderer names`() {
+        FakeRenderer(sink = "http-get:*:audio/mpegurl:*,http-get:*:video/mp4:*").use { r ->
+            val c = ready(control(r))
+
+            c.load("http://phone/c/a/hls.m3u8", "application/vnd.apple.mpegurl", "Film", 0, picture = true)
+            assertEquals("object.item.videoItem" to "application/vnd.apple.mpegurl", described(r))
+
+            c.load("http://phone/c/b/hls.m3u8", "application/vnd.apple.mpegurl", "Song", 0, picture = false)
+            assertEquals("object.item.audioItem.musicTrack" to "audio/mpegurl", described(r))
+        }
+    }
+
+    @Test
+    fun `a speaker that lists only sound is told of music in a type it lists, also for a film`() {
+        FakeRenderer(sink = "http-get:*:audio/mpeg:*,http-get:*:audio/mpegurl:*").use { r ->
+            val c = ready(control(r))
+
+            c.load("http://phone/c/a/hls.m3u8", "application/vnd.apple.mpegurl", "Film", 0, picture = true)
+
+            assertFalse(c.showsPictures)
+            assertEquals("object.item.audioItem.musicTrack" to "audio/mpegurl", described(r))
+        }
+    }
+
+    @Test
+    fun `a load waits longer than a question does, so a TV that is slow to open a stream has not refused it`() {
+        val patient = JdkUpnpHttp()
+        val hasty = object : UpnpHttp by patient {
+            override fun post(url: String, headers: Map<String, String>, body: String): UpnpAnswer {
+                if ("AVTransport" in headers.getValue("SOAPACTION")) throw SocketTimeoutException("Read timed out")
+                return patient.post(url, headers, body)
+            }
+        }
+        val c = DlnaControl(renderer.descriptionUrl, "Slow", http = hasty, polls = false, loadHttp = patient)
+        c.onEnded = { failed -> ended += failed }
+        ready(c)
+
+        c.load("http://phone/c/a/hls.m3u8", "application/vnd.apple.mpegurl", "Film", 0, picture = true)
+
+        assertEquals(listOf("Stop", "SetAVTransportURI", "Play"), renderer.actions().drop(2))
+        assertEquals(emptyList<Boolean>(), ended)
+    }
+
     @Test
     fun `a play never sets a volume, not at the load and not while it is polled`() {
         val c = ready()
 
-        c.load("http://pi/x/hls.m3u8", "application/vnd.apple.mpegurl", "T", 5_000)
+        c.load("http://pi/x/hls.m3u8", "application/vnd.apple.mpegurl", "T", 5_000, picture = false)
         c.poll()
         c.poll()
 
@@ -75,7 +140,7 @@ class DlnaControlTest {
     @Test
     fun `polling reads the renderer's own position and length, and runs on from there between polls`() {
         val c = ready()
-        c.load("http://pi/x/hls.m3u8", "application/vnd.apple.mpegurl", "T", 0)
+        c.load("http://pi/x/hls.m3u8", "application/vnd.apple.mpegurl", "T", 0, picture = false)
         renderer.relTime = "0:01:05"
         renderer.trackDuration = "0:10:00"
 
@@ -92,7 +157,7 @@ class DlnaControlTest {
     @Test
     fun `a length the renderer does not know is no length`() {
         val c = ready()
-        c.load("http://pi/x/hls.m3u8", "application/vnd.apple.mpegurl", "T", 0)
+        c.load("http://pi/x/hls.m3u8", "application/vnd.apple.mpegurl", "T", 0, picture = false)
         renderer.trackDuration = "NOT_IMPLEMENTED"
 
         c.poll()
@@ -103,7 +168,7 @@ class DlnaControlTest {
     @Test
     fun `a place to start at is sought once the renderer is playing, not before`() {
         val c = ready()
-        c.load("http://pi/x/hls.m3u8", "application/vnd.apple.mpegurl", "T", 125_000)
+        c.load("http://pi/x/hls.m3u8", "application/vnd.apple.mpegurl", "T", 125_000, picture = false)
         assertEquals(0, renderer.count("Seek"))
 
         c.poll()
@@ -117,7 +182,7 @@ class DlnaControlTest {
     @Test
     fun `a seek before the renderer has played is held and sent once it plays, and it beats the start place`() {
         val c = ready()
-        c.load("http://pi/x/hls.m3u8", "application/vnd.apple.mpegurl", "T", 125_000)
+        c.load("http://pi/x/hls.m3u8", "application/vnd.apple.mpegurl", "T", 125_000, picture = false)
         renderer.transportState = "TRANSITIONING"
 
         c.seek(1_020_285)
@@ -134,7 +199,7 @@ class DlnaControlTest {
     @Test
     fun `a newer seek before the renderer has played replaces the held one`() {
         val c = ready()
-        c.load("http://pi/x/hls.m3u8", "application/vnd.apple.mpegurl", "T", 0)
+        c.load("http://pi/x/hls.m3u8", "application/vnd.apple.mpegurl", "T", 0, picture = false)
         renderer.transportState = "TRANSITIONING"
 
         c.seek(1_020_285)
@@ -149,7 +214,7 @@ class DlnaControlTest {
     @Test
     fun `pause, resume, seek and stop are the renderer's own actions`() {
         val c = ready()
-        c.load("http://pi/x/hls.m3u8", "application/vnd.apple.mpegurl", "T", 0)
+        c.load("http://pi/x/hls.m3u8", "application/vnd.apple.mpegurl", "T", 0, picture = false)
         c.poll()
 
         c.pause(true)
@@ -191,7 +256,7 @@ class DlnaControlTest {
     @Test
     fun `an item that played and then stopped is over, once, and not failed`() {
         val c = ready()
-        c.load("http://pi/x/hls.m3u8", "application/vnd.apple.mpegurl", "T", 0)
+        c.load("http://pi/x/hls.m3u8", "application/vnd.apple.mpegurl", "T", 0, picture = false)
         c.poll()
 
         renderer.transportState = "STOPPED"
@@ -204,7 +269,7 @@ class DlnaControlTest {
     @Test
     fun `a renderer that reports an error is a failed item`() {
         val c = ready()
-        c.load("http://pi/x/hls.m3u8", "application/vnd.apple.mpegurl", "T", 0)
+        c.load("http://pi/x/hls.m3u8", "application/vnd.apple.mpegurl", "T", 0, picture = false)
         renderer.transportState = "STOPPED"
         renderer.transportStatus = "ERROR_OCCURRED"
 
@@ -216,7 +281,7 @@ class DlnaControlTest {
     @Test
     fun `a renderer that never starts is a failed item once it has had its time, and not before`() {
         val c = ready()
-        c.load("http://pi/x/hls.m3u8", "application/vnd.apple.mpegurl", "T", 0)
+        c.load("http://pi/x/hls.m3u8", "application/vnd.apple.mpegurl", "T", 0, picture = false)
         renderer.transportState = "STOPPED"
 
         c.poll()
@@ -232,7 +297,7 @@ class DlnaControlTest {
         val c = ready()
         renderer.refuse = setOf("SetAVTransportURI")
 
-        c.load("http://pi/x/hls.m3u8", "application/vnd.apple.mpegurl", "T", 0)
+        c.load("http://pi/x/hls.m3u8", "application/vnd.apple.mpegurl", "T", 0, picture = false)
         c.poll()
 
         assertEquals(listOf(true), ended)
@@ -243,7 +308,7 @@ class DlnaControlTest {
     @Test
     fun `three missed polls in a row lose the renderer once`() {
         val c = ready()
-        c.load("http://pi/x/hls.m3u8", "application/vnd.apple.mpegurl", "T", 0)
+        c.load("http://pi/x/hls.m3u8", "application/vnd.apple.mpegurl", "T", 0, picture = false)
         renderer.down = true
 
         repeat(5) { c.poll() }
@@ -255,9 +320,9 @@ class DlnaControlTest {
     @Test
     fun `a fresh item is not ended by the stopped state the item before left behind`() {
         val c = ready()
-        c.load("http://pi/x/one/hls.m3u8", "application/vnd.apple.mpegurl", "One", 0)
+        c.load("http://pi/x/one/hls.m3u8", "application/vnd.apple.mpegurl", "One", 0, picture = false)
         c.poll()
-        c.load("http://pi/x/two/hls.m3u8", "application/vnd.apple.mpegurl", "Two", 0)
+        c.load("http://pi/x/two/hls.m3u8", "application/vnd.apple.mpegurl", "Two", 0, picture = false)
         renderer.transportState = "STOPPED"
         renderer.transportStatus = "OK"
 
@@ -271,7 +336,7 @@ class DlnaControlTest {
         val c = ready()
         val before = renderer.actions().size
 
-        repeat(300) { c.load("http://pi/x/$it/hls.m3u8", "application/vnd.apple.mpegurl", "Item $it", 0) }
+        repeat(300) { c.load("http://pi/x/$it/hls.m3u8", "application/vnd.apple.mpegurl", "Item $it", 0, false) }
 
         assertEquals(before + 300 * 3, renderer.actions().size)
         assertEquals(300, renderer.count("SetAVTransportURI"))
@@ -284,7 +349,7 @@ class DlnaControlTest {
         val c = ready()
         renderer.answers = mapOf("Stop" to "", "SetAVTransportURI" to "", "Play" to "")
 
-        c.load("http://pi/x/hls.m3u8", "application/vnd.apple.mpegurl", "T", 0)
+        c.load("http://pi/x/hls.m3u8", "application/vnd.apple.mpegurl", "T", 0, picture = false)
         assertEquals("an empty answer to an order is a yes", emptyList<Boolean>(), ended)
 
         renderer.answers = listOf("Pause", "Seek", "SetVolume", "Stop").associateWith { "<html>busy<br></html>" }
@@ -299,7 +364,7 @@ class DlnaControlTest {
             FakeRenderer().use { r ->
                 lost.clear()
                 val c = ready(control(r))
-                c.load("http://pi/x/hls.m3u8", "application/vnd.apple.mpegurl", "T", 0)
+                c.load("http://pi/x/hls.m3u8", "application/vnd.apple.mpegurl", "T", 0, picture = false)
                 r.relTime = "0:01:05"
                 c.poll()
                 r.answers = mapOf("GetPositionInfo" to nonsense)
@@ -318,11 +383,17 @@ class DlnaControlTest {
     fun `the format a renderer lists is picked from its sink, whatever the case`() {
         assertEquals(
             "application/x-mpegURL",
-            DlnaControl.hlsMimeFrom("http-get:*:audio/mpeg:*, http-get:*:application/x-mpegURL:*"),
+            DlnaControl.hlsMimeFrom("http-get:*:audio/mpeg:*, http-get:*:application/x-mpegURL:*", picture = false),
         )
-        assertEquals("audio/mpegurl", DlnaControl.hlsMimeFrom("http-get:*:audio/mpegurl:DLNA.ORG_PN=X"))
-        assertNull(DlnaControl.hlsMimeFrom("http-get:*:audio/mpeg:*,http-get:*:video/mp4:*"))
-        assertNull(DlnaControl.hlsMimeFrom(""))
+        val soundList = "http-get:*:Audio/MpegURL:DLNA.ORG_PN=X"
+        assertEquals("Audio/MpegURL", DlnaControl.hlsMimeFrom(soundList, picture = false))
+        assertNull(DlnaControl.hlsMimeFrom(soundList, picture = true))
+        assertEquals(
+            "application/x-hls",
+            DlnaControl.hlsMimeFrom("$soundList,http-get:*:application/x-hls:*", picture = true),
+        )
+        assertNull(DlnaControl.hlsMimeFrom("http-get:*:audio/mpeg:*,http-get:*:video/mp4:*", picture = false))
+        assertNull(DlnaControl.hlsMimeFrom("", picture = false))
     }
 
     @Test
@@ -342,6 +413,8 @@ class DlnaControlTest {
         assertTrue(DlnaControl.takesPictures("http-get:*:application/x-mpegURL:*"))
         assertTrue(DlnaControl.takesPictures("http-get:*:audio/mpeg:*, http-get:*:video/x-matroska:*"))
         assertFalse(DlnaControl.takesPictures("http-get:*:audio/mpeg:*,http-get:*:audio/x-wav:*"))
+        assertFalse(DlnaControl.takesPictures("http-get:*:audio/mpeg:*,http-get:*:audio/mpegurl:*"))
+        assertTrue("anything", DlnaControl.takesPictures("http-get:*:*:*,http-get:*:audio/mpegurl:*"))
         assertTrue(DlnaControl.takesPictures(""))
     }
 }

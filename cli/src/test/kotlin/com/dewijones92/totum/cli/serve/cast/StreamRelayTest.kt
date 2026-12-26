@@ -160,12 +160,12 @@ class StreamRelayTest {
         val s = streams()
         val address = s.offerRelayed("LG TV", youtube())!!
         assertEquals(404, fetch("http://pi.example:$port/y/${"0".repeat(32)}.mp4").first)
-        assertEquals(1, s.relayed())
+        assertEquals(1, s.relayed)
 
         s.withdraw(address)
 
         assertEquals(404, fetch(address).first)
-        assertEquals(0, s.relayed())
+        assertEquals(0, s.relayed)
     }
 
     @Test
