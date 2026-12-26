@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import java.io.File
+import java.io.IOException
 
 /**
  * Downloads a video through the yt-dlp engine, which fetches the separate
@@ -83,15 +84,12 @@ public class EngineDownloadStrategy(
                     is DownloadEvent.Started -> emit(DownloadState.Downloading(0, null))
                     is DownloadEvent.Progress -> emit(progress(event))
                     is DownloadEvent.Completed -> {
-                        keep = false
-                        target.delete()
-                        // Same filesystem (temp dir is under target's parent), so a
-                        // rename is instant; copy only if the platform refuses it.
-                        if (!event.file.renameTo(target)) event.file.copyTo(target, overwrite = true)
+                        val failed = putInPlace(item, event.file, target)
+                        keep = failed != null && failed.cause !in CAUSES_THAT_KEEP_NOTHING
                         // Stamp the variant so a later request for the full video isn't
                         // mistaken for satisfied by an audio-only file.
                         emit(
-                            DownloadState.Downloaded(
+                            failed ?: DownloadState.Downloaded(
                                 target.absolutePath,
                                 audioOnly = audioOnly,
                                 sponsorSegmentsCut = sponsorBlockCategories.isNotEmpty(),
@@ -123,6 +121,23 @@ public class EngineDownloadStrategy(
             if (!keep) work.deleteRecursively()
         }
     }.flowOn(Dispatchers.IO)
+
+    private fun putInPlace(item: PlayableItem, finished: File, target: File): DownloadState.Failed? = try {
+        target.delete()
+        // Same filesystem (temp dir is under target's parent), so a
+        // rename is instant; copy only if the platform refuses it.
+        if (!finished.renameTo(target)) finished.copyTo(target, overwrite = true)
+        null
+    } catch (error: IOException) {
+        target.delete()
+        Diag.warn(
+            "download",
+            "dewidebug ${item.item.id.value} the finished file could not be put in its place, so the download is " +
+                "marked failed [there=${finished.exists()} bytes=${finished.length()}]",
+            error,
+        )
+        downloadFailedBy(error, "❌ The finished file could not be put in its place (${faultSummary(error)})")
+    }
 
     private fun dropIfStale(item: PlayableItem, work: File) {
         if (!work.exists()) return

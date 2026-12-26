@@ -3,7 +3,7 @@ title: Managing downloads — cancel, retry, sort, and see what failed
 kind: feature
 status: shipped
 area: downloads
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 # Managing downloads
@@ -42,7 +42,8 @@ updated: 2026-12-25
 > `❌ The downloader hit an internal error and stopped this download (<Class>: <message>)`, which is not a permanent or refused
 > failure and so is retried, and the bytes fetched so far are kept for that retry ([ADR 212](../adr/0212-a-bad-network-pauses-a-download-it-never-fails-it-and-one-retry-brain-keeps-the-bytes.md)). See the amendment to [ADR 189](../adr/0189-an-adapter-owns-transport-only-policy-is-shared-and-pinned-by-the-contract-suite.md).
 > Tests: `TempDirTest` (python), `FaultSafeBridgeTest`, `BridgeFaultTest`, `EngineDownloadStrategyTest`. At Dewi's scale (509
-> downloads, the queue auto-downloading) this path is hit most often, so a transient fault now costs one retry, not the app.
+> downloads, the queue auto-downloading) this path is hit most often, so a transient fault now costs one retry, not the app. Since 2026-12-26 a finished file that cannot be
+> put in its place ends the same way; its row used to stay "downloading" with nothing running, until the app was restarted.
 
 > 🐛 **A download that ended at once could crash the app. Fixed 2026-10-31.** CI run of e294d360 crashed with
 > `ForegroundServiceDidNotStartInTimeException` in `DownloadKeepAliveService`: `hold(true)` asks Android to start a
