@@ -39,4 +39,7 @@ jobs:
           script: bash tools/ci/castbay/run.sh seen ${{ matrix.code }}
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
-        with: { name: castbay-${{ matrix.code }}, path: seen/, retention-days: 7 }
+        with:
+          name: castbay-${{ matrix.code }}
+          path: seen/
+          retention-days: 7
