@@ -14,8 +14,8 @@ class ATabletIsNeverCalledAPhoneTest {
 
     private val phone = Regex("""\bphone\b""", RegexOption.IGNORE_CASE)
 
-    /** These mean another phone, or name a file of the documentation. */
-    private val leftAlone = setOf("send_to_phone", "send_picker_none", "google_setup_body")
+    /** This names a file of the documentation. */
+    private val leftAlone = setOf("google_setup_body")
 
     private fun screen(smallestWidth: Int, width: Int): Resources {
         val configuration = Configuration(context.resources.configuration).apply {

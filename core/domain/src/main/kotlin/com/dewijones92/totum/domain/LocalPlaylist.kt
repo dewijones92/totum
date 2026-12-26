@@ -18,4 +18,5 @@ public data class LocalPlaylist(
     public val id: PlaylistId,
     public val name: String,
     public val itemCount: Int = 0,
+    public val createdAtEpochMs: Long = 0,
 )

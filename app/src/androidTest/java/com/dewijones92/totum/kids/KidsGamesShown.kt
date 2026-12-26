@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.DeviceConfigurationOverride
@@ -57,6 +58,9 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
         private set
     private var travels: Travels? = null
     var notPinned = false
+    var barsDp by mutableStateOf<Int?>(null)
+    var unlocks = 0
+        private set
 
     val listening = ListenRound(
         Language.WELSH,
@@ -133,8 +137,12 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
                 TotumTheme(darkTheme = dark, content = content)
             }
         }
-        if (widthDp < TABLET_WIDTH) return phone()
-        val bar = Insets.of(0, (TABLET_BAR * pxPerDp).toInt(), 0, 0)
+        val asked = barsDp?.let { (it * pxPerDp).toInt() }
+        val bar = when {
+            asked != null -> Insets.of(0, asked, 0, asked)
+            widthDp >= TABLET_WIDTH -> Insets.of(0, (TABLET_BAR * pxPerDp).toInt(), 0, 0)
+            else -> return phone()
+        }
         val edges = WindowInsetsCompat.Builder().setInsets(WindowInsetsCompat.Type.statusBars(), bar).build()
         DeviceConfigurationOverride(DeviceConfigurationOverride.WindowInsets(edges)) { phone() }
     }
@@ -145,7 +153,7 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
             val games = @Composable {
                 KidsGames(Rounds(settings, Random(1)), voice, first, weather, firstToPass = 0, travels = travels)
             }
-            if (notPinned) WithAWayOut(pinned = false, onUnlock = {}, games) else games()
+            if (notPinned) WithAWayOut(pinned = false, onUnlock = { unlocks++ }, games) else games()
         }
 
     fun tap(spot: Int) {
@@ -173,11 +181,24 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
 
     fun flags(): List<Float> = sidesOf(KIDS_FLAG_TAG)
 
-    private fun sidesOf(tag: String): List<Float> = compose.onAllNodes(
+    fun flagsOverPlaces(): List<String> {
+        val places = shown(KIDS_STOP_TAG)
+        return shown(KIDS_FLAG_TAG).flatMap { flag ->
+            val at = flag.boundsInRoot.deflate(A_PIXEL)
+            places.filter { at.overlaps(it.boundsInRoot) }.map {
+                fun told(node: SemanticsNode) = "${node.config[SemanticsProperties.TestTag]} ${node.boundsInRoot}"
+                "${told(flag)} lies over ${told(it)}"
+            }
+        }
+    }
+
+    private fun sidesOf(tag: String): List<Float> = shown(tag).map { minOf(it.size.width, it.size.height) / pxPerDp }
+
+    private fun shown(tag: String): List<SemanticsNode> = compose.onAllNodes(
         SemanticsMatcher("is a $tag") {
             it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith(tag) == true
         },
-    ).fetchSemanticsNodes().map { minOf(it.size.width, it.size.height) / pxPerDp }
+    ).fetchSemanticsNodes()
 
     fun assertBigEnough(count: Int, sides: List<Float> = cards()) {
         assertEquals(count, sides.size)
@@ -204,6 +225,7 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
     companion object {
         const val ROUND_ENDS_MS = 9_000L
         private const val SMALLEST_DP = 63.5f
+        private const val A_PIXEL = 1.01f
         private const val SETTINGS_WITHIN_MS = 5_000L
         private const val SMALL_WIDTH = 360
         private const val TABLET_WIDTH = 1_000

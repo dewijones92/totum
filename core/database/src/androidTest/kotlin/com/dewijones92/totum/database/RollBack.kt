@@ -19,8 +19,18 @@ private val COLUMNS_ADDED_AT: Map<Int, List<Pair<String, String>>> = mapOf(
     ),
 )
 
+private val TABLES_ADDED_AT: Map<Int, List<String>> = mapOf(
+    33 to listOf(
+        "shared_playlist_links",
+        "shared_playlist_items",
+        "shared_playlist_waiting",
+        "shared_playlist_state",
+    ),
+)
+
 internal fun SupportSQLiteDatabase.rollBackTo(version: Int) {
-    require(version >= OLDEST_ROLLBACK) { "rollBackTo knows only the columns added after v$OLDEST_ROLLBACK" }
+    require(version >= OLDEST_ROLLBACK) { "rollBackTo knows only what was added after v$OLDEST_ROLLBACK" }
+    TABLES_ADDED_AT.filterKeys { it > version }.values.flatten().forEach { execSQL("DROP TABLE $it") }
     COLUMNS_ADDED_AT.filterKeys { it > version }.values.flatten().forEach { (table, column) ->
         execSQL("ALTER TABLE $table DROP COLUMN $column")
     }

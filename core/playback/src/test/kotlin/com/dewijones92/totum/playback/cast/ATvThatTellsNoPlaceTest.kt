@@ -146,6 +146,20 @@ class ATvThatTellsNoPlaceTest {
         assertEquals(listOf("next" to false), refusals.map { it.mediaId to it.mayMoveOn })
     }
 
+    @Test
+    fun `a jump there and back, before anything has moved, does not count as played`() {
+        player.playsFromTheApp("film")
+        playsWithoutAPlace(polls = 1)
+        player.seek(mediaItemIndex = 0, positionMs = FORTY_MINUTES_MS / 4)
+        tv.seek(FORTY_MINUTES_MS)
+        player.pollOnce()
+        tv.onLoad = { throw IOException("cannot play this") }
+
+        isGivenTheNext()
+
+        assertEquals(listOf("next" to false), refusals.map { it.mediaId to it.mayMoveOn })
+    }
+
     private companion object {
         const val FILM_MS = 7_200_000L
         const val FORTY_MINUTES_MS = 2_400_000L

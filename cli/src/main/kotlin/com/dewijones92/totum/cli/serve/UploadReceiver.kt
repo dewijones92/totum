@@ -5,6 +5,7 @@ import com.dewijones92.totum.data.backup.toPlayable
 import com.dewijones92.totum.data.download.Adopted
 import com.dewijones92.totum.data.download.DefaultDownloadManager
 import com.dewijones92.totum.data.home.HomeUploadFrame
+import com.dewijones92.totum.domain.sizeText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -28,7 +29,8 @@ internal class UploadReceiver(
         val limit = limitBytes()
         if (fileBytes <= 0) return refuse(BAD_REQUEST, "❌ The upload carried no file", id)
         if (fileBytes > limit) {
-            val sent = "${fileBytes / MB} MB sent, room for ${limit / MB} MB (${freeBytes() / GB} GB free)"
+            val sent = "${sizeText(fileBytes / MB, "MB")} sent, room for ${sizeText(limit / MB, "MB")} " +
+                "(${sizeText(freeBytes() / GB, "GB")} free)"
             return refuse(TOO_LARGE, "❌ Too big for the Pi: $sent", id)
         }
         val target = manager.incomingFile(item.item.id)

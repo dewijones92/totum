@@ -79,16 +79,16 @@ internal class MapPlan(
                 null to Dot(0.258f, 0.815f),
                 Stop.PATCH to Dot(0.17f, 0.34f),
                 Stop.BAKERY to Dot(0.39f, 0.52f),
-                Stop.FLIGHT to Dot(0.575f, 0.69f),
-                Stop.PARTY to Dot(0.805f, 0.36f),
+                Stop.FLIGHT to Dot(0.55f, 0.69f),
+                Stop.PARTY to Dot(0.805f, 0.31f),
             ),
             water = Water(
                 sea = "M640 -10Q600 150 760 260T700 520T860 830H1300V-10Z",
                 island = "M880 250Q880 90 1060 90T1262 260T1090 450T880 250Z",
             ),
             ways = Ways(
-                track = "M330 652C300 520 140 450 218 272C330 180 470 240 500 416C530 530 620 620 736 552",
-                flight = "M770 520Q890 480 1010 390",
+                track = "M330 652C300 520 140 450 218 272C330 180 470 240 500 416C530 530 600 620 704 552",
+                flight = "M738 520Q880 450 1000 350",
             ),
             stands = Stands(
                 castle = Dot(0.09f, 0.93f),
@@ -106,7 +106,7 @@ internal class MapPlan(
         val UPRIGHT = MapPlan(
             sheet = Size(800f, 1280f),
             places = mapOf(
-                null to Dot(0.27f, 0.79f),
+                null to Dot(0.27f, 0.72f),
                 Stop.PATCH to Dot(0.74f, 0.66f),
                 Stop.BAKERY to Dot(0.26f, 0.53f),
                 Stop.FLIGHT to Dot(0.72f, 0.41f),
@@ -117,7 +117,7 @@ internal class MapPlan(
                 island = "M130 220Q130 60 400 60T670 220T400 380T130 220Z",
             ),
             ways = Ways(
-                track = "M216 1011C240 900 640 1010 592 845C540 700 240 800 208 678C190 540 420 590 576 525",
+                track = "M216 922C260 990 620 1000 592 845C540 700 240 800 208 678C190 540 420 590 576 525",
                 flight = "M576 490Q600 350 440 260",
             ),
             stands = Stands(

@@ -2,17 +2,23 @@ package com.dewijones92.totum.kids
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
+import androidx.compose.ui.text.TextLayoutResult
 import com.dewijones92.totum.theme.KidsPaints
 import com.dewijones92.totum.ui.TestShots
+import com.dewijones92.totum.ui.assertWordsShowWhole
 import com.dewijones92.totum.ui.kids.KIDS_BOWL_TAG
 import com.dewijones92.totum.ui.kids.KIDS_CANDLES_TAG
 import com.dewijones92.totum.ui.kids.KIDS_CANDLE_TAG
@@ -21,6 +27,7 @@ import com.dewijones92.totum.ui.kids.KIDS_FIELD_TAG
 import com.dewijones92.totum.ui.kids.KIDS_GO_ON_TAG
 import com.dewijones92.totum.ui.kids.KIDS_HOME_TAG
 import com.dewijones92.totum.ui.kids.KIDS_ICING_TAG
+import com.dewijones92.totum.ui.kids.KIDS_LANGUAGE_TAG
 import com.dewijones92.totum.ui.kids.KIDS_MAP_TAG
 import com.dewijones92.totum.ui.kids.KIDS_PAINT_TAG
 import com.dewijones92.totum.ui.kids.KIDS_PLANE_TAG
@@ -43,6 +50,7 @@ class KidsVoyageTest {
     val compose = createComposeRule()
 
     private val games = KidsGamesShown(compose)
+    private val hasTextLayout = SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult)
     private val friends = listOf(Passenger.Ours("🐔", WordId("hen")), Passenger.Ours("🐮", WordId("cow")))
     private val icing = Line(WordId("blue"), (0..10).map { Dot(0.15f + it * 0.07f, 0.7f + 0.03f * (it % 2)) })
     private val berries = listOf(Topping("🍓", Dot(0.35f, 0.32f)), Topping("🍇", Dot(0.6f, 0.33f)))
@@ -221,6 +229,19 @@ class KidsVoyageTest {
         games.turn(widthDp = 800, heightDp = 360)
         compose.waitForIdle()
         TestShots.take("kids-party-sideways")
+        repeat(Language.entries.size) {
+            theLanguageStandsOnOneLine()
+            games.touch(KIDS_LANGUAGE_TAG)
+        }
+    }
+
+    private fun theLanguageStandsOnOneLine() {
+        val name = hasAnyAncestor(hasTestTag(KIDS_LANGUAGE_TAG))
+        assertEquals(1, compose.assertWordsShowWhole("the sign", name))
+        val layouts = mutableListOf<TextLayoutResult>()
+        val text = compose.onNode(name and hasTextLayout, useUnmergedTree = true).fetchSemanticsNode()
+        text.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+        assertEquals(layouts.single().layoutInput.text.text, 1, layouts.single().lineCount)
     }
 
     @Test

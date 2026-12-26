@@ -84,6 +84,23 @@ class TheWayOutOfTheGamesTest {
         .fetchSemanticsNodes().first()
         .config[SemanticsProperties.TestTag].removePrefix(KIDS_WORD_TAG).substringBefore('/')
 
+    /** The language and every card with its word, and all that was said so far: every answer says something. */
+    private fun theRound(): Pair<List<Any?>, List<List<Clip>>> {
+        val cards = compose.onAllNodes(tagged(KIDS_CARD_TAG)).fetchSemanticsNodes().map { card ->
+            card.config[SemanticsProperties.TestTag] to card.config.getOrNull(SemanticsProperties.ContentDescription)
+        }
+        assertTrue("there is no card to look at", cards.isNotEmpty())
+        return listOf(language(), cards) to games.voice.said.toList()
+    }
+
+    private fun touchBesideThePictures() {
+        stage().performTouchInput {
+            down(Offset(1f, height * 0.5f))
+            up()
+        }
+        after(ms = 500)
+    }
+
     private fun tagged(vararg kinds: String) = SemanticsMatcher("is one of ${kinds.toList()}") { node ->
         val tag = node.config.getOrNull(SemanticsProperties.TestTag)
         tag != null && kinds.any(tag::startsWith)
@@ -122,6 +139,27 @@ class TheWayOutOfTheGamesTest {
         icon().performTouchInput { up() }
         compose.waitForIdle()
         assertEquals("the hold changed the language too", after, language())
+    }
+
+    @Test
+    fun aHoldOnTheIconAnswersNoCardAndLeavesTheRoundWhereItIs() {
+        games.notPinned = true
+        games.show(games.finding, 800, 360)
+        touchBesideThePictures()
+        val before = theRound()
+
+        icon().performTouchInput { down(center) }
+        after(ms = 3_500)
+        assertEquals("the hold did not unlock", 1, games.unlocks)
+        icon().performTouchInput { up() }
+        after(KidsGamesShown.ROUND_ENDS_MS)
+        assertEquals("the hold did something in the game too", before, theRound())
+
+        games.tap(0)
+        after(KidsGamesShown.ROUND_ENDS_MS)
+        val answered = theRound()
+        assertNotEquals("an answer is not seen in the cards", before.first, answered.first)
+        assertNotEquals("an answer is not heard", before.second, answered.second)
     }
 
     @Test
@@ -257,11 +295,7 @@ class TheWayOutOfTheGamesTest {
         val aCap = Wardrobe().after(Stop.PATCH, ride = 0)
         games.showTheVoyage(Voyage(train = Stop.BAKERY, wardrobe = aCap), widthDp, heightDp, driver = aDriver())
         theIconIsFree("map-$name")
-        val places = placesOf(tagged(KIDS_STOP_TAG))
-        placesOf(tagged(KIDS_FLAG_TAG)).forEach { (flag, at) ->
-            val covered = places.filterValues(at.deflate(A_PIXEL)::overlaps)
-            assertEquals("$flag at $at lies over these", emptyMap<String, Rect>(), covered)
-        }
+        assertEquals(emptyList<String>(), games.flagsOverPlaces())
         touch(KIDS_BOX_TAG)
         theIconIsFree("box-$name")
         touch(KIDS_HOME_TAG)
@@ -278,11 +312,7 @@ class TheWayOutOfTheGamesTest {
     }
 
     private fun theIconIsFree(name: String) {
-        stage().performTouchInput {
-            down(Offset(1f, height * 0.5f))
-            up()
-        }
-        after(ms = 500)
+        touchBesideThePictures()
         val icon = icon().assertIsDisplayed().fetchSemanticsNode().boundsInRoot
         val others = tagged(KIDS_CARD_TAG, KIDS_DRIVER_TAG, KIDS_FLAG_TAG, KIDS_HOME_TAG, KIDS_LANGUAGE_TAG) or
             tagged(KIDS_STOP_TAG, KIDS_TO_THE_MAP_TAG, KIDS_EGG_TAG, KIDS_AGAIN_TAG) or

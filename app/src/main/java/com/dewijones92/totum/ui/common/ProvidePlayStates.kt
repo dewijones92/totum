@@ -35,6 +35,8 @@ internal fun ProvidePlayStates(
     val artwork by remember(container) { container.sourceArtwork }.collectAsStateWithLifecycle(emptyMap())
     val homeJobs = remember(container) { container.homeDownloads.jobs }.collectAsStateWithLifecycle()
     val piKnowledge = remember(container) { container.homeDownloads.knowledge }.collectAsStateWithLifecycle()
+    val filesElsewhere = remember(container) { container.sharedPlaylists.filesElsewhere }
+        .collectAsStateWithLifecycle()
     val deviceMarks = remember(container) { container.deviceMarks.marks }.collectAsStateWithLifecycle()
     val liveStates = remember(container) { container.liveStates.states }.collectAsStateWithLifecycle()
     val playedFrom = remember(container) { container.playbackQueue.playedFrom }.collectAsStateWithLifecycle()
@@ -58,10 +60,12 @@ internal fun ProvidePlayStates(
         LocalDigests provides container.aiFeatures.digestRuns,
         LocalListeningSwitch provides listeningSwitchUi(container),
         LocalPictureOffer provides pictureOfferUi(container),
+        LocalSoundToSaveData provides soundToSaveData(container),
         LocalDownloadStates provides downloads,
         LocalDownloadsRead provides downloadsRead,
         LocalHomeJobs provides homeJobs,
         LocalPiKnowledge provides piKnowledge,
+        LocalFilesElsewhere provides filesElsewhere,
         LocalPinHoldings provides remember(container) { pinHoldingsOf(container) },
         LocalDeviceMarks provides deviceMarks,
         LocalOtherPlaces provides container.targets.places,

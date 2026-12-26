@@ -46,6 +46,9 @@ public interface PlaybackController {
     /** The Cast device a session is connected to, whether or not anything is playing on it. */
     public val castDevice: StateFlow<String?>
 
+    /** The device it plays on instead of this phone, with what the device says of itself. */
+    public val playsOn: StateFlow<PlaysOn?> get() = NOWHERE_ELSE
+
     public val screens: StateFlow<ScreenTargets>
 
     public fun playOnScreen(screenId: String?)
@@ -366,11 +369,15 @@ public data class PlaybackState(
         get() = durationMs?.let { (positionMs.toFloat() / it).coerceIn(0f, 1f) }
 }
 
+public data class PlaysOn(public val device: String, public val showsPictures: Boolean)
+
 public data class ScreenTarget(val id: String, val name: String)
 
 public data class ScreenTargets(val present: List<ScreenTarget> = emptyList(), val pageUrl: String? = null)
 
 private val NO_NEARBY: StateFlow<String?> = MutableStateFlow(null)
+
+private val NOWHERE_ELSE: StateFlow<PlaysOn?> = MutableStateFlow(null)
 
 private val NO_CONNECTION: StateFlow<NearbyConnection?> = MutableStateFlow(null)
 

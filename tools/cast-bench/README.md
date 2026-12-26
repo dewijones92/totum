@@ -51,7 +51,7 @@ origin. `MODE=phone` sends the load the old way, without `"direct":true`, and fa
 
 `screen/queue-screen.sh [shots dir]` checks the page's queue panel and play controls (ADR 254): the stand-in in `queue` mode plays the
 phone's side with a 6,869-row queue, and `screen/queue-screen-check.py` drives the real `screen.html` in a headless Chromium on the LAN
-path and on the relay session path (58 checks each: paging, the current row, every key, the seek bar, a row tap, a gone row, the key on
+path (as a phone) and on the relay session path (as a tablet, `SCREEN_DEVICE=tablet`; 60 checks each: paging, the current row, every key, the seek bar, a row tap, a gone row, the key on
 every call, rows past 100 kept and the scroll kept after a queue change, at most 300 rows held, the same item kept in place when one above
 it leaves, a hello again after a blip that does not jump, 🎯 Now, no press lost during a read, the controls and ▶️ with nothing loaded,
 ⏳ Starting… and a refused start, a shielded picture's blur, hiding the panel, its 📜 Queue button
