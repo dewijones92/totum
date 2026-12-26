@@ -1,0 +1,107 @@
+package com.dewijones92.totum.kids
+
+import android.view.View
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextInput
+import com.dewijones92.totum.di.fake.FakeAppContainer
+import com.dewijones92.totum.diagnostics.quick.captureWindow
+import com.dewijones92.totum.theme.TotumTheme
+import com.dewijones92.totum.ui.TestShots
+import com.dewijones92.totum.ui.TopLayers
+import com.dewijones92.totum.ui.kids.CutTheFace
+import com.dewijones92.totum.ui.kids.KIDS_CUT_TAG
+import com.dewijones92.totum.ui.kids.KIDS_DRIVER_ANIMAL_TAG
+import com.dewijones92.totum.ui.kids.KIDS_DRIVER_FORGET_TAG
+import com.dewijones92.totum.ui.kids.KIDS_DRIVER_NAME_TAG
+import com.dewijones92.totum.ui.kids.KIDS_PAGE_TAG
+import com.dewijones92.totum.ui.kids.KidsCornerScreen
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Rule
+import org.junit.Test
+
+class DriverPageTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val container = FakeAppContainer()
+    private val driver get() = container.kidsCorner.driver.seen.value.driver
+    private var view: View? = null
+
+    private fun show() = compose.setContent {
+        view = LocalView.current
+        TotumTheme(darkTheme = false) {
+            Box {
+                KidsCornerScreen(container, onBack = {})
+                TopLayers(container, still = false) {}
+            }
+        }
+    }
+
+    private fun touch(tag: String) {
+        compose.onNodeWithTag(KIDS_PAGE_TAG)
+            .performScrollToNode(SemanticsMatcher.expectValue(SemanticsProperties.TestTag, KIDS_DRIVER_NAME_TAG))
+        compose.onNodeWithTag(tag).performClick()
+        compose.waitForIdle()
+    }
+
+    private fun picture() = runBlocking(Dispatchers.Main) { captureWindow(checkNotNull(view)) }
+
+    @Test
+    fun aNameAndAnAnimalAreSetAndDeletedWithOneTap() {
+        show()
+        touch(KIDS_DRIVER_NAME_TAG)
+        compose.onNodeWithTag(KIDS_DRIVER_NAME_TAG).performTextInput(MADE_UP_NAME)
+        touch("${KIDS_DRIVER_ANIMAL_TAG}🦖")
+        assertEquals(Driver(MADE_UP_NAME, Face.ANIMAL, "🦖"), driver)
+        TestShots.take("kids-driver-page")
+        compose.onNodeWithTag(KIDS_PAGE_TAG)
+            .performScrollToNode(SemanticsMatcher.expectValue(SemanticsProperties.TestTag, KIDS_DRIVER_FORGET_TAG))
+        compose.onNodeWithTag(KIDS_DRIVER_FORGET_TAG).performClick()
+        assertEquals(Driver(), driver)
+    }
+
+    @Test
+    fun aReportTakesNoPictureOfAFaceOrAName() {
+        show()
+        compose.waitForIdle()
+        assertNotNull("without a driver a picture is taken as before", picture())
+        compose.runOnIdle { container.kidsCorner.driver.change { it.named(MADE_UP_NAME) } }
+        compose.waitForIdle()
+        assertNull("the grown-up's page is in the picture", picture())
+        compose.runOnIdle { container.kidsCorner.start("test") }
+        compose.waitForIdle()
+        assertNull("the games are in the picture", picture())
+        container.kidLock.unlock("test")
+        compose.runOnIdle { container.kidsCorner.driver.forget() }
+        compose.waitForIdle()
+        assertNotNull("pictures stay off for good", picture())
+    }
+
+    @Test
+    fun aPhotoIsCutToAFace() {
+        val photo = drawnFace()
+        var cut by mutableStateOf<Pair<Int, Int>?>(null)
+        compose.setContent {
+            TotumTheme(darkTheme = false) { CutTheFace(photo, onCut = { cut = it.width to it.height }, onDrop = {}) }
+        }
+        TestShots.take("kids-driver-cut")
+        compose.onNodeWithTag(KIDS_CUT_TAG).assertIsDisplayed().performClick()
+        compose.waitForIdle()
+        assertEquals(FACE_PIXELS to FACE_PIXELS, cut)
+    }
+}

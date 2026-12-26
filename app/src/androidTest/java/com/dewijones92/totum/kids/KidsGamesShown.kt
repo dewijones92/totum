@@ -26,6 +26,7 @@ import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.kids.KIDS_CARD_TAG
 import com.dewijones92.totum.ui.kids.KIDS_FRIEND_TAG
 import com.dewijones92.totum.ui.kids.KidsGames
+import com.dewijones92.totum.ui.kids.LocalDriver
 import com.dewijones92.totum.ui.kids.Weather
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -61,8 +62,11 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
         letters: Float = 1f,
         dark: Boolean = false,
         weather: Weather = Weather.SUN,
+        driver: DriverSeen = DriverSeen(),
     ) = compose.setContent {
-        Phone(widthDp, letters, dark) { Games(first, widthDp, heightDp, weather) }
+        Phone(widthDp, letters, dark) {
+            CompositionLocalProvider(LocalDriver provides driver) { Games(first, widthDp, heightDp, weather) }
+        }
     }
 
     fun showFour(dark: Boolean, each: List<Pair<Round?, Weather>>) = compose.setContent {

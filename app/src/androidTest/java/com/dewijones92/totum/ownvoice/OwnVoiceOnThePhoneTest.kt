@@ -9,10 +9,6 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.MainActivity
 import com.dewijones92.totum.TotumApplication
-import com.dewijones92.totum.diagnostics.AndroidBuildMemory
-import com.dewijones92.totum.diagnostics.DiagnosticsStore
-import com.dewijones92.totum.diagnostics.StateDumpSource
-import com.dewijones92.totum.diagnostics.preferencesOf
 import com.dewijones92.totum.kids.AndroidPhoneSound
 import com.dewijones92.totum.kids.AssetKidsVoice
 import com.dewijones92.totum.kids.Clip
@@ -23,6 +19,7 @@ import com.dewijones92.totum.kids.WordId
 import com.dewijones92.totum.support.LeavesTheAppAsItFound
 import com.dewijones92.totum.support.PhoneInHand
 import com.dewijones92.totum.support.PhoneInHand.eventually
+import com.dewijones92.totum.support.WhatLeavesThePhone
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
@@ -37,7 +34,6 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import java.io.File
-import java.util.zip.GZIPInputStream
 
 class OwnVoiceOnThePhoneTest {
     @get:Rule(order = LeavesTheAppAsItFound.OUTERMOST)
@@ -134,26 +130,11 @@ class OwnVoiceOnThePhoneTest {
     @Test
     fun noReportStateDumpOrBackupHasTheRecordingOrItsName() {
         says(clip)
-        val waiting = DiagnosticsStore.pending(context).toSet()
-        container.sendDiagnostics("written by OwnVoiceOnThePhoneTest")
-        val report = DiagnosticsStore.pending(context).first { it !in waiting }.readText()
-        val state = GZIPInputStream(runBlocking { stateDump() }.inputStream()).bufferedReader().use { it.readText() }
-        val backup = runBlocking { container.backupService.create() }.toString()
-        val left = mapOf("the report" to report, "the state dump" to state, "the backup" to backup)
-        left.forEach { (what, text) ->
-            assertTrue("$what is empty", text.length > SOME_TEXT)
-            namesAndBytes().forEach { assertFalse("$what has the recording: $it", it in text) }
-        }
-        val count = JSONObject(report).getJSONObject("state").getString("kidsCorner.ownRecordings")
+        val leaves = WhatLeavesThePhone(context, container, "OwnVoiceOnThePhoneTest")
+        leaves.assertNothingOf(namesAndBytes())
+        val count = JSONObject(leaves.report).getJSONObject("state").getString("kidsCorner.ownRecordings")
         assertEquals(recordings.kept.value.size.toString(), count)
     }
-
-    private suspend fun stateDump(): ByteArray = StateDumpSource(
-        inputs = { reading -> checkNotNull(container.askStateSource).inputs(reading) },
-        preferences = { preferencesOf(context) },
-        installId = { "test" },
-        memory = AndroidBuildMemory(context),
-    ).gzipped()
 
     private fun namesAndBytes(): List<String> {
         val file = checkNotNull(recordings.soundOf(clip))
@@ -184,7 +165,6 @@ class OwnVoiceOnThePhoneTest {
 
     private companion object {
         const val A_MOMENT_MS = 500L
-        const val SOME_TEXT = 50
         const val A_FEW_BYTES = 48
         const val A_FEW_READS = 10
     }
