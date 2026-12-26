@@ -581,7 +581,8 @@ A device with a screen gets the picture of whatever has one, music too, also whe
   `📶 Sound only, to save mobile data`; **Show the picture** brings the picture for that one item.
 - Listen or Watch pressed while on a TV holds until the TV is let go. The phone's saved mode stays as it is.
 - Choosing a TV while a song plays as sound brings its picture at the same place, and back on the phone it is sound again. When the picture
-  cannot be loaded the sound goes on: `🎧 <title> goes on as sound on <TV>: its picture could not be loaded`.
+  cannot be loaded the sound goes on: `🎧 <title> goes on as sound on <TV>: its picture could not be loaded` (no name when it is the phone).
+- Watch pressed while a speaker plays: `📺 Watch mode on. <speaker> has no screen, so it plays the sound only`. The mode is kept for the phone.
 
 In a report: `<id> as Sound(why=…)` or `Picture(why=…)` with `mode=`, `metered=`, `on=`, `listenThere=` and `overTheNetwork=`; `<id> goes
 from … to … on <device>`; `it plays on <device> now; sound or picture changed=`; `Listen counts on <device> until it is let go`. Not seen on
