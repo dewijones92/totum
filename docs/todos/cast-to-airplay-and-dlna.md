@@ -3,7 +3,7 @@ title: 📺 Cast to Apple TV (AirPlay) and DLNA players too
 kind: todo
 status: built (ADRs 174, 175, 201); real LG AirPlay v2 proven (Kotlin + Pi); phone away-from-home check owed
 priority: medium
-updated: 2026-12-01
+updated: 2026-12-26
 ---
 
 # 📺 Cast to Apple TV (AirPlay) and DLNA players too
@@ -57,3 +57,5 @@ Owed, in order:
 4. **A Kodi JSON-RPC control**: built (ADR 175), `TOTUM_KODI_TARGETS` plus `TOTUM_KODI_CREDENTIALS`; the real Fire Stick was
    not running when it was built, so its add-on list and a real `Player.Open` are unread.
 5. A volume for AirPlay (URL playback has none; RAOP has).
+6. **Kodi over DLNA**: proven on a real Kodi 21.3 in CI on 26 Dec 2026 ([ADR 296](../adr/0296-a-kodi-over-dlna-is-known-by-its-name-and-told-that-a-video-is-a-video.md)); a real TV is
+   [its own todo](kodi-over-dlna-on-a-real-tv.md).

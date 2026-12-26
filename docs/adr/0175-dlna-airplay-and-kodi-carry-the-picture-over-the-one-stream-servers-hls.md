@@ -2,7 +2,7 @@
 title: DLNA, AirPlay and Kodi carry the picture over the one stream server's HLS, and Kodi is driven by its own JSON-RPC
 kind: adr
 status: accepted
-updated: 2026-12-03
+updated: 2026-12-26
 ---
 
 # 175. DLNA, AirPlay and Kodi carry the picture over the one stream server's HLS
@@ -129,7 +129,8 @@ This adds the picture, and a Kodi control of its own (the Fire Stick runs Kodi 2
   playlist side (the brain would have to list what libavformat can seek), not in `KodiControl`.
 - **`inputstream.adaptive`** and a DASH `Player.Open`: `TOTUM_KODI_FORMAT=auto` is an untried switch.
 - **DIDL class.** `DlnaControl` still describes every item as `object.item.audioItem.musicTrack`; gmrender and Kodi's renderer do
-  not care, a strict renderer might.
+  not care, a strict renderer might. *(Amended 2026-12-26: Kodi does care, and gave sound only.
+  [ADR 296](0296-a-kodi-over-dlna-is-known-by-its-name-and-told-that-a-video-is-a-video.md) tells it the truth; any other renderer is as before.)*
 
 ## Evidence
 

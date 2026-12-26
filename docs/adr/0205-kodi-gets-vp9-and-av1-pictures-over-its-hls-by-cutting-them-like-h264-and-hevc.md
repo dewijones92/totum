@@ -2,7 +2,7 @@
 title: Kodi gets VP9 and AV1 pictures over its HLS, cut from the file the way H.264 and HEVC are
 kind: adr
 status: accepted
-updated: 2026-12-03
+updated: 2026-12-26
 ---
 
 # 205. Kodi gets VP9 and AV1 pictures over its HLS, cut from the file the way H.264 and HEVC are
@@ -62,6 +62,8 @@ Two gates withheld it, in series:
   AirPlay and the generic DLNA renderer are unchanged. Kodi's **DLNA** renderer (`kodi-dlna`) is the same Kodi app, but a
   DLNA sink cannot be told apart from a generic one by its protocol info, so it stays as it was; nor does Kodi in DASH
   mode (inputstream.adaptive), which keeps the DASH rules. Both are follow-ups, listed in the format-gaps todo.
+  *(Amended 2026-12-26, [ADR 296](0296-a-kodi-over-dlna-is-known-by-its-name-and-told-that-a-video-is-a-video.md): Kodi's DLNA renderer is told apart by the model
+  name in its description, and gets the same pictures.)*
 - A VP9 WebM with no Colour element is declared profile 0, 8-bit: a 10-bit one (profile 2) would be declared wrongly.
   The probe does not read the bitstream.
 - **Not proved on the device.** The JVM tests prove the playlist, the init segment (`vpcC`, `av1C`), the segment count and

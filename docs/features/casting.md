@@ -3,7 +3,7 @@ title: Casting
 kind: feature
 area: playback
 status: built — in use with the LG and the Chromecast Ultra (fixed from Dewi's diagnostics of 7 to 11 November, ADR 164); the TV volume, the read-ahead, the 12 s step-down, SubRip on the LG, the Pi's casting and casting from a friend's house, to a Chromecast or a PC screen (ADR 182, built 2026-11-27, PC screen 2026-11-28; the Pi side live since 2026-11-28) are not yet seen on a real TV
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 # Casting
@@ -521,3 +521,10 @@ sent. Not skipped on a target: a show's own intro and outro, and anything live.
 The app follows a pause or a resume made on the device: a TV over Chromecast, AirPlay, DLNA or Kodi, a Jellyfin app, a browser page,
 and a device the phone casts to by itself. Speakers cannot be paused except from Totum. See
 [ADR 217](../adr/0217-a-seek-on-a-processed-speaker-restarts-it-from-the-new-place-and-a-tvs-natural-end-counts-when-the-deck-thought-it-paused.md)'s amendment of the same day.
+
+## A Kodi nearby (2026-12-26, [ADR 296](../adr/0296-a-kodi-over-dlna-is-known-by-its-name-and-told-that-a-video-is-a-video.md))
+
+A Kodi in the list of nearby devices shows a video's picture (H.264, HEVC, VP9 and AV1), starts at the kept place, and can be sought, also while it is paused. A song stays
+a song. In a report: `DLNA load sent as <type> <class> from=…ms`, where the class is `object.item.videoItem` for a video. Kodi says `PLAYING` even when it plays nothing, so
+Totum waits until Kodi names our address. Tests: `DlnaControlTest`, `CastStreamServerHlsPictureTest`, `CastFormatTest`, and `RealKodiTest` against a real Kodi 21.3 in CI. Not
+seen on a real TV, nor on Kodi for Android ([todo](../todos/kodi-over-dlna-on-a-real-tv.md)).

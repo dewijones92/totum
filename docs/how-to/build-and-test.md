@@ -1,7 +1,7 @@
 ---
 title: The gate, the opt-in suites and suppressing a warning
 kind: reference
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 # Build and test
@@ -21,6 +21,7 @@ The rule itself is in `CLAUDE.md` ("Build & test"), which every session loads an
 - **"The emulator is at fault, not this change"** on an emulator job means `tools/ci/emulator-ready.py` found it without internet over Wi-Fi, without mobile data behind it, or with a window in front of the home screen, and one repair did not help. No test has run: run that job again, and look for no bug. A warning "Emulator repaired" means the repair worked. The line "ready after" says how long each part took, and "mobile data is …; the SIM: …" whether Android heard of its SIM. The start's own log is `build/ci-logs/logcat-start.txt` in the reports, and after a repair or a stop `dumpsys-*.txt`, `ip-*.txt` and `radio-log.txt` beside it say how Android's networks, Wi-Fi, SIM and windows were.
 - **"adb lost the emulator"** on an emulator job means the emulator went away while the tests ran, and the message names the test that was running. That test is not proven guilty, and nor is the machine: read `build/ci-logs/emulator-lost/` in the reports first (`logcat.txt`, `kernel.txt`, `adb-server.txt`, `host.txt`). The "Test failed with status -1" beside it is only how Gradle writes a test it never heard the end of.
 - **A CI job installs Ubuntu packages with `tools/ci/apt-install.sh`, and Playwright's Chromium with `tools/ci/install-chromium.sh`**, never with `apt-get` or `--with-deps` itself (a test refuses it). Only the download is limited, to 120 s, and only the download is tried once more, from the next mirror in the runner's list. "apt could not download … in two attempts" means two mirrors were slow or away: the lines above it say which file each one was at. "Downloaded … but could not install it" is not the network's, so look for the real fault.
+- **A real Kodi in CI** (`real-kodi.yml`, about 4 minutes, not a required check): `tools/ci/real-kodi.sh` runs `RealKodiTest` when `core/cast` or its own files change, or by hand (`gh workflow run real-kodi.yml --ref <branch>`). What was seen is in the artifact `real-kodi`: `report.txt`, pictures and Kodi's own log.
 - **Kept local because CI cannot do it:** the soak (real YouTube, signed in, home network).
 - **`preflight.py` is part of the gate, not an extra** (Dewi, 2026-08-18: *"shift left to catch stuff faster"*): it catches what `detekt lint test koverVerify` cannot (a live test missing from the CI exclusion list; a shell variable that does not survive `android-emulator-runner`, which runs **each line** of `script:` in its own shell). Run `tools/ci/install-hooks.sh` once per clone (`core.hooksPath -> .githooks`) so it runs on every `git push`; the hook is deliberately **only** the sub-second checks (`--no-verify` bypasses it). It runs the Python suites up to four at a time; a new one that measures real time or reuses a port it looked up goes in `TIMED_PYTHON_TESTS`, whose suites never run beside each other.
 - **The 75% coverage bar counts a module's `src/main` only.** Tests and `src/testFixtures` are left out, because fixtures such as `YtDlpEngineContract` are run by other modules, which a module's own count cannot see.
