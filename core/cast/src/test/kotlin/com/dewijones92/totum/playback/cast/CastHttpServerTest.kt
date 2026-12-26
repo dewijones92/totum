@@ -155,7 +155,8 @@ class CastHttpServerTest {
 
         assertEquals("OK", get(port, "/200").head.lineSequence().first().substringAfter("200 "))
         assertEquals("Not Found", get(port, "/404").head.lineSequence().first().substringAfter("404 "))
-        assertEquals("Error", get(port, "/416").head.lineSequence().first().substringAfter("416 "))
+        assertEquals("Range Not Satisfiable", get(port, "/416").head.lineSequence().first().substringAfter("416 "))
+        assertEquals("Error", get(port, "/418").head.lineSequence().first().substringAfter("418 "))
     }
 
     @Test

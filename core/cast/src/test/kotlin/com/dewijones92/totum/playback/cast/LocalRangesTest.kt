@@ -58,6 +58,42 @@ class LocalRangesTest {
     }
 
     @Test
+    fun `a range that starts past the end, or asks for the last no bytes, is told how long the file is`() {
+        listOf("bytes=100-", "bytes=100-200", "bytes=5000-", "bytes=-0").forEach { range ->
+            val reply = LocalRanges.reply(file("${range.hashCode()}.mp4"), range) as HttpReply.Bytes
+
+            assertEquals(range, 416, reply.status)
+            assertEquals(range, "bytes */100", reply.extra["Content-Range"])
+        }
+    }
+
+    @Test
+    fun `a range that makes no sense is as if none was asked for`() {
+        listOf("bytes=", "bytes=-", "bytes=9-3", "bytes=a-b", "lines=1-2", "").forEach { range ->
+            val reply = LocalRanges.reply(file("${range.hashCode()}.mp4"), range).stream()
+
+            assertEquals(range, 200, reply.status)
+            assertEquals(range, 100L, reply.length)
+        }
+    }
+
+    @Test
+    fun `an empty file is given empty, and no part of it can be`() {
+        val nothing = tmp.newFile("nothing.mp4")
+
+        val whole = LocalRanges.reply(nothing, null).stream()
+        val part = LocalRanges.reply(nothing, "bytes=0-") as HttpReply.Bytes
+
+        assertEquals(200 to 0L, whole.status to whole.length)
+        assertEquals(416 to "bytes */0", part.status to part.extra["Content-Range"])
+    }
+
+    @Test
+    fun `the last bytes of a file that has fewer are all of them`() {
+        assertEquals("bytes 0-99/100", LocalRanges.reply(file("a.mp4"), "bytes=-500").stream().extra["Content-Range"])
+    }
+
+    @Test
     fun `only the first of several ranges is served`() {
         val reply = LocalRanges.reply(file("a.webm"), "bytes=0-3,10-12").stream()
 
