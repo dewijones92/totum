@@ -27,6 +27,7 @@ WRITTEN_OUT = {
     "cacen": ("kkˈakɛn", "kkˈakkɛn", "kkˈakkɛnn"),
     "ceg": ("kkˈeːɡ", "kkˈeːɡɡ", "kˈeːɡɡ"),
     "ear": ("ˈɪə", "ˈiːə", "ˈɪːə"),
+    "Mango": ("mˈaŋɡɔ", "mˈaŋɡɡɔ", "mˈaŋɡoː"),
     "mefusen": ("mɛvˈiːsɛn", "mɛvvˈiːsɛn", "mɛˈviːssɛn", "mɛvˈɪːsɛnn"),
 }
 WRITTEN_OUT_WAYS = list(itertools.product((0.4, 0.667), (0.3, 0.6), (1.1, 1.3)))
