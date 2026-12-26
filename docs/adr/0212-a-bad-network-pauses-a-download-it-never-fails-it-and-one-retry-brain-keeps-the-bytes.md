@@ -323,8 +323,9 @@ the same picture would have been fetched from zero for ever.
   ever gives a little would otherwise cost a lookup for every MiB. The count is kept beside the parts, so a restart of the app does not
   begin it again; giving the picture up, or another height, does. Being told to wait is no refusal and uses none of them. After the
   last one, or two refusals with no progress between them, the sound is given, the half picture stays, and the row says "🎧 The
-  sound is here. The picture stopped at 40% because YouTube stopped giving it". The same is said when a lookup finds no picture any
-  more while half of it is here. A picture refused at its first byte gives the sound at once, as before.
+  sound is here. The picture stopped at 40% because YouTube stopped giving it". A lookup that
+  finds no picture while parts are kept is one more poor try, never the end at once: a phone that changes its network gets no answer
+  either, and it cannot tell that from a video that is gone. After four the sound that is here is given with the same sentence. A picture refused at its first byte gives the sound at once, as before.
 - **The kept parts count as space taken** by the file they belong to (`bytesWithItsKeptParts`): on its row, in the storage line and in
   the clean-up suggestions. Deleting the file deletes them.
 - **No `clen`, no repeats.** One try, then the sound, and while that sound is still being fetched the picture is not asked for.

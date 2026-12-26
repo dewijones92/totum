@@ -8,7 +8,6 @@ import com.dewijones92.totum.data.download.KeptStreams
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
-import com.dewijones92.totum.domain.StoppedAt
 import com.dewijones92.totum.domain.cause
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -112,16 +111,16 @@ class PlayerBackedDownloadStrategy(
     ): Ending {
         val title = item.item.title
         val fetch = fetch ?: return Ending.FetchItsSound(null)
-        var quality = pictureOf(item, maxHeight) ?: return itsSoundFor(target)
+        var quality = pictureOf(item, maxHeight)
         val streams = PictureAndSound(fetch, merge)
         var ending = streams.into(target, title, quality, maxHeight, emit)
         while (ending == Ending.AskForAFreshAddress) {
-            quality = freshPictureOf(item, maxHeight) ?: return itsSoundFor(target)
+            quality = freshPictureOf(item, maxHeight)
             ending = streams.into(target, title, quality, maxHeight, emit)
         }
         when (ending) {
             Ending.Whole -> {
-                Diag.log("download", "\"$title\" downloaded as ${quality.label} video + audio (${target.length()}B)")
+                Diag.log("download", "\"$title\" downloaded as ${quality?.label} video + audio (${target.length()}B)")
                 emit(DownloadState.Downloaded(target.absolutePath, audioOnly = false))
             }
             is Ending.TryAgain ->
@@ -138,18 +137,12 @@ class PlayerBackedDownloadStrategy(
         return ending
     }
 
-    private fun itsSoundFor(target: File): Ending {
-        val picture = KeptStreams(target).picture
-        val percent = picture.percent().takeIf { picture.bytes > 0 }
-        return Ending.FetchItsSound(percent?.let { StoppedAt(it, refused = true) })
-    }
-
     private suspend fun pictureOf(item: PlayableItem, maxHeight: Int?): VideoQuality? {
         val quality = resolveVideo(item, maxHeight)
         if (quality == null) {
             Diag.log(
                 "download",
-                "\"${item.item.title}\": the signed-in path gave no video stream; fetching the sound only",
+                "\"${item.item.title}\": the signed-in path gave no video stream",
             )
         }
         return quality

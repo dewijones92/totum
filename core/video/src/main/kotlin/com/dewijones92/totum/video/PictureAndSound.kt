@@ -27,15 +27,30 @@ internal class PictureAndSound(
     suspend fun into(
         target: File,
         title: String,
-        quality: VideoQuality,
+        quality: VideoQuality?,
         asked: Int?,
         emit: suspend (DownloadState) -> Unit,
     ): Ending = try {
-        oneTry(KeptStreams(target).apply { open(asked) }, title, quality, emit)
+        if (quality == null) {
+            withNoPictureFound(target, asked)
+        } else {
+            oneTry(KeptStreams(target).apply { open(asked) }, title, quality, emit)
+        }
     } catch (e: IOException) {
         target.delete()
         Diag.warn("download", "dewidebug \"$title\": what was fetched could not be put in its place", e)
         Ending.TryAgain(downloadFailedBy(e))
+    }
+
+    private suspend fun withNoPictureFound(target: File, asked: Int?): Ending {
+        val kept = KeptStreams(target)
+        if (kept.begun) kept.open(asked)
+        if (!kept.begun) return Ending.FetchItsSound(null)
+        kept.stoppedByTheNetwork()
+        if (kept.pictureGivenUp) return kept.givesThePictureUp(refused = true)
+        val why = "no picture was found just now, and ${kept.bytes}B of it are kept"
+        Diag.log("download", "dewidebug ${target.name}: $why, so it is asked for again")
+        return Ending.TryAgain(DownloadState.Failed(why, DownloadFailureCause.NETWORK))
     }
 
     private suspend fun oneTry(
@@ -76,7 +91,7 @@ internal class PictureAndSound(
             val failed = fetch.fetch(url, kept.sound.file, goOn = true) { tell() }
             if (failed != null) return streams.stopped(failed, soundIsHere = false)
         }
-        if (kept.pictureGivenUp) return streams.givesThePictureUp()
+        if (kept.pictureGivenUp) return kept.givesThePictureUp()
         return fetch.fetch(streams.picture, kept.picture.file, goOn = true) { tell() }
             ?.let { streams.stopped(it, soundIsHere = streams.sound != null) }
     }
@@ -100,25 +115,13 @@ private class TwoStreams(quality: VideoQuality, private val kept: KeptStreams) {
         val stream = if (waitsForTheSound) kept.sound else kept.picture
         if (failed.cause == DownloadFailureCause.REFUSED && keepable && stream.bytes > 0) {
             Diag.log("download", "dewidebug ${target.name}: its ${stream.file.name} was refused (${failed.reason})")
-            return if (kept.anotherAddressIsWorthIt()) Ending.AskForAFreshAddress else givesThePictureUp(refused = true)
+            if (kept.anotherAddressIsWorthIt()) return Ending.AskForAFreshAddress
+            return kept.givesThePictureUp(refused = true)
         }
         val passes = failed.cause in CAUSES_THAT_PASS
         if (!passes || !keepable) return onlyTheSound(failed.reason, pictureAgain = !passes, soundIsHere)
         if (failed.cause == DownloadFailureCause.NETWORK) kept.stoppedByTheNetwork()
-        return if (kept.pictureGivenUp && !waitsForTheSound) givesThePictureUp() else Ending.TryAgain(failed)
-    }
-
-    fun givesThePictureUp(refused: Boolean = false): Ending {
-        val at = StoppedAt(kept.picture.percent() ?: 0, refused)
-        kept.countAfresh()
-        Diag.warn(
-            "download",
-            "dewidebug ${target.name}: the picture stopped at ${at.percent} % and got no further, so its sound is " +
-                "given; ${kept.picture.bytes}B of the picture stay for when it is asked for again [refused=$refused]",
-        )
-        if (sound == null || RangedFetch.lengthOf(sound) != kept.sound.bytes) return Ending.FetchItsSound(at)
-        kept.sound.file.copiedOrMovedTo(target)
-        return Ending.ItsSound(at)
+        return if (kept.pictureGivenUp && !waitsForTheSound) kept.givesThePictureUp() else Ending.TryAgain(failed)
     }
 
     fun onlyTheSound(why: String, pictureAgain: Boolean, soundIsHere: Boolean): Ending {
@@ -133,10 +136,25 @@ private class TwoStreams(quality: VideoQuality, private val kept: KeptStreams) {
     }
 }
 
-internal fun KeptStream.percent(): Int? {
-    val whole = identity?.let(STATED_LENGTH::find)?.groupValues?.get(1)?.toLongOrNull()?.takeIf { it > 0 }
-    return whole?.let { (bytes * WHOLE_PERCENT / it).toInt().coerceIn(0, WHOLE_PERCENT - 1) }
+private fun KeptStreams.givesThePictureUp(refused: Boolean = false): Ending {
+    val percent = picture.statedLength?.let { (picture.bytes * WHOLE_PERCENT / it).toInt() } ?: 0
+    val at = StoppedAt(percent.coerceIn(0, WHOLE_PERCENT - 1), refused)
+    countAfresh()
+    Diag.warn(
+        "download",
+        "dewidebug ${target.name}: the picture stopped at ${at.percent} % and got no further, so its sound is " +
+            "given; ${picture.bytes}B of the picture stay for when it is asked for again [refused=$refused]",
+    )
+    if (sound.statedLength != sound.bytes) return Ending.FetchItsSound(at)
+    sound.file.copiedOrMovedTo(target)
+    return Ending.ItsSound(at)
 }
+
+private val KeptStreams.begun: Boolean
+    get() = listOf(sound, picture).any { it.bytes > 0 && it.statedLength != null }
+
+private val KeptStream.statedLength: Long?
+    get() = identity?.let(STATED_LENGTH::find)?.groupValues?.get(1)?.toLongOrNull()?.takeIf { it > 0 }
 
 internal fun File.copiedOrMovedTo(
     target: File,

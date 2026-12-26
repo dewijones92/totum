@@ -81,7 +81,8 @@ class APictureThatIsCutGoesOnTest {
         files["/video"] = picture
     }
     private var statesItsLength = true
-    private var pictureIsGiven = true
+    private var lookupsFail = false
+    private var lookupsFailAfterARefusal = false
     private var chunkBytes = 2L * MIB
     private var lease = 0
     private var itag = 137
@@ -108,15 +109,18 @@ class APictureThatIsCutGoesOnTest {
         line.asked.clear()
         line.bytesUntilCut = bytesUntilCut.toLong()
         return PlayerBackedDownloadStrategy(
-            resolveAudioUrl = { address("/audio", 251) },
+            resolveAudioUrl = { address("/audio", 251).takeUnless { lookupsFail } },
             http = nothingElse,
             resolveVideo = { _, _ ->
                 VideoQuality("1080", "1080p", 1080, address("/video", itag), address("/audio", 251))
-                    .takeIf { pictureIsGiven }
+                    .takeUnless { lookupsFail }
             },
             fetch = RangedFetch(OkHttpClient.Builder().addInterceptor(line).build(), chunkBytes = chunkBytes),
             merge = { video, audio, out -> null.also { out.writeBytes(video.readBytes() + audio.readBytes()) } },
-            forgetAddress = { lease++ },
+            forgetAddress = {
+                lease++
+                lookupsFail = lookupsFail || lookupsFailAfterARefusal
+            },
         ).download(item, target, audioOnly = false, maxHeight = maxHeight).toList().last()
     }
 
@@ -276,15 +280,33 @@ class APictureThatIsCutGoesOnTest {
     }
 
     @Test
-    fun `when no picture is given any more, the row says so and the half picture stays`() = runTest {
+    fun `a network that is gone while the fresh address is looked up costs nothing of the film`() = runTest {
         assertStoppedByTheNetwork(tryOnce(bytesUntilCut = 1000 + 3 * MIB))
-        pictureIsGiven = false
+        line.leasesThatRanOut = 1
+        lookupsFailAfterARefusal = true
+
+        assertStoppedByTheNetwork(tryOnce())
+        assertEquals("what is here stays", 3L * MIB, File(folder, "video").length())
+
+        lookupsFail = false
+        assertFalse((tryOnce() as DownloadState.Downloaded).audioOnly)
+        assertEquals("/video ${3 * MIB}", line.asked.first())
+        assertArrayEquals(picture + sound, target.readBytes())
+    }
+
+    @Test
+    fun `lookups that find nothing four times give the sound that is here, and the row says why`() = runTest {
+        assertStoppedByTheNetwork(tryOnce(bytesUntilCut = 1000 + 3 * MIB))
+        lookupsFail = true
+        repeat(3) { assertStoppedByTheNetwork(tryOnce()) }
 
         val given = tryOnce() as DownloadState.Downloaded
 
         assertEquals(StoppedAt(50, refused = true), given.pictureStoppedAt)
         assertArrayEquals(sound, target.readBytes())
-        pictureIsGiven = true
+        assertEquals("nothing was fetched for it", emptyList<String>(), line.asked)
+
+        lookupsFail = false
         assertFalse((tryOnce() as DownloadState.Downloaded).audioOnly)
         assertEquals("/video ${3 * MIB}", line.asked.first())
     }
