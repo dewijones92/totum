@@ -190,13 +190,17 @@ class ChromecastSendsTest {
         assertTrue(rig.operations.running.value.isEmpty())
     }
 
-    private fun TestScope.whileTheLoadedItemMovesOver(rig: Rig, meanwhile: () -> Unit) {
+    private fun TestScope.whileTheLoadedItemMovesOver(
+        rig: Rig,
+        sessionName: String = "Living Room",
+        meanwhile: () -> Unit,
+    ) {
         rig.settlesForMs = 15_000
         rig.playsAListOnThePhone(list)
         runCurrent()
         rig.nearby.playItemOnNearby(episode, tv)
         runCurrent()
-        rig.connects()
+        rig.connects(sessionName)
         advanceTimeBy(5_000)
         meanwhile()
         advanceTimeBy(60_000)
@@ -340,6 +344,33 @@ class ChromecastSendsTest {
         whileTheLoadedItemMovesOver(rig) { rig.homeDevice = "speaker" }
 
         assertEquals(listOf("a"), rig.playback.played.toList())
+    }
+
+    @Test
+    fun `a TV that is gone during the hand-over does not make the item start on the phone`() = rigged { rig ->
+        whileTheLoadedItemMovesOver(rig) { rig.starts.ended() }
+
+        assertEquals(listOf("a"), rig.playback.played.toList())
+        assertTrue(rig.operations.running.value.isEmpty())
+    }
+
+    @Test
+    fun `another TV that is the connected one after the hand-over does not get the item`() = rigged { rig ->
+        whileTheLoadedItemMovesOver(rig) {
+            rig.starts.ended()
+            rig.starts.connected(Any(), "Bedroom")
+        }
+
+        assertEquals("Bedroom", rig.starts.device.value)
+        assertEquals(listOf("a"), rig.playback.played.toList())
+    }
+
+    @Test
+    fun `a TV whose session has another name than the list gets its item`() = rigged { rig ->
+        whileTheLoadedItemMovesOver(rig, sessionName = "Living Room TV") {}
+
+        assertEquals("Living Room TV", rig.starts.device.value)
+        assertEquals(listOf("a", "ep-1"), rig.playback.played.toList())
     }
 
     @Test

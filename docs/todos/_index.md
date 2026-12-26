@@ -332,6 +332,7 @@ command).
 | [A model subscription of Dewi's own for the Pi, and a weekly value check](pi-model-subscription.md) | pi/infra | medium | to discuss 2026-11-01 |
 | [Media3 1.11 plays the silence at the end of an item](media3-1-11-trailing-silence.md) | playback | medium | fixed 2026-12-24: our players keep the fixed 10 ms work loop; soaked 2026-12-25, nothing worse (only a check by Dewi on the phone is still owed) |
 | [What the next library batch should take along](next-library-batch.md) | ci | low | open 2026-12-25: two CI runners, both Aerarium's, still on Ubuntu 24.04 |
+| [A TV that drops out during the hand-over loses the chosen item without a word](a-tv-that-drops-out-during-the-hand-over-loses-the-item.md) | casting | low | open 2026-12-26 |
 | [Cancelling Kid TV while it starts leaves the TV connected](cancelling-kid-tv-leaves-the-tv-connected.md) | casting | medium | open 2026-12-25; waits until somebody can try it on a TV |
 | [Small things on the alarms, work apps and phone use pages](small-things-on-the-alarms-and-work-apps-pages.md) | side-quest | low | done 2026-12-26 (ADR 23 amended) |
 | [Quick alarm from the alarm notification, with saved presets](quick-alarm-presets.md) | side-quest | high | built 2026-10-30 (ADR 99), awaiting Dewi on the phone |

@@ -49,6 +49,9 @@ asks it. A start ends as connected, as a problem (failed, said nothing, not ther
   item moves over only the chosen item is dropped. It is taken from the tap (`TargetsRepository.choosePhone`, for the picker, the queue's chip
   and the item menu), because the selected device does not change when it was the phone already. The TV that takes over deselects the home
   device with `select(null)`, which is no tap.
+- **A TV that is gone after the hand-over gets nothing, and neither does the phone.** The connected TV's name is noted when it arrives, and the
+  item plays only if the same name is still connected; a stop, a TV that drops out and another TV all drop it. The name in the list is not
+  used for this, because the session's own can differ. It is only logged ([todo](../todos/a-tv-that-drops-out-during-the-hand-over-loses-the-item.md)).
 - A route that is still chosen with no session is let go before it is chosen again (`selectAfresh`). That is the case of ADR 179, where the
   framework says nothing: Android ignores a second choice of the same route. The Retry there did it already; now every way in does. The failures
   in the two reports were not this case: each later choice did begin a new session.

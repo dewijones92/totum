@@ -518,7 +518,8 @@ failure in a row it also gives Google's advice: unplug the TV for a few seconds,
 the nearby list plays only once the TV is connected; until then the strip says "Connecting to …", with Cancel. If it fails, the queue, what is
 loaded and the chosen device stay as they were, and **Try again** sends the same item. A newer choice wins over
 the item that waits, while the TV connects and while the loaded item moves over to it: another item for that TV, something played in the
-ordinary way, or a home device or "This phone" chosen under **Play on…**. Kid TV fails at once too, in its own words.
+ordinary way, or a home device or "This phone" chosen under **Play on…**. A TV that is gone by then gets nothing, and
+nothing starts on the phone. Kid TV fails at once too, in its own words.
 
 In a report: `the cast route … was selected … [the route says: …]`, `session START FAILED on …: code …, reason …`, then `no cast on …: FAILED
 (…) …ms after it was chosen and …ms after the session began to start [failed in a row=…, the one before=…]`, and `connected after … failed

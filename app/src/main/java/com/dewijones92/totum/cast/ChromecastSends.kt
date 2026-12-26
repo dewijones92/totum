@@ -115,8 +115,21 @@ class ChromecastSends(
         selectPhoneTarget()
         noteWhatIsChosen(send)
         if (wasThere || send.item == null || playback.state.value == null) return
+        val tv = ports.starts.device.value
         ports.settleHandOver()
         droppedForNewer(send)
+        dropIfTheTvIsGone(send, tv)
+    }
+
+    private fun dropIfTheTvIsGone(send: Send, tv: String?) {
+        val now = ports.starts.device.value
+        if (send.item == null || (tv != null && now == tv)) return
+        Diag.log(
+            TAG,
+            "dewidebug ${send.item.named()} is not played: the TV that was connected is not there any more " +
+                "[chosen=${send.device}, connected then=$tv, now=$now]",
+        )
+        send.item = null
     }
 
     private fun droppedForNewer(send: Send): Boolean {
