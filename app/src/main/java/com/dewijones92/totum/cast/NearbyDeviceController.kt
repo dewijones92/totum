@@ -55,19 +55,17 @@ class NearbyDeviceController(
     scanner: NearbyScanner,
     private val credentials: AirPlayCredentialStore,
     private val playbackController: PlaybackController,
-    private val selectPhoneTarget: () -> Unit,
-    private val playOnPhone: suspend (PlayableItem) -> Unit,
-    chromecast: ChromecastPorts,
+    selectPhoneTarget: () -> Unit,
+    playOnPhone: suspend (PlayableItem) -> Unit,
+    ports: DeviceSendPorts,
     private val scope: CoroutineScope,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val pairingFactory: (String, Int) -> AirPlayPairingHandle = { host, port ->
         RealAirPlayPairingHandle(host, port)
     },
 ) {
-    val chromecasts: ChromecastSends =
-        ChromecastSends(scanner, chromecast, playbackController, selectPhoneTarget, playOnPhone, scope)
-
-    private val sends = NearbySends(playbackController, chromecast, playOnPhone, scope)
+    val sends: DeviceSends =
+        DeviceSends(scanner, ports, playbackController, selectPhoneTarget, playOnPhone, scope)
 
     val devices: StateFlow<List<DiscoveredDevice>> = scanner.devices
     val vpnBlockingLan: StateFlow<Boolean> = scanner.vpnBlockingLan
@@ -125,9 +123,7 @@ class NearbyDeviceController(
     private fun selectOrConnect(device: DiscoveredDevice, pendingItem: PlayableItem?) {
         if (device.alternatives.isNotEmpty()) {
             val options = device.allOptions
-            val item = pendingItem ?: options.firstNotNullOfOrNull {
-                sends.waitingFor(it) ?: chromecasts.waitingFor(it.name, it.routeId)
-            }
+            val item = pendingItem ?: sends.waitingFor(options)
             Diag.log(
                 TAG,
                 "dewidebug nearby opening protocol chooser for \"${device.name}\": " +
@@ -167,7 +163,7 @@ class NearbyDeviceController(
                 pendingItemAfterPairing = null
                 _pairingState.value = null
                 Diag.log(TAG, "dewidebug AirPlay paired with \"${device.name}\"; connecting now")
-                sends.connect(device, creds, item)
+                sends.choose(device, creds, item)
             }.onFailure { err ->
                 val reason = err.message?.takeIf { it.isNotBlank() } ?: "Wrong PIN or pairing refused"
                 Diag.warn(TAG, "dewidebug AirPlay PIN verification failed for \"${device.name}\": $reason")
@@ -199,31 +195,24 @@ class NearbyDeviceController(
         playbackController.disconnectNearby()
     }
 
-    fun giveUp(why: String) {
-        sends.giveUp(why)
-        chromecasts.giveUp(why)
-    }
+    fun giveUp(why: String) = sends.giveUp(why)
 
     private fun connectInternal(device: DiscoveredDevice, pendingItem: PlayableItem?) {
-        val item = pendingItem ?: sends.waitingFor(device)
         Diag.log(
             TAG,
             "dewidebug nearby tap: name=\"${device.name}\" protocol=${device.protocol} " +
-                "host=${device.host}:${device.port} pendingItem=${item?.item?.id?.value ?: "none"}",
+                "host=${device.host}:${device.port} pendingItem=${pendingItem?.item?.id?.value ?: "none"}",
         )
-        sends.giveUp("\"${device.name}\" was chosen")
-        if (device.protocol != DiscoveredProtocol.CHROMECAST) {
-            chromecasts.giveUp("\"${device.name}\" was chosen")
-            selectPhoneTarget()
-        }
         when (device.protocol) {
-            DiscoveredProtocol.CHROMECAST -> chromecasts.choose(device.name, device.routeId, item)
-            DiscoveredProtocol.DLNA -> sends.connect(device, credentials = null, item = item)
+            DiscoveredProtocol.CHROMECAST, DiscoveredProtocol.DLNA ->
+                sends.choose(device, credentials = null, item = pendingItem)
             DiscoveredProtocol.AIRPLAY -> {
                 val saved = credentials.load(credentialKey(device))
                 if (saved != null || !device.requiresPairing) {
-                    sends.connect(device, credentials = saved, item = item)
+                    sends.choose(device, saved, pendingItem)
                 } else {
+                    val item = pendingItem ?: sends.waitingFor(listOf(device))
+                    sends.giveUp("\"${device.name}\" was chosen")
                     startPairing(device, item)
                 }
             }

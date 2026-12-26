@@ -21,7 +21,7 @@ class ATvThatDoesNotConnectIsSaidTest {
     val compose = createAndroidComposeRule<ComponentActivity>()
 
     private val container = FakeAppContainer()
-    private val starts get() = container.nearbyDevices.chromecasts.starts
+    private val starts get() = container.nearbyDevices.sends.starts
 
     private fun fails() {
         val session = Any()

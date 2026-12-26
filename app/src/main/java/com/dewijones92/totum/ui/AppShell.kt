@@ -33,7 +33,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.dewijones92.totum.AnswerSharedPages
 import com.dewijones92.totum.R
-import com.dewijones92.totum.cast.ChromecastSends
+import com.dewijones92.totum.cast.DeviceSends
 import com.dewijones92.totum.cast.words
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.subscription.PublishedItem
@@ -158,7 +158,7 @@ fun AppShell(
     )
     AnswerOpenPlayerRequests(openPlayerRequest, controller, openPlayer)
     LaunchedEffect(openMusicPage) { openMusicPage?.let(tabs::open) }
-    AnswerCastStarts(container.nearbyDevices.chromecasts, offers)
+    AnswerCastStarts(container.nearbyDevices.sends, offers)
     val uncover: (String) -> Unit = remember {
         {
                 why ->
@@ -255,19 +255,19 @@ private fun PictureInPicture(
 @Suppress("LongParameterList")
 /** Says that a cast start failed, and offers to try it again. */
 @Composable
-private fun AnswerCastStarts(chromecasts: ChromecastSends, offers: SnackbarOffers) {
+private fun AnswerCastStarts(sends: DeviceSends, offers: SnackbarOffers) {
     val castResources = LocalResources.current
     val lifecycle = LocalLifecycleOwner.current
-    LaunchedEffect(lifecycle, chromecasts, offers) {
+    LaunchedEffect(lifecycle, sends, offers) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            chromecasts.starts.toSay.filterNotNull().collect { problem ->
-                if (!chromecasts.starts.take(problem)) return@collect
+            sends.starts.toSay.filterNotNull().collect { problem ->
+                if (!sends.starts.take(problem)) return@collect
                 offers.offer(
                     problem.words(castResources),
                     castResources.getString(R.string.cast_start_retry),
                     "cast",
                     SnackbarDuration.Long,
-                ) { chromecasts.tryAgain(problem) }
+                ) { sends.tryAgain(problem) }
             }
         }
     }

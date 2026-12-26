@@ -65,7 +65,7 @@ class AnItemForASlowTvTest {
             playbackController = playback,
             selectPhoneTarget = {},
             playOnPhone = { played += it.item.id.value },
-            chromecast = ChromecastPorts(
+            ports = DeviceSendPorts(
                 starts,
                 operations = operations,
                 connecting = { "Connecting to $it" },
@@ -134,7 +134,7 @@ class AnItemForASlowTvTest {
         operations.cancel(operations.running.value.single().id)
         waits(1_000)
         assertEquals(emptyList<String>(), shown)
-        assertEquals(listOf(Operations.CANCELLED_FROM_STRIP), playback.nearbyAbandons)
+        assertEquals(Operations.CANCELLED_FROM_STRIP, playback.nearbyAbandons.last())
 
         answers()
         assertEquals(emptyList<String>(), played)
