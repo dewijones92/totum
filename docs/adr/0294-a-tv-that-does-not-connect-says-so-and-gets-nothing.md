@@ -44,14 +44,17 @@ asks it. A start ends as connected, as a problem (failed, said nothing, not ther
 - **A newer choice wins,** from the tap until the item plays, so while the TV connects and while the loaded item moves over. Another item for
   that TV takes the place of the first. Something played in the ordinary way means that the item is dropped; so does a home device chosen
   under **Play on…**, which then also stays chosen. The TV may stay connected. The queue going on by itself is no choice
-  (`PlayReason.wentOnByItself`).
+  (`PlayReason.wentOnByItself`). A home device can be the chosen one already, so not the device is compared but the choices are counted
+  (`TargetsRepository.devicePicks`): each pick of one, and each play that it takes.
 - **"This phone" is a newer choice too,** and stands for Cancel: while the TV connects the route is let go and nothing is said; while the loaded
   item moves over only the chosen item is dropped. It is taken from the tap (`TargetsRepository.choosePhone`, for the picker, the queue's chip
   and the item menu), because the selected device does not change when it was the phone already. The TV that takes over deselects the home
   device with `select(null)`, which is no tap.
 - **A TV that is gone after the hand-over gets nothing, and neither does the phone.** The connected TV's name is noted when it arrives, and the
   item plays only if the same name is still connected; a stop, a TV that drops out and another TV all drop it. The name in the list is not
-  used for this, because the session's own can differ. It is only logged ([todo](../todos/a-tv-that-drops-out-during-the-hand-over-loses-the-item.md)).
+  used for this, because the session's own can differ. For the same reason a connected TV is known by both names (`CastStarts.isOn`), or a
+  second item for it would wait for a TV that is there already, and Kid TV would leave kid mode while its playlist plays. Kid TV also keeps
+  the session's name, the only one that is known after the app was restarted. What is dropped here is only logged ([todo](../todos/a-tv-that-drops-out-during-the-hand-over-loses-the-item.md)).
 - A route that is still chosen with no session is let go before it is chosen again (`selectAfresh`). That is the case of ADR 179, where the
   framework says nothing: Android ignores a second choice of the same route. The Retry there did it already; now every way in does. The failures
   in the two reports were not this case: each later choice did begin a new session.

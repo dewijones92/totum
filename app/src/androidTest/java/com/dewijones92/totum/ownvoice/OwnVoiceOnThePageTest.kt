@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -42,6 +43,7 @@ import com.dewijones92.totum.ui.kids.KIDS_DELETE_OWN_TAG
 import com.dewijones92.totum.ui.kids.KIDS_KEEP_TAG
 import com.dewijones92.totum.ui.kids.KIDS_LEAVE_OUT_TAG
 import com.dewijones92.totum.ui.kids.KIDS_PAGE_TAG
+import com.dewijones92.totum.ui.kids.KIDS_PAIR_TAG
 import com.dewijones92.totum.ui.kids.KIDS_RECORD_TAG
 import com.dewijones92.totum.ui.kids.KidsCornerScreen
 import kotlinx.coroutines.MainScope
@@ -77,15 +79,15 @@ class OwnVoiceOnThePageTest {
 
     private fun text(id: Int) = InstrumentationRegistry.getInstrumentation().targetContext.getString(id)
 
-    private fun show(letters: Float = 1f, heightDp: Int = 640) = compose.setContent {
-        val pxPerDp = LocalWindowInfo.current.containerSize.width / WIDTH_DP.toFloat()
+    private fun show(letters: Float = 1f, heightDp: Int = 640, widthDp: Int = WIDTH_DP) = compose.setContent {
+        val pxPerDp = LocalWindowInfo.current.containerSize.width / widthDp.toFloat()
         CompositionLocalProvider(
             LocalDensity provides Density(pxPerDp, letters),
             LocalActivity provides null,
             LocalActivityResultRegistryOwner provides SaysNo(),
         ) {
             TotumTheme(darkTheme = false) {
-                Surface(Modifier.size(WIDTH_DP.dp, heightDp.dp)) { Box { KidsCornerScreen(container, onBack = {}) } }
+                Surface(Modifier.size(widthDp.dp, heightDp.dp)) { Box { KidsCornerScreen(container, onBack = {}) } }
             }
         }
     }
@@ -122,6 +124,37 @@ class OwnVoiceOnThePageTest {
         touch("$KIDS_RECORD_TAG${clip.key}")
         compose.waitUntil(WITHIN_MS) { own.step.value == OwnVoiceStep.Waiting(clip) }
         scrollTo(KIDS_KEEP_TAG)
+    }
+
+    private fun atTheChoiceOfGrandparents(picture: String) {
+        val pair = "${KIDS_PAIR_TAG}zh-ama"
+        scrollTo(pair)
+        compose.onNodeWithTag(pair).assertIsNotSelected()
+        val silent = text(R.string.kids_grandparents_silent).replace("%1\$s", "阿嬤")
+        compose.onNodeWithText(silent).assertExists()
+        TestShots.take(picture)
+    }
+
+    @Test
+    fun aGrandparentWithoutASoundIsRecordedAtTheChoiceItself() {
+        show()
+        atTheChoiceOfGrandparents("kids-grandparents")
+        val ama = Clip(WordId("grandma-ama"), Language.MANDARIN)
+        compose.onNodeWithTag("$KIDS_RECORD_TAG${ama.key}").performClick()
+        compose.waitForIdle()
+        assertEquals(OwnVoiceStep.Recording(ama), own.step.value)
+    }
+
+    @Test
+    fun theChoiceOfGrandparentsInTheLargestLetters() {
+        show(letters = 2f)
+        atTheChoiceOfGrandparents("kids-grandparents-largest-letters")
+    }
+
+    @Test
+    fun theChoiceOfGrandparentsOnATablet() {
+        show(widthDp = 1280, heightDp = 800)
+        atTheChoiceOfGrandparents("kids-grandparents-tablet")
     }
 
     @Test

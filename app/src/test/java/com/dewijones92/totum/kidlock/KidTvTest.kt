@@ -57,6 +57,8 @@ class KidTvTest {
                         (connection as? TvConnection.Connected)?.let { device.value = it.device }
                         return connection
                     }
+
+                    override fun isOn(tvName: String): Boolean = device.value.equals(tvName, ignoreCase = true)
                 },
                 castDevice = device,
                 play = { pin ->
@@ -290,7 +292,7 @@ class KidTvTest {
 
         rig.kidTv.tap("test")
         advanceUntilIdle()
-        assertEquals(KidTvRunning("Living room TV", "Peppa"), rig.store.readRunning())
+        assertEquals(KidTvRunning("Living room TV", "Peppa", "Living room TV"), rig.store.readRunning())
 
         rig.kidTv.tap("stop")
         advanceUntilIdle()

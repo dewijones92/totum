@@ -1,6 +1,6 @@
 package com.dewijones92.totum.ui.kids
 
-import com.dewijones92.totum.kids.Rounds
+import com.dewijones92.totum.kids.CountRound
 import com.dewijones92.totum.kids.WordSet
 import com.dewijones92.totum.kids.Words
 import org.junit.Assert.assertEquals
@@ -23,7 +23,7 @@ class MannersTest {
 
     @Test
     fun `every picture that a game shows is in the app`() {
-        val shown = Words.all.filter { it.set != WordSet.NUMBERS }.flatMap { it.pictures } + Rounds.COUNTED + "🏠"
+        val shown = Words.all.filter { it.set != WordSet.NUMBERS }.flatMap { it.pictures } + CountRound.COUNTED + "🏠"
         val missing = shown.filterNot { File("src/main/assets/${KidsPictures.fileOf(it)}").exists() }
         assertTrue("no picture for $missing", missing.isEmpty())
     }

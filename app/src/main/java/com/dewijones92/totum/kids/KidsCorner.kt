@@ -37,6 +37,7 @@ class KidsCorner(
         get() = mapOf(
             "kidsCorner.languages" to state.value.languages.joinToString { it.code },
             "kidsCorner.games" to state.value.games.joinToString { it.name.lowercase() },
+            "kidsCorner.written" to if (state.value.written) state.value.reading.name.lowercase() else "off",
             "kidsCorner.clipsLeftOut" to state.value.leftOut.size.toString(),
             "kidsCorner.ownRecordings" to own.kept.value.size.toString(),
             "kidsCorner.driver" to driver.seen.value.told(),

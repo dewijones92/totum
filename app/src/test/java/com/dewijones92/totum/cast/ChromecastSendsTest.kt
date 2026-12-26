@@ -2,8 +2,15 @@ package com.dewijones92.totum.cast
 
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.history.fake.InMemoryPlayHistoryStore
+import com.dewijones92.totum.data.home.HomeAnswer
+import com.dewijones92.totum.data.home.TargetsApi
 import com.dewijones92.totum.data.sponsorblock.SkipSegmentSource
 import com.dewijones92.totum.data.targets.Requester
+import com.dewijones92.totum.data.targets.Target
+import com.dewijones92.totum.data.targets.TargetControl
+import com.dewijones92.totum.data.targets.TargetQueueRequest
+import com.dewijones92.totum.data.targets.TargetState
+import com.dewijones92.totum.data.targets.TargetsAnswer
 import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
@@ -29,6 +36,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.currentTime
@@ -68,6 +76,20 @@ class ChromecastSendsTest {
         contentKind = kind,
     )
 
+    private class HomeWithASpeaker : TargetsApi {
+        val asked = mutableListOf<String>()
+        private val speaker = TargetState(Target("speaker", "Speaker"))
+
+        override suspend fun targets() = HomeAnswer.Ok(TargetsAnswer(listOf(speaker)))
+
+        override suspend fun queue(id: String, request: TargetQueueRequest): HomeAnswer<TargetState> {
+            asked += request.items.map { it.itemId }
+            return HomeAnswer.Ok(speaker)
+        }
+
+        override suspend fun control(id: String, control: TargetControl) = HomeAnswer.Ok(speaker)
+    }
+
     private class Rig(scope: TestScope) {
         val work = CoroutineScope(scope.coroutineContext + SupervisorJob())
         val starts = CastStarts { scope.currentTime }
@@ -88,12 +110,14 @@ class ChromecastSendsTest {
         var settled = 0
         var settlesForMs = 0L
         var session = Any()
+        val home = HomeWithASpeaker()
         val targets: TargetsRepository = TargetsRepository(
-            null,
+            home,
             { Requester("me", "My phone") },
             InMemoryTargetColours(),
             work,
             phonePicked = ::phoneIsPicked,
+            working = StandardTestDispatcher(scope.testScheduler),
         )
         var homeDevice: String?
             get() = targets.lastUsed
@@ -118,12 +142,13 @@ class ChromecastSendsTest {
                     delay(settlesForMs)
                 },
                 playsAskedFor = { queue.playsAskedFor },
-                homeDevice = { homeDevice },
+                homeDevicePicks = { targets.devicePicks },
             ),
             scope = work,
         )
 
         init {
+            queue.destination = targets
             scanner.onSelected = { route ->
                 starts.chosen(route.removePrefix("route-"), route)
                 session = Any()
@@ -322,6 +347,27 @@ class ChromecastSendsTest {
     }
 
     @Test
+    fun `the chosen home device picked once more while the TV connects is a newer choice too`() = rigged { rig ->
+        rig.homeDevice = "speaker"
+        whileTheTvConnects(rig) { rig.homeDevice = "speaker" }
+
+        assertEquals("speaker", rig.homeDevice)
+        assertTrue(rig.playback.played.isEmpty())
+    }
+
+    @Test
+    fun `a song played on the chosen home device while the TV connects is not played over`() = rigged { rig ->
+        rig.work.launch { rig.targets.refresh("test") }
+        rig.homeDevice = "speaker"
+        runCurrent()
+        whileTheTvConnects(rig) { rig.work.launch { rig.queue.playNow(song.asPlayable()) } }
+
+        assertEquals(listOf("song-1"), rig.home.asked)
+        assertEquals("speaker", rig.homeDevice)
+        assertTrue(rig.playback.played.isEmpty())
+    }
+
+    @Test
     fun `the queue going on by itself while the TV connects does not lose the chosen item`() = rigged { rig ->
         rig.playsAListOnThePhone(list)
         runCurrent()
@@ -373,6 +419,21 @@ class ChromecastSendsTest {
 
         assertEquals("Living Room TV", rig.starts.device.value)
         assertEquals(listOf("a", "ep-1"), rig.playback.played.toList())
+    }
+
+    @Test
+    fun `a second item for a TV whose session has another name plays at once`() = rigged { rig ->
+        rig.nearby.playItemOnNearby(episode, tv)
+        runCurrent()
+        rig.connects("Living Room TV")
+        runCurrent()
+
+        rig.nearby.playItemOnNearby(song, tv)
+        runCurrent()
+
+        assertEquals(listOf("ep-1", "song-1"), rig.playback.played.toList())
+        assertEquals("the route is not chosen again", listOf("route-Living Room"), rig.scanner.selectedRoutes)
+        assertEquals("nothing has to move over a second time", 0, rig.settled)
     }
 
     @Test

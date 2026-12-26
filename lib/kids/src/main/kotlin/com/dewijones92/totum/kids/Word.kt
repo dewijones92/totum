@@ -6,7 +6,7 @@ public enum class Language(public val code: String, public val ownName: String, 
     ENGLISH("en", "English", "English"),
 }
 
-public enum class WordSet { ANIMALS, VEHICLES, DINOSAURS, NUMBERS, COLOURS, FOOD, FAMILY, BODY }
+public enum class WordSet { ANIMALS, VEHICLES, DINOSAURS, NUMBERS, COLOURS, FOOD, FAMILY, BODY, GREETING }
 
 @JvmInline
 public value class WordId(public val value: String)
@@ -18,6 +18,19 @@ public data class Word(
     val written: Map<Language, String>,
     val pinyin: String,
     val looksLike: String,
+    val says: Map<Language, WordId> = emptyMap(),
+) {
+    public fun clip(language: Language): Clip = Clip(says[language] ?: id, language)
+
+    public fun writtenIn(language: Language): String = Words.written(clip(language))
+}
+
+public data class Instead(
+    val pair: String,
+    val of: WordId,
+    val clip: Clip,
+    val written: String,
+    val pinyin: String,
 )
 
 public data class Clip(val word: WordId, val language: Language) {
