@@ -16,6 +16,7 @@ import java.net.URI
 import java.security.SecureRandom
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedDeque
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 
@@ -490,7 +491,7 @@ public class CastStreamServer(
                 return false
             }
             if (screen != null && !screen.canDecode(codecs, height)) {
-                refuse(what, "beyond ${screen.label}")
+                refuse(what + screen.whatItShows?.let { "; it shows $it" }.orEmpty(), "beyond ${screen.label}")
                 return false
             }
             if (latest[item.mediaId] === this && height != null) {
@@ -806,9 +807,13 @@ public class CastStreamServer(
 
     public fun sendsPicture(url: String): Boolean? {
         val session = sessions[url.substringAfter("/c/", "").substringBefore('/')] ?: return null
-        return awaiting("the look for a picture in ${session.item.mediaId}", lookMs, letItFinish = true) {
+        val startedAt = System.nanoTime()
+        val sent = awaiting("the look for a picture in ${session.item.mediaId}", lookMs, letItFinish = true) {
             session.sendsPicture()
         }
+        val tookMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAt)
+        Diag.log("cast", "${session.item.mediaId}: the look for a picture took ${tookMs}ms -> ${sent ?: "not known"}")
+        return sent
     }
 
     public fun openFor(item: CastItem, format: CastFormat = CastFormat.DASH): OpenedCast? {

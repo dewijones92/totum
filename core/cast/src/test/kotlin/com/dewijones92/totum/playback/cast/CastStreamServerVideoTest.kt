@@ -98,7 +98,7 @@ class CastStreamServerVideoTest {
         val (_, manifest) = manifestOf(CastItem("film", film.path, durationMs = 4_000))
 
         assertFalse(manifest, manifest.contains("contentType=\"video\""))
-        assertTrue(tv.refused.toString(), tv.refused["film"]!!.isNotEmpty())
+        assertTrue(tv.refused.toString(), tv.refused["film"]!!.endsWith("; it shows H.264 up to 1080p"))
         assertTrue(manifest, manifest.contains("contentType=\"audio\""))
     }
 
