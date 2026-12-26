@@ -155,6 +155,7 @@ class HomeDownloads(
     private val shownRead = MutableStateFlow<List<HomeJob>?>(null)
     val rowsRead: StateFlow<List<HomeJob>?> = shownRead.asStateFlow()
     private val notYetAtHome: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    private val takenButNotListed: MutableSet<String> = ConcurrentHashMap.newKeySet()
     private val status = HomeStatus(notices, phoneVersion, misses) { scope.launch { onNewerPi(it) } }
     val problems: StateFlow<List<HomeProblem>> get() = status.problems
     val storage: StateFlow<StorageUsage?> get() = status.storage
@@ -201,7 +202,8 @@ class HomeDownloads(
             var why = "tick"
             while (true) {
                 refresh(why)
-                why = pace.pause(known.value.values.any { it.busy }, outbox.entries.value.isNotEmpty(), wake)
+                val waiting = outbox.entries.value.isNotEmpty() || takenButNotListed.isNotEmpty()
+                why = pace.pause(known.value.values.any { it.busy }, waiting, wake)
             }
         }
         pacing.refreshWhen?.let { changes -> scope.launch { changes.collect { wake.trySend("network changed") } } }
@@ -235,6 +237,7 @@ class HomeDownloads(
                 outbox.remove(item.item.id.value, "home accepted a fresh send of it as job ${answer.value}")
                 notices.started(ItemShields.titleOf(item.item), item.item.id)
                 refresh("started ${answer.value}")
+                askSoonFor(answer.value)
                 wake.trySend("following ${answer.value}")
                 Started.Accepted(answer.value)
             }
@@ -243,6 +246,16 @@ class HomeDownloads(
                 if (holdIt) hold(item, request, answer) else refusedAtHome(item, choice, answer)
             }
         }
+    }
+
+    private fun askSoonFor(jobId: String) {
+        if (MediaItemId(jobId) in known.value) return
+        takenButNotListed += jobId
+        Diag.log(
+            TAG,
+            "dewidebug home took job $jobId, which no list read since then shows, so home is asked every " +
+                "${pacing.outboxMs}ms until a list is read, not every ${pacing.idleMs}ms",
+        )
     }
 
     private fun refusedAtHome(item: PlayableItem, choice: DownloadChoice?, answer: HomeAnswer.No): Started {
@@ -621,6 +634,7 @@ class HomeDownloads(
         jobsLog.line(why, now.values)?.let { Diag.log(TAG, it) }
         jobsLog.foldLine(now.values)?.let { Diag.log(TAG, it) }
         known.value = now
+        takenButNotListed.clear()
         knows.value = PiKnowledge.Heard(now, fromDisk = false)
         read.value = now
         shown.value = oneRowPerFile

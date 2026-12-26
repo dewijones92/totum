@@ -33,10 +33,18 @@ class AVanishedPiIsAskedSlowlyTest {
         PlayHandle.Video(HttpUrl.of("https://www.youtube.com/watch?v=abcdefghijk")),
     )
 
+    private val downloading =
+        HomeJob("abcdefghijk", film.toBackup(), HomeJobState.DOWNLOADING, false, bytes = 5, totalBytes = 10)
+
     private fun TestScope.watchingABusyPi(): HomeDownloads {
-        api.listed = listOf(
-            HomeJob("abcdefghijk", film.toBackup(), HomeJobState.DOWNLOADING, false, bytes = 5, totalBytes = 10),
-        )
+        api.listed = listOf(downloading)
+        val home = watching()
+        advanceTimeBy(10 * POLL + 1)
+        assertTrue("a busy Pi is followed closely: ${api.jobsAsked}", api.jobsAsked >= 10)
+        return home
+    }
+
+    private fun TestScope.watching(): HomeDownloads {
         val home = HomeDownloads(
             api,
             PhoneSide({ null }, { emptyList() }, { false }, online = { online }),
@@ -47,8 +55,7 @@ class AVanishedPiIsAskedSlowlyTest {
             Pacing(pollMs = POLL, idleMs = IDLE, refreshWhen = networkChanges, outboxMs = SLOW),
         )
         home.watch()
-        advanceTimeBy(10 * POLL + 1)
-        assertTrue("a busy Pi is followed closely: ${api.jobsAsked}", api.jobsAsked >= 10)
+        runCurrent()
         return home
     }
 
@@ -125,6 +132,32 @@ class AVanishedPiIsAskedSlowlyTest {
         runCurrent()
 
         assertEquals("and it is followed closely at once", 20, asksIn(20 * POLL + 1))
+    }
+
+    @Test
+    fun `a film the Pi took shows within half a minute, though its list could not be read just then`() = runTest {
+        val home = watching()
+        api.jobsRefusal = HomeAnswer.No("HTTP 502", httpCode = 502)
+        assertEquals(Started.Accepted("abcdefghijk"), home.startNow(film, choice = null))
+        asksIn(3 * SLOW)
+        api.jobsRefusal = null
+        api.listed = listOf(downloading)
+
+        asksIn(SLOW + 1)
+
+        assertTrue("the film is not shown: ${home.jobs.value}", film.item.id in home.jobs.value)
+    }
+
+    @Test
+    fun `once the list was read after a send, a Pi with nothing to do is left in peace again`() = runTest {
+        val home = watching()
+        api.jobsRefusal = HomeAnswer.No("HTTP 502", httpCode = 502)
+        home.startNow(film, choice = null)
+        asksIn(3 * SLOW)
+        api.jobsRefusal = null
+        asksIn(SLOW + 1)
+
+        assertEquals(0, asksIn(IDLE / 2))
     }
 
     private companion object {

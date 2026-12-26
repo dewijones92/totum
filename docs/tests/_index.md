@@ -1,7 +1,7 @@
 ---
 title: Testing
 kind: reference
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 # Testing
@@ -835,7 +835,7 @@ flow with no e2e is a flow whose next regression is found by Dewi on a plane.
 | A repeated heartbeat is collapsed, and how long it repeated is still stated | `ActivitySnapshotterTest` | every commit |
 | Channel, views and date each get their own line — in a list and on the video page — so a long channel name cannot hide them | `MediaItemSubtitleTest`, `FactsOnSeparateLinesTest` | every commit |
 | Each fact wears its own emoji, no two alike, and never a bare glyph with nothing to label | `MediaItemSubtitleTest` | every commit |
-| Shorts reach the feed tagged, without the videos waiting on them | `FeedWithShortsTest`, `SubscriptionShortsTest`, `ShortsReachTheFeedTest` | every commit |
+| Shorts reach the feed tagged, each once, without the videos waiting on them | `FeedWithShortsTest`, `SubscriptionShortsTest`, `ShortsReachTheFeedTest` | every commit |
 | The channel line is a channel — never the view count, never a separator | `VideoTileParserTest` | every commit |
 | Tapping a Short opens the reel on that Short, with the rest of the feed's Shorts around it | `ShortsReelTest` | every commit |
 | A video watched on another device resumes where you left it, and the watching device keeps its exact position | `ResumeChoiceTest`, `AccountResumePositionsTest`, `VideoTileParserTest` | every commit |
@@ -1983,7 +1983,7 @@ Written with [ADR 262](../adr/0262-a-saved-place-a-download-part-and-a-server-jo
 | Unsubscribing while the feed is being fetched | JVM unit + instrumented (Room) | `:core:data` `RefreshReportingTest`; `:core:database` `RoomSubscriptionStoreTest` |
 | A save that takes another feed's episode says how many and whose, with no title | instrumented (Room) | `:core:database` `RoomSubscriptionStoreTest` |
 | Failed, partly read and signed-out answers of YouTube's history; what the app holds after each; a read begun before a sign-out; 30 s of leaving YouTube alone | JVM unit (MockWebServer for the HTTP class) | `:lib:innertube` `HttpYouTubeWatchHistoryTest`; `:app` `AccountResumePositionsTest` |
-| The pace of asking a Pi that vanished, answers 502, misses once, comes back, or cannot be reached offline | JVM unit (virtual time) | `:app` `AVanishedPiIsAskedSlowlyTest` |
+| The pace of asking a Pi that vanished, answers 502, misses once, comes back, cannot be reached offline, or took a download whose list could not be read | JVM unit (virtual time) | `:app` `AVanishedPiIsAskedSlowlyTest` |
 | A subscriptions check that failed is counted, not "nothing new" | JVM unit | `:app` `YouTubeSubscriptionItemsSourceTest`, `NewContentCheckTest`; `:core:data` `ContentRefresherTest` |
 | A rest with another total, start or version is not joined on; `If-Range` with a strong ETag or a date; the size check alone; a part from an older build; a rest that ends early; part and note deleted together; an episode replaced mid-download, through the manager and its retries | JVM unit (MockWebServer) | `:core:data` `AnInterruptedDownloadResumesTest`, `AFileThatChangesMidDownloadIsFetchedWholeTest`, `DownloadFilesDoNotCollideTest`, `UpgradeKeepsTheOldCopyTest` |
 | Newest wins on a restore: both directions, two restores in a row, a file with no times, finished entries, a time in the future | JVM unit + instrumented (Room) | `:app` `BackupServiceTest`; `:core:database` `TheNewestPlaceWinsARestoreTest`, `RoomPlaybackProgressStoreTest` |
@@ -2017,7 +2017,7 @@ Not run by the builder (no Gradle, no emulator): CI runs them.
 | A failure is judged by its type: any broken connection is the network, also without a word; a full disk is not, nor a file that cannot be written, a disk error, an untrusted certificate or an endless redirect; an address refused on purpose stays refused | JVM unit | `:core:data` `DownloadFailedByTest`; `:cli` `HomeFeedAddressesTest`; `:core:video` `ASoundOnlyDownloadIsFetchedInRangesTest` |
 | 403 and 410 are a refusal in the wordings of yt-dlp, OkHttp and Media3, and not in a port, an address, a length or an id | JVM unit | `:core:domain` `DownloadFailureCauseTest` |
 | YouTube asked us to wait (a bot check, a rate-limited session, our own back-off): the same back-off, asked once and not with every client, kept bytes, never given up, no try before the time is over; a plain "Video unavailable" stays permanent | JVM unit + Python + instrumented | `:lib:common` `ToldToWaitTest`; `:core:video` `PoliteDownloadTest`; `:core:data` `RetryPolicyTest`, `ABadConnectionPausesADownloadTest`, `AnEngineDownloadKeepsItsBytesTest`; `totum_ytdlp_test.py`; `:app` `TransferTextTest`, `DownloadsSectionsTest` (picture `downloads-youtube-asked-us-to-wait`) |
-| Videos that wait for YouTube do not hold up the podcasts behind them, only a few wait at once, and all land when it is over | JVM unit | `:app` `AnOfflineQueueDoesNotParkEveryItemTest` |
+| Videos that wait for YouTube do not hold up the podcasts behind them, only a few wait at once, all land when it is over, and a landing lets the next ones go whoever waited for it | JVM unit | `:app` `AnOfflineQueueDoesNotParkEveryItemTest` |
 | When both routes fail the second decides only for what passes (network, full disk, wait); members-only with nothing on the second stays permanent | JVM unit | `:core:data` `FallbackDownloadStrategyTest` |
 | The queue's offline line: a phone file is ready, what can only be streamed is named apart and the numbers add up | JVM unit + instrumented | `:core:domain` `OfflineReadinessTest`; `:app` `QueueReadinessTest`, `OfflineSummaryTest` (picture `queue-offline-line-with-stream-only`) |
 | On the Pi a cancel ends a child that says nothing, and what the child had started, at once | JVM unit | `:lib:ytdlp-process` `SystemCommandRunnerTest` |
