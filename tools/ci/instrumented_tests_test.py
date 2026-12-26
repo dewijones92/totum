@@ -47,6 +47,19 @@ def results(tests):
     return f'<?xml version="1.0"?><testsuites><testsuite name="all" tests="{len(tests)}">{cases}</testsuite></testsuites>'
 
 
+class ModulesTest(unittest.TestCase):
+
+    def test_the_tv_app_is_counted_on_a_tv_and_not_here(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            for module in ("app", "tv", "core/playback"):
+                folder = root / module / "src/androidTest/kotlin"
+                folder.mkdir(parents=True)
+                (folder / "ATest.kt").write_text("@Test\nfun works() = Unit\n", encoding="utf-8")
+            found = [str(module.relative_to(root)) for module in instrumented_tests.modules_with_tests(root)]
+        self.assertEqual(["app", "core/playback"], found)
+
+
 class CompareTest(unittest.TestCase):
 
     EVERY = ["a.One#x", "a.One#y", "b.Two#z"]
@@ -206,6 +219,7 @@ class ShardTest(unittest.TestCase):
         self.assertEqual(
             [
                 "--no-daemon connectedDebugAndroidTest -x :lib:ytdlp-chaquopy:connectedDebugAndroidTest "
+                "-x :tv:connectedDebugAndroidTest "
                 "-Pandroid.testInstrumentationRunnerArguments.numShards=2 "
                 "-Pandroid.testInstrumentationRunnerArguments.shardIndex=0 "
                 "-Pandroid.testInstrumentationRunnerArguments.notClass=live.First,live.Second "
@@ -225,7 +239,9 @@ class ShardTest(unittest.TestCase):
         self.assertNotIn("numShards", whole)
         self.assertNotIn("shardIndex", whole)
         self.assertIn("notClass=live.First,live.Second", whole)
-        self.assertEqual("--no-daemon installDebug installDebugAndroidTest", install)
+        self.assertEqual(
+            "--no-daemon installDebug installDebugAndroidTest -x :tv:installDebug -x :tv:installDebugAndroidTest", install
+        )
         self.assertEqual(["a.One#a name with spaces", "a.One#x", "b.Two#z"], self.lines("build/ci-logs/all-tests.txt"))
         for call in self.lines("adb-calls.txt"):
             self.assertIn("-e notClass live.First,live.Second -e notPackage com.dewijones92.totum.exsurge", call)
