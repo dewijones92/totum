@@ -71,7 +71,17 @@ object PhoneInHand {
     fun whereIsTheOneDescribedAs(words: String): Rect? =
         where { it.contentDescription?.toString().equals(words, ignoreCase = true) }
 
-    private fun where(isIt: (AccessibilityNodeInfo) -> Boolean): Rect? {
+    /** Presses the words as a screen reader does: it is told what can be pressed, and never touches the glass. */
+    fun pressAsAScreenReader(words: String): Boolean {
+        val said = nodeWhere { it.text?.toString() == words } ?: return false
+        val pressed = generateSequence(said) { it.parent }.firstOrNull { it.isClickable } ?: return false
+        return pressed.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+    }
+
+    private fun where(isIt: (AccessibilityNodeInfo) -> Boolean): Rect? =
+        nodeWhere(isIt)?.let { node -> Rect().also(node::getBoundsInScreen) }
+
+    private fun nodeWhere(isIt: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? {
         automation.serviceInfo = automation.serviceInfo.apply {
             flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
         }
@@ -79,9 +89,9 @@ object PhoneInHand {
         return automation.windows.firstNotNullOfOrNull { it.root?.find(isIt) }
     }
 
-    private fun AccessibilityNodeInfo.find(isIt: (AccessibilityNodeInfo) -> Boolean): Rect? = when {
+    private fun AccessibilityNodeInfo.find(isIt: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? = when {
         !isVisibleToUser -> null
-        isIt(this) -> Rect().also(::getBoundsInScreen)
+        isIt(this) -> this
         else -> (0 until childCount).firstNotNullOfOrNull { getChild(it)?.find(isIt) }
     }
 
