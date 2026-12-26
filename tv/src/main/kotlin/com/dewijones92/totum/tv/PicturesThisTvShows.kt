@@ -8,22 +8,6 @@ import com.dewijones92.totum.domain.VideoCodecFamily
 import com.dewijones92.totum.video.mimeType
 import com.dewijones92.totum.video.tallestHeight
 
-internal class PictureDecoder(
-    val family: VideoCodecFamily,
-    val name: String,
-    val hardware: Boolean,
-    val shows: (width: Int, height: Int) -> Boolean,
-) {
-    val tallest: Int? by lazy { tallestHeight { height -> shows(evenWidthFor(height), height) } }
-
-    private fun evenWidthFor(height: Int): Int = (height * WIDE / TALL).let { it + it % 2 }
-
-    private companion object {
-        const val WIDE = 16
-        const val TALL = 9
-    }
-}
-
 internal fun picturesPlayedWell(decoders: List<PictureDecoder>): String = VideoCodecFamily.entries
     .mapNotNull { family ->
         decoders.filter { it.family == family && it.hardware }.mapNotNull { it.tallest }.maxOrNull()
@@ -49,6 +33,22 @@ internal fun pictureDecodersOfThisTv(): List<PictureDecoder> = VideoCodecFamily.
 
 internal fun describe(decoders: List<PictureDecoder>): String = decoders.joinToString {
     "${it.family.name}≤${it.tallest ?: 0}p ${if (it.hardware) "hardware" else "software"} (${it.name})"
+}
+
+internal class PictureDecoder(
+    val family: VideoCodecFamily,
+    val name: String,
+    val hardware: Boolean,
+    val shows: (width: Int, height: Int) -> Boolean,
+) {
+    val tallest: Int? by lazy { tallestHeight { height -> shows(evenWidthFor(height), height) } }
+
+    private fun evenWidthFor(height: Int): Int = (height * WIDE / TALL).let { it + it % 2 }
+
+    private companion object {
+        const val WIDE = 16
+        const val TALL = 9
+    }
 }
 
 private const val TAG = "tv-receiver"

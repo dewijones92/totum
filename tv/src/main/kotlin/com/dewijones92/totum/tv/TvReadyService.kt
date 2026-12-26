@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.os.Build
 import android.os.IBinder
 import androidx.core.app.ServiceCompat
 import com.dewijones92.totum.common.Diag
@@ -20,7 +21,7 @@ class TvReadyService : Service() {
                 this,
                 TvNotes.READY,
                 home.notes.ready(),
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE,
+                kindOfService(),
             )
         }.onFailure { Diag.warn(TAG, "dewidebug Android did not let this TV stay ready", it) }.isSuccess
         if (!inFront || !home.ready.needed) {
@@ -29,6 +30,11 @@ class TvReadyService : Service() {
         }
         home.open(TvHome.For.THE_SERVICE)
         return START_STICKY
+    }
+
+    private fun kindOfService(): Int = when {
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q -> ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
+        else -> 0
     }
 
     override fun onDestroy() {
