@@ -75,8 +75,6 @@ private fun BarLabels(labels: List<String>) = Layout(
         labels.forEach { label ->
             Text(
                 label,
-                maxLines = 1,
-                softWrap = false,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

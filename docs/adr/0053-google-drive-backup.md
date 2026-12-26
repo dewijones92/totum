@@ -2,7 +2,7 @@
 title: Google Drive backup through the system picker, merged on restore
 kind: adr
 status: accepted
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 # 53. Google Drive backup through the system picker, merged on restore
