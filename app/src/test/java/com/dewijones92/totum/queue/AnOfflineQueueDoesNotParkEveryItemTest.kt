@@ -102,6 +102,20 @@ class AnOfflineQueueDoesNotParkEveryItemTest {
         flowOf(DownloadState.Downloading(1_700, 4_000), DownloadState.Failed("Read timed out"))
     }
 
+    private fun TestScope.tellingToWait(whom: (PlayableItem) -> Boolean) = DownloadStrategy { item, target, _ ->
+        val askAgainAtMs = testScheduler.currentTime + THIRTY_MINUTES_MS
+        flowOf(
+            if (whom(item)) {
+                DownloadState.Failed("backing off after a bot check", askAgainAtMs = askAgainAtMs)
+            } else {
+                DownloadState.Downloaded(target.absolutePath)
+            },
+        )
+    }
+
+    private suspend fun DownloadManager.landed(kind: String) = observeDownloads().first()
+        .count { (id, state) -> id.value.startsWith(kind) && state is DownloadState.Downloaded }
+
     private fun TestScope.manager(strategy: DownloadStrategy, connectivity: Connectivity) = Counted(
         DefaultDownloadManager(
             temp.newFolder(),
@@ -191,18 +205,7 @@ class AnOfflineQueueDoesNotParkEveryItemTest {
         runTest(dispatcher) {
             val overAt = 6 * 60 * 60_000L
             val downloads = manager(
-                { item, target, _ ->
-                    val nowMs = testScheduler.currentTime
-                    val told = item.handle is PlayHandle.Video && nowMs < overAt
-                    val askAgainAtMs = nowMs + THIRTY_MINUTES_MS
-                    flowOf(
-                        if (told) {
-                            DownloadState.Failed("backing off after a bot check", askAgainAtMs = askAgainAtMs)
-                        } else {
-                            DownloadState.Downloaded(target.absolutePath)
-                        },
-                    )
-                },
+                tellingToWait { item -> item.handle is PlayHandle.Video && testScheduler.currentTime < overAt },
                 Connectivity.ALWAYS_ONLINE,
             )
             downloader(downloads, maxParked = PARKED).start()
@@ -212,16 +215,34 @@ class AnOfflineQueueDoesNotParkEveryItemTest {
             advanceTimeBy(THIRTY_SECONDS_MS)
             runCurrent()
 
-            suspend fun landed(kind: String) = downloads.observeDownloads().first()
-                .count { (id, state) -> id.value.startsWith(kind) && state is DownloadState.Downloaded }
-            assertEquals("every podcast behind the videos", PODCASTS, landed("ep-"))
+            assertEquals("every podcast behind the videos", PODCASTS, downloads.landed("ep-"))
 
             advanceTimeBy(overAt - THIRTY_MINUTES_MS)
             val waiting = downloads.observeDownloads().first().values.count { it.wasToldToWait }
-            assertTrue("only a few videos wait at once, not $waiting of $VIDEOS", waiting <= PARKED + LANES)
+            assertTrue(
+                "a few videos wait, and one more each hour, not $waiting of $VIDEOS",
+                waiting <= PARKED + LANES + overAt / ONE_HOUR_MS,
+            )
 
             advanceTimeBy(3 * THIRTY_MINUTES_MS)
-            assertEquals("every video, once YouTube serves us again", VIDEOS, landed("video-"))
+            assertEquals("every video, once YouTube serves us again", VIDEOS, downloads.landed("video-"))
+        }
+
+    @Test
+    fun `videos no route can fetch do not hold up the videos behind them that the signed-in route still brings`() =
+        runTest(dispatcher) {
+            val hopeless = (1..HOPELESS).map { video(it).item.item.id }.toSet()
+            val downloads = manager(tellingToWait { it.item.id in hopeless }, Connectivity.ALWAYS_ONLINE)
+            downloader(downloads, maxParked = PARKED).start()
+
+            queue.value = QueueSnapshot((1..VIDEOS).map(::video))
+            runCurrent()
+            advanceTimeBy(THIRTY_SECONDS_MS)
+            assertEquals("the first ones all have to wait", 0, downloads.landed("video-"))
+
+            advanceTimeBy(5 * ONE_HOUR_MS)
+
+            assertEquals(VIDEOS - HOPELESS, downloads.landed("video-"))
         }
 
     @Test
@@ -248,7 +269,9 @@ class AnOfflineQueueDoesNotParkEveryItemTest {
         const val LANES = 3
         const val PARKED = 5
         const val VIDEOS = 40
+        const val HOPELESS = 8
         const val PODCASTS = 20
+        const val ONE_HOUR_MS = 60 * 60_000L
         const val THIRTY_MINUTES_MS = 30 * 60_000L
         const val TEN_MINUTES_MS = 10 * 60_000L
         const val THIRTY_SECONDS_MS = 30_000L

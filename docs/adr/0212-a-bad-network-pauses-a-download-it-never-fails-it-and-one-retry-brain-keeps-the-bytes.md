@@ -284,10 +284,13 @@ Found by reading in bug hunt 8. The cause was read from the failure's text alone
   - Such downloads no longer end, so they do not count among the eight that may wait out a retry before the queue starts no new
     one: podcasts behind them would have waited too. Instead `WhileYouTubeAsksToWait` lets the queue ask for no further video
     while eight wait. A minute after fewer than eight do, it goes over the queue again.
+  - A block can last for days, and then the signed-in route still brings most videos. Eight that no route can fetch must not hold
+    those up. So while eight wait, one further video is asked for each hour, and when a video lands, videos are asked for again until
+    eight more wait.
 - **When both routes fail, the second one's reason decides only if it is one that passes**: the network, a full disk, or the wait.
   It is then the row's only text, because the store would read "members-only" in a joined one after a restart; the first reason is
   in the log. Otherwise the first reason decides, as before, and is carried as a value.
 - Not covered: the Pi's own row still says "retrying" with yt-dlp's words, and the player's anonymous look-up does not take the
-  rate limit for a bot check.
+  rate limit for a bot check. The Pi's look-up of a live stream does (`YtDlpLiveHls`).
 - Tested by `DownloadFailedByTest`, `DownloadFailureCauseTest`, `ToldToWaitTest`, `RetryPolicyTest`, `FallbackDownloadStrategyTest`,
   `PoliteDownloadTest`, `ABadConnectionPausesADownloadTest` and `AnOfflineQueueDoesNotParkEveryItemTest`.

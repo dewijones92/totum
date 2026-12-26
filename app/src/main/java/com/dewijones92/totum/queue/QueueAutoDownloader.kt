@@ -152,7 +152,7 @@ class QueueAutoDownloader(
             // whatever is already in flight.
             combine(
                 queue,
-                combine(groupChoicesChanged.onStart { emit(null) }, youTube.enoughWait) { _, _ -> },
+                combine(groupChoicesChanged.onStart { emit(null) }, youTube.lookAgain) { _, _ -> },
                 heldWhileStreaming,
                 besideItsStream,
                 fetchWindow.noted(),
@@ -420,6 +420,7 @@ class QueueAutoDownloader(
         // The whole entry, handle included, so the video route gets its watch URL.
         withDownloadOrigin(DownloadOrigin.AUTOMATIC) { downloads.download(entry.item, audioOnly = true) }
         awaitSettled(item.id)
+        youTube.wasAskedFor(entry.item)
         return true
     }
 
