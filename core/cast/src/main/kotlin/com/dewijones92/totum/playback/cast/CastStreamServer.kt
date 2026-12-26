@@ -447,7 +447,8 @@ public class CastStreamServer(
             when (found) {
                 is FoundVideo.Remuxed -> {
                     val family = VideoCodecFamily.of(found.video.codecs)
-                    if (family != null && !format.cutsFilesOf(family)) {
+                    val showable = fileScreen()?.canDecode(found.video.codecs, found.video.height) ?: true
+                    if (showable && family != null && !format.cutsFilesOf(family)) {
                         throw UnreadableLayout(
                             "${format.name} does not cut a ${family.name} file (${found.video.codecs}) into segments",
                         )
