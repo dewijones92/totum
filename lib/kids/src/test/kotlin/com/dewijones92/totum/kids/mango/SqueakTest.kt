@@ -1,6 +1,8 @@
 package com.dewijones92.totum.kids.mango
 
 import com.dewijones92.totum.kids.Dot
+import com.dewijones92.totum.kids.Loudness
+import com.dewijones92.totum.kids.OwnTake
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -12,11 +14,12 @@ class SqueakTest {
         (0..4).map { Mood.Tickled(Spot.BELLY, it) }
 
     @Test
-    fun `every squeak is short, never loud, and begins and ends in silence`() {
+    fun `every squeak is short, quieter than the words, and begins and ends in silence`() {
         heard.forEach { mood ->
             val sound = checkNotNull(Squeak.of(mood))
-            assertTrue("$mood", sound.size <= Squeak.RATE * 13 / 10)
-            assertTrue("$mood", sound.maxOf { abs(it.toInt()) } <= Squeak.LOUDEST * Short.MAX_VALUE)
+            assertTrue("$mood", sound.size <= OwnTake.RATE * 13 / 10)
+            val loud = Loudness.of(sound.map { it / 32_768.0 }.toDoubleArray())
+            assertTrue("$mood at $loud", loud < Loudness.OF_THE_CLIPS - 5.5)
             assertTrue("$mood", abs(sound.first().toInt()) < 200 && abs(sound.last().toInt()) < 200)
         }
     }
