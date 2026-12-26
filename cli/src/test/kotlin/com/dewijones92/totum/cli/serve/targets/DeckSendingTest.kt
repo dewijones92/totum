@@ -173,6 +173,24 @@ class DeckSendingTest {
 
     @Test
     fun `a failure stays on the card while the deck waits at it, until something new is asked`() = runBlocking {
+        val triesAgain = waitingAtAFailure()
+        triesAgain.control(TargetControl(TargetAction.PLAY))
+        assertNull("a new try has no failure yet", checkNotNull(triesAgain.toldToAPhone()).failure)
+
+        val movesOn = waitingAtAFailure()
+        movesOn.control(TargetControl(TargetAction.NEXT))
+        val next = checkNotNull(movesOn.toldToAPhone())
+        assertEquals("bbbbbbbbbbb", next.itemId)
+        assertNull(next.failure)
+
+        val stops = waitingAtAFailure()
+        stops.control(TargetControl(TargetAction.STOP))
+        assertNull("nothing is on, so nothing is told", stops.toldToAPhone())
+    }
+
+    /** A deck of its own that waits at the first of two items, with the failure on the card. */
+    private suspend fun waitingAtAFailure(): TargetDeck {
+        recording.failure = null
         val deck = deck(TargetKind.SPEAKER)
         val items = listOf(youtubeItem("aaaaaaaaaaa"), youtubeItem("bbbbbbbbbbb"))
         deck.accept(TargetQueueRequest(items, QueueMode.REPLACE, from = Requester("a", "A phone")))
@@ -184,17 +202,6 @@ class DeckSendingTest {
         val waiting = checkNotNull(deck.toldToAPhone())
         assertEquals("aaaaaaaaaaa", waiting.itemId)
         assertEquals(Why(Reason.STOPPED_WITH_AN_ERROR, "it cannot play this"), waiting.failure)
-
-        deck.control(TargetControl(TargetAction.PLAY))
-        assertNull("a new try has no failure yet", checkNotNull(deck.toldToAPhone()).failure)
-
-        deck.ended(failed = true)
-        deck.control(TargetControl(TargetAction.NEXT))
-        val next = checkNotNull(deck.toldToAPhone())
-        assertEquals("bbbbbbbbbbb", next.itemId)
-        assertNull(next.failure)
-
-        deck.control(TargetControl(TargetAction.STOP))
-        assertNull(deck.toldToAPhone())
+        return deck
     }
 }
