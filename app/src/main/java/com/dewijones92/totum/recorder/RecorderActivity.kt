@@ -9,7 +9,6 @@ import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.ActivityResult
@@ -39,6 +38,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.tell.teller
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.settings.SwitchRow
 
@@ -157,7 +157,7 @@ class RecorderActivity : ComponentActivity() {
     private fun granted(permission: String) =
         ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
 
-    private fun say(text: Int) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
+    private fun say(text: Int) = teller.failed(getString(text), TAG)
 
     companion object {
         private const val TAG = "recorder"

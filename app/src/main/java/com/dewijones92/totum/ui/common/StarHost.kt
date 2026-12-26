@@ -26,7 +26,7 @@ import com.dewijones92.totum.music.MusicFavourites
 import com.dewijones92.totum.stars.StarOutcome
 import com.dewijones92.totum.stars.Stars
 import com.dewijones92.totum.stars.starrable
-import com.dewijones92.totum.ui.music.toast
+import com.dewijones92.totum.tell.teller
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -81,7 +81,8 @@ internal fun StarListAction(items: List<PlayableItem>?, title: String, onDismiss
                     "dewidebug ${items.size} file(s) of \"$title\" ${if (on) "unstarred" else "starred"} from its menu",
                 )
                 val phrase = if (on) R.plurals.unstar_list_done else R.plurals.star_list_done
-                toast(context, context.resources.getQuantityString(phrase, items.size, items.size, title))
+                val words = context.resources.getQuantityString(phrase, items.size, items.size, title)
+                context.teller.wentWell(words, "stars")
             }
         },
         if (on) Icons.Filled.Star else Icons.Outlined.StarBorder,
@@ -94,12 +95,9 @@ internal fun StarListAction(items: List<PlayableItem>?, title: String, onDismiss
 private fun Context.say(title: String, outcome: StarOutcome) {
     val done = getString(if (outcome.starredHere) R.string.star_done else R.string.unstar_done, title)
     val account = outcome.account
-    toast(
-        this,
-        if (account == null || account == MusicFavourites.Outcome.DONE) {
-            done
-        } else {
-            getString(R.string.star_account_problem, done, account.phrase)
-        },
-    )
+    if (account == null || account == MusicFavourites.Outcome.DONE) {
+        teller.wentWell(done, "stars")
+    } else {
+        teller.failed(getString(R.string.star_account_problem, done, account.phrase), "stars")
+    }
 }

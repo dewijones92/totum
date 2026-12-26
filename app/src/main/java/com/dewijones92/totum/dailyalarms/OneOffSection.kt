@@ -1,7 +1,6 @@
 package com.dewijones92.totum.dailyalarms
 
 import android.content.res.Resources
-import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,7 +20,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -30,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.reminders.kit.TimePickDialog
+import com.dewijones92.totum.ui.common.rememberTelling
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -55,9 +54,9 @@ internal fun OneOffSection(view: DailyAlarmsView, alarms: DailyAlarmController, 
 private fun OneOffCard(alarm: DailyAlarm, state: DayState, alarms: DailyAlarmController, now: LocalDateTime) {
     val date = alarm.once ?: return
     val resources = LocalResources.current
-    val context = LocalContext.current
     var picking by remember { mutableStateOf(false) }
     var renaming by rememberSaveable(alarm.id) { mutableStateOf(false) }
+    val telling = rememberTelling()
     Card(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
             .testTag("oneoff-card-${alarm.label}"),
@@ -96,7 +95,7 @@ private fun OneOffCard(alarm: DailyAlarm, state: DayState, alarms: DailyAlarmCon
         TimePickDialog(stringResource(R.string.oneoff_pick_time), alarm.defaultTime, { time ->
             picking = false
             if (!alarms.retime(alarm.id, time, "page")) {
-                Toast.makeText(context, resources.getString(R.string.oneoff_gone), Toast.LENGTH_LONG).show()
+                telling.failed(resources.getString(R.string.oneoff_gone), DailyAlarmController.TAG)
             }
         }) { picking = false }
     }

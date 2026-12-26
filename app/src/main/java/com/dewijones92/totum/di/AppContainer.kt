@@ -1135,7 +1135,7 @@ class DefaultAppContainer(
             cacheable = BbcProgrammes::isBbcApi,
         )
     }
-    private val externalOpener by lazy { ExternalAppOpener(context) }
+    private val externalOpener by lazy { ExternalAppOpener(context, teller) }
     override val groupNews: GroupNews by lazy {
         GroupNews(
             FileGroupNewsStore(File(context.filesDir, "group_news.json")),

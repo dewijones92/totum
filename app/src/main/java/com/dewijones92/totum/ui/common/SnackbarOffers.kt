@@ -6,10 +6,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.platform.LocalContext
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.tell.Message
 import com.dewijones92.totum.tell.MessageButton
 import com.dewijones92.totum.tell.Teller
+import com.dewijones92.totum.tell.teller
 
 /** What the rows and pages offer with a button, such as Undo, told through the one [Teller]. */
 class SnackbarOffers(private val teller: Teller) {
@@ -23,6 +25,8 @@ class SnackbarOffers(private val teller: Teller) {
         Diag.log(tag, "dewidebug told \"$message\" ($actionLabel)")
         teller.tell(Message.Plain(message, tag, actionLabel?.let { MessageButton(it, duration.atLeastMs, onAction) }))
     }
+
+    fun wentWell(message: String, tag: String) = offer(message, actionLabel = null, tag)
 
     fun failed(message: String, tag: String) {
         Diag.log(tag, "dewidebug told \"$message\"")
@@ -39,6 +43,14 @@ private const val OFFER_MS = 4_000L
 internal const val LONG_OFFER_MS = 10_000L
 
 val LocalSnackbarOffers = staticCompositionLocalOf<SnackbarOffers?> { null }
+
+/** Tells what happened on this page: on its own bar, or as the app does where no page has one. */
+@Composable
+internal fun rememberTelling(): SnackbarOffers {
+    val here = LocalSnackbarOffers.current
+    val app = LocalContext.current.applicationContext
+    return here ?: remember(app) { SnackbarOffers(app.teller) }
+}
 
 @Composable
 fun rememberSnackbarOffers(teller: Teller): SnackbarOffers = remember(teller) { SnackbarOffers(teller) }

@@ -4,7 +4,6 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Column
@@ -27,6 +26,7 @@ import com.dewijones92.totum.R
 import com.dewijones92.totum.TotumApplication
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.reminders.kit.showOverLockScreen
+import com.dewijones92.totum.tell.teller
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.settings.SnappingSlider
 
@@ -83,7 +83,7 @@ internal fun restartClock(context: Context, exsurge: ExsurgeController, minutes:
         "dewidebug exsurge restart clock for ${minutes}m (usual ${usual}m) from $source"
     )
     exsurge.dispatch(ExsurgeEvent.RestartClock(minutes), source)
-    Toast.makeText(context, context.getString(R.string.exsurge_restart_done, minutes), Toast.LENGTH_SHORT).show()
+    context.teller.wentWell(context.getString(R.string.exsurge_restart_done, minutes), ExsurgeController.TAG)
 }
 
 @Composable

@@ -1,7 +1,6 @@
 package com.dewijones92.totum.ui.queue
 
 import android.content.Context
-import android.widget.Toast
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
@@ -25,12 +24,13 @@ import com.dewijones92.totum.queue.EditableQueue
 import com.dewijones92.totum.queue.EditedQueue
 import com.dewijones92.totum.ui.common.MediaSort
 import com.dewijones92.totum.ui.common.SnackbarOffers
+import com.dewijones92.totum.ui.common.rememberTelling
 import kotlin.random.Random
 
 @Stable
 internal class QueueChanges(
     val queue: EditableQueue,
-    private val offers: SnackbarOffers?,
+    private val offers: SnackbarOffers,
     private val context: Context,
 ) {
     fun make(edit: QueueEdit, beforePlaying: (QueueSnapshot) -> Unit = {}): EditedQueue? {
@@ -91,19 +91,11 @@ internal class QueueChanges(
         )
     }
 
-    fun say(text: String) {
-        if (offers == null) toast(text) else offers.offer(text, null, "queue")
-    }
+    fun say(text: String) = offers.wentWell(text, "queue")
 
-    private fun couldNot(why: String) {
-        if (offers == null) toast(why) else offers.failed(why, "queue")
-    }
+    private fun couldNot(why: String) = offers.failed(why, "queue")
 
     private fun offerUndo(edited: EditedQueue, message: String, stays: SnackbarDuration = SnackbarDuration.Long) {
-        if (offers == null) {
-            Diag.log("queue", "dewidebug ${edited.edit.summary}: no snackbar here, so there is no undo")
-            return toast(message)
-        }
         if (!edited.canGoBack) {
             Diag.log("queue", "dewidebug ${edited.edit.summary} on ${queue.name}: it cannot go back, so no undo")
             return say(message)
@@ -113,8 +105,6 @@ internal class QueueChanges(
             if (!edited.undo()) couldNot(context.getString(R.string.queue_undo_refused))
         }
     }
-
-    private fun toast(text: String) = Toast.makeText(context, text, Toast.LENGTH_LONG).show()
 }
 
 internal fun OrderPicks.done(make: (QueueEdit) -> EditedQueue?): EditedQueue? {
@@ -127,7 +117,8 @@ internal fun OrderPicks.done(make: (QueueEdit) -> EditedQueue?): EditedQueue? {
 }
 
 @Composable
-internal fun rememberQueueChanges(queue: EditableQueue, offers: SnackbarOffers?): QueueChanges {
+internal fun rememberQueueChanges(queue: EditableQueue): QueueChanges {
+    val offers = rememberTelling()
     val context = LocalContext.current
     return remember(queue, offers, context) { QueueChanges(queue, offers, context) }
 }

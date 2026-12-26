@@ -43,7 +43,6 @@ import com.dewijones92.totum.ui.common.FilterToggle
 import com.dewijones92.totum.ui.common.ListFilter
 import com.dewijones92.totum.ui.common.LocalDownloadStates
 import com.dewijones92.totum.ui.common.LocalLongPressHeldElsewhere
-import com.dewijones92.totum.ui.common.LocalSnackbarOffers
 import com.dewijones92.totum.ui.common.MediaSort
 import com.dewijones92.totum.ui.common.MessagesHereOutsideTheShell
 import com.dewijones92.totum.ui.common.NoFilterMatches
@@ -68,7 +67,7 @@ internal fun QueuePage(container: AppContainer, surface: QueueSurface, modifier:
 @Composable
 private fun QueueAndItsHeader(container: AppContainer, surface: QueueSurface) {
     CountRecompositions("queue")
-    val changes = rememberQueueChanges(surface.queue, LocalSnackbarOffers.current)
+    val changes = rememberQueueChanges(surface.queue)
     val entries = surface.snapshot.entries
     val listState = rememberLazyListState()
     val listFilter = rememberListFilter("queue")

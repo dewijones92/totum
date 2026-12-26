@@ -4,9 +4,6 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.os.Handler
-import android.os.Looper
-import android.widget.Toast
 import com.dewijones92.totum.MainActivity
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
@@ -19,6 +16,7 @@ import com.dewijones92.totum.reminders.kit.OverAPin
 import com.dewijones92.totum.reminders.kit.OverApps
 import com.dewijones92.totum.reminders.kit.Utterance
 import com.dewijones92.totum.reminders.kit.mayUseFullScreenIntent
+import com.dewijones92.totum.tell.teller
 import java.time.Instant
 
 @Suppress("TooManyFunctions")
@@ -102,7 +100,7 @@ class AndroidExsurgePorts(
             else -> null
         }
         if (launch == null || inTheWay != null) {
-            Handler(Looper.getMainLooper()).post { Toast.makeText(context, inTheWay, Toast.LENGTH_LONG).show() }
+            if (inTheWay != null) context.teller.failed(inTheWay, ExsurgeController.TAG)
             Diag.log(
                 ExsurgeController.TAG,
                 "dewidebug exsurge destination ${settings.destinationPackage} not opened: $inTheWay",
