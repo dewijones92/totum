@@ -1763,6 +1763,18 @@ internal class TargetDeck(
         return now
     }
 
+    private fun connectedTo(reached: String) {
+        if (destination == null) tries.newConnection()
+        destination = reached
+    }
+
+    private fun loadsFrom(startAtMs: Long) {
+        placeMs = startAtMs
+        loadedFromMs = startAtMs
+        forgetPlayerRead("a load from ${startAtMs}ms")
+        forgetSeekAsked("a load from ${startAtMs}ms")
+    }
+
     private suspend fun startAt(index: Int, asked: StartAsk) {
         var at = index
         var place = asked
@@ -1770,8 +1782,7 @@ internal class TargetDeck(
             val item = queue.entries[at].item
             val reached = destination ?: reachedAhead
             if (reached == null) return holdUnreachable(at, startPointFor(item, place))
-            if (destination == null) tries.newConnection()
-            destination = reached
+            connectedTo(reached)
             attemptedIndex = at
             val picture = wantsPicture(item)
             val (stream, refusal) = lookUpWithTheDeckUnlocked(item, picture) ?: return
@@ -1788,10 +1799,7 @@ internal class TargetDeck(
             queue = queue.copy(currentIndex = at)
             val startPoint = startPointFor(item, place)
             val startAtMs = startPoint.ms
-            placeMs = startAtMs
-            loadedFromMs = startAtMs
-            forgetPlayerRead("a load from ${startAtMs}ms")
-            forgetSeekAsked("a load from ${startAtMs}ms")
+            loadsFrom(startAtMs)
             val playBegan = clock()
             pauses.loaded()
             player.play(
