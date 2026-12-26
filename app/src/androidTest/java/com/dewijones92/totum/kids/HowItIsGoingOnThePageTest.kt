@@ -1,0 +1,146 @@
+package com.dewijones92.totum.kids
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import com.dewijones92.totum.TestShots
+import com.dewijones92.totum.di.fake.FakeAppContainer
+import com.dewijones92.totum.theme.TotumTheme
+import com.dewijones92.totum.ui.kids.KIDS_ABOUT_THE_WORD_TAG
+import com.dewijones92.totum.ui.kids.KIDS_AGAIN_YES_TAG
+import com.dewijones92.totum.ui.kids.KIDS_EMPTY_THE_LIST_TAG
+import com.dewijones92.totum.ui.kids.KIDS_LEVEL_TAG
+import com.dewijones92.totum.ui.kids.KIDS_PAGE_WORD_TAG
+import com.dewijones92.totum.ui.kids.KIDS_PRACTISE_TAG
+import com.dewijones92.totum.ui.kids.KIDS_VISIT_TAG
+import com.dewijones92.totum.ui.kids.KidsCornerScreen
+import com.dewijones92.totum.ui.kids.PageGroup
+import com.dewijones92.totum.ui.kids.tagOf
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+class HowItIsGoingOnThePageTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val container = FakeAppContainer()
+    private val corner get() = container.kidsCorner
+    private val find = Skill.of(Game.FIND, Language.WELSH)
+    private val duck = Clip(WordId("duck"), Language.WELSH)
+    private val level = "$KIDS_LEVEL_TAG${find.key}"
+
+    private fun show(widthDp: Int = 360, heightDp: Int = 640, letters: Float = 1f) {
+        corner.change("test") { it.with(Language.MANDARIN, on = false).with(Language.ENGLISH, on = false) }
+        corner.byHand("test") { it.set(find, Step.SECOND).played(aRound(), aFewWords(), day = 1) }
+        compose.setContent {
+            val pxPerDp = LocalWindowInfo.current.containerSize.width / widthDp.toFloat()
+            CompositionLocalProvider(LocalDensity provides Density(pxPerDp, letters)) {
+                TotumTheme(darkTheme = false) {
+                    Surface(Modifier.size(widthDp.dp, heightDp.dp)) {
+                        Box { KidsCornerScreen(container, onBack = {}) }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun aRound() = ListenRound(Language.WELSH, emptyList())
+
+    private fun aFewWords() = Effort(
+        answers = listOf("dog", "duck", "duck", "train").mapIndexed { nth, id ->
+            Answer(Clip(WordId(id), Language.WELSH), firstTry = nth % 3 == 0)
+        },
+        heard = setOf(Clip(WordId("cat"), Language.WELSH)),
+    )
+
+    private fun step() = corner.progress.value.level(find).step
+
+    @Test
+    fun aLevelIsSetAndHeldByHand() {
+        show()
+        compose.openThePageAt(PageGroup.GOING)
+        compose.touchInACard(level, "$level-up")
+        assertEquals(Step.THIRD, step())
+        TestShots.take("kids-page-levels")
+        compose.touchInACard(level, "$level-hold")
+        assertTrue(corner.progress.value.level(find).held)
+        repeat(2) { compose.touchInACard(level, "$level-down") }
+        assertEquals(Step.FIRST, step())
+        compose.onNodeWithTag("$level-down").assertIsNotEnabled()
+    }
+
+    @Test
+    fun aWordIsHeardAndPractisedAndTheListIsEmptied() {
+        show()
+        compose.openThePageAt(PageGroup.GOING)
+        val word = "$KIDS_PAGE_WORD_TAG${duck.key}"
+        compose.touchInACard(word, word)
+        assertEquals(listOf(listOf(duck)), (corner.voice as SilentKidsVoice).said)
+        compose.onNodeWithTag(KIDS_ABOUT_THE_WORD_TAG).assertExists()
+        compose.onNodeWithTag(KIDS_PRACTISE_TAG).performScrollTo().assertIsDisplayed()
+        TestShots.take("kids-page-words")
+        compose.onNodeWithTag(KIDS_PRACTISE_TAG).performClick()
+        compose.waitForIdle()
+        assertTrue(corner.progress.value.practises(duck))
+        compose.touchInACard(word, KIDS_EMPTY_THE_LIST_TAG)
+        assertFalse(corner.progress.value.practises(duck))
+    }
+
+    @Test
+    fun aGameStartsAgainOnlyAfterItWasAsked() {
+        show()
+        compose.openThePageAt(PageGroup.AGAIN)
+        val again = tagOf(StartAgain.OfGame(Game.FIND))
+        compose.touchInACard(again, again)
+        assertEquals("nothing goes before the answer", Step.SECOND, step())
+        TestShots.take("kids-page-start-again")
+        compose.onNodeWithTag(KIDS_AGAIN_YES_TAG).performClick()
+        compose.waitForIdle()
+        assertEquals(Step.FIRST, step())
+        assertTrue("the words stay", corner.progress.value.word(duck).heard)
+    }
+
+    @Test
+    fun theLengthOfAVisitIsChosen() {
+        show()
+        compose.openThePageAt(PageGroup.VISITS)
+        val twenty = "$KIDS_VISIT_TAG${VisitLength.MIDDLE.name}"
+        compose.touchInACard(twenty, twenty)
+        compose.onNodeWithTag(twenty).assertIsSelected()
+        assertEquals(VisitLength.MIDDLE, corner.settings.value.visit)
+    }
+
+    @Test
+    fun withTheLargestLettersEverythingIsStillThere() {
+        show(letters = 2f)
+        compose.openThePageAt(PageGroup.GOING)
+        compose.touchInACard(level, "$level-up")
+        assertEquals(Step.THIRD, step())
+        TestShots.take("kids-page-levels-large")
+    }
+
+    @Test
+    fun onATabletTheGroupsAreClosedAtFirst() {
+        show(widthDp = 1280, heightDp = 800)
+        compose.onNodeWithTag(level).assertDoesNotExist()
+        compose.openThePageAt(PageGroup.GOING)
+        TestShots.take("kids-page-tablet")
+        compose.onNodeWithTag(level).assertExists()
+    }
+}

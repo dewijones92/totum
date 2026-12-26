@@ -25,6 +25,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -38,6 +39,7 @@ import com.dewijones92.totum.kids.KidsCorner
 import com.dewijones92.totum.kids.KidsSettings
 import com.dewijones92.totum.kids.Language
 import com.dewijones92.totum.kids.Reading
+import com.dewijones92.totum.kids.VisitLength
 import com.dewijones92.totum.ui.common.BackHeader
 import com.dewijones92.totum.ui.settings.SectionTitle
 import com.dewijones92.totum.ui.settings.SwitchRow
@@ -49,11 +51,20 @@ fun KidsCornerScreen(container: AppContainer, onBack: () -> Unit, modifier: Modi
     val playing by container.kidLock.locked.collectAsStateWithLifecycle()
     var checking by rememberSaveable { mutableStateOf(Language.WELSH) }
     val recorder = rememberRecorder(corner, container.ownVoice)
+    val progress by corner.progress.collectAsStateWithLifecycle()
+    var open by rememberSaveable { mutableStateOf<PageGroup?>(null) }
     val driver by corner.driver.seen.collectAsStateWithLifecycle()
     LaunchedEffect(corner) { corner.driver.open() }
     if (driver.driver.there) KeepOutOfReports()
     CompositionLocalProvider(LocalDriver provides driver) {
-        Page(corner, settings, playing, recorder, checking, { checking = it }, onBack, modifier)
+        Page(corner, settings, playing, recorder, OpenGroup(open) { open = it }, onBack, modifier) { groups ->
+            group(PageGroup.GOING, groups) { howItIsGoing(corner, settings, progress) }
+            group(PageGroup.GAMES, groups) { gameChoices(corner, settings) }
+            group(PageGroup.WORDS, groups) { wordChoices(corner, settings, recorder, checking) { checking = it } }
+            group(PageGroup.VISITS, groups) { item { VisitChoices(corner, settings) } }
+            group(PageGroup.AGAIN, groups) { item { StartAgainChoices(corner) } }
+            group(PageGroup.CREDITS, groups) { credits() }
+        }
     }
 }
 
@@ -63,10 +74,10 @@ private fun Page(
     settings: KidsSettings,
     playing: Boolean,
     recorder: Recorder,
-    checking: Language,
-    onCheck: (Language) -> Unit,
+    groups: OpenGroup,
     onBack: () -> Unit,
     modifier: Modifier,
+    content: LazyListScope.(OpenGroup) -> Unit,
 ) {
     Surface(modifier = modifier.fillMaxSize()) {
         Column {
@@ -79,19 +90,39 @@ private fun Page(
                 }
                 item { Start(corner, settings, recorder) }
                 item { if (LocalDriver.current.known) DriverChoices(corner.driver, recorder) }
-                choices(corner, settings, recorder)
-                item { CheckHeader(checking, onCheck) }
-                items(settings.words, key = { it.clip(checking).key }) { WordVoice(it, checking, settings, recorder) }
-                item { DeleteAllRecordings(recorder) }
-                item { Heading(R.string.kids_credits) }
-                item { Note(stringResource(R.string.kids_credits_licence)) }
-                items(Clips.credits, key = Credit::key) { CreditText(it) }
-                item { Heading(R.string.kids_pictures) }
-                item { Note(stringResource(R.string.kids_pictures_credit)) }
-                item { Note(stringResource(R.string.kids_flags_credit)) }
+                content(groups)
             }
         }
     }
+}
+
+private fun LazyListScope.credits() {
+    item { Heading(R.string.kids_credits) }
+    item { Note(stringResource(R.string.kids_credits_licence)) }
+    items(Clips.credits, key = Credit::key) { CreditText(it) }
+    item { Heading(R.string.kids_pictures) }
+    item { Note(stringResource(R.string.kids_pictures_credit)) }
+    item { Note(stringResource(R.string.kids_flags_credit)) }
+}
+
+@Composable
+private fun VisitChoices(corner: KidsCorner, settings: KidsSettings) = Column {
+    FlowRow(Modifier.padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp)) {
+        VisitLength.entries.forEach { length ->
+            FilterChip(
+                selected = length == settings.visit,
+                onClick = { corner.change("a visit is ${length.name.lowercase()}") { it.copy(visit = length) } },
+                label = {
+                    Text(
+                        length.minutes?.let { pluralStringResource(R.plurals.kids_visit_minutes, it, it) }
+                            ?: stringResource(R.string.kids_visit_no_limit),
+                    )
+                },
+                modifier = Modifier.testTag("$KIDS_VISIT_TAG${length.name}"),
+            )
+        }
+    }
+    Note(stringResource(R.string.kids_visit_detail))
 }
 
 @Composable
@@ -123,7 +154,13 @@ private val Language.voicedAs: Int
         Language.ENGLISH -> R.string.kids_voiced_english
     }
 
-private fun LazyListScope.choices(corner: KidsCorner, settings: KidsSettings, recorder: Recorder) {
+private fun LazyListScope.wordChoices(
+    corner: KidsCorner,
+    settings: KidsSettings,
+    recorder: Recorder,
+    checking: Language,
+    onCheck: (Language) -> Unit,
+) {
     item { Heading(R.string.kids_languages) }
     items(Language.entries, key = { "language ${it.code}" }) { language ->
         SwitchRow(
@@ -137,7 +174,12 @@ private fun LazyListScope.choices(corner: KidsCorner, settings: KidsSettings, re
     item { Note(stringResource(R.string.kids_languages_detail)) }
     item { Grandparents(corner, settings, recorder) }
     item { WrittenChoices(corner, settings) }
-    item { Heading(R.string.kids_games) }
+    item { CheckHeader(checking, onCheck) }
+    items(settings.words, key = { it.clip(checking).key }) { WordVoice(it, checking, settings, recorder) }
+    item { DeleteAllRecordings(recorder) }
+}
+
+private fun LazyListScope.gameChoices(corner: KidsCorner, settings: KidsSettings) {
     items(Game.entries, key = { "game ${it.name}" }) { game ->
         SwitchRow(
             label = "${game.look.drawn} ${stringResource(game.look.title)}",
@@ -202,5 +244,6 @@ internal fun Note(text: String) = Text(
 )
 
 internal const val KIDS_READING_TAG = "kids-reading-"
+internal const val KIDS_VISIT_TAG = "kids-visit-"
 internal const val KIDS_PAGE_TAG = "kids-page"
 internal const val KIDS_START_TAG = "kids-start"

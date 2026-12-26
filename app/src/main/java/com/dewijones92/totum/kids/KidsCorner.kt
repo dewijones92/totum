@@ -34,6 +34,8 @@ class KidsCorner(
 ) {
     private val state = MutableStateFlow(store.read())
     val settings: StateFlow<KidsSettings> = state.asStateFlow()
+    private val ride = MutableStateFlow(store.voyage())
+    val journey: StateFlow<Voyage> = ride.asStateFlow()
     private val goes = MutableStateFlow(store.howItGoes().of())
     val progress: StateFlow<Progress> = goes.asStateFlow()
     val recorded: Set<Clip> get() = own.kept.value
@@ -60,7 +62,10 @@ class KidsCorner(
 
     fun voyage(): Voyage = store.voyage()
 
-    fun keep(voyage: Voyage) = store.keep(voyage)
+    fun keep(voyage: Voyage) {
+        store.keep(voyage)
+        ride.value = voyage
+    }
 
     fun rounds(mostPairs: () -> Int = { Rounds.ALL_PAIRS }): Rounds =
         Rounds(state.value, recorded = recorded, mostPairs = mostPairs, progress = { goes.value })
@@ -80,16 +85,15 @@ class KidsCorner(
         keep(by(goes.value))
     }
 
-    fun startAgain(what: StartAgain): Progress {
+    fun startAgain(what: StartAgain): () -> Unit {
         val before = goes.value
-        byHand("started again") { it.without(what) }
-        if (what == StartAgain.OfEverything) startTheJourneyAgain()
-        return before
-    }
-
-    fun startTheJourneyAgain(): Voyage = store.voyage().also {
-        Diag.log(TAG, "the journey was started again by hand")
-        store.keep(Voyage())
+        val ride = voyage()
+        byHand("${what.javaClass.simpleName} was started again") { it.without(what) }
+        if (what == StartAgain.OfTheJourney || what == StartAgain.OfEverything) keep(Voyage())
+        return {
+            byHand("undone") { before }
+            keep(ride)
+        }
     }
 
     private fun keep(progress: Progress) {

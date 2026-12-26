@@ -27,6 +27,7 @@ import com.dewijones92.totum.ui.kids.KIDS_HOME_TAG
 import com.dewijones92.totum.ui.kids.KIDS_LANGUAGE_TAG
 import com.dewijones92.totum.ui.kids.KIDS_LEAVE_OUT_TAG
 import com.dewijones92.totum.ui.kids.KIDS_PAGE_TAG
+import com.dewijones92.totum.ui.kids.PageGroup
 import com.dewijones92.totum.ui.kids.KIDS_STAGE_TAG
 import com.dewijones92.totum.ui.kids.KIDS_START_TAG
 import com.dewijones92.totum.ui.kids.KidsCornerScreen
@@ -255,6 +256,7 @@ class KidsGamesTest {
         compose.setContent {
             TotumTheme(darkTheme = false) { KidsCornerScreen(container, onBack = {}) }
         }
+        compose.openThePageAt(PageGroup.WORDS)
         val page = compose.onNodeWithTag(KIDS_PAGE_TAG)
         page.performScrollToNode(tagged("${KIDS_CHECK_TAG}zh"))
         page.performScrollToNode(tagged("${KIDS_LEAVE_OUT_TAG}cy/dog"))

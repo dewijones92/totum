@@ -282,7 +282,7 @@ private fun BoxScope.Inside(stop: Stop?, side: Dp, voyage: Voyage) {
     }
 }
 
-private val Stop?.title: Int
+internal val Stop?.title: Int
     get() = when (this) {
         null -> R.string.kids_map_games
         Stop.PATCH -> R.string.kids_map_patch

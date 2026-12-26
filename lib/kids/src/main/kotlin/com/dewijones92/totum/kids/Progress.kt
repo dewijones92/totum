@@ -40,6 +40,7 @@ public data class WordSoFar(val heard: Boolean = false, val firstTries: List<Boo
 public sealed interface StartAgain {
     public data class OfGame(val game: Game) : StartAgain
     public data class OfLanguage(val language: Language) : StartAgain
+    public data object OfTheJourney : StartAgain
     public data object OfEverything : StartAgain
 }
 
@@ -78,6 +79,7 @@ public data class Progress(
             levels = levels.filterKeys { !it.endsWith("/${what.language.code}") },
             words = words.filterKeys { !it.isIn(what.language) },
         )
+        StartAgain.OfTheJourney -> this
         StartAgain.OfEverything -> Progress(practised = practised)
     }
 

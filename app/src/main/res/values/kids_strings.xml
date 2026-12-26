@@ -34,7 +34,6 @@
     <string name="kids_reading_pinyin">Pinyin · māo</string>
     <string name="kids_reading_zhuyin">ㄅㄆㄇ · ㄇㄠ</string>
     <string name="kids_reading_none">Nothing</string>
-    <string name="kids_games">Games</string>
     <string name="kids_game_listen">Tap and hear</string>
     <string name="kids_game_listen_detail">Touch a picture to hear its word</string>
     <string name="kids_game_find">Where is…?</string>
@@ -107,4 +106,77 @@
     <string name="kids_into_the_oven">The cake, to put in the oven</string>
     <string name="kids_say_again">Say it again</string>
     <string name="kids_card_hidden">A card face down</string>
+    <string name="kids_group_open">Open</string>
+    <string name="kids_group_closed">Closed</string>
+    <string name="kids_group_going">🌱 How it is going</string>
+    <string name="kids_group_going_detail">Levels, words and the journey</string>
+    <string name="kids_group_games">🎮 Games</string>
+    <string name="kids_group_games_detail">Which games there are</string>
+    <string name="kids_group_words">🗣️ Languages, words and voices</string>
+    <string name="kids_group_words_detail">Which languages, what is written, and whose voice says it</string>
+    <string name="kids_group_visits">🌙 How long a visit lasts</string>
+    <string name="kids_group_visits_detail">With a gentle evening at the end</string>
+    <string name="kids_group_again">↩️ Start again</string>
+    <string name="kids_group_again_detail">A game, a language, the journey or everything</string>
+    <string name="kids_group_credits">📜 Voices and pictures</string>
+    <string name="kids_group_credits_detail">Who made them</string>
+    <string name="kids_going_intro">🌱 After a few easy rounds a game gets a little harder, and after a hard one a little easier. You can also set a level by hand. All of this stays on this device. It is in no backup and in no report, so a new device begins at the first level.</string>
+    <string name="kids_level">Level %1$d of %2$d · %3$s</string>
+    <string name="kids_level_every_language">Every language</string>
+    <string name="kids_level_harder">%1$s, %2$s: one level up</string>
+    <string name="kids_level_easier">%1$s, %2$s: one level down</string>
+    <string name="kids_level_hold">📌 Hold here</string>
+    <plurals name="kids_level_find">
+        <item quantity="one">%1$d card</item>
+        <item quantity="other">%1$d cards</item>
+    </plurals>
+    <string name="kids_level_find_alike">%1$d cards of one kind</string>
+    <string name="kids_level_count">counting to %1$d</string>
+    <plurals name="kids_level_pairs">
+        <item quantity="one">%1$d pair</item>
+        <item quantity="other">%1$d pairs</item>
+    </plurals>
+    <plurals name="kids_level_listen">
+        <item quantity="one">%1$d new word in a round</item>
+        <item quantity="other">%1$d new words in a round</item>
+    </plurals>
+    <string name="kids_played_never">💤 Not played yet</string>
+    <string name="kids_played_today">🕒 Played today</string>
+    <string name="kids_played_yesterday">🕒 Played yesterday</string>
+    <string name="kids_played_week">🕒 Played in the last week</string>
+    <string name="kids_played_before">🕒 Played more than a week ago</string>
+    <string name="kids_words_title">Words</string>
+    <plurals name="kids_words_met">
+        <item quantity="one">👋 %1$d word met. Tap a word to hear it.</item>
+        <item quantity="other">👋 %1$d words met. Tap a word to hear it.</item>
+    </plurals>
+    <string name="kids_words_again">👂 To hear again</string>
+    <string name="kids_words_practised">⭐ To practise, eight at most. They come more often.</string>
+    <string name="kids_words_found">🔍 Looked for</string>
+    <string name="kids_words_heard">🔊 Heard</string>
+    <string name="kids_words_to_come">🌱 Not met yet</string>
+    <string name="kids_word_first_try">Found at the first try %1$d of the last %2$d times</string>
+    <string name="kids_word_not_asked">Not looked for yet</string>
+    <string name="kids_practise">⭐ Practise more</string>
+    <string name="kids_practise_stop">✖️ Stop practising</string>
+    <string name="kids_practise_full">⭐ Eight words of this language are on the list already. Take one off first.</string>
+    <string name="kids_practise_empty">✖️ Empty the list</string>
+    <string name="kids_practise_emptied">✅ The list is empty</string>
+    <string name="kids_journey_title">The journey</string>
+    <string name="kids_journey_at">🚂 The next stop: %1$s</string>
+    <string name="kids_visit_no_limit">♾️ No limit</string>
+    <plurals name="kids_visit_minutes">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
+    <string name="kids_visit_detail">🌙 When the time is over, the round or the stop is finished first. Then evening comes, Mango yawns and the train goes to bed. No clock is shown. The lock stays on until you open it, and alarms ring as always.</string>
+    <string name="kids_again_stays">Your recordings, the driver, the settings and the list of words to practise always stay.</string>
+    <string name="kids_again_journey">The journey</string>
+    <string name="kids_again_everything">Everything</string>
+    <string name="kids_again_yes">↩️ Start again</string>
+    <string name="kids_again_done">✅ Started again</string>
+    <string name="kids_again_game_ask">Start %1$s again?\n\n🍂 Goes: its levels and pennants in every language, and when it was played.\n\n🌳 Stays: what is known of the words, the other games and the journey. %2$s</string>
+    <string name="kids_again_language_ask">Start %1$s again?\n\n🍂 Goes: the levels and pennants of three games in this language, and what is known of its words.\n\n🌳 Stays: Pairs, the other languages and the journey. %2$s</string>
+    <string name="kids_again_journey_ask">Start the journey again?\n\n🍂 Goes: the ride and the cake, and what Mango has found on the way.\n\n🌳 Stays: all levels and words. %1$s</string>
+    <string name="kids_again_everything_ask">Start everything again?\n\n🍂 Goes: all levels, pennants and words, the journey and what Mango has found. This cannot be undone.\n\n🌳 Stays: %1$s</string>
 </resources>

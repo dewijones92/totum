@@ -25,6 +25,7 @@ import com.dewijones92.totum.ui.kids.KIDS_CARD_TAG
 import com.dewijones92.totum.ui.kids.KIDS_FLAG_TAG
 import com.dewijones92.totum.ui.kids.KIDS_LANGUAGE_TAG
 import com.dewijones92.totum.ui.kids.KIDS_PAGE_TAG
+import com.dewijones92.totum.ui.kids.PageGroup
 import com.dewijones92.totum.ui.kids.KIDS_PICTURE_TAG
 import com.dewijones92.totum.ui.kids.KIDS_READING_TAG
 import com.dewijones92.totum.ui.kids.KIDS_WORD_TAG
@@ -268,6 +269,7 @@ class KidsWordsAndFlagsTest {
         val container = FakeAppContainer()
         compose.setContent { TotumTheme(darkTheme = false) { KidsCornerScreen(container, onBack = {}) } }
         val chip = "$KIDS_READING_TAG${Reading.ZHUYIN.name}"
+        compose.openThePageAt(PageGroup.WORDS)
         compose.onNodeWithTag(KIDS_PAGE_TAG)
             .performScrollToNode(SemanticsMatcher.expectValue(SemanticsProperties.TestTag, chip))
         touch(chip)

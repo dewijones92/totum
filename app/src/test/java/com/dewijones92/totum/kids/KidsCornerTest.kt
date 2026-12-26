@@ -215,8 +215,13 @@ class KidsCornerTest {
         page.byHand("test") { it.set(find, Step.THIRD) }
         val opened = KidsCorner(store, lock, SilentKidsVoice())
         assertEquals(Step.THIRD, opened.progress.value.level(find).step)
-        val before = opened.startAgain(StartAgain.OfEverything)
-        assertEquals("Undo has it", Step.THIRD, before.level(find).step)
+        opened.startAgain(StartAgain.OfGame(Game.FIND)).also { undo ->
+            assertEquals(Step.FIRST, opened.progress.value.level(find).step)
+            assertEquals("the journey goes on", Stop.BAKERY, store.voyage().train)
+            undo()
+        }
+        assertEquals("Undo has it", Step.THIRD, store.howItGoes().of().level(find).step)
+        opened.startAgain(StartAgain.OfEverything)
         assertEquals(Progress(), store.howItGoes().of())
         assertEquals(Voyage(), store.voyage())
         assertFalse(Language.ENGLISH in opened.settings.value.languages)
