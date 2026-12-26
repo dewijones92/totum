@@ -2582,8 +2582,10 @@ A stand-in gives Google's session callbacks; no real TV was tried.
 
 | Behaviour | Kind | Test |
 |---|---|---|
-| Where a message is told, for how long, what gives way to what, an Undo before the failures that wait, one line for the rest of many failures, only the newer of two about the same TV, what is told just as a sheet opens, and what is kept for the bar | JVM | `:app` `MessageBoardTest` (28) |
-| The clock around those rules: it goes by itself, a toast nobody has to ask for, a button that runs once | JVM | `:app` `TellerTest` (6) |
+| Where a message is told, for how long, what gives way to what, an Undo before the failures that wait, one line for the rest of many failures, only the newer of two about the same TV, what is told just as a sheet opens, what is kept for the bar, and what is taken back | JVM | `:app` `MessageBoardTest` (30) |
+| The clock around those rules: it goes by itself, a toast nobody has to ask for, a button that runs once, and only the offers about one thing are withdrawn | JVM | `:app` `TellerTest` (7) |
+| An Undo goes once it can do nothing: its group, its playlist or its group of work apps is deleted, or the deleted files are gone for good. Not before, and not when the delete failed | JVM | `:app` `UndoPutsAMemberBackInItsSlotTest`, `PlaylistRemovalsTest`, `WorkAppsQuietHubTest`, `PendingDownloadDeletesTest` |
+| The same through the sheet: a channel removed, its group deleted, and no Undo on the next page | instrumented | `:app` `GroupEditSheetTest` (4) |
 | Every word at twice the letters, an endless reason that never covers the screen, a swipe, a tap beside it, an Undo before nine failures that wait and one line for the rest of them; pictures `message-at-twice-the-letters` and, in light with ordinary letters and in dark with the largest, `message-failure-…`, `message-undo-…`, `message-newest-…`, `message-more-…` | instrumented | `:app` `EveryWordOfAMessageTest` (7) |
 | Picked in a menu: told on the page. Under a sheet: a toast, and a long failure again on the bar. An Undo that a sheet covers is offered again, and once only when it had been seen. A screen reader is given the words | instrumented | `:app` `AMessageWaitsForItsPageTest` (5) |
 | An Undo offered while the keyboard is up is above it and can be tapped; picture `message-above-the-keyboard` | instrumented | `:app` `AMessageStaysAboveTheKeyboardTest` |

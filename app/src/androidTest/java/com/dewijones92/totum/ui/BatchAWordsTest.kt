@@ -81,7 +81,7 @@ class BatchAWordsTest {
     }
 
     @Test
-    fun `what a TV would not play is told as a failure, and only the newest for one TV has to wait`() {
+    fun `what a TV would not play is told as a failure and only the newest for one TV has to wait`() {
         fun refused(title: String, device: String?): Message.Failure {
             val notice = QueueNotice.WouldNotPlayThere(playable(title), device, "cannot play this")
             return notice.asMessage("words") as Message.Failure

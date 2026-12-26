@@ -407,13 +407,41 @@ class MessageBoardTest {
     }
 
     @Test
+    fun `what is taken back goes from the bar and from the line, with a note why, and the others stay`() {
+        inFront()
+        board.tell(withUndo("gone, on the bar"), 0)
+        board.look(0)
+        board.tell(withUndo("stays"), 1)
+        board.tell(withUndo("gone, waiting"), 2)
+
+        board.takeBack("its group was deleted") { it.words.startsWith("gone") }
+
+        assertEquals(listOf("stays"), wordsFrom(3, 2 * READING))
+        assertEquals(2, notes.count { "taken back" in it && "its group was deleted" in it })
+    }
+
+    @Test
+    fun `an offer that is taken back while it is covered does not come back`() {
+        inFront()
+        board.tell(withUndo("removed"), 0)
+        board.look(0)
+        board.focus(shell, false, 1_000)
+        board.look(1_700)
+
+        board.takeBack("its group was deleted") { it.words == "removed" }
+        board.focus(shell, true, 2_000)
+
+        assertNull(wordsAt(2_000))
+    }
+
+    @Test
     fun `forgotten, nothing is shown and nothing waits`() {
         inFront()
         board.tell(failure("one"), 0)
         board.tell(failure("two"), 0)
         board.look(0)
 
-        board.forget()
+        board.takeBack("forgotten") { true }
 
         assertNull(wordsAt(1))
         assertNull(board.look(1).again)

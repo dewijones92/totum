@@ -100,4 +100,22 @@ class TellerTest {
 
         assertEquals("two", teller.words())
     }
+
+    @Test
+    fun `withdrawn are the offers about one thing, and neither those about another nor what failed`() = runTest {
+        val teller = teller()
+        teller.inFront()
+        fun offer(words: String, about: String) =
+            teller.tell(Message.Plain(words, "group", MessageButton("Undo") {}, about))
+        offer("one from A", "group a")
+        offer("two from A", "group a")
+        offer("one from B", "group b")
+        teller.tell(Message.Failure("could not", "group", about = "group a"))
+
+        teller.withdraw("group a", "its group was deleted")
+
+        assertEquals("one from B", teller.words())
+        advanceTimeBy(4_001)
+        assertEquals("could not", teller.words())
+    }
 }

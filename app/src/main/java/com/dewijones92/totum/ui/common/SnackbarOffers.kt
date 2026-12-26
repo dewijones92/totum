@@ -11,19 +11,22 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.tell.Message
 import com.dewijones92.totum.tell.MessageButton
 import com.dewijones92.totum.tell.Teller
+import com.dewijones92.totum.tell.Withdraws
 import com.dewijones92.totum.tell.teller
 
 /** What the rows and pages offer with a button, such as Undo, told through the one [Teller]. */
-class SnackbarOffers(private val teller: Teller) {
+class SnackbarOffers(private val teller: Teller) : Withdraws by teller {
     fun offer(
         message: String,
         actionLabel: String?,
         tag: String,
         duration: SnackbarDuration = SnackbarDuration.Short,
+        about: String? = null,
         onAction: () -> Unit = {},
     ) {
         Diag.log(tag, "dewidebug told \"$message\" ($actionLabel)")
-        teller.tell(Message.Plain(message, tag, actionLabel?.let { MessageButton(it, duration.atLeastMs, onAction) }))
+        val button = actionLabel?.let { MessageButton(it, duration.atLeastMs, onAction) }
+        teller.tell(Message.Plain(message, tag, button, about))
     }
 
     fun wentWell(message: String, tag: String) = offer(message, actionLabel = null, tag)
@@ -55,17 +58,23 @@ internal fun rememberTelling(): SnackbarOffers {
 @Composable
 fun rememberSnackbarOffers(teller: Teller): SnackbarOffers = remember(teller) { SnackbarOffers(teller) }
 
+/**
+ * [about] names what the Undo needs, where that can go away itself: whoever deletes it calls [Withdraws.withdraw] with
+ * the same name, so that no Undo is offered which can do nothing.
+ */
 @Composable
 fun <T, R : Any> rememberRemoveWithUndo(
     offers: SnackbarOffers?,
     undoLabel: String,
     tag: String,
     duration: SnackbarDuration = SnackbarDuration.Short,
+    about: (R) -> String? = { null },
     removedMessage: (R) -> String,
     remove: (T) -> R?,
     restore: (R) -> Unit,
 ): (T) -> Unit {
     val message by rememberUpdatedState(removedMessage)
+    val aboutNow by rememberUpdatedState(about)
     val removeNow by rememberUpdatedState(remove)
     val restoreNow by rememberUpdatedState(restore)
     return remember(offers, undoLabel, tag, duration) {
@@ -77,7 +86,7 @@ fun <T, R : Any> rememberRemoveWithUndo(
             } else if (offers == null) {
                 Diag.log(tag, "dewidebug removed with no snackbar host here, so no undo is offered")
             } else {
-                offers.offer(message(removed), undoLabel, tag, duration) { restoreNow(removed) }
+                offers.offer(message(removed), undoLabel, tag, duration, aboutNow(removed)) { restoreNow(removed) }
             }
         }
     }

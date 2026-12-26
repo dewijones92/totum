@@ -83,7 +83,11 @@ internal class WaitingLine(private val rest: (tags: List<String>) -> String, pri
         old.forEach { note("too old to tell after ${now - it.at}ms, dropped: ${it.message.kind}") }
     }
 
-    fun clear() = waiting.clear()
+    fun takeBack(why: String, which: (Message) -> Boolean) {
+        val gone = waiting.filter { which(it.message) }
+        waiting.removeAll(gone)
+        gone.forEach { note("taken back before it was read, $why: ${it.message.kind}") }
+    }
 
     private val Message.keptForMs: Long get() = if (answersATap) AN_OFFER_KEPT_FOR_MS else A_FAILURE_KEPT_FOR_MS
 

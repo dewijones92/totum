@@ -1524,6 +1524,7 @@ class DefaultAppContainer(
             scope = applicationScope,
             store = PrefsPendingDeletes(context),
             isLocked = { id -> id in lockingDownloads.locks.locked.value },
+            undos = teller,
         )
     }
 
