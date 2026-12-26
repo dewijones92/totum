@@ -19,7 +19,6 @@ import com.dewijones92.totum.ui.common.LocalItemActions
 import com.dewijones92.totum.ui.common.Selection
 import com.dewijones92.totum.ui.common.ShuffleAsk
 import kotlinx.coroutines.launch
-import kotlin.random.Random
 
 internal data class QueueActions(
     val surface: QueueSurface,
@@ -85,7 +84,7 @@ internal class QueueShuffles(
         edit: (Long) -> QueueEdit,
     ): () -> Unit = {
         ask { startAtRandom ->
-            val made = changes.make(edit(Random.nextLong())) { after ->
+            val made = changes.shuffle(edit) { after ->
                 surface.phone?.onShuffled?.invoke(shuffled(after), what, startAtRandom)
             }
             if (made != null) container.statsLog.use(UseKind.SHUFFLE, what)

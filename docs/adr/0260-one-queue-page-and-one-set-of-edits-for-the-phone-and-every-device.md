@@ -29,6 +29,9 @@ A real device queue held more than 6,000 entries, and every POST answer carried 
 - `QueueEdit` in `:core:data` is a serializable sealed type, one case per change, and `QueueSnapshot.applying(edit)` is the only
   way to make one. The phone's `PlaybackQueue` and the Pi's `TargetDeck` both call it. A shuffle carries its seed, so both ends
   get the same order. Items are named by id, never by row number.
+- The phone draws that seed again, at most 20 times, until the order really changes (`drawingAShuffle`, 26 Dec 2026). With two
+  items left, every other Shuffle did nothing. It is done at the draw and not in the shuffle, because an older Pi must get the
+  same order from the same seed. Shuffle and play keeps its first seed: it starts an item, so the press is seen to do something.
 - A sort is worked out on the phone and sent as an order (`SetOrder`).
 - One table of cases (`QueueEditCases`) is run against the phone's queue and against a deck.
 
