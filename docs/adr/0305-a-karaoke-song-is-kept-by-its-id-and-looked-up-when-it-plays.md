@@ -24,7 +24,8 @@ singer, and the same as sound. Totum should play them like anything else: in the
 
 **The owner types the page's address in Settings.** Without one, nothing about karaoke is shown and nothing is asked. The address is in a
 file of its own that no backup reads. The shared redactor takes it out of everything that leaves the phone, with the ids, titles and credits
-of the songs read last. Settings says on or off, never the address, because a picture of the page can be in a report.
+of every song read so far, and earlier addresses. That list only grows: the queue and the history name a song long after the page is turned
+off. Settings says on or off, never the address, because a picture of the page can be in a report.
 
 **A song is its id: `PlayHandle.Karaoke(song)`.** The queue, the history and a shared playlist hold that and no address. An address that
 looks real and leads nowhere would be a trap for every place that reads one. A new case of the sealed type makes each of those places decide:
@@ -48,12 +49,19 @@ place and holds for the next songs. A song with one version has no switch.
 data it is the page's sound, unless Watch is the mode, with **Show the picture** as for any item. Listen counts for this song alone and does not
 change the phone's mode. A TV and a speaker get what they always get.
 
+**Nothing about the songs is told to a service.** What was sung or starred is left out of what an AI is told of the owner's taste. There is no
+"Go to artist", because that asks YouTube Music for the name. Radio and Discover start from a song of YouTube, so they are not offered.
+
+**A newer choice wins over a page that is slow.** An answer that comes after another play has begun starts nothing and says nothing, and
+does not put the song in line. A list that comes after the address was changed is dropped.
+
 ## Consequences
 
 - Every start asks the page for two small files. Without a connection a song does not start, even if it was heard before.
 - A phone file and a karaoke song now both have no address of their own, so "can this be started?" and "can this be saved?" have one answer
   each: `MediaItem.canStart` and `MediaItem.canBeDownloaded`.
 - The picture of a song in a list is written as `https://karaoke.totum.invalid/<id>`, as phone media has its own host that leads nowhere, and is
-  found through the list of songs when it is drawn. A list read in the last five minutes is used again.
+  found through the list of songs when it is drawn. A list read in the last five minutes is used again. When
+  the page did not answer, it is not asked again for a picture for 30 seconds; **Try again** asks at once.
 - The report's text loses a word that happens to be the title of a song on the page. That is the safe side.
 - Not done: slow films and other keys, the words as text in the player, saving a song, the Pi.

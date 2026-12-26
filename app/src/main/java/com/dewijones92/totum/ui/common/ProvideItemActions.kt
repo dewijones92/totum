@@ -345,6 +345,10 @@ private fun startRadioMix(container: AppContainer, items: List<MediaItem>) {
     container.applicationScope.launch { container.musicRadio.startMix(seeds) }
 }
 
+/** A radio starts from a song of YouTube, so a file on the phone or a karaoke song has none. */
+internal val MediaItem.canStartRadio: Boolean
+    get() = contentKind == MediaContentKind.MUSIC && radioVideoId() != null
+
 internal fun MediaItem.radioVideoId(): String? = mediaUrl?.youTubeVideoId() ?: HttpUrl.parse(id.value)?.youTubeVideoId()
 
 private fun startDiscover(container: AppContainer, item: MediaItem) {

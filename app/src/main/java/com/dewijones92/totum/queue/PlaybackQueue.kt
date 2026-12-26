@@ -1118,6 +1118,8 @@ class PlaybackQueue(
             .labelledForPlay(_state.value, liveRadioGroup())
         val chosenBefore = choices
         val decision = decide(queued)
+        val route = (decision.route as? PlayRoute.KaraokeStream)?.takeIf { allowStream }?.let { lookUpKaraoke(it) }
+            ?: decision.route
         if (chosenBefore != choices) {
             Diag.log(
                 "gapless",
@@ -1126,7 +1128,6 @@ class PlaybackQueue(
             )
             return false
         }
-        val route = (decision.route as? PlayRoute.KaraokeStream)?.let { lookUpKaraoke(it) } ?: decision.route
         armedAtChoice = choices
         return QueueArming(controller, launcher).arm(
             queued,
@@ -1910,6 +1911,7 @@ class PlaybackQueue(
             }
             is PlayRoute.KaraokeStream -> {
                 val found = lookUpKaraoke(route)
+                if (launcher.supersededWhileLookedUp(queued.item.id, request)) return true
                 if (found == null) {
                     refusals.note(Refusal.SongNotFound)
                 } else {

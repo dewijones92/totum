@@ -7,8 +7,12 @@ import com.dewijones92.totum.data.net.FetchResult
 import com.dewijones92.totum.data.sponsorblock.SkipSegmentSource
 import com.dewijones92.totum.diagnostics.reportRedactorFor
 import com.dewijones92.totum.domain.KaraokeSongId
+import com.dewijones92.totum.domain.MediaItem
+import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.Refusal
+import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.innertube.history.fake.FakeYouTubeWatchHistory
 import com.dewijones92.totum.playback.PlaysOn
 import com.dewijones92.totum.playback.fake.FakePlaybackController
@@ -20,13 +24,16 @@ import com.dewijones92.totum.settings.PlaybackMode
 import com.dewijones92.totum.video.VideoPlaybackLauncher
 import com.dewijones92.totum.video.VideoResolver
 import com.dewijones92.totum.ytdlp.fake.FakeYtDlpEngine
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -40,9 +47,13 @@ class KaraokeOnThePhoneTest {
         val choices = InMemoryKaraokeChoices(KaraokeSettings(address = "https://songs.example/sing/"))
         var metered = false
         var release = "r7"
+        var songId = "tin-boat"
         var pageAnswers = true
-        private var nowMs = 1_000_000L
-        val karaoke = Karaoke(choices, { address -> answer(address) })
+        var status: Int? = null
+        var asks = 0
+        private var gate: CompletableDeferred<Unit>? = null
+        var nowMs = 1_000_000L
+        val karaoke = Karaoke(choices, { address -> answer(address) }, clock = { nowMs })
         val rule = PictureRule({ preferences.settings.value.playbackMode }, { metered }, { playback.playsOn.value })
         val refused = mutableListOf<RefusedTap>()
         val queue = PlaybackQueue(
@@ -64,10 +75,29 @@ class KaraokeOnThePhoneTest {
             test.runCurrent()
         }
 
-        private fun answer(address: HttpUrl): FetchResult = when {
-            !pageAnswers -> FetchResult.Failure("timed out")
-            address.value.endsWith("/songs/index.json") -> FetchResult.Success(madeUpIndex(release))
-            else -> FetchResult.Success(MADE_UP_SONG)
+        private suspend fun answer(address: HttpUrl): FetchResult {
+            asks++
+            gate?.await()
+            return when {
+                !pageAnswers -> FetchResult.Failure("no answer", httpStatus = status)
+                address.value.endsWith("/songs/index.json") -> FetchResult.Success(madeUpIndex(release, songId))
+                else -> FetchResult.Success(MADE_UP_SONG)
+            }
+        }
+
+        /** Runs [ask] up to where it waits for the page, then [meanwhile], and only then does the page answer. */
+        suspend fun <T> whileThePageIsAsked(ask: suspend () -> T, meanwhile: suspend () -> Unit): T {
+            val held = CompletableDeferred<Unit>().also { gate = it }
+            val before = asks
+            val asking = test.async { ask() }
+            test.runCurrent()
+            assertEquals("the page is not asked yet", before + 1, asks)
+            assertFalse("nothing waits for the page", asking.isCompleted)
+            meanwhile()
+            test.runCurrent()
+            gate = null
+            held.complete(Unit)
+            return asking.await()
         }
 
         /** Two taps within a moment count as one. */
@@ -194,12 +224,141 @@ class KaraokeOnThePhoneTest {
         assertFalse(rig.karaoke.settings.value.isOn)
     }
 
+    private val talk = PlayableItem(
+        MediaItem(
+            id = MediaItemId("talk"),
+            sourceId = SourceId("s"),
+            title = "A talk",
+            publishedAt = null,
+            duration = null,
+            mediaUrl = HttpUrl.of("https://talks.example/talk.mp3"),
+        ),
+        PlayHandle.Podcast(),
+    )
+    private val otherTalk = talk.copy(item = talk.item.copy(id = MediaItemId("other-talk")))
+
+    @Test
+    fun `a choice made while the page is asked for the next song wins`() = rig { rig ->
+        rig.queue.playAll(listOf(talk) + rig.songs())
+        runCurrent()
+
+        val armed = rig.whileThePageIsAsked({ rig.queue.armNext(allowStream = true) }) {
+            assertTrue(rig.playLater(otherTalk))
+        }
+
+        assertFalse("the song was put in line behind a newer choice", armed)
+        assertNull(rig.playback.armedItem)
+        assertFalse(rig.queue.adoptCrossover(MediaItemId("karaoke:tin-boat")))
+    }
+
+    @Test
+    fun `the next song is put in line, and the page is not asked where nothing may stream`() = rig { rig ->
+        rig.queue.playAll(listOf(talk) + rig.songs())
+        runCurrent()
+        val before = rig.asks
+
+        assertFalse(rig.queue.armNext(allowStream = false))
+        assertEquals(before, rig.asks)
+
+        assertTrue(rig.queue.armNext(allowStream = true))
+        assertEquals("r7/media/with.mp4", rig.playback.armedItem?.mediaUrl?.value?.substringAfter("/songs/"))
+    }
+
+    @Test
+    fun `a page that says no too late says nothing about the play that took over`() = rig { rig ->
+        val song = rig.songs().first()
+
+        val played = rig.whileThePageIsAsked({ rig.queue.playNow(song) }) {
+            assertTrue(rig.playLater(talk))
+            rig.pageAnswers = false
+        }
+        runCurrent()
+
+        assertTrue("something plays, so this is no failure", played)
+        assertEquals(emptyList<RefusedTap>(), rig.refused)
+        assertEquals("talk", rig.queue.nowPlaying.value?.item?.id?.value)
+        assertEquals("talk", rig.playback.lastItem?.id?.value)
+    }
+
+    @Test
+    fun `a list that comes after the address was changed is not kept, and the new page is asked`() = rig { rig ->
+        val songs = rig.whileThePageIsAsked({ rig.karaoke.songs() }) { rig.karaoke.setAddress("https://new.example") }
+
+        assertEquals("https://new.example/songs/r7/tin-boat.jpg", songs.orNull()?.single()?.picture?.value)
+        assertEquals("https://new.example/songs/r7/tin-boat.jpg", rig.karaoke.pictureOf(tinBoat)?.value)
+    }
+
+    @Test
+    fun `a list that comes after the page was turned off leaves nothing behind`() = rig { rig ->
+        val songs = rig.whileThePageIsAsked({ rig.karaoke.songs() }) { rig.karaoke.setAddress("") }
+
+        assertEquals(KaraokeAnswer.No(KaraokeProblem.NO_ADDRESS), songs)
+        assertNull(rig.karaoke.pictureOf(tinBoat))
+        assertFalse("karaoke:tin-boat" in rig.karaoke.settings.value.onceSeen)
+    }
+
+    @Test
+    fun `a report still leaves out an earlier page and a song that was taken off it`() = rig { rig ->
+        rig.songs()
+        rig.songId = "wool-lamp"
+        rig.songs()
+        rig.karaoke.setAddress("https://new.example")
+        rig.karaoke.setAddress("")
+        val redactor = reportRedactorFor("", "", "", builtInBase = "", karaoke = rig.karaoke.settings.value.secrets)
+
+        val said = redactor.redact(
+            "karaoke:tin-boat 錫船 · Tin boat, songs.example/sing, karaoke:wool-lamp, new.example",
+        )
+
+        listOf("tin-boat", "Tin boat", "songs.example", "wool-lamp", "new.example")
+            .forEach { assertFalse("$it in: $said", it in said) }
+    }
+
+    @Test
+    fun `a song that was only looked up is left out of a report too`() = rig { rig ->
+        val song = rig.songs().first()
+        val fresh = Rig(this)
+        assertFalse("karaoke:tin-boat" in fresh.karaoke.settings.value.secrets)
+
+        fresh.queue.playNow(song)
+
+        assertTrue("karaoke:tin-boat" in fresh.karaoke.settings.value.secrets)
+    }
+
+    @Test
+    fun `only not found and gone mean that there is no page there`() = rig { rig ->
+        rig.pageAnswers = false
+        val told = listOf(404, 410, 500, 503, 403, null).associateWith {
+            rig.status = it
+            (rig.karaoke.songs() as KaraokeAnswer.No).why
+        }
+
+        assertEquals(setOf(404, 410), told.filterValues { it == KaraokeProblem.NOT_THERE }.keys)
+        assertEquals(setOf(500, 503, 403, null), told.filterValues { it == KaraokeProblem.NO_ANSWER }.keys)
+    }
+
+    @Test
+    fun `a page that does not answer is asked once for a list of rows, and again after a while`() = rig { rig ->
+        rig.pageAnswers = false
+        repeat(5) { assertNull(rig.karaoke.pictureOf(tinBoat)) }
+        assertEquals(1, rig.asks)
+
+        rig.nowMs += 31_000
+        assertNull(rig.karaoke.pictureOf(tinBoat))
+        assertEquals(2, rig.asks)
+
+        rig.pageAnswers = true
+        assertNull("the page was asked a moment ago", rig.karaoke.pictureOf(tinBoat))
+        assertEquals("Try again asks at once", 1, rig.songs().size)
+        assertEquals("https://songs.example/sing/songs/r7/tin-boat.jpg", rig.karaoke.pictureOf(tinBoat)?.value)
+    }
+
     private val tinBoat = requireNotNull(KaraokeSongId.parse("tin-boat"))
 
-    private fun madeUpIndex(release: String) = """
-        {"format":1,"songs":[{"id":"tin-boat","title":{"zh":"錫船","en":"Tin boat"},
+    private fun madeUpIndex(release: String, id: String) = """
+        {"format":1,"songs":[{"id":"$id","title":{"zh":"錫船","en":"Tin boat"},
         "credit":{"zh":"無名","en":"Nobody"},"seconds":60,
-        "picture":"$release/tin-boat.jpg","data":"$release/tin-boat.json"}]}
+        "picture":"$release/$id.jpg","data":"$release/$id.json"}]}
     """
 
     private companion object {

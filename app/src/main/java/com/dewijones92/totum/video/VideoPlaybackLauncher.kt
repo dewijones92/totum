@@ -147,6 +147,18 @@ class VideoPlaybackLauncher(
         return latestRequest.incrementAndGet()
     }
 
+    /** For a route looked up outside this class. As in [play], a play that took over is no failure of this one. */
+    fun supersededWhileLookedUp(id: MediaItemId, request: Long): Boolean {
+        val newer = latestRequest.get() - request
+        if (newer > 0) {
+            Diag.log(
+                "playback",
+                "dewidebug dropping the play of ${id.value} — $newer newer request(s) arrived while it was looked up",
+            )
+        }
+        return newer > 0
+    }
+
     /** Drops any cached resolution for [watchUrl] — see [VideoResolver.forget]. */
     fun forgetResolved(watchUrl: HttpUrl) {
         resolver.forget(watchUrl)

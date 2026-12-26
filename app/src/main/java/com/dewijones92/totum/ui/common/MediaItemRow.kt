@@ -165,13 +165,7 @@ fun MediaItemRow(
     cardInset: Dp = ROW_CARD_MARGIN_H,
     followMark: FollowMarkSpec? = LocalRowFollowing.current?.markFor(item, pillar),
     onStartRadio: (() -> Unit)? =
-        LocalStartRadio.current?.takeIf { item.contentKind == MediaContentKind.MUSIC }?.let { start ->
-            {
-                start(
-                    item
-                )
-            }
-        },
+        LocalStartRadio.current?.takeIf { item.canStartRadio }?.let { start -> { start(item) } },
     onStartDiscover: (() -> Unit)? =
         LocalStartDiscover.current?.takeIf { item.discoverSeed() != null }?.let { start -> { start(item) } },
     /** Queue-only: starts "put in order" with this row numbered 1. */

@@ -20,9 +20,11 @@ class Karaoke(
     fetcher: HttpTextFetcher,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
-    private val page = KaraokePage({ choices.settings.value.address }) { address -> fetcher.fetch(address).asAnswer() }
+    private val reader = KaraokeReader { address -> fetcher.fetch(address).asAnswer() }
     private val reading = Mutex()
-    private var held: Pair<Long, List<KaraokeSong>>? = null
+
+    @Volatile
+    private var last: LastRead? = null
 
     val settings: StateFlow<KaraokeSettings> = choices.settings
 
@@ -32,57 +34,85 @@ class Karaoke(
     val withBothVersions: StateFlow<Set<KaraokeSongId>> = _withBothVersions.asStateFlow()
 
     fun setAddress(address: String) {
-        held = null
         choices.setAddress(address)
+        last = null
+        _withBothVersions.value = emptySet()
     }
 
     fun setSinger(singer: Singer) = choices.setSinger(singer)
 
-    suspend fun songs(): KaraokeAnswer<List<KaraokeSong>> = page.songs().also { answer ->
-        answer.orNull()?.let(::keep)
-        Diag.log("karaoke", "dewidebug the list of songs: ${answer.inWords { "${it.size} song(s)" }}")
+    /** Always asks the page. When the address was changed meanwhile, the answer is dropped and the new page is asked. */
+    suspend fun songs(): KaraokeAnswer<List<KaraokeSong>> {
+        while (true) {
+            val asked = settings.value.address
+            val answer = KaraokePage({ asked }, reader).songs()
+            if (asked == settings.value.address) {
+                Diag.log("karaoke", "dewidebug the list of songs: ${answer.inWords { "${it.size} song(s)" }}")
+                keep(asked, answer.orNull())
+                return answer
+            }
+            Diag.log("karaoke", "dewidebug the address was changed while the list was read, so that list is not kept")
+        }
     }
 
-    /** The picture of [song] today; a list that is a few minutes old will do, so that a page of rows asks once. */
+    /**
+     * The picture of [song] today. A list that is a few minutes old will do, so that a page of rows asks once, and
+     * for a short while so does the news that the page does not answer: else each row would wait for it in turn.
+     */
     suspend fun pictureOf(song: KaraokeSongId): HttpUrl? = reading.withLock {
-        val fresh = held?.takeIf { clock() - it.first < LIST_GOOD_FOR_MS }?.second ?: songs().orNull()
-        fresh?.firstOrNull { it.id == song }?.picture
+        val good = last?.takeIf(::isGood)
+        val songs = if (good != null) good.songs else songs().orNull()
+        songs?.firstOrNull { it.id == song }?.picture
     }
 
     /** Where [route]'s song plays from right now, or null when the page cannot say. */
     suspend fun lookUp(route: PlayRoute.KaraokeStream): PlayRoute.AudioStream? {
         val kind = if (route.soundOnly) KaraokeFileKind.SOUND else KaraokeFileKind.FILM
-        val singer = settings.value.singer
-        val answer = page.lookUp(route.song, kind, singer)
+        val (asked, singer) = settings.value
+        val answer = KaraokePage({ asked }, reader).lookUp(route.song, kind, singer)
         Diag.log(
             "karaoke",
             "dewidebug ${route.playable.item.id.value} $kind singer=$singer -> " +
                 answer.inWords { "singer=${it.choice.file.singer} canSwitch=${it.choice.canSwitch}" },
         )
-        val found = answer.orNull() ?: return null
+        val found = answer.orNull()?.takeIf { asked == settings.value.address } ?: return null
+        choices.remember(found.song.names())
         _withBothVersions.update { if (found.choice.canSwitch) it + route.song else it - route.song }
         val item = route.playable.item.copy(mediaUrl = found.choice.file.address, thumbnailUrl = found.song.picture)
         return PlayRoute.AudioStream(route.playable.copy(item = item), viaAudioOnlyUrl = route.soundOnly)
     }
 
-    private fun keep(songs: List<KaraokeSong>) {
-        held = clock() to songs
-        choices.remember(songs.flatMapTo(mutableSetOf()) { it.names() })
+    private fun keep(address: String, songs: List<KaraokeSong>?) {
+        if (songs == null && last?.takeIf(::isGood)?.songs != null) return
+        last = LastRead(address, clock(), songs)
+        choices.remember(songs.orEmpty().flatMapTo(mutableSetOf()) { it.names() })
     }
+
+    private fun isGood(read: LastRead): Boolean {
+        val goodFor = if (read.songs == null) NO_ANSWER_GOOD_FOR_MS else LIST_GOOD_FOR_MS
+        return read.address == settings.value.address && clock() - read.atMs < goodFor
+    }
+
+    /** [songs] is null when the page gave none. */
+    private class LastRead(val address: String, val atMs: Long, val songs: List<KaraokeSong>?)
 
     private companion object {
         const val LIST_GOOD_FOR_MS = 5 * 60_000L
+        const val NO_ANSWER_GOOD_FOR_MS = 30_000L
     }
 }
 
-private fun KaraokeSong.names() = listOf(KaraokeIds.id(id).value, "/${id.value}/", title.both, credit.both)
+private fun KaraokeSong.names() = setOf(KaraokeIds.id(id).value, "/${id.value}/", title.both, credit.both)
 
 private fun FetchResult.asAnswer(): KaraokeAnswer<String> = when (this) {
     is FetchResult.Success -> KaraokeAnswer.Ok(body)
     is FetchResult.Failure -> KaraokeAnswer.No(
-        if (httpStatus == null) KaraokeProblem.NO_ANSWER else KaraokeProblem.NOT_THERE,
+        if (httpStatus in NOT_THERE) KaraokeProblem.NOT_THERE else KaraokeProblem.NO_ANSWER,
     )
 }
+
+/** Not found, and gone. Anything else is trouble at the page, which says nothing about its address. */
+private val NOT_THERE = setOf(404, 410)
 
 private fun <T> KaraokeAnswer<T>.inWords(ok: (T) -> String): String = when (this) {
     is KaraokeAnswer.Ok -> ok(value)

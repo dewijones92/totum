@@ -22,6 +22,7 @@ The songs of a karaoke page of your own, as films with the words in them. Decisi
 - **🎤 Singer** in the player goes to the film without the singer and back, at the same place. It is there only when the song has both.
 - On a TV the film plays; on a speaker the sound. Through the Pi it does not play yet, and Totum says so.
 - A song is not kept on the phone, so Totum does not offer to download it, one by one or as a list.
+- Radio, Discover and "Go to artist" are not in a song's menu: they would need a song of YouTube.
 - When the page does not answer, is not there, is newer than Totum or cannot be read, the list says which, with **Try again**.
 
 ## Where it lives
@@ -42,6 +43,9 @@ The songs of a karaoke page of your own, as films with the words in them. Decisi
 | A song written down and read back, its route, its share, what an older version does | `:core:domain` `KaraokeTest` |
 | The real queue and picture rule with a made-up page: modes, mobile data, TV, speaker, the singer, a moved page, a silent page, a report | `:app` `KaraokeOnThePhoneTest`, `PictureRuleTest` |
 | Not sent to the Pi | `:app` `TargetsRepositoryTest` |
+| Late answers: a newer choice wins, a changed address, a page that is asked once for all rows | `:app` `KaraokeOnThePhoneTest` |
+| Nothing goes to an AI or to YouTube Music | `:app` `WhatAnAiIsToldOfKaraokeTest`, `GoToArtistAndAlbumTest` |
+| On an emulator: the menu of a song; what a report leaves out is kept over a new start | `:app` `TheMenuOfAKaraokeSongTest`, `WhatWasOncePrivateIsKeptTest` |
 | On an emulator: from the tile to a playing film, then without the singer at its place, one entry, no address kept | `:app` `AKaraokeFilmPlaysFromThePageTest` |
 | A film from a plain web address on real receivers | `:cli` `ReceiverMatrixTest`, "a karaoke film from its page" |
 

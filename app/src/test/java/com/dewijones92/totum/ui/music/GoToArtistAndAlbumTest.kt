@@ -91,6 +91,7 @@ class GoToArtistAndAlbumTest {
         assertNull(song(kind = MediaContentKind.STANDARD).albumPage())
         assertNull(song(album = null).albumPage())
         assertNull(song(author = null, channel = null).artistPage())
+        assertNull(song(channel = null).copy(id = MediaItemId("karaoke:tin-boat")).artistPage())
     }
 
     @Test

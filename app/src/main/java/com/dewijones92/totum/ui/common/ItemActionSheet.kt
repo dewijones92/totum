@@ -3,7 +3,6 @@ package com.dewijones92.totum.ui.common
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import com.dewijones92.totum.domain.DownloadState
-import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaKind
 import com.dewijones92.totum.domain.canBeDownloaded
@@ -65,7 +64,7 @@ internal fun ItemActionSheet(
         onDismiss = onDismiss,
         extras = sheetExtrasFor(
             item,
-            onStartRadio = LocalStartRadio.current?.takeIf { item.contentKind == MediaContentKind.MUSIC }
+            onStartRadio = LocalStartRadio.current?.takeIf { item.canStartRadio }
                 ?.let { start -> { start(item) } },
             onStartDiscover = LocalStartDiscover.current?.takeIf { item.discoverSeed() != null }
                 ?.let { start -> { start(item) } },
