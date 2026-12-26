@@ -106,7 +106,9 @@ public class ScreenControl(
 
     override fun volumePercent(): Int? = volume
 
+    @Synchronized
     override fun stop() {
+        wanted = null
         latest = null
         link.send(screenId, """{"do":"stop"}""")
     }
@@ -124,6 +126,7 @@ public class ScreenControl(
     @Synchronized
     private fun reported(report: ScreenReport) {
         noteVolume(report)
+        if (loads == 0L && report.load == 0L) return
         if (!reportIsCurrent(report.load, loads)) {
             val verdict = stale.stale(report.load, loads)
             verdict.lines.forEach { Diag.log(tag, "$screenId: $it") }

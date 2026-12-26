@@ -99,6 +99,28 @@ class TotumTvControlTest {
     }
 
     @Test
+    fun `a TV with nothing loaded yet is not said to be paused`() {
+        val control = connected()
+
+        Thread.sleep(SOME_REPORTS_MS)
+
+        assertNull(control.reading())
+    }
+
+    @Test
+    fun `what was stopped is not sent again when the TV says it has nothing loaded`() {
+        val control = connected()
+        control.loads()
+        eventually("the load arrives") { player.lastLoad != null }
+
+        control.stop()
+        eventually("the TV stops") { player.told.last() == "stop" }
+        Thread.sleep(SOME_REPORTS_MS)
+
+        assertEquals(listOf("load 1", "stop"), player.told.toList().takeLast(2))
+    }
+
+    @Test
     fun `leaving on the TV is told to the phone`() {
         connected().loads()
         eventually("the load arrives") { player.lastLoad != null }
@@ -223,5 +245,9 @@ class TotumTvControlTest {
 
         assertEquals("this phone is not on a Wi-Fi", control.whyUnreachable)
         assertEquals(TvFace.Pairing(TvPairingShown.Paired("A phone")), home.face)
+    }
+
+    private companion object {
+        const val SOME_REPORTS_MS = 1_000L
     }
 }
