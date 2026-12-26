@@ -1,7 +1,5 @@
 package com.dewijones92.totum.data.diagnostics
 
-
-
 /** Which of the app's preference files a [StateDump] carries. */
 public object PreferenceFiles {
 

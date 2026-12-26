@@ -1,14 +1,9 @@
 package com.dewijones92.totum.kids
 
-import com.dewijones92.totum.kids.Baking
-import com.dewijones92.totum.kids.BakingStep
-import com.dewijones92.totum.kids.Cake
-import com.dewijones92.totum.kids.Dot
-import com.dewijones92.totum.kids.Luggage
-import com.dewijones92.totum.kids.Stirring
-import com.dewijones92.totum.kids.Stop
-import com.dewijones92.totum.kids.Topping
-import com.dewijones92.totum.kids.Voyage
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
 
 class BakingTest {
     private val middle = Dot(0.5f, 0.5f)

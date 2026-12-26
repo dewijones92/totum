@@ -1,8 +1,5 @@
 package com.dewijones92.totum.kids
 
-import com.dewijones92.totum.kids.Passenger
-import com.dewijones92.totum.kids.WordId
-
 public enum class PumpkinSize { SMALL, MIDDLE, BIG }
 
 public data class Find(val what: Passenger, val at: Dot)
