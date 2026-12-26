@@ -87,6 +87,11 @@ class ThePictureOnAScreenTest {
             ),
         )
 
+        fun plays(vararg items: PlayableItem) {
+            queue.playAll(items.toList())
+            test.runCurrent()
+        }
+
         fun on(there: PlaysOn?) {
             playback.playsOnFlow.value = there
             test.runCurrent()
@@ -115,7 +120,7 @@ class ThePictureOnAScreenTest {
     @Test
     fun `two songs in a row on a TV both have their picture, also when the phone is in Listen mode`() = rigged {
         on(tv)
-        queue.playAll(listOf(song("one"), song("two")))
+        plays(song("one"), song("two"))
         assertEquals("one-video", shows)
 
         assertTrue(queue.armNext(allowStream = true))
@@ -127,7 +132,7 @@ class ThePictureOnAScreenTest {
 
     @Test
     fun `a song that plays as sound gets its picture where it is when a TV is connected, and only once`() = rigged {
-        queue.playAll(listOf(song("one")))
+        plays(song("one"))
         assertEquals("one-audio", shows)
         playback.seekTo(42_000)
         val before = playback.played.size
@@ -143,7 +148,7 @@ class ThePictureOnAScreenTest {
 
     @Test
     fun `nothing is loaded again when a chosen item is on its way to the TV`() = rigged {
-        queue.playAll(listOf(song("one")))
+        plays(song("one"))
         val before = playback.played.size
         onItsWay = true
 
@@ -155,7 +160,7 @@ class ThePictureOnAScreenTest {
     @Test
     fun `a song whose picture cannot be loaded goes on as sound and says so`() = rigged {
         copies["gone"] = LocalCopy("/downloads/gone.m4a", audioOnly = true)
-        queue.playAll(listOf(song("gone")))
+        plays(song("gone"))
         assertEquals("/downloads/gone.m4a", playback.lastLocalPath)
         val before = playback.played.size
 
@@ -173,11 +178,11 @@ class ThePictureOnAScreenTest {
         copies["one"] = LocalCopy("/downloads/one.m4a", audioOnly = true)
         on(tv)
 
-        queue.playAll(listOf(song("one")))
+        plays(song("one"))
         assertEquals("one-video", shows)
 
         offline = true
-        queue.playAll(listOf(song("one")))
+        plays(song("one"))
         assertEquals("/downloads/one.m4a", playback.lastLocalPath)
         assertEquals(SoundOrPicture.Sound(SoundWhy.ONLY_THE_SOUND_IS_SAVED), queue.soundOrPicture.value?.second)
     }
@@ -188,18 +193,18 @@ class ThePictureOnAScreenTest {
         copies["two"] = LocalCopy("/downloads/two.mp4")
         on(tv)
 
-        queue.playAll(listOf(song("one")))
+        plays(song("one"))
         assertEquals("one-audio", shows)
         assertEquals(SoundOrPicture.Sound(SoundWhy.MOBILE_DATA), queue.soundOrPicture.value?.second)
 
-        queue.playAll(listOf(song("two")))
+        plays(song("two"))
         assertEquals("/downloads/two.mp4", playback.lastLocalPath)
         assertFalse(playback.lastAudioOnly)
     }
 
     @Test
     fun `a paused song that gets its picture on a TV stays paused`() = rigged {
-        queue.playAll(listOf(song("one")))
+        plays(song("one"))
         playback.setPlaying(false)
 
         on(tv)
