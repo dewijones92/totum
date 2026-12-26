@@ -37,7 +37,7 @@ Decisions: [ADR 285](../adr/0285-the-kids-corner-is-pictures-and-voices-kept-in-
 - **Things have a sound**: the train toots, eggs crack, the oven rings, fruit and pumpkins pop, candles are puffed out, a whale splashes. All soft, and never under a word.
 - **The map** has five places. One is the four games below; 🏠 and the small castle lead back to it. The others are the birthday journey: the train goes from one to the next, and the next one glows.
 - **🎃 The pumpkin patch**: drive the tractor to the pumpkin and two animals, then load three pumpkins onto wagons of their size.
-- **🎂 The bakery**: eggs, stirring, the oven, icing painted with a finger, fruit, candles.
+- **🎂 The bakery**: eggs, stirring, the oven, icing painted with a finger, fruit, candles. A cake made before the train is there waits for it.
 - **✈️ The plane** flies by itself to the island; touch a whale to hear its word.
 - **🎈 The party**: wipe the candles out while they are counted, and everybody dances. The cake is the one the child made. Then a new ride begins, with other animals and another number of candles.
 - **Leave at any time**: the train and the cake are kept on this device, and the next visit goes on there. When nobody touches anything a hand shows what to do, and then the step does itself.
