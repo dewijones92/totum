@@ -1913,6 +1913,7 @@
     <string name="sending_it_answered">The answer was: “%1$s”.</string>
     <string name="sending_why_format">This format cannot be played by %1$s.</string>
     <string name="sending_why_size">This picture is too big for %1$s.</string>
+    <string name="sending_why_no_picture">Sound is all that is played by %1$s.</string>
     <string name="sending_why_carry">This file cannot be sent this way to %1$s.</string>
     <string name="sending_why_unreadable">Totum could not read the file.</string>
     <string name="sending_why_boost">Totum makes the sound louder, because volume boost is on.</string>

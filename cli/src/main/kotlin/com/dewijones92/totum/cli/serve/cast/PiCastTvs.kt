@@ -9,6 +9,7 @@ import com.dewijones92.totum.playback.cast.CastHostPort
 import com.dewijones92.totum.playback.cast.CastTv
 import com.dewijones92.totum.playback.cast.CastTvPort
 import com.dewijones92.totum.playback.cast.MediaTools
+import com.dewijones92.totum.playback.cast.SendingRecorder
 import java.util.concurrent.ConcurrentHashMap
 
 internal class PiCastTv(
@@ -17,6 +18,8 @@ internal class PiCastTv(
     private val model: () -> String?,
 ) {
     @Volatile var notice: String? = null
+
+    @Volatile var sendings: SendingRecorder? = null
 
     @Volatile var onSourceUnreachable: (mediaId: String, reason: String) -> Unit = { _, _ -> }
 
@@ -36,6 +39,8 @@ internal class PiCastTvs : CastTvPort {
     fun forget(mediaId: String) {
         byMedia.remove(mediaId)
     }
+
+    override fun sendings(mediaId: String): SendingRecorder? = byMedia[mediaId]?.sendings
 
     override fun current(): CastTv? = lastMedia?.let(byMedia::get)?.asCastTv()
 

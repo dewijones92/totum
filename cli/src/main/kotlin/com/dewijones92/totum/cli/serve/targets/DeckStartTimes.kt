@@ -3,7 +3,11 @@ package com.dewijones92.totum.cli.serve.targets
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.targets.TargetStartTimes
 
-internal class DeckStartTimes(private val label: String, private val clock: () -> Long) {
+internal class DeckStartTimes(
+    private val label: String,
+    private val clock: () -> Long,
+    private val onHeard: () -> Unit = {},
+) {
     private var reachedInMs = 0L
     private var reachedSinkWaitMs = 0L
     private var linkMs = 0L
@@ -71,6 +75,7 @@ internal class DeckStartTimes(private val label: String, private val clock: () -
         val known = waiting.copy(firstPlaceMs = clock() - waiting.sentAtMs)
         last = known
         Diag.log("targets", "$label: $itemId ${known.inWords()} [$how]")
+        onHeard()
     }
 
     @Synchronized

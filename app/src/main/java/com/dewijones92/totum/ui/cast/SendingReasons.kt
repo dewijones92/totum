@@ -12,6 +12,7 @@ import com.dewijones92.totum.domain.sending.SendWay
 internal fun Reason.wording(): Int = when (this) {
     Reason.CANNOT_PLAY_THIS_FORMAT -> R.string.sending_why_format
     Reason.CANNOT_PLAY_THIS_SIZE -> R.string.sending_why_size
+    Reason.PLAYS_SOUND_ONLY -> R.string.sending_why_no_picture
     Reason.THIS_WAY_CANNOT_CARRY_IT -> R.string.sending_why_carry
     Reason.CANNOT_BE_READ -> R.string.sending_why_unreadable
     Reason.BOOST_IS_ON -> R.string.sending_why_boost
@@ -59,6 +60,7 @@ internal fun Reason.advice(): Int? = when (this) {
     Reason.SILENCE_SKIPPING_IS_ON,
     Reason.THE_ORIGINAL_IS_SENT,
     Reason.NEARLY_EVERY_DEVICE_PLAYS_IT,
+    Reason.PLAYS_SOUND_ONLY,
     Reason.UNKNOWN,
     -> null
 }

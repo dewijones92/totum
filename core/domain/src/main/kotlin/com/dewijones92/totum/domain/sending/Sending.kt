@@ -144,6 +144,9 @@ public fun Why(reason: Reason, said: String): Why = Why(reason, Said.by(said))
 public enum class Reason {
     CANNOT_PLAY_THIS_FORMAT,
     CANNOT_PLAY_THIS_SIZE,
+
+    /** A speaker, or a device that names no picture it can show. */
+    PLAYS_SOUND_ONLY,
     THIS_WAY_CANNOT_CARRY_IT,
     CANNOT_BE_READ,
     BOOST_IS_ON,

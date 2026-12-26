@@ -15,6 +15,7 @@ import com.dewijones92.totum.data.targets.VolumeMode
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SkipCategory
 import com.dewijones92.totum.playback.cast.CastItem
+import com.dewijones92.totum.playback.cast.SendingRecorder
 
 internal data class PlayRequest(
     val url: String,
@@ -32,6 +33,9 @@ internal class TargetStream(val url: String, val cast: CastItem? = null, val noC
 
 internal interface TargetPlayer {
     fun play(request: PlayRequest)
+
+    /** For a player that knows more about what it sends than the deck does. Called once, before anything plays. */
+    fun tellsWhatItSendsTo(recorder: SendingRecorder) = Unit
     fun pause(paused: Boolean)
     fun seek(positionMs: Long)
     fun volume(percent: Int)
