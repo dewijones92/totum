@@ -1,6 +1,7 @@
 package com.dewijones92.totum.support
 
 import java.io.Closeable
+import java.io.OutputStream
 import java.net.ServerSocket
 import java.net.Socket
 import kotlin.concurrent.thread
@@ -26,6 +27,7 @@ class RangedMediaServer(
     private val contentType: String = "audio/wav",
     /** True: a range at or past the end answers with no bytes. False: it refuses with 416. */
     private val pastTheEndIsEmpty: Boolean = true,
+    private val slowFrom: Int = Int.MAX_VALUE,
 ) : Closeable {
 
     private val socket = ServerSocket(0)
@@ -92,10 +94,20 @@ class RangedMediaServer(
                         extra = "Content-Range: bytes ${requested.first}-$last/${media.size}\r\n",
                     ),
                 )
-                out.write(media, requested.first, last - requested.first + 1)
+                out.sendMedia(requested.first, last)
             }
         }
         out.flush()
+    }
+
+    private fun OutputStream.sendMedia(first: Int, last: Int) {
+        val slow = maxOf(first, slowFrom).coerceAtMost(last + 1)
+        write(media, first, slow - first)
+        for (at in slow..last step SLOW_PIECE_BYTES) {
+            flush()
+            Thread.sleep(SLOW_PIECE_EVERY_MS)
+            write(media, at, minOf(SLOW_PIECE_BYTES, last + 1 - at))
+        }
     }
 
     /** `bytes=A-B` or `bytes=A-`; the open form runs to the end of the media. */
@@ -114,4 +126,9 @@ class RangedMediaServer(
                 extra +
                 "\r\n"
             ).toByteArray()
+
+    private companion object {
+        const val SLOW_PIECE_BYTES = 50
+        const val SLOW_PIECE_EVERY_MS = 250L
+    }
 }
