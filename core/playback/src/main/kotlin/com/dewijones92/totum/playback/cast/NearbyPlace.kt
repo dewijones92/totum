@@ -112,5 +112,4 @@ internal data class NearbyRefusal(
     val reason: String,
     val atMs: Long,
     val mayMoveOn: Boolean,
-    val inFull: String = reason,
 )

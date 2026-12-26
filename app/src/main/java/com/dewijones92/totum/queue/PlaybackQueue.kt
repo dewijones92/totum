@@ -1329,8 +1329,16 @@ class PlaybackQueue(
 
     suspend fun playInChosenMode(item: PlayableItem): Boolean = modeSwitch.play(item)
 
-    suspend fun switchCurrentMode(expected: MediaItemId, forceVideo: Boolean = false): Boolean =
-        modeSwitch.current(expected, forceVideo)
+    suspend fun switchCurrentMode(expected: MediaItemId, forceVideo: Boolean = false): Boolean {
+        val before = _soundOrPicture.value
+        val changed = modeSwitch.current(expected, forceVideo)
+        // What plays goes on as it was, so the reason for it stays, and with it the way to ask again.
+        val after = _soundOrPicture.value
+        if (!changed && before?.first == expected && after?.first == expected) {
+            _soundOrPicture.compareAndSet(after, before)
+        }
+        return changed
+    }
 
     suspend fun followTheDevice(device: String?): Boolean {
         val item = playingNow ?: return false
@@ -1348,7 +1356,10 @@ class PlaybackQueue(
         val changed = rescueIntent.keeping(id, "switch", "the device changed") {
             play(item, state.positionMs, retry = true)
         }
-        if (!changed) _soundOrPicture.compareAndSet(id to wanted, id to now)
+        if (!changed) {
+            val stays = if (wanted.isSound) now else SoundOrPicture.Sound(SoundWhy.PICTURE_NOT_LOADED)
+            _soundOrPicture.compareAndSet(id to wanted, id to stays)
+        }
         if (!changed && !wanted.isSound) _notices.tryEmit(QueueNotice.StaysWithoutItsPicture(item, device))
         return changed
     }
@@ -1553,7 +1564,10 @@ class PlaybackQueue(
         }
         val kept = launcher.listenIfPossible(item.item.id, positionMs)
         // STICKY, or the next automatic route undoes it -- see [PictureChoices].
-        if (kept) pictureRule.gaveUpOn(item.item.id)
+        if (kept) {
+            pictureRule.gaveUpOn(item.item.id)
+            _soundOrPicture.value = item.item.id to SoundOrPicture.Sound(SoundWhy.PICTURE_GIVEN_UP)
+        }
         Diag.log(
             "playback",
             if (kept) {

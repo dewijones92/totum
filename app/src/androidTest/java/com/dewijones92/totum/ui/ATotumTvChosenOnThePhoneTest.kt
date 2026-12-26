@@ -10,6 +10,18 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import com.dewijones92.totum.di.fake.FakeAppContainer
 import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.sending.Made
+import com.dewijones92.totum.domain.sending.Part
+import com.dewijones92.totum.domain.sending.Plays
+import com.dewijones92.totum.domain.sending.Reason
+import com.dewijones92.totum.domain.sending.Receiver
+import com.dewijones92.totum.domain.sending.SendWay
+import com.dewijones92.totum.domain.sending.Sending
+import com.dewijones92.totum.domain.sending.Shape
+import com.dewijones92.totum.domain.sending.Step
+import com.dewijones92.totum.domain.sending.StepKind
+import com.dewijones92.totum.domain.sending.StepState
+import com.dewijones92.totum.domain.sending.Why
 import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredProtocol
@@ -100,7 +112,7 @@ class ATotumTvChosenOnThePhoneTest {
         assertTrue(container.nearbyDevices.isPaired(container.nearbyScanner.devices.value.single()))
 
         compose.runOnIdle { controller.emitState(playing) }
-        compose.waitForNode(hasText("Casting to $TV", substring = true), WAIT_MS)
+        compose.waitForNode(hasText("📺 Picture and sound play, only the sound converted, on $TV"), WAIT_MS)
         picture("phone-totum-tv-playing-below")
         compose.runOnIdle { openPlayer.intValue = 1 }
         compose.waitForNode(hasTestTag(FULL_PLAYER_TAG), WAIT_MS)
@@ -108,13 +120,24 @@ class ATotumTvChosenOnThePhoneTest {
         compose.runOnIdle { controller.emitState(playing.copy(isPlaying = false, wantsToPlay = false)) }
         picture("phone-totum-tv-paused")
 
-        val why = TotumTvControl.wordsFor(TvFailure(TvFailure.Kind.PICTURE, "HEVC 10-bit 2160p")).inFull
+        val why = TotumTvControl.wordsFor(TvFailure(TvFailure.Kind.PICTURE, "HEVC 10-bit 2160p"))
+        val failed = sending(StepState.Failed(why.onTheCard))
         compose.runOnIdle {
-            controller.emitState(playing.copy(isPlaying = false, wantsToPlay = false, castFailure = why))
+            controller.emitState(playing.copy(isPlaying = false, wantsToPlay = false, sending = failed))
         }
-        compose.waitForNode(hasText("❌ $TV couldn't play “A test film”: $why"), WAIT_MS)
+        compose.waitForNode(hasText(why.inFull.removeSuffix("."), substring = true), WAIT_MS)
         picture("phone-totum-tv-failure")
     }
+
+    private fun sending(plays: StepState) = Sending(
+        itemId = "a-film",
+        to = Receiver(TV, SendWay.TOTUM_TV, plays = Plays.SaidByIt(listOf(Shape("AVC", height = 1080)))),
+        steps = (StepKind.OF_THE_DEVICE + StepKind.OF_AN_ITEM).map { kind ->
+            Step(kind, if (kind == StepKind.PLAYING) plays else StepState.Done())
+        },
+        picture = Part.Sent(Shape("AVC", height = 1080), Made.AsItIs),
+        sound = Part.Sent(Shape("AAC"), Made.Converted(Shape("AC-3"), Why(Reason.NEARLY_EVERY_DEVICE_PLAYS_IT))),
+    )
 
     private val playing = PlaybackState(
         itemId = MediaItemId("a-film"),
@@ -129,6 +152,7 @@ class ATotumTvChosenOnThePhoneTest {
         wantsToPlay = true,
         onCastDevice = true,
         castDeviceName = TV,
+        sending = sending(StepState.Done()),
     )
 
     private companion object {

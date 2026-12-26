@@ -1,6 +1,9 @@
 package com.dewijones92.totum.playback.cast.control
 
 import com.dewijones92.totum.domain.CastScreen
+import com.dewijones92.totum.domain.sending.Reason
+import com.dewijones92.totum.domain.sending.SendWay
+import com.dewijones92.totum.domain.sending.Why
 import com.dewijones92.totum.playback.cast.CastFormat
 
 public data class CastTrack(
@@ -32,8 +35,14 @@ public class CastReading(
         if (playing) positionMs + ((now - atMs).coerceAtLeast(0) * rate).toLong() else positionMs
 }
 
-public data class WhyItFailed(public val why: String, public val helps: String = "") {
+public data class WhyItFailed(
+    public val why: String,
+    public val helps: String = "",
+    public val reason: Reason = Reason.STOPPED_WITH_AN_ERROR,
+) {
     public val inFull: String get() = if (helps.isBlank()) why else "$why. $helps"
+
+    public val onTheCard: Why get() = Why(reason, inFull.removeSuffix("."))
 }
 
 @Suppress("TooManyFunctions")
@@ -53,6 +62,7 @@ public interface CastControl {
     public suspend fun reachable(): Boolean
     public val whyUnreachable: String? get() = null
     public val whyFailed: WhyItFailed? get() = null
+    public val way: SendWay get() = SendWay.UNKNOWN
     public val model: String? get() = null
     public val screen: CastScreen? get() = null
     public val keepsAddressesPrivate: Boolean get() = false

@@ -60,17 +60,15 @@ class CastControlPlayerTest {
     }
 
     @Test
-    fun `a device that says why it failed is quoted, and only its reason goes with the queue moving on`() {
-        val failures = mutableListOf<String?>()
+    fun `a device that says why it failed is quoted`() {
         val refusals = mutableListOf<NearbyRefusal>()
         val control = FakeCastControl(whyFailed = WhyItFailed("it has no decoder for this", "Play it on this phone."))
-        val player = bridge(onLoadFailed = { _, why -> failures += why }, onRefused = { refusals += it })
+        val player = bridge(onRefused = { refusals += it })
         player.attach(control)
         player.playsFromTheApp("film")
 
         control.onEnded(true)
 
-        assertEquals("it has no decoder for this. Play it on this phone.", failures.last())
         assertEquals(listOf("it has no decoder for this"), refusals.map { it.reason })
     }
 
@@ -179,9 +177,9 @@ class CastControlPlayerTest {
 
     @Test
     fun `an end is an end, and a failure waits at its place with its reason until play is pressed`() {
-        val failures = mutableListOf<String?>()
+        val refusals = mutableListOf<NearbyRefusal>()
         val control = FakeCastControl()
-        val player = bridge(onLoadFailed = { _, why -> failures += why })
+        val player = bridge(onRefused = refusals::add)
         player.attach(control)
         player.setMediaItems(listOf(FakeItem("ep1", "Finishing")), startIndex = 0, startPositionMs = 0L)
         player.prepare()
@@ -190,7 +188,7 @@ class CastControlPlayerTest {
         control.onEnded(false)
         assertEquals(Player.STATE_ENDED, player.snapshot().playbackState)
         assertFalse(player.snapshot().failed)
-        assertEquals("the load took the last reason away, and there is no new one", listOf(null), failures)
+        assertEquals("an end is no refusal", emptyList<NearbyRefusal>(), refusals)
 
         player.playsFromTheApp("ep2")
         control.hears(player, positionMs = 30_000L)
@@ -201,11 +199,11 @@ class CastControlPlayerTest {
         assertFalse(refused.playWhenReady)
         assertTrue(refused.failed)
         assertEquals(30_000L, player.positionNow())
-        assertEquals(listOf(null, null, "the receiver stopped with an error"), failures)
+        assertEquals("the receiver stopped with an error", refusals.single().reason)
 
         player.setPlayWhenReady(true)
         assertTrue(control.calls.last().endsWith("|30000"))
-        assertNull(failures.last())
+        assertFalse(player.snapshot().failed)
     }
 
     @Test

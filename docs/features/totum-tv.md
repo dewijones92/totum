@@ -88,8 +88,11 @@ HEVC 2160p. Play it on the phone, or on another device."
 - **Playing:** as on any device chosen from the list. The TV gets the phone's own copy of the stream, never a link of the home server.
 - **The place is kept** when the TV is let go, closed or lost, and when it is chosen again. A TV that was given up as lost (30 s of
   silence) goes back to waiting when it is heard again; its remote no longer reaches the phone.
-- **When it fails** the phone says the same reason as the TV, and what helps: "❌ TV couldn't play “X”: it has no decoder for
-  HEVC 2160p. Play it on this phone, or on another device."
+- **What is happening** is on the one card over the player
+  ([ADR 303](../adr/0303-one-card-says-what-is-happening-while-something-is-sent.md)):
+  the way ("Totum TV (Totum's own app on the TV)"), the steps, what is sent, and what the TV says it can play.
+- **When it fails** the card says the same reason as the TV, and what helps: "❌ It does not play on TV", and below it "This format cannot
+  be played by TV. The answer was: “it has no decoder for HEVC 2160p. Play it on this phone, or on another device”."
 - **Phone and TV update apart.** An older one still plays, or the phone says which of the two to update.
 - **With the home VPN carrying the local network** the TV cannot reach the phone, and the phone says to turn it off.
 

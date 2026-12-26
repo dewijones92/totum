@@ -33,6 +33,8 @@ import androidx.media3.session.SessionResult
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.Vitals
 import com.dewijones92.totum.domain.CastScreen
+import com.dewijones92.totum.domain.sending.Receiver
+import com.dewijones92.totum.domain.sending.SendWay
 import com.dewijones92.totum.playback.cast.CastHost
 import com.dewijones92.totum.playback.cast.CastReceiverWatch
 import com.dewijones92.totum.playback.cast.CastStandIn
@@ -48,11 +50,14 @@ import com.dewijones92.totum.playback.cast.PrefsPairedTvs
 import com.dewijones92.totum.playback.cast.PrefsRefusalStore
 import com.dewijones92.totum.playback.cast.ScreenPage
 import com.dewijones92.totum.playback.cast.ScreenSession
+import com.dewijones92.totum.playback.cast.SendingWatch
 import com.dewijones92.totum.playback.cast.TimeMappedCastPlayer
 import com.dewijones92.totum.playback.cast.TotumCastConverter
 import com.dewijones92.totum.playback.cast.TotumCastTrackSelector
+import com.dewijones92.totum.playback.cast.WhyOnlySound
 import com.dewijones92.totum.playback.cast.cachedHttpFactory
 import com.dewijones92.totum.playback.cast.goesOnElsewhere
+import com.dewijones92.totum.playback.cast.plays
 import com.dewijones92.totum.playback.cast.publicCastRoute
 import com.dewijones92.totum.playback.cast.standInScreen
 import com.google.android.gms.cast.CastDevice
@@ -484,6 +489,7 @@ public class PlaybackService : MediaSessionService() {
             publicRoute = publicCastRoute(),
         )
         castStreams = streams
+        WhyOnlySound.listen(castStatus::onlySound)
         val sessionHooks = ScreenSession(
             phone = localPlayer,
             switchTo = ::switchTo,
@@ -496,9 +502,13 @@ public class PlaybackService : MediaSessionService() {
             },
         )
         screens = screensFor(streams, localPlayer, sessionHooks)
-        screens?.player?.let { screen -> screen.addListener(CastStepDownWatch(screen, streams::stepDown)) }
+        screens?.player?.let { screen ->
+            screen.addListener(CastStepDownWatch(screen, streams::stepDown))
+            screen.addListener(SendingWatch(castStatus::sendings))
+        }
         val nearbySession = NearbyCastSession(streams, castStatus, sessionHooks) { screens?.totumTv(it) }
         nearbySession.player.addListener(watchTheTv(nearbySession.player))
+        nearbySession.player.addListener(SendingWatch(castStatus::sendings))
         screens?.observe(nearbySession.player)
         nearby = nearbySession
         setUpChromecast(streams, localPlayer)
@@ -529,6 +539,7 @@ public class PlaybackService : MediaSessionService() {
         cast.addListener(watchTheTv(cast))
         val castWatch = CastStepDownWatch(cast, streams::stepDown, sentItem = { handoff.item })
         cast.addListener(castWatch)
+        cast.addListener(SendingWatch(castStatus::sendings, sentItem = { handoff.item }))
         streams.onTvNotStarting = { id, step -> castMain.post { castWatch.tvDidNotStart(id, step) } }
         screens?.observe(cast)
         remote.setSessionAvailabilityListener(
@@ -536,9 +547,13 @@ public class PlaybackService : MediaSessionService() {
                 override fun onCastSessionAvailable() {
                     val device = castContext.sessionManager.currentCastSession?.castDevice
                     receiverWatch.attach(castContext.sessionManager.currentCastSession?.remoteMediaClient)
-                    val showsPictures = device?.hasCapability(CastDevice.CAPABILITY_VIDEO_OUT) ?: true
                     val name = device?.friendlyName ?: "the TV"
-                    castStatus.connected(CastTv(name, CastScreen.of(device?.modelName), showsPictures))
+                    val screen = CastScreen.of(device?.modelName)
+                    val showsPictures = device?.hasCapability(CastDevice.CAPABILITY_VIDEO_OUT) ?: true
+                    castStatus.connected(
+                        CastTv(name, screen, showsPictures),
+                        Receiver(name, SendWay.CHROMECAST, device?.modelName, plays = screen.plays()),
+                    )
                     switchTo(cast)
                 }
 
@@ -948,6 +963,7 @@ public class PlaybackService : MediaSessionService() {
         nearby = null
         castStreams?.stopAll()
         CastStandIn.serveCurrent = null
+        WhyOnlySound.listen(null)
         castPlayer?.stopWatching()
         castRemote?.setSessionAvailabilityListener(null)
         castPlayer?.release()

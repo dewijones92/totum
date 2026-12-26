@@ -108,7 +108,10 @@ internal class TargetDeck(
     private val pictureJudge = PictureStallJudge()
     private var showsPicture = false
     private var lastPictureKind: PictureStallJudge.Kind? = null
-    private val startTimes = DeckStartTimes(target.id, clock)
+    private val sending = DeckSending(target.label, target.kind, clock).also {
+        (player as? TellsWhatItSends)?.tellsWhatItSendsTo(it.recorder)
+    }
+    private val startTimes = DeckStartTimes(target.id, clock, onHeard = sending::plays)
     private var early: EarlyLookUp? = null
     private var sound = SoundSettings()
     private var loadedSound: SoundSettings? = null
@@ -258,6 +261,7 @@ internal class TargetDeck(
         anchor = queue.anchor?.value.takeIf { queue.currentIndex < 0 },
         skips = skips.state(),
         lastStart = startTimes.state(),
+        sendingText = sending.text(at = queue.current?.itemId()),
         startsAt = startPlaces.startsAt({ entries.mapTo(HashSet()) { it.item.itemId } }, queue.current?.itemId()),
         carriedOn = startPlaces.carriedOn(queue.current?.itemId()).takeIf { destination != null },
     )
@@ -984,7 +988,10 @@ internal class TargetDeck(
             )
             return false
         }
-        if (failed) problem = couldNotPlay()
+        if (failed) {
+            sending.failed(player.failure)
+            problem = couldNotPlay()
+        }
         Diag.warn(
             "targets",
             "dewidebug ${target.id}: the player ended $item while the deck believed it paused, but it was not at " +
@@ -1030,6 +1037,7 @@ internal class TargetDeck(
                 if (tooSoon) " (too soon after starting to repeat)" else "",
         )
         if (failed) {
+            sending.failed(player.failure)
             problem = couldNotPlay()
             noteWhereItBrokeOff()
         } else {
@@ -1057,7 +1065,7 @@ internal class TargetDeck(
                 (if (waits) "it waits here, because it is the device" else "the queue goes on") +
                 " [$tries next=$next of ${queue.entries.size} reason=${player.failure}]",
         )
-        if (waits) finish("it waits at $title, which would not play there", report = false)
+        if (waits) finish("it waits at $title, which would not play there", report = false, atAFailure = true)
         return waits
     }
 
@@ -1248,7 +1256,10 @@ internal class TargetDeck(
         val held = lock.withLock { destination != null }
         val linked = held && !(needsLink && heldLinkIsGone(because))
         val began = clock()
-        val ahead = if (linked || !needsLink) null else link.connect()
+        val connects = !linked && needsLink
+        if (connects) sending.connects()
+        val ahead = if (connects) link.connect() else null
+        if (connects) sending.connected(ahead != null)
         val connectedFor = clock() - began
         if (!linked && needsLink && ahead != null) volumeControl?.refresh()
         return lock.withLock {
@@ -1267,6 +1278,7 @@ internal class TargetDeck(
         if (now.label == target.label) return
         Diag.log("targets", "${target.id}: now called \"${now.label}\" (was \"${target.label}\")")
         target = now
+        sending.calledNow(now.label)
     }
 
     suspend fun keepAwake() {
@@ -1460,7 +1472,7 @@ internal class TargetDeck(
         }
         if (!verdict.stepDown) return
         val from = positionNow()
-        val note = player.stepPictureDown(from)
+        val note = sending.sendsAgain { player.stepPictureDown(from) }
         pictureJudge.handled(stepped = note != null)
         Diag.warn(
             "targets",
@@ -1471,6 +1483,7 @@ internal class TargetDeck(
             pictureJudge.loaded(clock(), from)
             pauses.loaded()
             loadingPlace.begin(from, player.positionMs, "the picture was stepped down")
+            startTimes.loadedAgain(from)
             lastSeenMs = null
             movedAtMs = clock()
         }
@@ -1803,19 +1816,18 @@ internal class TargetDeck(
             loadsFrom(startAtMs)
             val playBegan = clock()
             pauses.loaded()
-            player.play(
-                PlayRequest(
-                    stream.url,
-                    reached,
-                    itemSound,
-                    startAtMs,
-                    picture,
-                    item.item.title,
-                    stream.cast,
-                    item.item.id.value,
-                    item.isStill,
-                ),
+            val request = PlayRequest(
+                stream.url,
+                reached,
+                itemSound,
+                startAtMs,
+                picture,
+                item.item.title,
+                stream.cast,
+                item.item.id.value,
+                item.isStill,
             )
+            sending.sends(item, request, player::play)
             stillTold = false
             val loadedInMs = clock() - playBegan
             loadingPlace.begin(startAtMs, player.positionMs, "${item.item.id.value} sent to $reached")
@@ -1851,7 +1863,7 @@ internal class TargetDeck(
             }
             return
         }
-        finish("reached the end", report = false, keepPlace = false, ranOut = true)
+        finish("reached the end", report = false, keepPlace = false, ranOut = true, atAFailure = true)
     }
 
     private suspend fun reportProgress(finished: Boolean) {
@@ -1947,6 +1959,7 @@ internal class TargetDeck(
         report: Boolean = true,
         keepPlace: Boolean = true,
         ranOut: Boolean = false,
+        atAFailure: Boolean = false,
     ) {
         cancelPending(why)
         supersedeStart(why)
@@ -1954,6 +1967,7 @@ internal class TargetDeck(
         val wasLinked = destination != null
         skips.end()
         startTimes.end()
+        sending.end(waitsAtAFailure = atAFailure)
         captions.end()
         if (report && playing) reportProgress(finished = false)
         if (keepPlace) captureThePlace() else placeMs = queue.current?.let { heldPlaceOf(it.itemId()) } ?: 0

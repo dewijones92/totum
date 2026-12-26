@@ -117,7 +117,7 @@ class TargetDeckStartTimesTest {
 
     @Test
     fun `a start that follows by itself does not repeat the link time of the one before it`() {
-        val times = DeckStartTimes("bar") { now }
+        val times = DeckStartTimes("bar", clock = { now })
         times.linked(5_000, 100)
         times.begin(acceptedAtMs = null)
         times.loaded("aaaaaaaaaaa", 0, 10)

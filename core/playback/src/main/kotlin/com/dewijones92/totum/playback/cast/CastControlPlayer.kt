@@ -11,13 +11,15 @@ import androidx.media3.common.SimpleBasePlayer
 import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.util.UnstableApi
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.domain.sending.Reason
+import com.dewijones92.totum.domain.sending.StepKind
+import com.dewijones92.totum.domain.sending.Why
 import com.dewijones92.totum.playback.SeekSteps
 import com.dewijones92.totum.playback.cast.control.CastControl
 import com.dewijones92.totum.playback.cast.control.CastReading
 import com.dewijones92.totum.playback.cast.control.DeviceTries
 import com.dewijones92.totum.playback.cast.control.PauseMirror
 import com.dewijones92.totum.playback.cast.control.PauseVerdict
-import com.dewijones92.totum.playback.cast.control.WhyItFailed
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import java.util.concurrent.Executor
@@ -58,10 +60,10 @@ internal class CastControlBridge<T>(
     private val onStateChanged: () -> Unit,
     private val onLost: (reason: String) -> Unit,
     private val onVolumeChanged: (Int?) -> Unit,
-    private val onLoadFailed: (mediaId: String, reason: String?) -> Unit = { _, _ -> },
     private val onStoppedThere: (stopped: Boolean) -> Unit = {},
     private val onRefused: (NearbyRefusal) -> Unit = {},
     private val endsAtMs: (mediaId: String) -> Long? = { null },
+    private val sendings: (mediaId: String) -> SendingRecorder? = { null },
     private val now: () -> Long = System::currentTimeMillis,
     private val io: Executor = defaultIoExecutor(),
     private val scheduler: ScheduledExecutorService? = defaultPollScheduler(),
@@ -397,7 +399,6 @@ internal class CastControlBridge<T>(
         }
         val meta = itemMeta(item)
         onStoppedThere(false)
-        onLoadFailed(meta.mediaId, null)
         onStateChanged()
         io.execute {
             if (replaced(control, generation, meta)) return@execute
@@ -408,7 +409,9 @@ internal class CastControlBridge<T>(
                     "dewidebug nearby load aborted for ${meta.mediaId}: no routable stream URL " +
                         "(format=${control.format}, not on Wi-Fi or unsupported)",
                 )
-                markFailed(control, generation, meta.mediaId, "no reachable stream address")
+                markFailed(control, generation, meta.mediaId, "no reachable stream address") {
+                    cannotBeSent(meta.mediaId, Why(Reason.THIS_WAY_CANNOT_CARRY_IT))
+                }
                 return@execute
             }
             if (replaced(control, generation, meta)) return@execute
@@ -419,6 +422,7 @@ internal class CastControlBridge<T>(
                     "mime=$mime picture=${stream.picture} direct=${stream.direct} " +
                     "startAtMs=$startAtMs wantsToPlay=${!shouldPause}",
             )
+            sendings(meta.mediaId)?.going(StepKind.ASKED_TO_PLAY, meta.mediaId)
             val result = runCatching {
                 control.rate(rateNow)
                 control.startsPaused = synchronized(lock) { !wantsToPlay }
@@ -427,23 +431,31 @@ internal class CastControlBridge<T>(
             if (result.isFailure) {
                 val err = result.exceptionOrNull()?.message ?: "load failed"
                 Diag.warn(TAG, "dewidebug nearby load failed for ${meta.mediaId}: $err", result.exceptionOrNull())
-                markFailed(control, generation, meta.mediaId, err)
+                markFailed(control, generation, meta.mediaId, err) {
+                    failed(StepKind.ASKED_TO_PLAY, Why(Reason.REFUSED, err), meta.mediaId)
+                }
                 return@execute
             }
-            val playNow = synchronized(lock) {
-                val newest = activeControl === control && loadGeneration == generation
-                if (newest) {
-                    arrivedGeneration = generation
-                    place.arrived()
-                }
-                wantsToPlay.takeIf { newest && !waiting && it == control.startsPaused }
-            }
-            if (playNow != null) {
-                Diag.log(TAG, "dewidebug nearby pause(${!playNow}) immediately after its load")
-                runCatching { control.pause(!playNow) }
-                    .onFailure { Diag.warn(TAG, "dewidebug nearby pause right after the load failed: ${it.message}") }
-            }
+            taken(control, generation, meta.mediaId)
         }
+    }
+
+    private fun taken(control: CastControl, generation: Long, mediaId: String) {
+        var begins: Boolean? = null
+        val playNow = synchronized(lock) {
+            val newest = activeControl === control && loadGeneration == generation
+            if (newest) {
+                begins = wantsToPlay || waiting
+                arrivedGeneration = generation
+                place.arrived()
+            }
+            wantsToPlay.takeIf { newest && !waiting && it == control.startsPaused }
+        }
+        begins?.let { tellTaken(mediaId, begins = it) }
+        if (playNow == null) return
+        Diag.log(TAG, "dewidebug nearby pause(${!playNow}) immediately after its load")
+        runCatching { control.pause(!playNow) }
+            .onFailure { Diag.warn(TAG, "dewidebug nearby pause right after the load failed: ${it.message}") }
     }
 
     private fun replaced(control: CastControl, generation: Long, meta: NearbyItemMeta): Boolean {
@@ -454,30 +466,42 @@ internal class CastControlBridge<T>(
         return !stillWanted
     }
 
-    private fun markFailed(control: CastControl, generation: Long, mediaId: String, reason: String) {
+    private fun tellTaken(mediaId: String, begins: Boolean) {
+        val sending = sendings(mediaId) ?: return
+        sending.done(StepKind.ASKED_TO_PLAY, mediaId)
+        if (begins) sending.going(StepKind.PLAYING, mediaId)
+    }
+
+    private fun markFailed(
+        control: CastControl,
+        generation: Long,
+        mediaId: String,
+        reason: String,
+        tell: SendingRecorder.() -> Unit,
+    ) {
         val refusal = synchronized(lock) {
             if (activeControl !== control || loadGeneration != generation) return
             cancelPollLocked()
-            refusedLocked(mediaId, WhyItFailed(reason), place.askedMs)
+            refusedLocked(mediaId, reason, place.askedMs)
         }
+        sendings(mediaId)?.tell()
         tellOf(refusal)
         onStateChanged()
     }
 
-    private fun refusedLocked(mediaId: String, reason: WhyItFailed, atMs: Long): NearbyRefusal {
+    private fun refusedLocked(mediaId: String, reason: String, atMs: Long): NearbyRefusal {
         val mayMoveOn = tries.failedAndMayMoveOn(wasToPlay = wantsToPlay)
         waitHereLocked(atMs)
         failed = true
-        return NearbyRefusal(mediaId, reason.why, atMs, mayMoveOn, reason.inFull)
+        return NearbyRefusal(mediaId, reason, atMs, mayMoveOn)
     }
 
     private fun tellOf(refusal: NearbyRefusal) {
         Diag.log(
             TAG,
-            "dewidebug nearby ${refusal.mediaId} would not play at ${refusal.atMs}ms (${refusal.inFull}); " +
+            "dewidebug nearby ${refusal.mediaId} would not play at ${refusal.atMs}ms (${refusal.reason}); " +
                 if (refusal.mayMoveOn) "the queue may go on" else "it waits here",
         )
-        onLoadFailed(refusal.mediaId, refusal.inFull)
         onRefused(refusal)
     }
 
@@ -486,6 +510,7 @@ internal class CastControlBridge<T>(
         val stoppedAtMs: Long?
         val refusal: NearbyRefusal?
         val byOurClock: Boolean
+        val whyFailed = control.whyFailed
         synchronized(lock) {
             if (activeControl !== control) return
             if (!didFail && arrivedGeneration != loadGeneration) {
@@ -496,7 +521,7 @@ internal class CastControlBridge<T>(
             byOurClock = place.hasPlayedByOurClock
             current = items.getOrNull(index)?.let(itemMeta)
             refusal = current?.takeIf { didFail }?.let {
-                refusedLocked(it.mediaId, control.whyFailed ?: STOPPED_WITH_AN_ERROR, place.reachedMs())
+                refusedLocked(it.mediaId, whyFailed?.why ?: STOPPED_WITH_AN_ERROR, place.reachedMs())
             }
             stoppedAtMs = current?.takeUnless { didFail }?.let(::shortOfItsEndLocked)
             stoppedAtMs?.let(::waitHereLocked)
@@ -510,7 +535,11 @@ internal class CastControlBridge<T>(
             "dewidebug nearby onEnded item=${id ?: "?"} failed=$didFail placeByOurClock=$byOurClock" +
                 stoppedAtMs?.let { "; it was at ${it}ms, short of its end, so it waits here" }.orEmpty(),
         )
-        refusal?.let(::tellOf)
+        if (refusal != null) {
+            sendings(refusal.mediaId)
+                ?.failed(StepKind.PLAYING, whyFailed?.onTheCard ?: Why(Reason.STOPPED_WITH_AN_ERROR), refusal.mediaId)
+            tellOf(refusal)
+        }
         if (stoppedAtMs != null) onStoppedThere(true)
         onStateChanged()
     }
@@ -584,7 +613,7 @@ internal class CastControlBridge<T>(
         const val POLL_INTERVAL_MS: Long = 1_000L
         const val MAX_VOLUME: Int = 100
         const val NEAR_THE_END_MS: Long = 10_000L
-        private val STOPPED_WITH_AN_ERROR = WhyItFailed("the receiver stopped with an error")
+        private const val STOPPED_WITH_AN_ERROR = "the receiver stopped with an error"
 
         private fun defaultIoExecutor(): ExecutorService = Executors.newSingleThreadExecutor { runnable ->
             Thread(runnable, "nearby-cast-io").apply { isDaemon = true }
@@ -609,10 +638,10 @@ internal class CastControlPlayer(
     urlFor: (MediaItem, CastControl) -> NearbyStream?,
     onLost: (reason: String) -> Unit,
     onVolumeChanged: (Int?) -> Unit,
-    onLoadFailed: (mediaId: String, reason: String?) -> Unit = { _, _ -> },
     onStoppedThere: (stopped: Boolean) -> Unit = {},
     onRefused: (NearbyRefusal) -> Unit = {},
     endsAtMs: (mediaId: String) -> Long? = { null },
+    sendings: (mediaId: String) -> SendingRecorder? = { null },
     now: () -> Long = System::currentTimeMillis,
 ) : SimpleBasePlayer(Looper.getMainLooper()) {
 
@@ -632,10 +661,10 @@ internal class CastControlPlayer(
         onStateChanged = { main.post { invalidateState() } },
         onLost = { reason -> main.post { onLost(reason) } },
         onVolumeChanged = onVolumeChanged,
-        onLoadFailed = onLoadFailed,
         onStoppedThere = onStoppedThere,
         onRefused = onRefused,
         endsAtMs = endsAtMs,
+        sendings = sendings,
         now = now,
     )
 

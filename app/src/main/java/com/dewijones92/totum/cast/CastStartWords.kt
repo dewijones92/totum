@@ -11,4 +11,5 @@ internal fun castStartWords(problem: CastStartEnd.Problem): Int = when {
     else -> R.string.cast_start_failed
 }
 
-fun CastStartEnd.Problem.words(resources: Resources): String = resources.getString(castStartWords(this), device)
+fun CastStartEnd.Problem.words(resources: Resources): String =
+    said ?: resources.getString(castStartWords(this), device)

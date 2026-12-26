@@ -7,7 +7,7 @@ import com.dewijones92.totum.backup.BackupService
 import com.dewijones92.totum.bedtime.Bedtime
 import com.dewijones92.totum.bedtime.InMemoryBedtimeStore
 import com.dewijones92.totum.cast.CastStarts
-import com.dewijones92.totum.cast.ChromecastPorts
+import com.dewijones92.totum.cast.DeviceSendPorts
 import com.dewijones92.totum.cast.EmptyNearbyScanner
 import com.dewijones92.totum.cast.InMemoryAirPlayCredentialStore
 import com.dewijones92.totum.cast.NearbyDeviceController
@@ -173,6 +173,7 @@ import com.dewijones92.totum.shuffle.AppSourcePages
 import com.dewijones92.totum.shuffle.ShuffleAll
 import com.dewijones92.totum.stars.Stars
 import com.dewijones92.totum.stats.StatsLog
+import com.dewijones92.totum.ui.cast.SendingCardOpen
 import com.dewijones92.totum.ui.common.ChannelChooser
 import com.dewijones92.totum.ui.player.GestureLock
 import com.dewijones92.totum.ui.player.InMemoryGestureLockStore
@@ -249,6 +250,7 @@ class FakeAppContainer(
     override val kidLock: KidLock = KidLock(),
     override val autoDownloadsPausedForRoom: StateFlow<DownloadRoom?> = MutableStateFlow(null),
     override val gestureLock: GestureLock = GestureLock(InMemoryGestureLockStore()),
+    override val sendingCardOpen: SendingCardOpen = SendingCardOpen(),
     override val feedCache: FeedCache = NoOpFeedCache,
     override val channelLatestUploads: ChannelLatestUploads = ChannelLatestUploads(
         fetcher = { FetchResult.Failure("no network in the fake") },
@@ -484,7 +486,7 @@ class FakeAppContainer(
             playbackController = playbackController,
             selectPhoneTarget = { targets.select(null) },
             playOnPhone = { playable -> playbackQueue.playNow(playable) },
-            chromecast = ChromecastPorts(
+            ports = DeviceSendPorts(
                 starts = CastStarts(android.os.SystemClock::elapsedRealtime),
                 operations = operations,
                 connecting = { device -> "Connecting to $device" },

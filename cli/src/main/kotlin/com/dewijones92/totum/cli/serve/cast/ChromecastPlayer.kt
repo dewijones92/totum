@@ -5,21 +5,28 @@ import com.dewijones92.totum.cli.serve.power.WakeOnLan
 import com.dewijones92.totum.cli.serve.targets.PlayRequest
 import com.dewijones92.totum.cli.serve.targets.TargetLink
 import com.dewijones92.totum.cli.serve.targets.TargetPlayer
+import com.dewijones92.totum.cli.serve.targets.TellsWhatItSends
 import com.dewijones92.totum.cli.serve.targets.withoutApiKeys
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.targets.StillPictures
 import com.dewijones92.totum.data.targets.TargetPower
 import com.dewijones92.totum.data.targets.TargetTrouble
 import com.dewijones92.totum.data.targets.TroubleKind
+import com.dewijones92.totum.domain.CastScreen
 import com.dewijones92.totum.domain.Picture
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.isStill
 import com.dewijones92.totum.domain.pictureOf
+import com.dewijones92.totum.domain.sending.Part
+import com.dewijones92.totum.domain.sending.Reason
+import com.dewijones92.totum.domain.sending.Why
 import com.dewijones92.totum.playback.cast.CaptionPick
 import com.dewijones92.totum.playback.cast.CastFormat
 import com.dewijones92.totum.playback.cast.CastItem
 import com.dewijones92.totum.playback.cast.LocalManifests
+import com.dewijones92.totum.playback.cast.SendingRecorder
 import com.dewijones92.totum.playback.cast.control.CastControl
+import com.dewijones92.totum.playback.cast.plays
 import com.dewijones92.totum.playback.cast.soundOnly
 import kotlin.concurrent.thread
 
@@ -31,7 +38,7 @@ internal class ChromecastPlayer(
     private val wake: DevicePower? = null,
     private val clock: () -> Long = System::currentTimeMillis,
     private val watch: (check: () -> Boolean) -> Unit = ::watchWhileTrue,
-) : TargetPlayer {
+) : TargetPlayer, TellsWhatItSends {
 
     private val tv = PiCastTv(label, screen = { control.screen }) { control.model }
 
@@ -52,6 +59,17 @@ internal class ChromecastPlayer(
     @Volatile private var unreachableWhy: String? = null
 
     override val notice: String? get() = tv.notice
+
+    override fun tellsWhatItSendsTo(recorder: SendingRecorder) {
+        tv.sendings = recorder
+    }
+
+    /** One device can be reached in more than one way, so this is asked again for each item. */
+    private fun tellWhoItIs() {
+        val named = control.screen
+        val plays = (named ?: CastScreen.of(control.model)).plays(saidByIt = named != null)
+        tv.sendings?.receiver { it.copy(way = control.way, model = control.model, plays = plays) }
+    }
 
     override val failure: String? get() = unreachableWhy
 
@@ -191,6 +209,7 @@ internal class ChromecastPlayer(
         lastRequest = request
         tv.notice = null
         unreachableWhy = null
+        tellWhoItIs()
         if (request.still) return@synchronized playStill(request)
         val wanted = request.cast ?: CastItem(request.title, request.url, listening = !request.picture)
         liveNow = LocalManifests.isLive(wanted.uri)
@@ -246,6 +265,9 @@ internal class ChromecastPlayer(
     private fun soundOnlyNote(request: PlayRequest) {
         if (control.showsPictures || !request.picture || !hasAPicture(request)) return
         tv.notice = "🔈 $label plays the sound of this; it lists no video format it takes"
+        mediaId?.let { id ->
+            tv.sendings?.about(id) { copy(picture = Part.LeftOut(Why(Reason.PLAYS_SOUND_ONLY))) }
+        }
         Diag.log("cast-target", "$label: ${request.title} has a picture, but the device takes sound only; ${tv.notice}")
     }
 

@@ -1,5 +1,6 @@
 plugins {
     alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 kotlin {
@@ -9,6 +10,7 @@ kotlin {
 
 dependencies {
     api(project(":lib:common"))
+    implementation(libs.kotlinx.serialization.json)
 
     testImplementation(libs.junit)
 }

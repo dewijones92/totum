@@ -4,6 +4,7 @@ import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -12,6 +13,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import com.dewijones92.totum.theme.TotumTheme
+import com.dewijones92.totum.ui.waitUntilDisplayed
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -109,6 +111,7 @@ class AlarmPageEditTest {
         composeTestRule.onNodeWithTag("dailyalarm-edit-fridge").performScrollTo().performClick()
         composeTestRule.onNodeWithTag("dailyalarm-delete-fridge").performScrollTo().performClick()
         assertTrue(alarms.view.value.alarms.none { it.id == "fridge" })
+        composeTestRule.waitUntilDisplayed(hasText("Undo"), timeoutMs = 5_000)
         composeTestRule.onNodeWithText("Undo").performClick()
         composeTestRule.waitUntil(5_000) { alarms.view.value.alarms.any { it.id == "fridge" } }
     }

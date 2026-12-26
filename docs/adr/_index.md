@@ -306,3 +306,4 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 298 | [An icon unlocks a locked screen, and at rest nothing lies over the picture](0298-an-icon-unlocks-and-nothing-lies-over-a-locked-picture-at-rest.md) | Accepted |
 | 299 | [Every casting change is played to real receivers](0299-every-casting-change-is-played-to-real-receivers.md) | Accepted |
 | 302 | [A screen gets the picture, a speaker the sound, and one rule decides](0302-a-screen-gets-the-picture-and-a-speaker-the-sound.md) | Accepted |
+| 303 | [One card says what is happening while something is sent to a TV or speaker, and why](0303-one-card-says-what-is-happening-while-something-is-sent.md) | Accepted |

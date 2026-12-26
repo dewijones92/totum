@@ -1,5 +1,7 @@
 package com.dewijones92.totum.playback.cast.tv
 
+import com.dewijones92.totum.domain.sending.Reason
+import com.dewijones92.totum.domain.sending.SendWay
 import com.dewijones92.totum.playback.cast.control.runSuspend
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -82,6 +84,8 @@ class TotumTvControlTest {
             "it has no decoder for HEVC 2160p. Play it on this phone, or on another device.",
             control.whyFailed?.inFull,
         )
+        assertEquals(Reason.CANNOT_PLAY_THIS_FORMAT, control.whyFailed?.reason)
+        assertEquals(SendWay.TOTUM_TV, control.way)
 
         control.loads()
         assertNull(control.whyFailed)

@@ -1,6 +1,7 @@
 package com.dewijones92.totum.cli.serve.cast
 
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.domain.sending.SendWay
 import com.dewijones92.totum.playback.cast.CastFormat
 import com.dewijones92.totum.playback.cast.control.CastControl
 import com.dewijones92.totum.playback.cast.control.CastReading
@@ -24,6 +25,8 @@ internal class PyCastControl(
     private val kind: String = CHROMECAST_KIND,
     override val keepsAddressesPrivate: Boolean = false,
 ) : CastControl {
+
+    override val way: SendWay get() = if (kind == CHROMECAST_KIND) SendWay.CHROMECAST else SendWay.AIRPLAY
 
     override var onEnded: (failed: Boolean) -> Unit = {}
 

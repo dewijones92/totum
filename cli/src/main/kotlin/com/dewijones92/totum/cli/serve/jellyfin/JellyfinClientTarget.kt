@@ -9,6 +9,7 @@ import com.dewijones92.totum.cli.serve.targets.TargetKit
 import com.dewijones92.totum.cli.serve.targets.TargetLink
 import com.dewijones92.totum.cli.serve.targets.TargetPlayer
 import com.dewijones92.totum.cli.serve.targets.TargetSource
+import com.dewijones92.totum.cli.serve.targets.TellsWhatItSends
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.jellyfin.jellyfinId
 import com.dewijones92.totum.data.targets.Target
@@ -18,6 +19,11 @@ import com.dewijones92.totum.data.targets.TargetPower
 import com.dewijones92.totum.data.targets.TargetTrouble
 import com.dewijones92.totum.data.targets.TroubleKind
 import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.sending.Made
+import com.dewijones92.totum.domain.sending.Part
+import com.dewijones92.totum.domain.sending.SendWay
+import com.dewijones92.totum.domain.sending.Shape
+import com.dewijones92.totum.playback.cast.SendingRecorder
 import com.dewijones92.totum.playback.cast.control.RendererSnapshot
 import com.dewijones92.totum.playback.cast.control.RendererState
 import com.dewijones92.totum.playback.cast.control.RendererWatch
@@ -38,7 +44,7 @@ internal class JellyfinClientPlayer(
     private val clock: () -> Long = System::currentTimeMillis,
     pollMs: Long = POLL_MS,
     polls: Boolean = true,
-) : TargetPlayer {
+) : TargetPlayer, TellsWhatItSends {
 
     private val watch = RendererWatch(label, clock, pollMs, polls, look = ::look, seekNow = ::seekNow)
 
@@ -49,6 +55,20 @@ internal class JellyfinClientPlayer(
     @Volatile private var deviceVolume: Int? = null
 
     override val plays: TargetPlays get() = TargetPlays.JELLYFIN_ONLY
+
+    @Volatile private var sendings: SendingRecorder? = null
+
+    override fun tellsWhatItSendsTo(recorder: SendingRecorder) {
+        recorder.receiver { it.copy(way = SendWay.JELLYFIN) }
+        sendings = recorder
+    }
+
+    /** Jellyfin itself chooses what the app gets, and does not say it. */
+    private fun jellyfinChooses(itemId: String) {
+        sendings?.about(itemId) {
+            copy(picture = Part.Sent(Shape(), Made.Unknown), sound = Part.Sent(Shape(), Made.Unknown))
+        }
+    }
 
     override var onEnded: (failed: Boolean) -> Unit
         get() = watch.onEnded
@@ -91,6 +111,7 @@ internal class JellyfinClientPlayer(
             return
         }
         loadedId = itemId
+        request.itemId?.let(::jellyfinChooses)
         val reply = api.play(session.id, itemId, request.startAtMs)
         if (reply == null || !reply.ok) {
             loadedId = null

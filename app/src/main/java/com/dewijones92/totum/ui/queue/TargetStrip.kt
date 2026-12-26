@@ -55,6 +55,7 @@ import com.dewijones92.totum.data.targets.connection
 import com.dewijones92.totum.data.targets.noneBecause
 import com.dewijones92.totum.data.targets.volumeWording
 import com.dewijones92.totum.targets.TargetsRepository
+import com.dewijones92.totum.ui.cast.SendingInFull
 import com.dewijones92.totum.ui.common.LabelledCheckbox
 import com.dewijones92.totum.ui.common.remoteHeadingWords
 
@@ -87,6 +88,7 @@ internal fun TargetStrip(
                 )
                 actions()
             }
+            SendingToATarget(state)
             state.captions.noneBecause?.let { NoCaptionsLine(it, state.target.label) }
             TargetVolumeRow(targets, state, colour)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -170,6 +172,13 @@ internal fun TargetStatusLines(targets: TargetsRepository, state: TargetState) {
     CarriedOnLine(targets, state)
     if (line != null) Text(line, color = MaterialTheme.colorScheme.error)
     note?.takeIf { it != line }?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+}
+
+/** What goes wrong there has a line of its own below. */
+@Composable
+private fun SendingToATarget(state: TargetState) {
+    val sending = state.sending?.takeIf { state.current != null } ?: return
+    SendingInFull(sending, paused = !state.playing && !state.starting, Modifier.padding(end = 8.dp))
 }
 
 @Composable

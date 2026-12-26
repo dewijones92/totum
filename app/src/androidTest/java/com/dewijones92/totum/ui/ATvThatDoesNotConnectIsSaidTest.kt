@@ -13,6 +13,9 @@ import androidx.compose.ui.unit.Density
 import androidx.lifecycle.Lifecycle
 import com.dewijones92.totum.R
 import com.dewijones92.totum.di.fake.FakeAppContainer
+import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
+import com.dewijones92.totum.playback.cast.discovery.DiscoveredProtocol
+import com.dewijones92.totum.playback.fake.FakePlaybackController
 import com.dewijones92.totum.tell.Message
 import com.dewijones92.totum.theme.TotumTheme
 import org.junit.Assert.assertEquals
@@ -27,7 +30,7 @@ class ATvThatDoesNotConnectIsSaidTest {
     val compose = createAndroidComposeRule<ComponentActivity>()
 
     private val container = FakeAppContainer()
-    private val starts get() = container.nearbyDevices.chromecasts.starts
+    private val starts get() = container.nearbyDevices.sends.starts
 
     private fun fails() {
         val session = Any()
@@ -73,6 +76,22 @@ class ATvThatDoesNotConnectIsSaidTest {
     }
 
     @Test
+    fun aNearbyTvThatDoesNotConnectIsSaidTheSameWayInItsOwnWords() {
+        val playback = (container.playbackController as FakePlaybackController).apply { nearbyAnswersAtOnce = false }
+        val tv = DiscoveredDevice("dlna-tv", TV, "192.0.2.1", 1600, DiscoveredProtocol.DLNA)
+        theShellWithLetters(times = 1f)
+
+        compose.runOnUiThread { container.nearbyDevices.connect(tv) }
+        compose.waitUntil(WAIT_MS) { playback.nearbyConnects.size == 1 }
+        compose.runOnUiThread { playback.nearbyFails(tv, SAID) }
+        compose.waitForNode(hasText(SAID), WAIT_MS)
+        TestShots.take("a-nearby-tv-that-does-not-connect")
+
+        tapTryAgain()
+        compose.waitUntil(WAIT_MS) { playback.nearbyConnects.size == 2 }
+    }
+
+    @Test
     fun atTheLargestLettersBothWordingsAndTheButtonAreWholeOnTheScreen() {
         theShellWithLetters(times = 2f)
 
@@ -111,6 +130,7 @@ class ATvThatDoesNotConnectIsSaidTest {
 
     private companion object {
         const val TV = "Living Room"
+        const val SAID = "❌ Living Room: it did not answer within 30 seconds."
         const val WAIT_MS = 15_000L
     }
 }

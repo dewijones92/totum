@@ -4,6 +4,7 @@ import com.dewijones92.totum.cli.serve.relay.SoundCut
 import com.dewijones92.totum.cli.serve.sound.ProcessedSound
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.targets.SoundSettings
+import com.dewijones92.totum.playback.VolumeBoost
 import com.dewijones92.totum.playback.cast.CastFormat
 import com.dewijones92.totum.playback.cast.CastItem
 import com.dewijones92.totum.playback.cast.CastOutPaths
@@ -61,6 +62,7 @@ internal class PiStreams(
         alsoServes = { request -> lanCheck(request) ?: relay.handle(request) },
         upstream = upstream,
         lookMs = lookMs,
+        boosts = { id -> (playing[id]?.sound ?: SoundSettings()).boost != VolumeBoost.OFF },
     )
 
     val available: Boolean get() = base != null

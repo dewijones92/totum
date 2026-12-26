@@ -2,6 +2,8 @@ package com.dewijones92.totum.playback.cast.tv
 
 import com.dewijones92.totum.common.DeviceWord
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.domain.sending.Reason
+import com.dewijones92.totum.domain.sending.SendWay
 import com.dewijones92.totum.playback.cast.ScreenLink
 import com.dewijones92.totum.playback.cast.ScreenListeners
 import com.dewijones92.totum.playback.cast.ScreenWords
@@ -75,6 +77,8 @@ public class TotumTvControl private constructor(
             onLost(reason)
         }
     }
+
+    override val way: SendWay get() = SendWay.TOTUM_TV
 
     override val playsOnlyFromThePhone: Boolean get() = true
 
@@ -166,6 +170,17 @@ public class TotumTvControl private constructor(
         private fun tooMany(waitS: Int) = "too many wrong PINs. Try again in $waitS seconds"
 
         public fun wordsFor(failure: TvFailure): WhyItFailed =
-            failure.words(TvTeller.THE_PHONE).let { WhyItFailed(it.why, it.helps) }
+            failure.words(TvTeller.THE_PHONE).let { WhyItFailed(it.why, it.helps, failure.kind.reason) }
     }
 }
+
+private val TvFailure.Kind.reason: Reason
+    get() = when (this) {
+        TvFailure.Kind.PICTURE, TvFailure.Kind.SOUND -> Reason.CANNOT_PLAY_THIS_FORMAT
+        TvFailure.Kind.FILE -> Reason.CANNOT_BE_READ
+        TvFailure.Kind.NOT_REACHED -> Reason.DID_NOT_FETCH_IT
+        TvFailure.Kind.NOT_FROM_THE_PHONE -> Reason.REFUSED
+        TvFailure.Kind.NOT_ON_SCREEN -> Reason.DID_NOT_START
+        TvFailure.Kind.DECODER, TvFailure.Kind.NOT_THERE, TvFailure.Kind.BROKE_OFF, TvFailure.Kind.OTHER ->
+            Reason.STOPPED_WITH_AN_ERROR
+    }

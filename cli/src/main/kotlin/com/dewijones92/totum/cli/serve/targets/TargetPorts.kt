@@ -15,6 +15,7 @@ import com.dewijones92.totum.data.targets.VolumeMode
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SkipCategory
 import com.dewijones92.totum.playback.cast.CastItem
+import com.dewijones92.totum.playback.cast.SendingRecorder
 
 internal data class PlayRequest(
     val url: String,
@@ -71,6 +72,12 @@ internal interface TargetPlayer {
     fun linkReport(): String? = null
 
     fun refuses(item: PlayableItem): String? = plays.refusal(item)
+}
+
+/** A [TargetPlayer] that knows more about what it sends than the deck does. */
+internal interface TellsWhatItSends {
+    /** Called once, before anything plays. */
+    fun tellsWhatItSendsTo(recorder: SendingRecorder)
 }
 
 internal sealed interface LinkPresence {

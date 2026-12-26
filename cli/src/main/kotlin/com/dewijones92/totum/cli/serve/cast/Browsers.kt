@@ -6,6 +6,7 @@ import com.dewijones92.totum.cli.serve.targets.TargetSource
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.targets.Target
 import com.dewijones92.totum.data.targets.TargetKind
+import com.dewijones92.totum.domain.sending.SendWay
 import com.dewijones92.totum.playback.cast.Screen
 import com.dewijones92.totum.playback.cast.ScreenHost
 import com.dewijones92.totum.playback.cast.ScreenLink
@@ -91,7 +92,9 @@ internal class BrowserControl(
     TAG,
     clock,
     wordsFor = { PageFailure.read(it)?.words() },
-).listening()
+).listening() {
+    override val way: SendWay get() = SendWay.BROWSER
+}
 
 internal class BrowserSource(
     private val screens: BrowserScreens,

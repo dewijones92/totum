@@ -9,6 +9,8 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import com.dewijones92.totum.common.DeviceWord
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.domain.sending.Receiver
+import com.dewijones92.totum.domain.sending.SendWay
 import com.dewijones92.totum.playback.SkipDirection
 import com.dewijones92.totum.playback.cast.control.CastControl
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
@@ -171,7 +173,10 @@ internal class PcScreens(
             session.switchTo(session.phone)
         }
         screen.screenId = id
-        status.connected(CastTv(named?.name ?: "the PC", screenProfile(named)))
+        val name = named?.name ?: "the PC"
+        val profile = screenProfile(named)
+        val plays = profile.plays(saidByIt = !named?.codecs.isNullOrBlank())
+        status.connected(CastTv(name, profile), Receiver(name, SendWay.BROWSER, plays = plays))
         Diag.log(TAG, "playing on screen ${named?.name} ($id) [codecs=${named?.codecs}]")
         session.switchTo(player)
     }

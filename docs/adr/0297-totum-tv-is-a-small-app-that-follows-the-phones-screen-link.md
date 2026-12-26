@@ -117,7 +117,8 @@ Somebody who can also change the traffic on the way could replace the stream its
 - A phone whose home VPN carries the local network cannot send to it yet, and says so.
 - `CastControl.load` and the receivers of other people are unchanged. Totum TV keeps the one contract of every way to a TV
   (`CastControlContract`, ADR 201), and so does `ScreenControl`, the class it shares with the browser pages of the Pi.
-- An item for a Totum TV waits in `NearbySends`, as for every nearby device. Only a Totum TV or an AirPlay device can ask for a PIN
-  first; until it is typed the item waits in `NearbyDeviceController`.
-- Why it failed has two parts (`WhyItFailed`): the reason, and what helps. The cast strip shows both. The short notice that the queue
-  goes on shows only the reason, because the item is past then.
+- An item for a Totum TV waits in `DeviceSends`, as for every device
+  ([ADR 303](0303-one-card-says-what-is-happening-while-something-is-sent.md)), and until its PIN is typed in `NearbyDeviceController`.
+- It tells the card what every device does, and two things more. What it can play is said by the TV itself. Why it failed has a kind that
+  picks the card's sentence (`WhyItFailed.reason`), and the TV's own words with what helps. The short notice that the queue goes on
+  shows only the reason, because the item is past then.
