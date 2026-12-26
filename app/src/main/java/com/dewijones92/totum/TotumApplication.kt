@@ -142,13 +142,12 @@ class TotumApplication : Application(), SingletonImageLoader.Factory {
         cleanUpAfterAKilledRecording(this, container.applicationScope)
         warmTheEngineSoon()
         collectThePiPlaysSoon()
-        if (warmEngineAfterLaunch) {
-            EmbeddedSubtitleWarmer(
-                this,
-                container.downloadManager,
-                container.applicationScope
-            ).start(SUBTITLE_WARM_DELAY_MS)
-        }
+        if (warmEngineAfterLaunch) warmTheSubtitlesSoon()
+    }
+
+    private fun warmTheSubtitlesSoon() {
+        EmbeddedSubtitleWarmer(this, container.downloadManager, container.applicationScope)
+            .start(SUBTITLE_WARM_DELAY_MS)
     }
 
     private fun syncWithTheHomeServerEvery() {

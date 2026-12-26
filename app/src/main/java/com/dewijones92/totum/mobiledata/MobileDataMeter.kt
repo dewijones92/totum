@@ -22,7 +22,6 @@ fun MobileDataState.reachedLimit(limitMb: Int): Boolean = limitMb > 0 && bytes >
 
 fun MobileDataState.holdingBack(limitMb: Int): Boolean = metered && reachedLimit(limitMb)
 
-
 fun appUidBytes(): Long? {
     val uid = Process.myUid()
     val received = TrafficStats.getUidRxBytes(uid)

@@ -12,7 +12,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.test.assert
@@ -103,7 +102,7 @@ class TheCopyInYourHandComesFirstTest {
             duration = null,
             mediaUrl = HttpUrl.of("https://films.test/$id.mkv"),
         ),
-        PlayHandle.Podcast(HttpUrl.of("https://films.test/$id.mkv")),
+        PlayHandle.Podcast(),
     )
 
     private fun job(film: PlayableItem) = HomeJob(
