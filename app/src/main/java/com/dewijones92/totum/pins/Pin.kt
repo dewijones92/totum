@@ -188,7 +188,7 @@ internal object PinCodec {
                     )
                 }
                 .getOrNull()
-        }
+        }.distinctBy { it.key }
     }
 }
 

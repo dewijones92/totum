@@ -139,7 +139,7 @@ public class NewFromPhones(
     private val store: NewFromPhonesStore,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
-    private val held = MutableStateFlow(store.load())
+    private val held = MutableStateFlow(store.load().distinctBy { it.key })
     public val entries: StateFlow<List<NewFromPhone>> = held.asStateFlow()
 
     public fun add(message: InboxMessage): Int {
@@ -147,7 +147,7 @@ public class NewFromPhones(
         val fresh = message.items.map { item ->
             val key = "${message.sendId}|${item.itemId}"
             NewFromPhone(key, message.sendId, message.fromLabel, message.sentAtMs, clock(), item)
-        }.filter { it.key !in known }
+        }.filter { it.key !in known }.distinctBy { it.key }
         if (fresh.isEmpty()) {
             Diag.log("inbox", "send ${message.sendId} from ${message.fromLabel}: nothing new, already held")
             return 0

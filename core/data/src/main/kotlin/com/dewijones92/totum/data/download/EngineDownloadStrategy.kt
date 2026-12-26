@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import java.io.File
+import java.io.IOException
 
 /**
  * Downloads a video through the yt-dlp engine, which fetches the separate
@@ -83,15 +84,12 @@ public class EngineDownloadStrategy(
                     is DownloadEvent.Started -> emit(DownloadState.Downloading(0, null))
                     is DownloadEvent.Progress -> emit(progress(event))
                     is DownloadEvent.Completed -> {
-                        keep = false
-                        target.delete()
-                        // Same filesystem (temp dir is under target's parent), so a
-                        // rename is instant; copy only if the platform refuses it.
-                        if (!event.file.renameTo(target)) event.file.copyTo(target, overwrite = true)
+                        val failed = putInPlace(item, event.file, target)
+                        keep = failed != null && failed.cause !in CAUSES_THAT_KEEP_NOTHING
                         // Stamp the variant so a later request for the full video isn't
                         // mistaken for satisfied by an audio-only file.
                         emit(
-                            DownloadState.Downloaded(
+                            failed ?: DownloadState.Downloaded(
                                 target.absolutePath,
                                 audioOnly = audioOnly,
                                 sponsorSegmentsCut = sponsorBlockCategories.isNotEmpty(),
@@ -124,24 +122,30 @@ public class EngineDownloadStrategy(
         }
     }.flowOn(Dispatchers.IO)
 
+    private fun putInPlace(item: PlayableItem, finished: File, target: File): DownloadState.Failed? = try {
+        target.delete()
+        // Same filesystem (temp dir is under target's parent), so a
+        // rename is instant; copy only if the platform refuses it.
+        if (!finished.renameTo(target)) finished.copyTo(target, overwrite = true)
+        null
+    } catch (error: IOException) {
+        target.delete()
+        Diag.warn(
+            "download",
+            "dewidebug ${item.item.id.value} the finished file could not be put in its place, so the download is " +
+                "marked failed [there=${finished.exists()} bytes=${finished.length()}]",
+            error,
+        )
+        downloadFailedBy(error, "❌ The finished file could not be put in its place (${faultSummary(error)})")
+    }
+
     private fun dropIfStale(item: PlayableItem, work: File) {
-        if (!work.exists()) return
-        val size = work.sizeOfTree()
-        val idleMs = clockMs() - work.newestModifiedMs()
-        if (idleMs > STALE_AFTER_MS || size > MAX_KEPT_BYTES) {
-            Diag.warn(
-                "download",
-                "${item.item.id.value} dropping ${size}B kept from an earlier attempt: untouched for " +
-                    "${idleMs / MS_PER_HOUR}h (limit ${STALE_AFTER_MS / MS_PER_HOUR}h), cap ${MAX_KEPT_BYTES}B",
-            )
-            work.deleteRecursively()
-        } else {
-            Diag.log(
-                "download",
-                "${item.item.id.value} resuming from ${size}B kept by an earlier attempt, " +
-                    "untouched for ${idleMs / MS_PER_MINUTE} min",
-            )
-        }
+        if (!work.exists() || work.dropIfOutlived(clockMs())) return
+        Diag.log(
+            "download",
+            "${item.item.id.value} resuming from ${work.sizeOfTree()}B kept by an earlier attempt, " +
+                "untouched for ${(clockMs() - work.newestModifiedMs()) / MS_PER_MINUTE} min",
+        )
     }
 
     private fun faultReason(error: Throwable): String =
@@ -183,9 +187,6 @@ public class EngineDownloadStrategy(
         /** Best audio-only stream, no merge needed — small and quick. */
         private const val BEST_AUDIO = "ba/b"
         private const val MS_PER_MINUTE = 60_000L
-        private const val MS_PER_HOUR = 3_600_000L
-        private const val STALE_AFTER_MS = 7 * 24 * MS_PER_HOUR
-        private const val MAX_KEPT_BYTES = 8L * 1024 * 1024 * 1024
         private val CAUSES_THAT_KEEP_NOTHING = setOf(DownloadFailureCause.PERMANENT, DownloadFailureCause.OUT_OF_SPACE)
         private const val FAULT_REASON_CHARS = 300
     }

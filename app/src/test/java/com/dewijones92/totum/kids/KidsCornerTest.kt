@@ -1,10 +1,12 @@
 package com.dewijones92.totum.kids
 
+import com.dewijones92.totum.common.Breadcrumbs
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.kidlock.KidLock
 import com.dewijones92.totum.kidlock.LockedOver
 import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.playback.fake.FakePlaybackController
+import com.dewijones92.totum.ui.kids.KidsPictures
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -155,6 +157,37 @@ class KidsCornerTest {
         assertEquals("1", with.diagnostics.getValue("kidsCorner.ownRecordings"))
         assertFalse("dog" in with.diagnostics.toString())
         assertEquals(KidsSettings.encode(corner.settings.value), KidsSettings.encode(with.settings.value))
+    }
+
+    @Test
+    fun `the name of the driver is in no report, no backup and no log`() {
+        val before = Breadcrumbs.snapshot().size
+        corner.driver.change { it.named("Pippin").drawnAs("🐶") }
+        assertEquals("animal", corner.diagnostics.getValue("kidsCorner.driver"))
+        assertFalse("Pippin" in corner.diagnostics.toString())
+        assertFalse("Pippin" in KidsSettings.encode(corner.settings.value))
+        val lines = Breadcrumbs.snapshot().map { it.message }
+        assertTrue("it says that there is a name", lines.size > before && lines.any { "named=true" in it })
+        assertFalse("Pippin" in lines.toString())
+    }
+
+    @Test
+    fun `the hello is said as the games open, and nothing without one`() {
+        val voice = SilentKidsVoice()
+        KidsCorner(store, lock, voice).sayHello()
+        assertEquals(emptyList<List<Clip>>(), voice.said)
+        val own = object : OwnSounds {
+            override val kept = MutableStateFlow(setOf(Driver.HELLO))
+            override fun soundOf(clip: Clip): File? = null
+        }
+        KidsCorner(store, lock, voice, own).sayHello()
+        assertEquals(listOf(listOf(Driver.HELLO)), voice.said)
+    }
+
+    @Test
+    fun `every animal that can drive has a picture in the app`() {
+        val folder = listOf(File("src/main/assets"), File("app/src/main/assets")).first(File::isDirectory)
+        assertEquals(emptyList<String>(), Driver.ANIMALS.filterNot { File(folder, KidsPictures.fileOf(it)).exists() })
     }
 
     private companion object {

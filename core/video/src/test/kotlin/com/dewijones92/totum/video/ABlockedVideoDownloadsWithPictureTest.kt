@@ -94,7 +94,7 @@ class ABlockedVideoDownloadsWithPictureTest {
         val done = states.last() as DownloadState.Downloaded
         assertEquals(false, done.audioOnly)
         assertArrayEquals(videoBytes + audioBytes, target.readBytes())
-        assertEquals(listOf("/video 0-9", "/video 10-19", "/video 20-24", "/audio 0-6"), ranges)
+        assertEquals(listOf("/audio 0-6", "/video 0-9", "/video 10-19", "/video 20-24"), ranges)
         assertTrue(states.any { it is DownloadState.Downloading && it.downloadedBytes == 32L })
     }
 

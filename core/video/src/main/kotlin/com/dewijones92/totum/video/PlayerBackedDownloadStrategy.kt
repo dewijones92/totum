@@ -2,16 +2,20 @@ package com.dewijones92.totum.video
 
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.common.YoungStreamUrl
 import com.dewijones92.totum.data.download.DownloadStrategy
+import com.dewijones92.totum.data.download.KeptStreams
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.cause
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import java.io.File
 
 /**
@@ -42,6 +46,7 @@ class PlayerBackedDownloadStrategy(
     private val fetch: RangedFetch? = null,
     private val merge: suspend (File, File, File) -> String? = { _, _, _ -> "no merger" },
     private val sabr: SabrRoute = SabrRoute.NONE,
+    private val forgetAddress: (PlayableItem) -> Unit = {},
 ) : DownloadStrategy {
 
     override fun download(item: PlayableItem, target: File, audioOnly: Boolean): Flow<DownloadState> =
@@ -57,7 +62,19 @@ class PlayerBackedDownloadStrategy(
             emit(DownloadState.Failed("only a video can be fetched through the player"))
             return@flow
         }
-        if (!audioOnly && bothStreams(item, target, maxHeight) { emit(it) }) return@flow
+        val ending = if (audioOnly) Ending.FetchItsSound(null) else bothStreams(item, target, maxHeight) { emit(it) }
+        if (ending !is Ending.FetchItsSound) return@flow
+        val stoppedAt = ending.pictureStoppedAt
+        emitAll(
+            itsSound(item, target).map { state ->
+                if (state !is DownloadState.Downloaded) return@map state
+                KeptStreams(target).run { if (stoppedAt == null) drop() else countAfresh() }
+                state.copy(pictureStoppedAt = stoppedAt)
+            },
+        )
+    }.flowOn(Dispatchers.IO)
+
+    private fun itsSound(item: PlayableItem, target: File): Flow<DownloadState> = flow {
         val url = resolveAudioUrl(item)
         if (url == null) {
             // Named, because "the signed-in path also failed" and "the signed-in path never ran"
@@ -84,66 +101,63 @@ class PlayerBackedDownloadStrategy(
             return@flow
         }
         emitAll(sabrBytes)
-    }.flowOn(Dispatchers.IO)
+    }
 
     private suspend fun bothStreams(
         item: PlayableItem,
         target: File,
         maxHeight: Int?,
         emit: suspend (DownloadState) -> Unit,
-    ): Boolean {
-        val fetch = fetch ?: return false
-        val quality = resolveVideo(item, maxHeight) ?: run {
-            Diag.log(
-                "download",
-                "\"${item.item.title}\": the signed-in path gave no video stream; fetching the sound only",
-            )
-            return false
+    ): Ending {
+        val title = item.item.title
+        val fetch = fetch ?: return Ending.FetchItsSound(null)
+        var quality = pictureOf(item, maxHeight)
+        val streams = PictureAndSound(fetch, merge)
+        var ending = streams.into(target, title, quality, maxHeight, emit)
+        while (ending == Ending.AskForAFreshAddress) {
+            quality = freshPictureOf(item, maxHeight)
+            ending = streams.into(target, title, quality, maxHeight, emit)
         }
-        val work = File(
-            target.parentFile,
-            "${target.nameWithoutExtension}.parts"
-        ).apply {
-            deleteRecursively()
-            mkdirs()
-        }
-        try {
-            val audioUrl = quality.audioUrl
-            val video = File(work, "video")
-            val audio = File(work, "audio")
-            val total = listOfNotNull(
-                RangedFetch.lengthOf(quality.videoUrl),
-                audioUrl?.let(RangedFetch::lengthOf)
-            ).sum()
-            Diag.log(
-                "download",
-                "\"${item.item.title}\" as ${quality.label} video + audio through the signed-in path (${total}B, " +
-                    "${if (audioUrl == null) "one muxed stream" else "two streams to merge"})",
-            )
-            val expected = total.takeIf { it > 0 }
-            emit(DownloadState.Downloading(0, expected))
-            val why = fetch.fetch(quality.videoUrl, video) { emit(DownloadState.Downloading(it, expected)) }?.reason
-                ?: audioUrl?.let { url ->
-                    val videoBytes = video.length()
-                    fetch.fetch(url, audio) { emit(DownloadState.Downloading(videoBytes + it, expected)) }?.reason
-                }
-                ?: if (audioUrl == null) null else merge(video, audio, File(work, "merged"))
-            if (why != null) {
-                Diag.warn("download", "\"${item.item.title}\" video + audio failed ($why); fetching the sound only")
-                return false
+        when (ending) {
+            Ending.Whole -> {
+                Diag.log("download", "\"$title\" downloaded as ${quality?.label} video + audio (${target.length()}B)")
+                emit(DownloadState.Downloaded(target.absolutePath, audioOnly = false))
             }
-            val result = if (audioUrl == null) video else File(work, "merged")
-            target.delete()
-            if (!result.renameTo(target)) result.copyTo(target, overwrite = true)
+            is Ending.TryAgain ->
+                emit(ending.failed.copy(reason = "the signed-in video fetch stopped: ${ending.failed.reason}"))
+            is Ending.ItsSound -> emit(
+                DownloadState.Downloaded(
+                    target.absolutePath,
+                    audioOnly = true,
+                    pictureStoppedAt = ending.pictureStoppedAt,
+                ),
+            )
+            is Ending.FetchItsSound, Ending.AskForAFreshAddress -> Unit
+        }
+        return ending
+    }
+
+    private suspend fun pictureOf(item: PlayableItem, maxHeight: Int?): VideoQuality? {
+        val quality = resolveVideo(item, maxHeight)
+        if (quality == null) {
             Diag.log(
                 "download",
-                "\"${item.item.title}\" downloaded as ${quality.label} video + audio (${target.length()}B)"
+                "\"${item.item.title}\": the signed-in path gave no video stream",
             )
-            emit(DownloadState.Downloaded(target.absolutePath, audioOnly = false))
-            return true
-        } finally {
-            work.deleteRecursively()
         }
+        return quality
+    }
+
+    private suspend fun freshPictureOf(item: PlayableItem, maxHeight: Int?): VideoQuality? {
+        forgetAddress(item)
+        val quality = pictureOf(item, maxHeight) ?: return null
+        val wait = YoungStreamUrl.retryDelayMs(quality.videoUrl.value, System.currentTimeMillis(), errorCount = 1)
+        Diag.log(
+            "download",
+            "dewidebug \"${item.item.title}\": a fresh address as ${quality.label}, young wait ${wait ?: 0}ms",
+        )
+        wait?.let { delay(it) }
+        return quality
     }
 
     private fun rangedSound(ranged: RangedFetch, url: HttpUrl, item: PlayableItem, target: File): Flow<DownloadState> =

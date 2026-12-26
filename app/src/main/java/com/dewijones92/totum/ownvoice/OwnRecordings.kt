@@ -2,6 +2,7 @@ package com.dewijones92.totum.ownvoice
 
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.kids.Clip
+import com.dewijones92.totum.kids.Driver
 import com.dewijones92.totum.kids.Language
 import com.dewijones92.totum.kids.OwnSounds
 import com.dewijones92.totum.kids.Words
@@ -67,7 +68,7 @@ class OwnRecordings(private val folder: File) : OwnSounds {
 
     private fun look(): Set<Clip> {
         val names = folder.list().orEmpty().toSet()
-        return Words.all.flatMap { word -> Language.entries.map { Clip(word.id, it) } }
+        return (Words.all.flatMap { word -> Language.entries.map { Clip(word.id, it) } } + Driver.HELLO)
             .filterTo(mutableSetOf()) { nameOf(it) in names }
     }
 

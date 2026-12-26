@@ -11,6 +11,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.kids.Clip
+import com.dewijones92.totum.kids.Driver
 import com.dewijones92.totum.kids.KidsCorner
 import com.dewijones92.totum.ownvoice.OwnVoice
 import com.dewijones92.totum.ownvoice.OwnVoiceStep
@@ -24,6 +25,16 @@ internal class Recorder(
     val record: (Clip) -> Unit,
 ) {
     val busy: Boolean get() = step is OwnVoiceStep.Recording
+
+    fun forgetHello() {
+        val about = when (step) {
+            is OwnVoiceStep.Recording -> step.clip
+            is OwnVoiceStep.Waiting -> step.clip
+            else -> null
+        }
+        if (about == Driver.HELLO) voice.drop()
+        voice.delete(Driver.HELLO)
+    }
 }
 
 @Composable

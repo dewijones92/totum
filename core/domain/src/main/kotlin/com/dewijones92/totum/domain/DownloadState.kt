@@ -43,6 +43,7 @@ public sealed interface DownloadState {
         val audioOnly: Boolean = false,
         val sponsorSegmentsCut: Boolean = false,
         val height: Int? = null,
+        val pictureStoppedAt: StoppedAt? = null,
     ) : DownloadState {
         init {
             require(localPath.isNotBlank()) { "localPath must not be blank" }
@@ -127,6 +128,22 @@ public const val NO_SMALLER_COPY: String = "there is no smaller copy of it"
 
 public const val ONLY_ITS_SOUND: String = "only the sound of it was to be had, not the video"
 
+private const val PICTURE_STOPPED = "the picture stopped at"
+private val PICTURE_STOPPED_AT = Regex(Regex.escape(PICTURE_STOPPED) + " (\\d+) %")
+
+private const val PICTURE_REFUSED = "YouTube stopped giving it"
+
+public data class StoppedAt(public val percent: Int, public val refused: Boolean = false)
+
+public fun pictureStopped(at: StoppedAt): DownloadState.Failed {
+    val why = if (at.refused) PICTURE_REFUSED else "the connection kept dropping"
+    return DownloadState.Failed("$PICTURE_STOPPED ${at.percent} % because $why")
+}
+
+public val DownloadState.Failed.pictureStoppedAt: StoppedAt?
+    get() = PICTURE_STOPPED_AT.find(reason)?.groupValues?.get(1)?.toIntOrNull()
+        ?.let { StoppedAt(it, refused = PICTURE_REFUSED in reason) }
+
 public val DownloadState.Failed.saysNoSmallerCopy: Boolean get() = NO_SMALLER_COPY in reason
 
 public enum class DownloadFailureCause {
@@ -205,6 +222,7 @@ private val NETWORK_MARKERS = listOf(
 private val PERMANENT_MARKERS = listOf(
     NO_SMALLER_COPY,
     ONLY_ITS_SOUND,
+    PICTURE_STOPPED,
     "join this channel",
     "members-only",
     "private video",

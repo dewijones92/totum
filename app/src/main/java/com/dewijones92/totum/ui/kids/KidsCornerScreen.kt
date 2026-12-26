@@ -13,6 +13,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -25,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
 import com.dewijones92.totum.di.AppContainer
+import com.dewijones92.totum.diagnostics.quick.KeepOutOfReports
 import com.dewijones92.totum.kids.Clip
 import com.dewijones92.totum.kids.Clips
 import com.dewijones92.totum.kids.Credit
@@ -44,14 +47,34 @@ fun KidsCornerScreen(container: AppContainer, onBack: () -> Unit, modifier: Modi
     val playing by container.kidLock.locked.collectAsStateWithLifecycle()
     var checking by rememberSaveable { mutableStateOf(Language.WELSH) }
     val recorder = rememberRecorder(corner, container.ownVoice)
+    val driver by corner.driver.seen.collectAsStateWithLifecycle()
+    LaunchedEffect(corner) { corner.driver.open() }
+    if (driver.driver.there) KeepOutOfReports()
+    CompositionLocalProvider(LocalDriver provides driver) {
+        Page(corner, settings, playing, recorder, checking, { checking = it }, onBack, modifier)
+    }
+}
+
+@Composable
+private fun Page(
+    corner: KidsCorner,
+    settings: KidsSettings,
+    playing: Boolean,
+    recorder: Recorder,
+    checking: Language,
+    onCheck: (Language) -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier,
+) {
     Surface(modifier = modifier.fillMaxSize()) {
         Column {
             BackHeader(stringResource(R.string.kids_title), onBack, scrollsAway = false)
             LazyColumn(Modifier.weight(1f).testTag(KIDS_PAGE_TAG)) {
                 item { KidsBanner(Modifier.fillMaxWidth().height(200.dp), rememberSceneClock(watched = !playing)) }
                 item { Start(corner, settings, recorder) }
+                item { if (LocalDriver.current.known) DriverChoices(corner.driver, recorder) }
                 choices(corner, settings)
-                item { CheckHeader(checking) { checking = it } }
+                item { CheckHeader(checking, onCheck) }
                 items(Words.all, key = { Clip(it.id, checking).key }) { WordVoice(it, checking, settings, recorder) }
                 item { DeleteAllRecordings(recorder) }
                 item { Heading(R.string.kids_credits) }
@@ -59,6 +82,7 @@ fun KidsCornerScreen(container: AppContainer, onBack: () -> Unit, modifier: Modi
                 items(Clips.credits, key = Credit::key) { CreditText(it) }
                 item { Heading(R.string.kids_pictures) }
                 item { Note(stringResource(R.string.kids_pictures_credit)) }
+                item { Note(stringResource(R.string.kids_flags_credit)) }
             }
         }
     }
@@ -101,6 +125,7 @@ private fun LazyListScope.choices(corner: KidsCorner, settings: KidsSettings) {
             summary = stringResource(language.voicedAs),
             checked = language in settings.languages,
             onCheckedChange = { on -> corner.change("${language.code} on=$on") { it.with(language, on) } },
+            leading = { Flag(language, 36.dp, Modifier.padding(end = 16.dp)) },
         )
     }
     item { Note(stringResource(R.string.kids_languages_detail)) }

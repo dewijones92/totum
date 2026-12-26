@@ -2,7 +2,7 @@
 title: The kids' corner is pictures and voices kept in the app, under the kid lock
 kind: adr
 status: accepted
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 # 285. The kids' corner is pictures and voices kept in the app, under the kid lock
@@ -10,6 +10,7 @@ updated: 2026-12-25
 - Status: Accepted (Dewi, 25 Dec 2026, asked for it and for it to be "very visually appealing"; the design is Claude's). Nobody has listened to the
   voices yet.
 - Date: 2026-12-25
+- Amended by: [ADR 289](0289-the-train-arrives-in-the-meadow-and-every-visit-differs.md) (the train arrives in the meadow; a visit starts in a language picked at random)
 - Extends: [ADR 76](0076-kid-lock-pins-the-app-to-a-bare-video.md) (the kid lock)
 
 ## Context
@@ -26,7 +27,7 @@ is to be said comes out. A round is in one language, named on the screen in word
 
 - **No score, timer, lives, streak or reward that asks for more.** A wrong touch is answered with the word of what was touched, and then the
   word that was asked for. No sound says "wrong".
-- **A round is short and ends by itself.** Each word found rides on a little train. When the train is full it leaves, and the four games are back.
+- **A round is short and ends by itself.** Each word found rides on a little train. When the train is full it leaves, and the four games are back (how it leaves: [ADR 289](0289-the-train-arrives-in-the-meadow-and-every-visit-differs.md)).
 - "Where is…?" offers two pictures, up to four after right answers, and fewer again after a wrong one. That is remembered for the round only.
 - The words are one table, `words.tsv`: id, set, picture, the three languages, pinyin. Animals, vehicles and dinosaurs come up three times as
   often as the other sets. South Welsh is the default (*llaeth*, *mam-gu*, *tad-cu*). Every word stands in two dictionaries or more. A word whose picture
