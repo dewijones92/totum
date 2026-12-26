@@ -1,11 +1,18 @@
 package com.dewijones92.totum.kids
 
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.util.Log
+import android.view.FrameMetrics
+import android.view.Window
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
+import com.dewijones92.totum.diagnostics.quick.findActivity
 import com.dewijones92.totum.kids.mango.Treasure
 import com.dewijones92.totum.kids.mango.Wardrobe
 import com.dewijones92.totum.ui.TestShots
@@ -18,6 +25,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import java.util.concurrent.CopyOnWriteArrayList
 
 class KidsMangoTest {
 
@@ -75,5 +83,43 @@ class KidsMangoTest {
         compose.waitForIdle()
         assertTrue("no giggle", games.voice.squeaks > before)
         TestShots.take("kids-mango-giggles")
+    }
+
+    @Test
+    fun aPictureWithMangoIsDrawnInTime() = games.withAnimations(on = true) {
+        games.showTheVoyage(Voyage(wardrobe = twoHats), widthDp = 1280, heightDp = 800)
+        games.touch(KIDS_BOX_TAG)
+        compose.mainClock.autoAdvance = false
+        val window = checkNotNull(games.view?.context?.findActivity()?.window)
+        val drawn = CopyOnWriteArrayList<Long>()
+        val whole = CopyOnWriteArrayList<Long>()
+        val listener = Window.OnFrameMetricsAvailableListener { _, metrics, _ ->
+            drawn += metrics.getMetric(FrameMetrics.DRAW_DURATION)
+            whole += metrics.getMetric(FrameMetrics.TOTAL_DURATION)
+        }
+        compose.runOnUiThread {
+            window.addOnFrameMetricsAvailableListener(listener, Handler(Looper.getMainLooper()))
+        }
+        repeat(PICTURES) {
+            compose.mainClock.advanceTimeByFrame()
+            SystemClock.sleep(BETWEEN_MS)
+        }
+        compose.runOnUiThread { window.removeOnFrameMetricsAvailableListener(listener) }
+        assertTrue("only ${drawn.size} pictures were drawn", drawn.size >= PICTURES / 2)
+        Log.i("KidsMango", "${drawn.size} pictures: drawing ${told(drawn)}, the whole picture ${told(whole)}")
+        assertTrue("drawing took ${told(drawn)}", drawn.sorted()[drawn.size / 2] < IN_TIME_NS)
+    }
+
+    private fun told(took: List<Long>): String {
+        val sorted = took.sorted()
+        fun us(place: Int) = sorted[place] / NS_IN_A_US
+        return "${us(sorted.size / 2)} us in the middle, ${us(sorted.size * 9 / 10)} us at nine in ten"
+    }
+
+    private companion object {
+        const val PICTURES = 240
+        const val BETWEEN_MS = 16L
+        const val IN_TIME_NS = 16_000_000L
+        const val NS_IN_A_US = 1_000L
     }
 }
