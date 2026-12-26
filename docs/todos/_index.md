@@ -19,6 +19,8 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 
 | Item | Area | Priority | Status |
 |---|---|---|---|
+| [A film carried over to a DLNA TV shows its beginning first](a-film-shows-its-beginning-first-on-a-dlna-tv.md) | casting | low | open 2026-12-26 (measured in the real-app test; a trade-off) |
+| [A file that is gone holds the queue up for 20 seconds on a TV](a-file-that-is-gone-holds-the-queue-up-on-a-tv.md) | casting | low | open 2026-12-26 (seen in the real-app test; waits for Dewi) |
 | [📱 means "on this phone" and also "a Short"](the-phone-sign-also-means-a-short.md) | ui | low | open 2026-12-26 (a sign to choose; waits for Dewi) |
 | [A list row is squeezed at the largest letters](a-list-row-is-squeezed-at-the-largest-letters.md) | ui | low | open 2026-12-26 (seen in the pictures the tests take; a layout to choose) |
 | [An unknown kind of playback is read as a podcast](an-unknown-kind-of-playback-is-read-as-a-podcast.md) | data | low | open 2026-12-26 (seen while sharing playlists; the queue and backups still do it) |
