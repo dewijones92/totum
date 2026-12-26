@@ -63,6 +63,10 @@ One forgotten use would show the mark to a person; with written texts every `get
 - **Its limit is a split screen.** Android chooses by the space the app has. Half of a 1280 dp wide tablet still says "tablet"; a third of it
   is as narrow as a phone and says "phone".
 
+- **The page a computer opens to be a screen says it too.** `ScreenLink` writes `DeviceWord` into the page it serves (`data-device`), and every
+  sentence of the page takes the word from there. The page the Pi serves can belong to either, so it says "phone". So does its link
+  "🔀 Switch phone", which can lead to another one.
+
 ### A size is the number Android says
 
 `formatBytes` counts by 1000, as Android's own Settings do. **A limit shown and a limit kept are the same number**, so three limits moved
@@ -73,6 +77,10 @@ with it. Each is about 5% smaller, or 7% for a gigabyte:
 | mobile data, "500 MB" | 524 million bytes | 500 million |
 | automatic downloads pause when less is free, "2 GB" | 2,147 million | 2,000 million, so downloads run 147 MB further |
 | clean-up offers a group, "500 MB" | 524 million | 500 million |
+
+**A line never ends between the number and its unit.** `sizeText` (`:core:domain`) puts a no-break space there, for `formatBytes` and for the few
+sizes that are made elsewhere. A text in `res/values` with a size in it has the same space (`\u00A0`), and `ASizeIsNeverPartedFromItsUnitTest`
+finds one without.
 
 ### A height is a name people know
 
