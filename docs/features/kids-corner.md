@@ -33,6 +33,8 @@ Decisions: [ADR 285](../adr/0285-the-kids-corner-is-pictures-and-voices-kept-in-
   close, and a touch on one says its word again, or its number after counting. A touch on the way skips it. With animations off they are simply there. 🏠 goes back to the four worlds at any time.
 - **Every visit starts a little different**: in one of the languages that are on, and in sun, rain with a rainbow, snow or evening. Now and then something passes far off,
   but never during a round. On a phone that cannot keep up it stops raining or snowing by itself.
+- **Every language has its flag**: large on the sign of a round, where it waves once as the round begins, and small on the grown-up's page beside each language and each word.
+  Mandarin has the flag of Taiwan, Welsh the Welsh one, English the British one. TalkBack reads the name of the language, never the flag.
 - Nobody there: after two minutes without a touch it stands still, and the phone's screen goes off as usual.
 - The landscape follows the round (a meadow, a valley of dinosaurs, a seaside), and it is at night when the phone is dark.
 
@@ -45,7 +47,7 @@ Decisions: [ADR 285](../adr/0285-the-kids-corner-is-pictures-and-voices-kept-in-
   `OwnTake` in `lib/kids/` cuts the quiet away and sets the loudness.
 - `app/…/ui/kids/`: `KidsCornerStage` (the locked screen), `Station` (the four games, the meadow and the train),
   `Trip` and `Halt` (where the train is and who got off), `Shot` (how close the view is, and where each one stands), `Journey` (bridge and tunnel), `Meadow`, `GameChooser`,
-  `Scenery`, `Sky`, `Weather`, `Passing`, `Pace` (does this phone keep up), `PictureCard`, `Train`, `Teller`, `Manners` (how each picture moves),
+  `Flags` (which language has which flag), `Scenery`, `Sky`, `Weather`, `Passing`, `Pace` (does this phone keep up), `PictureCard`, `Train`, `Teller`, `Manners` (how each picture moves),
   `KidsCornerScreen`, `VoiceCheck` and `Recorder` (the grown-up's page), `Company` (two minutes without a touch).
 - `app/src/main/assets/kids/`: the pictures and the voices. `tools/kids-pictures` and `tools/kids-voices` made them; the build does not run either.
 

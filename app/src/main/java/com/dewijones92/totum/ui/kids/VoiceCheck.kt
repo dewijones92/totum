@@ -60,6 +60,7 @@ internal fun CheckHeader(checking: Language, onCheck: (Language) -> Unit) {
                     selected = language == checking,
                     onClick = { onCheck(language) },
                     label = { Text(language.ownName) },
+                    leadingIcon = { Flag(language, 20.dp) },
                     modifier = Modifier.testTag("$KIDS_CHECK_TAG${language.code}"),
                 )
             }
@@ -73,7 +74,8 @@ internal fun WordVoice(word: Word, language: Language, settings: KidsSettings, r
     val said = listOfNotNull(word.written.getValue(language), word.pinyin.takeIf { language == Language.MANDARIN })
         .joinToString(" ")
     val english = word.written.getValue(Language.ENGLISH)
-    Spoken(clip, said, if (language == Language.ENGLISH) said else "$said · $english", recorder) { modifier ->
+    val title = if (language == Language.ENGLISH) said else "$said · $english"
+    Spoken(clip, said, title, recorder, language) { modifier ->
         AwayWithIt(clip, settings, recorder, modifier)
     }
 }
@@ -90,6 +92,7 @@ private fun Spoken(
     said: String,
     title: String,
     recorder: Recorder,
+    flag: Language? = null,
     away: @Composable (Modifier) -> Unit = {},
 ) {
     val waiting = (recorder.step as? OwnVoiceStep.Waiting)?.clip == clip
@@ -100,6 +103,7 @@ private fun Spoken(
                 onClick = { recorder.corner.hear(clip) },
                 enabled = !recorder.busy && (waiting || clip in recorder.kept || clip in Clips.all),
             ) { Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(R.string.kids_play, said)) }
+            flag?.let { Flag(it, 20.dp, Modifier.padding(end = 10.dp)) }
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.bodyLarge)
                 Text(

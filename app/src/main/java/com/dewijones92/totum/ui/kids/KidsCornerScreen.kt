@@ -80,6 +80,7 @@ private fun Page(
                 items(Clips.credits, key = Credit::key) { CreditText(it) }
                 item { Heading(R.string.kids_pictures) }
                 item { Note(stringResource(R.string.kids_pictures_credit)) }
+                item { Note(stringResource(R.string.kids_flags_credit)) }
             }
         }
     }
@@ -122,6 +123,7 @@ private fun LazyListScope.choices(corner: KidsCorner, settings: KidsSettings) {
             summary = stringResource(language.voicedAs),
             checked = language in settings.languages,
             onCheckedChange = { on -> corner.change("${language.code} on=$on") { it.with(language, on) } },
+            leading = { Flag(language, 36.dp, Modifier.padding(end = 16.dp)) },
         )
     }
     item { Note(stringResource(R.string.kids_languages_detail)) }

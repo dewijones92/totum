@@ -2430,6 +2430,7 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 | The view on the way: from where the round's train stands to the first screen's size, every wagon at the bridge, the engine always in the picture; in the meadow everybody large and apart, from a small phone to a tablet | JVM unit | `:app` `ShotTest` |
 | It stops raining on a phone that cannot keep up and not on one that can; the report tells shares, and a long visit reads like a short one | JVM unit | `:app` `PaceTest` |
 | The label of the language is easy to read over every colour of every place, weather and light; now and then one passes, and the next time another | JVM unit | `:app` `AirTest` |
+| Every language has its own flag, all in one shape; the sign of a round is read as the name of its language and not as a flag; pictures `kids-flags`, `kids-flags-night` | JVM unit, instrumented | `:app` `FlagsTest`, `KidsFlagsTest` |
 | A visit starts in any language that is on and never in one that is off | JVM unit | `:lib:kids` `RoundsTest` |
 | The journey on the screen: over within eight seconds, a touch ends it at once, the grown-up's corner works during it, the friends are big enough and say their word or number, narrow, sideways and on a tablet; pictures `kids-journey-*`, `kids-meadow*` | instrumented | `:app` `KidsJourneyTest` |
 | Each game in every weather by day and by night; pictures `kids-weather-*`, to be looked at | instrumented | `:app` `KidsWeatherTest` |

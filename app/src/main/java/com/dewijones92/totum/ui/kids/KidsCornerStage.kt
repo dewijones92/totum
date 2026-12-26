@@ -266,21 +266,25 @@ private fun RoundAt(
 
 @Composable
 private fun LanguageName(round: Round) = FlowRow(
-    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+    itemVerticalAlignment = Alignment.CenterVertically,
     modifier = Modifier
-        .background(KIDS_PAPER, RoundedCornerShape(24.dp))
-        .padding(horizontal = 18.dp, vertical = 8.dp)
+        .background(KIDS_PAPER, RoundedCornerShape(20.dp))
+        .padding(horizontal = 12.dp, vertical = 8.dp)
         .testTag(KIDS_LANGUAGE_TAG)
         .semantics(mergeDescendants = true) {},
 ) {
+    WavingFlag(round.language, FLAG)
     val names = listOf(round.language.ownName, round.language.englishName).distinct()
-    names.forEachIndexed { nth, name ->
-        Text(
-            text = name,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = if (nth == 0) FontWeight.Bold else FontWeight.Normal,
-            color = KidsInk,
-        )
+    Column {
+        names.forEachIndexed { nth, name ->
+            Text(
+                text = name,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = if (nth == 0) FontWeight.Bold else FontWeight.Normal,
+                color = KidsInk,
+            )
+        }
     }
 }
 
@@ -390,6 +394,7 @@ internal const val KIDS_LANGUAGE_TAG = "kids-language"
 internal const val KIDS_HOME_TAG = "kids-home"
 private val TELLER = 92.dp
 private val WIDE_SIDE = 148.dp
+private val FLAG = 48.dp
 private const val WIDE_TELLER = 0.8f
 private const val CHEERS_MS = 800
 internal val KIDS_PAPER = KidsLight.copy(alpha = 0.95f)
