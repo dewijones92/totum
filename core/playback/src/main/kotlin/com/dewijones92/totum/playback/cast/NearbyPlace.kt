@@ -72,8 +72,10 @@ internal class NearbyPlace(private val now: () -> Long) {
     private fun isShortOfWhatWasAsked(toldMs: Long?): Boolean = toldMs != null && toldMs < askedMs - EARLY_MS
 
     private fun countWhatPlayed(latest: CastReading) {
-        val first = firstToldMs ?: latest.positionMs.also { firstToldMs = it }
-        hasMoved = hasMoved || latest.positionMs != first
+        if (!latest.isOwnGuess) {
+            val first = firstToldMs ?: latest.positionMs.also { firstToldMs = it }
+            hasMoved = hasMoved || latest.positionMs != first
+        }
         playingAtMs?.let { playedMs += (latest.atMs - it).coerceAtLeast(0L) }
         playingAtMs = latest.atMs.takeIf { latest.playing }
     }

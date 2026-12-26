@@ -10,6 +10,7 @@ internal class FakeCastControl(
     private val refusal: String? = null,
     private var currentVolume: Int? = 40,
     private val pauseFails: Boolean = false,
+    private val now: () -> Long = { 10_000L },
 ) : CastControl {
     val calls = mutableListOf<String>()
     val pictures = mutableListOf<Boolean>()
@@ -32,6 +33,7 @@ internal class FakeCastControl(
 
     override fun seek(positionMs: Long) {
         calls += "seek:$positionMs"
+        currentReading = currentReading?.movedTo(positionMs, now())
     }
 
     override fun volume(percent: Int) {

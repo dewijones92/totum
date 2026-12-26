@@ -46,14 +46,24 @@ class AnItemForASlowTvTest {
         val played = mutableListOf<String>()
         val playsAskedFor = MutableStateFlow(0L)
         val homeDevicePicks = MutableStateFlow(0L)
+        val starts = CastStarts { test.testScheduler.currentTime }
+        private var session = Any()
+        private val scanner = EmptyNearbyScanner(listOf(slowTv, otherTv)).apply {
+            onSelected = { route ->
+                starts.chosen(route.removePrefix("route-"), route)
+                session = Any()
+                starts.sessionStarting(session, null)
+                true
+            }
+        }
         val controller = NearbyDeviceController(
-            scanner = EmptyNearbyScanner(listOf(slowTv, otherTv)),
+            scanner = scanner,
             credentials = InMemoryAirPlayCredentialStore(),
             playbackController = playback,
             selectPhoneTarget = {},
             playOnPhone = { played += it.item.id.value },
             chromecast = ChromecastPorts(
-                CastStarts { test.testScheduler.currentTime },
+                starts,
                 operations = null,
                 connecting = { it },
                 settleHandOver = {},
@@ -71,6 +81,11 @@ class AnItemForASlowTvTest {
 
         fun waits(ms: Long) {
             test.advanceTimeBy(ms)
+            test.runCurrent()
+        }
+
+        fun theChromecastConnects(name: String) {
+            starts.connected(session, name)
             test.runCurrent()
         }
 
@@ -208,5 +223,26 @@ class AnItemForASlowTvTest {
 
         assertEquals(listOf("a"), played)
         assertEquals("the item from before is not asked for", false, playback.nearbyConnects.last().third)
+    }
+
+    @Test
+    fun `an item that waits for the Chromecast way of such a TV is kept as well`() = rigged {
+        val byCast = slowTv.copy(
+            id = "cc-Slow TV",
+            protocol = DiscoveredProtocol.CHROMECAST,
+            routeId = "route-Slow TV",
+            alternatives = listOf(slowTv),
+        )
+        chooses("a", on = byCast)
+        controller.chooseProtocol(byCast)
+        waits(1_000)
+
+        controller.connect(byCast)
+        waits(1_000)
+        controller.chooseProtocol(byCast)
+        waits(1_000)
+        theChromecastConnects("Slow TV")
+
+        assertEquals(listOf("a"), played)
     }
 }
