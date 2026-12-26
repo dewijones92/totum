@@ -2,6 +2,7 @@ package com.dewijones92.totum.playback.cast
 
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.playback.cast.control.CastReading
+import com.dewijones92.totum.playback.cast.control.KEPT_PLACE_HOLDS_MS
 
 internal class NearbyPlace(private val now: () -> Long) {
     var askedMs: Long = 0L
@@ -14,13 +15,18 @@ internal class NearbyPlace(private val now: () -> Long) {
     private var playedMs = 0L
     private var playingAtMs: Long? = null
     private var ourClockTold = false
+    private var isKeptPlace = true
+    private var keptLengthMs: Long? = null
+
+    var isHeld = false
+        private set
 
     val hasPlayedByOurClock: Boolean get() = !hasMoved && playedMs > SETTLES_MS
 
     private val tellsNoPlace: Boolean
         get() = !hasMoved && (playedMs > SETTLES_MS || isShortOfWhatWasAsked(firstToldMs))
 
-    val lengthMs: Long? get() = heard?.durationMs?.takeIf { it > 0 }
+    val lengthMs: Long? get() = (heard?.durationMs ?: keptLengthMs)?.takeIf { it > 0 }
 
     fun askFor(positionMs: Long) {
         askedMs = positionMs.coerceAtLeast(0L)
@@ -36,6 +42,9 @@ internal class NearbyPlace(private val now: () -> Long) {
         playedMs = 0L
         playingAtMs = null
         ourClockTold = false
+        isKeptPlace = true
+        isHeld = false
+        keptLengthMs = null
     }
 
     fun arrived() {
@@ -45,16 +54,36 @@ internal class NearbyPlace(private val now: () -> Long) {
     fun seekTo(positionMs: Long) {
         val before = heard
         askFor(positionMs)
+        isKeptPlace = false
         heard = before?.movedTo(askedMs, askedAtMs)
     }
 
     fun believed(latest: CastReading): CastReading? {
         countWhatPlayed(latest)
-        isThere = isThere || !isShortOfWhatWasAsked(latest.positionMs) || now() - askedAtMs > SETTLES_MS
-        if (!isThere) return null
+        val hasWaited = now() - askedAtMs > SETTLES_MS
+        val holds = isKeptPlace && hasMoved && playedMs <= KEPT_PLACE_HOLDS_MS
+        isThere = isThere || !isShortOfWhatWasAsked(latest.positionMs) || hasWaited && hasMoved && !holds
+        if (!isThere && !hasWaited) return null
+        val wasHeld = isHeld
+        isHeld = !isThere && hasMoved
+        if (isHeld) return keptOver(latest, isNews = !wasHeld)
         val there = if (tellsNoPlace) byOurClock(latest) else latest
         if (there.playsNow != null) heard = there
         return there
+    }
+
+    private fun keptOver(latest: CastReading, isNews: Boolean): CastReading {
+        if (isNews) {
+            Diag.log(
+                CastControlBridge.TAG,
+                "dewidebug nearby: the device plays at ${latest.positionMs}ms and was to start at ${askedMs}ms, so " +
+                    "that place is kept until it gets there, a jump is made, or it has played " +
+                    "${KEPT_PLACE_HOLDS_MS}ms [playedMs=$playedMs]",
+            )
+        }
+        heard = null
+        keptLengthMs = latest.durationMs
+        return latest.movedTo(askedMs, latest.atMs)
     }
 
     private fun byOurClock(latest: CastReading): CastReading {

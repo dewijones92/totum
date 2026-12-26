@@ -566,12 +566,16 @@ For every DLNA and AirPlay device the phone casts to by itself:
 - Letting go of a device, or losing it, keeps the place. An item that had finished there does not start on the phone.
 - A TV that never tells its place is counted by the phone's own clock, from where it was asked to start. So the place shown and
   saved is right, and the queue goes on after it too.
+- A DLNA device or a Kodi that plays from the beginning instead of the kept place is asked to jump again, three times in all. The kept
+  place stays until it gets there, somebody jumps, or it has played for two minutes. After the third time:
+  `⚠️ <TV> started this from the beginning, it did not go to 5:00`.
 - An older AirPlay receiver that hangs up when an item is over has finished it, and the next one plays.
 - A DLNA device that offers no volume says `it takes no volume from Totum, so use its own remote`.
 
 In a report: `nearby <id> would not play at <n>ms (<reason>); the queue may go on|it waits here`, then `[advance] <id> would not play on
 the device … -> the queue goes on|it waits here: <why>`; `nearby onEnded … short of its end, so it waits here`; `the look for a picture
-took <n>ms`. Not seen on a real TV. Why:
+took <n>ms`; `the start at <n>ms: AGAIN|THERE|MISSED (the renderer is … after <n> time(s))`; `the device plays at <n>ms and was to
+start at <n>ms, so that place is kept`. Not seen on a real TV. Why:
 [ADR 201](../adr/0201-nearby-device-discovery-and-shared-kotlin-dlna-and-airplay.md)'s last amendment.
 
 ## Sound or picture on a device (2026-12-26, [ADR 302](../adr/0302-a-screen-gets-the-picture-and-a-speaker-the-sound.md))
