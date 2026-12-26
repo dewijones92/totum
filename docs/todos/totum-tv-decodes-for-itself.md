@@ -18,7 +18,8 @@ makes no sense: it has to decode first, and then it can simply show it.
    before it, or a soundbar gets less than it could.
 2. **The TV's hardware decoder.**
 3. **A decoder in software**, Android's or our own.
-4. **The phone converts.** The Pi converts sound only: it is too slow for a picture.
+4. **The phone converts.** The Pi never encodes a picture, it is too slow (Dewi, 26 Dec 2026): it sends the original, repackages, or
+   converts sound.
 
 ## Sound: our own decoder
 
@@ -64,5 +65,4 @@ as well, so a TV may say 1080 and stutter.
 
 ## The choice on the phone
 
-For each TV: "Who does the hard work? Automatic (best) · The TV · This phone · The Pi at home". It appears only once something can
-convert, and the Pi is offered only for sound.
+For each TV: "Who does the hard work? Automatic · The TV · This phone". It appears only once something can convert.
