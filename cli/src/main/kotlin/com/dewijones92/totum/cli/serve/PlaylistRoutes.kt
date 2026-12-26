@@ -75,7 +75,8 @@ internal class SharedPlaylistsFile(
     private fun save(next: SharedPlaylistBook) {
         file.parentFile?.mkdirs()
         keepADaysCopy()
-        file.writeTextReplacing(SharedPlaylistJson.encodeToString(SharedPlaylistBook.serializer(), next), durable = true)
+        val text = SharedPlaylistJson.encodeToString(SharedPlaylistBook.serializer(), next)
+        file.writeTextReplacing(text, durable = true)
     }
 
     private fun keepADaysCopy() {
