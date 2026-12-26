@@ -1,0 +1,178 @@
+package com.dewijones92.totum.playback.cast
+
+import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.domain.sending.Receiver
+import com.dewijones92.totum.domain.sending.SendWay
+import com.dewijones92.totum.domain.sending.Sending
+import com.dewijones92.totum.domain.sending.Step
+import com.dewijones92.totum.domain.sending.StepKind
+import com.dewijones92.totum.domain.sending.StepState
+import com.dewijones92.totum.domain.sending.Tried
+import com.dewijones92.totum.domain.sending.Unseen
+import com.dewijones92.totum.domain.sending.Why
+import com.dewijones92.totum.domain.sending.inOneLine
+
+/**
+ * Writes down what happens while items are sent to one device. The code that decides calls it, on the phone and on
+ * the Pi alike, and nothing else makes a [Sending]. [tell] gets all of them after each change, and one without an item
+ * while there is only the device. A step of the device needs no item id. What is told about an item that was not begun,
+ * or was let go, is passed over: it comes from a try that is over.
+ */
+public class SendingRecorder(
+    private var to: Receiver,
+    private val times: UsualTimes = UsualTimes(),
+    private val now: () -> Long = System::currentTimeMillis,
+    private val tell: (List<Sending>) -> Unit,
+) {
+    private var device = Sending(to = to, steps = StepKind.OF_THE_DEVICE.map(::Step), startedAtMs = now())
+    private val items = LinkedHashMap<String, Sending>()
+
+    @Synchronized
+    public fun receiver(learned: (Receiver) -> Receiver) {
+        val next = learned(to)
+        if (next == to) return
+        to = next
+        publish(device)
+    }
+
+    @Synchronized
+    public fun begin(itemId: String) {
+        items[itemId] = fresh(itemId, to, now())
+        publish(items.getValue(itemId))
+    }
+
+    /** The way that was tried is dropped and another one follows. */
+    @Synchronized
+    public fun tryAnotherWay(itemId: String, why: Why) {
+        val before = items[itemId] ?: return
+        val dropped = Tried(before.picture, before.sound, why, now() - before.startedAtMs)
+        items[itemId] = fresh(itemId, to, now()).copy(tried = before.tried + dropped, without = before.without)
+        publish(items.getValue(itemId))
+    }
+
+    /** For everything but the steps. */
+    @Synchronized
+    public fun about(itemId: String, facts: Sending.() -> Sending) {
+        val before = items[itemId] ?: return
+        change(before, before.facts().copy(steps = before.steps))
+    }
+
+    public fun going(kind: StepKind, itemId: String? = null, percent: Int? = null): Unit = move(kind, itemId) { state ->
+        when (state) {
+            is StepState.Going -> state.copy(percent = percent ?: state.percent)
+            is StepState.Done, is StepState.Hangs -> state
+            else -> StepState.Going(now(), percent)
+        }
+    }
+
+    public fun done(kind: StepKind, itemId: String? = null): Unit = move(kind, itemId) { state ->
+        if (state is StepState.Done) state else StepState.Done(state.startedAt()?.let { now() - it })
+    }
+
+    /** Only a watch says this, after the time it allows. */
+    public fun hangs(kind: StepKind, itemId: String? = null): Unit = move(kind, itemId) { state ->
+        when (state) {
+            is StepState.Done, is StepState.Failed, is StepState.Hangs -> state
+            else -> StepState.Hangs(state.startedAt() ?: now(), times.of(to.way, kind))
+        }
+    }
+
+    public fun failed(kind: StepKind, why: Why, itemId: String? = null): Unit = move(kind, itemId) { state ->
+        StepState.Failed(why, state.startedAt()?.let { now() - it })
+    }
+
+    public fun notNeeded(kind: StepKind, itemId: String): Unit = move(kind, itemId) { StepState.NotNeeded }
+
+    public fun cannotSee(kind: StepKind, why: Unseen, itemId: String): Unit =
+        move(kind, itemId) { StepState.CannotSee(why) }
+
+    @Synchronized
+    public fun forget(itemId: String) {
+        if (items.remove(itemId) != null) publish(device)
+    }
+
+    @Synchronized
+    private fun move(kind: StepKind, itemId: String?, next: (StepState) -> StepState) {
+        val before = (if (kind.ofTheDevice) device else items[itemId]) ?: return
+        val state = before.steps.first { it.kind == kind }.state
+        val after = next(state)
+        if (after == state) return
+        if (after is StepState.Done) after.tookMs?.let { times.took(to.way, kind, it) }
+        val moved = before.copy(steps = before.steps.map { if (it.kind == kind) Step(kind, after) else it })
+        change(before, if (kind == StepKind.PLAYING && after is StepState.Done) moved.nowThatItPlays(now()) else moved)
+    }
+
+    private fun change(before: Sending, after: Sending) {
+        if (after == before) return
+        val itemId = after.itemId
+        if (itemId == null) device = after else items[itemId] = after
+        publish(after, worthALine = after.withoutCounts() != before.withoutCounts())
+    }
+
+    private fun publish(changed: Sending, worthALine: Boolean = true) {
+        val whole = { sending: Sending ->
+            val steps = if (sending.itemId == null) sending.steps else device.steps + sending.steps
+            sending.copy(to = to, steps = steps, saidAtMs = now())
+        }
+        if (worthALine) Diag.log(TAG, "dewidebug sending ${whole(changed).inOneLine()}")
+        tell(items.values.ifEmpty { listOf(device) }.map(whole))
+    }
+
+    private companion object {
+        const val TAG = "cast"
+    }
+}
+
+private fun fresh(itemId: String, to: Receiver, atMs: Long) =
+    Sending(itemId, to, steps = StepKind.OF_AN_ITEM.map(::Step), startedAtMs = atMs)
+
+/** Once it plays, no step before it can still be going on, whether its end was seen or not. */
+private fun Sending.nowThatItPlays(atMs: Long): Sending = copy(
+    steps = steps.map { step ->
+        when (val state = step.state) {
+            StepState.Waiting -> step.copy(state = StepState.CannotSee(Unseen.THE_DEVICE_DOES_NOT_SAY))
+            is StepState.Going -> step.copy(state = StepState.Done(atMs - state.startedAtMs))
+            is StepState.Hangs -> step.copy(state = StepState.Done(atMs - state.startedAtMs))
+            is StepState.Failed -> step.copy(state = StepState.Done())
+            else -> step
+        }
+    },
+    playedAfterMs = playedAfterMs ?: (atMs - startedAtMs),
+)
+
+/** What changes many times a second is on the card, but gets no line in the log of its own. */
+private fun Sending.withoutCounts(): Sending = copy(
+    fetched = null,
+    steps = steps.map { step ->
+        val going = step.state as? StepState.Going
+        if (going == null) step else step.copy(state = going.copy(percent = null))
+    },
+)
+
+private fun StepState.startedAt(): Long? = when (this) {
+    is StepState.Going -> startedAtMs
+    is StepState.Hangs -> startedAtMs
+    else -> null
+}
+
+/** How long a step usually takes over one way of sending: the middle one of the last few that went well. */
+public class UsualTimes {
+
+    private val seen = HashMap<Pair<SendWay, StepKind>, ArrayDeque<Long>>()
+
+    @Synchronized
+    public fun took(way: SendWay, kind: StepKind, ms: Long) {
+        val times = seen.getOrPut(way to kind) { ArrayDeque() }
+        times.addLast(ms)
+        if (times.size > KEPT) times.removeFirst()
+    }
+
+    @Synchronized
+    public fun of(way: SendWay, kind: StepKind): Long? =
+        seen[way to kind]?.takeIf { it.size >= ENOUGH }?.sorted()?.let { it[it.size / 2] }
+
+    private companion object {
+        const val KEPT = 9
+        const val ENOUGH = 3
+    }
+}
