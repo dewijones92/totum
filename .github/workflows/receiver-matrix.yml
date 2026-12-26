@@ -3,6 +3,22 @@ name: Receiver matrix
 on:
   push:
     branches: ["scratch/receiver-matrix"]
+  pull_request:
+    paths:
+      - "core/cast/**"
+      - "core/playback/src/main/kotlin/com/dewijones92/totum/playback/cast/**"
+      - "cli/src/main/kotlin/com/dewijones92/totum/cli/serve/cast/**"
+      - "cli/src/test/kotlin/com/dewijones92/totum/cli/serve/cast/receivers/**"
+      - "tools/ci/receivers/**"
+      - ".github/workflows/receiver-matrix.yml"
+  schedule:
+    - cron: "17 3 * * 0"
+  workflow_dispatch:
+    inputs:
+      newest:
+        description: Take the newest release of each receiver instead of the pinned one
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -10,6 +26,9 @@ permissions:
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
+
+env:
+  RECEIVERS: ${{ (github.event_name == 'schedule' || inputs.newest) && 'newest' || 'pinned' }}
 
 jobs:
   android:
@@ -94,3 +113,23 @@ jobs:
           name: receivers-ubuntu
           path: seen/
           retention-days: 7
+
+  weekly:
+    name: Say what the newest receivers no longer do
+    needs: [android, kodi]
+    if: ${{ always() && github.event_name == 'schedule' && contains(needs.*.result, 'failure') }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Open the one issue, or bring it up to date
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ANDROID: ${{ needs.android.result }}
+          UBUNTU: ${{ needs.kodi.result }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: tools/ci/receivers/weekly-issue.sh
