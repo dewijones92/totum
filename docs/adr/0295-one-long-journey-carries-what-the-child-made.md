@@ -52,7 +52,7 @@ Food, animals and people are Fluent Emoji as before.
 
 The words are said by the same voices as before. **Nobody who speaks the languages has listened to any of it.**
 
-**Animals call with their own voices** when they are touched in *Tap and hear*, in the meadow and at the party, and then their word is said. The seven calls (`Calls`) are cut from recordings on Wikimedia Commons; `calls.tsv` has each one's
+**Animals call with their own voices** when they are touched in *Tap and hear*, in the meadow and at the party, and then their word is said. The calls (`Calls`) are cut from recordings on Wikimedia Commons; `calls.tsv` has each one's
 source, hash, piece, author and licence, and the grown-up's page shows them. An animal without a recording that is surely of it only says its word: a wrong call would teach something wrong.
 A sound classifier listened to each, not a person.
 

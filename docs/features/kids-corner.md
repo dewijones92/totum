@@ -35,7 +35,7 @@ Decisions: [ADR 285](../adr/0285-the-kids-corner-is-pictures-and-voices-kept-in-
   dances, juggles its pebble, yawns and sleeps, and giggles differently when its tummy, nose, ears or tail is touched. It is never sad and never waits for anybody.
 - **The dressing-up box** (top right on the map, once there is something in it): each stop gives one thing to wear or hold. A touch puts it on or takes it off. The box fills over two rides; nothing is ever taken away.
 - **Things have a sound**: the train toots, eggs crack, the oven rings, fruit and pumpkins pop, candles are puffed out, a whale splashes. All soft, and never under a word.
-- **Animals have their own voice**: a cow, sheep, pig, hen, duck, cat or dog that is touched calls, and then its word is said.
+- **Animals have their own voice**: a cow, sheep, hen, duck, cat or dog that is touched calls, and then its word is said.
 - **🎵 A quiet tune** plays on the map, in the patch, the bakery and the four games, and stops for every word. A switch on the grown-up's page turns the tunes off.
 - **The map** has five places. One is the four games below; 🏠 and the small castle lead back to it. The others are the birthday journey: the train goes from one to the next, and the next one glows.
 - **🎃 The pumpkin patch**: drive the tractor to the pumpkin and two animals, then load three pumpkins onto wagons of their size.
