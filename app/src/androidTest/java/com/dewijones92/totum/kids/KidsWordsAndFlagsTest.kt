@@ -1,17 +1,26 @@
 package com.dewijones92.totum.kids
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import com.dewijones92.totum.di.fake.FakeAppContainer
+import com.dewijones92.totum.theme.KidsLight
+import com.dewijones92.totum.theme.KidsSun
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.TestShots
 import com.dewijones92.totum.ui.kids.EVERY
+import com.dewijones92.totum.ui.kids.KIDS_AGAIN_TAG
+import com.dewijones92.totum.ui.kids.KIDS_CARD_TAG
 import com.dewijones92.totum.ui.kids.KIDS_FLAG_TAG
 import com.dewijones92.totum.ui.kids.KIDS_LANGUAGE_TAG
 import com.dewijones92.totum.ui.kids.KIDS_PAGE_TAG
@@ -23,6 +32,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import kotlin.math.abs
 
 class KidsWordsAndFlagsTest {
 
@@ -198,6 +208,27 @@ class KidsWordsAndFlagsTest {
         saying("bike", Language.MANDARIN)
         TestShots.take("kids-tablet-find")
     }
+
+    @Test
+    fun theDragonsWordDoesNotGiveTheAnswerAway() {
+        val asked = Question(games.picture("bike"), listOf(games.picture("dog")), place = 1)
+        games.show(FindRound(Language.WELSH, listOf(asked)))
+        saying("bike", Language.WELSH)
+        assertEquals("the word beside the dragon is lit", KidsSun, paperOf("bike", within = KIDS_AGAIN_TAG))
+        assertEquals("its card is not", KidsLight, paperOf("bike", within = "${KIDS_CARD_TAG}1"))
+        saying("dog", Language.WELSH)
+        assertEquals("a card that was touched says its word", KidsSun, paperOf("dog", within = "${KIDS_CARD_TAG}0"))
+    }
+
+    private fun paperOf(id: String, within: String): Color {
+        val tag = hasTestTag("${KIDS_WORD_TAG}cy/$id") and hasAnyAncestor(hasTestTag(within))
+        val picture = compose.onNode(tag, useUnmergedTree = true).captureToImage().toPixelMap()
+        val row = (0 until picture.width).map { picture[it, picture.height / 12] }
+        return listOf(KidsSun, KidsLight).maxBy { paper -> row.count { it.isNearly(paper) } }
+    }
+
+    private fun Color.isNearly(other: Color) =
+        maxOf(abs(red - other.red), abs(green - other.green), abs(blue - other.blue)) < 0.02f
 
     @Test
     fun onALargeTabletTheyCount() {

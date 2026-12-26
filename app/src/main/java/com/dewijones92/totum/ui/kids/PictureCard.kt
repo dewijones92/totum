@@ -61,6 +61,7 @@ internal fun PictureCard(
     window: List<Color> = KidsWindows[spot % KidsWindows.size],
     number: Int? = null,
     faceDown: Boolean = false,
+    asked: Clip? = null,
 ) {
     val lively = rememberLively()
     val side = size.height
@@ -78,7 +79,7 @@ internal fun PictureCard(
     ) {
         CardFace(spot, side, drawn, clock, lively, window, faceDown, plan = plan)
         number?.let { Number(it, side) }
-        if (plan.tag > 0f) WordOnACard(word, DpSize(size.width * 0.9f, side * plan.tag))
+        if (plan.tag > 0f) WordOnACard(word, DpSize(size.width * 0.9f, side * plan.tag), lights = word != asked)
     }
 }
 
@@ -154,10 +155,11 @@ private fun BoxScope.Number(number: Int, side: Dp) = Box(
 ) { Letters("$number", side * 0.23f, colour = KidsWagons[number % KidsWagons.size].last()) }
 
 @Composable
-private fun BoxScope.WordOnACard(word: Clip?, size: DpSize) {
+private fun BoxScope.WordOnACard(word: Clip?, size: DpSize, lights: Boolean) {
     val here by animateFloatAsState(if (word == null) 0f else 1f, tween(TURNS_MS), label = "the word comes")
     if (word == null) return
-    NameTag(word, Modifier.align(Alignment.BottomCenter).size(size).graphicsLayer { alpha = here })
+    val placed = Modifier.align(Alignment.BottomCenter).size(size).graphicsLayer { alpha = here }
+    NameTag(word, placed, lights = lights)
 }
 
 private fun DrawScope.stage(plan: CardPlan) {

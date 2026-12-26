@@ -66,11 +66,17 @@ internal val Language.letters: LocaleList
 private class Lines(val word: TextLayoutResult, val reading: TextLayoutResult?)
 
 @Composable
-internal fun NameTag(clip: Clip, modifier: Modifier = Modifier, grows: Float = GROWS, middle: Boolean = true) {
+internal fun NameTag(
+    clip: Clip,
+    modifier: Modifier = Modifier,
+    grows: Float = GROWS,
+    middle: Boolean = true,
+    lights: Boolean = true,
+) {
     val written = LocalWritten.current
     val measurer = rememberTextMeasurer(cacheSize = 0)
     val lines = remember(clip, written, measurer) { measurer.lines(clip, written.readingOf(clip)) }
-    val said = written.saying.value == clip
+    val said = lights && written.saying.value == clip
     val large by animateFloatAsState(
         if (said) 1f else 0f,
         spring(Spring.DampingRatioLowBouncy, Spring.StiffnessMediumLow),

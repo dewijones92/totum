@@ -59,6 +59,7 @@ internal fun Pictures(round: Round, pictures: List<Picture>, clock: FloatState, 
                 onTap = { onTap(spot) },
                 language = round.language,
                 word = pictures[spot].word.clip(round.language),
+                asked = round.question,
             )
         }
     }

@@ -38,7 +38,8 @@ it to come up again. The words were only heard, although a child of three likes 
 - **A name tag lies along the lower edge of each card**, in the language of the round, and the picture stands above it: the tag never covers it, not even while it
   grows, because it grows downwards into the gap between the cards. No card is smaller for it; above two lines of Mandarin the picture is a little. **It is golden only as
   long as the voice says its word**, so that the eye learns which letters are that sound. A tag is as wide as its word, and a long word gets smaller letters: nothing is cut off.
-- Beside the dragon stands the word it asks for. When counting, a number is written once it is counted. A pair card shows its word only face up. A friend in the
+- Beside the dragon stands the word it asks for, and only that one is golden while it asks: the card with the answer stays plain, or a child would touch the golden one without listening.
+  When counting, a number is written once it is counted. A pair card shows its word only face up. A friend in the
   meadow shows it while it speaks.
 - **Mandarin** is written with the locale `zh-Hant-TW`, so that a phone draws the characters the way Taiwan writes them. Beneath them stands the reading: pinyin,
   ㄅㄆㄇ or nothing, chosen on the grown-up's page. ㄅㄆㄇ is made from the pinyin by a small table (`Zhuyin`); a test holds sixteen words against how they are
