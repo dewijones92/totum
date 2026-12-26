@@ -2,7 +2,7 @@
 title: Every row and the item page say where copies are, what they are and where the sound plays from
 kind: adr
 status: accepted
-updated: 2026-12-24
+updated: 2026-12-26
 ---
 
 # 209. Every row and the item page say where copies are, what they are and where the sound plays from
@@ -11,6 +11,8 @@ updated: 2026-12-24
 - Date: 2026-12-04
 - Amended: 2026-12-24 by [ADR 278](0278-everything-you-can-play-says-where-it-is-kept.md): `itemCopies` became `keptWhere`, which also answers when there is no copy;
   `CopyLines` became `KeptLines`. The words for a copy are unchanged.
+- Amended: 2026-12-26 by [ADR 292](0292-the-copy-in-your-hand-comes-first-and-says-so.md): the copy on this device says "On this phone", comes first and stands
+  out; the Pi's says "Also" or "Only".
 
 ## Context
 

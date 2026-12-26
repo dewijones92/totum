@@ -3,7 +3,7 @@ title: Offline queue
 kind: feature
 status: shipped
 area: downloads
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 # Offline queue
@@ -209,7 +209,7 @@ three shares.
 
 | Where | What it says |
 |---|---|
-| Queue banner | `All 77 ready to play offline` · `62 ready offline · 2 to download by hand` · `73 ready offline · 4 can't be downloaded` · `60 of 77 ready offline · 17 still to fetch` · `Waiting for Wi-Fi to download 9 items` · `Automatic downloads are off · 5 items not saved offline`. What can only be streamed is not in "x of y" and stands at the end: `60 of 77 ready offline · 17 still to fetch · 2 can only be streamed` |
+| Queue banner | `All 77 on this phone, ready to play offline` · `62 on this phone · 2 to download by hand` · `73 on this phone · ☁️ 4 online only` · `60 of 77 on this phone · 17 still to fetch` · `Waiting for Wi-Fi to download 9 items` · `Automatic downloads are off · 5 items not saved`. What can only be streamed is not in "x of y" and stands at the end: `60 of 77 on this phone · 17 still to fetch · ☁️ 2 online only` |
 | Queue row, fetching | `Downloading 42%`, or `Downloading…` when the server sends no length |
 | Queue row, impossible | `Online only`, in words |
 | Library | An in-progress section at the top, with a bar **and** a percentage |

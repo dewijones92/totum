@@ -3,7 +3,7 @@ title: Row status — pillar, played, offline
 kind: feature
 status: shipped
 area: ui
-updated: 2026-12-24
+updated: 2026-12-26
 ---
 
 # Every row says what it is
@@ -164,21 +164,35 @@ outcomes rather than one indistinguishable pass.
 
 ## Where the copies are, and what they are (2026-12-04, report #278, ADR 209)
 
-Under the icon row every row carries one line per copy, from the one seam `keptWhere` (it was `itemCopies` until ADR 278): `📱 Video ·
-720p · 412 MB` for the phone's file, `🏠 On the Pi · Video · 1.8 GB` for a finished Pi job. Sound-only copies say `Sound`
+Under the icon row every row carries one line per copy, from the one seam `keptWhere` (it was `itemCopies` until ADR 278): `📱 On this
+phone · Video · 720p · 412 MB` for the phone's file, and the Pi's finished job after it (the words: the last section of this page). Sound-only copies say `Sound`
 and never a height; a height or size that is not known is left out. The Pi's own running, waiting or failed job still
 shows its words beside a phone copy (`homeTransferShown`; it used to be hidden); a DONE job is the 🏠 line instead of the
 old "✅ On Phone and Pi". The size is one `File.length()` on the IO dispatcher for a composed row only. Tests: `ItemCopiesTest`.
 
 A copy's size is written once, in its copy line, in every list. The Library's Downloads row used to add its own
-`💾 9.4 MB` fact under `📱 Sound · 9.4 MB`; it is gone (ADR 209, amended 2026-12-04), and a size that is not known is
+`💾 9.4 MB` fact under the copy line; it is gone (ADR 209, amended 2026-12-04), and a size that is not known is
 left out rather than shown as `0 B`. Test: `AFinishedDownloadSaysItsSizeOnceTest`.
 
 ## Always an answer (2026-12-24, [ADR 278](../adr/0278-everything-you-can-play-says-where-it-is-kept.md))
 
 There is always an answer: `keptWhere` (`:core:domain`) answers for every item, and `KeptLines` (`ui/common/KeptLines.kt`)
-draws it on every surface. An item with no copy says `🌐 Not saved`, `☁️ Online only`, or `❔ Not on the phone, maybe on the Pi` when a
+draws it on every surface. An item with no copy says `🌐 Not saved`, `☁️ Online only`, or `❔ Not on this phone, maybe on the Pi` when a
 home server is set up, did not answer and nothing is remembered. Those words sit beside the icons, so the row is no taller; only a real copy
 has a line of its own. While the Pi is being asked for the first time, the row says nothing yet. A collection says how much of it is kept through `HoldingLines`. The ADR has the full list of surfaces, and the
 exceptions are in ADR 108. Tests: `KeptWhereTest`, `PiKnowledgeTest`, `KeptTallyTest`, `EveryThingShownSaysWhereItIsKeptTest`,
 `KeptSideBySideTest`.
+
+## The copy in your hand comes first (2026-12-26, finding #355, [ADR 292](../adr/0292-the-copy-in-your-hand-comes-first-and-says-so.md))
+
+A film saved here and on the Pi read as if it was only on the Pi: its own copy was a grey line with no word for "here". Now:
+
+| Where it is | What it says |
+|---|---|
+| here | `📱 On this phone · Video · 1080p · 1.96 GB`, the place bold and in the accent colour |
+| here and on the Pi | that line, then a grey `🏠 Also on the Pi`, which names only what is different (`· 720p`) |
+| only on the Pi | `🏠 Only on the Pi · Video · 1.8 GB`; while a copy is on its way here, `🏠 On the Pi · …` |
+
+On a tablet every text says "tablet". `copyLines` (`ui/common/CopyLine.kt`) makes the lines, `KeptLines` draws them, and the item page and
+Details add "plays offline". Logged at start: `this device is called a …`. Tests: `ItemCopiesTest`, `TheCopyInYourHandComesFirstTest`,
+`ATabletIsNeverCalledAPhoneTest`.
