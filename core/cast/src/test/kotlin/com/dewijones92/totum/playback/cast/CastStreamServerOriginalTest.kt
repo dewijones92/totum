@@ -261,6 +261,18 @@ class CastStreamServerOriginalTest {
     }
 
     @Test
+    fun `sound in pieces with an index, as YouTube gives it, is sound and not a film`() {
+        val sound = File(dir, "sound.m4a").apply { writeBytes(soundInPieces()) }
+        val film = resource("avc-fragmented-sidx.mp4")
+
+        val given = given(CastItem("apart", film.path, separateAudioUrl = sound.path, listening = true))
+
+        assertEquals(FileKind("audio/mp4"), given.file.kind)
+        assertTrue(get(given.url).second.contentEquals(sound.readBytes()))
+        assertEquals(NoOriginal.ONLY_THE_SOUND_OF_A_FILM, whyNot(CastItem("film", film.path, listening = true)))
+    }
+
+    @Test
     fun `a live list has no original, and away from Wi-Fi nothing has`() {
         assertEquals(NoOriginal.A_LIST, whyNot(CastItem("live", "https://radio.example/live.m3u8")))
         assertEquals(NoOriginal.A_LIST, whyNot(CastItem("dash", "https://radio.example/live.mpd")))
