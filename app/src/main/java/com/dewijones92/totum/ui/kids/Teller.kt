@@ -50,7 +50,7 @@ internal fun Teller(asked: Clip, voice: KidsVoice, look: Look, modifier: Modifie
         }
     val mango = @Composable {
         LocalMango.current?.let { mascot ->
-            MangoHere(mascot, look.clock, Modifier.height(side)) { voice.say(listOf(asked)) }
+            MangoHere(mascot, look.clock, Modifier.height(side * WITH_ROOM_TO_JUMP)) { voice.say(listOf(asked)) }
         }
     }
     val high = LocalWritten.current.high(asked.language)
@@ -107,4 +107,5 @@ private fun DrawScope.bubble(speakingAt: Float?) {
     }
 }
 
+private const val WITH_ROOM_TO_JUMP = 1.12f
 internal const val KIDS_AGAIN_TAG = "kids-again"

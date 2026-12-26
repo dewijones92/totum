@@ -33,7 +33,8 @@ class SqueakTest {
     @Test
     fun `Mango is quiet while a word is said, while it waits and in its sleep`() {
         val quiet = listOf(
-            Mood.Rests, Mood.Listens, Mood.Thinks, Mood.Points(Dot(0f, 0f)), Mood.Dances(500), Mood.Juggles, Mood.Sleeps,
+            Mood.Rests, Mood.Listens, Mood.Thinks, Mood.Points(Dot(0f, 0f)), Mood.Dances(500), Mood.Juggles,
+            Mood.Sleeps,
         )
         quiet.forEach { assertNull("$it", Squeak.of(it)) }
     }

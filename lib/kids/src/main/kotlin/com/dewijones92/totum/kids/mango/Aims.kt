@@ -16,6 +16,7 @@ import com.dewijones92.totum.kids.mango.Joint.LIES
 import com.dewijones92.totum.kids.mango.Joint.LIFT
 import com.dewijones92.totum.kids.mango.Joint.LOOK_X
 import com.dewijones92.totum.kids.mango.Joint.LOOK_Y
+import com.dewijones92.totum.kids.mango.Joint.REACH
 import com.dewijones92.totum.kids.mango.Joint.RIGHT_EAR
 import com.dewijones92.totum.kids.mango.Joint.RIGHT_ELBOW
 import com.dewijones92.totum.kids.mango.Joint.RIGHT_SHOULDER
@@ -25,6 +26,7 @@ import com.dewijones92.totum.kids.mango.Joint.TAIL_MIDDLE
 import com.dewijones92.totum.kids.mango.Joint.TAIL_ROOT
 import com.dewijones92.totum.kids.mango.Joint.TAIL_TIP
 import com.dewijones92.totum.kids.mango.Joint.TALL
+import com.dewijones92.totum.kids.mango.Joint.TONGUE
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sin
@@ -56,9 +58,13 @@ private fun FloatArray.pointing(mood: Mood.Points) {
     val up = 86f - mood.at.y.coerceIn(-1f, 1f) * 26f
     this[(if (right) RIGHT_SHOULDER else LEFT_SHOULDER).ordinal] = up
     this[(if (right) RIGHT_ELBOW else LEFT_ELBOW).ordinal] = 4f
-    this[LOOK_X.ordinal] = mood.at.x.coerceIn(-1f, 1f)
+    this[REACH.ordinal] = if (right) 1f else -1f
+    this[LOOK_X.ordinal] = if (right) 1f else -1f
     this[LOOK_Y.ordinal] = mood.at.y.coerceIn(-1f, 1f)
+    this[HEAD.ordinal] = if (right) 8f else -8f
     this[LEAN.ordinal] = if (right) 6f else -6f
+    this[SCARF.ordinal] = if (right) 0f else TO_THE_OTHER_SIDE
+    this[TAIL_MIDDLE.ordinal] = if (right) OUT_OF_THE_WAY else 0f
 }
 
 internal fun FloatArray.alive(mood: Mood, since: Float, nowMs: Long) {
@@ -99,7 +105,7 @@ private fun FloatArray.shaking(since: Float, by: Float) {
 
 private fun FloatArray.hopping(since: Float) {
     val hops = abs(wave(since * 1.25f)) * (1f - since / 2.6f).coerceIn(0f, 1f)
-    this[LIFT.ordinal] += hops * 62f
+    this[LIFT.ordinal] += hops * 44f
     this[TALL.ordinal] += (hops - 0.4f) * 0.12f
 }
 
@@ -115,6 +121,8 @@ private fun wave(turns: Float): Float = sin(turns.mod(1f) * 2f * PI.toFloat())
 
 private const val BLINK_WINDOW_MS = 3_700L
 private const val BLINK_MS = 130L
+private const val TO_THE_OTHER_SIDE = -136f
+private const val OUT_OF_THE_WAY = 24f
 
 private val LISTENS = mapOf(
     HEAD to 13f, LEAN to 4f, RIGHT_EAR to -62f, LEFT_EAR to 10f, BROWS to 0.5f, JAW to 0.12f,
@@ -124,13 +132,13 @@ private val THINKS = mapOf(
     HEAD to -9f, LOOK_X to 0.5f, LOOK_Y to -0.8f, BROWS to 0.35f, CHEEK to 0.35f, JAW to 0.05f,
     RIGHT_SHOULDER to 30f, RIGHT_ELBOW to -128f, TAIL_TIP to 26f,
 )
-private val POINTS = mapOf(JAW to 0.6f, BROWS to 0.5f, TAIL_ROOT to -10f)
+private val POINTS = mapOf(JAW to 0.6f, BROWS to 0.5f)
 private val DANCES = mapOf(
     JAW to 0.8f, BROWS to 0.4f, LEFT_SHOULDER to 96f, LEFT_ELBOW to 30f, RIGHT_SHOULDER to 96f, RIGHT_ELBOW to 30f,
     TAIL_ROOT to 4f, TAIL_TIP to 8f,
 )
 private val JUGGLES = mapOf(
-    HEAD to 5f, LOOK_X to 0.5f, LOOK_Y to -0.7f, CHEEK to 0.8f, BROWS to 0.2f,
+    HEAD to 5f, LOOK_X to 0.5f, LOOK_Y to -0.8f, BROWS to 0.5f, JAW to 0f, TONGUE to 1f,
     RIGHT_SHOULDER to 82f, RIGHT_ELBOW to 34f,
 )
 private val SLEEPS = mapOf(
@@ -151,7 +159,8 @@ private val CURIOUS = mapOf(
     RIGHT_EAR to -48f, TAIL_TIP to 34f,
 )
 private val SURPRISED = mapOf(
-    LIFT to 104f, COILS to 1f, LIDS to 1.2f, BROWS to 1.2f, JAW to 0.8f, ROUND_MOUTH to 1f, RIGHT_EAR to -84f,
+    LIFT to 68f, TALL to 0.86f, COILS to 1f, LIDS to 1.2f, BROWS to 1.2f, JAW to 0.8f, ROUND_MOUTH to 1f,
+    RIGHT_EAR to -84f,
     LEFT_EAR to -14f, LEFT_SHOULDER to 102f, LEFT_ELBOW to 32f, RIGHT_SHOULDER to 102f, RIGHT_ELBOW to 32f,
     SCARF to 40f,
 )

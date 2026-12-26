@@ -86,6 +86,30 @@ class RigTest {
     }
 
     @Test
+    fun `no jump goes over the top of its frame`() {
+        moods.forEach { mood ->
+            val rig = Rig()
+            val bones = Bones()
+            for (now in 0L..2_600L step 16) {
+                rig.moves(mood, now, now, 16)
+                bones.follow(rig)
+                assertTrue("$mood at $now: ${bones.headY}", bones.headY - TUFT > -Bones.HIGH * 0.95f)
+            }
+        }
+    }
+
+    @Test
+    fun `it points with a long arm, and looks and leans the same way`() {
+        listOf(-1f, 1f).forEach { side ->
+            val rig = Rig().plays(Mood.Points(Dot(side, 0f)), 900)
+            val bones = Bones().apply { follow(rig) }
+            val arm = if (side < 0) bones.leftArm else bones.rightArm
+            assertTrue("$side: ${arm.x(2)}", arm.x(2) * side > 160f)
+            assertTrue(rig[Joint.LOOK_X] * side > 0.9f && rig[Joint.HEAD] * side > 5f && rig[Joint.LEAN] * side > 4f)
+        }
+    }
+
+    @Test
     fun `a finger finds the nose, the ears, the tummy and the tail`() {
         val bones = Bones().apply { follow(Rig(still = true).plays(Mood.Rests, 16)) }
         assertEquals(Spot.NOSE, bones.spot(bones.headX, bones.headY))
@@ -117,5 +141,9 @@ class RigTest {
         assertEquals(Mood.Tickled(Spot.BELLY, 0), mango.mood(30))
         assertNotNull(mango.touched(Dot(0f, -205f), 40))
         assertFalse(mango.mood(50) == Mood.Tickled(Spot.BELLY, 0))
+    }
+
+    private companion object {
+        const val TUFT = 124f
     }
 }

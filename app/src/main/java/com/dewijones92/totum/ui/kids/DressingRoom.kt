@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
+import com.dewijones92.totum.kids.mango.Bones
 import com.dewijones92.totum.kids.mango.Treasure
 import com.dewijones92.totum.kids.mango.draw
 import com.dewijones92.totum.theme.KidsKitchen
@@ -150,4 +151,4 @@ private val Treasure.title: Int
 
 internal const val KIDS_THING_TAG = "kids-thing-"
 internal const val KIDS_BOX_TAG = "kids-box"
-private const val TALL = 0.84f
+private const val TALL = Bones.HIGH / Bones.WIDE

@@ -15,8 +15,8 @@ internal class MangoBody {
     private val tailWidths = FloatArray(TAIL_WIDE.size)
 
     fun tail(pen: Pen, bones: Bones, rig: Rig) {
-        val thin = 1f - 0.68f * rig[Joint.COILS].coerceIn(0f, 1f)
-        repeat(tailWidths.size) { tailWidths[it] = TAIL_WIDE[it] * thin }
+        val coils = rig[Joint.COILS].coerceIn(0f, 1f)
+        repeat(tailWidths.size) { tailWidths[it] = TAIL_WIDE[it] + (COIL_WIDE - TAIL_WIDE[it]) * coils }
         brush.along(bones.tail, tailWidths)
         brush.draw(pen, Paint.FUR)
         repeat(RUNS) { nth -> brush.draw(pen, Paint.TIP, alpha = 0.11f, from = 0.46f + nth * 0.033f) }
@@ -43,11 +43,16 @@ internal class MangoBody {
         pen.foot(bones.feet.x(1), bones.feet.y(1), -kicks + 170f * lies, 1f)
     }
 
-    fun arm(pen: Pen, bones: Chain) {
+    fun arm(pen: Pen, bones: Chain, points: Boolean) {
         arm.along(bones, ARM_WIDE)
         arm.draw(pen, Paint.ARM)
         val turned = atan2(bones.y(2) - bones.y(1), bones.x(2) - bones.x(1)) * 180f / PI.toFloat() + 90f
         pen.around(bones.x(2), bones.y(2), turned) {
+            if (points) {
+                pen.from(2f, -10f)
+                pen.to(2f, -36f)
+                pen.stroke(Paint.ARM, 12f)
+            }
             pen.oval(0f, -3f, 16f, 15f, Paint.ARM)
             for (side in FINGERS) {
                 pen.from(side, -8f)
@@ -92,6 +97,7 @@ private fun Pen.leaf(x: Float, y: Float, turned: Float, nth: Int, tiny: Boolean)
 }
 
 private const val RUNS = 15
+private const val COIL_WIDE = 8f
 private const val LEAVES = 3
 private val STANDS_WIDE = floatArrayOf(61f, 65f, 52f, 34f)
 private val LIES_WIDE = floatArrayOf(45f, 56f, 48f, 32f)

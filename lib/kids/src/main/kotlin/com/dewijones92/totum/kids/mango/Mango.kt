@@ -9,6 +9,7 @@ public class Mango(still: Boolean = false) {
     private var heart = Heart()
     public var still: Boolean by rig::still
     private var lastMs = 0L
+    private var finger: Dot? = null
 
     public fun mood(nowMs: Long): Mood = heart.mood(nowMs)
 
@@ -23,13 +24,26 @@ public class Mango(still: Boolean = false) {
     }
 
     public fun looksAt(finger: Dot?) {
-        rig.finger = finger?.let { bones.looksTo(it.x, it.y) }
+        this.finger = finger
     }
 
     public fun moves(nowMs: Long) {
-        rig.moves(heart.mood(nowMs), heart.sinceMs(nowMs), nowMs, nowMs - lastMs)
+        val mood = heart.mood(nowMs)
+        val touching = finger
+        rig.finger = when {
+            touching != null -> bones.looksTo(touching.x, touching.y)
+            mood == Mood.Juggles -> looksAtThePebble(nowMs)
+            else -> null
+        }
+        rig.moves(mood, heart.sinceMs(nowMs), nowMs, nowMs - lastMs)
         lastMs = nowMs
         bones.follow(rig)
+    }
+
+    private fun looksAtThePebble(nowMs: Long): Dot {
+        val pebble = Pebble.at(bones, heart.sinceMs(nowMs))
+        val look = bones.looksTo(pebble.x, pebble.y)
+        return Dot(look.x * WATCHES, look.y * WATCHES)
     }
 
     public fun draw(pen: Pen, nowMs: Long, wardrobe: Wardrobe = Wardrobe(), tiny: Boolean = false) {
@@ -40,7 +54,7 @@ public class Mango(still: Boolean = false) {
         shapes.trunk(pen, bones, rig)
         pen.onTheTummy(held, bones.body, lies)
         shapes.scarf(pen, bones, rig, tiny)
-        shapes.arm(pen, bones.leftArm)
+        shapes.arm(pen, bones.leftArm, points = rig[Joint.REACH] < -POINTING)
         pen.around(bones.headX, bones.headY, bones.headTurned, wide = HEAD_SIZE, high = HEAD_SIZE) {
             val hat = wardrobe.wearing(Wears.ON_THE_HEAD)
             pen.head(rig, tiny, tuft = hat?.coversTheTuft != true)
@@ -48,7 +62,7 @@ public class Mango(still: Boolean = false) {
             pen.onTheHead(hat)
         }
         pen.inTheHand(held, bones.rightArm)
-        shapes.arm(pen, bones.rightArm)
+        shapes.arm(pen, bones.rightArm, points = rig[Joint.REACH] > POINTING)
         if (heart.mood(nowMs) == Mood.Juggles) {
             val at = Pebble.at(bones, heart.sinceMs(nowMs))
             pen.pebble(at.x, at.y, nowMs * TUMBLES)
@@ -57,6 +71,8 @@ public class Mango(still: Boolean = false) {
 
     private companion object {
         const val HEAD_SIZE = 1.1f
+        const val WATCHES = 1.8f
+        const val POINTING = 0.4f
         const val TUMBLES = 0.3f
     }
 }

@@ -18,7 +18,7 @@ internal fun mangoPicture(side: Int): ImageBitmap {
     val picture = ImageBitmap(side, side)
     val mango = Mango(still = true).apply { moves(nowMs = 0) }
     CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(picture), Size(wide, wide)) {
-        standing(Offset(wide * 0.4f, wide * 0.88f), wide) { MangoPen().on(this) { mango.draw(this, nowMs = 0) } }
+        standing(Offset(wide * 0.4f, wide * 0.9f), wide) { MangoPen().on(this) { mango.draw(this, nowMs = 0) } }
     }
     return picture
 }

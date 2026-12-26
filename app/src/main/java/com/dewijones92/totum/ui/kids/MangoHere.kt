@@ -166,5 +166,5 @@ private fun Offset.onMango(frame: Size): Dot {
 
 internal const val KIDS_MANGO_TAG = "kids-mango"
 private const val FOOT_X = 0.4f
-private const val FOOT_Y = 0.94f
+private const val FOOT_Y = 0.95f
 private const val LONGEST_MOOD_MS = 2_500L

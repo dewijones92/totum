@@ -95,7 +95,7 @@ private fun Pen.whiskers(side: Float, thick: Float) {
 private fun Pen.mouth(rig: Rig, teeth: Boolean) {
     val open = rig[Joint.JAW].coerceIn(0f, 1.3f)
     val round = rig[Joint.ROUND_MOUTH].coerceIn(0f, 1f)
-    if (open < 0.12f) return smile()
+    if (open < 0.12f) return smile(rig[Joint.TONGUE])
     val wide = 37f - 21f * round
     val deep = 9f + 30f * open
     val top = 9f - 24f * round
@@ -124,7 +124,8 @@ private fun Pen.corner(x: Float, side: Float) {
     stroke(Paint.INK, 4f)
 }
 
-private fun Pen.smile() {
+private fun Pen.smile(tongue: Float) {
+    if (tongue > 0.3f) oval(15f, 13f, 6.5f, 8f * tongue, Paint.TONGUE)
     from(-24f, 3f)
     bend(-12f, 17f, 0f, 4f)
     bend(12f, 17f, 24f, 3f)
