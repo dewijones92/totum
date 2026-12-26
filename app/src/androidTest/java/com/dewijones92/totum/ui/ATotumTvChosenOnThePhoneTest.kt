@@ -108,7 +108,7 @@ class ATotumTvChosenOnThePhoneTest {
         compose.runOnIdle { controller.emitState(playing.copy(isPlaying = false, wantsToPlay = false)) }
         picture("phone-totum-tv-paused")
 
-        val why = TotumTvControl.wordsFor(TvFailure(TvFailure.Kind.PICTURE, "HEVC 10-bit 2160p"))
+        val why = TotumTvControl.wordsFor(TvFailure(TvFailure.Kind.PICTURE, "HEVC 10-bit 2160p")).inFull
         compose.runOnIdle {
             controller.emitState(playing.copy(isPlaying = false, wantsToPlay = false, castFailure = why))
         }

@@ -478,6 +478,7 @@ class NearbyDeviceControllerTest {
             selectPhoneTarget = {},
             playOnPhone = { played += it },
             chromecast = chromecastPorts(),
+            tvs = tvs,
             scope = this,
             ioDispatcher = StandardTestDispatcher(testScheduler),
         )
