@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 interface KidsVoice {
-    val speaking: StateFlow<Boolean>
+    val saying: StateFlow<Clip?>
     fun say(clips: List<Clip>)
     fun stop()
 }
@@ -18,7 +18,7 @@ class SilentKidsVoice : KidsVoice {
     val said = mutableListOf<List<Clip>>()
     var stops = 0
         private set
-    override val speaking: StateFlow<Boolean> = MutableStateFlow(false)
+    override val saying = MutableStateFlow<Clip?>(null)
 
     override fun say(clips: List<Clip>) {
         said += clips
@@ -33,8 +33,8 @@ class AssetKidsVoice(context: Context, private val own: OwnSounds = NoOwnSounds)
     private val assets = context.applicationContext.assets
     private val waiting = ArrayDeque<Clip>()
     private var player: MediaPlayer? = null
-    private val sounding = MutableStateFlow(false)
-    override val speaking: StateFlow<Boolean> = sounding.asStateFlow()
+    private val sounding = MutableStateFlow<Clip?>(null)
+    override val saying: StateFlow<Clip?> = sounding.asStateFlow()
 
     override fun say(clips: List<Clip>) {
         if (clips.isEmpty()) return
@@ -47,7 +47,7 @@ class AssetKidsVoice(context: Context, private val own: OwnSounds = NoOwnSounds)
         waiting.clear()
         player?.release()
         player = null
-        sounding.value = false
+        sounding.value = null
     }
 
     private fun next() {
@@ -55,13 +55,10 @@ class AssetKidsVoice(context: Context, private val own: OwnSounds = NoOwnSounds)
         player = null
         while (player == null) {
             val clip = waiting.removeFirstOrNull()
-            if (clip == null) {
-                sounding.value = false
-                return
-            }
+            sounding.value = clip
+            if (clip == null) return
             player = play(clip)
         }
-        sounding.value = true
     }
 
     private fun play(clip: Clip): MediaPlayer? = recorded(clip) ?: fromTheApp(clip)

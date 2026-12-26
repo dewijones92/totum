@@ -3,9 +3,12 @@ package com.dewijones92.totum.playback.cast
 import android.content.Context
 import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.util.UnstableApi
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.SharedGate
+import com.dewijones92.totum.domain.Picture
+import com.dewijones92.totum.domain.pictureOf
 import com.dewijones92.totum.playback.BoostingAudioProcessor
 import com.dewijones92.totum.playback.EXTRA_AUDIO_ONLY
 import com.dewijones92.totum.playback.EXTRA_AUDIO_URL
@@ -16,6 +19,7 @@ import com.dewijones92.totum.playback.PlaybackCache
 import com.dewijones92.totum.playback.SilenceCuttingAudioProcessor
 import com.dewijones92.totum.playback.SpeechGate
 import com.dewijones92.totum.playback.VolumeBoost
+import com.dewijones92.totum.playback.picture
 import java.io.File
 
 @OptIn(markerClass = [UnstableApi::class])
@@ -111,17 +115,24 @@ internal class CastStreams(
         ) { urlFor(item) }
     }
 
-    fun urlForNearby(item: MediaItem, model: String?, format: CastFormat): RoutedStream? {
+    fun urlForNearby(item: MediaItem, model: String?, format: CastFormat): NearbyStream? {
         val uri = item.localConfiguration?.uri?.toString() ?: return null
         val castItem = item.toCastItem(uri)
-        return publicRoute.routedStream(
+        val routed = publicRoute.routedStream(
             item = castItem,
             model = model,
             boost = boostNow().name,
             audience = PublicCastAudience.NEARBY_TV,
             onPublic = { releasePhoneServing(item.mediaId, PublicCastAudience.NEARBY_TV) },
             format = format,
-        ) { server.urlFor(castItem, format) }
+        ) { server.urlFor(castItem, format) } ?: return null
+        val isVideo = item.mediaMetadata.mediaType == MediaMetadata.MEDIA_TYPE_VIDEO
+        val meantToBeWatched = !castItem.listening && when (item.requestMetadata.extras.picture()) {
+            Picture.YES -> true
+            Picture.NO -> false
+            Picture.UNKNOWN -> isVideo || pictureOf(item.mediaId, uri) == Picture.YES
+        }
+        return NearbyStream(routed.url, routed.direct, server.sendsPicture(routed.url) ?: meantToBeWatched)
     }
 
     private fun releasePhoneServing(mediaId: String, audience: PublicCastAudience) {

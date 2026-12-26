@@ -14,7 +14,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.MotionDurationScale
 import com.dewijones92.totum.kids.Friend
 import com.dewijones92.totum.kids.Round
-import com.dewijones92.totum.kids.friends
 import com.dewijones92.totum.kids.joinedBy
 
 internal class Trip(
@@ -94,7 +93,7 @@ internal class Halt {
     fun shot(stage: Stage): Shot = trip?.shot(stage) ?: stage.atRest(FIRST_LOADS.size)
 
     fun depart(round: Round, room: Int, moves: Boolean) {
-        val arriving = round.friends()
+        val arriving = round.friends
         friends = friends.joinedBy(arriving, room)
         trip = Trip(
             scene = scene,

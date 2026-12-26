@@ -13,12 +13,49 @@ internal object Tables {
     }
 }
 
+private fun languageOf(row: Map<String, String>) = Language.entries.first { it.code == row.getValue("language") }
+
 public object Words {
     public val all: List<Word> by lazy { Tables.rows("words.tsv").map(::word) }
 
     private val byId: Map<WordId, Word> by lazy { all.associateBy(Word::id) }
 
     public operator fun get(id: WordId): Word = byId.getValue(id)
+
+    public val before: Map<Clip, String> by lazy {
+        Tables.rows("words-before.tsv").associate { row ->
+            Clip(WordId(row.getValue("id")), languageOf(row)) to row.getValue("written")
+        }
+    }
+
+    public val instead: List<Instead> by lazy {
+        Tables.rows("words-instead.tsv").map { row ->
+            Instead(
+                pair = row.getValue("pair"),
+                of = WordId(row.getValue("instead_of")),
+                clip = Clip(WordId(row.getValue("id")), languageOf(row)),
+                written = row.getValue("written"),
+                pinyin = row.getValue("pinyin"),
+            )
+        }
+    }
+
+    private val insteadBy: Map<Clip, Instead> by lazy { instead.associateBy(Instead::clip) }
+
+    public val clips: List<Clip> by lazy {
+        all.flatMap { word -> Language.entries.map { Clip(word.id, it) } } + instead.map(Instead::clip)
+    }
+
+    public fun pairs(language: Language): List<String> =
+        instead.filter { it.clip.language == language }.map(Instead::pair).distinct()
+
+    public fun written(clip: Clip): String =
+        insteadBy[clip]?.written ?: this[clip.word].written.getValue(clip.language)
+
+    public fun pinyin(clip: Clip): String? =
+        (insteadBy[clip]?.pinyin ?: this[clip.word].pinyin).takeIf { clip.language == Language.MANDARIN }
+
+    public val greeting: Word by lazy { all.first { it.set == WordSet.GREETING } }
 
     public val numbers: List<Word> by lazy { all.filter { it.set == WordSet.NUMBERS } }
 
@@ -59,8 +96,7 @@ public object Clips {
 
     public val creditOf: Map<Clip, String> by lazy {
         Tables.rows("clips.tsv").associate { row ->
-            val language = Language.entries.first { it.code == row.getValue("language") }
-            Clip(WordId(row.getValue("id")), language) to row.getValue("credit")
+            Clip(WordId(row.getValue("id")), languageOf(row)) to row.getValue("credit")
         }
     }
 
@@ -69,4 +105,9 @@ public object Clips {
     private val byKey: Map<String, Credit> by lazy { credits.associateBy(Credit::key) }
 
     public fun creditFor(clip: Clip): Credit = byKey.getValue(creditOf.getValue(clip))
+
+    public val usualVoice: Map<Language, String> by lazy {
+        all.groupBy(Clip::language) { creditFor(it).author }
+            .mapValues { (_, authors) -> authors.groupingBy { it }.eachCount().maxBy { it.value }.key }
+    }
 }

@@ -2,7 +2,8 @@
 
 Usage: collect.py <results>. Run from the top of the repository.
 results/<zh|cy|en>/<round>/ holds what one run of build.py wrote; for a word made again, the round whose name sorts last counts.
-choices.tsv overrules the best-placed take; a take of "-" leaves the word out.
+A word that no round has keeps the clip it has.
+choices.tsv overrules the best-placed take; a take of "-" leaves the word out, one of "=" keeps the clip the app has.
 """
 
 import csv
@@ -94,17 +95,23 @@ def newest_takes(folder, language):
 
 def main(results):
     words = [row["id"] for row in rows(TABLES / "words.tsv")]
+    instead = rows(TABLES / "words-instead.tsv")
     chosen = {(row["language"], row["id"]): row["take"] for row in rows(HERE / "choices.tsv")}
+    present = {(row["language"], row["id"]): row["credit"] for row in rows(TABLES / "clips.tsv")}
     clips = []
     for language, maker in MADE_BY.items():
         newest = newest_takes(results / language, language)
-        shutil.rmtree(ASSETS / language, ignore_errors=True)
-        (ASSETS / language).mkdir(parents=True)
-        for word in words:
+        (ASSETS / language).mkdir(parents=True, exist_ok=True)
+        for word in words + [row["id"] for row in instead if row["language"] == language]:
+            if word not in newest or chosen.get((language, word)) == "=":
+                if (language, word) in present:
+                    clips.append((language, word, present[language, word]))
+                continue
             heard_right = [take for take in newest[word] if take[1]["same_sound"] == "True"]
             best, row = (heard_right or newest[word])[0]
             take = chosen.get((language, word), best)
             if take == "-":
+                (ASSETS / language / f"{word}.ogg").unlink(missing_ok=True)
                 continue
             shutil.copyfile(results / language / take, ASSETS / language / f"{word}.ogg")
             kind = take.split("/")[1]

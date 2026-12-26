@@ -389,7 +389,7 @@ public class AirPlayControl(
         AirPlayProtocol.featuresFromInfo(map["features"])?.let { discoveredFeatures = it }
     }
 
-    override fun load(url: String, contentType: String, title: String, startAtMs: Long) {
+    override fun load(url: String, contentType: String, title: String, startAtMs: Long, picture: Boolean) {
         val gen = generation.incrementAndGet()
         teardownCurrent(sendStop = true)
         latest = null

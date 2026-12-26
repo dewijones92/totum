@@ -3,7 +3,6 @@ package com.dewijones92.totum.ownvoice
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.kids.Clip
 import com.dewijones92.totum.kids.Driver
-import com.dewijones92.totum.kids.Language
 import com.dewijones92.totum.kids.OwnSounds
 import com.dewijones92.totum.kids.Words
 import kotlinx.coroutines.Dispatchers
@@ -19,6 +18,8 @@ class OwnRecordings(private val folder: File) : OwnSounds {
     private var trialOf: Clip? = null
     private val there = MutableStateFlow(look())
     override val kept: StateFlow<Set<Clip>> = there.asStateFlow()
+    private val ofWordsBefore = MutableStateFlow(lookForWordsBefore())
+    val earlier: StateFlow<Map<Clip, String>> = ofWordsBefore.asStateFlow()
 
     override fun soundOf(clip: Clip): File? = File(folder, nameOf(clip)).takeIf { clip in there.value }
 
@@ -63,16 +64,20 @@ class OwnRecordings(private val folder: File) : OwnSounds {
         dropTrial()
         folder.listFiles().orEmpty().forEach(File::delete)
         there.value = look()
+        ofWordsBefore.value = lookForWordsBefore()
         Diag.log(OwnVoice.TAG, "deleted all recordings; ${there.value.size} left")
     }
 
     private fun look(): Set<Clip> {
         val names = folder.list().orEmpty().toSet()
-        return (Words.all.flatMap { word -> Language.entries.map { Clip(word.id, it) } } + Driver.HELLO)
+        return (Words.clips + Driver.HELLO)
             .filterTo(mutableSetOf()) { nameOf(it) in names }
     }
 
+    private fun lookForWordsBefore() = Words.before.filterKeys { File(folder, "${plain(it)}.wav").isFile }
+
     companion object {
-        internal fun nameOf(clip: Clip): String = "${clip.key.replace('/', '-')}.wav"
+        internal fun nameOf(clip: Clip): String = plain(clip) + (if (clip in Words.before) "-2" else "") + ".wav"
+        private fun plain(clip: Clip) = clip.key.replace('/', '-')
     }
 }

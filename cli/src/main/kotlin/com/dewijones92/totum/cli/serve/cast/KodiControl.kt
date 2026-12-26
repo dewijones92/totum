@@ -158,7 +158,7 @@ internal class KodiControl(
         )
     }
 
-    override fun load(url: String, contentType: String, title: String, startAtMs: Long) {
+    override fun load(url: String, contentType: String, title: String, startAtMs: Long, picture: Boolean) {
         watch.beforeLoad()
         try {
             rpc.call(

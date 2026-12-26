@@ -37,6 +37,10 @@ object PhoneInHand {
         eventually { !pinned }
     }
 
+    fun inFront(): String =
+        shell("dumpsys window displays").lines().filter { "mCurrentFocus" in it || "mFocusedApp" in it }
+            .joinToString { it.trim() }
+
     fun bringForward(task: Int) = activities.appTasks.first { it.taskInfo?.taskId == task }.moveToFront()
 
     fun sleep() {

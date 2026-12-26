@@ -38,6 +38,14 @@ internal class CastFixtures {
         )
     }
 
+    fun film(name: String, videoCodec: String): File = File(dir, name).also {
+        ffmpeg(
+            "-f", "lavfi", "-i", "testsrc=duration=4:size=320x180:rate=10",
+            "-f", "lavfi", "-i", "sine=frequency=440:duration=4",
+            "-c:v", videoCodec, "-pix_fmt", "yuv420p", "-g", "10", "-b:v", "80k", it.path,
+        )
+    }
+
     fun webm(name: String, seconds: Int): File = File(dir, name).also {
         ffmpeg(
             "-f", "lavfi", "-i", "testsrc=duration=$seconds:size=320x180:rate=10",
@@ -106,7 +114,13 @@ internal fun fetch(url: String, range: String? = null): Fetched {
     return Fetched(status, connection.contentType, stream?.use { it.readBytes() } ?: ByteArray(0))
 }
 
-internal class Loaded(val url: String, val type: String, val title: String, val startAtMs: Long)
+internal class Loaded(
+    val url: String,
+    val type: String,
+    val title: String,
+    val startAtMs: Long,
+    val picture: Boolean,
+)
 
 internal class FakeCastControl : CastControl {
     val loads = mutableListOf<Loaded>()
@@ -124,8 +138,8 @@ internal class FakeCastControl : CastControl {
     override var format: com.dewijones92.totum.playback.cast.CastFormat =
         com.dewijones92.totum.playback.cast.CastFormat.DASH
 
-    override fun load(url: String, contentType: String, title: String, startAtMs: Long) {
-        loads += Loaded(url, contentType, title, startAtMs)
+    override fun load(url: String, contentType: String, title: String, startAtMs: Long, picture: Boolean) {
+        loads += Loaded(url, contentType, title, startAtMs, picture)
     }
 
     override fun pause(paused: Boolean) {

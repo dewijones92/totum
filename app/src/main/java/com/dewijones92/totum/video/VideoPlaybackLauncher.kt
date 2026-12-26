@@ -199,7 +199,7 @@ class VideoPlaybackLauncher(
         Diag.log(
             "playback",
             "${item.id.value} streams directly [picture=$picture listening=$listening " +
-                "pictureTrackOff=$withoutPicture]",
+                "pictureTrackOff=$withoutPicture streamHasPicture=${route.picture}]",
         )
         val subtitles = if (withoutPicture) emptyList() else sidecarSubtitles(item)
         if (request != latestRequest.get()) {
@@ -216,6 +216,7 @@ class VideoPlaybackLauncher(
             subtitles = subtitles,
             startPositionMs = startPositionMs,
             audioOnly = withoutPicture,
+            picture = route.picture,
         )
     }
 
