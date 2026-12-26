@@ -1609,6 +1609,7 @@ class PlaybackQueue(
             )
             return false
         }
+        val onCastDevice = controller.state.value?.onCastDevice == true
         val rung = launcher.stepOneHeightDown(item.item.id.value, positionMs, "the link does not keep up")
         Diag.log(
             "playback",
@@ -1618,7 +1619,7 @@ class PlaybackQueue(
                 "dewidebug no lower height to step ${item.item.id.value} to"
             },
         )
-        rung?.takeUnless { controller.state.value?.onCastDevice == true }
+        rung?.takeUnless { onCastDevice }
             ?.let { _notices.tryEmit(QueueNotice.PictureLoweredForTheLink(it.text)) }
         return rung != null
     }
