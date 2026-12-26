@@ -45,6 +45,7 @@ internal class NearbyCastSession(
         onVolumeChanged = { percent -> status.nearbyVolume(percent) },
         onLoadFailed = { mediaId, reason -> status.failed(mediaId, reason) },
         onStoppedThere = { stopped -> status.nearbyProblem(if (stopped) stoppedThere() else null) },
+        onRefused = status::nearbyRefused,
         endsAtMs = { mediaId -> streams.timelineFor(mediaId)?.endTvUs?.div(MICROS_PER_MS) },
     )
 

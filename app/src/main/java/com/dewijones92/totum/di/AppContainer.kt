@@ -363,6 +363,7 @@ import com.dewijones92.totum.playback.SharedPrefsVolumeBoostStore
 import com.dewijones92.totum.playback.SleepTimer
 import com.dewijones92.totum.playback.StallWatchdog
 import com.dewijones92.totum.playback.StreamHold
+import com.dewijones92.totum.playback.TvRefusals
 import com.dewijones92.totum.playback.activeModesFor
 import com.dewijones92.totum.playback.cast.LocalManifests
 import com.dewijones92.totum.playback.cast.ScreenQueues
@@ -1869,6 +1870,13 @@ class DefaultAppContainer(
             sleepsAfter = sleepTimer::firesAfter,
             explore = { ended -> KidRules.explores(kidLock.playsForKids.value) && exploreMode.afterEnded(ended) },
             otherKindLeft = playbackQueue::onlyOtherKindAhead,
+        ).start()
+        TvRefusals(
+            events = playbackController.events,
+            queue = playbackQueue,
+            isEnabled = autoPlayNextEnabled,
+            sleepsAfter = sleepTimer::firesAfter,
+            scope = applicationScope,
         ).start()
     }
 

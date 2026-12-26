@@ -62,4 +62,12 @@ public sealed interface PlaybackEvent {
         public val problem: PlaybackProblem,
         public val hasSound: Boolean,
     ) : PlaybackEvent
+
+    public data class RefusedThere(
+        override val itemId: MediaItemId,
+        public val atMs: Long,
+        public val device: String?,
+        public val reason: String,
+        public val mayMoveOn: Boolean,
+    ) : PlaybackEvent
 }

@@ -53,6 +53,7 @@ import com.dewijones92.totum.playback.cast.CastStatus
 import com.dewijones92.totum.playback.cast.LocalManifests
 import com.dewijones92.totum.playback.cast.NearbyCastSession
 import com.dewijones92.totum.playback.cast.NearbyCommandWire
+import com.dewijones92.totum.playback.cast.RisingCount
 import com.dewijones92.totum.playback.cast.airplay.HapCredentials
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import com.google.common.util.concurrent.Futures
@@ -143,6 +144,7 @@ public class Media3PlaybackController(
 
     @Volatile
     private var nearbyVolumePercent: Int? = null
+    private val nearbyRefusals = RisingCount()
 
     @OptIn(markerClass = [UnstableApi::class])
     override fun connectNearby(device: DiscoveredDevice, credentials: HapCredentials?, requestItemIfIdle: Boolean) {
@@ -1142,6 +1144,20 @@ public class Media3PlaybackController(
         }
         _nearbyProblem.value = extras.getString(CastStatus.EXTRA_NEARBY_PROBLEM)
         nearbyVolumePercent = extras.getInt(CastStatus.EXTRA_NEARBY_VOLUME, -1).takeIf { it >= 0 }
+        if (nearbyRefusals.rose(extras.getInt(CastStatus.EXTRA_NEARBY_REFUSALS))) tellOfTheRefusalThere(extras)
+    }
+
+    private fun tellOfTheRefusalThere(extras: Bundle) {
+        val id = extras.getString(CastStatus.EXTRA_NEARBY_REFUSED_ITEM) ?: return
+        _events.tryEmit(
+            PlaybackEvent.RefusedThere(
+                itemId = MediaItemId(id),
+                atMs = extras.getLong(CastStatus.EXTRA_NEARBY_REFUSED_AT),
+                device = _nearbyDeviceName.value,
+                reason = extras.getString(CastStatus.EXTRA_NEARBY_REFUSED_REASON).orEmpty(),
+                mayMoveOn = extras.getBoolean(CastStatus.EXTRA_NEARBY_REFUSED_MOVES_ON),
+            ),
+        )
     }
 
     private fun logCastStatus() {

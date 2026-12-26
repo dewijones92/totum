@@ -210,6 +210,14 @@ public class FakePlaybackController(override val player: Player? = null) : Playb
         _events.tryEmit(PlaybackEvent.CouldNotPlay(current.itemId, current.positionMs, problem, hasSound))
     }
 
+    public fun refuseThere(device: String?, reason: String, mayMoveOn: Boolean) {
+        val current = checkNotNull(_state.value) { "refuseThere() while nothing is playing" }
+        _state.update { it?.copy(isPlaying = false, isBuffering = false, wantsToPlay = false) }
+        _events.tryEmit(
+            PlaybackEvent.RefusedThere(current.itemId, current.positionMs, device, reason, mayMoveOn),
+        )
+    }
+
     /** Segments handed to the most recent [play] call, for assertions. */
     public var lastSkipSegments: List<SkipSegment> = emptyList()
         private set

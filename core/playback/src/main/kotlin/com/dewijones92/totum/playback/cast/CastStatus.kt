@@ -32,6 +32,8 @@ internal class CastStatus(private val tellTheApp: (Bundle) -> Unit) : CastTvPort
     private var nearbyConnections = 0
     private var nearbyProblem: String? = null
     private var nearbyVolume: Int? = null
+    private var nearbyRefusal: NearbyRefusal? = null
+    private var nearbyRefusals = 0
     private var pictureParked = false
 
     override fun current(): CastTv? = tv
@@ -127,6 +129,14 @@ internal class CastStatus(private val tellTheApp: (Bundle) -> Unit) : CastTvPort
         }
     }
 
+    fun nearbyRefused(refusal: NearbyRefusal) {
+        main.post {
+            nearbyRefusal = refusal
+            nearbyRefusals++
+            publish()
+        }
+    }
+
     fun nearbyProblem(message: String?) {
         main.post {
             if (nearbyProblem == message) return@post
@@ -182,6 +192,13 @@ internal class CastStatus(private val tellTheApp: (Bundle) -> Unit) : CastTvPort
         }
         nearbyProblem?.let { putString(EXTRA_NEARBY_PROBLEM, it) }
         nearbyVolume?.let { putInt(EXTRA_NEARBY_VOLUME, it) }
+        putInt(EXTRA_NEARBY_REFUSALS, nearbyRefusals)
+        nearbyRefusal?.let {
+            putString(EXTRA_NEARBY_REFUSED_ITEM, it.mediaId)
+            putString(EXTRA_NEARBY_REFUSED_REASON, it.reason)
+            putLong(EXTRA_NEARBY_REFUSED_AT, it.atMs)
+            putBoolean(EXTRA_NEARBY_REFUSED_MOVES_ON, it.mayMoveOn)
+        }
     }
 
     private fun Bundle.putSentVideos() {
@@ -219,6 +236,11 @@ internal class CastStatus(private val tellTheApp: (Bundle) -> Unit) : CastTvPort
         const val EXTRA_NEARBY_COUNT: String = "nearby_connection_count"
         const val EXTRA_NEARBY_PROBLEM: String = "nearby_problem"
         const val EXTRA_NEARBY_VOLUME: String = "nearby_volume"
+        const val EXTRA_NEARBY_REFUSALS: String = "nearby_refusals"
+        const val EXTRA_NEARBY_REFUSED_ITEM: String = "nearby_refused_item"
+        const val EXTRA_NEARBY_REFUSED_REASON: String = "nearby_refused_reason"
+        const val EXTRA_NEARBY_REFUSED_AT: String = "nearby_refused_at"
+        const val EXTRA_NEARBY_REFUSED_MOVES_ON: String = "nearby_refused_moves_on"
         const val EXTRA_PICTURE_PARKED: String = "picture_parked"
     }
 }
