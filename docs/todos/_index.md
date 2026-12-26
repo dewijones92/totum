@@ -20,6 +20,7 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 | Item | Area | Priority | Status |
 |---|---|---|---|
 | [A karaoke song cannot be saved on the phone](a-karaoke-song-cannot-be-saved-on-the-phone.md) | karaoke/downloads | medium | open 2026-12-26 |
+| [A short karaoke title stays readable in a report](a-short-karaoke-title-stays-readable-in-a-report.md) | karaoke/reports | medium | open 2026-12-26 (right after the first part) |
 | [Karaoke on the Pi's devices](karaoke-on-the-pis-devices.md) | karaoke/pi | medium | open 2026-12-26 (the next change after the first part) |
 | [📱 means "on this phone" and also "a Short"](the-phone-sign-also-means-a-short.md) | ui | low | open 2026-12-26 (a sign to choose; waits for Dewi) |
 | [A list row is squeezed at the largest letters](a-list-row-is-squeezed-at-the-largest-letters.md) | ui | low | open 2026-12-26 (seen in the pictures the tests take; a layout to choose) |

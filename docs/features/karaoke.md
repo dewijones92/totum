@@ -54,4 +54,5 @@ Not covered: the real page, a real TV, the look of the page in a report's pictur
 ## Next
 
 The words as text for any song (from LRCLIB), a colour that follows the singing, the volumes, the singer turned down in any song, the TV app, the kids' corner.
-Open: [saving a song](../todos/a-karaoke-song-cannot-be-saved-on-the-phone.md), [the Pi](../todos/karaoke-on-the-pis-devices.md).
+Open: [saving a song](../todos/a-karaoke-song-cannot-be-saved-on-the-phone.md), [the Pi](../todos/karaoke-on-the-pis-devices.md),
+[short titles in a report](../todos/a-short-karaoke-title-stays-readable-in-a-report.md).

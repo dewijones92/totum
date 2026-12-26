@@ -22,10 +22,11 @@ singer, and the same as sound. Totum should play them like anything else: in the
 
 ## Decision
 
-**The owner types the page's address in Settings.** Without one, nothing about karaoke is shown and nothing is asked. The address is in a
-file of its own that no backup reads. The shared redactor takes it out of everything that leaves the phone, with the ids, titles and credits
-of every song read so far, and earlier addresses. That list only grows: the queue and the history name a song long after the page is turned
-off. Settings says on or off, never the address, because a picture of the page can be in a report.
+**The owner types the page's address in Settings.** Without one, nothing about karaoke is shown and nothing is asked. The address is in a file of
+its own that no backup reads. The shared redactor takes it out of everything that leaves the phone, with the ids, titles and credits of every
+song read so far, and earlier addresses. A title or a credit of fewer than 6 characters stays readable, because the redactor passes over secrets
+that short ([todo](../todos/a-short-karaoke-title-stays-readable-in-a-report.md)). That list only grows: the queue and the history name a song
+long after the page is turned off. Settings says on or off, never the address, because a picture of the page can be in a report.
 
 **A song is its id: `PlayHandle.Karaoke(song)`.** The queue, the history and a shared playlist hold that and no address. An address that
 looks real and leads nowhere would be a trap for every place that reads one. A new case of the sealed type makes each of those places decide:
@@ -49,9 +50,10 @@ place and holds for the next songs. A song with one version has no switch.
 data it is the page's sound, unless Watch is the mode, with **Show the picture** as for any item. Listen counts for this song alone and does not
 change the phone's mode. A TV and a speaker get what they always get.
 
-**Nothing about the songs is told to a service.** What was sung, starred or marked "not for me" is left out of what an AI is told. No song goes to
-the spoiler shield or to the summaries made in the night. What Ask is given of the app passes the shared redactor, which knows the songs. There is
-no "Go to artist", because that asks YouTube Music for the name. Radio and Discover start from a song of YouTube, so they are not offered.
+**Nothing about the songs is told to a service.** What was sung, starred or marked "not for me" is left out of what an AI is told. No song goes
+to the spoiler shield or to the summaries made in the night. What Ask is given of the app passes the shared redactor, which knows the songs, all
+but the short names above. There is no "Go to artist", because that asks YouTube Music for the name. Radio and Discover start from a song of
+YouTube, so they are not offered.
 
 **A newer choice wins over a page that is slow.** An answer that comes after another play has begun starts nothing and says nothing, and
 does not put the song in line. A list that comes after the address was changed is dropped.
