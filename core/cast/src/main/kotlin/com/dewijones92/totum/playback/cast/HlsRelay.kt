@@ -269,9 +269,8 @@ internal class HlsCasts(
 ) {
     private class Entry(val mediaId: String, val relay: HlsRelay)
 
-    private val relays = object : LinkedHashMap<String, Entry>() {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Entry>): Boolean = size > KEPT
-    }
+    private val relays = mutableMapOf<String, Entry>()
+    private val kept = KeptStreams()
 
     @Synchronized
     fun open(
@@ -282,22 +281,31 @@ internal class HlsCasts(
         durationMs: Long? = null,
     ) {
         relays[token] = Entry(mediaId, HlsRelay(mediaId, masterUrl, upstream, subtitles, durationMs, subtitlesFrom))
+        kept.opened(token).mapNotNull { relays.remove(it) }.forEach { left ->
+            Diag.log("cast", "dewidebug ${left.mediaId}: its relayed stream closed to make room, not asked for lately")
+        }
     }
 
     @Synchronized
-    fun relayFor(token: String): Pair<String, HlsRelay>? = relays[token]?.let { it.mediaId to it.relay }
+    fun relayFor(token: String): Pair<String, HlsRelay>? {
+        val entry = relays[token] ?: return null
+        kept.askedFor(token)
+        return entry.mediaId to entry.relay
+    }
 
     @Synchronized
     fun release(mediaId: String): Int {
         val mine = relays.filterValues { it.mediaId == mediaId }.keys
-        mine.forEach(relays::remove)
+        mine.forEach { token ->
+            relays.remove(token)
+            kept.gone(token)
+        }
         return mine.size
     }
 
     @Synchronized
-    fun clear() = relays.clear()
-
-    private companion object {
-        const val KEPT = 6
+    fun clear() {
+        relays.clear()
+        kept.clear()
     }
 }
