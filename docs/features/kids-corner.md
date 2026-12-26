@@ -29,9 +29,10 @@ Decisions: [ADR 285](../adr/0285-the-kids-corner-is-pictures-and-voices-kept-in-
 - **🔍 Where is…?**: a word is said, the child finds the picture. The dragon says it again when touched.
 - **🔢 Count with me**: touch each one, three to ten, while the numbers are said.
 - **🃏 Pairs**: two to four pairs of cards.
-- **When the train is full it rolls to the meadow**, over a bridge and through a tunnel. The passengers hop off, at most six stay there until the games close, and a
-  touch on one says its word again. A touch on the way skips it. With animations off they are simply there. 🏠 goes back to the four worlds at any time.
-- **Every visit starts a little different**: in one of the languages that are on, and in sun, rain with a rainbow, snow or evening. Now and then something passes far off.
+- **When the train is full it rolls to the meadow**, large and close, over a bridge and through a tunnel. The passengers hop off, at most six stay there until the games
+  close, and a touch on one says its word again, or its number after counting. A touch on the way skips it. With animations off they are simply there. 🏠 goes back to the four worlds at any time.
+- **Every visit starts a little different**: in one of the languages that are on, and in sun, rain with a rainbow, snow or evening. Now and then something passes far off,
+  but never during a round. On a phone that cannot keep up it stops raining or snowing by itself.
 - Nobody there: after two minutes without a touch it stands still, and the phone's screen goes off as usual.
 - The landscape follows the round (a meadow, a valley of dinosaurs, a seaside), and it is at night when the phone is dark.
 
@@ -43,7 +44,8 @@ Decisions: [ADR 285](../adr/0285-the-kids-corner-is-pictures-and-voices-kept-in-
 - `app/…/ownvoice/`: `OwnVoice` (the recorder and its steps), `OwnRecordings` (the files), `PhoneMicrophone`. Only the grown-up's page names it.
   `OwnTake` in `lib/kids/` cuts the quiet away and sets the loudness.
 - `app/…/ui/kids/`: `KidsCornerStage` (the locked screen), `Station` (the four games, the meadow and the train),
-  `Trip` and `Halt` (where the train is and who got off), `Journey` (bridge and tunnel), `Meadow`, `GameChooser`, `Scenery`, `Sky`, `Weather`, `Passers`, `PictureCard`, `Train`, `Teller`, `Manners` (how each picture moves),
+  `Trip` and `Halt` (where the train is and who got off), `Shot` (how close the view is, and where each one stands), `Journey` (bridge and tunnel), `Meadow`, `GameChooser`,
+  `Scenery`, `Sky`, `Weather`, `Passing`, `Pace` (does this phone keep up), `PictureCard`, `Train`, `Teller`, `Manners` (how each picture moves),
   `KidsCornerScreen`, `VoiceCheck` and `Recorder` (the grown-up's page), `Company` (two minutes without a touch).
 - `app/src/main/assets/kids/`: the pictures and the voices. `tools/kids-pictures` and `tools/kids-voices` made them; the build does not run either.
 
@@ -51,5 +53,7 @@ Decisions: [ADR 285](../adr/0285-the-kids-corner-is-pictures-and-voices-kept-in-
 
 `dewidebug` lines tagged `kids`: opened, the weather of the visit, a round of which game in which language, the train left and
 arrived (not who was on it), closed, a clip that did not play, what was paused at the start. A report has
-`kidsCorner.languages`, `kidsCorner.games`, `kidsCorner.clipsLeftOut`, `kidsCorner.ownRecordings` (a number) and `kidsCorner.driver` (nobody, animal or photo, never the name). Lines tagged `ownvoice` say recorded, kept,
+`kidsCorner.languages`, `kidsCorner.games`, `kidsCorner.clipsLeftOut`, `kidsCorner.ownRecordings` (a number) and `kidsCorner.driver` (nobody, animal or photo, never the name).
+Its `vitals` have `kids.pictures.first_screen`, `.journey` and `.game`: how many of a hundred pictures were late and the longest, never how many were drawn, and
+`kids.pictures.stopped_falling` when it stopped raining or snowing. Lines tagged `ownvoice` say recorded, kept,
 deleted or why a recording ended, never which word. Nothing says how a child played.
