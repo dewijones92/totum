@@ -267,7 +267,7 @@ internal class HlsCasts(
     private val upstream: (String, String?) -> UpstreamReply,
     private val subtitlesFrom: (String, String?) -> UpstreamReply = upstream,
 ) {
-    private class Entry(val mediaId: String, val relay: HlsRelay)
+    class Entry(val mediaId: String, val relay: HlsRelay, val meter: FetchedMeter)
 
     private val relays = object : LinkedHashMap<String, Entry>() {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Entry>): Boolean = size > KEPT
@@ -278,14 +278,16 @@ internal class HlsCasts(
         mediaId: String,
         token: String,
         masterUrl: String,
+        meter: FetchedMeter,
         subtitles: List<CastSubtitleSource> = emptyList(),
         durationMs: Long? = null,
     ) {
-        relays[token] = Entry(mediaId, HlsRelay(mediaId, masterUrl, upstream, subtitles, durationMs, subtitlesFrom))
+        val relay = HlsRelay(mediaId, masterUrl, upstream, subtitles, durationMs, subtitlesFrom)
+        relays[token] = Entry(mediaId, relay, meter)
     }
 
     @Synchronized
-    fun relayFor(token: String): Pair<String, HlsRelay>? = relays[token]?.let { it.mediaId to it.relay }
+    fun relayFor(token: String): Entry? = relays[token]
 
     @Synchronized
     fun release(mediaId: String): Int {

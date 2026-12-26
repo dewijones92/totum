@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
@@ -23,147 +22,124 @@ import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
-import com.dewijones92.totum.domain.MediaItem
-import com.dewijones92.totum.domain.QualityLabel
-import com.dewijones92.totum.domain.pictureHeightName
-import com.dewijones92.totum.domain.plainName
-import com.dewijones92.totum.playback.CastProblem
-import com.dewijones92.totum.playback.CastStage
+import com.dewijones92.totum.domain.sending.Reason
+import com.dewijones92.totum.domain.sending.Sending
+import com.dewijones92.totum.domain.sending.failure
 import com.dewijones92.totum.playback.CastVolume
 import com.dewijones92.totum.playback.PlaybackController
 import com.dewijones92.totum.playback.PlaybackState
+import com.dewijones92.totum.playback.isLoading
 import com.dewijones92.totum.ui.common.LocalItemActions
 import com.dewijones92.totum.ui.common.LocalSoundToSaveData
 import com.dewijones92.totum.ui.common.PlayerStrip
 import com.dewijones92.totum.ui.common.rememberField
 
+/** [whole] is for the place with room for the card. Elsewhere it is one sentence, and a tap opens the player. */
 @Composable
-fun CastStrip(state: PlaybackState, modifier: Modifier = Modifier, actions: @Composable () -> Unit = {}) {
+fun CastStrip(
+    state: PlaybackState,
+    modifier: Modifier = Modifier,
+    whole: Boolean = false,
+    actions: @Composable () -> Unit = {},
+) {
     if (!state.onCastDevice && state.castDeviceName == null) return
+    val device = state.castDeviceName ?: stringResource(R.string.cast_strip_unnamed_device)
+    val words = rememberSendingWords()
+    val card = LocalSendingCardOpen.current
+    val chosenOpen by card.open.collectAsStateWithLifecycle()
+    val sending = state.sending
+    val canOpen = whole && sending != null
+    val open = canOpen && chosenOpen
+    val paused = !state.isPlaying && !state.isLoading()
+    PlayerStrip(CAST_STRIP_TAG, modifier) {
+        Column(Modifier.padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)) {
+            SentenceBesideButtons(
+                sentence = {
+                    SendingSentence(
+                        words = sending?.let { words.sentence(it, paused) }
+                            ?: stringResource(R.string.cast_strip_casting, device),
+                        open = open,
+                        onToggle = { card.set(!open) }.takeIf { canOpen },
+                    )
+                },
+                buttons = { StripButtons(actions) },
+            )
+            SoundToSaveData(state, words, paused)
+            WhatIsInTheWay(sending, words, device, sayWhy = whole)
+            state.castVolume?.let { volume -> CastVolumeRow(volume, device) }
+            if (open && sending != null) {
+                SendingDetails(sending, words, paused, Modifier.padding(end = 8.dp, top = 4.dp, bottom = 6.dp))
+            }
+        }
+    }
+}
+
+/** Why there is no picture, and the way to get it. The reason is left out while the sentence above says it. */
+@Composable
+private fun SoundToSaveData(state: PlaybackState, words: SendingWords, paused: Boolean) {
+    val item = LocalSoundToSaveData.current?.takeIf { it.id == state.itemId } ?: return
+    val saidAbove = state.sending?.let { words.saysDataIsSaved(it, paused) } == true
+    val actions = LocalItemActions.current
+    val reason: @Composable () -> Unit = { StripLine(stringResource(R.string.cast_strip_saving_data)) }
+    when {
+        actions == null -> if (!saidAbove) reason()
+        saidAbove -> ShowThePicture { actions.watch(item) }
+        else -> SentenceBesideButtons(sentence = reason, buttons = { ShowThePicture { actions.watch(item) } })
+    }
+}
+
+@Composable
+private fun ShowThePicture(onClick: () -> Unit) {
+    TextButton(onClick = onClick, modifier = Modifier.semantics { testTag = SHOW_THE_PICTURE_TAG }) {
+        Text(stringResource(R.string.cast_strip_show_picture))
+    }
+}
+
+@Composable
+private fun StripButtons(actions: @Composable () -> Unit) {
     val control = LocalScreenControl.current
     val nearby = LocalNearbyDevices.current
     val nearbyName = control?.nearbyDeviceName?.collectAsStateWithLifecycle()?.value
-    val nearbyProblem = control?.nearbyProblem?.collectAsStateWithLifecycle()?.value
-    val vpnBlocking = nearby?.vpnBlockingLan?.collectAsStateWithLifecycle()?.value == true
-    val device = state.castDeviceName ?: stringResource(R.string.cast_strip_unnamed_device)
-    PlayerStrip(CAST_STRIP_TAG, modifier) {
-        Column(Modifier.padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    stringResource(R.string.cast_strip_casting, device),
-                    style = MaterialTheme.typography.labelLarge,
-                    modifier = Modifier.weight(1f),
-                )
-                actions()
-                if (nearbyName != null && control != null) {
-                    TextButton(
-                        onClick = { nearby?.disconnect() ?: control.disconnectNearby() },
-                        modifier = Modifier.semantics { testTag = NEARBY_DISCONNECT_TAG },
-                    ) {
-                        Text(stringResource(R.string.nearby_back_to_phone))
-                    }
-                }
-                ScreenButton()
-                CastButton(modifier = Modifier.size(CAST_BUTTON_SIZE))
-            }
-            if (state.castProblem == CastProblem.VPN_IN_THE_WAY || (nearbyName != null && vpnBlocking)) {
-                CastVpnWarningCard(
-                    device = device,
-                    modifier = Modifier.padding(end = 8.dp, top = 4.dp, bottom = 6.dp),
-                )
-            }
-            CastStripDetails(state, device, nearbyProblem)
-        }
-    }
-}
-
-@Composable
-private fun SoundToSaveDataLine(item: MediaItem) {
-    val actions = LocalItemActions.current
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            stringResource(R.string.cast_strip_saving_data),
-            style = MaterialTheme.typography.bodySmall,
-            modifier = Modifier.weight(1f),
-        )
-        if (actions != null) {
-            TextButton(
-                onClick = { actions.watch(item) },
-                modifier = Modifier.semantics { testTag = SHOW_THE_PICTURE_TAG },
-            ) {
-                Text(stringResource(R.string.cast_strip_show_picture))
-            }
+        actions()
+        if (nearbyName != null && control != null) {
+            BackToThePhone { nearby?.disconnect() ?: control.disconnectNearby() }
         }
+        ScreenButton()
+        CastButton(modifier = Modifier.size(CAST_BUTTON_SIZE))
+    }
+}
+
+/** What stops it, with what can be done about it. */
+@Composable
+private fun WhatIsInTheWay(sending: Sending?, words: SendingWords, device: String, sayWhy: Boolean) {
+    val control = LocalScreenControl.current
+    val nearby = LocalNearbyDevices.current
+    val onNearby = control?.nearbyDeviceName?.collectAsStateWithLifecycle()?.value != null
+    val problem = control?.nearbyProblem?.collectAsStateWithLifecycle()?.value
+    val vpnBlocking = nearby?.vpnBlockingLan?.collectAsStateWithLifecycle()?.value == true
+    val failed = sending?.failure
+    val stoppedByVpn = failed?.reason == Reason.VPN_IN_THE_WAY
+    if (stoppedByVpn || (onNearby && vpnBlocking)) {
+        CastVpnWarningCard(device = device, modifier = Modifier.padding(end = 8.dp, top = 4.dp, bottom = 6.dp))
+    }
+    when {
+        failed == null -> problem?.let { StripLine(it) }
+        sayWhy && !stoppedByVpn -> StripLine(words.why(failed, device, withAdvice = true))
     }
 }
 
 @Composable
-private fun CastStripDetails(state: PlaybackState, device: String, nearbyProblem: String?) {
-    LocalSoundToSaveData.current?.takeIf { it.id == state.itemId }?.let { SoundToSaveDataLine(it) }
-    state.castStage?.let { stage -> CastStageLine(stage, state.castStagePercent, device) }
-    CastQualityLine(state, device)
-    state.castVolume?.let { volume -> CastVolumeRow(volume, device) }
-    state.castDroppedFrom?.let {
-        val now = state.castVideoHeight?.let { height -> QualityLabel(height, state.castVideoCodec).text }
-        Text(
-            stringResource(R.string.cast_strip_stepped_down, now ?: stringResource(R.string.cast_strip_lower)),
-            style = MaterialTheme.typography.bodySmall,
-            modifier = Modifier.padding(end = 8.dp, bottom = 6.dp),
-        )
-    }
-    state.castCodecStep?.let { step ->
-        Text(
-            stringResource(
-                R.string.cast_strip_codec_step,
-                device,
-                step.from.plainName,
-                step.to?.plainName ?: stringResource(R.string.cast_strip_another_codec),
-            ),
-            style = MaterialTheme.typography.bodySmall,
-            modifier = Modifier.padding(end = 8.dp, bottom = 6.dp),
-        )
-    }
-    state.castProblem?.takeIf { it != CastProblem.VPN_IN_THE_WAY }?.let { problem ->
-        Text(
-            stringResource(problem.wording(), device),
-            style = MaterialTheme.typography.bodySmall,
-            modifier = Modifier.padding(end = 8.dp, bottom = 6.dp),
-        )
-    }
-    state.castFailure?.let { reason ->
-        Text(
-            stringResource(R.string.cast_strip_could_not_start, device, state.title, reason),
-            style = MaterialTheme.typography.bodySmall,
-            modifier = Modifier.padding(end = 8.dp, bottom = 6.dp),
-        )
-    }
-    if (state.castFailure == null && nearbyProblem != null) {
-        Text(
-            nearbyProblem,
-            style = MaterialTheme.typography.bodySmall,
-            modifier = Modifier.padding(end = 8.dp, bottom = 6.dp),
-        )
-    }
-    state.castVideoRefused?.let { what ->
-        Text(
-            stringResource(R.string.cast_strip_sound_only, device, what),
-            style = MaterialTheme.typography.bodySmall,
-            modifier = Modifier.padding(end = 8.dp, bottom = 6.dp),
-        )
+private fun BackToThePhone(onClick: () -> Unit) {
+    TextButton(onClick = onClick, modifier = Modifier.semantics { testTag = NEARBY_DISCONNECT_TAG }) {
+        Text(stringResource(R.string.nearby_back_to_phone))
     }
 }
 
 @Composable
-private fun CastQualityLine(state: PlaybackState, device: String) {
-    val height = state.castFetchHeight ?: state.castVideoHeight ?: return
-    val best = state.castVideoHeight
-    val shown = QualityLabel(height, state.castVideoCodec.takeIf { height == best }).text
+private fun StripLine(words: String) {
     Text(
-        if (best != null && best > height) {
-            stringResource(R.string.cast_strip_quality_climbing, shown, device, pictureHeightName(best))
-        } else {
-            stringResource(R.string.cast_strip_quality, shown, device)
-        },
+        words,
         style = MaterialTheme.typography.bodySmall,
         modifier = Modifier.padding(end = 8.dp, bottom = 6.dp),
     )
@@ -195,36 +171,7 @@ private fun CastVolumeRow(volume: CastVolume, device: String) {
     }
 }
 
-@Composable
-private fun CastStageLine(stage: CastStage, percent: Int?, device: String) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.padding(end = 8.dp, bottom = 6.dp).semantics { testTag = CAST_STAGE_TAG },
-    ) {
-        if (percent == null) {
-            CircularProgressIndicator(modifier = Modifier.size(STAGE_SPINNER), strokeWidth = 2.dp)
-        } else {
-            CircularProgressIndicator(
-                progress = { percent / PERCENT },
-                modifier = Modifier.size(STAGE_SPINNER),
-                strokeWidth = 2.dp
-            )
-        }
-        Text(
-            when (stage) {
-                CastStage.PREPARING -> stringResource(R.string.cast_strip_stage_preparing, device)
-                CastStage.REPACKAGING -> stringResource(R.string.cast_strip_stage_repackaging, device, percent ?: 0)
-                CastStage.TV_STARTING -> stringResource(R.string.cast_strip_stage_starting, device)
-            },
-            style = MaterialTheme.typography.bodyMedium,
-        )
-    }
-}
-
-const val CAST_STAGE_TAG: String = "cast-stage"
 const val CAST_VOLUME_TAG: String = "cast-volume"
-private val STAGE_SPINNER = 18.dp
 private const val PERCENT = 100f
 
 const val CAST_STRIP_TAG: String = "cast-strip"
@@ -238,11 +185,4 @@ fun rememberCastingTo(controller: PlaybackController): String? {
     val device by controller.castDevice.collectAsStateWithLifecycle()
     val remote by controller.rememberField { it?.onCastDevice == true }
     return device ?: unnamed.takeIf { remote }
-}
-
-private fun CastProblem.wording(): Int = when (this) {
-    CastProblem.NO_ADDRESS -> R.string.cast_strip_no_address
-    CastProblem.TV_NOT_FETCHING -> R.string.cast_strip_not_fetching
-    CastProblem.VPN_IN_THE_WAY -> R.string.cast_strip_vpn
-    CastProblem.SOUND_UNDECODABLE -> R.string.cast_strip_sound_undecodable
 }

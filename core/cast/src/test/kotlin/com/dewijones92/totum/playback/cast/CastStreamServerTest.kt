@@ -1,7 +1,9 @@
 package com.dewijones92.totum.playback.cast
 
+import com.dewijones92.totum.domain.sending.Sending
+import com.dewijones92.totum.domain.sending.StepKind
+import com.dewijones92.totum.domain.sending.StepState
 import com.dewijones92.totum.playback.CastProblem
-import com.dewijones92.totum.playback.CastStage
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -46,6 +48,9 @@ class CastStreamServerTest {
             subtitles = subtitles.toList()
         )
 
+    private fun Sending.isBeingMadeReady() =
+        steps.first { it.kind == StepKind.MADE_READY }.state is StepState.Going
+
     @Test
     fun `a sound item is a manifest of processed segments, its length the engine's`() {
         val url = server.urlFor(sound())!!
@@ -56,7 +61,7 @@ class CastStreamServerTest {
         assertTrue(manifest, manifest.contains("contentType=\"audio\""))
         assertFalse(manifest, manifest.contains("contentType=\"video\""))
         assertEquals(listOf(true), host.holds)
-        assertEquals(listOf("a" to CastStage.PREPARING), tv.stages.take(1))
+        assertTrue("${tv.everythingTold}", tv.everythingTold.any { it.itemId == "a" && it.isBeingMadeReady() })
     }
 
     @Test
@@ -73,7 +78,7 @@ class CastStreamServerTest {
         assertTrue(playlist, playlist.contains("audio/0.m4s"))
         assertTrue(playlist, playlist.trimEnd().endsWith("#EXT-X-ENDLIST"))
         assertEquals("moof", String(get(url.substringBeforeLast('/') + "/audio/0.m4s").second, 4, 4))
-        assertEquals(CastStage.PREPARING, tv.stages.first().second)
+        assertTrue("${tv.everythingTold}", tv.everythingTold.any { it.itemId == "h" && it.isBeingMadeReady() })
         assertFalse(server.urlFor(withPicture, CastFormat.DASH)!!.contains("hls"))
     }
 

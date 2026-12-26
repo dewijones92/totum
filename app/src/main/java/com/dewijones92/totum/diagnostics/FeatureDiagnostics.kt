@@ -3,6 +3,8 @@ package com.dewijones92.totum.diagnostics
 import com.dewijones92.totum.data.morning.MorningState
 import com.dewijones92.totum.data.spoiler.ShieldState
 import com.dewijones92.totum.data.targets.TargetState
+import com.dewijones92.totum.domain.sending.Sending
+import com.dewijones92.totum.domain.sending.inOneLine
 import com.dewijones92.totum.jobs.LastRun
 import com.dewijones92.totum.targets.DeviceMark
 import com.dewijones92.totum.targets.DeviceMarkState
@@ -17,6 +19,7 @@ internal fun featureDiagnostics(
     targets: List<TargetState>,
     nowMs: Long,
     deviceMarks: Map<String, DeviceMark> = emptyMap(),
+    sending: Sending? = null,
 ): Map<String, String> = buildMap {
     put("morning.digestOn", morning.digest.toString())
     put("morning.forYouOn", morning.forYou.toString())
@@ -42,7 +45,9 @@ internal fun featureDiagnostics(
                 "entries=${state.entries.size} stillToCome=${state.stillToCome().size} " +
                 "problem=${state.problem ?: "none"}",
         )
+        state.sending?.let { put("targets.${state.target.id}.sending", it.inOneLine()) }
     }
+    put("cast.sending", sending?.inOneLine() ?: "nothing is sent from this phone")
     putDeviceMarks(deviceMarks)
 }
 

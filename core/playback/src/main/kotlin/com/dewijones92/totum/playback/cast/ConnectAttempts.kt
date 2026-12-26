@@ -46,7 +46,7 @@ internal class ConnectAttempts(
         onMain {
             if (wanted.compareAndSet(mine, null)) {
                 Diag.warn(TAG, "dewidebug nearby \"${mine.name}\" has not answered in $LIMIT_MS ms: no longer tried")
-                onFailed("it did not answer within ${LIMIT_MS / MS_PER_SECOND} seconds. Tap it to try again.")
+                onFailed("it did not answer within ${LIMIT_MS / MS_PER_SECOND} seconds.")
             }
         }
     }

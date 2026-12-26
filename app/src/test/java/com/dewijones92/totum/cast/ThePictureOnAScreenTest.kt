@@ -10,8 +10,10 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.domain.sending.Reason
 import com.dewijones92.totum.innertube.history.fake.FakeYouTubeWatchHistory
 import com.dewijones92.totum.playback.PlaysOn
+import com.dewijones92.totum.playback.cast.OnlySound
 import com.dewijones92.totum.playback.fake.FakePlaybackController
 import com.dewijones92.totum.queue.PictureRule
 import com.dewijones92.totum.queue.PlaybackQueue
@@ -49,6 +51,7 @@ class ThePictureOnAScreenTest {
         var onItsWay = false
         val copies = mutableMapOf<String, LocalCopy>()
         val told = mutableListOf<QueueNotice>()
+        val onTheCard = mutableListOf<OnlySound?>()
         val rule = PictureRule({ mode }, { metered }, { playback.playsOn.value })
         val queue = PlaybackQueue(
             playback,
@@ -68,6 +71,7 @@ class ThePictureOnAScreenTest {
         init {
             listOf("one", "two").forEach { isThere(it) }
             test.backgroundScope.launch { queue.notices.collect { told += it } }
+            test.backgroundScope.tellWhyOnlySound(queue) { onTheCard += it }
             PictureFollowsTheDevice(playback.playsOn, queue, { false }, { onItsWay }, test.backgroundScope).start()
             test.runCurrent()
         }
@@ -185,6 +189,7 @@ class ThePictureOnAScreenTest {
             listOf("Song gone" to "Living room"),
             told.filterIsInstance<QueueNotice.StaysWithoutItsPicture>().map { it.item.item.title to it.device },
         )
+        assertEquals("the card agrees", OnlySound("gone", Reason.PICTURE_COULD_NOT_BE_LOADED), onTheCard.last())
     }
 
     @Test
@@ -225,8 +230,10 @@ class ThePictureOnAScreenTest {
 
         on(tv)
         assertEquals(SoundOrPicture.Sound(SoundWhy.MOBILE_DATA), queue.soundOrPicture.value?.second)
+        assertEquals(OnlySound("one", Reason.ON_MOBILE_DATA), onTheCard.last())
 
         on(null)
+        assertEquals("a reason of the phone only", null, onTheCard.last())
         assertEquals(SoundOrPicture.Sound(SoundWhy.MUSIC_ON_THE_PHONE), queue.soundOrPicture.value?.second)
         assertEquals("the sound is not touched", before, playback.played.size)
     }
@@ -242,6 +249,28 @@ class ThePictureOnAScreenTest {
         assertTrue(playback.lastPlayStartedPaused)
     }
 
+    @Test
+    fun `a picture asked for on mobile data that does not come leaves the reason, and the way to ask again`() = rigged {
+        metered = true
+        copies["gone"] = LocalCopy("/downloads/gone.m4a", audioOnly = true)
+        on(tv)
+        plays(song("gone"))
+        assertEquals(SoundOrPicture.Sound(SoundWhy.MOBILE_DATA), queue.soundOrPicture.value?.second)
+
+        assertFalse(queue.switchCurrentMode(MediaItemId("gone"), forceVideo = true))
+
+        assertEquals(SoundOrPicture.Sound(SoundWhy.MOBILE_DATA), queue.soundOrPicture.value?.second)
+        assertEquals(OnlySound("gone", Reason.ON_MOBILE_DATA), onTheCard.last())
+    }
+
+    @Test
+    fun `an item that has its picture gives the card no reason`() = rigged {
+        on(tv)
+        plays(song("one"))
+        assertEquals("one-video", shows)
+
+        assertEquals(null, onTheCard.last())
+    }
     private companion object {
         const val MEDIA = "https://media.test"
     }

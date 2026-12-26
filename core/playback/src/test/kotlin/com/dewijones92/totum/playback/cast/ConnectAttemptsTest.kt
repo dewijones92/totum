@@ -164,7 +164,7 @@ class ConnectAttemptsTest {
         runMain()
 
         assertEquals(
-            listOf("Slow TV failed: it did not answer within 30 seconds. Tap it to try again."),
+            listOf("Slow TV failed: it did not answer within 30 seconds."),
             happened,
         )
         assertTrue(slow.released)

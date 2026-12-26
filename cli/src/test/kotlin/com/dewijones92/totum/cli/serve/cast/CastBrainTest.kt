@@ -3,18 +3,25 @@ package com.dewijones92.totum.cli.serve.cast
 import com.dewijones92.totum.cli.serve.sound.ProcessedSound
 import com.dewijones92.totum.cli.serve.targets.PlayRequest
 import com.dewijones92.totum.data.targets.SoundSettings
+import com.dewijones92.totum.domain.sending.Reason
+import com.dewijones92.totum.domain.sending.Receiver
+import com.dewijones92.totum.domain.sending.Sending
+import com.dewijones92.totum.domain.sending.StepKind
+import com.dewijones92.totum.domain.sending.StepState
 import com.dewijones92.totum.playback.cast.CastAudio
 import com.dewijones92.totum.playback.cast.CastItem
 import com.dewijones92.totum.playback.cast.CastRung
 import com.dewijones92.totum.playback.cast.CastVideo
 import com.dewijones92.totum.playback.cast.DashManifest
 import com.dewijones92.totum.playback.cast.LocalManifests
+import com.dewijones92.totum.playback.cast.SendingRecorder
 import com.dewijones92.totum.playback.cast.StreamLayouts
 import com.dewijones92.totum.playback.cast.Upstream
 import com.dewijones92.totum.playback.cast.control.CastReading
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -105,6 +112,26 @@ class CastBrainTest {
         assertEquals(200, first.status)
         assertEquals("moof", String(first.body, 4, 4))
         assertTrue(first.text.contains("mdat"))
+    }
+
+    @Test
+    fun `a picture that is stepped down stays on the card as the same item, with what was tried before`() {
+        var told: List<Sending> = emptyList()
+        player.tellsWhatItSendsTo(SendingRecorder(Receiver("LG TV")) { told = it })
+        val video = fixtures.webm("v.webm", 2)
+        val site = origin(mapOf("fast" to video, "slow" to video, "a" to fixtures.tone("a.wav", 2)))
+        val ladder = listOf("fast" to 50, "slow" to 25).map { (name, fps) -> CastRung(site.url(name), 180, "vp9", fps) }
+        player.play(request(CastItem("yt1", site.url("fast"), site.url("a"), ladder = ladder, durationMs = 2_000)))
+        fetch(local(control.loads.single()))
+
+        assertNotNull(player.stepPictureDown(fromMs = 500))
+        fetch(local(control.loads.last()))
+
+        assertEquals(2, control.loads.size)
+        val card = told.single()
+        assertEquals("LG TV|yt1", card.itemId)
+        assertEquals(Reason.TOO_SLOW, card.tried.single().why.reason)
+        assertTrue(card.steps.first { it.kind == StepKind.MADE_READY }.state is StepState.Done)
     }
 
     @Test

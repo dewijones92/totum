@@ -43,7 +43,6 @@ import com.dewijones92.totum.domain.SegmentSkipDecider
 import com.dewijones92.totum.domain.SkipSegment
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.SourceSkips
-import com.dewijones92.totum.domain.VideoCodecFamily
 import com.dewijones92.totum.domain.describe
 import com.dewijones92.totum.domain.inWords
 import com.dewijones92.totum.domain.showKey
@@ -54,6 +53,7 @@ import com.dewijones92.totum.playback.cast.LocalManifests
 import com.dewijones92.totum.playback.cast.NearbyCastSession
 import com.dewijones92.totum.playback.cast.NearbyCommandWire
 import com.dewijones92.totum.playback.cast.RisingCount
+import com.dewijones92.totum.playback.cast.SendingsHeard
 import com.dewijones92.totum.playback.cast.airplay.HapCredentials
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import com.dewijones92.totum.playback.cast.nearbyConnection
@@ -295,23 +295,14 @@ public class Media3PlaybackController(
 
     @Volatile
     private var castRefused: Map<String, String> = emptyMap()
-    private var castProblem: CastProblem? = null
     private var picturePark = false
-    private var castFailedItem: String? = null
-    private var castFailedReason: String? = null
-    private var castStageItem: String? = null
-    private var castStage: CastStage? = null
-    private var castStagePercent: Int? = null
-    private var castFetchHeights: Map<String, Int> = emptyMap()
+    private val sendings = SendingsHeard()
     private val castLoad = CastLoadHold<Media3MediaItem>(SystemClock::elapsedRealtime)
     private val named = NamedByTotum(casting = { castDeviceName != null }, sentLast = { castLoad.unnamed() })
     private val holdTimer = android.os.Handler(android.os.Looper.getMainLooper())
 
     @Volatile
     private var castSentHeights: Map<String, Int> = emptyMap()
-    private var castSentCodecs: Map<String, VideoCodecFamily> = emptyMap()
-    private var castDroppedFrom: Map<String, Int> = emptyMap()
-    private var castCodecSteps: Map<String, CastCodecStep> = emptyMap()
 
     /** The rate the user chose. The player's own rate is not it — see [applyUserSpeed]. */
     private var userSpeed: Float = 1f
@@ -1102,28 +1093,7 @@ public class Media3PlaybackController(
         castRefused = refused?.keySet()?.associateWith { refused.getString(it).orEmpty() }.orEmpty()
         val sent = extras.getBundle(CastStatus.EXTRA_CAST_SENT_HEIGHT)
         castSentHeights = sent?.keySet()?.associateWith { sent.getInt(it) }.orEmpty()
-        val codecs = extras.getBundle(CastStatus.EXTRA_CAST_SENT_CODEC)
-        castSentCodecs = codecs?.keySet().orEmpty().mapNotNull { id ->
-            VideoCodecFamily.of(codecs?.getString(id))?.let { id to it }
-        }.toMap()
-        val dropped = extras.getBundle(CastStatus.EXTRA_CAST_DROPPED_FROM)
-        castDroppedFrom = dropped?.keySet()?.associateWith { dropped.getInt(it) }.orEmpty()
-        val codecStepped = extras.getBundle(CastStatus.EXTRA_CAST_CODEC_STEP)
-        castCodecSteps = codecStepped?.keySet().orEmpty().mapNotNull { id ->
-            CastCodecStep.decode(codecStepped?.getString(id))?.let { id to it }
-        }.toMap()
-        val fetching = extras.getBundle(CastStatus.EXTRA_CAST_FETCH_HEIGHT)
-        castFetchHeights = fetching?.keySet()?.associateWith { fetching.getInt(it) }.orEmpty()
-        castProblem = extras.getString(CastStatus.EXTRA_CAST_PROBLEM)?.let { name ->
-            CastProblem.entries.firstOrNull { it.name == name }
-        }
-        castFailedItem = extras.getString(CastStatus.EXTRA_CAST_FAILED_ITEM)
-        castFailedReason = extras.getString(CastStatus.EXTRA_CAST_FAILED_REASON)
-        castStageItem = extras.getString(CastStatus.EXTRA_CAST_STAGE_ITEM)
-        castStage = extras.getString(CastStatus.EXTRA_CAST_STAGE)?.let { name ->
-            CastStage.entries.firstOrNull { it.name == name }
-        }
-        castStagePercent = extras.getInt(CastStatus.EXTRA_CAST_STAGE_PERCENT, -1).takeIf { it >= 0 }
+        sendings.take(extras.getStringArrayList(CastStatus.EXTRA_SENDINGS).orEmpty())
         val screens = extras.getBundle(CastStatus.EXTRA_SCREENS)
         _screens.value = ScreenTargets(
             present = screens?.keySet()?.map { ScreenTarget(it, screens.getString(it).orEmpty()) }.orEmpty(),
@@ -1165,10 +1135,6 @@ public class Media3PlaybackController(
                 "nearbyMiss=${_nearbyMiss.value?.count ?: "none"} " +
                 "nearbyProblem=${_nearbyProblem.value ?: "none"} nearbyVol=${nearbyVolumePercent ?: "none"} " +
                 "refused=$castRefused sentHeights=$castSentHeights " +
-                "sentCodecs=$castSentCodecs droppedFrom=$castDroppedFrom codecSteps=$castCodecSteps " +
-                "problem=${castProblem ?: "none"} failure=${castFailedReason ?: "none"} fetching=$castFetchHeights " +
-                "stage=${castStage ?: "none"} ${castStagePercent?.let { "$it%" }.orEmpty()} " +
-                "for ${castStageItem ?: "-"} " +
                 "screenPage=${_screens.value.pageUrl?.substringBefore('#') ?: "none"}",
         )
     }
@@ -1788,15 +1754,8 @@ public class Media3PlaybackController(
             castDeviceName = castDeviceName ?: _nearbyDeviceName.value,
             castVideoRefused = castRefused[current.mediaId],
             castVideoHeight = castSentHeights[current.mediaId],
-            castVideoCodec = castSentCodecs[current.mediaId],
-            castDroppedFrom = castDroppedFrom[current.mediaId],
-            castCodecStep = castCodecSteps[current.mediaId],
-            castFetchHeight = castFetchHeights[current.mediaId],
-            castProblem = castProblem,
-            castFailure = castFailedReason.takeIf { castFailedItem == current.mediaId },
             castVolume = castVolumeOf(),
-            castStage = castStage.takeIf { castStageItem == current.mediaId },
-            castStagePercent = castStagePercent.takeIf { castStageItem == current.mediaId },
+            sending = sendings.about(current.mediaId),
             live = LocalManifests.isLive(current.localConfiguration?.uri?.toString()),
             isBuffering = playbackState == Player.STATE_BUFFERING,
             wantsToPlay = playWhenReady,

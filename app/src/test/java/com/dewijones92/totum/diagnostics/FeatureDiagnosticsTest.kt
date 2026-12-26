@@ -15,6 +15,12 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.domain.sending.Part
+import com.dewijones92.totum.domain.sending.Receiver
+import com.dewijones92.totum.domain.sending.SendWay
+import com.dewijones92.totum.domain.sending.Sending
+import com.dewijones92.totum.domain.sending.SendingText
+import com.dewijones92.totum.domain.sending.inOneLine
 import com.dewijones92.totum.jobs.LastRun
 import com.dewijones92.totum.targets.DeviceMark
 import com.dewijones92.totum.targets.DeviceMarkState
@@ -114,5 +120,27 @@ class FeatureDiagnosticsTest {
         assertEquals("starting=0 playing=0 paused=1 played=1", out["deviceMarks.byState"])
         assertEquals("paused on lg-tv at=2470000ms", out["deviceMarks.item.a"])
         assertEquals("played on phone at=0ms", out["deviceMarks.item.b"])
+    }
+
+    @Test
+    fun `a report says what is sent to a TV, from this phone and from the Pi`() {
+        fun to(name: String) = Sending("ep-1", Receiver(name, SendWay.DLNA), picture = Part.NotThere)
+        fun report(sending: Sending?) = featureDiagnostics(
+            morning = MorningState(),
+            shield = ShieldState(),
+            signedInToHome = true,
+            jobs = emptyMap(),
+            targets = listOf(
+                TargetState(Target("lg-tv", "LG TV"), sendingText = SendingText.write(to("LG TV"))),
+                TargetState(Target("kitchen", "Kitchen")),
+            ),
+            nowMs = 0,
+            sending = sending,
+        )
+
+        assertEquals(to("Bedroom TV").inOneLine(), report(to("Bedroom TV"))["cast.sending"])
+        assertEquals("nothing is sent from this phone", report(null)["cast.sending"])
+        assertEquals(to("LG TV").inOneLine(), report(null)["targets.lg-tv.sending"])
+        assertEquals(null, report(null)["targets.kitchen.sending"])
     }
 }

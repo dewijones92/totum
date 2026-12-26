@@ -50,6 +50,7 @@ internal fun TargetState.toPlaybackState(face: ItemFace): PlaybackState? {
         skipSegments = skipSegments,
         contentKind = item.contentKind,
         shielded = face.shielded,
+        sending = sending,
     )
 }
 

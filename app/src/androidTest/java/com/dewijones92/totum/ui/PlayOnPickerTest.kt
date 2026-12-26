@@ -21,6 +21,7 @@ import com.dewijones92.totum.data.targets.TargetQueueRequest
 import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.data.targets.TargetsAnswer
 import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.support.PhoneInHand
 import com.dewijones92.totum.targets.DeviceMark
 import com.dewijones92.totum.targets.InMemoryPlayOn
 import com.dewijones92.totum.targets.InMemoryTargetColours
@@ -40,6 +41,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -103,6 +105,18 @@ class PlayOnPickerTest {
         assertEquals("lg-tv", store.load())
         assertEquals("lg-tv" to TargetAction.WAKE, pi.controlled.first().let { it.first to it.second.action })
         compose.onNodeWithText("📺 LG TV 💤 ▾").assertIsDisplayed()
+    }
+
+    @Test
+    fun aScreenReaderCanOpenTheListOfDevices() {
+        show(repository())
+        compose.waitUntil(WAIT_MS) { compose.onAllNodesWithTag(PLAY_ON_ROW_TAG).fetchSemanticsNodes().isNotEmpty() }
+
+        PhoneInHand.eventually { PhoneInHand.whereOnTheScreen("📱 This phone ▾") != null }
+        val pressed = PhoneInHand.pressAsAScreenReader("📱 This phone ▾")
+
+        assertTrue("the chip that opens the list is offered to a screen reader as something to press", pressed)
+        compose.onNodeWithTag(PLAY_ON_OPTION_PREFIX + "bar").assertIsDisplayed()
     }
 
     @Test

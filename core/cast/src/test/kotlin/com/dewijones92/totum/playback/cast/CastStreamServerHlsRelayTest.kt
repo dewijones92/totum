@@ -1,5 +1,8 @@
 package com.dewijones92.totum.playback.cast
 
+import com.dewijones92.totum.domain.sending.Fetched
+import com.dewijones92.totum.domain.sending.StepKind
+import com.dewijones92.totum.domain.sending.StepState
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -26,6 +29,8 @@ class CastStreamServerHlsRelayTest {
         pages[url]?.invoke(range) ?: answer(NOT_FOUND, "text/plain", ByteArray(0))
     }
 
+    @Volatile private var clock = 1_000_000L
+    private val tells = Collections.synchronizedList(mutableListOf<() -> Unit>())
     private val host = FakeCastHost(null)
     private val tv = FakeCastTv()
     private val server = CastStreamServer(
@@ -36,6 +41,8 @@ class CastStreamServerHlsRelayTest {
         tools = null,
         port = 0,
         upstream = upstream,
+        later = { ms, work -> if (ms == FetchedMeter.TELL_MS) tells += work },
+        now = { clock },
     )
     private val bound = server.start().also { host.base = "http://127.0.0.1:$it" }
 
@@ -211,6 +218,48 @@ class CastStreamServerHlsRelayTest {
         assertEquals(listOf(FORBIDDEN, FORBIDDEN, FORBIDDEN), refusals)
         assertEquals(tv.failures.toString(), 1, tv.failures.size)
         assertEquals("yt1", tv.failures.single().first)
+    }
+
+    @Test
+    fun `a piece that comes again takes the failure off the card, once nothing has failed for ten seconds`() {
+        youtubeHls()
+        val url = server.urlFor(CastItem("yt1", MASTER, durationMs = 15_000))!!
+        val base = url.substringBeforeLast('/')
+        val (bad, good) = names(get("$base/${names(get(url).text).first()}").text)
+        fun sound() = tv.told.single().steps.first { it.kind == StepKind.FETCHES_SOUND }.state
+        assertTrue(sound() is StepState.Done)
+
+        pages[SEGMENT_A] = { answer(FORBIDDEN, "text/plain", ByteArray(0)) }
+        repeat(3) { get("$base/$bad") }
+        assertTrue(sound() is StepState.Failed)
+        assertEquals(OK, get("$base/$good").status)
+        assertTrue("another piece alone does not say that all is well", sound() is StepState.Failed)
+
+        clock += CastFailures.QUIET_MS
+        assertEquals(OK, get("$base/$good").status)
+
+        assertTrue(sound() is StepState.Done)
+        assertEquals("yt1" to null, tv.failures.last())
+    }
+
+    @Test
+    fun `how much the TV fetched is told every five seconds, with the speed while it comes`() {
+        youtubeHls()
+        val url = server.urlFor(CastItem("yt1", MASTER, durationMs = 15_000))!!
+        val base = url.substringBeforeLast('/')
+        val master = get(url)
+        val media = get("$base/${names(master.text).first()}")
+        val piece = get("$base/${names(media.text).first()}")
+        val bytes = listOf(master, media, piece).sumOf { it.body.size }.toLong()
+
+        clock += FetchedMeter.TELL_MS
+        tells.removeAt(0)()
+        assertEquals(Fetched(bytes, bitsPerSecond = bytes * 8 / 5), tv.told.single().fetched)
+
+        clock += FetchedMeter.TELL_MS
+        tells.removeAt(0)()
+        assertEquals("nothing came since", Fetched(bytes), tv.told.single().fetched)
+        assertTrue("and nothing is told until something comes", tells.isEmpty())
     }
 
     @Test

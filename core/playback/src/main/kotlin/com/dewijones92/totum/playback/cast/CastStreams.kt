@@ -9,6 +9,9 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.SharedGate
 import com.dewijones92.totum.domain.Picture
 import com.dewijones92.totum.domain.pictureOf
+import com.dewijones92.totum.domain.sending.ComesFrom
+import com.dewijones92.totum.domain.sending.StepKind
+import com.dewijones92.totum.domain.sending.Unseen
 import com.dewijones92.totum.playback.BoostingAudioProcessor
 import com.dewijones92.totum.playback.EXTRA_AUDIO_ONLY
 import com.dewijones92.totum.playback.EXTRA_AUDIO_URL
@@ -64,6 +67,7 @@ internal class CastStreams(
         refusals = refusals,
         sharesFrom = PhoneFolders.sharedFrom(context),
         subtitlesFrom = PoliteSubtitles({ SharedGate.gate })::get,
+        boosts = { boost() != VolumeBoost.OFF },
     )
 
     var onTvNotStarting: ((mediaId: String, step: CastStep) -> Unit)?
@@ -142,6 +146,12 @@ internal class CastStreams(
                 "serving of it (and its silence timeline) is released",
         )
         server.release(mediaId)
+        tvPort.sendings(mediaId)?.apply {
+            begin(mediaId)
+            about(mediaId) { copy(from = ComesFrom.PI) }
+            listOf(StepKind.MADE_READY, StepKind.FETCHES_PICTURE, StepKind.FETCHES_SOUND)
+                .forEach { cannotSee(it, Unseen.FETCHED_ELSEWHERE, mediaId) }
+        }
     }
 
     fun stopAll() {
