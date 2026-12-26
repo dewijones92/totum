@@ -342,7 +342,7 @@ class BackupServiceTest {
     fun `the generated playlist comes back as itself, so it is not shared as one that somebody made`() = runTest {
         val from = Fixture()
         from.playlists.ensure(FOR_YOU_PLAYLIST, "🤖 For you")
-        from.playlists.addItem(FOR_YOU_PLAYLIST, playable("a pick"))
+        from.playlists.addItem(FOR_YOU_PLAYLIST, playable("a-pick"))
         val file = BackupCodec.encode(from.service().create())
 
         val onto = Fixture()
@@ -374,12 +374,12 @@ class BackupServiceTest {
         val phone = SharingTestDevice("phone", pi)
         val tablet = SharingTestDevice("tablet", pi)
         val road = phone.store.create("Road")
-        phone.store.addItem(road, playable("removed since"))
+        phone.store.addItem(road, playable("removed-since"))
         phone.store.addItem(road, playable("kept"))
         val file = Fixture().service(phone.store).create()
         phone.sync()
         tablet.sync()
-        tablet.store.removeItem(tablet.list("Road"), MediaItemId("removed since"))
+        tablet.store.removeItem(tablet.list("Road"), MediaItemId("removed-since"))
         tablet.sync()
         phone.sync()
         val restored = file.copy(playlists = file.playlists + file.playlists.map { it.copy(name = "Only in the file") })
@@ -390,7 +390,7 @@ class BackupServiceTest {
 
         assertEquals(listOf("kept"), phone.shows()["Road"])
         assertEquals(phone.shows(), tablet.shows())
-        assertEquals(listOf("removed since", "kept"), tablet.shows()["Only in the file"])
+        assertEquals(listOf("removed-since", "kept"), tablet.shows()["Only in the file"])
     }
 
     @Test

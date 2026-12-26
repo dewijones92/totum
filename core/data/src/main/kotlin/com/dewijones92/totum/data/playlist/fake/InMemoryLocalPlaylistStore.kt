@@ -17,9 +17,9 @@ import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 
-/** In-memory [LocalPlaylistStore] for tests and previews. */
+/** In-memory [LocalPlaylistStore] for tests and previews. Two that share need an [idPrefix] each. */
 @Suppress("TooManyFunctions")
-public class InMemoryLocalPlaylistStore : OwnPlaylists {
+public class InMemoryLocalPlaylistStore(private val idPrefix: String = "pl-") : OwnPlaylists {
 
     private data class Entry(
         val name: String,
@@ -49,7 +49,7 @@ public class InMemoryLocalPlaylistStore : OwnPlaylists {
     }
 
     override suspend fun create(name: String): PlaylistId {
-        val id = "pl-${nextId++}"
+        val id = "$idPrefix${nextId++}"
         playlists.update { it + (id to Entry(name, emptyList(), clock++)) }
         return PlaylistId(id)
     }

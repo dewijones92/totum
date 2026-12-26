@@ -150,7 +150,8 @@ class PlaylistsAreSharedThroughARealServerTest {
             phone.has("Later", "l")
             listOf(phone, tablet).forEach { it.sync() }
             assertEquals(setOf("Mix", "Later"), tablet.shows().keys)
-            assertEquals(1, file.parentFile.listFiles { kept: File -> kept.name.startsWith("before-") }?.size)
+            val copies = file.parentFile.listFiles { kept: File -> kept.name.startsWith("before-") }
+            assertEquals("one for each day with a change", 2, copies?.size)
 
             restarted { file.writeText("{ half a file") }
             repeat(2) { listOf(phone, tablet).forEach { it.sync() } }

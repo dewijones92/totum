@@ -18,6 +18,7 @@ import com.dewijones92.totum.domain.SourceId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import java.util.concurrent.atomic.AtomicInteger
 
 /** A phone or tablet with playlists of its own that it shares through [api], without Android. */
 public class SharingTestDevice(
@@ -25,7 +26,7 @@ public class SharingTestDevice(
     api: PlaylistSyncApi,
     public val clock: () -> Long = System::currentTimeMillis,
     keepCopy: suspend () -> Unit = {},
-    own: OwnPlaylists = InMemoryLocalPlaylistStore(),
+    own: OwnPlaylists = InMemoryLocalPlaylistStore("pl-${devices.incrementAndGet()}-"),
     public val notes: PlaylistNotes = InMemoryPlaylistNotes(),
 ) {
     public val on: MutableStateFlow<Boolean> = MutableStateFlow(true)
@@ -58,6 +59,7 @@ public class SharingTestDevice(
     public suspend fun waiting(): Int = notes.countWaiting()
 
     public companion object {
+        private val devices = AtomicInteger()
         public val NOT_SHARED: PlaylistId = PlaylistId("for-you")
 
         public fun episode(id: String): PlayableItem = PlayableItem(
@@ -67,7 +69,7 @@ public class SharingTestDevice(
                 title = "Episode $id",
                 publishedAt = null,
                 duration = null,
-                mediaUrl = HttpUrl.of("https://feeds.example.org/$id.mp3"),
+                mediaUrl = HttpUrl.of("https://feeds.example.org/${id.replace(' ', '-')}.mp3"),
             ),
             PlayHandle.Podcast(),
         )
