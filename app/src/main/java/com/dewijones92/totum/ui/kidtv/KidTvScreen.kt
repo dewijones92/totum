@@ -44,7 +44,7 @@ fun KidTvScreen(container: AppContainer, onBack: () -> Unit, modifier: Modifier 
     val status by kidTv.status.collectAsStateWithLifecycle()
     val pins by container.pinStore.pins.collectAsStateWithLifecycle()
     val candidates = remember(pins) { pins.filter { it.mayShowPicture } }
-    KidTvToasts(status)
+    TellKidTv(status)
     Surface(modifier = modifier.fillMaxSize()) {
         Column(Modifier.verticalScroll(rememberScrollState())) {
             BackHeader(stringResource(R.string.kidtv_title), onBack, scrollsAway = false)

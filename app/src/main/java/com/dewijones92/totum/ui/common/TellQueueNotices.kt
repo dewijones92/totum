@@ -1,8 +1,6 @@
 package com.dewijones92.totum.ui.common
 
 import android.content.Context
-import android.widget.Toast
-import androidx.compose.material3.SnackbarDuration
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -17,30 +15,36 @@ import com.dewijones92.totum.queue.PlaybackQueue
 import com.dewijones92.totum.queue.QueueNotice
 import com.dewijones92.totum.queue.QueueSavePausedReason
 import com.dewijones92.totum.queue.ReachedOn
+import com.dewijones92.totum.tell.Message
+import com.dewijones92.totum.tell.MessageButton
+import com.dewijones92.totum.tell.Teller
 import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
-fun QueueNoticeToasts(queue: PlaybackQueue, goBack: (QueueNotice.CarriedOn) -> Unit = {}) {
+fun TellQueueNotices(queue: PlaybackQueue, teller: Teller, goBack: (QueueNotice.CarriedOn) -> Unit = {}) {
     val context = LocalContext.current
-    val offers = LocalSnackbarOffers.current
     val moveUp = stringResource(R.string.queue_move_up)
     val back by rememberUpdatedState(goBack)
-    LaunchedEffect(queue, offers, moveUp) {
+    LaunchedEffect(queue, teller, moveUp) {
         queue.notices.collect { notice ->
-            val message = context.noticeMessage(notice)
-            if (notice is QueueNotice.AlreadyQueued && notice.canMoveUp && offers != null) {
-                Diag.log("ui", "snackbar: $message")
-                offers.offer(message, moveUp, "queue", SnackbarDuration.Long) {
-                    queue.moveUp(notice.item)
-                }
-            } else if (notice is QueueNotice.CarriedOn && notice.from != null && offers != null) {
-                offers.offer(message, context.backLabel(notice.from), "queue", SnackbarDuration.Long) { back(notice) }
-            } else {
-                Diag.log("ui", "toast: $message")
-                Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+            val words = context.noticeMessage(notice)
+            val button = when {
+                notice is QueueNotice.AlreadyQueued && notice.canMoveUp ->
+                    MessageButton(moveUp, LONG_OFFER_MS) { queue.moveUp(notice.item) }
+                notice is QueueNotice.CarriedOn -> notice.from?.let(context::backLabel)
+                    ?.let { label -> MessageButton(label, LONG_OFFER_MS) { back(notice) } }
+                else -> null
             }
+            Diag.log("ui", "queue notice, told with ${button?.label ?: "no button"}: $words")
+            teller.tell(notice.asMessage(words, button))
         }
     }
+}
+
+internal fun QueueNotice.asMessage(words: String, button: MessageButton? = null): Message = when (this) {
+    is QueueNotice.SavePaused -> Message.Failure(words, "queue", button)
+    is QueueNotice.WouldNotPlayThere -> Message.Failure(words, "queue", button, about = "would not play on $device")
+    else -> Message.Plain(words, "queue", button)
 }
 
 private fun Context.alreadyQueuedMessage(notice: QueueNotice.AlreadyQueued): String = getString(
@@ -85,9 +89,17 @@ internal fun Context.noticeMessage(notice: QueueNotice): String = when (notice) 
         resources.getQuantityString(R.plurals.notice_some_already_queued, notice.count, notice.count)
     is QueueNotice.BeyondThisDevice -> warningWords(notice.limit)
     is QueueNotice.PictureSteppedDown -> getString(R.string.notice_picture_stepped_down, notice.rungText)
-    is QueueNotice.SavePaused -> when (val reason = notice.reason) {
-        is QueueSavePausedReason.TimedOut -> getString(R.string.notice_queue_load_timed_out)
-        is QueueSavePausedReason.LoadFailed -> getString(R.string.notice_queue_load_failed, reason.detail)
-        is QueueSavePausedReason.SaveFailed -> getString(R.string.notice_queue_save_failed, reason.detail)
-    }
+    is QueueNotice.WouldNotPlayThere -> getString(
+        R.string.notice_would_not_play_there,
+        ItemShields.titleOf(notice.item.item),
+        notice.device ?: getString(R.string.cast_strip_unnamed_device),
+        notice.reason,
+    )
+    is QueueNotice.SavePaused -> savePausedMessage(notice.reason)
+}
+
+private fun Context.savePausedMessage(reason: QueueSavePausedReason): String = when (reason) {
+    is QueueSavePausedReason.TimedOut -> getString(R.string.notice_queue_load_timed_out)
+    is QueueSavePausedReason.LoadFailed -> getString(R.string.notice_queue_load_failed, reason.detail)
+    is QueueSavePausedReason.SaveFailed -> getString(R.string.notice_queue_save_failed, reason.detail)
 }

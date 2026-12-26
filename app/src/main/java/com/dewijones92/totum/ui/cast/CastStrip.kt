@@ -54,7 +54,7 @@ fun CastStrip(state: PlaybackState, modifier: Modifier = Modifier, actions: @Com
                 actions()
                 if (nearbyName != null && control != null) {
                     TextButton(
-                        onClick = control::disconnectNearby,
+                        onClick = { nearby?.disconnect() ?: control.disconnectNearby() },
                         modifier = Modifier.semantics { testTag = NEARBY_DISCONNECT_TAG },
                     ) {
                         Text(stringResource(R.string.nearby_back_to_phone))

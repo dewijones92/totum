@@ -138,7 +138,7 @@ class ShortsReachTheFeedTest {
             ),
             downloads = FakeDownloadManager(),
             youtube = YouTubeAccountServices(account, feeds, FakeYouTubeActions()),
-            groups = GroupServices(FakeSourceGroupStore(), GroupFeed { emptyList() }),
+            groups = GroupServices(FakeSourceGroupStore(), GroupFeed { emptyList() }, { _, _ -> }),
             subscriptionShorts = SubscriptionShorts(channels),
         )
     }
@@ -286,7 +286,7 @@ class ShortsReachTheFeedTest {
                 feeds,
                 FakeYouTubeActions(),
             ),
-            groups = GroupServices(FakeSourceGroupStore(), GroupFeed { emptyList() }),
+            groups = GroupServices(FakeSourceGroupStore(), GroupFeed { emptyList() }, { _, _ -> }),
         )
         backgroundScope.launch { model.uiState.collect {} }
         advanceUntilIdle()

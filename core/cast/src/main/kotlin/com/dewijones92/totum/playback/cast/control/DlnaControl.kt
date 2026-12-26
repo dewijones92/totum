@@ -240,6 +240,13 @@ public class DlnaControl(
         }
     }
 
+    override fun volumeRefusal(): String? =
+        if (device != null && rendering() == null) {
+            "it takes no volume from Totum, so use its own remote"
+        } else {
+            null
+        }
+
     override fun volumePercent(): Int? = deviceVolume
 
     override fun stop() {

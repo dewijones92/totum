@@ -1,6 +1,5 @@
 package com.dewijones92.totum.ui.player
 
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -24,13 +23,13 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.ui.common.LockedSheet
 import com.dewijones92.totum.ui.common.UnlockIcon
+import com.dewijones92.totum.ui.common.rememberTelling
 import com.dewijones92.totum.ui.common.rememberUnlockPeek
 import com.dewijones92.totum.ui.common.swallowRestOfGesture
 
@@ -80,13 +79,14 @@ internal fun GestureLockStage(
  */
 @Composable
 private fun BoxScope.LockedStage(lock: GestureLockControls) {
-    val context = LocalContext.current
+    val telling = rememberTelling()
+    val off = stringResource(R.string.gesture_lock_off)
     val peek = rememberUnlockPeek("gesturelock", shows = "the unlock icon")
     LaunchedEffect(peek) { peek.show("the lock itself, as the locked picture appears") }
     LockedSheet(peek, name = stringResource(R.string.gesture_lock_sheet))
     UnlockIcon(peek) { why ->
         lock.toggle(why)
-        Toast.makeText(context, R.string.gesture_lock_off, Toast.LENGTH_LONG).show()
+        telling.wentWell(off, "gesturelock")
     }
 }
 
@@ -108,11 +108,10 @@ private fun GestureLockEffects(locked: Boolean, hideControls: () -> Unit) {
 /** Once per device, on the first unlocked fullscreen video: points at the padlock button. */
 @Composable
 private fun GestureLockTip(lock: GestureLockControls) {
-    val context = LocalContext.current
+    val telling = rememberTelling()
+    val tip = stringResource(R.string.gesture_lock_tip)
     LaunchedEffect(Unit) {
-        if (!lock.locked && lock.takeTip()) {
-            Toast.makeText(context, R.string.gesture_lock_tip, Toast.LENGTH_LONG).show()
-        }
+        if (!lock.locked && lock.takeTip()) telling.wentWell(tip, "gesturelock")
     }
 }
 

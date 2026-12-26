@@ -1,6 +1,8 @@
 package com.dewijones92.totum.ui.search
 
 import androidx.activity.compose.setContent
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
@@ -9,16 +11,18 @@ import com.dewijones92.totum.MainActivity
 import com.dewijones92.totum.di.fake.FakeAppContainer
 import com.dewijones92.totum.queue.RefusedTap
 import com.dewijones92.totum.support.LeavesTheAppAsItFound
-import com.dewijones92.totum.support.ToastsOnScreen
+import com.dewijones92.totum.tell.Message
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.AppShell
 import com.dewijones92.totum.ui.TestShots
+import com.dewijones92.totum.ui.common.MESSAGE_TAG
 import com.dewijones92.totum.ytdlp.fake.FakeYtDlpEngine
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.util.concurrent.CopyOnWriteArrayList
@@ -54,13 +58,15 @@ class AVideoInSearchThatWillNotPlaySaysSoTest {
             composeTestRule.onAllNodes(row).fetchSemanticsNodes().isNotEmpty()
         }
 
-        ToastsOnScreen.waitUntilGone()
-
         composeTestRule.onAllNodes(row).onFirst().performClick()
 
-        composeTestRule.waitUntil(APPEARS_MS) { told.isNotEmpty() && ToastsOnScreen.any() }
-        TestShots.take("search-video-will-not-play")
+        composeTestRule.waitUntil(APPEARS_MS) {
+            composeTestRule.onAllNodes(row and hasAnyAncestor(hasTestTag(MESSAGE_TAG)))
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        TestShots.take("search-video-will-not-play", withoutToasts = true)
         assertEquals(VIDEO, told.first().title)
+        assertTrue("a failure, so nothing cuts it short", container.teller.showing.value?.message is Message.Failure)
     }
 
     @After

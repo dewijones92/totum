@@ -3,7 +3,7 @@ title: Search results arrive per section
 kind: feature
 status: shipped
 area: search
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 # Search results arrive per section
@@ -122,7 +122,7 @@ Report logs on v0.1.927 showed Videos stuck at `8+` however far the list was scr
 Log: `[search] next page -> N returned, T total (more=…)` and `more <shelf> -> N returned, T in all`.
 
 **What fails in Search is told where every other list tells it (2026-12-25).** A video or song that will not play goes through the
-queue's own message, with its name and the reason (`RefusedTapToasts`), and shows ⏳ while it starts. It used to be a red line under the
+queue's own message, with its name and the reason (`TellRefusedTaps`), and shows ⏳ while it starts. It used to be a red line under the
 last result, about "that link", which nobody scrolled to and which stayed for the searches after it. A torrent with nothing in it is
 told by its operation, as before, and no longer by that line too. When more songs, albums or artists do not arrive, the button gives
 way to "📡 There is more, but it couldn't be loaded" and **Try again** (`Results.Loaded.moreFailed`); that was in the log only.

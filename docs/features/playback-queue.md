@@ -3,7 +3,7 @@ title: Playback queue
 kind: feature
 area: playback
 status: shipped
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 # Playback queue
@@ -317,9 +317,9 @@ jump when the tab opens is not repeated there: the remote page opens on its card
 
 ## A tap that cannot play says so (2026-10-15)
 
-A queue tap, play now or play all that cannot start shows a toast: ❌ Couldn't play "X": not downloaded and no
-network / its stream will not play / YouTube gave no stream (signed out: "signing in usually fixes this"). An
-automatic advance or a gapless adoption stays quiet. `PlaybackQueue.refusedTaps`, shown by `RefusedTapToasts`.
+A queue tap, play now or play all that cannot start says so: ❌ Couldn't play "X": not downloaded and no
+network / its stream will not play / YouTube gave no stream. Signed out it is "🔑 Sign in to play this: Library → Account". An
+automatic advance or a gapless adoption stays quiet. `PlaybackQueue.refusedTaps`, told by `TellRefusedTaps`.
 Test: `ARefusedTapSaysSoTest`.
 
 ## ⏳ Starting… (2026-10-15)
@@ -442,9 +442,9 @@ chain (and the notice says where it moved from and to); only `enqueue` (Add to q
 
 `PlaybackQueue.enqueue` and (until 2026-12-12) `playNext` read the queue before changing it. An item already queued is **not** moved:
 the queue leaves it where it is and emits `QueueNotice.AlreadyQueued` (position `#N`, whether it is playing or next).
-The one shared piece, `QueueNoticeToasts` (in the shell), turns that into "already queued at #N. Move it up?" on the
-shell snackbar with a **Move up** action (`PlaybackQueue.moveUp`: to play next, keeping the entry's group); "already
-playing" and "already next" are plain toasts with nothing to move. Callers (row menus, the podcast screens) do nothing:
+The one shared piece, `TellQueueNotices` (in the shell), turns that into "already queued at #N. Move it up?" on the
+message bar with a **Move up** action (`PlaybackQueue.moveUp`: to play next, keeping the entry's group); "already
+playing" and "already next" have nothing to tap. Callers (row menus, the podcast screens) do nothing:
 they call the same two methods. The playing entry still adopts a better route from the new copy.
 
 Bulk adds (`enqueueAll`, `playNextAll`, play-all, `addToGroup`) keep their dedup and say `N already queued` once

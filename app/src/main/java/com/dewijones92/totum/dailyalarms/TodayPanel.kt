@@ -1,6 +1,5 @@
 package com.dewijones92.totum.dailyalarms
 
-import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -18,7 +17,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -27,6 +25,7 @@ import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.reminders.kit.TimePickDialog
 import com.dewijones92.totum.theme.LocalLaurel
+import com.dewijones92.totum.ui.common.rememberTelling
 import java.time.LocalDateTime
 import java.time.LocalTime
 
@@ -74,10 +73,10 @@ private fun DailyAlarm.canBeDeclined(state: DayState, today: LocalDateTime): Boo
 
 @Composable
 private fun TodayTimes(alarm: DailyAlarm, state: DayState, alarms: DailyAlarmController, today: LocalDateTime) {
-    val context = LocalContext.current
+    val telling = rememberTelling()
     val gone = stringResource(R.string.dailyalarm_set_today_gone)
     val set: (LocalTime) -> Unit = { time ->
-        if (!alarms.setToday(alarm.id, time, "page")) Toast.makeText(context, gone, Toast.LENGTH_LONG).show()
+        if (!alarms.setToday(alarm.id, time, "page")) telling.failed(gone, DailyAlarmController.TAG)
     }
     var picking by remember { mutableStateOf(false) }
     val dayTime = alarm.timeOn(today.dayOfWeek)

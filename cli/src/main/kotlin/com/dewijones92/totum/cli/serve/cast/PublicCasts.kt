@@ -227,7 +227,8 @@ internal class PublicCasts(
         val PATH = Regex("^/cast-out/([0-9a-f]{${CastOutPaths.TOKEN_HEX_LENGTH}})/(.+)$")
         val ALLOWED = Regex(
             "manifest\\.mpd|hls\\.m3u8|hls-video\\.m3u8|hls-audio\\.m3u8|audio/init\\.mp4|audio/\\d{1,6}\\.m4s|" +
-                "video|video/init\\.mp4|video/\\d{1,6}\\.m4s|video/r\\d{1,3}|subtitles/\\d{1,3}\\.vtt",
+                "video(\\.(mp4|webm))?|video/init\\.mp4|video/\\d{1,6}\\.m4s|video/r\\d{1,3}(\\.(mp4|webm))?|" +
+                "subtitles/\\d{1,3}\\.vtt",
         )
         const val TOKEN_BYTES = 32
         const val ID_BYTES = 16

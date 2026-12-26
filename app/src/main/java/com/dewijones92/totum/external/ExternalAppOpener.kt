@@ -3,26 +3,28 @@ package com.dewijones92.totum.external
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
-import android.os.Handler
-import android.os.Looper
-import android.widget.Toast
 import androidx.core.net.toUri
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.domain.IPlayer
+import com.dewijones92.totum.tell.Teller
 
-class ExternalAppOpener(private val context: Context) {
+class ExternalAppOpener(private val context: Context, private val teller: Teller) {
 
     fun open(url: HttpUrl, title: String): Boolean {
         val own = IPlayer.APP_PACKAGE.takeIf { IPlayer.isEpisode(url) }
         if (own != null && start(url, own)) {
             Diag.log("external", "dewidebug opened \"$title\" in the iPlayer app ($own) $url")
-            tell(R.string.external_opening_iplayer)
+            teller.wentWell(context.getString(R.string.external_opening_iplayer), "external")
             return true
         }
         val browser = start(url, packageName = null)
-        tell(if (browser) R.string.external_opening_browser else R.string.external_nothing_opens)
+        if (browser) {
+            teller.wentWell(context.getString(R.string.external_opening_browser), "external")
+        } else {
+            teller.failed(context.getString(R.string.external_nothing_opens), "external")
+        }
         Diag.log(
             "external",
             "dewidebug \"$title\" $url -> " +
@@ -34,10 +36,6 @@ class ExternalAppOpener(private val context: Context) {
                 },
         )
         return browser
-    }
-
-    private fun tell(message: Int) {
-        Handler(Looper.getMainLooper()).post { Toast.makeText(context, message, Toast.LENGTH_SHORT).show() }
     }
 
     private fun start(url: HttpUrl, packageName: String?): Boolean {

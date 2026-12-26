@@ -4,7 +4,6 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
@@ -48,6 +47,7 @@ import com.dewijones92.totum.reminders.kit.KeepScreenAwake
 import com.dewijones92.totum.reminders.kit.TimePickDialog
 import com.dewijones92.totum.reminders.kit.showOverLockScreen
 import com.dewijones92.totum.reminders.timeChoices
+import com.dewijones92.totum.tell.teller
 import com.dewijones92.totum.theme.LocalLaurel
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.common.growingPill
@@ -75,7 +75,7 @@ class QuestionActivity : ComponentActivity() {
                         if (alarms.answer(id, time, "question screen")) {
                             finish()
                         } else {
-                            Toast.makeText(this, gone, Toast.LENGTH_LONG).show()
+                            teller.failed(gone, DailyAlarmController.TAG)
                         }
                     },
                     onDecline = {

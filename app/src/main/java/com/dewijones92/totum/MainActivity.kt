@@ -3,7 +3,6 @@ package com.dewijones92.totum
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
-import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.CompositionLocalProvider
@@ -149,9 +148,7 @@ class MainActivity : FragmentActivity() {
         }
         val part = { name: String -> data.getQueryParameter(name).orEmpty() }
         val link = SignInParts(state = part("state"), code = part("code"), token = part("token"), key = part("key"))
-        container.homeServerSignIn.arrived(link) { why ->
-            runOnUiThread { Toast.makeText(applicationContext, why, Toast.LENGTH_LONG).show() }
-        }
+        container.homeServerSignIn.arrived(link) { why -> container.teller.failed(why, "auth") }
         return true
     }
 
@@ -165,7 +162,7 @@ class MainActivity : FragmentActivity() {
         val pin = container.pinStore.find(key) ?: container.recentActions.find(key)
         if (pin == null) {
             Diag.warn("pin", "home-screen shortcut $key is no longer pinned; nothing played [via=$via]")
-            Toast.makeText(this, getString(R.string.pin_gone), Toast.LENGTH_LONG).show()
+            container.teller.failed(getString(R.string.pin_gone), "pin")
             return true
         }
         val lockOnOpen = HomeScreenShortcuts.locksOnOpen(intent.data)
@@ -266,7 +263,7 @@ class MainActivity : FragmentActivity() {
         val share = describeShare(action, intent.type, intent.hasExtra(Intent.EXTRA_STREAM), text)
         logUnplayableShare(share, text, via)
         val notice = unplayableShareNotice(action, text)?.let { getString(it) } ?: return
-        Toast.makeText(this, notice, Toast.LENGTH_LONG).show()
+        container.teller.failed(notice, "share")
         Diag.log("share", "told the user: $notice [$share]")
     }
 

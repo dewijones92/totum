@@ -1,6 +1,5 @@
 package com.dewijones92.totum.ui.podcasts
 
-import android.widget.Toast
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
@@ -14,7 +13,6 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -54,6 +52,7 @@ import com.dewijones92.totum.ui.common.rememberChooseDownload
 import com.dewijones92.totum.ui.common.rememberListFilter
 import com.dewijones92.totum.ui.common.rememberListShape
 import com.dewijones92.totum.ui.common.rememberMediaItemActions
+import com.dewijones92.totum.ui.common.rememberTelling
 import com.dewijones92.totum.ui.common.rowFacts
 import com.dewijones92.totum.ui.common.shapedBy
 import com.dewijones92.totum.ui.podcasts.PodcastsViewModel.Subscribing
@@ -185,14 +184,14 @@ private fun rememberIsBook(source: MediaSource.PodcastFeed): Boolean {
 
 @Composable
 private fun SubscribeOutcome(subscribing: Subscribing, reset: () -> Unit) {
-    val context = LocalContext.current
+    val telling = rememberTelling()
     val resources = LocalResources.current
     LaunchedEffect(subscribing) {
         when (subscribing) {
             Subscribing.Done -> reset()
             is Subscribing.Error -> {
                 Diag.warn("subs", "subscribe from a podcast page failed: $subscribing")
-                Toast.makeText(context, resources.getString(subscribing.messageRes()), Toast.LENGTH_LONG).show()
+                telling.failed(resources.getString(subscribing.messageRes()), "subs")
                 reset()
             }
             Subscribing.Idle, Subscribing.InProgress -> Unit

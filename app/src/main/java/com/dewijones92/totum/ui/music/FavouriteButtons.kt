@@ -26,6 +26,7 @@ import com.dewijones92.totum.common.PoliteGate
 import com.dewijones92.totum.innertube.actions.VideoRating
 import com.dewijones92.totum.innertube.music.MusicAlbum
 import com.dewijones92.totum.music.MusicFavourites
+import com.dewijones92.totum.tell.teller
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -52,7 +53,8 @@ private fun Context.say(outcome: MusicFavourites.Outcome, change: Change) {
         MusicFavourites.Outcome.SIGNED_OUT -> R.string.music_favourite_signed_out
         MusicFavourites.Outcome.NOTHING_TO_SAVE -> R.string.music_favourite_no_playlist
     }
-    toast(this, getString(text))
+    val worked = outcome == MusicFavourites.Outcome.DONE || outcome == MusicFavourites.Outcome.NOT_CONFIRMED
+    if (worked) teller.wentWell(getString(text), "music") else teller.failed(getString(text), "music")
 }
 
 @Composable

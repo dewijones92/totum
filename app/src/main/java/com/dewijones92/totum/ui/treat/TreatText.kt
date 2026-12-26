@@ -1,13 +1,11 @@
 package com.dewijones92.totum.ui.treat
 
-import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.dewijones92.totum.R
 import com.dewijones92.totum.treat.TreatChoice
@@ -15,6 +13,7 @@ import com.dewijones92.totum.treat.TreatEnd
 import com.dewijones92.totum.treat.TreatFailure
 import com.dewijones92.totum.treat.TreatRules
 import com.dewijones92.totum.treat.TreatStatus
+import com.dewijones92.totum.ui.common.rememberTelling
 
 @Composable
 internal fun treatEndWords(end: TreatEnd): String = stringResource(
@@ -67,8 +66,8 @@ internal fun treatFailureText(failure: TreatFailure): String = when (failure) {
 }
 
 @Composable
-internal fun TreatToasts(status: TreatStatus) {
-    val context = LocalContext.current
+internal fun TellTreat(status: TreatStatus) {
+    val telling = rememberTelling()
     var last by remember { mutableStateOf(status) }
     val on = status as? TreatStatus.On
     val text = when (status) {
@@ -84,7 +83,8 @@ internal fun TreatToasts(status: TreatStatus) {
     val fellBack = on?.takeIf { it.fellBack }?.let { stringResource(R.string.treat_toast_fell_back, it.tv) }
     LaunchedEffect(status) {
         if (last is TreatStatus.Starting && text != null) {
-            Toast.makeText(context, listOfNotNull(text, fellBack).joinToString("\n"), Toast.LENGTH_LONG).show()
+            val words = listOfNotNull(text, fellBack).joinToString("\n")
+            if (status is TreatStatus.Failed) telling.failed(words, "treat") else telling.wentWell(words, "treat")
         }
         last = status
     }

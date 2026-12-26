@@ -1,11 +1,8 @@
 package com.dewijones92.totum.ui.common
 
-import android.widget.Toast
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
@@ -13,6 +10,7 @@ import com.dewijones92.totum.data.source.SourceLocator
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaSource
+import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.pillar
 import com.dewijones92.totum.domain.toPlayableOrNull
 import com.dewijones92.totum.playback.PlaybackIntent
@@ -35,6 +33,9 @@ import kotlinx.coroutines.launch
  */
 interface UiEffects {
     fun announce(message: String)
+
+    /** Says that what was tapped could not be done, which must never end in a log line only. */
+    fun couldNot(refusal: RowRefusal)
     fun expandPlayer()
     fun modeMessage(audio: Boolean): String = ""
 }
@@ -100,18 +101,29 @@ class MediaItemActions internal constructor(
         val playable = item.toPlayableOrNull() ?: return
         scope.launch { queue.playInChosenMode(playable) }
     }
+
     fun playNext(item: MediaItem) {
-        item.toPlayableOrNull()?.let(queue::playNext)
+        playableOrRefused(item, "play next")?.let(queue::playNext)
     }
 
     fun addToQueue(item: MediaItem) {
-        item.toPlayableOrNull()?.let(queue::enqueue)
+        playableOrRefused(item, "add to queue")?.let(queue::enqueue)
+    }
+
+    private fun playableOrRefused(item: MediaItem, asked: String): PlayableItem? {
+        val playable = item.toPlayableOrNull()
+        if (playable == null) {
+            Diag.warn("queue", "$asked: \"${item.title}\" has nothing to play")
+            ui.couldNot(RowRefusal.NothingToPlay(item))
+        }
+        return playable
     }
 
     fun queueAll(items: List<MediaItem>, next: Boolean) {
         val playable = items.mapNotNull { it.toPlayableOrNull() }
         Diag.log("queue", "bulk ${if (next) "play next" else "add"}: ${playable.size} of ${items.size} playable")
         if (next) queue.playNextAll(playable) else queue.enqueueAll(playable)
+        if (playable.size < items.size) ui.couldNot(RowRefusal.LeftOut(items.size - playable.size))
     }
 
     fun addToPlaylist(item: MediaItem) = addToPlaylist(listOf(item))
@@ -131,10 +143,7 @@ class MediaItemActions internal constructor(
      * open the next time anything played.
      */
     fun peek(item: MediaItem) {
-        val playable = item.toPlayableOrNull() ?: run {
-            Diag.warn("peek", "\"${item.title}\" has nothing playable to peek at")
-            return
-        }
+        val playable = playableOrRefused(item, "peek") ?: return
         scope.launch {
             val playing = queue.peek(playable)
             Diag.log("peek", "\"${item.title}\" -> ${if (playing) "playing, opening the player" else "did not start"}")
@@ -145,7 +154,7 @@ class MediaItemActions internal constructor(
     /**
      * Resolves the item's source and hands it to [onResolved] to navigate to.
      * A subscribed podcast feed is a local lookup; a video's channel is resolved
-     * through the engine, so this may take a moment. Does nothing when the source
+     * through the engine, so this may take a moment. Says so when the source
      * can't be determined.
      */
     fun goToSource(item: MediaItem, onResolved: (MediaSource) -> Unit) {
@@ -172,36 +181,25 @@ class MediaItemActions internal constructor(
                         is MediaSource.PodcastFeed -> "podcast \"${source.title}\" ${source.feedUrl.value}"
                     },
             )
-            source?.let(onResolved)
+            if (source == null) ui.couldNot(RowRefusal.NoSource(item)) else onResolved(source)
         }
     }
 }
 
-/** Wires [MediaItemActions] from the container and hosts the add-to-playlist picker dialog. */
-/**
- * Wires [MediaItemActions] from the container, hosting the add-to-playlist picker and
- * the snackbar its mode switch announces through. [snackbar] lets a screen that
- * already has a host share it; otherwise messages fall back to a toast.
- */
+/** Wires [MediaItemActions] from the container, hosting the add-to-playlist picker. */
 @Composable
-fun rememberMediaItemActions(
-    container: AppContainer,
-    snackbar: SnackbarHostState? = null,
-): MediaItemActions {
+fun rememberMediaItemActions(container: AppContainer): MediaItemActions {
     val adder = com.dewijones92.totum.ui.playlist.rememberPlaylistPicker(container)
-    // Two scopes, deliberately. Starting playback goes on the application scope so that
-    // changing tabs mid-resolve cannot cancel it; only the snackbar — which genuinely has
-    // nothing to say once its host is gone — stays tied to the composition.
-    val uiScope = rememberCoroutineScope()
-    val context = LocalContext.current
+    val resources = LocalResources.current
     val expandPlayer = LocalExpandPlayer.current
     val audioOn = stringResource(R.string.mode_audio_on)
     val videoOn = stringResource(R.string.mode_video_on)
-    return remember(container, adder, uiScope, snackbar, expandPlayer, audioOn, videoOn) {
+    return remember(container, adder, resources, expandPlayer, audioOn, videoOn) {
         MediaItemActions(
             queue = container.playbackQueue,
             openPlaylistPicker = adder,
             locator = container.sourceLocator,
+            // Not the page's: changing tabs while a play is being resolved must not cancel it.
             scope = container.applicationScope,
             mode = object : ListenMode {
                 override val listening: Boolean get() = container.listeningNow
@@ -209,13 +207,9 @@ fun rememberMediaItemActions(
                     container.appPreferences.setPlaybackMode(if (audio) PlaybackMode.AUDIO else PlaybackMode.VIDEO)
             },
             ui = object : UiEffects {
-                override fun announce(message: String) {
-                    if (snackbar != null) {
-                        uiScope.launch { snackbar.showSnackbar(message) }
-                    } else {
-                        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
-                    }
-                }
+                override fun announce(message: String) = container.teller.wentWell(message, "mode")
+
+                override fun couldNot(refusal: RowRefusal) = container.teller.failed(refusal.words(resources), "row")
 
                 override fun expandPlayer() = expandPlayer()
 

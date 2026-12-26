@@ -1,7 +1,6 @@
 package com.dewijones92.totum.ui.music
 
 import android.content.Context
-import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -39,6 +38,7 @@ import com.dewijones92.totum.domain.isYouTubeVideoId
 import com.dewijones92.totum.innertube.music.MusicAlbum
 import com.dewijones92.totum.pins.Pin
 import com.dewijones92.totum.queue.PlacementChooser
+import com.dewijones92.totum.tell.teller
 import com.dewijones92.totum.ui.common.BackHeader
 import com.dewijones92.totum.ui.common.FactEmoji
 import com.dewijones92.totum.ui.common.ListLoading
@@ -179,7 +179,7 @@ private fun albumButtons(
         MusicButton(R.string.music_play, Icons.Filled.PlayArrow, primary = true) {
             placement.ask("album play", album.title) { chosen ->
                 viewModel.play(placement = chosen)
-                toast(context, context.getString(chosen.albumToast(), album.title))
+                context.teller.wentWell(context.getString(chosen.albumWords(), album.title), "music")
             }
         },
         MusicButton(R.string.music_shuffle, Icons.Filled.Shuffle) {
@@ -189,13 +189,13 @@ private fun albumButtons(
         },
         MusicButton(R.string.music_add_to_end, Icons.AutoMirrored.Filled.QueueMusic) {
             viewModel.addToEnd()
-            toast(context, context.getString(R.string.music_album_added, album.title))
+            context.teller.wentWell(context.getString(R.string.music_album_added, album.title), "music")
         },
         download,
         album.radio?.let {
             MusicButton(R.string.music_radio, Icons.Outlined.Radio) {
                 viewModel.startRadio()
-                toast(context, context.getString(R.string.music_radio_started, album.title))
+                context.teller.wentWell(context.getString(R.string.music_radio_started, album.title), "music")
             }
         },
         MusicButton(R.string.music_discover, Icons.Outlined.TravelExplore) { viewModel.startDiscover() },
@@ -203,13 +203,9 @@ private fun albumButtons(
 
 private fun MusicAlbum.asPin(): Pin = Pin.Album(browseId, title, thumbnailUrl?.value)
 
-internal fun toast(context: Context, message: String) {
-    Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
-}
-
 private val ART_SIZE = 132.dp
 
-private fun PlayPlacement.albumToast(): Int = when (this) {
+private fun PlayPlacement.albumWords(): Int = when (this) {
     PlayPlacement.END -> R.string.music_album_added
     PlayPlacement.NOW, PlayPlacement.AFTER_CURRENT -> R.string.music_album_queued
 }

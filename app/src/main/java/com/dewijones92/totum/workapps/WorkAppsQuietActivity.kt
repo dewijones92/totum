@@ -16,11 +16,16 @@ class WorkAppsQuietActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val workApps = (application as TotumApplication).container.workApps
+        val container = (application as TotumApplication).container
         Diag.log(WorkAppsQuiet.TAG, "dewidebug workapps page opened from ${intent?.getStringExtra(EXTRA_FROM)}")
         setContent {
             TotumTheme {
-                WorkAppsQuietScreen(workApps, onBack = ::finish, modifier = Modifier.safeDrawingPadding())
+                WorkAppsQuietScreen(
+                    container.workApps,
+                    onBack = ::finish,
+                    modifier = Modifier.safeDrawingPadding(),
+                    teller = container.teller,
+                )
             }
         }
     }

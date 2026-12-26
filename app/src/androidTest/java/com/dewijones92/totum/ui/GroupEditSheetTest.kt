@@ -3,6 +3,7 @@ package com.dewijones92.totum.ui
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -10,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.R
@@ -31,6 +33,7 @@ import com.dewijones92.totum.innertube.auth.fake.InMemoryTokenStore
 import com.dewijones92.totum.innertube.subscriptions.SubscribedChannel
 import com.dewijones92.totum.innertube.subscriptions.SubscriptionsResult
 import com.dewijones92.totum.innertube.subscriptions.fake.FakeYouTubeSubscriptions
+import com.dewijones92.totum.tell.MessagePlace
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.common.LocalRecentSearches
 import com.dewijones92.totum.ui.common.RECENT_SEARCH_TAG
@@ -90,7 +93,7 @@ class GroupEditSheetTest {
     private fun show() = compose.setContent {
         val groups by store.observeGroups().collectAsState(listOf(group))
         CompositionLocalProvider(LocalRecentSearches provides { searches }) {
-            TotumTheme { GroupEditSheet(container, groups.single(), onDismiss = {}, onDeleted = {}) }
+            TotumTheme { groups.singleOrNull()?.let { GroupEditSheet(container, it, onDismiss = {}, onDeleted = {}) } }
         }
     }
 
@@ -107,6 +110,26 @@ class GroupEditSheetTest {
 
         compose.waitUntil(WAIT_MS) { titles() == listOf("First channel", "Middle channel", "Last channel") }
         compose.waitForNode(hasTestTag("group-member-Middle channel"), WAIT_MS)
+    }
+
+    @Test
+    fun aDeletedGroupTakesTheUndoOfItsRemovedChannelWithIt() {
+        show()
+        compose.waitForNode(hasTestTag("group-member-Middle channel"), WAIT_MS)
+        compose.onNodeWithTag("group-member-Middle channel").performClick()
+        compose.waitForNode(hasText(context.getString(R.string.undo)), WAIT_MS)
+
+        compose.onNodeWithTag("group-delete").performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForNode(hasTestTag("group-delete-confirm"), WAIT_MS)
+        compose.onNodeWithTag("group-delete-confirm").performClick()
+        compose.waitUntil(WAIT_MS) { runBlocking { store.observeGroups().first().isEmpty() } }
+        compose.waitForIdle()
+
+        // An offer that still waited would come to the next page, and stay for four seconds at the least.
+        val nextPage = MessagePlace()
+        container.teller.enter(nextPage)
+        container.teller.focus(nextPage, true)
+        compose.waitUntil(LESS_THAN_AN_OFFER_MS) { container.teller.showing.value == null }
     }
 
     @Test
@@ -138,5 +161,6 @@ class GroupEditSheetTest {
         const val FAR_FUTURE = 4_000_000_000L
         const val CHANNEL_ID_TAIL = 22
         const val WAIT_MS = 10_000L
+        const val LESS_THAN_AN_OFFER_MS = 1_000L
     }
 }

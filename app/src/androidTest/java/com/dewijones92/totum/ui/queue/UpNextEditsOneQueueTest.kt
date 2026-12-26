@@ -6,7 +6,11 @@ import com.dewijones92.totum.data.queue.QueueSnapshot
 import com.dewijones92.totum.data.queue.fake.QueueEditCases
 import com.dewijones92.totum.queue.EditableQueue
 import com.dewijones92.totum.queue.EditedQueue
+import com.dewijones92.totum.tell.Teller
+import com.dewijones92.totum.ui.common.SnackbarOffers
 import com.dewijones92.totum.ui.queueControls
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -30,7 +34,11 @@ class UpNextEditsOneQueueTest {
     private val played = mutableListOf<String>()
     private val controls = queueControls(
         QueueEditCases.start.upNext,
-        QueueChanges(queue, offers = null, InstrumentationRegistry.getInstrumentation().targetContext),
+        QueueChanges(
+            queue,
+            SnackbarOffers(Teller(CoroutineScope(Dispatchers.Main), toast = {})),
+            InstrumentationRegistry.getInstrumentation().targetContext,
+        ),
     ) { played += it.item.item.id.value }
 
     @Test

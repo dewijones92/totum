@@ -7,9 +7,9 @@ public data class ByteSpan(val first: Long, val last: Long) {
     val dash: String get() = "$first-$last"
 }
 
-public enum class Container(public val video: String, public val audio: String) {
-    WEBM("video/webm", "audio/webm"),
-    MP4("video/mp4", "audio/mp4"),
+public enum class Container(public val video: String, public val audio: String, public val ending: String) {
+    WEBM("video/webm", "audio/webm", "webm"),
+    MP4("video/mp4", "audio/mp4", "mp4"),
 }
 
 public data class StreamLayout(

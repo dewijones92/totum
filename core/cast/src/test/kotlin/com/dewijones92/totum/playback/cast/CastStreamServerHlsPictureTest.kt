@@ -3,6 +3,7 @@ package com.dewijones92.totum.playback.cast
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.domain.CastScreen
 import com.dewijones92.totum.domain.VideoCodecFamily
+import com.dewijones92.totum.playback.CastStage
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -101,14 +102,14 @@ class CastStreamServerHlsPictureTest {
 
         assertTrue(master, master.contains("RESOLUTION=320x180"))
         val video = String(get("$base/hls-video.m3u8").second)
-        assertTrue(video, video.contains("#EXT-X-MAP:URI=\"video\",BYTERANGE=\"778@0\""))
+        assertTrue(video, video.contains("#EXT-X-MAP:URI=\"video.mp4\",BYTERANGE=\"778@0\""))
         val ranges = lines(video).filter { it.startsWith("#EXT-X-BYTERANGE:") }.map { it.substringAfter(':') }
         assertEquals(3, ranges.size)
-        assertEquals(listOf("video", "video", "video"), lines(video).filter { it == "video" })
+        assertEquals(3, lines(video).count { it == "video.mp4" })
         assertEquals(3, lines(video).count { it.startsWith("#EXTINF:2.000") })
         ranges.forEach { range ->
             val (length, first) = range.split('@').map(String::toInt)
-            val served = get("$base/video", "bytes=$first-${first + length - 1}")
+            val served = get("$base/video.mp4", "bytes=$first-${first + length - 1}")
             assertEquals(206, served.first)
             assertEquals("moof", String(served.second, 4, 4))
             assertTrue(served.second.contentEquals(bytes.copyOfRange(first, first + length)))
@@ -283,6 +284,21 @@ class CastStreamServerHlsPictureTest {
     }
 
     @Test
+    fun `a downloaded film is repackaged only for a TV that could show its picture afterwards`() {
+        tv.screen = CastScreen("Good TV", setOf(VideoCodecFamily.AVC, VideoCodecFamily.VP9), 2160, known = true)
+        fun open(id: String, format: CastFormat) {
+            val film = resource("vp9-320x180.webm", "$id.webm")
+            get(server.urlFor(CastItem(id, film.path, durationMs = 4_000), format)!!)
+        }
+
+        open("over-hls", CastFormat.HLS)
+        open("over-dash", CastFormat.DASH)
+
+        assertEquals(listOf("over-dash"), tv.stages.filter { it.second == CastStage.REPACKAGING }.map { it.first })
+        assertTrue(tv.refused.toString(), tv.refused["over-hls"]?.isNotEmpty() == true)
+    }
+
+    @Test
     fun `an ffmpeg-based HLS player is sent a VP9 WebM and an AV1 MKV at an address cut the same way`() {
         val names = listOf("vp9-320x180.webm", "av1-320x180.mkv")
         val origin = RangeOrigin(names.associateWith { resource(it, "o-$it") }).also { origins += it }
@@ -374,9 +390,37 @@ class CastStreamServerHlsPictureTest {
         assertTrue(master, master.contains("CODECS=\"avc1."))
         assertTrue(lines.joinToString("\n"), lines.none { it.contains("could not read 2160p") })
         val video = String(get("$base/hls-video.m3u8").second)
-        assertTrue(video, video.contains("#EXT-X-MAP:URI=\"video/r0\",BYTERANGE=\"778@0\""))
-        assertEquals(3, lines(video).count { it == "video/r0" })
-        assertEquals("ftyp", String(get("$base/video/r0", "bytes=0-777").second, 4, 4))
+        assertTrue(video, video.contains("#EXT-X-MAP:URI=\"video/r0.mp4\",BYTERANGE=\"778@0\""))
+        assertEquals(3, lines(video).count { it == "video/r0.mp4" })
+        assertEquals("ftyp", String(get("$base/video/r0.mp4", "bytes=0-777").second, 4, 4))
         assertNull(tv.refused["yt"])
+    }
+
+    @Test
+    fun `every piece of a picture and its sound has a file ending an FFmpeg player lets through`() {
+        val origin = RangeOrigin(mapOf("googlevideo.com/avc.mp4" to resource("avc-fragmented-sidx.mp4")))
+            .also { origins += it }
+        val split = origin.url("googlevideo.com/avc.mp4")
+        val items = listOf(
+            CastItem("cut", resource("avc.mkv").path, durationMs = 4_000),
+            CastItem("whole", resource("avc-fragmented-sidx.mp4").path, durationMs = 6_000),
+            CastItem("split", split, split, ladder = listOf(CastRung(split, 1080, "avc1.64001e")), durationMs = 6_000),
+        )
+
+        items.forEach { item ->
+            val (base, _) = hls(item)
+            val pieces = listOf("hls-video.m3u8", "hls-audio.m3u8").flatMap { list ->
+                val text = String(get("$base/$list").second)
+                val inits = Regex("#EXT-X-MAP:URI=\"([^\"]+)\"").findAll(text).map { it.groupValues[1] }
+                lines(text).filterNot { it.startsWith("#") } + inits
+            }
+
+            assertTrue(item.mediaId, pieces.isNotEmpty())
+            assertEquals(item.mediaId, emptyList<String>(), pieces.filterNot { it.substringAfterLast('.') in FFMPEG })
+        }
+    }
+
+    private companion object {
+        val FFMPEG = setOf("mp4", "m4s")
     }
 }

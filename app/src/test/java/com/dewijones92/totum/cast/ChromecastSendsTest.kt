@@ -139,8 +139,8 @@ class ChromecastSendsTest {
                     settled++
                     delay(settlesForMs)
                 },
-                playsAskedFor = { queue.playsAskedFor },
-                homeDevicePicks = { targets.devicePicks },
+                playsAskedFor = queue.playsAskedFor,
+                homeDevicePicks = targets.devicePicks,
             ),
             scope = work,
         )
@@ -156,7 +156,7 @@ class ChromecastSendsTest {
         }
 
         private fun phoneIsPicked() {
-            nearby.chromecasts.giveUp("this phone was chosen")
+            nearby.giveUp("this phone was chosen")
         }
 
         fun picksThisPhone() = targets.choose(targets.options.value.single { it.isPhone })
