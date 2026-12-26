@@ -1,5 +1,6 @@
 package com.dewijones92.totum.backup
 
+import com.dewijones92.totum.ai.FOR_YOU_PLAYLIST
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.backup.Backup
 import com.dewijones92.totum.data.backup.BackupCodec
@@ -7,6 +8,9 @@ import com.dewijones92.totum.data.backup.BackupReadResult
 import com.dewijones92.totum.data.download.fake.FakeDownloadManager
 import com.dewijones92.totum.data.group.FakeSourceGroupStore
 import com.dewijones92.totum.data.history.fake.InMemoryPlayHistoryStore
+import com.dewijones92.totum.data.playlist.LocalPlaylistStore
+import com.dewijones92.totum.data.playlist.SharingTestDevice
+import com.dewijones92.totum.data.playlist.TestPi
 import com.dewijones92.totum.data.playlist.fake.InMemoryLocalPlaylistStore
 import com.dewijones92.totum.data.queue.QueueEntry
 import com.dewijones92.totum.data.queue.QueueGroup
@@ -29,6 +33,7 @@ import com.dewijones92.totum.stars.STARRED_PLAYLIST_NAME
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
@@ -70,7 +75,7 @@ class BackupServiceTest {
         val history = InMemoryPlayHistoryStore()
         val downloads = FakeDownloadManager()
 
-        fun service() = BackupService(
+        fun service(playlists: LocalPlaylistStore = this.playlists) = BackupService(
             subscriptions = subscriptions,
             playlists = playlists,
             queueStore = queue,
@@ -83,7 +88,12 @@ class BackupServiceTest {
             },
             appVersion = "test",
             now = { nowMs },
-            extras = BackupService.Extras(groups = groups, history = history, downloads = downloads),
+            extras = BackupService.Extras(
+                groups = groups,
+                history = history,
+                downloads = downloads,
+                forYouName = "🤖 For you",
+            ),
         )
     }
 
@@ -326,6 +336,78 @@ class BackupServiceTest {
         onto.service().restore((BackupCodec.decode(file) as BackupReadResult.Ok).backup)
 
         assertEquals(listOf(STARRED_PLAYLIST), onto.playlists.observePlaylists().first().map { it.id })
+    }
+
+    @Test
+    fun `the generated playlist comes back as itself, so it is not shared as one that somebody made`() = runTest {
+        val from = Fixture()
+        from.playlists.ensure(FOR_YOU_PLAYLIST, "🤖 For you")
+        from.playlists.addItem(FOR_YOU_PLAYLIST, playable("a pick"))
+        val file = BackupCodec.encode(from.service().create())
+
+        val onto = Fixture()
+        onto.service().restore((BackupCodec.decode(file) as BackupReadResult.Ok).backup)
+
+        assertEquals(listOf(FOR_YOU_PLAYLIST), onto.playlists.observePlaylists().first().map { it.id })
+    }
+
+    @Test
+    fun `a phone that only heard of its playlists from another device is still a new phone`() = runTest {
+        val pi = TestPi()
+        val old = SharingTestDevice("tablet", pi)
+        old.store.addItem(old.store.create("Road"), playable("one"))
+        old.sync()
+        val new = SharingTestDevice("phone", pi)
+        assertTrue(Fixture().service(new.store).isANewPhone())
+        new.sync()
+        assertEquals(mapOf("Road" to listOf("one")), new.shows())
+
+        assertTrue("nothing was made here", Fixture().service(new.store).isANewPhone())
+        assertFalse(Fixture().service(old.store).isANewPhone())
+        new.store.addItem(new.list("Road"), playable("two"))
+        assertFalse("somebody uses it now", Fixture().service(new.store).isANewPhone())
+    }
+
+    @Test
+    fun `a restore goes to the other devices, but brings back nothing they removed since`() = runTest {
+        val pi = TestPi()
+        val phone = SharingTestDevice("phone", pi)
+        val tablet = SharingTestDevice("tablet", pi)
+        val road = phone.store.create("Road")
+        phone.store.addItem(road, playable("removed since"))
+        phone.store.addItem(road, playable("kept"))
+        val file = Fixture().service(phone.store).create()
+        phone.sync()
+        tablet.sync()
+        tablet.store.removeItem(tablet.list("Road"), MediaItemId("removed since"))
+        tablet.sync()
+        phone.sync()
+        val restored = file.copy(playlists = file.playlists + file.playlists.map { it.copy(name = "Only in the file") })
+
+        Fixture().service(phone.store).restore(restored)
+        phone.sync()
+        tablet.sync()
+
+        assertEquals(listOf("kept"), phone.shows()["Road"])
+        assertEquals(phone.shows(), tablet.shows())
+        assertEquals(listOf("removed since", "kept"), tablet.shows()["Only in the file"])
+    }
+
+    @Test
+    fun `the copy before the first join holds the playlists alone and is read by the usual restore`() = runTest {
+        val from = Fixture()
+        from.playlists.addItem(from.playlists.create("Road"), playable("one"))
+        val file = BackupCodec.encode(from.service().createOfPlaylists())
+
+        val copy = (BackupCodec.decode(file) as BackupReadResult.Ok).backup
+        assertEquals(emptyMap<String, String>(), copy.settings)
+        val onto = Fixture()
+        onto.service().restore(copy)
+
+        val road = onto.playlists.observePlaylists().first().single()
+        assertEquals("Road", road.name)
+        assertEquals(listOf("one"), onto.playlists.observeItems(road.id).first().map { it.item.id.value })
+        assertEquals(mapOf("playbackMode" to "AUDIO"), onto.settings)
     }
 
     /**

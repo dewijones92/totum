@@ -43,6 +43,7 @@ class PreferenceBackupTest {
         setSendReportsToHome(false)
         setReportGesture(false)
         setCopyHomeOnWifi(true)
+        setSharePlaylists(false)
         setDownloadChoice(DownloadChoice.Video(720))
         setHomeServer("home.example.test", "")
         setMediaFilter(MediaFilter.UNPLAYED)
@@ -57,6 +58,7 @@ class PreferenceBackupTest {
         sendReportsToHome,
         reportGesture,
         copyHomeOnWifi,
+        sharePlaylists,
         downloadChoice,
         homeServerBase,
         mediaFilter,
@@ -84,6 +86,7 @@ class PreferenceBackupTest {
         assertEquals(false, came.sendReportsToHome)
         assertEquals(false, came.reportGesture)
         assertEquals(true, came.copyHomeOnWifi)
+        assertEquals(false, came.sharePlaylists)
         assertEquals(DownloadChoice.Video(720), came.downloadChoice)
         assertEquals("home.example.test", came.homeServerBase)
         assertEquals(MediaFilter.UNPLAYED, came.mediaFilter)
@@ -130,6 +133,7 @@ class PreferenceBackupTest {
         val added = setOf(
             "dataLimitMb", "tidyQueue", "tidyAfterDays", "silenceMode", "repeatMode", "sendReportsToHome",
             "reportGesture", "copyHomeOnWifi", "downloadChoice", "homeServerBase", "mediaFilter",
+            "sharePlaylists",
         )
         val older = InMemoryAppPreferences().asBackupSettings().export() - added
         val other = InMemoryAppPreferences().withEverySettingAdded17Dec()
@@ -152,6 +156,7 @@ class PreferenceBackupTest {
             "sendReportsToHome" to "maybe",
             "reportGesture" to "maybe",
             "copyHomeOnWifi" to "maybe",
+            "sharePlaylists" to "maybe",
             "downloadChoice" to "video:tall",
             "homeServerBase" to "  ",
             "mediaFilter" to "SOMETHING_A_NEWER_BUILD_WROTE",
