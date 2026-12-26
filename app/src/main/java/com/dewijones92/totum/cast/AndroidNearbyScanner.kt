@@ -416,19 +416,25 @@ class AndroidNearbyScanner(
                     serviceInfo,
                     object : NsdManager.ResolveListener {
                         override fun onResolveFailed(info: NsdServiceInfo, errorCode: Int) {
-                            val again = errorCode == NsdManager.FAILURE_ALREADY_ACTIVE && attempt < RESOLVE_ATTEMPTS
-                            if (again) {
-                                main.postDelayed(
-                                    { resolveLegacy(serviceInfo, serviceName, ctx, attempt + 1) },
-                                    RESOLVE_AGAIN_MS,
-                                )
-                            } else {
+                            if (errorCode != NsdManager.FAILURE_ALREADY_ACTIVE) {
                                 Diag.warn(
                                     TAG,
-                                    "dewidebug nearby ${ctx.kind} legacy resolve given up for \"$serviceName\" " +
+                                    "dewidebug nearby ${ctx.kind} legacy resolve failed for \"$serviceName\" " +
                                         "code=$errorCode attempts=$attempt",
                                 )
+                                return
                             }
+                            if (attempt == QUICK_ATTEMPTS) {
+                                Diag.warn(
+                                    TAG,
+                                    "dewidebug nearby ${ctx.kind} legacy resolve of \"$serviceName\" waits " +
+                                        "for another after $attempt tries, now every ${RESOLVE_SLOWLY_MS}ms",
+                                )
+                            }
+                            main.postDelayed(
+                                { resolveLegacy(serviceInfo, serviceName, ctx, attempt + 1) },
+                                if (attempt < QUICK_ATTEMPTS) RESOLVE_AGAIN_MS else RESOLVE_SLOWLY_MS,
+                            )
                         }
 
                         override fun onServiceResolved(info: NsdServiceInfo) {
@@ -504,7 +510,8 @@ class AndroidNearbyScanner(
         private const val STOP_TIMEOUT_MS = 3_000L
         private const val SSDP_RESCAN_MS = 6_000L
         private const val RESOLVE_AGAIN_MS = 500L
-        private const val RESOLVE_ATTEMPTS = 20
+        private const val RESOLVE_SLOWLY_MS = 5_000L
+        private const val QUICK_ATTEMPTS = 20
         private const val CHROMECAST_PORT = 8_009
 
         private val merges = LogOnChange(TAG)
