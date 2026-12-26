@@ -51,11 +51,8 @@ class QueueTidyUndoReceiver : BroadcastReceiver() {
     private fun undoneText(context: Context, undone: QueueTidy.Undone): String {
         val resources = context.resources
         return when {
-            undone.restored > 0 && undone.kept > 0 -> context.getString(
-                R.string.tidy_joined,
-                resources.getQuantityString(R.plurals.tidy_undone, undone.restored, undone.restored),
-                resources.getQuantityString(R.plurals.tidy_undone_kept, undone.kept, undone.kept),
-            )
+            undone.restored > 0 && undone.kept > 0 ->
+                context.getString(R.string.tidy_undone_both, undone.restored, undone.kept)
             undone.restored > 0 ->
                 resources.getQuantityString(R.plurals.tidy_undone, undone.restored, undone.restored)
             undone.kept > 0 ->

@@ -1,7 +1,7 @@
 ---
 title: Features
 kind: index
-updated: 2026-12-24
+updated: 2026-12-26
 ---
 
 # Features
@@ -90,6 +90,7 @@ alone until they need more.
 | Rewind on resume (2–20 s by pause length, never music; on a keyframe only while a video track plays, so a hidden picture no longer sends it to 0:00) and each show's intro/outro skipped | playback | shipped | [adr 57](../adr/0057-rewind-on-resume-and-per-show-intro-outro.md), [adr 245](../adr/0245-a-resume-rewind-lands-on-a-keyframe-only-while-a-video-track-plays.md) |
 | Playback queue (unified up-next; play a row in place of the current one; mode switches retain item and position) | playback | shipped; mode repairs in 0.1.603 | [playback-queue.md](playback-queue.md) |
 | Streaming reliability (chunked fetch, hardware-aware codec, expired-URL recovery, SABR's four false endings) | playback | shipped | [streaming-reliability.md](streaming-reliability.md) |
+| Messages that can be read to the end: a bar with every word on each page, a toast only where no page is open (ADR 289) | ui | built, not seen on a phone | [messages.md](messages.md) |
 | Permanent vs transient failure, and playback that goes nowhere (ended / failed / stalled / never asked) | playback | shipped | [failure-handling.md](failure-handling.md) |
 | Diagnostics: nav / place / view-model / queue-intent trails | diagnostics | shipped | — |
 | Tabs remember where you were (per-destination saved state) | ui | shipped | — |

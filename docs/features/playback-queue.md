@@ -318,7 +318,7 @@ jump when the tab opens is not repeated there: the remote page opens on its card
 ## A tap that cannot play says so (2026-10-15)
 
 A queue tap, play now or play all that cannot start says so: ❌ Couldn't play "X": not downloaded and no
-network / its stream will not play / YouTube gave no stream (signed out: "signing in usually fixes this"). An
+network / its stream will not play / YouTube gave no stream. Signed out it is "🔑 Sign in to play this: Library → Account". An
 automatic advance or a gapless adoption stays quiet. `PlaybackQueue.refusedTaps`, told by `TellRefusedTaps`.
 Test: `ARefusedTapSaysSoTest`.
 

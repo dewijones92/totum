@@ -83,6 +83,9 @@ Checks, cheapest first:
     (`release-signature.py`) before it hands anything on. A job that creates a release needs that job and the gate, and
     says that each must have succeeded, because `!cancelled()` alone also runs it after one that failed. Like check 11 it
     reads names: a secret whose name is computed, or handed on whole, is not seen.
+22. A toast is made in one place, `tell/Teller.kt` (ADR 289): Android cuts one after two lines, so a page shows its
+    messages on its own bar, and the teller decides. A file that must make one itself is in `MAKES_A_TOAST` with its
+    reason, and is red once it makes none.
 """
 import argparse
 import fnmatch
@@ -1065,6 +1068,44 @@ def check_metered_reads_go_through_network_health() -> int:
     return problems
 
 
+APP_SOURCES = ROOT / "app/src/main/java/com/dewijones92/totum"
+A_TOAST = re.compile(r"\bandroid\.widget\.Toast\b|\bToast\.makeText\b")
+MAKES_A_TOAST = {
+    "tell/Teller.kt": "the seam itself",
+    "kidlock/KidLockWindow.kt": "under the kid lock the stage lies over the bar of the shell, and the words are the way out",
+}
+
+
+def app_sources() -> dict[str, str]:
+    return {str(path.relative_to(APP_SOURCES)): path.read_text() for path in sorted(APP_SOURCES.rglob("*.kt"))}
+
+
+def toast_problems(sources: dict[str, str], allowed: dict[str, str]) -> list[str]:
+    problems = []
+    for name, source in sources.items():
+        if "Toast" not in source:
+            continue
+        lines = [number for number, line in enumerate(code_only(source).splitlines(), start=1) if A_TOAST.search(line)]
+        if lines and name not in allowed:
+            problems.append(
+                f"{name}:{lines[0]}: makes a toast of its own, which Android cuts after two lines. Tell it through the "
+                "teller: `rememberTelling()` on a page, `context.teller` elsewhere (ADR 289)."
+            )
+    for name in allowed:
+        if not A_TOAST.search(code_only(sources.get(name, ""))):
+            problems.append(f"{name} is in MAKES_A_TOAST and makes no toast any more: take it out")
+    return problems
+
+
+def check_toasts_are_made_in_one_place() -> int:
+    problems = toast_problems(app_sources(), MAKES_A_TOAST)
+    for problem in problems:
+        fail(problem)
+    if not problems:
+        print(f"  ok: a toast is made only in {', '.join(MAKES_A_TOAST)}")
+    return len(problems)
+
+
 # The getters of 1.11.1 that `MediaSession` makes public and that verify the thread. The second line's names exist on a
 # `MediaController` too, and `nearbySession` is our `NearbyCastSession`, so those count only on something called a session.
 SESSION_GETTER = re.compile(
@@ -1462,6 +1503,7 @@ def main() -> int:
     problems += check_exsurge_paths()
     problems += check_metered_reads_go_through_network_health()
     problems += check_session_getters_are_asked_on_the_main_thread()
+    problems += check_toasts_are_made_in_one_place()
     problems += check_small_screen_script_stays_safe()
     problems += check_index_statuses_agree_with_their_files()
     problems += check_architecture_names_every_module()

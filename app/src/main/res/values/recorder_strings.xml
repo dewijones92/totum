@@ -24,10 +24,10 @@
     <string name="recorder_recording_now">🔴 Recording the screen now.</string>
     <string name="recorder_cancel">Not now</string>
 
-    <string name="recorder_mic_refused">⚠️ No microphone permission, so the recording has no voice.</string>
-    <string name="recorder_camera_refused">⚠️ No camera permission, so the recording has no face.</string>
-    <string name="recorder_overlay_missing">⚠️ Not allowed to display over other apps, so the recording has no face.</string>
-    <string name="recorder_consent_refused">⏹️ Screen recording was not allowed, so nothing was recorded.</string>
+    <string name="recorder_mic_refused">⚠️ No voice: microphone not allowed</string>
+    <string name="recorder_camera_refused">⚠️ No face: camera not allowed</string>
+    <string name="recorder_overlay_missing">⚠️ No face: not allowed over apps</string>
+    <string name="recorder_consent_refused">⏹️ Not allowed, so nothing recorded</string>
 
     <string name="recorder_notification_title">🔴 Recording the screen</string>
     <string name="recorder_notification_stop">⏹️ Stop</string>

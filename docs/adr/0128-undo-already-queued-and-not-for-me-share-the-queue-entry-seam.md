@@ -2,13 +2,14 @@
 title: Undo, already-queued prompts and not-for-me share one snackbar and one queue seam
 kind: adr
 status: accepted
-updated: 2026-11-06
+updated: 2026-12-26
 ---
 
 # 128. Undo, already-queued prompts and not-for-me share one snackbar and one queue seam
 
 - Status: Accepted
 - Date: 2026-11-06
+- Amended by: [ADR 289](0289-a-message-is-told-where-every-word-of-it-can-be-read.md) (messages are on a bar that shows every word)
 
 ## Context
 

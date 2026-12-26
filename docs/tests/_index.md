@@ -2512,5 +2512,8 @@ Not covered: a real phone asleep (Doze), and an alarm due after a restart before
 | An Undo offered while the keyboard is up is above it and can be tapped; picture `message-above-the-keyboard` | instrumented | `:app` `AMessageStaysAboveTheKeyboardTest` |
 | "Go to channel" that finds nothing, a row with nothing to play and a bulk add that leaves some out all say so | JVM and instrumented | `:app` `GoToChannelAsksWhichChannelTest` (3 new), `BatchAWordsTest` (1 new) |
 | Over a full-screen film it leaves the seek bar free; picture `message-above-the-controls` | instrumented | `:app` `AMessageStaysAboveTheControlsTest` |
+| Our own words fit a toast where one may be needed (36 characters), and take at most four lines of the bar at the largest letters | JVM and instrumented | `:app` `FixedWordsFitAToastTest` (2), `FixedWordsTakeFewLinesTest` |
+| A play that is refused while signed out says "Sign in" first and the title last | instrumented | `:app` `AnUnplayableVideoSaysWhyWordsTest` (1 new) |
+| No file makes a toast of its own | Python | `tools/ci/preflight_one_teller_test.py` (6) |
 
 Not covered: what TalkBack says aloud. The test sees the event that Android hands it, with the words in it.

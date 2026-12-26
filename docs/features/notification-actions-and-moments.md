@@ -3,7 +3,7 @@ title: Notification actions and Moments
 kind: feature
 area: player
 status: built 2026-12-11 (wave E pack I1; ADR 236; tests written; not seen on a device)
-updated: 2026-12-11
+updated: 2026-12-26
 ---
 
 # Notification actions and Moments
@@ -22,7 +22,7 @@ From the 8 Dec 2026 ideas review. Decision and every default: [ADR 236](../adr/0
 | Player Details tab, item page details | the item's moments, tap to play from there, ✕ to remove (with an Undo offer) |
 
 Each action ends with an emoji-led toast, so a tap is never silent: "⏭️ Plays next: X" (or "⏭️ 3 items play next"), "➕ Added to the queue: X",
-"📭 Not added: already in the queue, or it cannot be queued", "⬇️ Downloading: X", "🔖 Saved: Moment at 12:34" (or "🔖 Already saved: …").
+"📭 Not added: maybe already there", "⬇️ Downloading: X", "🔖 Saved: Moment at 12:34" (or "🔖 Already saved: …").
 
 ## The seams
 

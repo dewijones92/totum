@@ -3,7 +3,7 @@ title: Crash and diagnostics reporting
 kind: feature
 status: shipped
 area: infrastructure
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 # Crash reporting
@@ -734,8 +734,8 @@ Tests: `ReportPartsTest`, `ReportsGetThroughABadLinkTest`, `PartPiecesTest`, `Re
 
 - **One family of words** (one line, and new words, since ADR 269, below). Every place that says a report is kept on the phone uses the same strings (`report_strings.xml`:
   `report_waiting_by_itself` "📤 Report waiting, will send when there's signal", `report_waiting_by_hand` when sending by
-  itself is off, `report_refused`): the toast, the Settings row after a send, the crash screen, the Settings count and the
-  announcement. `ReportWordingTest` fails when a screen words it differently. The 📦 Send-my-state tile is left alone (it sends a
+  itself is off, `report_refused`): the Settings row after a send, the crash screen, the Settings count and the
+  announcement. The message in passing has shorter words for the same (`report_toast_…`, ADR 289). `ReportWordingTest` fails when a screen words it differently. The 📦 Send-my-state tile is left alone (it sends a
   dump, not a report).
 - **The crash handler enqueues the unique `report-drain` work** (`CrashReporter` → `handOff`, `settleBeforeReturning`, at most
   1 s, `runCatching`), so a crash on a train does not wait for the next launch to be queued. `WorkManagerReportRetry.existingDrain`
@@ -802,8 +802,8 @@ Tests: `LargeStateDumpTest`, `StateGatheringTest`, `SkippedRulesChangeNothingTes
 
 ### One line says how a report stands (2026-12-24, ADR 269)
 
-`ReportStatus.of` is the only place that words it, for Settings and the crash screen (`ReportStatusLine`); the toast is
-`ReportFate.toastText`.
+`ReportStatus.of` is the only place that words it, for Settings and the crash screen (`ReportStatusLine`); the message
+in passing is `ReportFate.toastText`, the same in at most 36 characters.
 
 | What has happened | The line |
 |---|---|

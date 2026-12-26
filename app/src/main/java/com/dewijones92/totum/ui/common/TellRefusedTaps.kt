@@ -83,12 +83,13 @@ internal fun Context.refusalMessage(
 ): String {
     if (startsSoon != null) return startsSoonMessage(tap.title, startsSoon)
     tap.problem?.let { return problemMessage(tap.title, it, reach) }
+    if (tap.reason == null && !signedIn) return getString(R.string.refused_sign_in, tap.title)
     val why = getString(
         when (tap.reason) {
             Refusal.NotOnThisDevice -> R.string.refused_offline
             Refusal.StreamWillNotPlay -> R.string.refused_stream
             Refusal.NothingToPlay -> R.string.refused_nothing
-            null -> if (signedIn) R.string.refused_no_stream else R.string.refused_no_stream_signed_out
+            null -> R.string.refused_no_stream
         },
     )
     return getString(R.string.refused_tap, tap.title, why)
