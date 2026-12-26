@@ -48,3 +48,6 @@ jobs:
         run: git diff
       - if: ${{ !cancelled() }}
         run: grep -rhoE '<testsuite name="[^"]*Contract[^"]*" tests="[0-9]+" skipped="[0-9]+" failures="[0-9]+"|<testcase name="[^"]*contract[^"]*"' --include='TEST-*Contract*.xml' . || true
+      - name: why it failed
+        if: ${{ failure() }}
+        run: grep -rhA2 '<failure message' --include='TEST-*.xml' . | cut -c1-400 | head -80 || true
