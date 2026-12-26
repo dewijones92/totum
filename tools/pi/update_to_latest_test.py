@@ -1933,7 +1933,7 @@ class UpdateThroughTheRealDeployTest(unittest.TestCase):
         self.assertEqual(0, done.returncode, done.stdout + done.stderr)
         self.assertEqual(4, calls.count("systemctl is-enabled totum-update.timer"))
         self.assertTrue(any(c.startswith("git pull") for c in calls))
-        self.assertIn("docker compose build", calls)
+        self.assertTrue(any(c.startswith("docker compose build ") for c in calls), calls)
         self.assertNotIn("docker compose up -d", calls)
         self.assertIn("0.1.1130 was built but not started; totum-fetch still runs what it ran.", done.stdout)
         self.assertIn("deploy-when-idle found updates held", done.stdout)

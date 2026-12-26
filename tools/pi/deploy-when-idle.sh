@@ -26,6 +26,10 @@ set -f
 # .git folder, TOTUM_SCRATCH_DIR). Only "enabled" goes on. A deploy by hand never asks and is never held. A hold set
 # after the last check, in the seconds before up -d, does not stop that replacement, and the log says so.
 #
+# The build is given the week (PACKAGES_WEEK, such as 2026-52; TOTUM_PACKAGES_WEEK), so the system packages in the image are
+# made anew once a week and a release in the same week adds only its own layer (server/totum-cli/Dockerfile). It is a build
+# argument, not an environment variable, because sudo --preserve-env=TOTUM_VERSION would drop that.
+#
 # After the pull it runs docker compose build, checks for quiet once more (busy: exit 3 with nothing replaced), and
 # only then docker compose up -d, which replaces the container. A request that starts in the seconds between that
 # last check and the replacement can still be cut (ADR 250). It then polls /health every TOTUM_HEALTHY_POLL_SECONDS
@@ -97,6 +101,7 @@ pending_file=$(update_record pending)
 bad_file=$(update_record bad-release)
 note_file=${TOTUM_WENT_BACK_NOTE:-/var/lib/totum-fetch/home/.totum/pi-went-back.txt}
 image_name=${TOTUM_IMAGE:-totum-fetch}
+packages_week=${TOTUM_PACKAGES_WEEK:-$(date +%G-%V)}
 compose_file=$dir/docker-compose.yml
 only_if_pi_older=${TOTUM_ONLY_IF_PI_OLDER:-0}
 server_down_allowed=${TOTUM_SERVER_DOWN:-0}
@@ -599,7 +604,7 @@ finish_pending() {
     go_back 11
 }
 
-say "release=${version:-none} quiet-for=${quiet_minutes}min poll=${poll_seconds}s give-up-after=${max_wait_minutes}min healthy-within=${healthy_minutes}min healthy-poll=${healthy_poll_seconds}s only-if-pi-older=$only_if_pi_older server-down-allowed=$server_down_allowed finish=$finish_only lock=$lock_file health-down=$down_file previous=$previous_file pending=$pending_file bad-release=$bad_file hold-timer=$timer (asked on the timer's route only)"
+say "release=${version:-none} quiet-for=${quiet_minutes}min poll=${poll_seconds}s give-up-after=${max_wait_minutes}min healthy-within=${healthy_minutes}min healthy-poll=${healthy_poll_seconds}s only-if-pi-older=$only_if_pi_older server-down-allowed=$server_down_allowed finish=$finish_only lock=$lock_file health-down=$down_file packages-week=$packages_week previous=$previous_file pending=$pending_file bad-release=$bad_file hold-timer=$timer (asked on the timer's route only)"
 
 if [ "$check_only" = 0 ]; then
     if [ ! -e "$lock_file" ]; then
@@ -675,7 +680,7 @@ if [ -n "$busy_now" ]; then
     exit 3
 fi
 remember_running
-TOTUM_VERSION="$version" $docker_cmd compose build 9>&-
+TOTUM_VERSION="$version" $docker_cmd compose build --build-arg "PACKAGES_WEEK=$packages_week" 9>&-
 status=$?
 if [ "$status" -ne 0 ]; then
     say "docker compose build exited $status (this script exits 8 for it); nothing was replaced, $container still runs what it ran, check the build's lines above"

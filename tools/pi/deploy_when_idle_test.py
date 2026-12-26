@@ -7,6 +7,7 @@ import subprocess
 import tempfile
 import time
 import unittest
+from datetime import datetime
 from pathlib import Path
 
 SCRIPT = Path(__file__).with_name("deploy-when-idle.sh")
@@ -15,6 +16,8 @@ PLAYING = '{"targets":[{"target":{"id":"lg","label":"LG TV"},"playing":true,"sta
 STARTING = '{"targets":[{"target":{"id":"lg","label":"LG TV"},"playing":false,"starting":true}]}'
 HELD = 75
 PULL = "git pull --ff-only -q origin main"
+WEEK = "2026-52"
+BUILD = f"docker compose build --build-arg PACKAGES_WEEK={WEEK}"
 NO_RELEASE = '{"ok":true}'
 
 
@@ -234,6 +237,7 @@ class DeployWhenIdleTest(unittest.TestCase):
             "TOTUM_MAX_WAIT_MINUTES": "5",
             "TOTUM_UPTIME_FILE": str(self.clock),
             "TOTUM_WENT_BACK_NOTE": str(self.note),
+            "TOTUM_PACKAGES_WEEK": WEEK,
             **extra,
         }
         env = {k: v for k, v in env.items() if v is not None}
@@ -259,14 +263,28 @@ class DeployWhenIdleTest(unittest.TestCase):
         self.assertIn("TOTUM_VERSION=0.1.912", calls)
         self.assertIn("git pull --ff-only -q origin main", calls)
         self.assertNotIn("sleep 60", calls)
-        build, up = calls.index("docker compose build"), calls.index("docker compose up -d")
+        build, up = calls.index(BUILD), calls.index("docker compose up -d")
         self.assertEqual(["curl targets"], [c for c in calls[build:up] if c.startswith("curl ")], "re-checked")
         self.assertIn("docker logs --since 10m totum-fetch", calls[build:up])
         self.assertLess(up, calls.index("curl health-built"))
-        self.assertEqual(["docker compose build", "docker compose up -d"], [c for c in calls if "compose" in c])
+        self.assertEqual([BUILD, "docker compose up -d"], [c for c in calls if "compose" in c])
         self.assertEqual("TOTUM_VERSION=0.1.912", calls[build + 1], "build is given the release")
         self.assertEqual("TOTUM_VERSION=0.1.912", calls[up + 1], "up is given the release")
         self.assertIn("done: totum-fetch answers on http://127.0.0.1:8772/health with 0.1.912 after 0s", done.stdout)
+
+    def test_the_build_is_told_the_week_so_two_releases_in_one_week_share_their_system_packages(self):
+        for release in ("0.1.912", "0.1.913"):
+            with self.subTest(release=release):
+                self.setUp()
+                self.quiet()
+                weeks = {datetime.now().strftime("%G-%V")}
+
+                done, calls = self.run_script(release, TOTUM_PACKAGES_WEEK=None)
+
+                weeks.add(datetime.now().strftime("%G-%V"))
+                self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+                build = next(c for c in calls if c.startswith("docker compose build"))
+                self.assertIn(build, [f"docker compose build --build-arg PACKAGES_WEEK={week}" for week in weeks])
 
     def test_the_fake_compose_refuses_an_empty_release_on_build_and_up_as_the_compose_file_does(self):
         for step in (["build"], ["up", "-d"]):
@@ -569,7 +587,7 @@ class DeployWhenIdleTest(unittest.TestCase):
             PULL,
             "systemctl is-enabled totum-update.timer",
         )
-        for child in (*children, "docker compose build", "docker compose up -d"):
+        for child in (*children, BUILD, "docker compose up -d"):
             self.assertIn(child, calls, "each kind of child ran, so the check below covers it")
         self.assertEqual("", self.fds.read_text() if self.fds.exists() else "", done.stdout)
 
@@ -731,7 +749,7 @@ class DeployWhenIdleTest(unittest.TestCase):
         self.assertEqual(2, len(asked), calls)
         self.assertLess(calls.index("curl health"), asked[0], "the hold is asked after the Pi's release")
         self.assertLess(asked[0], calls.index(PULL))
-        self.assertLess(calls.index("docker compose build"), asked[1])
+        self.assertLess(calls.index(BUILD), asked[1])
         self.assertLess(asked[1], calls.index("docker compose up -d"))
         self.assertIn("totum-update.timer is enabled, so updates are not held (before the pull)", done.stdout)
         self.assertIn(
@@ -758,7 +776,7 @@ class DeployWhenIdleTest(unittest.TestCase):
                     done.stdout,
                 )
                 self.assertNotIn(PULL, calls)
-                self.assertNotIn("docker compose build", calls)
+                self.assertNotIn(BUILD, calls)
                 self.assertFalse(self.deployed(calls))
 
     def test_on_the_timers_route_a_hold_set_during_the_build_stops_it_before_compose_up(self):
@@ -769,7 +787,7 @@ class DeployWhenIdleTest(unittest.TestCase):
 
         self.assertEqual(16, done.returncode, done.stdout + done.stderr)
         self.assertIn(PULL, calls)
-        self.assertIn("docker compose build", calls)
+        self.assertIn(BUILD, calls)
         self.assertNotIn("docker compose up -d", calls)
         self.assertIn(
             "the update timer is disabled, so updates are held; nothing deployed (is-enabled totum-update.timer "
@@ -804,7 +822,7 @@ class DeployWhenIdleTest(unittest.TestCase):
                 self.assertIn("could not read whether totum-update.timer is enabled (", done.stdout)
                 self.assertIn(unread, done.stdout)
                 self.assertEqual(step == "up", PULL in calls)
-                self.assertEqual(step == "up", "docker compose build" in calls)
+                self.assertEqual(step == "up", BUILD in calls)
                 self.assertNotIn("docker compose up -d", calls)
 
     def test_a_deploy_by_hand_never_asks_about_the_hold_and_is_never_held(self):
@@ -841,7 +859,7 @@ class DeployWhenIdleTest(unittest.TestCase):
                 done, calls = self.run_script("0.1.912")
 
                 self.assertEqual(3, done.returncode, done.stdout + done.stderr)
-                self.assertIn("docker compose build", calls)
+                self.assertIn(BUILD, calls)
                 self.assertNotIn("docker compose up -d", calls)
                 self.assertNotIn("curl health-built", calls)
                 self.assertIn(f"built but not replaced: busy again ({said}", done.stdout)
@@ -853,7 +871,7 @@ class DeployWhenIdleTest(unittest.TestCase):
         done, calls = self.run_script("0.1.912")
 
         self.assertEqual(7, done.returncode, done.stdout + done.stderr)
-        self.assertIn("docker compose build", calls)
+        self.assertIn(BUILD, calls)
         self.assertNotIn("docker compose up -d", calls)
         self.assertIn("This is not the same as busy", done.stdout)
 
@@ -1168,7 +1186,7 @@ class DeployWhenIdleTest(unittest.TestCase):
         self.assertEqual(0, done.returncode, done.stdout + done.stderr)
         self.assertEqual("# 0.1.1076 sha256:abc\nold compose\n", self.previous.read_text())
         tagged = calls.index("docker tag sha256:abc totum-fetch:previous")
-        self.assertLess(tagged, calls.index("docker compose build"))
+        self.assertLess(tagged, calls.index(BUILD))
         self.assertEqual("# 0.1.1130\nnew compose\n", self.good.read_text())
         self.assertEqual([], self.went_back(calls))
         for record in (self.pending, self.bad, self.note):
@@ -1192,7 +1210,7 @@ class DeployWhenIdleTest(unittest.TestCase):
         self.assertIn("docker tag sha256:0ld totum-fetch:0.1.1076", after)
         self.assertEqual("TOTUM_VERSION=0.1.1076", after[after.index(back) + 1])
         self.assertFalse(any(c.startswith("git ") for c in after), "no network")
-        self.assertNotIn("docker compose build", after)
+        self.assertNotIn(BUILD, after)
         self.assertIn("old compose", (self.dir / "compose-gone-back-with").read_text())
         self.assertEqual(["0.1.1130", "1"], self.bad_line())
         self.assertEqual("0.1.1130 0.1.1076\n", self.note.read_text())
@@ -1402,7 +1420,7 @@ class DeployWhenIdleTest(unittest.TestCase):
         done, calls = self.update()
 
         self.assertEqual(20, done.returncode, done.stdout + done.stderr)
-        self.assertIn("docker compose build", calls)
+        self.assertIn(BUILD, calls)
         self.assertNotIn("docker compose up -d", calls)
 
     def test_a_bad_release_that_cannot_be_noted_stays_pending_until_it_can(self):

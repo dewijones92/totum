@@ -2,7 +2,7 @@
 title: The Pi goes back to its last healthy release when an update is not healthy
 kind: adr
 status: accepted
-updated: 2026-12-24
+updated: 2026-12-26
 ---
 
 # 267. The Pi goes back to its last healthy release when an update is not healthy
@@ -92,6 +92,24 @@ The new release may have written to `/var/lib/totum-fetch/home` before it was ta
 - **The first deploy that brings these scripts runs the old one.** Nothing has to be done by hand on the Pi. If that very
   release does not start, the new scripts are already in the clone, and a newer release can replace it.
 - A container stopped on purpose is started again by the next newer release, after 30 minutes. Set a hold first.
+
+## Amended 26 December 2026: a release adds only its own layer
+
+The Pi's disk was 99% full. 71 images `totum-fetch:0.1.N` were kept, one for each release since 9 December, and nine layers
+in each belonged to it alone: about 0.9 GB by the layers' sizes. The cause was the order in `server/totum-cli/Dockerfile`:
+`ARG TOTUM_VERSION` came before the system packages, so docker made and downloaded all of them again for each release.
+
+- **The release comes last.** `totum-fetch` and `ai-service` share one base (Java, `curl`, `node`, the user), then each adds
+  its own packages, then `get-cli.sh` puts in the command-line tool. A new release makes that one layer, about 18 MB.
+- **The system packages are made anew once a week.** A layer that never changes never gets a security update. The deploy
+  script gives docker the week as the build argument `PACKAGES_WEEK`. Per release was what filled the disk; per month would
+  leave a known hole open for longer. A new `eclipse-temurin:21-jre` also makes everything anew, as before.
+  A build argument, not an environment variable: the unit runs docker through `sudo --preserve-env=TOTUM_VERSION`, which
+  drops any other variable, and a changed unit file needs a person on the Pi.
+- **`yt-dlp` in the image can be a week old.** It does not matter while there is a network: the container updates it each time
+  it starts, as it did before.
+- CI's "Ship check" builds two releases of both images and fails unless they differ in exactly one layer, and unless another
+  week makes the packages anew.
 
 ## Tests
 
