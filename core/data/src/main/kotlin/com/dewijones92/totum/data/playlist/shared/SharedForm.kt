@@ -30,5 +30,6 @@ private fun PlayableItem.withoutItsPath(): PlayableItem? = when (val how = handl
     is PlayHandle.Video, is PlayHandle.External -> this
 }
 
-internal fun JsonObject.toSharedPlayable(): PlayableItem? =
+/** Null for what only a newer version of the app can read. */
+public fun JsonObject.toSharedPlayable(): PlayableItem? =
     runCatching { SharedPlaylistJson.decodeFromJsonElement(BackupItem.serializer(), this).toPlayable() }.getOrNull()

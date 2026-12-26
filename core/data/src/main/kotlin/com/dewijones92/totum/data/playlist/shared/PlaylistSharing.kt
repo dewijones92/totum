@@ -5,6 +5,7 @@ import com.dewijones92.totum.data.home.HomeAnswer
 import com.dewijones92.totum.data.home.HomePiCall
 import com.dewijones92.totum.data.playlist.LocalPlaylistStore
 import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.PlaylistId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -47,6 +48,9 @@ public class SharingDevice(
     public val leftOut: Set<PlaylistId>,
     /** Writes the playlists to a file before the first join, the way back if it goes wrong. */
     public val keepCopy: suspend () -> Unit,
+    /** The version of the app: what it cannot read is asked for again once another version runs. */
+    public val app: String = "",
+    public val read: (JsonObject) -> PlayableItem? = JsonObject::toSharedPlayable,
 )
 
 /**
@@ -69,7 +73,7 @@ public class PlaylistSharing(
     private class Outgoing(val ask: PlaylistAsk, val sent: List<WaitingChange>)
 
     private val scribe = PlaylistScribe(own, notes, device.word, device.leftOut)
-    private val taker = PlaylistTaker(own, notes)
+    private val taker = PlaylistTaker(own, notes, device.read)
     private val lock = Mutex()
     private val trouble = MutableStateFlow<Trouble?>(null)
 
@@ -87,6 +91,9 @@ public class PlaylistSharing(
     public val joinedToTell: Flow<Int> = notes.observeState().map { it.tellJoined }.distinctUntilChanged()
 
     public val waiting: Flow<Int> = notes.observeWaiting()
+
+    /** Items of other devices that only a newer version of the app can show. */
+    public val unreadable: Flow<Int> = notes.observeState().map { it.unreadable }.distinctUntilChanged()
 
     public val sign: Flow<SharingSign> =
         combine(on, trouble, notes.observeState(), notes.observeWaiting()) { isOn, why, state, waits ->
@@ -195,12 +202,14 @@ public class PlaylistSharing(
         val state = notes.state()
         val rows = state.batch?.let { notes.waiting(Int.MAX_VALUE, it.lastSeq) }
             ?: notes.waiting(SharedPlaylistBook.CHANGES_A_BATCH)
-        if (rows.isEmpty()) return Outgoing(PlaylistAsk(state.number), emptyList())
+        val fromTheStart = state.fromTheStart || (state.unreadable > 0 && state.readBy != device.app)
+        val ask = PlaylistAsk(state.number, fromTheStart = fromTheStart)
+        if (rows.isEmpty()) return Outgoing(ask, emptyList())
         val batch = state.batch ?: SentBatch(UUID.randomUUID().toString(), rows.last().seq)
         if (state.batch == null) notes.save(state.copy(batch = batch))
         val bodies = bodiesOf(rows)
         val changes = rows.map { row -> row.change.copy(item = bodies[row.change.list to row.itemId]) }
-        return Outgoing(PlaylistAsk(state.number, batch.id, changes), rows)
+        return Outgoing(ask.copy(batch = batch.id, changes = changes), rows)
     }
 
     private suspend fun bodiesOf(rows: List<WaitingChange>): Map<Pair<String, String?>, JsonObject> {
@@ -216,9 +225,13 @@ public class PlaylistSharing(
         val took = taker.take(news, out.sent)
         val state = notes.state()
         val again = if (news.joinAgain) scribe.everything(emptySet()) else null
+        val unreadable = notes.countUnreadable()
         notes.save(
             state.copy(
-                number = news.number.takeIf { took.missing == 0 },
+                number = news.number,
+                fromTheStart = took.missing > 0,
+                unreadable = unreadable,
+                readBy = device.app,
                 batch = null,
                 heardAtMs = clock(),
                 deleted = news.deleted ?: state.deleted,
@@ -232,10 +245,11 @@ public class PlaylistSharing(
             "dewidebug synced ($why): said ${out.sent.size}, heard ${news.lists.size} list(s) with " +
                 "${news.lists.sumOf { it.items.size }} item(s); here ${took.added} came, ${took.removed} went" +
                 "; ${news.refused.size} refused, ${news.notKnown.size} not known to this Pi, " +
-                "${took.missing} unreadable; $waits wait; number ${out.ask.heard} -> ${news.number}, " +
-                "more=${news.more}" +
+                "${took.missing} left out by the Pi but not here, $unreadable unreadable by app ${device.app}; " +
+                "$waits wait; number ${out.ask.heard} -> ${news.number}, more=${news.more}" +
+                (if (out.ask.fromTheStart) "; asked again from the start" else "") +
                 (again?.let { "; the Pi went back, so all $it item(s) here are said again" } ?: "") +
-                (if (news.onlyThese != null) "; away longer than removals are kept" else ""),
+                (if (news.onlyThese != null) "; told what is left" else ""),
         )
         took.missing == 0 && (news.more || waits > news.notKnown.size)
     }

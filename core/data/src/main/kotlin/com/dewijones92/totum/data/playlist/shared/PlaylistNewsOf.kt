@@ -2,7 +2,9 @@ package com.dewijones92.totum.data.playlist.shared
 
 /** What changed since the number the device holds, a page at a time and oldest first. */
 internal fun SharedPlaylistBook.newsFor(ask: PlaylistAsk, done: BookBatch): PlaylistNews {
-    val held = judge(ask.heard)
+    val held = judge(ask.heard).let { number ->
+        if (ask.fromTheStart && number is HeldNumber.Fits) HeldNumber.Fits(0, removalsForgotten = true) else number
+    }
     val upTo = pageEnd(held.from)
     val range = (held.from + 1)..upTo
     val names = ask.changes.mapTo(LinkedHashSet()) { it.list }

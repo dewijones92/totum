@@ -43,6 +43,9 @@ public interface SharedPlaylistDao {
     @Query("DELETE FROM shared_playlist_items WHERE list = :list")
     public suspend fun dropAll(list: String)
 
+    @Query("SELECT COUNT(*) FROM shared_playlist_items WHERE itemId = :itemId")
+    public suspend fun countHeldAs(itemId: String): Int
+
     /** A file of this device has a row name of its own, which its shared name is not. */
     @Query(
         "SELECT DISTINCT itemId, onlyOn FROM shared_playlist_items WHERE onlyOn IS NOT NULL AND itemKey = itemId",

@@ -52,6 +52,8 @@ public class InMemoryPlaylistNotes : PlaylistNotes {
         held.value += items.associateBy { it.list to it.key }
     }
 
+    override suspend fun countUnreadable(): Int = held.value.values.count { it.row == null }
+
     override suspend fun drop(list: String, keys: Collection<String>) {
         held.value -= keys.map { list to it }.toSet()
     }

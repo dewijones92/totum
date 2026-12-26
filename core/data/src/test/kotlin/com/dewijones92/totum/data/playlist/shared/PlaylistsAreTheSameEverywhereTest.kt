@@ -6,13 +6,18 @@ import com.dewijones92.totum.data.playlist.SharingTestDevice
 import com.dewijones92.totum.data.playlist.SharingTestDevice.Companion.episode
 import com.dewijones92.totum.data.playlist.TestPi
 import com.dewijones92.totum.data.playlist.addAll
+import com.dewijones92.totum.data.playlist.fake.InMemoryLocalPlaylistStore
+import com.dewijones92.totum.data.playlist.fake.InMemoryPlaylistNotes
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PhoneMediaIds
 import com.dewijones92.totum.domain.PhoneMediaKind
 import com.dewijones92.totum.domain.PlayHandle
+import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.PlaylistId
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -395,7 +400,7 @@ class PlaylistsAreTheSameEverywhereTest {
     fun `a field that a newer app sends comes out of an older Pi as it went in`() = runTest {
         val body = """{"itemId":"n","sourceId":"s","title":"N","contentKind":"STANDARD","playbackType":"PODCAST",""" +
             """"fromTheFuture":{"a":1}}"""
-        val item = SharedPlaylistJson.parseToJsonElement(body) as kotlinx.serialization.json.JsonObject
+        val item = SharedPlaylistJson.parseToJsonElement(body) as JsonObject
         pi.sync(
             PlaylistAsk(
                 batch = "b",
@@ -407,6 +412,98 @@ class PlaylistsAreTheSameEverywhereTest {
         )
         val news = (pi.sync(PlaylistAsk()) as HomeAnswer.Ok).value
         assertEquals(item, news.lists.single().items.single().item)
+    }
+
+    private val aHologram = JsonPrimitive("HOLOGRAM")
+
+    private suspend fun someoneAddsAHologram(list: PlaylistId) {
+        val body = JsonObject(checkNotNull(episode("holo").sharedForm()).item + ("playbackType" to aHologram))
+        val add = PlaylistChange(Does.ADD, list.value, key = "holo", mark = "of-a-newer-app", item = body)
+        pi.sync(PlaylistAsk(batch = "newer", changes = listOf(add)))
+    }
+
+    private fun readsHolograms(body: JsonObject): PlayableItem? =
+        if (body["playbackType"] == aHologram) {
+            JsonObject(body + ("playbackType" to JsonPrimitive("PODCAST"))).toSharedPlayable()
+        } else {
+            body.toSharedPlayable()
+        }
+
+    private suspend fun SharingTestDevice.asksForASync(): Int {
+        val before = pi.asks
+        sync()
+        return pi.asks - before
+    }
+
+    @Test
+    fun `an item only a newer app can read is passed over, and comes when the app is updated`() = runTest {
+        tablet.has("Mix", "a")
+        tablet.sync()
+        val list = tablet.list("Mix")
+        someoneAddsAHologram(list)
+        val many = (1..1_100).map { "n$it" }
+        tablet.store.addAll(list, "Mix", many.map(::episode))
+        tablet.sync()
+        val own = InMemoryLocalPlaylistStore("kept-")
+        val notes = InMemoryPlaylistNotes()
+        val old = SharingTestDevice("phone", pi, own = own, notes = notes, app = "1")
+
+        assertEquals("whether the Pi knows the call, and three pages", 4, old.asksForASync())
+        assertEquals(listOf("a") + many, old.items(list))
+        assertEquals(1, old.sharing.unreadable.first())
+        assertTrue(old.sharing.sign.first() is SharingSign.Same)
+
+        tablet.store.removeItem(list, MediaItemId("n7"))
+        tablet.sync()
+        assertEquals("nothing is asked for again", 1, old.asksForASync())
+        assertEquals(listOf("a") + (many - "n7"), old.items(list))
+
+        val updated = SharingTestDevice("phone", pi, own = own, notes = notes, app = "2", read = ::readsHolograms)
+        assertEquals("the three pages once more", 3, updated.asksForASync())
+        assertEquals(listOf("a", "holo") + (many - "n7"), updated.items(list))
+        assertEquals(0, updated.sharing.unreadable.first())
+        assertEquals(1, updated.asksForASync())
+    }
+
+    @Test
+    fun `a playlist with an item this app cannot read is deleted whole`() = runTest {
+        phone.has("Mix", "a")
+        bothSync()
+        someoneAddsAHologram(phone.list("Mix"))
+        bothSync()
+
+        phone.store.delete(phone.list("Mix"))
+        bothSync()
+
+        sameEverywhere(emptyMap())
+        assertEquals(0, phone.sharing.unreadable.first() + tablet.sharing.unreadable.first())
+        assertEquals(2, tablet.sharing.recentlyDeleted.first().single().items)
+    }
+
+    @Test
+    fun `what was removed elsewhere goes here too when all is asked for again`() = runTest {
+        val own = InMemoryLocalPlaylistStore("lost-")
+        val forgetful = SharingTestDevice("phone", pi, own = own)
+        val list = tablet.has("Mix", "a", "b", "c")
+        tablet.has("Gone", "x")
+        tablet.sync()
+        forgetful.sync()
+        own.removeItem(list, MediaItemId("b"))
+        forgetful.notes.drop(list.value, listOf("b"))
+        // So many between the same two that the Pi gives all a new place, and sends what is known here without a body.
+        repeat(25) { tablet.store.insertItem(list, episode("between $it"), 1) }
+        tablet.sync()
+        forgetful.sync()
+        assertTrue("one was left out that is not here", forgetful.notes.state().fromTheStart)
+
+        tablet.store.removeItem(list, MediaItemId("c"))
+        tablet.store.delete(tablet.list("Gone"))
+        tablet.sync()
+        forgetful.sync()
+
+        assertEquals(tablet.shows(), forgetful.shows())
+        assertTrue("b" in forgetful.items(list) && "c" !in forgetful.items(list))
+        assertEquals(1, forgetful.asksForASync())
     }
 
     @Test

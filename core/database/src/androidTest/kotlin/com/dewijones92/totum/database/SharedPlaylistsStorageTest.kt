@@ -13,6 +13,8 @@ import com.dewijones92.totum.data.playlist.shared.ListLink
 import com.dewijones92.totum.data.playlist.shared.NewChange
 import com.dewijones92.totum.data.playlist.shared.PlaylistChange
 import com.dewijones92.totum.data.playlist.shared.PlaylistNotes
+import com.dewijones92.totum.data.playlist.shared.SharedPlaylistBook
+import com.dewijones92.totum.data.playlist.shared.SharedPlaylistJson
 import com.dewijones92.totum.data.playlist.shared.SharingState
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlaylistId
@@ -85,7 +87,8 @@ class SharedPlaylistsStorageTest {
         notes.save(state)
         notes.link(ListLink("here", "there", listOf("m1", "m2")))
         val elsewhere = HeldItem("here", "k", "k", listOf("m3"), "phone")
-        notes.hold(listOf(elsewhere, HeldItem("here", "file", "row", listOf("m4"), "phone")))
+        val unread = HeldItem("here", "new", HeldItem.UNREADABLE, listOf("m6"), "phone")
+        notes.hold(listOf(elsewhere, HeldItem("here", "file", "row", listOf("m4"), "phone"), unread))
         notes.queue(
             listOf(
                 NewChange(PlaylistChange(Does.ADD, "there", key = "k", mark = "m5"), "k"),
@@ -98,6 +101,7 @@ class SharedPlaylistsStorageTest {
         assertEquals(state, notes.observeState().first())
         assertEquals(listOf(ListLink("here", "there", listOf("m1", "m2"))), notes.links())
         assertEquals("file", notes.heldAs("here", "row")?.key)
+        assertEquals(1, notes.countUnreadable())
         assertEquals(mapOf(MediaItemId("k") to "phone"), notes.observeOnlyOn().first())
         assertEquals("phone", notes.onlyOn("k"))
         assertNull(notes.onlyOn("file"))
@@ -176,10 +180,12 @@ class SharedPlaylistsStorageTest {
         val tablet = SharingTestDevice("tablet", pi, own = to.own(), notes = tabletNotes)
         val heard = measureTimeMillis { tablet.sync() }
 
+        val file = SharedPlaylistJson.encodeToString(SharedPlaylistBook.serializer(), pi.book).length
         Log.i(
             "SharedPlaylists",
             "$MANY items: said in $said ms (longest write ${phoneNotes.longest()} ms of ${phoneNotes.writes.size}), " +
-                "heard in $heard ms (longest write ${tabletNotes.longest()} ms of ${tabletNotes.writes.size})",
+                "heard in $heard ms (longest write ${tabletNotes.longest()} ms of ${tabletNotes.writes.size}); " +
+                "the Pi's file is $file characters and was written ${pi.heard.count { it.changes.isNotEmpty() }} times",
         )
         assertEquals((0 until MANY).map { "item $it" }, tablet.items(tablet.lists().single().id))
         assertTrue("said: ${phoneNotes.writes}", phoneNotes.longest() < LONGEST_WRITE_MS)

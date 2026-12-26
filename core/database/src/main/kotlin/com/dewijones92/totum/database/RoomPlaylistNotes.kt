@@ -53,6 +53,8 @@ public class RoomPlaylistNotes(private val database: TotumDatabase) : PlaylistNo
         items.map { SharedPlaylistItemEntity(it.list, it.key, it.itemId, it.marks.joinToString(" "), it.onlyOn) },
     )
 
+    override suspend fun countUnreadable(): Int = dao.countHeldAs(HeldItem.UNREADABLE)
+
     override suspend fun drop(list: String, keys: Collection<String>): Unit =
         keys.chunked(NAMES_A_QUERY).forEach { dao.drop(list, it) }
 

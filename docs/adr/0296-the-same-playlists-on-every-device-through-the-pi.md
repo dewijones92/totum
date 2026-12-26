@@ -34,6 +34,14 @@ same on the others, with no button and no Google account. ⭐ Starred is one of 
 The rule is pure code in `:core:data` (`data/playlist/shared/`). The Pi runs `SharedPlaylistBook.hear`; the app runs `PlaylistTaker` on the
 answer. `SharingPlaylistStore` decorates `LocalPlaylistStore`, so every way in (the picker, a star, undo, a restore) is shared by itself.
 
+### When something in an answer is missing
+
+- **An item only a newer app can read** is passed over: the number moves on, and everything after it arrives. The device remembers its mark
+  without a row, so deleting that playlist here deletes that item too. It counts such items for the log and the state report, with the app's
+  version. Once another version of the app runs, it asks once for everything from the start, and the item appears in its place.
+- **An item the Pi left out because it should be here, but is not**: the device asks from the start the next time. It sends its number
+  along, so the Pi also says what is left, and nothing that was removed meanwhile stays behind.
+
 ### What is sent, and when
 
 - One call, `POST /playlists/sync` with the device's token: the changes since the last one, and the number of the last answer. The answer is
@@ -51,6 +59,9 @@ answer. `SharingPlaylistStore` decorates `LocalPlaylistStore`, so every way in (
 begins with a new word, so a Pi put back to an older file is noticed: the devices then say everything again, and nothing is removed.
 Number 0 fits every file: a device that holds it heard of nothing yet, and all it has to say still waits there. (Taken for a strange
 number, it made the device say its playlists twice, and the second time brought back what another had deleted. A random test found it.)
+
+The whole file is written for every batch of changes. In daily use that is a few changes at a time. A first join of 6,000 items is 31
+batches, so it writes a growing file 31 times. That happens once for each device with so much to say, so it stays simple.
 
 ## The ways back
 

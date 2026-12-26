@@ -24,14 +24,23 @@ internal suspend fun OwnPlaylists.nameOf(id: PlaylistId): String? = lists().firs
 
 public data class ListLink(val list: String, val shared: String, val marks: List<String> = emptyList())
 
-/** An item of [list] that the Pi has confirmed. [itemId] is its row here, [key] what every device calls it. */
+/**
+ * An item of [list] that the Pi has confirmed. [itemId] is its row here, [key] what every device calls it. An item this
+ * app cannot read has no row and is held as [UNREADABLE], so that a delete here still names its marks.
+ */
 public data class HeldItem(
     val list: String,
     val key: String,
     val itemId: String,
     val marks: List<String>,
     val onlyOn: String? = null,
-)
+) {
+    public val row: String? get() = itemId.takeIf { it != UNREADABLE }
+
+    public companion object {
+        public const val UNREADABLE: String = ""
+    }
+}
 
 public data class NewChange(val change: PlaylistChange, val itemId: String? = null)
 
@@ -46,6 +55,11 @@ public data class SharingState(
     val joined: Boolean = false,
     val joining: Boolean = false,
     val number: String? = null,
+    /** Something was missing in an answer, so the next one is asked for from the start. */
+    val fromTheStart: Boolean = false,
+    /** How many items this app could not read, and which version of it that was. */
+    val unreadable: Int = 0,
+    val readBy: String? = null,
     val batch: SentBatch? = null,
     val heardAtMs: Long? = null,
     /** The playlists that became one with another device's in the first join, for the one sentence about it. */
@@ -83,6 +97,8 @@ public interface PlaylistNotes {
     public suspend fun heldAs(list: String, itemId: String): HeldItem?
 
     public suspend fun hold(items: List<HeldItem>)
+
+    public suspend fun countUnreadable(): Int
 
     public suspend fun drop(list: String, keys: Collection<String>)
 

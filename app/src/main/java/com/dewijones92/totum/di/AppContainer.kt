@@ -2316,7 +2316,12 @@ class DefaultAppContainer(
                 }
             },
             on = sharePlaylists,
-            device = SharingDevice({ DeviceWord.word }, setOf(FOR_YOU_PLAYLIST), playlistsBeforeSharing::keep),
+            device = SharingDevice(
+                word = { DeviceWord.word },
+                leftOut = setOf(FOR_YOU_PLAYLIST),
+                keepCopy = playlistsBeforeSharing::keep,
+                app = BuildConfig.VERSION_NAME,
+            ),
         )
     }
 

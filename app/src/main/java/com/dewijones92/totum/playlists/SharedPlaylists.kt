@@ -52,6 +52,8 @@ class SharedPlaylists(
 
     private val lastSign: StateFlow<SharingSign?> = sharing.sign.stateIn(scope, SharingStarted.Eagerly, null)
 
+    private val unreadable: StateFlow<Int> = sharing.unreadable.stateIn(scope, SharingStarted.Eagerly, 0)
+
     @OptIn(FlowPreview::class)
     fun start() {
         scope.launch { atTheStart() }
@@ -86,6 +88,7 @@ class SharedPlaylists(
     fun diagnostics(): Map<String, String> = mapOf(
         "playlists.shared" to (lastSign.value?.words() ?: "not read yet"),
         "playlists.filesElsewhere" to filesElsewhere.value.size.toString(),
+        "playlists.onlyANewerAppCanRead" to unreadable.value.toString(),
     )
 
     private fun SharingSign.words(): String = when (this) {

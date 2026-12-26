@@ -55,6 +55,8 @@ public data class PlaylistAsk(
     val changes: List<PlaylistChange> = emptyList(),
     /** Only whether the Pi knows this route, and its number. */
     val peek: Boolean = false,
+    /** All there is, whole. With [heard], the Pi also says what is left, so that no removal is lost on the way. */
+    val fromTheStart: Boolean = false,
 )
 
 @Serializable
@@ -62,7 +64,7 @@ public data class PlaylistNews(
     val number: String,
     val lists: List<ListNews> = emptyList(),
     val goneLists: List<String> = emptyList(),
-    /** Set for a device that was away longer than removals are remembered: what is not here was removed. */
+    /** For a device that was away longer than removals are remembered or asks from the start: the rest was removed. */
     val onlyThese: Map<String, List<String>>? = null,
     /** A list a device named, and the one it became part of. */
     val joined: Map<String, String> = emptyMap(),

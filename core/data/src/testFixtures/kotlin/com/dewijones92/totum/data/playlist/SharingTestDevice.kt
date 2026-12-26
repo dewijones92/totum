@@ -8,6 +8,7 @@ import com.dewijones92.totum.data.playlist.shared.PlaylistNotes
 import com.dewijones92.totum.data.playlist.shared.PlaylistSharing
 import com.dewijones92.totum.data.playlist.shared.PlaylistSyncApi
 import com.dewijones92.totum.data.playlist.shared.SharingDevice
+import com.dewijones92.totum.data.playlist.shared.toSharedPlayable
 import com.dewijones92.totum.domain.LocalPlaylist
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
@@ -18,6 +19,7 @@ import com.dewijones92.totum.domain.SourceId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.serialization.json.JsonObject
 import java.util.concurrent.atomic.AtomicInteger
 
 /** A phone or tablet with playlists of its own that it shares through [api], without Android. */
@@ -28,6 +30,8 @@ public class SharingTestDevice(
     keepCopy: suspend () -> Unit = {},
     own: OwnPlaylists = InMemoryLocalPlaylistStore("pl-${devices.incrementAndGet()}-"),
     public val notes: PlaylistNotes = InMemoryPlaylistNotes(),
+    app: String = "1",
+    read: (JsonObject) -> PlayableItem? = JsonObject::toSharedPlayable,
 ) {
     public val on: MutableStateFlow<Boolean> = MutableStateFlow(true)
     public var api: PlaylistSyncApi? = api
@@ -37,7 +41,7 @@ public class SharingTestDevice(
         notes = notes,
         api = { this.api },
         on = on,
-        device = SharingDevice({ word }, setOf(NOT_SHARED), keepCopy),
+        device = SharingDevice({ word }, setOf(NOT_SHARED), keepCopy, app, read),
         clock = clock,
         pauseMs = 0,
         work = Dispatchers.Unconfined,

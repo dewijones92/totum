@@ -79,7 +79,8 @@ the request that began it is [the todo](../todos/playlists-from-phone-files-and-
 `[download] dewidebug download all of "<title>" from <where>: N in all, N on the phone, N in progress, N to ask for [listed twice=…,
 cannot be fetched=…, whole list=…, how=…]` · `[playlist] dewidebug added N to "<name>" …` ·
 `[playlists] dewidebug synced (<why>): said N, heard N list(s) with N item(s); … number a -> b` on the phone and `[playlists] dewidebug heard …` on
-the Pi, numbers only · `playlists.shared` and `playlists.filesElsewhere` in the state block · `[nav] open the playlist <id> (from …)`.
+the Pi, numbers only · `playlists.shared`, `playlists.filesElsewhere` and `playlists.onlyANewerAppCanRead`
+in the state block · `[nav] open the playlist <id> (from …)`.
 
 **Undo of a deleted playlist (2026-12-25, [ADR 280](../adr/0280-a-look-that-failed-is-not-a-look-that-found-nothing-and-work-that-was-done-is-not-forgotten.md)).** A playlist deleted from its page and brought back with Undo opens again. Test:
   `PickSongsAndDownloadPlaylistsTest`.

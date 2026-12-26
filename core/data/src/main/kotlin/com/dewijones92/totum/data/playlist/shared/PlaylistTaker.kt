@@ -1,15 +1,17 @@
 package com.dewijones92.totum.data.playlist.shared
 
-import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.playlist.RemovedPlaylist
 import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.PlaylistId
+import kotlinx.serialization.json.JsonObject
 
 internal class TookNews(
     val together: Set<String>,
     val newLists: Set<String>,
     val added: Int,
     val removed: Int,
+    /** Left out by the Pi because it must be here, and it is not. */
     val missing: Int,
 )
 
@@ -20,6 +22,7 @@ internal class TookNews(
 internal class PlaylistTaker(
     private val store: OwnPlaylists,
     private val notes: PlaylistNotes,
+    private val read: (JsonObject) -> PlayableItem?,
 ) {
     private var added = 0
     private var removed = 0
@@ -85,7 +88,7 @@ internal class PlaylistTaker(
                     val row = add.itemId ?: return@mapNotNull null
                     val before = held[key]
                     val marks = before?.marks.orEmpty() + listOfNotNull(add.change.mark)
-                    HeldItem(link.list, key, before?.itemId ?: row, marks.distinct(), add.change.onlyOn)
+                    HeldItem(link.list, key, before?.row ?: row, marks.distinct(), add.change.onlyOn)
                 },
             )
         }
@@ -132,7 +135,7 @@ internal class PlaylistTaker(
     private suspend fun leave(link: ListLink, items: List<HeldItem>) {
         if (items.isEmpty()) return
         val adds = waitingAdds(link.shared)
-        items.filter { it.key !in adds }.forEach { removeRow(PlaylistId(link.list), it.itemId) }
+        items.filter { it.key !in adds }.mapNotNull { it.row }.forEach { removeRow(PlaylistId(link.list), it) }
         notes.drop(link.list, items.map { it.key })
     }
 
@@ -147,8 +150,8 @@ internal class PlaylistTaker(
         leave(link, news.gone.mapNotNull(held::get))
         val last = waits.filter { it.change.key != null }.associateBy { it.change.key }
         val foreign = news.items.filter { last[it.key]?.change?.does != Does.REMOVE }.mapNotNull { item ->
-            val row = held[item.key]?.itemId ?: rowsSent[item.key] ?: last[item.key]?.itemId
-            takeItem(id, item, row)
+            val row = held[item.key]?.row ?: rowsSent[item.key] ?: last[item.key]?.itemId
+            takeItem(id, item, row, heldUnread = held[item.key]?.itemId == HeldItem.UNREADABLE)
         }
         notes.hold(foreign.map { it.first })
         if (known && foreign.any { it.second }) together += news.id
@@ -166,22 +169,21 @@ internal class PlaylistTaker(
     }
 
     /** The item as the Pi confirmed it, and whether it is new here. [row] is what it is called here, if it is here. */
-    private suspend fun takeItem(id: PlaylistId, item: ItemNews, row: String?): Pair<HeldItem, Boolean>? {
-        var itemId = row
-        var isNew = false
-        if (itemId == null) {
-            val body = item.item?.toSharedPlayable()
-            if (body == null) {
-                missing++
-                val sent = item.item != null
-                Diag.warn("playlists", "dewidebug an item came without what is needed to show it [sent=$sent]")
-                return null
-            }
-            itemId = body.item.id.value
-            isNew = store.addItem(id, body)
-            if (isNew) added++
+    private suspend fun takeItem(
+        id: PlaylistId,
+        item: ItemNews,
+        row: String?,
+        heldUnread: Boolean,
+    ): Pair<HeldItem, Boolean>? {
+        if (row == null && item.item == null && !heldUnread) {
+            missing++
+            return null
         }
-        store.place(id, MediaItemId(itemId), item.place)
+        val body = if (row == null) item.item?.let(read) else null
+        val itemId = row ?: body?.item?.id?.value ?: HeldItem.UNREADABLE
+        val isNew = body != null && store.addItem(id, body)
+        if (isNew) added++
+        if (itemId != HeldItem.UNREADABLE) store.place(id, MediaItemId(itemId), item.place)
         return HeldItem(id.value, item.key, itemId, item.marks, item.onlyOn) to isNew
     }
 }
