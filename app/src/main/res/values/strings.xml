@@ -1877,8 +1877,6 @@
     <string name="sending_device">📺 The device</string>
     <string name="sending_device_name">Name: %1$s</string>
     <string name="sending_device_model">Model: %1$s</string>
-    <string name="sending_device_app">App on it: %1$s, version unknown</string>
-    <string name="sending_device_app_version">App on it: %1$s, version %2$s</string>
     <string name="sending_way_chromecast">Way: Chromecast (Google\'s way to send to a TV)</string>
     <string name="sending_way_dlna">Way: DLNA (an old standard that most TVs know)</string>
     <string name="sending_way_airplay">Way: AirPlay (Apple\'s way to send to a TV)</string>

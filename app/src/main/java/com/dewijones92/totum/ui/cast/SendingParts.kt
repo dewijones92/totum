@@ -92,10 +92,6 @@ private class CardParts(private val words: SendingWords, private val sending: Se
     private fun theDevice(to: Receiver): List<String> = listOfNotNull(
         words.text(R.string.sending_device_name, to.name),
         to.model?.let { words.text(R.string.sending_device_model, it) },
-        to.app?.let { app ->
-            to.version?.let { words.text(R.string.sending_device_app_version, app, it) }
-                ?: words.text(R.string.sending_device_app, app)
-        },
         words.text(to.way.wording()),
         plays(to.plays),
     )

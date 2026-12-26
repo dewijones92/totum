@@ -12,7 +12,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 
-private val LightColorScheme = lightColorScheme(
+internal val LightColorScheme = lightColorScheme(
     primary = Tangerine40,
     onPrimary = Sand99,
     primaryContainer = Tangerine80,
@@ -44,7 +44,7 @@ private val LightColorScheme = lightColorScheme(
     onErrorContainer = Red20,
 )
 
-private val DarkColorScheme = darkColorScheme(
+internal val DarkColorScheme = darkColorScheme(
     primary = Tangerine60,
     onPrimary = Tangerine10,
     primaryContainer = Tangerine20,

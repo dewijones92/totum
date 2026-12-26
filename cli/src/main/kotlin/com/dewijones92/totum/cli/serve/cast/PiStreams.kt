@@ -61,6 +61,7 @@ internal class PiStreams(
         alsoServes = { request -> lanCheck(request) ?: relay.handle(request) },
         upstream = upstream,
         lookMs = lookMs,
+        boosts = { id -> (playing[id]?.sound ?: SoundSettings()).boost != VolumeBoost.OFF },
     )
 
     val available: Boolean get() = base != null

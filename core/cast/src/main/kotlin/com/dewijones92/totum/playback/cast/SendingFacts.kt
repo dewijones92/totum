@@ -5,6 +5,7 @@ import com.dewijones92.totum.domain.sending.ComesFrom
 import com.dewijones92.totum.domain.sending.Made
 import com.dewijones92.totum.domain.sending.Part
 import com.dewijones92.totum.domain.sending.Reason
+import com.dewijones92.totum.domain.sending.Sending
 import com.dewijones92.totum.domain.sending.Shape
 import com.dewijones92.totum.domain.sending.StepKind
 import com.dewijones92.totum.domain.sending.Unseen
@@ -95,6 +96,11 @@ internal class SendingFacts(private val tvs: CastTvPort) {
     fun failed(mediaId: String, what: String, why: Why) = tell(mediaId) {
         failed(if (CastFormat.isManifest(what)) StepKind.MADE_READY else StepKind.FETCHES_SOUND, why, mediaId)
     }
+
+    /** What failed because of [why] works after all. */
+    fun overcome(mediaId: String, why: Why) = tell(mediaId) { takeBack(why, mediaId) }
+
+    fun about(mediaId: String, facts: Sending.() -> Sending) = tell(mediaId) { about(mediaId, facts) }
 
     private inline fun tell(mediaId: String, what: SendingRecorder.() -> Unit) {
         tvs.sendings(mediaId)?.what()

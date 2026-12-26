@@ -71,6 +71,7 @@ public class CastStreamServer(
     private val ahead: (() -> Unit) -> Unit = { work -> thread(name = "cast-ahead", isDaemon = true) { work() } },
     private val subtitlesFrom: ((String, String?) -> UpstreamReply)? = null,
     private val lookMs: Long = LOOK_MS,
+    private val boosts: (mediaId: String) -> Boolean = { false },
 ) {
     private val videos = TvVideos(tvs)
     private val facts = SendingFacts(tvs)
@@ -274,7 +275,7 @@ public class CastStreamServer(
 
     private val random = SecureRandom()
     private val reach = CastReach(tvs, vpnInTheWay = { host.vpnInTheWay })
-    private val failures = CastFailures(tvs)
+    private val failures = CastFailures(tvs, now)
 
     @Suppress("TooManyFunctions", "LongParameterList")
     private inner class Session(
@@ -332,6 +333,8 @@ public class CastStreamServer(
         @Volatile private var unreachable: SourceUnreachable? = null
 
         @Volatile private var letGo = false
+
+        val meter = FetchedMeter(later, now) { soFar -> ifLatest { facts.about(item.mediaId) { copy(fetched = soFar) } } }
 
         /** An older session of the same item says nothing about it any more. */
         inline fun ifLatest(tell: () -> Unit) {
@@ -398,7 +401,13 @@ public class CastStreamServer(
             Shape(codec = "AAC", container = Container.MP4.name, channels = audio.format.channels),
             Made.Converted(
                 from = Shape(),
-                why = Why(if (cuts) Reason.SILENCE_SKIPPING_IS_ON else Reason.NEARLY_EVERY_DEVICE_PLAYS_IT),
+                why = Why(
+                    when {
+                        boosts(item.mediaId) -> Reason.BOOST_IS_ON
+                        cuts -> Reason.SILENCE_SKIPPING_IS_ON
+                        else -> Reason.NEARLY_EVERY_DEVICE_PLAYS_IT
+                    },
+                ),
             ),
         )
 
@@ -595,8 +604,9 @@ public class CastStreamServer(
             return HttpReply.Bytes(Http.OK, AUDIO_MP4, bytes)
         }
 
+        /** The boost can be switched while it plays, so each piece says why it was made. */
         private fun soundSegment(n: Int): ByteArray = try {
-            audio.segment(n)
+            audio.segment(n).also { ifLatest { facts.about(item.mediaId) { copy(sound = sentSound()) } } }
         } catch (e: IllegalStateException) {
             SoundDecoders.missing(e)?.let { mime ->
                 Diag.warn("cast", "${item.mediaId}: this phone has no decoder for its sound ($mime); the strip says so")
@@ -918,7 +928,8 @@ public class CastStreamServer(
         }
         host.hold(true)
         val token = random.token()
-        hlsCasts.open(item.mediaId, token, item.uri, item.subtitles, item.durationMs)
+        val meter = FetchedMeter(later, now) { soFar -> facts.about(item.mediaId) { copy(fetched = soFar) } }
+        hlsCasts.open(item.mediaId, token, item.uri, meter, item.subtitles, item.durationMs)
         facts.givenAsItIs(item.mediaId, relayed = true)
         reach.handedOver(item.mediaId, token)
         val url = "$base/c/$token/${HlsRelay.ENTRY}"
@@ -938,7 +949,9 @@ public class CastStreamServer(
 
     private fun relayedHls(request: HttpRequest): HttpReply? {
         val parts = request.path.substringBefore('?').trim('/').split('/')
-        val (mediaId, relay) = parts.getOrNull(1)?.let(hlsCasts::relayFor) ?: return null
+        val cast = parts.getOrNull(1)?.let(hlsCasts::relayFor) ?: return null
+        val mediaId = cast.mediaId
+        val relay = cast.relay
         val what = parts.drop(2).joinToString("/")
         reach.reached(mediaId, request.from)
         if (!relay.lists(what)) return relay.unlisted(what, request.path)
@@ -950,14 +963,17 @@ public class CastStreamServer(
         }
         val status = replyStatus(reply)
         when {
-            status >= Http.CLIENT_ERROR ->
+            status >= Http.CLIENT_ERROR -> {
                 failures.failed(mediaId, what, IOException("the source answered $status for $what"))
+                return reply
+            }
             what == HlsRelay.ENTRY -> {
                 failures.worked(mediaId)
                 facts.fetched(mediaId, what)
             }
+            else -> failures.goesOn(mediaId)
         }
-        return reply
+        return cast.meter.counting(reply, request)
     }
 
     public fun release(mediaId: String) {
@@ -1086,7 +1102,7 @@ public class CastStreamServer(
                 "${session.item.mediaId}: $what answered ${replyStatus(reply)}, so its step is not ticked off",
             )
         }
-        return reply
+        return if (answered) session.meter.counting(reply, request) else reply
     }
 
     private fun watchTheStart(session: Session, what: String) {

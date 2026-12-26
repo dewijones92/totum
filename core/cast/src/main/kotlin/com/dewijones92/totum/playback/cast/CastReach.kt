@@ -43,6 +43,7 @@ public class CastReach(
             Diag.log("cast", "$mediaId: the TV ($from) is fetching from the phone")
         }
         if (warned || previous == Long.MIN_VALUE) tvs.problem(null)
+        if (warned) facts.overcome(mediaId, Why(Reason.VPN_IN_THE_WAY))
         warned = false
     }
 

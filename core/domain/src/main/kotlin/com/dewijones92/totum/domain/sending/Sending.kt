@@ -31,8 +31,6 @@ public data class Receiver(
     val name: String,
     val way: SendWay = SendWay.UNKNOWN,
     val model: String? = null,
-    val app: String? = null,
-    val version: String? = null,
     val plays: Plays = Plays.Unknown,
 )
 

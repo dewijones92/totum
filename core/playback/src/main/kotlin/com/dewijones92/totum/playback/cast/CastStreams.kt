@@ -67,6 +67,7 @@ internal class CastStreams(
         refusals = refusals,
         sharesFrom = PhoneFolders.sharedFrom(context),
         subtitlesFrom = PoliteSubtitles({ SharedGate.gate })::get,
+        boosts = { boost() != VolumeBoost.OFF },
     )
 
     var onTvNotStarting: ((mediaId: String, step: CastStep) -> Unit)?

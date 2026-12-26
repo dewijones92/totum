@@ -55,7 +55,9 @@ class DeviceSends(
     private val roads = SendRoads(scanner, playback, ports)
 
     private var sending: Send? = null
-    private var unsent: Unsent? = null
+
+    /** The last failure of each device: two of them can be waiting to be read, each with its own Try again. */
+    private val unsent = HashMap<String, Unsent>()
 
     @Synchronized
     fun waitingFor(devices: List<DiscoveredDevice>): PlayableItem? =
@@ -106,10 +108,17 @@ class DeviceSends(
     }
 
     fun tryAgain(problem: CastStartEnd.Problem) {
-        val before = synchronized(this) { unsent?.takeIf { it.problem == problem } }
+        val before = synchronized(this) { unsent[problem.device]?.takeIf { it answersTo problem } }
         Diag.log(TAG, "dewidebug try again on ${problem.device}, for ${before?.item.named()}")
         choose(before?.road ?: roads.again(problem), before?.item)
     }
+
+    /**
+     * An older message of the same device brings what was chosen for it since. Not for a Chromecast: that can also have
+     * been started without this class, with the Cast button, and then no item was chosen at all.
+     */
+    private infix fun Unsent.answersTo(asked: CastStartEnd.Problem): Boolean =
+        problem == asked || asked.trouble == CastTrouble.NOT_REACHED
 
     private suspend fun carryOut(send: Send) {
         val road = send.road
@@ -180,7 +189,7 @@ class DeviceSends(
         val device = send.road.device
         Diag.log(TAG, "dewidebug nothing was started: $device ended as $end, with ${send.item.named()} chosen")
         if (sending !== send) return
-        if (end is CastStartEnd.Problem) unsent = Unsent(end, send.road, send.item)
+        if (end is CastStartEnd.Problem) unsent[end.device] = Unsent(end, send.road, send.item)
         if (end is CastStartEnd.LeftForAnother && send.item != null) {
             playback.abandonNearbyConnect("${end.other} was chosen")
         }

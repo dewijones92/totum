@@ -32,6 +32,9 @@ public class SendingRecorder(
     private var device = Sending(to = to, steps = StepKind.OF_THE_DEVICE.map(::Step), startedAtMs = now())
     private val items = LinkedHashMap<String, Sending>()
 
+    /** What a step was before it failed, for when the failure turns out to be over. */
+    internal val beforeFailing = HashMap<Pair<String?, StepKind>, StepState>()
+
     @Synchronized
     public fun receiver(learned: (Receiver) -> Receiver) {
         val next = learned(to)
@@ -42,6 +45,7 @@ public class SendingRecorder(
 
     @Synchronized
     public fun begin(itemId: String) {
+        beforeFailing.keys.removeAll { it.first == itemId }
         items[itemId] = anItem(itemId, to, from, now())
         publish(items.getValue(itemId))
     }
@@ -50,6 +54,7 @@ public class SendingRecorder(
     @Synchronized
     public fun tryAnotherWay(itemId: String, why: Why) {
         val before = items[itemId] ?: return
+        beforeFailing.keys.removeAll { it.first == itemId }
         val dropped = Tried(before.picture, before.sound, why, now() - before.startedAtMs)
         items[itemId] = anItem(itemId, to, from, now()).copy(tried = before.tried + dropped, without = before.without)
         publish(items.getValue(itemId))
@@ -83,6 +88,7 @@ public class SendingRecorder(
     }
 
     public fun failed(kind: StepKind, why: Why, itemId: String? = null): Unit = move(kind, itemId) { state ->
+        if (state !is StepState.Failed) beforeFailing[itemId to kind] = state
         StepState.Failed(why, state.startedAt()?.let { now() - it })
     }
 
@@ -93,11 +99,12 @@ public class SendingRecorder(
 
     @Synchronized
     public fun forget(itemId: String) {
+        beforeFailing.keys.removeAll { it.first == itemId }
         if (items.remove(itemId) != null) publish(device)
     }
 
     @Synchronized
-    private fun move(kind: StepKind, itemId: String?, next: (StepState) -> StepState) {
+    internal fun move(kind: StepKind, itemId: String?, next: (StepState) -> StepState) {
         val before = (if (kind.ofTheDevice) device else items[itemId]) ?: return
         val state = before.steps.first { it.kind == kind }.state
         val after = next(state)
@@ -125,6 +132,14 @@ public class SendingRecorder(
 
     private companion object {
         const val TAG = "cast"
+    }
+}
+
+/** What failed because of [why] is over: the step is again what it was. A failure for another reason stays. */
+internal fun SendingRecorder.takeBack(why: Why, itemId: String) = StepKind.OF_AN_ITEM.forEach { kind ->
+    move(kind, itemId) { state ->
+        val before = beforeFailing[itemId to kind]
+        if (state is StepState.Failed && state.why == why && before != null) before else state
     }
 }
 
