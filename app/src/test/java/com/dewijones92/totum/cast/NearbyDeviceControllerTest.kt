@@ -84,7 +84,7 @@ class NearbyDeviceControllerTest {
     private class FakePairingHandle(
         private val onBegin: () -> Unit = {},
         private val onFinish: (String) -> HapCredentials,
-    ) : AirPlayPairingHandle {
+    ) : NearbyPairing {
         var begun = false
         var closed = false
         var submittedPin: String? = null
@@ -182,11 +182,11 @@ class NearbyDeviceControllerTest {
 
         assertFalse(controller.isPaired(airplayUnpaired))
         controller.connect(airplayUnpaired)
-        assertEquals(AirPlayPairingUiState.Starting(airplayUnpaired), controller.pairingState.value)
+        assertEquals(NearbyPairingUiState.Starting(airplayUnpaired), controller.pairingState.value)
 
         advanceUntilIdle()
         assertTrue(handle.begun)
-        assertEquals(AirPlayPairingUiState.AwaitingPin(airplayUnpaired), controller.pairingState.value)
+        assertEquals(NearbyPairingUiState.AwaitingPin(airplayUnpaired), controller.pairingState.value)
 
         controller.submitPin(" 4829 ")
         advanceUntilIdle()
@@ -297,7 +297,7 @@ class NearbyDeviceControllerTest {
         controller.submitPin("0000")
         advanceUntilIdle()
 
-        val failed = controller.pairingState.value as? AirPlayPairingUiState.Failed
+        val failed = controller.pairingState.value as? NearbyPairingUiState.Failed
         assertNotNull(failed)
         assertEquals("wrong PIN", failed!!.reason)
         assertTrue(handles[0].closed)
@@ -305,7 +305,7 @@ class NearbyDeviceControllerTest {
 
         controller.retryPairing()
         advanceUntilIdle()
-        assertEquals(AirPlayPairingUiState.AwaitingPin(airplayUnpaired), controller.pairingState.value)
+        assertEquals(NearbyPairingUiState.AwaitingPin(airplayUnpaired), controller.pairingState.value)
 
         controller.submitPin("9999")
         advanceUntilIdle()
@@ -332,7 +332,7 @@ class NearbyDeviceControllerTest {
 
         controller.connect(airplayUnpaired)
         advanceUntilIdle()
-        assertEquals(AirPlayPairingUiState.AwaitingPin(airplayUnpaired), controller.pairingState.value)
+        assertEquals(NearbyPairingUiState.AwaitingPin(airplayUnpaired), controller.pairingState.value)
 
         controller.cancelPairing()
         assertTrue(handle.closed)

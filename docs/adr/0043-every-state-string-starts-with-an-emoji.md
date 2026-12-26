@@ -63,5 +63,5 @@ states, and 52 notification texts; 20 already had an emoji and 35 were spoken or
   only when the reason carries none: the reasons come from several places and some already start with one ("🚫 Google sign-in
   came back with the wrong state; try again"), which showed as "❌ 🚫 …". `reasonWithOneEmoji` (`ui/common/LeadingEmoji.kt`)
   is the one place that decides; `LeadingEmojiTest` and the instrumented `RetryClockScreensTest` cover it. Other strings that
-  wrap a free-text reason (`recorder_failed_text`, `airplay_pin_failed`) are the same shape and use it when a reason of theirs
+  wrap a free-text reason (`recorder_failed_text`, `nearby_pin_failed`) are the same shape and use it when a reason of theirs
   is found to carry an emoji.

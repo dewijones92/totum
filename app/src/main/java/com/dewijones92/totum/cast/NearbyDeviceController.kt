@@ -27,21 +27,21 @@ data class NearbyProtocolChoice(
     val pendingItem: PlayableItem?,
 )
 
-sealed interface AirPlayPairingUiState {
+sealed interface NearbyPairingUiState {
     val device: DiscoveredDevice
 
-    data class Starting(override val device: DiscoveredDevice) : AirPlayPairingUiState
-    data class AwaitingPin(override val device: DiscoveredDevice) : AirPlayPairingUiState
-    data class Verifying(override val device: DiscoveredDevice) : AirPlayPairingUiState
-    data class Failed(override val device: DiscoveredDevice, val reason: String) : AirPlayPairingUiState
+    data class Starting(override val device: DiscoveredDevice) : NearbyPairingUiState
+    data class AwaitingPin(override val device: DiscoveredDevice) : NearbyPairingUiState
+    data class Verifying(override val device: DiscoveredDevice) : NearbyPairingUiState
+    data class Failed(override val device: DiscoveredDevice, val reason: String) : NearbyPairingUiState
 }
 
-interface AirPlayPairingHandle : AutoCloseable {
+interface NearbyPairing : AutoCloseable {
     fun begin()
     fun finish(pin: String): HapCredentials
 }
 
-private class RealAirPlayPairingHandle(host: String, port: Int) : AirPlayPairingHandle {
+private class AirPlayPairing(host: String, port: Int) : NearbyPairing {
     private val session = AirPlayPairingSession(host = host, port = port)
     override fun begin() = session.begin()
     override fun finish(pin: String): HapCredentials = session.finish(pin)
@@ -62,8 +62,8 @@ class NearbyDeviceController(
     chromecast: ChromecastPorts,
     private val scope: CoroutineScope,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
-    private val pairingFactory: (String, Int) -> AirPlayPairingHandle = { host, port ->
-        RealAirPlayPairingHandle(host, port)
+    private val pairingFactory: (String, Int) -> NearbyPairing = { host, port ->
+        AirPlayPairing(host, port)
     },
 ) {
     val chromecasts: ChromecastSends =
@@ -74,14 +74,14 @@ class NearbyDeviceController(
     val connectedDeviceName: StateFlow<String?> = playbackController.nearbyDeviceName
     val problem: StateFlow<String?> = playbackController.nearbyProblem
 
-    private val _pairingState = MutableStateFlow<AirPlayPairingUiState?>(null)
-    val pairingState: StateFlow<AirPlayPairingUiState?> = _pairingState.asStateFlow()
+    private val _pairingState = MutableStateFlow<NearbyPairingUiState?>(null)
+    val pairingState: StateFlow<NearbyPairingUiState?> = _pairingState.asStateFlow()
 
     private val _protocolChoiceState = MutableStateFlow<NearbyProtocolChoice?>(null)
     val protocolChoiceState: StateFlow<NearbyProtocolChoice?> = _protocolChoiceState.asStateFlow()
 
     @Volatile
-    private var activeSession: AirPlayPairingHandle? = null
+    private var activeSession: NearbyPairing? = null
 
     @Volatile
     private var pendingItemAfterPairing: PlayableItem? = null
@@ -153,7 +153,7 @@ class NearbyDeviceController(
             return
         }
         pairingJob?.cancel()
-        _pairingState.value = AirPlayPairingUiState.Verifying(device)
+        _pairingState.value = NearbyPairingUiState.Verifying(device)
         pairingJob = scope.launch {
             val result = withContext(ioDispatcher) {
                 runCatching { session.finish(trimmed) }
@@ -169,7 +169,7 @@ class NearbyDeviceController(
             }.onFailure { err ->
                 val reason = err.message?.takeIf { it.isNotBlank() } ?: "Wrong PIN or pairing refused"
                 Diag.warn(TAG, "dewidebug AirPlay PIN verification failed for \"${device.name}\": $reason")
-                _pairingState.value = AirPlayPairingUiState.Failed(device, reason)
+                _pairingState.value = NearbyPairingUiState.Failed(device, reason)
             }
         }
     }
@@ -259,7 +259,7 @@ class NearbyDeviceController(
         pairingJob?.cancel()
         closeActiveSession()
         pendingItemAfterPairing = pendingItem
-        _pairingState.value = AirPlayPairingUiState.Starting(device)
+        _pairingState.value = NearbyPairingUiState.Starting(device)
         Diag.log(TAG, "dewidebug starting AirPlay PIN pairing for \"${device.name}\" (${device.host}:${device.port})")
         pairingJob = scope.launch {
             val handle = pairingFactory(device.host, device.port)
@@ -268,13 +268,13 @@ class NearbyDeviceController(
             }
             result.onSuccess {
                 activeSession = handle
-                _pairingState.value = AirPlayPairingUiState.AwaitingPin(device)
+                _pairingState.value = NearbyPairingUiState.AwaitingPin(device)
                 Diag.log(TAG, "dewidebug AirPlay PIN prompt active on \"${device.name}\"")
             }.onFailure { err ->
                 runCatching { handle.close() }
                 val reason = err.message?.takeIf { it.isNotBlank() } ?: "Could not start pairing"
                 Diag.warn(TAG, "dewidebug AirPlay pairing begin failed for \"${device.name}\": $reason")
-                _pairingState.value = AirPlayPairingUiState.Failed(device, reason)
+                _pairingState.value = NearbyPairingUiState.Failed(device, reason)
             }
         }
     }

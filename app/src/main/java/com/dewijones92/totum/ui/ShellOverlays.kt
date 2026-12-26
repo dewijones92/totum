@@ -11,7 +11,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.MediaSource
 import com.dewijones92.totum.domain.youTubeChannelId
-import com.dewijones92.totum.ui.cast.AirPlayPinDialog
+import com.dewijones92.totum.ui.cast.NearbyPinDialog
 import com.dewijones92.totum.ui.cast.NearbyProtocolChooserDialog
 import com.dewijones92.totum.ui.channel.ChannelScreen
 import com.dewijones92.totum.ui.common.ChannelChoiceAsk
@@ -48,7 +48,7 @@ internal fun ShellOverlays(
         container.channelChooser,
         remember(subscribedChannels) { subscribedChannels.mapNotNull { it.youTubeChannelId }.toSet() },
     )
-    AirPlayPinDialog(container.nearbyDevices)
+    NearbyPinDialog(container.nearbyDevices)
     NearbyProtocolChooserDialog(container.nearbyDevices)
     EpisodePicker(
         container.episodeDownloads,

@@ -1591,7 +1591,7 @@ changed; none runs a second listener on `bind(0)` before the first binds.
   - **Real TV verification (2026-12-01)**: pure-Kotlin `AirPlayControl` verified live against LG OLED65C24LA (`192.168.0.219`, volume held at 2%): parsed existing pyatv credentials, `pair-verify`, opened v2 `streamID=1`, played Apple fMP4 HLS (`0 → 5050 ms`, `dur=600000 ms`), paused (`6133 ms`), resumed (`7667 ms`), sought to `120 s` (`121233 ms`), and released cleanly.
 - **`:core:playback`**: `CastControlPlayerTest` (load, `CastReading` state/extrapolated position mapping, pause/resume, seek, DLNA volume, lost-connection recovery, a pause right after the load that fails leaves a line).
 - **`:app`**: `NearbyDeviceControllerTest` (Chromecast route selection, DLNA direct connect, paired vs unpaired AirPlay, PIN submit/retry/cancel, play item on nearby), `AirPlayCredentialStoreTest` (redacted logs, round-trip persistence).
-- **`server/totum-cli/airplay_helper_test.py`**: `WakeGraceRetryTest` (2 tests, seen red before the retry loop was added: transient empty first scan retries once and connects; persistent empty scan fails after `SCAN_ATTEMPTS`). **Not run on a physical phone**: `NsdManager`/`MulticastLock` Wi-Fi discovery and `AirPlayPinDialog` awaiting Pixel 7 install.
+- **`server/totum-cli/airplay_helper_test.py`**: `WakeGraceRetryTest` (2 tests, seen red before the retry loop was added: transient empty first scan retries once and connects; persistent empty scan fails after `SCAN_ATTEMPTS`). **Not run on a physical phone**: `NsdManager`/`MulticastLock` Wi-Fi discovery and `NearbyPinDialog` awaiting Pixel 7 install.
 
 ## The format matrix (28 Nov 2026)
 
