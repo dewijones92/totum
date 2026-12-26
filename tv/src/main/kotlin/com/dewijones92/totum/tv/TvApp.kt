@@ -15,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.diagnostics.installAndroidLogSink
 import com.dewijones92.totum.domain.VideoCodecFamily
 import com.dewijones92.totum.playback.cast.tv.TvFace
 import com.dewijones92.totum.playback.cast.tv.TvFacts
@@ -24,6 +25,11 @@ import java.util.concurrent.Executors
 
 class TvApp : Application() {
     internal val home: TvHome by lazy { TvHome(this) }
+
+    override fun onCreate() {
+        super.onCreate()
+        installAndroidLogSink()
+    }
 }
 
 internal class TvHome(private val context: Context) {
