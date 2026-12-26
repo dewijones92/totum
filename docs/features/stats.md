@@ -3,7 +3,7 @@ title: Stats
 kind: feature
 area: library
 status: built — awaiting a week of real use on Dewi's phone (play quality and TV time added 2026-12-11, not yet seen on the phone)
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 # Stats
@@ -15,9 +15,9 @@ Library → **📊 Stats** (ADR 44). Everything is computed when the page opens 
 |---|---|---|
 | Period | Today, Week (default), Month, Year, All time | — |
 | 🎧 Listening | plays and time for everything, music, podcasts, videos; watched vs listened; 🔥 streak and longest | — |
-| 📈 Over time | bars per hour (today), day (week, month) or month (year, all time); plays or hours | tap a bar: its plays. TalkBack reads each bar ("Thursday 24 December, 4 plays") and opens it |
+| 📈 Over time | bars per hour (today), day (week, month) or month (year, all time); plays or hours. As many labels as fit, each whole (2026-12-26; before, "03" broke in two on a narrow screen) | tap a bar: its plays. TalkBack reads each bar ("Thursday 24 December, 4 plays") and opens it |
 | 🏅 Top | artists, songs, albums, shows, channels, by counted plays then time | tap a row: its plays |
-| 🕰️ When you listen | weekday × hour heatmap of time heard; TalkBack reads one sentence a day | — |
+| 🕰️ When you listen | weekday × hour heatmap of time heard; on a narrow screen its squares get narrower, so all 24 hours are there (2026-12-26; before, the last ones were cut off); TalkBack reads one sentence a day | — |
 | 🏛️ Exsurge et Disce | summons, obeyed, skipped, missed, snoozes, Just walk, paused, steps, standing, practised, time off | — |
 | 📱 Flat-phone nudges | nudged, turned on (within 15 min), not today, ignored | — |
 | ⏰ Daily alarms | asked, yes, no, rang, snoozed, stopped, average time to stop (snoozes included) | — |
