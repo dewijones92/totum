@@ -3,7 +3,7 @@ title: YouTube Music
 kind: feature
 status: shipped
 area: music
-updated: 2026-12-24
+updated: 2026-12-26
 ---
 
 # YouTube Music: a Music tab, albums, artists, radio and your library
@@ -165,8 +165,9 @@ page), not just the first. Go to artist on an album tile, the album page's artis
 several (", ", " & ", " and ", " x ", "feat.") opens **Which artist?**, a page listing each one; one artist opens its
 page as before. A queued or playing song stores one artist, so its credits are asked of YouTube Music when tapped
 (the song's radio, whose first entry is the song with its full byline), shown on the strip as "Finding the artists
-of …" and logged `nav artists of <id> …`. Tests: `MusicPageParserTest` (two-artist byline, derived from the real radio
-fixture).
+of …" and logged `nav artists of <id> …`. Only a song of YouTube is asked about; any other goes to the page of its
+artist as it is written. Tests: `MusicPageParserTest` (two-artist byline, derived from the real radio fixture),
+`ArtistCreditsTest`.
 
 ## 🔭 Discover (2026-11-13)
 
