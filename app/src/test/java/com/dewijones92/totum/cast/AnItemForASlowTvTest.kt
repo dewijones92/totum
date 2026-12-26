@@ -1,0 +1,212 @@
+package com.dewijones92.totum.cast
+
+import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.domain.MediaItem
+import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
+import com.dewijones92.totum.playback.cast.discovery.DiscoveredProtocol
+import com.dewijones92.totum.playback.fake.FakePlaybackController
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class AnItemForASlowTvTest {
+
+    private val slowTv = tv("Slow TV")
+    private val otherTv = tv("Other TV")
+
+    private fun tv(name: String) = DiscoveredDevice(
+        id = "dlna-$name",
+        name = name,
+        host = "192.168.1.20",
+        port = 1600,
+        protocol = DiscoveredProtocol.DLNA,
+        descriptionUrl = "http://192.168.1.20:1600/desc.xml",
+    )
+
+    private fun film(id: String) = MediaItem(
+        id = MediaItemId(id),
+        sourceId = SourceId("feed-1"),
+        title = "Film $id",
+        publishedAt = null,
+        duration = null,
+        mediaUrl = HttpUrl.of("https://cdn.example.com/$id.mp4"),
+    )
+
+    private inner class Rig(private val test: TestScope) {
+        val playback = FakePlaybackController().apply { nearbyAnswersAtOnce = false }
+        val played = mutableListOf<String>()
+        val playsAskedFor = MutableStateFlow(0L)
+        val homeDevicePicks = MutableStateFlow(0L)
+        val controller = NearbyDeviceController(
+            scanner = EmptyNearbyScanner(listOf(slowTv, otherTv)),
+            credentials = InMemoryAirPlayCredentialStore(),
+            playbackController = playback,
+            selectPhoneTarget = {},
+            playOnPhone = { played += it.item.id.value },
+            chromecast = ChromecastPorts(
+                CastStarts { test.testScheduler.currentTime },
+                operations = null,
+                connecting = { it },
+                settleHandOver = {},
+                playsAskedFor = playsAskedFor,
+                homeDevicePicks = homeDevicePicks,
+            ),
+            scope = test.backgroundScope,
+            ioDispatcher = StandardTestDispatcher(test.testScheduler),
+        )
+
+        fun chooses(id: String, on: DiscoveredDevice = slowTv) {
+            controller.playItemOnNearby(film(id), on)
+            test.runCurrent()
+        }
+
+        fun waits(ms: Long) {
+            test.advanceTimeBy(ms)
+            test.runCurrent()
+        }
+
+        fun answers(device: DiscoveredDevice = slowTv) {
+            playback.nearbyAnswers(device)
+            test.runCurrent()
+        }
+    }
+
+    private fun rigged(body: Rig.() -> Unit) = runTest { Rig(this).body() }
+
+    @Test
+    fun `a TV that needs fifteen seconds to connect plays the chosen item once`() = rigged {
+        chooses("a")
+        waits(15_000)
+        assertEquals(emptyList<String>(), played)
+
+        answers()
+        waits(60_000)
+
+        assertEquals(listOf("a"), played)
+    }
+
+    @Test
+    fun `a second item chosen for the same slow TV is the only one that plays`() = rigged {
+        chooses("a")
+        waits(1_000)
+        chooses("b")
+        waits(1_000)
+
+        answers()
+
+        assertEquals(listOf("b"), played)
+    }
+
+    @Test
+    fun `a TV let go while it connects gets nothing when it answers after all`() = rigged {
+        chooses("a")
+        waits(1_000)
+
+        controller.disconnect()
+        waits(1_000)
+        answers()
+
+        assertEquals(emptyList<String>(), played)
+    }
+
+    @Test
+    fun `a TV that fails says so, plays nothing, and the next try plays the item once`() = rigged {
+        chooses("a")
+        waits(8_000)
+
+        playback.nearbyFails(slowTv, "❌ Slow TV: could not reach Slow TV")
+        waits(1_000)
+        assertEquals("❌ Slow TV: could not reach Slow TV", controller.problem.value)
+        assertEquals(emptyList<String>(), played)
+
+        chooses("a")
+        waits(8_000)
+        answers()
+        assertEquals(listOf("a"), played)
+    }
+
+    @Test
+    fun `what the TV from before says meanwhile does not end the wait for the new one`() = rigged {
+        chooses("a")
+        waits(1_000)
+
+        playback.nearbyProblemFlow.value = "⏹️ It stopped on Other TV. Press play to go on from there."
+        answers()
+
+        assertEquals(listOf("a"), played)
+    }
+
+    @Test
+    fun `anything newer that is chosen while the TV connects gives it up`() {
+        val newer = mapOf<String, Rig.() -> Unit>(
+            "something played on the phone" to { playsAskedFor.value++ },
+            "a home device" to { homeDevicePicks.value++ },
+            "this phone" to { controller.giveUp("this phone was chosen") },
+            "a TV from the system's Cast button" to { playback.castDeviceFlow.value = "Living Room" },
+        )
+        newer.forEach { (what, choose) ->
+            rigged {
+                chooses("a")
+                waits(1_000)
+                val before = playback.nearbyAbandons.size
+
+                choose()
+                waits(1_000)
+                assertEquals("$what: the attempt is given up", before + 1, playback.nearbyAbandons.size)
+
+                answers()
+                assertEquals("$what: nothing plays on the slow TV", emptyList<String>(), played)
+            }
+        }
+    }
+
+    @Test
+    fun `another TV chosen while the first connects gets its own item only`() = rigged {
+        chooses("a")
+        waits(1_000)
+        chooses("b", on = otherTv)
+
+        answers(otherTv)
+        answers(slowTv)
+
+        assertEquals(listOf("b"), played)
+    }
+
+    @Test
+    fun `tapping the slow TV again while it connects keeps the item that waits for it`() = rigged {
+        chooses("a")
+        waits(1_000)
+
+        controller.connect(slowTv)
+        waits(1_000)
+        answers()
+
+        assertEquals(listOf("a"), played)
+        assertEquals("the item from before is not asked for", false, playback.nearbyConnects.last().third)
+    }
+
+    @Test
+    fun `a slow TV with two ways to connect keeps the item too when it is tapped and chosen again`() = rigged {
+        val bothWays = slowTv.copy(alternatives = listOf(tv("Slow TV, the other way")))
+        chooses("a", on = bothWays)
+        controller.chooseProtocol(slowTv)
+        waits(1_000)
+
+        controller.connect(bothWays)
+        controller.chooseProtocol(slowTv)
+        waits(1_000)
+        answers()
+
+        assertEquals(listOf("a"), played)
+        assertEquals("the item from before is not asked for", false, playback.nearbyConnects.last().third)
+    }
+}

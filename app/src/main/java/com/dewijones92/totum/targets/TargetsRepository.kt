@@ -87,6 +87,7 @@ class TargetsRepository(
     private val skipCategories: () -> Set<SkipCategory>? = { null },
     val places: PlacesFromDevices? = null,
     private val placesToSend: PlacesToSend? = null,
+    private val phonePicked: () -> Unit = {},
     working: CoroutineDispatcher = Dispatchers.Default,
 ) : QueueDestination, TargetDeck {
 
@@ -169,7 +170,13 @@ class TargetsRepository(
     private val answers = TargetAnswerLog()
     val problem: StateFlow<String?> = trouble.asStateFlow()
 
+    private val picks = MutableStateFlow(0L)
+
+    /** Counts every pick of a home device and every play it takes, also when it was the chosen one already. */
+    val devicePicks: StateFlow<Long> = picks.asStateFlow()
+
     fun select(id: String?, wake: Boolean = false) {
+        if (id != null) picks.update { it + 1 }
         val power = id?.let(::powerOf)
         val offered = id?.let(::optionOf)
         if (id != null && wake && offered?.wakesWhenPicked == true) {
@@ -200,7 +207,12 @@ class TargetsRepository(
         playOn.save(id)
     }
 
-    fun choose(option: PlayOnOption) = select(option.target.id.takeUnless { option.isPhone }, wake = true)
+    fun choose(option: PlayOnOption) = if (option.isPhone) choosePhone() else select(option.target.id, wake = true)
+
+    fun choosePhone() {
+        phonePicked()
+        select(null)
+    }
 
     private fun destinationNow(): String? = PlayOn.destination(chosen.value, PlayOn.options(live.value, homeNow.value))
 
@@ -476,6 +488,7 @@ class TargetsRepository(
             return false
         }
         if (items.isEmpty()) return true
+        if (mode == QueueMode.PLAY) picks.update { it + 1 }
         Diag.log("targets", "redirecting $mode of ${items.size} to $label (the one being looked at)")
         val sent = items.mapTo(HashSet()) { it.item.id.value }
         val heldBefore = live.value.firstOrNull { it.target.id == id }?.entries.orEmpty()

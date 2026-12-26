@@ -21,6 +21,7 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 |---|---|---|---|
 | [📱 means "on this phone" and also "a Short"](the-phone-sign-also-means-a-short.md) | ui | low | open 2026-12-26 (a sign to choose; waits for Dewi) |
 | [A size can break between its number and its unit](a-size-can-break-between-its-number-and-its-unit.md) | ui | low | open 2026-12-26 (seen in the largest letters) |
+| [An item finished on a TV may end a second time on the phone](an-item-finished-on-a-tv-may-end-again-on-the-phone.md) | casting | low | open 2026-12-26 (read in the code) |
 | [The PC screen's page says "phone" when a tablet is behind it](the-pc-screens-page-says-phone-for-a-tablet.md) | casting | low | open 2026-12-26 (read in the code) |
 | [A very wide film's quality name needs its width](a-wide-films-quality-name-needs-its-width.md) | downloads | low | open 2026-12-26 (a schema change) |
 | [📡 A new home-server address reaches everything only after a restart](a-new-home-server-address-reaches-everything-only-after-a-restart.md) | home-server | medium | open 2026-12-25 (read in the code; waits for January) |
@@ -336,6 +337,7 @@ command).
 | [A model subscription of Dewi's own for the Pi, and a weekly value check](pi-model-subscription.md) | pi/infra | medium | to discuss 2026-11-01 |
 | [Media3 1.11 plays the silence at the end of an item](media3-1-11-trailing-silence.md) | playback | medium | fixed 2026-12-24: our players keep the fixed 10 ms work loop; soaked 2026-12-25, nothing worse (only a check by Dewi on the phone is still owed) |
 | [What the next library batch should take along](next-library-batch.md) | ci | low | open 2026-12-25: two CI runners, both Aerarium's, still on Ubuntu 24.04 |
+| [A TV that drops out during the hand-over loses the chosen item without a word](a-tv-that-drops-out-during-the-hand-over-loses-the-item.md) | casting | low | open 2026-12-26 |
 | [Cancelling Kid TV while it starts leaves the TV connected](cancelling-kid-tv-leaves-the-tv-connected.md) | casting | medium | open 2026-12-25; waits until somebody can try it on a TV |
 | [Small things on the alarms, work apps and phone use pages](small-things-on-the-alarms-and-work-apps-pages.md) | side-quest | low | done 2026-12-26 (ADR 23 amended) |
 | [Quick alarm from the alarm notification, with saved presets](quick-alarm-presets.md) | side-quest | high | built 2026-10-30 (ADR 99), awaiting Dewi on the phone |

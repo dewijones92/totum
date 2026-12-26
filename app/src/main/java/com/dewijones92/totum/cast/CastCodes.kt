@@ -1,6 +1,7 @@
 package com.dewijones92.totum.cast
 
 import com.google.android.gms.cast.CastStatusCodes
+import com.google.android.gms.cast.framework.CastReasonCodes
 
 internal object CastCodes {
 
@@ -34,15 +35,34 @@ internal object CastCodes {
         CastStatusCodes.ERROR_STOPPING_SERVICE_FAILED to "ERROR_STOPPING_SERVICE_FAILED",
     )
 
+    private val reasons = mapOf(
+        CastReasonCodes.UNKNOWN_REASON to "UNKNOWN_REASON",
+        CastReasonCodes.CAST_INTERNAL_ERROR to "CAST_INTERNAL_ERROR",
+        CastReasonCodes.CASTING_STOPPED to "CASTING_STOPPED",
+        CastReasonCodes.RECEIVER_APP_NOT_RUNNING to "RECEIVER_APP_NOT_RUNNING",
+        CastReasonCodes.SESSION_START_FAILED to "SESSION_START_FAILED",
+        CastReasonCodes.SESSION_RESUME_FAILED to "SESSION_RESUME_FAILED",
+        CastReasonCodes.CAST_SOCKET_ERROR to "CAST_SOCKET_ERROR",
+        CastReasonCodes.CAST_TIMEOUT to "CAST_TIMEOUT",
+        CastReasonCodes.NETWORK_ERROR to "NETWORK_ERROR",
+        CastReasonCodes.CASTING_ROUTE_CHANGED to "CASTING_ROUTE_CHANGED",
+        CastReasonCodes.APPLICATION_LAUNCH_ERROR to "APPLICATION_LAUNCH_ERROR",
+        CastReasonCodes.CAST_CANCELLED to "CAST_CANCELLED",
+    )
+
+    private val socketErrors = 2250..2299
     private const val CAUSE_SERVICE_DISCONNECTED = 1
     private const val CAUSE_NETWORK_LOST = 2
 
     fun name(code: Int): String {
         val known = named[code]
         if (known != null) return "$code $known"
+        if (code in socketErrors) return "$code a Cast socket error (Google gives this number no name)"
         val sdk = runCatching { CastStatusCodes.getStatusCodeString(code) }.getOrNull()
         return "$code unknown code (the SDK calls it \"${sdk ?: "nothing"}\")"
     }
+
+    fun reason(reason: Int): String = "$reason ${reasons[reason] ?: "with no name"}"
 
     fun suspendedReason(reason: Int): String = when (reason) {
         CAUSE_SERVICE_DISCONNECTED -> "$reason the Cast service disconnected"

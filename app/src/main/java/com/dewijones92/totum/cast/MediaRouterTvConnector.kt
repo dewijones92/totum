@@ -12,16 +12,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.callbackFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 class MediaRouterTvConnector(
     private val context: Context,
-    private val castDevice: StateFlow<String?>,
+    private val starts: CastStarts,
 ) : TvConnector {
 
     private val selector = MediaRouteSelector.Builder()
@@ -73,21 +71,17 @@ class MediaRouterTvConnector(
                 Diag.warn(TAG, "no cast route named $tvName within ${FIND_MS}ms; routes seen: $seen")
                 return@withContext TvConnection.NotFound(seen)
             }
-            Diag.log(TAG, "selecting the cast route ${route.name} (${route.id}) [castDevice=${castDevice.value}]")
-            router.selectRoute(route)
-            val device = withTimeoutOrNull(START_MS) {
-                castDevice.first { it != null && it.equals(route.name, ignoreCase = true) }
-            }
-            if (device == null) {
-                Diag.warn(TAG, "selected ${route.name} but no cast session started within ${START_MS}ms")
-                TvConnection.Failed("the TV did not start a cast session in ${START_MS / MS_PER_SECOND} s")
-            } else {
-                TvConnection.Connected(device)
-            }
+            Diag.log(TAG, "selecting the cast route ${route.name} (${route.id}) [castDevice=${starts.device.value}]")
+            starts.connect(route.name, CastStarts.WAIT_MS, saysItself = true) {
+                router.selectAfresh(route)
+                true
+            }.asTvConnection()
         } finally {
             router.removeCallback(callback)
         }
     }
+
+    override fun isOn(tvName: String): Boolean = starts.isOn(tvName)
 
     private fun castRoutes(router: MediaRouter): List<MediaRouter.RouteInfo> =
         router.routes.filter { it.matchesSelector(selector) }
@@ -97,8 +91,18 @@ class MediaRouterTvConnector(
     private companion object {
         const val TAG = "cast"
         const val FIND_MS = 20_000L
-        const val START_MS = 20_000L
         const val POLL_MS = 500L
-        const val MS_PER_SECOND = 1_000L
     }
+}
+
+internal fun CastStartEnd.asTvConnection(): TvConnection = when (this) {
+    is CastStartEnd.Connected -> TvConnection.Connected(device)
+    is CastStartEnd.LeftForAnother -> TvConnection.Failed("$other was chosen instead")
+    is CastStartEnd.Problem -> TvConnection.Failed(
+        when (trouble) {
+            CastTrouble.FAILED -> "the connection failed"
+            CastTrouble.NOT_THERE -> "the TV is not there now"
+            CastTrouble.SAID_NOTHING, CastTrouble.NOT_PICKED_UP -> "the TV did not answer"
+        },
+    )
 }

@@ -212,4 +212,61 @@ A slow TV took six to eight seconds to answer a load, about as long as we waited
 8 s. One tap also sent the same item twice, because the player loads when it is given an item and again when it is prepared. A
 prepare of an item that is already under way now sends nothing, and a load that something newer replaced is dropped before it is sent.
 
-**Not covered:** changing from AirPlay to DLNA on the same TV still sends the item to the old connection first.
+Changing from AirPlay to DLNA on the same TV sent the item to the old connection first; the amendment below cures that.
+
+## Amendment 2026-12-26: the connection first, the place kept, and an honest end
+
+A TV app went silent or lost the place in ways that looked like its own faults. Most were ours, so nothing here is made for one app.
+
+- **The connection is there before anything plays on it.** Changing devices sent the item to the old connection first, and choosing
+  an item on a TV sent what the phone had loaded, then the item. `CastControlBridge.whileAnotherFollows` holds what was loaded until
+  the chosen item comes. What was paused stays paused. The chosen item waits until the attempt ends, by a connection, a failure
+  (`nearbyMiss`) or a newer choice, not for a time of its own; an attempt ends after 30 s at the latest and says so.
+- **A stop is not an end.** An item counts as finished when the device stops within 10 s of its end: two polls of a second, one
+  piece of up to 4 s and rounding. The end is where the sound we cut ends, or the length the device tells. With only a promised
+  length a stop in the second half counts as the end, and with none every stop does, so nothing is stuck. Any other stop waits
+  at its place, the queue does not move, and the app says so. That includes a stop made with the TV's own remote.
+- **The place is the last one heard** (`NearbyPlace`), with at most a few seconds added. A TV says 0 between a load and its jump to
+  the start, so a reading more than 3 s before the place asked for is not believed for the first 10 s. Letting go of a device,
+  losing it or a stop keeps the place. An item that had finished has its end as its place and does not start on the phone.
+- **A refused item is not a played one.** It waits at its place with its reason; it used to look ended, so it was marked and the queue
+  went on without a word. Now (`NearbyTries`, `PlaybackEvent.RefusedThere`, `TvRefusals`) the queue goes on past it the way the phone
+  does after a stream it gives up on, and says which item and why. It does so only when something has played in this connection and
+  this is the first refusal in a row. The first item of a connection, or a second refusal in a row, waits: then it is the device.
+  Auto-play next off and a sleep timer that stops after this item both hold.
+- **A refused picture says what does work** when the model is known ("720p · VP9; it shows H.264 up to 1080p").
+- **A film is not repackaged for a TV that cannot show its picture**, because the picture would only be dropped afterwards.
+- **A relayed picture has a file ending** (`video/r0.mp4`). FFmpeg 6.1 and later refuse a piece of an HLS list without one, so a
+  player built on it played the sound alone. The names without one are still answered, for a list a device already has.
+- **AirPlay's first form names its session and the item** (`X-Apple-Session-ID`, `uuid`). UxPlay, and apps built on it, answer 400
+  without them.
+- **A receiver of AirPlay's first form that hangs up at the end of an item has finished it** (added the same day, seen on CastBay).
+  UxPlay, and apps built on it, answer the first question after a film's end by closing the connection, as its public source
+  says. Totum took that for a lost TV, so a queue stopped after one item. Closed within 2 s of the end by the TV's own last
+  answer, the item is over; closed anywhere else, the TV is lost, as before. In a report: `poll failed: … so the item is over`.
+- **A DLNA TV that never tells a place is counted by the phone's own clock** (found by the review of the same day). The standard lets
+  a renderer leave its time out, and Totum reads that as 0. Its natural end then looked like a stop at the start, so the queue
+  stood still. Once a TV has played for 10 s and its place has not moved at all, the place is where Totum asked it to start
+  plus the time it has played. The same holds at once after a start or a jump to a later place when the TV goes on saying an
+  earlier one that does not move, so the screen, and the place that is saved, never fall back to 0. A TV that starts to tell
+  its place is believed from then on. An item heard to its end this way counts as played, so one refusal after it may be passed
+  over; an item that stops at once does not. In a report: `so the phone's own clock counts` and `placeByOurClock=true`.
+- **An item that finished on the TV does not start on the phone when the TV is let go.** The hand-over asks whether the item is over,
+  not only whether it was to play.
+- **A live stream there has a place and no length** (the same day). Without a length Totum took no reading at all, so it never
+  knew that the stream played.
+- **Two apps on one TV are two rows**, each with its own name; before, one hid the other because they share an address.
+
+**One contract for every way to a TV.** `CastControlContract` (shared test code of `:core:cast`) holds what a person notices: the
+place it starts at, a pause that stays, a pause by the TV's own remote, a seek, a real end, a refusal, a loss that keeps the place,
+the same device chosen again after a loss or after letting go, the volume or an honest refusal, and a film that is called one. DLNA
+(with and without a volume), AirPlay 1 and 2, Kodi, the browser page, the Chromecast helper and the choice between two protocols of
+one device all run it against a stand-in, in the ordinary unit tests. `ControlsWithoutAContract` reads the compiled classes of
+`:core:cast` and `:cli`, so a new `CastControl` without a contract run fails the build. What a control does not keep is in its
+`gaps` with the reason, and goes red once it is cured. It found two faults, cured here: a pause made on the browser page reached the
+deck only at its next look, and a DLNA TV that offers no volume was not said to have none.
+
+**Not covered:** a load that fails within milliseconds, before the play command has arrived, is tried once more and then waits. The
+contract stops at the lines the Chromecast helper reads and writes: the helper itself has its own tests, and a real Chromecast
+is not in it. Only DLNA has a word for a film. A page that cannot play an item writes the reason to the log and tells nobody (a gap in
+the contract). A control in an Android module would not be seen by the class check; there is none.

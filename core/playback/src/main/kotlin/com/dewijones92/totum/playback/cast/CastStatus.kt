@@ -8,6 +8,8 @@ import com.dewijones92.totum.domain.QualityLabel
 import com.dewijones92.totum.playback.CastCodecStep
 import com.dewijones92.totum.playback.CastProblem
 import com.dewijones92.totum.playback.CastStage
+import com.dewijones92.totum.playback.NearbyConnection
+import com.dewijones92.totum.playback.NearbyMiss
 
 @Suppress("TooManyFunctions")
 internal class CastStatus(private val tellTheApp: (Bundle) -> Unit) : CastTvPort {
@@ -27,8 +29,13 @@ internal class CastStatus(private val tellTheApp: (Bundle) -> Unit) : CastTvPort
     private var screens: List<Screen> = emptyList()
     private var screenPage: String? = null
     private var nearbyDevice: String? = null
+    private var nearbyConnection: NearbyConnection? = null
+    private var nearbyConnections = 0
+    private var nearbyMiss: NearbyMiss? = null
     private var nearbyProblem: String? = null
     private var nearbyVolume: Int? = null
+    private var nearbyRefusal: NearbyRefusal? = null
+    private var nearbyRefusals = 0
     private var pictureParked = false
 
     override fun current(): CastTv? = tv
@@ -106,11 +113,20 @@ internal class CastStatus(private val tellTheApp: (Bundle) -> Unit) : CastTvPort
         }
     }
 
-    fun nearby(deviceName: String?, problem: String? = null, volumePercent: Int? = null) {
+    fun nearby(deviceName: String?, problem: String? = null, volumePercent: Int? = null, deviceId: String? = null) {
         main.post {
             nearbyDevice = deviceName
+            nearbyConnection = deviceId?.let { NearbyConnection(it, ++nearbyConnections) }
             nearbyProblem = problem
             nearbyVolume = volumePercent
+            publish()
+        }
+    }
+
+    fun nearbyMissed(deviceId: String, problem: String) {
+        main.post {
+            nearbyMiss = NearbyMiss(deviceId, (nearbyMiss?.count ?: 0) + 1)
+            nearbyProblem = problem
             publish()
         }
     }
@@ -119,6 +135,14 @@ internal class CastStatus(private val tellTheApp: (Bundle) -> Unit) : CastTvPort
         main.post {
             if (nearbyVolume == percent) return@post
             nearbyVolume = percent
+            publish()
+        }
+    }
+
+    fun nearbyRefused(refusal: NearbyRefusal) {
+        main.post {
+            nearbyRefusal = refusal
+            nearbyRefusals++
             publish()
         }
     }
@@ -172,8 +196,23 @@ internal class CastStatus(private val tellTheApp: (Bundle) -> Unit) : CastTvPort
 
     private fun Bundle.putNearby() {
         nearbyDevice?.let { putString(EXTRA_NEARBY_DEVICE, it) }
+        nearbyConnection?.let {
+            putString(EXTRA_NEARBY_ID, it.deviceId)
+            putInt(EXTRA_NEARBY_COUNT, it.count)
+        }
+        nearbyMiss?.let {
+            putString(EXTRA_NEARBY_MISSED_ID, it.deviceId)
+            putInt(EXTRA_NEARBY_MISSED_COUNT, it.count)
+        }
         nearbyProblem?.let { putString(EXTRA_NEARBY_PROBLEM, it) }
         nearbyVolume?.let { putInt(EXTRA_NEARBY_VOLUME, it) }
+        putInt(EXTRA_NEARBY_REFUSALS, nearbyRefusals)
+        nearbyRefusal?.let {
+            putString(EXTRA_NEARBY_REFUSED_ITEM, it.mediaId)
+            putString(EXTRA_NEARBY_REFUSED_REASON, it.reason)
+            putLong(EXTRA_NEARBY_REFUSED_AT, it.atMs)
+            putBoolean(EXTRA_NEARBY_REFUSED_MOVES_ON, it.mayMoveOn)
+        }
     }
 
     private fun Bundle.putSentVideos() {
@@ -207,8 +246,17 @@ internal class CastStatus(private val tellTheApp: (Bundle) -> Unit) : CastTvPort
         const val EXTRA_SCREENS: String = "screens"
         const val EXTRA_SCREEN_PAGE: String = "screen_page"
         const val EXTRA_NEARBY_DEVICE: String = "nearby_device"
+        const val EXTRA_NEARBY_ID: String = "nearby_connection_id"
+        const val EXTRA_NEARBY_COUNT: String = "nearby_connection_count"
+        const val EXTRA_NEARBY_MISSED_ID: String = "nearby_missed_id"
+        const val EXTRA_NEARBY_MISSED_COUNT: String = "nearby_missed_count"
         const val EXTRA_NEARBY_PROBLEM: String = "nearby_problem"
         const val EXTRA_NEARBY_VOLUME: String = "nearby_volume"
+        const val EXTRA_NEARBY_REFUSALS: String = "nearby_refusals"
+        const val EXTRA_NEARBY_REFUSED_ITEM: String = "nearby_refused_item"
+        const val EXTRA_NEARBY_REFUSED_REASON: String = "nearby_refused_reason"
+        const val EXTRA_NEARBY_REFUSED_AT: String = "nearby_refused_at"
+        const val EXTRA_NEARBY_REFUSED_MOVES_ON: String = "nearby_refused_moves_on"
         const val EXTRA_PICTURE_PARKED: String = "picture_parked"
     }
 }

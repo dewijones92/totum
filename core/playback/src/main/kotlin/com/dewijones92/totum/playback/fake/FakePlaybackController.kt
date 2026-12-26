@@ -13,6 +13,8 @@ import com.dewijones92.totum.domain.PlayReason
 import com.dewijones92.totum.domain.SkipSegment
 import com.dewijones92.totum.playback.CastVolume
 import com.dewijones92.totum.playback.ItemActionRequest
+import com.dewijones92.totum.playback.NearbyConnection
+import com.dewijones92.totum.playback.NearbyMiss
 import com.dewijones92.totum.playback.PlaybackContext
 import com.dewijones92.totum.playback.PlaybackController
 import com.dewijones92.totum.playback.PlaybackEvent
@@ -105,6 +107,25 @@ public class FakePlaybackController(override val player: Player? = null) : Playb
     public val nearbyDeviceFlow: MutableStateFlow<String?> = MutableStateFlow(null)
     override val nearbyDeviceName: StateFlow<String?> = nearbyDeviceFlow
 
+    public val nearbyConnectionFlow: MutableStateFlow<NearbyConnection?> = MutableStateFlow(null)
+    override val nearbyConnection: StateFlow<NearbyConnection?> = nearbyConnectionFlow
+
+    public var nearbyAnswersAtOnce: Boolean = true
+
+    public fun nearbyAnswers(device: DiscoveredDevice) {
+        nearbyConnectionFlow.value = NearbyConnection(device.id, nearbyConnects.size)
+        nearbyDeviceFlow.value = device.name
+        castDeviceFlow.value = device.name
+    }
+
+    public val nearbyMissFlow: MutableStateFlow<NearbyMiss?> = MutableStateFlow(null)
+    override val nearbyMiss: StateFlow<NearbyMiss?> = nearbyMissFlow
+
+    public fun nearbyFails(device: DiscoveredDevice, problem: String) {
+        nearbyProblemFlow.value = problem
+        nearbyMissFlow.value = NearbyMiss(device.id, nearbyConnects.size)
+    }
+
     public val nearbyProblemFlow: MutableStateFlow<String?> = MutableStateFlow(null)
     override val nearbyProblem: StateFlow<String?> = nearbyProblemFlow
 
@@ -116,12 +137,12 @@ public class FakePlaybackController(override val player: Player? = null) : Playb
     override fun connectNearby(device: DiscoveredDevice, credentials: HapCredentials?, requestItemIfIdle: Boolean) {
         nearbyConnects += Triple(device, credentials, requestItemIfIdle)
         nearbyProblemFlow.value = null
-        nearbyDeviceFlow.value = device.name
-        castDeviceFlow.value = device.name
+        if (nearbyAnswersAtOnce) nearbyAnswers(device)
     }
 
     override fun disconnectNearby() {
         nearbyDisconnects++
+        nearbyConnectionFlow.value = null
         nearbyDeviceFlow.value = null
         castDeviceFlow.value = null
     }
@@ -196,6 +217,14 @@ public class FakePlaybackController(override val player: Player? = null) : Playb
         }
         _state.update { it?.copy(isPlaying = false, isBuffering = false) }
         _events.tryEmit(PlaybackEvent.CouldNotPlay(current.itemId, current.positionMs, problem, hasSound))
+    }
+
+    public fun refuseThere(device: String?, reason: String, mayMoveOn: Boolean) {
+        val current = checkNotNull(_state.value) { "refuseThere() while nothing is playing" }
+        _state.update { it?.copy(isPlaying = false, isBuffering = false, wantsToPlay = false) }
+        _events.tryEmit(
+            PlaybackEvent.RefusedThere(current.itemId, current.positionMs, device, reason, mayMoveOn),
+        )
     }
 
     /** Segments handed to the most recent [play] call, for assertions. */

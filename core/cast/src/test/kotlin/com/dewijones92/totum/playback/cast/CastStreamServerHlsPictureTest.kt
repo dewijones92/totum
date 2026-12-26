@@ -3,6 +3,7 @@ package com.dewijones92.totum.playback.cast
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.domain.CastScreen
 import com.dewijones92.totum.domain.VideoCodecFamily
+import com.dewijones92.totum.playback.CastStage
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -280,6 +281,21 @@ class CastStreamServerHlsPictureTest {
                 assertEquals("$name over $format", 404, get("${url.substringBeforeLast('/')}/hls-video.m3u8").first)
             }
         }
+    }
+
+    @Test
+    fun `a downloaded film is repackaged only for a TV that could show its picture afterwards`() {
+        tv.screen = CastScreen("Good TV", setOf(VideoCodecFamily.AVC, VideoCodecFamily.VP9), 2160, known = true)
+        fun open(id: String, format: CastFormat) {
+            val film = resource("vp9-320x180.webm", "$id.webm")
+            get(server.urlFor(CastItem(id, film.path, durationMs = 4_000), format)!!)
+        }
+
+        open("over-hls", CastFormat.HLS)
+        open("over-dash", CastFormat.DASH)
+
+        assertEquals(listOf("over-dash"), tv.stages.filter { it.second == CastStage.REPACKAGING }.map { it.first })
+        assertTrue(tv.refused.toString(), tv.refused["over-hls"]?.isNotEmpty() == true)
     }
 
     @Test

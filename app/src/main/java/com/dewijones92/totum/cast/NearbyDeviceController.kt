@@ -16,10 +16,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 
 data class NearbyProtocolChoice(
     val device: DiscoveredDevice,
@@ -54,17 +52,23 @@ private class RealAirPlayPairingHandle(host: String, port: Int) : AirPlayPairing
  */
 @Suppress("LongParameterList")
 class NearbyDeviceController(
-    private val scanner: NearbyScanner,
+    scanner: NearbyScanner,
     private val credentials: AirPlayCredentialStore,
     private val playbackController: PlaybackController,
     private val selectPhoneTarget: () -> Unit,
     private val playOnPhone: suspend (PlayableItem) -> Unit,
+    chromecast: ChromecastPorts,
     private val scope: CoroutineScope,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val pairingFactory: (String, Int) -> AirPlayPairingHandle = { host, port ->
         RealAirPlayPairingHandle(host, port)
     },
 ) {
+    val chromecasts: ChromecastSends =
+        ChromecastSends(scanner, chromecast, playbackController, selectPhoneTarget, playOnPhone, scope)
+
+    private val sends = NearbySends(playbackController, chromecast, playOnPhone, scope)
+
     val devices: StateFlow<List<DiscoveredDevice>> = scanner.devices
     val vpnBlockingLan: StateFlow<Boolean> = scanner.vpnBlockingLan
     val connectedDeviceName: StateFlow<String?> = playbackController.nearbyDeviceName
@@ -121,16 +125,17 @@ class NearbyDeviceController(
     private fun selectOrConnect(device: DiscoveredDevice, pendingItem: PlayableItem?) {
         if (device.alternatives.isNotEmpty()) {
             val options = device.allOptions
+            val item = pendingItem ?: options.firstNotNullOfOrNull(sends::waitingFor)
             Diag.log(
                 TAG,
                 "dewidebug nearby opening protocol chooser for \"${device.name}\": " +
                     options.joinToString { it.protocol.name },
             )
-            playbackController.abandonNearbyConnect("\"${device.name}\" was tapped, which asks how to connect")
+            giveUp("\"${device.name}\" was tapped, which asks how to connect")
             _protocolChoiceState.value = NearbyProtocolChoice(
                 device = device,
                 options = options,
-                pendingItem = pendingItem,
+                pendingItem = item,
             )
             return
         }
@@ -160,7 +165,7 @@ class NearbyDeviceController(
                 pendingItemAfterPairing = null
                 _pairingState.value = null
                 Diag.log(TAG, "dewidebug AirPlay paired with \"${device.name}\"; connecting now")
-                connectAndMaybePlay(device, creds, item)
+                sends.connect(device, creds, item)
             }.onFailure { err ->
                 val reason = err.message?.takeIf { it.isNotBlank() } ?: "Wrong PIN or pairing refused"
                 Diag.warn(TAG, "dewidebug AirPlay PIN verification failed for \"${device.name}\": $reason")
@@ -188,70 +193,36 @@ class NearbyDeviceController(
 
     fun disconnect() {
         Diag.log(TAG, "dewidebug nearby disconnect requested from UI")
+        sends.giveUp("it was let go")
         playbackController.disconnectNearby()
     }
 
+    fun giveUp(why: String) {
+        sends.giveUp(why)
+        chromecasts.giveUp(why)
+    }
+
     private fun connectInternal(device: DiscoveredDevice, pendingItem: PlayableItem?) {
+        val item = pendingItem ?: sends.waitingFor(device)
         Diag.log(
             TAG,
             "dewidebug nearby tap: name=\"${device.name}\" protocol=${device.protocol} " +
-                "host=${device.host}:${device.port} pendingItem=${pendingItem?.item?.id?.value ?: "none"}",
+                "host=${device.host}:${device.port} pendingItem=${item?.item?.id?.value ?: "none"}",
         )
-        playbackController.abandonNearbyConnect("\"${device.name}\" was chosen")
-        selectPhoneTarget()
+        sends.giveUp("\"${device.name}\" was chosen")
+        if (device.protocol != DiscoveredProtocol.CHROMECAST) {
+            chromecasts.giveUp("\"${device.name}\" was chosen")
+            selectPhoneTarget()
+        }
         when (device.protocol) {
-            DiscoveredProtocol.CHROMECAST -> {
-                val routeId = device.routeId
-                if (routeId != null) {
-                    scanner.selectChromecastRoute(routeId)
-                } else {
-                    Diag.warn(TAG, "dewidebug nearby Chromecast \"${device.name}\" missing routeId")
-                }
-                if (pendingItem != null) {
-                    scope.launch { playOnPhone(pendingItem) }
-                }
-            }
-            DiscoveredProtocol.DLNA -> {
-                connectAndMaybePlay(device, creds = null, pendingItem = pendingItem)
-            }
+            DiscoveredProtocol.CHROMECAST -> chromecasts.choose(device.name, device.routeId, item)
+            DiscoveredProtocol.DLNA -> sends.connect(device, credentials = null, item = item)
             DiscoveredProtocol.AIRPLAY -> {
                 val saved = credentials.load(credentialKey(device))
                 if (saved != null || !device.requiresPairing) {
-                    connectAndMaybePlay(device, creds = saved, pendingItem = pendingItem)
+                    sends.connect(device, credentials = saved, item = item)
                 } else {
-                    startPairing(device, pendingItem)
-                }
-            }
-        }
-    }
-
-    private fun connectAndMaybePlay(
-        device: DiscoveredDevice,
-        creds: HapCredentials?,
-        pendingItem: PlayableItem?,
-    ) {
-        playbackController.connectNearby(
-            device = device,
-            credentials = creds,
-            requestItemIfIdle = pendingItem == null,
-        )
-        if (pendingItem != null) {
-            scope.launch {
-                val connected = withTimeoutOrNull(CONNECT_WAIT_MS) {
-                    playbackController.nearbyDeviceName.first { it == device.name }
-                }
-                if (connected != null && playbackController.nearbyProblem.value == null) {
-                    Diag.log(
-                        TAG,
-                        "dewidebug nearby \"${device.name}\" connected; playing ${pendingItem.item.id.value}",
-                    )
-                    playOnPhone(pendingItem)
-                } else {
-                    Diag.warn(
-                        TAG,
-                        "dewidebug nearby \"${device.name}\" did not connect in time for " +
-                            "${pendingItem.item.id.value} (problem=${playbackController.nearbyProblem.value})",
-                    )
+                    startPairing(device, item)
                 }
             }
         }
@@ -289,7 +260,6 @@ class NearbyDeviceController(
 
     companion object {
         private const val TAG = "nearby-cast"
-        private const val CONNECT_WAIT_MS = 6_000L
 
         fun credentialKey(device: DiscoveredDevice): String =
             device.deviceId?.takeIf { it.isNotBlank() } ?: device.host

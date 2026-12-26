@@ -48,6 +48,7 @@ import com.dewijones92.totum.domain.pictureForSwitching
 import com.dewijones92.totum.domain.playedFrom
 import com.dewijones92.totum.domain.routeNow
 import com.dewijones92.totum.domain.titleOf
+import com.dewijones92.totum.domain.wentOnByItself
 import com.dewijones92.totum.music.labelledForPlay
 import com.dewijones92.totum.operations.Operations
 import com.dewijones92.totum.playback.PlayRoutes
@@ -1422,12 +1423,15 @@ class PlaybackQueue(
 
     internal var plays = 0L
         private set
+    private val asksToPlay = MutableStateFlow(0L)
+    internal val playsAskedFor: StateFlow<Long> = asksToPlay.asStateFlow()
     private var choices = 0L
     private var armedAtChoice: Long? = null
 
     private fun becameCurrent(queued: PlayableItem, fresh: Boolean, reason: PlayReason?) {
         plays++
         if (fresh) choices++
+        if (fresh && reason?.wentOnByItself == false) asksToPlay.update { it + 1 }
         deferredHandOver.drop()?.let {
             Diag.log(
                 "playback",
