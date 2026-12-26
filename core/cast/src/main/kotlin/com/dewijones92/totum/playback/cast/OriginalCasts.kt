@@ -36,6 +36,8 @@ internal class OriginalCasts(
 ) {
     private val entries = ConcurrentHashMap<String, Entry>()
 
+    val inUse: Boolean get() = entries.isNotEmpty()
+
     fun open(
         item: CastItem,
         owner: String,

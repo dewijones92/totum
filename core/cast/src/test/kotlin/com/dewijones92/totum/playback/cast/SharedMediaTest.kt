@@ -3,6 +3,8 @@ package com.dewijones92.totum.playback.cast
 import com.dewijones92.totum.common.testing.TestPorts
 import com.dewijones92.totum.domain.AUDIO_EXTENSIONS
 import com.dewijones92.totum.domain.VIDEO_EXTENSIONS
+import com.dewijones92.totum.playback.cast.control.TakesFile
+import com.dewijones92.totum.playback.cast.control.TakesFiles
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -197,6 +199,21 @@ class SharedMediaTest {
         clock.addAndGet(2)
         ticks.removeLast().second()
         assertEquals(listOf(true, false), host.holds)
+    }
+
+    @Test
+    fun `the phone stays awake for a TV that plays an original, also when no shared file is asked for`() {
+        server.shareMedia(media("film.mp4"))
+        val song = File(dir, "song.mp3").apply {
+            writeBytes(checkNotNull(javaClass.getResourceAsStream("/cast/song.mp3")).use { it.readBytes() })
+        }
+        val original = server.originalFor(CastItem("song", song.path), "TV", TakesFiles { TakesFile.As(it.type) })
+        assertTrue(original is Original.Given)
+
+        clock.addAndGet(CastStreamServer.FILES_QUIET_MS + 1)
+        ticks.removeLast().second()
+
+        assertFalse("let go while a TV still fetches", false in host.holds)
     }
 
     @Test
