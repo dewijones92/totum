@@ -9,12 +9,14 @@ import android.os.PowerManager
 import android.os.SystemClock
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.playback.cast.tv.TvFace
 import com.dewijones92.totum.playback.cast.tv.TvKey
 import com.dewijones92.totum.theme.TotumTheme
@@ -32,6 +34,7 @@ class TvActivity : ComponentActivity() {
         allowed = mayUseTheNetwork()
         if (!allowed && savedInstanceState == null) ask()
         setContent {
+            BackHandler(enabled = home.face !is TvFace.Waiting, onBack = ::back)
             TotumTheme(darkTheme = true) {
                 TvScreen(
                     face = home.face,
@@ -69,7 +72,12 @@ class TvActivity : ComponentActivity() {
         val asleep = !getSystemService(PowerManager::class.java).isInteractive
         when {
             isFinishing -> home.close(TvHome.For.THE_SCREEN)
-            asleep && home.face is TvFace.Playing -> home.receiver.leave()
+            isChangingConfigurations || stepsBack || home.face !is TvFace.Playing -> Unit
+            asleep -> home.receiver.leave()
+            else -> {
+                Diag.log(TAG, "dewidebug something else is on the screen, so nothing plays on unseen: paused")
+                home.player.pause()
+            }
         }
     }
 
@@ -84,22 +92,22 @@ class TvActivity : ComponentActivity() {
         val face = home.face
         if (face is TvFace.Waiting) return super.dispatchKeyEvent(event)
         val key = KEYS[event.keyCode].takeIf { face is TvFace.Playing }
-        val back = event.keyCode == KeyEvent.KEYCODE_BACK
         val stop = event.keyCode == KeyEvent.KEYCODE_MEDIA_STOP
         if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
             touched = SystemClock.uptimeMillis()
             when {
-                back -> back(face)
                 stop -> home.receiver.leave()
                 key != null -> home.receiver.press(key)
             }
         }
-        return back || stop || key != null || super.dispatchKeyEvent(event)
+        return stop || key != null || super.dispatchKeyEvent(event)
     }
 
-    private fun back(face: TvFace) {
+    private fun back() {
         val now = SystemClock.uptimeMillis()
-        if (face !is TvFace.Playing || now - backAt < TvTimes.BACK_AGAIN_MS) {
+        home.front.touched()
+        touched = now
+        if (home.face !is TvFace.Playing || now - backAt < TvTimes.BACK_AGAIN_MS) {
             backAt = 0L
             home.receiver.leave()
         } else {
@@ -115,6 +123,7 @@ class TvActivity : ComponentActivity() {
     }
 
     private companion object {
+        const val TAG = "tv-receiver"
         const val ANDROID_17 = 37
         val KEYS = mapOf(
             KeyEvent.KEYCODE_DPAD_CENTER to TvKey.PLAY_PAUSE,

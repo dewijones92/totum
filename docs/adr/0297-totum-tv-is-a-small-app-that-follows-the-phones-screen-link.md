@@ -50,6 +50,10 @@ has commands with numbers, a long poll, a report each second and buttons that as
 - **What it cannot play is a failure with its reason**, on the TV and in the report to the phone, and never an end. The TV reports the
   kind and the format; one set of words in `:core:cast` (`TvFailure.words`) says on both what went wrong, why, and what helps.
 - **The phone stays in charge.** The remote's buttons ask the phone. The TV acts by itself only when the phone does not answer.
+- **Nothing plays on unseen.** Home, Back twice and standby end it, and the phone is told. When anything else covers Totum TV (another
+  app, a screensaver) it pauses and keeps the phone: ending it would also lose the TV for somebody whose film was paused when the
+  screensaver came. "Play" on the phone brings it back. Back goes through `BackHandler`, because an app made for Android 16 or
+  later gets no Back key there.
 
 **On the phone, a Totum TV is one more nearby device** ([ADR 201](0201-nearby-device-discovery-and-shared-kotlin-dlna-and-airplay.md)).
 
