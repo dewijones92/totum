@@ -79,8 +79,8 @@ internal fun TvScreen(
 @Composable
 private fun Middle(content: @Composable () -> Unit) {
     Column(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 96.dp, vertical = 54.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically),
+        modifier = Modifier.fillMaxSize().padding(horizontal = 96.dp, vertical = 36.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) { content() }
 }
@@ -91,8 +91,12 @@ private fun Big(text: String, style: TextStyle = MaterialTheme.typography.displa
 }
 
 @Composable
-private fun Line(text: String, color: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
-    Text(text, color = color, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+private fun Line(
+    text: String,
+    color: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    style: TextStyle = MaterialTheme.typography.headlineSmall,
+) {
+    Text(text, color = color, style = style, textAlign = TextAlign.Center)
 }
 
 @Composable
@@ -102,9 +106,10 @@ private fun Waiting(face: TvFace.Waiting, network: TvNetwork, onAllow: () -> Uni
         TvNetwork.THERE -> {
             face.lost?.let { Line(stringResource(R.string.waiting_lost, it), MaterialTheme.colorScheme.tertiary) }
             Line(stringResource(R.string.waiting_name, face.name), MaterialTheme.colorScheme.primary)
-            Line(stringResource(R.string.waiting_step_open))
-            Line(stringResource(R.string.waiting_step_cast))
-            Line(stringResource(R.string.waiting_step_choose, face.name))
+            val step = MaterialTheme.typography.titleLarge
+            Line(stringResource(R.string.waiting_step_open), style = step)
+            Line(stringResource(R.string.waiting_step_cast), style = step)
+            Line(stringResource(R.string.waiting_step_choose, face.name), style = step)
         }
         TvNetwork.NONE -> Line(stringResource(R.string.waiting_no_network), MaterialTheme.colorScheme.tertiary)
         TvNetwork.NOT_ALLOWED -> {

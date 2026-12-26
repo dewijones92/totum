@@ -16,6 +16,7 @@ public class PretendPhone(
     public val name: String,
     private val tvId: () -> String,
     private val streams: Map<String, () -> ByteArray> = emptyMap(),
+    private val sendsOn: Map<String, String> = emptyMap(),
 ) {
     @Volatile public var guestKey: String? = null
 
@@ -35,6 +36,7 @@ public class PretendPhone(
     public val last: ScreenReport? get() = reports.lastOrNull()
 
     private fun stream(path: String): HttpReply {
+        sendsOn[path]?.let { return HttpReply.Bytes(FOUND, "text/plain", ByteArray(0), mapOf("Location" to it)) }
         val bytes = streams[path]?.invoke() ?: return HttpReply.Bytes(Http.NOT_FOUND, "text/plain", ByteArray(0))
         return HttpReply.Bytes(Http.OK, "application/octet-stream", bytes)
     }
@@ -62,6 +64,7 @@ public class PretendPhone(
 
     private companion object {
         const val POLL_MS = 300L
+        const val FOUND = 302
     }
 }
 

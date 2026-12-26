@@ -33,14 +33,15 @@ has commands with numbers, a long poll, a report each second and buttons that as
 - **The TV's own port** (8766) answers four questions: who are you, pair, give me a number, come here. Local addresses only, eight
   callers at a time, five calls a second each after the first twenty.
 - **Pairing is a PIN on the TV, typed on the phone**, once for each phone and TV, proved with SRP-6a. Neither the PIN nor the secret
-  crosses the network. Three wrong tries take the PIN away and make everybody wait 30 s, doubling to 10 minutes. Nobody can pair
-  while something plays.
+  crosses the network. Three wrong tries take the PIN away and make everybody wait 30 s, doubling to 10 minutes. The tries are
+  counted until a pairing succeeds or a wait is served, so letting a PIN run out gives none back. Nobody can pair while
+  something plays.
 - **"Come here" is signed** with the pairing's secret, over its method and path and a number that is used once and lasts 30 s. It
   carries a port and no address: the TV goes to whoever called.
 - **The TV's calls to the phone use a key made for that visit**, which opens only hello, poll, state, do and bye, only as this TV,
   and never the queue.
 - **It loads only the phone's own streams**: paths under `/c/` or `/p/`, at the address that called. The player's data source refuses
-  any other address, a manifest's included. It runs nothing it is sent and holds no account.
+  any other address, a manifest's included, and does not follow a redirect (OkHttp, because Media3's own source always does). It runs nothing it is sent and holds no account.
 - **What it cannot play is a failure with its reason**, on the TV and in the report to the phone, and never an end.
 - **The phone stays in charge.** The remote's buttons ask the phone. The TV acts by itself only when the phone does not answer.
 
@@ -48,6 +49,8 @@ has commands with numbers, a long poll, a report each second and buttons that as
 
 - The phone's APK is built first. The TV's is built after it in the same signing step, in at most eight minutes, and a failure there
   is a warning.
+- It is built only when something it is made of has changed since the published one (`tools/ci/tv-app-made-of.sh`, whose answer is
+  kept beside the APK). In doubt it is built.
 - An APK that is not signed with Totum's key is dropped, not published.
 - It goes to one release called `tv`, whose file is replaced. A second APK in the phone's releases would make Obtainium choose.
 - Its device tests run in `tv.yml`, because every job of `ci.yml` holds up the phone's release.

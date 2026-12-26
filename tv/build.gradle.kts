@@ -64,10 +64,12 @@ dependencies {
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.core.ktx)
     implementation(libs.media3.common)
+    implementation(libs.media3.datasource.okhttp)
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.exoplayer.dash)
     implementation(libs.media3.exoplayer.hls)
     implementation(libs.media3.ui.compose)
+    implementation(libs.okhttp)
 
     androidTestImplementation(composeBom)
     androidTestImplementation(testFixtures(project(":core:cast")))

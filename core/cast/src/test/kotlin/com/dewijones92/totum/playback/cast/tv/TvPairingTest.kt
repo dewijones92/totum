@@ -50,6 +50,28 @@ class TvPairingTest {
     }
 
     @Test
+    fun `wrong tries outlive the PIN they were made on, a refusal with Back, and a change of phone`() {
+        type("999999")
+        now += TvPairing.PIN_LASTS_MS
+        pairing.tick()
+        assertEquals(TvNo("WRONG_PIN", triesLeft = 1), type("999999").no())
+        pairing.cancel()
+
+        assertEquals(TvNo("WRONG_PIN", waitS = 30), type("999999", offer("b")).no())
+    }
+
+    @Test
+    fun `a pairing that succeeds, or a wait that was served, gives all three tries back`() {
+        repeat(2) { type("999999") }
+        type("111111")
+        assertEquals(2, type("999999").no().triesLeft)
+        repeat(2) { type("999999") }
+        now += 30_000
+
+        assertEquals(2, type("999999").no().triesLeft)
+    }
+
+    @Test
     fun `the wait doubles each time the tries run out`() {
         repeat(3) { type("999999") }
         now += 30_000

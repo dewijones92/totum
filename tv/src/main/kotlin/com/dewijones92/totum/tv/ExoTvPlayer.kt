@@ -17,8 +17,8 @@ import androidx.media3.common.Player
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
-import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
+import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlaybackException
 import androidx.media3.exoplayer.ExoPlayer
@@ -28,7 +28,9 @@ import com.dewijones92.totum.playback.cast.tv.TvFailure
 import com.dewijones92.totum.playback.cast.tv.TvLoad
 import com.dewijones92.totum.playback.cast.tv.TvPlayer
 import com.dewijones92.totum.playback.cast.tv.TvPlayerNow
+import okhttp3.OkHttpClient
 import java.io.IOException
+import java.util.concurrent.TimeUnit
 
 @OptIn(UnstableApi::class)
 internal class ExoTvPlayer(
@@ -163,7 +165,13 @@ internal class ExoTvPlayer(
     }
 
     private fun phoneOnly(): DataSource.Factory {
-        val http = DefaultHttpDataSource.Factory().setConnectTimeoutMs(CONNECT_MS).setReadTimeoutMs(READ_MS)
+        val client = OkHttpClient.Builder()
+            .followRedirects(false)
+            .followSslRedirects(false)
+            .connectTimeout(CONNECT_S, TimeUnit.SECONDS)
+            .readTimeout(READ_S, TimeUnit.SECONDS)
+            .build()
+        val http = OkHttpDataSource.Factory(client)
         return ResolvingDataSource.Factory(http) { asked ->
             if (asked.uri.encodedAuthority != phone) throw IOException("not an address of the phone: ${asked.uri.host}")
             asked
@@ -197,8 +205,8 @@ internal class ExoTvPlayer(
 
     private companion object {
         const val TAG = "tv-player"
-        const val CONNECT_MS = 10_000
-        const val READ_MS = 40_000
+        const val CONNECT_S = 10L
+        const val READ_S = 40L
         const val OPENS_MS = 6_000L
         const val BUFFER_SHARE = 3
         const val MB = 1024 * 1024

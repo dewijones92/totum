@@ -5,6 +5,9 @@ import android.view.KeyEvent
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.dewijones92.totum.playback.cast.CastHttpServer
+import com.dewijones92.totum.playback.cast.Http
+import com.dewijones92.totum.playback.cast.HttpReply
 import com.dewijones92.totum.playback.cast.NowPlaying
 import com.dewijones92.totum.playback.cast.ScreenTransportCommand
 import com.dewijones92.totum.playback.cast.tv.PretendPhone
@@ -22,7 +25,10 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.io.FileInputStream
+import java.net.InetAddress
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicInteger
 
 @RunWith(AndroidJUnit4::class)
 class ATvPlaysWhatThePhoneSendsTest {
@@ -31,6 +37,14 @@ class ATvPlaysWhatThePhoneSendsTest {
     private val calls = TvCalls("127.0.0.1", TvWire.PORT)
     private lateinit var scenario: ActivityScenario<TvActivity>
     private lateinit var tvId: String
+    private val askedElsewhere = AtomicInteger()
+    private val elsewhere = CastHttpServer(
+        {
+            askedElsewhere.incrementAndGet()
+            HttpReply.Bytes(Http.OK, "video/mp4", asset("keyframes-every-5s.mp4"))
+        },
+        InetAddress.getLoopbackAddress(),
+    )
     private val phone = PretendPhone(
         id = "a-test-phone",
         name = "A test phone",
@@ -40,6 +54,7 @@ class ATvPlaysWhatThePhoneSendsTest {
             "/p/song.m4a" to { asset("speech-then-music.m4a") },
             "/p/nonsense.mp4" to { ByteArray(NONSENSE_BYTES) { it.toByte() } },
         ),
+        sendsOn = mapOf("/p/sent-on.mp4" to "http://127.0.0.1:${elsewhere.start(0)}/film.mp4"),
     )
 
     private fun asset(name: String): ByteArray = instrumentation.context.assets.open(name).use { it.readBytes() }
@@ -57,15 +72,16 @@ class ATvPlaysWhatThePhoneSendsTest {
     fun close() {
         home.receiver.leave()
         phone.gone()
+        elsewhere.stop()
         scenario.close()
     }
 
-    private fun pairAndConnect() {
+    private fun pairAndConnect(pictures: String = "") {
         val asked = (calls.startPairing(phone.id, phone.name) as TvAnswer.Yes).value
         eventually("the PIN is on the screen") { pin() != null }
-        shot("tv-pairing")
+        shot("tv-pairing$pictures")
         val secret = (calls.finishPairing(asked, phone.id, pin()!!) as TvAnswer.Yes).value
-        shot("tv-paired")
+        shot("tv-paired$pictures")
         phone.connect(calls, secret)
     }
 
@@ -148,6 +164,40 @@ class ATvPlaysWhatThePhoneSendsTest {
         }
     }
 
+    @Test
+    fun aStreamThatSendsTheTvElsewhereIsNotFollowed() {
+        pairAndConnect()
+
+        phone.load(1, "/p/sent-on.mp4")
+
+        eventually("the phone hears that it did not play", SLOW_MS) { phone.last?.error != null }
+        assertEquals(0, askedElsewhere.get())
+    }
+
+    @Test
+    fun theLargestLettersStillFit() {
+        val letters = { scale: String ->
+            instrumentation.uiAutomation.executeShellCommand("settings put system font_scale $scale").use { answer ->
+                FileInputStream(answer.fileDescriptor).use { it.readBytes() }
+            }
+            eventually("Android has the size", SLOW_MS) {
+                onMain { instrumentation.targetContext.resources.configuration.fontScale } == scale.toFloat()
+            }
+        }
+        try {
+            letters(LARGEST)
+            scenario.recreate()
+            shot("tv-waiting-largest-letters")
+            pairAndConnect("-largest-letters")
+            phone.link.nowPlaying = NowPlaying(LONG_NAME, "A band", true, tvId)
+            phone.load(1, "/p/song.m4a")
+            eventually("the song moves", SLOW_MS) { phone.last.let { it?.playing == true && it.positionMs > 500 } }
+            shot("tv-song-largest-letters")
+        } finally {
+            letters(ORDINARY)
+        }
+    }
+
     private fun <T> onMain(ask: () -> T): T {
         var answer: Result<T>? = null
         instrumentation.runOnMainSync { answer = runCatching(ask) }
@@ -156,6 +206,8 @@ class ATvPlaysWhatThePhoneSendsTest {
 
     private companion object {
         const val LONG_NAME = "A song with a name so long that it needs more than one line, even on a TV"
+        const val LARGEST = "1.3"
+        const val ORDINARY = "1.0"
         const val SLOW_MS = 60_000L
         const val DRAWN_MS = 1_500L
         const val FULL_QUALITY = 100

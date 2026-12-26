@@ -32,11 +32,11 @@ public class TvPairing(
 
     private class Open(val phoneId: String, val phoneName: String, val pin: String) {
         var untilMs = 0L
-        var wrong = 0
         var attempt: Attempt? = null
     }
 
     private var open: Open? = null
+    private var wrong = 0
     private var locks = 0
     private var lockedUntilMs = 0L
     private var noteUntilMs = 0L
@@ -60,7 +60,7 @@ public class TvPairing(
         next.untilMs = now + PIN_LASTS_MS
         open = next
         noteUntilMs = 0L
-        Diag.log(TAG, "dewidebug pairing with \"$phoneName\": the PIN is on the screen [wrong so far=${next.wrong}]")
+        Diag.log(TAG, "dewidebug pairing with \"$phoneName\": the PIN is on the screen [wrong so far=$wrong]")
         onShown(TvPairingShown.Pin(next.pin, next.phoneName))
         return TvPairingAnswer.Offer(
             TvPairingOffer(attempt.id, TvWire.hex(attempt.srp.salt), TvWire.hex(attempt.srp.publicKeyBytes())),
@@ -77,22 +77,24 @@ public class TvPairing(
             return TvPairingAnswer.No(TvNo(TvRefusal.TOO_LATE.name))
         }
         current.attempt = null
-        val accepted = attempt.srp.judge(phoneKey, proof) ?: return wrong(current, now)
+        val accepted = attempt.srp.judge(phoneKey, proof) ?: return refuse(current, now)
         val secret = TvKeys.secret(accepted.sessionKey, current.phoneId, tvId())
         memory.keep(PairedPhone(current.phoneId, current.phoneName, secret))
         open = null
+        wrong = 0
         locks = 0
         note(TvPairingShown.Paired(current.phoneName), now + NOTE_LASTS_MS)
         Diag.log(TAG, "dewidebug paired with \"${current.phoneName}\"")
         return TvPairingAnswer.Paired(TvPairingProof(TvWire.hex(accepted.proof)))
     }
 
-    private fun wrong(current: Open, now: Long): TvPairingAnswer {
-        current.wrong++
-        val left = MAX_WRONG - current.wrong
+    private fun refuse(current: Open, now: Long): TvPairingAnswer {
+        wrong++
+        val left = MAX_WRONG - wrong
         Diag.warn(TAG, "dewidebug a wrong PIN from \"${current.phoneName}\", $left left")
         if (left > 0) return TvPairingAnswer.No(TvNo(TvRefusal.WRONG_PIN.name, triesLeft = left))
         open = null
+        wrong = 0
         val waitMs = (FIRST_WAIT_MS shl locks.coerceAtMost(MAX_DOUBLINGS)).coerceAtMost(LONGEST_WAIT_MS)
         locks++
         lockedUntilMs = now + waitMs

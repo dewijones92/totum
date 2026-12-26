@@ -8,7 +8,9 @@ import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.net.SocketException
+import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.atomic.AtomicLong
 
 public class HttpRequest(
@@ -49,10 +51,12 @@ public class CastHttpServer(
     /** Paths only a page served from here may read. Every other reply may be read from any origin: a TV needs that. */
     private val ownPageOnly: (HttpRequest) -> Boolean = { false },
     private val door: HttpDoor? = null,
+    private val pool: ExecutorService = Executors.newCachedThreadPool { work ->
+        Thread(work, "cast-http").apply { isDaemon = true }
+    },
 ) {
 
     private var socket: ServerSocket? = null
-    private val pool = Executors.newCachedThreadPool { r -> Thread(r, "cast-http").apply { isDaemon = true } }
     private val served = AtomicLong()
     private val requests = AtomicLong()
 
@@ -108,8 +112,18 @@ public class CastHttpServer(
             if (door?.enter(client.inetAddress) == false) {
                 runCatching { client.close() }
             } else {
-                pool.execute { serveAndLeave(client) }
+                handOver(client)
             }
+        }
+    }
+
+    private fun handOver(client: Socket) {
+        try {
+            pool.execute { serveAndLeave(client) }
+        } catch (e: RejectedExecutionException) {
+            Diag.warn("cast", "dewidebug nobody is left to answer ${client.inetAddress.hostAddress}", e)
+            door?.left()
+            runCatching { client.close() }
         }
     }
 
