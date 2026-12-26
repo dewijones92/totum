@@ -26,6 +26,7 @@ import com.dewijones92.totum.ui.cast.NEARBY_OPTION_PREFIX
 import com.dewijones92.totum.ui.cast.NEARBY_PIN_INPUT_TAG
 import com.dewijones92.totum.ui.cast.NEARBY_PIN_RETRY_TAG
 import com.dewijones92.totum.ui.cast.NEARBY_PIN_SUBMIT_TAG
+import com.dewijones92.totum.ui.player.FULL_PLAYER_TAG
 import com.dewijones92.totum.ui.queue.PLAY_ON_ROW_TAG
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -49,6 +50,11 @@ class ATotumTvChosenOnThePhoneTest {
     @After
     fun close() = receiver.stop()
 
+    private fun picture(name: String) {
+        compose.waitForIdle()
+        TestShots.take(name)
+    }
+
     private fun chooseTheTv() {
         val chip = hasText("▾", substring = true) and hasAnyAncestor(hasTestTag(PLAY_ON_ROW_TAG))
         compose.waitForNode(chip, WAIT_MS)
@@ -59,7 +65,7 @@ class ATotumTvChosenOnThePhoneTest {
     private fun type(pin: String) {
         compose.waitForNode(hasTestTag(NEARBY_PIN_INPUT_TAG), WAIT_MS)
         compose.onNodeWithTag(NEARBY_PIN_INPUT_TAG).performTextInput(pin)
-        if (pin == PIN) TestShots.take("phone-totum-tv-pin")
+        if (pin == PIN) picture("phone-totum-tv-pin")
         compose.onNodeWithTag(NEARBY_PIN_SUBMIT_TAG).performClick()
     }
 
@@ -82,11 +88,11 @@ class ATotumTvChosenOnThePhoneTest {
         compose.setContent { TotumTheme { AppShell(container, openPlayerRequest = openPlayer.intValue) } }
 
         chooseTheTv()
-        TestShots.take("phone-totum-tv-in-the-list")
+        picture("phone-totum-tv-in-the-list")
         compose.onNodeWithTag(NEARBY_OPTION_PREFIX + ID).performClick()
         type("111111")
         compose.waitForNode(hasText("❌ That is not the TV's PIN"), WAIT_MS)
-        TestShots.take("phone-totum-tv-wrong-pin")
+        picture("phone-totum-tv-wrong-pin")
         compose.onNodeWithTag(NEARBY_PIN_RETRY_TAG).performClick()
         type(PIN)
         compose.waitUntil(WAIT_MS) { controller.nearbyConnects.size == 1 }
@@ -95,18 +101,19 @@ class ATotumTvChosenOnThePhoneTest {
 
         compose.runOnIdle { controller.emitState(playing) }
         compose.waitForNode(hasText("Casting to $TV", substring = true), WAIT_MS)
-        TestShots.take("phone-totum-tv-playing-below")
+        picture("phone-totum-tv-playing-below")
         compose.runOnIdle { openPlayer.intValue = 1 }
-        TestShots.take("phone-totum-tv-playing")
+        compose.waitForNode(hasTestTag(FULL_PLAYER_TAG), WAIT_MS)
+        picture("phone-totum-tv-playing")
         compose.runOnIdle { controller.emitState(playing.copy(isPlaying = false, wantsToPlay = false)) }
-        TestShots.take("phone-totum-tv-paused")
+        picture("phone-totum-tv-paused")
 
         val why = TotumTvControl.wordsFor(TvFailure(TvFailure.Kind.PICTURE))
         compose.runOnIdle {
             controller.emitState(playing.copy(isPlaying = false, wantsToPlay = false, castFailure = why))
         }
         compose.waitForNode(hasText("❌ $TV couldn't start “A test film”: $why"), WAIT_MS)
-        TestShots.take("phone-totum-tv-failure")
+        picture("phone-totum-tv-failure")
     }
 
     private val playing = PlaybackState(
