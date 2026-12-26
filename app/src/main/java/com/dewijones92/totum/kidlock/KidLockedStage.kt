@@ -32,7 +32,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -50,6 +52,7 @@ import kotlinx.coroutines.delay
 
 const val KID_LOCK_STAGE_TAG = "kid-lock-stage"
 internal const val UNLOCK_CORNER_TAG = "unlock-corner"
+internal val UNLOCK_CORNER_SIDE = 72.dp
 private const val UNLOCK_HOLD_MS = 3_000L
 private const val DEFAULT_ASPECT = 16f / 9f
 
@@ -150,7 +153,7 @@ private const val DEFAULT_BRIGHTNESS = 0.6f
 internal fun UnlockCorner(kidLock: KidLock, modifier: Modifier) {
     Box(
         modifier
-            .size(72.dp)
+            .size(UNLOCK_CORNER_SIDE)
             .testTag(UNLOCK_CORNER_TAG)
             .pointerInput(Unit) {
                 awaitEachGesture {
@@ -160,4 +163,22 @@ internal fun UnlockCorner(kidLock: KidLock, modifier: Modifier) {
                 }
             },
     )
+}
+
+internal fun Modifier.unlockedByHolding(corner: () -> Rect?, kidLock: KidLock): Modifier = pointerInput(kidLock) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        if (corner()?.contains(down.position) != true) return@awaitEachGesture
+        val letGo = withTimeoutOrNull(UNLOCK_HOLD_MS) {
+            do {
+                val finger = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id }
+            } while (finger?.pressed == true && corner()?.contains(finger.position) == true)
+        }
+        if (letGo != null) return@awaitEachGesture
+        kidLock.unlock("the top-left corner of the games held for 3 s (Android pinning off)")
+        do {
+            val rest = awaitPointerEvent(PointerEventPass.Initial).changes
+            rest.forEach { it.consume() }
+        } while (rest.any { it.pressed })
+    }
 }
