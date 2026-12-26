@@ -108,6 +108,8 @@ class WhatPlaysThereIsToldTest {
         loads(control)
 
         assertEquals(Reason.STOPPED_WITH_AN_ERROR, (state(StepKind.PLAYING) as StepState.Failed).why.reason)
+        assertTrue("it was asked for", state(StepKind.ASKED_TO_PLAY) is StepState.Done)
+        assertFalse(told.single().steps.any { it.state is StepState.Going })
     }
 
     @Test

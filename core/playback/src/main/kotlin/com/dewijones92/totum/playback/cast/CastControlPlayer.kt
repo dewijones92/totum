@@ -435,23 +435,24 @@ internal class CastControlBridge<T>(
                 }
                 return@execute
             }
-            var arrived = false
-            val pauseNow = synchronized(lock) {
-                val newest = activeControl === control && loadGeneration == generation
-                if (newest) {
-                    arrived = !failed
-                    arrivedGeneration = generation
-                    place.arrived()
-                }
-                newest && !wantsToPlay && !waiting
-            }
-            if (arrived) tellTaken(meta.mediaId, begins = !pauseNow)
-            if (pauseNow) {
-                Diag.log(TAG, "dewidebug nearby pausing immediately after load (playWhenReady=false)")
-                runCatching { control.pause(true) }
-                    .onFailure { Diag.warn(TAG, "dewidebug nearby pause right after the load failed: ${it.message}") }
-            }
+            taken(control, generation, meta.mediaId)
         }
+    }
+
+    private fun taken(control: CastControl, generation: Long, mediaId: String) {
+        val pauseNow = synchronized(lock) {
+            val newest = activeControl === control && loadGeneration == generation
+            if (newest) {
+                tellTaken(mediaId, begins = !failed && (wantsToPlay || waiting))
+                arrivedGeneration = generation
+                place.arrived()
+            }
+            newest && !wantsToPlay && !waiting
+        }
+        if (!pauseNow) return
+        Diag.log(TAG, "dewidebug nearby pausing immediately after load (playWhenReady=false)")
+        runCatching { control.pause(true) }
+            .onFailure { Diag.warn(TAG, "dewidebug nearby pause right after the load failed: ${it.message}") }
     }
 
     private fun replaced(control: CastControl, generation: Long, meta: NearbyItemMeta): Boolean {
