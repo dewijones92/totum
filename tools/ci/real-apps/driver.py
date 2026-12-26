@@ -557,14 +557,18 @@ class Bench:
         self.open_file("Song that is gone", after=True)
         self.open_file("Second of two", after=True)
         shell("rm '/sdcard/Music/Song that is gone.m4a'")
-        told = set()
+        told, raw = set(), set()
 
         def went_on():
-            told.update(text for text in self.hands.texts(TOTUM) if "Song that is gone" in text)
+            texts = self.hands.texts(TOTUM)
+            told.update(text for text in texts if "Song that is gone" in text or "no longer there" in text)
+            raw.update(text for text in texts if "/storage/" in text or "Exception" in text)
             return self.receiver.shows() == ("music", "Second of two")
         wait_for(lambda: f"{self.receiver.name} did not get past the song that is gone; it shows {self.receiver.shows()}, "
                  f"and the phone said {self.hands.texts(TOTUM)[:40]}", went_on, 60)
         self.note(f"of the song that is gone the phone said {sorted(told)}")
+        if raw:
+            raise Red(f"the phone showed what the system said, not words for a person: {sorted(raw)}")
         self.sound_runs(f"the song after it has no sound running on {self.receiver.name}")
 
     def a_slow_receiver_tapped_twice_gets_the_song_once(self):

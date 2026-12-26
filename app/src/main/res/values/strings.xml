@@ -1938,6 +1938,7 @@
     <string name="sending_why_no_picture">Sound is all that is played by %1$s.</string>
     <string name="sending_why_carry">This file cannot be sent this way to %1$s.</string>
     <string name="sending_why_unreadable">Totum could not read the file.</string>
+    <string name="sending_why_gone">The file is no longer there. It was deleted or moved.</string>
     <string name="sending_why_boost">Totum makes the sound louder, because volume boost is on.</string>
     <string name="sending_why_silence">Totum cuts out the silences, because skipping silence is on.</string>
     <string name="sending_why_sound_asked">You chose to listen, not to watch.</string>

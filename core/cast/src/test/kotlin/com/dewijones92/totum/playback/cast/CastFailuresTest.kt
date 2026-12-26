@@ -1,12 +1,19 @@
 package com.dewijones92.totum.playback.cast
 
+import com.dewijones92.totum.domain.sending.Reason
 import com.dewijones92.totum.domain.sending.Sending
+import com.dewijones92.totum.domain.sending.SendingText
 import com.dewijones92.totum.domain.sending.StepKind
 import com.dewijones92.totum.domain.sending.StepState
+import com.dewijones92.totum.domain.sending.Why
+import com.dewijones92.totum.domain.sending.inOneLine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
+import java.io.FileNotFoundException
 import java.io.IOException
 
 class CastFailuresTest {
@@ -33,7 +40,7 @@ class CastFailuresTest {
         assertFalse(f.failed("a", "manifest.mpd", IOException("boom")))
         assertTrue(f.failed("a", "manifest.mpd", IOException("boom")))
 
-        assertEquals(listOf<Pair<String, String?>>("a" to "boom"), tv.failures)
+        assertEquals(listOf<Pair<String, String?>>("a" to "it could not be read"), tv.failures)
     }
 
     @Test
@@ -74,13 +81,52 @@ class CastFailuresTest {
     }
 
     @Test
+    fun `a person reads that the file is gone, and never what the system said with its path`() {
+        val said = FileNotFoundException("/made/up/Tin boat.m4a: open failed: ENOENT")
+        mapOf(
+            SourceGone(said) to Reason.FILE_IS_GONE,
+            IOException("could not prepare", said) to Reason.CANNOT_BE_READ,
+        ).forEach { (cause, reason) ->
+            tv.failures.clear()
+            val f = failures()
+            plays("a")
+
+            repeat(3) { f.failed("a", "manifest.mpd", cause) }
+
+            assertEquals(Why(reason), (card.steps.first { it.state is StepState.Failed }.state as StepState.Failed).why)
+            assertFalse(tv.failures.toString(), "/made/up" in tv.failures.single().second.orEmpty())
+            val copied = SendingText.write(card) + card.inOneLine()
+            assertTrue(copied, reason.name in copied)
+            assertFalse("a report or a copy of the details holds the path: $copied", "/made/up" in copied)
+        }
+    }
+
+    @Test
+    fun `what the source answered is told, because Totum says that itself`() {
+        assertEquals("the source answered 403", CastFailures.reasonOf(SourceSaidNo(403)))
+        assertEquals(Why(Reason.CANNOT_BE_READ, "the source answered 403"), CastFailures.whyOf(SourceSaidNo(403)))
+    }
+
+    @Test
+    fun `a file counts as gone only when it is a file and is not there`() {
+        val cause = IOException("boom")
+        val there = File.createTempFile("made-up", ".m4a").apply { deleteOnExit() }
+
+        assertSame(cause, SourceGone.orSame(there.path, cause))
+        assertSame(cause, SourceGone.orSame("https://songs.example/tin-boat.m4a", cause))
+        assertTrue(there.delete())
+        assertTrue(SourceGone.orSame(there.path, cause) is SourceGone)
+        assertTrue(SourceGone.orSame(there.toURI().toString(), cause) is SourceGone)
+    }
+
+    @Test
     fun `when it works after all the notice is cleared`() {
         val f = failures()
         repeat(3) { f.failed("a", "manifest.mpd", IOException("boom")) }
 
         f.worked("a")
 
-        assertEquals(listOf<Pair<String, String?>>("a" to "boom", "a" to null), tv.failures)
+        assertEquals(listOf<Pair<String, String?>>("a" to "it could not be read", "a" to null), tv.failures)
     }
 
     @Test

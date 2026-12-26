@@ -27,17 +27,17 @@ public class CastFailures(
         val recent = seen.getOrPut(mediaId) { mutableListOf() }
         recent.removeAll { at - it > windowMs }
         recent += at
-        val reason = reasonOf(cause)
         Diag.warn(
             "cast",
-            "$mediaId: $what failed (${recent.size} of $threshold before the user is told): $reason",
+            "$mediaId: $what failed (${recent.size} of $threshold before the user is told): $cause",
             cause,
         )
         told[mediaId]?.failedLastAt = at
         if (recent.size < threshold || told.containsKey(mediaId)) return false
+        val reason = reasonOf(cause)
         Diag.warn("cast", "$mediaId: ${recent.size} failures in ${windowMs / MS_PER_S}s; telling the user: $reason")
         tvs.failed(mediaId, reason)
-        tell(mediaId, what, Why(Reason.CANNOT_BE_READ, reason))
+        tell(mediaId, what, whyOf(cause))
         return true
     }
 
@@ -104,9 +104,23 @@ public class CastFailures(
         public val trackListAtTheEnd: String
             get() = "this file's track list is at its end, so ${DeviceWord.thisDevice} can't read it"
 
+        /** For a person. What the system said can hold a path, and goes to the log only. */
         public fun reasonOf(cause: Throwable): String = when {
-            generateSequence(cause) { it.cause }.any { it is NoReadableTracks } -> trackListAtTheEnd
-            else -> cause.message?.takeIf { it.isNotBlank() } ?: cause::class.java.simpleName
+            cause.has<SourceGone>() -> "the file is no longer there"
+            else -> ownWordsFor(cause) ?: "it could not be read"
         }
+
+        public fun whyOf(cause: Throwable): Why = when {
+            cause.has<SourceGone>() -> Why(Reason.FILE_IS_GONE)
+            else -> ownWordsFor(cause)?.let { Why(Reason.CANNOT_BE_READ, it) } ?: Why(Reason.CANNOT_BE_READ)
+        }
+
+        private fun ownWordsFor(cause: Throwable): String? = when {
+            cause.has<NoReadableTracks>() -> trackListAtTheEnd
+            else -> (cause as? SourceSaidNo)?.message
+        }
+
+        private inline fun <reified T : Throwable> Throwable.has(): Boolean =
+            generateSequence(this) { it.cause }.any { it is T }
     }
 }

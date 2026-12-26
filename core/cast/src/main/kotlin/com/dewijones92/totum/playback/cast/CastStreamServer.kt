@@ -452,8 +452,9 @@ public class CastStreamServer(
                 "; sound only"
             }
             Diag.warn("cast", "${item.mediaId}: $what$why", e)
-            val reason = if (cannotConnect != null) Reason.SOURCE_NOT_REACHED else Reason.CANNOT_BE_READ
-            ifLatest { facts.picture(item.mediaId, Part.LeftOut(Why(reason, e.message.orEmpty()))) }
+            val left = cannotConnect?.let { Why(Reason.SOURCE_NOT_REACHED, it.reason) }
+                ?: CastFailures.whyOf(SourceGone.orSame(url, e))
+            ifLatest { facts.picture(item.mediaId, Part.LeftOut(left)) }
         }
 
         private fun chooseRung(url: String): Boolean {
@@ -966,7 +967,7 @@ public class CastStreamServer(
         val status = replyStatus(reply)
         when {
             status >= Http.CLIENT_ERROR -> {
-                failures.failed(mediaId, what, IOException("the source answered $status for $what"))
+                failures.failed(mediaId, what, SourceSaidNo(status))
                 return reply
             }
             what == HlsRelay.ENTRY -> {
@@ -1140,7 +1141,8 @@ public class CastStreamServer(
         val unreachable = SourceReach.inChain(cause)
         when {
             unreachable != null -> failures.unreachable(session.item.mediaId, what, unreachable)
-            SoundDecoders.missing(cause) == null -> failures.failed(session.item.mediaId, what, cause)
+            SoundDecoders.missing(cause) == null ->
+                failures.failed(session.item.mediaId, what, SourceGone.orSame(session.audioSource, cause))
         }
     }
 
