@@ -1,6 +1,8 @@
 package com.dewijones92.totum.playback.cast
 
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.domain.sending.Reason
+import com.dewijones92.totum.domain.sending.Why
 import com.dewijones92.totum.playback.CastProblem
 
 public class CastReach(
@@ -9,6 +11,8 @@ public class CastReach(
     private val later: (Long, () -> Unit) -> Unit = castLater("cast-reach"),
     private val vpnInTheWay: () -> Boolean = { false },
 ) {
+
+    private val facts = SendingFacts(tvs)
 
     @Volatile private var lastRequestAt = Long.MIN_VALUE
 
@@ -26,6 +30,7 @@ public class CastReach(
                 "$mediaId: a VPN carries the home network, so the strip says so before the TV is waited on"
             )
             tvs.problem(CastProblem.VPN_IN_THE_WAY)
+            facts.cannotFetch(mediaId, Why(Reason.VPN_IN_THE_WAY))
         }
         later(WAIT_MS) { check(mediaId, token, handedAt) }
     }
@@ -38,6 +43,7 @@ public class CastReach(
             Diag.log("cast", "$mediaId: the TV ($from) is fetching from the phone")
         }
         if (warned || previous == Long.MIN_VALUE) tvs.problem(null)
+        if (warned) facts.overcome(mediaId, Why(Reason.VPN_IN_THE_WAY))
         warned = false
     }
 
@@ -56,7 +62,13 @@ public class CastReach(
             "$mediaId: the TV has asked the phone for nothing in ${WAIT_MS / MS_PER_S}s since token " +
                 "${token.take(TOKEN_SHOWN)} was handed over; it cannot reach this address, or is not trying",
         )
-        tvs.problem(if (vpnInTheWay()) CastProblem.VPN_IN_THE_WAY else CastProblem.TV_NOT_FETCHING)
+        if (vpnInTheWay()) {
+            tvs.problem(CastProblem.VPN_IN_THE_WAY)
+            facts.cannotFetch(mediaId, Why(Reason.VPN_IN_THE_WAY))
+        } else {
+            tvs.problem(CastProblem.TV_NOT_FETCHING)
+            facts.asksForNothing(mediaId)
+        }
     }
 
     private companion object {

@@ -46,7 +46,7 @@ Dewi's reports of 14 to 17 November (v0.1.927):
   ladder rung whose codec has an alternative offered, `CastStreamServer.stepDownCodec` sets that codec aside for the model,
   picks the next best rung that is not that codec, and asks the service to re-send the item at its position through the
   same path as the stall step-down (`CastStepDownWatch.tvDidNotStart`, which checks the TV is still on that item). The
-  strip says "📺 <TV> didn't start VP9, trying H.264" (`CastCodecStep`, carried in the session extras next to
+  strip says "📺 <TV> didn't start VP9, trying H.264" (since ADR 303 the card says it; `CastCodecStep` was carried in the session extras next to
   `castDroppedFrom`). At most twice per item; never when no other codec is offered or every codec the model is thought to
   take has been tried (so two refusals cannot ping-pong); never where nothing can re-send (the Pi).
 - **The ladder carries the other codecs.** The quality ladder holds one entry per height, chosen by the screen's codec preference,

@@ -1,10 +1,10 @@
 package com.dewijones92.totum.targets
 
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import com.dewijones92.totum.data.targets.TargetColours
 import com.dewijones92.totum.theme.Sand10
 import com.dewijones92.totum.theme.Sand99
+import com.dewijones92.totum.theme.contrast
 import com.dewijones92.totum.ui.queue.readableOn
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -16,12 +16,6 @@ import kotlin.math.sqrt
 class DeviceColourPaletteTest {
 
     private val swatches = TargetColours.palette.map { Color(it.toInt()) }
-
-    private fun contrast(a: Color, b: Color): Float {
-        val hi = maxOf(a.luminance(), b.luminance())
-        val lo = minOf(a.luminance(), b.luminance())
-        return (hi + 0.05f) / (lo + 0.05f)
-    }
 
     private fun linear(channel: Float): Double =
         channel.toDouble().let { if (it <= 0.04045) it / 12.92 else ((it + 0.055) / 1.055).pow(2.4) }

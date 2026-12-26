@@ -85,8 +85,7 @@ a video plays locally.
 Superseding the 2026-10-22 ladder: the LG picks one rung when it starts and never changes, so Totum sends only the
 best the target can show (per-codec limits in `CastScreen`; a PC screen reports its own through the browser's media
 capabilities, so Edge gets AV1 and 4K). After two stalls in 90 s Totum re-sends the item one height lower, at the same
-place, and the strip says "⚠️ Dropped to 1080p · VP9, Wi-Fi too slow". The strip's quality line reads "📺 1440p · VP9 on
-<TV name>" (`QualityLabel`). Logs: `the TV gets … only [… ceiling=…]`, `the TV stalled at …ms after playing`, `stepping
+place, and the card says what is sent now, what was tried before and why it was dropped (ADR 303). Logs: `the TV gets … only [… ceiling=…]`, `the TV stalled at …ms after playing`, `stepping
 down from … to …p`, `sending …p instead of …`.
 
 ## The TV's volume (2026-11-06)
@@ -288,9 +287,8 @@ ffmpeg remains only for a file that cannot be cut (no Cues, laced or compressed 
 stand-in a 150 MB 1080p HEVC MKV went from 882 ms to 104 ms for the manifest (read in 11 ms), which no longer grows
 with the file, and no copy is written.
 
-The cast strip now says what is happening: ⏳ Getting it ready for <TV>… (session made), 📦 Repackaging it for <TV>:
-N% (the ffmpeg fallback, from ffmpeg's `-progress` file), ⏳ <TV> is starting it… (manifest served), and nothing once
-the TV fetches its first segment (`CastStage`, through `CastStatus`, told only to the app's own screens, ADR 276; logged `stage …`).
+The cast strip said the stage it was at. Since 2026-12-26 the card "What is happening" does, with the percentage of the ffmpeg fallback
+(from ffmpeg's `-progress` file): see below.
 
 Judder: on the stand-in the stream's frames step 42/41 ms (millisecond MKV timestamps, under 1 ms off 41.7 ms, the
 same before and after), so the stream is even; the stand-in itself dropped frames even for a light 720p AVC control on
@@ -513,13 +511,31 @@ report: `nearby connect to "<name>" given up before it finished: <why>`, then `n
 **An item chosen for a TV waits as long as the TV takes to connect** (26 Dec 2026). It waited 6 s, and a TV that wakes up can take
 longer: it then connected and got nothing, without a word. Now the wait ends when the TV is there, when the attempt fails, or when
 something newer is chosen: another item or device, "This phone", a home device, a play on the phone, a Chromecast from the system's
-Cast button, or letting go. Only one item waits (`NearbySends`), so a second film for the same slow TV replaces the first. Tapping the
-TV again keeps the item, also when it asks how to connect and the item waits for its Chromecast. A TV that has not answered after 30 s
-is told of on the screen and tried no longer (`ConnectAttempts`). A
+Cast button, or letting go. Only one item waits (`DeviceSends`), so a second film for the same slow TV replaces the first. Tapping the
+TV again is still one try and keeps the item, also when it asks how to connect and the item waits for its
+Chromecast. The wait is in the progress strip with Cancel. A TV that has not answered after 30 s is tried no longer (`ConnectAttempts`). Any failure is said once, in the TV's own words, with **Try again**, which sends the
+same item; a home device chosen before stays chosen until the TV is connected (ADR 303). A
 failure is a fact of its own (`nearbyMiss`), so a message left over from another TV ends no wait, and a TV that fails no longer hides
-the one that still plays. In a report: `<item> no longer waits for "<name>": <why>`, `did not connect, so <item> is not played`,
+the one that still plays. In a report: `the start on <name> is given up, with <item>: <why>`, `nothing was started: <name> ended as …`,
 `something newer was chosen meanwhile`. Tests: `AnItemForASlowTvTest`, `ConnectAttemptsTest`. Not covered: a TV tapped without an item
 still connects after a home device was chosen. Not tried on a real slow TV.
+
+## What is happening (2026-12-26, [ADR 303](../adr/0303-one-card-says-what-is-happening-while-something-is-sent.md))
+
+Over the player, for the phone's own casting and for a device of the Pi alike, one sentence says what goes on: "🔄 Converting the sound for
+LG TV.", "📺 Picture and sound play, only the sound converted, on LG TV". A tap opens the card: the steps with their times, what is
+sent and why, how much of it was fetched and how fast, what the device is and what it says it can play, what was tried before and why it was dropped, what does not work this way,
+what to try, and **Copy these details**. It stays open until it is closed. In the mini player there is the sentence only.
+
+When only the sound goes out although there is a picture, the card says why: mobile data, Listen, a device without a screen, a picture that
+could not be loaded, or only the sound saved and no internet. The reason is the queue's own (`WhyOnlySound`). While a device waits at an item that
+failed, the failure stays on the card, on a device of the Pi too.
+
+A failure that is over goes from the card, and its step is again what it was. The code that decides fills it through `SendingRecorder`; `SendingWords` puts it into words. A device that says nothing gets "not known".
+In the log: `dewidebug sending <item> to "<device>" over <way> …`, one line for each change. In a report: `cast.sending` and
+`targets.<id>.sending`, the same line. While a device is being connected to, the progress strip says so, with Cancel.
+
+Not looked at on a real TV yet.
 
 ## A TV that does not connect (2026-12-26, [ADR 294](../adr/0294-a-tv-that-does-not-connect-says-so-and-gets-nothing.md))
 
@@ -527,7 +543,9 @@ Totum says so at once, with the TV's name and **Try again**, whether the TV fail
 failure in a row it also gives Google's advice: unplug the TV, plug it in, wait two minutes. The one `Teller` tells it, as a failure
 ([ADR 291](../adr/0291-a-message-is-told-where-every-word-of-it-can-be-read.md)). An item chosen for a TV from
 the nearby list plays only once the TV is connected; until then the strip says "Connecting to …", with Cancel. If it fails, the queue, what is
-loaded and the chosen device stay as they were, and **Try again** sends the same item. A newer choice wins over
+loaded and the chosen device stay as they were, and **Try again** sends the same item. A TV given up for another one that answers after all
+takes nothing from the other. That also holds when it was picked again meanwhile with the
+system's Cast button. A newer choice wins over
 the item that waits, while the TV connects and while the loaded item moves over to it: another item for that TV, something played in the
 ordinary way, or a home device or "This phone" chosen under **Play on…**. A TV that is gone by then gets nothing, and
 nothing starts on the phone. Kid TV fails at once too, in its own words, and stays in kid mode on a TV whose session has another name than the
@@ -579,8 +597,8 @@ took <n>ms`. Not seen on a real TV. Why:
 
 A device with a screen gets the picture of whatever has one, music too, also when the phone is in Listen mode. A speaker gets the sound.
 
-- On mobile data a TV gets the sound, unless Watch is the mode or the item is saved on the phone. The strip says
-  `📶 Sound only, to save mobile data`; **Show the picture** brings the picture for that one item.
+- On mobile data a TV gets the sound, unless Watch is the mode or the item is saved on the phone. The card says
+  `📶 Sound only, to save mobile data, on <TV>`; **Show the picture** brings the picture for that one item.
 - Listen or Watch pressed while on a TV holds until the TV is let go. The phone's saved mode stays as it is.
 - Choosing a TV while a song plays as sound brings its picture at the same place, and back on the phone it is sound again. When the picture
   cannot be loaded the sound goes on: `🎧 <title> goes on as sound on <TV>: its picture could not be loaded` (no name when it is the phone).

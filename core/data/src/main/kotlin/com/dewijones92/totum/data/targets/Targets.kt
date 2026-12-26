@@ -13,11 +13,14 @@ import com.dewijones92.totum.data.queue.QueueSnapshot
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.RepeatMode
+import com.dewijones92.totum.domain.sending.Sending
+import com.dewijones92.totum.domain.sending.SendingText
 import com.dewijones92.totum.playback.DEFAULT_CAPTION_LANGUAGE
 import com.dewijones92.totum.playback.SleepFade
 import com.dewijones92.totum.playback.VolumeBoost
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.time.Instant
@@ -202,7 +205,11 @@ public data class TargetState(
     @EncodeDefault(EncodeDefault.Mode.NEVER) val lastStart: TargetStartTimes? = null,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val startsAt: Map<String, Long> = emptyMap(),
     @EncodeDefault(EncodeDefault.Mode.NEVER) val carriedOn: CarriedOn? = null,
+    /** As [SendingText] writes it, so a word that only a newer Pi knows never costs a phone the rest of the state. */
+    @SerialName("sending") @EncodeDefault(EncodeDefault.Mode.NEVER) val sendingText: String? = null,
 ) {
+    val sending: Sending? by lazy(LazyThreadSafetyMode.PUBLICATION) { sendingText?.let(SendingText::read) }
+
     val current: TargetEntry? get() = entries.getOrNull(at)
 }
 

@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -154,6 +155,7 @@ private fun PlayOnChipDropdown(state: PlayOnRowState, onAddBrowser: () -> Unit) 
             label = stringResource(R.string.play_on_current, chipLabel),
             colour = TargetColours.of(state.colours, current.id).asColour(),
             selected = true,
+            role = Role.DropdownList,
             onClick = { open = true },
             connection = state.listed.firstOrNull { it.target.id == current.id }?.connection,
             doing = chipStates[current.id],

@@ -43,9 +43,9 @@ internal class NearbyCastSession(
         urlFor = { item, control -> streams.urlForNearby(item, control.model ?: activeDevice?.model, control.format) },
         onLost = { reason -> handleConnectionLost(reason) },
         onVolumeChanged = { percent -> status.nearbyVolume(percent) },
-        onLoadFailed = { mediaId, reason -> status.failed(mediaId, reason) },
         onStoppedThere = { stopped -> status.nearbyProblem(if (stopped) stoppedThere() else null) },
         onRefused = status::nearbyRefused,
+        sendings = status::sendings,
         endsAtMs = { mediaId -> streams.timelineFor(mediaId)?.endTvUs?.div(MICROS_PER_MS) },
     )
 
@@ -67,6 +67,7 @@ internal class NearbyCastSession(
             status.nearbyMissed(device.id, problem)
             return
         }
+        status.connecting(device.receiver())
         attempts.begin(
             device.name,
             control,
@@ -90,7 +91,8 @@ internal class NearbyCastSession(
         controlPlayer.attach(control)
         val model = control.model ?: device.model
         val vol = if (control.volumeRefusal() == null) control.volumePercent() else null
-        status.connected(CastTv(device.name, CastScreen.of(model), control.showsPictures))
+        val tv = CastTv(device.name, CastScreen.of(model), control.showsPictures)
+        status.connected(tv, device.receiver(model))
         status.nearby(deviceName = device.name, problem = null, volumePercent = vol, deviceId = device.id)
         val hadItem = session.hasItem()
         Diag.log(

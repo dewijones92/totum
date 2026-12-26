@@ -42,6 +42,16 @@ import com.dewijones92.totum.data.targets.TroubleKind
 import com.dewijones92.totum.data.targets.VolumeMode
 import com.dewijones92.totum.data.targets.switchOffBox
 import com.dewijones92.totum.di.fake.FakeAppContainer
+import com.dewijones92.totum.domain.sending.Made
+import com.dewijones92.totum.domain.sending.Part
+import com.dewijones92.totum.domain.sending.Receiver
+import com.dewijones92.totum.domain.sending.SendWay
+import com.dewijones92.totum.domain.sending.Sending
+import com.dewijones92.totum.domain.sending.SendingText
+import com.dewijones92.totum.domain.sending.Shape
+import com.dewijones92.totum.domain.sending.Step
+import com.dewijones92.totum.domain.sending.StepKind
+import com.dewijones92.totum.domain.sending.StepState
 import com.dewijones92.totum.targets.ContextTargetWords
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.queue.JUMP_TO_PLAYING_TAG
@@ -129,6 +139,21 @@ class RemoteQueueTest {
         compose.waitForIdle()
         hold()
         return pi
+    }
+
+    @Test
+    fun aDeviceOfThePiSaysWhatIsHappeningInTheSameSentenceAsThePhonesOwn() {
+        val asItIs = Part.Sent(Shape(), Made.AsItIs)
+        val plays = Sending(
+            "a",
+            Receiver("LG TV", SendWay.DLNA),
+            steps = listOf(Step(StepKind.PLAYING, StepState.Done(3_000))),
+            picture = asItIs,
+            sound = asItIs,
+        )
+        showStrip(tv.copy(sendingText = SendingText.write(plays)))
+
+        compose.onNodeWithText(context.getString(R.string.sending_now_as_it_is, "LG TV")).assertIsDisplayed()
     }
 
     @Test

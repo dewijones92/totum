@@ -25,7 +25,7 @@ import com.dewijones92.totum.busy.BusyInterceptor
 import com.dewijones92.totum.busy.BusyYtDlpEngine
 import com.dewijones92.totum.cast.AndroidNearbyScanner
 import com.dewijones92.totum.cast.CastTarget
-import com.dewijones92.totum.cast.ChromecastPorts
+import com.dewijones92.totum.cast.DeviceSendPorts
 import com.dewijones92.totum.cast.NearbyDeviceController
 import com.dewijones92.totum.cast.SharedPrefsAirPlayCredentialStore
 import com.dewijones92.totum.cast.nearbySearchWanted
@@ -476,6 +476,7 @@ import com.dewijones92.totum.ui.ask.AskLatest
 import com.dewijones92.totum.ui.ask.AskStatePorts
 import com.dewijones92.totum.ui.ask.AskStateSource
 import com.dewijones92.totum.ui.ask.PASSED_OVER_STATS
+import com.dewijones92.totum.ui.cast.SendingCardOpen
 import com.dewijones92.totum.ui.common.ChannelChooser
 import com.dewijones92.totum.ui.common.KeptTally
 import com.dewijones92.totum.ui.common.formatClock
@@ -649,6 +650,7 @@ interface AppContainer {
     val pendingDownloadDeletes: PendingDownloadDeletes? get() = null
     val kidLock: KidLock
     val gestureLock: GestureLock
+    val sendingCardOpen: SendingCardOpen
     val kidTv: KidTv? get() = null
     val kidsCorner: KidsCorner
     val ownVoice: OwnVoice
@@ -1286,7 +1288,7 @@ class DefaultAppContainer(
             playbackController = playbackController,
             selectPhoneTarget = { targets.select(null) },
             playOnPhone = { playable -> playbackQueue.playNow(playable) },
-            chromecast = ChromecastPorts(
+            ports = DeviceSendPorts(
                 starts = CastTarget.starts,
                 operations = operations,
                 connecting = { device -> context.getString(R.string.cast_connecting, device) },
@@ -1551,6 +1553,8 @@ class DefaultAppContainer(
     override val kidLock: KidLock = KidLock()
 
     override val gestureLock: GestureLock = GestureLock(sharedPrefsGestureLockStore(context))
+
+    override val sendingCardOpen: SendingCardOpen = SendingCardOpen.keptOnThisPhone(context)
 
     override val kidTv: KidTv by lazy { kidTvFor(this, context) }
 
@@ -2096,6 +2100,7 @@ class DefaultAppContainer(
                         targets = targets.targets.value,
                         nowMs = System.currentTimeMillis(),
                         deviceMarks = deviceMarks.marks.value,
+                        sending = playbackController.state.value?.sending,
                     ) + SafeXml.diagnostics() + processExits.diagnostics() +
                         gestureLock.diagnostics() + diagnosticsUploader.diagnostics() +
                         stateBuilds.diagnostics() + pictures.diagnostics() + KeptTally.shared.diagnostics()

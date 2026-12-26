@@ -1,5 +1,8 @@
 package com.dewijones92.totum.playback.cast
 
+import com.dewijones92.totum.domain.sending.Sending
+import com.dewijones92.totum.domain.sending.StepKind
+import com.dewijones92.totum.domain.sending.StepState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -12,6 +15,15 @@ class CastFailuresTest {
     private val tv = FakeCastTv()
 
     private fun failures() = CastFailures(tv, { clock })
+
+    private val card: Sending get() = tv.told.single()
+
+    private val failedSteps: List<StepKind> get() = card.steps.filter { it.state is StepState.Failed }.map { it.kind }
+
+    private fun plays(mediaId: String) = tv.sendings(mediaId).run {
+        begin(mediaId)
+        listOf(StepKind.MADE_READY, StepKind.FETCHES_SOUND, StepKind.PLAYING).forEach { done(it, mediaId) }
+    }
 
     @Test
     fun `one or two failures say nothing to the user, the third does`() {
@@ -98,5 +110,51 @@ class CastFailuresTest {
         failures().worked("a")
 
         assertTrue(tv.failures.isEmpty())
+    }
+
+    @Test
+    fun `it plays, fails three times and works again, and then the card says no more of a failure`() {
+        mapOf("audio/7.m4s" to StepKind.FETCHES_SOUND, "manifest.mpd" to StepKind.MADE_READY).forEach { (what, step) ->
+            val f = failures()
+            plays("a")
+            repeat(3) { f.failed("a", what, IOException("boom")) }
+            assertEquals(listOf(step), failedSteps)
+
+            f.worked("a")
+
+            assertEquals(what, emptyList<StepKind>(), failedSteps)
+            assertTrue(what, card.steps.first { it.kind == step }.state is StepState.Done)
+        }
+    }
+
+    @Test
+    fun `a source that is reached again is off the card too`() {
+        val f = failures()
+        plays("a")
+        f.unreachable("a", "audio/7.m4s", SourceUnreachable("x:1", "the connection was refused"))
+        assertEquals(listOf(StepKind.FETCHES_SOUND), failedSteps)
+
+        f.worked("a")
+
+        assertEquals(emptyList<StepKind>(), failedSteps)
+    }
+
+    @Test
+    fun `other pieces that come end a failure only once nothing has failed for ten seconds`() {
+        val f = failures()
+        plays("a")
+        repeat(3) { f.failed("a", "x7.ts", IOException("boom")) }
+
+        clock += 9_000
+        f.goesOn("a")
+        f.failed("a", "x7.ts", IOException("boom"))
+        clock += 9_000
+        f.goesOn("a")
+        assertEquals("it failed again meanwhile", listOf(StepKind.FETCHES_SOUND), failedSteps)
+
+        clock += 1_000
+        f.goesOn("a")
+        assertEquals(emptyList<StepKind>(), failedSteps)
+        assertEquals("a" to null, tv.failures.last())
     }
 }
