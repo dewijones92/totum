@@ -1242,7 +1242,17 @@ class DefaultAppContainer(
 
     override val nearbyDevices: NearbyDeviceController by lazy {
         NearbyDeviceController(
-            scanner = AndroidNearbyScanner(context, targets.targets, targets.atHome, applicationScope),
+            scanner = AndroidNearbyScanner(
+                context = context,
+                homeTargets = targets.targets,
+                atHome = targets.atHome,
+                scope = applicationScope,
+                searchWanted = nearbySearchWanted(
+                    kidLocked = kidLock.locked,
+                    castingTo = CastTarget.device,
+                    nearbyPlayingOn = playbackController.nearbyDeviceName,
+                ),
+            ),
             credentials = SharedPrefsAirPlayCredentialStore(context),
             playbackController = playbackController,
             selectPhoneTarget = { targets.select(null) },

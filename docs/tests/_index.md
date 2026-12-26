@@ -1,7 +1,7 @@
 ---
 title: Testing
 kind: reference
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 # Testing
@@ -752,6 +752,7 @@ flow with no e2e is a flow whose next regression is found by Dewi on a plane.
 | A share plays when shared and never when Android replays it (Recents, or a rebuilt activity); a shared playlist opens its page once and plays nothing | `SharedLinkTest` (the rule), `ReplayedShareIsIgnoredTest` (instrumented, drives `MainActivity`) | every commit — reports 0.1.346 and 0.1.514; the instrumented test is red against the 0.1.514 build |
 | Every report carries SABR, media filter, skip categories, home-server presence outbound-sync state, and how many reports are waiting on the phone (and their size) | `DiagnosticsContentTest` (emulator) | every commit |
 | A block of the report that fails says so in its place, with the kind of error and never its message, and the other blocks are whole | `AFailedBlockOfTheReportSaysSoTest` (2) | every commit |
+| Under the kid lock nothing looks for speakers and TVs, unless something is casting; the last list stands, and the search goes on when the lock comes off | `NearbySearchPauseTest` (4), `NearbyRuntimeSmokeTest` (the real scanner, emulator) | every commit |
 | VPN settings that cannot be opened from the cast card are logged, and the card stays | `NearbyRuntimeSmokeTest` (emulator) | every commit |
 | State dump (ADR 159): gzip with backup, state and preferences; no home-server, Prowlarr or YouTube token, cookie or home host survives (seeded in preferences, event text and the backup); credential files left out whole; the backup in it restores with the live queue; the dump read back from a real signed-in emulator held none of its four secrets | JVM unit `StateDumpTest` (6); by hand on `totum-api35` with `DEBUG_DUMP_STATE` | every commit; the emulator check by hand |
 | Report upload rules: the "send to my home server" setting off posts nothing and keeps the file (red when its check is removed), a person's send bypasses it, signed out, test run, non-fatal reports bring no dump, "Send my state" results; since 14 Nov 2026 (ADR 159) the state carries its report's id (`X-Totum-Report-Id`), a failed or ungathered state keeps the report and its `.receipt` pending together, the retry sends only the state, nothing is sent twice, two reports in a run share one gathered dump, a 413 or 400 is not retried and is logged with its code, five failures give up loudly, a dump over 31 MB is not posted, a reply with no id sends an unlinked state, an unreadable receipt never reposts the report | JVM unit `DiagnosticsUploaderTest`, `ReportReceiptTest` (5), `ReportSinkTest` (real MockWebServer) | every commit |

@@ -39,6 +39,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
@@ -90,13 +91,15 @@ class EmptyNearbyScanner(
  * and DLNA (`SsdpDiscovery` under `MulticastLock`) into one deduplicated [StateFlow].
  *
  * Uses [SharingStarted.WhileSubscribed] so scanning starts ONLY while a picker/observer is subscribed
- * and tears down completely when idle (zero background battery drain).
+ * and tears down completely when idle (zero background battery drain). It also rests while [searchWanted]
+ * is false, keeping the last list.
  */
 class AndroidNearbyScanner(
     private val context: Context,
     homeTargets: StateFlow<List<TargetState>>,
     atHome: StateFlow<Boolean>,
     scope: CoroutineScope,
+    searchWanted: Flow<Boolean> = flowOf(true),
     private val ssdpScan: (NetworkInterface?) -> List<DiscoveredDevice> = { iface ->
         SsdpDiscovery.scan(bindInterface = iface)
     },
@@ -136,7 +139,7 @@ class AndroidNearbyScanner(
             ),
         )
         merged
-    }.stateIn(scope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
+    }.pausedUnless(searchWanted).stateIn(scope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
 
     override val vpnBlockingLan: StateFlow<Boolean> = vpnBlockingFlow()
         .stateIn(scope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), false)
