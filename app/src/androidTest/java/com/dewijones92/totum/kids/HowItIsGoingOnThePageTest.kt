@@ -78,6 +78,7 @@ class HowItIsGoingOnThePageTest {
         compose.touchInACard(level, "$level-up")
         assertEquals(Step.THIRD, step())
         TestShots.take("kids-page-levels")
+        assertFalse(corner.progress.value.level(find).held)
         compose.touchInACard(level, "$level-hold")
         assertTrue(corner.progress.value.level(find).held)
         repeat(2) { compose.touchInACard(level, "$level-down") }
@@ -89,10 +90,12 @@ class HowItIsGoingOnThePageTest {
     fun aWordIsHeardAndPractisedAndTheListIsEmptied() {
         show()
         compose.openThePageAt(PageGroup.GOING)
+        assertEquals("the page speaks by itself", emptyList<List<Clip>>(), (corner.voice as SilentKidsVoice).said)
         val word = "$KIDS_PAGE_WORD_TAG${duck.key}"
         compose.touchInACard(word, word)
         assertEquals(listOf(listOf(duck)), (corner.voice as SilentKidsVoice).said)
         compose.onNodeWithTag(KIDS_ABOUT_THE_WORD_TAG).assertExists()
+        assertFalse(corner.progress.value.practises(duck))
         compose.onNodeWithTag(KIDS_PRACTISE_TAG).performScrollTo().assertIsDisplayed()
         TestShots.take("kids-page-words")
         compose.onNodeWithTag(KIDS_PRACTISE_TAG).performClick()
@@ -121,6 +124,7 @@ class HowItIsGoingOnThePageTest {
         show()
         compose.openThePageAt(PageGroup.VISITS)
         val twenty = "$KIDS_VISIT_TAG${VisitLength.MIDDLE.name}"
+        assertEquals("without a choice a visit has no end", VisitLength.NO_LIMIT, corner.settings.value.visit)
         compose.touchInACard(twenty, twenty)
         compose.onNodeWithTag(twenty).assertIsSelected()
         assertEquals(VisitLength.MIDDLE, corner.settings.value.visit)
