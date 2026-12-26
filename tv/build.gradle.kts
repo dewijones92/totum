@@ -82,7 +82,9 @@ dependencies {
 }
 
 tasks.withType<Test>().configureEach {
-    systemProperty("totum.tvApk", layout.buildDirectory.file("outputs/apk/debug/tv-debug.apk").get().asFile.path)
+    val apks = layout.buildDirectory.dir("outputs/apk").get().asFile.path
+    systemProperty("totum.tvApk", "$apks/debug/tv-debug.apk")
+    systemProperty("totum.tvReleaseApk", "$apks/release/tv-release.apk")
     systemProperty("totum.tvShots", layout.buildDirectory.dir("tv-shots").get().asFile.path)
     systemProperty("totum.tvFilm", "$rootDir/core/playback/src/androidTest/assets/keyframes-every-5s.mp4")
 }
