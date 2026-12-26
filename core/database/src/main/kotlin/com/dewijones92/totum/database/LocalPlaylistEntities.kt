@@ -62,6 +62,7 @@ public data class PlaylistCountRow(
     public val id: String,
     public val name: String,
     public val itemCount: Int,
+    public val createdAtEpochMs: Long,
 )
 
 public data class PlaylistMemberRow(

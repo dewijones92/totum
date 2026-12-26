@@ -2,6 +2,7 @@ package com.dewijones92.totum.data.playlist.fake
 
 import com.dewijones92.totum.data.playlist.LocalPlaylistStore
 import com.dewijones92.totum.data.playlist.RemovedPlaylist
+import com.dewijones92.totum.data.playlist.shared.OwnPlaylists
 import com.dewijones92.totum.domain.CollectionMember
 import com.dewijones92.totum.domain.LocalPlaylist
 import com.dewijones92.totum.domain.MediaItem
@@ -16,18 +17,29 @@ import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 
-/** In-memory [LocalPlaylistStore] for tests and previews. */
-public class InMemoryLocalPlaylistStore : LocalPlaylistStore {
+/** In-memory [LocalPlaylistStore] for tests and previews. Two that share need an [idPrefix] each. */
+@Suppress("TooManyFunctions")
+public class InMemoryLocalPlaylistStore(private val idPrefix: String = "pl-") : OwnPlaylists {
 
-    private data class Entry(val name: String, val items: List<PlayableItem>, val createdAt: Long)
+    private data class Entry(
+        val name: String,
+        val items: List<PlayableItem>,
+        val createdAt: Long,
+        val places: Map<MediaItemId, Long> = emptyMap(),
+    )
 
     private val playlists = MutableStateFlow<Map<String, Entry>>(emptyMap())
     private var nextId = 0
     private var clock = 0L
 
-    override fun observePlaylists(): Flow<List<LocalPlaylist>> = playlists.map { map ->
-        map.entries.reversed().map { (id, e) -> LocalPlaylist(PlaylistId(id), e.name, e.items.size) }
-    }
+    override fun observePlaylists(): Flow<List<LocalPlaylist>> = playlists.map(::listsIn)
+
+    override suspend fun lists(): List<LocalPlaylist> = listsIn(playlists.value)
+
+    override suspend fun items(id: PlaylistId): List<PlayableItem> = playlists.value[id.value]?.items.orEmpty()
+
+    private fun listsIn(map: Map<String, Entry>): List<LocalPlaylist> =
+        map.entries.reversed().map { (id, e) -> LocalPlaylist(PlaylistId(id), e.name, e.items.size, e.createdAt) }
 
     override fun observeItems(id: PlaylistId): Flow<List<PlayableItem>> =
         playlists.map { it[id.value]?.items.orEmpty() }
@@ -37,7 +49,7 @@ public class InMemoryLocalPlaylistStore : LocalPlaylistStore {
     }
 
     override suspend fun create(name: String): PlaylistId {
-        val id = "pl-${nextId++}"
+        val id = "$idPrefix${nextId++}"
         playlists.update { it + (id to Entry(name, emptyList(), clock++)) }
         return PlaylistId(id)
     }
@@ -99,6 +111,25 @@ public class InMemoryLocalPlaylistStore : LocalPlaylistStore {
         playlists.update { map ->
             map.mapValues { (_, entry) -> entry.copy(items = entry.items.map { it.learning(resolved) }) }
         }
+    }
+
+    /** Placed items by their numbers; one without a number stays behind the one it stood behind. */
+    override suspend fun place(id: PlaylistId, itemId: MediaItemId, place: Long) {
+        playlists.update { map ->
+            val entry = map[id.value] ?: return@update map
+            val places = entry.places + (itemId to place)
+            var last = Long.MIN_VALUE
+            val ranked = entry.items.map { item ->
+                last = places[item.item.id] ?: last
+                last to item
+            }
+            map + (id.value to entry.copy(items = ranked.sortedBy { it.first }.map { it.second }, places = places))
+        }
+    }
+
+    override suspend fun itemsOf(id: PlaylistId, itemIds: List<MediaItemId>): List<PlayableItem> {
+        val wanted = itemIds.toSet()
+        return playlists.value[id.value]?.items.orEmpty().filter { it.item.id in wanted }
     }
 
     private fun PlayableItem.learning(resolved: MediaItem): PlayableItem =

@@ -91,6 +91,8 @@ public data class HomeJobs(
     val listNumber: String? = null,
     val changesSince: String? = null,
     val gone: List<String> = emptyList(),
+    /** The number of the shared playlists, so that a device asks for them only when it is another. */
+    val playlists: String? = null,
 )
 
 @Serializable

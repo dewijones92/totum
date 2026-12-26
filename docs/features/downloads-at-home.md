@@ -226,9 +226,9 @@ the phone, done on the Pi in 7 minutes, copied to the phone over Wi-Fi in ~70 s.
   say whether it was shown or hidden. Tests: `PiVersionCheckTest`,
   `PiVersionBannerTest`, `AskServerTest`, `tools/pi/deploy_when_idle_test.py`, `tools/pi/update_to_latest_test.py`. Not run
   on the Pi.
-- **Send to another phone** (11 Dec 2026, ADR 235): share sheet or a group's menu → "📲 Send to another phone" → pick a phone
+- **Send to another device** (11 Dec 2026, ADR 235; "device" since 26 Dec, a tablet is one too): share sheet or a group's menu → "📲 Send to another device" → pick a phone
   that has signed in to the same Pi; it rides this outbox (`QueuedPhoneSend`, shown as "Phone → 📲 name" while held) and lands
-  in the other phone's **Library → New from my phones** (Play, Add to queue, Dismiss) within about five minutes. Code:
+  in the other phone's **Library → New from my devices** (Play, Add to queue, Dismiss) within about five minutes. Code:
   `PhoneInbox.kt` (`:core:data`), `PhoneInboxRoutes.kt` (Pi), `PhoneInboxHub`, `ui/inbox/`. Tests: `PhoneInboxSyncTest`,
   `PhoneInboxRoutesTest`, `SendToPhoneOutboxTest`, `HomeOutboxTest`. Not run between two real phones; the screens were not
   looked at. Since 2026-12-12 (ADR 240 section 6): a Pi older than the phone answers `no such route: GET /inbox`; New from my

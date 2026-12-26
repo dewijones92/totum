@@ -2565,9 +2565,22 @@ and the tests of that have not been run against the older code), and on the emul
 | The stores the app uses on the phone read back a declined night, the bedtime hours and an emptied alarm list as they were written, in files of the test's own | instrumented | `:app` `TheStoresOnThePhoneKeepWhatWasChosenTest` (2) |
 | The copy in your hand comes first (ADR 292): here, here and on the Pi with only what differs, only on the Pi, on the Pi while a copy is on its way or the downloads were not read; "plays offline" only where asked | JVM unit | `:app` `ItemCopiesTest`, `ItemFactsTest`, `TorrentAtHomeTest` |
 | Carry on with a film kept in both places, at phone size and as a tablet lying on its side, light, dark and with the largest letters: the first line is the one for this device, and "only on the Pi" waits until the downloads were read and nothing is on its way. Pictures `carry-on-*` | instrumented | `:app` `TheCopyInYourHandComesFirstTest` |
-| No text on a tablet says "phone" but the three left alone; half a tablet says tablet, a third says phone | instrumented | `:app` `ATabletIsNeverCalledAPhoneTest` |
+| No text on a tablet says "phone" but the one left alone; half a tablet says tablet, a third says phone | instrumented | `:app` `ATabletIsNeverCalledAPhoneTest` |
 | The question before a delete says "tablet" on a tablet (picture `delete-question-tablet-light`); no text goes back to the words from before ADR 292 | instrumented + JVM unit | `:app` `TheCopyInYourHandComesFirstTest`, `EveryThingShownSaysWhereItIsKeptTest` |
 | A play here is named after what the device is now, whatever word was stored with it | JVM unit | `:app` `DeviceMarksTest` |
+
+**The same playlists on every device (26 Dec 2026, ADR 296):**
+
+| What | Kind | Where |
+|---|---|---|
+| The rule: a first join, two devices apart, remove and add crossing, delete and undo, bring back, a restore, a lost answer, a Pi put back to an older file, a device away for longer than 30 days, an older Pi, a newer app, an item only a newer app can read, asking again from the start, an add taken back before it was sent, one item in two playlists, a playlist brought back beside a newer one of its name, a lost first answer, a restore while the Pi answers, no copy, the switch | JVM unit | `:core:data` `PlaylistsAreTheSameEverywhereTest` |
+| Three devices with wrong clocks, any order, lost and repeated calls: all end the same, nothing added is lost and nothing removed returns; the same names and items on several devices, with the switch off and on; 6,000 items | JVM unit | `:core:data` `AnyOrderOfChangesEndsTheSameTest` |
+| The same through the real server, with its file, a restart, an older and an unreadable file, and the real token check in front | JVM, needs python3 | `:cli` `PlaylistsAreSharedThroughARealServerTest` |
+| When the Pi is asked: the front, the network, a sign-in, once after several changes, and never on a clock; off asks nothing; a playlist deleted elsewhere takes back the Undo about its songs | JVM unit | `:app` `PlaylistsAreSharedAtTheRightMomentsTest` |
+| A restore does not undo what another device removed; a new phone that only heard of playlists is still new; the copy before the join is read by Restore | JVM unit | `:app` `BackupServiceTest` |
+| Room 32 to 33 keeps the playlists; a playlist and its change are written together or not at all; an add or a late Undo on a playlist deleted elsewhere adds nothing; 6,000 items joining, with the longest write measured | instrumented | `:core:database` `SharedPlaylistsStorageTest` |
+| The line and each reason, the joined sentence, Recently deleted and Bring back, the grey file, the switch (pictures `shared-playlists-*`) | instrumented | `:app` `SharedPlaylistsPageTest` |
+| The copy before the first join is in Downloads, and goes after 30 days | instrumented | `:app` `PlaylistsBeforeSharingTest` |
 
 ## A TV that does not connect (26 Dec 2026, ADR 294)
 
