@@ -8,6 +8,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -19,6 +22,7 @@ import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.support.PhoneInHand
@@ -37,6 +41,7 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
     var view: View? = null
         private set
     private var pxPerDp = 1f
+    private var held by mutableStateOf(DpSize.Zero)
 
     val listening = ListenRound(
         Language.WELSH,
@@ -63,17 +68,24 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
         dark: Boolean = false,
         weather: Weather = Weather.SUN,
         driver: DriverSeen = DriverSeen(),
-    ) = compose.setContent {
-        Phone(widthDp, letters, dark) {
-            CompositionLocalProvider(LocalDriver provides driver) { Games(first, widthDp, heightDp, weather) }
+    ) {
+        turn(widthDp, heightDp)
+        compose.setContent {
+            Phone(held.width.value.toInt(), letters, dark) {
+                CompositionLocalProvider(LocalDriver provides driver) { Games(first, held, weather) }
+            }
         }
+    }
+
+    fun turn(widthDp: Int, heightDp: Int) {
+        held = DpSize(widthDp.dp, heightDp.dp)
     }
 
     fun showFour(dark: Boolean, each: List<Pair<Round?, Weather>>) = compose.setContent {
         Phone(widthDp = 2 * SMALL_WIDTH, letters = 1f, dark) {
             Column {
                 each.chunked(2).forEach { two ->
-                    Row { two.forEach { (first, weather) -> Games(first, SMALL_WIDTH, SMALL_HEIGHT, weather) } }
+                    Row { two.forEach { (first, weather) -> Games(first, DpSize(SMALL_WIDTH.dp, SMALL_HEIGHT.dp), weather) } }
                 }
             }
         }
@@ -89,8 +101,8 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
     }
 
     @Composable
-    private fun Games(first: Round?, widthDp: Int, heightDp: Int, weather: Weather) =
-        Surface(Modifier.size(widthDp.dp, heightDp.dp)) {
+    private fun Games(first: Round?, size: DpSize, weather: Weather) =
+        Surface(Modifier.size(size)) {
             KidsGames(Rounds(KidsSettings(), Random(1)), voice, first, weather, firstToPass = 0)
         }
 

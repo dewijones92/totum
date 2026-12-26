@@ -30,7 +30,7 @@ bridge, and a hill with a tunnel. Inside the hill the place becomes the meadow. 
   into one smaller row above the train, 64 dp or more each. After a round with many wagons the first screen shows the engine and three as well, so the train is as large as ever.
 
 - **A touch on one of them says its word again**, in the language of its round.
-- **Never a collection.** At most six stand there, and fewer where six would be smaller than 64 dp each: the newest stay, the oldest make room. Nothing counts them,
+- **Never a collection.** At most six stand there, and fewer where six would be smaller than 64 dp each: the newest stay, the oldest make room, and turning the phone upright shows fewer as well. Nothing counts them,
   nothing is saved or logged, and all are gone when the games close. Whoever finds no room stays on the train.
 - **Eight seconds from the last touch at most**: 1.4 standing and fading, 4.9 rolling, 1.7 hopping. **A touch anywhere ends it at once**, with everybody in the meadow
   and the four games back. The grown-up's corner lies above it and works during it; it is the one spot whose touch does not skip. Only a new press counts: a finger

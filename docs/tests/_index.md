@@ -2460,8 +2460,8 @@ The JVM tests were run by GitHub before the first push. With the old behaviour p
 | Each game in every weather by day and by night; pictures `kids-weather-*`, to be looked at | instrumented | `:app` `KidsWeatherTest` |
 | An alarm in the middle of the journey rings, can be stopped, and the games are back, locked and pinned; pictures `alarm-over-the-journey`, `-afterwards` | instrumented | `:app` `AnAlarmComesThroughAPinnedAppTest` (1) |
 | The driver: one face at a time, a short name, the circle never leaves the photo | JVM unit | `:lib:kids` `DriverTest` |
-| A kept photo has no place, time or camera in it; deleting leaves no file; the name and the face are in no report, state dump, backup or log | JVM unit, instrumented | `:app` `KidsCornerTest` (3 new), `DriverOnThePhoneTest` |
-| The driver is written off the caller's thread, the last letter wins, no late write brings back a deleted name or face, a name that cannot be saved is said so on the page, and nothing is read before the corner or its page opens | JVM unit, instrumented | `:app` `KeptDriverTest`, `DriverOnThePhoneTest`, `DriverPageTest` |
+| A kept photo has no place, time or camera in it; deleting leaves no file; the name and the face are in no report, state dump, backup or log | JVM unit, instrumented | `:app` `KidsCornerTest` (3 new), `KeptDriverOnThePhoneTest` |
+| The driver is written off the caller's thread, the last letter wins, no late write brings back a deleted name or face, a name that cannot be saved is said so on the page, and nothing is read before the corner or its page opens | JVM unit, instrumented | `:app` `KeptDriverTest`, `KeptDriverOnThePhoneTest`, `DriverPageTest` |
 | A report takes no copy of the window while a name or face is on the grown-up's page or in the games, and takes one again afterwards; pictures `kids-driver*`, with a drawn face and a made-up name | instrumented | `:app` `DriverPageTest`, `DriverOnThePhoneTest` |
 | Each game on the screen, by day and by night, sideways, on a tablet and at the largest letters; big enough to touch; pictures `kids-*` | instrumented | `:app` `KidsGamesTest` |
 

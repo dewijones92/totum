@@ -58,7 +58,8 @@ internal fun Station(
     val sides = if (look.room.wide) CORNER else EDGE
     val top = if (look.room.wide) EDGE else CORNER
     val largest = if (look.room.wide) SMALLEST_FRIEND else LARGEST_FRIEND
-    val field = halt.friends.takeIf { it.isNotEmpty() }
+    val friends = halt.friends.take(look.room.friends)
+    val field = friends.takeIf { it.isNotEmpty() }
         ?.let { Field(stage, it.size, with(LocalDensity.current) { largest.toPx() }) }
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
@@ -79,7 +80,7 @@ internal fun Station(
                 ),
             )
         }
-        if (field != null) Meadow(halt, field, stage, look.clock, voice)
+        if (field != null) Meadow(halt, friends, field, stage, look.clock, voice)
     }
 }
 

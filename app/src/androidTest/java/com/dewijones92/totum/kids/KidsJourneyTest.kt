@@ -165,6 +165,15 @@ class KidsJourneyTest {
     }
 
     @Test
+    fun turnedUprightOnlyAsManyStayAsAreBigEnough() = moving(full, widthDp = 800, heightDp = 360) {
+        pass(ms = 9_000)
+        assertEquals(6, games.friends().size)
+        games.turn(widthDp = 360, heightDp = 800)
+        pass(ms = 1_000)
+        games.assertBigEnough(count = 5, games.friends())
+    }
+
+    @Test
     fun onATabletItRollsToo() = moving(full, widthDp = 900, heightDp = 1200) {
         pass(ms = 3_600)
         TestShots.take("kids-journey-tablet")

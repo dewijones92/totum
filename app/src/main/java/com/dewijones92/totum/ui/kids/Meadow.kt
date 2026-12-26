@@ -38,8 +38,14 @@ import kotlin.math.sin
 internal fun roomFor(wide: Dp): Int = (wide * MEADOW_SHARE / SMALLEST_FRIEND).toInt().coerceIn(1, MOST_FRIENDS)
 
 @Composable
-internal fun Meadow(halt: Halt, field: Field, stage: Stage, clock: FloatState, voice: KidsVoice) {
-    val friends = halt.friends
+internal fun Meadow(
+    halt: Halt,
+    friends: List<Friend>,
+    field: Field,
+    stage: Stage,
+    clock: FloatState,
+    voice: KidsVoice,
+) {
     val trip = halt.trip ?: return
     val side = with(LocalDensity.current) { field.side.toDp() }
     Box(Modifier.fillMaxSize()) {

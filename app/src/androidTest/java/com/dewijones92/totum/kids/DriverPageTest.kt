@@ -20,6 +20,10 @@ import androidx.compose.ui.test.performTextInput
 import androidx.test.espresso.Espresso.closeSoftKeyboard
 import com.dewijones92.totum.di.fake.FakeAppContainer
 import com.dewijones92.totum.diagnostics.quick.captureWindow
+import com.dewijones92.totum.ownvoice.NoMicrophone
+import com.dewijones92.totum.ownvoice.OwnRecordings
+import com.dewijones92.totum.ownvoice.OwnVoice
+import com.dewijones92.totum.ownvoice.StandInMicrophone
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.TestShots
 import com.dewijones92.totum.ui.TopLayers
@@ -33,8 +37,12 @@ import com.dewijones92.totum.ui.kids.KIDS_PAGE_TAG
 import com.dewijones92.totum.ui.kids.KidsCornerScreen
 import com.dewijones92.totum.ui.kids.rememberRecorder
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Rule
@@ -45,7 +53,7 @@ class DriverPageTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private val container = FakeAppContainer()
+    private var container = FakeAppContainer()
     private val driver get() = container.kidsCorner.driver.seen.value.driver
     private var view: View? = null
 
@@ -84,9 +92,33 @@ class DriverPageTest {
     }
 
     @Test
+    fun theSameTapDeletesTheRecordedHello() {
+        val folder = File.createTempFile("a-made-up-hello", null).apply { delete() }.apply { mkdirs() }
+        val hello = File(folder, OwnRecordings.nameOf(Driver.HELLO))
+        hello.writeBytes(StandInMicrophone.aMadeUpWord())
+        val own = OwnVoice(
+            OwnRecordings(folder),
+            NoMicrophone,
+            NobodyElseSounds,
+            locked = MutableStateFlow(false),
+            alarmRings = emptyFlow(),
+            scope = MainScope(),
+        )
+        container = FakeAppContainer(ownVoice = own)
+        assertEquals("there is no hello to delete", setOf(Driver.HELLO), own.kept.value)
+        show()
+        compose.runOnIdle { container.kidsCorner.driver.change { it.named(MADE_UP_NAME) } }
+        touch(KIDS_DRIVER_FORGET_TAG)
+        assertEquals(Driver(), driver)
+        assertEquals(emptySet<Clip>(), own.kept.value)
+        assertFalse("the recording is still on the phone", hello.exists())
+        folder.deleteRecursively()
+    }
+
+    @Test
     fun theGrownUpIsToldWhenThePhoneCannotSaveTheName() {
         val inTheWay = File.createTempFile("not-a-folder", null)
-        val kept = KeptDriver(inTheWay).also { runBlocking { it.open() } }
+        val kept = KeptDriver(inTheWay, writer = Dispatchers.Main).also { runBlocking { it.open() } }
         compose.setContent {
             TotumTheme(darkTheme = false) {
                 Surface { DriverChoices(kept, rememberRecorder(container.kidsCorner, container.ownVoice)) }
