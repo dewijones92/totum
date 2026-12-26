@@ -575,6 +575,8 @@ internal class CastControlBridge<T>(
     }
 }
 
+internal val Player.goesOnElsewhere: Boolean get() = playWhenReady && playbackState != Player.STATE_ENDED
+
 /**
  * Media3 [SimpleBasePlayer] driving ANY `:core:cast` [CastControl] (`DlnaControl`, `AirPlayControl`).
  * Wrapped in [TimeMappedCastPlayer] by [NearbyCastSession] just like [ScreenPlayer].
