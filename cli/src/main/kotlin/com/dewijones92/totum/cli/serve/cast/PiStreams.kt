@@ -63,6 +63,8 @@ internal class PiStreams(
 
     val available: Boolean get() = base != null
 
+    val relayed: Int get() = relay.offered()
+
     fun start(): Int = server.start()
 
     fun serveScreens(screens: ScreenLink): Boolean {
@@ -72,8 +74,6 @@ internal class PiStreams(
         Diag.log("cast-target", "the browser page is served at ${base.trimEnd('/')}/ (listening on $port)")
         return true
     }
-
-    fun relayed(): Int = relay.offered()
 
     fun urlFor(tv: PiCastTv, item: CastItem, sound: SoundSettings, format: CastFormat = CastFormat.DASH): String? {
         tvs.expect(item.mediaId, tv)

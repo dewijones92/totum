@@ -234,12 +234,12 @@ class ChromecastPlayerTest {
         val streams = streams()
         val p = player(streams)
         p.play(request(url = youtube, picture = true))
-        assertEquals(1, streams.relayed())
+        assertEquals(1, streams.relayed)
 
         p.stop()
 
         assertEquals("stop", control.calls.last())
-        assertEquals(0, streams.relayed())
+        assertEquals(0, streams.relayed)
         assertNull(p.durationMs)
     }
 
@@ -307,11 +307,11 @@ class ChromecastPlayerTest {
         val load = control.loads.single()
         assertTrue(load.url, Regex("""http://pi:$port/c/[0-9a-f]{16}/manifest\.mpd""").matches(load.url))
         assertEquals("application/dash+xml", load.type)
-        assertEquals(1, streams.relayed())
+        assertEquals(1, streams.relayed)
 
         p.stop()
 
-        assertEquals(0, streams.relayed())
+        assertEquals(0, streams.relayed)
     }
 
     @Test
