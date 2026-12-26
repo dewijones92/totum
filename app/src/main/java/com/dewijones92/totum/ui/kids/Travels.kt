@@ -41,7 +41,9 @@ internal class Travels(
 
     fun clip(word: String): Clip = (words[WordId(word)] ?: Words[WordId(word)]).clip(language)
 
-    fun say(vararg spoken: String) {
+    fun say(word: String) = say(listOf(word))
+
+    fun say(spoken: List<String>) {
         asked = listOfNotNull(spoken.lastOrNull())
         voice.say(spoken.map(::clip))
     }

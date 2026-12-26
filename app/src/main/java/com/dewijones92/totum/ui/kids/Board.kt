@@ -139,9 +139,10 @@ internal fun Helping(step: Any, board: Board, from: Dot, to: Dot, help: (() -> U
     }
     if (!shows) return
     val side = 84.dp
-    Drawn("✋", side, Modifier.standing(board, side) {
+    val shown = Modifier.standing(board, side) {
         Dot(from.x + (to.x - from.x) * way.value, from.y + (to.y - from.y) * way.value + 0.08f)
-    })
+    }
+    Drawn("✋", side, shown)
 }
 
 private val ROLLS_BACK = spring<Offset>(Spring.DampingRatioMediumBouncy, Spring.StiffnessMediumLow)

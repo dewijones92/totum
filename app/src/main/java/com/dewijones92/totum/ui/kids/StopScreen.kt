@@ -1,3 +1,5 @@
+@file:Suppress("MagicNumber")
+
 package com.dewijones92.totum.ui.kids
 
 import androidx.compose.foundation.background

@@ -1,5 +1,7 @@
 package com.dewijones92.totum.kids
 
+import kotlinx.serialization.Serializable
+
 public enum class Language(public val code: String, public val ownName: String, public val englishName: String) {
     MANDARIN("zh", "中文", "Mandarin"),
     WELSH("cy", "Cymraeg", "Welsh"),
@@ -8,6 +10,7 @@ public enum class Language(public val code: String, public val ownName: String, 
 
 public enum class WordSet { ANIMALS, VEHICLES, DINOSAURS, NUMBERS, COLOURS, FOOD, FAMILY, BODY, GREETING, JOURNEY }
 
+@Serializable
 @JvmInline
 public value class WordId(public val value: String)
 

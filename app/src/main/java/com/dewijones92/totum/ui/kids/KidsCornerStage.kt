@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -97,7 +98,7 @@ internal fun KidsGames(
     val speed = rememberAnimatorScale()
     val moves = speed > 0f
     val now = visit.round
-    val away = travels?.takeIf { !it.playground && now == null && halt.travelling == null }
+    val away = travels?.onTheMap(visit, halt)
     val saying = voice.saying.collectAsStateWithLifecycle()
     val written = remember { Written(rounds.settings, saying) }
     val air = Air(
@@ -122,14 +123,7 @@ internal fun KidsGames(
             Blooms(land.petals)
             Box(Modifier.fillMaxSize().safeDrawingPadding()) {
                 if (now == null) {
-                    val corner = Modifier.align(if (room.wide) Alignment.TopEnd else Alignment.TopCenter)
-                    AnimatedVisibility(halt.travelling == null, corner, fadeIn(), ExitTransition.None) {
-                        WhoDrives(room)
-                    }
-                    Station(visit, air.night, halt, look, voice)
-                    if (travels != null && halt.travelling == null) {
-                        ToTheMap(travels, Modifier.align(if (room.wide) Alignment.CenterEnd else Alignment.TopEnd))
-                    }
+                    TheFourGames(visit, air.night, halt, look, voice, travels)
                 } else {
                     RoundScreen(now, visit, look, voice) {
                         halt.depart(now, room.friends, moves)
@@ -145,6 +139,27 @@ internal fun KidsGames(
         }
     }
     halt.trip?.let { Rolls(it, speed) }
+}
+
+private fun Travels.onTheMap(visit: Visit, halt: Halt): Travels? =
+    takeIf { !playground && visit.round == null && halt.travelling == null }
+
+@Composable
+private fun BoxScope.TheFourGames(
+    visit: Visit,
+    night: Boolean,
+    halt: Halt,
+    look: Look,
+    voice: KidsVoice,
+    travels: Travels?,
+) {
+    val wide = look.room.wide
+    val corner = Modifier.align(if (wide) Alignment.TopEnd else Alignment.TopCenter)
+    AnimatedVisibility(halt.travelling == null, corner, fadeIn(), ExitTransition.None) { WhoDrives(look.room) }
+    Station(visit, night, halt, look, voice)
+    if (travels != null && halt.travelling == null) {
+        ToTheMap(travels, Modifier.align(if (wide) Alignment.CenterEnd else Alignment.TopEnd))
+    }
 }
 
 @Composable

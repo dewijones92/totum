@@ -73,7 +73,7 @@ internal fun PatchStop(travels: Travels, look: Look, voice: KidsVoice) {
                     val next = loading.put(size, wagon)
                     val fits = next != loading
                     loading = next
-                    travels.say(*listOfNotNull(size.spoken, next.asked?.spoken).toTypedArray())
+                    travels.say(listOfNotNull(size.spoken, next.asked?.spoken))
                     fits
                 }
             } else {
@@ -83,7 +83,7 @@ internal fun PatchStop(travels: Travels, look: Look, voice: KidsVoice) {
                     field = next
                     if (met.isNotEmpty()) {
                         val then = next.asked?.what?.word ?: Loading().asked?.spoken
-                        travels.say(*(met.map(Passenger::word) + listOfNotNull(then)).toTypedArray())
+                        travels.say(met.map(Passenger::word) + listOfNotNull(then))
                     }
                 }
             }

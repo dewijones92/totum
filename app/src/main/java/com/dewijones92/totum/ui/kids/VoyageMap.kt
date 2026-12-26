@@ -105,20 +105,20 @@ private fun TheMap(board: Board, travels: Travels, visit: Visit, look: Look, nig
     }
     Engine(map) { rolls.value }
     if (going) Flying(map) { flies.value }
-    Box(Modifier.fillMaxSize().safeDrawingPadding()) {
-        val corner = if (upright) Alignment.BottomCenter else Alignment.BottomEnd
-        if (visit.languages.size > 1) {
-            FlagRope(
-                visit = visit,
-                look = look,
-                across = if (upright) visit.languages.size + 1 else 2,
-                modifier = Modifier.align(corner).padding(EDGE),
-            )
-        }
-    }
+    if (visit.languages.size > 1) FlagsOnTheMap(visit, look, upright)
     val next = travels.voyage.train
     val at = map.middle(next).let { Dot(it.x / board.wide, it.y / board.high) }
     if (!going) Helping(next, board, Dot(at.x, at.y + 0.2f), Dot(at.x, at.y + 0.04f), help = null)
+}
+
+@Composable
+private fun FlagsOnTheMap(visit: Visit, look: Look, upright: Boolean) = Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+    FlagRope(
+        visit = visit,
+        look = look,
+        across = if (upright) visit.languages.size + 1 else 2,
+        modifier = Modifier.align(if (upright) Alignment.BottomCenter else Alignment.BottomEnd).padding(EDGE),
+    )
 }
 
 private fun MapPlan.MapOn.places(): List<Stop?> = listOf(null) + Stop.entries

@@ -18,9 +18,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.kids.Clip
 import com.dewijones92.totum.kids.KidsVoice
-import com.dewijones92.totum.kids.Language
-
-internal class Sign(val now: Language, val others: List<Language>, val onTurn: (Language?) -> Unit)
 
 @Composable
 internal fun Framed(
