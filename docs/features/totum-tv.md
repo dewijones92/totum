@@ -80,7 +80,7 @@ HEVC 2160p. Play it on the phone, or on another device."
 
 - **Finding it:** Totum TV stands first in the Cast list when it is ready on a TV in the same Wi-Fi. A very long name is cut there
   (58 bytes, a limit of the network), between two characters. "Totum TV · asks for a PIN once"
-  means this phone is not paired with it yet.
+  means this phone is not paired with it yet. What was chosen for it waits while the PIN is typed. Cancel lets go of both.
 - **Not found?** A paired TV stays in the list, last, and says what to do. A tap tries it at its last address, where
   it has to prove first that it is the same TV.
 - **Pairing:** type the PIN the TV shows. A TV that forgot the phone is forgotten by the phone too, and the next tap asks again. The

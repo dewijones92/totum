@@ -417,6 +417,74 @@ class AnItemForASlowTvTest {
     }
 
     @Test
+    fun `cancel in the strip while a PIN is asked for lets go of the item, whatever is typed after it`() = rigged {
+        pairedTvs.forget("tv-1")
+        chooses("a", on = totumTv)
+        assertEquals(listOf("Connecting to Totum TV"), shown)
+        assertEquals(true, controller.itemOnItsWay)
+
+        cancelsInTheStrip()
+        assertNull("the dialog goes with it", controller.pairingState.value)
+        controller.submitPin("246810")
+        waits(60_000)
+
+        assertEquals(0, playback.nearbyConnects.size)
+        assertEquals(emptyList<String>(), played)
+    }
+
+    @Test
+    fun `closing the PIN dialog lets go of the item and of the strip`() = rigged {
+        pairedTvs.forget("tv-1")
+        chooses("a", on = totumTv)
+
+        controller.cancelPairing()
+        waits(1_000)
+
+        assertEquals(emptyList<String>(), shown)
+        assertEquals(false, controller.itemOnItsWay)
+    }
+
+    @Test
+    fun `anything newer that is chosen while a PIN is asked for closes the dialog, and wins`() {
+        val newer = mapOf<String, Rig.() -> Unit>(
+            "something played on the phone" to { playsAskedFor.value++ },
+            "a home device" to { homeDevicePicks.value++ },
+            "this phone" to { controller.giveUp("this phone was chosen") },
+            "another TV" to { chooses("b", on = otherTv) },
+        )
+        newer.forEach { (what, choose) ->
+            rigged {
+                pairedTvs.forget("tv-1")
+                chooses("a", on = totumTv)
+                assertTrue(what, controller.pairingState.value is NearbyPairingUiState.AwaitingPin)
+
+                choose()
+                waits(1_000)
+
+                assertNull(what, controller.pairingState.value)
+                assertEquals(what, 0, playback.nearbyConnects.count { it.first == totumTv })
+            }
+        }
+    }
+
+    @Test
+    fun `Try again on a TV that forgot this phone asks for its PIN and then sends the same item`() = rigged {
+        chooses("a", on = totumTv)
+        pairedTvs.forget("tv-1")
+        playback.nearbyFails(totumTv, "❌ Totum TV: this phone is not paired with it")
+        waits(1_000)
+
+        controller.sends.tryAgain(starts.toSay.value!!)
+        waits(1_000)
+        assertTrue(controller.pairingState.value is NearbyPairingUiState.AwaitingPin)
+        controller.submitPin("246810")
+        waits(1_000)
+        answers(totumTv)
+
+        assertEquals(listOf("a"), played)
+    }
+
+    @Test
     fun `another TV chosen while the first connects gets its own item only`() = rigged {
         chooses("a")
         waits(1_000)

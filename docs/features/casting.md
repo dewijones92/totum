@@ -517,7 +517,8 @@ Chromecast. The wait is in the progress strip with Cancel. A TV that has not ans
 same item; a home device chosen before stays chosen until the TV is connected (ADR 303). A
 failure is a fact of its own (`nearbyMiss`), so a message left over from another TV ends no wait, and a TV that fails no longer hides
 the one that still plays. In a report: `the start on <name> is given up, with <item>: <why>`, `nothing was started: <name> ended as …`,
-`something newer was chosen meanwhile`. Tests: `AnItemForASlowTvTest`, `ConnectAttemptsTest`. Not covered: a TV tapped without an item
+`something newer was chosen meanwhile`. Where a device asks for a PIN, the item waits in the same place
+meanwhile. Tests: `AnItemForASlowTvTest`, `ConnectAttemptsTest`. Not covered: a TV tapped without an item
 still connects after a home device was chosen. Not tried on a real slow TV.
 
 ## What is happening (2026-12-26, [ADR 303](../adr/0303-one-card-says-what-is-happening-while-something-is-sent.md))

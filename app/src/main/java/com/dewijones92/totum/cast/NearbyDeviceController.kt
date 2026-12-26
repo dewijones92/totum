@@ -6,32 +6,19 @@ import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.toPlayableOrNull
 import com.dewijones92.totum.playback.PlaybackController
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
-import com.dewijones92.totum.playback.cast.discovery.DiscoveredProtocol
 import com.dewijones92.totum.playback.cast.tv.PairedTvs
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 data class NearbyProtocolChoice(
     val device: DiscoveredDevice,
     val options: List<DiscoveredDevice>,
     val pendingItem: PlayableItem?,
 )
-
-sealed interface NearbyPairingUiState {
-    val device: DiscoveredDevice
-
-    data class Starting(override val device: DiscoveredDevice) : NearbyPairingUiState
-    data class AwaitingPin(override val device: DiscoveredDevice) : NearbyPairingUiState
-    data class Verifying(override val device: DiscoveredDevice) : NearbyPairingUiState
-    data class Failed(override val device: DiscoveredDevice, val reason: String) : NearbyPairingUiState
-}
 
 /**
  * Coordinates tapping any discovered nearby LAN device across Totum TV, Chromecast, DLNA, and AirPlay,
@@ -40,18 +27,26 @@ sealed interface NearbyPairingUiState {
 @Suppress("LongParameterList")
 class NearbyDeviceController(
     scanner: NearbyScanner,
-    private val credentials: AirPlayCredentialStore,
+    credentials: AirPlayCredentialStore,
     private val playbackController: PlaybackController,
     selectPhoneTarget: () -> Unit,
     playOnPhone: suspend (PlayableItem) -> Unit,
     ports: DeviceSendPorts,
-    private val scope: CoroutineScope,
-    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
-    private val tvs: PairedTvs,
-    private val pairingFactory: (DiscoveredDevice) -> NearbyPairing = { nearbyPairing(it, tvs) },
+    scope: CoroutineScope,
+    ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    tvs: PairedTvs,
+    pairingFactory: (DiscoveredDevice) -> NearbyPairing = { nearbyPairing(it, tvs) },
 ) {
-    val sends: DeviceSends =
-        DeviceSends(scanner, ports, playbackController, selectPhoneTarget, playOnPhone, scope)
+    private val pins = PinPairing(credentials, tvs, scope, ioDispatcher, pairingFactory)
+
+    val sends: DeviceSends = DeviceSends(
+        SendRoads(scanner, playbackController, ports, pins),
+        ports,
+        playbackController,
+        selectPhoneTarget,
+        playOnPhone,
+        scope,
+    )
 
     val itemOnItsWay: Boolean get() = sends.itemOnItsWay
     val devices: StateFlow<List<DiscoveredDevice>> = scanner.devices
@@ -59,25 +54,12 @@ class NearbyDeviceController(
     val connectedDeviceName: StateFlow<String?> = playbackController.nearbyDeviceName
     val problem: StateFlow<String?> = playbackController.nearbyProblem
 
-    private val _pairingState = MutableStateFlow<NearbyPairingUiState?>(null)
-    val pairingState: StateFlow<NearbyPairingUiState?> = _pairingState.asStateFlow()
+    val pairingState: StateFlow<NearbyPairingUiState?> = pins.state
 
     private val _protocolChoiceState = MutableStateFlow<NearbyProtocolChoice?>(null)
     val protocolChoiceState: StateFlow<NearbyProtocolChoice?> = _protocolChoiceState.asStateFlow()
 
-    @Volatile
-    private var activeSession: NearbyPairing? = null
-
-    @Volatile
-    private var pendingItemAfterPairing: PlayableItem? = null
-
-    private var pairingJob: Job? = null
-
-    fun isPaired(device: DiscoveredDevice): Boolean = when (device.protocol) {
-        DiscoveredProtocol.TOTUM_TV -> tvs.secretFor(device.deviceId.orEmpty()) != null
-        DiscoveredProtocol.AIRPLAY -> !device.requiresPairing || credentials.load(credentialKey(device)) != null
-        DiscoveredProtocol.CHROMECAST, DiscoveredProtocol.DLNA -> true
-    }
+    fun isPaired(device: DiscoveredDevice): Boolean = pins.isPaired(device)
 
     fun connect(device: DiscoveredDevice) {
         selectOrConnect(device, pendingItem = null)
@@ -128,53 +110,12 @@ class NearbyDeviceController(
         connectInternal(device, pendingItem = pendingItem)
     }
 
-    fun submitPin(pin: String) {
-        val trimmed = pin.trim()
-        val state = _pairingState.value ?: return
-        val device = state.device
-        val session = activeSession
-        if (session == null) {
-            Diag.log(TAG, "dewidebug nearby submitPin with no open session for \"${device.name}\"; restarting")
-            startPairing(device, pendingItemAfterPairing)
-            return
-        }
-        pairingJob?.cancel()
-        _pairingState.value = NearbyPairingUiState.Verifying(device)
-        pairingJob = scope.launch {
-            val result = withContext(ioDispatcher) {
-                runCatching { session.finish(trimmed) }
-            }
-            closeActiveSession()
-            result.onSuccess { creds ->
-                creds?.let { credentials.save(credentialKey(device), it) }
-                val item = pendingItemAfterPairing
-                pendingItemAfterPairing = null
-                _pairingState.value = null
-                Diag.log(TAG, "dewidebug nearby paired with \"${device.name}\"; connecting now")
-                sends.choose(device, creds, item)
-            }.onFailure { err ->
-                val reason = err.message?.takeIf { it.isNotBlank() } ?: "Wrong PIN or pairing refused"
-                Diag.warn(TAG, "dewidebug nearby PIN verification failed for \"${device.name}\": $reason")
-                _pairingState.value = NearbyPairingUiState.Failed(device, reason)
-            }
-        }
-    }
+    fun submitPin(pin: String) = pins.submit(pin)
 
-    fun retryPairing() {
-        val device = _pairingState.value?.device ?: return
-        Diag.log(TAG, "dewidebug nearby retrying pairing for \"${device.name}\"")
-        startPairing(device, pendingItemAfterPairing)
-    }
+    fun retryPairing() = pins.retry()
 
     fun cancelPairing() {
-        pairingJob?.cancel()
-        pairingJob = null
-        closeActiveSession()
-        pendingItemAfterPairing = null
-        if (_pairingState.value != null) {
-            Diag.log(TAG, "dewidebug nearby pairing cancelled for \"${_pairingState.value?.device?.name}\"")
-            _pairingState.value = null
-        }
+        if (pairingState.value != null) giveUp("its PIN was not typed")
     }
 
     fun disconnect() {
@@ -191,60 +132,7 @@ class NearbyDeviceController(
             "dewidebug nearby tap: name=\"${device.name}\" protocol=${device.protocol} " +
                 "host=${device.host}:${device.port} pendingItem=${pendingItem?.item?.id?.value ?: "none"}",
         )
-        when (device.protocol) {
-            DiscoveredProtocol.CHROMECAST, DiscoveredProtocol.DLNA ->
-                sends.choose(device, credentials = null, item = pendingItem)
-            DiscoveredProtocol.TOTUM_TV -> {
-                if (isPaired(device)) {
-                    sends.choose(device, credentials = null, item = pendingItem)
-                } else {
-                    val item = pendingItem ?: sends.waitingFor(listOf(device))
-                    sends.giveUp("\"${device.name}\" was chosen")
-                    startPairing(device, item)
-                }
-            }
-            DiscoveredProtocol.AIRPLAY -> {
-                val saved = credentials.load(credentialKey(device))
-                if (saved != null || !device.requiresPairing) {
-                    sends.choose(device, saved, pendingItem)
-                } else {
-                    val item = pendingItem ?: sends.waitingFor(listOf(device))
-                    sends.giveUp("\"${device.name}\" was chosen")
-                    startPairing(device, item)
-                }
-            }
-        }
-    }
-
-    private fun startPairing(device: DiscoveredDevice, pendingItem: PlayableItem?) {
-        pairingJob?.cancel()
-        closeActiveSession()
-        pendingItemAfterPairing = pendingItem
-        _pairingState.value = NearbyPairingUiState.Starting(device)
-        val where = "${device.host}:${device.port}"
-        Diag.log(TAG, "dewidebug nearby starting ${device.protocol} PIN pairing for \"${device.name}\" ($where)")
-        pairingJob = scope.launch {
-            val handle = pairingFactory(device)
-            val result = withContext(ioDispatcher) {
-                runCatching { handle.begin() }
-            }
-            result.onSuccess {
-                activeSession = handle
-                _pairingState.value = NearbyPairingUiState.AwaitingPin(device)
-                Diag.log(TAG, "dewidebug nearby PIN prompt active on \"${device.name}\"")
-            }.onFailure { err ->
-                runCatching { handle.close() }
-                val reason = err.message?.takeIf { it.isNotBlank() } ?: "Could not start pairing"
-                Diag.warn(TAG, "dewidebug nearby pairing begin failed for \"${device.name}\": $reason")
-                _pairingState.value = NearbyPairingUiState.Failed(device, reason)
-            }
-        }
-    }
-
-    private fun closeActiveSession() {
-        val old = activeSession
-        activeSession = null
-        if (old != null) runCatching { old.close() }
+        sends.choose(device, pendingItem)
     }
 
     companion object {

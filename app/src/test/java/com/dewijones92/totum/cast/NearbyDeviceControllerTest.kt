@@ -13,8 +13,10 @@ import com.dewijones92.totum.playback.cast.tv.PairedTvsInMemory
 import com.dewijones92.totum.playback.fake.FakePlaybackController
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -197,11 +199,15 @@ class NearbyDeviceControllerTest {
             },
         )
 
+        val seen = mutableListOf<NearbyPairingUiState?>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            controller.pairingState.collect { seen += it }
+        }
+
         assertFalse(controller.isPaired(airplayUnpaired))
         controller.connect(airplayUnpaired)
-        assertEquals(NearbyPairingUiState.Starting(airplayUnpaired), controller.pairingState.value)
-
         advanceUntilIdle()
+        assertEquals(listOf(null, NearbyPairingUiState.Starting(airplayUnpaired)), seen.take(2))
         assertTrue(handle.begun)
         assertEquals(NearbyPairingUiState.AwaitingPin(airplayUnpaired), controller.pairingState.value)
 
@@ -258,6 +264,7 @@ class NearbyDeviceControllerTest {
         controller.connect(totumTv)
         advanceUntilIdle()
         assertEquals("forgotten, it asks again", 2, pinsAsked)
+        controller.cancelPairing()
     }
 
     @Test
@@ -279,6 +286,7 @@ class NearbyDeviceControllerTest {
 
         val failed = controller.pairingState.value as NearbyPairingUiState.Failed
         assertEquals("It does not answer. Open Totum TV on the TV, and try again", failed.reason)
+        controller.cancelPairing()
     }
 
     @Test
@@ -322,14 +330,14 @@ class NearbyDeviceControllerTest {
             playOnPhone = {},
             ports = sendPorts(),
             tvs = tvs,
-            scope = this,
+            scope = backgroundScope,
             ioDispatcher = StandardTestDispatcher(testScheduler),
             pairingFactory = { FakePairingHandle(onFinish = { sampleCreds }) },
         )
         controller.connect(dlna)
-        advanceUntilIdle()
+        runCurrent()
         controller.connect(second)
-        advanceUntilIdle()
+        runCurrent()
         return playback
     }
 
@@ -434,8 +442,9 @@ class NearbyDeviceControllerTest {
         assertEquals(NearbyPairingUiState.AwaitingPin(airplayUnpaired), controller.pairingState.value)
 
         controller.cancelPairing()
+        assertNull("the dialog goes at once", controller.pairingState.value)
+        advanceUntilIdle()
         assertTrue(handle.closed)
-        assertNull(controller.pairingState.value)
     }
 
     @Test

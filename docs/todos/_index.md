@@ -341,7 +341,7 @@ command).
 | [Media3 1.11 plays the silence at the end of an item](media3-1-11-trailing-silence.md) | playback | medium | fixed 2026-12-24: our players keep the fixed 10 ms work loop; soaked 2026-12-25, nothing worse (only a check by Dewi on the phone is still owed) |
 | [What the next library batch should take along](next-library-batch.md) | ci | low | open 2026-12-25: two CI runners, both Aerarium's, still on Ubuntu 24.04 |
 | [A TV that drops out during the hand-over loses the chosen item without a word](a-tv-that-drops-out-during-the-hand-over-loses-the-item.md) | casting | low | open 2026-12-26 |
-| [An item that waits while a PIN is typed is not on the card, and Cancel does not reach it](an-item-that-waits-for-a-pin-is-not-on-the-card.md) | casting | medium | open 2026-12-26; goes with whichever of the card and Totum TV comes second on main |
+| [An item that waits while a PIN is typed is not on the card, and Cancel does not reach it](an-item-that-waits-for-a-pin-is-not-on-the-card.md) | casting | medium | done 2026-12-26, with Totum TV |
 | [An item chosen for a TV just as that TV answers a tap without one may stay silent](an-item-chosen-just-as-its-tv-answers-an-empty-tap.md) | casting | low | open 2026-12-26 |
 | [The card does not name the app that answers on the device, or its version](the-card-does-not-name-the-app-on-the-device.md) | casting | low | open 2026-12-26 |
 | [Cancelling Kid TV while it starts leaves the TV connected](cancelling-kid-tv-leaves-the-tv-connected.md) | casting | medium | open 2026-12-25; waits until somebody can try it on a TV |

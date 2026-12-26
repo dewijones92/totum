@@ -75,6 +75,10 @@ connected. A nearby device's failure is said in its own words; Google's advice t
 while it connects is one try. One difference stays: a Chromecast that connects although something newer was played stays connected, and the
 connecting to a nearby device is given up.
 
+**A PIN is part of the wait** (Totum TV and AirPlay, same day). The item is in `DeviceSends` from the tap on, and its road asks for the PIN
+before it connects. So Cancel and a newer choice let go of it there too. The card has no step for it: before a device is connected there is
+no card of it. The dialog has the PIN and the strip has the wait.
+
 **On a narrow screen the buttons of the strip go below the words** when there is no room beside them (`SentenceBesideButtons`). On every
 strip the buttons have the colour of its words (`PlayerStrip`): the brand's orange on its blue was 2.3 to 1 in the light and 4.4 in the
 dark, and text needs 4.5.
