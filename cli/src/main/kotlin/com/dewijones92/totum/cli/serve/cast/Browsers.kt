@@ -147,6 +147,7 @@ internal class BrowserControl(
 
     override var onEnded: (failed: Boolean) -> Unit = {}
     override var onLost: (reason: String) -> Unit = {}
+    override var onPlaysNow: (playing: Boolean) -> Unit = {}
 
     override val screen: CastScreen? get() = screenProfile(screens.screenOf(screenId))
 

@@ -47,7 +47,7 @@ class DownloadStatsTest {
     @Test
     fun `a delete that is undone does not count as another download`() = runTest {
         inner.place(held("old"))
-        val deletes = PendingDownloadDeletes(inner, backgroundScope, NothingPending, isLocked = { false })
+        val deletes = PendingDownloadDeletes(inner, backgroundScope, NothingPending, { false }, undos = { _, _ -> })
         backgroundScope.launch { recordFinishedDownloads(deletes, log) }
         runCurrent()
 

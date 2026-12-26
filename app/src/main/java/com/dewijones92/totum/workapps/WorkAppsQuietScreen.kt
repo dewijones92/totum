@@ -120,7 +120,7 @@ private fun rememberGroupRemovals(workApps: WorkAppsQuiet, offers: SnackbarOffer
                 removed.group.name
             )
         },
-        remove = { id: String -> workApps.removeGroup(id, "page") },
+        remove = { id: String -> workApps.removeGroup(id, "page", offers) },
         restore = { workApps.restoreGroup(it, "undo") },
     )
     val app = rememberRemoveWithUndo(
@@ -128,6 +128,7 @@ private fun rememberGroupRemovals(workApps: WorkAppsQuiet, offers: SnackbarOffer
         undoLabel = undo,
         tag = WorkAppsQuiet.TAG,
         duration = SnackbarDuration.Long,
+        about = { removed: RemovedApp -> offersAboutQuietGroup(removed.groupId) },
         removedMessage = { removed: RemovedApp ->
             resources.getString(R.string.work_apps_app_removed, context.appLabel(removed.packageName))
         },

@@ -549,7 +549,12 @@ class VideosViewModel(
                         feeds = container.youTubeFeeds,
                         actions = container.youTubeActions,
                     ),
-                    groups = GroupServices(container.sourceGroupStore, container.groupFeed, container.groupNews),
+                    groups = GroupServices(
+                        container.sourceGroupStore,
+                        container.groupFeed,
+                        container.teller,
+                        container.groupNews,
+                    ),
                     feedCache = container.feedCache,
                     holdFirstFetch = { container.appPreferences.settings.value.feedHiddenUntilAsked },
                     subscriptionShorts = SubscriptionShorts(container.youTubeChannel),

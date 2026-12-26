@@ -18,7 +18,7 @@ internal class Told(
  * What waits to be read, and which is next.
  *
  * - What answers a tap of this moment, such as an Undo, comes before everything else.
- * - Of what went well only the newest waits.
+ * - Of what went well only the newest waits, and so it is with failures about the same thing.
  * - At most [MOST_FAILURES] failures wait as themselves. From the next one on it is the newest, and one line that says
  *   how many more there were, in the words of [rest].
  * - What waits for the bar only is dropped once it is old: whatever failed may have worked since.
@@ -33,8 +33,15 @@ internal class WaitingLine(private val rest: (tags: List<String>) -> String, pri
 
     fun add(new: Told) {
         if (new.message.isPassing) waiting.removeAll { it.message.isPassing }
+        if (new.message is Message.Failure && new.message.about != null) dropOlderAbout(new.message.about)
         waiting += new
         if (new.message is Message.Failure) gather(new)
+    }
+
+    private fun dropOlderAbout(what: String) {
+        val older = waiting.filter { (it.message as? Message.Failure)?.about == what }
+        waiting.removeAll(older)
+        older.forEach { note("a newer one is about the same, so this one is not told: ${it.message.kind}") }
     }
 
     private fun gather(newest: Told) {
@@ -76,7 +83,11 @@ internal class WaitingLine(private val rest: (tags: List<String>) -> String, pri
         old.forEach { note("too old to tell after ${now - it.at}ms, dropped: ${it.message.kind}") }
     }
 
-    fun clear() = waiting.clear()
+    fun takeBack(why: String, which: (Message) -> Boolean) {
+        val gone = waiting.filter { which(it.message) }
+        waiting.removeAll(gone)
+        gone.forEach { note("taken back before it was read, $why: ${it.message.kind}") }
+    }
 
     private val Message.keptForMs: Long get() = if (answersATap) AN_OFFER_KEPT_FOR_MS else A_FAILURE_KEPT_FOR_MS
 

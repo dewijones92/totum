@@ -35,6 +35,8 @@ class PendingDownloadDeletesTest {
         }
     }
 
+    private val withdrawn = mutableListOf<String>()
+
     private fun playable(id: String, title: String = id) = PlayableItem(
         item = MediaItem(MediaItemId(id), SourceId("ch"), title, publishedAt = null, duration = null),
         handle = PlayHandle.Video(HttpUrl.of("https://youtube.com/watch?v=$id")),
@@ -61,6 +63,7 @@ class PendingDownloadDeletesTest {
             scope = backgroundScope,
             store = store,
             isLocked = { it in locked },
+            undos = { about, _ -> withdrawn += about },
             windowMs = WINDOW,
             now = { currentTime },
         )
@@ -210,7 +213,8 @@ class PendingDownloadDeletesTest {
         inner.place(DownloadedMedia(playable("b"), "/fake/b.mp4", false))
         val store = MemoryStore(setOf(id("a")))
 
-        val deletes = PendingDownloadDeletes(inner, backgroundScope, store, { false }, WINDOW) { currentTime }
+        val deletes =
+            PendingDownloadDeletes(inner, backgroundScope, store, { false }, { _, _ -> }, WINDOW) { currentTime }
 
         assertEquals("hidden from the first frame", setOf(id("a")), deletes.pending.value)
         assertEquals(listOf("b"), deletes.observeDownloaded().first().map { it.item.id.value })
@@ -248,5 +252,23 @@ class PendingDownloadDeletesTest {
     private companion object {
         const val WINDOW = 12_000L
         const val ANNOUNCE_MS = 300L
+    }
+
+    @Test
+    fun `its Undo is taken back once the files are gone, and not before`() = runTest {
+        val rig = rig("a", "b")
+        val offered = mutableListOf<DeleteOffer>()
+        backgroundScope.launch { rig.deletes.offers.collect { offered += it } }
+        rig.deletes.deleteSoon(id("a"))
+        rig.deletes.deleteSoon(id("b"))
+
+        advanceTimeBy(ANNOUNCE_MS + WINDOW - 50)
+        runCurrent()
+        assertTrue(withdrawn.isEmpty())
+
+        advanceTimeBy(100)
+        runCurrent()
+        assertTrue(rig.onDisk().isEmpty())
+        assertEquals(listOf(offered.single().about), withdrawn)
     }
 }

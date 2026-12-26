@@ -62,7 +62,11 @@ class LocalPlaylistsViewModel(
                 LocalPlaylistsViewModel(
                     container.localPlaylistStore,
                     container.downloadManager,
-                    PlaylistRemovals(container.localPlaylistStore, container.applicationScope),
+                    PlaylistRemovals(
+                        container.localPlaylistStore,
+                        container.applicationScope,
+                        container.teller,
+                    ),
                 )
             }
         }

@@ -32,11 +32,16 @@ lay behind the keyboard: the Undo on the search page could not be tapped while t
   kept for the bar: 2 minutes for a failure, because it may have worked since, and 10 for an offer such as Undo.
 - **Time to read:** 1.5 s and 60 ms a character, from 4 to 10 s, and longer when Android's accessibility setting asks.
 - **Who gives way.** What went well gives way after 2 s once something waits. A failure and an offer keep their time. What
-  answers a tap of this moment comes before all that waits. Of what went well only the newest waits.
+  answers a tap of this moment comes before all that waits. Of what went well only the newest waits, and so it is with
+  failures about the same thing: of two items one TV would not play, the newer is told.
 - **Many failures.** Three wait as themselves. From the fourth on it is the newest, and one line for the others:
   "⚠️ 7 more could not be played", or "⚠️ 7 more did not work" when they are of several kinds. That line has no button.
 - **Covered while it is shown** (a sheet opens over it): a failure comes back with its whole time, an offer does so once.
   Covered within half a second it was not told at all, so it waits again.
+- **An offer that can no longer be done is taken back** (`Withdraws`). It names what it needs (`Message.about`), and whoever
+  deletes that calls `withdraw` with the same name, after the delete has happened: a group, a playlist, a group of work
+  apps, and a downloaded file once its 12 seconds are over. The log says why. An Undo about another one stays. An Undo of the
+  queue stays too: it says itself when the queue has changed since.
 - **The words.** What may be a toast has at most 36 characters of ours, and a name or a reason comes last. On the bar our
   own words take at most four lines at the largest letters. The 36 hold for a tablet's words too: "tablet" is a letter longer
   than "phone" (ADR 292).
@@ -55,7 +60,7 @@ lay behind the keyboard: the Undo on the search page could not be tapped while t
 - A message can wait: for a failure being read, at most 10 s.
 - When the app is left while a message is on the bar, it is a toast if it was there for under half a second. After that a
   failure or an offer comes back with the app, within its 2 or 10 minutes, and what went well does not.
-- What is told is not taken back. Whoever can learn that it is no longer true keeps it until a page is open, as `CastStarts`
+- What is told is not taken back, save an offer that can no longer be done (below). Whoever can learn that it is no longer true keeps it until a page is open, as `CastStarts`
   does with a TV that did not connect ([ADR 294](0294-a-tv-that-does-not-connect-says-so-and-gets-nothing.md)). Left as it is: under a sheet that stays open, the
   message can still come after the TV has connected.
 - A screen reader reads the bar out by itself, as it did a toast (`paneTitle`). What TalkBack says aloud was not heard.

@@ -88,10 +88,11 @@ internal class MessageBoard(
         return true
     }
 
-    fun forget() {
-        line.clear()
-        last = null
-        showing?.let { end(it.id, "forgotten") }
+    /** Takes back those messages [which] says, whether they wait or are on the bar. */
+    fun takeBack(why: String, which: (Message) -> Boolean) {
+        line.takeBack(why, which)
+        last = last?.takeUnless { which(it.message) }
+        showing?.takeIf { which(it.message) }?.let { end(it.id, "taken back from the bar, $why") }
     }
 
     fun look(now: Long): Look {

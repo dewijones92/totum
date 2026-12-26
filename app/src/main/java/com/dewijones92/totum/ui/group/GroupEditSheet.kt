@@ -60,12 +60,13 @@ internal fun GroupEditSheet(container: AppContainer, group: SourceGroup, onDismi
     var query by rememberSaveable { mutableStateOf("") }
     var confirmingDelete by rememberSaveable { mutableStateOf(false) }
     val resources = LocalResources.current
-    val actions = remember(store) { GroupActions(store) }
+    val actions = remember(store) { GroupActions(store, container.teller) }
     val offers = rememberSnackbarOffers(container.teller)
     val removeWithUndo = rememberRemoveWithUndo(
         offers = offers,
         undoLabel = stringResource(R.string.undo),
         tag = "group",
+        about = { group.offersAbout },
         removedMessage = { gone: RemovedMember ->
             resources.getString(R.string.group_member_removed, gone.source.title)
         },
@@ -113,8 +114,8 @@ internal fun GroupEditSheet(container: AppContainer, group: SourceGroup, onDismi
     }
     if (confirmingDelete) {
         DeleteConfirm(group.name, onClose = { confirmingDelete = false }) {
-            Diag.log("group", "\"${group.name}\" deleted from its page (${group.members.size} channels)")
-            container.applicationScope.launch { store.delete(group.id) }
+            Diag.log("group", "\"${group.name}\" is to be deleted, asked on its page")
+            container.applicationScope.launch { actions.delete(group) }
             onDismiss()
             onDeleted()
         }

@@ -176,7 +176,7 @@ class ChannelTabsReloadTest {
                 scope,
             ),
             downloads = FakeDownloadManager(),
-            groups = GroupServices(FakeSourceGroupStore(emptyList()), GroupFeed { emptyList() }),
+            groups = GroupServices(FakeSourceGroupStore(emptyList()), GroupFeed { emptyList() }, { _, _ -> }),
             now = { clockMs },
         )
         backgroundScope.launch { model.uiState.collect {} }

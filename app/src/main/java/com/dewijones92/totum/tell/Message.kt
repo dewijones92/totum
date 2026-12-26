@@ -9,16 +9,22 @@ sealed interface Message {
     val tag: String
     val button: MessageButton?
 
+    /** What it is about, where a newer message or [Teller.withdraw] has to find it. */
+    val about: String?
+
     data class Plain(
         override val words: String,
         override val tag: String,
         override val button: MessageButton? = null,
+        override val about: String? = null,
     ) : Message
 
+    /** Of several that wait and are [about] the same thing, only the newest is told. */
     data class Failure(
         override val words: String,
         override val tag: String,
         override val button: MessageButton? = null,
+        override val about: String? = null,
     ) : Message
 }
 

@@ -13,6 +13,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
+/** Takes back what was offered and can no longer be done: an Undo about a group that is deleted itself. */
+fun interface Withdraws {
+    /** Every offer [about] this one thing goes, and no other. What failed stays told. */
+    fun withdraw(about: String, why: String)
+}
+
 /**
  * The one way the app tells something in passing, from any thread and whether or not one of its pages is open: on the
  * bar of the page in front, which shows every word, or as a toast where no page can show it. [MessageBoard] has the
@@ -24,7 +30,7 @@ class Teller(
     readingMs: (Message) -> Long = ::readingTimeMs,
     rest: (tags: List<String>) -> String = { "⚠️ +${it.size}" },
     private val nowMs: () -> Long = { System.nanoTime() / NANOS_PER_MS },
-) {
+) : Withdraws {
     private val board = MessageBoard(readingMs, rest) { Diag.log("tell", "dewidebug $it") }
     private val onTheBar = MutableStateFlow<Shown?>(null)
     private var lookingAgain: Job? = null
@@ -52,8 +58,11 @@ class Teller(
         if (change { board.end(shown.id, "its button was tapped") }) shown.message.button?.onTap?.invoke()
     }
 
+    override fun withdraw(about: String, why: String) =
+        change { board.takeBack(why) { it.answersATap && it.about == about } }
+
     /** Nothing shown, nothing waiting: for a test, which must not find the messages of the one before it. */
-    fun forget() = change { board.forget() }
+    fun forget() = change { board.takeBack("forgotten") { true } }
 
     @Synchronized
     private fun <T> change(what: (Long) -> T): T {

@@ -105,6 +105,7 @@ class VideosGroupFeedTest {
             groups = GroupServices(
                 FakeSourceGroupStore(listOf(group)),
                 GroupFeed { channelReads() },
+                { _, _ -> },
             ),
         )
     }
