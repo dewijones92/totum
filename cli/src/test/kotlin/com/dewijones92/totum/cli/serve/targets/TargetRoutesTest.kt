@@ -367,4 +367,97 @@ class TargetRoutesTest {
 
         assertEquals(QueueEdit.VERSION, answer.queueEdits)
     }
+
+    private fun adding(id: String) = TargetsJson.encodeToString(
+        TargetQueueRequest.serializer(),
+        TargetQueueRequest(listOf(podcastItem(id)), QueueMode.END),
+    )
+
+    private fun naming(held: TargetState) = "have=${held.revision}@bar&mark=${held.revisionMark}@bar"
+
+    @Test
+    fun `a phone that names the mark gets only the new row from an add, an edit and a read`() {
+        call("POST", "/targets/queue?id=bar", queue(listOf("a", "b", "c")))
+        val held = listed()
+
+        val added = stateOf(call("POST", "/targets/queue?id=bar&${naming(held)}", adding("d")).second)
+        val removing = control(TargetControl(TargetAction.EDIT, edit = QueueEdit.Remove(listOf("b"))))
+        val removed = stateOf(call("POST", "/targets/control?id=bar&${naming(held)}", removing).second)
+        val read = listed("?${naming(held)}")
+
+        assertEquals(1, added.change?.rowsSent)
+        listOf(added to "abcd", removed to "acd", read to "acd").forEach { (answer, ids) ->
+            assertTrue(answer.entries.isEmpty())
+            assertFalse(answer.entriesUnchanged)
+            val whole = checkNotNull(answer.change?.appliedTo(held.entries))
+            assertEquals(ids.map { "$it" }, whole.map { it.item.itemId })
+        }
+        assertEquals(listed().entries, read.change?.appliedTo(held.entries))
+    }
+
+    @Test
+    fun `two phones on one device each get the change from the list they hold`() {
+        call("POST", "/targets/queue?id=bar", queue(listOf("a", "b")))
+        val first = listed()
+        call("POST", "/targets/queue?id=bar", adding("c"))
+        val second = listed()
+        call("POST", "/targets/queue?id=bar", adding("d"))
+        val now = listed().entries
+
+        val toFirst = checkNotNull(listed("?${naming(first)}").change)
+        val toSecond = checkNotNull(listed("?${naming(second)}").change)
+
+        assertEquals(listOf(2, 1), listOf(toFirst.rowsSent, toSecond.rowsSent))
+        assertEquals(now, toFirst.appliedTo(first.entries))
+        assertEquals(now, toSecond.appliedTo(second.entries))
+    }
+
+    @Test
+    fun `a revision with the mark of another run of the Pi is never taken for this one's`() {
+        call("POST", "/targets/queue?id=bar", queue(listOf("a", "b")))
+        val held = listed()
+
+        val answer = listed("?have=${held.revision}@bar&mark=yesterday@bar")
+
+        assertFalse(answer.entriesUnchanged)
+        assertEquals(held.entries, answer.entries)
+        assertEquals(held.revisionMark, answer.revisionMark)
+    }
+
+    @Test
+    fun `a revision this Pi does not remember is answered in full`() {
+        call("POST", "/targets/queue?id=bar", queue(listOf("a", "b")))
+        val held = listed()
+
+        val answer = listed("?have=${held.revision - 1}@bar&mark=${held.revisionMark}@bar")
+
+        assertEquals(held.entries, answer.entries)
+        assertEquals(null, answer.change)
+    }
+
+    @Test
+    fun `a refused edit sends no list to a phone that names the mark, and its next read gets what changed`() {
+        call("POST", "/targets/queue?id=bar", queue(listOf("a", "b")))
+        val held = listed()
+        call("POST", "/targets/queue?id=bar", adding("c"))
+        val stale = control(TargetControl(TargetAction.EDIT, edit = QueueEdit.PlayInstead("b"), playingId = "b"))
+
+        val (code, text) = call("POST", "/targets/control?id=bar&${naming(held)}", stale)
+
+        assertEquals(409, code)
+        assertEquals(setOf("error"), TargetsJson.parseToJsonElement(text).jsonObject.keys)
+        assertEquals(1, listed("?${naming(held)}").change?.rowsSent)
+    }
+
+    @Test
+    fun `one row added to a list of 6000 is a small answer`() {
+        call("POST", "/targets/queue?id=bar", queue((1..6_000).map { "item-$it" }))
+        val held = listed()
+
+        val whole = call("POST", "/targets/queue?id=bar", adding("one")).second.length
+        val change = call("POST", "/targets/queue?id=bar&${naming(held)}", adding("two")).second.length
+
+        println("dewidebug one row added to 6000: whole=$whole changed=$change characters")
+        assertTrue("$change of $whole", change < 5_000 && whole > 1_000_000)
+    }
 }
