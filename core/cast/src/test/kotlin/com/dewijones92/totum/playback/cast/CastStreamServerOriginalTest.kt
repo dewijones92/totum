@@ -6,6 +6,7 @@ import com.dewijones92.totum.playback.cast.control.FileKind
 import com.dewijones92.totum.playback.cast.control.InsteadOfIt
 import com.dewijones92.totum.playback.cast.control.NoOriginal
 import com.dewijones92.totum.playback.cast.control.TakesFile
+import com.dewijones92.totum.playback.cast.control.TakesFiles
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -62,7 +63,7 @@ class CastStreamServerOriginalTest {
     private fun original(
         item: CastItem,
         owner: String = "TV",
-        takes: (FileKind) -> TakesFile = { TakesFile.As(it.type) },
+        takes: TakesFiles = TakesFiles { TakesFile.As(it.type) },
     ) = server.originalFor(item, owner, takes)
 
     private fun given(item: CastItem, owner: String = "TV"): Original.Given = original(item, owner) as Original.Given
@@ -284,12 +285,25 @@ class CastStreamServerOriginalTest {
     fun `the device says under which name it takes the file, and what it does not take is not given`() {
         val song = CastItem("song", resource("song.mp3").path)
 
-        val named = original(song, takes = { TakesFile.As("audio/mp3") }) as Original.Given
-        val refused = original(song, takes = { TakesFile.No(NoOriginal.NOT_ON_ITS_LIST) }) as Original.None
+        val named = original(song, takes = TakesFiles { TakesFile.As("audio/mp3") }) as Original.Given
+        val refused = original(song, takes = TakesFiles { TakesFile.No(NoOriginal.NOT_ON_ITS_LIST) }) as Original.None
 
         assertEquals("audio/mp3", named.type)
         assertEquals("audio/mp3", asked(named.url, "HEAD").contentType)
         assertEquals(NoOriginal.NOT_ON_ITS_LIST, refused.why)
+    }
+
+    @Test
+    fun `a device with no screen has no original, and nothing is fetched to find that out`() {
+        val song = CastItem("song", source(answer = whole(resource("song.mp3"), "audio/mpeg")), listening = true)
+        val speaker = object : TakesFiles {
+            override fun takes(file: FileKind) = TakesFile.As(file.type)
+            override val takesNone = NoOriginal.NO_SCREEN
+        }
+
+        assertEquals(NoOriginal.NO_SCREEN, (original(song, takes = speaker) as Original.None).why)
+        assertTrue(askedOfTheSource.isEmpty())
+        assertEquals("audio/mpeg", given(song).type)
     }
 
     @Test

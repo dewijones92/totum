@@ -9,6 +9,10 @@ import com.dewijones92.totum.domain.Picture
 import com.dewijones92.totum.playback.EXTRA_AUDIO_ONLY
 import com.dewijones92.totum.playback.SilenceCuttingAudioProcessor
 import com.dewijones92.totum.playback.VolumeBoost
+import com.dewijones92.totum.playback.cast.control.FileKind
+import com.dewijones92.totum.playback.cast.control.NoOriginal
+import com.dewijones92.totum.playback.cast.control.TakesFile
+import com.dewijones92.totum.playback.cast.control.TakesFiles
 import com.dewijones92.totum.playback.putPicture
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -50,6 +54,22 @@ class WhatANearbyTvIsToldAboutThePictureTest {
         val file = File(instrumentation.targetContext.cacheDir, asset).also(files::add)
         instrumentation.context.assets.open(asset).use { from -> file.outputStream().use(from::copyTo) }
         return file.absolutePath
+    }
+
+    @Test
+    fun aSpeakerGetsTheSoundTotumWorksOnAndATvGetsTheFile() {
+        val song = onThisPhone("keyframes-every-5s-sound-only.m4a")
+        val item = MediaItem.Builder().setMediaId("a-podcast").setUri(song).build()
+        val speaker = object : TakesFiles {
+            override fun takes(file: FileKind) = TakesFile.As(file.type)
+            override val takesNone = NoOriginal.NO_SCREEN
+        }
+
+        val there = checkNotNull(streams.urlForNearby(item, "A speaker", CastFormat.HLS, speaker)).url
+        val onATv = checkNotNull(streams.urlForNearby(item, "A TV", CastFormat.HLS)).url
+
+        assertEquals("hls.m3u8", there.substringAfterLast('/'))
+        assertEquals("original.m4a", onATv.substringAfterLast('/'))
     }
 
     private fun hasPicture(

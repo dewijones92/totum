@@ -11,9 +11,8 @@ import com.dewijones92.totum.playback.CastCodecStep
 import com.dewijones92.totum.playback.CastProblem
 import com.dewijones92.totum.playback.CastStage
 import com.dewijones92.totum.playback.cast.control.CastLoad
-import com.dewijones92.totum.playback.cast.control.FileKind
 import com.dewijones92.totum.playback.cast.control.InsteadOfIt
-import com.dewijones92.totum.playback.cast.control.TakesFile
+import com.dewijones92.totum.playback.cast.control.TakesFiles
 import java.io.File
 import java.io.IOException
 import java.net.URI
@@ -810,7 +809,7 @@ public class CastStreamServer(
         return "$base/c/${open(item, sources, base, format)}/${format.file}"
     }
 
-    public fun originalFor(item: CastItem, owner: String, takes: (FileKind) -> TakesFile): Original {
+    public fun originalFor(item: CastItem, owner: String, takes: TakesFiles): Original {
         val token = random.token()
         val given = originals.open(item, owner, token, boundBase(), takes)
         if (given is Original.Given) {

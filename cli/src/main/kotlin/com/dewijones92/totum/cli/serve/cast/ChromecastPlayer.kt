@@ -217,7 +217,7 @@ internal class ChromecastPlayer(
 
     private fun theOriginal(request: PlayRequest, item: CastItem): CastLoad? {
         if (!streams.available || control.format == CastFormat.DASH) return null
-        return streams.originals.loadOf(tv, item, request, control::takes) { theOtherWay(request, item, it) }
+        return streams.originals.loadOf(tv, item, request, control) { theOtherWay(request, item, it) }
     }
 
     private fun theOtherWay(request: PlayRequest, item: CastItem, atMs: Long): CastLoad? {

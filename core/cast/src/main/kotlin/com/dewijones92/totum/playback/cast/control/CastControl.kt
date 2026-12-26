@@ -32,10 +32,11 @@ public class CastReading(
 }
 
 @Suppress("TooManyFunctions")
-public interface CastControl {
+public interface CastControl : TakesFiles {
     public fun load(url: String, contentType: String, title: String, startAtMs: Long, picture: Boolean)
     public fun load(what: CastLoad): Unit = load(what.url, what.contentType, what.title, what.startAtMs, what.picture)
-    public fun takes(file: FileKind): TakesFile = TakesFile.As(file.type)
+    override fun takes(file: FileKind): TakesFile = TakesFile.As(file.type)
+    override val takesNone: NoOriginal? get() = NoOriginal.NO_SCREEN.takeUnless { showsPictures }
     public fun pause(paused: Boolean)
     public fun seek(positionMs: Long)
     public fun volume(percent: Int)

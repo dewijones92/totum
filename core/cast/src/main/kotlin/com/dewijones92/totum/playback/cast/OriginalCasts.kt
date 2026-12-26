@@ -6,6 +6,7 @@ import com.dewijones92.totum.playback.cast.control.FileFacts
 import com.dewijones92.totum.playback.cast.control.FileKind
 import com.dewijones92.totum.playback.cast.control.NoOriginal
 import com.dewijones92.totum.playback.cast.control.TakesFile
+import com.dewijones92.totum.playback.cast.control.TakesFiles
 import java.io.File
 import java.io.FilterInputStream
 import java.io.IOException
@@ -35,16 +36,18 @@ internal class OriginalCasts(
         owner: String,
         token: String,
         base: String?,
-        takes: (FileKind) -> TakesFile,
+        takes: TakesFiles,
     ): Original {
         letGoOfWhat(owner)
         val address = item.wholeAddress()
+        val takesNone = takes.takesNone
         return when {
+            takesNone != null -> noneOf(item, takesNone)
             address == null -> noneOf(item, NoOriginal.COMES_APART)
             CastStreamServer.isAList(address) -> noneOf(item, NoOriginal.A_LIST)
             base == null -> noneOf(item, NoOriginal.NO_PLACE_TO_FETCH_IT)
             else -> readable(item, address) { file, kind ->
-                when (val taken = takes(kind)) {
+                when (val taken = takes.takes(kind)) {
                     is TakesFile.No -> noneOf(item, taken.why, kind)
                     is TakesFile.As -> {
                         entries[token] = Entry(item.mediaId, owner, file, taken.type)

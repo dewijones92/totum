@@ -602,7 +602,7 @@ a real TV.
 
 ## The original file (2026-12-26, [ADR 304](../adr/0304-a-tv-that-plays-files-is-given-the-original.md))
 
-A DLNA or AirPlay device and Kodi are given the file itself when an item is one file: a film or a phone video with its picture, HEVC too,
+Kodi, a TV or another DLNA or AirPlay device with a screen is given the file itself when an item is one file: a film or a phone video with its picture, HEVC too,
 a song, a podcast, and only the sound of a video that has a file of its own for it. The phone or the Pi passes on just the part that is
 asked for. The device sees one address of ours, good for that item only.
 
@@ -631,8 +631,8 @@ worse than on main.
 | a live stream | ✅ | ✅ | ✅ | ✅ |
 | a photo | 🟡 not sent | 🟡 not sent | 🟡 not sent | 🟡 not sent |
 
-What is one file is sent as it is ([ADR 304](../adr/0304-a-tv-that-plays-files-is-given-the-original.md)). Only what comes apart is still a
-list of fMP4 pieces. The break at a jump is Kodi's own, for any such list: its FFmpeg 6.0.1 does not read the header again after one. TS
+What is one file is sent as it is ([ADR 304](../adr/0304-a-tv-that-plays-files-is-given-the-original.md)). What comes apart and a film in
+pieces are still a list of fMP4 pieces. The break at a jump is Kodi's own, for any such list: its FFmpeg 6.0.1 does not read the header again after one. TS
 pieces do not have it, so they are the next step.
 
 The media are made for the test: "a YouTube video" is a file whose picture and sound come apart, as YouTube gives them. Chromecast and

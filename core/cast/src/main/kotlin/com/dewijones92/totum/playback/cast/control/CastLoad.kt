@@ -25,6 +25,7 @@ public class CastLoad(
 public class InsteadOfIt(public val what: CastLoad, public val theDeviceWouldNot: Boolean)
 
 public enum class NoOriginal(public val why: String) {
+    NO_SCREEN("the device has no screen, so its sound goes on being worked on here"),
     COMES_APART("its picture and its sound come apart"),
     A_LIST("it is live, or a list of pieces"),
     ONLY_THE_SOUND_OF_A_FILM("only the sound of a film was asked for"),
@@ -34,6 +35,11 @@ public enum class NoOriginal(public val why: String) {
     NOT_ON_ITS_LIST("the device does not list this kind of file"),
     THIS_WAY_CANNOT_CARRY_IT("this way to the device does not carry this kind of file"),
     REFUSED_BEFORE("the device refused this kind of file before"),
+}
+
+public fun interface TakesFiles {
+    public fun takes(file: FileKind): TakesFile
+    public val takesNone: NoOriginal? get() = null
 }
 
 public sealed interface TakesFile {

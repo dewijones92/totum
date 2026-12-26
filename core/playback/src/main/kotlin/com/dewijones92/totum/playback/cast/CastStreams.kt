@@ -20,8 +20,8 @@ import com.dewijones92.totum.playback.SilenceCuttingAudioProcessor
 import com.dewijones92.totum.playback.SpeechGate
 import com.dewijones92.totum.playback.VolumeBoost
 import com.dewijones92.totum.playback.cast.control.CastLoad
-import com.dewijones92.totum.playback.cast.control.FileKind
 import com.dewijones92.totum.playback.cast.control.TakesFile
+import com.dewijones92.totum.playback.cast.control.TakesFiles
 import com.dewijones92.totum.playback.picture
 import java.io.File
 
@@ -122,7 +122,7 @@ internal class CastStreams(
         item: MediaItem,
         model: String?,
         format: CastFormat,
-        takes: (FileKind) -> TakesFile = { TakesFile.As(it.type) },
+        takes: TakesFiles = TakesFiles { TakesFile.As(it.type) },
     ): NearbyStream? {
         val uri = item.localConfiguration?.uri?.toString() ?: return null
         val castItem = item.toCastItem(uri)

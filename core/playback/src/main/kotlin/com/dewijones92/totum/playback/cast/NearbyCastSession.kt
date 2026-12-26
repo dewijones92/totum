@@ -43,7 +43,7 @@ internal class NearbyCastSession(
 
     private val controlPlayer = CastControlPlayer(
         urlFor = { item, control ->
-            streams.urlForNearby(item, control.model ?: activeDevice?.model, control.format, control::takes)
+            streams.urlForNearby(item, control.model ?: activeDevice?.model, control.format, control)
         },
         onLost = { reason -> handleConnectionLost(reason) },
         onVolumeChanged = { percent -> status.nearbyVolume(percent) },
