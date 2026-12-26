@@ -64,7 +64,7 @@ class DlnaControlTest {
     private fun described(r: FakeRenderer): Pair<String, String> {
         val didl = r.last("SetAVTransportURI").args.getValue("CurrentURIMetaData")
         return didl.substringAfter("<upnp:class>").substringBefore("</upnp:class>") to
-            didl.substringAfter("protocolInfo=\"http-get:*:").substringBefore(":*\"")
+            didl.substringAfter("protocolInfo=\"http-get:*:").substringBefore(":")
     }
 
     @Test
@@ -420,6 +420,39 @@ class DlnaControlTest {
             assertFalse(ready(control(it)).showsPictures)
         }
         assertTrue(control().showsPictures)
+    }
+
+    private fun takes(sink: String, type: String): TakesFile =
+        FakeRenderer(sink = sink).use { ready(control(it)).takes(FileKind(type)) }
+
+    @Test
+    fun `a kind of file the renderer lists is taken under the name the renderer gives it`() {
+        val sink = "http-get:*:Video/MP4:*,http-get:*:video/x-mkv:DLNA.ORG_PN=X,http-get:*:audio/x-m4a:*"
+
+        assertEquals(TakesFile.As("Video/MP4"), takes(sink, "video/mp4"))
+        assertEquals(TakesFile.As("video/x-mkv"), takes(sink, "video/x-matroska"))
+        assertEquals(TakesFile.As("audio/x-m4a"), takes(sink, "audio/mp4"))
+        assertEquals(TakesFile.No(NoOriginal.NOT_ON_ITS_LIST), takes(sink, "video/webm"))
+        assertEquals(TakesFile.No(NoOriginal.NOT_ON_ITS_LIST), takes(sink, "audio/flac"))
+    }
+
+    @Test
+    fun `a renderer that takes anything, or says nothing, is given any kind of file by its own name`() {
+        assertEquals(TakesFile.As("video/webm"), takes("http-get:*:audio/mpeg:*,http-get:*:*:*", "video/webm"))
+        assertEquals(TakesFile.As("video/webm"), takes("http-get:*:video/*:*", "video/webm"))
+        assertEquals(TakesFile.No(NoOriginal.NOT_ON_ITS_LIST), takes("http-get:*:video/*:*", "audio/mpeg"))
+        assertEquals(TakesFile.As("audio/flac"), takes("", "audio/flac"))
+        assertEquals("not asked yet", TakesFile.As("video/webm"), control().takes(FileKind("video/webm")))
+    }
+
+    @Test
+    fun `a whole file keeps its own type, though the renderer lists a list of pieces too`() {
+        val c = ready()
+        val file = FileFacts(FileKind("video/mp4"), bytes = 10)
+
+        c.load(CastLoad("http://phone/c/a/original.mp4", "video/mp4", "Film", 0, picture = true, file = file))
+
+        assertEquals("object.item.videoItem" to "video/mp4", described(renderer))
     }
 
     @Test
