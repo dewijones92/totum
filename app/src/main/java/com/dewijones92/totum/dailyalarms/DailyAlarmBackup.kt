@@ -6,9 +6,14 @@ import java.time.LocalDate
 
 internal fun mergedAlarms(phone: List<DailyAlarm>, saved: List<DailyAlarm>, today: LocalDate): List<DailyAlarm> {
     val factory = listOf(DailyAlarm(id = DailyAlarmController.PICKUP_ID), DailyAlarm.FRIDGE).associateBy { it.id }
-    val kept = phone.map { mine ->
+    val kept = phone.mapNotNull { mine ->
         val theirs = saved.firstOrNull { it.id == mine.id }
-        if (theirs != null && factory[mine.id] == mine) theirs else mine
+        when {
+            factory[mine.id] != mine -> mine
+            theirs != null -> theirs
+            saved.isEmpty() || !mine.enabled -> null
+            else -> mine
+        }
     }
     val added = saved.filter { alarm ->
         phone.none { it.id == alarm.id } && alarm.once?.isBefore(today) != true

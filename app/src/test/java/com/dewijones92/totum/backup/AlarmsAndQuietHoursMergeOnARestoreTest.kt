@@ -44,14 +44,32 @@ class AlarmsAndQuietHoursMergeOnARestoreTest {
         val todays = oneOff("once-2", today)
         val tomorrow = oneOff("once-3", today.plusDays(1))
 
-        val merged = mergedAlarms(listOf(factoryPickup), listOf(tomorrow, yesterday, todays), today)
+        val merged = mergedAlarms(listOf(savedPickup), listOf(tomorrow, yesterday, todays), today)
 
-        assertEquals(listOf(factoryPickup, tomorrow, todays), merged)
+        assertEquals(listOf(savedPickup, tomorrow, todays), merged)
     }
 
     @Test
-    fun `an empty backup takes no alarm away`() {
+    fun `an empty backup takes away no alarm that was changed on this phone`() {
         assertEquals(listOf(savedPickup), mergedAlarms(listOf(savedPickup), emptyList(), today))
+    }
+
+    @Test
+    fun `a backup with an empty list stays empty on a new phone`() {
+        assertEquals(
+            emptyList<DailyAlarm>(),
+            mergedAlarms(listOf(factoryPickup, DailyAlarm.FRIDGE), emptyList(), today),
+        )
+    }
+
+    @Test
+    fun `Pick up time deleted before the backup does not come back, and a reminder that is on is never taken away`() {
+        val bins = oneOff("once-4", today)
+
+        assertEquals(
+            listOf(DailyAlarm.FRIDGE, bins),
+            mergedAlarms(listOf(factoryPickup, DailyAlarm.FRIDGE), listOf(bins), today),
+        )
     }
 
     private val until = Instant.parse("2026-12-24T15:00:00Z")
