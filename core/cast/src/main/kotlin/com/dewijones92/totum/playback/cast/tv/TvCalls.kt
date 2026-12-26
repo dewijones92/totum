@@ -1,0 +1,111 @@
+package com.dewijones92.totum.playback.cast.tv
+
+import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.playback.cast.Http
+import com.dewijones92.totum.playback.cast.airplay.SrpClient
+import com.dewijones92.totum.playback.cast.control.JdkUpnpHttp
+import com.dewijones92.totum.playback.cast.control.UpnpHttp
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.SerializationException
+import java.io.IOException
+import java.security.MessageDigest
+
+public sealed interface TvAnswer<out T> {
+    public data class Yes<T>(val value: T) : TvAnswer<T>
+
+    public data class No(val why: TvRefusal, val waitS: Int = 0, val triesLeft: Int = 0) : TvAnswer<Nothing>
+
+    public data class Silent(val reason: String) : TvAnswer<Nothing>
+}
+
+public class TvCalls(
+    host: String,
+    port: Int,
+    private val http: UpnpHttp = JdkUpnpHttp(TIMEOUT_MS, followsRedirects = false),
+) {
+    private val base = "http://${if (':' in host) "[$host]" else host}:$port"
+
+    public class PinAsked internal constructor(internal val offer: TvPairingOffer, internal val tvId: String)
+
+    public fun about(): TvAnswer<TvAbout> = ask(TvWire.ABOUT, TvAbout.serializer())
+
+    public fun startPairing(phoneId: String, phoneName: String): TvAnswer<PinAsked> {
+        val tv = when (val said = about()) {
+            is TvAnswer.Yes -> said.value
+            is TvAnswer.No -> return said
+            is TvAnswer.Silent -> return said
+        }
+        val path = TvWire.path(TvWire.PAIR_START, "phone" to phoneId, "name" to phoneName)
+        return ask(path, TvPairingOffer.serializer()).then { TvAnswer.Yes(PinAsked(it, tv.id)) }
+    }
+
+    public fun finishPairing(asked: PinAsked, phoneId: String, pin: String): TvAnswer<String> {
+        val salt = TvWire.bytes(asked.offer.salt)
+        val key = TvWire.bytes(asked.offer.key)
+        if (salt == null || key == null) return TvAnswer.Silent(NONSENSE)
+        val proof = runCatching { SrpClient(pin = pin).processChallenge(salt, key) }.getOrElse {
+            Diag.warn(TAG, "dewidebug $NONSENSE", it)
+            return TvAnswer.Silent(NONSENSE)
+        }
+        val path = TvWire.path(
+            TvWire.PAIR_FINISH,
+            "attempt" to asked.offer.attempt,
+            "key" to TvWire.hex(proof.clientPublicKey),
+            "proof" to TvWire.hex(proof.clientProof),
+        )
+        return ask(path, TvPairingProof.serializer()).then { theirs ->
+            val said = TvWire.bytes(theirs.proof) ?: ByteArray(0)
+            if (MessageDigest.isEqual(said, proof.expectedServerProof)) {
+                TvAnswer.Yes(TvKeys.secret(proof.sessionKey, phoneId, asked.tvId))
+            } else {
+                Diag.warn(TAG, "dewidebug the TV could not show that it knows the PIN; not paired")
+                TvAnswer.Silent("it does not know the PIN on its own screen")
+            }
+        }
+    }
+
+    public fun invite(phoneId: String, secret: String, screenPort: Int, expect: (String) -> Unit): TvAnswer<Unit> =
+        ask(TvWire.ONCE, TvOnce.serializer()).then { given ->
+            val path = TvWire.path(
+                TvWire.COME,
+                "phone" to phoneId,
+                "port" to screenPort.toString(),
+                "once" to given.once,
+            )
+            val signed = path + TvWire.SIGNATURE + TvKeys.sign(secret, "GET $path")
+            expect(TvKeys.screenKey(secret, given.once))
+            ask(signed, TvNothing.serializer()).then { TvAnswer.Yes(Unit) }
+        }
+
+    private fun <T> ask(path: String, reads: KSerializer<T>): TvAnswer<T> = try {
+        val answer = http.get(base + path)
+        if (answer.status == Http.OK) {
+            TvAnswer.Yes(TvWire.json.decodeFromString(reads, answer.body))
+        } else {
+            val no = TvWire.json.decodeFromString(TvNo.serializer(), answer.body)
+            val why = TvRefusal.entries.firstOrNull { it.name == no.why } ?: TvRefusal.NOT_UNDERSTOOD
+            TvAnswer.No(why, no.waitS, no.triesLeft)
+        }
+    } catch (e: IOException) {
+        silent(path, e)
+    } catch (e: SerializationException) {
+        silent(path, e)
+    }
+
+    private fun silent(path: String, e: Exception): TvAnswer.Silent {
+        Diag.warn(TAG, "dewidebug the TV at $base did not answer ${path.substringBefore('?')}", e)
+        return TvAnswer.Silent(e.message ?: e.javaClass.simpleName)
+    }
+
+    private fun <A, B> TvAnswer<A>.then(next: (A) -> TvAnswer<B>): TvAnswer<B> = when (this) {
+        is TvAnswer.Yes -> next(value)
+        is TvAnswer.No -> this
+        is TvAnswer.Silent -> this
+    }
+
+    private companion object {
+        const val TAG = "tv-receiver"
+        const val TIMEOUT_MS = 6_000
+        const val NONSENSE = "the TV's answer made no sense"
+    }
+}

@@ -1,0 +1,124 @@
+package com.dewijones92.totum.playback.cast.tv
+
+import com.dewijones92.totum.playback.cast.HttpReply
+import com.dewijones92.totum.playback.cast.HttpRequest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.net.InetAddress
+
+class TvPortTest {
+    private var now = 1_000_000L
+    private val memory = FakeMemory().apply { keep(PairedPhone("a", "Phone a", "secret-a")) }
+    private val invitations = mutableListOf<TvInvitation>()
+    private val port = TvPort(
+        about = { TvAbout(TV_ID, "A test TV") },
+        pairing = TvPairing({ TV_ID }, memory, { now }) {},
+        memory = memory,
+        clock = { now },
+        onInvited = invitations::add,
+    )
+
+    private fun ask(path: String, method: String = "GET", from: String = "192.0.2.7"): Pair<Int, String> {
+        val reply = port.reply(HttpRequest(method, path, emptyMap(), from)) as HttpReply.Bytes
+        return reply.status to String(reply.body)
+    }
+
+    private fun once() = TvWire.json.decodeFromString(TvOnce.serializer(), ask(TvWire.ONCE).second).once
+
+    private fun come(once: String = once(), secret: String = "secret-a", phone: String = "a"): String {
+        val path = TvWire.path(TvWire.COME, "phone" to phone, "port" to "8765", "once" to once)
+        return path + TvWire.SIGNATURE + TvKeys.sign(secret, "GET $path")
+    }
+
+    private fun refused(path: String, method: String = "GET", why: String) {
+        val (status, body) = ask(path, method)
+        assertEquals(403, status)
+        assertTrue("$body should say $why", why in body)
+        assertTrue(invitations.isEmpty())
+    }
+
+    @Test
+    fun `a paired phone's call brings the TV to the address it called from`() {
+        val once = once()
+
+        assertEquals(200, ask(come(once)).first)
+
+        assertEquals("http://192.0.2.7:8765", invitations.single().base)
+        assertEquals(TvKeys.screenKey("secret-a", once), invitations.single().key)
+    }
+
+    @Test
+    fun `an address in the call changes nothing`() {
+        val path = TvWire.path(
+            TvWire.COME,
+            "phone" to "a",
+            "port" to "8765",
+            "once" to once(),
+            "host" to "198.51.100.1",
+        )
+
+        ask(path + TvWire.SIGNATURE + TvKeys.sign("secret-a", "GET $path"))
+
+        assertEquals("http://192.0.2.7:8765", invitations.single().base)
+    }
+
+    @Test
+    fun `a call heard on the network and said again is refused`() {
+        val call = come()
+        ask(call)
+        invitations.clear()
+
+        refused(call, why = "TOO_LATE")
+    }
+
+    @Test
+    fun `a call signed too long ago is refused`() {
+        val call = come()
+        now += TvPort.ONCE_LASTS_MS
+
+        refused(call, why = "TOO_LATE")
+    }
+
+    @Test
+    fun `an unknown phone, a wrong secret and a changed call are all refused alike`() {
+        refused(come(phone = "b"), why = "NOT_PAIRED")
+        refused(come(secret = "secret-b"), why = "NOT_PAIRED")
+        refused(come().replace("port=8765", "port=8080"), why = "NOT_PAIRED")
+        refused(come().substringBefore(TvWire.SIGNATURE), why = "NOT_PAIRED")
+    }
+
+    @Test
+    fun `anything but the known calls is refused`() {
+        refused("/totum-tv/run", why = "NOT_UNDERSTOOD")
+        refused(TvWire.ABOUT, method = "POST", why = "NOT_UNDERSTOOD")
+        refused(TvWire.PAIR_START + "?phone=%zz", why = "NOT_UNDERSTOOD")
+        refused(TvWire.PAIR_FINISH + "?attempt=1&key=xyz&proof=1", why = "NOT_UNDERSTOOD")
+    }
+
+    @Test
+    fun `only the local network comes in, and a caller who asks too often waits`() {
+        val door = TvDoor { now }
+        fun enter(address: String): Boolean = door.enter(InetAddress.getByName(address)).also { if (it) door.left() }
+
+        assertFalse(enter("198.51.100.1"))
+        assertTrue(enter("127.0.0.1"))
+        repeat(TvDoor.AT_ONCE.toInt()) { assertTrue(enter("10.0.0.1")) }
+        assertFalse(enter("10.0.0.1"))
+        assertTrue(enter("10.0.0.2"))
+        now += 1_000
+        assertTrue(enter("10.0.0.1"))
+    }
+
+    @Test
+    fun `only a few callers are inside at once`() {
+        val door = TvDoor { now }
+        val local = InetAddress.getByName("10.0.0.1")
+        repeat(TvDoor.MOST_INSIDE) { assertTrue(door.enter(local)) }
+
+        assertFalse(door.enter(local))
+        door.left()
+        assertTrue(door.enter(local))
+    }
+}

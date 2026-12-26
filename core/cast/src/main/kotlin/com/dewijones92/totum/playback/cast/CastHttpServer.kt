@@ -37,11 +37,18 @@ public sealed interface HttpReply {
     ) : HttpReply
 }
 
+public interface HttpDoor {
+    public fun enter(from: java.net.InetAddress): Boolean
+
+    public fun left()
+}
+
 public class CastHttpServer(
     private val handle: (HttpRequest) -> HttpReply,
     private val address: java.net.InetAddress? = null,
     /** Paths only a page served from here may read. Every other reply may be read from any origin: a TV needs that. */
     private val ownPageOnly: (HttpRequest) -> Boolean = { false },
+    private val door: HttpDoor? = null,
 ) {
 
     private var socket: ServerSocket? = null
@@ -98,8 +105,18 @@ public class CastHttpServer(
                 Diag.log("cast", "server socket closed: ${e.message}")
                 return
             }
-            pool.execute { serve(client) }
+            if (door?.enter(client.inetAddress) == false) {
+                runCatching { client.close() }
+            } else {
+                pool.execute { serveAndLeave(client) }
+            }
         }
+    }
+
+    private fun serveAndLeave(client: Socket) = try {
+        serve(client)
+    } finally {
+        door?.left()
     }
 
     private fun serve(client: Socket) {
@@ -133,6 +150,7 @@ public class CastHttpServer(
         if (parts.size < 2) return null
         val headers = generateSequence { readLine(input) }
             .takeWhile { it.isNotEmpty() }
+            .take(MAX_HEADERS)
             .filter { it.indexOf(':') > 0 }
             .associate { it.substringBefore(':').trim().lowercase() to it.substringAfter(':').trim() }
         return HttpRequest(parts[0], parts[1], headers, from)
@@ -186,6 +204,7 @@ public class CastHttpServer(
     private companion object {
         const val READ_TIMEOUT_MS = 30_000
         const val MAX_LINE = 16 * 1024
+        const val MAX_HEADERS = 100
         const val COPY_BUFFER = 64 * 1024
         const val ANY_ORIGIN = "Access-Control-Allow-Origin: *\r\n" +
             "Access-Control-Allow-Headers: *\r\n" +
