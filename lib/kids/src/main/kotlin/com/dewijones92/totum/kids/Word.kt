@@ -8,7 +8,19 @@ public enum class Language(public val code: String, public val ownName: String, 
     ENGLISH("en", "English", "English"),
 }
 
-public enum class WordSet { ANIMALS, VEHICLES, DINOSAURS, NUMBERS, COLOURS, FOOD, FAMILY, BODY, GREETING, JOURNEY, EVENING }
+public enum class WordSet {
+    ANIMALS,
+    VEHICLES,
+    DINOSAURS,
+    NUMBERS,
+    COLOURS,
+    FOOD,
+    FAMILY,
+    BODY,
+    GREETING,
+    JOURNEY,
+    EVENING,
+}
 
 @Serializable
 @JvmInline

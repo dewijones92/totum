@@ -200,6 +200,7 @@ class KidsCornerTest {
     }
 
     private companion object {
+        const val HOUR_MS = 3_600_000L
         const val APP = "app/src/main/java/com/dewijones92/totum"
         const val SMALLEST_CLIP_BYTES = 500
         const val FEWEST_FILES = 8
@@ -247,9 +248,5 @@ class KidsCornerTest {
         assertFalse(page.visitIsOver())
         now++
         assertTrue(page.visitIsOver())
-    }
-
-    private companion object {
-        const val HOUR_MS = 3_600_000L
     }
 }

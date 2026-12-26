@@ -183,7 +183,7 @@ class RoundsTest {
         val rounds = Rounds(everything, choosing(0))
         rounds.next(Game.LISTEN, Language.WELSH)
         assertEquals(Language.WELSH, rounds.goodNight(null)!!.language)
-        assertEquals("the flag that is chosen comes first", Language.ENGLISH, rounds.goodNight(Language.ENGLISH)!!.language)
+        assertEquals("the chosen flag is first", Language.ENGLISH, rounds.goodNight(Language.ENGLISH)!!.language)
         val silent = Rounds(everything.leavingOut(clip("good-night", Language.WELSH), true), choosing(0))
         assertEquals(Language.MANDARIN, silent.goodNight(Language.WELSH)!!.language)
     }
