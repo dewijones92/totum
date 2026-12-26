@@ -8,11 +8,11 @@ import org.junit.Test
 
 class TvPairingTest {
     private var now = 1_000_000L
-    private var mayPair = true
+    private var whyNot: TvRefusal? = null
     private val pins = ArrayDeque(listOf("111111", "222222", "333333", "444444"))
     private val memory = FakeMemory()
     private var shown: TvPairingShown? = null
-    private val pairing = TvPairing({ TV_ID }, memory, { now }, { mayPair }, pins::removeFirst) { shown = it }
+    private val pairing = TvPairing({ TV_ID }, memory, { now }, { whyNot }, pins::removeFirst) { shown = it }
 
     private fun start(phone: String = "a") = pairing.start(phone, "Phone $phone")
 
@@ -95,7 +95,7 @@ class TvPairingTest {
         assertEquals("BUSY", start("b").no().why)
 
         pairing.cancel()
-        mayPair = false
+        whyNot = TvRefusal.BUSY
 
         assertEquals("BUSY", start("b").no().why)
     }

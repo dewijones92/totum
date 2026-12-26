@@ -111,7 +111,7 @@ class APhoneAndATvOfDifferentVersionsTest {
 
     @Test
     fun `this TV answers an older phone that pairs`() = all.forEach { old ->
-        val port = tv(FakeTvPlayer(), FakeMemory())
+        val port = tv(FakeTvPlayer(), FakeMemory().apply { keep(PairedPhone(OLD_PHONE, "A phone", old["secret"])) })
 
         assertStillSays(old["about"], ask(port, old["ask-about"]))
         assertStillSays(old["pair-start"], ask(port, old["ask-pair-start"]))
@@ -206,7 +206,7 @@ class APhoneAndATvOfDifferentVersionsTest {
         val port = serve {
             when (it.path.substringBefore('?')) {
                 old["ask-about"] -> json(old["about"])
-                old["ask-once"] -> json(old["given-once"])
+                old["ask-once"].substringBefore('?') -> json(old["given-once"])
                 else -> {
                     val signature = it.path.substringAfterLast("&sig=")
                     assertStillAsks(old["ask-come"], it.path)

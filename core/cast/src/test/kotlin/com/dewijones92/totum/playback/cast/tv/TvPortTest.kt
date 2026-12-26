@@ -25,7 +25,8 @@ class TvPortTest {
         return reply.status to String(reply.body)
     }
 
-    private fun once() = TvWire.json.decodeFromString(TvOnce.serializer(), ask(TvWire.ONCE).second).once
+    private fun once() =
+        TvWire.json.decodeFromString(TvOnce.serializer(), ask(TvWire.path(TvWire.ONCE, "phone" to "a")).second).once
 
     private fun come(once: String = once(), secret: String = "secret-a", phone: String = "a"): String {
         val path = TvWire.path(TvWire.COME, "phone" to phone, "port" to "8765", "once" to once)
@@ -87,6 +88,12 @@ class TvPortTest {
         refused(come(secret = "secret-b"), why = "NOT_PAIRED")
         refused(come().replace("port=8765", "port=8080"), why = "NOT_PAIRED")
         refused(come().substringBefore(TvWire.SIGNATURE), why = "NOT_PAIRED")
+    }
+
+    @Test
+    fun `only a paired phone gets a number to call with`() {
+        refused(TvWire.ONCE, why = "NOT_PAIRED")
+        refused(TvWire.path(TvWire.ONCE, "phone" to "b"), why = "NOT_PAIRED")
     }
 
     @Test

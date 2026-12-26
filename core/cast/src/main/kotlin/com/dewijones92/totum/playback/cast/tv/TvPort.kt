@@ -28,7 +28,7 @@ public class TvPort(
             path == TvWire.ABOUT -> yes(TvWire.json.encodeToString(about()))
             path == TvWire.PAIR_START -> pairStart(query)
             path == TvWire.PAIR_FINISH -> pairFinish(query)
-            path == TvWire.ONCE -> yes(TvWire.json.encodeToString(TvOnce(newOnce())))
+            path == TvWire.ONCE -> once(request, query)
             path == TvWire.COME -> come(request, query)
             else -> no(TvNo(TvRefusal.NOT_UNDERSTOOD.name))
         }
@@ -54,8 +54,17 @@ public class TvPort(
         is TvPairingAnswer.No -> no(answer.no)
     }
 
+    private fun phoneOf(query: Map<String, String>): PairedPhone? =
+        memory.phones().firstOrNull { it.id == query["phone"] }
+
+    private fun once(request: HttpRequest, query: Map<String, String>): HttpReply {
+        if (phoneOf(query) != null) return yes(TvWire.json.encodeToString(TvOnce(newOnce())))
+        Diag.warn(TAG, "dewidebug ${request.from} asked for a one-use number, but is not a paired phone")
+        return no(TvNo(TvRefusal.NOT_PAIRED.name))
+    }
+
     private fun come(request: HttpRequest, query: Map<String, String>): HttpReply {
-        val phone = memory.phones().firstOrNull { it.id == query["phone"] }
+        val phone = phoneOf(query)
         val signed = request.path.substringBeforeLast(TvWire.SIGNATURE)
         val signature = request.path.substringAfterLast(TvWire.SIGNATURE, "")
         if (phone == null || !TvKeys.signed(phone.secret, "${request.method} $signed", signature)) {

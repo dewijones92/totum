@@ -28,6 +28,7 @@ public class TvReceiver(
     private val timings: TvTimings = TvTimings(),
     private val clock: () -> Long = { System.nanoTime() / NANOS_PER_MS },
     newPin: () -> String = TvPairing::randomPin,
+    private val onScreen: () -> Boolean = { true },
     private val onInvited: () -> Unit = {},
     private val onFace: (TvFace) -> Unit,
 ) {
@@ -43,7 +44,13 @@ public class TvReceiver(
         tvId = { facts().id },
         memory = memory,
         clock = clock,
-        mayPair = { session?.loaded == null },
+        whyNotNow = {
+            when {
+                session?.loaded != null -> TvRefusal.BUSY
+                !onScreen() -> TvRefusal.NOT_ON_SCREEN
+                else -> null
+            }
+        },
         newPin = newPin,
         onShown = {
             pairingShown = it

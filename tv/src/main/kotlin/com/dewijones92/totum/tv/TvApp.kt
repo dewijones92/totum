@@ -52,6 +52,7 @@ internal class TvHome(private val context: Context) {
         memory = memory,
         facts = { facts },
         player = player,
+        onScreen = { visible },
         onInvited = { main.post(::comeToTheFront) },
         onFace = { next -> main.post { face = next } },
     )

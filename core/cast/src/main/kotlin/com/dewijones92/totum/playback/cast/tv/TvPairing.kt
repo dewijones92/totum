@@ -24,7 +24,7 @@ public class TvPairing(
     private val tvId: () -> String,
     private val memory: TvMemory,
     private val clock: () -> Long = System::currentTimeMillis,
-    private val mayPair: () -> Boolean = { true },
+    private val whyNotNow: () -> TvRefusal? = { null },
     private val newPin: () -> String = ::randomPin,
     private val onShown: (TvPairingShown?) -> Unit,
 ) {
@@ -47,8 +47,8 @@ public class TvPairing(
         val current = open?.takeIf { now < it.untilMs }
         val refusal = when {
             now < lockedUntilMs -> TvNo(TvRefusal.WAIT.name, waitS = secondsLeft(now))
-            !mayPair() || (current != null && current.phoneId != phoneId) -> TvNo(TvRefusal.BUSY.name)
-            else -> null
+            current != null && current.phoneId != phoneId -> TvNo(TvRefusal.BUSY.name)
+            else -> whyNotNow()?.let { TvNo(it.name) }
         }
         if (refusal != null) {
             Diag.log(TAG, "dewidebug pairing with \"$phoneName\" not started: $refusal")

@@ -62,6 +62,7 @@ public enum class TvRefusal {
     WAIT,
     BUSY,
     TOO_LATE,
+    NOT_ON_SCREEN,
     NOT_UNDERSTOOD,
     TV_TOO_OLD,
     PHONE_TOO_OLD,

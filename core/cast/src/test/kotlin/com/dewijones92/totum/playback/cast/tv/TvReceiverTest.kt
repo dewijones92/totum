@@ -16,12 +16,15 @@ class TvReceiverTest {
     private val player = FakeTvPlayer()
 
     @Volatile private var face: TvFace? = null
+
+    @Volatile private var onScreen = true
     private val receiver = TvReceiver(
         memory = memory,
         facts = { TvFacts(TV_ID, "A test TV", "AVC:1080", 1080) },
         player = player,
         timings = TvTimings(reportMs = 50, retryMs = 50, lostAfterMs = 1_500),
         newPin = { "246810" },
+        onScreen = { onScreen },
         onFace = { face = it },
     )
     private val calls = TvCalls("127.0.0.1", receiver.start(0))
@@ -234,6 +237,18 @@ class TvReceiverTest {
         phone.stream(2)
 
         eventually("the second load arrives") { player.lastLoad?.load == 2L }
+    }
+
+    @Test
+    fun `a stranger puts no PIN over another app, and a paired phone still comes in`() {
+        val secret = pair(phone())
+        receiver.leave()
+        onScreen = false
+
+        assertEquals(TvAnswer.No(TvRefusal.NOT_ON_SCREEN), calls.startPairing("phone-2", "A stranger"))
+
+        assertTrue("$face", face is TvFace.Waiting)
+        connect(phone(), secret)
     }
 
     @Test

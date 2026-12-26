@@ -61,7 +61,9 @@ public class TvCalls(
     }
 
     public fun invite(phoneId: String, secret: String, screenPort: Int, expect: (String) -> Unit): TvAnswer<Unit> =
-        aboutOneWeUnderstand().then { ask(TvWire.ONCE, TvOnce.serializer()) }.then { given ->
+        aboutOneWeUnderstand().then {
+            ask(TvWire.path(TvWire.ONCE, "phone" to phoneId), TvOnce.serializer())
+        }.then { given ->
             val path = TvWire.path(
                 TvWire.COME,
                 "phone" to phoneId,
