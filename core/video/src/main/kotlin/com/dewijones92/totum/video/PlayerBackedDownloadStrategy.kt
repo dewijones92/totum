@@ -8,6 +8,7 @@ import com.dewijones92.totum.data.download.KeptStreams
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
+import com.dewijones92.totum.domain.StoppedAt
 import com.dewijones92.totum.domain.cause
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -68,7 +69,7 @@ class PlayerBackedDownloadStrategy(
         emitAll(
             itsSound(item, target).map { state ->
                 if (state !is DownloadState.Downloaded) return@map state
-                if (stoppedAt == null) KeptStreams(target).drop()
+                KeptStreams(target).run { if (stoppedAt == null) drop() else countAfresh() }
                 state.copy(pictureStoppedAt = stoppedAt)
             },
         )
@@ -111,11 +112,11 @@ class PlayerBackedDownloadStrategy(
     ): Ending {
         val title = item.item.title
         val fetch = fetch ?: return Ending.FetchItsSound(null)
-        var quality = pictureOf(item, maxHeight) ?: return Ending.FetchItsSound(null)
+        var quality = pictureOf(item, maxHeight) ?: return itsSoundFor(target)
         val streams = PictureAndSound(fetch, merge)
         var ending = streams.into(target, title, quality, maxHeight, emit)
-        if (ending == Ending.AskForAFreshAddress) {
-            quality = freshPictureOf(item, maxHeight) ?: return Ending.FetchItsSound(null)
+        while (ending == Ending.AskForAFreshAddress) {
+            quality = freshPictureOf(item, maxHeight) ?: return itsSoundFor(target)
             ending = streams.into(target, title, quality, maxHeight, emit)
         }
         when (ending) {
@@ -134,7 +135,13 @@ class PlayerBackedDownloadStrategy(
             )
             is Ending.FetchItsSound, Ending.AskForAFreshAddress -> Unit
         }
-        return if (ending == Ending.AskForAFreshAddress) Ending.FetchItsSound(null) else ending
+        return ending
+    }
+
+    private fun itsSoundFor(target: File): Ending {
+        val picture = KeptStreams(target).picture
+        val percent = picture.percent().takeIf { picture.bytes > 0 }
+        return Ending.FetchItsSound(percent?.let { StoppedAt(it, refused = true) })
     }
 
     private suspend fun pictureOf(item: PlayableItem, maxHeight: Int?): VideoQuality? {

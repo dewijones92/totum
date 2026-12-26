@@ -5,6 +5,7 @@ import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.DownloadedMedia
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.StoppedAt
 import com.dewijones92.totum.domain.pictureStopped
 import com.dewijones92.totum.domain.pictureStoppedAt
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -83,7 +84,7 @@ internal class Upgrades(
     fun clearFiles(id: MediaItemId, streamsToo: Boolean = true): Long =
         File(downloadDir, DownloadFileNames.currentUpgrade(id)).scrub(streamsToo)
 
-    fun soundLandedWithout(id: MediaItemId, stoppedAt: Int) = notes.failedUpgrades.put(
+    fun soundLandedWithout(id: MediaItemId, stoppedAt: StoppedAt) = notes.failedUpgrades.put(
         id,
         FailedUpgrade(pictureStopped(stoppedAt), soundOnly = false, clockMs()),
     )

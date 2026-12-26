@@ -33,6 +33,7 @@ import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaKind
 import com.dewijones92.totum.domain.PiSays
 import com.dewijones92.totum.domain.PlayState
+import com.dewijones92.totum.domain.StoppedAt
 import com.dewijones92.totum.domain.transfer
 import com.dewijones92.totum.ui.player.homeTransferShown
 
@@ -123,9 +124,10 @@ private fun StatusSignals(
 }
 
 @Composable
-private fun PictureStoppedText(percent: Int) {
+private fun PictureStoppedText(at: StoppedAt) {
+    val words = if (at.refused) R.string.status_picture_refused else R.string.status_picture_stopped
     Text(
-        text = stringResource(R.string.status_picture_stopped, percent),
+        text = stringResource(words, at.percent),
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )

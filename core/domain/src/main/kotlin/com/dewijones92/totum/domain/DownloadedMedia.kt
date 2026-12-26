@@ -20,7 +20,7 @@ public data class DownloadedMedia(
     public val downloadedAt: Instant? = null,
     public val openedAt: Instant? = null,
     public val height: Int? = null,
-    public val pictureStoppedAt: Int? = null,
+    public val pictureStoppedAt: StoppedAt? = null,
 ) {
     public val youTubeVideoId: String?
         get() = playable.fetchUrl?.youTubeVideoId()?.takeIf { pillar == MediaKind.VIDEO && !sponsorSegmentsCut }

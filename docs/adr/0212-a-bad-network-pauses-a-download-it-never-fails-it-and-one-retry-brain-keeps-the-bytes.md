@@ -2,7 +2,7 @@
 title: A bad network pauses a download and never fails it, and one retry brain keeps the bytes
 kind: adr
 status: accepted
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 # 212. A bad network pauses a download and never fails it, and one retry brain keeps the bytes
@@ -312,17 +312,23 @@ the same picture would have been fetched from zero for ever.
   a second time only the sound is fetched. `lmt` is optional: no address in our tests has it. Without it a new encoding of
   exactly the same length would not be noticed.
 - **Another height asked for counts afresh.** The parts remember the height they were asked for. When a person asks for another one, the
-  poor tries, the restart, the one fresh address and "only the sound from now on" all start again. Under one ask a file that changes
+  poor tries, the restart, the fresh addresses and "only the sound from now on" all start again. Under one ask a file that changes
   is always counted, even when only its `itag` changed: the height is fixed for all tries of one ask, but the stream is picked again
   at each try, so it can flip by itself, and not counting that would start from zero for ever.
-- **Refused halfway: one fresh address.** A lookup is remembered until half an hour before it runs out, and an address belongs to
+- **Refused halfway: a fresh address, up to five.** A lookup is remembered until half an hour before it runs out, and an address belongs to
   the network it was asked from (ADR 189), so a phone that leaves Wi-Fi is refused with most of the film here. The remembered lookup is
   forgotten, a new one is asked for, a young address is given its few seconds (ADR 13), and the picture goes on in the same try.
-  Once for each ask. A second refusal gives the sound, and a picture refused at its first byte does so at once, as before.
+  A journey can change network more than once, so a later refusal gets another one when the film is at least 1 MiB further than at the
+  refusal before, and there are five for each ask at most (2026-12-26; it was one). The cap is there because an address that only
+  ever gives a little would otherwise cost a lookup for every MiB. The count is kept beside the parts, so a restart of the app does not
+  begin it again; giving the picture up, or another height, does. Being told to wait is no refusal and uses none of them. After the
+  last one, or two refusals with no progress between them, the sound is given, the half picture stays, and the row says "🎧 The
+  sound is here. The picture stopped at 40% because YouTube stopped giving it". The same is said when a lookup finds no picture any
+  more while half of it is here. A picture refused at its first byte gives the sound at once, as before.
 - **The kept parts count as space taken** by the file they belong to (`bytesWithItsKeptParts`): on its row, in the storage line and in
   the clean-up suggestions. Deleting the file deletes them.
 - **No `clen`, no repeats.** One try, then the sound, and while that sound is still being fetched the picture is not asked for.
-- **When the sound is given instead:** at once when the picture is refused, as before. On a bad line after four tries in a row
+- **When the sound is given instead:** at once when the picture is refused at its first byte, as before. On a bad line after four tries in a row
   that each got less than 1 MiB further than any try before. A try that ended with no usable connection, or because YouTube asked
   us to wait, does not count. With the ladder that is about 20 minutes, or 5 if not even the first try got anywhere.
 - **The row says it:** "🎧 The sound is here. The picture stopped at 40% because the connection kept dropping". It is remembered as

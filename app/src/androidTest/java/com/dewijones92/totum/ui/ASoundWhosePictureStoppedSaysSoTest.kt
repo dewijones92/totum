@@ -13,6 +13,7 @@ import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.MediaKind
 import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.domain.StoppedAt
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.common.MediaItemRow
 import org.junit.Assert.assertEquals
@@ -41,9 +42,9 @@ class ASoundWhosePictureStoppedSaysSoTest {
                 TotumTheme(darkTheme = false) {
                     Surface {
                         Column {
-                            listOf(40, null).forEach { stoppedAt ->
+                            listOf(StoppedAt(40), StoppedAt(75, refused = true), null).forEach { stoppedAt ->
                                 MediaItemRow(
-                                    item = item("stopped-$stoppedAt"),
+                                    item = item("stopped-${stoppedAt?.percent}"),
                                     subtitleLines = emptyList(),
                                     pillar = MediaKind.VIDEO,
                                     onPlay = {},
@@ -60,7 +61,9 @@ class ASoundWhosePictureStoppedSaysSoTest {
             }
         }
 
-        assertEquals(1, compose.assertWordsShowWhole("the row", hasText(WORDS)))
+        listOf(WORDS, WORDS_OF_A_REFUSAL).forEach {
+            assertEquals(1, compose.assertWordsShowWhole("the row", hasText(it)))
+        }
         TestShots.take("the-sound-is-here-the-picture-stopped-largest-letters")
     }
 
@@ -68,5 +71,7 @@ class ASoundWhosePictureStoppedSaysSoTest {
         const val TWICE_AS_LARGE = 2f
         const val WORDS =
             "🎧 The sound is here. The picture stopped at 40% because the connection kept dropping"
+        const val WORDS_OF_A_REFUSAL =
+            "🎧 The sound is here. The picture stopped at 75% because YouTube stopped giving it"
     }
 }

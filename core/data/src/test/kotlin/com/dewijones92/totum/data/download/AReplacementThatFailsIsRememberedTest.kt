@@ -6,6 +6,7 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.ONLY_ITS_SOUND
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.domain.StoppedAt
 import com.dewijones92.totum.domain.asPlayable
 import com.dewijones92.totum.domain.pictureStoppedAt
 import com.dewijones92.totum.domain.saysNoSmallerCopy
@@ -149,7 +150,8 @@ class AReplacementThatFailsIsRememberedTest {
         assertEquals("2160p", File((held as DownloadState.Downloaded).localPath).readText())
     }
 
-    private val pictureStopped = DownloadState.Downloaded("put where it goes", audioOnly = true, pictureStoppedAt = 40)
+    private val pictureStopped =
+        DownloadState.Downloaded("put where it goes", audioOnly = true, pictureStoppedAt = StoppedAt(40))
 
     private fun streamsAreKept() = temp.root.listFiles()!!.any { it.name.endsWith(".parts") }
 
@@ -166,10 +168,11 @@ class AReplacementThatFailsIsRememberedTest {
             manager.download(item, audioOnly = false)
             advanceUntilIdle()
 
-            assertEquals(40, (manager.observe(id).first() as DownloadState.Downloaded).pictureStoppedAt)
-            assertEquals(40, (app(Answers()).observe(id).first() as DownloadState.Downloaded).pictureStoppedAt)
+            assertEquals(StoppedAt(40), (manager.observe(id).first() as DownloadState.Downloaded).pictureStoppedAt)
+            val afterARestart = app(Answers()).observe(id).first() as DownloadState.Downloaded
+            assertEquals(StoppedAt(40), afterARestart.pictureStoppedAt)
             val onTheDownloadsPage = manager.observeDownloaded().first().single().state
-            assertEquals("the Downloads page says it too", 40, onTheDownloadsPage.pictureStoppedAt)
+            assertEquals("the Downloads page says it too", StoppedAt(40), onTheDownloadsPage.pictureStoppedAt)
             assertTrue("the half picture stays for later", streamsAreKept())
 
             manager.retry(id)
@@ -185,7 +188,7 @@ class AReplacementThatFailsIsRememberedTest {
     fun `a picture that stops over the sound held brings its sound and leaves the half picture, a delete neither`() =
         runTest {
             keepSomeStreams()
-            val manager = app(Answers(0, pictureStopped.copy(pictureStoppedAt = 60)))
+            val manager = app(Answers(0, pictureStopped.copy(pictureStoppedAt = StoppedAt(60, refused = true))))
             manager.download(item, audioOnly = true)
             advanceUntilIdle()
             manager.download(item, audioOnly = false)
@@ -193,7 +196,7 @@ class AReplacementThatFailsIsRememberedTest {
 
             val held = manager.observe(id).first() as DownloadState.Downloaded
             assertEquals("sound", File(held.localPath).readText())
-            assertEquals(60, held.pictureStoppedAt)
+            assertEquals(StoppedAt(60, refused = true), held.pictureStoppedAt)
             assertTrue(streamsAreKept())
 
             manager.delete(id)
@@ -213,7 +216,7 @@ class AReplacementThatFailsIsRememberedTest {
         assertEquals("720p", File(held.localPath).readText())
         assertEquals(null, held.pictureStoppedAt)
         assertEquals(null, manager.observeDownloaded().first().single().pictureStoppedAt)
-        assertEquals(40, manager.failedUpgrades.value.getValue(id).failure.pictureStoppedAt)
+        assertEquals(StoppedAt(40), manager.failedUpgrades.value.getValue(id).failure.pictureStoppedAt)
         assertTrue(streamsAreKept())
     }
 

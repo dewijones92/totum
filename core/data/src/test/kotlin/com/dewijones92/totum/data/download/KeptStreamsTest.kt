@@ -83,20 +83,37 @@ class KeptStreamsTest {
         assertTrue(kept.picture.goesOnAs("itag=136&clen=8"))
         holds(kept.picture, 5)
         repeat(5) { kept.stoppedByTheNetwork() }
-        assertTrue(kept.firstRefusal())
+        assertTrue(kept.anotherAddressIsWorthIt())
         kept.open(asked = 720)
         assertTrue(kept.pictureGivenUp)
-        assertFalse(kept.firstRefusal())
+        assertFalse(kept.anotherAddressIsWorthIt())
 
         kept.open(asked = 1080)
 
         assertFalse(kept.pictureGivenUp)
-        assertTrue(kept.firstRefusal())
+        assertTrue(kept.anotherAddressIsWorthIt())
         assertTrue("another height is another file, and no restart", kept.picture.goesOnAs("itag=137&clen=20"))
         holds(kept.picture, 5)
         assertTrue("the one restart is still to be had", kept.picture.goesOnAs("itag=137&clen=21"))
         holds(kept.picture, 5)
         assertFalse("a file that changes by itself is still counted", kept.picture.goesOnAs("itag=399&clen=22"))
+    }
+
+    @Test
+    fun `a refusal is worth another address after a mebibyte more, and five times for each ask at most`() {
+        holds(kept.picture, 5)
+        assertTrue(kept.anotherAddressIsWorthIt())
+        holds(kept.picture, MIB + 4)
+        assertFalse("a byte short of a mebibyte", kept.anotherAddressIsWorthIt())
+        for (mebibytes in 2..5) {
+            holds(kept.picture, mebibytes * MIB)
+            assertTrue("at $mebibytes MiB", KeptStreams(target).apply { open() }.anotherAddressIsWorthIt())
+        }
+        holds(kept.picture, 9 * MIB)
+        assertFalse("the app was restarted between them, and five is still all", kept.anotherAddressIsWorthIt())
+
+        kept.countAfresh()
+        assertTrue("a new ask", kept.anotherAddressIsWorthIt())
     }
 
     @Test

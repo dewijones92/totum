@@ -7,6 +7,7 @@ import com.dewijones92.totum.data.download.KeptStreams
 import com.dewijones92.totum.data.download.downloadFailedBy
 import com.dewijones92.totum.domain.DownloadFailureCause
 import com.dewijones92.totum.domain.DownloadState
+import com.dewijones92.totum.domain.StoppedAt
 import com.dewijones92.totum.domain.cause
 import java.io.File
 import java.io.IOException
@@ -14,8 +15,8 @@ import java.io.IOException
 internal sealed interface Ending {
     data object Whole : Ending
     data class TryAgain(val failed: DownloadState.Failed) : Ending
-    data class ItsSound(val pictureStoppedAt: Int?) : Ending
-    data class FetchItsSound(val pictureStoppedAt: Int?) : Ending
+    data class ItsSound(val pictureStoppedAt: StoppedAt?) : Ending
+    data class FetchItsSound(val pictureStoppedAt: StoppedAt?) : Ending
     data object AskForAFreshAddress : Ending
 }
 
@@ -97,36 +98,27 @@ private class TwoStreams(quality: VideoQuality, private val kept: KeptStreams) {
     suspend fun stopped(failed: DownloadState.Failed, soundIsHere: Boolean): Ending {
         val waitsForTheSound = sound != null && !soundIsHere
         val stream = if (waitsForTheSound) kept.sound else kept.picture
-        if (refusedHalfway(failed, stream)) return Ending.AskForAFreshAddress
+        if (failed.cause == DownloadFailureCause.REFUSED && keepable && stream.bytes > 0) {
+            Diag.log("download", "dewidebug ${target.name}: its ${stream.file.name} was refused (${failed.reason})")
+            return if (kept.anotherAddressIsWorthIt()) Ending.AskForAFreshAddress else givesThePictureUp(refused = true)
+        }
         val passes = failed.cause in CAUSES_THAT_PASS
         if (!passes || !keepable) return onlyTheSound(failed.reason, pictureAgain = !passes, soundIsHere)
         if (failed.cause == DownloadFailureCause.NETWORK) kept.stoppedByTheNetwork()
         return if (kept.pictureGivenUp && !waitsForTheSound) givesThePictureUp() else Ending.TryAgain(failed)
     }
 
-    private fun refusedHalfway(failed: DownloadState.Failed, stream: KeptStream): Boolean {
-        if (failed.cause != DownloadFailureCause.REFUSED || !keepable || stream.bytes == 0L) return false
-        val first = kept.firstRefusal()
-        Diag.log(
-            "download",
-            "dewidebug ${target.name}: refused with ${stream.bytes}B of its ${stream.file.name} here, " +
-                "${if (first) "so once more with a fresh address" else "and a fresh address was tried already"} " +
-                "(${failed.reason})",
-        )
-        return first
-    }
-
-    fun givesThePictureUp(): Ending {
-        val percent = percentOfThePicture()
+    fun givesThePictureUp(refused: Boolean = false): Ending {
+        val at = StoppedAt(kept.picture.percent() ?: 0, refused)
         kept.countAfresh()
         Diag.warn(
             "download",
-            "dewidebug ${target.name}: the picture stopped at $percent % and got no further, so its sound is " +
-                "given; ${kept.picture.bytes}B of the picture stay for when it is asked for again",
+            "dewidebug ${target.name}: the picture stopped at ${at.percent} % and got no further, so its sound is " +
+                "given; ${kept.picture.bytes}B of the picture stay for when it is asked for again [refused=$refused]",
         )
-        if (sound == null) return Ending.FetchItsSound(percent)
+        if (sound == null || RangedFetch.lengthOf(sound) != kept.sound.bytes) return Ending.FetchItsSound(at)
         kept.sound.file.copiedOrMovedTo(target)
-        return Ending.ItsSound(percent)
+        return Ending.ItsSound(at)
     }
 
     fun onlyTheSound(why: String, pictureAgain: Boolean, soundIsHere: Boolean): Ending {
@@ -139,11 +131,11 @@ private class TwoStreams(quality: VideoQuality, private val kept: KeptStreams) {
         if (whole || pictureAgain) kept.drop() else kept.dropForItsSoundOnly()
         return if (whole) Ending.ItsSound(null) else Ending.FetchItsSound(null)
     }
+}
 
-    private fun percentOfThePicture(): Int {
-        val whole = RangedFetch.lengthOf(picture) ?: return 0
-        return (kept.picture.bytes * WHOLE_PERCENT / whole).toInt().coerceIn(0, WHOLE_PERCENT - 1)
-    }
+internal fun KeptStream.percent(): Int? {
+    val whole = identity?.let(STATED_LENGTH::find)?.groupValues?.get(1)?.toLongOrNull()?.takeIf { it > 0 }
+    return whole?.let { (bytes * WHOLE_PERCENT / it).toInt().coerceIn(0, WHOLE_PERCENT - 1) }
 }
 
 internal fun File.copiedOrMovedTo(
@@ -171,5 +163,6 @@ internal fun HttpUrl.streamIdentity(): String? {
 }
 
 private val CAUSES_THAT_PASS = setOf(DownloadFailureCause.NETWORK, DownloadFailureCause.TOLD_TO_WAIT)
+private val STATED_LENGTH = Regex("""(?:^|&)clen=(\d+)""")
 private const val WHOLE_PERCENT = 100
 private val IDENTIFYING = listOf("itag", "clen", "lmt", "xtags")

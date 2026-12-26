@@ -43,7 +43,7 @@ public sealed interface DownloadState {
         val audioOnly: Boolean = false,
         val sponsorSegmentsCut: Boolean = false,
         val height: Int? = null,
-        val pictureStoppedAt: Int? = null,
+        val pictureStoppedAt: StoppedAt? = null,
     ) : DownloadState {
         init {
             require(localPath.isNotBlank()) { "localPath must not be blank" }
@@ -131,11 +131,18 @@ public const val ONLY_ITS_SOUND: String = "only the sound of it was to be had, n
 private const val PICTURE_STOPPED = "the picture stopped at"
 private val PICTURE_STOPPED_AT = Regex(Regex.escape(PICTURE_STOPPED) + " (\\d+) %")
 
-public fun pictureStopped(percent: Int): DownloadState.Failed =
-    DownloadState.Failed("$PICTURE_STOPPED $percent % because the connection kept dropping")
+private const val PICTURE_REFUSED = "YouTube stopped giving it"
 
-public val DownloadState.Failed.pictureStoppedAt: Int?
+public data class StoppedAt(public val percent: Int, public val refused: Boolean = false)
+
+public fun pictureStopped(at: StoppedAt): DownloadState.Failed {
+    val why = if (at.refused) PICTURE_REFUSED else "the connection kept dropping"
+    return DownloadState.Failed("$PICTURE_STOPPED ${at.percent} % because $why")
+}
+
+public val DownloadState.Failed.pictureStoppedAt: StoppedAt?
     get() = PICTURE_STOPPED_AT.find(reason)?.groupValues?.get(1)?.toIntOrNull()
+        ?.let { StoppedAt(it, refused = PICTURE_REFUSED in reason) }
 
 public val DownloadState.Failed.saysNoSmallerCopy: Boolean get() = NO_SMALLER_COPY in reason
 

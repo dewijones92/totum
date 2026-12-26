@@ -9,6 +9,7 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.domain.StoppedAt
 import com.dewijones92.totum.domain.cause
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
@@ -41,6 +42,8 @@ private class ALineThatCuts : Interceptor {
     var bytesUntilCut = Long.MAX_VALUE
     var pictureRefused = false
     var leasesThatRanOut = 0
+    var bytesPerLease = Int.MAX_VALUE
+    var tooManyAsked = false
     var rangesIgnored = false
 
     override fun intercept(chain: Interceptor.Chain): Response {
@@ -51,7 +54,9 @@ private class ALineThatCuts : Interceptor {
         val answer = Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).message("")
         if (pictureRefused && path == "/video") return answer.code(403).body(Buffer().asResponseBody()).build()
         val lease = chain.request().url.queryParameter("lease")!!.toInt()
-        if (lease < leasesThatRanOut) return answer.code(403).body(Buffer().asResponseBody()).build()
+        val ranOut = lease < leasesThatRanOut || from / bytesPerLease > lease
+        if (ranOut) return answer.code(403).body(Buffer().asResponseBody()).build()
+        if (tooManyAsked) return answer.code(429).body(Buffer().asResponseBody()).build()
         if (rangesIgnored) return answer.code(200).body(cutting(bytes)).build()
         return answer.code(206).header("Content-Range", "bytes $from-$to/${bytes.size}")
             .body(cutting(bytes.copyOfRange(from, to + 1))).build()
@@ -76,6 +81,8 @@ class APictureThatIsCutGoesOnTest {
         files["/video"] = picture
     }
     private var statesItsLength = true
+    private var pictureIsGiven = true
+    private var chunkBytes = 2L * MIB
     private var lease = 0
     private var itag = 137
 
@@ -105,8 +112,9 @@ class APictureThatIsCutGoesOnTest {
             http = nothingElse,
             resolveVideo = { _, _ ->
                 VideoQuality("1080", "1080p", 1080, address("/video", itag), address("/audio", 251))
+                    .takeIf { pictureIsGiven }
             },
-            fetch = RangedFetch(OkHttpClient.Builder().addInterceptor(line).build(), chunkBytes = 2L * MIB),
+            fetch = RangedFetch(OkHttpClient.Builder().addInterceptor(line).build(), chunkBytes = chunkBytes),
             merge = { video, audio, out -> null.also { out.writeBytes(video.readBytes() + audio.readBytes()) } },
             forgetAddress = { lease++ },
         ).download(item, target, audioOnly = false, maxHeight = maxHeight).toList().last()
@@ -138,7 +146,7 @@ class APictureThatIsCutGoesOnTest {
             val given = tryOnce(bytesUntilCut = 100 * 1024) as DownloadState.Downloaded
 
             assertTrue(given.audioOnly)
-            assertEquals(39, given.pictureStoppedAt)
+            assertEquals(StoppedAt(39), given.pictureStoppedAt)
             assertArrayEquals(sound, target.readBytes())
 
             val whole = tryOnce() as DownloadState.Downloaded
@@ -222,7 +230,63 @@ class APictureThatIsCutGoesOnTest {
         assertEquals(listOf("/video ${3 * MIB}", "/video ${3 * MIB}"), line.asked)
         assertEquals(1, lease)
         assertTrue(given.audioOnly)
+        assertEquals("the row says why", StoppedAt(50, refused = true), given.pictureStoppedAt)
         assertArrayEquals(sound, target.readBytes())
+
+        line.leasesThatRanOut = 0
+        assertFalse("asked for again, it goes on", (tryOnce() as DownloadState.Downloaded).audioOnly)
+        assertEquals("/video ${3 * MIB}", line.asked.first())
+    }
+
+    @Test
+    fun `a phone that changes its network twice in one film keeps the film`() = runTest {
+        line.bytesPerLease = 2 * MIB
+
+        val done = tryOnce() as DownloadState.Downloaded
+
+        assertEquals("two refusals, each after more of the picture", 2, lease)
+        assertFalse(done.audioOnly)
+        assertArrayEquals(picture + sound, target.readBytes())
+    }
+
+    @Test
+    fun `an address that always refuses after a bit gets five fresh ones, also over a restart of the app`() = runTest {
+        chunkBytes = 1L * MIB
+        line.files["/video"] = ByteArray(8 * MIB)
+        line.bytesPerLease = MIB
+        assertStoppedByTheNetwork(tryOnce(bytesUntilCut = 1000 + 3 * MIB + MIB / 2))
+        assertEquals(3, lease)
+
+        val given = tryOnce() as DownloadState.Downloaded
+
+        assertEquals("five in all", 5, lease)
+        assertEquals(StoppedAt(81, refused = true), given.pictureStoppedAt)
+        assertArrayEquals(sound, target.readBytes())
+    }
+
+    @Test
+    fun `being told to wait is no refusal and uses none of the fresh addresses`() = runTest {
+        assertStoppedByTheNetwork(tryOnce(bytesUntilCut = 1000 + 2 * MIB))
+        line.tooManyAsked = true
+
+        assertStoppedByTheNetwork(tryOnce())
+
+        assertEquals(0, lease)
+        assertFalse(File(folder, "refused").exists())
+    }
+
+    @Test
+    fun `when no picture is given any more, the row says so and the half picture stays`() = runTest {
+        assertStoppedByTheNetwork(tryOnce(bytesUntilCut = 1000 + 3 * MIB))
+        pictureIsGiven = false
+
+        val given = tryOnce() as DownloadState.Downloaded
+
+        assertEquals(StoppedAt(50, refused = true), given.pictureStoppedAt)
+        assertArrayEquals(sound, target.readBytes())
+        pictureIsGiven = true
+        assertFalse((tryOnce() as DownloadState.Downloaded).audioOnly)
+        assertEquals("/video ${3 * MIB}", line.asked.first())
     }
 
     @Test

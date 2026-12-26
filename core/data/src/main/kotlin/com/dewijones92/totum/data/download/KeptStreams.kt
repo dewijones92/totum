@@ -11,6 +11,8 @@ public class KeptStream internal constructor(public val file: File) {
 
     public val bytes: Long get() = file.length()
 
+    public val identity: String? get() = note.linesOrNone().firstOrNull()?.takeIf { it.isNotBlank() }
+
     public fun goesOnAs(identity: String?): Boolean {
         val lines = note.linesOrNone()
         val was = lines.firstOrNull()?.takeIf { it.isNotBlank() }
@@ -112,10 +114,18 @@ public class KeptStreams(public val target: File, private val clockMs: () -> Lon
         )
     }
 
-    public fun firstRefusal(): Boolean {
-        if (refusedNote.exists()) return false
-        refusedNote.writeOrSay("")
-        return refusedNote.exists()
+    public fun anotherAddressIsWorthIt(): Boolean {
+        val lines = refusedNote.linesOrNone()
+        val had = lines.firstOrNull()?.toIntOrNull() ?: 0
+        val gained = bytes - (lines.getOrNull(1)?.toLongOrNull() ?: 0)
+        val worthIt = had == 0 || (had < MOST_FRESH_ADDRESSES && gained >= A_STEP_FORWARD_BYTES)
+        Diag.log(
+            "download",
+            "dewidebug ${folder.name}: refused at ${bytes}B, ${gained}B further than at the refusal before, with " +
+                "$had of $MOST_FRESH_ADDRESSES fresh addresses asked for, so ${if (worthIt) "one more" else "no more"}",
+        )
+        if (worthIt) refusedNote.writeOrSay("${had + 1}\n$bytes")
+        return worthIt && refusedNote.exists()
     }
 
     public fun countAfresh() {
@@ -132,6 +142,7 @@ public class KeptStreams(public val target: File, private val clockMs: () -> Lon
 
     private companion object {
         const val TRIES_IN_VAIN = 4
+        const val MOST_FRESH_ADDRESSES = 5
     }
 }
 
