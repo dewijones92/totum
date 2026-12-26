@@ -5,8 +5,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -42,6 +44,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
+import kotlin.math.abs
 
 /** The real pages of a phone whose playlists are shared with a tablet, through a made-up Pi. */
 class SharedPlaylistsPageTest {
@@ -171,13 +174,21 @@ class SharedPlaylistsPageTest {
         show { SettingsScreen(container, onBack = {}) }
         val label = rule.activity.getString(R.string.settings_share_playlists)
         waitFor(label)
-        rule.onNodeWithText(label, useUnmergedTree = true).performScrollTo()
+        val summary = rule.activity.getString(R.string.settings_share_playlists_summary)
+        rule.onNodeWithText(summary, useUnmergedTree = true).performScrollTo()
         TestShots.take("shared-playlists-switch")
         assertEquals(true, container.appPreferences.settings.value.sharePlaylists)
 
-        rule.onNodeWithText(label, useUnmergedTree = true).performClick()
+        switchBeside(summary).performClick()
 
         rule.waitUntil(WAIT_MS) { !container.appPreferences.settings.value.sharePlaylists }
+    }
+
+    private fun switchBeside(words: String): SemanticsNodeInteraction {
+        val height = rule.onNodeWithText(words, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.center.y
+        val switches = rule.onAllNodes(isToggleable())
+        val all = switches.fetchSemanticsNodes().map { abs(it.boundsInRoot.center.y - height) }
+        return switches[all.indexOf(all.min())]
     }
 
     private fun sync() = runBlocking { phone.sync() }

@@ -43,7 +43,10 @@ internal fun SharedPlaylistBook.numberAt(at: Long): String =
 
 internal fun SharedPlaylistBook.judge(heard: String?): HeldNumber {
     if (heard == null) return HeldNumber.Never
-    val number = PlaylistNumber.of(heard)?.takeIf { it.book == book } ?: return HeldNumber.NotOurs
+    val number = PlaylistNumber.of(heard) ?: return HeldNumber.NotOurs
+    // It heard of nothing yet, so all it has to say still waits there. Nothing has to be said again.
+    if (number.at == 0L) return HeldNumber.Fits(0, removalsForgotten = forgottenUpTo > 0)
+    if (number.book != book) return HeldNumber.NotOurs
     val index = runs.indexOfFirst { it.id == number.run }
     val fits = when {
         index < 0 -> runsForgotten && number.at <= runs.first().from

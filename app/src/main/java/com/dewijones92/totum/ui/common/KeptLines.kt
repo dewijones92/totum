@@ -133,12 +133,9 @@ internal fun KeptLines(
     style: TextStyle = MaterialTheme.typography.labelSmall,
     saysOffline: Boolean = false,
 ) {
-    fileElsewhere(item.id)?.let { word ->
-        NoteKept(shownOn, item.id.value, KeptAnswer.OTHER_DEVICE)
-        return KeptText(listOf(onlyElsewhereLine(word)), modifier, style)
-    }
-    val kept = keptWhereOf(item, download)
-    KeptLines(kept, item.id.value, shownOn, nothingHere(download), modifier, style, saysOffline)
+    val kept = saidKept(item, download, saysOffline)
+    NoteKept(shownOn, item.id.value, kept.answer)
+    KeptText(kept.lines, modifier, style)
 }
 
 @Composable

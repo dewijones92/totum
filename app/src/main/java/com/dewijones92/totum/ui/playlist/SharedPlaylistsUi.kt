@@ -57,7 +57,8 @@ internal fun SharingSignLine(shared: SharedPlaylists, outlivesThePage: Coroutine
     val now = rememberNowMs()
     LaunchedEffect(shared) { shared.syncSoon("the playlists page was opened") }
     DisposableEffect(joined) {
-        onDispose { if (joined > 0) outlivesThePage.launch { shared.sharing.toldJoined() } }
+        val told = joined
+        onDispose { if (told > 0) outlivesThePage.launch { shared.sharing.toldJoined() } }
     }
     val context = LocalContext.current
     Column(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {

@@ -49,6 +49,8 @@ answer. `SharingPlaylistStore` decorates `LocalPlaylistStore`, so every way in (
 
 `playlists/shared.json` in the data directory, replaced whole, with a copy of each of the last seven days beside it. After a start the number
 begins with a new word, so a Pi put back to an older file is noticed: the devices then say everything again, and nothing is removed.
+Number 0 fits every file: a device that holds it heard of nothing yet, and all it has to say still waits there. (Taken for a strange
+number, it made the device say its playlists twice, and the second time brought back what another had deleted. A random test found it.)
 
 ## The ways back
 

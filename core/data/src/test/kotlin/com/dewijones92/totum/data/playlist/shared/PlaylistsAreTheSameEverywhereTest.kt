@@ -60,6 +60,21 @@ class PlaylistsAreTheSameEverywhereTest {
     }
 
     @Test
+    fun `a device that joined before there was anything to share says nothing twice`() = runTest {
+        phone.sync()
+        pi.restart()
+        phone.has("Mix", "a", "b")
+        phone.sync()
+        assertEquals("the list and its two items", 3, pi.heard.sumOf { it.changes.size })
+
+        tablet.sync()
+        tablet.store.delete(tablet.list("Mix"))
+        bothSync()
+
+        sameEverywhere(emptyMap())
+    }
+
+    @Test
     fun `two lists of one name on one device stay two`() = runTest {
         phone.has("Mix", "a")
         phone.has("Mix", "b")
