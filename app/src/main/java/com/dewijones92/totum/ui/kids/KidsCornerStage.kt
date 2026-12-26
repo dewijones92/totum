@@ -115,9 +115,9 @@ internal fun KidsGames(
     val moves = rememberAnimatorScale() > 0f
     val now = round
     LaunchedEffect(Unit) { Diag.log(KidsCorner.TAG, "this visit has ${weather.name.lowercase()}, moving=$moves") }
-    Box(Modifier.fillMaxSize().noticing(company)) {
-        val place = now?.let(::placeOf) ?: halt.place
-        val land = landOf(place, air)
+    val place = now?.let(::placeOf) ?: halt.place
+    val land = landOf(place, air)
+    Box(Modifier.fillMaxSize().background(land.sky.last()).noticing(company)) {
         Landscape(place, air, clock, halt)
         halt.travelling?.let { BehindTheTrain(it, air) }
         Blooms(land.petals)
