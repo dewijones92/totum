@@ -1,0 +1,71 @@
+---
+title: Every casting change is played to real receivers
+kind: adr
+status: accepted
+updated: 2026-12-26
+---
+
+# 299. Every casting change is played to real receivers
+
+- Status: Accepted
+- Date: 2026-12-26
+- Builds on: [ADR 201](0201-nearby-device-discovery-and-shared-kotlin-dlna-and-airplay.md) (one Kotlin DLNA and AirPlay stack)
+- Source: Dewi, 26 Dec 2026: "CastBay should be added as a first class citizen … to some sort of testing matrix. So it's always
+  considered." And: "DLNA is a standard, apps are meant to work together", so when two apps misbehave with Totum, suspect Totum
+  first. How it is built is the coordinator's and Claude's choice, while Dewi is away.
+
+## Context
+
+Our stand-in renderers accept what we send, because we wrote both sides. A real app does not. CastBay put a film on its music
+screen, and Kodi says PLAYING while it shows nothing. Every unit test was green through both.
+
+## Decision
+
+**One set of tests plays the same media to every receiver we can run in CI, and reads what the receiver itself says it shows.**
+
+- A receiver is one small entry: `tools/ci/receivers/<name>.sh` gets and starts it, `Receiver.kt` reads what it shows and names its
+  known gaps. The versions are pinned with a checksum. Today: CastBay over DLNA and over AirPlay, Kodi for Android, and the Kodi
+  Ubuntu ships, which has a newer FFmpeg.
+- Every receiver gets every kind of thing (`Kind`) and every step (`Step`): start, start at a kept place, seek, pause and on, next, and
+  one end. `ReceiverMatrixTest` is the same code for all of them.
+- **PLAYING proves nothing.** What counts is the receiver's own log or its own API, the clock moving, and a picture of its screen with
+  the test film on it.
+- **A known gap is written down with its reason** and shows as 🟡. When it starts to work the run goes red (🎉) until the gap is taken
+  out, so the table cannot go stale.
+- **A gap is a job, not a fact of life** (Dewi, 26 Dec 2026: "there's no reason why we can't send photos, videos, audio, or anything to
+  any receiver"). Before a receiver is blamed, it plays the same file from a plain server without Totum. Kodi for Android was: there it plays
+  a song, an H.264 and an HEVC film and lists with TS pieces in every step, with and without a sound card. It loses any list with
+  fMP4 pieces at a jump, FFmpeg's own too. So only the jump is Kodi's fault, and there is a way round it.
+- The standard itself is checked without a receiver, in the ordinary unit tests (`DlnaByTheBookTest`).
+- It runs on every pull request that touches casting, and every Sunday against the newest CastBay and Kodi. A red Sunday opens one
+  issue, or brings that issue up to date. It also runs on main after a casting merge, for the comparison. It is **not a required check**: it downloads other people's apps and drives an emulator.
+
+### Its place in the test pyramid
+
+From many and fast to few and slow. Each layer catches what the one below cannot.
+
+1. **The contract**, in the ordinary unit tests, so on every push and required: one suite of what a person notices, run against every
+   `CastControl` over its stand-in, and a check that fails when a control is in no contract run. It comes with the next pull request
+   (the one that changes those behaviours).
+2. **Our own TV app, for real**, in the emulator tests of every casting change. It comes with that app.
+3. **This matrix.** Our own TV app becomes a row when it is on main.
+4. **A real TV**: [at most eight checks](../how-to/check-a-real-tv.md) for whoever stands before one.
+
+### The rule for merging
+
+Every run says per row whether it is the same as on main, better or worse (`tools/ci/receivers-against-main.py`). A casting pull request
+is not merged when a row that worked on main does not, unless it is shown to be the receiver's own change. A fault written down as
+a known gap still shows as worse, so a gap cannot hide one. A step that is no longer tried and a receiver that did not start are said
+too.
+
+An app never gets a rule of its own in our code because of a row here. The cure is one that is right by the standard for every
+receiver, and the row shows whether it was.
+
+## Consequences
+
+- About 15 minutes of a runner per casting pull request, in two jobs beside each other.
+- Chromecast and the PC page keep their own tests; they are in the table with the tests that cover them.
+- **Not covered: the phone's own half.** The bench drives `:core:cast` (what is served and how a device is told) and the choice the Pi
+  makes of it. It does not drive `CastControlPlayer`, `PlayRoute` or the app. Those have the unit tests of `:core:playback` and
+  `:core:domain`, the contract (when it is there) for the controls they use, and the emulator tests.
+- **Not covered:** a real TV's own renderer, its decoder and its Wi-Fi. Kodi for Android is an ARM build that the emulator translates.
