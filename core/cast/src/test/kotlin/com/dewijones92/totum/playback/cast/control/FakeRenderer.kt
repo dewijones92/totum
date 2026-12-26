@@ -40,6 +40,8 @@ internal class FakeRenderer(
 
     @Volatile var down = false
 
+    @Volatile var slow: Pair<String, Long>? = null
+
     private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
         createContext("/") { exchange -> answer(exchange) }
         start()
@@ -88,6 +90,7 @@ internal class FakeRenderer(
             }.orEmpty()
         }
         synchronized(calls) { calls += Call(action, args) }
+        slow?.takeIf { it.first == action }?.let { Thread.sleep(it.second) }
         if (action in refuse) {
             reply(
                 exchange,

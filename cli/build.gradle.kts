@@ -32,6 +32,7 @@ dependencies {
     // The engine fake that ships with the library, so the CLI's tests need no engine of their own.
     testImplementation(project(":lib:ytdlp"))
     testImplementation(testFixtures(project(":core:data")))
+    testImplementation(testFixtures(project(":core:cast")))
 }
 
 // The version travels in the jar manifest, so `totum version` reports the same number the

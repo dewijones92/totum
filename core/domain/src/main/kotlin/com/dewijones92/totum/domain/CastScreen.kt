@@ -61,12 +61,17 @@ public data class CastScreen(
         offered.filter { (codec, height) -> canDecode(codec, height) }.maxOfOrNull { it.second } ?: maxHeight
 
     public val label: String
-        get() {
-            val shown = codecs.sortedBy { PREFERRED.indexOf(it) }.groupBy(::maxHeightOf).entries
-                .sortedByDescending { it.key }
-                .joinToString(", ") { (height, families) -> "${families.joinToString("/")} up to ${height}p" }
-            return "$model ($shown${if (known) "" else ", assumed"})"
-        }
+        get() = "$model (${heights { it.name }}${if (known) "" else ", assumed"})"
+
+    public val whatItShows: String?
+        get() = if (known) heights { it.plainName } else null
+
+    private fun heights(nameOf: (VideoCodecFamily) -> String): String =
+        codecs.sortedBy { PREFERRED.indexOf(it) }.groupBy(::maxHeightOf).entries
+            .sortedByDescending { it.key }
+            .joinToString(", ") { (height, families) ->
+                "${families.joinToString("/", transform = nameOf)} up to ${height}p"
+            }
 
     public companion object {
         private const val UHD = 2160

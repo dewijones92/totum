@@ -61,7 +61,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.atomic.AtomicLong
 import kotlin.time.Duration
 
 enum class Polled { READ, FAILED, FRESH_ENOUGH }
@@ -171,13 +170,13 @@ class TargetsRepository(
     private val answers = TargetAnswerLog()
     val problem: StateFlow<String?> = trouble.asStateFlow()
 
-    private val picks = AtomicLong()
+    private val picks = MutableStateFlow(0L)
 
     /** Counts every pick of a home device and every play it takes, also when it was the chosen one already. */
-    val devicePicks: Long get() = picks.get()
+    val devicePicks: StateFlow<Long> = picks.asStateFlow()
 
     fun select(id: String?, wake: Boolean = false) {
-        if (id != null) picks.incrementAndGet()
+        if (id != null) picks.update { it + 1 }
         val power = id?.let(::powerOf)
         val offered = id?.let(::optionOf)
         if (id != null && wake && offered?.wakesWhenPicked == true) {
@@ -489,7 +488,7 @@ class TargetsRepository(
             return false
         }
         if (items.isEmpty()) return true
-        if (mode == QueueMode.PLAY) picks.incrementAndGet()
+        if (mode == QueueMode.PLAY) picks.update { it + 1 }
         Diag.log("targets", "redirecting $mode of ${items.size} to $label (the one being looked at)")
         val sent = items.mapTo(HashSet()) { it.item.id.value }
         val heldBefore = live.value.firstOrNull { it.target.id == id }?.entries.orEmpty()

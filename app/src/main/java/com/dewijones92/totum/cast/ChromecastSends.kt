@@ -9,6 +9,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 class ChromecastPorts(
@@ -16,8 +17,8 @@ class ChromecastPorts(
     val operations: Operations?,
     val connecting: (device: String) -> String,
     val settleHandOver: suspend () -> Unit,
-    val playsAskedFor: () -> Long,
-    val homeDevicePicks: () -> Long,
+    val playsAskedFor: StateFlow<Long>,
+    val homeDevicePicks: StateFlow<Long>,
 )
 
 class ChromecastSends(
@@ -33,6 +34,8 @@ class ChromecastSends(
         var connected = false
         var playsBefore = 0L
         var devicePicksBefore = 0L
+
+        fun isTo(device: String, routeId: String?): Boolean = this.routeId == routeId && this.device == device
     }
 
     private class Unsent(val problem: CastStartEnd.Problem, val send: Send)
@@ -45,7 +48,7 @@ class ChromecastSends(
     @Synchronized
     fun choose(device: String, routeId: String?, item: PlayableItem?) {
         val now = sending
-        if (now != null && now.routeId == routeId && now.device == device) {
+        if (now != null && now.isTo(device, routeId)) {
             tappedAgain(now, item)
             Diag.log(TAG, "dewidebug $device was tapped again while it connects: one try, for ${now.item.named()}")
             return
@@ -58,17 +61,20 @@ class ChromecastSends(
         send.job = scope.launch(start = CoroutineStart.LAZY) { carryOut(send) }.also { it.start() }
     }
 
+    @Synchronized
+    fun waitingFor(device: String, routeId: String?): PlayableItem? = sending?.takeIf { it.isTo(device, routeId) }?.item
+
     private fun tappedAgain(send: Send, item: PlayableItem?) {
         if (send.connected) selectPhoneTarget()
-        send.devicePicksBefore = ports.homeDevicePicks()
+        send.devicePicksBefore = ports.homeDevicePicks.value
         if (item == null) return
         send.item = item
-        send.playsBefore = ports.playsAskedFor()
+        send.playsBefore = ports.playsAskedFor.value
     }
 
     private fun noteWhatIsChosen(send: Send) {
-        send.playsBefore = ports.playsAskedFor()
-        send.devicePicksBefore = ports.homeDevicePicks()
+        send.playsBefore = ports.playsAskedFor.value
+        send.devicePicksBefore = ports.homeDevicePicks.value
     }
 
     @Synchronized
@@ -133,8 +139,8 @@ class ChromecastSends(
     }
 
     private fun droppedForNewer(send: Send): Boolean {
-        val plays = ports.playsAskedFor() - send.playsBefore
-        val devicePicks = ports.homeDevicePicks() - send.devicePicksBefore
+        val plays = ports.playsAskedFor.value - send.playsBefore
+        val devicePicks = ports.homeDevicePicks.value - send.devicePicksBefore
         val homeDeviceChosen = devicePicks != 0L
         if (!homeDeviceChosen && (plays == 0L || send.item == null)) return false
         Diag.log(
