@@ -28,6 +28,9 @@ sealed interface TvConnection {
 interface TvConnector {
     fun scan(): Flow<List<String>>
     suspend fun connect(tvName: String): TvConnection
+
+    /** Whether the connected TV is this one, by the name of its session or by the one it was chosen under. */
+    fun isOn(tvName: String): Boolean
 }
 
 sealed interface KidTvFailure {
@@ -113,7 +116,7 @@ class KidTv(
         Diag.log(TAG, "Kid TV was on \"$title\" on $tv when the app last stopped; checking the cast is still there")
         starting = scope.launch {
             val device = withTimeoutOrNull(RECONNECT_WAIT_MS) {
-                ports.castDevice.first { it != null && sameTv(it, tv) }
+                ports.castDevice.first { stillOn(tv, it, running.session) }
             }
             if (device == null) {
                 Diag.warn(
@@ -128,13 +131,13 @@ class KidTv(
             lock.tvOn(tv, "restored after the app restarted")
             state.value = KidTvStatus.On(tv, title)
             Diag.log(TAG, "Kid TV is still on: \"$title\" on $tv (restored, cast device $device)")
-            watchCast(tv)
+            watchCast(tv, device)
         }
     }
 
-    private fun watchCast(tv: String) {
+    private fun watchCast(tv: String, session: String?) {
         watching = scope.launch {
-            val device = ports.castDevice.first { it == null || !sameTv(it, tv) }
+            val device = ports.castDevice.first { !stillOn(tv, it, session) }
             Diag.log(TAG, "the cast moved off $tv (now ${device ?: "nothing"}); leaving kid TV mode")
             stop("the cast on $tv ended or moved to ${device ?: "nothing"}", endCast = false)
         }
@@ -230,13 +233,14 @@ class KidTv(
             return
         }
         state.value = KidTvStatus.On(tv, pin.title)
-        store.writeRunning(KidTvRunning(tv, pin.title))
-        Diag.log(TAG, "Kid TV is on: \"${pin.title}\" on $tv (from $why)")
-        watchCast(tv)
+        val session = ports.castDevice.value?.takeIf { ports.connector.isOn(tv) }
+        store.writeRunning(KidTvRunning(tv, pin.title, session))
+        Diag.log(TAG, "Kid TV is on: \"${pin.title}\" on $tv, whose session is called $session (from $why)")
+        watchCast(tv, session)
     }
 
     private suspend fun connectAndPlay(pin: Pin, tv: String, why: String): KidTvFailure? {
-        val castingThere = ports.castDevice.value?.let { sameTv(it, tv) } == true
+        val castingThere = ports.connector.isOn(tv)
         Diag.log(
             TAG,
             "starting \"${pin.title}\" (${pin.key}) on $tv from $why [castDevice=${ports.castDevice.value} " +
@@ -272,7 +276,9 @@ class KidTv(
     private fun idleFor(choice: KidTvChoice): KidTvStatus =
         if (choice.complete) KidTvStatus.Ready else KidTvStatus.NotSetUp
 
-    private fun sameTv(a: String, b: String): Boolean = a.trim().equals(b.trim(), ignoreCase = true)
+    /** After a restart only the session's own name is known, so that one is kept as well. */
+    private fun stillOn(tv: String, now: String?, session: String?): Boolean =
+        now != null && (now.equals(session, ignoreCase = true) || ports.connector.isOn(tv))
 
     private companion object {
         const val TAG = "kidlock"

@@ -71,6 +71,16 @@ class NearbyDeviceControllerTest {
         mediaUrl = HttpUrl.of("https://cdn.example.com/ep42.mp3"),
     )
 
+    private fun TestScope.chromecastPorts(starts: CastStarts = CastStarts { testScheduler.currentTime }) =
+        ChromecastPorts(
+            starts,
+            operations = null,
+            connecting = { it },
+            settleHandOver = {},
+            playsAskedFor = { 0 },
+            homeDevicePicks = { 0 },
+        )
+
     private class FakePairingHandle(
         private val onBegin: () -> Unit = {},
         private val onFinish: (String) -> HapCredentials,
@@ -95,10 +105,11 @@ class NearbyDeviceControllerTest {
     }
 
     @Test
-    fun `chromecast tap selects MediaRouter route directly and resets Pi target selection`() = runTest {
+    fun `chromecast tap selects MediaRouter route directly and resets the Pi target once it is there`() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         val scanner = EmptyNearbyScanner(listOf(chromecast))
         val playback = FakePlaybackController()
+        val starts = CastStarts { testScheduler.currentTime }
         var phoneSelected = 0
         val controller = NearbyDeviceController(
             scanner = scanner,
@@ -106,11 +117,15 @@ class NearbyDeviceControllerTest {
             playbackController = playback,
             selectPhoneTarget = { phoneSelected++ },
             playOnPhone = {},
+            chromecast = chromecastPorts(starts),
             scope = this,
             ioDispatcher = dispatcher,
         )
 
         controller.connect(chromecast)
+        runCurrent()
+        assertEquals("a TV that may still fail changes nothing", 0, phoneSelected)
+        starts.connected(Any(), "Living Room")
         advanceUntilIdle()
 
         assertEquals(1, phoneSelected)
@@ -128,6 +143,7 @@ class NearbyDeviceControllerTest {
             playbackController = playback,
             selectPhoneTarget = {},
             playOnPhone = {},
+            chromecast = chromecastPorts(),
             scope = this,
             ioDispatcher = dispatcher,
         )
@@ -153,6 +169,7 @@ class NearbyDeviceControllerTest {
             playbackController = playback,
             selectPhoneTarget = {},
             playOnPhone = {},
+            chromecast = chromecastPorts(),
             scope = this,
             ioDispatcher = dispatcher,
             pairingFactory = { _, _ ->
@@ -208,6 +225,7 @@ class NearbyDeviceControllerTest {
             playbackController = playback,
             selectPhoneTarget = {},
             playOnPhone = {},
+            chromecast = chromecastPorts(),
             scope = this,
             ioDispatcher = StandardTestDispatcher(testScheduler),
             pairingFactory = { _, _ -> FakePairingHandle(onFinish = { sampleCreds }) },
@@ -231,6 +249,7 @@ class NearbyDeviceControllerTest {
             playbackController = playback,
             selectPhoneTarget = {},
             playOnPhone = {},
+            chromecast = chromecastPorts(),
             scope = this,
             ioDispatcher = dispatcher,
             pairingFactory = { _, _ ->
@@ -261,6 +280,7 @@ class NearbyDeviceControllerTest {
             playbackController = playback,
             selectPhoneTarget = {},
             playOnPhone = {},
+            chromecast = chromecastPorts(),
             scope = this,
             ioDispatcher = dispatcher,
             pairingFactory = { _, _ ->
@@ -304,6 +324,7 @@ class NearbyDeviceControllerTest {
             playbackController = FakePlaybackController(),
             selectPhoneTarget = {},
             playOnPhone = {},
+            chromecast = chromecastPorts(),
             scope = this,
             ioDispatcher = dispatcher,
             pairingFactory = { _, _ -> FakePairingHandle(onFinish = { sampleCreds }).also { handle = it } },
@@ -329,6 +350,7 @@ class NearbyDeviceControllerTest {
             playbackController = playback,
             selectPhoneTarget = {},
             playOnPhone = { played += it },
+            chromecast = chromecastPorts(),
             scope = this,
             ioDispatcher = dispatcher,
         )
@@ -412,6 +434,7 @@ class NearbyDeviceControllerTest {
             playbackController = FakePlaybackController(),
             selectPhoneTarget = {},
             playOnPhone = {},
+            chromecast = chromecastPorts(),
             scope = this,
             ioDispatcher = StandardTestDispatcher(testScheduler),
         )
@@ -458,6 +481,7 @@ class NearbyDeviceControllerTest {
             playbackController = playback,
             selectPhoneTarget = {},
             playOnPhone = { played += it },
+            chromecast = chromecastPorts(),
             scope = this,
             ioDispatcher = dispatcher,
         )
@@ -494,6 +518,7 @@ class NearbyDeviceControllerTest {
             playbackController = playback,
             selectPhoneTarget = {},
             playOnPhone = {},
+            chromecast = chromecastPorts(),
             scope = this,
             ioDispatcher = dispatcher,
         )
