@@ -344,13 +344,16 @@ internal class CastControlBridge<T>(
         wantsToPlay = verdict.playing
     }
 
+    private val stillLoads: Boolean
+        get() = reading.let { it == null || (it.buffering && wantsToPlay) }
+
     fun snapshot(): CastControlSnapshot<T> = synchronized(lock) {
         val current = items.getOrNull(index)
         val state = when {
             !prepared || current == null -> Player.STATE_IDLE
             ended -> Player.STATE_ENDED
             waiting -> Player.STATE_READY
-            reading == null -> Player.STATE_BUFFERING
+            stillLoads -> Player.STATE_BUFFERING
             else -> Player.STATE_READY
         }
         val duration = reading?.durationMs?.takeIf { it > 0 }

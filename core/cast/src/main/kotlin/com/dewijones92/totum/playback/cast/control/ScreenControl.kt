@@ -149,6 +149,7 @@ public class ScreenControl(
             atMs = report.atMs,
             paused = !report.playing && !report.ended && report.error == null,
             rate = rate,
+            buffering = report.playing && report.buffering,
         )
         latest = now
         now.playsNow?.takeIf { it != before }?.let(onPlaysNow)

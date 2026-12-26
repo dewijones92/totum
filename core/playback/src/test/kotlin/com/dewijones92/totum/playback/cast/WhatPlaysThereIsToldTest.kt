@@ -62,7 +62,13 @@ class WhatPlaysThereIsToldTest {
         assertTrue(state(StepKind.PLAYING) is StepState.Done)
     }
 
-    private fun loads(control: CastControl, plays: Boolean = true) {
+    private val link = ScreenLink(key = null, page = { ByteArray(0) })
+    private val listeners = ScreenListeners(link, "tv", ScreenWords(closed = "closed", silent = "silent"))
+    private val aTotumTv =
+        ScreenControl("tv", link, listeners, "tv", wordsFor = { TotumTvControl.wordsFor(TvFailure.read(it)) })
+            .listening()
+
+    private fun loads(control: CastControl, plays: Boolean = true): CastControlBridge<FakeItem> {
         val player = bridge(
             urlFor = { item, _ ->
                 recorder.begin(item.id)
@@ -74,6 +80,7 @@ class WhatPlaysThereIsToldTest {
         player.setMediaItems(listOf(FakeItem("film", "film")), startIndex = 0, startPositionMs = 0)
         player.setPlayWhenReady(plays)
         player.prepare()
+        return player
     }
 
     @Test
@@ -108,14 +115,11 @@ class WhatPlaysThereIsToldTest {
 
     @Test
     fun `a Totum TV whose refusal is there before its load is noted keeps its reason, and no step goes on`() {
-        val link = ScreenLink(key = null, page = { ByteArray(0) })
-        val listeners = ScreenListeners(link, "tv", ScreenWords(closed = "closed", silent = "silent"))
-        val tv = ScreenControl("tv", link, listeners, "tv", wordsFor = { TotumTvControl.wordsFor(TvFailure.read(it)) })
         val why = TvFailure(TvFailure.Kind.PICTURE, "HEVC 2160p").onTheWire()
         val refused = ScreenReport(0, playing = false, buffering = false, ended = false, why, atMs = 10_000, load = 1)
-        val answersAtOnce = object : CastControl by tv.listening() {
+        val answersAtOnce = object : CastControl by aTotumTv {
             override fun load(url: String, contentType: String, title: String, startAtMs: Long, picture: Boolean) {
-                tv.load(url, contentType, title, startAtMs, picture)
+                aTotumTv.load(url, contentType, title, startAtMs, picture)
                 listeners.report("tv", refused)
             }
         }
@@ -126,6 +130,26 @@ class WhatPlaysThereIsToldTest {
         assertEquals(Reason.CANNOT_PLAY_THIS_FORMAT, failed.why.reason)
         assertTrue(state(StepKind.ASKED_TO_PLAY) is StepState.Done)
         assertFalse(told.single().steps.any { it.state is StepState.Going })
+    }
+
+    @Test
+    fun `a film that a Totum TV still loads is not told as playing until it plays`() {
+        val phone = loads(aTotumTv)
+        val watch = SendingWatch({ recorder })
+        fun theTvSays(buffering: Boolean) {
+            val said = ScreenReport(0, playing = true, buffering, ended = false, error = null, atMs = 10_000, load = 1)
+            listeners.report("tv", said)
+            phone.pollOnce()
+            val now = phone.snapshot()
+            val plays = now.playWhenReady && now.playbackState == Player.STATE_READY
+            watch.look(player(plays, item("film")))
+        }
+
+        theTvSays(buffering = true)
+        assertTrue(state(StepKind.PLAYING) is StepState.Going)
+
+        theTvSays(buffering = false)
+        assertTrue(state(StepKind.PLAYING) is StepState.Done)
     }
 
     @Test

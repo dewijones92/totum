@@ -85,8 +85,10 @@ class BrowserControlTest {
 
         report(load = 1, pos = 6_000, playing = 0)
         assertFalse(control.reading()?.playing == true)
+        assertFalse(control.reading()?.buffering == true)
         report(load = 1, pos = 6_000, buffering = 1)
         assertFalse(control.reading()?.playing == true)
+        assertTrue(control.reading()?.buffering == true)
     }
 
     @Test
