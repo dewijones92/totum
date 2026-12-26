@@ -131,6 +131,27 @@ class CastStreamServerHlsPictureTest {
     }
 
     @Test
+    fun `a file that breaks its reader leaves the picture unknown and ends nothing`() {
+        val broken = object : AudioEngine by FakeAudioEngine() {
+            override fun probe(): AudioProbe = error("a box of a length that cannot be")
+        }
+        val itsPort = ServerSocket(0).use { it.localPort }
+        val its = CastStreamServer(
+            engines = { broken },
+            skipSilence = { false },
+            host = FakeCastHost("http://pi:$itsPort"),
+            tvs = tv,
+            tools = null,
+            port = itsPort,
+        )
+        try {
+            assertNull(its.sendsPicture(its.urlFor(CastItem("bad", resource("avc.mkv").path), CastFormat.HLS)!!))
+        } finally {
+            its.stopAll()
+        }
+    }
+
+    @Test
     fun `a fragmented MP4 at an address is probed, indexed and relayed by range`() {
         val origin = RangeOrigin(mapOf("film.mp4" to resource("avc-fragmented-sidx.mp4"))).also { origins += it }
 

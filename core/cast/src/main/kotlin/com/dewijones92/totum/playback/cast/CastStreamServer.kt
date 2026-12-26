@@ -802,14 +802,21 @@ public class CastStreamServer(
         return "$base/c/${open(item, sources, base, format)}/${format.file}"
     }
 
+    @Suppress("TooGenericExceptionCaught")
     public fun sendsPicture(url: String): Boolean? {
         val session = sessions[url.substringAfter("/c/", "").substringBefore('/')] ?: return null
         return try {
             session.sendsPicture()
         } catch (e: IOException) {
-            Diag.warn("cast", "dewidebug ${session.item.mediaId}: not known yet whether it has a picture", e)
-            null
+            pictureNotKnown(session, e)
+        } catch (e: RuntimeException) {
+            pictureNotKnown(session, e)
         }
+    }
+
+    private fun pictureNotKnown(session: Session, why: Exception): Boolean? {
+        Diag.warn("cast", "dewidebug ${session.item.mediaId}: not known yet whether it has a picture", why)
+        return null
     }
 
     public fun openFor(item: CastItem, format: CastFormat = CastFormat.DASH): OpenedCast? {
