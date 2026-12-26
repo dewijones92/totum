@@ -44,7 +44,7 @@ class OwnVoiceOnThePhoneTest {
     private val recordings = container.ownVoice.recordings
     private val voice = AssetKidsVoice(context, container.ownVoice)
     private val word = StandInMicrophone.aMadeUpWord()
-    private val clip = Clip(WordId("ear"), Language.ENGLISH)
+    private val clip = Clip(WordId("grandma-ama"), Language.MANDARIN)
     private var another: Clip? = null
 
     @Before

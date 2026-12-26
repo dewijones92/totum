@@ -24,6 +24,7 @@ Decisions: [ADR 285](../adr/0285-the-kids-corner-is-pictures-and-voices-kept-in-
   🗑️ Delete all recordings asks first. The recordings stay on this phone and are not in a backup.
 - **Whose voice it is** stands once under the language buttons, and beside a word only where it is another one.
   Nobody who speaks these languages has listened to the app's voices yet; the page says that nobody has.
+  Three clips have a 🤔 note, because the computers that checked them were not sure: English *ear*, Welsh *mefusen* and 外公.
 - **Who drives the train**: a name, a face (a photo or an animal) and a "Hello, …" in a grown-up's own voice, all optional. The face looks out of the engine's window, the name is on its
   side and on the first screen, and the hello is said as the games open. They stay on this phone ([ADR 290](../adr/0290-the-driver-of-the-train-stays-on-this-phone.md)); one tap deletes them.
 - **Start** pauses what plays on the phone, in Totum and in other apps, asks Android to pin the app and shows a map to touch. To leave: unpin

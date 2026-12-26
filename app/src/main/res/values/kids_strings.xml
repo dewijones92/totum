@@ -49,6 +49,7 @@
     <string name="kids_leave_out">🔇 Leave out</string>
     <string name="kids_put_back">🔊 Put back</string>
     <string name="kids_voice_by">Voice: %1$s</string>
+    <string name="kids_voice_not_sure">🤔 The computers that checked this one were not sure. Please listen to it first.</string>
     <string name="kids_voice_usual">Voice: %1$s, where a word names no other.</string>
     <string name="kids_own_detail">🎙️ Press the microphone to say a word yourself. The games then use your voice for it. Recordings stay on this phone. They are not in your backup and are gone if you delete Totum.</string>
     <string name="kids_own_record">Say %1$s yourself</string>

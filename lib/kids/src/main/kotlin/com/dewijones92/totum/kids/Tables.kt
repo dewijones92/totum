@@ -15,6 +15,8 @@ internal object Tables {
 
 private fun languageOf(row: Map<String, String>) = Language.entries.first { it.code == row.getValue("language") }
 
+private fun clipOf(row: Map<String, String>) = Clip(WordId(row.getValue("id")), languageOf(row))
+
 public object Words {
     public val all: List<Word> by lazy { Tables.rows("words.tsv").map(::word) }
 
@@ -23,9 +25,7 @@ public object Words {
     public operator fun get(id: WordId): Word = byId.getValue(id)
 
     public val before: Map<Clip, String> by lazy {
-        Tables.rows("words-before.tsv").associate { row ->
-            Clip(WordId(row.getValue("id")), languageOf(row)) to row.getValue("written")
-        }
+        Tables.rows("words-before.tsv").associate { row -> clipOf(row) to row.getValue("written") }
     }
 
     public val instead: List<Instead> by lazy {
@@ -33,7 +33,7 @@ public object Words {
             Instead(
                 pair = row.getValue("pair"),
                 of = WordId(row.getValue("instead_of")),
-                clip = Clip(WordId(row.getValue("id")), languageOf(row)),
+                clip = clipOf(row),
                 written = row.getValue("written"),
                 pinyin = row.getValue("pinyin"),
             )
@@ -95,12 +95,12 @@ public object Clips {
     }
 
     public val creditOf: Map<Clip, String> by lazy {
-        Tables.rows("clips.tsv").associate { row ->
-            Clip(WordId(row.getValue("id")), languageOf(row)) to row.getValue("credit")
-        }
+        Tables.rows("clips.tsv").associate { row -> clipOf(row) to row.getValue("credit") }
     }
 
     public val all: Set<Clip> get() = creditOf.keys
+
+    public val notSure: Set<Clip> by lazy { Tables.rows("clips-not-sure.tsv").map(::clipOf).toSet() }
 
     private val byKey: Map<String, Credit> by lazy { credits.associateBy(Credit::key) }
 
