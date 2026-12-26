@@ -25,11 +25,11 @@ import com.dewijones92.totum.ui.kids.KIDS_CARD_TAG
 import com.dewijones92.totum.ui.kids.KIDS_FLAG_TAG
 import com.dewijones92.totum.ui.kids.KIDS_LANGUAGE_TAG
 import com.dewijones92.totum.ui.kids.KIDS_PAGE_TAG
-import com.dewijones92.totum.ui.kids.PageGroup
 import com.dewijones92.totum.ui.kids.KIDS_PICTURE_TAG
 import com.dewijones92.totum.ui.kids.KIDS_READING_TAG
 import com.dewijones92.totum.ui.kids.KIDS_WORD_TAG
 import com.dewijones92.totum.ui.kids.KidsCornerScreen
+import com.dewijones92.totum.ui.kids.PageGroup
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule

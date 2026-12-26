@@ -1,10 +1,6 @@
 package com.dewijones92.totum.ui.kids
 
 import com.dewijones92.totum.kids.Clip
-import com.dewijones92.totum.kids.Step
-import com.dewijones92.totum.kids.Skill
-import com.dewijones92.totum.kids.Round
-import com.dewijones92.totum.kids.Progress
 import com.dewijones92.totum.kids.Effort
 import com.dewijones92.totum.kids.FindRound
 import com.dewijones92.totum.kids.Game
@@ -12,8 +8,12 @@ import com.dewijones92.totum.kids.KidsSettings
 import com.dewijones92.totum.kids.Language
 import com.dewijones92.totum.kids.ListenRound
 import com.dewijones92.totum.kids.Picture
+import com.dewijones92.totum.kids.Progress
+import com.dewijones92.totum.kids.Round
 import com.dewijones92.totum.kids.Rounds
 import com.dewijones92.totum.kids.SilentKidsVoice
+import com.dewijones92.totum.kids.Skill
+import com.dewijones92.totum.kids.Step
 import com.dewijones92.totum.kids.WordId
 import com.dewijones92.totum.kids.Words
 import org.junit.Assert.assertEquals
