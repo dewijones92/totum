@@ -250,11 +250,12 @@ class TargetDeckLaterItemsTest {
             val four = 4 * MINUTE
             val deck = deck()
             deck.send(podcastItem("a"), youtubeItem(id), podcastItem("c"), places = mapOf(id to four))
+            deck.playsTo(MINUTE)
             player.durationMs = 8 * MINUTE
             player.sounds = false
             deck.press(TargetAction.NEXT)
             deck.ended(failed = true)
-            assertEquals(mapOf(id to four), deck.state().startsAt)
+            assertEquals(mapOf("a" to MINUTE, id to four), deck.state().startsAt)
 
             repeat(5) {
                 deck.tap(1)
@@ -321,12 +322,13 @@ class TargetDeckLaterItemsTest {
                 player.sounds = true
                 val deck = anotherDeck()
                 deck.send(*items)
+                deck.playsTo(MINUTE)
                 player.sounds = heard
                 deck.press(TargetAction.NEXT)
                 if (heard) deck.playsTo(20 * MINUTE)
                 deck.ended(failed = true)
                 val broke = if (heard) 20 * MINUTE else TWELVE
-                assertEquals("heard=$heard", mapOf("b" to broke), deck.state().startsAt)
+                assertEquals("heard=$heard", mapOf("a" to MINUTE, "b" to broke), deck.state().startsAt)
 
                 deck.send(*items, places = emptyMap())
                 assertEquals("heard=$heard", emptyMap<String, Long>(), deck.state().startsAt)

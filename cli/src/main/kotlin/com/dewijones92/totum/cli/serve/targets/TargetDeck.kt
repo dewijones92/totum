@@ -1587,7 +1587,8 @@ internal class TargetDeck(
         supersedeStart("a move to item $index")
         forgetPlace()
         val again = queue.current?.itemId()?.takeIf { it == queue.entries.getOrNull(index)?.itemId() }
-        if (again != null && startPlaces.onItem == again) startPlaces.holds(again, null)
+        val brokeOffThere = again != null && brokenOff.placeOf(again) != null
+        if (again != null && startPlaces.onItem == again && !brokeOffThere) startPlaces.holds(again, null)
         startGuarded(index, StartAsk.ItsPlace, "a move to item $index")
     }
 
