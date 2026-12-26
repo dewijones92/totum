@@ -191,6 +191,27 @@ class DlnaControlTest {
     }
 
     @Test
+    fun `a start the renderer plays past is sought again, and not on a renderer that says no place`() {
+        val c = ready()
+        c.load("http://pi/x/hls.m3u8", "application/vnd.apple.mpegurl", "T", 125_000, picture = false)
+        val told = (0L..3L).map { UpnpTime.format(it * 1_000) }
+        told.forEach { place -> pollAt(c, place) }
+        assertEquals(2, renderer.count("Seek"))
+        assertEquals("0:02:05", renderer.last("Seek").args["Target"])
+
+        c.load("http://pi/y/hls.m3u8", "application/vnd.apple.mpegurl", "U", 125_000, picture = false)
+        repeat(30) { pollAt(c, "NOT_IMPLEMENTED") }
+
+        assertEquals("one more for the second item", 3, renderer.count("Seek"))
+    }
+
+    private fun pollAt(c: DlnaControl, place: String) {
+        now += 1_000
+        renderer.relTime = place
+        c.poll()
+    }
+
+    @Test
     fun `a seek before the renderer has played is held and sent once it plays, and it beats the start place`() {
         val c = ready()
         c.load("http://pi/x/hls.m3u8", "application/vnd.apple.mpegurl", "T", 125_000, picture = false)

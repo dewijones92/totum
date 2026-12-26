@@ -272,3 +272,26 @@ deck only at its next look, and a DLNA TV that offers no volume was not said to 
 contract stops at the lines the Chromecast helper reads and writes: the helper itself has its own tests, and a real Chromecast
 is not in it. Only DLNA has a word for a film. A page that cannot play an item writes the reason to the log and tells nobody (a gap in
 the contract). A control in an Android module would not be seen by the class check; there is none.
+
+## Amendment (26 Dec 2026): a start place the device did not go to
+
+**What happened.** Kodi's song player says PLAYING at 0:00 while it is still opening. The jump to the kept place was sent then, Kodi
+answered it without an error and did not make it. The song played from the beginning. All six ways of sending sound that were tried on
+the Kodi of Ubuntu and on Kodi for Android did this. On the phone it was worse: after 10 s the device's own place was believed, so 0:12
+was written over a kept 5:00.
+
+**The jump is made again, up to three times in all.** `RendererWatch` does it for every DLNA device and for Kodi's own protocol. It takes the
+device's own word for it, after 2 s of playing: the device says a place, that place has moved since it plays, and it is more than 5 s
+before the wanted one. A 0 that stays 0, a missing time, `NOT_IMPLEMENTED` and our own clock are no word, and then nothing is sent again.
+Up to 15 s before the wanted place also counts as there when the device made at least half of the jump, because some land on the picture
+before. A jump by a person, the next item and a stop end it.
+
+**The kept place stays until the device gets there.** It ends when the device reaches it, when a person jumps, or when the device has played for
+2 minutes from where it is. The Pi had this rule (`LoadingPlace`); the phone has the same one now (`NearbyPlace`), with the same
+two minutes (`KEPT_PLACE_HOLDS_MS`). Until then the phone shows the kept place, and that is what is saved and told to an account. A jump
+made by a person keeps the rule it had, 10 s.
+
+**It is said.** After the third time: "⚠️ Kitchen started this from the beginning, it did not go to 5:00". On the phone it is the line on
+the cast strip, on the Pi the notice of the device. It goes at the next jump.
+
+**Not covered.** AirPlay is told its place in the load and has no such second try. No real TV has been tried.

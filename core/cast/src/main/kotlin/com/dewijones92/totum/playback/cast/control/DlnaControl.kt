@@ -18,24 +18,6 @@ public class DlnaControl(
 
     override val keepsAddressesPrivate: Boolean get() = true
 
-    override var onEnded: (failed: Boolean) -> Unit
-        get() = watch.onEnded
-        set(value) {
-            watch.onEnded = value
-        }
-
-    override var onLost: (reason: String) -> Unit
-        get() = watch.onLost
-        set(value) {
-            watch.onLost = value
-        }
-
-    override var onPlaysNow: (playing: Boolean) -> Unit
-        get() = watch.onPlaysNow
-        set(value) {
-            watch.onPlaysNow = value
-        }
-
     override val model: String? get() = device?.model ?: device?.friendlyName
 
     override val showsPictures: Boolean get() = picturesListed
@@ -61,6 +43,11 @@ public class DlnaControl(
         seekNow = ::seekNow,
         extras = ::readVolume,
     )
+
+    override var onEnded: (failed: Boolean) -> Unit by watch::onEnded
+    override var onLost: (reason: String) -> Unit by watch::onLost
+    override var onPlaysNow: (playing: Boolean) -> Unit by watch::onPlaysNow
+    override var onStartMissed: (wantedMs: Long) -> Unit by watch::onStartMissed
 
     private fun avTransport() = device?.service(UpnpDevice.AV_TRANSPORT)
 
@@ -182,6 +169,7 @@ public class DlnaControl(
     private fun look(): RendererSnapshot {
         val state = said("GetTransportInfo")
         val position = said("GetPositionInfo")
+        val placeMs = UpnpTime.parse(position["RelTime"])
         val transportState = state["CurrentTransportState"].orEmpty()
         val status = state["CurrentTransportStatus"].orEmpty()
         return RendererSnapshot(
@@ -191,10 +179,11 @@ public class DlnaControl(
                 "STOPPED", "NO_MEDIA_PRESENT" -> RendererState.OVER
                 else -> RendererState.OTHER
             },
-            positionMs = UpnpTime.parse(position["RelTime"]) ?: 0,
+            positionMs = placeMs ?: 0,
             durationMs = UpnpTime.parse(position["TrackDuration"])?.takeIf { it > 0 },
             errored = status == "ERROR_OCCURRED",
             detail = "$transportState (status ${status.ifEmpty { "unreported" }})",
+            tellsItsPlace = placeMs != null,
         )
     }
 

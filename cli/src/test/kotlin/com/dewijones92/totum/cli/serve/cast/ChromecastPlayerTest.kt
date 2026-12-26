@@ -371,6 +371,18 @@ class ChromecastPlayerTest {
     }
 
     @Test
+    fun `a start the device missed is said with its place, until the next jump`() {
+        val p = player()
+        p.play(request(startAtMs = 300_000))
+
+        control.onStartMissed(300_000)
+
+        assertEquals("⚠️ LG TV started this from the beginning, it did not go to 5:00", p.notice)
+        p.seek(300_000)
+        assertNull(p.notice)
+    }
+
+    @Test
     fun `the ended callback is the control's`() {
         val p = player()
         var failedSeen: Boolean? = null

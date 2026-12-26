@@ -205,6 +205,7 @@ class CastDevicesTest {
         val calls = mutableListOf<String>()
         override var onEnded: (Boolean) -> Unit = {}
         override var onLost: (String) -> Unit = {}
+        override var onStartMissed: (Long) -> Unit = {}
         override suspend fun reachable() = answers.also { calls += "reachable=$it" }
         override fun load(url: String, contentType: String, title: String, startAtMs: Long, picture: Boolean) {
             calls += "load $url"
@@ -278,13 +279,18 @@ class CastDevicesTest {
                 listOf(CastProtocol.CHROMECAST to cast, CastProtocol.AIRPLAY to airplay)
             )
             val ended = mutableListOf<Boolean>()
+            val missed = mutableListOf<Long>()
             both.onEnded = { ended += it }
+            both.onStartMissed = { missed += it }
 
             assertFalse(both.reachable())
             airplay.onEnded(false)
             cast.onEnded(true)
+            airplay.onStartMissed(1_000)
+            cast.onStartMissed(2_000)
 
             assertEquals(listOf(true), ended)
+            assertEquals("the same for a start it missed", listOf(2_000L), missed)
         }
 
     @Test

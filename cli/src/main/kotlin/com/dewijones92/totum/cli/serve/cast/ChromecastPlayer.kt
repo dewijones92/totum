@@ -20,6 +20,7 @@ import com.dewijones92.totum.playback.cast.CastFormat
 import com.dewijones92.totum.playback.cast.CastItem
 import com.dewijones92.totum.playback.cast.LocalManifests
 import com.dewijones92.totum.playback.cast.control.CastControl
+import com.dewijones92.totum.playback.cast.control.startedFromTheBeginning
 import com.dewijones92.totum.playback.cast.soundOnly
 import kotlin.concurrent.thread
 
@@ -106,6 +107,8 @@ internal class ChromecastPlayer(
 
     @Volatile private var lastSeek: Pair<Long, Long>? = null
 
+    @Volatile private var startMissed: String? = null
+
     init {
         wake?.usedWhile { lastRequest != null }
         control.onLost = { reason ->
@@ -113,6 +116,9 @@ internal class ChromecastPlayer(
             lostHandler(reason)
         }
         control.onTracks = { applyCaptions("the receiver listed its tracks") }
+        control.onStartMissed = { tvMs ->
+            startMissed = startedFromTheBeginning(label, sourceMs(tvMs)).also { tv.notice = it }
+        }
         tv.onSourceUnreachable = ::sourceUnreachable
     }
 
@@ -298,6 +304,7 @@ internal class ChromecastPlayer(
             )
         }
         lastSeek = tvMs to positionMs
+        if (tv.notice == startMissed) tv.notice = null
         control.seek(tvMs)
     }
 
@@ -319,9 +326,7 @@ internal class ChromecastPlayer(
     }
 
     override val positionMs: Long?
-        get() = control.reading()?.positionAt(clock())?.let { tvMs ->
-            timeline()?.sourceFor(tvMs * MICROS_PER_MS)?.div(MICROS_PER_MS) ?: tvMs
-        }
+        get() = control.reading()?.positionAt(clock())?.let(::sourceMs)
 
     override val durationMs: Long?
         get() {
@@ -329,6 +334,9 @@ internal class ChromecastPlayer(
             val cut = timeline() ?: return told
             return cut.sourceDurationMicros().takeIf { it > 0 }?.div(MICROS_PER_MS)
         }
+
+    private fun sourceMs(tvMs: Long): Long =
+        timeline()?.sourceFor(tvMs * MICROS_PER_MS)?.div(MICROS_PER_MS) ?: tvMs
 
     private fun timeline() = mediaId?.let(streams::timelineFor)?.takeIf { it.cutsSilences }
 

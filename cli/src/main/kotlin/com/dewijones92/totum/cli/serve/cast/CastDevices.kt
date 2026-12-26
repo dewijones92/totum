@@ -102,6 +102,7 @@ internal class FirstReachableControl(
     private var lostHandler: (reason: String) -> Unit = {}
     private var seekRefusedHandler: (positionMs: Long, why: String) -> Unit = { _, _ -> }
     private var playsNowHandler: (playing: Boolean) -> Unit = {}
+    private var startMissedHandler: (wantedMs: Long) -> Unit = {}
 
     init {
         controls.forEach { (_, control) ->
@@ -109,6 +110,7 @@ internal class FirstReachableControl(
             control.onLost = { reason -> if (control === current) lostHandler(reason) }
             control.onSeekRefused = { positionMs, why -> if (control === current) seekRefusedHandler(positionMs, why) }
             control.onPlaysNow = { playing -> if (control === current) playsNowHandler(playing) }
+            control.onStartMissed = { wantedMs -> if (control === current) startMissedHandler(wantedMs) }
         }
     }
 
@@ -122,6 +124,12 @@ internal class FirstReachableControl(
         get() = playsNowHandler
         set(value) {
             playsNowHandler = value
+        }
+
+    override var onStartMissed: (wantedMs: Long) -> Unit
+        get() = startMissedHandler
+        set(value) {
+            startMissedHandler = value
         }
 
     override var onEnded: (failed: Boolean) -> Unit
