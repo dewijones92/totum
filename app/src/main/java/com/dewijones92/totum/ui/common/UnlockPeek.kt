@@ -300,8 +300,10 @@ private fun PalePadlock() {
                 val edge = PALE_EDGE.toPx()
                 val whole = size
                 fun padlockIn(color: Color) = with(padlock) { draw(whole, colorFilter = ColorFilter.tint(color)) }
-                (-1..1).forEach { x ->
-                    (-1..1).forEach { y -> translate(x * edge, y * edge) { padlockIn(Color.Black) } }
+                for (x in -1..1) {
+                    for (y in -1..1) {
+                        translate(x * edge, y * edge) { padlockIn(Color.Black) }
+                    }
                 }
                 padlockIn(Color.White)
             },

@@ -184,7 +184,7 @@ internal const val WAY_OUT_STAYS_MS = 10_000L
 private const val ANYBODY = 99
 private val TOP_LEFT = UnlockLook(
     at = Alignment.TopStart,
-    away = PaddingValues(start = 8.dp, top = 8.dp, end = EDGE),
+    away = PaddingValues(start = 8.dp, top = 8.dp, end = EDGE + CORNER + EDGE),
     iconFirst = true,
     quiet = true,
 )
