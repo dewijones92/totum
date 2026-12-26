@@ -12,6 +12,7 @@ film() { make -f lavfi -i "$picture" -f lavfi -i sine=frequency=440 -t "$1" "${@
 film 60 "${h264[@]}" "${sound[@]}" video.mp4
 film 10 "${h264[@]}" "${sound[@]}" short.mp4
 film 60 -c:v libx265 -preset ultrafast -pix_fmt yuv420p -tag:v hvc1 -g 30 -x265-params log-level=error "${sound[@]}" camera.mp4
+make -display_rotation:v:0 -90 -i camera.mp4 -c copy -tag:v hvc1 upright.mp4
 make -f lavfi -i sine=frequency=330 -t 60 "${sound[@]}" song.m4a
 make -f lavfi -i sine=frequency=330 -t 10 "${sound[@]}" short.m4a
 make -f lavfi -i sine=frequency=220 -t 60 -c:a libmp3lame -b:a 128k podcast.mp3
