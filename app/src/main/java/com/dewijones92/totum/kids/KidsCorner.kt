@@ -28,7 +28,7 @@ class KidsCorner(
     alarmRings: () -> Boolean = { false },
     alarms: Flow<Boolean> = emptyFlow(),
     val driver: KeptDriver = KeptDriver(),
-    private val now: () -> Long = { System.nanoTime() / NANOS_IN_A_MS },
+    internal var now: () -> Long = { System.nanoTime() / NANOS_IN_A_MS },
     private val today: () -> Long = { LocalDate.now().toEpochDay() },
     private val quietenThisPhone: () -> Unit = {},
 ) {
@@ -118,7 +118,7 @@ class KidsCorner(
         lock.lock("the kids' corner", LockedOver.GAMES)
     }
 
-    fun visitIsOver(): Boolean = state.value.visit.isOver(now() - began)
+    fun visitEndsInMs(): Long? = state.value.visit.leftMs(now() - began)
 
     companion object {
         const val TAG = "kids"

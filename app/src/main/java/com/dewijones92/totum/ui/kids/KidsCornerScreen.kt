@@ -59,7 +59,7 @@ fun KidsCornerScreen(container: AppContainer, onBack: () -> Unit, modifier: Modi
     CompositionLocalProvider(LocalDriver provides driver) {
         Page(corner, settings, playing, recorder, OpenGroup(open) { open = it }, onBack, modifier) { groups ->
             group(PageGroup.GOING, groups) { howItIsGoing(corner, settings, progress) }
-            group(PageGroup.GAMES, groups) { gameChoices(corner, settings) }
+            group(PageGroup.GAMES, groups, { gamesOn(settings) }) { gameChoices(corner, settings) }
             group(PageGroup.WORDS, groups) { wordChoices(corner, settings, recorder, checking) { checking = it } }
             group(PageGroup.VISITS, groups) { item { VisitChoices(corner, settings) } }
             group(PageGroup.AGAIN, groups) { item { StartAgainChoices(corner) } }
@@ -95,6 +95,10 @@ private fun Page(
         }
     }
 }
+
+@Composable
+private fun gamesOn(settings: KidsSettings): String =
+    settings.games.size.let { pluralStringResource(R.plurals.kids_group_games_detail, it, it) }
 
 private fun LazyListScope.credits() {
     item { Heading(R.string.kids_credits) }

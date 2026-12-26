@@ -37,6 +37,10 @@ internal class Visit(
     val games: List<Game> get() = rounds.games
     val languages: List<Language> get() = rounds.languages
 
+    fun pennants(game: Game): Int = rounds.pennants(game)
+
+    fun goodNight(before: Language?): Clip? = rounds.goodNight(chosen ?: before)
+
     fun choose(language: Language?) {
         Diag.log(KidsCorner.TAG, "the games are in ${language?.englishName ?: "every language in turn"} now")
         chosen = language
@@ -48,6 +52,7 @@ internal class Visit(
         Diag.log(KidsCorner.TAG, "a round of ${game.name.lowercase()} in ${next.language.englishName}")
         said = null
         effort = Effort()
+        pennant = null
         round = next
         voice.say(listOfNotNull(next.question))
     }
@@ -59,14 +64,16 @@ internal class Visit(
         effort = effort.after(before, spot, turn.round)
         said = turn.say.lastOrNull() ?: said
         voice.say(turn.say)
+        val higher = turn.round.finished && !before.finished && played(turn.round, effort)
+        if (higher) pennant = turn.round.game
         tells(
             when {
+                higher -> Happening.StopDone
                 turn.round.friends.size > before.friends.size -> Happening.Right
                 turn.round == before -> Happening.SomethingElse
                 else -> Happening.Touched
             },
         )
-        if (turn.round.finished && !before.finished && played(turn.round, effort)) pennant = turn.round.game
     }
 
     fun others(round: Round): List<Language> = rounds.others(round)

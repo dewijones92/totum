@@ -38,6 +38,14 @@ class ShotTest {
     }
 
     @Test
+    fun `in the evening the whole train is in the picture, with room for Mango`() = phones.forEach { stage ->
+        val shot = stage.abed(wagons = 3)
+        val room = if (stage.wide > stage.high) stage.wide * 0.65f else stage.wide
+        assertTrue("$shot on $stage", shot.start >= 0f && shot.ends(wagons = 3) <= room + TINY)
+        assertTrue("it is too tall: $shot on $stage", shot.unit * TALL <= stage.high * 0.36f + TINY)
+    }
+
+    @Test
     fun `the engine is always in the picture`() = everyRide.forEach { (stage, wagons) ->
         steps.map { stage.onTheWay(it, wagons) }.forEach { shot ->
             assertTrue("$shot on $stage", shot.start >= 0f && shot.start + shot.unit * ENGINE_LENGTH <= stage.wide)

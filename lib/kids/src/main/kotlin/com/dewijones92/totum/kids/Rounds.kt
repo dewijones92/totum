@@ -21,6 +21,8 @@ public class Rounds(
     public fun languages(game: Game): List<Language> =
         Language.entries.filter { it in settings.languages && game.rules.possible(bags.getValue(it)) }
 
+    public fun pennants(game: Game): Int = progress().pennants(game)
+
     public fun greeting(language: Language): Clip? =
         Words.greeting.takeIf { it in known.getValue(language) }?.clip(language)
 

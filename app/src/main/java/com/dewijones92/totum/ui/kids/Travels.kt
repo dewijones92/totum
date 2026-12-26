@@ -45,6 +45,8 @@ internal class Travels(
     var dressing by mutableStateOf(false)
         private set
 
+    val busy: Boolean get() = stop != null || dressing
+
     val others: List<Language> get() = spoken.filter { it > language } + spoken.filter { it < language }
 
     fun clip(word: String): Clip = (words[WordId(word)] ?: Words[WordId(word)]).clip(language)

@@ -26,17 +26,17 @@ import com.dewijones92.totum.theme.KidsLight
 import com.dewijones92.totum.theme.KidsShade
 
 @Composable
-internal fun GameChooser(games: List<Game>, night: Boolean, clock: FloatState, onChoose: (Game) -> Unit) =
-    Grid(games.size, tallest = 1.35f) { spot, size -> World(games[spot], spot, size, night, clock, onChoose) }
+internal fun GameChooser(visit: Visit, night: Boolean, clock: FloatState) =
+    Grid(visit.games.size, tallest = 1.35f) { spot, size -> World(visit.games[spot], visit, spot, size, night, clock) }
 
 @Composable
 private fun World(
     game: Game,
+    visit: Visit,
     spot: Int,
     size: DpSize,
     night: Boolean,
     clock: FloatState,
-    onChoose: (Game) -> Unit,
 ) {
     val title = stringResource(game.look.title)
     val side = minOf(size.width, size.height)
@@ -48,7 +48,7 @@ private fun World(
             .testTag("$KIDS_CARD_TAG$spot")
             .semantics { contentDescription = title }
             .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button) {
-                onChoose(game)
+                visit.play(game)
             }
             .shadow(side * 0.06f, shape, ambientColor = KidsShade, spotColor = KidsShade)
             .clip(shape),
@@ -56,6 +56,7 @@ private fun World(
         val look = game.look
         Scenery(look.place, Air(night || look.atNight), clock)
         with(look) { Tile(side, Poses(clock, lively), landOf(place, Air(night))) }
+        Garland(game, visit.pennants(game), newest = visit.pennant == game, side)
         Spacer(Modifier.matchParentSize().border(side * 0.03f, KidsLight, shape))
     }
 }

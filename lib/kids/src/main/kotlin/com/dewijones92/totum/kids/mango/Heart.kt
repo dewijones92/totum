@@ -13,6 +13,7 @@ public data class Heart(
     public fun sinceMs(nowMs: Long): Long = nowMs - now(nowMs).second
 
     public fun feels(what: Happening, nowMs: Long): Heart {
+        if (lasting == Mood.Sleeps && what !is Happening.ByTheChild) return this
         val slept = mood(nowMs) == Mood.Sleeps
         val awake = if (what is Happening.ByTheChild) copy(touchedMs = nowMs) else this
         return when (what) {
@@ -27,6 +28,7 @@ public data class Heart(
             is Happening.Shows -> awake.goesOn(Mood.Points(what.at), nowMs)
             is Happening.Music -> awake.goesOn(Mood.Dances(what.beatMs), nowMs)
             Happening.MusicEnds -> awake.goesOn(Mood.Rests, nowMs)
+            Happening.Bedtime -> awake.briefly(Mood.Yawns, nowMs).goesOn(Mood.Sleeps, nowMs)
         }
     }
 
@@ -41,6 +43,7 @@ public data class Heart(
         val alone = nowMs - touchedMs
         val asleep = SLEEPY_MS + Mood.Yawns.lastsMs
         return when {
+            lasting == Mood.Sleeps -> Mood.Sleeps to lastingSinceMs
             alone >= asleep -> Mood.Sleeps to touchedMs + asleep
             alone >= SLEEPY_MS -> Mood.Yawns to touchedMs + SLEEPY_MS
             !lasting.givesWay -> lasting to lastingSinceMs

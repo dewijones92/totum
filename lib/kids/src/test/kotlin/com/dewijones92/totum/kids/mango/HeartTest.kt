@@ -56,6 +56,17 @@ class HeartTest {
     }
 
     @Test
+    fun `at bedtime Mango yawns once and sleeps, and what the games say does not wake it`() {
+        val abed = Heart().feels(Happening.Touched, 500).feels(Happening.Bedtime, 1_000)
+        val sleeps = 1_000 + Mood.Yawns.lastsMs
+        assertEquals(Mood.Yawns, abed.mood(sleeps - 1))
+        listOf(abed, abed.feels(Happening.Asked, sleeps), abed.feels(Happening.AskedAndDone, sleeps)).forEach { heart ->
+            assertEquals(Mood.Sleeps, heart.mood(sleeps))
+            assertEquals("it yawned again", Mood.Sleeps, heart.mood(500 + Heart.SLEEPY_MS + 1))
+        }
+    }
+
+    @Test
     fun `a mood knows how long it has been there`() {
         val heart = Heart().feels(Happening.Right, 1_000)
         assertEquals(300L, heart.sinceMs(1_300))

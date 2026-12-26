@@ -25,7 +25,8 @@ public enum class VisitLength(public val minutes: Int?) {
     LONG(minutes = 30),
     ;
 
-    public fun isOver(afterMs: Long): Boolean = minutes != null && afterMs >= minutes * MS_IN_A_MINUTE
+    public fun leftMs(afterMs: Long): Long? =
+        minutes?.let { (it * MS_IN_A_MINUTE - afterMs).coerceAtLeast(0) }
 
     private companion object {
         const val MS_IN_A_MINUTE = 60_000L

@@ -25,7 +25,7 @@ internal fun Pennants(flying: Int, of: Int, empty: Color, high: Dp = 20.dp, modi
         }
     }
 
-private fun pennant(left: Float, side: Float) = Path().apply {
+internal fun pennant(left: Float, side: Float) = Path().apply {
     moveTo(left, side * INSET)
     lineTo(left + side, side * INSET)
     lineTo(left + side / 2, side * (1f + INSET))

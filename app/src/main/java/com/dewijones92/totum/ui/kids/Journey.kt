@@ -128,7 +128,7 @@ private fun DrawScope.darkness(hill: Hill) {
     }
 }
 
-private fun DrawScope.arch(foot: Offset, tall: Float, brush: Brush) {
+internal fun DrawScope.arch(foot: Offset, tall: Float, brush: Brush) {
     val half = tall * HALF_AN_ARCH
     drawRoundRect(brush, foot - Offset(half, tall), Size(half * 2, half * 2), CornerRadius(half))
     drawRect(brush, foot - Offset(half, tall - half), Size(half * 2, tall - half + tall * 0.05f))

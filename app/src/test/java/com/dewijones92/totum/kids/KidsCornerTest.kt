@@ -10,6 +10,7 @@ import com.dewijones92.totum.ui.kids.KidsPictures
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -244,15 +245,15 @@ class KidsCornerTest {
         val page = KidsCorner(store, lock, SilentKidsVoice(), now = { now })
         page.start("test")
         now = 24 * HOUR_MS
-        assertFalse("no limit until one is chosen", page.visitIsOver())
+        assertNull("no limit until one is chosen", page.visitEndsInMs())
         page.change("test") { it.copy(visit = VisitLength.SHORT) }
-        assertTrue(page.visitIsOver())
+        assertEquals("it is over", 0L, page.visitEndsInMs())
         lock.unlock("test")
         page.start("test")
-        assertFalse(page.visitIsOver())
+        assertEquals(HOUR_MS / 6, page.visitEndsInMs())
         now += HOUR_MS / 6 - 1
-        assertFalse(page.visitIsOver())
-        now++
-        assertTrue(page.visitIsOver())
+        assertEquals(1L, page.visitEndsInMs())
+        now += 2
+        assertEquals("it stays over", 0L, page.visitEndsInMs())
     }
 }

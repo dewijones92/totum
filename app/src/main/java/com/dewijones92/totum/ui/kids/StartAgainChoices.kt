@@ -90,7 +90,7 @@ private fun questionOf(what: StartAgain): String {
     }
 }
 
-internal fun tagOf(what: StartAgain): String = KIDS_AGAIN_TAG + when (what) {
+internal fun tagOf(what: StartAgain): String = KIDS_START_AGAIN_TAG + when (what) {
     is StartAgain.OfGame -> what.game.name
     is StartAgain.OfLanguage -> what.language.code
     StartAgain.OfTheJourney -> "journey"
@@ -100,5 +100,5 @@ internal fun tagOf(what: StartAgain): String = KIDS_AGAIN_TAG + when (what) {
 private val everyStartAgain: List<StartAgain> = Game.entries.map(StartAgain::OfGame) +
     Language.entries.map(StartAgain::OfLanguage) + StartAgain.OfTheJourney + StartAgain.OfEverything
 
-internal const val KIDS_AGAIN_TAG = "kids-start-again-"
+internal const val KIDS_START_AGAIN_TAG = "kids-start-again-"
 internal const val KIDS_AGAIN_YES_TAG = "kids-start-again-yes"

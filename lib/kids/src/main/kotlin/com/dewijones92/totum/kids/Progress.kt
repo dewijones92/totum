@@ -54,6 +54,8 @@ public data class Progress(
 
     public fun step(game: Game, language: Language): Step = level(Skill.of(game, language)).step
 
+    public fun pennants(game: Game): Int = Skill.all(game).sumOf { level(it).pennants.ordinal }
+
     public fun word(clip: Clip): WordSoFar = words[clip.key] ?: WordSoFar()
 
     public fun met(language: Language): Int = words.count { (key, word) -> key.isIn(language) && word.heard }

@@ -58,6 +58,8 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
         private set
     private var travels: Travels? = null
     var notPinned = false
+    var progress = Progress()
+    var endsInMs: Long? = null
     var barsDp by mutableStateOf<Int?>(null)
     var unlocks = 0
         private set
@@ -151,7 +153,8 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
     private fun Games(first: Round?, size: DpSize, weather: Weather, settings: KidsSettings = KidsSettings()) =
         Surface(Modifier.size(size)) {
             val games = @Composable {
-                KidsGames(Rounds(settings, Random(1)), voice, first, weather, firstToPass = 0, travels = travels)
+                val rounds = Rounds(settings, Random(1), progress = { progress })
+                KidsGames(rounds, voice, first, weather, firstToPass = 0, travels = travels, endsInMs = { endsInMs })
             }
             if (notPinned) WithAWayOut(pinned = false, onUnlock = { unlocks++ }, games) else games()
         }

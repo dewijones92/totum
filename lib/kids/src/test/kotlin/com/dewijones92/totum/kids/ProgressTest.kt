@@ -62,6 +62,17 @@ class ProgressTest {
     }
 
     @Test
+    fun `a game has a pennant for every level climbed in any language, and Pairs has its own three`() {
+        val top = Language.entries.fold(Progress()) { so, language ->
+            Game.entries.fold(so) { all, game -> all.set(Skill.of(game, language), Step.FOURTH) }
+        }
+        assertEquals(listOf(0, 0, 0, 0), Game.entries.map(Progress()::pennants))
+        assertEquals(mapOf(Game.PAIRS to 3), Game.entries.associateWith(top::pennants).filterValues { it != 9 })
+        val lower = top.set(Skill.of(Game.FIND, Language.WELSH), Step.FIRST)
+        assertEquals("a pennant was taken down", 9, lower.pennants(Game.FIND))
+    }
+
+    @Test
     fun `a level set by hand keeps the highest pennant`() {
         val lower = some.set(find, Step.FIRST).level(find)
         assertEquals(Step.FIRST, lower.step)

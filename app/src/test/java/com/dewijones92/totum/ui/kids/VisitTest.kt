@@ -16,6 +16,7 @@ import com.dewijones92.totum.kids.Skill
 import com.dewijones92.totum.kids.Step
 import com.dewijones92.totum.kids.WordId
 import com.dewijones92.totum.kids.Words
+import com.dewijones92.totum.kids.mango.Happening
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -131,6 +132,8 @@ class VisitTest {
     fun `a finished round is told once, with the words that were heard`() {
         val told = mutableListOf<Pair<Round, Effort>>()
         val visit = Visit(Rounds(KidsSettings(), Random(1)), voice) { round, effort -> told.add(round to effort) }
+        val felt = mutableListOf<Happening>()
+        visit.tells = { felt += it }
         visit.choose(Language.WELSH)
         visit.play(Game.LISTEN)
         repeat(5) { visit.tap(it) }
@@ -139,6 +142,9 @@ class VisitTest {
         val (round, effort) = told.single()
         assertEquals(round.words.map { it.clip(Language.WELSH) }.toSet(), effort.heard)
         assertEquals("that was a new pennant", Game.LISTEN, visit.pennant)
+        assertEquals("Mango slides for it once", 1, felt.count { it == Happening.StopDone })
+        visit.play(Game.FIND)
+        assertNull("it is new for one look only", visit.pennant)
     }
 
     @Test

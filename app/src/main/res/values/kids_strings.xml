@@ -104,6 +104,7 @@
     <string name="kids_go_on">Go on with the train</string>
     <string name="kids_an_egg">An egg</string>
     <string name="kids_into_the_oven">The cake, to put in the oven</string>
+    <string name="kids_good_night">Say good night</string>
     <string name="kids_say_again">Say it again</string>
     <string name="kids_card_hidden">A card face down</string>
     <string name="kids_group_open">Open</string>
@@ -111,7 +112,10 @@
     <string name="kids_group_going">🌱 How it is going</string>
     <string name="kids_group_going_detail">Levels, words and the journey</string>
     <string name="kids_group_games">🎮 Games</string>
-    <string name="kids_group_games_detail">Which games there are</string>
+    <plurals name="kids_group_games_detail">
+        <item quantity="one">%1$d game on</item>
+        <item quantity="other">%1$d games on</item>
+    </plurals>
     <string name="kids_group_words">🗣️ Languages, words and voices</string>
     <string name="kids_group_words_detail">Which languages, what is written, and whose voice says it</string>
     <string name="kids_group_visits">🌙 How long a visit lasts</string>

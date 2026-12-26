@@ -25,9 +25,9 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
 
-internal enum class PageGroup(val title: Int, val detail: Int) {
+internal enum class PageGroup(val title: Int, val detail: Int?) {
     GOING(R.string.kids_group_going, R.string.kids_group_going_detail),
-    GAMES(R.string.kids_group_games, R.string.kids_group_games_detail),
+    GAMES(R.string.kids_group_games, detail = null),
     WORDS(R.string.kids_group_words, R.string.kids_group_words_detail),
     VISITS(R.string.kids_group_visits, R.string.kids_group_visits_detail),
     AGAIN(R.string.kids_group_again, R.string.kids_group_again_detail),
@@ -36,14 +36,19 @@ internal enum class PageGroup(val title: Int, val detail: Int) {
 
 internal class OpenGroup(val open: PageGroup?, val onOpen: (PageGroup?) -> Unit)
 
-internal fun LazyListScope.group(which: PageGroup, groups: OpenGroup, content: LazyListScope.() -> Unit) {
+internal fun LazyListScope.group(
+    which: PageGroup,
+    groups: OpenGroup,
+    detail: @Composable () -> String = { which.detail?.let { stringResource(it) }.orEmpty() },
+    content: LazyListScope.() -> Unit,
+) {
     val open = groups.open == which
-    item(key = "group ${which.name}") { GroupHeader(which, open) { groups.onOpen(which.takeIf { !open }) } }
+    item(key = "group ${which.name}") { GroupHeader(which, detail(), open) { groups.onOpen(which.takeIf { !open }) } }
     if (open) content()
 }
 
 @Composable
-private fun GroupHeader(which: PageGroup, open: Boolean, onClick: () -> Unit) {
+private fun GroupHeader(which: PageGroup, detail: String, open: Boolean, onClick: () -> Unit) {
     val state = stringResource(if (open) R.string.kids_group_open else R.string.kids_group_closed)
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -61,7 +66,7 @@ private fun GroupHeader(which: PageGroup, open: Boolean, onClick: () -> Unit) {
         Column(Modifier.weight(1f)) {
             Text(stringResource(which.title), style = MaterialTheme.typography.titleMedium)
             Text(
-                text = stringResource(which.detail),
+                text = detail,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

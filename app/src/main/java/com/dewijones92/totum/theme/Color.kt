@@ -184,6 +184,8 @@ val KidsWindows = listOf(
     listOf(Color(0xFFFFDCC2), Color(0xFFFF9E6B)),
 )
 val KidsCardBack = listOf(Color(0xFF8E7BE8), Color(0xFF5B47C2))
+val KidsBlanket = listOf(Color(0xFFA596E8), Color(0xFF6C5BC4))
+val KidsLamp = listOf(Color(0xFFFFE9A8), Color(0xFFE59A4A))
 val KidsPennants = listOf(
     Color(0xFFFF6F91),
     Color(0xFFFFC83D),
