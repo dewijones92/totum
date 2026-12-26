@@ -23,7 +23,7 @@ jobs:
           - part: app
             tasks: :app:testDebugUnitTest :app:compileDebugAndroidTestKotlin :core:playback:compileDebugAndroidTestKotlin
           - part: old
-            tasks: :app:testDebugUnitTest --tests *AnItemForASlowTvTest :core:playback:testDebugUnitTest --tests *ConnectAttemptsTest --tests *NearbyPlaceAndRefusalTest :core:cast:test --tests *AirPlayControlTest
+            tasks: :app:testDebugUnitTest --tests *AnItemForASlowTvTest :core:playback:testDebugUnitTest --tests *ConnectAttemptsTest --tests *NearbyPlaceAndRefusalTest --tests *ATvThatTellsNoPlaceTest :core:cast:test --tests *AirPlayControlTest
           - part: cli
             tasks: :cli:test
     steps:

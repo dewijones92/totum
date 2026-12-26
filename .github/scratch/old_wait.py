@@ -26,6 +26,7 @@ open(p,'w',encoding='utf-8').write(s)
 p='core/playback/src/main/kotlin/com/dewijones92/totum/playback/cast/NearbyPlace.kt'
 s=open(p,encoding='utf-8').read()
 r('get() = !hasMoved && playedMs > SETTLES_MS','get() = false')
+r('get() = !hasMoved && (playedMs > SETTLES_MS || isShortOfWhatWasAsked(firstToldMs))','get() = false')
 open(p,'w',encoding='utf-8').write(s)
 p='app/src/main/java/com/dewijones92/totum/cast/NearbyDeviceController.kt'
 s=open(p,encoding='utf-8').read()
