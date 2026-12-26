@@ -1,5 +1,6 @@
 package com.dewijones92.totum.domain.sending
 
+import com.dewijones92.totum.domain.PhoneMediaIds
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.modules.polymorphic
@@ -33,7 +34,7 @@ public object SendingText {
 
 /** One line for the log and a report: the same facts as on the card. */
 public fun Sending.inOneLine(): String = buildString {
-    append("${itemId ?: "no item"} to \"${to.name}\" over ${to.way} ")
+    append("${itemId?.withoutItsPath() ?: "no item"} to \"${to.name}\" over ${to.way} ")
     append("[model=${to.model ?: "?"}]: ")
     append(steps.joinToString(", ") { "${it.kind} ${it.state.inShort()}" })
     append("; picture ${picture.inShort()}; sound ${sound.inShort()}; from $from")
@@ -41,6 +42,12 @@ public fun Sending.inOneLine(): String = buildString {
     playedAfterMs?.let { append("; played after ${it}ms") }
     if (tried.isNotEmpty()) append("; tried before: ${tried.joinToString { it.inShort() }}")
     if (without.isNotEmpty()) append("; without: ${without.joinToString { "${it.extra} (${it.why.inShort()})" }}")
+}
+
+/** The id of a phone's file has the path in it, in Base64. What comes before that still finds the item in the log. */
+private fun String.withoutItsPath(): String {
+    val (kind, key) = PhoneMediaIds.parse(this) ?: return this
+    return PhoneMediaIds.id(kind, PhoneMediaIds.refOf(key)).value
 }
 
 private fun StepState.inShort(): String = when (this) {

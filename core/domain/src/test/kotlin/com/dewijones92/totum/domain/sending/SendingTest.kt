@@ -1,5 +1,7 @@
 package com.dewijones92.totum.domain.sending
 
+import com.dewijones92.totum.domain.PhoneMediaIds
+import com.dewijones92.totum.domain.PhoneMediaKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -153,6 +155,18 @@ class SendingTest {
             assertTrue(text, "404 for http" in text)
             listOf("192.168", "k3y", "film.mp4").forEach { assertFalse("$it is in: $text", it in text) }
         }
+    }
+
+    @Test
+    fun `the id of a phone's file is there without the path that is written in it`() {
+        val key = PhoneMediaIds.keyOf("42", "/made/up/Tin boat.m4a")
+        val whole = PhoneMediaIds.id(PhoneMediaKind.AUDIO, key).value
+        assertEquals("/made/up/Tin boat.m4a", PhoneMediaIds.pathOf(key))
+
+        val line = sending().copy(itemId = whole).inOneLine()
+
+        assertTrue(line, line.startsWith("${PhoneMediaIds.id(PhoneMediaKind.AUDIO, "42").value} to "))
+        assertFalse(line, key.substringAfter("42.") in line)
     }
 
     @Test
