@@ -1,3 +1,5 @@
+@file:Suppress("MagicNumber")
+
 package com.dewijones92.totum.kids.mango
 
 import com.dewijones92.totum.kids.Dot

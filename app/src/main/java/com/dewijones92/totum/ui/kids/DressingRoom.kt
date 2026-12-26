@@ -52,10 +52,10 @@ internal fun DressingRoom(travels: Travels, look: Look) = Box(
         val thing = maxOf(board.share(if (aside) 0.19f else 0.2f), 64.dp)
         val mango = board.share(if (aside) 0.95f else 0.9f)
         if (aside) {
-            Dressed(look, Modifier.align(Alignment.CenterStart).padding(start = EDGE).size(mango, mango * TALL))
+            Dressed(look, Modifier.align(Alignment.CenterStart).padding(start = EDGE).size(mango, mango * HIGH_TO_WIDE))
             Things(travels, thing, across = 2, Modifier.align(Alignment.CenterEnd).padding(end = CORNER + EDGE))
         } else {
-            Dressed(look, Modifier.align(Alignment.TopCenter).padding(top = CORNER).size(mango, mango * TALL))
+            Dressed(look, Modifier.align(Alignment.TopCenter).padding(top = CORNER).size(mango, mango * HIGH_TO_WIDE))
             Things(travels, thing, across = 4, Modifier.align(Alignment.BottomCenter).padding(bottom = EDGE * 2))
         }
         Box(Modifier.align(Alignment.TopEnd).padding(EDGE)) { HomeButton(travels::toTheMap) }
@@ -151,4 +151,4 @@ private val Treasure.title: Int
 
 internal const val KIDS_THING_TAG = "kids-thing-"
 internal const val KIDS_BOX_TAG = "kids-box"
-private const val TALL = Bones.HIGH / Bones.WIDE
+private const val HIGH_TO_WIDE = Bones.HIGH / Bones.WIDE
