@@ -1,5 +1,6 @@
 package com.dewijones92.totum.playback.cast
 
+import com.dewijones92.totum.common.DeviceWord
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.FirstUses
 import com.dewijones92.totum.domain.CastScreen
@@ -65,6 +66,9 @@ public class ScreenLink(
     private val sent = mutableMapOf<String, MutableList<Pair<Long, String>>>()
     private val random = SecureRandom()
     private var numbered = 0L
+
+    /** For what the page says to a person: a tablet is called a tablet. [ScreenHost.word] is part of the protocol. */
+    private val hostInWords: String get() = if (host == ScreenHost.PHONE) DeviceWord.word else host.word
 
     @Volatile
     public var onReport: (String, ScreenReport) -> Unit = { _, _ -> }
@@ -361,7 +365,7 @@ public class ScreenLink(
             )
             return source.startCurrent()
         }
-        val run = onCommand ?: return "no play controls on the ${host.word} yet"
+        val run = onCommand ?: return "no play controls on the $hostInWords yet"
         run(id, command)
         return null
     }
@@ -449,9 +453,11 @@ public class ScreenLink(
     }
 
     private fun pageForHost(): ByteArray {
-        val bytes = page()
-        if (host == ScreenHost.PHONE) return bytes
-        return String(bytes, Charsets.UTF_8).replace(HOST_MARKER, "data-host=\"${host.word}\"").toByteArray()
+        val asWritten = String(page(), Charsets.UTF_8)
+        return when (host) {
+            ScreenHost.PHONE -> asWritten.replace(DEVICE_MARKER, "data-device=\"${DeviceWord.word}\"")
+            ScreenHost.PI -> asWritten.replace(HOST_MARKER, "data-host=\"${host.word}\"")
+        }.toByteArray()
     }
 
     private fun touch(id: String) {
@@ -475,6 +481,7 @@ public class ScreenLink(
         const val MAX_SCREENS = 32
         const val RELAYED_LOG_EVERY = 500L
         const val HOST_MARKER = "data-host=\"phone\""
+        const val DEVICE_MARKER = "data-device=\"phone\""
         const val QUEUE_ROWS = 40
         const val MAX_QUEUE_ROWS = 100
         const val ASKED = """{"asked":true}"""

@@ -2483,7 +2483,7 @@ The JVM tests were run by GitHub before the first push. With the old behaviour p
 | ㄅㄆㄇ out of pinyin: sixteen words as they are written, and one syllable for each character of every word | JVM unit | `:lib:kids` `ZhuyinTest` |
 | A family's own words for grandma and grandad are written and said in that language only; one without a sound waits for a recording | JVM unit | `:lib:kids` `KidsSettingsTest` (3 new) |
 | Flags big enough to touch, also sideways, and none with one language; words in the language of the round, none on a hidden card, no card smaller for them; the dragon's question does not light up its answer, a right touch does; small flags of one size on a screen between a phone and a tablet; the choice of reading; pictures `kids-words-*`, `kids-tablet-*`, `kids-flag-chosen`, `kids-written-choices`, `kids-reading-*`, to be looked at for the shapes of the characters | instrumented | `:app` `KidsWordsAndFlagsTest` |
-| The way out of the games when Android has not pinned the app: a touch reaches the sign of the language and brings the icon, a hold on it only unlocks, also while a hand rests on the pictures; a tap on it says to keep holding, for 4 seconds; it goes 10 seconds after the last touch, and the touch that brings it back is no hold; pinned there is none; it lies over no card, flag, sign, driver or 🏠, upright, sideways, on a tablet and in a nearly square window; pictures `kids-way-out-*` by day, by night, in the snow and with the largest letters | instrumented | `:app` `TheWayOutOfTheGamesTest` (14) |
+| The way out of the games when Android has not pinned the app: a touch reaches the sign of the language and brings the icon, a hold on it only unlocks, answers no card and leaves the round where it is, also while a hand rests on the pictures; a tap on it says to keep holding, for 4 seconds; it goes 10 seconds after the last touch, and the touch that brings it back is no hold; pinned there is none; it lies over no card, flag, sign, driver or 🏠, upright, sideways, on a tablet and in a nearly square window; pictures `kids-way-out-*` by day, by night, in the snow and with the largest letters | instrumented | `:app` `TheWayOutOfTheGamesTest` (15) |
 | A word never covers its picture nor the card below it: the plan of a card for every language and reading, and the longest words on the screen at the largest letters, at rest and while they are said; pictures `kids-longest-words-*` | JVM unit, instrumented | `:app` `CardPlanTest`, `KidsWordsAndFlagsTest` |
 | The journey on the screen: over within eight seconds, a new touch ends it at once and a finger that was already there does not, the grown-up's icon works during it, the friends are big enough and say their word or number, narrow, sideways and on a tablet; pictures `kids-journey-*`, `kids-meadow*` | instrumented | `:app` `KidsJourneyTest` |
 | Each game in every weather by day and by night; pictures `kids-weather-*`, to be looked at | instrumented | `:app` `KidsWeatherTest` |
@@ -2565,7 +2565,7 @@ and the tests of that have not been run against the older code), and on the emul
 | The stores the app uses on the phone read back a declined night, the bedtime hours and an emptied alarm list as they were written, in files of the test's own | instrumented | `:app` `TheStoresOnThePhoneKeepWhatWasChosenTest` (2) |
 | The copy in your hand comes first (ADR 292): here, here and on the Pi with only what differs, only on the Pi, on the Pi while a copy is on its way or the downloads were not read; "plays offline" only where asked | JVM unit | `:app` `ItemCopiesTest`, `ItemFactsTest`, `TorrentAtHomeTest` |
 | Carry on with a film kept in both places, at phone size and as a tablet lying on its side, light, dark and with the largest letters: the first line is the one for this device, and "only on the Pi" waits until the downloads were read and nothing is on its way. Pictures `carry-on-*` | instrumented | `:app` `TheCopyInYourHandComesFirstTest` |
-| No text on a tablet says "phone" but the three left alone; half a tablet says tablet, a third says phone | instrumented | `:app` `ATabletIsNeverCalledAPhoneTest` |
+| No text on a tablet says "phone" but the one left alone; half a tablet says tablet, a third says phone | instrumented | `:app` `ATabletIsNeverCalledAPhoneTest` |
 | The question before a delete says "tablet" on a tablet (picture `delete-question-tablet-light`); no text goes back to the words from before ADR 292 | instrumented + JVM unit | `:app` `TheCopyInYourHandComesFirstTest`, `EveryThingShownSaysWhereItIsKeptTest` |
 | A play here is named after what the device is now, whatever word was stored with it | JVM unit | `:app` `DeviceMarksTest` |
 | Totum TV pairs: the PIN, three wrong tries, the wait that doubles, one try for each offer, another phone, the two minutes (ADR 297) | JVM unit | `:core:cast` `TvPairingTest` (8) |
@@ -2586,6 +2586,19 @@ and the tests of that have not been run against the older code), and on the emul
 | A paired Totum TV that is not found stays in the Cast list, last; one that is found stands there once; one never paired or forgotten is not kept | JVM unit | `:app` `RememberingScannerTest` (3) |
 | Totum TV stands first in the list, beside Kodi and CastBay, and asks for its PIN once | JVM unit | `:core:cast` `NearbyDeduplicatorTest`, `:app` `NearbyDeviceControllerTest` |
 | Whoever comes in at the port is counted out, also when no thread takes the call | JVM unit | `:core:cast` `CastHttpServerTest` |
+
+**The same playlists on every device (26 Dec 2026, ADR 296):**
+
+| What | Kind | Where |
+|---|---|---|
+| The rule: a first join, two devices apart, remove and add crossing, delete and undo, bring back, a restore, a lost answer, a Pi put back to an older file, a device away for longer than 30 days, an older Pi, a newer app, an item only a newer app can read, asking again from the start, an add taken back before it was sent, one item in two playlists, a playlist brought back beside a newer one of its name, a lost first answer, a restore while the Pi answers, no copy, the switch | JVM unit | `:core:data` `PlaylistsAreTheSameEverywhereTest` |
+| Three devices with wrong clocks, any order, lost and repeated calls: all end the same, nothing added is lost and nothing removed returns; the same names and items on several devices, with the switch off and on; 6,000 items | JVM unit | `:core:data` `AnyOrderOfChangesEndsTheSameTest` |
+| The same through the real server, with its file, a restart, an older and an unreadable file, and the real token check in front | JVM, needs python3 | `:cli` `PlaylistsAreSharedThroughARealServerTest` |
+| When the Pi is asked: the front, the network, a sign-in, once after several changes, and never on a clock; off asks nothing; a playlist deleted elsewhere takes back the Undo about its songs | JVM unit | `:app` `PlaylistsAreSharedAtTheRightMomentsTest` |
+| A restore does not undo what another device removed; a new phone that only heard of playlists is still new; the copy before the join is read by Restore | JVM unit | `:app` `BackupServiceTest` |
+| Room 32 to 33 keeps the playlists; a playlist and its change are written together or not at all; an add or a late Undo on a playlist deleted elsewhere adds nothing; 6,000 items joining, with the longest write measured | instrumented | `:core:database` `SharedPlaylistsStorageTest` |
+| The line and each reason, the joined sentence, Recently deleted and Bring back, the grey file, the switch (pictures `shared-playlists-*`) | instrumented | `:app` `SharedPlaylistsPageTest` |
+| The copy before the first join is in Downloads, and goes after 30 days | instrumented | `:app` `PlaylistsBeforeSharingTest` |
 
 ## A TV that does not connect (26 Dec 2026, ADR 294)
 
@@ -2615,5 +2628,8 @@ A stand-in gives Google's session callbacks; no real TV was tried.
 | Our own words, and the tablet's, fit a toast where one may be needed (36 characters), and take at most four lines of the bar at the largest letters | JVM and instrumented | `:app` `FixedWordsFitAToastTest` (2), `FixedWordsTakeFewLinesTest` |
 | A play that is refused while signed out says "Sign in" first and the title last | instrumented | `:app` `AnUnplayableVideoSaysWhyWordsTest` (1 new) |
 | No file makes a toast of its own | Python | `tools/ci/preflight_one_teller_test.py` (6) |
+| The five tab names are whole on one line at the largest letters, all of one size, untouched at the ordinary setting, and a long press shows a held-back name large | instrumented | `:app` `TheTabNamesStayWholeTest` (2), `AHeldTabNameIsShownLargeTest` (with the phone's own setting changed) |
+| A size in a text never has an ordinary space before its unit | JVM | `:app` `ASizeIsNeverPartedFromItsUnitTest`; the texts code makes are pinned where they are made |
+| The PC screen page a tablet serves says "tablet" | JVM and browser | `:core:cast` `ScreenOnThePiTest` (1 new); `tools/cast-bench/screen/queue-screen.sh`, whose relay path is a tablet |
 
 Not covered: what TalkBack says aloud. The test sees the event that Android hands it, with the words in it.

@@ -93,6 +93,8 @@ interface AppPreferences {
     fun setShuffleIncludeShorts(include: Boolean)
     fun setShuffleRandomStarts(randomStarts: Boolean)
     fun setCopyHomeOnWifi(enabled: Boolean)
+
+    fun setSharePlaylists(enabled: Boolean)
     fun setPlaybackMode(mode: PlaybackMode)
     fun setMediaFilter(filter: MediaFilter)
 
@@ -178,6 +180,7 @@ interface AppPreferences {
         val shuffleIncludeShorts: Boolean = false,
         val shuffleRandomStarts: Boolean = false,
         val copyHomeOnWifi: Boolean = false,
+        val sharePlaylists: Boolean = true,
         /**
          * Which items feeds show, by progress. Global rather than per-feed: "hide what I have
          * finished" is a preference about how you read, not about one subscription, and a
@@ -251,6 +254,7 @@ class SharedPrefsAppPreferences(context: Context, prefsName: String = "totum_set
             shuffleIncludeShorts = prefs.getBoolean(KEY_SHUFFLE_INCLUDE_SHORTS, false),
             shuffleRandomStarts = prefs.getBoolean(KEY_SHUFFLE_RANDOM_STARTS, false),
             copyHomeOnWifi = prefs.getBoolean(KEY_COPY_HOME_ON_WIFI, false),
+            sharePlaylists = prefs.getBoolean(KEY_SHARE_PLAYLISTS, true),
             playbackMode = prefs.getString(KEY_PLAYBACK_MODE, null)
                 ?.let { name -> runCatching { PlaybackMode.valueOf(name) }.getOrNull() }
                 ?: PlaybackMode.AUTO,
@@ -385,6 +389,11 @@ class SharedPrefsAppPreferences(context: Context, prefsName: String = "totum_set
     override fun setCopyHomeOnWifi(enabled: Boolean): Unit =
         change("copyHomeOnWifi", enabled, { putBoolean(KEY_COPY_HOME_ON_WIFI, enabled) }) {
             it.copy(copyHomeOnWifi = enabled)
+        }
+
+    override fun setSharePlaylists(enabled: Boolean): Unit =
+        change("sharePlaylists", enabled, { putBoolean(KEY_SHARE_PLAYLISTS, enabled) }) {
+            it.copy(sharePlaylists = enabled)
         }
 
     override fun setSkipCategories(categories: Set<SkipCategory>): Unit =
@@ -549,6 +558,7 @@ class SharedPrefsAppPreferences(context: Context, prefsName: String = "totum_set
         const val KEY_SHUFFLE_INCLUDE_SHORTS = "shuffle_include_shorts"
         const val KEY_SHUFFLE_RANDOM_STARTS = "shuffle_random_starts"
         const val KEY_COPY_HOME_ON_WIFI = "copy_home_on_wifi"
+        const val KEY_SHARE_PLAYLISTS = "share_playlists"
         const val KEY_MEDIA_FILTER = "media_filter"
         const val KEY_SKIP_CATEGORIES = "skip_categories"
         const val KEY_ENDCARDS_DEFAULT = "endcards_default_applied"
@@ -605,6 +615,8 @@ class InMemoryAppPreferences : AppPreferences {
     override fun setShuffleRandomStarts(randomStarts: Boolean) =
         _settings.update { it.copy(shuffleRandomStarts = randomStarts) }
     override fun setCopyHomeOnWifi(enabled: Boolean) = _settings.update { it.copy(copyHomeOnWifi = enabled) }
+
+    override fun setSharePlaylists(enabled: Boolean) = _settings.update { it.copy(sharePlaylists = enabled) }
     override fun setSkipCategories(categories: Set<SkipCategory>) =
         _settings.update { it.copy(skipCategories = categories) }
 

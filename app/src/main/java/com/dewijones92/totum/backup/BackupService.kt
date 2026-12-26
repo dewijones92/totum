@@ -1,5 +1,6 @@
 package com.dewijones92.totum.backup
 
+import com.dewijones92.totum.ai.FOR_YOU_PLAYLIST
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.backup.Backup
@@ -66,6 +67,8 @@ class BackupService(
         val others: List<Pair<String, Flow<*>>> = emptyList(),
         val alarmsUntouched: () -> Boolean = { true },
         val restoredOnANewPhone: (settings: Map<String, String>) -> Unit = {},
+        /** Its list belongs to this device alone, so it goes back as itself and not as a playlist to share. */
+        val forYouName: String? = null,
     )
 
     companion object {
@@ -78,13 +81,29 @@ class BackupService(
         fun restore(values: Map<String, String>)
     }
 
+    /** Only the playlists, in the same format, so that the same restore puts them back. */
+    suspend fun createOfPlaylists(): Backup = Backup(
+        createdAtEpochMs = now(),
+        appVersion = appVersion,
+        subscriptions = emptyList(),
+        playlists = playlistsNow(),
+    )
+
+    private suspend fun playlistsNow(): List<BackupPlaylist> = playlists.observePlaylists().first().map { playlist ->
+        BackupPlaylist(playlist.name, playlists.observeItems(playlist.id).first().map { it.toBackup() })
+    }
+
     /** Nothing played and no playlist made. The launch prompt then offers a restore instead of a backup. */
     suspend fun isANewPhone(): Boolean = extras.history?.observe()?.first()?.isEmpty() == true &&
-        playlists.observeYourPlaylists().first().isEmpty()
+        playlists.cameFromElsewhere().let { theirs ->
+            playlists.observeYourPlaylists().first().all { it.id in theirs }
+        }
 
     /** A history can be cleared on a phone in daily use, so a restore looks for any other sign of use as well. */
     private suspend fun showsNoUse(): Boolean = isANewPhone() &&
-        playlists.observePlaylists().first().all { it.itemCount == 0 } &&
+        playlists.cameFromElsewhere().let { theirs ->
+            playlists.observePlaylists().first().all { it.itemCount == 0 || it.id in theirs }
+        } &&
         subscriptions.observeSubscriptions().first().isEmpty() &&
         progress.savedPlaces().isEmpty() &&
         extras.alarmsUntouched()
@@ -103,9 +122,7 @@ class BackupService(
         reading("subscriptions")
         val followed = subscriptions.observeSubscriptions().first().map { it.toBackup() }
         reading("playlists")
-        val lists = playlists.observePlaylists().first().map { playlist ->
-            BackupPlaylist(playlist.name, playlists.observeItems(playlist.id).first().map { it.toBackup() })
-        }
+        val lists = playlistsNow()
         reading("history")
         val played = extras.history?.observe()?.first().orEmpty().map { it.toBackup() }
         reading("progress")
@@ -141,6 +158,7 @@ class BackupService(
         backup.playlists.asReversed().forEach { playlist ->
             val id = when {
                 playlist.name == STARRED_PLAYLIST_NAME -> STARRED_PLAYLIST.also { playlists.ensure(it, playlist.name) }
+                playlist.name == extras.forYouName -> FOR_YOU_PLAYLIST.also { playlists.ensure(it, playlist.name) }
                 else -> existing[playlist.name] ?: playlists.create(playlist.name).also { created++ }
             }
             playlist.items.mapNotNull { it.toPlayable() }.forEach { playlists.addItem(id, it) }
@@ -165,7 +183,7 @@ class BackupService(
             restoredSubscriptions++
         }
 
-        val restoredPlaylists = restorePlaylists(backup)
+        val restoredPlaylists = playlists.fromABackup { restorePlaylists(backup) }
 
         val keptNewer = restoreProgress(backup)
 

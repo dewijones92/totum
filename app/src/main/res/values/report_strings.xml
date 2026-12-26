@@ -41,7 +41,7 @@
     <string name="settings_send_state">📤 Send my state to Claude</string>
     <string name="settings_send_state_summary">Sends your queue, history, settings, alarms and stats to your Pi, without sign-in tokens, so it can be read there.</string>
     <string name="settings_send_state_sending">⏳ Sending your state…</string>
-    <string name="settings_send_state_sent">✅ State sent to your Pi (%1$d KB)</string>
+    <string name="settings_send_state_sent">✅ State sent to your Pi (%1$d\u00A0KB)</string>
     <string name="settings_send_state_no_sign_in">⚠️ Not sent: no home server sign-in</string>
     <string name="settings_send_state_not_gathered">❌ Your state couldn\'t be gathered</string>
     <string name="settings_send_state_low_memory">⚠️ Not sent: phone low on memory</string>
@@ -88,16 +88,16 @@
         <item quantity="other">✅ %1$d reports sent. 📤 Extra details did not go. Sending by itself is off, so tap send to send them</item>
     </plurals>
     <plurals name="settings_waiting_reports_no_network">
-        <item quantity="one">📤 %1$d report waiting (%2$d KB), it will send when there\'s signal</item>
-        <item quantity="other">📤 %1$d reports waiting (%2$d KB), they will send when there\'s signal</item>
+        <item quantity="one">📤 %1$d report waiting (%2$d\u00A0KB), it will send when there\'s signal</item>
+        <item quantity="other">📤 %1$d reports waiting (%2$d\u00A0KB), they will send when there\'s signal</item>
     </plurals>
     <plurals name="settings_waiting_reports_pi_no_reply">
-        <item quantity="one">⚠️ %1$d report waiting (%2$d KB), your Pi did not answer. It will try again by itself</item>
-        <item quantity="other">⚠️ %1$d reports waiting (%2$d KB), your Pi did not answer. They will try again by themselves</item>
+        <item quantity="one">⚠️ %1$d report waiting (%2$d\u00A0KB), your Pi did not answer. It will try again by itself</item>
+        <item quantity="other">⚠️ %1$d reports waiting (%2$d\u00A0KB), your Pi did not answer. They will try again by themselves</item>
     </plurals>
     <plurals name="settings_waiting_reports_pi_error">
-        <item quantity="one">⚠️ %1$d report waiting (%2$d KB), your Pi answered with an error. It will try again by itself</item>
-        <item quantity="other">⚠️ %1$d reports waiting (%2$d KB), your Pi answered with an error. They will try again by themselves</item>
+        <item quantity="one">⚠️ %1$d report waiting (%2$d\u00A0KB), your Pi answered with an error. It will try again by itself</item>
+        <item quantity="other">⚠️ %1$d reports waiting (%2$d\u00A0KB), your Pi answered with an error. They will try again by themselves</item>
     </plurals>
     <plurals name="report_delivered_title">
         <item quantity="one">✅ %1$d report reached your Pi</item>
@@ -124,12 +124,12 @@
     <string name="report_toast_by_hand">📤 Report waits: tap send later</string>
     <string name="report_toast_refused">🔌 Your Pi refused this report</string>
     <plurals name="settings_waiting_reports_by_itself">
-        <item quantity="one">📤 %1$d report waiting (%2$d KB), it will try again by itself</item>
-        <item quantity="other">📤 %1$d reports waiting (%2$d KB), they will try again by themselves</item>
+        <item quantity="one">📤 %1$d report waiting (%2$d\u00A0KB), it will try again by itself</item>
+        <item quantity="other">📤 %1$d reports waiting (%2$d\u00A0KB), they will try again by themselves</item>
     </plurals>
     <plurals name="settings_waiting_reports_by_hand">
-        <item quantity="one">📤 %1$d report waiting (%2$d KB). Sending by itself is off, so tap send when you have signal</item>
-        <item quantity="other">📤 %1$d reports waiting (%2$d KB). Sending by itself is off, so tap send when you have signal</item>
+        <item quantity="one">📤 %1$d report waiting (%2$d\u00A0KB). Sending by itself is off, so tap send when you have signal</item>
+        <item quantity="other">📤 %1$d reports waiting (%2$d\u00A0KB). Sending by itself is off, so tap send when you have signal</item>
     </plurals>
     <plurals name="settings_waiting_reports_part_sent">
         <item quantity="one">📤 %1$d report waiting, %2$d%% sent. It goes on from there by itself</item>

@@ -325,7 +325,8 @@ class WarningBannersHideAfterFiveSecondsTest {
 
         composeTestRule.runOnUiThread { room.value = DownloadRoom(freeBytes = (1.3 * GB).toLong()) }
         pass(1_000)
-        composeTestRule.onNodeWithText("⚠️ Automatic downloads paused: 1.3 GB free, needs 2 GB").assertIsDisplayed()
+        composeTestRule.onNodeWithText("⚠️ Automatic downloads paused: 1.3\u00A0GB free, needs 2\u00A0GB")
+            .assertIsDisplayed()
         pass(1_500)
         composeTestRule.onNodeWithTag(DOWNLOAD_ROOM_BANNER_TAG).assertIsDisplayed()
 

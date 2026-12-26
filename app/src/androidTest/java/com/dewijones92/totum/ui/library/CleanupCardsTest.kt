@@ -90,7 +90,7 @@ class CleanupCardsTest {
         show(suggestion(CleanupGroup.NOT_OPENED, "a", "b"), suggestion(CleanupGroup.FINISHED, "c"))
 
         composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasTestTag("$CLEANUP_CARD_TAG-FINISHED"))
-        composeTestRule.onNodeWithText("🧹 Free 900 MB").assertExists()
+        composeTestRule.onNodeWithText("🧹 Free 900\u00A0MB").assertExists()
         composeTestRule.onNodeWithText("💤 2 not opened in 30 days").assertExists()
         composeTestRule.onNodeWithText("🏁 1 finished").assertExists()
     }
@@ -100,9 +100,9 @@ class CleanupCardsTest {
         show(suggestion(CleanupGroup.BIG, "a", "b", "c"))
         openCard(CleanupGroup.BIG)
 
-        composeTestRule.onNodeWithText("Delete 3 · 1 GB").assertExists()
+        composeTestRule.onNodeWithText("Delete 3 · 1\u00A0GB").assertExists()
         composeTestRule.onNodeWithTag("$CLEANUP_ROW_TAG-b").performClick()
-        composeTestRule.onNodeWithText("Delete 2 · 700 MB").assertExists()
+        composeTestRule.onNodeWithText("Delete 2 · 700\u00A0MB").assertExists()
         composeTestRule.onNodeWithTag(CLEANUP_DELETE_TAG).performClick()
 
         assertEquals(listOf(CleanupGroup.BIG to listOf("a", "c")), deleted)

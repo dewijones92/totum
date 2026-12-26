@@ -2,7 +2,7 @@
 title: What Totum is, and what must never break
 kind: spec
 status: living
-updated: 2026-12-12
+updated: 2026-12-26
 ---
 
 > **Status correction (2026-12-12).** `updated: 2026-08-01` had stood for four months while the app changed underneath this file.
@@ -171,7 +171,8 @@ be true before it measured anything at all, each of which cost a run:
   true on 2026-08-01 and had been wrong for weeks, corrected 2026-12-12.)* Casting is built and in use on the LG and the
   Chromecast Ultra since 2026-10-21 ([`features/casting.md`](features/casting.md), ADR 164), so it is no longer parked. It is still
   not one of the invariants above: nothing fails when it breaks, and several parts have not been seen on a real TV.
-- **A second user** — no multi-user, sync, or account-portability work is in scope.
+- **A second user** — no multi-user or account-portability work is in scope. One person's own devices do share their playlists through the Pi
+  since 2026-12-26 ([ADR 296](adr/0296-the-same-playlists-on-every-device-through-the-pi.md)); subscriptions, the queue and history are not shared.
 
 ## Open questions for Dewi
 

@@ -56,12 +56,17 @@ The texts say "phone", once, in `res/values`. **The build writes the tablet's te
 `app/build.gradle.kts`), with "tablet" for "phone", into `values-sw600dp`. The other way was a `{device}` mark filled in at each use.
 One forgotten use would show the mark to a person; with written texts every `getString` is right by itself.
 
-- Three texts are left alone, because they mean another phone or name a file: `send_to_phone`, `send_picker_none`,
-  `google_setup_body`. The build fails when one of them no longer says "phone", so the list cannot go stale.
+- One text is left alone, because it names a file: `google_setup_body`. The build fails when it no longer says "phone", so the list
+  cannot go stale. Two more were on it, `send_to_phone` and `send_picker_none`, until the pages for sending to another device said
+  "device" (26 Dec 2026, with [ADR 296](0296-the-same-playlists-on-every-device-through-the-pi.md)).
 - The few sentences code makes itself ask `DeviceWord` (`:lib:common`), which the app sets from the same texts. Logs and reports keep
   "phone", so searches in old and new ones find the same lines.
 - **Its limit is a split screen.** Android chooses by the space the app has. Half of a 1280 dp wide tablet still says "tablet"; a third of it
   is as narrow as a phone and says "phone".
+
+- **The page a computer opens to be a screen says it too.** `ScreenLink` writes `DeviceWord` into the page it serves (`data-device`), and every
+  sentence of the page takes the word from there. The page the Pi serves can belong to either, so it says "phone". So does its link
+  "🔀 Switch phone", which can lead to another one.
 
 ### A size is the number Android says
 
@@ -73,6 +78,10 @@ with it. Each is about 5% smaller, or 7% for a gigabyte:
 | mobile data, "500 MB" | 524 million bytes | 500 million |
 | automatic downloads pause when less is free, "2 GB" | 2,147 million | 2,000 million, so downloads run 147 MB further |
 | clean-up offers a group, "500 MB" | 524 million | 500 million |
+
+**A line never ends between the number and its unit.** `sizeText` (`:core:domain`) puts a no-break space there, for `formatBytes` and for the few
+sizes that are made elsewhere. A text in `res/values` with a size in it has the same space (`\u00A0`), and `ASizeIsNeverPartedFromItsUnitTest`
+finds one without.
 
 ### A height is a name people know
 

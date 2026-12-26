@@ -203,7 +203,7 @@ private fun PlaylistButtons(
     MusicButtons(
         listOfNotNull(
             MusicButton(R.string.playlist_play_all, Icons.Filled.PlayArrow) {
-                container.placementChooser.ask("playlist play all", viewModel.name.value, items.size) {
+                container.placementChooser.ask("playlist play all", viewModel.name.value, viewModel.playable().size) {
                     viewModel.playAll(it)
                 }
             },

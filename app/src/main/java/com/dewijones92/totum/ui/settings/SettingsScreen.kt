@@ -169,6 +169,7 @@ private fun MainSettings(
             ViewDiagnosticsRow(onOpen = { open(SettingsSubPage.DIAGNOSTICS) })
         }
         AnchoredRow(SettingsRow.HOME_SERVER) { HomeServerRow(container) }
+        AnchoredRow(SettingsRow.SHARE_PLAYLISTS) { SharePlaylistsRow(settings, prefs) }
         AnchoredRow(SettingsRow.CHECK_CONTENT) { CheckForContentRow(container) }
         AnchoredRow(SettingsRow.SEND_DIAGNOSTICS) { DiagnosticsRow(container) }
         AnchoredRow(SettingsRow.REPORT_GESTURE) {
