@@ -97,26 +97,6 @@ internal class NearbyPlace(private val now: () -> Long) {
     }
 }
 
-internal class NearbyTries {
-    private var hasPlayed = false
-    private var failuresInARow = 0
-
-    fun newConnection() {
-        hasPlayed = false
-        failuresInARow = 0
-    }
-
-    fun played() {
-        hasPlayed = true
-        failuresInARow = 0
-    }
-
-    fun failedAndMayMoveOn(wasToPlay: Boolean): Boolean {
-        failuresInARow++
-        return wasToPlay && hasPlayed && failuresInARow == 1
-    }
-}
-
 internal class RisingCount {
     private var last: Int? = null
 

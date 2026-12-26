@@ -142,7 +142,10 @@ class TargetDeckLaterItemsTest {
     fun `however a half-heard later item is reached, it starts at the phone's place`() = runBlocking {
         val ways = mapOf<String, suspend TargetDeck.() -> Unit>(
             "the one before ended" to { ended(failed = false) },
-            "the one before failed" to { ended(failed = true) },
+            "the one before failed" to {
+                playsTo(MINUTE)
+                ended(failed = true)
+            },
             "Next" to { press(TargetAction.NEXT) },
             "a tap" to { tap(1) },
             "Play instead" to { edit(QueueEdit.PlayInstead("b")) },

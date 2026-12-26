@@ -3,7 +3,7 @@ title: 📡 The Pi plays to any TV, speaker or browser; the phone is a remote
 kind: feature
 area: casting/pi
 status: built 2026-11-07, Batch A (tests written 2026-11-07; volume rule and the YouTube relay fixed after the first run on the LG; the relay not yet seen on a real TV)
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 # 📡 The Pi plays to any TV, speaker or browser
@@ -406,6 +406,9 @@ this phone" with "⏮️ From the start" beside it (`CarriedOnLine`). The playin
 - **Tests:** `TargetDeckRevisionTest`, `TargetDeckSourceDownBrakeTest`, `TargetRoutesTest` (`have`, both ways) (`:cli`);
   `TargetRevisionsTest`, `TargetsClientTest` (`:core:data`); `TargetsRepositoryRevisionTest` (`:app`); each seen red first.
   Not run against the real Pi or a real TV.
+- **A device that will not play is waited at** (26 Dec 2026, the same rule as on the phone). One item that fails after something played
+  is passed over and named. The first item after the device was taken, or a second in a row, stops the deck at its place, because then
+  it is the device and not the item. Play tries it again. Not seen on a real speaker or TV.
 
 ## A device's queue takes every edit, and answers stay small (ADR 260, 24 Dec 2026)
 
