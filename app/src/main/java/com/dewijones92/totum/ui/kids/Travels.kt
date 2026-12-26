@@ -56,7 +56,9 @@ internal class Travels(
 
     fun count(number: Int, after: Noise? = null) = say(Words.numbers[number - 1].id.value, after)
 
-    fun sounds(noise: Noise) = voice.squeak(noise.sound)
+    fun sounds(noise: Noise) = plays(noise.sound)
+
+    fun plays(note: ShortArray) = voice.squeak(note)
 
     fun arrive(at: Stop, chosen: Language?) {
         language = chosen ?: others.firstOrNull() ?: language

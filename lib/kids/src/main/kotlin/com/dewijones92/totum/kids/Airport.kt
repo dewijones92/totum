@@ -1,6 +1,6 @@
 package com.dewijones92.totum.kids
 
-public enum class CaseShape { ROUND, SQUARE, THREE_CORNERED, STAR, HEART }
+public enum class CaseShape { ROUND, SQUARE, THREE_CORNERED, STAR }
 
 public data class Airport(
     val cases: List<CaseShape>,

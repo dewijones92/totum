@@ -165,6 +165,8 @@ class KidsVoyageTest {
         compose.mainClock.autoAdvance = false
         compose.onNodeWithTag("${KIDS_STOP_TAG}flight").performTouchInput { click() }
         compose.mainClock.advanceTimeBy(3_000)
+        games.loadThePlane { compose.mainClock.advanceTimeBy(500) }
+        compose.mainClock.advanceTimeBy(3_000)
         TestShots.take("kids-flight-1")
         compose.onNodeWithTag(KIDS_PLANE_TAG).assertIsDisplayed()
         compose.mainClock.advanceTimeBy(6_000)
@@ -181,6 +183,7 @@ class KidsVoyageTest {
     fun atThePartyTheCandlesAreCountedOutAndTheNextRideBegins() {
         games.showTheVoyage(packed.copy(train = Stop.PARTY), widthDp = 1280, heightDp = 800)
         open(Stop.PARTY)
+        games.touch(KIDS_GO_ON_TAG)
         TestShots.take("kids-party-tablet")
         blowThemOut(cake.candles)
         TestShots.take("kids-party-dancing")
@@ -196,6 +199,7 @@ class KidsVoyageTest {
     fun thePartyOnAPhoneBothWaysUp() {
         games.showTheVoyage(packed.copy(train = Stop.PARTY), letters = 2f)
         open(Stop.PARTY)
+        games.touch(KIDS_GO_ON_TAG)
         TestShots.take("kids-party")
         games.turn(widthDp = 800, heightDp = 360)
         compose.waitForIdle()

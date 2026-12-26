@@ -7,6 +7,9 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Spacer
@@ -16,8 +19,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
@@ -27,17 +34,26 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.kids.Dot
+import com.dewijones92.totum.kids.Flying
+import com.dewijones92.totum.kids.KidsCorner
 import com.dewijones92.totum.kids.KidsVoice
 import com.dewijones92.totum.kids.Noise
+import com.dewijones92.totum.kids.NoteCloud
 import com.dewijones92.totum.kids.Passenger
+import com.dewijones92.totum.kids.PianoKey
+import com.dewijones92.totum.kids.Tune
 import com.dewijones92.totum.kids.Words
 import com.dewijones92.totum.theme.KidsCloud
 import com.dewijones92.totum.theme.KidsEveningCloud
@@ -50,41 +66,116 @@ import com.dewijones92.totum.theme.KidsMeadowNear
 import com.dewijones92.totum.theme.KidsMeadowSky
 import com.dewijones92.totum.theme.KidsMountain
 import com.dewijones92.totum.theme.KidsMountainFar
+import com.dewijones92.totum.theme.KidsRainbow
 import kotlinx.coroutines.delay
 import kotlin.math.sin
 
+private class InTheAir(tune: Tune) {
+    private var flying = Flying.with(tune)
+    val clouds: List<NoteCloud> = flying.clouds
+    var high by mutableFloatStateOf(Flying.MIDDLE)
+        private set
+    var touched by mutableStateOf(emptySet<Int>())
+        private set
+    var finger: Float? = null
+
+    fun on(flown: Float): PianoKey? {
+        val wants = finger?.coerceIn(HIGHEST, LOWEST) ?: flying.copy(flown = flown).ahead()
+        high += (wants - high) * FOLLOWS
+        val next = flying.on(flown, high)
+        val met = next.touched - flying.touched
+        flying = next
+        if (met.isEmpty()) return null
+        touched = next.touched
+        return clouds[met.last()].key
+    }
+}
+
 @Composable
 internal fun FlightStop(travels: Travels, look: Look, voice: KidsVoice) {
+    var loaded by remember { mutableStateOf(false) }
+    if (!loaded) return AirportStop(travels, look, voice) { loaded = true }
+    MangoIsElsewhere { ByHand(travels, look, voice) }
+}
+
+@Composable
+private fun ByHand(travels: Travels, look: Look, voice: KidsVoice) {
     val flown = remember { Animatable(0f) }
+    val air = remember { InTheAir(Tune.of(travels.voyage.ride)) }
     val luggage = travels.voyage.luggage
     LaunchedEffect(Unit) {
         travels.say("aeroplane")
-        flown.animateTo(1f, tween(FLIES_MS, easing = LinearEasing))
+        flown.animateTo(1f, tween(FLIES_MS, easing = LinearEasing)) { air.on(value)?.let { travels.plays(it.sound) } }
+        Diag.log(KidsCorner.TAG, "the plane met ${air.touched.size} of ${air.clouds.size} clouds")
         delay(STANDS_MS * 3)
         travels.finish(luggage)
     }
     Below { flown.value }
-    Whales(travels, look.clock) { flown.value }
     StopScreen(travels, look, voice, "aeroplane", onDone = { travels.finish(luggage) }) {
         OnABoard { board ->
-            val side = board.share(0.86f)
-            Box(
-                Modifier
-                    .standing(board, side) { Dot(0.5f, 0.84f) }
-                    .graphicsLayer {
-                        val at = flown.value
-                        val bobs = sin(look.clock.floatValue * 1.3f)
-                        translationY = size.height * (bobs * 0.02f + leaning(at) * 0.012f)
-                        rotationZ = bobs * 1.4f + leaning(at)
-                    }
-                    .testTag(KIDS_PLANE_TAG),
-            ) {
-                Drawn("plane", side)
-                Windows(luggage.friends, side)
-                Pilot(side, look.clock)
-            }
+            NoteClouds(air) { flown.value }
+            Spacer(Modifier.fillMaxSize().testTag(KIDS_SKY_TAG).steering(board, air))
+            Whales(board, travels, look.clock) { flown.value }
+            Plane(board, air, luggage.friends, look.clock) { flown.value }
         }
     }
+}
+
+private fun Modifier.steering(board: Board, air: InTheAir): Modifier = pointerInput(board) {
+    awaitEachGesture {
+        val down = awaitFirstDown()
+        air.finger = down.position.y / board.high
+        drag(down.id) { air.finger = it.position.y / board.high }
+        air.finger = null
+    }
+}
+
+@Composable
+private fun Plane(board: Board, air: InTheAir, friends: List<Passenger>, clock: FloatState, flown: () -> Float) {
+    val side = board.share(PLANE)
+    Box(
+        Modifier
+            .standing(board, side) { Dot(0.5f, board.side * PLANE / 2 / board.high) }
+            .graphicsLayer {
+                val bobs = sin(clock.floatValue * 1.3f)
+                translationY = air.high * board.high + size.height * bobs * 0.02f
+                rotationZ = bobs * 1.4f + leaning(flown())
+            }
+            .testTag(KIDS_PLANE_TAG),
+    ) {
+        Drawn("plane", side)
+        Windows(friends, side)
+        Pilot(side, clock)
+    }
+}
+
+@Composable
+private fun NoteClouds(air: InTheAir, flown: () -> Float) {
+    val cloud = remember { cloudPath() }
+    Spacer(
+        Modifier.fillMaxSize().drawBehind {
+            val at = flown()
+            val unit = size.minDimension
+            air.clouds.forEachIndexed { nth, met ->
+                val x = (0.5f + (met.met - at) * AWAY) * size.width
+                if (x < -unit * 0.2f || x > size.width + unit * 0.2f) return@forEachIndexed
+                val touched = nth in air.touched
+                val middle = Offset(x, met.high * size.height)
+                val colour = KidsRainbow[met.key.ordinal % KidsRainbow.size]
+                placed(cloud, middle, unit * if (touched) 0.17f else 0.14f, if (touched) colour else KidsCloud, 0.95f)
+                note(middle, unit * 0.05f, if (touched) KidsLight else colour)
+            }
+        },
+    )
+}
+
+private fun DrawScope.note(at: Offset, wide: Float, colour: Color) {
+    val head = Size(wide * 0.8f, wide * 0.6f)
+    drawOval(colour, at + Offset(-wide * 0.6f, wide * 0.2f), head)
+    val stem = at + Offset(wide * 0.14f, wide * 0.5f)
+    val top = at + Offset(wide * 0.14f, -wide * 0.8f)
+    drawLine(colour, stem, top, wide * 0.14f, StrokeCap.Round)
+    drawLine(colour, top, top + Offset(wide * 0.42f, wide * 0.36f), wide * 0.16f, StrokeCap.Round)
 }
 
 private fun leaning(at: Float): Float = when {
@@ -172,7 +263,7 @@ private fun DrawScope.waves(at: Float) = repeat(WAVES) { nth ->
 }
 
 @Composable
-private fun Whales(travels: Travels, clock: FloatState, flown: () -> Float) = OnABoard { board ->
+private fun Whales(board: Board, travels: Travels, clock: FloatState, flown: () -> Float) {
     val spoken = Words.written(travels.clip("whale"))
     val side = maxOf(board.share(0.26f), 72.dp)
     WHALES.forEachIndexed { nth, met ->
@@ -205,8 +296,13 @@ private val WINDOWS = listOf(0.49f, -0.13f, 0.18f)
 private const val PILOT = 0.82f
 private val WHALES = listOf(0.34f, 0.66f)
 internal const val KIDS_PLANE_TAG = "kids-plane"
+internal const val KIDS_SKY_TAG = "kids-sky"
 internal const val KIDS_WHALE_TAG = "kids-whale-"
 private const val SEA_LEVEL = 0.72f
 private const val AWAY = 4f
 private const val WAVES = 9
-private const val FLIES_MS = 22_000
+private const val FLIES_MS = 24_000
+private const val PLANE = 0.62f
+private const val HIGHEST = 0.16f
+private const val LOWEST = 0.8f
+private const val FOLLOWS = 0.09f

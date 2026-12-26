@@ -55,7 +55,9 @@ class AssetKidsVoice(context: Context, private val own: OwnSounds = NoOwnSounds)
     }
 
     override fun squeak(sound: ShortArray) {
-        if (player == null) player = made(sound)
+        if (sounding.value != null || waiting.isNotEmpty()) return
+        player?.release()
+        player = made(sound)
     }
 
     private fun made(sound: ShortArray): MediaPlayer? {

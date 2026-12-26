@@ -20,7 +20,7 @@ class AirportTest {
     @Test
     fun `each ride has more shapes, and no hole is right under its case`() {
         val rides = (0..6).map(Airport::of)
-        assertEquals(listOf(3, 4, 5, 5, 5, 5, 5), rides.map { it.cases.size })
+        assertEquals(listOf(3, 4, 4, 4, 4, 4, 4), rides.map { it.cases.size })
         rides.forEach { airport ->
             assertEquals(airport.cases.toSet(), airport.holes.toSet())
             assertTrue("$airport", airport.cases.zip(airport.holes).none { (case, hole) -> case == hole })

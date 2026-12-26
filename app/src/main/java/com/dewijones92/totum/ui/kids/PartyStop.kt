@@ -15,6 +15,7 @@ import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -43,6 +44,8 @@ import com.dewijones92.totum.kids.Dot
 import com.dewijones92.totum.kids.KidsVoice
 import com.dewijones92.totum.kids.Noise
 import com.dewijones92.totum.kids.Passenger
+import com.dewijones92.totum.kids.Playing
+import com.dewijones92.totum.kids.Tune
 import com.dewijones92.totum.kids.Voyage
 import com.dewijones92.totum.kids.WordId
 import com.dewijones92.totum.kids.Words
@@ -59,7 +62,44 @@ import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 @Composable
-internal fun PartyStop(travels: Travels, look: Look, voice: KidsVoice) {
+internal fun PartyStop(travels: Travels, look: Look, voice: KidsVoice) = MangoIsElsewhere {
+    var plays by remember { mutableStateOf(true) }
+    Evening()
+    if (plays) BandAtTheParty(travels, look, voice) { plays = false } else TheCandles(travels, look, voice)
+}
+
+@Composable
+private fun BandAtTheParty(travels: Travels, look: Look, voice: KidsVoice, onDone: () -> Unit) {
+    var playing by remember { mutableStateOf(Playing(Tune.of(travels.voyage.ride))) }
+    var notes by remember { mutableIntStateOf(0) }
+    var hops by remember { mutableStateOf(false) }
+    LaunchedEffect(notes) {
+        if (notes == 0) return@LaunchedEffect
+        if (!hops) travels.tells(Happening.Music(BEAT_MS))
+        hops = true
+        delay(BEAT_MS * 3)
+        hops = false
+        travels.tells(Happening.MusicEnds)
+        if (playing.done) onDone()
+    }
+    fun sounds(note: ShortArray) {
+        travels.plays(note)
+        notes++
+    }
+    StopScreen(travels, look, voice, asked = null, onDone = onDone) {
+        OnABoard { board ->
+            val seats = if (board.wide > board.high) SIDEWAYS else UPRIGHT
+            Guests(board, seats, travels, look.clock, hops)
+            Band(board, playing, look.clock, onString = { sounds(it.sound) }) { key ->
+                playing = playing.press(key)
+                sounds(key.sound)
+            }
+        }
+    }
+}
+
+@Composable
+private fun TheCandles(travels: Travels, look: Look, voice: KidsVoice) {
     val voyage = travels.voyage
     val cake = remember { partyCake(voyage) }
     var out by remember { mutableStateOf(emptySet<Int>()) }
@@ -74,7 +114,6 @@ internal fun PartyStop(travels: Travels, look: Look, voice: KidsVoice) {
         if (dances) delay(STANDS_MS)
         travels.say("happy-birthday")
     }
-    Evening()
     val done = { travels.finish(voyage.luggage.copy(cake = cake)) }.takeIf { dances }
     StopScreen(travels, look, voice, "happy-birthday", onDone = done) {
         OnABoard { board ->
@@ -92,7 +131,7 @@ private fun partyCake(voyage: Voyage): Cake {
     return made.copy(candles = made.candles.takeIf { it > 0 } ?: voyage.candles)
 }
 
-private const val BEAT_MS = 520L
+internal const val BEAT_MS = 520L
 
 private class Seat(val at: Dot, val share: Float)
 

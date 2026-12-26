@@ -32,7 +32,9 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.support.PhoneInHand
 import com.dewijones92.totum.theme.TotumTheme
+import com.dewijones92.totum.ui.kids.KIDS_CAKE_GOES_TAG
 import com.dewijones92.totum.ui.kids.KIDS_CARD_TAG
+import com.dewijones92.totum.ui.kids.KIDS_CASE_TAG
 import com.dewijones92.totum.ui.kids.KIDS_FLAG_TAG
 import com.dewijones92.totum.ui.kids.KIDS_FRIEND_TAG
 import com.dewijones92.totum.ui.kids.KIDS_STOP_TAG
@@ -150,6 +152,14 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
     fun touch(tag: String) {
         compose.onNodeWithTag(tag).performClick()
         compose.waitForIdle()
+    }
+
+    fun loadThePlane(then: () -> Unit = { compose.waitForIdle() }) {
+        val cases = Airport.of(voyage.ride).cases.map { "$KIDS_CASE_TAG${it.name.lowercase()}" }
+        (cases + KIDS_CAKE_GOES_TAG).forEach { tag ->
+            compose.onNodeWithTag(tag).performClick()
+            then()
+        }
     }
 
     fun pass(ms: Long) {
