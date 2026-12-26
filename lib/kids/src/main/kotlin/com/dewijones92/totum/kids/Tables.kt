@@ -57,6 +57,8 @@ public object Words {
 
     public val greeting: Word by lazy { all.first { it.set == WordSet.GREETING } }
 
+    public val goodNight: Word by lazy { all.first { it.set == WordSet.EVENING } }
+
     public val numbers: List<Word> by lazy { all.filter { it.set == WordSet.NUMBERS } }
 
     private fun word(row: Map<String, String>) = Word(

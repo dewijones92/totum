@@ -28,6 +28,7 @@ class KidsCorner(
     alarmRings: () -> Boolean = { false },
     alarms: Flow<Boolean> = emptyFlow(),
     val driver: KeptDriver = KeptDriver(),
+    private val now: () -> Long = { System.nanoTime() / NANOS_IN_A_MS },
     private val today: () -> Long = { LocalDate.now().toEpochDay() },
     private val quietenThisPhone: () -> Unit = {},
 ) {
@@ -36,6 +37,7 @@ class KidsCorner(
     private val goes = MutableStateFlow(store.howItGoes().of())
     val progress: StateFlow<Progress> = goes.asStateFlow()
     val recorded: Set<Clip> get() = own.kept.value
+    private var began = now()
     val inTheGames = VoiceOfTheGames(voice, phoneSound, alarmRings, alarms)
 
     val diagnostics: Map<String, String>
@@ -108,12 +110,16 @@ class KidsCorner(
         if (rounds().games.isEmpty()) return Diag.log(TAG, "nothing is left to play; not opened from $why")
         Diag.log(TAG, "opened from $why")
         voice.stop()
+        began = now()
         quietenThisPhone()
         lock.lock("the kids' corner", LockedOver.GAMES)
     }
 
+    fun visitIsOver(): Boolean = state.value.visit.isOver(now() - began)
+
     companion object {
         const val TAG = "kids"
+        private const val NANOS_IN_A_MS = 1_000_000L
     }
 }
 

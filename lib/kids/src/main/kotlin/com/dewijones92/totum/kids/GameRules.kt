@@ -54,7 +54,7 @@ internal class Turns(
 
 public val FAVOURITES: Set<WordSet> = setOf(WordSet.ANIMALS, WordSet.VEHICLES, WordSet.DINOSAURS)
 internal const val FEWEST_PICTURES = 2
-private val NEVER_PICTURED = setOf(WordSet.NUMBERS, WordSet.GREETING, WordSet.JOURNEY)
+private val NEVER_PICTURED = setOf(WordSet.NUMBERS, WordSet.GREETING, WordSet.JOURNEY, WordSet.EVENING)
 private const val FAVOURITE_WEIGHT = 3.0
 private const val PRACTISED_WEIGHT = 6.0
 private const val AGAIN_WEIGHT = 2.0

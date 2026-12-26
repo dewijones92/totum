@@ -18,6 +18,20 @@ public enum class Reading {
     }
 }
 
+public enum class VisitLength(public val minutes: Int?) {
+    NO_LIMIT(minutes = null),
+    SHORT(minutes = 10),
+    MIDDLE(minutes = 20),
+    LONG(minutes = 30),
+    ;
+
+    public fun isOver(afterMs: Long): Boolean = minutes != null && afterMs >= minutes * MS_IN_A_MINUTE
+
+    private companion object {
+        const val MS_IN_A_MINUTE = 60_000L
+    }
+}
+
 @Serializable
 public data class KidsSettings(
     val languages: Set<Language> = Language.entries.toSet(),
@@ -26,6 +40,7 @@ public data class KidsSettings(
     val written: Boolean = true,
     val reading: Reading = Reading.PINYIN,
     val grandparents: Map<Language, String> = emptyMap(),
+    val visit: VisitLength = VisitLength.NO_LIMIT,
 ) {
     public val games: Set<Game> get() = Game.entries.toSet() - gamesOff
 

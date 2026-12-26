@@ -24,6 +24,11 @@ public class Rounds(
     public fun greeting(language: Language): Clip? =
         Words.greeting.takeIf { it in known.getValue(language) }?.clip(language)
 
+    public fun goodNight(language: Language?): Clip? {
+        val said = listOfNotNull(language, last) + languages
+        return said.firstOrNull { Words.goodNight in known.getValue(it) }?.let(Words.goodNight::clip)
+    }
+
     public fun next(game: Game, chosen: Language? = null): Round? {
         val possible = languages(game)
         val language = chosen?.takeIf { it in possible } ?: nextLanguage(possible) ?: return null

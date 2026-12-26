@@ -230,4 +230,26 @@ class KidsCornerTest {
         assertEquals(about, corner.diagnostics)
         assertFalse(Breadcrumbs.snapshot().any { "find/cy" in it.message || "THIRD" in it.message })
     }
+
+    @Test
+    fun `a visit is over after the minutes that were chosen, and starting again begins a new one`() {
+        var now = 0L
+        val page = KidsCorner(store, lock, SilentKidsVoice(), now = { now })
+        page.start("test")
+        now = 24 * HOUR_MS
+        assertFalse("no limit until one is chosen", page.visitIsOver())
+        page.change("test") { it.copy(visit = VisitLength.SHORT) }
+        assertTrue(page.visitIsOver())
+        lock.unlock("test")
+        page.start("test")
+        assertFalse(page.visitIsOver())
+        now += HOUR_MS / 6 - 1
+        assertFalse(page.visitIsOver())
+        now++
+        assertTrue(page.visitIsOver())
+    }
+
+    private companion object {
+        const val HOUR_MS = 3_600_000L
+    }
 }

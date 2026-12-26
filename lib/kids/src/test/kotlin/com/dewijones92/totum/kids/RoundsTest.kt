@@ -178,6 +178,16 @@ class RoundsTest {
         assertEquals(Game.entries - Game.PAIRS, Rounds(everything.with(Game.PAIRS, on = false)).games)
     }
 
+    @Test
+    fun `good night is said in the language that was played, or in another that can say it`() {
+        val rounds = Rounds(everything, choosing(0))
+        rounds.next(Game.LISTEN, Language.WELSH)
+        assertEquals(Language.WELSH, rounds.goodNight(null)!!.language)
+        assertEquals("the flag that is chosen comes first", Language.ENGLISH, rounds.goodNight(Language.ENGLISH)!!.language)
+        val silent = Rounds(everything.leavingOut(clip("good-night", Language.WELSH), true), choosing(0))
+        assertEquals(Language.MANDARIN, silent.goodNight(Language.WELSH)!!.language)
+    }
+
     private fun playedToItsEnd(start: Round, random: Random): List<Clip> {
         var round = start
         val said = mutableListOf<Clip>()
