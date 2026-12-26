@@ -1,5 +1,6 @@
 package com.dewijones92.totum.domain.sending
 
+import com.dewijones92.totum.common.ReportRedactor
 import com.dewijones92.totum.domain.PhoneMediaIds
 import com.dewijones92.totum.domain.PhoneMediaKind
 import org.junit.Assert.assertEquals
@@ -167,6 +168,7 @@ class SendingTest {
 
         assertTrue(line, line.startsWith("${PhoneMediaIds.id(PhoneMediaKind.AUDIO, "42").value} to "))
         assertFalse(line, key.substringAfter("42.") in line)
+        assertEquals(PhoneMediaIds.withoutPath(whole), ReportRedactor(keepIdentifiers = true).redact(whole))
     }
 
     @Test

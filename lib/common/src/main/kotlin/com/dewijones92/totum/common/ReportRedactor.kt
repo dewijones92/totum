@@ -172,7 +172,13 @@ public class ReportRedactor(
 
         private val SECRET_WORDS = listOf("token", "secret", "password", "passwd", "api", "authorization", "cookie")
 
+        /** The id of a file on the phone, or its picture's address: what follows the number goes. */
+        private const val PHONE_FILE =
+            """(phone(?:-media\.totum\.invalid)?(?::|/|%3[Aa])(?:video|audio|photo)(?::|/|%3[Aa])[A-Za-z0-9_-]+)""" +
+                """\.[A-Za-z0-9_-]+"""
+
         private val SHARED_RULES: List<Rule> = listOf(
+            Rule(Regex(PHONE_FILE), Needs(".", words = listOf("phone")), "$1"),
             Rule(Regex("""(?i)(https?|ftp)://[^\s/@:"'<>]+:[^\s/@"'<>]+@"""), Needs(":/@"), "$1://"),
             Rule(
                 Regex(

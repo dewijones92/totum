@@ -2,7 +2,7 @@
 title: Ask answers about your own app with jq only, and keeps the data away from the web
 kind: adr
 status: accepted
-updated: 2026-11-20
+updated: 2026-12-26
 ---
 
 # 140. Ask answers about your own app with jq only, and keeps the data away from the web
@@ -339,3 +339,9 @@ recorded; only the new prompt's routes are.
   web half. A tighter appQuestion from the router would help; the prompt asks for it and the runs show it only partly works.
 - The snapshot has no film or series type, so "what have I seen" is answered from title shapes (a year, a quality tag, SxxEyy).
   A kind field on downloads and listens would make these chains much stronger.
+
+## Amendment, 2026-12-26: ids of files on the phone are shortened
+
+In both modes of the redactor the id of a file on the phone keeps its kind and number and loses the rest (Claude's choice). A card still
+finds its file: the phone also looks its items up by the short id (`PhoneMediaIds.withoutPath`). The queue in a state dump names such a
+file, but cannot play it after a restore on the emulator, which does not have the file anyway.

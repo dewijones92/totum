@@ -13,6 +13,7 @@ import com.dewijones92.totum.data.queue.QueueEntry
 import com.dewijones92.totum.data.queue.QueueSnapshot
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.DownloadedMedia
+import com.dewijones92.totum.domain.PhoneMediaIds
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.canonicalItemId
 import com.dewijones92.totum.domain.episodeCodeOf
@@ -449,6 +450,7 @@ public object AppStateBuilder {
             fun add(item: PlayableItem) {
                 putIfAbsent(item.item.id.value, item)
                 putIfAbsent(canonicalItemId(item.item.id.value), item)
+                putIfAbsent(PhoneMediaIds.withoutPath(item.item.id.value), item)
             }
             queueEntries.forEach { add(it.item) }
             inputs.downloaded.forEach { add(it.playable) }

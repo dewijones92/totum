@@ -9,6 +9,8 @@ import com.dewijones92.totum.data.queue.QueueEntry
 import com.dewijones92.totum.data.queue.QueueSnapshot
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.PhoneMediaIds
+import com.dewijones92.totum.domain.PhoneMediaKind
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.asPlayable
@@ -143,6 +145,19 @@ class AskStateSourceTest {
 
         assertFalse(text, text.contains("SECRET-TOKEN-123"))
         assertFalse(text, text.contains("pi.example"))
+    }
+
+    @Test
+    fun `a file on the phone goes without its path, and a card still finds it`() = runTest(dispatcher) {
+        val key = PhoneMediaIds.keyOf("42", "/made/up/Tin boat.m4a")
+        val whole = PhoneMediaIds.id(PhoneMediaKind.AUDIO, key).value
+        queue = listOf(video(whole, "Tin boat"))
+        val source = source()
+
+        val sent = stateOf(source.snapshot()).queue.items.single().itemId
+
+        assertEquals("phone:audio:42", sent)
+        assertEquals(listOf(whole), source.resolve(listOf(sent)).map { it.item.id.value })
     }
 
     @Test

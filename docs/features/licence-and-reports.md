@@ -41,7 +41,7 @@ address in every form (its setting, the address built into the APK, and each one
 `HomeServerHosts`); credentials in URLs; the path and query of every other address (a YouTube video keeps `v`, `list`
 and `t`); `token=`, `key=`, `#key=`-style parameters; `Authorization`, `X-Totum-Token`, `Cookie` lines;
 bearer, Google and JWT tokens; email addresses; IPv4 and IPv6 addresses; magnet links; opaque strings of 32 or more
-characters. The link is capped at 7,000 characters: oldest activity goes first, then the end of the note (marked `…`).
+characters. The id of a file on the phone keeps only its kind and number (`phone:audio:42`), in a state dump and an Ask snapshot too. The link is capped at 7,000 characters: oldest activity goes first, then the end of the note (marked `…`).
 
 ## Seams
 
