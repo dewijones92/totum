@@ -36,7 +36,7 @@ Shorts all ask it; no cast code decides it again.
 - **Mobile data** counts only for bytes that come over it, and not in Watch mode. A film saved on the phone keeps its picture. The cast strip
   says `📶 Sound only, to save mobile data` and **Show the picture** brings it, for that one item, because it costs money.
 - **Listen or Watch on a screen** holds until that device is let go and is then forgotten. The phone's saved mode is not touched, by a tap or
-  by the data saver.
+  by the data saver, which also leaves a picture alone that was asked for there.
 - **A device chosen while something plays**: it is loaded once more, at its place and paused if it was paused, only when the answer changed
   and there is a picture. If the picture cannot be had, the sound goes on and a message says so. Back on the phone, the phone's mode rules.
 - **Watch pressed on a device without a screen** is kept as the phone's mode for later. A message says that the device has no screen, and the

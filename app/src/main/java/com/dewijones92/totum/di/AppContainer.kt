@@ -371,6 +371,7 @@ import com.dewijones92.totum.playback.cast.LocalManifests
 import com.dewijones92.totum.playback.cast.ScreenQueues
 import com.dewijones92.totum.playback.cast.VideoHeightProbe
 import com.dewijones92.totum.playback.cast.castTools
+import com.dewijones92.totum.playback.dataSaverSound
 import com.dewijones92.totum.playback.exploreModeFor
 import com.dewijones92.totum.playback.followsByItself
 import com.dewijones92.totum.playback.handOverFinishedDownloads
@@ -1942,22 +1943,9 @@ class DefaultAppContainer(
                 playbackController.state.value?.takeIf { it.hasVideo && it.isPlaying }?.itemId
             },
             playsFromThisPhone = { PlayRoutes.playsFromThisPhone(it.value) },
-            sound = MeteredAudioSwitch.Sound(
-                switchTo = {
-                    // The real "listen only" mode, not a private one — so the player's own toggle is
-                    // the undo, and the choice survives to the next item as the person would expect.
-                    val there = playsOnAScreen()
-                    if (there && !listeningNow) return@Sound false
-                    if (!there) appPreferences.setPlaybackMode(PlaybackMode.AUDIO)
-                    val state = playbackController.state.value
-                    playbackQueue.replayCurrent(
-                        state?.positionMs ?: 0L,
-                        expected = state?.itemId,
-                        askedBy = "data-saver",
-                    )
-                },
-                isChosen = ::isSoundChosen,
-            ),
+            // The real "listen only" mode, not a private one — so the player's own toggle is
+            // the undo, and the choice survives to the next item as the person would expect.
+            sound = dataSaverSound(playbackQueue, playbackController, appPreferences),
             announce = { id ->
                 dataSaverNotifier.switchedToAudio(
                     playbackController.state.value?.title ?: id.value,
@@ -2430,9 +2418,6 @@ class DefaultAppContainer(
         get() = pictureRule.listening()
 
     private fun playsOnAScreen(): Boolean = playbackController.playsOn.value?.showsPictures == true
-
-    private fun isSoundChosen(): Boolean =
-        if (playsOnAScreen()) listeningNow else appPreferences.settings.value.playbackMode == PlaybackMode.AUDIO
 
     private val pictureRule by lazy {
         PictureRule(

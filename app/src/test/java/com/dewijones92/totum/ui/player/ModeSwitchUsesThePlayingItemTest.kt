@@ -19,6 +19,7 @@ import com.dewijones92.totum.innertube.comments.fake.FakeYouTubeComments
 import com.dewijones92.totum.innertube.history.fake.FakeYouTubeWatchHistory
 import com.dewijones92.totum.innertube.related.fake.FakeYouTubeRelated
 import com.dewijones92.totum.playback.PlaysOn
+import com.dewijones92.totum.playback.dataSaverSound
 import com.dewijones92.totum.playback.fake.FakePlaybackController
 import com.dewijones92.totum.queue.PictureRule
 import com.dewijones92.totum.queue.PlaybackQueue
@@ -245,6 +246,32 @@ class ModeSwitchUsesThePlayingItemTest {
 
         queue.peek(video("earlier"))
         assertEquals("https://media.test/earlier-audio?n=solved", controller.lastItem?.mediaUrl?.value)
+    }
+
+    @Test
+    fun `the data saver leaves a picture that was asked for on a TV alone, and takes one that was not`() = runTest(
+        dispatcher
+    ) {
+        val (queue, model) = fixture(backgroundScope)
+        val saver = dataSaverSound(queue, controller, preferences)
+        controller.playsOnFlow.value = TV
+        metered = true
+        queue.peek(video("current"))
+        model.watch()
+        advanceUntilIdle()
+        val before = controller.played.size
+
+        assertEquals(false, saver.switchTo())
+        assertEquals(false, saver.isChosen())
+        assertEquals(before, controller.played.size)
+
+        metered = false
+        queue.peek(video("earlier"))
+        assertEquals("https://media.test/earlier-video?n=solved", controller.lastItem?.mediaUrl?.value)
+        metered = true
+        assertEquals(true, saver.switchTo())
+        assertEquals("https://media.test/earlier-audio?n=solved", controller.lastItem?.mediaUrl?.value)
+        assertEquals(PlaybackMode.AUTO, preferences.settings.value.playbackMode)
     }
 
     private fun fixture(scope: kotlinx.coroutines.CoroutineScope): Pair<PlaybackQueue, WatchViewModel> {

@@ -55,9 +55,9 @@ class PictureRule(
         }
     }
 
-    fun listening(): Boolean {
+    fun listening(playing: MediaItemId? = null): Boolean {
         val there = playsOn()?.takeIf { it.showsPictures } ?: return listeningIn(mode(), metered())
-        return onAScreen(there, null, overTheNetwork = true).isSound
+        return onAScreen(there, playing, overTheNetwork = true).isSound
     }
 
     private fun onThePhone(item: MediaItem): SoundOrPicture = when {
