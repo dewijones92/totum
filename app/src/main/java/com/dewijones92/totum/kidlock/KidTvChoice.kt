@@ -13,7 +13,12 @@ data class KidTvChoice(val pinKey: String? = null, val tvName: String? = null) {
 }
 
 @Serializable
-data class KidTvRunning(val tv: String? = null, val title: String? = null) {
+data class KidTvRunning(
+    val tv: String? = null,
+    val title: String? = null,
+    /** What the TV's session called it, which can differ from [tv], the name it was chosen under. */
+    val session: String? = null,
+) {
     val on: Boolean get() = !tv.isNullOrBlank()
 }
 

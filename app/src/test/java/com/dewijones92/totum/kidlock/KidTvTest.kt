@@ -59,6 +59,7 @@ class KidTvTest {
                     }
                 },
                 castDevice = device,
+                isOn = { tv -> device.value.equals(tv, ignoreCase = true) },
                 play = { pin ->
                     played += pin
                     playResult
@@ -290,7 +291,7 @@ class KidTvTest {
 
         rig.kidTv.tap("test")
         advanceUntilIdle()
-        assertEquals(KidTvRunning("Living room TV", "Peppa"), rig.store.readRunning())
+        assertEquals(KidTvRunning("Living room TV", "Peppa", "Living room TV"), rig.store.readRunning())
 
         rig.kidTv.tap("stop")
         advanceUntilIdle()
