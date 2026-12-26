@@ -26,13 +26,16 @@ internal enum class Step(val label: String) {
     NEXT("next"),
     END("one end"),
     QUEUE("queue goes on"),
+    SOUND_FIRST("sound, then its picture"),
     ;
 
     fun appliesTo(kind: Kind): Boolean = when (kind) {
         Kind.PHOTO -> this == START
         Kind.LIVE -> this == START || this == NEXT || this == END
-        Kind.SONG, Kind.SAVED_FILM -> true
-        else -> this != QUEUE
+        Kind.SONG -> this != SOUND_FIRST
+        Kind.SAVED_FILM -> true
+        Kind.YOUTUBE, Kind.SONG_WITH_A_VIDEO -> this != QUEUE
+        else -> this != QUEUE && this != SOUND_FIRST
     }
 }
 
@@ -80,7 +83,7 @@ private val ANDROID_KODI_GAPS = listOf(
     ),
     Gap(
         setOf(Kind.SAVED_FILM, Kind.YOUTUBE, Kind.SONG_WITH_A_VIDEO),
-        setOf(Step.KEPT_PLACE, Step.SEEK, Step.PAUSE),
+        setOf(Step.KEPT_PLACE, Step.SEEK, Step.PAUSE, Step.SOUND_FIRST),
         "Kodi 21.3 for Android loses any list of fMP4 pieces at a jump; the plain file and TS pieces work",
     ),
 )
