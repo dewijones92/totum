@@ -3,10 +3,13 @@ package com.dewijones92.totum.karaoke
 import android.graphics.Bitmap
 import android.graphics.Color
 import androidx.activity.compose.setContent
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -25,6 +28,7 @@ import com.dewijones92.totum.support.PlaybackWaits
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.AppShell
 import com.dewijones92.totum.ui.TestShots
+import com.dewijones92.totum.ui.common.PLACEMENT_NOW_TAG
 import com.dewijones92.totum.ui.karaoke.KARAOKE_SONGS_TAG
 import com.dewijones92.totum.ui.karaoke.KARAOKE_TILE_TAG
 import com.dewijones92.totum.ui.library.LIBRARY_LIST_TAG
@@ -93,27 +97,33 @@ class AKaraokeFilmPlaysFromThePageTest {
         compose.onNodeWithText(text(R.string.destination_library)).performClick()
         compose.waitForIdle()
         compose.onNodeWithTag(LIBRARY_LIST_TAG).performScrollToNode(hasTestTag(KARAOKE_TILE_TAG))
-        TestShots.take("karaoke-tile")
+        shot("karaoke-tile", hasTestTag(KARAOKE_TILE_TAG))
         compose.onNodeWithTag(KARAOKE_TILE_TAG).performClick()
         val row = hasText(MadeUpKaraokePage.TITLE) and hasAnyAncestor(hasTestTag(KARAOKE_SONGS_TAG))
         compose.waitUntil(STARTS_MS) { compose.onAllNodes(row).fetchSemanticsNodes().isNotEmpty() }
-        TestShots.take("karaoke-songs", withoutToasts = true)
+        shot("karaoke-songs", row)
 
         compose.onAllNodes(row).onFirst().performClick()
+        compose.waitUntil(STARTS_MS) { compose.onAllNodesWithTag(PLACEMENT_NOW_TAG).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag(PLACEMENT_NOW_TAG).performClick()
 
-        val playing = await("the film with the singer did not play") { it.hasVideo && it.positionMs > FAR_ENOUGH_MS }
+        await("the film with the singer did not play") { it.hasVideo && it.positionMs > FAR_ENOUGH_MS }
         assertEquals(page.host + MadeUpKaraokePage.WITH_SINGER, source())
-        TestShots.take("karaoke-plays", withoutToasts = true)
+        val bar = hasText(MadeUpKaraokePage.TITLE) and hasAnyAncestor(hasTestTag(KARAOKE_SONGS_TAG)).not()
+        compose.onAllNodes(bar).onFirst().performClick()
+        compose.waitForIdle()
+        shot("karaoke-plays", hasText(MadeUpKaraokePage.TITLE))
 
+        val left = position()
         container.karaoke.setSinger(Singer.OFF)
         val switched = runBlocking(Dispatchers.Main) { container.playbackQueue.switchCurrentMode(SONG) }
         assertTrue("the singer could not be switched off", switched)
-        val after = await("the film without the singer did not play") { it.isPlaying && it.hasVideo }
-        assertEquals(page.host + MadeUpKaraokePage.WITHOUT_SINGER, source())
-        assertTrue(
-            "it went back from ${playing.positionMs}ms to ${after.positionMs}ms",
-            after.positionMs >= playing.positionMs - KEEPS_ITS_PLACE_MS,
-        )
+        compose.waitUntil(STARTS_MS) { source() == page.host + MadeUpKaraokePage.WITHOUT_SINGER }
+        val came = position()
+        assertTrue("it went from ${left}ms to ${came}ms", came >= left - KEEPS_ITS_PLACE_MS)
+        await("the film without the singer did not play on from ${came}ms") {
+            it.isPlaying && it.hasVideo && it.positionMs > came + PLAYS_ON_MS
+        }
         val kept = runBlocking { container.playHistoryStore.observe().first() }.first { it.item.id == SONG }
         val queued = container.playbackQueue.state.value.entries.map { it.item }
         assertEquals("one song is one entry", listOf(SONG), queued.map { it.item.id })
@@ -125,6 +135,14 @@ class AKaraokeFilmPlaysFromThePageTest {
         assertNotNull("$missing; ${PlaybackWaits.whatIsActuallyPlaying(controller)}", state)
         return requireNotNull(state)
     }
+
+    /** A slow emulator draws a page long after it is laid out, so the picture waits until [what] is really drawn. */
+    private fun shot(name: String, what: SemanticsMatcher) {
+        compose.onAllNodes(what).onFirst().captureToImage()
+        TestShots.take(name, withoutToasts = true)
+    }
+
+    private fun position(): Long = compose.runOnUiThread { requireNotNull(controller.player).currentPosition }
 
     private fun source(): String? =
         compose.runOnUiThread { controller.player?.currentMediaItem?.localConfiguration?.uri?.toString() }
@@ -144,6 +162,7 @@ class AKaraokeFilmPlaysFromThePageTest {
         const val STARTS_MS = 30_000L
         const val FAR_ENOUGH_MS = 3_000L
         const val KEEPS_ITS_PLACE_MS = 1_000L
+        const val PLAYS_ON_MS = 500L
         const val PICTURE_WIDTH = 320
         const val PICTURE_HEIGHT = 180
         const val PICTURE_QUALITY = 90
