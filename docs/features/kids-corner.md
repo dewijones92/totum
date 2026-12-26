@@ -35,11 +35,13 @@ Decisions: [ADR 285](../adr/0285-the-kids-corner-is-pictures-and-voices-kept-in-
   dances, juggles its pebble, yawns and sleeps, and giggles differently when its tummy, nose, ears or tail is touched. It is never sad and never waits for anybody.
 - **The dressing-up box** (top right on the map, once there is something in it): each stop gives one thing to wear or hold. A touch puts it on or takes it off. The box fills over two rides; nothing is ever taken away.
 - **Things have a sound**: the train toots, eggs crack, the oven rings, fruit and pumpkins pop, candles are puffed out, a whale splashes. All soft, and never under a word.
+- **Animals have their own voice**: a cow, sheep, pig, hen, duck, cat or dog that is touched calls, and then its word is said.
+- **🎵 A quiet tune** plays on the map, in the patch, the bakery and the four games, and stops for every word. A switch on the grown-up's page turns the tunes off.
 - **The map** has five places. One is the four games below; 🏠 and the small castle lead back to it. The others are the birthday journey: the train goes from one to the next, and the next one glows.
 - **🎃 The pumpkin patch**: drive the tractor to the pumpkin and two animals, then load three pumpkins onto wagons of their size.
 - **🎂 The bakery**: eggs, stirring, the oven, icing painted with a finger, fruit, candles.
-- **✈️ The plane** flies by itself to the island; touch a whale to hear its word.
-- **🎈 The party**: wipe the candles out while they are counted, and everybody dances. The cake is the one the child made. Then a new ride begins, with other animals and another number of candles.
+- **✈️ The plane**: put the cases into the holes of their shape and the cake aboard, then steer with a finger through the clouds, which play a tune. It arrives whether they are met or not. Touch a whale to hear its word.
+- **🎈 The party**: play the clouds' tune on the piano (the next key glows), stroke the guitar, or go on with the small train. Then wipe the candles out while they are counted, and everybody dances. The cake is the one the child made. Then a new ride begins, with other animals and another number of candles.
 - **Leave at any time**: the train and the cake are kept on this device, and the next visit goes on there. When nobody touches anything a hand shows what to do, and then the step does itself.
 - **👂 Tap and hear**: six pictures; each says its word and hops into the train.
 - **🔍 Where is…?**: a word is said, the child finds the picture. Mango says it again when touched.
@@ -63,7 +65,7 @@ Decisions: [ADR 285](../adr/0285-the-kids-corner-is-pictures-and-voices-kept-in-
 - **A game is two files.** `…Rules` in `lib/kids/` says when it can be played and deals a `Round` out of a `Bag` (the words one language can say); its round is in the same file.
   `…Look` in `app/…/ui/kids/` is a `GameLook`: its tile, its board, its words and its landscape. Then one line each in `Game` (`GameRules.kt`) and `Game.look` (`GameLook.kt`).
   The first screen, the grown-up's page and the tests read that list.
-- `lib/kids/`: `Round`, `Rounds` (what comes next), `Words`, `Clips`, `Instead` (a family's own word for grandma or grandad), `KidsSettings`, `Zhuyin` (ㄅㄆㄇ out of pinyin), `Voyage` with its `Luggage` and `Cake`, `PumpkinField`, `Baking` and `Stirring` (the rules of the stops); tables in `resources/kids/`.
+- `lib/kids/`: `Round`, `Rounds` (what comes next), `Words`, `Clips`, `Instead` (a family's own word for grandma or grandad), `KidsSettings`, `Zhuyin` (ㄅㄆㄇ out of pinyin), `Voyage` with its `Luggage` and `Cake`, `PumpkinField`, `Baking`, `Stirring`, `Airport` and `Flying` (the rules of the stops), `PianoKey`, `GuitarString` and `Tune` (the band), `Backing` (the tunes), `Calls` (the animals' own voices); tables in `resources/kids/`.
 - `lib/kids/…/mango/`: `Mango` (the one place that decides), `Heart` (moods), `Rig` and `Aims` (springs and poses), `Bones`, `Pen` and the `Mango…` drawings, `Wardrobe`, `Squeak`. `Noise` beside them has the sounds of things.
 - `app/…/kids/`: `KidsCorner` (settings, start, diagnostics, backup), `KidsVoice`, `KidsStore`.
 - `KeptDriver` and `PickedPhoto` in `app/…/kids/`, `Driver` and `Cut` in `lib/kids/`: the driver. `NotInReports` in `app/…/diagnostics/quick/` keeps a name or face out of a report's picture.
@@ -72,11 +74,11 @@ Decisions: [ADR 285](../adr/0285-the-kids-corner-is-pictures-and-voices-kept-in-
 - `app/…/ui/kids/`: `KidsCornerStage` (the locked screen), `Visit` (the round and the language that is chosen), `RoundScreen`, `FlagRope`, `Written` (the name tags), `Station` (the four games, the meadow and the train),
   `Trip` and `Halt` (where the train is and who got off), `Shot` (how close the view is, and where each one stands), `Journey` (bridge and tunnel), `Meadow`, `GameChooser`,
   `Flags` (which language has which flag), `Scenery`, `Sky`, `Weather`, `Passing`, `Pace` (does this phone keep up), `PictureCard`, `Train`, `Teller`, `Manners` (how each picture moves),
-  `Travels` (where the journey is), `MapPlan` and `VoyageMap` (the map), `StopScreen` and `Framed` (what every stop has around it), `PatchStop`, `BakeryStop`, `Decorating`, `CakeLook`, `FlightStop`, `PartyStop`, `Guests`,
+  `Travels` (where the journey is), `MapPlan` and `VoyageMap` (the map), `StopScreen` and `Framed` (what every stop has around it), `PatchStop`, `BakeryStop`, `Decorating`, `CakeLook`, `AirportLook`, `FlightStop`, `PartyStop`, `Band`, `Guests`,
   `MangoHere`, `MangoPen` and `MangoPicture` (Mango on a screen), `DressingRoom`,
   `Board` (what can be carried, and the hand that shows it), `Island` (mountains and lanterns),
   `KidsCornerScreen`, `VoiceCheck` and `Recorder` (the grown-up's page), `Company` (two minutes without a touch).
-- `app/src/main/assets/kids/`: the pictures and the voices. `tools/kids-pictures` and `tools/kids-voices` made them; the build does not run either.
+- `app/src/main/assets/kids/`: the pictures, the voices and the animals' calls. `tools/kids-pictures`, `tools/kids-voices` and `tools/kids-sounds` made them; the build runs none of them.
 
 ## Diagnostics
 

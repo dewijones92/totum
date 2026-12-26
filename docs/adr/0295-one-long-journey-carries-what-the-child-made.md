@@ -24,14 +24,16 @@ Mango the otter is visiting, and has a birthday soon. We take Mango home, to an 
 - **One thing travels, `Luggage`**: the friends who got on, and the cake exactly as the child made it, with every line of icing. Each stop reads it and adds to it.
 - **Pumpkin patch**: drive the tractor with a finger to the pumpkin and to two animals. Then a small, a middle and a big pumpkin go onto wagons of three sizes.
 - **Bakery**: crack three eggs, stir three times round, push it into the oven, paint with icing, lay fruit on it, put on the candles.
-- **The plane** flies by itself for about twenty seconds, with Mango at the front and the friends in its windows, from the castle to the island. A whale says its word when touched.
-- **The party**: everybody stands behind the table. A finger wipes the candles out and they are counted. Then all dance.
+- **The plane**: first load it. Three or four cases go into holes of their shape, and the cake last. Then a finger steers the plane up and down for about 25 seconds, with Mango at the front and the friends in its windows,
+  from the castle to the island. Clouds carry notes: flown through in turn, they play a tune. A cloud that was missed stays silent and nothing says so, and left alone the plane finds the clouds itself. A whale says its word when touched.
+- **The party**: a small piano and a guitar stand there. The piano lights the next key of the tune that the clouds played; the other keys sound too, and the guitar sounds as you stroke it. The tune grows with each ride (5, 8, then 13 notes).
+  Then a finger wipes the candles out and they are counted, and all dance.
 - **After the party the next ride begins**: other animals, another number of candles from one to five, never the same twice running. The last cake stands on the map as a sticker.
 
 ### How it helps without words
 
 - Nothing is wrong and nothing runs out. What is carried to the wrong place rolls back, without a sound.
-- After 8 seconds without a touch a hand shows the gesture. After twice, the stop does that one step by itself. The free parts (icing, fruit, dancing) and the plane have a small train to touch, which goes on.
+- After 8 seconds without a touch a hand shows the gesture. After twice, the stop does that one step by itself. The free parts (icing, fruit, the band, dancing) and the plane have a small train to touch, which goes on.
 - Everything that is dragged can also be tapped, so TalkBack and small fingers can do it too.
 - The languages, the flags, the written words and the dragon are those of [ADR 293](0293-the-kids-games-change-language-at-a-touch-and-show-their-words.md). Each stop is in the next language, unless one was chosen on the map.
 
@@ -48,10 +50,21 @@ Food, animals and people are Fluent Emoji as before.
 
 ### The sounds
 
-The words are said by the same voices as before. **Nobody who speaks the languages has listened to any of it.** There is no music in this part.
+The words are said by the same voices as before. **Nobody who speaks the languages has listened to any of it.**
+
+**Animals call with their own voices** when they are touched in *Tap and hear*, in the meadow and at the party, and then their word is said. The seven calls (`Calls`) are cut from recordings on Wikimedia Commons; `calls.tsv` has each one's
+source, hash, piece, author and licence, and the grown-up's page shows them. An animal without a recording that is surely of it only says its word: a wrong call would teach something wrong.
+A sound classifier listened to each, not a person.
+
+**A quiet tune for each place** (`Backing`): the map, the patch, the bakery and the four games. They are made in code. The bakery's melody is *Mary Had a Little Lamb*, from the nineteenth century; the others and the piano's are our own. Nobody else has rights in any of them.
+A tune is quieter than the words, stops while a word is said and never plays on the plane or at the party, where the child makes the music. 🎵 on the grown-up's page turns the tunes off; they are on at first.
+
+**One way out for all of it**: words, calls, noises, notes and tunes go through `VoiceOfTheGames`, so an alarm, a call or another app silences them, and the tune comes back only when the games may sound again.
 
 ## Alternatives not taken
 
 - **The journey as a fifth game among the four**: its stops would be hidden behind one card, and what was made could not be seen from the first screen.
 - **A stop that ends after a time**: a child who is painting would be interrupted.
 - **Keeping it in the backup**: a half painted cake is worth little on another device, and nothing about how a child plays leaves this one.
+- **A whale that brings back a dropped case**: one more thing to understand in a scene that already asks for a finger on the plane.
+- **Tunes from a library of free music**: each needs a licence and a credit, and a file of its own; four short melodies in code need none.

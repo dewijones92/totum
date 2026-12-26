@@ -37,7 +37,7 @@ The games had many friends and no face of their own. Mango waited at the last st
 
 ## Alternatives not taken
 
-- **Recorded sounds of things**: each needs a licence that allows it and a credit. Animals' voices will need recordings; a toot and a crack do not.
+- **Recorded sounds of things**: each needs a licence that allows it and a credit. A toot and a crack need none. Only the animals' own voices are recordings ([ADR 295](0295-one-long-journey-carries-what-the-child-made.md)).
 - **An animation library with a designer's file**: one more dependency and a tool nobody here has, for one figure.
 - **Pictures or a film for each mood**: it could not look at a finger, wear a hat or go from any pose to any other.
 - **A second character as the mascot**: the journey is already about Mango.
