@@ -72,8 +72,6 @@ internal class Upgrades(
         )
     }
 
-    fun soundIsAllThatIsWanted(id: MediaItemId, audioOnly: Boolean): Boolean = audioOnly && soundOnlyAsked(id) != false
-
     fun dropFirstParts(id: MediaItemId) {
         val file = File(downloadDir, DownloadFileNames.current(id))
         file.dropPartialDownload()
@@ -134,6 +132,9 @@ internal fun DownloadState.withPictureOf(failed: FailedUpgrade?): DownloadState 
     val stoppedAt = failed?.failure?.pictureStoppedAt ?: return this
     return if (this is DownloadState.Downloaded && audioOnly) copy(pictureStoppedAt = stoppedAt) else this
 }
+
+internal fun Upgrades.soundIsAllThatIsWanted(id: MediaItemId, audioOnly: Boolean): Boolean =
+    audioOnly && soundOnlyAsked(id) != false
 
 internal fun Upgrades.onlyItsSoundLanded(id: MediaItemId, held: DownloadState): Boolean =
     held is DownloadState.Downloaded && held.audioOnly && soundOnlyAsked(id) == null

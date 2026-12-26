@@ -179,7 +179,7 @@ class AReplacementThatFailsIsRememberedTest {
         }
 
     @Test
-    fun `a picture that stops over the sound held leaves the sound and the half picture, a delete neither`() =
+    fun `a picture that stops over the sound held brings its sound and leaves the half picture, a delete neither`() =
         runTest {
             keepSomeStreams()
             val manager = app(Answers(0, pictureStopped.copy(pictureStoppedAt = 60)))
@@ -189,13 +189,29 @@ class AReplacementThatFailsIsRememberedTest {
             advanceUntilIdle()
 
             val held = manager.observe(id).first() as DownloadState.Downloaded
-            assertEquals("0p", File(held.localPath).readText())
+            assertEquals("sound", File(held.localPath).readText())
             assertEquals(60, held.pictureStoppedAt)
             assertTrue(streamsAreKept())
 
             manager.delete(id)
             assertTrue(!streamsAreKept())
         }
+
+    @Test
+    fun `a picture that stops over the video held leaves that video, and the half picture stays for later`() = runTest {
+        val manager = app(Answers(720, pictureStopped))
+        manager.download(item, audioOnly = false)
+        advanceUntilIdle()
+        keepSomeStreams()
+        manager.replace(item, audioOnly = false, maxHeight = 1080)
+        advanceUntilIdle()
+
+        val held = manager.observe(id).first() as DownloadState.Downloaded
+        assertEquals("720p", File(held.localPath).readText())
+        assertEquals(null, held.pictureStoppedAt)
+        assertEquals(40, manager.failedUpgrades.value.getValue(id).failure.pictureStoppedAt)
+        assertTrue(streamsAreKept())
+    }
 
     @Test
     fun `the sound asked for on purpose replaces the video held`() = runTest {
