@@ -33,7 +33,8 @@ unmarked corner, in a second copy of the code.
 4. **Unlocking is a 3-second hold on the icon.** A ring fills and the words count down. A tap or a shorter hold unlocks nothing and
    says to keep holding, because a child's stray tap must not unlock. Locking stays one tap.
 5. **The touch that brings the icon up is never a hold on it**, however long it lasts and wherever it lands. The icon takes no
-   touches until it is shown, and a finger that is already down stays with the sheet below.
+   touches until it is shown, and a finger that is already down stays with the sheet below. That is no hindrance to another finger:
+   a child's hand may rest on the picture, even the hand whose 3-second hold locked it, while someone holds the icon.
 6. **The unmarked corner is gone** from the player and from the kid lock over a video.
 7. **In the kid lock the icon is there only while Android has not pinned the app.** Pinned, Android's own way out is the only one,
    as before, and an icon that does nothing would be a false promise. The kid-mode badge and the brightness slider come and go

@@ -165,8 +165,10 @@ private const val GESTURE_LOCK_HOLD_MS = 3_000L
  * Initial pass until the finger lifts. The finger may be resting on a visible
  * control (the play/pause centre, the fullscreen exit), which took the down
  * before the lock landed and is still on screen fading out; the lift must not
- * reach it and fire it. The one press it leaves alone is [isAnotherHold]: a control
- * with a longer hold of its own (the swipes switch, ADR 261), which this would cut short.
+ * reach it and fire it. A finger that comes down later is left alone: a hand that locked
+ * the picture may go on resting there while someone unlocks with another finger. The one
+ * press that never locks is [isAnotherHold]: a control with a longer hold of its own (the
+ * swipes switch, ADR 261), which this would cut short.
  */
 @Composable
 private fun Modifier.holdToLock(
@@ -188,7 +190,7 @@ private fun Modifier.holdToLock(
                     val drifted = withTimeoutOrNull(GESTURE_LOCK_HOLD_MS) { watchHold(down) }
                     if (drifted == null && !isAnotherHoldNow(down.id)) {
                         holdNow()
-                        swallowRestOfGesture(down, PointerEventPass.Initial)
+                        swallowRestOfGesture(down, PointerEventPass.Initial, lateFingersToo = false)
                     }
                 }
             }

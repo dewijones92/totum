@@ -146,6 +146,28 @@ class GestureLockStageTest {
         composeTestRule.mainClock.advanceTimeByFrame()
     }
 
+    private fun restAHandOnThePicture() = stage().performTouchInput {
+        down(0, Offset(width * EMPTY_SPOT_X, height * EMPTY_SPOT_Y))
+        down(1, Offset(width * EMPTY_SPOT_X, height * BESIDE_THE_EMPTY_SPOT_Y))
+    }
+
+    private fun holdTheIconWithAnotherFinger() {
+        val middle = icon().fetchSemanticsNode().boundsInRoot.center
+        val onTheStage = middle - stage().fetchSemanticsNode().boundsInRoot.topLeft
+        stage().performTouchInput { down(2, onTheStage) }
+        composeTestRule.mainClock.advanceTimeBy(PAST_THE_HOLD_MS)
+        stage().performTouchInput { up(2) }
+        composeTestRule.mainClock.advanceTimeBy(A_FEW_FRAMES_MS)
+    }
+
+    private fun liftTheHand() {
+        stage().performTouchInput {
+            up(0)
+            up(1)
+        }
+        composeTestRule.mainClock.advanceTimeBy(A_FEW_FRAMES_MS)
+    }
+
     private fun swipeUpOnTheStage(x: Float) = swipeOnTheStage(x, from = SWIPE_START_Y, travel = -SWIPE_TRAVEL)
 
     private fun swipeDownOnTheStage(x: Float) =
@@ -289,6 +311,34 @@ class GestureLockStageTest {
         holdOnTheStage(CORNER_X, CORNER_Y)
         composeTestRule.mainClock.advanceTimeBy(PAST_THE_HOLD_MS)
         assertTrue("the unmarked corner still unlocks", locked)
+    }
+
+    @Test
+    fun aHandThatRestsOnThePictureDoesNotKeepAnotherFingerFromUnlocking() {
+        locked = true
+        show()
+        leaveItAloneUntilTheIconIsGone()
+
+        restAHandOnThePicture()
+        composeTestRule.mainClock.advanceTimeBy(LONG_PAST_ANY_FADE_MS)
+        holdTheIconWithAnotherFinger()
+        assertFalse("a resting hand kept another finger from unlocking", locked)
+        liftTheHand()
+    }
+
+    @Test
+    fun theHandThatLockedThePictureMayRestThereWhileAnotherFingerUnlocks() {
+        show()
+        restAHandOnThePicture()
+        composeTestRule.mainClock.advanceTimeBy(PAST_THE_HOLD_MS)
+        assertTrue("a resting hand did not lock", locked)
+        composeTestRule.mainClock.advanceTimeBy(LONG_PAST_ANY_FADE_MS)
+
+        holdTheIconWithAnotherFinger()
+        assertFalse("the hand that locked kept another finger from unlocking", locked)
+        liftTheHand()
+        composeTestRule.mainClock.advanceTimeBy(PAST_THE_HOLD_MS)
+        assertFalse("lifting the hand locked again", locked)
     }
 
     @Test
@@ -438,6 +488,7 @@ class GestureLockStageTest {
     private companion object {
         const val EMPTY_SPOT_X = 0.05f
         const val EMPTY_SPOT_Y = 0.5f
+        const val BESIDE_THE_EMPTY_SPOT_Y = 0.6f
         const val VOLUME_SIDE_X = 0.75f
         const val BRIGHTNESS_SIDE_X = 0.25f
         const val CORNER_X = 0.05f

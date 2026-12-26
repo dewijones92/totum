@@ -52,7 +52,7 @@ The same in this lock and in the kid lock over a video.
   video opens.
 - **Hold it for 3 seconds.** A ring fills round it and the words count down: "⏳ Unlocking / Keep holding: 2".
 - **A tap or a shorter hold does not unlock** and says "✋ Keep holding the padlock for 3 seconds". The touch that brought the icon
-  up never counts, so lift the finger first.
+  up never counts, so lift the finger first. A hand that rests on the picture does not matter: another finger can hold the icon.
 - **It fades 4 seconds after the last touch.** It stays while a finger is on the screen, and longer for someone who asked Android
   for more time to act.
 - **With a screen reader** a double tap on it unlocks.
@@ -142,16 +142,17 @@ ways; a padlock set by the version before the swipes switch is still on.
 
 `HoldRingTest` (2, JVM): the countdowns of both holds. `VideoGestureTvVolumeTest` (one more): an ignored swipe sends the TV nothing.
 
-`GestureLockStageTest` (10, instrumented, on the real fullscreen stage). Four on the swipes button: a tap or a 4-second hold
+`GestureLockStageTest` (12, instrumented, on the real fullscreen stage). Four on the swipes button: a tap or a 4-second hold
 changes nothing; a 5-second hold switches the swipes off without the padlock, and another brings them back (pictures `swipes-hold`,
 `swipes-off`); sliding off cancels, and a 3-second hold on the seek bar still locks; the controls stay up during the hold while
-playing. Six on the padlock: a hold on the picture locks, a tap then summons no controls and swipes change neither the music
+playing. Eight on the padlock: a hold on the picture locks, a tap then summons no controls and swipes change neither the music
 volume nor the window brightness, and a hold on the icon unlocks; at rest nothing is over the picture, and a touch brings the icon
 where the padlock was (pictures `lock-button`, `lock-at-rest`, `lock-icon`); a tap or half a hold does not unlock (`lock-hold`); a
-hold that begins with the touch that showed the icon does not, and neither does the old corner; a lock kept from before shows the
+hold that begins with the touch that showed the icon does not, and neither does the old corner; a hand that rests on the picture, also the one that locked it, does not keep another finger from
+unlocking; a lock kept from before shows the
 icon at once and back is ignored; a screen reader's action unlocks without a hold.
 Its setup is copied from `ControlsFadingOutTakeNoTouchTest`.
 
-`TheWayOutOfTheKidLockTest` (3, instrumented): the same icon over the kid lock's video, none when Android has pinned the app, and
+`TheWayOutOfTheKidLockTest` (4, instrumented): the same icon over the kid lock's video, none when Android has pinned the app, and
 the badge and the brightness slider still work. `UnlockPeekTest` (2, instrumented): the icon over a white picture with Android's
 animations off, and with the largest letters.

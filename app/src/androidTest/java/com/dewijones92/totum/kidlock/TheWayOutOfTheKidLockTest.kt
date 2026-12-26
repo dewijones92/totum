@@ -97,6 +97,25 @@ class TheWayOutOfTheKidLockTest {
     }
 
     @Test
+    fun aHandThatRestsOnThePictureDoesNotKeepAnotherFingerFromLeaving() {
+        stage().performTouchInput {
+            down(0, Offset(width * EMPTY_SPOT_X, height * EMPTY_SPOT_Y))
+            down(1, Offset(width * EMPTY_SPOT_X, height * BESIDE_THE_EMPTY_SPOT_Y))
+        }
+        after(FADED_MS)
+        val middle = icon().fetchSemanticsNode().boundsInRoot.center
+        val onTheStage = middle - stage().fetchSemanticsNode().boundsInRoot.topLeft
+        stage().performTouchInput { down(2, onTheStage) }
+        after(PAST_THE_HOLD_MS)
+        assertFalse("a resting hand kept another finger from leaving", lock.locked.value)
+        stage().performTouchInput {
+            up(2)
+            up(1)
+            up(0)
+        }
+    }
+
+    @Test
     fun theOldCornerDoesNothing() {
         stage().performTouchInput { down(Offset(width * CORNER_X, height * CORNER_Y)) }
         after(PAST_THE_HOLD_MS)
@@ -131,6 +150,7 @@ class TheWayOutOfTheKidLockTest {
     private companion object {
         const val EMPTY_SPOT_X = 0.05f
         const val EMPTY_SPOT_Y = 0.5f
+        const val BESIDE_THE_EMPTY_SPOT_Y = 0.6f
         const val CORNER_X = 0.03f
         const val CORNER_Y = 0.05f
         const val DARK = 0.25f
