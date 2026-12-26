@@ -54,6 +54,12 @@ class WordsAndClipsTest {
     }
 
     @Test
+    fun `a clip the computers were not sure of is one the app has`() {
+        assertEquals(emptySet<Clip>(), Clips.notSure - Clips.all)
+        assertTrue(Clip(WordId("ear"), Language.ENGLISH) in Clips.notSure)
+    }
+
+    @Test
     fun `every credit names its author, its licence, its link and what was changed`() {
         Clips.credits.forEach { credit ->
             listOf(credit.author, credit.work, credit.licence, credit.changes).forEach {
