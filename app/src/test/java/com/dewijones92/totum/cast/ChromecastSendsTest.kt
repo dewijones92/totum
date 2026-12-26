@@ -3,6 +3,7 @@ package com.dewijones92.totum.cast
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.history.fake.InMemoryPlayHistoryStore
 import com.dewijones92.totum.data.sponsorblock.SkipSegmentSource
+import com.dewijones92.totum.data.targets.Requester
 import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
@@ -16,6 +17,8 @@ import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredProtocol
 import com.dewijones92.totum.playback.fake.FakePlaybackController
 import com.dewijones92.totum.queue.PlaybackQueue
+import com.dewijones92.totum.targets.InMemoryTargetColours
+import com.dewijones92.totum.targets.TargetsRepository
 import com.dewijones92.totum.video.VideoPlaybackLauncher
 import com.dewijones92.totum.video.VideoResolver
 import com.dewijones92.totum.ytdlp.fake.FakeYtDlpEngine
@@ -83,8 +86,17 @@ class ChromecastSendsTest {
         var phoneSelected = 0
         var settled = 0
         var settlesForMs = 0L
-        var homeDevice: String? = null
         var session = Any()
+        val targets: TargetsRepository = TargetsRepository(
+            null,
+            { Requester("me", "My phone") },
+            InMemoryTargetColours(),
+            work,
+            phonePicked = ::phoneIsPicked,
+        )
+        var homeDevice: String?
+            get() = targets.lastUsed
+            set(id) = targets.select(id)
 
         val nearby = NearbyDeviceController(
             scanner = scanner,
@@ -92,7 +104,7 @@ class ChromecastSendsTest {
             playbackController = playback,
             selectPhoneTarget = {
                 phoneSelected++
-                homeDevice = null
+                targets.select(null)
             },
             playOnPhone = { queue.playNow(it) },
             chromecast = ChromecastPorts(
@@ -118,6 +130,11 @@ class ChromecastSendsTest {
             }
         }
 
+        private fun phoneIsPicked() {
+            nearby.chromecasts.giveUp("this phone was chosen")
+        }
+
+        fun picksThisPhone() = targets.choose(targets.options.value.single { it.isPhone })
         fun fails() = starts.failed(session, "code 2278")
         fun connects(name: String = "Living Room") = starts.connected(session, name)
         fun playsAListOnThePhone(list: List<PlayableItem>) = queue.playAll(list)
@@ -431,6 +448,55 @@ class ChromecastSendsTest {
         assertEquals(listOf("route-Living Room"), rig.scanner.letGoRoutes)
         assertEquals(listOf("song-1"), rig.playback.played.toList())
         assertNull(rig.starts.toSay.value)
+    }
+
+    private fun TestScope.thisPhoneIsPickedWhileTheTvConnects(rig: Rig, item: MediaItem?) {
+        if (item == null) rig.nearby.connect(tv) else rig.nearby.playItemOnNearby(item, tv)
+        advanceTimeBy(5_000)
+        rig.picksThisPhone()
+        runCurrent()
+        rig.fails()
+        advanceTimeBy(60_000)
+
+        assertEquals(listOf("route-Living Room"), rig.scanner.letGoRoutes)
+        assertNull(rig.starts.toSay.value)
+        assertTrue(rig.operations.running.value.isEmpty())
+    }
+
+    @Test
+    fun `This phone picked while the TV connects lets go of the TV, starts nothing and says nothing`() =
+        rigged { rig ->
+            thisPhoneIsPickedWhileTheTvConnects(rig, episode)
+
+            assertTrue(rig.playback.played.isEmpty())
+        }
+
+    @Test
+    fun `This phone picked while a TV with no item connects lets go of the TV as well`() = rigged { rig ->
+        thisPhoneIsPickedWhileTheTvConnects(rig, item = null)
+
+        assertEquals(0, rig.phoneSelected)
+    }
+
+    @Test
+    fun `an item played on This phone while the TV connects plays once, and the TV is let go`() = rigged { rig ->
+        rig.nearby.playItemOnNearby(episode, tv)
+        advanceTimeBy(5_000)
+        rig.picksThisPhone()
+        rig.work.launch { rig.queue.playNow(song.asPlayable()) }
+        advanceTimeBy(60_000)
+
+        assertEquals(listOf("song-1"), rig.playback.played.toList())
+        assertEquals(listOf("route-Living Room"), rig.scanner.letGoRoutes)
+    }
+
+    @Test
+    fun `This phone picked during the hand-over drops the item and leaves the TV as it is`() = rigged { rig ->
+        whileTheLoadedItemMovesOver(rig) { rig.picksThisPhone() }
+
+        assertEquals(listOf("a"), rig.playback.played.toList())
+        assertTrue(rig.scanner.letGoRoutes.isEmpty())
+        assertEquals("Living Room", rig.starts.device.value)
     }
 
     @Test

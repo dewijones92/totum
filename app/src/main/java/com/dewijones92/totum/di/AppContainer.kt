@@ -1239,6 +1239,7 @@ class DefaultAppContainer(
             skipCategories = { appPreferences.settings.value.skipCategories },
             places = placesFromDevices,
             placesToSend = PlacesToSend(placesFromDevices, { randomStarts.peek(it) != null }) { playStatesNow.value },
+            phonePicked = { nearbyDevices.chromecasts.giveUp("this phone was chosen") },
         )
     }
 
