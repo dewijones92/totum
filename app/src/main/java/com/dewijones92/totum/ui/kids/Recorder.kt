@@ -22,6 +22,7 @@ internal class Recorder(
     val voice: OwnVoice,
     val step: OwnVoiceStep,
     val kept: Set<Clip>,
+    val earlier: Map<Clip, String>,
     val record: (Clip) -> Unit,
 ) {
     val busy: Boolean get() = step is OwnVoiceStep.Recording
@@ -41,6 +42,7 @@ internal class Recorder(
 internal fun rememberRecorder(corner: KidsCorner, voice: OwnVoice): Recorder {
     val step by voice.step.collectAsStateWithLifecycle()
     val kept by voice.kept.collectAsStateWithLifecycle()
+    val earlier by voice.earlier.collectAsStateWithLifecycle()
     var wanted by remember { mutableStateOf<Clip?>(null) }
     val ask = rememberAskOrOpenSettings(Manifest.permission.RECORD_AUDIO) { wanted?.let(voice::record) }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { voice.outOfSight() }
@@ -51,7 +53,7 @@ internal fun rememberRecorder(corner: KidsCorner, voice: OwnVoice): Recorder {
             corner.voice.stop()
         }
     }
-    return Recorder(corner, voice, step, kept) { clip ->
+    return Recorder(corner, voice, step, kept, earlier) { clip ->
         wanted = clip
         if (voice.mayListen) voice.record(clip) else ask()
     }

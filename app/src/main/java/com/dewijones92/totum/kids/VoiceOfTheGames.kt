@@ -27,7 +27,7 @@ class VoiceOfTheGames(
     private enum class Sound { NOT_ASKED, OURS, WAITING }
 
     private var sound = Sound.NOT_ASKED
-    override val speaking: StateFlow<Boolean> = voice.speaking
+    override val saying: StateFlow<Clip?> = voice.saying
 
     fun open() {
         maySpeak()

@@ -1,6 +1,8 @@
 package com.dewijones92.totum.ui.kids
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -9,6 +11,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -28,14 +31,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.diagnostics.quick.KeepOutOfReports
-import com.dewijones92.totum.kids.Clip
 import com.dewijones92.totum.kids.Clips
 import com.dewijones92.totum.kids.Credit
 import com.dewijones92.totum.kids.Game
 import com.dewijones92.totum.kids.KidsCorner
 import com.dewijones92.totum.kids.KidsSettings
 import com.dewijones92.totum.kids.Language
-import com.dewijones92.totum.kids.Words
+import com.dewijones92.totum.kids.Reading
 import com.dewijones92.totum.ui.common.BackHeader
 import com.dewijones92.totum.ui.settings.SectionTitle
 import com.dewijones92.totum.ui.settings.SwitchRow
@@ -73,9 +75,9 @@ private fun Page(
                 item { KidsBanner(Modifier.fillMaxWidth().height(200.dp), rememberSceneClock(watched = !playing)) }
                 item { Start(corner, settings, recorder) }
                 item { if (LocalDriver.current.known) DriverChoices(corner.driver, recorder) }
-                choices(corner, settings)
+                choices(corner, settings, recorder)
                 item { CheckHeader(checking, onCheck) }
-                items(Words.all, key = { Clip(it.id, checking).key }) { WordVoice(it, checking, settings, recorder) }
+                items(settings.words, key = { it.clip(checking).key }) { WordVoice(it, checking, settings, recorder) }
                 item { DeleteAllRecordings(recorder) }
                 item { Heading(R.string.kids_credits) }
                 item { Note(stringResource(R.string.kids_credits_licence)) }
@@ -117,7 +119,7 @@ private val Language.voicedAs: Int
         Language.ENGLISH -> R.string.kids_voiced_english
     }
 
-private fun LazyListScope.choices(corner: KidsCorner, settings: KidsSettings) {
+private fun LazyListScope.choices(corner: KidsCorner, settings: KidsSettings, recorder: Recorder) {
     item { Heading(R.string.kids_languages) }
     items(Language.entries, key = { "language ${it.code}" }) { language ->
         SwitchRow(
@@ -129,16 +131,48 @@ private fun LazyListScope.choices(corner: KidsCorner, settings: KidsSettings) {
         )
     }
     item { Note(stringResource(R.string.kids_languages_detail)) }
+    item { Grandparents(corner, settings, recorder) }
+    item { WrittenChoices(corner, settings) }
     item { Heading(R.string.kids_games) }
     items(Game.entries, key = { "game ${it.name}" }) { game ->
         SwitchRow(
-            label = "${game.drawn} ${stringResource(game.title)}",
-            summary = stringResource(game.detail),
+            label = "${game.look.drawn} ${stringResource(game.look.title)}",
+            summary = stringResource(game.look.detail),
             checked = game in settings.games,
             onCheckedChange = { on -> corner.change("${game.name.lowercase()} on=$on") { it.with(game, on) } },
         )
     }
 }
+
+@Composable
+private fun WrittenChoices(corner: KidsCorner, settings: KidsSettings) = Column {
+    SwitchRow(
+        label = stringResource(R.string.kids_written),
+        summary = stringResource(R.string.kids_written_detail),
+        checked = settings.written,
+        onCheckedChange = { on -> corner.change("written words on=$on") { it.copy(written = on) } },
+    )
+    if (settings.written && Language.MANDARIN in settings.languages) {
+        Note(stringResource(R.string.kids_reading))
+        FlowRow(Modifier.padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp)) {
+            Reading.entries.forEach { reading ->
+                FilterChip(
+                    selected = reading == settings.reading,
+                    onClick = { corner.change("reading=${reading.name.lowercase()}") { it.copy(reading = reading) } },
+                    label = { Text(stringResource(reading.label)) },
+                    modifier = Modifier.testTag("$KIDS_READING_TAG${reading.name}"),
+                )
+            }
+        }
+    }
+}
+
+private val Reading.label: Int
+    get() = when (this) {
+        Reading.PINYIN -> R.string.kids_reading_pinyin
+        Reading.ZHUYIN -> R.string.kids_reading_zhuyin
+        Reading.NONE -> R.string.kids_reading_none
+    }
 
 @Composable
 private fun CreditText(credit: Credit) = Note(
@@ -163,5 +197,6 @@ internal fun Note(text: String) = Text(
     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
 )
 
+internal const val KIDS_READING_TAG = "kids-reading-"
 internal const val KIDS_PAGE_TAG = "kids-page"
 internal const val KIDS_START_TAG = "kids-start"
