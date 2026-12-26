@@ -20,7 +20,7 @@ internal class PlaylistScribe(
         val names = store.lists().associate { it.id.value to it.name }
         val before = links.firstOrNull { it.list == id.value }
         val shared = before?.shared ?: id.value
-        val apart = links.filter { it.list != id.value && PlaylistPen.sameName(names[it.list].orEmpty(), name) }
+        val apart = links.filter { it.list != id.value && sameName(names[it.list].orEmpty(), name) }
         val mark = newMark()
         notes.link(ListLink(id.value, shared, before?.marks.orEmpty() + mark))
         queue(

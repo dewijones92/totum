@@ -169,14 +169,7 @@ private fun MainSettings(
             ViewDiagnosticsRow(onOpen = { open(SettingsSubPage.DIAGNOSTICS) })
         }
         AnchoredRow(SettingsRow.HOME_SERVER) { HomeServerRow(container) }
-        AnchoredRow(SettingsRow.SHARE_PLAYLISTS) {
-            SwitchRow(
-                label = stringResource(R.string.settings_share_playlists),
-                summary = stringResource(R.string.settings_share_playlists_summary),
-                checked = settings.sharePlaylists,
-                onCheckedChange = prefs::setSharePlaylists,
-            )
-        }
+        AnchoredRow(SettingsRow.SHARE_PLAYLISTS) { SharePlaylistsRow(settings, prefs) }
         AnchoredRow(SettingsRow.CHECK_CONTENT) { CheckForContentRow(container) }
         AnchoredRow(SettingsRow.SEND_DIAGNOSTICS) { DiagnosticsRow(container) }
         AnchoredRow(SettingsRow.REPORT_GESTURE) {

@@ -644,8 +644,6 @@ class FakeAppContainer(
 
     override fun startWatchHistorySync() = Unit
 
-    override fun startSharingPlaylists() = Unit
-
     override fun refreshSubscriptions() = Unit
 
     override fun freeDownloadSpaceBytes(): Long? = null

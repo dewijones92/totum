@@ -85,8 +85,8 @@ internal class SharedPlaylistsFile(
         val copy = File(file.parentFile, "$COPY$day.json")
         if (copy.exists()) return
         file.copyTo(copy)
-        val copies = file.parentFile.listFiles { it: File -> it.name.startsWith(COPY) }.orEmpty().sortedBy { it.name }
-        copies.dropLast(DAYS_KEPT).forEach { it.delete() }
+        val copies = file.parentFile.listFiles { kept: File -> kept.name.startsWith(COPY) }.orEmpty()
+        copies.sortedBy { it.name }.dropLast(DAYS_KEPT).forEach { it.delete() }
     }
 
     private companion object {

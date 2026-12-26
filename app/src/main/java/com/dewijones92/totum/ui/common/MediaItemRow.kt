@@ -50,7 +50,6 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
 import com.dewijones92.totum.domain.DownloadState
-import com.dewijones92.totum.domain.HomeFileIds
 import com.dewijones92.totum.domain.ItemFace
 import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.domain.MediaItem
@@ -71,9 +70,6 @@ import com.dewijones92.totum.music.discoverSeed
  * what YouTube and Pocket Casts use, and the ratio is kept exactly so nothing is cropped.
  */
 private val THUMBNAIL_SIZE = DpSize(width = 128.dp, height = 72.dp)
-/** A file of another device: shown, but not to be tapped. */
-private const val ELSEWHERE_ALPHA = 0.5f
-
 private val UNPLAYED_DOT = 12.dp
 
 /**
@@ -187,13 +183,13 @@ fun MediaItemRow(
 ) {
     var showSheet by remember { mutableStateOf(false) }
     val external = item.opensExternally
-    val elsewhere = fileElsewhere(item.id) != null
-    val opens = !elsewhere && (item.mediaUrl != null || item.isOnThisPhone || HomeFileIds.kindOf(item.id.value) != null)
-    val playNext = onPlayNext.takeUnless { external || elsewhere }
-    val addToQueue = onAddToQueue.takeUnless { external || elsewhere }
-    val peek = onPeek.takeUnless { external || elsewhere }
-    val switchMode = onSwitchMode.takeUnless { external || elsewhere }
-    val download = onDownload.takeUnless { external || elsewhere }
+    val notHere = external || fileElsewhere(item.id) != null
+    val opens = playsOnATap(item)
+    val playNext = onPlayNext.takeUnless { notHere }
+    val addToQueue = onAddToQueue.takeUnless { notHere }
+    val peek = onPeek.takeUnless { notHere }
+    val switchMode = onSwitchMode.takeUnless { notHere }
+    val download = onDownload.takeUnless { notHere }
     val deleteDownload = onDeleteDownload.takeUnless { external }
     val downloadVideo = onDownloadVideo.takeUnless { external }.onlyWhenAudioOnly(downloadState)
     val sheetDownload = download.onlyWhenTheControlIsTaken(trailing, downloadState)
@@ -223,7 +219,7 @@ fun MediaItemRow(
             // than its artwork needed.
             .padding(start = 10.dp, end = 2.dp, top = 10.dp, bottom = 10.dp),
     ) {
-        Box(Modifier.alpha(if (elsewhere) ELSEWHERE_ALPHA else 1f)) {
+        Box(Modifier.alpha(alphaOf(item))) {
             ArtworkWithProgress(item, face, playState, THUMBNAIL_SIZE, overlay = thumbnailOverlay)
         }
         Spacer(Modifier.width(12.dp))
@@ -360,9 +356,7 @@ private fun TitleAndSubtitle(
                 if (playState == PlayState.Unplayed) it.copy(fontWeight = FontWeight.Bold) else it
             },
             color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.alpha(
-                if (fileElsewhere(item.id) != null) ELSEWHERE_ALPHA else playedTitleAlpha(playState),
-            ),
+            modifier = Modifier.alpha(alphaOf(item, otherwise = playedTitleAlpha(playState))),
         )
         // One Text per fact, and nothing caps any of them: a line holds ONE fact and wraps if it
         // has to, so neither the view count nor the date can be swallowed by a long channel name —

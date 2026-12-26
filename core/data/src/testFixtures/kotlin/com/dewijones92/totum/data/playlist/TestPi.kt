@@ -7,6 +7,7 @@ import com.dewijones92.totum.data.playlist.shared.PlaylistNews
 import com.dewijones92.totum.data.playlist.shared.PlaylistSyncApi
 import com.dewijones92.totum.data.playlist.shared.SharedPlaylistBook
 import com.dewijones92.totum.data.playlist.shared.SharedPlaylistJson
+import com.dewijones92.totum.data.playlist.shared.hear
 
 /** The Pi's side without HTTP, over a connection that a test can break. */
 public class TestPi(public var clock: Long = 1_750_000_000_000) : PlaylistSyncApi {

@@ -827,8 +827,6 @@ interface AppContainer {
      */
     fun startWatchHistorySync()
 
-    fun startSharingPlaylists()
-
     /**
      * Load the signed-in account's subscribed channels into [accountSubscriptions]
      * (read live, never copied). Runs in the background on launch; no-ops while
@@ -2333,12 +2331,8 @@ class DefaultAppContainer(
             ),
             CopiesOfFiles(homeDownloads.knowledge, downloadManager.observeStandings()),
             applicationScope,
+            atTheStart = { playlistsBeforeSharing.deleteOld() },
         )
-    }
-
-    override fun startSharingPlaylists() {
-        sharedPlaylists.start()
-        applicationScope.launch { playlistsBeforeSharing.deleteOld() }
     }
 
     override val sourceLocator: SourceLocator by lazy {

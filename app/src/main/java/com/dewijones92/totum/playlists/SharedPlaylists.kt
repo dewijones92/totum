@@ -42,6 +42,7 @@ class SharedPlaylists(
     copies: CopiesOfFiles,
     private val scope: CoroutineScope,
     private val afterAChangeMs: Long = AFTER_A_CHANGE_MS,
+    private val atTheStart: suspend () -> Unit = {},
 ) {
     /** Items that are a file on another device with no copy on the Pi or here, and what to call that device. */
     val filesElsewhere: StateFlow<Map<MediaItemId, String>> =
@@ -53,6 +54,7 @@ class SharedPlaylists(
 
     @OptIn(FlowPreview::class)
     fun start() {
+        scope.launch { atTheStart() }
         moments.on.drop(1).onEach { on -> if (on) sharing.sync("it was switched on") else sharing.stop() }
             .launchIn(scope)
         moments.screenShown.distinctUntilChanged().filter { it }.onEach { sharing.sync("the app came to the front") }

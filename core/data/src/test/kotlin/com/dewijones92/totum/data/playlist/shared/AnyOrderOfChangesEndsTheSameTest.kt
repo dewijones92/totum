@@ -29,16 +29,21 @@ class AnyOrderOfChangesEndsTheSameTest {
 
         suspend fun step() {
             val device = devices.random(random)
-            val list = device.lists().randomOrNull(random)?.id
-            when (random.nextInt(STEPS)) {
+            when (val what = random.nextInt(STEPS)) {
                 in 0..1 -> device.sync()
                 2 -> device.store.create("list ${made++}")
-                3 -> list?.let { delete(device, it) }
-                4 -> list?.let { device.store.rename(it, "renamed ${made++}") }
-                5 -> list?.let { remove(device, it) }
-                6 -> list?.let { insert(device, it) }
-                7 -> if (random.nextInt(4) == 0) pi.restart() else pi.repeatsAnOldAsk()
-                else -> list?.let { add(device, it) }
+                3 -> if (random.nextInt(4) == 0) pi.restart() else pi.repeatsAnOldAsk()
+                else -> device.lists().randomOrNull(random)?.let { change(device, it.id, what) }
+            }
+        }
+
+        private suspend fun change(device: SharingTestDevice, list: PlaylistId, what: Int) {
+            when (what) {
+                4 -> delete(device, list)
+                5 -> device.store.rename(list, "renamed ${made++}")
+                6 -> remove(device, list)
+                7 -> insert(device, list)
+                else -> add(device, list)
             }
         }
 

@@ -86,7 +86,7 @@ class TotumApplication : Application(), SingletonImageLoader.Factory {
         container.whatsNew?.let { whatsNew -> container.applicationScope.launch { whatsNew.load() } }
         // Mirror video watch-progress to YouTube as playback advances.
         container.startWatchHistorySync()
-        container.startSharingPlaylists()
+        container.sharedPlaylists.start()
         // Load the account's subscribed channels (read live, never copied locally).
         container.refreshSubscriptions()
         // Keep the queue listenable offline: fetch each queued item's audio.
