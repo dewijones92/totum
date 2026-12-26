@@ -23,7 +23,9 @@ jobs:
           - part: cli
             tasks: :cli:test
           - part: old
-            tasks: :core:playback:testDebugUnitTest --tests *ATvThatTellsNoPlaceTest :cli:test --tests *TargetDeckLaterItemsTest
+            tasks: :cli:test --tests *TargetDeckWaitsWhenItIsTheDeviceTest
+          - part: app
+            tasks: :app:testDebugUnitTest :app:compileDebugAndroidTestKotlin :core:playback:compileDebugAndroidTestKotlin :app:lintDebug
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
