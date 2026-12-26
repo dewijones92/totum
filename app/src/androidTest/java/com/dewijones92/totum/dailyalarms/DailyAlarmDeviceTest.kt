@@ -160,6 +160,34 @@ class DailyAlarmDeviceTest {
     }
 
     @Test
+    fun withSeveralAlarmsOffTheBoardOpensThePageToChooseWhich() {
+        val posted = boardWithTwoAlarmsOff()
+
+        assertEquals(listOf("Choose alarms", "⚡ Quick alarm"), posted.actions.map { it.title.toString() })
+        assertEquals("the button opens the alarms page", posted.contentIntent, posted.actions.first().actionIntent)
+        assertTrue(posted.contentIntent.isActivity)
+        assertEquals("Choose which to turn on", posted.extras.getCharSequence("android.bigText").toString())
+    }
+
+    private fun boardWithTwoAlarmsOff(): Notification {
+        val now = ZonedDateTime.of(LocalDate.of(2026, 10, 5).atTime(9, 0), zone).toInstant()
+        val off = listOf(alarm, DailyAlarm.FRIDGE).map { it.copy(enabled = false) }
+        AlarmBoardService.reconcile(context, alarmBoard(off, emptyMap(), now, zone))
+        return waitFor(DailyAlarmNotifications.BOARD_ID, titled = "⚪ Alarms off")!!
+    }
+
+    @Test
+    fun turnOnSwitchesOnTheAlarmItWasOfferedForAndNoOther() {
+        val off = listOf(alarm, DailyAlarm.FRIDGE).map { it.copy(enabled = false) }
+        val alarms = DailyAlarmController(InMemoryDailyAlarmStore(off), NoDailyAlarmPorts, zone = { zone })
+        val tap = Intent(DailyAlarmReceiver.TURN_ON).putExtra(DailyAlarmReceiver.EXTRA_ID, alarm.id)
+
+        DailyAlarmReceiver().handle(context, DailyAlarmReceiver.TURN_ON, tap, alarms)
+
+        assertEquals(listOf(alarm.id), alarms.view.value.alarms.filter { it.enabled }.map { it.id })
+    }
+
+    @Test
     fun ringingGoesForegroundWithAFullScreenAlarmAndStops() {
         RingService.start(context, alarm.id, LocalTime.of(17, 30))
         val ringing = waitFor(DailyAlarmNotifications.RING_ID)

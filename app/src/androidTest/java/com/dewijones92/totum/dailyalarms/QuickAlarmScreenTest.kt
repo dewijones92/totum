@@ -24,6 +24,8 @@ import com.dewijones92.totum.theme.TotumTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
+import java.time.Duration
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
@@ -41,8 +43,10 @@ class QuickAlarmScreenTest {
     private val typed = TypedTime(composeTestRule)
     private val button get() = composeTestRule.onNodeWithTag(QUICK_SET_TAG).performScrollTo()
 
+    private lateinit var instant: Instant
+
     private fun screenAt(hour: Int, minute: Int): DailyAlarmController {
-        val instant = ZonedDateTime.of(monday.atTime(hour, minute), zone).toInstant()
+        instant = ZonedDateTime.of(monday.atTime(hour, minute), zone).toInstant()
         val alarms =
             DailyAlarmController(InMemoryDailyAlarmStore(), NoDailyAlarmPorts, clock = { instant }, zone = { zone })
         val actions = QuickPresetActions(
@@ -53,7 +57,7 @@ class QuickAlarmScreenTest {
         rotation.setContent {
             val view by alarms.view.collectAsState()
             TotumTheme {
-                QuickAlarmScreen(view.presets, alarms.localNow(), actions) { title, time ->
+                QuickAlarmScreen(view.presets, alarms::localNow, actions) { title, time ->
                     set += title to time
                     alarms.setQuickAlarm(title, time, "test")
                 }
@@ -72,6 +76,25 @@ class QuickAlarmScreenTest {
         val once = alarms.view.value.oneOffs.single()
         assertEquals(QuickPresets.STAIRS, once.label)
         assertEquals(DayState.Set(monday, LocalTime.of(9, 26)), alarms.view.value.state(once.id))
+    }
+
+    @Test
+    fun leftOpenItCountsDownToTheSameTimeAndThenSaysTomorrow() {
+        screenAt(9, 11)
+        val words = composeTestRule.onNodeWithTag(QUICK_WHEN_TAG)
+        words.assertTextEquals("⏰ Rings 09:26 today, in 15 min")
+
+        minutesPass(5)
+        words.assertTextEquals("⏰ Rings 09:26 today, in 10 min")
+
+        minutesPass(11)
+        words.assertTextContains("09:26 tomorrow", substring = true)
+        button.assertTextContains("09:26", substring = true)
+    }
+
+    private fun minutesPass(minutes: Long) {
+        instant += Duration.ofMinutes(minutes)
+        composeTestRule.mainClock.advanceTimeBy(Duration.ofMinutes(1).toMillis())
     }
 
     @Test

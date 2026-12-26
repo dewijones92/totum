@@ -28,9 +28,7 @@ import com.dewijones92.totum.backup.drive.LaunchStep
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.diagnostics.runningUnderInstrumentation
-import com.dewijones92.totum.stars.observeYourPlaylists
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 private enum class Ask { NOTHING, BACK_UP, RESTORE }
@@ -59,8 +57,7 @@ private class LaunchRun(private val scope: CoroutineScope, private val onEnded: 
 private suspend fun whatToAsk(container: AppContainer): Ask = when {
     runningUnderInstrumentation() -> Ask.NOTHING
     container.driveBackup.isSetUp || container.driveBackup.neverAsk -> Ask.NOTHING
-    container.playHistoryStore.observe().first().isEmpty() &&
-        container.localPlaylistStore.observeYourPlaylists().first().isEmpty() -> Ask.RESTORE
+    container.backupService.isANewPhone() -> Ask.RESTORE
     else -> Ask.BACK_UP
 }
 

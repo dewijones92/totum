@@ -2413,7 +2413,7 @@ The JVM tests were run by GitHub before the first push. With the old behaviour p
 | Screen time and gaps end where reading stopped, for days on end; the average counts the days there are records for | JVM unit | `:lib:stats` `PhoneUseStatsTest` (3 new) |
 | With usage access taken away the hub knows where reading stopped, and the Stats page stands still from there | JVM unit | `:app` `PhoneUseHubTest`, `StatsViewModelTest` (1 new each) |
 | "Counted until …, usage access is off" and "over the N days counted"; pictures `phone-use-counted-until`, `phone-use-average` | instrumented | `:app` `PhoneUseStatsWordsTest` |
-| Android takes an ignored unlock nudge out of the shade after 90 s | instrumented | `:app` `AnIgnoredNudgeLeavesTheShadeTest` |
+| The unlock nudge is posted with Android's own time limit of 90 s. No test waits to see Android take it away | instrumented | `:app` `TheUnlockNudgeHasATimeLimitTest` |
 | A day switched on gets its own last hours, else what most of the group's days have; the switch hands on the hours it is offered | JVM unit, instrumented | `:lib:dailyalarms` `WorkAppsSettingsTest` (1 new), `:app` `WorkAppsHoursRefusedTest` (1 new) |
 | Kid TV holds back neither the unlock nudge nor the subscriptions export; a kid lock on the phone holds back both, also one that comes while the export is built | JVM unit | `:app` `PhoneUseHubTest`, `TheExportAndTheKidLockTest` (2) |
 | The Kid TV and the Treat tile say that what was chosen is no longer pinned before they are tapped | instrumented | `:app` `KidTvWordsTest` (1 new), `TreatWordsTest` (2) |
@@ -2512,3 +2512,24 @@ The JVM tests were run by GitHub before the first push. Against the rules of bef
 | An alarm made on the page after its last ask: Android's own alarm clock makes it due, the ring screen opens, and Dismiss there ends it and silences it. The test starts the sound itself, because the app keeps quiet in a test run; that the app starts it is shown after a restart, in `DailyAlarmDeviceTest`; picture `alarm-made-after-the-last-ask` | instrumented | `:app` `AnAlarmMadeAfterItsLastAskRingsTest` |
 
 Not covered: a real phone asleep (Doze), and an alarm due after a restart before the phone has been unlocked, which does not ring.
+
+## Small things on the alarms, work apps and stats pages (26 Dec 2026, ADR 23 amended)
+
+Run by GitHub before the first push, as they are and with the old behaviour put back. With the old behaviour 7 JVM tests were red
+(5 in `AnEmptiedAlarmListStaysEmptyTest`, 2 in `AlarmsAndQuietHoursMergeOnARestoreTest`; the review then changed what a restore does,
+and the tests of that have not been run against the older code), and on the emulator 5 in `NarrowScreensTest`, 2 in
+`TheWorkAppsPageFollowsTheClockTest`, and 1 each in `QuickAlarmScreenTest`, `DailyAlarmDeviceTest` (Turn on) and
+`TheStoresOnThePhoneKeepWhatWasChosenTest`. `TheBoardsChoiceIsReadWholeTest` was written because "Choose which to turn on" was seen cut.
+
+| What | Kind | Test |
+|---|---|---|
+| The ready-made alarms are given once: an emptied list stays empty after a restart, on a new phone, on one from an older version, and after a restore of an older backup | JVM unit | `:app` `AnEmptiedAlarmListStaysEmptyTest` (5) |
+| A restore of a backup without alarms: a phone with something played, or with a playlist, keeps its untouched fridge reminder and "Pick up time", and so does one whose history was cleared, by a podcast followed, a saved place, a star, an alarm of its own or a ready-made one deleted; a new phone ends without alarms, also after a restart, though the same restore fills its history and playlists | JVM unit | `:app` `ARestoreRemovesNoAlarmFromAPhoneInUseTest` (6) |
+| Which alarms go on a new phone, and that none goes on any other | JVM unit | `:app` `AlarmsAndQuietHoursMergeOnARestoreTest` (2 new) |
+| With every alarm off the board names the one there is, or none when there are several; its button switches on that one only, or opens the page | JVM unit, instrumented | `:lib:dailyalarms` `AlarmBoardTest` (1 new), `:app` `DailyAlarmDeviceTest` (2 new) |
+| The buttons of that board are not cut at six sizes of letters, in Android's own layout of the notification made as wide as the shade of a screen 320 wide; pictures from the real shade: `board-choose`, `board-choose-larger-letters`, `board-choose-largest-letters`. The pinned board is made again when the size of the letters changes | instrumented | `:app` `TheBoardsChoiceIsReadWholeTest` (5) |
+| "Rings in …" on the quick alarm page counts down and says tomorrow once the time has gone, while the time stays | instrumented | `:app` `QuickAlarmScreenTest` (1 new) |
+| The work apps page left open past 17:30, and past the end of a pause, says what is true now | instrumented | `:app` `TheWorkAppsPageFollowsTheClockTest` (2) |
+| How many labels fit under a chart | JVM unit | `:app` `ChartLabelsFitTheirBarsTest` (3) |
+| On a screen 320 wide: seven whole day circles, chart labels on one line, the last hour in the grid, a quiet group's days and hours each on one line; pictures `narrow-alarm-days`, `narrow-charts` (both also `-largest-letters`), `narrow-work-apps-hours-largest-letters` | instrumented | `:app` `NarrowScreensTest` (7) |
+| The stores the app uses on the phone read back a declined night, the bedtime hours and an emptied alarm list as they were written, in files of the test's own | instrumented | `:app` `TheStoresOnThePhoneKeepWhatWasChosenTest` (2) |

@@ -115,7 +115,7 @@ class DailyAlarmController(
     private val workApps: () -> WorkAppsStatus? = { null },
     private val onTick: (String) -> Unit = {},
 ) {
-    private var alarms = seeded(store.loadAlarms().ifEmpty { listOf(DailyAlarm(id = PICKUP_ID)) }, seeds)
+    private var alarms = readyMade(seeds)
     private var states = store.loadStates()
     private var recentTitles = store.loadRecentTitles()
     private var presets = seededPresets()
@@ -128,20 +128,21 @@ class DailyAlarmController(
 
     val ringingNow: Boolean get() = _view.value.ringing
 
-    private fun seeded(loaded: List<DailyAlarm>, seeds: List<DailyAlarm>): List<DailyAlarm> {
+    private fun readyMade(seeds: List<DailyAlarm>): List<DailyAlarm> {
+        val loaded = store.loadAlarms()
         val done = store.loadSeeded()
-        val fresh = seeds.filter { it.id !in done && loaded.none { alarm -> alarm.id == it.id } }
-        if (seeds.isNotEmpty()) {
-            Diag.log(
-                TAG,
-                "dewidebug dailyalarm seeds offered=${seeds.map { it.id }} alreadySeeded=$done " +
-                    "adding=${fresh.map { it.id }}",
-            )
-        }
-        if (fresh.isEmpty()) return loaded
+        val setUpBefore = loaded.isNotEmpty() || PICKUP_ID in done || seeds.any { it.id in done }
+        val offered = if (setUpBefore) seeds else listOf(DailyAlarm(id = PICKUP_ID)) + seeds
+        val fresh = offered.filter { it.id !in done && loaded.none { alarm -> alarm.id == it.id } }
+        Diag.log(
+            TAG,
+            "dewidebug dailyalarm ready-made alarms: stored=${loaded.size} setUpBefore=$setUpBefore " +
+                "offered=${offered.map { it.id }} alreadySeeded=$done adding=${fresh.map { it.id }}",
+        )
         val all = loaded + fresh
-        store.saveAlarms(all)
-        store.saveSeeded(done + fresh.map { it.id })
+        if (fresh.isNotEmpty()) store.saveAlarms(all)
+        val nowDone = done + PICKUP_ID + fresh.map { it.id }
+        if (nowDone != done) store.saveSeeded(nowDone)
         return all
     }
 

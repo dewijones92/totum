@@ -51,12 +51,13 @@ internal fun WorkAppsGroupCard(
     workApps: WorkAppsQuiet,
     group: QuietGroup,
     settings: WorkAppsSettings,
+    now: Instant,
     update: SettingsUpdate,
     removals: GroupRemovals,
 ) {
     val context = LocalContext.current
-    val line = remember(group, settings) {
-        context.groupCardLine(workApps.status(), group, Instant.now(), ZoneId.systemDefault())
+    val line = remember(group, settings, now) {
+        context.groupCardLine(workApps.status(), group, now, ZoneId.systemDefault())
     }
     QuestCard(Icons.Outlined.Schedule, "${group.emoji} ${group.name}") {
         Text(
@@ -70,7 +71,7 @@ internal fun WorkAppsGroupCard(
         SectionTitle(R.string.work_apps_apps_title)
         AppsSection(group, settings, update, removals)
         SectionTitle(R.string.work_apps_pause_title)
-        PauseSection(workApps, group)
+        PauseSection(workApps, group, now)
         TextButton(
             onClick = { removals.group(group.id) },
             modifier = Modifier.testTag("work-apps-delete-${group.id}"),
@@ -141,24 +142,27 @@ internal fun DayRow(
 ) {
     var picking by rememberSaveable("$groupId-$name") { mutableStateOf<Boolean?>(null) }
     var refused by rememberSaveable("$groupId-$name", hours?.toString()) { mutableStateOf(false) }
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-        Switch(
-            checked = hours != null,
-            onCheckedChange = { on -> onChange(if (on) whenOn else null) },
-            modifier = Modifier.testTag("work-apps-day-$groupId-$name").padding(end = 12.dp),
-        )
-        Text(
-            if (hours == null) "$name · ${stringResource(R.string.work_apps_day_off)}" else name,
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.weight(1f),
-        )
+    FlowRow(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.align(Alignment.CenterVertically)) {
+            Switch(
+                checked = hours != null,
+                onCheckedChange = { on -> onChange(if (on) whenOn else null) },
+                modifier = Modifier.testTag("work-apps-day-$groupId-$name").padding(end = 12.dp),
+            )
+            Text(
+                if (hours == null) "$name · ${stringResource(R.string.work_apps_day_off)}" else name,
+                style = MaterialTheme.typography.bodyLarge,
+            )
+        }
         if (hours != null) {
-            TextButton(
-                onClick = { picking = true },
-                modifier = Modifier.testTag("work-apps-start-$groupId-$name"),
-            ) { Text(minuteText(hours.startMinuteOfDay)) }
-            Text(stringResource(R.string.work_apps_hours_to), style = MaterialTheme.typography.bodyMedium)
-            TextButton(onClick = { picking = false }) { Text(minuteText(hours.endMinuteOfDay)) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(
+                    onClick = { picking = true },
+                    modifier = Modifier.testTag("work-apps-start-$groupId-$name"),
+                ) { Text(minuteText(hours.startMinuteOfDay)) }
+                Text(stringResource(R.string.work_apps_hours_to), style = MaterialTheme.typography.bodyMedium)
+                TextButton(onClick = { picking = false }) { Text(minuteText(hours.endMinuteOfDay)) }
+            }
         }
     }
     if (refused) {
@@ -242,8 +246,7 @@ private fun AppsSection(
 }
 
 @Composable
-private fun PauseSection(workApps: WorkAppsQuiet, group: QuietGroup) {
-    val now = remember(group) { Instant.now() }
+private fun PauseSection(workApps: WorkAppsQuiet, group: QuietGroup, now: Instant) {
     Text(
         stringResource(R.string.work_apps_pause_summary),
         style = MaterialTheme.typography.bodySmall,

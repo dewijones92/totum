@@ -3,7 +3,7 @@ title: Daily alarms and reminders — asked each morning or nagging until done, 
 kind: feature
 area: side-quest
 status: built 2026-10-07 — ships switched off; reminders and the one-tap page built 2026-10-29, the fridge reminder on by default
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 # Daily alarms
@@ -20,7 +20,7 @@ my toddler?"* Decisions: [ADR 18](../adr/0018-daily-alarms.md), built on the rem
 | 08:00 on its days (Mon–Fri) | A notification: *Pick up time: alarm at 17:30 today?* — **Yes, 17:30 · Other time · No** |
 | No answer | Asked again every hour; a last ask at 16:30 that stays until 17:30; then no alarm today |
 | Other time | A screen with the time chips (17:00 · 17:15 · 17:30 · 17:45 · 18:00, editable) and a clock for any time. Times already gone are greyed out, as on the alarms page; if the chosen one goes while the screen is open it says *⌛ That time has already gone today* and Yes waits for another. A screen left open all night answers for the new day (2026-12-25, `TheMorningQuestionKnowsTheTimeTest`, `DailyAlarmControllerTest`) |
-| Set | One pinned board for all alarms, soonest first (*Next: Pick up time 17:30 · in 6h*), each alarm's next occurrence as a row (set, asking, skipped, or its next day), **Change · Cancel** for the soonest set alarm, **Set it after all** for a skipped one, **Open**; swiping it puts it back; **always pinned**, saying *No alarm today*, *Alarms off* (with **Turn on**) or *No alarms* when nothing is set, redrawn at midnight, and shown on the lock screen ([ADR 21](../adr/0021-alarm-board.md), [ADR 23](../adr/0023-pinned-notifications-alert-silently.md)) |
+| Set | One pinned board for all alarms, soonest first (*Next: Pick up time 17:30 · in 6h*), each alarm's next occurrence as a row (set, asking, skipped, or its next day), **Change · Cancel** for the soonest set alarm, **Set it after all** for a skipped one, **Open**; swiping it puts it back; **always pinned**, saying *No alarm today*, *Alarms off* (with **Turn on** when there is one alarm; with several, *Choose which to turn on*, and **Choose alarms** opens the alarms page, 2026-12-26) or *No alarms* when nothing is set, redrawn at midnight, and shown on the lock screen ([ADR 21](../adr/0021-alarm-board.md), [ADR 23](../adr/0023-pinned-notifications-alert-silently.md)) |
 | 17:30 | Full screen over the lock screen: the phone's alarm tone, *"Pick up time. It's half five."* every 9 s, vibration — until **Dismiss**; **Snooze 5 min** as often as needed. Totum's playback pauses and resumes after |
 | The phone dies, restarts or updates Totum while ringing or snoozed | It rings again (after a restart: once the phone has been **unlocked**, see below) if that is under 30 minutes after it was due (its time, or the end of the last snooze); later, or on a later day, it is ⚠️ missed, and the next day goes on as usual ([ADR 18](../adr/0018-daily-alarms.md), 2026-12-24) |
 | The phone restarts or Totum updates while a question or a reminder is waiting | Android clears both from the shade. They are put back **without a sound** (2026-12-25), so the last question of the day and the sixth nudge are not lost. A reminder with a nudge or a snooze still to come is left to come back by itself, within its snooze time |
@@ -33,7 +33,15 @@ my toddler?"* Decisions: [ADR 18](../adr/0018-daily-alarms.md), built on the rem
 - **Several alarms**, each with its own label, days, usual time, **a time per weekday**, time choices,
   first and last ask. Settings → **Daily alarms**, and a Quick Settings tile showing today's state (the first alarm
   that is not a reminder).
-- Ships with "Pick up time" 17:30, **switched off**.
+- Ships with "Pick up time" 17:30, **switched off**. Deleted, it stays deleted, and so does an emptied list (2026-12-26; before,
+  "Pick up time" came back at the next start). That the ready-made alarms were given is remembered in the store's `seeded` set; a
+  phone that has alarms, or was given the fridge reminder, counts as set up. **On a phone in use a restore takes no alarm away**,
+  whatever the backup holds (ADR 53). **On a new phone** (nothing played and no playlist made, `BackupService.isANewPhone`, and no
+  other sign of use either: no podcast followed, no place saved, no star, no alarm made, changed or deleted; judged before the restore writes
+  anything) it brings the deletions back too: when the backup's list is empty, the ready-made alarms that
+  nobody has touched go, the fridge reminder too; when it holds other alarms but not "Pick up time", only that one goes.
+  Tests: `AnEmptiedAlarmListStaysEmptyTest`, `AlarmsAndQuietHoursMergeOnARestoreTest`,
+  `ARestoreRemovesNoAlarmFromAPhoneInUseTest`.
 
 **The screen stays awake** (Dewi, 2026-10-08) on the ringing screen, the morning question and the alarm
 settings, at the phone's normal brightness, through the kit's `KeepScreenAwake`.
@@ -166,6 +174,8 @@ The alarm notification has ⚡ Quick alarm: a screen over the lock screen with s
 stairs ×5 to start; the last one used is chosen; long-press to rename or delete, ➕ to add) and the clock dial, 15
 minutes ahead. ✅ Set makes a one-off alarm at that time (tomorrow if it has gone) that rings full screen.
 [ADR 99](../adr/0099-a-quick-alarm-from-the-alarm-notification.md).
+"Rings 09:26 today, in 15 min" counts down while the page is open, and says tomorrow once the time has gone (2026-12-26; before, it
+stood still). The time itself never moves. Test: `QuickAlarmScreenTest`.
 
 ## The ring screen fits any screen (2026-12-24)
 
@@ -174,7 +184,8 @@ clock beside the buttons when the screen is wider than it is tall, caps it at 60
 the letters are too big for the page. Test: `TheRingScreenHasRoomForItsButtonsTest`.
 
 **The editor (2026-12-24).** Tapping the kind an alarm already is used to put its snooze or reminder minutes back to the
-usual ones; it now does nothing. The seven day circles on a card say their whole name and whether they are on to
+usual ones; it now does nothing. The seven day circles go on a second line where the screen is narrow (2026-12-26; before, Sunday was
+squeezed to a strip; `NarrowScreensTest`). They say their whole name and whether they are on to
 TalkBack. Tests: `AlarmPageEditTest` (2 new).
 
 **The calendar (2026-12-24).** "Pick a date" offered days and years that have gone, the sheet then said "⏰ 08:00 Wed 23 Dec" as if all

@@ -66,7 +66,8 @@ me … be able to restore from it as well."* Decisions in [ADR 53](../adr/0053-g
 - **The newest place wins (2026-12-24, [ADR 262](../adr/0262-a-saved-place-a-download-part-and-a-server-job-each-say-what-they-know-so-an-older-or-failed-answer-cannot-replace-a-newer-one.md)):** a place or finished mark the phone saved after the file's
   stays, and the result says "kept N newer places". Marking an item unplayed leaves no time to compare, so the file's place
   comes back.
-- **Restore** merges: nothing on the phone is removed, groups gain missing members, history gains missing items,
+- **Restore** merges: nothing on a phone in use is removed (on a phone that shows no use at all, a ready-made alarm the backup shows was
+  deleted is left out, see [daily alarms](daily-alarms.md)), groups gain missing members, history gains missing items,
   and pins and Recently gain missing entries.
 - **Prompt** at every launch until set up or "Don't ask again" (hidden under instrumentation). On a phone with no
   history and no playlists it offers a **restore** instead: choose the folder (or the file) the other phone backs

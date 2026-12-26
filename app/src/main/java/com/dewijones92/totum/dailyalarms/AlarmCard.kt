@@ -190,7 +190,10 @@ private fun ReminderToday(alarm: DailyAlarm, state: DayState, alarms: DailyAlarm
 @Composable
 private fun DayToggles(alarm: DailyAlarm, change: Change) {
     val laurel = LocalLaurel.current
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
         DayOfWeek.entries.forEach { day ->
             val on = day in alarm.days
             val name = day.getDisplayName(TextStyle.FULL, Locale.UK)
