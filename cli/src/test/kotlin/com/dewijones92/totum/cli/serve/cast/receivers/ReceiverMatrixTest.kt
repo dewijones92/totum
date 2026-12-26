@@ -29,10 +29,14 @@ class ReceiverMatrixTest(private val name: String) {
         say("== ${receiver.name}: ${kind.label}")
         val surprises = mutableListOf<String>()
         var never: String? = null
+        var nextNever: String? = null
         val cells = Step.entries.map { step ->
             if (!step.appliesTo(kind)) return@map "➖"
-            val wrong = never?.takeIf { step in ON_THE_SAME_ITEM } ?: bench.tried(kind, step)
+            val wrong = never?.takeIf { step in ON_THE_SAME_ITEM }
+                ?: nextNever?.takeIf { step == Step.END }
+                ?: bench.tried(kind, step)
             if (step == Step.START) never = wrong?.let { "it never started: $it" }
+            if (step == Step.NEXT) nextNever = wrong?.let { "the next one never started: $it" }
             val gap = receiver.gaps.firstOrNull { it.covers(kind, step) }
             say("=> ${kind.name} ${step.name}: ${wrong ?: "works"}${gap?.let { " [known gap: ${it.why}]" }.orEmpty()}")
             when {

@@ -13,7 +13,7 @@ start_receiver() {
     export TOTUM_RECEIVER_VERSION="Kodi for Android, ${apk%-arm64-v8a.apk}"
     prepare_android
     fetch "$kodi_from/$apk" kodi.apk || return 1
-    sha256sum kodi.apk
+    checked kodi.apk 34e7526705a038fa12f70161d0c1cc38f10deb0fee305b46fbd46ff015d05b44 || return 1
     adb install -g --abi arm64-v8a kodi.apk || return 1
     adb shell appops set $kodi MANAGE_EXTERNAL_STORAGE allow
     adb shell am start -W -n $kodi/.Splash

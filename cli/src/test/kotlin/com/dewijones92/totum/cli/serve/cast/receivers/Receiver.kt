@@ -52,7 +52,7 @@ internal interface Receiver {
 internal fun receiverNamed(name: String): Receiver = when (name) {
     "castbay" -> CastBay()
     "castbay-airplay" -> CastBayOverAirPlay()
-    "kodi-android" -> Kodi("Kodi for Android", ::androidScreen, KODI_GAPS)
+    "kodi-android" -> Kodi("Kodi for Android", ::androidScreen, KODI_GAPS + OLD_FFMPEG_GAPS)
     "kodi-ubuntu" -> Kodi("Kodi from Ubuntu", ::virtualScreen, KODI_GAPS + NAMELESS_PIECES)
     else -> error("no receiver is called $name")
 }
@@ -75,11 +75,24 @@ private val NAMELESS_PIECES = Gap(
     "FFmpeg 6.1.3 and newer refuse a piece without a file ending, and Totum calls the picture video/r0",
 )
 
+private val OLD_FFMPEG_GAPS = listOf(
+    Gap(
+        setOf(Kind.SONG, Kind.PODCAST),
+        Step.entries.toSet(),
+        "The FFmpeg 6.0.1 inside Kodi 21.3 for Android plays nothing of a sound cut into fMP4 pieces",
+    ),
+    Gap(
+        setOf(Kind.SAVED_FILM, Kind.YOUTUBE),
+        setOf(Step.KEPT_PLACE, Step.SEEK, Step.PAUSE),
+        "The FFmpeg 6.0.1 inside Kodi 21.3 for Android loses a film cut into fMP4 pieces at every jump",
+    ),
+)
+
 private val KODI_GAPS = listOf(PHOTO_GAP, HEVC_GAP)
 
 internal class CastBay : Receiver {
     override val name = "CastBay"
-    override val gaps = listOf(PHOTO_GAP)
+    override val gaps = listOf(PHOTO_GAP, HEVC_GAP)
 
     override fun seen(): Seen {
         val loaded = said("adb", "logcat", "-d", "-s", "AirPlayManager:I").lines()
