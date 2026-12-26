@@ -24,6 +24,8 @@ adb install -g hands.apk && adb install -g app/build/outputs/apk/debug/app-debug
 install_receiver || { echo "::error::the receiver could not be installed"; exit 1; }
 since "$TOTUM_RECEIVER_VERSION is installed"
 adb logcat -G 16M
+TOTUM_APK=$(realpath app/build/outputs/apk/debug/app-debug.apk)
+export TOTUM_APK
 python3 "$here/driver.py" "$TOTUM_RECEIVER_OUT" media "${2:-1}"
 result=$?
 since "played"

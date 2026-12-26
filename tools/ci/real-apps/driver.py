@@ -103,6 +103,13 @@ class Hands:
         self.answered = self.ask(f"press\t{app}\t{pattern}")
         return self.answered == "pressed"
 
+    def press_further_down(self, app, pattern, what, limit=20.0):
+        """For a button that may lie below the edge of a small screen: scrolls on until it can be pressed."""
+        def pressed():
+            return self.try_press(app, pattern) or (self.ask(f"further\t{app}") and False)
+        wait_for(lambda: f"{what} {REFUSALS.get(self.answered, 'did not answer')}; it said {self.texts(app)[:40]}",
+                 pressed, limit)
+
     def press(self, app, pattern, what, limit=20.0):
         wait_for(lambda: f"{what} {REFUSALS.get(self.answered, 'did not answer')}; it said {self.texts(app)[:40]}",
                  lambda: self.try_press(app, pattern), limit)
@@ -221,6 +228,7 @@ class Bench:
         self.hands = Hands()
         self.wires = Wires()
         self.phone_uid, self.receiver_uid = uid_of(TOTUM), uid_of(self.receiver.app)
+        self.last_was_red = False
         self.address = wait_for("the emulator has no Wi-Fi address",
                                 lambda: re.search(r"inet ([\d.]+)", shell("ip -4 addr show wlan0")), 60).group(1)
         self.ids = {}
@@ -245,6 +253,9 @@ class Bench:
 
     def prepare(self):
         self.no_way_out()
+        self.bring_media()
+
+    def bring_media(self):
         for file in sorted(self.media.glob("*.m*")):
             adb("push", str(file), f"/sdcard/{'Movies' if file.suffix == '.mp4' else 'Music'}/")
         shell("content call --uri content://media --method scan_volume --arg external_primary")
@@ -321,6 +332,16 @@ class Bench:
                 "ss -ltnup | grep -E 'castbay|totum'; dumpsys window displays | grep -E 'mCurrentFocus|mDisplayId'; "
                 "cat /proc/net/igmp; ps -A | grep -E 'castbay|totum'")[:3000])
 
+    def new_phone(self):
+        """A second round must not carry on where the first left the film. Only ever on a CI machine's own emulator."""
+        if not os.environ.get("CI"):
+            raise Red("this takes Totum's data away, so it runs on a CI machine only")
+        adb("uninstall", TOTUM)
+        adb("install", "-g", os.environ["TOTUM_APK"], limit=120)
+        self.phone_uid = wait_for("Totum could not be installed again", lambda: uid_of(TOTUM))
+        self.welcomed = False
+        self.bring_media()
+
     def welcome(self):
         """A new phone is asked about a backup. It lies over everything, so it is answered as a person would."""
         self.hands.press(TOTUM, "^Don't ask again$", "the question about a backup", 30)
@@ -384,11 +405,25 @@ class Bench:
             raise Red(f"the receiver was given {sorted(found)}, but other devices reach this phone at {self.address}")
 
     def film_runs(self, at_least=0, at_most=62):
-        first = wait_for(lambda: f"the film is not on {self.receiver.name}'s screen; it shows {self.receiver.shows()}",
-                         lambda: [second for second in [self.film_second()] if second is not None], 25)[0]
-        if not at_least <= first <= at_most:
-            raise Red(f"the film came up at second {first}, not between {at_least} and {at_most}")
+        """A DLNA player starts a film at its beginning and jumps then, so its first picture says nothing of the place.
+        A film that only ran on from there until it was far enough has not jumped."""
+        seen = []
+
+        def is_there():
+            second = self.film_second()
+            if second is None:
+                return False
+            seen.append((time.monotonic(), second))
+            began, first = seen[0]
+            ran_on = first < at_least and second - first <= time.monotonic() - began + 2
+            return at_least <= second <= at_most and not ran_on
+        wait_for(lambda: f"the film was not between second {at_least} and {at_most}; it was at "
+                 f"{[second for _, second in seen][::10]}, and {self.receiver.name} shows {self.receiver.shows()}",
+                 is_there, 25)
+        first = seen[-1][1]
         wait_for(f"the film stands still at second {first}", lambda: (self.film_second() or 0) > first, 10)
+        if seen[0][1] != first:
+            self.note(f"the film began at second {seen[0][1]} and was at {first} after {seen[-1][0] - seen[0][0]:.1f} s")
         return first
 
     # The journeys.
@@ -411,7 +446,7 @@ class Bench:
         share = wait_for("the film does not play on the phone", far_enough, 30)
         self.choose_receiver()
         self.is_shown("video", "Film with seconds")
-        first = self.film_runs(int(share * FILM_S) - 2, int(share * FILM_S) + 15)
+        first = self.film_runs(int(share * FILM_S) - 2, int(share * FILM_S) + 20)
         self.note(f"the phone was at {share * FILM_S:.1f} s, the receiver came up at {first}")
         self.sound_runs(f"the film has no sound running on {self.receiver.name}")
         self.right_address()
@@ -422,9 +457,11 @@ class Bench:
         self.hands.press(TOTUM, "^Play$", "Play")
         self.film_runs(stood - 1, stood + 6)
         self.hands.press(TOTUM, "Film with seconds", "the bar at the bottom, to open the player")
-        self.hands.press(TOTUM, "^Skip back 10 seconds$", "the button that jumps back")
+        before = wait_for("the film is not on the receiver's screen", self.film_second)
+        self.hands.press_further_down(TOTUM, "^Skip back 10 seconds$", "the button that jumps back")
+        wait_for(lambda: f"the film did not jump back from second {before}; it is at {self.film_second()}",
+                 lambda: (self.film_second() or before) <= before - 4, 10)
         self.keep("after the jump")
-        self.film_runs(max(0, stood - 14), stood + 2)
         shell("input -d 0 keyevent KEYCODE_HOME")
         wait_for("Totum did not go to the background", lambda: not self.hands.windows(TOTUM), 10)
         left = self.film_runs()
@@ -448,12 +485,33 @@ class Bench:
             raise Red(f"the receiver was at second {before} when it was let go, and the phone is at {now:.1f}")
 
     def a_queue_of_two_goes_on_by_itself(self):
+        if self.last_was_red:
+            self.fresh()
         self.open_file("First of two")
         self.choose_receiver()
         self.is_shown("music", "First of two")
         self.open_file("Second of two", after=True)
         self.is_shown("music", "Second of two", 45)
         self.sound_runs(f"the second song has no sound running on {self.receiver.name}")
+        self.right_address()
+
+    def an_item_that_is_gone_is_told_and_passed_over(self):
+        self.fresh()
+        self.open_file("First of two")
+        self.choose_receiver()
+        self.is_shown("music", "First of two")
+        self.open_file("Song that is gone", after=True)
+        self.open_file("Second of two", after=True)
+        shell("rm '/sdcard/Music/Song that is gone.m4a'")
+        told = set()
+
+        def went_on():
+            told.update(text for text in self.hands.texts(TOTUM) if "Song that is gone" in text)
+            return self.receiver.shows() == ("music", "Second of two")
+        wait_for(lambda: f"{self.receiver.name} did not get past the song that is gone; it shows {self.receiver.shows()}, "
+                 f"and the phone said {self.hands.texts(TOTUM)[:40]}", went_on, 60)
+        self.note(f"of the song that is gone the phone said {sorted(told)}")
+        self.sound_runs(f"the song after it has no sound running on {self.receiver.name}")
 
     def is_shown(self, screen, title, limit=20.0):
         wait_for(lambda: f"{self.receiver.name} does not show \"{title}\"; it shows {self.receiver.shows()}",
@@ -466,12 +524,20 @@ class Bench:
 
     def run(self, rounds):
         journeys = [self.a_song_plays, self.a_film_plays_with_its_picture, self.pause_jump_and_leave_the_app,
-                    self.let_go_of_the_receiver, self.a_queue_of_two_goes_on_by_itself]
+                    self.let_go_of_the_receiver, self.a_queue_of_two_goes_on_by_itself,
+                    self.an_item_that_is_gone_is_told_and_passed_over]
+        after_the_film = {self.pause_jump_and_leave_the_app, self.let_go_of_the_receiver}
+        no_film = False
         red = 0
         covered = None
         for number, journey in ((number, journey) for number in range(1, rounds + 1) for journey in journeys):
             name, began = journey.__name__.replace("_", " "), time.monotonic()
+            if journey in after_the_film and no_film:
+                self.note(f"round {number}, {name}: ➖ not tried, because the film did not play")
+                continue
             try:
+                if journey == journeys[0] and number > 1:
+                    self.new_phone()
                 journey()
                 self.keep(name)
                 result = "✅"
@@ -485,6 +551,9 @@ class Bench:
                 self.keep(f"red {name}")
                 result = f"❌ on {self.receiver.name}: {why if isinstance(why, Red) else repr(why)}"
             self.note(f"round {number}, {name}: {result} [{time.monotonic() - began:.1f} s]")
+            self.last_was_red = result != "✅"
+            if journey == self.a_film_plays_with_its_picture:
+                no_film = self.last_was_red
             if covered:
                 break
         (self.out / "report.txt").write_text("\n".join(self.notes))

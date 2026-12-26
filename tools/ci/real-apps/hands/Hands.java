@@ -24,7 +24,8 @@ import org.json.JSONObject;
  * Reads what every app shows and presses what it is told to, on every screen of the device. Android's own
  * `uiautomator dump` first waits for a second in which nothing moves, which a playing app never gives it.
  *
- * One request a connection, on the abstract socket totum-hands: "look", or "press", a tab, the app, a tab, a pattern.
+ * One request a connection, on the abstract socket totum-hands: "look", or "press", a tab, the app, a tab, a pattern,
+ * or "further", a tab, the app: scrolls its page on by one screen.
  */
 public final class Hands extends Instrumentation {
     private static final String SOCKET = "totum-hands";
@@ -63,6 +64,9 @@ public final class Hands extends Instrumentation {
         String[] parts = asked == null ? new String[0] : asked.split("\t");
         if (parts.length == 3 && parts[0].equals("press")) {
             return press(parts[1], Pattern.compile(parts[2]));
+        }
+        if (parts.length == 2 && parts[0].equals("further")) {
+            return further(parts[1]);
         }
         return look().toString();
     }
@@ -124,6 +128,27 @@ public final class Hands extends Instrumentation {
             }
         }
         return answer;
+    }
+
+    private String further(String app) {
+        SparseArray<List<AccessibilityWindowInfo>> screens = ui.getWindowsOnAllDisplays();
+        for (int i = 0; i < screens.size(); i++) {
+            for (AccessibilityWindowInfo window : screens.valueAt(i)) {
+                AccessibilityNodeInfo root = window.getRoot();
+                if (root == null || !app.contentEquals(String.valueOf(root.getPackageName()))) continue;
+                if (scrolled(root)) return "scrolled";
+            }
+        }
+        return "at the end";
+    }
+
+    private boolean scrolled(AccessibilityNodeInfo node) {
+        if (node.isScrollable() && node.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)) return true;
+        for (int i = 0; i < node.getChildCount(); i++) {
+            AccessibilityNodeInfo child = node.getChild(i);
+            if (child != null && scrolled(child)) return true;
+        }
+        return false;
     }
 
     private AccessibilityNodeInfo find(AccessibilityNodeInfo node, Pattern wanted) {
