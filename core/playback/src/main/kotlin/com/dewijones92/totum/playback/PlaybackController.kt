@@ -14,7 +14,6 @@ import com.dewijones92.totum.domain.PictureRung
 import com.dewijones92.totum.domain.PlayReason
 import com.dewijones92.totum.domain.SkipSegment
 import com.dewijones92.totum.domain.SourceId
-import com.dewijones92.totum.domain.VideoCodecFamily
 import com.dewijones92.totum.domain.sending.Sending
 import com.dewijones92.totum.playback.cast.airplay.HapCredentials
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
@@ -320,15 +319,7 @@ public data class PlaybackState(
     val castDeviceName: String? = null,
     val castVideoRefused: String? = null,
     val castVideoHeight: Int? = null,
-    val castVideoCodec: VideoCodecFamily? = null,
-    val castDroppedFrom: Int? = null,
-    val castCodecStep: CastCodecStep? = null,
-    val castFetchHeight: Int? = null,
-    val castProblem: CastProblem? = null,
-    val castFailure: String? = null,
     val castVolume: CastVolume? = null,
-    val castStage: CastStage? = null,
-    val castStagePercent: Int? = null,
     /** What is known about sending this item to the device it plays on: the facts behind the card. */
     val sending: Sending? = null,
     val hasPictureTrack: Boolean = false,

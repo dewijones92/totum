@@ -33,7 +33,7 @@ class CastManifestFailureTest {
     private fun get(url: String) = fetchFrom(url.replace("http://pi:$port", "http://127.0.0.1:$port"))
 
     @Test
-    fun `a manifest that fails three times tells the user why, and the stage is never marked done`() {
+    fun `a manifest that fails three times tells the user why, and its step is never ticked off`() {
         val url = server.urlFor(CastItem("a", "https://example.com/talk.mp3", listening = true))!!
 
         repeat(3) { assertEquals(502, get(url).first) }

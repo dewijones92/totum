@@ -4,6 +4,7 @@ import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.operations.Operations
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredProtocol
 import com.dewijones92.totum.playback.fake.FakePlaybackController
@@ -44,6 +45,8 @@ class AnItemForASlowTvTest {
     private inner class Rig(private val test: TestScope) {
         val playback = FakePlaybackController().apply { nearbyAnswersAtOnce = false }
         val played = mutableListOf<String>()
+        val operations = Operations()
+        val shown: List<String> get() = operations.running.value.map { it.subject }
         val playsAskedFor = MutableStateFlow(0L)
         val homeDevicePicks = MutableStateFlow(0L)
         val starts = CastStarts { test.testScheduler.currentTime }
@@ -64,8 +67,8 @@ class AnItemForASlowTvTest {
             playOnPhone = { played += it.item.id.value },
             chromecast = ChromecastPorts(
                 starts,
-                operations = null,
-                connecting = { it },
+                operations = operations,
+                connecting = { "Connecting to $it" },
                 settleHandOver = {},
                 playsAskedFor = playsAskedFor,
                 homeDevicePicks = homeDevicePicks,
@@ -107,6 +110,34 @@ class AnItemForASlowTvTest {
         waits(60_000)
 
         assertEquals(listOf("a"), played)
+    }
+
+    @Test
+    fun `the progress strip says that a TV is being connected to until it answers`() = rigged {
+        chooses("a")
+        assertEquals(listOf("Connecting to Slow TV"), shown)
+        answers()
+        assertEquals(emptyList<String>(), shown)
+
+        controller.connect(otherTv)
+        waits(1_000)
+        assertEquals("without an item of its own too", listOf("Connecting to ${otherTv.name}"), shown)
+        playback.nearbyFails(otherTv, "❌ it did not answer")
+        waits(1_000)
+        assertEquals(emptyList<String>(), shown)
+    }
+
+    @Test
+    fun `cancel in the progress strip gives the TV up, and it gets nothing when it answers after all`() = rigged {
+        chooses("a")
+
+        operations.cancel(operations.running.value.single().id)
+        waits(1_000)
+        assertEquals(emptyList<String>(), shown)
+        assertEquals(listOf(Operations.CANCELLED_FROM_STRIP), playback.nearbyAbandons)
+
+        answers()
+        assertEquals(emptyList<String>(), played)
     }
 
     @Test

@@ -85,8 +85,7 @@ a video plays locally.
 Superseding the 2026-10-22 ladder: the LG picks one rung when it starts and never changes, so Totum sends only the
 best the target can show (per-codec limits in `CastScreen`; a PC screen reports its own through the browser's media
 capabilities, so Edge gets AV1 and 4K). After two stalls in 90 s Totum re-sends the item one height lower, at the same
-place, and the strip says "⚠️ Dropped to 1080p · VP9, Wi-Fi too slow". The strip's quality line reads "📺 1440p · VP9 on
-<TV name>" (`QualityLabel`). Logs: `the TV gets … only [… ceiling=…]`, `the TV stalled at …ms after playing`, `stepping
+place, and the card says what is sent now, what was tried before and why it was dropped (ADR 301). Logs: `the TV gets … only [… ceiling=…]`, `the TV stalled at …ms after playing`, `stepping
 down from … to …p`, `sending …p instead of …`.
 
 ## The TV's volume (2026-11-06)
@@ -287,9 +286,8 @@ ffmpeg remains only for a file that cannot be cut (no Cues, laced or compressed 
 stand-in a 150 MB 1080p HEVC MKV went from 882 ms to 104 ms for the manifest (read in 11 ms), which no longer grows
 with the file, and no copy is written.
 
-The cast strip now says what is happening: ⏳ Getting it ready for <TV>… (session made), 📦 Repackaging it for <TV>:
-N% (the ffmpeg fallback, from ffmpeg's `-progress` file), ⏳ <TV> is starting it… (manifest served), and nothing once
-the TV fetches its first segment (`CastStage`, through `CastStatus`, told only to the app's own screens, ADR 276; logged `stage …`).
+The cast strip said the stage it was at. Since 2026-12-26 the card "What is happening" does, with the percentage of the ffmpeg fallback
+(from ffmpeg's `-progress` file): see below.
 
 Judder: on the stand-in the stream's frames step 42/41 ms (millisecond MKV timestamps, under 1 ms off 41.7 ms, the
 same before and after), so the stream is even; the stand-in itself dropped frames even for a light 720p AVC control on
@@ -519,6 +517,19 @@ failure is a fact of its own (`nearbyMiss`), so a message left over from another
 the one that still plays. In a report: `<item> no longer waits for "<name>": <why>`, `did not connect, so <item> is not played`,
 `something newer was chosen meanwhile`. Tests: `AnItemForASlowTvTest`, `ConnectAttemptsTest`. Not covered: a TV tapped without an item
 still connects after a home device was chosen. Not tried on a real slow TV.
+
+## What is happening (2026-12-26, [ADR 301](../adr/0301-one-card-says-what-is-happening-while-something-is-sent.md))
+
+Over the player, for the phone's own casting and for a device of the Pi alike, one sentence says what goes on: "🔄 Converting the sound for
+LG TV.", "📺 Picture and sound play, only the sound converted, on LG TV". A tap opens the card: the steps with their times, what is
+sent and why, what the device is and what it says it can play, what was tried before and why it was dropped, what does not work this way,
+what to try, and **Copy these details**. It stays open until it is closed. In the mini player there is the sentence only.
+
+The code that decides fills it through `SendingRecorder`; `SendingWords` puts it into words. A device that says nothing gets "not known".
+In the log: `dewidebug sending <item> to "<device>" over <way> …`, one line for each change. In a report: `cast.sending` and
+`targets.<id>.sending`, the same line. While a device is being connected to, the progress strip says so, with Cancel.
+
+Not looked at on a real TV yet.
 
 ## A TV that does not connect (2026-12-26, [ADR 294](../adr/0294-a-tv-that-does-not-connect-says-so-and-gets-nothing.md))
 

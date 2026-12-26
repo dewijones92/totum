@@ -59,7 +59,6 @@ internal class CastControlBridge<T>(
     private val onStateChanged: () -> Unit,
     private val onLost: (reason: String) -> Unit,
     private val onVolumeChanged: (Int?) -> Unit,
-    private val onLoadFailed: (mediaId: String, reason: String?) -> Unit = { _, _ -> },
     private val onStoppedThere: (stopped: Boolean) -> Unit = {},
     private val onRefused: (NearbyRefusal) -> Unit = {},
     private val endsAtMs: (mediaId: String) -> Long? = { null },
@@ -384,7 +383,6 @@ internal class CastControlBridge<T>(
         }
         val meta = itemMeta(item)
         onStoppedThere(false)
-        onLoadFailed(meta.mediaId, null)
         onStateChanged()
         io.execute {
             if (replaced(control, generation, meta)) return@execute
@@ -477,7 +475,6 @@ internal class CastControlBridge<T>(
             "dewidebug nearby ${refusal.mediaId} would not play at ${refusal.atMs}ms (${refusal.reason}); " +
                 if (refusal.mayMoveOn) "the queue may go on" else "it waits here",
         )
-        onLoadFailed(refusal.mediaId, refusal.reason)
         onRefused(refusal)
     }
 
@@ -613,7 +610,6 @@ internal class CastControlPlayer(
     urlFor: (MediaItem, CastControl) -> NearbyStream?,
     onLost: (reason: String) -> Unit,
     onVolumeChanged: (Int?) -> Unit,
-    onLoadFailed: (mediaId: String, reason: String?) -> Unit = { _, _ -> },
     onStoppedThere: (stopped: Boolean) -> Unit = {},
     onRefused: (NearbyRefusal) -> Unit = {},
     endsAtMs: (mediaId: String) -> Long? = { null },
@@ -637,7 +633,6 @@ internal class CastControlPlayer(
         onStateChanged = { main.post { invalidateState() } },
         onLost = { reason -> main.post { onLost(reason) } },
         onVolumeChanged = onVolumeChanged,
-        onLoadFailed = onLoadFailed,
         onStoppedThere = onStoppedThere,
         onRefused = onRefused,
         endsAtMs = endsAtMs,

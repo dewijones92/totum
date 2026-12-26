@@ -43,7 +43,6 @@ internal class NearbyCastSession(
         urlFor = { item, control -> streams.urlForNearby(item, control.model ?: activeDevice?.model, control.format) },
         onLost = { reason -> handleConnectionLost(reason) },
         onVolumeChanged = { percent -> status.nearbyVolume(percent) },
-        onLoadFailed = { mediaId, reason -> status.failed(mediaId, reason) },
         onStoppedThere = { stopped -> status.nearbyProblem(if (stopped) stoppedThere() else null) },
         onRefused = status::nearbyRefused,
         sendings = status::sendings,

@@ -2084,6 +2084,7 @@ class DefaultAppContainer(
                         targets = targets.targets.value,
                         nowMs = System.currentTimeMillis(),
                         deviceMarks = deviceMarks.marks.value,
+                        sending = playbackController.state.value?.sending,
                     ) + SafeXml.diagnostics() + processExits.diagnostics() +
                         gestureLock.diagnostics() + diagnosticsUploader.diagnostics() +
                         stateBuilds.diagnostics() + pictures.diagnostics() + KeptTally.shared.diagnostics()

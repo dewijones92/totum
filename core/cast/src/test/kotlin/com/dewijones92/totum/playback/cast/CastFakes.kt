@@ -6,12 +6,12 @@ import com.dewijones92.totum.domain.sending.ComesFrom
 import com.dewijones92.totum.domain.sending.Receiver
 import com.dewijones92.totum.domain.sending.Sending
 import com.dewijones92.totum.playback.CastProblem
-import com.dewijones92.totum.playback.CastStage
 import com.sun.net.httpserver.HttpServer
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.InetSocketAddress
 import java.net.URL
+import java.util.concurrent.CopyOnWriteArrayList
 
 internal class FakeAudioEngine(
     private val durationUs: Long = 10_000_000,
@@ -52,17 +52,18 @@ internal class FakeCastTv(var screen: CastScreen? = null) : CastTvPort {
 
     @Volatile
     var told: List<Sending> = emptyList()
-    private val recorder = SendingRecorder(Receiver("TV"), from = ComesFrom.PI) { told = it }
+    val everythingTold = CopyOnWriteArrayList<Sending>()
+    private val recorder = SendingRecorder(Receiver("TV"), from = ComesFrom.PI) {
+        told = it
+        everythingTold += it
+    }
     override fun sendings(mediaId: String): SendingRecorder = recorder
-    val stages = mutableListOf<Pair<String, CastStage?>>()
     var refused: Map<String, String> = emptyMap()
     var sent: Map<String, QualityLabel> = emptyMap()
     override fun current(): CastTv? = screen?.let { CastTv("TV", it) }
     override fun videos(
         refused: Map<String, String>,
         sent: Map<String, QualityLabel>,
-        fetchingHeights: Map<String, Int>,
-        droppedFrom: Map<String, Int>,
     ) {
         this.refused = refused
         this.sent = sent
@@ -70,16 +71,6 @@ internal class FakeCastTv(var screen: CastScreen? = null) : CastTvPort {
 
     override fun problem(now: CastProblem?) {
         problems += now
-    }
-
-    var codecSteps: Map<String, com.dewijones92.totum.playback.CastCodecStep> = emptyMap()
-
-    override fun codecSteps(steps: Map<String, com.dewijones92.totum.playback.CastCodecStep>) {
-        codecSteps = steps
-    }
-
-    override fun stage(mediaId: String, now: CastStage?, percent: Int?) {
-        stages += mediaId to now
     }
 
     val failures = mutableListOf<Pair<String, String?>>()

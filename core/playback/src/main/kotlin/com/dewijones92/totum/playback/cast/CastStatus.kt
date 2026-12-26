@@ -3,16 +3,12 @@ package com.dewijones92.totum.playback.cast
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.domain.QualityLabel
 import com.dewijones92.totum.domain.sending.Reason
 import com.dewijones92.totum.domain.sending.Receiver
 import com.dewijones92.totum.domain.sending.Sending
 import com.dewijones92.totum.domain.sending.SendingText
 import com.dewijones92.totum.domain.sending.Why
-import com.dewijones92.totum.playback.CastCodecStep
-import com.dewijones92.totum.playback.CastProblem
-import com.dewijones92.totum.playback.CastStage
 import com.dewijones92.totum.playback.NearbyConnection
 import com.dewijones92.totum.playback.NearbyMiss
 
@@ -25,12 +21,6 @@ internal class CastStatus(private val tellTheApp: (Bundle) -> Unit) : CastTvPort
     private var tv: CastTv? = null
     private var refusals: Map<String, String> = emptyMap()
     private var sent: Map<String, QualityLabel> = emptyMap()
-    private var fetchingHeights: Map<String, Int> = emptyMap()
-    private var droppedFrom: Map<String, Int> = emptyMap()
-    private var codecSteps: Map<String, CastCodecStep> = emptyMap()
-    private var problem: CastProblem? = null
-    private var failure: Pair<String, String>? = null
-    private var stage: Triple<String, CastStage, Int?>? = null
     private var screens: List<Screen> = emptyList()
     private var screenPage: String? = null
     private var nearbyDevice: String? = null
@@ -54,55 +44,10 @@ internal class CastStatus(private val tellTheApp: (Bundle) -> Unit) : CastTvPort
 
     fun connecting(to: Receiver) = sendings.connecting(to)
 
-    override fun videos(
-        refused: Map<String, String>,
-        sent: Map<String, QualityLabel>,
-        fetchingHeights: Map<String, Int>,
-        droppedFrom: Map<String, Int>,
-    ) {
+    override fun videos(refused: Map<String, String>, sent: Map<String, QualityLabel>) {
         main.post {
             refusals = refused
             this.sent = sent
-            this.fetchingHeights = fetchingHeights
-            this.droppedFrom = droppedFrom
-            publish()
-        }
-    }
-
-    override fun codecSteps(steps: Map<String, CastCodecStep>) {
-        main.post {
-            if (codecSteps == steps) return@post
-            codecSteps = steps
-            publish()
-        }
-    }
-
-    override fun problem(now: CastProblem?) {
-        main.post {
-            if (problem == now) return@post
-            problem = now
-            publish()
-        }
-    }
-
-    override fun failed(mediaId: String, reason: String?) {
-        main.post {
-            val next = reason?.let { mediaId to it }
-            if (next == null && failure?.first != mediaId) return@post
-            if (failure == next) return@post
-            Diag.log("cast", "$mediaId: failure notice ${reason ?: "cleared"}")
-            failure = next
-            publish()
-        }
-    }
-
-    override fun stage(mediaId: String, now: CastStage?, percent: Int?) {
-        main.post {
-            val next = now?.let { Triple(mediaId, it, percent) }
-            if (next == null && stage?.first != mediaId) return@post
-            if (stage == next) return@post
-            if (stage?.second != next?.second) Diag.log("cast", "$mediaId: stage ${now ?: "done (the TV is fetching)"}")
-            stage = next
             publish()
         }
     }
@@ -176,12 +121,6 @@ internal class CastStatus(private val tellTheApp: (Bundle) -> Unit) : CastTvPort
         if (now == null) {
             refusals = emptyMap()
             sent = emptyMap()
-            fetchingHeights = emptyMap()
-            droppedFrom = emptyMap()
-            codecSteps = emptyMap()
-            problem = null
-            failure = null
-            stage = null
         }
         publish()
     }
@@ -190,18 +129,10 @@ internal class CastStatus(private val tellTheApp: (Bundle) -> Unit) : CastTvPort
         val extras = Bundle().apply {
             tv?.let { putString(EXTRA_CAST_DEVICE, it.name) }
             putBundle(EXTRA_CAST_REFUSED, Bundle().apply { refusals.forEach(::putString) })
-            problem?.let { putString(EXTRA_CAST_PROBLEM, it.name) }
-            failure?.let { (id, reason) ->
-                putString(EXTRA_CAST_FAILED_ITEM, id)
-                putString(EXTRA_CAST_FAILED_REASON, reason)
-            }
-            stage?.let { (id, now, percent) ->
-                putString(EXTRA_CAST_STAGE_ITEM, id)
-                putString(EXTRA_CAST_STAGE, now.name)
-                percent?.let { putInt(EXTRA_CAST_STAGE_PERCENT, it) }
-            }
-            putSentVideos()
-            putBundle(EXTRA_CAST_FETCH_HEIGHT, Bundle().apply { fetchingHeights.forEach(::putInt) })
+            putBundle(
+                EXTRA_CAST_SENT_HEIGHT,
+                Bundle().apply { sent.forEach { (id, label) -> putInt(id, label.height) } },
+            )
             putBundle(EXTRA_SCREENS, Bundle().apply { screens.forEach { putString(it.id, it.name) } })
             screenPage?.let { putString(EXTRA_SCREEN_PAGE, it) }
             putNearby()
@@ -232,34 +163,10 @@ internal class CastStatus(private val tellTheApp: (Bundle) -> Unit) : CastTvPort
         }
     }
 
-    private fun Bundle.putSentVideos() {
-        putBundle(EXTRA_CAST_SENT_HEIGHT, Bundle().apply { sent.forEach { (id, label) -> putInt(id, label.height) } })
-        putBundle(EXTRA_CAST_SENT_CODEC, Bundle().apply { sent.forEach { (id, label) -> putFamily(id, label) } })
-        putBundle(EXTRA_CAST_DROPPED_FROM, Bundle().apply { droppedFrom.forEach(::putInt) })
-        putBundle(
-            EXTRA_CAST_CODEC_STEP,
-            Bundle().apply { codecSteps.forEach { (id, step) -> putString(id, step.encode()) } }
-        )
-    }
-
-    private fun Bundle.putFamily(id: String, label: QualityLabel) {
-        label.family?.let { putString(id, it.name) }
-    }
-
     companion object {
         const val EXTRA_CAST_DEVICE: String = "cast_device"
         const val EXTRA_CAST_REFUSED: String = "cast_refused"
         const val EXTRA_CAST_SENT_HEIGHT: String = "cast_sent_height"
-        const val EXTRA_CAST_SENT_CODEC: String = "cast_sent_codec"
-        const val EXTRA_CAST_DROPPED_FROM: String = "cast_dropped_from"
-        const val EXTRA_CAST_CODEC_STEP: String = "cast_codec_step"
-        const val EXTRA_CAST_PROBLEM: String = "cast_problem"
-        const val EXTRA_CAST_FAILED_ITEM: String = "cast_failed_item"
-        const val EXTRA_CAST_FAILED_REASON: String = "cast_failed_reason"
-        const val EXTRA_CAST_STAGE: String = "cast_stage"
-        const val EXTRA_CAST_STAGE_ITEM: String = "cast_stage_item"
-        const val EXTRA_CAST_STAGE_PERCENT: String = "cast_stage_percent"
-        const val EXTRA_CAST_FETCH_HEIGHT: String = "cast_fetch_height"
         const val EXTRA_SENDINGS: String = "sendings"
         const val EXTRA_SCREENS: String = "screens"
         const val EXTRA_SCREEN_PAGE: String = "screen_page"

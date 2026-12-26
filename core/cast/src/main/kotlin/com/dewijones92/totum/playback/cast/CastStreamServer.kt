@@ -12,9 +12,7 @@ import com.dewijones92.totum.domain.sending.Part
 import com.dewijones92.totum.domain.sending.Reason
 import com.dewijones92.totum.domain.sending.Shape
 import com.dewijones92.totum.domain.sending.Why
-import com.dewijones92.totum.playback.CastCodecStep
 import com.dewijones92.totum.playback.CastProblem
-import com.dewijones92.totum.playback.CastStage
 import java.io.File
 import java.io.IOException
 import java.net.URI
@@ -192,7 +190,6 @@ public class CastStreamServer(
         }
         ceilings[mediaId] = lower
         steppingDown.add(mediaId)
-        videos.steppedDown(mediaId, from.height)
         tvs.sendings(mediaId)?.tryAnotherWay(mediaId, Why(Reason.TOO_SLOW))
         Diag.warn(
             "cast",
@@ -261,7 +258,6 @@ public class CastStreamServer(
         codecSteps.merge(mediaId, 1, Int::plus)
         triedAfterwards[mediaId] = tv.model to family
         steppingDown.add(mediaId)
-        videos.codecStepped(mediaId, CastCodecStep(family, to))
         tvs.sendings(mediaId)?.tryAnotherWay(mediaId, Why(Reason.DID_NOT_START))
         Diag.warn(
             "cast",
@@ -301,10 +297,7 @@ public class CastStreamServer(
             item.mediaId,
             onSent = { label -> if (latest[item.mediaId] === this) videos.sent(item.mediaId, label) },
             onFetching = { height ->
-                ifLatest {
-                    videos.fetching(item.mediaId, height)
-                    facts.fetchesNow(item.mediaId, height)
-                }
+                ifLatest { facts.fetchesNow(item.mediaId, height) }
             },
         )
 
@@ -324,7 +317,6 @@ public class CastStreamServer(
 
         val relay = VideoRelay(upstream, RelayLog(item.mediaId, sink = { Diag.log("cast", it) }))
 
-        @Volatile var flowing = false
 
         @Volatile var layout: StreamLayout? = null
 
@@ -493,14 +485,10 @@ public class CastStreamServer(
                 repackaging(percent = 0)
                 repackagedWhole = true
                 layout = localVideo(source)?.takeIf { shows(it.codecs, it.height) }
-                tvs.stage(item.mediaId, CastStage.TV_STARTING)
             }
         }
 
-        private fun repackaging(percent: Int) {
-            tvs.stage(item.mediaId, CastStage.REPACKAGING, percent)
-            ifLatest { facts.repackaging(item.mediaId, percent) }
-        }
+        private fun repackaging(percent: Int) = ifLatest { facts.repackaging(item.mediaId, percent) }
 
         private fun use(found: FoundVideo, file: File?) {
             when (found) {
@@ -994,7 +982,6 @@ public class CastStreamServer(
         val token = random.token()
         val again = item.mediaId in steppingDown
         val session = sessionFor(token, item, sources, format)
-        tvs.stage(item.mediaId, CastStage.PREPARING)
         facts.opened(item.mediaId, sources.pictureSoFar(), again)
         sessions[token] = session
         latest[item.mediaId] = session
@@ -1093,12 +1080,11 @@ public class CastStreamServer(
         if (answered) {
             if (CastFormat.isManifest(what) || what.startsWith("audio/")) failures.worked(session.item.mediaId)
             watchTheStart(session, what)
-            stageAfter(session, what)
             session.ifLatest { facts.fetched(session.item.mediaId, what) }
         } else {
             Diag.warn(
                 "cast",
-                "${session.item.mediaId}: $what answered ${replyStatus(reply)}, so the stage is not marked done",
+                "${session.item.mediaId}: $what answered ${replyStatus(reply)}, so its step is not ticked off",
             )
         }
         return reply
@@ -1137,17 +1123,6 @@ public class CastStreamServer(
         when {
             unreachable != null -> failures.unreachable(session.item.mediaId, what, unreachable)
             SoundDecoders.missing(cause) == null -> failures.failed(session.item.mediaId, what, cause)
-        }
-    }
-
-    private fun stageAfter(session: Session, what: String) {
-        when {
-            session.flowing -> Unit
-            CastFormat.isManifest(what) -> tvs.stage(session.item.mediaId, CastStage.TV_STARTING)
-            what.startsWith("video") || what.startsWith("audio/") && what != "audio/init.mp4" -> {
-                session.flowing = true
-                tvs.stage(session.item.mediaId, null)
-            }
         }
     }
 

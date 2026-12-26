@@ -523,7 +523,7 @@ named in the todos.
 | The queue fetching its own audio | instrumented, live | `:app` `AutoDownloadFetchesTheAudioTest` — queue it, touch nothing, find audio-ONLY on disk. The loop had unit tests; nothing proved the parts agree on a device |
 | Casting fixes of 2026-11-13 (ADR 164): one starvation is one stall, a frozen picture steps down after 12 s (also one that began after a seek), two bufferings 0.6 s apart count once | JVM unit | `:core:cast` `CastStallJudgeTest`, `StallsBeforeStepDownTest` (the 0.6 s and 67 ms cases seen failing on the old counter) |
 | Casting: the relay reads the next range ahead and serves it from memory, within a memory bound; a failed read-ahead falls back; every video request is logged (range, first byte, bytes, time, speed, aborted), the first three, every slow one or abort, a 30 s summary | JVM unit | `:core:cast` `VideoRelayTest` (a control with no read-ahead shows the same second request waiting 300 ms for the slow source), `ReadAheadStreamTest`, `RelayLogTest`. Not tested: `CachedUpstream` (needs a device `Uri`), the real throughput on a TV |
-| Casting: a manifest that fails three times tells the user why and the stage is not marked done; a file with no tracks is told as its track list being at the end; the player says so for a local file (once per item, never while casting) | JVM unit | `:core:cast` `CastFailuresTest`, `CastManifestFailureTest`; `:core:playback` `NoTracksWatchTest`, `TrackSummaryTest`, `NoLostTailWhileCastingTest` (control: the phone's own player still claims the lost tail) |
+| Casting: a manifest that fails three times tells the user why and its step is not ticked off; a file with no tracks is told as its track list being at the end; the player says so for a local file (once per item, never while casting) | JVM unit | `:core:cast` `CastFailuresTest`, `CastManifestFailureTest`; `:core:playback` `NoTracksWatchTest`, `TrackSummaryTest`, `NoLostTailWhileCastingTest` (control: the phone's own player still claims the lost tail) |
 | Casting: SubRip sidecars reach the TV as WebVTT; a downloaded film's two saved subtitle tracks are both listed; a slow torrent file list keeps being fetched and is waited for longer next time | JVM unit | `:core:cast` `CastStreamServerVideoTest` (2 new), `:core:data` `TorrentSidecarSubtitlesWaitTest` |
 | PC screen: seek back/forward/next/previous are accepted, the seek bar's position reaches the phone only from a screen that said hello, stale reports are logged once per pair and ten in a row ask for the load again | JVM unit | `:core:playback` `ScreenCommandsTest`, `:core:cast` `ScreenLinkTest` (2 new), `StaleReportsTest`. The page itself and `PcScreens.seek` are Player/browser glue, checked on the stand-in |
 | What Media3 does with an MKV whose Tracks come after its Cluster | instrumented | `:core:playback` `TracksAtTheEndOfAnMkvTest` (a control with the track list first, and the observed answer) |
@@ -2560,6 +2560,20 @@ and the tests of that have not been run against the older code), and on the emul
 | No text on a tablet says "phone" but the three left alone; half a tablet says tablet, a third says phone | instrumented | `:app` `ATabletIsNeverCalledAPhoneTest` |
 | The question before a delete says "tablet" on a tablet (picture `delete-question-tablet-light`); no text goes back to the words from before ADR 292 | instrumented + JVM unit | `:app` `TheCopyInYourHandComesFirstTest`, `EveryThingShownSaysWhereItIsKeptTest` |
 | A play here is named after what the device is now, whatever word was stored with it | JVM unit | `:app` `DeviceMarksTest` |
+
+## What is happening while something is sent (26 Dec 2026, ADR 301)
+
+| What | Kind | Test |
+|---|---|---|
+| The model: what is said now, a failure before a step that hangs, handed over while paused is paused, the line for the log; read back as written, with words a newer side knows passed over; no address or key from what a device answered | JVM unit | `:core:domain` `SendingTest` |
+| The recorder: steps and their times, how long a step usually takes only after three, another way after a dropped one, nothing told for an item let go | JVM unit | `:core:cast` `SendingRecorderTest` |
+| What the real stream server tells: made ready, repackaged, a picture left out and why, stepped down, another codec, no address, what is fetched from elsewhere not ticked | JVM unit | `:core:cast` `WhatTheServerTellsTheCardTest`, `CastStreamServerCodecStepTest`, `CastStreamServerHlsPictureTest` |
+| The phone's side: a refusal in the device's own words, an error there, playing only when it plays, nothing about another item | JVM unit | `:core:playback` `WhatPlaysThereIsToldTest` |
+| The Pi's side: each deck tells its own, and its state carries it to the phone | JVM unit | `:cli` `DeckSendingTest` |
+| Connecting to a nearby device is in the progress strip until it answers, with and without an item; Cancel gives it up | JVM unit | `:app` `AnItemForASlowTvTest` (2 new) |
+| A report has the line for the phone and for each target | JVM unit | `:app` `FeatureDiagnosticsTest` (1 new) |
+| The card: closed, open, open for the next item, a failure with what to try, steps that hang, nothing cut off in the largest letters, buttons below on a narrow screen; pictures `the-card-*` | instrumented | `:app` `SendingCardTest` |
+| The strip of a device of the Pi says the same sentence | instrumented | `:app` `RemoteQueueTest` (1 new) |
 
 ## A TV that does not connect (26 Dec 2026, ADR 294)
 

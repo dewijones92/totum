@@ -4,7 +4,6 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.domain.CastScreen
 import com.dewijones92.totum.domain.QualityLabel
 import com.dewijones92.totum.playback.CastProblem
-import com.dewijones92.totum.playback.CastStage
 import com.dewijones92.totum.playback.cast.CastHostPort
 import com.dewijones92.totum.playback.cast.CastTv
 import com.dewijones92.totum.playback.cast.CastTvPort
@@ -49,8 +48,6 @@ internal class PiCastTvs : CastTvPort {
     override fun videos(
         refused: Map<String, String>,
         sent: Map<String, QualityLabel>,
-        fetchingHeights: Map<String, Int>,
-        droppedFrom: Map<String, Int>,
     ) {
         byMedia.forEach { (mediaId, tv) ->
             val what = refused[mediaId]
@@ -61,7 +58,6 @@ internal class PiCastTvs : CastTvPort {
                 tv.notice = null
             }
             sent[mediaId]?.let { Diag.log("cast-target", "${tv.label}: sending ${it.text}") }
-            droppedFrom[mediaId]?.let { Diag.log("cast-target", "${tv.label}: stepped down from ${it}p") }
         }
     }
 
@@ -86,11 +82,6 @@ internal class PiCastTvs : CastTvPort {
         tv.notice = "❌ ${tv.label} could not play it: $reason"
         Diag.warn("cast-target", "${tv.label}: source unreachable for $mediaId, ending the item as failed: $reason")
         tv.onSourceUnreachable(mediaId, reason)
-    }
-
-    override fun stage(mediaId: String, now: CastStage?, percent: Int?) {
-        val tv = byMedia[mediaId] ?: return
-        Diag.log("cast-target", "${tv.label}: stage ${now ?: "flowing"}${percent?.let { " $it%" }.orEmpty()}")
     }
 
     private fun textOf(problem: CastProblem): String = when (problem) {

@@ -300,3 +300,4 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 292 | [The copy in your hand comes first, and says so](0292-the-copy-in-your-hand-comes-first-and-says-so.md) | Accepted |
 | 293 | [The kids' games change language at a touch, and show their words](0293-the-kids-games-change-language-at-a-touch-and-show-their-words.md) | Accepted |
 | 294 | [A TV that does not connect says so, and nothing starts until it is connected](0294-a-tv-that-does-not-connect-says-so-and-gets-nothing.md) | Accepted |
+| 301 | [One card says what is happening while something is sent to a TV or speaker, and why](0301-one-card-says-what-is-happening-while-something-is-sent.md) | Accepted |

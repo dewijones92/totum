@@ -29,7 +29,7 @@ class PiCastTvsTest {
         tvs.expect("LG TV|a", lg)
         tvs.expect("Chromecast Ultra|b", ultra)
 
-        tvs.videos(mapOf("LG TV|a" to "4K AV1"), emptyMap(), emptyMap(), emptyMap())
+        tvs.videos(mapOf("LG TV|a" to "4K AV1"), emptyMap())
 
         assertTrue(lg.notice, lg.notice!!.contains("sound only") || lg.notice!!.contains("sound"))
         assertTrue(lg.notice, lg.notice!!.contains("4K AV1"))
@@ -57,9 +57,9 @@ class PiCastTvsTest {
     @Test
     fun `a picture that is sent clears the notice a refusal left`() {
         tvs.expect("LG TV|a", lg)
-        tvs.videos(mapOf("LG TV|a" to "4K AV1"), emptyMap(), emptyMap(), emptyMap())
+        tvs.videos(mapOf("LG TV|a" to "4K AV1"), emptyMap())
 
-        tvs.videos(emptyMap(), mapOf("LG TV|a" to QualityLabel.of(1080, "avc1")), emptyMap(), emptyMap())
+        tvs.videos(emptyMap(), mapOf("LG TV|a" to QualityLabel.of(1080, "avc1")))
 
         assertNull(lg.notice)
     }
