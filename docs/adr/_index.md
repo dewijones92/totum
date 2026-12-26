@@ -295,4 +295,4 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 286 | [What rings opens inside the app that is pinned](0286-what-rings-opens-inside-the-app-that-is-pinned.md) | Accepted |
 | 287 | [A film's sound that runs out of room on the Pi goes on from the film](0287-a-films-sound-that-runs-out-of-room-on-the-pi-goes-on-from-the-film.md) | Accepted |
 | 288 | [A grown-up says a word of the kids' corner, and the recording stays on this phone](0288-a-grown-up-says-a-word-and-the-recording-stays-on-this-phone.md) | Accepted |
-| 289 | [A message is told where every word of it can be read](0289-a-message-is-told-where-every-word-of-it-can-be-read.md) | Accepted |
+| 291 | [A message is told where every word of it can be read](0291-a-message-is-told-where-every-word-of-it-can-be-read.md) | Accepted |

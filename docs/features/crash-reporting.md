@@ -735,7 +735,7 @@ Tests: `ReportPartsTest`, `ReportsGetThroughABadLinkTest`, `PartPiecesTest`, `Re
 - **One family of words** (one line, and new words, since ADR 269, below). Every place that says a report is kept on the phone uses the same strings (`report_strings.xml`:
   `report_waiting_by_itself` "📤 Report waiting, will send when there's signal", `report_waiting_by_hand` when sending by
   itself is off, `report_refused`): the Settings row after a send, the crash screen, the Settings count and the
-  announcement. The message in passing has shorter words for the same (`report_toast_…`, ADR 289). `ReportWordingTest` fails when a screen words it differently. The 📦 Send-my-state tile is left alone (it sends a
+  announcement. The message in passing has shorter words for the same (`report_toast_…`, ADR 291). `ReportWordingTest` fails when a screen words it differently. The 📦 Send-my-state tile is left alone (it sends a
   dump, not a report).
 - **The crash handler enqueues the unique `report-drain` work** (`CrashReporter` → `handOff`, `settleBeforeReturning`, at most
   1 s, `runCatching`), so a crash on a train does not wait for the next launch to be queued. `WorkManagerReportRetry.existingDrain`

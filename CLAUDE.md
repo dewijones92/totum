@@ -137,7 +137,7 @@ expressive UI, never template-default, palette only in `theme/Color.kt`, **dynam
 - **Anything leaving the phone** (a report, a state dump, an Ask snapshot): the one shared redactor (ADRs 140, 159);
   reports reach the Pi only from a phone signed in to it (ADR 146).
 - **A message told in passing**: the `Teller`, `rememberTelling()` on a page and `context.teller` elsewhere, as a `Plain` or a
-  `Failure`; never a toast of your own, and names and reasons last (ADR 289; preflight checks it).
+  `Failure`; never a toast of your own, and names and reasons last (ADR 291; preflight checks it).
 - **Home-server calls**: `HomeServerAuth`, a per-device token in the `X-Totum-Token` header only (ADR 90; the one exception
   is the cast-out link of ADR 182).
 - **How and where a play goes**: `routeNow` in `:core:domain` answers "how do I play this now?" (`PlaybackQueue.route` is its

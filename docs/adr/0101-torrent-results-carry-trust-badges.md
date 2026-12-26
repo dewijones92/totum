@@ -9,7 +9,7 @@ updated: 2026-12-26
 
 - Status: Accepted
 - Date: 2026-10-30
-- Amended by: [ADR 289](0289-a-message-is-told-where-every-word-of-it-can-be-read.md) (messages are on a bar that shows every word)
+- Amended by: [ADR 291](0291-a-message-is-told-where-every-word-of-it-can-be-read.md) (messages are on a bar that shows every word)
 
 ## Context
 

@@ -83,7 +83,7 @@ Checks, cheapest first:
     (`release-signature.py`) before it hands anything on. A job that creates a release needs that job and the gate, and
     says that each must have succeeded, because `!cancelled()` alone also runs it after one that failed. Like check 11 it
     reads names: a secret whose name is computed, or handed on whole, is not seen.
-22. A toast is made in one place, `tell/Teller.kt` (ADR 289): Android cuts one after two lines, so a page shows its
+22. A toast is made in one place, `tell/Teller.kt` (ADR 291): Android cuts one after two lines, so a page shows its
     messages on its own bar, and the teller decides. A file that must make one itself is in `MAKES_A_TOAST` with its
     reason, and is red once it makes none.
 """
@@ -1089,7 +1089,7 @@ def toast_problems(sources: dict[str, str], allowed: dict[str, str]) -> list[str
         if lines and name not in allowed:
             problems.append(
                 f"{name}:{lines[0]}: makes a toast of its own, which Android cuts after two lines. Tell it through the "
-                "teller: `rememberTelling()` on a page, `context.teller` elsewhere (ADR 289)."
+                "teller: `rememberTelling()` on a page, `context.teller` elsewhere (ADR 291)."
             )
     for name in allowed:
         if not A_TOAST.search(code_only(sources.get(name, ""))):

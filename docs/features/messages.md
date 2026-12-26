@@ -10,7 +10,7 @@ updated: 2026-12-26
 
 "✅ Copied", "🗑️ Removed · Undo", "❌ Couldn't play “…”: why": what the app tells in passing is on a bar at the bottom of the
 page, with every word, for as long as it takes to read. Where no page of Totum is open it is a toast. The rules and their
-reasons: [ADR 289](../adr/0289-a-message-is-told-where-every-word-of-it-can-be-read.md).
+reasons: [ADR 291](../adr/0291-a-message-is-told-where-every-word-of-it-can-be-read.md).
 
 | Where | What does it |
 |---|---|

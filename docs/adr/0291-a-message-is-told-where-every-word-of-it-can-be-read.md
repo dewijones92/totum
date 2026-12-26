@@ -5,7 +5,7 @@ status: accepted
 updated: 2026-12-26
 ---
 
-# 289. A message is told where every word of it can be read
+# 291. A message is told where every word of it can be read
 
 - Status: Accepted (the design and the words are Claude's while Dewi is away)
 - Date: 2026-12-26

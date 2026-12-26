@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.test.core.app.ActivityScenario
 import com.dewijones92.totum.support.StandInScreenReader
 import com.dewijones92.totum.tell.Message
+import com.dewijones92.totum.tell.MessageBoard
 import com.dewijones92.totum.tell.MessageButton
 import com.dewijones92.totum.tell.Teller
 import com.dewijones92.totum.theme.TotumTheme
@@ -76,6 +77,12 @@ class AMessageWaitsForItsPageTest {
         }
     }
 
+    /** Past the moment from which what is on the bar counts as seen, with the page in front all the while. */
+    private fun ActivityScenario<ComponentActivity>.showsItUntilItIsSeen() {
+        Thread.sleep(MessageBoard.SEEN_AFTER_MS + A_LITTLE_MORE_MS)
+        onActivity { assertTrue("the page still has the focus", it.hasWindowFocus()) }
+    }
+
     private fun onTheBar() = teller.showing.value?.message?.words
 
     @Test
@@ -120,6 +127,29 @@ class AMessageWaitsForItsPageTest {
         waitUntil("the Undo again on the bar") { onTheBar() == "Removed" }
     }
 
+    /** What was not seen yet is told as a toast when it is covered, so no toast says that the Undo counted as seen. */
+    @Test
+    fun anUndoThatWasSeenComesBackOnceAfterASheetCoversIt() = onAPage { page ->
+        val undo = Message.Plain("Removed", "test", MessageButton("Undo", atLeastMs = A_LONG_OFFER_MS) {})
+        page.onActivity { teller.tell(undo) }
+        waitUntil("the Undo on the bar") { onTheBar() == "Removed" }
+        page.showsItUntilItIsSeen()
+
+        page.onActivity { sheet = true }
+        waitUntil("the Undo to wait for its page") { onTheBar() == null }
+        page.onActivity { sheet = false }
+        waitUntil("the Undo again on the bar") { onTheBar() == "Removed" }
+        val again = teller.showing.value
+        page.showsItUntilItIsSeen()
+
+        page.onActivity { sheet = true }
+        page.waitForFocus(false)
+        page.onActivity { teller.failed("Did not work", "test") }
+        waitUntil("the failure as a toast, by when the bar has been covered for long enough") { toasted.isNotEmpty() }
+        assertEquals("the Undo was never a toast", listOf("Did not work"), toasted.toList())
+        assertEquals("the second time it is not begun again, its time runs on", again, teller.showing.value)
+    }
+
     @Test
     fun aScreenReaderIsGivenTheWordsByItself() = StandInScreenReader.whileOn { automation ->
         onAPage {
@@ -138,6 +168,8 @@ class AMessageWaitsForItsPageTest {
     private companion object {
         const val WAIT_MS = 10_000L
         const val LOOK_AGAIN_MS = 20L
+        const val A_LITTLE_MORE_MS = 200L
+        const val A_LONG_OFFER_MS = 120_000L
         const val LONG = "❌ Couldn't save it: there is no room left on this phone"
     }
 }

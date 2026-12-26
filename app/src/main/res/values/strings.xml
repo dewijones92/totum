@@ -248,7 +248,7 @@
         <item quantity="one">⬇️ Downloading: %2$s</item>
         <item quantity="other">⬇️ Downloading %1$d items</item>
     </plurals>
-    <string name="item_action_not_queued">📭 Not added: maybe already there</string>
+    <string name="item_action_not_queued">📭 Already queued, or can\'t be</string>
     <string name="item_action_moment_saved">🔖 Saved: %1$s</string>
     <string name="item_action_moment_held">🔖 Already saved: %1$s</string>
     <string name="item_action_nothing_found">⚠️ That item could not be found</string>
@@ -732,7 +732,7 @@
     <string name="pin_home_unsupported">⚠️ No shortcuts on this home screen; pinned in the app: \"%1$s\"</string>
     <string name="pin_could_not_play">❌ Couldn\'t play \"%1$s\" right now</string>
     <string name="pinned_title">📌 Pinned</string>
-    <string name="pin_gone">📭 That shortcut has left Totum</string>
+    <string name="pin_gone">📭 No longer pinned in Totum</string>
     <string name="music_play">Play</string>
     <string name="music_shuffle">Shuffle</string>
     <string name="music_shuffle_all_songs">Shuffle all songs</string>

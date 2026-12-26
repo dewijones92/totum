@@ -22,7 +22,7 @@ From the 8 Dec 2026 ideas review. Decision and every default: [ADR 236](../adr/0
 | Player Details tab, item page details | the item's moments, tap to play from there, ✕ to remove (with an Undo offer) |
 
 Each action ends with an emoji-led toast, so a tap is never silent: "⏭️ Plays next: X" (or "⏭️ 3 items play next"), "➕ Added to the queue: X",
-"📭 Not added: maybe already there", "⬇️ Downloading: X", "🔖 Saved: Moment at 12:34" (or "🔖 Already saved: …").
+"📭 Already queued, or can't be", "⬇️ Downloading: X", "🔖 Saved: Moment at 12:34" (or "🔖 Already saved: …").
 
 ## The seams
 
