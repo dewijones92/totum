@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
 import com.dewijones92.totum.kids.Baking
@@ -69,7 +70,7 @@ internal fun BakeryStop(travels: Travels, look: Look, voice: KidsVoice) {
     }
     Kitchen()
     val decorated = { now(baking.decorated()) }.takeIf { baking.step.free }
-    StopScreen(travels, look, voice, asked, onDone = decorated) {
+    StopScreen(travels, look, voice, asked.takeUnless { baking.step.free }, onDone = decorated) {
         OnABoard { board ->
             when (baking.step) {
                 BakingStep.EGGS -> Eggs(board, baking) {
@@ -82,7 +83,7 @@ internal fun BakeryStop(travels: Travels, look: Look, voice: KidsVoice) {
                     onStir = { at, middle -> now(baking.stir(at, middle)) },
                     onLift = { now(baking.copy(stirring = baking.stirring.lifted())) },
                 )
-                BakingStep.OVEN -> Oven(board) {
+                BakingStep.OVEN -> Oven(board, baking) {
                     rings = Noise.BELL
                     now(baking.bake(LAYERS))
                 }
@@ -125,7 +126,7 @@ private fun Kitchen() = Spacer(
 private fun Eggs(board: Board, baking: Baking, onCrack: () -> Unit) {
     val egg = stringResource(R.string.kids_an_egg)
     val side = maxOf(board.share(0.24f), 64.dp)
-    Mixture(board, baking, turned = 0f)
+    MixtureInTheMiddle(board, baking, turned = 0f)
     repeat(baking.eggs) { nth ->
         val at = Dot(0.5f + (nth - (baking.eggs - 1) / 2f) * 0.28f, 0.98f)
         if (nth < baking.cracked) {
@@ -147,10 +148,15 @@ private fun Eggs(board: Board, baking: Baking, onCrack: () -> Unit) {
 }
 
 @Composable
-private fun Mixture(board: Board, baking: Baking, turned: Float) {
+private fun MixtureInTheMiddle(board: Board, baking: Baking, turned: Float) {
     val side = board.share(BOWL)
+    Mixture(side, baking, turned, Modifier.standing(board, side) { MIDDLE })
+}
+
+@Composable
+private fun Mixture(side: Dp, baking: Baking, turned: Float, modifier: Modifier = Modifier) {
     val orange = (baking.stirring.turns / Stirring.ENOUGH).coerceIn(0f, 1f)
-    Box(Modifier.standing(board, side) { MIDDLE }) {
+    Box(modifier.size(side)) {
         Drawn("bowl", side)
         Spacer(
             Modifier.fillMaxSize().drawBehind {
@@ -189,7 +195,7 @@ private fun Bowl(board: Board, baking: Baking, onStir: (Dot, Dot) -> Unit, onLif
             }
         },
     ) {
-        Mixture(board, baking, turned)
+        MixtureInTheMiddle(board, baking, turned)
         Helping(baking.step, board, Dot(0.34f, 0.5f), Dot(0.66f, 0.5f)) {
             scope.launch {
                 Animatable(0f).animateTo(Stirring.ENOUGH + 0.1f, tween(STIRS_MS, easing = LinearEasing)) {
@@ -202,7 +208,7 @@ private fun Bowl(board: Board, baking: Baking, onStir: (Dot, Dot) -> Unit, onLif
 }
 
 @Composable
-private fun Oven(board: Board, onBaked: () -> Unit) {
+private fun Oven(board: Board, baking: Baking, onBaked: () -> Unit) {
     var inside by remember { mutableStateOf(false) }
     val baked by rememberUpdatedState(onBaked)
     LaunchedEffect(inside) {
@@ -222,7 +228,7 @@ private fun Oven(board: Board, onBaked: () -> Unit) {
         tag = KIDS_TRAY_TAG,
         onDrop = { there -> (there.x > 0.42f).also { if (it) inside = true } },
         onTap = { inside = true },
-    ) { Drawn("bowl", tray) }
+    ) { Mixture(tray, baking, turned = 0f) }
     Helping(inside, board, TRAY, OVEN) { inside = true }
 }
 

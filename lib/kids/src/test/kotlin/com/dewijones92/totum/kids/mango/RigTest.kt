@@ -104,7 +104,7 @@ class RigTest {
             val rig = Rig().plays(Mood.Points(Dot(side, 0f)), 900)
             val bones = Bones().apply { follow(rig) }
             val arm = if (side < 0) bones.leftArm else bones.rightArm
-            assertTrue("$side: ${arm.x(2)}", arm.x(2) * side > 160f)
+            assertTrue("$side: ${arm.x(2)}", arm.x(2) * side > 150f)
             assertTrue(rig[Joint.LOOK_X] * side > 0.9f && rig[Joint.HEAD] * side > 5f && rig[Joint.LEAN] * side > 4f)
         }
     }

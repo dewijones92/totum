@@ -97,7 +97,7 @@ private fun Pen.leaf(x: Float, y: Float, turned: Float, nth: Int, tiny: Boolean)
 }
 
 private const val RUNS = 15
-private const val COIL_WIDE = 8f
+private const val COIL_WIDE = 5.5f
 private const val LEAVES = 3
 private val STANDS_WIDE = floatArrayOf(61f, 65f, 52f, 34f)
 private val LIES_WIDE = floatArrayOf(45f, 56f, 48f, 32f)

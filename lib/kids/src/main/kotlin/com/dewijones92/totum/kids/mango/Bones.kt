@@ -90,7 +90,7 @@ public class Bones {
         val coils = rig[Joint.COILS].coerceIn(0f, 1f)
         val hipX = body.x(0)
         val hipY = body.y(0)
-        tail.put(0, hipX + between(26f, 0f, maxOf(lies, coils)), hipY + between(6f, 10f, coils))
+        tail.put(0, hipX + between(26f, 0f, maxOf(lies, coils)), hipY + between(6f, 56f, coils))
         var bent = rig[Joint.TAIL_ROOT]
         TAIL_FAR.forEachIndexed { nth, far ->
             if (nth in 1..2) bent += rig[Joint.TAIL_MIDDLE] / 2f
@@ -125,6 +125,6 @@ public class Bones {
         private val TAIL_FAR = floatArrayOf(66f, 62f, 58f, 54f, 46f, 36f)
         private val TAIL_STANDS = floatArrayOf(14f, -22f, -58f, -84f, -84f, -62f)
         private val TAIL_LIES = floatArrayOf(-176f, -154f, -122f, -86f, -46f, -6f)
-        private val TAIL_COILS = floatArrayOf(166f, 14f, 166f, 14f, 166f, 14f)
+        private val TAIL_COILS = floatArrayOf(171f, 9f, 171f, 9f, 171f, 9f)
     }
 }

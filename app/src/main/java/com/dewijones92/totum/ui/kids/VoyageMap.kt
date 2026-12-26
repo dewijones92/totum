@@ -122,7 +122,8 @@ private fun FlagsOnTheMap(visit: Visit, look: Look, upright: Boolean) =
     Box(Modifier.fillMaxSize().safeDrawingPadding()) {
         val across = if (upright || look.room.low) visit.languages.size + 1 else 2
         val place = if (upright) Alignment.BottomCenter else Alignment.BottomEnd
-        Box(Modifier.align(place).padding(EDGE)) { FlagRope(visit, look, across) }
+        val below = if (look.room.low) 0.dp else EDGE
+        Box(Modifier.align(place).padding(horizontal = EDGE).padding(bottom = below)) { FlagRope(visit, look, across) }
     }
 
 private fun MapPlan.MapOn.places(): List<Stop?> = listOf(null) + Stop.entries

@@ -55,7 +55,7 @@ private fun aimsOf(mood: Mood): Map<Joint, Float> = when (mood) {
 
 private fun FloatArray.pointing(mood: Mood.Points) {
     val right = mood.at.x >= 0f
-    val up = 86f - mood.at.y.coerceIn(-1f, 1f) * 26f
+    val up = (if (right) OVER_THE_TAIL else 86f) - mood.at.y.coerceIn(-1f, 1f) * 26f
     this[(if (right) RIGHT_SHOULDER else LEFT_SHOULDER).ordinal] = up
     this[(if (right) RIGHT_ELBOW else LEFT_ELBOW).ordinal] = 4f
     this[REACH.ordinal] = if (right) 1f else -1f
@@ -123,6 +123,7 @@ private const val BLINK_WINDOW_MS = 3_700L
 private const val BLINK_MS = 130L
 private const val TO_THE_OTHER_SIDE = -136f
 private const val OUT_OF_THE_WAY = 24f
+private const val OVER_THE_TAIL = 116f
 
 private val LISTENS = mapOf(
     HEAD to 13f, LEAN to 4f, RIGHT_EAR to -62f, LEFT_EAR to 10f, BROWS to 0.5f, JAW to 0.12f,

@@ -94,7 +94,8 @@ internal fun PatchStop(travels: Travels, look: Look, voice: KidsVoice) {
 
 @Composable
 private fun Farm(board: Board) {
-    Drawn("castle", board.share(0.3f), Modifier.standing(board, board.share(0.3f)) { Dot(0.88f, 0.5f) })
+    val hill = Dot(if (board.wide > board.high) 0.6f else 0.52f, 0.5f)
+    Drawn("castle", board.share(0.2f), Modifier.standing(board, board.share(0.2f)) { hill })
     Drawn("barn", board.share(0.4f), Modifier.standing(board, board.share(0.4f)) { Dot(0.16f, 0.6f) })
 }
 
