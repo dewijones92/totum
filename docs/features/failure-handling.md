@@ -294,8 +294,8 @@ offered "▶️ Play on <first Pi device that is on>" through the Play on… sea
 "⬇️ Get a 1080p copy" (deletes the undecodable file, downloads again capped, [ADR 194](../adr/0194-best-means-the-best-this-device-decodes-and-a-failure-says-why-and-offers-a-way-out.md)).
 The doubled toast: the same item's problem within a second is dropped in `PlayAttempts`, identical words of
 a failure within a second in `MessageBoard`, each logging why. Many failures in a row do not hold the bar for minutes:
-at most three wait as themselves, and from the fourth on it is the newest and "⚠️ 7 more could not be played". An Undo
-comes before all of them (`WaitingLine`). Tests: `PlaybackProblemTest`, `WayOutTest`,
+at most three wait as themselves, and from the fourth on it is the newest and "⚠️ 7 more could not be played", which
+has no button: only the newest keeps its Listen or its way out. An Undo comes before all of them (`WaitingLine`). Tests: `PlaybackProblemTest`, `WayOutTest`,
 `ADuplicateProblemIsToldOnceTest`, `MessageBoardTest`, `AnUnplayableVideoSaysWhyWordsTest` (instrumented).
 
 ## Dolby and DTS sound decoded in software via FFmpeg (2026-11-29)

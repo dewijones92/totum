@@ -4,7 +4,12 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
@@ -48,7 +53,8 @@ class EveryWordOfAMessageTest {
     val compose = createAndroidComposeRule<ComponentActivity>()
 
     private val scope = CoroutineScope(Dispatchers.Main)
-    private val teller = Teller(scope, toast = {}, readingMs = { STAYS_MS })
+    private val app = InstrumentationRegistry.getInstrumentation().targetContext
+    private val teller = Teller(scope, toast = {}, readingMs = { STAYS_MS }, rest = { app.theRestOfTheFailures(it) })
     private var pageTapped = 0
     private var undone = 0
 
@@ -110,10 +116,43 @@ class EveryWordOfAMessageTest {
     }
 
     @Test
+    fun anUndoBehindTenFailuresIsNextAndTheLineForTheOthersIsLast() {
+        var dark by mutableStateOf(false)
+        var letters by mutableFloatStateOf(1f)
+        compose.setContent {
+            TotumTheme(darkTheme = dark) {
+                val density = LocalDensity.current.density
+                CompositionLocalProvider(LocalDensity provides Density(density, letters)) {
+                    MessagesHere(teller, Modifier.fillMaxSize()) { Surface(Modifier.fillMaxSize()) {} }
+                }
+            }
+        }
+        for (look in listOf("light", "dark", "light-largest", "dark-largest")) {
+            dark = look.startsWith("dark")
+            letters = if (look.endsWith("largest")) 2f else 1f
+            teller.failed(LONG, Teller.PLAY_TAG)
+            (2..10).forEach { teller.failed("❌ Couldn't play “Film $it”: there is nothing to play", Teller.PLAY_TAG) }
+            teller.tell(withUndo("🗑️ Removed “A film”"))
+
+            nowOnTheBar(LONG, "message-failure-$look")
+            nowOnTheBar("🗑️ Removed “A film”", "message-undo-$look")
+            nowOnTheBar("❌ Couldn't play “Film 10”: there is nothing to play", "message-newest-$look")
+            nowOnTheBar("⚠️ 8 more could not be played", "message-more-$look")
+            waitForTheBar(there = false)
+        }
+    }
+
+    private fun nowOnTheBar(words: String, picture: String) {
+        waitForTheBar()
+        compose.onNodeWithText(words).assertIsDisplayed()
+        TestShots.take(picture, withoutToasts = true)
+        teller.putAway(checkNotNull(teller.showing.value))
+    }
+
+    @Test
     fun theLineForManyFailuresSaysHowManyAndFitsAToast() {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val plays = context.theRestOfTheFailures(List(188) { Teller.PLAY_TAG })
-        val mixed = context.theRestOfTheFailures(listOf(Teller.PLAY_TAG, "queue", "row"))
+        val plays = app.theRestOfTheFailures(List(188) { Teller.PLAY_TAG })
+        val mixed = app.theRestOfTheFailures(listOf(Teller.PLAY_TAG, "queue", "row"))
 
         assertEquals("⚠️ 188 more could not be played", plays)
         assertEquals("⚠️ 3 more did not work", mixed)
