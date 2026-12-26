@@ -274,7 +274,7 @@ class CastStreamServerOriginalTest {
     }
 
     @Test
-    fun `a film in pieces goes as before, with an index and without one`() {
+    fun `a film in pieces is given as it is, with an index and without one`() {
         val film = resource("avc-fragmented-sidx.mp4")
         val withNoIndex = File(dir, "no-index.mp4").apply {
             val bytes = film.readBytes()
@@ -282,10 +282,20 @@ class CastStreamServerOriginalTest {
             writeBytes(bytes.copyOf(index.start) + bytes.copyOfRange(index.end, bytes.size))
         }
 
-        assertEquals(NoOriginal.A_FILM_IN_PIECES, whyNot(CastItem("film", film.path)))
-        assertEquals(NoOriginal.A_FILM_IN_PIECES, whyNot(CastItem("no-index", withNoIndex.path)))
-        assertEquals(NoOriginal.A_FILM_IN_PIECES, whyNot(CastItem("hevc", resource("hvc1-320x180.mp4").path)))
-        given(CastItem("whole", resource("avc-bframes-moov-faststart.mp4").path))
+        listOf(film, withNoIndex, resource("hvc1-320x180.mp4")).forEach { file ->
+            val given = given(CastItem(file.name, file.path))
+
+            assertEquals(file.name, "video/mp4", given.file.kind.type)
+            assertTrue(file.name, get(given.url).second.contentEquals(file.readBytes()))
+        }
+    }
+
+    @Test
+    fun `a film in pieces whose sound comes first is told by its picture`() {
+        val film = withItsSoundFirst(resource("avc-fragmented-sidx.mp4").readBytes(), soundInPieces())
+        val file = File(dir, "sound-first.mp4").apply { writeBytes(film) }
+
+        assertEquals(FileKind("video/mp4"), given(CastItem("film", file.path)).file.kind)
     }
 
     @Test

@@ -94,19 +94,6 @@ class VideoProbeTest {
         file.copyOfRange(span.first.toInt(), minOf(span.last + 1, file.size.toLong()).toInt())
     }
 
-    private fun withItsSoundFirst(film: ByteArray, sound: ByteArray): ByteArray {
-        val (start, moov, rest) = around(film, "moov")
-        val track = around(around(sound, "moov").second.drop(8).toByteArray(), "trak").second
-        val inside = track + moov.copyOfRange(8, moov.size)
-        return start + Boxes.box("moov", inside) + rest
-    }
-
-    private fun around(file: ByteArray, type: String): Triple<ByteArray, ByteArray, ByteArray> {
-        val box = Mp4Layout.boxes(file, 0, file.size).first { it.type == type }
-        val after = file.copyOfRange(box.end, file.size)
-        return Triple(file.copyOf(box.start), file.copyOfRange(box.start, box.end), after)
-    }
-
     @Test
     fun `a file that is not video says so rather than failing`() {
         val text = File.createTempFile("not-video", ".txt").apply {

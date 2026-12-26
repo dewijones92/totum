@@ -14,7 +14,6 @@ import java.io.IOException
 import java.io.InputStream
 import java.net.URLDecoder
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
 public sealed interface Original {
@@ -87,13 +86,10 @@ internal class OriginalCasts(
         val kind = kindOf(item, address, file)
         return when {
             kind == null -> noneOf(item, NoOriginal.NOT_READ_IN_TIME)
-            item.listening && kind.file.picture -> noneOf(item, NoOriginal.ONLY_THE_SOUND_OF_A_FILM)
-            kind.file.picture && kind.inPieces -> noneOf(item, NoOriginal.A_FILM_IN_PIECES, kind.file)
-            else -> use(file, kind.file)
+            item.listening && kind.picture -> noneOf(item, NoOriginal.ONLY_THE_SOUND_OF_A_FILM)
+            else -> use(file, kind)
         }
     }
-
-    private class Kind(val file: FileKind, val inPieces: Boolean)
 
     private class Looked(val file: WholeFile?)
 
@@ -123,14 +119,10 @@ internal class OriginalCasts(
 
     fun clear() = entries.clear()
 
-    private fun kindOf(item: CastItem, address: String, file: WholeFile): Kind? {
-        val inPieces = AtomicBoolean(false)
-        val noting = RangeReader { span ->
-            file.read(span).also { if (span.first == 0L && Mp4Layout.isInPieces(it)) inPieces.set(true) }
-        }
+    private fun kindOf(item: CastItem, address: String, file: WholeFile): FileKind? {
         val found = awaiting("the look for a picture in the original of ${item.mediaId}", lookMs, letItFinish = true) {
             try {
-                VideoProbe.of(noting, item.mediaId)
+                VideoProbe.of(file::read, item.mediaId)
             } catch (e: UnreadableLayout) {
                 FoundVideo.Unsendable("a film Totum cannot cut (${e.message})")
             }
@@ -142,12 +134,12 @@ internal class OriginalCasts(
             else -> true
         }
         val type = typeOf(named ?: typeOfBytes(file), picture)
-        return Kind(FileKind(type, codecsOf(found)?.substringBefore('.')), inPieces.get())
+        return FileKind(type, codecsOf(found)?.substringBefore('.'))
     }
 
     private fun codecsOf(found: FoundVideo?): String? = when (found) {
         is FoundVideo.Remuxed -> found.video.codecs
-        is FoundVideo.Fragmented -> found.layout.codecs
+        is FoundVideo.Fragmented -> found.layout.takeIf { it.isVideo }?.codecs
         else -> null
     }
 

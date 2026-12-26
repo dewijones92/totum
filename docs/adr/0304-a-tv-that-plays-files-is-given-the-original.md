@@ -36,10 +36,9 @@ Pi alike), and nothing is fetched to find that out.
 
 | What | Is sent |
 |---|---|
-| A film or a video in one file, HEVC too | the original |
+| A film or a video in one file, HEVC too, also when it is in pieces inside (fMP4), with an index or without one | the original |
 | A song, a podcast, only the sound of a video that has a file of its own for it | the original |
 | Any of these on a device with no screen | the list with Totum's sound, as before |
-| A film in pieces (fMP4) in one file, with or without sound | as before: on the bench both Kodis lost such a file with sound at a jump; without sound is not measured |
 | Picture and sound that come apart (YouTube) | the list, as before |
 | A live stream, or a list of pieces | as before |
 | Only the sound of a film | the list with sound alone, as before |
@@ -88,4 +87,7 @@ refused original stands under "Tried before".
 
 - A phone video in HEVC is a picture on every receiver of the matrix, and songs play on Kodi for Android.
 - Less work on the phone and the Pi: a file is copied, not cut.
+- **A film in pieces in one file** was the sound alone when it had no index, and lost its place at every jump on Kodi for Android when it had
+  one. Given as it is, both kinds play in every step on all four receivers. An early bench had seen both Kodis slide back 1 to 7 s after a jump in such
+  a file. That one was joined by the bench itself from a picture and a sound whose pieces do not line up, and is not tried here.
 - YouTube still goes as a list of fMP4 pieces. TS pieces are the next step.

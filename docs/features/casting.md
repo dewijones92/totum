@@ -626,7 +626,7 @@ a song, a podcast, and only the sound of a video that has a file of its own for 
 asked for. The device sees one address of ours, good for that item only.
 
 - A speaker or a soundbar goes on getting the sound Totum works on, so Skip silences and the volume boost work there.
-- A film in pieces (fMP4) in one file goes as before, with or without sound: on the bench both Kodis lost such a file with sound at a jump.
+- A film in pieces inside (fMP4, as some recorders write it) goes as it is too, with an index or without one.
 - What comes apart (YouTube with its picture), a live stream and only the sound of a film go as before, and so does every Chromecast.
 - A device that does not list that kind of file is not offered it. One that refuses it is given what it got before, once, from the same
   place, and is not offered that kind again until it is let go.
@@ -648,13 +648,13 @@ worse than on main.
 | only the sound of a video that comes apart | ✅ | ✅ | ✅ | ✅ |
 | a saved film (H.264) | ✅ | ✅ | ✅ | ✅ |
 | the phone's own video (HEVC), also filmed upright | ✅ | ✅ | ✅ | ✅ |
-| a film in pieces, picture and sound in one file | ✅ | ✅ | 🟡 starts, then breaks at every jump | ✅ |
+| a film in pieces, picture and sound in one file, with an index or without | ✅ | ✅ | ✅ | ✅ |
 | a YouTube video, a song that has a video | ✅ | ✅ | 🟡 starts, then breaks at every jump | ✅ |
 | a live stream | ✅ | ✅ | ✅ | ✅ |
 | a photo | 🟡 not sent | 🟡 not sent | 🟡 not sent | 🟡 not sent |
 
-What is one file is sent as it is ([ADR 304](../adr/0304-a-tv-that-plays-files-is-given-the-original.md)). What comes apart and a film in
-pieces are still a list of fMP4 pieces. The break at a jump is Kodi's own, for any such list: its FFmpeg 6.0.1 does not read the header again after one. TS
+What is one file is sent as it is ([ADR 304](../adr/0304-a-tv-that-plays-files-is-given-the-original.md)). What comes apart is
+still a list of fMP4 pieces. The break at a jump is Kodi's own, for any such list: its FFmpeg 6.0.1 does not read the header again after one. TS
 pieces do not have it, so they are the next step.
 
 The media are made for the test: "a YouTube video" is a file whose picture and sound come apart, as YouTube gives them. Chromecast and

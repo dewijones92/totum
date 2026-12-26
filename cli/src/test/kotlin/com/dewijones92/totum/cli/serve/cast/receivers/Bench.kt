@@ -103,6 +103,7 @@ internal class Bench(private val receiver: Receiver, private val media: File, pr
         Kind.PHONE_VIDEO -> request("camera", "camera.mp4", at)
         Kind.UPRIGHT_VIDEO -> request("upright", "upright.mp4", at)
         Kind.FILM_IN_PIECES -> request("pieces", "pieces.mp4", at)
+        Kind.PIECES_WITH_NO_INDEX -> request("no index", "noindex.mp4", at)
         Kind.YOUTUBE -> request("youtube", "", at).copy(url = web("$PLAYS_YOUTUBE/picture.mp4"), cast = asYouTube())
         Kind.YOUTUBE_SOUND -> requestFor(Kind.YOUTUBE, at).copy(
             picture = false,

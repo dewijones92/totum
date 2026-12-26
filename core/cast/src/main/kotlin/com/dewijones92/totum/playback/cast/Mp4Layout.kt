@@ -46,11 +46,6 @@ internal object Mp4Layout {
         return current
     }
 
-    fun isInPieces(head: ByteArray): Boolean {
-        val moov = if (isMp4(head)) boxes(head, 0, head.size).firstOrNull { it.type == "moov" } else null
-        return moov?.let { child(head, it, "mvex") } != null
-    }
-
     @Suppress("ThrowsCount")
     fun read(head: ByteArray): StreamLayout {
         val top = boxes(head, 0, head.size).toList()

@@ -20,5 +20,6 @@ make -f lavfi -i "$picture" -frames:v 1 photo.jpg
 apart=(-c copy -movflags +empty_moov+default_base_moof+dash+global_sidx)
 make -i video.mp4 -map 0:v "${apart[@]}+frag_keyframe" picture.mp4
 make -i video.mp4 "${apart[@]}+frag_keyframe" pieces.mp4
+make -i video.mp4 -c copy -movflags +empty_moov+default_base_moof+frag_keyframe noindex.mp4
 make -i video.mp4 -map 0:a "${apart[@]}" -frag_duration 5000000 sound.m4a
 ls -l
