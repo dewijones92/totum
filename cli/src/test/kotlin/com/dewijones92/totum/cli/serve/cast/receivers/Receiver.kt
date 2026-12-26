@@ -73,7 +73,7 @@ private val ANDROID_KODI_GAPS = listOf(
     Gap(
         setOf(Kind.SONG, Kind.PODCAST),
         Step.entries.toSet(),
-        "Totum's fault: a song in its fMP4 pieces stays silent there, and one that FFmpeg cut plays",
+        "Kodi's song player tries a jump before it plays, and a jump breaks any list of fMP4 pieces there",
     ),
     Gap(
         setOf(Kind.SAVED_FILM, Kind.YOUTUBE),
