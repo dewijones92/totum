@@ -178,6 +178,15 @@ class AirPlayControlTest {
             control.stop()
             assertTrue(server.v1Calls.contains("/stop"))
             assertEquals(1, ended.size)
+
+            assertEquals("each load is an item of its own", 2, server.v1Items.distinct().size)
+            assertEquals("and a session of its own", 2, server.v1Sessions.distinct().size)
+            val asked = server.requests.count { it.substringAfter(' ').substringBefore('?') in V1_ADDRESSES }
+            assertEquals("every request says which session it belongs to", asked, server.v1Sessions.size)
         }
+    }
+
+    private companion object {
+        val V1_ADDRESSES = setOf("/play", "/playback-info", "/rate", "/scrub", "/stop")
     }
 }

@@ -40,6 +40,8 @@ internal class FakeAirPlayServer(
     val requests = CopyOnWriteArrayList<String>()
     val v2Commands = CopyOnWriteArrayList<Map<String, Any>>()
     val v1Calls = CopyOnWriteArrayList<String>()
+    val v1Sessions = CopyOnWriteArrayList<String>()
+    val v1Items = CopyOnWriteArrayList<String>()
     val pairedClients = mutableMapOf<String, ByteArray>()
 
     @Volatile var itemUuid: String? = null
@@ -235,8 +237,13 @@ internal class FakeAirPlayServer(
         return Triple(200, info, AirPlayProtocol.BINARY_PLIST_MIME)
     }
 
-    private fun dispatchV1(req: RtspRequest): Triple<Int, ByteArray, String> = when {
-        req.method == "POST" && req.uri == "/play" -> handleV1Play(req.body)
+    private fun dispatchV1(req: RtspRequest): Triple<Int, ByteArray, String> {
+        req.headers["x-apple-session-id"]?.let(v1Sessions::add)
+        return answerV1(req)
+    }
+
+    private fun answerV1(req: RtspRequest): Triple<Int, ByteArray, String> = when {
+        req.method == "POST" && req.uri == "/play" -> handleV1Play(req)
         req.method == "GET" && req.uri == "/playback-info" -> handleV1Info()
         req.method == "POST" && req.uri.startsWith("/rate") -> {
             v1Calls += req.uri
@@ -535,8 +542,13 @@ internal class FakeAirPlayServer(
     )
 
     @Suppress("UNCHECKED_CAST")
-    private fun handleV1Play(body: ByteArray): Triple<Int, ByteArray, String> {
-        val plist = Bplist.decodeAny(body) as Map<String, Any>
+    private fun handleV1Play(req: RtspRequest): Triple<Int, ByteArray, String> {
+        val plist = Bplist.decodeAny(req.body) as Map<String, Any>
+        val uuid = plist["uuid"] as? String
+        if (req.headers["x-apple-session-id"] == null || uuid == null || plist["Start-Position-Seconds"] !is Double) {
+            return Triple(400, ByteArray(0), "text/plain")
+        }
+        v1Items += uuid
         v1Calls += "play:${plist["Content-Location"]}@${plist["Start-Position"]}"
         positionMs = (((plist["Start-Position"] as? Number)?.toDouble() ?: 0.0) * 1_000.0).toLong()
         rate = 1.0

@@ -347,6 +347,8 @@ public class AirPlayControl(
 
     @Volatile private var activeRoute: String = "unknown"
 
+    @Volatile private var v1Headers: Map<String, String> = emptyMap()
+
     private val activeFeatures: String? get() = features ?: discoveredFeatures
 
     private val activeDeviceId: String get() = deviceId.ifEmpty { discoveredDeviceId.orEmpty() }
@@ -503,24 +505,30 @@ public class AirPlayControl(
         conn.connect()
         credentialsProvider()?.let { conn.pairVerify(it) }
         synchronized(sessionLock) { transport = conn }
+        val started = v1SessionHeaders()
+        v1Headers = started
         val playBody = Bplist.encode(
             mapOf(
                 "Content-Location" to url,
                 "Start-Position" to (startAtMs / AirPlayProtocol.MS_PER_SECOND),
+                "Start-Position-Seconds" to (startAtMs / AirPlayProtocol.MS_PER_SECOND),
+                "uuid" to UUID.randomUUID().toString().uppercase(Locale.US),
             ),
         )
         val resp = conn.exchange(
             method = "POST",
             uri = "/play",
             protocol = "HTTP/1.1",
-            headers = mapOf(
-                "User-Agent" to AirPlayProtocol.RTSP_USER_AGENT,
-                "Content-Type" to AirPlayProtocol.BINARY_PLIST_MIME,
-            ),
+            headers = started + ("Content-Type" to AirPlayProtocol.BINARY_PLIST_MIME),
             body = playBody,
         )
         checkStatus(resp, "POST /play (gen=$gen)")
     }
+
+    private fun v1SessionHeaders() = mapOf(
+        "User-Agent" to AirPlayProtocol.RTSP_USER_AGENT,
+        "X-Apple-Session-ID" to UUID.randomUUID().toString(),
+    )
 
     private fun sendV2Command(command: Map<String, Any>) {
         val conn = transport ?: throw IOException("AirPlay transport not open")
@@ -600,7 +608,7 @@ public class AirPlayControl(
             method = "GET",
             uri = "/playback-info",
             protocol = "HTTP/1.1",
-            headers = mapOf("User-Agent" to AirPlayProtocol.RTSP_USER_AGENT),
+            headers = v1Headers,
         )
         if (resp.statusCode !in HTTP_OK || resp.body.isEmpty()) return
         val info = runCatching { Bplist.decodeAny(resp.body) as? Map<*, *> }.getOrNull() ?: return
@@ -668,7 +676,7 @@ public class AirPlayControl(
                     method = "POST",
                     uri = "/rate?value=$targetRate",
                     protocol = "HTTP/1.1",
-                    headers = mapOf("User-Agent" to AirPlayProtocol.RTSP_USER_AGENT),
+                    headers = v1Headers,
                 )
                 latest = latest?.let { CastReading(it.positionMs, it.durationMs, !paused, clock(), paused) }
             }
@@ -707,7 +715,7 @@ public class AirPlayControl(
                     method = "POST",
                     uri = "/scrub?position=$seconds",
                     protocol = "HTTP/1.1",
-                    headers = mapOf("User-Agent" to AirPlayProtocol.RTSP_USER_AGENT),
+                    headers = v1Headers,
                 )
                 latest = latest?.movedTo(clamped, clock())
             }
@@ -769,7 +777,7 @@ public class AirPlayControl(
                         method = "POST",
                         uri = "/stop",
                         protocol = "HTTP/1.1",
-                        headers = mapOf("User-Agent" to AirPlayProtocol.RTSP_USER_AGENT),
+                        headers = v1Headers,
                     )
                 }
             }
