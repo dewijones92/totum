@@ -53,7 +53,8 @@ internal fun DressingRoom(travels: Travels, look: Look) = Box(
         val thing = maxOf(board.share(if (aside) 0.19f else 0.2f), 64.dp)
         val mango = board.share(if (low) 0.85f else if (aside) 0.95f else 0.9f)
         if (aside) {
-            Dressed(look, Modifier.align(Alignment.CenterStart).padding(start = EDGE).size(mango, mango * HIGH_TO_WIDE))
+            val start = if (board.wide > board.high * 1.4f) EDGE * 3 else EDGE
+            Dressed(look, Modifier.align(Alignment.CenterStart).padding(start = start).size(mango, mango * HIGH_TO_WIDE))
             val beside = Modifier.align(Alignment.CenterEnd).padding(end = CORNER + EDGE)
             Things(travels, thing, across = if (low) 3 else 2, beside)
         } else {
