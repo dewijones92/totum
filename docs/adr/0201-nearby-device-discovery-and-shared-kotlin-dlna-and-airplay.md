@@ -241,4 +241,16 @@ A TV app went silent or lost the place in ways that looked like its own faults. 
   without them.
 - **Two apps on one TV are two rows**, each with its own name; before, one hid the other because they share an address.
 
-**Not covered:** a load that fails within milliseconds, before the play command has arrived, is tried once more and then waits.
+**One contract for every way to a TV.** `CastControlContract` (shared test code of `:core:cast`) holds what a person notices: the
+place it starts at, a pause that stays, a pause by the TV's own remote, a seek, a real end, a refusal, a loss that keeps the place,
+the same device chosen again after a loss or after letting go, the volume or an honest refusal, and a film that is called one. DLNA
+(with and without a volume), AirPlay 1 and 2, Kodi, the browser page, the Chromecast helper and the choice between two protocols of
+one device all run it against a stand-in, in the ordinary unit tests. `ControlsWithoutAContract` reads the compiled classes of
+`:core:cast` and `:cli`, so a new `CastControl` without a contract run fails the build. What a control does not keep is in its
+`gaps` with the reason, and goes red once it is cured. It found two faults, cured here: a pause made on the browser page reached the
+deck only at its next look, and a DLNA TV that offers no volume was not said to have none.
+
+**Not covered:** a load that fails within milliseconds, before the play command has arrived, is tried once more and then waits. The
+contract stops at the lines the Chromecast helper reads and writes: the helper itself has its own tests, and a real Chromecast
+is not in it. Only DLNA has a word for a film. A page that cannot play an item writes the reason to the log and tells nobody (a gap in
+the contract). A control in an Android module would not be seen by the class check; there is none.

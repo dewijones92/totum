@@ -519,7 +519,8 @@ sent. Not skipped on a target: a show's own intro and outro, and anything live.
 ## Paused or resumed with the TV's own remote (2026-12-24)
 
 The app follows a pause or a resume made on the device: a TV over Chromecast, AirPlay, DLNA or Kodi, a Jellyfin app, a browser page,
-and a device the phone casts to by itself. Speakers cannot be paused except from Totum. See
+and a device the phone casts to by itself. For a browser page the pause is told at once since 26 Dec 2026; before, it waited
+for the Pi's next look. Speakers cannot be paused except from Totum. See
 [ADR 217](../adr/0217-a-seek-on-a-processed-speaker-restarts-it-from-the-new-place-and-a-tvs-natural-end-counts-when-the-deck-thought-it-paused.md)'s amendment of the same day.
 
 ## A film on a DLNA TV is called a video (2026-12-26)
@@ -536,6 +537,7 @@ For every DLNA and AirPlay device the phone casts to by itself:
   says `⏭️ <title> would not play on <TV>: <reason>`. A second in a row, or the first item of a connection, waits.
 - An item stopped on the TV waits where it was: `⏹️ It stopped on <TV>. Press play to go on from there.`
 - Letting go of a device, or losing it, keeps the place.
+- A DLNA device that offers no volume says `it takes no volume from Totum, so use its own remote`.
 
 In a report: `nearby <id> would not play at <n>ms (<reason>); the queue may go on|it waits here`, then `[advance] <id> would not play on
 the device … -> the queue goes on|it waits here: <why>`; `nearby onEnded … short of its end, so it waits here`; `the look for a picture
