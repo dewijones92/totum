@@ -222,6 +222,7 @@ class NearbyPlaceAndRefusalTest {
         val tv = PlaysFromTheBeginning(startMs = 300_000L)
         tv.plays(seconds = 10)
         tv.stoppedThere.clear()
+        assertTrue("nothing is said yet", tv.missed.isEmpty())
 
         tv.control.onStartMissed(300_000L)
 

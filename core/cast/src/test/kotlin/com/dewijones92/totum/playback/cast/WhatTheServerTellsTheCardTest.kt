@@ -292,6 +292,9 @@ class WhatTheServerTellsTheCardTest {
             server.urlFor(item, CastFormat.HLS)?.let { CastLoad(it, "application/x-mpegURL", "Song", atMs, false) }
         }
 
+        assertEquals("with the original", withoutTheOriginal(Extra.BOOST), told.without)
+        assertTrue("nothing was tried before", told.tried.isEmpty())
+
         val instead = checkNotNull(load.ifRefused?.invoke(0)).what
         get(instead.url)
 

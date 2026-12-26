@@ -270,6 +270,7 @@ class TargetDeckLoadingPlaceTest {
             player.receiverRunsAt(second * 1_000L)
             deck.tick()
         }
+        assertEquals("where the receiver says it is", 59_000L, player.positionMs)
         deck.control(TargetControl(TargetAction.PAUSE))
 
         assertEquals(setOf("aaaaaaaaaaa@300000 finished=false"), reported.toSet())
