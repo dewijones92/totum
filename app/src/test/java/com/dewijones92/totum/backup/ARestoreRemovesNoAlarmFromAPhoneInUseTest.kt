@@ -113,6 +113,9 @@ class ARestoreRemovesNoAlarmFromAPhoneInUseTest {
                 it.playlists.ensure(STARRED_PLAYLIST, STARRED_PLAYLIST_NAME)
                 it.playlists.addItem(STARRED_PLAYLIST, played("b"))
             },
+            "a ready-made alarm switched on" to { phone ->
+                phone.alarms.update("page") { all -> all.map { it.copy(enabled = true) } }
+            },
             "an alarm of its own" to { phone ->
                 phone.alarms.update("page") { it + DailyAlarm(id = "bins", label = "Bins", enabled = true) }
             },
