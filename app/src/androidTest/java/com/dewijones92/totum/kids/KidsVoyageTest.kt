@@ -1,12 +1,16 @@
 package com.dewijones92.totum.kids
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
+import com.dewijones92.totum.theme.KidsPaints
 import com.dewijones92.totum.ui.TestShots
 import com.dewijones92.totum.ui.kids.KIDS_BOWL_TAG
 import com.dewijones92.totum.ui.kids.KIDS_CANDLES_TAG
@@ -113,11 +117,16 @@ class KidsVoyageTest {
         games.touch(KIDS_TRAY_TAG)
         games.pass(ms = 3_000)
         games.touch("${KIDS_PAINT_TAG}blue")
-        compose.onNodeWithTag(KIDS_ICING_TAG).performTouchInput {
+        val icing = compose.onNodeWithTag(KIDS_ICING_TAG)
+        val before = icing.blue()
+        icing.performTouchInput {
             down(Offset(width * 0.35f, height * 0.5f))
             repeat(8) { moveBy(Offset(width * 0.03f, if (it % 2 == 0) 20f else -20f)) }
-            up()
         }
+        compose.waitForIdle()
+        assertTrue("no icing under the finger while it moves", icing.blue() > before + A_LINE)
+        icing.performTouchInput { up() }
+        compose.waitForIdle()
         TestShots.take("kids-bakery-icing")
         games.touch(KIDS_GO_ON_TAG)
         repeat(3) { games.touch("$KIDS_TOPPING_TAG$it") }
@@ -233,6 +242,11 @@ class KidsVoyageTest {
         TestShots.take("kids-bakery-tablet-large")
     }
 
+    private fun SemanticsNodeInteraction.blue(): Int {
+        val seen = captureToImage().toPixelMap()
+        return (0 until seen.height).sumOf { y -> (0 until seen.width).count { x -> seen[x, y] == KidsPaints[3] } }
+    }
+
     private fun blowThemOut(many: Int) = repeat(many) {
         compose.onNodeWithTag(KIDS_CANDLES_TAG).performTouchInput { click(center) }
         compose.waitForIdle()
@@ -249,5 +263,6 @@ class KidsVoyageTest {
     private companion object {
         const val STEPS = 60
         const val TURNS = 4f
+        const val A_LINE = 500
     }
 }

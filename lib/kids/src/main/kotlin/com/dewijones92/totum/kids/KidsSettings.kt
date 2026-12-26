@@ -53,10 +53,11 @@ public data class KidsSettings(
             }
         }
 
-    public fun words(language: Language, recorded: Set<Clip> = emptySet()): List<Word> = words.filter { word ->
-        val clip = word.clip(language)
+    public fun sounds(clip: Clip, recorded: Set<Clip> = emptySet()): Boolean =
         clip in recorded || clip in Clips.all && !leavesOut(clip)
-    }
+
+    public fun words(language: Language, recorded: Set<Clip> = emptySet()): List<Word> =
+        words.filter { sounds(it.clip(language), recorded) }
 
     public companion object {
         private val json = Json {

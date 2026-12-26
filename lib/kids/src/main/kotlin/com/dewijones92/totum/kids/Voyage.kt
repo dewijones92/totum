@@ -41,7 +41,11 @@ public data class Voyage(
 ) {
     public fun open(stop: Stop): Boolean = stop <= train || stop in stickers
 
-    public fun keeping(stop: Stop, luggage: Luggage): Voyage = if (stop <= train) copy(luggage = luggage) else this
+    public fun keeping(stop: Stop, luggage: Luggage): Voyage = when {
+        stop <= train -> copy(luggage = luggage)
+        stop == Stop.BAKERY -> copy(luggage = this.luggage.copy(cake = luggage.cake))
+        else -> this
+    }
 
     public fun finished(stop: Stop, luggage: Luggage, random: Random = Random): Voyage {
         val kept = keeping(stop, luggage)

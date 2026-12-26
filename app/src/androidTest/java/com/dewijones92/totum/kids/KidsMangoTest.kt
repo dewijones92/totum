@@ -87,9 +87,12 @@ class KidsMangoTest {
 
     @Test
     fun aPictureWithMangoIsDrawnInTime() = games.withAnimations(on = true) {
-        games.showTheVoyage(Voyage(wardrobe = twoHats), widthDp = 1280, heightDp = 800)
-        games.touch(KIDS_BOX_TAG)
         compose.mainClock.autoAdvance = false
+        games.showTheVoyage(Voyage(wardrobe = twoHats), widthDp = 1280, heightDp = 800)
+        compose.mainClock.advanceTimeBy(SHOWN_MS)
+        games.touch(KIDS_BOX_TAG)
+        compose.mainClock.advanceTimeBy(SHOWN_MS)
+        compose.onNodeWithTag(KIDS_MANGO_TAG).assertIsDisplayed()
         val window = checkNotNull(games.view?.context?.findActivity()?.window)
         val drawn = CopyOnWriteArrayList<Long>()
         val whole = CopyOnWriteArrayList<Long>()
@@ -118,6 +121,7 @@ class KidsMangoTest {
 
     private companion object {
         const val PICTURES = 240
+        const val SHOWN_MS = 500L
         const val BETWEEN_MS = 16L
         const val IN_TIME_NS = 16_000_000L
         const val NS_IN_A_US = 1_000L

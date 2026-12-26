@@ -37,16 +37,15 @@ internal fun VoyageScreen(
     visit: Visit,
     look: Look,
     night: Boolean,
-    voice: KidsVoice,
     company: Company,
 ) = CompositionLocalProvider(LocalCompany provides company) {
     if (travels.dressing) return@CompositionLocalProvider DressingRoom(travels, look)
     when (travels.stop) {
         null -> VoyageMap(travels, visit, look, night)
-        Stop.PATCH -> PatchStop(travels, look, voice)
-        Stop.BAKERY -> BakeryStop(travels, look, voice)
-        Stop.FLIGHT -> FlightStop(travels, look, voice)
-        Stop.PARTY -> PartyStop(travels, look, voice)
+        Stop.PATCH -> PatchStop(travels, look, travels.voice)
+        Stop.BAKERY -> BakeryStop(travels, look, travels.voice)
+        Stop.FLIGHT -> FlightStop(travels, look, travels.voice)
+        Stop.PARTY -> PartyStop(travels, look, travels.voice)
     }
 }
 

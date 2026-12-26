@@ -25,9 +25,11 @@ import com.dewijones92.totum.kids.mango.Treasure
 internal class Travels(
     first: Voyage,
     settings: KidsSettings,
-    private val voice: KidsVoice,
+    everything: KidsVoice,
+    recorded: Set<Clip>,
     private val keep: (Voyage) -> Unit,
 ) {
+    val voice: KidsVoice = OnlyWhatSounds(everything) { settings.sounds(it, recorded) }
     var voyage by mutableStateOf(first)
         private set
     var stop: Stop? by mutableStateOf(null)
@@ -113,6 +115,10 @@ internal class Travels(
 }
 
 internal fun Travels.meets(word: String) = say(word, after = Calls.of(WordId(word)))
+
+private class OnlyWhatSounds(private val voice: KidsVoice, private val sounds: (Clip) -> Boolean) : KidsVoice by voice {
+    override fun say(clips: List<Clip>, after: Sounding?) = voice.say(clips.filter(sounds), after)
+}
 
 internal val Passenger.drawn: String
     get() = when (this) {

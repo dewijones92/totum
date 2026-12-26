@@ -57,7 +57,7 @@ class AssetKidsVoice(context: Context, private val own: OwnSounds = NoOwnSounds)
     override val saying: StateFlow<Clip?> = sounding.asStateFlow()
 
     override fun say(clips: List<Clip>, after: Sounding?) {
-        if (clips.isEmpty()) return
+        if (clips.isEmpty() && after == null) return
         clear()
         waiting += clips
         backing?.pause()

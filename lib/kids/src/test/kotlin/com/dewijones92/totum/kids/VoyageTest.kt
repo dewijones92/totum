@@ -72,6 +72,32 @@ class VoyageTest {
     }
 
     @Test
+    fun `a cake made ahead of the train waits for it, and the pumpkin patch brings only the friends`() {
+        val nextRide = after(Stop.PATCH, Stop.BAKERY, Stop.FLIGHT, Stop.PARTY)
+        val ahead = nextRide.finished(Stop.BAKERY, Luggage(cake = cake))
+        assertEquals("the train itself does not move", Stop.PATCH, ahead.train)
+        assertEquals(1, ahead.ride)
+        assertEquals(cake, Voyage.decode(Voyage.encode(ahead)).luggage.cake)
+        val atTheBakery = ahead.finished(Stop.PATCH, ahead.luggage.copy(friends = listOf(cow)))
+        assertEquals(Stop.BAKERY, atTheBakery.train)
+        assertEquals(packed, atTheBakery.luggage)
+    }
+
+    @Test
+    fun `a half painted cake ahead of the train is kept too, and brings no friends`() {
+        val half = cake.copy(candles = 0)
+        val nextRide = after(Stop.PATCH, Stop.BAKERY, Stop.FLIGHT, Stop.PARTY)
+        val ahead = nextRide.keeping(Stop.BAKERY, packed.copy(cake = half))
+        assertEquals(Luggage(cake = half), ahead.luggage)
+    }
+
+    @Test
+    fun `a party ahead of the train begins no ride and leaves the cake`() {
+        val ahead = after(Stop.PATCH, Stop.BAKERY, Stop.FLIGHT, Stop.PARTY).finished(Stop.BAKERY, Luggage(cake = cake))
+        assertEquals(ahead, ahead.finished(Stop.PARTY, packed))
+    }
+
+    @Test
     fun `a friend added on this device travels like any other, and a deleted one is nowhere any more`() {
         val own = Passenger.Own(3)
         val voyage = Voyage(birthday = own).finished(Stop.PATCH, packed.copy(friends = listOf(cow, own)))

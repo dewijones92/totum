@@ -2,16 +2,17 @@
 title: Padlock and swipes switch: lock the whole screen, or switch off only the brightness and volume swipes
 kind: feature
 area: player
-status: built 2026-12-23, button, tip and swipes switch 2026-12-24 (ADRs 251, 261; JVM and emulator tests; not tried on a real device)
-updated: 2026-12-24
+status: built 2026-12-23, button, tip and swipes switch 2026-12-24, the icon that unlocks 2026-12-26 (ADRs 251, 261, 298; JVM and emulator tests; not tried on a real device)
+updated: 2026-12-26
 ---
 
 # 🔒 Padlock and 🚫 swipes switch (gesture lock)
 
-Decision: [ADR 251](../adr/0251-a-long-press-on-the-fullscreen-picture-locks-the-brightness-and-volume-swipes-until-switched-off.md).
+Decisions: [ADR 251](../adr/0251-a-long-press-on-the-fullscreen-picture-locks-the-brightness-and-volume-swipes-until-switched-off.md) and
+[ADR 298](../adr/0298-an-icon-unlocks-and-nothing-lies-over-a-locked-picture-at-rest.md) (how it is unlocked).
 Not the kid lock ([ADR 76](../adr/0076-kid-lock-pins-the-app-to-a-bare-video.md)): that pins the whole app to a
 bare video; this leaves the app and the playing video exactly where they were, behind a screen that takes no
-touches. Its unlock — a 3-second hold on the top-left corner — is borrowed from the kid lock. (Dewi's first
+touches. Both are unlocked with [the same icon](#the-icon-that-unlocks). (Dewi's first
 shape, the same day, locked only the brightness and volume swipes; he replaced it with this padlock before
 either shipped. It came back the next day as the [swipes switch](#the-swipes-switch), because it does a different job.)
 
@@ -27,23 +28,36 @@ either shipped. It came back the next day as the [swipes switch](#the-swipes-swi
   padlock to lock the screen for a child".
 - **Or hold the fullscreen picture for 3 seconds.** A shorter press, or one that wanders, does nothing at
   all — there is no long-press toggle anymore.
-- **The badge says how to unlock** for 5 seconds as the lock lands, and again whenever the locked screen is
-  touched: "🔒 Screen locked / To unlock, hold the top-left corner for 3 seconds".
 - **While it is on**, the screen takes no touches: taps summon no controls, the seek bar and the buttons
   cannot be reached, vertical drags change neither the brightness nor the volume, and back is ignored. The
-  video plays on. A dark pill at the top centre of the picture reads "🔒 Screen locked" the whole time,
-  and it covers nothing — the title lives in the controls, which are hidden and cannot be summoned. A
+  video plays on, and nothing is drawn over it while nobody touches it. A
   brightness chosen before locking stays applied; it just cannot be changed.
 - **Turning the device does not leave fullscreen** while it is on, even when turning is what opened it.
   Unlocking in portrait then leaves it, as turning would have.
 - **It does not hold Android itself**: the home and recents gestures still work. The kid lock (ADR 76) pins
   the app for that.
-- **Hold the top-left corner of the stage for 3 seconds** and it unlocks, with a toast: "🔓 Screen
-  unlocked: taps and swipes work again". The corner is small and unmarked on purpose.
+- **To unlock, touch the picture and hold the open padlock for 3 seconds** ([below](#the-icon-that-unlocks)). A toast says
+  "🔓 Screen unlocked: taps and swipes work again".
 - **It stays on** — across videos, out of and back into fullscreen, and across the app or the tablet
-  restarting. There is no timeout and no auto-off. The corner hold is the only way off.
+  restarting. There is no timeout and no auto-off. The icon is the only way off.
 - The windowed (small) player has no button, no hold and no sheet: the lock is a fullscreen thing, and the flag is
   only ever read by the fullscreen stage, so it cannot trap anyone outside the player.
+
+## The icon that unlocks
+
+The same in this lock and in the kid lock over a video.
+
+- **Touch the locked picture anywhere** and an open padlock comes up at the bottom right, where the padlock that locks is, with
+  "🔒 Locked / Hold the padlock to unlock" beside it. It also comes up as the lock lands and when a locked
+  video opens.
+- **Hold it for 3 seconds.** A ring fills round it and the words count down: "⏳ Unlocking / Keep holding: 2".
+- **A tap or a shorter hold does not unlock** and says "✋ Keep holding the padlock for 3 seconds". The touch that brought the icon
+  up never counts, so lift the finger first. A hand that rests on the picture does not matter: another finger can hold the icon.
+- **It fades 4 seconds after the last touch.** It stays while a finger is on the screen, and longer for someone who asked Android
+  for more time to act.
+- **With a screen reader** a double tap on it unlocks.
+- **In the kid lock** it is there only while Android has not pinned the app. Pinned, leave by unpinning as Android shows. The
+  "👶 Kid mode" badge and the brightness slider come up and go with the same touches.
 
 ## The swipes switch
 
@@ -69,12 +83,17 @@ container exposes it as `AppContainer.gestureLock`, beside `kidLock`. `AppShell`
 passes one `GestureLockControls` down through `FullPlayerOverlay` (both overloads) to the fullscreen
 `VideoStageWithControls`; a player with no lock passes null and gets no button, hold or tip.
 `StageCornerButtons` draws the button. There, `Modifier.holdToLock` watches presses in the Initial pass
-without consuming them and fires after 3 s still-down and undrifted; locked, `GestureLockOverlay` — a sheet
-over the whole stage — consumes every touch, `GestureLockUnlockCorner` (72dp, top-left) is its one hole,
+without consuming them and fires after 3 s still-down and undrifted; locked, `LockedSheet`, over
+the whole stage, consumes every touch, `UnlockIcon` lies on it while it is touched,
 the controls are hidden and their toggles go quiet, `BackHandler` ignores back, and
 `videoAdjustmentGestures` is not attached either (`enabled = fullscreen && !gestureLocked`).
 `rememberVideoGestures(fullscreen)` is registered regardless, so an already-chosen session brightness
-stays claimed while locked. `GestureLockBadge` is drawn while locked.
+stays claimed while locked.
+
+The icon is `ui/common/UnlockPeek.kt`, for every locked screen: `UnlockPeek` holds what is shown and until when, `LockedSheet`
+feeds it the touches and `UnlockIcon` draws the padlock and its words. `kidlock/KidLockedStage` uses the same three, and its badge
+follows the same `UnlockPeek.shown`. The hold is `holdToConfirm`; the ring, the words' look and the count are in
+`ui/common/HoldRing.kt`, which the swipes switch uses too.
 
 The swipes switch is `ui/player/SwipesSwitch.kt`: the button, the words and what was last said. Its hold is
 `Modifier.holdToConfirm` over a `HoldState` (`ui/common/HoldState.kt`), the same one `HoldToConfirmButton` uses. `HoldState`
@@ -83,11 +102,14 @@ knows which finger is on it: `holdToLock` skips that finger, and the controls' a
 
 ## Diagnostics
 
-`gesturelock` lines: `locked from <why>: the screen takes no touches until the top-left corner is held
+`gesturelock` lines: `locked from <why>: the screen takes no touches until the unlock icon is held
 for 3 s`, `unlocked from <why>: the screen takes touches again`, `already locked|unlocked; asked again
 from <why>` for a set that changed nothing, `back pressed while the screen is locked; ignored`, and one
-line when the tip is shown. The why is the padlock button, the hold on the picture, or the hold on the
-top-left corner.
+line when the tip is shown. The why is the padlock button, the hold on the picture, the hold on the
+unlock icon, or its accessibility action.
+
+The icon adds `locked: <what> shown for <why>` once each time it comes up, and `unlock icon let go after about N of 3000 ms: still
+locked`, under `gesturelock` for the player and `kidlock` for the kid lock.
 
 The swipes switch adds `brightness and volume swipes switched off|on from <why>`, `…already off|on; asked again from <why>` and
 `swipes button let go after about N of 5000 ms`, all under `gesturelock`; and under `gesture`, one line for each swipe
@@ -97,8 +119,8 @@ ignored, with its half, whether it was for the TV and a running count. The state
 ## Not done / needs a device
 
 - Not looked at on a device by the builder: the hold landing on the stage, the sheet taking every touch
-  and the corner unlocking are Compose behaviour, pinned by the instrumented stage test CI runs on the
-  emulator; the PR's evidence screenshot (`lock-badge`, taken by that test while locked) is the CI look.
+  and the icon unlocking are Compose behaviour, pinned by the instrumented stage test CI runs on the
+  emulator; the pictures those tests take (`lock-icon`, `lock-hold`, `kid-lock-icon`) are the CI look.
   The look at the real screen is still the orchestrator's step, per the repo's rule that a Compose change
   is not verified until the screen has been looked at.
 - The lock state is device-local and deliberately outside the settings backup (ADR 251): restoring a
@@ -118,13 +140,19 @@ same store sees what the last one left; setting the state it already has writes 
 `GestureLockPreferencesTest` (2, instrumented): the swipes choice is read back from the preferences file on disk, both
 ways; a padlock set by the version before the swipes switch is still on.
 
-`SwipesSwitchTest` (1, JVM): the countdown. `VideoGestureTvVolumeTest` (one more): an ignored swipe sends the TV nothing.
+`HoldRingTest` (2, JVM): the countdowns of both holds. `VideoGestureTvVolumeTest` (one more): an ignored swipe sends the TV nothing.
 
-`GestureLockStageTest` (6, instrumented): a tap or a 4-second hold on the swipes button changes nothing; a 5-second hold
-switches the swipes off without the padlock, and another brings them back (pictures `swipes-hold`, `swipes-off`); sliding off
-cancels, and a 3-second hold on the seek bar still locks; the controls stay up during the hold while playing. Also: the padlock button locks, the badge says how to unlock, goes short
-and says it again at a touch; and on the real fullscreen stage, taps toggle the controls; a
-3-second hold locks — the badge is up, a tap summons no controls, and swipes on either half change
-neither the music volume nor the window brightness — `TestShots.take("lock-badge")` is taken while
-locked, and a 3-second hold on the top-left corner unlocks, after which a tap brings the controls back.
+`GestureLockStageTest` (12, instrumented, on the real fullscreen stage). Four on the swipes button: a tap or a 4-second hold
+changes nothing; a 5-second hold switches the swipes off without the padlock, and another brings them back (pictures `swipes-hold`,
+`swipes-off`); sliding off cancels, and a 3-second hold on the seek bar still locks; the controls stay up during the hold while
+playing. Eight on the padlock: a hold on the picture locks, a tap then summons no controls and swipes change neither the music
+volume nor the window brightness, and a hold on the icon unlocks; at rest nothing is over the picture, and a touch brings the icon
+where the padlock was (pictures `lock-button`, `lock-at-rest`, `lock-icon`); a tap or half a hold does not unlock (`lock-hold`); a
+hold that begins with the touch that showed the icon does not, and neither does the old corner; a hand that rests on the picture, also the one that locked it, does not keep another finger from
+unlocking; a lock kept from before shows the
+icon at once and back is ignored; a screen reader's action unlocks without a hold.
 Its setup is copied from `ControlsFadingOutTakeNoTouchTest`.
+
+`TheWayOutOfTheKidLockTest` (4, instrumented): the same icon over the kid lock's video, none when Android has pinned the app, and
+the badge and the brightness slider still work. `UnlockPeekTest` (2, instrumented): the icon over a white picture with Android's
+animations off, and with the largest letters.
