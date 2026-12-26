@@ -23,3 +23,11 @@ s=open(p,encoding='utf-8').read()
 r('val playsWithoutALength = rate > 0.0 && positionSec > 0.0','val playsWithoutALength = false')
 r('            val over = v1WasAtItsEnd(askedAt)\n','            val over = v1WasAtItsEnd(askedAt - 1_000_000L)\n')
 open(p,'w',encoding='utf-8').write(s)
+p='core/playback/src/main/kotlin/com/dewijones92/totum/playback/cast/NearbyPlace.kt'
+s=open(p,encoding='utf-8').read()
+r('get() = !hasMoved && playedMs > SETTLES_MS','get() = false')
+open(p,'w',encoding='utf-8').write(s)
+p='app/src/main/java/com/dewijones92/totum/cast/NearbyDeviceController.kt'
+s=open(p,encoding='utf-8').read()
+r('pendingItem ?: options.firstNotNullOfOrNull(sends::waitingFor)','pendingItem')
+open(p,'w',encoding='utf-8').write(s)
