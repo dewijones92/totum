@@ -251,7 +251,7 @@ could not get port 8765. The PC screen page is not relayed. Tests: `VpnInTheWayT
 
 ## Amended 2026-10-31: frames are timed at the film's own rate
 
-Dewi's Matrix cast juddered on both TVs with no buffering. The file (`ffprobe` on the real MKV): HEVC Main,
+Dewi's Mallet cast juddered on both TVs with no buffering. The file (`ffprobe` on the real MKV): HEVC Main,
 1920×800, 24000/1001 fps, timestamps in whole milliseconds, so frame gaps of 41 and 42 ms (339 and 140 in 20 s).
 Both on-demand repackagers wrote the video at a 1000 Hz clock and copied those uneven gaps to the TV (the MP4 one
 also truncated each time to a millisecond). Now a `FrameClock` from the source's declared constant rate (MKV

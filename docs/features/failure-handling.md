@@ -32,7 +32,7 @@ failure is refused on its reason regardless of any counter.
 
 ### The budget had nothing to spend it (0.1.390, 2026-08-17)
 
-Dewi: *"downloading delayed????"* — the racquet podcast. His phone:
+Dewi: *"downloading delayed????"* — the tennis podcast. His phone:
 
 ```
 20:58:28.723 download start audioOnly=true Cincinnati - Will beaten Drobkovic contend…
@@ -46,7 +46,7 @@ Dewi: *"downloading delayed????"* — the racquet podcast. His phone:
 Everything above this line was right: 403 is not a permanent marker, so three transient
 attempts were available. What was missing is anything to *use* them. The class was driven
 entirely by `queue.collect`, so a failure could only be reconsidered when the queue itself
-changed — and what got the racquet podcast downloaded, six seconds later, was Dewi dragging an
+changed — and what got the tennis podcast downloaded, six seconds later, was Dewi dragging an
 entry. Left alone it would have sat failed until the next launch, which from the outside is a
 download that silently never happens.
 

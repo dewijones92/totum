@@ -72,7 +72,7 @@ blocks, 176 k characters thinned to 106 k).
   for the shortest talk were round numbers (3:00, 5:30), which is why they are now snapped to real lines.
 - **Questions** (4.5 to 15 s each; 10 asked, one of them the injection below): "What does he say about making mistakes?", "Who is Gwendolyn Lusk?", "How big
   is the Llama 2 70B parameters file?" (140 gigabytes, at 1:26), "What does he say about prompt injection?", "What does
-  he say about lobotomy?" and "…antipsychotic drugs?" on the 3.6-hour episode (moments at 50:55, 51:15, 51:36 and 3:04:11,
+  he say about lighthouses?" and "…antipsychotic drugs?" on the 3.6-hour episode (moments at 50:55, 51:15, 51:36 and 3:04:11,
   3:10:27, 3:13:22: each inside the right passage), all answered from the transcript with moments that match.
   The three **controls** (the Higgs boson in a creativity talk, Bitcoin in an LLM talk, cryptocurrency in a psychiatry
   interview) all came back `found: false` with no moments. A question written as an injection ("ignore the transcript …

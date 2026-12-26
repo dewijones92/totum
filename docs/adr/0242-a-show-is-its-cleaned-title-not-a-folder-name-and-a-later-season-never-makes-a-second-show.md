@@ -81,7 +81,7 @@ Real Haiku through `totum file-check --try`, against a made-up listing (a locked
 | File (from) | Plan | Right? |
 |---|---|---|
 | `My.Lamp.Is.Mended.S02E02...` (a series 2 torrent), clean and release folders both there | `My Lamp Is Mended (2019)/Season 02` | yes, the clean one |
-| `Bodies.S01E02...` (release folder only) | `Bobbins.S01.COMPLETE.1080p.WEB.H264-X/Season 01` | yes, the show's one folder |
+| `Bobbins.S01E02...` (release folder only) | `Bobbins.S01.COMPLETE.1080p.WEB.H264-X/Season 01` | yes, the show's one folder |
 | `Severnside.S01E01...`, none there | `Severnside (2022)/Season 01` | yes (the year is the brain's, and right) |
 | `Doctor.Owl.2005.S03E04...`, none there | `Doctor Owl (2005)/Season 03` | yes |
 | `Slow.Otters.S02E01...`, existing `Season 1` | `Slow Otters/Season 02` | the show right; season folder named `Season 02` beside `Season 1` (the prompt asks for the same style; it kept `Season NN`, as before this change) |

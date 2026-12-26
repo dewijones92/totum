@@ -164,7 +164,7 @@ Round 1 (first prompt), the six spike questions:
 
 | Question (described) | jq calls | Verdict |
 |---|---|---|
-| Unfinished videos of the tennis chapel group in the queue | 3 | Right: 3 of 9, positions and percentages exact |
+| Unfinished videos of the tennis channel group in the queue | 3 | Right: 3 of 9, positions and percentages exact |
 | Unfinished episodes of the Pond Show torrent, time at 2x | 6 | Counts exactly right (61 episodes of 89 files, 28 extras, 3 part-way, each position right). Said honestly it could not give the 2x time: the torrent's files have no recorded length. One stray figure (a "1,204 rows" total, really 1,118) |
 | Pianists with the most Chopin tracks | 5 | Ranking and totals right (top seven exact, 1,576 credited); one clause understated the 472 untitled-artist tracks |
 | What have I starred | 2 | Right: 13, nine played, four not, with two cards |

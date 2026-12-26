@@ -52,7 +52,7 @@ class LostFilingsTest {
 
         assertNull(lost.find("Zib.2018.1080p.mkv", null, now, emptySet()))
         assertNull(lost.find("Bunt.1997.1080p.mkv", null, now, emptySet()))
-        assertNull(lost.find("Up.mkv", null, now, emptySet()))
+        assertNull(lost.find("Ox.mkv", null, now, emptySet()))
     }
 
     @Test

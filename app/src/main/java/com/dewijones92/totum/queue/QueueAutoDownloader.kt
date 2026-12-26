@@ -373,7 +373,7 @@ class QueueAutoDownloader(
      * The loop is the point. The retry budget was here from the start and there was nothing to
      * spend it: the only thing that ever re-examined a failure was the next `queue.collect`
      * emission, so a download that failed sat failed until the queue itself changed. Report
-     * 0.1.390 — Dewi's *"downloading delayed????"* — is that exactly: the racquet podcast 403'd at
+     * 0.1.390 — Dewi's *"downloading delayed????"* — is that exactly: the tennis podcast 403'd at
      * 20:58:31, and the attempt that worked came at 20:58:37 only because he happened to reorder
      * an entry. Nothing else would have asked again this session.
      */

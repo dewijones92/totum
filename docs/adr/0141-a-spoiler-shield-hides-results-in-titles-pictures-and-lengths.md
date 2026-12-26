@@ -110,7 +110,7 @@ same day. Sent in batches of 25; 20 to 46 s a batch.
 - **Run 1** (first prompt): spoiling titles were mostly rewritten well, but **31 of the 48 titles naming two players
   came back unchanged** (every plain "A vs B" ATP title among them), so the order leaked. "BLOCKBUSTER", "ICONIC battle", "UNFORGETTABLE Final" were left.
   Rule gaps seen in the same run: "five-set", "retaining his Championship", "saves THREE championship points" (all
-  added). "Winners That Are Out of This Pantry!" (a shot compilation) and "CHUTNEYS IN THE MAKING" were falsely hidden
+  added). "Winners That Are Out of This Pantry!" (a shot compilation) and "CHAMPIONS IN THE BAKING" were falsely hidden
   by the plural "winners" and "champions" (plural winners removed; "champions" stays, see below).
 - **Prompt change:** always put two named players in alphabetical order, answer spoils true whenever anything changed
   (even only the order), and add the hype words to the list.
@@ -126,7 +126,7 @@ same day. Sent in batches of 25; 20 to 46 s a batch.
   function of the names only, so it still hides the result); "Jonnik Sollner's tie-break" (after dropping "MASTERCLASS")
   still says Sollner owned the tie-break; "Portrait of a Cribbage Champion … Final Revisited" lost the word champion but
   still names a final; a champions' dinner video exists only after the tournament, which no title edit can hide;
-  "CHUTNEYS IN THE MAKING" (a Roland-Garros documentary series) and Kurzgebell's "How I Survived Late-Night Karaoke" are
+  "CHAMPIONS IN THE BAKING" (a Roland-Garros documentary series) and Kurzgebell's "How I Survived Late-Night Karaoke" are
   hidden by the rules (false positives: the cost of a rule that wins over the model is a title shown as "🙈 Title hidden",
   one tap from the real one, on a channel the person chose to shield).
 - Model cost 0.7 to 1.4 cents of API-equivalent per 25-title batch; one batch per screenful, once per video, kept.

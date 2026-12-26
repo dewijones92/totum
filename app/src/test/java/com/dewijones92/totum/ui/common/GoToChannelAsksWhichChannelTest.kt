@@ -37,7 +37,7 @@ import org.junit.Test
 class GoToChannelAsksWhichChannelTest {
 
     private val daily = ChannelCredit("UCwWhs_6x42TyRM4Wstoq8HA", "The Dairy Show")
-    private val ronny = ChannelCredit("UC1111111111111111111111", "Rowan Chivers")
+    private val rowan = ChannelCredit("UC1111111111111111111111", "Rowan Chivers")
     private val third = ChannelCredit("UC2222222222222222222222", "Comedy Cupboard")
 
     private class Lookup(var answer: ChannelCreditsResult) : YouTubeChannelCredits {
@@ -49,7 +49,7 @@ class GoToChannelAsksWhichChannelTest {
         }
     }
 
-    private val lookup = Lookup(ChannelCreditsResult.Success(listOf(daily, ronny, third)))
+    private val lookup = Lookup(ChannelCreditsResult.Success(listOf(daily, rowan, third)))
     private val chooser = ChannelChooser(ChannelCredits(lookup))
 
     private fun item(author: String) = MediaItem(
@@ -118,7 +118,7 @@ class GoToChannelAsksWhichChannelTest {
             listOf("Rowan Chivers"),
             opened.map { it.title },
         )
-        assertEquals(ronny.channelId, (opened.single() as MediaSource.VideoChannel).channelUrl.value.takeLast(24))
+        assertEquals(rowan.channelId, (opened.single() as MediaSource.VideoChannel).channelUrl.value.takeLast(24))
     }
 
     @Test
