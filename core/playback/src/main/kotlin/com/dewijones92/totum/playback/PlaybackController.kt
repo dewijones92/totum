@@ -15,6 +15,7 @@ import com.dewijones92.totum.domain.PlayReason
 import com.dewijones92.totum.domain.SkipSegment
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.VideoCodecFamily
+import com.dewijones92.totum.domain.sending.Sending
 import com.dewijones92.totum.playback.cast.airplay.HapCredentials
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import kotlinx.coroutines.flow.Flow
@@ -328,6 +329,8 @@ public data class PlaybackState(
     val castVolume: CastVolume? = null,
     val castStage: CastStage? = null,
     val castStagePercent: Int? = null,
+    /** What is known about sending this item to the device it plays on: the facts behind the card. */
+    val sending: Sending? = null,
     val hasPictureTrack: Boolean = false,
     val picturePark: Boolean = false,
     val castLoading: Boolean = false,

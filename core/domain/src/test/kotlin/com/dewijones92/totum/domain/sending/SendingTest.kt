@@ -61,6 +61,20 @@ class SendingTest {
     }
 
     @Test
+    fun `what was handed over while it is paused is paused, and does not wait for the device`() {
+        val handedOver = sending(
+            StepKind.MADE_READY to StepState.Done(1),
+            StepKind.ASKED_TO_PLAY to StepState.Done(1),
+            StepKind.FETCHES_PICTURE to StepState.Done(1),
+            StepKind.FETCHES_SOUND to StepState.Done(1),
+            StepKind.PLAYING to StepState.Waiting,
+        )
+
+        assertTrue((handedOver.now(paused = true) as SendNow.OnTheDevice).paused)
+        assertEquals(SendNow.Doing(StepKind.PLAYING), handedOver.now(paused = false))
+    }
+
+    @Test
     fun `it reads what it wrote`() {
         val all = sending(
             StepKind.MADE_READY to StepState.NotNeeded,
@@ -69,7 +83,7 @@ class SendingTest {
             StepKind.FETCHES_SOUND to StepState.Hangs(5, 6),
             StepKind.PLAYING to StepState.Going(7, 8),
         ).copy(
-            to = Receiver("TV", SendWay.TOTUM_TV, "Totum TV", "1.2", Plays.SaidByIt(listOf(Shape("avc1")))),
+            to = Receiver("TV", SendWay.TOTUM_TV, "A model", "Totum TV", "1.2", Plays.SaidByIt(listOf(Shape("avc1")))),
             picture = film.copy(made = Made.Repackaged("mkv", "mp4"), heightNow = 720),
             sound = Part.LeftOut(Why(Reason.CANNOT_BE_READ)),
             from = ComesFrom.PI,
@@ -147,7 +161,7 @@ class SendingTest {
         ).inOneLine()
 
         listOf(
-            "film to \"TV\" over DLNA [app=? version=?]",
+            "film to \"TV\" over DLNA [model=? app=? version=?]",
             "FETCHES_SOUND HANGS (usually 2000ms)",
             "hvc1/mp4/1080p converted from av01 (CANNOT_PLAY_THIS_FORMAT)",
             "dropped after 3000ms (REFUSED: 701)",

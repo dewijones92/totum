@@ -5,6 +5,11 @@ import android.os.Handler
 import android.os.Looper
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.domain.QualityLabel
+import com.dewijones92.totum.domain.sending.Reason
+import com.dewijones92.totum.domain.sending.Receiver
+import com.dewijones92.totum.domain.sending.Sending
+import com.dewijones92.totum.domain.sending.SendingText
+import com.dewijones92.totum.domain.sending.Why
 import com.dewijones92.totum.playback.CastCodecStep
 import com.dewijones92.totum.playback.CastProblem
 import com.dewijones92.totum.playback.CastStage
@@ -37,8 +42,17 @@ internal class CastStatus(private val tellTheApp: (Bundle) -> Unit) : CastTvPort
     private var nearbyRefusal: NearbyRefusal? = null
     private var nearbyRefusals = 0
     private var pictureParked = false
+    private var sending: List<Sending> = emptyList()
+    private val sendings = PhoneSendings(onMain = { main.post(it) }) { all ->
+        sending = all
+        publish()
+    }
 
     override fun current(): CastTv? = tv
+
+    override fun sendings(mediaId: String): SendingRecorder? = sendings.active
+
+    fun connecting(to: Receiver) = sendings.connecting(to)
 
     override fun videos(
         refused: Map<String, String>,
@@ -125,6 +139,7 @@ internal class CastStatus(private val tellTheApp: (Bundle) -> Unit) : CastTvPort
 
     fun nearbyMissed(deviceId: String, problem: String) {
         main.post {
+            sendings.didNotConnect(Why(Reason.DID_NOT_CONNECT, problem))
             nearbyMiss = NearbyMiss(deviceId, (nearbyMiss?.count ?: 0) + 1)
             nearbyProblem = problem
             publish()
@@ -155,8 +170,9 @@ internal class CastStatus(private val tellTheApp: (Bundle) -> Unit) : CastTvPort
         }
     }
 
-    fun connected(now: CastTv?) {
+    fun connected(now: CastTv?, to: Receiver? = null) {
         tv = now
+        if (now == null) sendings.ended() else sendings.connected(to ?: Receiver(now.name))
         if (now == null) {
             refusals = emptyMap()
             sent = emptyMap()
@@ -189,6 +205,7 @@ internal class CastStatus(private val tellTheApp: (Bundle) -> Unit) : CastTvPort
             putBundle(EXTRA_SCREENS, Bundle().apply { screens.forEach { putString(it.id, it.name) } })
             screenPage?.let { putString(EXTRA_SCREEN_PAGE, it) }
             putNearby()
+            putStringArrayList(EXTRA_SENDINGS, ArrayList(sending.map(SendingText::write)))
             putBoolean(EXTRA_PICTURE_PARKED, pictureParked)
         }
         tellTheApp(extras)
@@ -243,6 +260,7 @@ internal class CastStatus(private val tellTheApp: (Bundle) -> Unit) : CastTvPort
         const val EXTRA_CAST_STAGE_ITEM: String = "cast_stage_item"
         const val EXTRA_CAST_STAGE_PERCENT: String = "cast_stage_percent"
         const val EXTRA_CAST_FETCH_HEIGHT: String = "cast_fetch_height"
+        const val EXTRA_SENDINGS: String = "sendings"
         const val EXTRA_SCREENS: String = "screens"
         const val EXTRA_SCREEN_PAGE: String = "screen_page"
         const val EXTRA_NEARBY_DEVICE: String = "nearby_device"

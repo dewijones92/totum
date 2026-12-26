@@ -54,6 +54,7 @@ import com.dewijones92.totum.playback.cast.LocalManifests
 import com.dewijones92.totum.playback.cast.NearbyCastSession
 import com.dewijones92.totum.playback.cast.NearbyCommandWire
 import com.dewijones92.totum.playback.cast.RisingCount
+import com.dewijones92.totum.playback.cast.SendingsHeard
 import com.dewijones92.totum.playback.cast.airplay.HapCredentials
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import com.dewijones92.totum.playback.cast.nearbyConnection
@@ -300,6 +301,7 @@ public class Media3PlaybackController(
     private var castStageItem: String? = null
     private var castStage: CastStage? = null
     private var castStagePercent: Int? = null
+    private val sendings = SendingsHeard()
     private var castFetchHeights: Map<String, Int> = emptyMap()
     private val castLoad = CastLoadHold<Media3MediaItem>(SystemClock::elapsedRealtime)
     private val named = NamedByTotum(casting = { castDeviceName != null }, sentLast = { castLoad.unnamed() })
@@ -1119,6 +1121,7 @@ public class Media3PlaybackController(
             CastStage.entries.firstOrNull { it.name == name }
         }
         castStagePercent = extras.getInt(CastStatus.EXTRA_CAST_STAGE_PERCENT, -1).takeIf { it >= 0 }
+        sendings.take(extras.getStringArrayList(CastStatus.EXTRA_SENDINGS).orEmpty())
         val screens = extras.getBundle(CastStatus.EXTRA_SCREENS)
         _screens.value = ScreenTargets(
             present = screens?.keySet()?.map { ScreenTarget(it, screens.getString(it).orEmpty()) }.orEmpty(),
@@ -1791,6 +1794,7 @@ public class Media3PlaybackController(
             castVolume = castVolumeOf(),
             castStage = castStage.takeIf { castStageItem == current.mediaId },
             castStagePercent = castStagePercent.takeIf { castStageItem == current.mediaId },
+            sending = sendings.about(current.mediaId),
             live = LocalManifests.isLive(current.localConfiguration?.uri?.toString()),
             isBuffering = playbackState == Player.STATE_BUFFERING,
             wantsToPlay = playWhenReady,

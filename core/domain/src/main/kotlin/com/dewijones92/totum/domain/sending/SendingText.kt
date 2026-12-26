@@ -34,7 +34,7 @@ public object SendingText {
 /** One line for the log and a report: the same facts as on the card. */
 public fun Sending.inOneLine(): String = buildString {
     append("${itemId ?: "no item"} to \"${to.name}\" over ${to.way} ")
-    append("[app=${to.app ?: "?"} version=${to.version ?: "?"}]: ")
+    append("[model=${to.model ?: "?"} app=${to.app ?: "?"} version=${to.version ?: "?"}]: ")
     append(steps.joinToString(", ") { "${it.kind} ${it.state.inShort()}" })
     append("; picture ${picture.inShort()}; sound ${sound.inShort()}; from $from")
     fetched?.let { append("; fetched ${it.bytes}B at ${it.bitsPerSecond ?: "?"}bit/s") }

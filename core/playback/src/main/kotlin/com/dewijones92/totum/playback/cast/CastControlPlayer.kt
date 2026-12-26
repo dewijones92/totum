@@ -11,6 +11,9 @@ import androidx.media3.common.SimpleBasePlayer
 import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.util.UnstableApi
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.domain.sending.Reason
+import com.dewijones92.totum.domain.sending.StepKind
+import com.dewijones92.totum.domain.sending.Why
 import com.dewijones92.totum.playback.SeekSteps
 import com.dewijones92.totum.playback.cast.control.CastControl
 import com.dewijones92.totum.playback.cast.control.CastReading
@@ -60,6 +63,7 @@ internal class CastControlBridge<T>(
     private val onStoppedThere: (stopped: Boolean) -> Unit = {},
     private val onRefused: (NearbyRefusal) -> Unit = {},
     private val endsAtMs: (mediaId: String) -> Long? = { null },
+    private val sendings: (mediaId: String) -> SendingRecorder? = { null },
     private val now: () -> Long = System::currentTimeMillis,
     private val io: Executor = defaultIoExecutor(),
     private val scheduler: ScheduledExecutorService? = defaultPollScheduler(),
@@ -402,21 +406,25 @@ internal class CastControlBridge<T>(
                     "mime=$mime picture=${stream.picture} direct=${stream.direct} " +
                     "startAtMs=$startAtMs wantsToPlay=${!shouldPause}",
             )
+            sendings(meta.mediaId)?.going(StepKind.ASKED_TO_PLAY, meta.mediaId)
             val result = runCatching { control.load(stream.url, mime, meta.title, startAtMs, stream.picture) }
             if (result.isFailure) {
                 val err = result.exceptionOrNull()?.message ?: "load failed"
                 Diag.warn(TAG, "dewidebug nearby load failed for ${meta.mediaId}: $err", result.exceptionOrNull())
-                markFailed(control, generation, meta.mediaId, err)
+                markFailed(control, generation, meta.mediaId, err, Why(Reason.REFUSED, err))
                 return@execute
             }
+            var arrived = false
             val pauseNow = synchronized(lock) {
                 val newest = activeControl === control && loadGeneration == generation
                 if (newest) {
+                    arrived = true
                     arrivedGeneration = generation
                     place.arrived()
                 }
                 newest && !wantsToPlay && !waiting
             }
+            if (arrived) tellTaken(meta.mediaId, begins = !pauseNow)
             if (pauseNow) {
                 Diag.log(TAG, "dewidebug nearby pausing immediately after load (playWhenReady=false)")
                 runCatching { control.pause(true) }
@@ -433,12 +441,25 @@ internal class CastControlBridge<T>(
         return !stillWanted
     }
 
-    private fun markFailed(control: CastControl, generation: Long, mediaId: String, reason: String) {
+    private fun tellTaken(mediaId: String, begins: Boolean) {
+        val sending = sendings(mediaId) ?: return
+        sending.done(StepKind.ASKED_TO_PLAY, mediaId)
+        if (begins) sending.going(StepKind.PLAYING, mediaId)
+    }
+
+    private fun markFailed(
+        control: CastControl,
+        generation: Long,
+        mediaId: String,
+        reason: String,
+        refused: Why? = null,
+    ) {
         val refusal = synchronized(lock) {
             if (activeControl !== control || loadGeneration != generation) return
             cancelPollLocked()
             refusedLocked(mediaId, reason, place.askedMs)
         }
+        refused?.let { sendings(mediaId)?.failed(StepKind.ASKED_TO_PLAY, it, mediaId) }
         tellOf(refusal)
         onStateChanged()
     }
@@ -489,7 +510,11 @@ internal class CastControlBridge<T>(
             "dewidebug nearby onEnded item=${id ?: "?"} failed=$didFail placeByOurClock=$byOurClock" +
                 stoppedAtMs?.let { "; it was at ${it}ms, short of its end, so it waits here" }.orEmpty(),
         )
-        refusal?.let(::tellOf)
+        if (refusal != null) {
+            sendings(refusal.mediaId)
+                ?.failed(StepKind.PLAYING, Why(Reason.STOPPED_WITH_AN_ERROR), refusal.mediaId)
+            tellOf(refusal)
+        }
         if (stoppedAtMs != null) onStoppedThere(true)
         onStateChanged()
     }
@@ -592,6 +617,7 @@ internal class CastControlPlayer(
     onStoppedThere: (stopped: Boolean) -> Unit = {},
     onRefused: (NearbyRefusal) -> Unit = {},
     endsAtMs: (mediaId: String) -> Long? = { null },
+    sendings: (mediaId: String) -> SendingRecorder? = { null },
     now: () -> Long = System::currentTimeMillis,
 ) : SimpleBasePlayer(Looper.getMainLooper()) {
 
@@ -615,6 +641,7 @@ internal class CastControlPlayer(
         onStoppedThere = onStoppedThere,
         onRefused = onRefused,
         endsAtMs = endsAtMs,
+        sendings = sendings,
         now = now,
     )
 

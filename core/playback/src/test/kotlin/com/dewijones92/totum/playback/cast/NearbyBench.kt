@@ -75,6 +75,7 @@ internal fun bridge(
     onStoppedThere: (Boolean) -> Unit = {},
     onRefused: (NearbyRefusal) -> Unit = {},
     endsAtMs: (String) -> Long? = { null },
+    sendings: (String) -> SendingRecorder? = { null },
 ): CastControlBridge<FakeItem> = CastControlBridge(
     itemMeta = { NearbyItemMeta(it.id, it.title, it.durationMs) },
     urlFor = urlFor,
@@ -85,6 +86,7 @@ internal fun bridge(
     onStoppedThere = onStoppedThere,
     onRefused = onRefused,
     endsAtMs = endsAtMs,
+    sendings = sendings,
     now = now,
     io = io,
     scheduler = null,

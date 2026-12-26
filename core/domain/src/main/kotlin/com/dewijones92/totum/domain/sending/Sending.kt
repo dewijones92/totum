@@ -30,6 +30,7 @@ public data class Sending(
 public data class Receiver(
     val name: String,
     val way: SendWay = SendWay.UNKNOWN,
+    val model: String? = null,
     val app: String? = null,
     val version: String? = null,
     val plays: Plays = Plays.Unknown,
@@ -164,6 +165,7 @@ public enum class Reason {
 
     /** It was fetched and then nothing played. */
     DID_NOT_START,
+    STOPPED_WITH_AN_ERROR,
 
     /** Totum gives every device this kind of sound. */
     NEARLY_EVERY_DEVICE_PLAYS_IT,

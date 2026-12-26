@@ -1,0 +1,112 @@
+package com.dewijones92.totum.playback.cast
+
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import com.dewijones92.totum.domain.sending.Reason
+import com.dewijones92.totum.domain.sending.Receiver
+import com.dewijones92.totum.domain.sending.Sending
+import com.dewijones92.totum.domain.sending.SendingText
+import com.dewijones92.totum.domain.sending.StepKind
+import com.dewijones92.totum.domain.sending.StepState
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.IOException
+import java.lang.reflect.Proxy
+
+class WhatPlaysThereIsToldTest {
+
+    private var told: List<Sending> = emptyList()
+    private val recorder = SendingRecorder(Receiver("TV")) { told = it }
+
+    private fun state(kind: StepKind) = told.single().steps.first { it.kind == kind }.state
+
+    private fun player(plays: Boolean, item: MediaItem): Player =
+        Proxy.newProxyInstance(Player::class.java.classLoader, arrayOf(Player::class.java)) { _, method, _ ->
+            when (method.name) {
+                "isPlaying" -> plays
+                "getCurrentMediaItem" -> item
+                else -> error("not asked for: ${method.name}")
+            }
+        } as Player
+
+    private fun item(id: String) = MediaItem.Builder().setMediaId(id).build()
+
+    @Test
+    fun `an item is told as playing when the device plays it, not before`() {
+        recorder.begin("film")
+        val watch = SendingWatch({ recorder })
+
+        watch.look(player(plays = false, item("film")))
+        assertEquals(StepState.Waiting, state(StepKind.PLAYING))
+
+        watch.look(player(plays = true, item("film")))
+        assertTrue(state(StepKind.PLAYING) is StepState.Done)
+    }
+
+    @Test
+    fun `a receiver that names nothing plays what Totum sent it`() {
+        recorder.begin("film")
+        val watch = SendingWatch({ recorder }, sentItem = { item("film") })
+
+        watch.look(player(plays = true, item("")))
+
+        assertTrue(state(StepKind.PLAYING) is StepState.Done)
+    }
+
+    private fun loads(control: FakeCastControl) {
+        val player = bridge(
+            urlFor = { item, _ ->
+                recorder.begin(item.id)
+                NearbyStream("http://192.0.2.5/c/${item.id}/hls.m3u8", direct = false, picture = true)
+            },
+            sendings = { recorder },
+        )
+        player.attach(control)
+        player.setMediaItems(listOf(FakeItem("film", "film")), startIndex = 0, startPositionMs = 0)
+        player.setPlayWhenReady(true)
+        player.prepare()
+    }
+
+    @Test
+    fun `a device that took the item was asked to play it, and now has to begin`() {
+        loads(FakeCastControl())
+
+        assertTrue(state(StepKind.ASKED_TO_PLAY) is StepState.Done)
+        assertTrue(state(StepKind.PLAYING) is StepState.Going)
+    }
+
+    @Test
+    fun `a device that refuses it is told with its own words`() {
+        loads(FakeCastControl().apply { onLoad = { throw IOException("701 transition not available") } })
+
+        val failed = state(StepKind.ASKED_TO_PLAY) as StepState.Failed
+        assertEquals(Reason.REFUSED, failed.why.reason)
+        assertEquals("701 transition not available", failed.why.said?.words)
+    }
+
+    @Test
+    fun `a device that stops with an error did not finish it`() {
+        val control = FakeCastControl()
+        loads(control)
+
+        control.onEnded(true)
+
+        assertEquals(Reason.STOPPED_WITH_AN_ERROR, (state(StepKind.PLAYING) as StepState.Failed).why.reason)
+    }
+
+    @Test
+    fun `the app hears about its item, or about the device alone, and never about another item`() {
+        val heard = SendingsHeard()
+        heard.take(listOf(SendingText.write(Sending(to = Receiver("TV"))), "no sending at all"))
+        assertEquals("TV", heard.about("film")?.to?.name)
+
+        heard.take(listOf(SendingText.write(Sending("song", Receiver("TV")))))
+        assertNull(heard.about("film"))
+        assertEquals("song", heard.about("song")?.itemId)
+
+        heard.take(emptyList())
+        assertNull(heard.about("song"))
+    }
+}

@@ -29,7 +29,7 @@ public fun Sending.now(paused: Boolean = false): SendNow {
         hangs != null -> SendNow.Hangs(hangs.first, hangs.second.startedAtMs, hangs.second.usuallyMs)
         going?.first == StepKind.MADE_READY -> SendNow.MakingReady(picture, sound, going.second.percent)
         going != null -> SendNow.Doing(going.first)
-        isPlaying -> SendNow.OnTheDevice(paused, picture, sound)
+        isPlaying || (paused && nextStep() == StepKind.PLAYING) -> SendNow.OnTheDevice(paused, picture, sound)
         else -> nextStep()?.let(SendNow::Doing) ?: SendNow.Unknown
     }
 }
