@@ -108,7 +108,8 @@ class HermesAdapterContractTest {
                     assertTrue("every row says when it was added, got $added", (added ?: 0) > 0)
                     JsonObject(row.jsonObject - "addedAtMs")
                 }
-                JsonObject(deck.jsonObject - "revision" - "revisionMark" - "lastStart" + ("entries" to JsonArray(rows)))
+                val steady = deck.jsonObject - "revision" - "revisionMark" - "lastStart" - "sending"
+                JsonObject(steady + ("entries" to JsonArray(rows)))
             },
         )
         return JsonObject(answer.jsonObject + ("targets" to plain))

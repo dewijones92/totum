@@ -1,42 +1,19 @@
 package com.dewijones92.totum.playback.cast
 
 import com.dewijones92.totum.domain.QualityLabel
-import com.dewijones92.totum.domain.VideoCodecFamily
-import com.dewijones92.totum.playback.CastCodecStep
-import com.dewijones92.totum.playback.CastProblem
-import com.dewijones92.totum.playback.CastStage
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class TvVideosTest {
 
-    private class Published(
-        val refused: Map<String, String>,
-        val sent: Map<String, QualityLabel>,
-        val fetching: Map<String, Int>,
-        val dropped: Map<String, Int>,
-    )
+    private class Published(val refused: Map<String, String>, val sent: Map<String, QualityLabel>)
 
     private class RecordingTv : CastTvPort {
         val published = mutableListOf<Published>()
         override fun current(): CastTv? = null
-        override fun videos(
-            refused: Map<String, String>,
-            sent: Map<String, QualityLabel>,
-            fetchingHeights: Map<String, Int>,
-            droppedFrom: Map<String, Int>,
-        ) {
-            published += Published(refused, sent, fetchingHeights, droppedFrom)
+        override fun videos(refused: Map<String, String>, sent: Map<String, QualityLabel>) {
+            published += Published(refused, sent)
         }
-
-        val codecSteps = mutableListOf<Map<String, CastCodecStep>>()
-
-        override fun codecSteps(steps: Map<String, CastCodecStep>) {
-            codecSteps += steps
-        }
-
-        override fun problem(now: CastProblem?) = Unit
-        override fun stage(mediaId: String, now: CastStage?, percent: Int?) = Unit
     }
 
     private val tv = RecordingTv()
@@ -77,21 +54,8 @@ class TvVideosTest {
     }
 
     @Test
-    fun `the height being fetched and the height stepped down from are published per video`() {
-        videos.fetching("a", 2160)
-        videos.steppedDown("a", 2160)
-        videos.steppedDown("b", 1440)
-
-        val last = tv.published.last()
-        assertEquals(mapOf("a" to 2160), last.fetching)
-        assertEquals(mapOf("a" to 2160, "b" to 1440), last.dropped)
-    }
-
-    @Test
-    fun `forgetting a video drops all four facts about it and publishes once`() {
+    fun `forgetting a video drops what was sent and publishes once`() {
         videos.sent("a", hd)
-        videos.fetching("a", 1080)
-        videos.steppedDown("a", 2160)
         videos.refused("b", "no")
         val before = tv.published.size
 
@@ -100,8 +64,6 @@ class TvVideosTest {
         assertEquals(before + 1, tv.published.size)
         val last = tv.published.last()
         assertEquals(emptyMap<String, QualityLabel>(), last.sent)
-        assertEquals(emptyMap<String, Int>(), last.fetching)
-        assertEquals(emptyMap<String, Int>(), last.dropped)
         assertEquals(mapOf("b" to "no"), last.refused)
     }
 
@@ -124,26 +86,5 @@ class TvVideosTest {
         val last = tv.published.last()
         assertEquals(emptyMap<String, QualityLabel>(), last.sent)
         assertEquals(emptyMap<String, String>(), last.refused)
-    }
-
-    @Test
-    fun `a codec step is published, and forgotten with the item`() {
-        val step = CastCodecStep(VideoCodecFamily.VP9, VideoCodecFamily.AVC)
-
-        videos.codecStepped("a", step)
-        assertEquals(mapOf("a" to step), tv.codecSteps.last())
-
-        videos.forget("a")
-        assertEquals(emptyMap<String, CastCodecStep>(), tv.codecSteps.last())
-    }
-
-    @Test
-    fun `a codec step names what was refused and what comes next, and survives the extras bundle`() {
-        val step = CastCodecStep(VideoCodecFamily.VP9, VideoCodecFamily.AVC)
-
-        assertEquals(step, CastCodecStep.decode(step.encode()))
-        assertEquals(CastCodecStep(VideoCodecFamily.VP9, null), CastCodecStep.decode("VP9>"))
-        assertEquals(null, CastCodecStep.decode("nonsense"))
-        assertEquals(null, CastCodecStep.decode(null))
     }
 }

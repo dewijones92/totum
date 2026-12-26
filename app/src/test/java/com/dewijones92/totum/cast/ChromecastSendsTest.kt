@@ -131,7 +131,7 @@ class ChromecastSendsTest {
                 targets.select(null)
             },
             playOnPhone = { queue.playNow(it) },
-            chromecast = ChromecastPorts(
+            ports = DeviceSendPorts(
                 starts = starts,
                 operations = operations,
                 connecting = { "Connecting to $it" },
@@ -472,7 +472,7 @@ class ChromecastSendsTest {
         rig.fails()
         runCurrent()
 
-        rig.nearby.chromecasts.tryAgain(rig.starts.toSay.value!!)
+        rig.nearby.sends.tryAgain(rig.starts.toSay.value!!)
         runCurrent()
         rig.connects()
         runCurrent()
@@ -491,7 +491,7 @@ class ChromecastSendsTest {
         rig.starts.sessionStarting(rig.session, null)
         rig.fails()
 
-        rig.nearby.chromecasts.tryAgain(rig.starts.toSay.value!!)
+        rig.nearby.sends.tryAgain(rig.starts.toSay.value!!)
         runCurrent()
         rig.connects()
         runCurrent()
@@ -638,7 +638,7 @@ class ChromecastSendsTest {
         advanceTimeBy(60_000)
         assertTrue(rig.playback.played.isEmpty())
 
-        rig.nearby.chromecasts.tryAgain(rig.starts.toSay.value!!)
+        rig.nearby.sends.tryAgain(rig.starts.toSay.value!!)
         runCurrent()
         rig.connects()
         runCurrent()
@@ -656,7 +656,7 @@ class ChromecastSendsTest {
             assertTrue(rig.playback.played.isEmpty())
             assertTrue(rig.queue.state.value.entries.isEmpty())
 
-            rig.nearby.chromecasts.tryAgain(rig.starts.toSay.value!!)
+            rig.nearby.sends.tryAgain(rig.starts.toSay.value!!)
             runCurrent()
             rig.connects()
             runCurrent()

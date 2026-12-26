@@ -1,6 +1,7 @@
 package com.dewijones92.totum.playback.cast.control
 
 import com.dewijones92.totum.domain.CastScreen
+import com.dewijones92.totum.domain.sending.SendWay
 import com.dewijones92.totum.playback.cast.CastFormat
 
 public data class CastTrack(
@@ -46,6 +47,7 @@ public interface CastControl {
     public var onLost: (reason: String) -> Unit
     public suspend fun reachable(): Boolean
     public val whyUnreachable: String? get() = null
+    public val way: SendWay get() = SendWay.UNKNOWN
     public val model: String? get() = null
     public val screen: CastScreen? get() = null
     public val keepsAddressesPrivate: Boolean get() = false

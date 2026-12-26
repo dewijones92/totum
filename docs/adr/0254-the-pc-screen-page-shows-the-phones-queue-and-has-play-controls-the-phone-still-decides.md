@@ -2,7 +2,7 @@
 title: The PC screen page shows the phone's queue and has play controls; the phone still decides
 kind: adr
 status: accepted
-updated: 2026-12-24
+updated: 2026-12-26
 ---
 
 # 254. The PC screen page shows the phone's queue and has play controls; the phone still decides
@@ -163,9 +163,9 @@ and an empty queue, a second ▶️ before the first start has run and while its
 that never ends holding back ▶️ for 25 s and no longer, the version).
 
 **The page in a browser, in CI (since 23 Dec 2026).** The `ci.yml` job "PC screen page (browser)" runs
-`tools/cast-bench/screen/queue-screen.sh` with a pinned Playwright on every Totum change: 58 checks on the LAN shape and
-the same 58 on the relay shape. A failed check fails the job, and a build only becomes the stable release when it passed.
-On a pull request it keeps three pictures of the page and the log of every check. The stand-in phone does its own
+`tools/cast-bench/screen/queue-screen.sh` with a pinned Playwright on every Totum change: 60 checks on the LAN shape and
+the same 60 on the relay shape. A failed check fails the job, and a build only becomes the stable release when it passed.
+On a pull request it keeps four pictures of the page and the log of every check. The stand-in phone does its own
 ignoring of a second ▶️, so the browser run proves that the page sends it and says "⏳ Starting…"; the phone's own guard
 is proved by the JVM tests.
 

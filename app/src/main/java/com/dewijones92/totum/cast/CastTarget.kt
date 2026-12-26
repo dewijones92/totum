@@ -14,6 +14,7 @@ import com.dewijones92.totum.operations.showingEach
 import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.playback.cast.PlayServices
 import com.dewijones92.totum.playback.cast.SessionStartWatch
+import com.dewijones92.totum.playback.cast.WhyOnlySound
 import com.dewijones92.totum.queue.playCurrentOrNext
 import com.dewijones92.totum.queue.playForAScreen
 import com.google.android.gms.cast.CastDevice
@@ -223,6 +224,7 @@ fun startCastScreens(container: AppContainer, context: Context) {
         itemOnItsWay = { container.nearbyDevices.itemOnItsWay },
         scope = container.applicationScope,
     ).start()
+    container.applicationScope.tellWhyOnlySound(container.playbackQueue, WhyOnlySound::tell)
 }
 
 private val PlaybackState.replayable: Boolean

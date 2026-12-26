@@ -2,10 +2,6 @@ package com.dewijones92.totum.playback.cast
 
 import android.os.Looper
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.dewijones92.totum.domain.VideoCodecFamily
-import com.dewijones92.totum.playback.CastCodecStep
-import com.dewijones92.totum.playback.CastProblem
-import com.dewijones92.totum.playback.CastStage
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -21,13 +17,8 @@ class CastNewsIsToldOnTheMainThreadTest {
 
     @Test
     fun everyKindOfNewsFromAnotherThreadIsToldOnTheMainOne() {
-        val step = CastCodecStep(VideoCodecFamily.entries.first(), null)
         val news = mapOf<String, () -> Unit>(
-            "videos" to { status.videos(mapOf("a" to "refused"), emptyMap(), emptyMap(), emptyMap()) },
-            "codecSteps" to { status.codecSteps(mapOf("a" to step)) },
-            "problem" to { status.problem(CastProblem.NO_ADDRESS) },
-            "failed" to { status.failed("a", "the speaker refused it") },
-            "stage" to { status.stage("a", CastStage.PREPARING, null) },
+            "videos" to { status.videos(mapOf("a" to "refused"), emptyMap()) },
             "screens" to { status.screens(emptyList()) },
             "screenPage" to { status.screenPage("http://192.0.2.1/") },
             "nearby" to { status.nearby("Kitchen") },

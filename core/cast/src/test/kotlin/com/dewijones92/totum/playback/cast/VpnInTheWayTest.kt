@@ -1,5 +1,6 @@
 package com.dewijones92.totum.playback.cast
 
+import com.dewijones92.totum.domain.sending.StepState
 import com.dewijones92.totum.playback.CastProblem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -69,8 +70,6 @@ class VpnInTheWayTest {
             override fun videos(
                 refused: Map<String, String>,
                 sent: Map<String, com.dewijones92.totum.domain.QualityLabel>,
-                fetchingHeights: Map<String, Int>,
-                droppedFrom: Map<String, Int>,
             ) = Unit
 
             override fun problem(now: CastProblem?) {
@@ -83,5 +82,19 @@ class VpnInTheWayTest {
         reach.reached("item", "192.168.0.50")
 
         assertEquals(listOf(CastProblem.VPN_IN_THE_WAY, null), said)
+    }
+
+    @Test
+    fun `once the TV fetches after all, the card says no more that the VPN is in the way`() {
+        val tv = FakeCastTv()
+        tv.sendings("item").begin("item")
+        val reach = CastReach(tv, vpnInTheWay = { true }, later = { _, _ -> })
+        fun failed() = tv.told.single().steps.any { it.state is StepState.Failed }
+
+        reach.handedOver("item", "token")
+        assertTrue(failed())
+        reach.reached("item", "192.168.0.50")
+
+        assertFalse(failed())
     }
 }

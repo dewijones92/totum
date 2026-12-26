@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.withTimeoutOrNull
 
-enum class CastTrouble { FAILED, SAID_NOTHING, NOT_THERE, NOT_PICKED_UP }
+enum class CastTrouble { FAILED, SAID_NOTHING, NOT_THERE, NOT_PICKED_UP, NOT_REACHED }
 
 sealed interface CastStartEnd {
     val device: String
@@ -24,7 +24,16 @@ sealed interface CastStartEnd {
         val trouble: CastTrouble,
         val inARow: Int,
         val atMs: Long,
+        /** The whole message, where the one who tried knows more than that it failed. */
+        val said: String? = null,
     ) : CastStartEnd
+}
+
+/** What is heard of a device that the playback service connects to. */
+internal sealed interface Heard {
+    data object Connected : Heard
+    data class Missed(val said: String?) : Heard
+    data object Newer : Heard
 }
 
 class CastStarts(private val nowMs: () -> Long) {
@@ -69,15 +78,12 @@ class CastStarts(private val nowMs: () -> Long) {
             now.startingAtMs = before.startingAtMs
         } else {
             before?.session?.let { letGoSession = it }
-            if (before != null) left(before, device)
+            if (before != null && !before.device.equals(device, ignoreCase = true)) {
+                Diag.log(TAG, "dewidebug $device was chosen while ${before.device} was still starting")
+                ends.tryEmit(CastStartEnd.LeftForAnother(before.device, device))
+            }
         }
         attempt = now
-    }
-
-    private fun left(before: Attempt, other: String) {
-        if (before.device.equals(other, ignoreCase = true)) return
-        Diag.log(TAG, "dewidebug $other was chosen while ${before.device} was still starting")
-        ends.tryEmit(CastStartEnd.LeftForAnother(before.device, other))
     }
 
     @Synchronized
@@ -164,6 +170,22 @@ class CastStarts(private val nowMs: () -> Long) {
         }
     }
 
+    /** For a device that is no Chromecast: [ask] connects and waits for what is heard of it. */
+    internal suspend fun reach(device: String, ask: suspend () -> Heard): CastStartEnd {
+        val mine = Attempt(device, null, nowMs())
+        val heard = ask()
+        return synchronized(this) {
+            when (heard) {
+                Heard.Newer -> CastStartEnd.LeftForAnother(device, "something newer")
+                is Heard.Missed -> trouble(mine, CastTrouble.NOT_REACHED, heard.said ?: "no reason given", heard.said)
+                Heard.Connected -> CastStartEnd.Connected(device).also {
+                    failures.remove(device)
+                    if (unsaid.value?.device == device) unsaid.value = null
+                }
+            }
+        }
+    }
+
     @Synchronized
     fun letGo(device: String, why: String) {
         val mine = attempt?.takeIf { it.device.equals(device, ignoreCase = true) }
@@ -187,10 +209,15 @@ class CastStarts(private val nowMs: () -> Long) {
         return trouble(mine ?: Attempt(device, null, nowMs()), trouble, why)
     }
 
-    private fun trouble(mine: Attempt, trouble: CastTrouble, why: String): CastStartEnd.Problem {
+    private fun trouble(
+        mine: Attempt,
+        trouble: CastTrouble,
+        why: String,
+        said: String? = null,
+    ): CastStartEnd.Problem {
         val now = nowMs()
         val before = failures[mine.device]
-        val problem = CastStartEnd.Problem(mine.device, mine.routeId, trouble, (before?.count ?: 0) + 1, now)
+        val problem = CastStartEnd.Problem(mine.device, mine.routeId, trouble, (before?.count ?: 0) + 1, now, said)
         failures[mine.device] = Failures(problem.inARow, now)
         if (attempt === mine) attempt = null
         Diag.warn(
@@ -200,7 +227,7 @@ class CastStarts(private val nowMs: () -> Long) {
                 "[failed in a row=${problem.inARow}, the one before=${before?.let { "${now - it.lastAtMs}ms ago" }}]",
         )
         if (!mine.device.equals(saidByTheOneWhoWaits, ignoreCase = true)) unsaid.value = problem
-        ends.tryEmit(problem)
+        if (trouble != CastTrouble.NOT_REACHED) ends.tryEmit(problem)
         return problem
     }
 

@@ -1,5 +1,7 @@
 package com.dewijones92.totum.playback.cast
 
+import com.dewijones92.totum.domain.sending.StepKind
+import com.dewijones92.totum.domain.sending.StepState
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -33,13 +35,15 @@ class CastManifestFailureTest {
     private fun get(url: String) = fetchFrom(url.replace("http://pi:$port", "http://127.0.0.1:$port"))
 
     @Test
-    fun `a manifest that fails three times tells the user why, and the stage is never marked done`() {
+    fun `a manifest that fails three times tells the user why, and its step is never ticked off`() {
         val url = server.urlFor(CastItem("a", "https://example.com/talk.mp3", listening = true))!!
 
         repeat(3) { assertEquals(502, get(url).first) }
 
         assertEquals(listOf<Pair<String, String?>>("a" to CastFailures.trackListAtTheEnd), tv.failures)
-        assertTrue(tv.stages.toString(), tv.stages.none { it.second == null })
+        val steps = tv.everythingTold.map { told -> told.steps.first { it.kind == StepKind.MADE_READY }.state }
+        assertTrue("$steps", steps.last() is StepState.Failed)
+        assertTrue("$steps", steps.none { it is StepState.Done })
     }
 
     @Test

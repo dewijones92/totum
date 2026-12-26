@@ -34,7 +34,8 @@ Shorts all ask it; no cast code decides it again.
 | A device without one | never | always |
 
 - **Mobile data** counts only for bytes that come over it, and not in Watch mode. A film saved on the phone keeps its picture. The cast strip
-  says `📶 Sound only, to save mobile data` and **Show the picture** brings it, for that one item, because it costs money.
+  says `📶 Sound only, to save mobile data` and **Show the picture** brings it, for that one item, because it costs money. If the
+  picture does not come, the sound goes on for the same reason as before, so the button is still there.
 - **Listen or Watch on a screen** holds until that device is let go and is then forgotten. The phone's saved mode is not touched, by a tap or
   by the data saver, which also leaves a picture alone that was asked for there.
 - **A device chosen while something plays**: it is loaded once more, at its place and paused if it was paused, only when the answer changed
@@ -46,6 +47,7 @@ Shorts all ask it; no cast code decides it again.
 
 ## Consequences
 
+- The card "What is happening" gives the same reason ([ADR 303](0303-one-card-says-what-is-happening-while-something-is-sent.md)); `SoundWhy` is where it comes from.
 - The Pi already answers the same for its own devices (`TargetState.showsPicture`, `TargetDeck.wantsPicture`): a kind with a picture gets the
   picture whatever the item is. It knows no mobile data, being on the home network, and offers no Listen for a TV.
 - The kid lock and the bedtime rules are not touched. While kids' TV runs, the rule gives a TV its picture as for anyone else.

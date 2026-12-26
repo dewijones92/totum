@@ -36,7 +36,7 @@ asks it. A start ends as connected, as a problem (failed, said nothing, not ther
   ([Chromecast help](https://support.google.com/chromecast/answer/3249268)). It is no promise.
 - **An old cast that cannot be picked up again** is said only if Totum was casting since it was opened. Otherwise it is only logged.
 
-**With a TV chosen, nothing starts until the TV is connected.** `ChromecastSends` waits up to 20 s, shown in the progress strip with Cancel.
+**With a TV chosen, nothing starts until the TV is connected.** `DeviceSends` (`ChromecastSends` until ADR 303) waits up to 20 s, shown in the progress strip with Cancel.
 
 - If it fails, what was loaded, the queue and the chosen device stay as they were. **Try again** sends the same item.
 - Cancel, or another device, also lets go of the route, so that the TV does not connect a moment later and take over.
