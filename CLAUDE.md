@@ -162,6 +162,7 @@ expressive UI, never template-default, palette only in `theme/Color.kt`, **dynam
   `YtDlpEngineContract` for every `YtDlpEngine` (ADR 189).
 - **Kinds**: music and audiobooks are `MediaContentKind`s with their own rules (an audiobook never skips silence; music is
   never passed over as finished, rewound on resume or ended by a silent tail). Check the kind before adding behaviour.
+- **Casting**: a change is not done until every receiver in the matrix was considered, CastBay included (ADR 299).
 - **Pi targets**: a new protocol is one more `CastControl` behind the one cast player and `CastStreamServer` (ADRs 156, 174),
   or a `TargetPlayer` when the device is handed an id (ADR 187); power is `DevicePower` (ADR 177), colour `TargetColours.of`
   (ADR 170), the sleep fade `SleepFade` (ADR 166).
