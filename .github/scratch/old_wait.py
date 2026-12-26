@@ -18,3 +18,8 @@ p='core/playback/src/main/kotlin/com/dewijones92/totum/playback/cast/ConnectAtte
 s=open(p,encoding='utf-8').read()
 r('scope.launch { endWhenTooSlow(mine, onFailed) }','scope.launch { }')
 open(p,'w',encoding='utf-8').write(s)
+p='core/cast/src/main/kotlin/com/dewijones92/totum/playback/cast/airplay/AirPlayControl.kt'
+s=open(p,encoding='utf-8').read()
+r('val playsWithoutALength = rate > 0.0 && positionSec > 0.0','val playsWithoutALength = false')
+r('            val over = v1WasAtItsEnd(askedAt)\n','            val over = v1WasAtItsEnd(askedAt - 1_000_000L)\n')
+open(p,'w',encoding='utf-8').write(s)
