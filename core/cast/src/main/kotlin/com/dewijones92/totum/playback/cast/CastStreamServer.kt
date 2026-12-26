@@ -609,7 +609,7 @@ public class CastStreamServer(
             ),
         )
 
-        private fun readerFor(url: String): RangeReader = url.removePrefix("video/r").toIntOrNull()
+        private fun readerFor(url: String): RangeReader = rungNumber(url)
             ?.let { rungs.urlOf(it) }
             ?.let { source -> RangeReader { span -> Upstream.bytes(source, span) } }
             ?: videoReader
@@ -672,7 +672,7 @@ public class CastStreamServer(
 
         private fun castVideo(): CastVideo? {
             val ladder = rungs.rungs.mapIndexed { i, (rung, l) ->
-                CastVideo.Relayed(l, "video/r$i", DashManifest.bandwidthFor(rung.url, l.height))
+                CastVideo.Relayed(l, "video/r$i.${l.container.ending}", DashManifest.bandwidthFor(rung.url, l.height))
             }
             if (ladder.isNotEmpty()) {
                 Diag.log(
@@ -682,7 +682,7 @@ public class CastStreamServer(
                 )
             }
             return ladder.takeIf { it.isNotEmpty() }?.let { CastVideo.Ladder(it) }
-                ?: layout?.let { CastVideo.Relayed(it, "video") }
+                ?: layout?.let { CastVideo.Relayed(it, "video.${it.container.ending}") }
                 ?: remuxed?.let {
                     CastVideo.Segmented(
                         it.codecs,
@@ -981,7 +981,7 @@ public class CastStreamServer(
             noteFailure(session, what, e)
             throw e
         }
-        if (what != "video") {
+        if (!isWholePicture(what)) {
             Diag.log(
                 "cast",
                 "${request.from} ${request.method} $what in ${System.currentTimeMillis() - started}ms"
@@ -1055,7 +1055,7 @@ public class CastStreamServer(
     }
 
     private fun videoPart(session: Session, what: String, range: String?, head: Boolean): HttpReply? = when {
-        what.startsWith("video/r") -> what.removePrefix("video/r").toIntOrNull()?.let { i ->
+        what.startsWith("video/r") -> rungNumber(what)?.let { i ->
             session.ready()
             session.rungs.urlOf(i)?.let { url ->
                 session.rungs.fetched(i)
@@ -1063,7 +1063,7 @@ public class CastStreamServer(
             }
         }
         what.startsWith("video/") -> session.remuxedPart(what.removePrefix("video/"))
-        what == "video" -> session.videoFile?.let { file ->
+        isWholePicture(what) -> session.videoFile?.let { file ->
             val n = ++session.videoRequests
             if (n <= VIDEO_LOG_FIRST || n % VIDEO_LOG_EVERY == 0) {
                 Diag.log("cast", "video request #$n ($range) from the file ${file.name} (${file.length() / Http.KB}KB)")
@@ -1076,6 +1076,11 @@ public class CastStreamServer(
 
     public companion object {
         private fun notFound() = HttpReply.Bytes(Http.NOT_FOUND, "text/plain", ByteArray(0))
+
+        private fun rungNumber(address: String): Int? =
+            address.removePrefix("video/r").substringBefore('.').toIntOrNull()
+
+        private fun isWholePicture(what: String): Boolean = what.substringBefore('.') == "video"
 
         private data class PictureVerdict(val mayCarry: Boolean, val why: String)
 
