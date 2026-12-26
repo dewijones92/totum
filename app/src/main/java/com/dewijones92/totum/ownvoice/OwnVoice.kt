@@ -55,6 +55,7 @@ class OwnVoice(
 
     val mayListen: Boolean get() = microphone.allowed
     override val kept: StateFlow<Set<Clip>> = recordings.kept
+    val earlier: StateFlow<Map<Clip, String>> = recordings.earlier
 
     override fun soundOf(clip: Clip): File? =
         recordings.trial(clip)?.takeUnless { locked.value } ?: recordings.soundOf(clip)

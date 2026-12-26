@@ -46,6 +46,53 @@ class RoundsTest {
     }
 
     @Test
+    fun `a chosen language stays, and all of them in turn goes on where it was`() {
+        val rounds = Rounds(everything, choosing(0))
+        assertEquals(List(3) { Language.ENGLISH }, List(3) { rounds.next(Game.LISTEN, Language.ENGLISH)!!.language })
+        assertEquals(Language.MANDARIN, rounds.next(Game.LISTEN)!!.language)
+    }
+
+    @Test
+    fun `a chosen language that cannot play a game does not take the game away`() {
+        val settings = everything.leavingOut(clip("two", Language.WELSH), true)
+        assertEquals(Language.MANDARIN, Rounds(settings, choosing(0)).next(Game.COUNT, Language.WELSH)!!.language)
+    }
+
+    @Test
+    fun `every game goes on in the next language with the same pictures, and round again`() {
+        repeat(ROUNDS) { seed ->
+            val rounds = Rounds(everything, Random(seed))
+            Game.entries.forEach { game ->
+                val round = rounds.next(game)!!.tap(0).round
+                val each = generateSequence(round) { rounds.turned(it) }.take(4).toList()
+                assertEquals("seed $seed", Language.entries.toSet(), each.map(Round::language).toSet())
+                assertEquals("it does not come round to itself", round, each.last())
+                each.forEach { assertEquals(round.aboard, it.aboard) }
+            }
+        }
+    }
+
+    @Test
+    fun `it goes straight to a language that is asked for`() {
+        val rounds = Rounds(everything, choosing(0))
+        val round = rounds.next(Game.LISTEN)!!
+        assertEquals(listOf(Language.WELSH, Language.ENGLISH), rounds.others(round))
+        assertEquals(Language.ENGLISH, rounds.turned(round, Language.ENGLISH)!!.language)
+        assertNull("it is that language already", rounds.turned(round, round.language))
+        assertEquals("the turns go on from there", Language.MANDARIN, rounds.next(Game.LISTEN)!!.language)
+    }
+
+    @Test
+    fun `it turns only to a language that is on and can say every word of the round`() {
+        val dog = clip("dog", Language.MANDARIN)
+        val settings = everything.leavingOut(dog, true).with(Language.ENGLISH, on = false)
+        val picture = Words[dog.word].let { Picture(it, it.pictures.first()) }
+        assertNull(Rounds(settings).turned(ListenRound(Language.WELSH, listOf(picture))))
+        val two = Rounds(everything.with(Language.ENGLISH, on = false))
+        assertEquals(Language.MANDARIN, two.turned(ListenRound(Language.WELSH, listOf(picture)))!!.language)
+    }
+
+    @Test
     fun `no two choices look alike`() {
         repeat(ROUNDS) { seed ->
             val round = Rounds(everything, Random(seed)).next(Game.FIND) as FindRound
@@ -62,8 +109,8 @@ class RoundsTest {
         val sets = (0 until ROUNDS).flatMap { seed ->
             (Rounds(everything, Random(seed)).next(Game.LISTEN) as ListenRound).pictures.map { it.word.set }
         }
-        assertTrue(sets.count { it in Rounds.FAVOURITES } > sets.size * 0.6)
-        assertTrue("the other sets still come up", sets.any { it !in Rounds.FAVOURITES })
+        assertTrue(sets.count { it in FAVOURITES } > sets.size * 0.6)
+        assertTrue("the other sets still come up", sets.any { it !in FAVOURITES })
         assertFalse("a number is no picture", WordSet.NUMBERS in sets)
     }
 
@@ -142,7 +189,7 @@ class RoundsTest {
         val said = mutableListOf<Clip>()
         repeat(TAPS) {
             if (round.finished) return said
-            said += listOfNotNull(round.prompt)
+            said += listOfNotNull(round.question)
             val turn = round.tap(random.nextInt(MOST_SPOTS))
             said += turn.say
             round = turn.round

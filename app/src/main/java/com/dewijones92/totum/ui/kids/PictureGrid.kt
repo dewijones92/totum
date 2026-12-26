@@ -1,3 +1,5 @@
+@file:Suppress("MagicNumber")
+
 package com.dewijones92.totum.ui.kids
 
 import androidx.compose.foundation.layout.Arrangement
@@ -8,10 +10,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.min
 
 internal fun gridFor(count: Int, width: Float, height: Float, gap: Float): GridShape =
@@ -23,27 +25,32 @@ internal fun gridFor(count: Int, width: Float, height: Float, gap: Float): GridS
 internal data class GridShape(val columns: Int, val side: Float)
 
 @Composable
-internal fun PictureGrid(count: Int, modifier: Modifier = Modifier, card: @Composable (Int, Dp) -> Unit) =
-    Grid(count, tallest = 1f, modifier) { spot, size -> card(spot, size.width) }
+internal fun PictureGrid(count: Int, modifier: Modifier = Modifier, card: @Composable (Int, DpSize) -> Unit) =
+    Grid(count, tallest = 1f, modifier, widest = 1.25f, card)
 
 @Composable
 internal fun Grid(
     count: Int,
     tallest: Float,
     modifier: Modifier = Modifier,
+    widest: Float = 1f,
     card: @Composable (Int, DpSize) -> Unit,
 ) = BoxWithConstraints(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-    val shape = gridFor(count, maxWidth.value, maxHeight.value, GAP.value)
+    val shape = gridFor(count, maxWidth.value, maxHeight.value, CARD_GAP.value)
     val rows = (count + shape.columns - 1) / shape.columns
-    val wide = if (tallest > 1f) (maxWidth - GAP * (shape.columns - 1)) / shape.columns else shape.side.dp
+    val share = (maxWidth - CARD_GAP * (shape.columns - 1)) / shape.columns
+    val wide = if (tallest > 1f) share else shape.side.dp
     val side = wide.coerceIn(0.dp, LARGEST_CARD * tallest)
-    val size = DpSize(side, min(side * tallest, (maxHeight - GAP * (rows - 1)) / rows))
-    Column(verticalArrangement = Arrangement.spacedBy(GAP), horizontalAlignment = Alignment.CenterHorizontally) {
+    val size = DpSize(
+        width = max(side, min(side * widest, share)),
+        height = min(side * tallest, (maxHeight - CARD_GAP * (rows - 1)) / rows),
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(CARD_GAP), horizontalAlignment = Alignment.CenterHorizontally) {
         for (row in (0 until count).chunked(shape.columns)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(GAP)) { row.forEach { card(it, size) } }
+            Row(horizontalArrangement = Arrangement.spacedBy(CARD_GAP)) { row.forEach { card(it, size) } }
         }
     }
 }
 
-private val GAP = 16.dp
-private val LARGEST_CARD = 260.dp
+internal val CARD_GAP = 16.dp
+internal val LARGEST_CARD = 340.dp

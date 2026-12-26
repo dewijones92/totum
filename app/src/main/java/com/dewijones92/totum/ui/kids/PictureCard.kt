@@ -37,6 +37,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
+import com.dewijones92.totum.kids.Clip
+import com.dewijones92.totum.kids.Language
 import com.dewijones92.totum.theme.KidsCardBack
 import com.dewijones92.totum.theme.KidsLight
 import com.dewijones92.totum.theme.KidsShade
@@ -47,20 +50,25 @@ import com.dewijones92.totum.theme.KidsWindows
 @Composable
 internal fun PictureCard(
     spot: Int,
-    side: Dp,
+    size: DpSize,
     drawn: String,
     spoken: String,
     clock: FloatState,
     onTap: () -> Unit,
+    language: Language,
+    word: Clip?,
     modifier: Modifier = Modifier,
     window: List<Color> = KidsWindows[spot % KidsWindows.size],
     number: Int? = null,
     faceDown: Boolean = false,
+    asked: Clip? = null,
 ) {
     val lively = rememberLively()
+    val side = size.height
+    val plan = CardPlan(LocalWritten.current.high(language))
     Box(
         modifier
-            .size(side)
+            .size(size)
             .testTag("$KIDS_CARD_TAG$spot")
             .semantics { contentDescription = spoken }
             .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button) {
@@ -69,8 +77,9 @@ internal fun PictureCard(
             }
             .sparkling(lively),
     ) {
-        CardFace(spot, side, drawn, clock, lively, window, faceDown)
+        CardFace(spot, side, drawn, clock, lively, window, faceDown, plan = plan)
         number?.let { Number(it, side) }
+        if (plan.tag > 0f) WordOnACard(word, DpSize(size.width * 0.9f, side * plan.tag), lights = word != asked)
     }
 }
 
@@ -84,6 +93,7 @@ internal fun CardFace(
     window: List<Color>,
     faceDown: Boolean,
     modifier: Modifier = Modifier,
+    plan: CardPlan = CardPlan(tag = 0f),
 ) {
     val turned by animateFloatAsState(if (faceDown) 180f else 0f, tween(TURNS_MS), label = "the card turns")
     val shape = RoundedCornerShape(side * 0.24f)
@@ -101,17 +111,21 @@ internal fun CardFace(
             .shadow(side * 0.05f, shape, ambientColor = KidsShade, spotColor = KidsShade)
             .clip(shape)
             .background(Brush.verticalGradient(if (back) KidsCardBack else window))
-            .drawBehind { if (back) starry(lively.star) else stage() }
+            .drawBehind { if (back) starry(lively.star) else stage(plan) }
             .border(side * 0.022f, KidsLight.copy(alpha = 0.8f), shape),
     ) {
         if (!back) {
             val manner = remember(drawn) { mannerOf(drawn) }
-            Drawn(
-                drawn,
-                side * 0.68f,
-                Modifier.align(Alignment.BottomCenter).padding(bottom = side * 0.13f)
-                    .posed { poseOf(manner, lively.at, clock.floatValue, spot) },
-            )
+            Box(
+                Modifier.align(Alignment.BottomCenter).padding(bottom = side * (1f - plan.floor))
+                    .testTag("$KIDS_PICTURE_TAG$spot"),
+            ) {
+                Drawn(
+                    drawn,
+                    side * plan.picture,
+                    Modifier.posed { poseOf(manner, lively.at, clock.floatValue, spot) },
+                )
+            }
         }
         Gloss(shape)
     }
@@ -140,18 +154,28 @@ private fun BoxScope.Number(number: Int, side: Dp) = Box(
         .background(KidsLight, CircleShape),
 ) { Letters("$number", side * 0.23f, colour = KidsWagons[number % KidsWagons.size].last()) }
 
-private fun DrawScope.stage() {
-    drawCircle(KidsLight, size.width * 0.4f, Offset(size.width * 0.5f, size.height * 0.46f), alpha = 0.35f)
+@Composable
+private fun BoxScope.WordOnACard(word: Clip?, size: DpSize, lights: Boolean) {
+    val here by animateFloatAsState(if (word == null) 0f else 1f, tween(TURNS_MS), label = "the word comes")
+    if (word == null) return
+    val placed = Modifier.align(Alignment.BottomCenter).size(size).graphicsLayer { alpha = here }
+    NameTag(word, placed, lights = lights)
+}
+
+private fun DrawScope.stage(plan: CardPlan) {
+    val side = size.height
+    val middle = side * (plan.floor - plan.picture / 2)
+    drawCircle(KidsLight, side * (plan.picture * 0.6f), Offset(center.x, middle), alpha = 0.35f)
     drawOval(
         KidsLight,
-        topLeft = Offset(-size.width * 0.25f, size.height * 0.77f),
-        size = Size(size.width * 1.5f, size.height * 0.54f),
+        topLeft = Offset(-size.width * 0.25f, side * (plan.floor - 0.1f)),
+        size = Size(size.width * 1.5f, side * 0.7f),
         alpha = 0.5f,
     )
     drawOval(
         KidsShade,
-        topLeft = Offset(size.width * 0.25f, size.height * 0.82f),
-        size = Size(size.width * 0.5f, size.height * 0.09f),
+        topLeft = Offset(center.x - side * 0.25f, side * (plan.floor - 0.05f)),
+        size = Size(side * 0.5f, side * 0.09f),
         alpha = 0.18f,
     )
 }
@@ -160,10 +184,11 @@ private fun DrawScope.starry(star: Path) {
     repeat(16) { nth ->
         val row = nth / 4
         val at = Offset((nth % 4 + 0.25f + row % 2 * 0.5f) / 4f * size.width, (row + 0.5f) / 4f * size.height)
-        placed(star, at, size.width * 0.055f, KidsLight, alpha = 0.3f)
+        placed(star, at, size.minDimension * 0.055f, KidsLight, alpha = 0.3f)
     }
-    placed(star, center, size.width * 0.25f, KidsSun)
+    placed(star, center, size.minDimension * 0.25f, KidsSun)
 }
 
 internal const val KIDS_CARD_TAG = "kids-card-"
+internal const val KIDS_PICTURE_TAG = "kids-picture-"
 private const val TURNS_MS = 420
