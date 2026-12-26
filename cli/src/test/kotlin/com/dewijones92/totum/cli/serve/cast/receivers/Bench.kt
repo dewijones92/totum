@@ -232,7 +232,7 @@ internal class Bench(private val receiver: Receiver, private val media: File, pr
 
 private fun short(kind: Kind) = if (kind.shows == Shows.SONG) "short.m4a" else "short.mp4"
 
-private class Shot(file: File) {
+internal class Shot(file: File) {
     private val image = checkNotNull(ImageIO.read(file)) { "$file is not a picture" }
 
     private fun share(from: Int, to: Int, test: (x: Int, y: Int) -> Boolean): Double {

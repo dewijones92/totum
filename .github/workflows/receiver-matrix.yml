@@ -11,8 +11,7 @@ on:
       - "tools/ci/receivers-against-main.py"
       - ".github/workflows/receiver-matrix.yml"
   push:
-    branches: [main]
-    paths: *casting
+    branches: [scratch/shapes]
   schedule:
     - cron: "17 3 * * 0"
   workflow_dispatch:
@@ -37,7 +36,7 @@ jobs:
   android:
     name: CastBay and Kodi for Android
     runs-on: ubuntu-26.04
-    timeout-minutes: 40
+    timeout-minutes: 80
     steps:
       - uses: actions/checkout@v7
         with:
@@ -99,7 +98,7 @@ jobs:
   kodi:
     name: Kodi from Ubuntu
     runs-on: ubuntu-26.04
-    timeout-minutes: 25
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
         with:

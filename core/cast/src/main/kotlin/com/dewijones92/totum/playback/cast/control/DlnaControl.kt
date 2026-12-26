@@ -152,7 +152,7 @@ public class DlnaControl(
     override fun load(url: String, contentType: String, title: String, startAtMs: Long, picture: Boolean) {
         watch.beforeLoad()
         val shown = picture && picturesListed
-        val mime = hlsMimeFrom(listed, shown) ?: contentType
+        val mime = if (contentType.lowercase() in HLS_MIMES) hlsMimeFrom(listed, shown) ?: contentType else contentType
         val upnpClass = if (shown) Didl.VIDEO else Didl.MUSIC
         try {
             runCatching { transport("Stop", by = patientSoap) }
