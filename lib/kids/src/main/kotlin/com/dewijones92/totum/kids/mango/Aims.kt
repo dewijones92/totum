@@ -37,6 +37,7 @@ internal fun aimAt(mood: Mood, into: FloatArray) {
     if (mood is Mood.Points) into.pointing(mood)
 }
 
+@Suppress("CyclomaticComplexMethod")
 private fun aimsOf(mood: Mood): Map<Joint, Float> = when (mood) {
     Mood.Rests -> emptyMap()
     Mood.Listens -> LISTENS
@@ -135,12 +136,24 @@ private val THINKS = mapOf(
 )
 private val POINTS = mapOf(JAW to 0.6f, BROWS to 0.5f)
 private val DANCES = mapOf(
-    JAW to 0.8f, BROWS to 0.4f, LEFT_SHOULDER to 96f, LEFT_ELBOW to 30f, RIGHT_SHOULDER to 96f, RIGHT_ELBOW to 30f,
-    TAIL_ROOT to 4f, TAIL_TIP to 8f,
+    JAW to 0.8f,
+    BROWS to 0.4f,
+    LEFT_SHOULDER to 96f,
+    LEFT_ELBOW to 30f,
+    RIGHT_SHOULDER to 96f,
+    RIGHT_ELBOW to 30f,
+    TAIL_ROOT to 4f,
+    TAIL_TIP to 8f,
 )
 private val JUGGLES = mapOf(
-    HEAD to 5f, LOOK_X to 0.5f, LOOK_Y to -0.8f, BROWS to 0.5f, JAW to 0f, TONGUE to 1f,
-    RIGHT_SHOULDER to 82f, RIGHT_ELBOW to 34f,
+    HEAD to 5f,
+    LOOK_X to 0.5f,
+    LOOK_Y to -0.8f,
+    BROWS to 0.5f,
+    JAW to 0f,
+    TONGUE to 1f,
+    RIGHT_SHOULDER to 82f,
+    RIGHT_ELBOW to 34f,
 )
 private val SLEEPS = mapOf(
     LIES to 1f, LIDS to 0f, HEAD to 14f, TALL to 0.8f, JAW to 0f, BROWS to 0.1f, RIGHT_EAR to 12f, LEFT_EAR to 14f,
@@ -156,8 +169,14 @@ private val CHEERS = mapOf(
     RIGHT_ELBOW to 24f, TAIL_ROOT to -6f, TAIL_TIP to 12f, RIGHT_EAR to -30f, SCARF to 24f,
 )
 private val CURIOUS = mapOf(
-    HEAD to 19f, LEAN to 7f, LIDS to 1.12f, BROWS to 0.9f, CHEEK to 0.3f, JAW to 0.3f,
-    RIGHT_EAR to -48f, TAIL_TIP to 34f,
+    HEAD to 19f,
+    LEAN to 7f,
+    LIDS to 1.12f,
+    BROWS to 0.9f,
+    CHEEK to 0.3f,
+    JAW to 0.3f,
+    RIGHT_EAR to -48f,
+    TAIL_TIP to 34f,
 )
 private val SURPRISED = mapOf(
     LIFT to 68f, TALL to 0.86f, COILS to 1f, LIDS to 1.2f, BROWS to 1.2f, JAW to 0.8f, ROUND_MOUTH to 1f,
@@ -171,14 +190,22 @@ private val SLIDES = mapOf(
 )
 private val LAUGHS = mapOf(LIDS to 0f, JAW to 1f, BROWS to 0.5f)
 private val HOLDS_THE_TUMMY = LAUGHS + mapOf(
-    LEFT_SHOULDER to 30f, LEFT_ELBOW to -104f, RIGHT_SHOULDER to 30f, RIGHT_ELBOW to -104f, LEAN to -9f,
+    LEFT_SHOULDER to 30f,
+    LEFT_ELBOW to -104f,
+    RIGHT_SHOULDER to 30f,
+    RIGHT_ELBOW to -104f,
+    LEAN to -9f,
 )
 private val GIGGLES = mapOf(
     Spot.BELLY to listOf(
         HOLDS_THE_TUMMY,
         LAUGHS + mapOf(
-            LEAN to -16f, HEAD to -10f, LEFT_SHOULDER to 100f, LEFT_ELBOW to 26f,
-            RIGHT_SHOULDER to 100f, RIGHT_ELBOW to 26f,
+            LEAN to -16f,
+            HEAD to -10f,
+            LEFT_SHOULDER to 100f,
+            LEFT_ELBOW to 26f,
+            RIGHT_SHOULDER to 100f,
+            RIGHT_ELBOW to 26f,
         ),
         HOLDS_THE_TUMMY + mapOf(TALL to 0.88f, HEAD to 14f),
     ),
@@ -188,7 +215,13 @@ private val GIGGLES = mapOf(
     ),
     Spot.TAIL to listOf(
         mapOf(
-            LIDS to 1.15f, LOOK_X to 1f, LOOK_Y to 0.6f, BROWS to 1f, HEAD to 14f, TAIL_ROOT to -30f, TAIL_TIP to -46f,
+            LIDS to 1.15f,
+            LOOK_X to 1f,
+            LOOK_Y to 0.6f,
+            BROWS to 1f,
+            HEAD to 14f,
+            TAIL_ROOT to -30f,
+            TAIL_TIP to -46f,
         ),
         LAUGHS + mapOf(TAIL_ROOT to 4f, TAIL_TIP to 20f, LEAN to 10f),
     ),

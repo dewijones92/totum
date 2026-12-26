@@ -77,14 +77,17 @@ internal fun Teller(asked: Clip, voice: KidsVoice, look: Look, modifier: Modifie
 @Composable
 private fun Asked(word: Clip, modifier: Modifier) = NameTag(word, modifier, grows = 0.08f, middle = false)
 
-private fun Modifier.tailed(tip: Offset, nobody: Boolean): Modifier = if (nobody) this else drawBehind {
-    val tail = Path().apply {
-        moveTo(size.width * 0.12f, size.height * 0.5f)
-        lineTo(size.width * tip.x, size.height * tip.y)
-        lineTo(size.width * 0.3f, size.height * 0.7f)
-        close()
+private fun Modifier.tailed(tip: Offset, nobody: Boolean): Modifier {
+    if (nobody) return this
+    return drawBehind {
+        val tail = Path().apply {
+            moveTo(size.width * 0.12f, size.height * 0.5f)
+            lineTo(size.width * tip.x, size.height * tip.y)
+            lineTo(size.width * 0.3f, size.height * 0.7f)
+            close()
+        }
+        drawPath(tail, KidsTagEdge)
     }
-    drawPath(tail, KidsTagEdge)
 }
 
 private fun DrawScope.bubble(speakingAt: Float?) {
