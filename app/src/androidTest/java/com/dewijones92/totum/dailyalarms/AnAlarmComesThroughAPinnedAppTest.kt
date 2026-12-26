@@ -261,6 +261,8 @@ class AnAlarmComesThroughAPinnedAppTest {
         val moves = Settings.Global.ANIMATOR_DURATION_SCALE
         animationsWere = Settings.Global.getFloat(context.contentResolver, moves, 1f)
         PhoneInHand.shell("$ANIMATIONS 1")
+        val moving = eventually { OwnScreen.animationsRunAt() == 1f }
+        assertTrue("the animations run at ${OwnScreen.animationsRunAt()}", moving)
         kidLockWithItsOwnPin { onMain { container.kidsCorner.start("test") } }
         fun cards() = OwnScreen.tagged(KIDS_CARD_TAG)
         fun rolling() = OwnScreen.tagged(KIDS_JOURNEY_TAG).isNotEmpty()

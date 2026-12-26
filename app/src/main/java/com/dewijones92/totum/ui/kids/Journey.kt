@@ -28,6 +28,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
+import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.kids.KidsCorner
 import com.dewijones92.totum.theme.KidsBridge
 import com.dewijones92.totum.theme.KidsLight
 import com.dewijones92.totum.theme.KidsStone
@@ -75,6 +77,7 @@ internal fun BeforeTheTrain(trip: Trip, stage: Stage, air: Air) {
 internal fun AnyTouchSkips(trip: Trip) = Spacer(
     Modifier.fillMaxSize().testTag(KIDS_JOURNEY_TAG).pointerInput(trip) {
         awaitPointerEventScope { awaitFirstDown(requireUnconsumed = false).consume() }
+        Diag.log(KidsCorner.TAG, "a touch ends the journey")
         trip.skip()
     },
 )

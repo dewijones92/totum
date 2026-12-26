@@ -4,7 +4,9 @@ import android.graphics.Rect
 import android.view.View
 import android.view.ViewGroup
 import android.view.inspector.WindowInspector
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.node.RootForTest
+import androidx.compose.ui.platform.findViewTreeCompositionContext
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getAllSemanticsNodes
 import androidx.compose.ui.semantics.getOrNull
@@ -23,6 +25,17 @@ object OwnScreen {
                 }
         }
         return found
+    }
+
+    fun animationsRunAt(): Float? {
+        var scale: Float? = null
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            scale = WindowInspector.getGlobalWindowViews().flatMap { it.pages() }.firstNotNullOfOrNull { page ->
+                val context = (page as View).findViewTreeCompositionContext()
+                context?.effectCoroutineContext?.get(MotionDurationScale)?.scaleFactor
+            }
+        }
+        return scale
     }
 
     private fun View.pages(): List<RootForTest> = when (this) {
