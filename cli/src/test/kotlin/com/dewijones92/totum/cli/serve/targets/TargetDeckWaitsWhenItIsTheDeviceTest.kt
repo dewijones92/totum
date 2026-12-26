@@ -73,6 +73,20 @@ class TargetDeckWaitsWhenItIsTheDeviceTest {
         }
 
     @Test
+    fun `a jump on an item that has not played yet does not count as played`() = runBlocking {
+        val deck = deck()
+        deck.playing("a", "b")
+        deck.control(TargetControl(TargetAction.SEEK, positionMs = 1_200_000))
+        player.positionMs = 1_200_000
+        repeat(2) { deck.state() }
+
+        deck.wouldNotPlay()
+
+        assertEquals(listOf("a"), tried())
+        assertFalse(deck.state().playing)
+    }
+
+    @Test
     fun `an item that plays in between starts the count again`() = runBlocking {
         val deck = deck()
         deck.playing("a", "b", "c", "d")

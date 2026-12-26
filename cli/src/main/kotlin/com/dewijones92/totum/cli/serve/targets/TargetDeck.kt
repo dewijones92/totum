@@ -97,7 +97,7 @@ internal class TargetDeck(
     private var problem: Problem? = null
     private var unreachableInARow = 0
     private val tries = DeviceTries()
-    private var loadedFromMs = 0L
+    private var movesFromMs = 0L
     private var stoppedNotice: String? = null
     private var volumeProblem: Problem? = null
     private var starting = false
@@ -275,7 +275,7 @@ internal class TargetDeck(
     private fun notePlayerRead(read: Long?) {
         val itemId = queue.current?.itemId() ?: return
         if (read == null || read <= 0 || loadingPlace.isLoading) return
-        if (playing && abs(read - loadedFromMs) >= MOVED_MS) tries.played()
+        if (playing && abs(read - movesFromMs) >= MOVED_MS) tries.played()
         val climbedFrom = lastPlayerRead?.takeIf { it.itemId == itemId }?.placeMs
             ?.takeIf { read >= it + ADVANCING_MIN_MS }
         if (!playing && !advancingWhilePausedLogged && climbedFrom != null) {
@@ -680,6 +680,7 @@ internal class TargetDeck(
         player.seek(ms)
         lastSeekAskedMs = ms
         placeMs = ms
+        movesFromMs = ms
         queue.current?.let { brokenOff.sought(it.itemId(), ms) }
         forgetPlayerRead("a seek to ${ms}ms")
         if (loadingPlace.isLoading) loadingPlace.begin(ms, player.positionMs, "a seek while it loaded")
@@ -1770,7 +1771,7 @@ internal class TargetDeck(
 
     private fun loadsFrom(startAtMs: Long) {
         placeMs = startAtMs
-        loadedFromMs = startAtMs
+        movesFromMs = startAtMs
         forgetPlayerRead("a load from ${startAtMs}ms")
         forgetSeekAsked("a load from ${startAtMs}ms")
     }
