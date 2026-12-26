@@ -28,8 +28,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import com.dewijones92.totum.theme.KidsBridge
 import com.dewijones92.totum.theme.KidsLight
-import com.dewijones92.totum.theme.KidsSeasideSea
-import com.dewijones92.totum.theme.KidsShade
 import com.dewijones92.totum.theme.KidsStone
 import com.dewijones92.totum.theme.KidsTunnel
 import kotlin.math.sqrt
@@ -38,15 +36,16 @@ import kotlin.math.sqrt
 internal fun BehindTheTrain(trip: Trip, air: Air) {
     val ahead = landOf(Place.MEADOW, air)
     val track = landOf(trip.from, air).track
+    val water = landOf(Place.SEASIDE, air).far
     val duck = rememberPicture("🦆")
     val insets = WindowInsets.safeDrawing
     Spacer(
         Modifier.fillMaxSize().along(trip).drawWithCache {
             val rail = railAt(trip, insets)
-            val water = riverPath(size)
+            val bed = riverPath(size)
             val hill = Hill(size, rail, ahead)
             onDrawBehind {
-                river(water, duck)
+                river(bed, water, duck)
                 bridge(rail, track)
                 tunnel(hill)
             }
@@ -99,7 +98,7 @@ private class Hill(size: Size, val rail: Float, land: Land) {
         close()
     }
     val slope = Brush.verticalGradient(
-        land.mid.map { lerp(it, KidsShade, 0.1f) },
+        land.mid.map { lerp(it, land.leaf.last(), 0.12f) },
         startY = size.height * 0.24f,
         endY = size.height,
     )
@@ -133,8 +132,8 @@ private fun riverPath(size: Size) = Path().apply {
     close()
 }
 
-private fun DrawScope.river(water: Path, duck: ImageBitmap?) {
-    drawPath(water, Brush.verticalGradient(KidsSeasideSea, startY = size.height * 0.72f))
+private fun DrawScope.river(bed: Path, water: List<Color>, duck: ImageBitmap?) {
+    drawPath(bed, Brush.verticalGradient(water, startY = size.height * 0.72f))
     val thin = unitOf(size) * 0.008f
     listOf(-0.05f to 0.785f, 0.04f to 0.82f, -0.07f to 0.86f, 0.09f to 0.895f).forEach { (x, y) ->
         val from = Offset((RIVER + x - 0.03f) * size.width, y * size.height)

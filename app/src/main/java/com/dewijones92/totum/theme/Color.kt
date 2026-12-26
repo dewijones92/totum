@@ -89,7 +89,7 @@ val KidsNightLeaf = listOf(Color(0xFF3F8F86), Color(0xFF1B4B55))
 val KidsNightPetals = listOf(Color(0xFF8E86D6), Color(0xFF6FA8D6), Color(0xFFD6A8E8))
 val KidsNightTrack = Color(0xFF3A2E4F)
 
-val KidsRainSky = Color(0xFF86AFC6)
+val KidsRainSky = listOf(Color(0xFF7DB2D2), Color(0xFFB3D5E6), Color(0xFFE4F1F4))
 val KidsRainCloud = Color(0xFFC3D2DE)
 val KidsDrop = Color(0xFF5FA9DB)
 val KidsRainbow = listOf(

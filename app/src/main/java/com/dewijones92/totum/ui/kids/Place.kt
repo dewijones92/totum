@@ -66,7 +66,7 @@ internal fun landOf(place: Place, air: Air): Land {
     return when (air.weather) {
         Weather.SUN -> land
         Weather.RAIN -> land.copy(
-            sky = land.sky.toward(KidsRainSky, if (air.night) 0.12f else 0.45f),
+            sky = if (air.night) land.sky else KidsRainSky,
             cloud = lerp(land.cloud, KidsRainCloud, if (air.night) 0.2f else 0.7f),
         )
         Weather.SNOW -> land.underSnow(place, air.night)
