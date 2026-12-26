@@ -5,7 +5,16 @@ import com.dewijones92.totum.cli.serve.cast.PiStreams
 import com.dewijones92.totum.cli.serve.cast.piMediaTools
 import com.dewijones92.totum.cli.serve.sound.ProcessedSound
 import com.dewijones92.totum.cli.serve.targets.PlayRequest
+import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.targets.SoundSettings
+import com.dewijones92.totum.domain.MediaContentKind
+import com.dewijones92.totum.domain.MediaItem
+import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.Picture
+import com.dewijones92.totum.domain.PlayHandle
+import com.dewijones92.totum.domain.PlayableItem
+import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.domain.picture
 import com.dewijones92.totum.playback.cast.CastItem
 import com.dewijones92.totum.playback.cast.CastRung
 import com.sun.net.httpserver.HttpExchange
@@ -81,6 +90,10 @@ internal class Bench(private val receiver: Receiver, private val media: File, pr
         Kind.SAVED_FILM -> request("saved", "video.mp4", at)
         Kind.PHONE_VIDEO -> request("camera", "camera.mp4", at)
         Kind.YOUTUBE -> request("youtube", "", at).copy(url = web("$PLAYS_YOUTUBE/picture.mp4"), cast = asYouTube())
+        Kind.SONG_WITH_A_VIDEO -> requestFor(Kind.YOUTUBE, at).copy(
+            picture = aSongWithAVideo.picture != Picture.NO,
+            cast = asYouTube().copy(listening = aSongWithAVideo.picture == Picture.NO),
+        )
         Kind.LIVE -> request("live", "", at).copy(url = web("live/live.m3u8"))
         Kind.PODCAST -> request("podcast", "", at).copy(url = web("podcast.mp3"), picture = false)
         Kind.PHOTO -> request("photo", "", at).copy(url = web("photo.jpg"), still = true)
@@ -105,6 +118,19 @@ internal class Bench(private val receiver: Receiver, private val media: File, pr
         separateAudioUrl = web("$PLAYS_YOUTUBE/sound.m4a"),
         ladder = listOf(CastRung(web("$PLAYS_YOUTUBE/picture.mp4"), 720, "avc1.64001f")),
         durationMs = 60_000,
+    )
+
+    private val aSongWithAVideo = PlayableItem(
+        MediaItem(
+            id = MediaItemId("song-with-a-video"),
+            sourceId = SourceId("bench"),
+            title = "a song that has a video",
+            publishedAt = null,
+            duration = null,
+            mediaUrl = null,
+            contentKind = MediaContentKind.MUSIC,
+        ),
+        PlayHandle.Video(HttpUrl.of("https://www.youtube.com/watch?v=bench")),
     )
 
     private fun place(seen: Seen): Long? = seen.positionMs ?: control.reading()?.takeIf { it.playing }?.positionMs

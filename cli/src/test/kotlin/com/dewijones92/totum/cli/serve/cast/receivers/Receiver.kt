@@ -12,6 +12,7 @@ internal enum class Kind(val label: String, val shows: Shows) {
     SAVED_FILM("a film saved on the phone (H.264)", Shows.FILM),
     PHONE_VIDEO("a video from the phone's camera (HEVC)", Shows.FILM),
     YOUTUBE("a video whose picture and sound come apart, as YouTube gives it", Shows.FILM),
+    SONG_WITH_A_VIDEO("a song that has a video", Shows.FILM),
     LIVE("a live stream", Shows.FILM),
     PODCAST("a podcast from the web", Shows.SONG),
     PHOTO("a photo", Shows.PHOTO),
@@ -78,7 +79,7 @@ private val ANDROID_KODI_GAPS = listOf(
         "Kodi's song player tries a jump before it plays, and a jump breaks any list of fMP4 pieces there",
     ),
     Gap(
-        setOf(Kind.SAVED_FILM, Kind.YOUTUBE),
+        setOf(Kind.SAVED_FILM, Kind.YOUTUBE, Kind.SONG_WITH_A_VIDEO),
         setOf(Step.KEPT_PLACE, Step.SEEK, Step.PAUSE),
         "Kodi 21.3 for Android loses any list of fMP4 pieces at a jump; the plain file and TS pieces work",
     ),
