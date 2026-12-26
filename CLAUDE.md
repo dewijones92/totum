@@ -69,6 +69,7 @@ Read the doc **in full** before the job. A builder brief names the rows that app
 | boot or use the emulator, run instrumented tests, sign it in | `docs/how-to/emulator.md` |
 | run a soak, or finish a batch that touched extraction, resolving, playback, the queue or downloads (it needs one) | `docs/how-to/soak.md` |
 | bump the Room schema or edit a migration | `docs/how-to/room-schema.md` |
+| check casting on a real TV | `docs/how-to/check-a-real-tv.md` |
 | bump Media3 or the Compose BOM | `docs/how-to/media3-bump.md`, `docs/how-to/material3-bump.md` |
 | refine, run or close a batch | `docs/how-to/batch-process.md` |
 | add a log line, a state block or a diagnostics field | `docs/how-to/logging.md` |

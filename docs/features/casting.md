@@ -527,3 +527,25 @@ and a device the phone casts to by itself. Speakers cannot be paused except from
 Totum tells a DLNA TV whether it gets a film or a song, so a TV app with a video screen and a music screen opens the right one. In a
 report: `DLNA load sent as <type> <class>`, where the class is `object.item.videoItem` with a picture. See
 [ADR 201](../adr/0201-nearby-device-discovery-and-shared-kotlin-dlna-and-airplay.md)'s amendment of the same day.
+
+## Which receivers a change is tried on (2026-12-26, [ADR 299](../adr/0299-every-casting-change-is-played-to-real-receivers.md))
+
+Every casting change is played to these in CI (`.github/workflows/receiver-matrix.yml`): start, kept place, seek, pause, next and one end.
+✅ all of them work, 🟡 a known gap, 🔇 the sound without the picture. The run's summary has the full table and says what is better or
+worse than on main.
+
+| | CastBay 1.15.1, DLNA | CastBay, AirPlay | Kodi 21.3 for Android, DLNA | Ubuntu's Kodi (FFmpeg 8), DLNA |
+|---|---|---|---|---|
+| a song, a podcast | ✅ | 🟡 refused | 🟡 silent | ✅ |
+| a saved film (H.264) | ✅ | 🟡 refused | 🟡 starts, then breaks at every jump | ✅ |
+| the phone's own video (HEVC) | 🔇 | 🟡 refused | 🟡 nothing plays | 🔇 |
+| a YouTube video | ✅ | 🟡 refused | 🟡 starts, then breaks at every jump | ✅ |
+| a live stream | ✅ | 🟡 refused | ✅ | ✅ |
+| a photo | 🟡 not sent | 🟡 not sent | 🟡 not sent | 🟡 not sent |
+
+The media are made for the test: "a YouTube video" is a file whose picture and sound come apart, as YouTube gives them. Chromecast and
+the PC page are not in the matrix; `CastStreamServer*Test`, the player soak and "PC screen page (browser)" cover them. Checks for a
+person: [eight checks in front of a real TV](../how-to/check-a-real-tv.md).
+
+A relayed picture is called `video/r0.mp4` or `video.mp4`, because FFmpeg 6.1 and later refuse a piece of a list without a file ending.
+The matrix found that on its first day: Ubuntu's Kodi played such a video as sound alone.

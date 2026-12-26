@@ -34,7 +34,24 @@ screen, and Kodi says PLAYING while it shows nothing. Every unit test was green 
   out, so the table cannot go stale.
 - The standard itself is checked without a receiver, in the ordinary unit tests (`DlnaByTheBookTest`).
 - It runs on every pull request that touches casting, and every Sunday against the newest CastBay and Kodi. A red Sunday opens one
-  issue, or brings that issue up to date. It is **not a required check**: it downloads other people's apps and drives an emulator.
+  issue, or brings that issue up to date. It also runs on main after a casting merge, for the comparison. It is **not a required check**: it downloads other people's apps and drives an emulator.
+
+### Its place in the test pyramid
+
+From many and fast to few and slow. Each layer catches what the one below cannot.
+
+1. **The contract**, in the ordinary unit tests, so on every push and required: one suite of what a person notices, run against every
+   `CastControl` over its stand-in, and a check that fails when a control is in no contract run. It comes with the next pull request
+   (the one that changes those behaviours).
+2. **Our own TV app, for real**, in the emulator tests of every casting change. It comes with that app.
+3. **This matrix.** Our own TV app becomes a row when it is on main.
+4. **A real TV**: [at most eight checks](../how-to/check-a-real-tv.md) for whoever stands before one.
+
+### The rule for merging
+
+Every run says per row whether it is the same as on main, better or worse (`tools/ci/receivers-against-main.py`). A casting pull request
+is not merged when a row that worked on main does not, unless it is shown to be the receiver's own change. A fault written down as
+a known gap still shows as worse, so a gap cannot hide one.
 
 An app never gets a rule of its own in our code because of a row here. The cure is one that is right by the standard for every
 receiver, and the row shows whether it was.

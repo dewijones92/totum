@@ -53,7 +53,7 @@ internal fun receiverNamed(name: String): Receiver = when (name) {
     "castbay" -> CastBay()
     "castbay-airplay" -> CastBayOverAirPlay()
     "kodi-android" -> Kodi("Kodi for Android", ::androidScreen, KODI_GAPS + OLD_FFMPEG_GAPS)
-    "kodi-ubuntu" -> Kodi("Kodi from Ubuntu", ::virtualScreen, KODI_GAPS + NAMELESS_PIECES)
+    "kodi-ubuntu" -> Kodi("Kodi from Ubuntu", ::virtualScreen, KODI_GAPS)
     else -> error("no receiver is called $name")
 }
 
@@ -67,12 +67,6 @@ private val HEVC_GAP = Gap(
     setOf(Kind.PHONE_VIDEO),
     PLAYS,
     "Totum takes a TV it does not know for one that shows no HEVC, so it sends the sound alone",
-)
-
-private val NAMELESS_PIECES = Gap(
-    setOf(Kind.YOUTUBE),
-    PLAYS,
-    "FFmpeg 6.1.3 and newer refuse a piece without a file ending, and Totum calls the picture video/r0",
 )
 
 private val OLD_FFMPEG_GAPS = listOf(
