@@ -68,7 +68,7 @@ class BatchAWordsTest {
     }
 
     @Test
-    fun `an item that goes on as sound names the device, and nothing when that is this phone`() {
+    fun `an item that goes on as sound names the device and nothing when that is this phone`() {
         assertEquals(
             "🎧 Zog goes on as sound on Living room: its picture could not be loaded",
             context.noticeMessage(QueueNotice.StaysWithoutItsPicture(playable("Zog"), "Living room")),

@@ -15,6 +15,8 @@ import java.io.File
 class ReceiverMatrixTest(private val name: String) {
 
     private val kind = Kind.valueOf(name)
+    private var never: String? = null
+    private var nextNever: String? = null
 
     @Before
     fun aReceiverIsHere() = assumeTrue("no receiver was started for this", System.getenv(RECEIVER) != null)
@@ -28,26 +30,34 @@ class ReceiverMatrixTest(private val name: String) {
     fun `the receiver does with it what the matrix says`() {
         say("== ${receiver.name}: ${kind.label}")
         val surprises = mutableListOf<String>()
-        var never: String? = null
-        var nextNever: String? = null
-        val cells = Step.entries.map { step ->
-            if (!step.appliesTo(kind)) return@map "➖"
-            val wrong = never?.takeIf { step in ON_THE_SAME_ITEM }
-                ?: nextNever?.takeIf { step == Step.END || step == Step.QUEUE }
-                ?: bench.tried(kind, step)
-            if (step == Step.START) never = wrong?.let { "it never started: $it" }
-            if (step == Step.NEXT) nextNever = wrong?.let { "the next one never started: $it" }
-            val gap = receiver.gaps.firstOrNull { it.covers(kind, step) }
-            say("=> ${kind.name} ${step.name}: ${wrong ?: "works"}${gap?.let { " [known gap: ${it.why}]" }.orEmpty()}")
-            when {
-                wrong == null && gap == null -> "✅"
-                wrong != null && gap != null -> "🟡"
-                wrong == null -> "🎉".also { surprises += "${step.label} works now: take its gap out (${gap?.why})" }
-                else -> "❌".also { surprises += "${step.label}: $wrong" }
-            }
-        }
+        val cells = Step.entries.map { step -> if (step.appliesTo(kind)) cellOf(step, surprises) else "➖" }
         File(out, "table.md").appendText("| ${kind.label} | ${cells.joinToString(" | ")} |\n")
         assertEquals("${receiver.name}, ${kind.label}", emptyList<String>(), surprises)
+    }
+
+    private fun cellOf(step: Step, surprises: MutableList<String>): String {
+        val wrong = whatIsWrong(step)
+        val gap = receiver.gaps.firstOrNull { it.covers(kind, step) }
+        val known = if (gap == null) "" else " [known gap: ${gap.why}]"
+        say("=> ${kind.name} ${step.name}: ${wrong ?: "works"}$known")
+        return when {
+            wrong == null && gap == null -> "✅"
+            wrong != null && gap != null -> "🟡"
+            wrong == null -> "🎉".also { surprises += "${step.label} works now: take its gap out (${gap?.why})" }
+            else -> "❌".also { surprises += "${step.label}: $wrong" }
+        }
+    }
+
+    private fun whatIsWrong(step: Step): String? {
+        val already = when (step) {
+            in ON_THE_SAME_ITEM -> never
+            Step.END, Step.QUEUE -> nextNever
+            else -> null
+        }
+        val wrong = already ?: bench.tried(kind, step)
+        if (step == Step.START) never = wrong?.let { "it never started: $it" }
+        if (step == Step.NEXT) nextNever = wrong?.let { "the next one never started: $it" }
+        return wrong
     }
 
     companion object {
