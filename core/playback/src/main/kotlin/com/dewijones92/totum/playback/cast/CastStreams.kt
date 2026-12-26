@@ -7,6 +7,8 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.util.UnstableApi
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.SharedGate
+import com.dewijones92.totum.domain.Picture
+import com.dewijones92.totum.domain.pictureOf
 import com.dewijones92.totum.playback.BoostingAudioProcessor
 import com.dewijones92.totum.playback.EXTRA_AUDIO_ONLY
 import com.dewijones92.totum.playback.EXTRA_AUDIO_URL
@@ -123,8 +125,8 @@ internal class CastStreams(
             onPublic = { releasePhoneServing(item.mediaId, PublicCastAudience.NEARBY_TV) },
             format = format,
         ) { server.urlFor(castItem, format) } ?: return null
-        val meantToBeWatched =
-            item.mediaMetadata.mediaType == MediaMetadata.MEDIA_TYPE_VIDEO && !castItem.listening
+        val isVideo = item.mediaMetadata.mediaType == MediaMetadata.MEDIA_TYPE_VIDEO
+        val meantToBeWatched = !castItem.listening && (isVideo || pictureOf(item.mediaId, uri) == Picture.YES)
         return NearbyStream(routed.url, routed.direct, server.sendsPicture(routed.url) ?: meantToBeWatched)
     }
 

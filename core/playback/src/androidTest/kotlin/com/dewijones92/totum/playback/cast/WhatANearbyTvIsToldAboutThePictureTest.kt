@@ -52,12 +52,13 @@ class WhatANearbyTvIsToldAboutThePictureTest {
 
     private fun hasPicture(
         uri: String,
-        mediaType: Int = MediaMetadata.MEDIA_TYPE_VIDEO,
+        mediaType: Int = MediaMetadata.MEDIA_TYPE_PODCAST_EPISODE,
         listening: Boolean = false,
+        id: String = "an-item",
     ): Boolean {
         val extras = android.os.Bundle().apply { putBoolean(EXTRA_AUDIO_ONLY, listening) }
         val item = MediaItem.Builder()
-            .setMediaId("an-item")
+            .setMediaId(id)
             .setUri(uri)
             .setMediaMetadata(MediaMetadata.Builder().setMediaType(mediaType).build())
             .setRequestMetadata(MediaItem.RequestMetadata.Builder().setExtras(extras).build())
@@ -76,12 +77,15 @@ class WhatANearbyTvIsToldAboutThePictureTest {
     }
 
     @Test
-    fun whatTheHomeServerServesIsToldByWhatTheAppMeantItToBe() {
-        val film = "https://$HOME/torrents/film.mkv"
+    fun whatTheHomeServerServesIsToldByWhatTheItemIs() {
+        val torrent = "https://$HOME/torrents/film.mkv"
+        val stream = "https://$HOME/items/42/stream"
 
-        assertEquals(true, hasPicture(film))
-        assertEquals(false, hasPicture(film, listening = true))
-        assertEquals(false, hasPicture(film, mediaType = MediaMetadata.MEDIA_TYPE_PODCAST_EPISODE))
+        assertEquals("a film of a torrent", true, hasPicture(torrent))
+        assertEquals("a film from Jellyfin", true, hasPicture(stream, id = "jellyfin:42"))
+        assertEquals("a video", true, hasPicture(stream, mediaType = MediaMetadata.MEDIA_TYPE_VIDEO))
+        assertEquals("a film that is listened to", false, hasPicture(torrent, listening = true))
+        assertEquals("a talk", false, hasPicture("https://$HOME/talks/talk.mp3"))
     }
 
     private companion object {
