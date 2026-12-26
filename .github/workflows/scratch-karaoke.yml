@@ -1,0 +1,92 @@
+name: scratch karaoke
+on:
+  push:
+    branches: [scratch/karaoke]
+permissions:
+  contents: read
+concurrency:
+  group: scratch-karaoke
+  cancel-in-progress: true
+jobs:
+  checks:
+    name: Style, compile and JVM
+    runs-on: ubuntu-26.04
+    timeout-minutes: 40
+    env:
+      EMULATOR_OPTIONS: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/gate-tools
+      - name: Style
+        shell: bash {0}
+        run: |
+          python3 tools/ci/preflight.py; first=$?
+          ./gradlew detekt cpdCheck --continue && exit $first
+      - name: Compiles and passes on the JVM
+        if: ${{ !cancelled() }}
+        run: >
+          ./gradlew --continue :core:karaoke:test :core:domain:test :core:data:test :cli:compileTestKotlin
+          :app:testDebugUnitTest :core:karaoke:koverVerify :app:lintDebug :app:assembleDebugAndroidTest
+      - name: Keep what was seen
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: checks
+          path: |
+            **/build/test-results/**/*.xml
+            **/build/reports/detekt/
+            app/build/reports/lint-results-debug.txt
+            app/build/outputs/androidTest-results/connected/
+            app/build/outputs/connected_android_test_additional_output/
+          retention-days: 7
+  karaoke:
+    name: The film on the emulator
+    runs-on: ubuntu-26.04
+    timeout-minutes: 40
+    env:
+      EMULATOR_OPTIONS: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-read-only: true
+      - name: Let the emulator use the hardware
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Download the emulator
+        run: tools/ci/install-emulator-sdk.sh 35 google_apis x86_64
+      - name: On the emulator
+        if: ${{ !cancelled() }}
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          emulator-options: ${{ env.EMULATOR_OPTIONS }}
+          script: |
+            tools/ci/emulator-ready.py
+            ./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.shots=no-heads-ups -Pandroid.testInstrumentationRunnerArguments.class=com.dewijones92.totum.karaoke.AKaraokeFilmPlaysFromThePageTest,com.dewijones92.totum.ui.queue.GroupDownloadAskTest
+      - name: Keep what was seen
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: emulator
+          path: |
+            **/build/test-results/**/*.xml
+            **/build/reports/detekt/
+            app/build/reports/lint-results-debug.txt
+            app/build/outputs/androidTest-results/connected/
+            app/build/outputs/connected_android_test_additional_output/
+          retention-days: 7
