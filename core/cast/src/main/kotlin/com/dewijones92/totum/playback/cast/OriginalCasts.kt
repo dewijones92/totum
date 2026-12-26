@@ -76,10 +76,13 @@ internal class OriginalCasts(
         val kind = kindOf(item, address, file)
         return when {
             kind == null -> noneOf(item, NoOriginal.NOT_READ_IN_TIME)
-            item.listening && kind.picture -> noneOf(item, NoOriginal.ONLY_THE_SOUND_OF_A_FILM)
-            else -> use(file, kind)
+            item.listening && kind.file.picture -> noneOf(item, NoOriginal.ONLY_THE_SOUND_OF_A_FILM)
+            kind.file.picture && kind.inPieces -> noneOf(item, NoOriginal.A_FILM_IN_PIECES, kind.file)
+            else -> use(file, kind.file)
         }
     }
+
+    private class Kind(val file: FileKind, val inPieces: Boolean)
 
     private class Looked(val file: WholeFile?)
 
@@ -109,10 +112,14 @@ internal class OriginalCasts(
 
     fun clear() = entries.clear()
 
-    private fun kindOf(item: CastItem, address: String, file: WholeFile): FileKind? {
+    private fun kindOf(item: CastItem, address: String, file: WholeFile): Kind? {
+        val inPieces = AtomicBoolean(false)
+        val noting = RangeReader { span ->
+            file.read(span).also { if (span.first == 0L && Mp4Layout.isInPieces(it)) inPieces.set(true) }
+        }
         val found = awaiting("the look for a picture in the original of ${item.mediaId}", lookMs, letItFinish = true) {
             try {
-                VideoProbe.of(file::read, item.mediaId)
+                VideoProbe.of(noting, item.mediaId)
             } catch (e: UnreadableLayout) {
                 FoundVideo.Unsendable("a film Totum cannot cut (${e.message})")
             }
@@ -123,12 +130,14 @@ internal class OriginalCasts(
             is FoundVideo.NoPicture -> false
             else -> true
         }
-        val codec = when (found) {
-            is FoundVideo.Remuxed -> found.video.codecs
-            is FoundVideo.Fragmented -> found.layout.codecs
-            else -> null
-        }
-        return FileKind(typeOf(named ?: typeOfBytes(file), picture), codec?.substringBefore('.'))
+        val type = typeOf(named ?: typeOfBytes(file), picture)
+        return Kind(FileKind(type, codecsOf(found)?.substringBefore('.')), inPieces.get())
+    }
+
+    private fun codecsOf(found: FoundVideo?): String? = when (found) {
+        is FoundVideo.Remuxed -> found.video.codecs
+        is FoundVideo.Fragmented -> found.layout.codecs
+        else -> null
     }
 
     private fun typeOfBytes(file: WholeFile): String? {

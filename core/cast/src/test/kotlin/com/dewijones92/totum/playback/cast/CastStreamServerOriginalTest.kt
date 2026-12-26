@@ -98,7 +98,7 @@ class CastStreamServerOriginalTest {
     fun `every kind of file is given whole and in parts, as what it is`() {
         listOf(
             Triple("avc-bframes-moov-end.mp4", "video/mp4", "avc1"),
-            Triple("hvc1-320x180.mp4", "video/mp4", "hvc1"),
+            Triple("hvc1-whole-320x180.mp4", "video/mp4", "hvc1"),
             Triple("hevc-audio-first.mkv", "video/x-matroska", "hev1"),
             Triple("vp9-320x180.webm", "video/webm", "vp09"),
             Triple("picture.avi", "video/x-msvideo", null),
@@ -156,7 +156,7 @@ class CastStreamServerOriginalTest {
 
     @Test
     fun `a jump asks the source for that part only, and its address and key are not in ours`() {
-        val film = resource("avc-fragmented-sidx.mp4")
+        val film = resource("avc-bframes-moov-faststart.mp4")
         val given = given(CastItem("7", source(answer = whole(film, "video/mp4")), durationMs = 9_000))
         askedOfTheSource.clear()
 
@@ -221,7 +221,7 @@ class CastStreamServerOriginalTest {
 
     @Test
     fun `an original is loaded with what it is, and when it is refused its address goes and the other way starts`() {
-        val given = given(CastItem("film", resource("hvc1-320x180.mp4").path, durationMs = 9_000))
+        val given = given(CastItem("film", resource("hvc1-whole-320x180.mp4").path, durationMs = 9_000))
 
         val load = server.loadOf(given, "Film", startAtMs = 5_000) { null }
         val instead = refused(given).what
@@ -271,6 +271,21 @@ class CastStreamServerOriginalTest {
         assertEquals(FileKind("audio/mp4"), given.file.kind)
         assertTrue(get(given.url).second.contentEquals(sound.readBytes()))
         assertEquals(NoOriginal.ONLY_THE_SOUND_OF_A_FILM, whyNot(CastItem("film", film.path, listening = true)))
+    }
+
+    @Test
+    fun `a film in pieces goes as before, with an index and without one`() {
+        val film = resource("avc-fragmented-sidx.mp4")
+        val withNoIndex = File(dir, "no-index.mp4").apply {
+            val bytes = film.readBytes()
+            val index = Mp4Layout.boxes(bytes, 0, bytes.size).first { it.type == "sidx" }
+            writeBytes(bytes.copyOf(index.start) + bytes.copyOfRange(index.end, bytes.size))
+        }
+
+        assertEquals(NoOriginal.A_FILM_IN_PIECES, whyNot(CastItem("film", film.path)))
+        assertEquals(NoOriginal.A_FILM_IN_PIECES, whyNot(CastItem("no-index", withNoIndex.path)))
+        assertEquals(NoOriginal.A_FILM_IN_PIECES, whyNot(CastItem("hevc", resource("hvc1-320x180.mp4").path)))
+        given(CastItem("whole", resource("avc-bframes-moov-faststart.mp4").path))
     }
 
     @Test

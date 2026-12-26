@@ -606,6 +606,8 @@ Kodi, a TV or another DLNA or AirPlay device with a screen is given the file its
 a song, a podcast, and only the sound of a video that has a file of its own for it. The phone or the Pi passes on just the part that is
 asked for. The device sees one address of ours, good for that item only.
 
+- A speaker or a soundbar goes on getting the sound Totum works on, so Skip silences and the volume boost work there.
+- A film in pieces (fMP4) in one file goes as before, with or without sound: on the bench both Kodis lost such a file with sound at a jump.
 - What comes apart (YouTube with its picture), a live stream and only the sound of a film go as before, and so does every Chromecast.
 - A device that does not list that kind of file is not offered it. One that refuses it is given what it got before, once, from the same
   place, and is not offered that kind again until it is let go.
@@ -627,6 +629,7 @@ worse than on main.
 | only the sound of a video that comes apart | ✅ | ✅ | ✅ | ✅ |
 | a saved film (H.264) | ✅ | ✅ | ✅ | ✅ |
 | the phone's own video (HEVC), also filmed upright | ✅ | ✅ | ✅ | ✅ |
+| a film in pieces, picture and sound in one file | ✅ | ✅ | 🟡 starts, then breaks at every jump | ✅ |
 | a YouTube video, a song that has a video | ✅ | ✅ | 🟡 starts, then breaks at every jump | ✅ |
 | a live stream | ✅ | ✅ | ✅ | ✅ |
 | a photo | 🟡 not sent | 🟡 not sent | 🟡 not sent | 🟡 not sent |

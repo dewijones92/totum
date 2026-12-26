@@ -12,6 +12,7 @@ internal enum class Kind(val label: String, val shows: Shows) {
     SAVED_FILM("a film saved on the phone (H.264)", Shows.FILM),
     PHONE_VIDEO("a video from the phone's camera (HEVC)", Shows.FILM),
     UPRIGHT_VIDEO("the same, filmed upright", Shows.FILM),
+    FILM_IN_PIECES("a film in pieces, picture and sound in one file", Shows.FILM),
     YOUTUBE("a video whose picture and sound come apart, as YouTube gives it", Shows.FILM),
     YOUTUBE_SOUND("only the sound of such a video", Shows.SONG),
     SONG_WITH_A_VIDEO("a song that has a video", Shows.FILM),
@@ -71,7 +72,7 @@ private val PHOTO_GAP = Gap(setOf(Kind.PHOTO), Step.entries.toSet(), NO_PHOTOS)
 
 private val ANDROID_KODI_GAPS = listOf(
     Gap(
-        setOf(Kind.YOUTUBE, Kind.SONG_WITH_A_VIDEO),
+        setOf(Kind.FILM_IN_PIECES, Kind.YOUTUBE, Kind.SONG_WITH_A_VIDEO),
         setOf(Step.KEPT_PLACE, Step.SEEK, Step.PAUSE, Step.SOUND_FIRST),
         "Kodi 21.3 for Android loses any list of fMP4 pieces at a jump; the plain file and TS pieces work",
     ),

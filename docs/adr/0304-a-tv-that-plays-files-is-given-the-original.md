@@ -38,6 +38,8 @@ Pi alike), and nothing is fetched to find that out.
 |---|---|
 | A film or a video in one file, HEVC too | the original |
 | A song, a podcast, only the sound of a video that has a file of its own for it | the original |
+| Any of these on a device with no screen | the list with Totum's sound, as before |
+| A film in pieces (fMP4) in one file, with or without sound | as before: on the bench both Kodis lost such a file with sound at a jump; without sound is not measured |
 | Picture and sound that come apart (YouTube) | the list, as before |
 | A live stream, or a list of pieces | as before |
 | Only the sound of a film | the list with sound alone, as before |
