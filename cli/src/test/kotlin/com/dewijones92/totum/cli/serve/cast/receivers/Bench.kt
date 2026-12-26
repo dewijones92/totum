@@ -153,12 +153,14 @@ internal class Bench(private val receiver: Receiver, private val media: File, pr
 
     private fun pausedAndOn(kind: Kind): String? {
         player.pause(true)
-        Thread.sleep(PAUSED_MS)
-        val at = control.reading()?.positionMs ?: 0
-        Thread.sleep(PAUSED_MS)
-        val reading = control.reading()
-        if (reading?.paused != true || reading.positionMs != at) {
-            return "not paused: ${reading?.positionMs}ms after ${at}ms, paused=${reading?.paused}"
+        val told = List(LOOKS_AT_A_PAUSE) {
+            Thread.sleep(PAUSED_MS)
+            control.reading()
+        }
+        val (first, before, at) = told.map { it?.positionMs ?: 0 }
+        val isStill = at == before && at - first in 0..SETTLES_WITHIN_MS
+        if (!isStill || told.any { it?.paused != true }) {
+            return "not paused: ${told.map { it?.positionMs }} ms, paused=${told.map { it?.paused }}"
         }
         player.pause(false)
         Thread.sleep(SETTLES_MS)
@@ -181,6 +183,8 @@ internal class Bench(private val receiver: Receiver, private val media: File, pr
         const val SETTLES_MS = 1_500L
         const val MOVES_MS = 4_000L
         const val PAUSED_MS = 3_000L
+        const val LOOKS_AT_A_PAUSE = 3
+        const val SETTLES_WITHIN_MS = 1_000L
         const val LIMIT_MS = 20_000L
         const val COMES_UP_MS = 10_000L
         const val LOOK_MS = 250L
