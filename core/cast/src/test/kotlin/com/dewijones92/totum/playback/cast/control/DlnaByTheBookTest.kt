@@ -60,6 +60,48 @@ class DlnaByTheBookTest {
         }
     }
 
+    private val film = FileFacts(FileKind("video/x-matroska", "hvc1"), bytes = 5_000_000_000, durationMs = 3_725_040)
+
+    private fun resOf(file: FileFacts?): Element {
+        val control = DlnaControl(renderer.descriptionUrl, "Fake", polls = false)
+        assertTrue(runSuspend { control.reachable() })
+        control.load(CastLoad("http://phone/c/a/original.mkv", "video/x-matroska", "Zog", 0, true, file))
+        val didl = renderer.last("SetAVTransportURI").args.getValue("CurrentURIMetaData")
+        return UpnpXml.parse(didl).documentElement.only("item").only("res")
+    }
+
+    @Test
+    fun `a whole file says its length, its size, and that any part of it can be asked for`() {
+        val res = resOf(film)
+
+        assertEquals("5000000000", res.getAttribute("size"))
+        assertEquals("1:02:05.040", res.getAttribute("duration"))
+        val (type, features) = res.getAttribute("protocolInfo").split(":").drop(2)
+        assertEquals("video/x-matroska", type)
+        val named = features.split(";").associate { it.substringBefore('=') to it.substringAfter('=') }
+        assertEquals("by bytes, not by time", "01", named["DLNA.ORG_OP"])
+        assertEquals("not converted", "0", named["DLNA.ORG_CI"])
+        assertTrue(named.getValue("DLNA.ORG_FLAGS").matches(Regex("[0-9A-F]{8}0{24}")))
+        assertTrue("no profile is guessed", "DLNA.ORG_PN" !in named)
+    }
+
+    @Test
+    fun `a file whose length in time is not known does not guess one`() {
+        val res = resOf(film.copy(durationMs = null))
+
+        assertEquals("", res.getAttribute("duration"))
+        assertEquals("5000000000", res.getAttribute("size"))
+    }
+
+    @Test
+    fun `what is made on the way promises no size, no length and no jumps by bytes`() {
+        val res = resOf(null)
+
+        assertEquals("", res.getAttribute("size"))
+        assertEquals("", res.getAttribute("duration"))
+        assertTrue(res.getAttribute("protocolInfo").endsWith(":*"))
+    }
+
     @Test
     fun `the class is one the standard names, for a film and for a song`() {
         fun classOf(picture: Boolean) = sent("Zog", picture).first.only("item").only("class").textContent

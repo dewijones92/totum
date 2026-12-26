@@ -9,6 +9,7 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URL
+import java.util.Locale
 
 public class UpnpAnswer(public val status: Int, public val body: String)
 
@@ -183,6 +184,7 @@ public object Didl {
         url: String,
         protocolInfo: String,
         upnpClass: String,
+        file: FileFacts? = null,
     ): String =
         "<DIDL-Lite xmlns=\"urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/\" " +
             "xmlns:dc=\"http://purl.org/dc/elements/1.1/\" " +
@@ -190,10 +192,27 @@ public object Didl {
             "<item id=\"0\" parentID=\"-1\" restricted=\"1\">" +
             "<dc:title>${UpnpXml.escape(title)}</dc:title>" +
             "<upnp:class>$upnpClass</upnp:class>" +
-            "<res protocolInfo=\"${UpnpXml.escape(protocolInfo)}\">${UpnpXml.escape(url)}</res>" +
+            "<res protocolInfo=\"${UpnpXml.escape(protocolInfo)}\"${facts(file)}>${UpnpXml.escape(url)}</res>" +
             "</item></DIDL-Lite>"
 
-    public fun protocolInfo(mime: String): String = "http-get:*:$mime:*"
+    public fun protocolInfo(mime: String, file: FileFacts? = null): String =
+        "http-get:*:$mime:${if (file == null) "*" else DlnaFile.FEATURES}"
+
+    private fun facts(file: FileFacts?): String {
+        val duration = file?.durationMs?.takeIf { it > 0 }
+        return listOfNotNull(
+            file?.let { " size=\"${it.bytes}\"" },
+            duration?.let { " duration=\"${UpnpTime.formatExact(it)}\"" },
+        ).joinToString("")
+    }
+}
+
+public object DlnaFile {
+    private const val ANY_BYTES_CAN_BE_ASKED_FOR = "DLNA.ORG_OP=01"
+    private const val NOT_CONVERTED = "DLNA.ORG_CI=0"
+    private const val HOW_IT_MAY_BE_FETCHED = "DLNA.ORG_FLAGS=01700000000000000000000000000000"
+
+    public const val FEATURES: String = "$ANY_BYTES_CAN_BE_ASKED_FOR;$NOT_CONVERTED;$HOW_IT_MAY_BE_FETCHED"
 }
 
 public object UpnpTime {
@@ -204,8 +223,10 @@ public object UpnpTime {
 
     public fun format(ms: Long): String {
         val total = (ms.coerceAtLeast(0) / MS).toInt()
-        return "%d:%02d:%02d".format(total / HOUR, total % HOUR / SECONDS, total % SECONDS)
+        return "%d:%02d:%02d".format(Locale.ROOT, total / HOUR, total % HOUR / SECONDS, total % SECONDS)
     }
+
+    public fun formatExact(ms: Long): String = "%s.%03d".format(Locale.ROOT, format(ms), ms.coerceAtLeast(0) % MS)
 
     public fun parse(text: String?): Long? {
         val clean = text?.trim()?.substringBefore('/')
