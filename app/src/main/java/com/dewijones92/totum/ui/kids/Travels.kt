@@ -20,9 +20,11 @@ import com.dewijones92.totum.kids.Words
 internal class Travels(
     first: Voyage,
     settings: KidsSettings,
-    private val voice: KidsVoice,
+    everything: KidsVoice,
+    recorded: Set<Clip>,
     private val keep: (Voyage) -> Unit,
 ) {
+    val voice: KidsVoice = OnlyWhatSounds(everything) { settings.sounds(it, recorded) }
     var voyage by mutableStateOf(first)
         private set
     var stop: Stop? by mutableStateOf(null)
@@ -86,6 +88,10 @@ internal class Travels(
         Diag.log(KidsCorner.TAG, "done at ${at.name.lowercase()}; the train is at ${voyage.train.name.lowercase()} now")
         stop = null
     }
+}
+
+private class OnlyWhatSounds(private val voice: KidsVoice, private val sounds: (Clip) -> Boolean) : KidsVoice by voice {
+    override fun say(clips: List<Clip>) = voice.say(clips.filter(sounds))
 }
 
 internal val Passenger.drawn: String

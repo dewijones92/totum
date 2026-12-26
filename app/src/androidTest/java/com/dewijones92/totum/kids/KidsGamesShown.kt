@@ -80,10 +80,11 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
         heightDp: Int = 800,
         letters: Float = 1f,
         dark: Boolean = false,
+        driver: DriverSeen = DriverSeen(),
     ) {
         voyage = from
-        travels = Travels(from, KidsSettings(), voice) { voyage = it }
-        show(first = null, widthDp, heightDp, letters, dark)
+        travels = Travels(from, KidsSettings(), voice, recorded = emptySet()) { voyage = it }
+        show(first = null, widthDp, heightDp, letters, dark, driver = driver)
     }
 
     fun show(

@@ -76,7 +76,7 @@ fun KidsCornerStage(corner: KidsCorner, kidLock: KidLock) {
     WithAWayOut(pinned, { why -> kidLock.unlock("$why, in the games (Android has not pinned the app)") }) {
         CompositionLocalProvider(LocalDriver provides driver) {
             val travels = remember {
-                Travels(corner.voyage(), corner.settings.value, corner.inTheGames, corner::keep)
+                Travels(corner.voyage(), corner.settings.value, corner.inTheGames, corner.recorded, corner::keep)
             }
             KidsGames(remember { corner.rounds() }, corner.inTheGames, pace = rememberPace(), travels = travels)
         }
@@ -140,7 +140,7 @@ internal fun KidsGames(
             val room = roomIn(constraints)
             val look = Look(land, clock, room)
             if (away != null) {
-                VoyageScreen(away, visit, look, air.night, voice, company)
+                VoyageScreen(away, visit, look, air.night, company)
                 return@BoxWithConstraints
             }
             Landscape(now?.let(::placeOf) ?: halt.place, air, clock, halt)
@@ -183,7 +183,7 @@ private fun BoxScope.TheFourGames(
     AnimatedVisibility(halt.travelling == null, corner, fadeIn(), ExitTransition.None) { WhoDrives(look.room) }
     Station(visit, night, halt, look, voice)
     if (travels != null && halt.travelling == null) {
-        ToTheMap(travels, Modifier.align(if (wide) Alignment.CenterEnd else Alignment.TopEnd))
+        ToTheMap(travels, Modifier.align(if (wide) Alignment.TopStart else Alignment.TopEnd))
     }
 }
 

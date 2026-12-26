@@ -39,6 +39,7 @@ Mango the otter is visiting, and has a birthday soon. We take Mango home, to an 
 
 The journey is kept on this device after each step of the cake and after each stop, so a child can stop anywhere. It has a file of its own, which is in no backup of ours or of Android and in no state dump. A report says only which stop the train is at.
 It holds no name. A passenger is `Passenger.Ours` or `Passenger.Own`, and of an own one only a number; nothing makes an own one yet.
+A cake made at the bakery before the train is there waits for it: the train does not move, and when it comes the child goes on with that cake.
 A cake is at most 3,000 points of icing and 40 fruits, so that it stays small enough to keep.
 
 ### The pictures
@@ -48,7 +49,7 @@ Food, animals and people are Fluent Emoji as before.
 
 ### The sounds
 
-The words are said by the same voices as before. **Nobody who speaks the languages has listened to any of it.** There is no music in this part.
+The words are said by the same voices as before. One that a grown-up switched off is written but not said, also when counting; one that the family recorded is said (`KidsSettings.sounds`, one rule for the games and the journey). **Nobody who speaks the languages has listened to any of it.** There is no music in this part.
 
 ## Alternatives not taken
 

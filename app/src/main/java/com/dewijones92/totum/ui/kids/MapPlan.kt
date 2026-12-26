@@ -80,7 +80,7 @@ internal class MapPlan(
                 Stop.PATCH to Dot(0.17f, 0.34f),
                 Stop.BAKERY to Dot(0.39f, 0.52f),
                 Stop.FLIGHT to Dot(0.575f, 0.69f),
-                Stop.PARTY to Dot(0.82f, 0.36f),
+                Stop.PARTY to Dot(0.805f, 0.36f),
             ),
             water = Water(
                 sea = "M640 -10Q600 150 760 260T700 520T860 830H1300V-10Z",

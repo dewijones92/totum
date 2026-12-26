@@ -28,12 +28,16 @@ import com.dewijones92.totum.ui.TestShots
 import com.dewijones92.totum.ui.common.UNLOCK_ICON_TAG
 import com.dewijones92.totum.ui.common.UNLOCK_STAYS_MS
 import com.dewijones92.totum.ui.common.UNLOCK_WORDS_TAG
+import com.dewijones92.totum.ui.kids.KIDS_AGAIN_TAG
 import com.dewijones92.totum.ui.kids.KIDS_CARD_TAG
 import com.dewijones92.totum.ui.kids.KIDS_DRIVER_TAG
+import com.dewijones92.totum.ui.kids.KIDS_EGG_TAG
 import com.dewijones92.totum.ui.kids.KIDS_FLAG_TAG
 import com.dewijones92.totum.ui.kids.KIDS_HOME_TAG
 import com.dewijones92.totum.ui.kids.KIDS_LANGUAGE_TAG
 import com.dewijones92.totum.ui.kids.KIDS_STAGE_TAG
+import com.dewijones92.totum.ui.kids.KIDS_STOP_TAG
+import com.dewijones92.totum.ui.kids.KIDS_TO_THE_MAP_TAG
 import com.dewijones92.totum.ui.kids.KIDS_WORD_TAG
 import com.dewijones92.totum.ui.kids.KidsCornerStage
 import com.dewijones92.totum.ui.kids.WAY_OUT_STAYS_MS
@@ -197,6 +201,18 @@ class TheWayOutOfTheGamesTest {
     fun onAWindowThatIsWideOnlyWithoutTheBarAtItsTop() = shownFree("nearly-square", games.finding, 1000, 1010)
 
     @Test
+    fun onTheJourneyWithAPhone() = theJourneyIsFree("phone", 360, 800)
+
+    @Test
+    fun onTheJourneyWithAPhoneHeldSideways() = theJourneyIsFree("sideways", 800, 360)
+
+    @Test
+    fun onTheJourneyWithASmallPhoneHeldSideways() = theJourneyIsFree("small-sideways", 640, 360)
+
+    @Test
+    fun onTheJourneyWithATablet() = theJourneyIsFree("tablet", 1280, 800)
+
+    @Test
     fun theWordsInTheLargestLetters() {
         shownFree("largest-letters", games.listening, 360, 800, letters = 2f)
         theWordsStandBesideTheIcon("largest-letters")
@@ -228,13 +244,30 @@ class TheWayOutOfTheGamesTest {
     ) {
         games.notPinned = true
         games.show(first, widthDp, heightDp, letters, dark, weather, aDriver())
+        theIconIsFree(name)
+    }
+
+    private fun theJourneyIsFree(name: String, widthDp: Int, heightDp: Int) {
+        games.notPinned = true
+        games.showTheVoyage(Voyage(train = Stop.BAKERY), widthDp, heightDp, driver = aDriver())
+        theIconIsFree("map-$name")
+        touch("${KIDS_STOP_TAG}bakery")
+        theIconIsFree("stop-$name")
+        touch(KIDS_HOME_TAG)
+        touch("${KIDS_STOP_TAG}games")
+        theIconIsFree("games-$name")
+        compose.onNodeWithTag(KIDS_TO_THE_MAP_TAG).assertIsDisplayed()
+    }
+
+    private fun theIconIsFree(name: String) {
         stage().performTouchInput {
             down(Offset(1f, height * 0.5f))
             up()
         }
         after(ms = 500)
         val icon = icon().assertIsDisplayed().fetchSemanticsNode().boundsInRoot
-        val others = tagged(KIDS_CARD_TAG, KIDS_DRIVER_TAG, KIDS_FLAG_TAG, KIDS_HOME_TAG, KIDS_LANGUAGE_TAG)
+        val others = tagged(KIDS_CARD_TAG, KIDS_DRIVER_TAG, KIDS_FLAG_TAG, KIDS_HOME_TAG, KIDS_LANGUAGE_TAG) or
+            tagged(KIDS_STOP_TAG, KIDS_TO_THE_MAP_TAG, KIDS_EGG_TAG, KIDS_AGAIN_TAG)
         val under = compose.onAllNodes(others).fetchSemanticsNodes().associate {
             it.config[SemanticsProperties.TestTag] to it.boundsInRoot
         }
