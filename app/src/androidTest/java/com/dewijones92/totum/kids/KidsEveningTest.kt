@@ -8,12 +8,14 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
+import com.dewijones92.totum.common.Breadcrumbs
 import com.dewijones92.totum.ui.TestShots
 import com.dewijones92.totum.ui.common.UNLOCK_ICON_TAG
 import com.dewijones92.totum.ui.kids.ARRIVES_FIRST_MS
@@ -90,6 +92,23 @@ class KidsEveningTest {
         nightHasFallen()
         compose.onNodeWithTag(KIDS_MAP_TAG).assertDoesNotExist()
         TestShots.take("kids-evening-tablet")
+    }
+
+    @Test
+    fun mangoYawnsOnceAndSleepsOnWhenItIsTouched() = games.withAnimations(on = true) {
+        games.endsInMs = 0
+        games.showTheVoyage(Voyage(), widthDp = 1280, heightDp = 800)
+        compose.mainClock.autoAdvance = false
+        Breadcrumbs.clear()
+        compose.mainClock.advanceTimeBy(ARRIVES_FIRST_MS + NIGHT_FALLS_MS + YAWNS_MS + FALLS_ASLEEP_MS)
+        evening().assertIsDisplayed()
+        assertEquals(listOf("Yawns"), games.moods())
+        val before = games.voice.said.size
+        evening().performTouchInput { click(Offset(width * 0.8f, height * 0.7f)) }
+        compose.mainClock.advanceTimeBy(500)
+        assertEquals("the touch was not felt", before + 1, games.voice.said.size)
+        assertEquals("the touch woke Mango", listOf("Yawns"), games.moods())
+        TestShots.take("kids-evening-asleep")
     }
 
     @Test
@@ -182,6 +201,7 @@ class KidsEveningTest {
 
     private companion object {
         const val YAWNS_MS = 2_500L
+        const val FALLS_ASLEEP_MS = 1_500L
         const val LONG_AFTER_MS = 4_000L
         const val A_LONG_VISIT_MS = 60_000L
         const val MOST_SECONDS = 25
