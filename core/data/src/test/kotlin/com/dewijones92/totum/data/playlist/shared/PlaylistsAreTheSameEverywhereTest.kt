@@ -262,9 +262,17 @@ class PlaylistsAreTheSameEverywhereTest {
         val back = tablet.lists().map { it.id }.single { it == first }
         tablet.store.addItem(back, episode("later"))
         bothSync()
-        val both = setOf(listOf("new", "old"), listOf("old", "later"))
-        assertEquals(both, tablet.lists().map { tablet.items(it.id) }.toSet())
-        assertEquals(both, phone.lists().map { phone.items(it.id) }.toSet())
+        suspend fun bothStayTwo() = listOf(tablet, phone).forEach { device ->
+            val lists = device.lists().map { device.items(it.id) }
+            assertEquals(device.word, 2, lists.size)
+            assertEquals(device.word, setOf(listOf("new", "old"), listOf("old", "later")), lists.toSet())
+        }
+        bothStayTwo()
+
+        val newer = phone.lists().map { it.id }.single { phone.items(it) == listOf("new", "old") }
+        phone.store.restore(checkNotNull(phone.store.delete(newer)))
+        bothSync()
+        bothStayTwo()
     }
 
     @Test

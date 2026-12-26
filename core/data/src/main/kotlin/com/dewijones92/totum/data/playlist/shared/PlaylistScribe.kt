@@ -19,7 +19,9 @@ internal class PlaylistScribe(
         val links = notes.links()
         val names = store.lists().associate { it.id.value to it.name }
         val before = links.firstOrNull { it.list == id.value }
-        val shared = before?.shared ?: id.value
+        // An undo after a bring back: the Pi's name for another list here can be this one's id.
+        val inUse = before == null && links.any { it.shared == id.value }
+        val shared = before?.shared ?: if (inUse) UUID.randomUUID().toString() else id.value
         val apart = links.filter { it.list != id.value && sameName(names[it.list].orEmpty(), name) }
         val mark = newMark()
         notes.link(ListLink(id.value, shared, before?.marks.orEmpty() + mark))
