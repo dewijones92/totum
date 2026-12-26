@@ -39,7 +39,7 @@ class KidsCorner(
             "kidsCorner.games" to state.value.games.joinToString { it.name.lowercase() },
             "kidsCorner.clipsLeftOut" to state.value.leftOut.size.toString(),
             "kidsCorner.ownRecordings" to own.kept.value.size.toString(),
-            "kidsCorner.driver" to driver.seen.value.driver.face.name.lowercase(),
+            "kidsCorner.driver" to driver.seen.value.told(),
         )
 
     fun change(what: String, by: (KidsSettings) -> KidsSettings) {

@@ -14,6 +14,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,6 +48,7 @@ fun KidsCornerScreen(container: AppContainer, onBack: () -> Unit, modifier: Modi
     var checking by rememberSaveable { mutableStateOf(Language.WELSH) }
     val recorder = rememberRecorder(corner, container.ownVoice)
     val driver by corner.driver.seen.collectAsStateWithLifecycle()
+    LaunchedEffect(corner) { corner.driver.open() }
     if (driver.driver.there) KeepOutOfReports()
     CompositionLocalProvider(LocalDriver provides driver) {
         Page(corner, settings, playing, recorder, checking, { checking = it }, onBack, modifier)
@@ -70,7 +72,7 @@ private fun Page(
             LazyColumn(Modifier.weight(1f).testTag(KIDS_PAGE_TAG)) {
                 item { KidsBanner(Modifier.fillMaxWidth().height(200.dp), rememberSceneClock(watched = !playing)) }
                 item { Start(corner, settings, recorder) }
-                item { DriverChoices(corner.driver, recorder) }
+                item { if (LocalDriver.current.known) DriverChoices(corner.driver, recorder) }
                 choices(corner, settings)
                 item { CheckHeader(checking, onCheck) }
                 items(Words.all, key = { Clip(it.id, checking).key }) { WordVoice(it, checking, settings, recorder) }

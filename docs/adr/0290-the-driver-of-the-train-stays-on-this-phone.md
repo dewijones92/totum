@@ -28,7 +28,11 @@ looks out of the engine's window, the name is on its side, and both are at the t
 - **One tap deletes** the name, the face and the hello.
 
 **It stays on this phone.** The files are in Android's folder that is in no backup (`noBackupFilesDir/kids-driver`; the hello is beside the other recordings). They are not in Totum's
-own backup, a report, a state dump, a log, on the home server or on a speaker or TV. A report says only `kidsCorner.driver`: nobody, animal or photo.
+own backup, a report, a state dump, a log, on the home server or on a speaker or TV. A report says only `kidsCorner.driver`: nobody, animal or photo, or that it is not read yet.
+
+**It is read when the corner or its page opens, and written off the main thread, one write after the other.** Totum makes the kids' corner while it starts, because the backups
+ask for its settings, so reading a photo there would hold up the start. Each write keeps what is seen at that moment, so the last letter typed wins and nothing written
+late brings a deleted name or face back. When the phone cannot save it, the page says so.
 
 **A report takes no picture while a name or face is on the screen** (`NotInReports`). A report can carry a copy of the window, made by holding the top right corner. In the
 games that gesture is off, but on the grown-up's page it works, so the copy is not made there once a driver is set. The report itself still goes, and says that it has no

@@ -12,6 +12,7 @@
     <string name="kids_driver_name">Name</string>
     <string name="kids_driver_photo">📷 Choose a photo</string>
     <string name="kids_driver_unread">❌ This photo could not be used. The old one stays.</string>
+    <string name="kids_driver_not_kept">⚠️ The phone could not save this change. It may be as it was before when Totum starts again.</string>
     <string name="kids_driver_hello">👋 “Hello, …”</string>
     <string name="kids_driver_forget">🗑️ Delete the name, the face and the hello</string>
     <string name="kids_driver_cut">Move the face into the circle</string>

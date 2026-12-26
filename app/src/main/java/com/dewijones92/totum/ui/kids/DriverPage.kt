@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
 import com.dewijones92.totum.kids.Driver
 import com.dewijones92.totum.kids.Face
@@ -48,6 +49,7 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun DriverChoices(kept: KeptDriver, recorder: Recorder) {
     val driver = LocalDriver.current.driver
+    val notKept by kept.notKept.collectAsStateWithLifecycle()
     var name by remember { mutableStateOf(driver.name) }
     Column {
         Heading(R.string.kids_driver)
@@ -62,6 +64,7 @@ internal fun DriverChoices(kept: KeptDriver, recorder: Recorder) {
             singleLine = true,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag(KIDS_DRIVER_NAME_TAG),
         )
+        if (notKept) Note(stringResource(R.string.kids_driver_not_kept))
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             itemVerticalAlignment = Alignment.CenterVertically,

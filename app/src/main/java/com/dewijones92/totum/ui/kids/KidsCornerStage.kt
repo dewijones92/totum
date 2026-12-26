@@ -96,6 +96,7 @@ fun KidsCornerStage(corner: KidsCorner, kidLock: KidLock) {
         }
     }
     LaunchedEffect(Unit) { corner.inTheGames.hushForAlarms() }
+    LaunchedEffect(Unit) { corner.driver.open() }
     val label = stringResource(R.string.kids_stage)
     Box(Modifier.fillMaxSize().testTag(KIDS_STAGE_TAG).semantics { contentDescription = label }) {
         CompositionLocalProvider(LocalDriver provides driver) {

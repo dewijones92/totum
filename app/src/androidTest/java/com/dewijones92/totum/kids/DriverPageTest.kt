@@ -2,6 +2,7 @@ package com.dewijones92.totum.kids
 
 import android.view.View
 import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -11,6 +12,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
@@ -22,12 +24,14 @@ import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.TestShots
 import com.dewijones92.totum.ui.TopLayers
 import com.dewijones92.totum.ui.kids.CutTheFace
+import com.dewijones92.totum.ui.kids.DriverChoices
 import com.dewijones92.totum.ui.kids.KIDS_CUT_TAG
 import com.dewijones92.totum.ui.kids.KIDS_DRIVER_ANIMAL_TAG
 import com.dewijones92.totum.ui.kids.KIDS_DRIVER_FORGET_TAG
 import com.dewijones92.totum.ui.kids.KIDS_DRIVER_NAME_TAG
 import com.dewijones92.totum.ui.kids.KIDS_PAGE_TAG
 import com.dewijones92.totum.ui.kids.KidsCornerScreen
+import com.dewijones92.totum.ui.kids.rememberRecorder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -35,6 +39,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
+import java.io.File
 
 class DriverPageTest {
     @get:Rule
@@ -79,6 +84,24 @@ class DriverPageTest {
     }
 
     @Test
+    fun theGrownUpIsToldWhenThePhoneCannotSaveTheName() {
+        val inTheWay = File.createTempFile("not-a-folder", null)
+        val kept = KeptDriver(inTheWay).also { runBlocking { it.open() } }
+        compose.setContent {
+            TotumTheme(darkTheme = false) {
+                Surface { DriverChoices(kept, rememberRecorder(container.kidsCorner, container.ownVoice)) }
+            }
+        }
+        compose.onNodeWithText(TOLD, substring = true).assertDoesNotExist()
+        compose.onNodeWithTag(KIDS_DRIVER_NAME_TAG).performTextInput(MADE_UP_NAME)
+        closeSoftKeyboard()
+        compose.waitUntil(A_WHILE_MS) { kept.notKept.value }
+        compose.onNodeWithText(TOLD, substring = true).assertIsDisplayed()
+        TestShots.take("kids-driver-not-kept")
+        inTheWay.delete()
+    }
+
+    @Test
     fun aReportTakesNoPictureOfAFaceOrAName() {
         show()
         compose.waitForIdle()
@@ -106,5 +129,10 @@ class DriverPageTest {
         compose.onNodeWithTag(KIDS_CUT_TAG).assertIsDisplayed().performClick()
         compose.waitForIdle()
         assertEquals(FACE_PIXELS to FACE_PIXELS, cut)
+    }
+
+    private companion object {
+        const val TOLD = "The phone could not save this change"
+        const val A_WHILE_MS = 5_000L
     }
 }

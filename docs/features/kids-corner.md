@@ -55,7 +55,7 @@ Decisions: [ADR 285](../adr/0285-the-kids-corner-is-pictures-and-voices-kept-in-
 
 `dewidebug` lines tagged `kids`: opened, the weather of the visit, a round of which game in which language, the train left and
 arrived (not who was on it), closed, a clip that did not play, what was paused at the start. A report has
-`kidsCorner.languages`, `kidsCorner.games`, `kidsCorner.clipsLeftOut`, `kidsCorner.ownRecordings` (a number) and `kidsCorner.driver` (nobody, animal or photo, never the name).
+`kidsCorner.languages`, `kidsCorner.games`, `kidsCorner.clipsLeftOut`, `kidsCorner.ownRecordings` (a number) and `kidsCorner.driver` (nobody, animal, photo, or not read yet; never the name).
 Its `vitals` have `kids.pictures.first_screen`, `.journey` and `.game`: how many of a hundred pictures were late and the longest, never how many were drawn, and
 `kids.pictures.stopped_falling` when it stopped raining or snowing. Lines tagged `ownvoice` say recorded, kept,
 deleted or why a recording ended, never which word. Nothing says how a child played.
