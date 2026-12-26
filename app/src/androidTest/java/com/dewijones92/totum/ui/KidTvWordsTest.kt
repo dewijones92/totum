@@ -54,7 +54,7 @@ class KidTvWordsTest {
     @Test
     fun aTvThatIsNotSeenAndNothingElseEitherAsksIfItIsOn() = says(
         KidTvStatus.Failed(KidTvFailure.TvNotFound("Living room", emptyList())),
-        "❌ Living room isn't showing up as a cast TV, and no other TV was found. Is it on, on the same Wi-Fi?",
+        "❌ No TV found. Is Living room on, and on the same Wi-Fi?",
     )
 
     @Test
@@ -66,7 +66,7 @@ class KidTvWordsTest {
     @Test
     fun missingLocalNetworkAccessSaysTapCastOnce() = says(
         KidTvStatus.Failed(KidTvFailure.NeedsLocalNetwork),
-        "❌ Android hasn't given Totum local network access. Tap Cast once to allow it.",
+        "❌ Totum may not use the local network: tap Cast once",
     )
 
     @Test

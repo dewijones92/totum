@@ -1,6 +1,5 @@
 package com.dewijones92.totum.ui.common
 
-import android.widget.Toast
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.outlined.Explore
@@ -12,7 +11,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
@@ -29,7 +27,7 @@ internal val LocalExploreMode = staticCompositionLocalOf<ExploreMode?> { null }
 fun ExploreToggle(from: String, modifier: Modifier = Modifier) {
     val explore = LocalExploreMode.current ?: return
     val on by explore.on.collectAsStateWithLifecycle()
-    val context = LocalContext.current
+    val telling = rememberTelling()
     val saidOn = stringResource(R.string.explore_on)
     val saidOff = stringResource(R.string.explore_off)
     val reason = unavailableReason(PlayerFeature.EXPLORE)
@@ -38,7 +36,7 @@ fun ExploreToggle(from: String, modifier: Modifier = Modifier) {
         enabled = reason == null,
         onCheckedChange = { enabled ->
             explore.set(enabled, from)
-            Toast.makeText(context, if (enabled) saidOn else saidOff, Toast.LENGTH_SHORT).show()
+            telling.wentWell(if (enabled) saidOn else saidOff, "explore")
         },
         modifier = modifier.testTag("$EXPLORE_TOGGLE_TAG:$from").semantics { reason?.let { stateDescription = it } },
     ) {

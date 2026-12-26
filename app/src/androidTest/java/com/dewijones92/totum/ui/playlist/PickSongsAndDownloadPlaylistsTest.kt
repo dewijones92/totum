@@ -4,8 +4,6 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -62,13 +60,12 @@ import com.dewijones92.totum.ui.common.EPISODE_PICKER_TAG
 import com.dewijones92.totum.ui.common.EpisodePicker
 import com.dewijones92.totum.ui.common.HOLD_TO_CONFIRM_TAG
 import com.dewijones92.totum.ui.common.LocalOpenSearch
-import com.dewijones92.totum.ui.common.LocalSnackbarOffers
+import com.dewijones92.totum.ui.common.MessagesHere
 import com.dewijones92.totum.ui.common.MusicPage
 import com.dewijones92.totum.ui.common.OFFLINE_LINE_TAG
 import com.dewijones92.totum.ui.common.ProvidePlayStates
 import com.dewijones92.totum.ui.common.SELECTION_ACTIONS_TAG
 import com.dewijones92.totum.ui.common.SELECTION_BAR_TAG
-import com.dewijones92.totum.ui.common.rememberSnackbarOffers
 import com.dewijones92.totum.ui.music.MusicAlbumScreen
 import com.dewijones92.totum.ui.waitForNode
 import kotlinx.coroutines.flow.first
@@ -141,17 +138,13 @@ class PickSongsAndDownloadPlaylistsTest {
     private fun show(container: FakeAppContainer, onSearch: () -> Unit = {}, screen: @Composable () -> Unit) {
         rule.setContent {
             TotumTheme {
-                val host = remember { SnackbarHostState() }
-                CompositionLocalProvider(
-                    LocalSnackbarOffers provides rememberSnackbarOffers(host),
-                    LocalOpenSearch provides onSearch,
-                ) {
-                    ProvidePlayStates(container, onOpenSource = {}) {
-                        Scaffold(snackbarHost = { SnackbarHost(host) }) { inner ->
-                            Box(Modifier.padding(inner)) { screen() }
+                CompositionLocalProvider(LocalOpenSearch provides onSearch) {
+                    MessagesHere(container.teller) {
+                        ProvidePlayStates(container, onOpenSource = {}) {
+                            Scaffold { inner -> Box(Modifier.padding(inner)) { screen() } }
+                            CollectionDownloadAsk(container.collectionDownloads)
+                            EpisodePicker(container.episodeDownloads, container.downloadManager, remembered = null)
                         }
-                        CollectionDownloadAsk(container.collectionDownloads)
-                        EpisodePicker(container.episodeDownloads, container.downloadManager, remembered = null)
                     }
                 }
             }

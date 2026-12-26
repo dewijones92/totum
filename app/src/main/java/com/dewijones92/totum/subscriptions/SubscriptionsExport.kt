@@ -3,7 +3,6 @@ package com.dewijones92.totum.subscriptions
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
-import android.widget.Toast
 import com.dewijones92.totum.R
 import com.dewijones92.totum.ShareArrival
 import com.dewijones92.totum.common.Diag
@@ -14,6 +13,7 @@ import com.dewijones92.totum.innertube.subscriptions.SubscriptionsResult
 import com.dewijones92.totum.kidlock.KidLock
 import com.dewijones92.totum.operations.OperationKind
 import com.dewijones92.totum.operations.showing
+import com.dewijones92.totum.tell.teller
 import com.dewijones92.totum.video.AccountSubscriptions
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
@@ -264,7 +264,7 @@ object SubscriptionsExport {
             Diag.log("subs", "subscriptions export offered through the share sheet (${json.length} chars)")
         } catch (e: ActivityNotFoundException) {
             Diag.warn("subs", "no app could take the subscriptions export", e)
-            Toast.makeText(activity, activity.getString(R.string.share_no_app), Toast.LENGTH_SHORT).show()
+            activity.teller.failed(activity.getString(R.string.share_no_app), "subs")
         }
     }
 }

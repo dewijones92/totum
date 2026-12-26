@@ -5,10 +5,10 @@ import android.content.Context
 import android.graphics.drawable.Icon
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
-import android.widget.Toast
 import com.dewijones92.totum.R
 import com.dewijones92.totum.TotumApplication
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.tell.Message
 import kotlinx.coroutines.launch
 
 class SendStateTileService : TileService() {
@@ -30,10 +30,12 @@ class SendStateTileService : TileService() {
         lastResult = null
         render()
         container.applicationScope.launch {
-            val message = container.sendMyState(app.resources, FROM).message(app.resources)
+            val sent = container.sendMyState(app.resources, FROM)
+            val words = sent.message(app.resources)
             sending = false
-            lastResult = message
-            Toast.makeText(app, message, Toast.LENGTH_LONG).show()
+            lastResult = words
+            val worked = sent is StateSend.Sent
+            container.teller.tell(if (worked) Message.Plain(words, TAG) else Message.Failure(words, TAG))
             refresh(app)
         }
     }

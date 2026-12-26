@@ -39,7 +39,6 @@ import com.dewijones92.totum.ui.common.LocalMoments
 import com.dewijones92.totum.ui.common.LocalOtherPlaces
 import com.dewijones92.totum.ui.common.LocalPictureOffer
 import com.dewijones92.totum.ui.common.LocalQueueSkip
-import com.dewijones92.totum.ui.common.LocalSnackbarOffers
 import com.dewijones92.totum.ui.common.QueueSkip
 import com.dewijones92.totum.ui.common.face
 import com.dewijones92.totum.ui.common.steady
@@ -109,7 +108,7 @@ internal fun rememberTargetPlayer(container: AppContainer, remote: SelectedRemot
     val unavailableNow = live.unavailableFeatures()
     val unavailable = remember(unavailableNow) { unavailableNow }
     val edits = remember(targets, id) { targets.queues.on(id) }
-    val changes = rememberQueueChanges(edits, LocalSnackbarOffers.current)
+    val changes = rememberQueueChanges(edits)
     val queue = remember(id, live.entries, live.at, changes) {
         queueControls(live.toSnapshot().upNext, changes) { targets.playRow(latest.value, it.item.item.id) }
     }

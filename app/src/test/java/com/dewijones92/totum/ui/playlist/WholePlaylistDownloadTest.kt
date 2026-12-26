@@ -119,7 +119,7 @@ class WholePlaylistDownloadTest {
             queue = queue(),
             downloads = downloads,
             accountLikes = account,
-            playlistRemovals = PlaylistRemovals(store, backgroundScope),
+            playlistRemovals = PlaylistRemovals(store, backgroundScope) { _, _ -> },
         )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.offline.collect {} }
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.moreToRead.collect {} }
@@ -247,7 +247,7 @@ class WholePlaylistDownloadTest {
             listOf("b", "c").forEach { store.addItem(sleep, song(it)) }
             downloads.download(song("a"), audioOnly = true)
             downloads.requested.clear()
-            val model = LocalPlaylistsViewModel(store, downloads, PlaylistRemovals(store, backgroundScope))
+            val model = LocalPlaylistsViewModel(store, downloads, PlaylistRemovals(store, backgroundScope) { _, _ -> })
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.offline.collect {} }
             advanceUntilIdle()
             assertEquals(mapOf(road to OfflineCount(2, 1, 0), sleep to OfflineCount(2, 0, 0)), model.offline.value)
@@ -270,7 +270,7 @@ class WholePlaylistDownloadTest {
         listOf("a", "b").forEach { downloads.download(song(it), audioOnly = true) }
 
         store.removeItem(road, MediaItemId("a"))
-        PlaylistRemovals(store, this).delete(listOf(chosen(road)))
+        PlaylistRemovals(store, this, { _, _ -> }).delete(listOf(chosen(road)))
         advanceUntilIdle()
 
         assertTrue(store.observePlaylists().first().isEmpty())

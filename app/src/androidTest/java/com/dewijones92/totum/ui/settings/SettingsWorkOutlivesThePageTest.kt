@@ -86,7 +86,7 @@ class SettingsWorkOutlivesThePageTest {
         val container = FakeAppContainer(contentRefresher = ContentRefresher(listOf(source), full))
         val told = mutableListOf<String>()
         var onPage by mutableStateOf(true)
-        compose.setContent { TotumTheme { if (onPage) CheckForContentRow(container, tell = { told += it }) } }
+        compose.setContent { TotumTheme { if (onPage) CheckForContentRow(container, tell = { told += it.words }) } }
 
         compose.onNodeWithText(resources.getString(R.string.settings_check_content)).performClick()
         compose.waitUntil(WAIT_MS) { container.operations.isRunning(CHECK_CONTENT_KEY) }

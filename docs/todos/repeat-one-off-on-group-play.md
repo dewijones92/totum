@@ -4,7 +4,7 @@ kind: todo
 status: built; tests written
 batch: A (2026-11)
 priority: high
-updated: 2026-12-24
+updated: 2026-12-26
 ---
 
 # Starting an album or group switches Repeat one off
@@ -22,7 +22,7 @@ state block.
 ## Built 2026-11-06 (code first; tests owed)
 
 `RepeatOneRule` and `QueueNotice` (`app/…/queue/RepeatOneRule.kt`), the rule inside `PlaybackQueue.playAll` for a run of
-a group started by you, the toast in `ui/common/QueueNoticeToasts.kt`, and ADR 27's amendment. Shorts-reel re-binds
+a group started by you, the message in `ui/common/TellQueueNotices.kt`, and ADR 27's amendment. Shorts-reel re-binds
 (`byYou = false`, brought in by the sweep below) and the kid lock were left alone. The diagnostics state block already carried both `settings.repeatMode`
 and `playback.repeatNow`, so nothing was added there; the rule logs each decision under `[queue]`.
 

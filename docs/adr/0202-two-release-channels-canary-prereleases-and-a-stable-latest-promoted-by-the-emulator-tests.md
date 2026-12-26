@@ -2,7 +2,7 @@
 title: Two release channels, canary prereleases and a stable Latest promoted by the emulator tests
 kind: adr
 status: accepted
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 # 202. Two release channels: canary prereleases and a stable Latest promoted by the emulator tests
@@ -112,6 +112,10 @@ long as no newer release is Latest.
 - **Stable moves less often.** A run is promoted only if it reaches the end of the emulator job without a newer push
   cancelling it (`cancel-in-progress` stays). Pushes made closer together than the emulator job takes keep the Pixel 7
   on the last stable build while the Pixel 4a follows every build that finished.
+  *(Amended 2026-12-26: a push to main that touches only the crash sink, `tools/crashlog-server/`, starts no run of
+  `ci.yml`, as one that touches only Aerarium does not. Renovate had merged a library of the sink (#179) and so cancelled
+  a run whose release was already a canary. The sink has a workflow of its own, and its pull requests still run every
+  check. After such a merge the commit of Latest is older than the tip of main.)*
 - **"Latest" now means stable.** What reads it, and what that means for each:
   - The in-app out-of-date banner (`GitHubLatestRelease`, `releases/latest`, ADR 29) compares the installed version with
     the stable one. The Pixel 7 is warned about a newer stable build. The Pixel 4a is **never** warned about a newer

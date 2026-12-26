@@ -1,6 +1,5 @@
 package com.dewijones92.totum.ui.shorts
 
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -34,7 +33,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -58,6 +56,7 @@ import com.dewijones92.totum.ui.common.KeepScreenOnForVideo
 import com.dewijones92.totum.ui.common.LocalItemShield
 import com.dewijones92.totum.ui.common.VideoSurface
 import com.dewijones92.totum.ui.common.rememberField
+import com.dewijones92.totum.ui.common.rememberTelling
 
 /**
  * A full-screen vertical Shorts reel: swipe up/down between shorts, each playing
@@ -93,12 +92,12 @@ fun ShortsReelScreen(
     val settings = container.appPreferences.settings.collectAsStateWithLifecycle().value
     val there = playback.playsOn.collectAsStateWithLifecycle().value
     val audioMode = remember(settings, there) { container.listeningNow }
-    val context = LocalContext.current
+    val telling = rememberTelling()
     val kept = stringResource(R.string.watching_this_one)
     val shortsRun = stringResource(R.string.shorts_title)
     // Say so once per reel, so forcing video here never looks like the mode changed.
     LaunchedEffect(audioMode) {
-        if (audioMode) Toast.makeText(context, kept, Toast.LENGTH_SHORT).show()
+        if (audioMode) telling.wentWell(kept, "shorts")
     }
     val state by playback.rememberField { it?.let(::ReelPlayback) }
     val openOn = reel.index.coerceIn(0, (shorts.size - 1).coerceAtLeast(0))

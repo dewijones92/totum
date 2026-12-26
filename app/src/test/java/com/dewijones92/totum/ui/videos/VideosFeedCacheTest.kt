@@ -132,7 +132,7 @@ class VideosFeedCacheTest {
             ),
             downloads = FakeDownloadManager(),
             youtube = YouTubeAccountServices(account, feeds, FakeYouTubeActions()),
-            groups = GroupServices(FakeSourceGroupStore(), GroupFeed { emptyList() }),
+            groups = GroupServices(FakeSourceGroupStore(), GroupFeed { emptyList() }, { _, _ -> }),
             feedCache = cache,
             holdFirstFetch = { hidden },
         )

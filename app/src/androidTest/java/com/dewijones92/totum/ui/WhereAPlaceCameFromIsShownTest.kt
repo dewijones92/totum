@@ -3,9 +3,6 @@ package com.dewijones92.totum.ui
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
@@ -46,15 +43,13 @@ import com.dewijones92.totum.ui.common.LocalLivePosition
 import com.dewijones92.totum.ui.common.LocalOtherPlaces
 import com.dewijones92.totum.ui.common.LocalPlayStates
 import com.dewijones92.totum.ui.common.LocalReachedOnDevices
-import com.dewijones92.totum.ui.common.LocalSnackbarOffers
 import com.dewijones92.totum.ui.common.MediaItemRow
-import com.dewijones92.totum.ui.common.MessageBar
+import com.dewijones92.totum.ui.common.MessagesHere
 import com.dewijones92.totum.ui.common.MiniPlayerBar
 import com.dewijones92.totum.ui.common.PLAY_GOES_ON_TAG
 import com.dewijones92.totum.ui.common.ProvidePlayStates
-import com.dewijones92.totum.ui.common.QueueNoticeToasts
+import com.dewijones92.totum.ui.common.TellQueueNotices
 import com.dewijones92.totum.ui.common.rememberReachedOnDevices
-import com.dewijones92.totum.ui.common.rememberSnackbarOffers
 import com.dewijones92.totum.ui.player.ItemFactsCard
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -113,12 +108,8 @@ class WhereAPlaceCameFromIsShownTest {
 
     private fun message(fontScale: Float, back: (QueueNotice.CarriedOn) -> Unit = {}) {
         shown(taken, fontScale) {
-            val host = remember { SnackbarHostState() }
-            CompositionLocalProvider(LocalSnackbarOffers provides rememberSnackbarOffers(host)) {
-                QueueNoticeToasts(container.playbackQueue, back)
-                Scaffold(Modifier.fillMaxSize(), snackbarHost = { MessageBar(host) }) { room ->
-                    Column(Modifier.padding(room)) {}
-                }
+            MessagesHere(container.teller, Modifier.fillMaxSize()) {
+                TellQueueNotices(container.playbackQueue, container.teller, back)
             }
         }
         compose.waitForIdle()

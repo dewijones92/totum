@@ -1,7 +1,5 @@
 package com.dewijones92.totum.ui.common
 
-import android.content.Context
-import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,7 +23,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -36,11 +33,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
 import com.dewijones92.totum.domain.TransferPlace
-import com.dewijones92.totum.operations.Ended
 import com.dewijones92.totum.operations.Operation
-import com.dewijones92.totum.operations.OperationEnd
 import com.dewijones92.totum.operations.OperationKind
-import com.dewijones92.totum.operations.Operations
 import com.dewijones92.totum.targets.DeviceMarkState
 import kotlinx.coroutines.delay
 
@@ -233,70 +227,6 @@ private fun detailOf(operation: Operation): List<String> = buildList {
             else -> Unit
         }
     }
-}
-
-@Composable
-fun OperationResultToasts(operations: Operations) {
-    val context = LocalContext.current.applicationContext
-    LaunchedEffect(operations) {
-        operations.ended.collect { ended ->
-            if (ended.kind.toastsResult) Toast.makeText(context, resultText(context, ended), Toast.LENGTH_LONG).show()
-        }
-    }
-}
-
-fun resultText(context: Context, ended: Ended): String = when (val end = ended.end) {
-    is OperationEnd.Done -> end.note?.let { "$it\n" }.orEmpty() + context.resources.getQuantityString(
-        doneText(ended.kind, end.partial),
-        end.count,
-        end.count,
-        ended.subject,
-    )
-    OperationEnd.Nothing -> context.getString(
-        if (ended.kind == OperationKind.DISCOVER) R.string.ops_discover_nothing else R.string.ops_nothing,
-        ended.subject,
-    )
-    is OperationEnd.NothingBecause -> context.getString(
-        when (ended.kind) {
-            OperationKind.DISCOVER -> R.string.ops_discover_nothing_because
-            OperationKind.TUNE_RADIO -> R.string.ops_tune_radio_nothing_because
-            else -> R.string.ops_nothing_because
-        },
-        ended.subject,
-        end.why,
-    )
-    is OperationEnd.Failed -> context.getString(R.string.ops_failed, ended.subject, end.why)
-    OperationEnd.Replaced -> context.getString(R.string.ops_replaced, ended.subject)
-    is OperationEnd.Cancelled -> context.getString(
-        stoppedText(ended.kind, end.playing),
-        ended.subject,
-    )
-}
-
-private fun stoppedText(kind: OperationKind, playing: Boolean): Int = when (kind) {
-    OperationKind.TREAT -> R.string.ops_treat_stopped
-    OperationKind.HOLD_PLACE -> R.string.ops_hold_place_stopped
-    OperationKind.TUNE_RADIO -> R.string.ops_tune_radio_stopped
-    else -> if (playing) R.string.ops_cancelled_playing else R.string.ops_cancelled
-}
-
-@Suppress("CyclomaticComplexMethod")
-private fun doneText(kind: OperationKind, partial: Boolean): Int = when (kind) {
-    OperationKind.SHUFFLE_ARTIST, OperationKind.SHUFFLE_SOURCES, OperationKind.OPEN_PAGE, OperationKind.TASK ->
-        if (partial) R.plurals.ops_done_partial else R.plurals.ops_done
-    OperationKind.DISCOVER -> R.plurals.ops_discover_done
-    OperationKind.PREPARE_TORRENT -> R.plurals.ops_torrent_ready
-    OperationKind.DOWNLOAD_BATCH -> if (partial) R.plurals.ops_downloaded_partial else R.plurals.ops_downloaded
-    OperationKind.ASK -> R.plurals.ops_ask_done
-    OperationKind.HOME_DOWNLOAD, OperationKind.HOME_UPLOAD -> R.plurals.ops_home_done
-    OperationKind.SEND_TO_TARGET -> R.plurals.ops_send_done
-    OperationKind.WAKE_TARGET -> R.plurals.ops_wake_done
-    OperationKind.IMPORT_PHOTOS -> R.plurals.ops_import_photos_done
-    OperationKind.START_TARGET_APP -> R.plurals.ops_start_app_done
-    OperationKind.TREAT -> R.plurals.ops_treat_done
-    OperationKind.HOLD_PLACE -> R.plurals.ops_hold_place_done
-    OperationKind.TUNE_RADIO -> R.plurals.ops_tune_radio_done
-    OperationKind.SUBSCRIPTIONS_EXPORT -> R.plurals.ops_export_done
 }
 
 private const val SHOW_AFTER_MS = 1_000L

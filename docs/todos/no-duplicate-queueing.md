@@ -1,10 +1,10 @@
 ---
 title: Already queued? Say so
 kind: todo
-status: built 2026-11-06, Batch A (tests written 2026-11-07: AlreadyQueuedNoticesTest; the shell collector QueueNoticeToasts is not covered; not seen on a device)
+status: built 2026-11-06, Batch A (tests written 2026-11-07: AlreadyQueuedNoticesTest; the shell collector TellQueueNotices is not covered; not seen on a device)
 batch: A (2026-11)
 priority: medium
-updated: 2026-12-24
+updated: 2026-12-26
 ---
 
 # Already queued? Say so
@@ -14,7 +14,7 @@ move it silently and `addToGroup` skips silently (`QueueSnapshotOps.relocating`)
 
 ## Built 2026-11-06
 
-The rule is on the queue's entry seam (`addingUnlessQueued`), the prompt is one collector (`QueueNoticeToasts`); see
+The rule is on the queue's entry seam (`addingUnlessQueued`), the prompt is one collector (`TellQueueNotices`); see
 [the queue doc](../features/playback-queue.md). `PlaybackQueueTest` and `QueueBulkEditsTest` were updated: the old
 "moves an already-queued item" assertions are now "leaves it and says so", and the bulk-equals-single property compares
 against an explicit move.
@@ -27,8 +27,8 @@ entry; `SomeAlreadyQueued` once per bulk call and counted once for a repeat insi
 `playAll` say so for `byYou = true` and stay silent for `byYou = false`, and `playAll` never counts the playing item.
 The wording of each notice: `BatchAWordsTest` (instrumented). Seen failing with the position shifted by one.
 
-Still owed: the shell collector `QueueNoticeToasts` (a snackbar with Move up, a toast otherwise).
+Still owed: the shell collector `TellQueueNotices` (a snackbar with Move up, a toast otherwise).
 
 ## Test status check (2026-12-24)
 
-Left without a test on purpose: `QueueNoticeToasts` only shows the notice; when it is sent and its words are both tested.
+Left without a test on purpose: `TellQueueNotices` only shows the notice; when it is sent and its words are both tested.
