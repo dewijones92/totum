@@ -20,6 +20,7 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 | Item | Area | Priority | Status |
 |---|---|---|---|
 | [📱 means "on this phone" and also "a Short"](the-phone-sign-also-means-a-short.md) | ui | low | open 2026-12-26 (a sign to choose; waits for Dewi) |
+| [An unknown kind of playback is read as a podcast](an-unknown-kind-of-playback-is-read-as-a-podcast.md) | data | low | open 2026-12-26 (seen while sharing playlists; the queue and backups still do it) |
 | [A size can break between its number and its unit](a-size-can-break-between-its-number-and-its-unit.md) | ui | low | open 2026-12-26 (seen in the largest letters) |
 | [An item finished on a TV may end a second time on the phone](an-item-finished-on-a-tv-may-end-again-on-the-phone.md) | casting | low | open 2026-12-26 (read in the code) |
 | [One answer to "has the item moved on this device?"](one-answer-to-has-it-moved-on-a-device.md) | casting | low | open 2026-12-26 |

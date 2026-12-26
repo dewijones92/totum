@@ -27,6 +27,7 @@ import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.diagnostics.thisDevice
+import com.dewijones92.totum.settings.AppPreferences
 import kotlinx.coroutines.launch
 
 /**
@@ -151,5 +152,15 @@ private fun HomeServerDialog(
         dismissButton = {
             TextButton(onClick = onDone) { Text(stringResource(R.string.podcast_refresh_failed_dismiss)) }
         },
+    )
+}
+
+@Composable
+internal fun SharePlaylistsRow(settings: AppPreferences.Settings, prefs: AppPreferences) {
+    SwitchRow(
+        label = stringResource(R.string.settings_share_playlists),
+        summary = stringResource(R.string.settings_share_playlists_summary),
+        checked = settings.sharePlaylists,
+        onCheckedChange = prefs::setSharePlaylists,
     )
 }

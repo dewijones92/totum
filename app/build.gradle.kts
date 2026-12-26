@@ -127,7 +127,7 @@ abstract class TabletTexts : DefaultTask() {
     @get:PathSensitive(PathSensitivity.RELATIVE)
     abstract val texts: ConfigurableFileCollection
 
-    /** Texts that mean another phone, or name a file. Each must still say "phone", so the list cannot go stale. */
+    /** Texts that name a file, or mean a phone and no tablet. Each must still say "phone", so the list cannot go stale. */
     @get:Input
     abstract val leftAlone: SetProperty<String>
 
@@ -161,7 +161,7 @@ androidComponents {
     onVariants { variant ->
         val tabletTexts = tasks.register<TabletTexts>("${variant.name}TabletTexts") {
             texts.from(fileTree("src/main/res/values") { include("*.xml") })
-            leftAlone.set(setOf("send_to_phone", "send_picker_none", "google_setup_body"))
+            leftAlone.set(setOf("google_setup_body"))
         }
         variant.sources.res?.addGeneratedSourceDirectory(tabletTexts, TabletTexts::outputDir)
     }

@@ -22,7 +22,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -56,10 +55,9 @@ internal fun MediaItemStatus(
     kindInWords: Boolean = false,
 ) {
     val shown = shownAs(item, pillar).takeUnless { kindInWords }
-    val kept = keptWhereOf(item, downloadState)
-    NoteKept(shownOn, item.id.value, kept.answer())
-    val (copies, noCopy) = kept.lines(LocalResources.current, nothingHere(downloadState))
-        .partition { it.place != null }
+    val kept = saidKept(item, downloadState)
+    NoteKept(shownOn, item.id.value, kept.answer)
+    val (copies, noCopy) = kept.lines.partition { it.place != null }
     Column(modifier) {
         StatusSignals(
             shown = shown,

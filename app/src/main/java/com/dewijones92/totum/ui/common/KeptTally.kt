@@ -32,6 +32,7 @@ enum class KeptAnswer(val words: String) {
     NONE_HERE("none here"),
     STREAMS("streams"),
     CANNOT_TELL("can't tell"),
+    OTHER_DEVICE("only on another device"),
 }
 
 internal fun KeptWhere.answer(): KeptAnswer = when (this) {
