@@ -589,6 +589,19 @@ In a report: `<id> as Sound(why=…)` or `Picture(why=…)` with `mode=`, `meter
 from … to … on <device>`; `it plays on <device> now; sound or picture changed=`; `Listen counts on <device> until it is let go`. Not seen on
 a real TV.
 
+## The original file (2026-12-26, [ADR 304](../adr/0304-a-tv-that-plays-files-is-given-the-original.md))
+
+A DLNA or AirPlay device and Kodi are given the file itself when an item is one file: a film or a phone video with its picture, HEVC too,
+a song, a podcast, and only the sound of a video that has a file of its own for it. The phone or the Pi passes on just the part that is
+asked for. The device sees one address of ours, good for that item only.
+
+- What comes apart (YouTube with its picture), a live stream and only the sound of a film go as before, and so does every Chromecast.
+- A device that does not list that kind of file is not offered it. One that refuses it is given what it got before, once, from the same
+  place, and is not offered that kind again until it is let go.
+- The volume boost and Skip silences do not change a file that is sent as it is.
+- In a report: `the original, <kind>, <bytes>` with who it was given to, `not given as its original: <why>`, and
+  `would not play the original of …; trying the other way once`.
+
 ## Which receivers a change is tried on (2026-12-26, [ADR 299](../adr/0299-every-casting-change-is-played-to-real-receivers.md))
 
 Every casting change is played to these in CI (`.github/workflows/receiver-matrix.yml`): start, kept place, seek, pause, next, one
