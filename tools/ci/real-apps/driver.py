@@ -103,12 +103,18 @@ class Hands:
         self.answered = self.ask(f"press\t{app}\t{pattern}")
         return self.answered == "pressed"
 
-    def press_further_down(self, app, pattern, what, limit=20.0):
-        """For a button that may lie below the edge of a small screen: scrolls on until it can be pressed."""
+    def press_further_down(self, app, pattern, what, just_before, limit=20.0):
+        """For a button that may lie below the edge of a small screen: scrolls on until it can be pressed.
+        Gives what just_before() said right before the press that was taken."""
+        seen = None
+
         def pressed():
+            nonlocal seen
+            seen = just_before()
             return self.try_press(app, pattern) or (self.ask(f"further\t{app}") and False)
         wait_for(lambda: f"{what} {REFUSALS.get(self.answered, 'did not answer')}; it said {self.texts(app)[:40]}",
                  pressed, limit)
+        return seen
 
     def press(self, app, pattern, what, limit=20.0):
         wait_for(lambda: f"{what} {REFUSALS.get(self.answered, 'did not answer')}; it said {self.texts(app)[:40]}",
@@ -459,10 +465,17 @@ class Bench:
         self.hands.press(TOTUM, "^Play$", "Play")
         self.film_runs(stood - 1, stood + 6)
         self.hands.press(TOTUM, "Film with seconds", "the bar at the bottom, to open the player")
-        before = wait_for("the film is not on the receiver's screen", self.film_second)
-        self.hands.press_further_down(TOTUM, "^Skip back 10 seconds$", "the button that jumps back")
-        wait_for(lambda: f"the film did not jump back from second {before}; it is at {self.film_second()}",
-                 lambda: (self.film_second() or before) <= before - 4, 10)
+        wait_for("the film is not on the receiver's screen", self.film_second)
+        furthest = self.hands.press_further_down(
+            TOTUM, "^Skip back 10 seconds$", "the button that jumps back", self.film_second) or 0
+
+        def jumped():
+            """The film runs on while the jump is on its way, and a film that stands still has not jumped."""
+            nonlocal furthest
+            second = self.film_second()
+            furthest = max(furthest, second or 0)
+            return second is not None and second <= furthest - 4
+        wait_for(lambda: f"the film did not jump back from second {furthest}; it is at {self.film_second()}", jumped, 10)
         self.keep("after the jump")
         shell("input -d 0 keyevent KEYCODE_HOME")
         wait_for("Totum did not go to the background", lambda: not self.hands.windows(TOTUM), 10)
