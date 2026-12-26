@@ -6,8 +6,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
-import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.source.SourceLocator
 import com.dewijones92.totum.di.AppContainer
@@ -195,9 +193,7 @@ fun rememberMediaItemActions(
     val uiScope = rememberCoroutineScope()
     val context = LocalContext.current
     val expandPlayer = LocalExpandPlayer.current
-    val audioOn = stringResource(R.string.mode_audio_on)
-    val videoOn = stringResource(R.string.mode_video_on)
-    return remember(container, adder, uiScope, snackbar, expandPlayer, audioOn, videoOn) {
+    return remember(container, adder, uiScope, snackbar, expandPlayer, context) {
         MediaItemActions(
             queue = container.playbackQueue,
             openPlaylistPicker = adder,
@@ -219,15 +215,8 @@ fun rememberMediaItemActions(
 
                 override fun expandPlayer() = expandPlayer()
 
-                override fun modeMessage(audio: Boolean): String {
-                    val there = container.playbackController.playsOn.value?.takeIf { it.showsPictures }?.device
-                    val onADevice = if (audio) R.string.listen_there else R.string.watch_there
-                    return when {
-                        there != null -> context.getString(onADevice, there)
-                        audio -> audioOn
-                        else -> videoOn
-                    }
-                }
+                override fun modeMessage(audio: Boolean): String =
+                    context.modeWords(listen = audio, container.playbackController.playsOn.value)
             },
             channels = container.channelChooser,
         )

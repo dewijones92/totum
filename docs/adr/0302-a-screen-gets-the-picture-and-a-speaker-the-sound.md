@@ -39,6 +39,8 @@ Shorts all ask it; no cast code decides it again.
   by the data saver.
 - **A device chosen while something plays**: it is loaded once more, at its place and paused if it was paused, only when the answer changed
   and there is a picture. If the picture cannot be had, the sound goes on and a message says so. Back on the phone, the phone's mode rules.
+- **Watch pressed on a device without a screen** is kept as the phone's mode for later. A message says that the device has no screen, and the
+  player leaves the sound there alone.
 - **A copy saved as sound only** does not stand in for the picture on a screen, as it does not while watching. With no network it plays.
 - **A picture given up on** for an item stays given up on until it is asked for, wherever it plays.
 

@@ -89,6 +89,8 @@ class PictureRule(
         )
     }
 
+    fun deviceWithoutAScreen(): PlaysOn? = playsOn()?.takeIf { !it.showsPictures }
+
     fun nowOn(there: PlaysOn?) {
         val was = listenOn ?: return
         if (there?.device == was) return

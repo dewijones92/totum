@@ -147,6 +147,20 @@ class ThePictureOnAScreenTest {
     }
 
     @Test
+    fun `a song that has ended on the TV is not started again on the phone when the TV is let go`() = rigged {
+        on(tv)
+        plays(song("one"))
+        assertEquals("one-video", shows)
+        val before = playback.played.size
+
+        playback.endCurrent()
+        on(null)
+
+        assertEquals(before, playback.played.size)
+        assertTrue(playback.state.value?.hasEnded == true)
+    }
+
+    @Test
     fun `nothing is loaded again when a chosen item is on its way to the TV`() = rigged {
         plays(song("one"))
         val before = playback.played.size

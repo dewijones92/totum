@@ -22,6 +22,7 @@ import com.dewijones92.totum.playback.PlaysOn
 import com.dewijones92.totum.playback.fake.FakePlaybackController
 import com.dewijones92.totum.queue.PictureRule
 import com.dewijones92.totum.queue.PlaybackQueue
+import com.dewijones92.totum.queue.QueueNotice
 import com.dewijones92.totum.queue.isSound
 import com.dewijones92.totum.settings.InMemoryAppPreferences
 import com.dewijones92.totum.settings.PlaybackMode
@@ -35,6 +36,7 @@ import com.dewijones92.totum.ytdlp.MediaMetadata
 import com.dewijones92.totum.ytdlp.fake.FakeYtDlpEngine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -207,6 +209,26 @@ class ModeSwitchUsesThePlayingItemTest {
     }
 
     @Test
+    fun `Watch on a speaker says it has no screen, keeps the mode for later and leaves the sound alone`() = runTest(
+        dispatcher
+    ) {
+        val (queue, model) = fixture(backgroundScope)
+        val told = mutableListOf<QueueNotice>()
+        backgroundScope.launch { queue.notices.collect { told += it } }
+        controller.playsOnFlow.value = SPEAKER
+        queue.peek(video("current"))
+        advanceUntilIdle()
+        val before = controller.played.size
+
+        model.watch()
+        advanceUntilIdle()
+
+        assertEquals(listOf(QueueNotice.NoScreenThere(SPEAKER)), told.filterIsInstance<QueueNotice.NoScreenThere>())
+        assertEquals(before, controller.played.size)
+        assertEquals(PlaybackMode.VIDEO, preferences.settings.value.playbackMode)
+    }
+
+    @Test
     fun `on mobile data the picture asked for on a TV comes for that item and not for the next`() = runTest(
         dispatcher
     ) {
@@ -291,5 +313,6 @@ class ModeSwitchUsesThePlayingItemTest {
     private companion object {
         const val POSITION = 289498L
         val TV = PlaysOn("Living room", showsPictures = true)
+        val SPEAKER = PlaysOn("Kitchen", showsPictures = false)
     }
 }
