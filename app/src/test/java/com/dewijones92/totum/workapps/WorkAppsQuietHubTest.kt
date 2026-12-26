@@ -6,10 +6,10 @@ import com.dewijones92.totum.dailyalarms.QuietDecision
 import com.dewijones92.totum.dailyalarms.QuietGroup
 import com.dewijones92.totum.dailyalarms.QuietKind
 import com.dewijones92.totum.dailyalarms.WorkAppsSettings
-import com.dewijones92.totum.tell.Withdraws
 import com.dewijones92.totum.dailyalarms.WorkAppsStatus
 import com.dewijones92.totum.reminders.DayHours
 import com.dewijones92.totum.reminders.WeeklyWindow
+import com.dewijones92.totum.tell.Withdraws
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
