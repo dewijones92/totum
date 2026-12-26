@@ -30,28 +30,51 @@ public object LocalRanges {
         range: String?,
         type: String,
         open: (first: Long, length: Long) -> InputStream,
-    ): HttpReply {
-        val (first, last) = parse(range, total)
-        val length = last - first + 1
-        val extra = buildMap {
-            put("Accept-Ranges", "bytes")
-            if (range != null) put("Content-Range", "bytes $first-$last/$total")
+    ): HttpReply = when (val part = Part.of(range, total)) {
+        Part.Whole -> HttpReply.Stream(Http.OK, type, total, RANGES) { open(0, total) }
+        Part.None -> HttpReply.Bytes(
+            Http.RANGE_NOT_SATISFIABLE,
+            "text/plain",
+            ByteArray(0),
+            RANGES + ("Content-Range" to "bytes */$total"),
+        )
+        is Part.Of -> HttpReply.Stream(
+            Http.PARTIAL,
+            type,
+            part.length,
+            RANGES + ("Content-Range" to "bytes ${part.first}-${part.last}/$total"),
+        ) { open(part.first, part.length) }
+    }
+
+    internal sealed interface Part {
+        data object Whole : Part
+        data object None : Part
+        data class Of(val first: Long, val last: Long) : Part {
+            val length: Long get() = last - first + 1
         }
-        return HttpReply.Stream(if (range != null) Http.PARTIAL else Http.OK, type, length, extra) {
-            open(first, length)
+
+        companion object {
+            private val RANGE = Regex("""\s*bytes\s*=\s*(\d*)\s*-\s*(\d*)\s*(,.*)?""", RegexOption.IGNORE_CASE)
+
+            fun of(range: String?, total: Long): Part {
+                val asked = range?.let(RANGE::matchEntire) ?: return Whole
+                val first = asked.groupValues[1].toLongOrNull()
+                val last = asked.groupValues[2].toLongOrNull()
+                return when {
+                    first == null && last == null -> Whole
+                    first == null -> theLast(last ?: 0L, total)
+                    last != null && last < first -> Whole
+                    first >= total -> None
+                    else -> Of(first, minOf(last ?: Long.MAX_VALUE, total - 1))
+                }
+            }
+
+            private fun theLast(bytes: Long, total: Long): Part =
+                if (bytes == 0L || total == 0L) None else Of(maxOf(0L, total - bytes), total - 1)
         }
     }
 
-    private fun parse(range: String?, total: Long): Pair<Long, Long> {
-        val spec = range?.substringAfter("bytes=", "")?.substringBefore(',').orEmpty()
-        if (spec.startsWith('-')) {
-            val tail = spec.removePrefix("-").toLongOrNull()?.coerceIn(1, total) ?: total
-            return (total - tail) to (total - 1)
-        }
-        val first = spec.substringBefore('-').toLongOrNull() ?: 0L
-        val last = spec.substringAfter('-', "").toLongOrNull()?.coerceAtMost(total - 1) ?: (total - 1)
-        return first.coerceIn(0, total - 1) to last
-    }
+    private val RANGES = mapOf("Accept-Ranges" to "bytes")
 
     private class Bounded(private val inner: InputStream, private var left: Long) : InputStream() {
         override fun read(): Int = if (left <= 0) -1 else inner.read().also { if (it >= 0) left-- }

@@ -180,6 +180,7 @@ public class CastHttpServer(
         Http.NO_CONTENT -> "No Content"
         Http.PARTIAL -> "Partial Content"
         Http.NOT_FOUND -> "Not Found"
+        Http.RANGE_NOT_SATISFIABLE -> "Range Not Satisfiable"
         else -> "Error"
     }
 
@@ -202,6 +203,7 @@ public object Http {
     public const val FORBIDDEN: Int = 403
     internal const val CONFLICT: Int = 409
     public const val NOT_FOUND: Int = 404
+    public const val RANGE_NOT_SATISFIABLE: Int = 416
     internal const val BAD_GATEWAY: Int = 502
     public const val KB: Long = 1024
     public const val MILLIS: Long = 1000
