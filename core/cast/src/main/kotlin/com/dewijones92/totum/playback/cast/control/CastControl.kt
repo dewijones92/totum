@@ -32,7 +32,7 @@ public class CastReading(
 
 @Suppress("TooManyFunctions")
 public interface CastControl {
-    public fun load(url: String, contentType: String, title: String, startAtMs: Long)
+    public fun load(url: String, contentType: String, title: String, startAtMs: Long, picture: Boolean)
     public fun pause(paused: Boolean)
     public fun seek(positionMs: Long)
     public fun volume(percent: Int)

@@ -25,13 +25,15 @@ class CastControlPlayerTest {
         private val pauseFails: Boolean = false,
     ) : CastControl {
         val calls = mutableListOf<String>()
+        val pictures = mutableListOf<Boolean>()
         var currentReading: CastReading? = null
 
         override var onEnded: (failed: Boolean) -> Unit = {}
         override var onLost: (reason: String) -> Unit = {}
 
-        override fun load(url: String, contentType: String, title: String, startAtMs: Long) {
+        override fun load(url: String, contentType: String, title: String, startAtMs: Long, picture: Boolean) {
             calls += "load:$url|$contentType|$title|$startAtMs"
+            pictures += picture
         }
 
         override fun pause(paused: Boolean) {
@@ -70,8 +72,8 @@ class CastControlPlayerTest {
     private val directExecutor = Executor { it.run() }
 
     private fun bridge(
-        urlFor: (FakeItem, CastControl) -> RoutedStream? = { item, _ ->
-            RoutedStream("http://192.168.0.5:8765/c/${item.id}/hls.m3u8", direct = false)
+        urlFor: (FakeItem, CastControl) -> NearbyStream? = { item, _ ->
+            NearbyStream("http://192.168.0.5:8765/c/${item.id}/hls.m3u8", direct = false, picture = true)
         },
         now: () -> Long = { 10_000L },
         io: Executor = directExecutor,
@@ -117,6 +119,23 @@ class CastControlPlayerTest {
         assertEquals(300_000L, player.snapshot().durationMs)
         clockMs = 3_500L
         assertEquals(18_500L, player.positionNow())
+    }
+
+    @Test
+    fun `the device is told of every item whether it is sent with a picture`() {
+        val control = FakeCastControl()
+        val player = bridge(urlFor = { item, _ ->
+            NearbyStream("http://192.168.0.5:8765/c/${item.id}/hls.m3u8", direct = false, picture = item.id == "film")
+        })
+        player.attach(control)
+
+        listOf("film", "song").forEach { id ->
+            player.stop()
+            player.setMediaItems(listOf(FakeItem(id, id)), startIndex = 0, startPositionMs = 0L)
+            player.prepare()
+        }
+
+        assertEquals(listOf(true, false), control.pictures)
     }
 
     @Test
@@ -225,6 +244,120 @@ class CastControlPlayerTest {
         assertTrue(player.snapshot().failed)
         assertEquals(1, failures.size)
         assertEquals("ep1", failures.single().first)
+    }
+
+    private fun CastControlBridge<FakeItem>.playsFromTheApp(id: String) {
+        setMediaItems(listOf(FakeItem(id, id)), startIndex = 0, startPositionMs = 0L)
+        prepare()
+        setPlayWhenReady(true)
+    }
+
+    private val FakeCastControl.loads: List<String>
+        get() = calls.filter { it.startsWith("load:") }.map { it.substringAfter("/c/").substringBefore("/") }
+
+    @Test
+    fun `one tap is one load, also for the second item on a device that is already in use`() {
+        val queued = ArrayDeque<Runnable>()
+        val control = FakeCastControl()
+        val player = bridge(io = Executor { queued += it })
+        player.attach(control)
+
+        listOf("first", "second").forEach { id ->
+            player.playsFromTheApp(id)
+            while (queued.isNotEmpty()) queued.removeFirst().run()
+        }
+
+        assertEquals(listOf("first", "second"), control.loads)
+    }
+
+    @Test
+    fun `a load that something newer replaced is not sent at all`() {
+        val queued = ArrayDeque<Runnable>()
+        val control = FakeCastControl()
+        val player = bridge(io = Executor { queued += it })
+        player.attach(control)
+
+        player.playsFromTheApp("first")
+        player.playsFromTheApp("second")
+        while (queued.isNotEmpty()) queued.removeFirst().run()
+
+        assertEquals(listOf("second"), control.loads)
+    }
+
+    @Test
+    fun `a load replaced while its address was being made is not sent either`() {
+        val queued = ArrayDeque<Runnable>()
+        val control = FakeCastControl()
+        var meanwhile: () -> Unit = {}
+        val player = bridge(
+            io = Executor { queued += it },
+            urlFor = { item, _ ->
+                meanwhile().also { meanwhile = {} }
+                NearbyStream("http://192.168.0.5:8765/c/${item.id}/hls.m3u8", direct = false, picture = true)
+            },
+        )
+        player.attach(control)
+
+        player.playsFromTheApp("first")
+        meanwhile = { player.playsFromTheApp("second") }
+        while (queued.isNotEmpty()) queued.removeFirst().run()
+
+        assertEquals(listOf("second"), control.loads)
+    }
+
+    @Test
+    fun `an item that failed is sent again when it is asked for again`() {
+        val control = FakeCastControl()
+        val player = bridge()
+        player.attach(control)
+        player.playsFromTheApp("film")
+        control.onEnded(true)
+
+        player.prepare()
+
+        assertEquals(listOf("film", "film"), control.loads)
+    }
+
+    @Test
+    fun `an item that ended is sent again when it is taken back to its start and prepared`() {
+        val control = FakeCastControl()
+        val player = bridge()
+        player.attach(control)
+        player.playsFromTheApp("film")
+        control.onEnded(false)
+
+        player.seek(mediaItemIndex = 0, positionMs = 0L)
+        player.prepare()
+
+        assertEquals(listOf("film", "film"), control.loads)
+    }
+
+    @Test
+    fun `an item that one device has is sent to the next one when that is prepared`() {
+        val old = FakeCastControl()
+        val new = FakeCastControl()
+        val player = bridge()
+        player.attach(old)
+        player.playsFromTheApp("film")
+
+        player.attach(new)
+        player.prepare()
+
+        assertEquals(listOf("film"), old.loads)
+        assertEquals(listOf("film"), new.loads)
+    }
+
+    @Test
+    fun `an item prepared before there was a device is sent once to the first one that comes`() {
+        val control = FakeCastControl()
+        val player = bridge()
+        player.playsFromTheApp("film")
+
+        player.attach(control)
+        player.prepare()
+        player.prepare()
+
+        assertEquals(listOf("film"), control.loads)
     }
 
     @Test

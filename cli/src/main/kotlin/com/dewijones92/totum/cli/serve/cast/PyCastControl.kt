@@ -220,7 +220,7 @@ internal class PyCastControl(
         }
     }
 
-    override fun load(url: String, contentType: String, title: String, startAtMs: Long) {
+    override fun load(url: String, contentType: String, title: String, startAtMs: Long, picture: Boolean) {
         val sent = sendLoad(url, CastWire.load(url, contentType, title, startAtMs))
         Diag.log("cast-target", "$label: load sent=$sent type=$contentType from=${startAtMs}ms \"$title\"")
         if (!sent) onEnded(true)
