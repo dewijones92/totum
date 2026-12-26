@@ -245,7 +245,7 @@ private fun LibraryHome(
                 onOpenNewFromPhones,
             )
         },
-        kidsCorner = { KidsCornerTile(onOpen = onOpenKidsCorner) },
+        kidsCorner = { KidsCornerTile(container.kidsCorner, onOpen = onOpenKidsCorner) },
         downloads = downloadsSummary(downloaded.size, inProgress, failed, homeRows),
         carryOn = LibraryCarryOn(carryOnItems, carryOnModel::play),
         phoneAlbums = PhoneAlbums(albums, { askWhereToPlay(container, viewModel, it) }, viewModel::deleteAlbum),
