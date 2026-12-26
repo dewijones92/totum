@@ -72,7 +72,7 @@ class VoyageTest {
     }
 
     @Test
-    fun `a friend of the family's own travels like any other, and a deleted one is nowhere any more`() {
+    fun `a friend added on this device travels like any other, and a deleted one is nowhere any more`() {
         val own = Passenger.Own(3)
         val voyage = Voyage(birthday = own).finished(Stop.PATCH, packed.copy(friends = listOf(cow, own)))
         assertEquals(voyage, Voyage.decode(Voyage.encode(voyage)))

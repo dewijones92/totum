@@ -35,8 +35,10 @@ import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.kids.KIDS_CARD_TAG
 import com.dewijones92.totum.ui.kids.KIDS_FLAG_TAG
 import com.dewijones92.totum.ui.kids.KIDS_FRIEND_TAG
+import com.dewijones92.totum.ui.kids.KIDS_STOP_TAG
 import com.dewijones92.totum.ui.kids.KidsGames
 import com.dewijones92.totum.ui.kids.LocalDriver
+import com.dewijones92.totum.ui.kids.Travels
 import com.dewijones92.totum.ui.kids.Weather
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -49,6 +51,9 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
     private var pxPerDp = 1f
     private var held by mutableStateOf(DpSize.Zero)
     var settings by mutableStateOf(KidsSettings())
+    var voyage = Voyage()
+        private set
+    private var travels: Travels? = null
 
     val listening = ListenRound(
         Language.WELSH,
@@ -66,6 +71,18 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
     fun picture(id: String) = Words[WordId(id)].let { Picture(it, it.pictures.first()) }
 
     fun clip(id: String) = Clip(WordId(id), Language.WELSH)
+
+    fun showTheVoyage(
+        from: Voyage,
+        widthDp: Int = 360,
+        heightDp: Int = 800,
+        letters: Float = 1f,
+        dark: Boolean = false,
+    ) {
+        voyage = from
+        travels = Travels(from, KidsSettings(), voice) { voyage = it }
+        show(first = null, widthDp, heightDp, letters, dark)
+    }
 
     fun show(
         first: Round?,
@@ -121,13 +138,25 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
     @Composable
     private fun Games(first: Round?, size: DpSize, weather: Weather, settings: KidsSettings = KidsSettings()) =
         Surface(Modifier.size(size)) {
-            KidsGames(Rounds(settings, Random(1)), voice, first, weather, firstToPass = 0)
+            KidsGames(Rounds(settings, Random(1)), voice, first, weather, firstToPass = 0, travels = travels)
         }
 
     fun tap(spot: Int) {
         compose.onNodeWithTag("$KIDS_CARD_TAG$spot").performClick()
         compose.waitForIdle()
     }
+
+    fun touch(tag: String) {
+        compose.onNodeWithTag(tag).performClick()
+        compose.waitForIdle()
+    }
+
+    fun pass(ms: Long) {
+        compose.mainClock.advanceTimeBy(ms)
+        compose.waitForIdle()
+    }
+
+    fun stops(): List<Float> = sidesOf(KIDS_STOP_TAG)
 
     fun cards(): List<Float> = sidesOf(KIDS_CARD_TAG)
 

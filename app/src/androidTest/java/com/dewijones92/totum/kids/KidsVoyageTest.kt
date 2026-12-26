@@ -1,0 +1,234 @@
+package com.dewijones92.totum.kids
+
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.TouchInjectionScope
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performTouchInput
+import com.dewijones92.totum.ui.TestShots
+import com.dewijones92.totum.ui.kids.KIDS_BOWL_TAG
+import com.dewijones92.totum.ui.kids.KIDS_CANDLES_TAG
+import com.dewijones92.totum.ui.kids.KIDS_CANDLE_TAG
+import com.dewijones92.totum.ui.kids.KIDS_EGG_TAG
+import com.dewijones92.totum.ui.kids.KIDS_FIELD_TAG
+import com.dewijones92.totum.ui.kids.KIDS_GO_ON_TAG
+import com.dewijones92.totum.ui.kids.KIDS_HOME_TAG
+import com.dewijones92.totum.ui.kids.KIDS_ICING_TAG
+import com.dewijones92.totum.ui.kids.KIDS_MAP_TAG
+import com.dewijones92.totum.ui.kids.KIDS_PAINT_TAG
+import com.dewijones92.totum.ui.kids.KIDS_PLANE_TAG
+import com.dewijones92.totum.ui.kids.KIDS_PUMPKIN_TAG
+import com.dewijones92.totum.ui.kids.KIDS_STOP_TAG
+import com.dewijones92.totum.ui.kids.KIDS_TOPPING_TAG
+import com.dewijones92.totum.ui.kids.KIDS_TO_THE_MAP_TAG
+import com.dewijones92.totum.ui.kids.KIDS_TRAY_TAG
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+
+class KidsVoyageTest {
+
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val games = KidsGamesShown(compose)
+    private val friends = listOf(Passenger.Ours("🐔", WordId("hen")), Passenger.Ours("🐮", WordId("cow")))
+    private val icing = Line(WordId("blue"), (0..10).map { Dot(0.15f + it * 0.07f, 0.7f + 0.03f * (it % 2)) })
+    private val berries = listOf(Topping("🍓", Dot(0.35f, 0.32f)), Topping("🍇", Dot(0.6f, 0.33f)))
+    private val cake = Cake(layers = 2, listOf(icing), berries, candles = 3)
+    private val packed = Voyage(train = Stop.FLIGHT, luggage = Luggage(friends, cake))
+
+    private fun open(stop: Stop) = games.touch("$KIDS_STOP_TAG${stop.name.lowercase()}")
+
+    private fun theMapIsBack() = compose.onNodeWithTag(KIDS_MAP_TAG).assertIsDisplayed()
+
+    private fun said(word: String) = games.voice.said.flatten().any { it.word == WordId(word) }
+
+    @Test
+    fun theMapHasFivePlacesAndTheGamesAreOneOfThem() {
+        games.showTheVoyage(Voyage())
+        games.assertBigEnough(count = 5, games.stops())
+        TestShots.take("kids-map")
+        open(Stop.PARTY)
+        theMapIsBack()
+        games.touch("${KIDS_STOP_TAG}games")
+        games.assertBigEnough(count = 4)
+        TestShots.take("kids-map-games")
+        games.touch(KIDS_TO_THE_MAP_TAG)
+        theMapIsBack()
+    }
+
+    @Test
+    fun theMapOnATabletAndSideways() {
+        games.showTheVoyage(packed.copy(stickers = setOf(Stop.PATCH, Stop.BAKERY)), widthDp = 1280, heightDp = 800)
+        games.assertBigEnough(count = 5, games.stops())
+        TestShots.take("kids-map-tablet")
+        games.turn(widthDp = 800, heightDp = 360)
+        compose.waitForIdle()
+        games.assertBigEnough(count = 5, games.stops())
+        TestShots.take("kids-map-sideways")
+    }
+
+    @Test
+    fun theMapAtNight() {
+        games.showTheVoyage(packed.copy(stickers = Stop.entries.toSet(), lastCake = cake), dark = true)
+        TestShots.take("kids-map-night")
+    }
+
+    @Test
+    fun theTractorFetchesThreeAndThePumpkinsRideAlong() {
+        games.showTheVoyage(Voyage())
+        open(Stop.PATCH)
+        TestShots.take("kids-patch")
+        PumpkinField.of(ride = 0).finds.forEach { find ->
+            val field = compose.onNodeWithTag(KIDS_FIELD_TAG)
+            field.performTouchInput { click(Offset(width * find.at.x, height * find.at.y)) }
+            games.pass(ms = 3_000)
+            assertTrue("nobody said ${find.what}", said((find.what as Passenger.Ours).word.value))
+        }
+        TestShots.take("kids-patch-wagons")
+        PumpkinSize.entries.forEach { games.touch("$KIDS_PUMPKIN_TAG${it.name}") }
+        games.pass(ms = 2_000)
+        theMapIsBack()
+        assertEquals(Stop.BAKERY, games.voyage.train)
+        assertEquals(friends, games.voyage.luggage.friends)
+    }
+
+    @Test
+    fun theCakeIsBakedPaintedAndTravelsOn() {
+        games.showTheVoyage(Voyage(train = Stop.BAKERY, luggage = Luggage(friends)))
+        open(Stop.BAKERY)
+        TestShots.take("kids-bakery-eggs")
+        repeat(Baking.MOST_EGGS) { games.touch("$KIDS_EGG_TAG$it") }
+        compose.onNodeWithTag(KIDS_BOWL_TAG).performTouchInput { stirs() }
+        compose.waitForIdle()
+        TestShots.take("kids-bakery-oven")
+        games.touch(KIDS_TRAY_TAG)
+        games.pass(ms = 3_000)
+        games.touch("${KIDS_PAINT_TAG}blue")
+        compose.onNodeWithTag(KIDS_ICING_TAG).performTouchInput {
+            down(Offset(width * 0.35f, height * 0.5f))
+            repeat(8) { moveBy(Offset(width * 0.03f, if (it % 2 == 0) 20f else -20f)) }
+            up()
+        }
+        TestShots.take("kids-bakery-icing")
+        games.touch(KIDS_GO_ON_TAG)
+        repeat(3) { games.touch("$KIDS_TOPPING_TAG$it") }
+        TestShots.take("kids-bakery-fruit")
+        games.touch(KIDS_GO_ON_TAG)
+        (games.voyage.candles - 1 downTo 0).forEach { games.touch("$KIDS_CANDLE_TAG$it") }
+        TestShots.take("kids-bakery-candles")
+        games.pass(ms = 3_000)
+        theMapIsBack()
+        val made = games.voyage.luggage.cake
+        assertEquals(Stop.FLIGHT, games.voyage.train)
+        assertEquals(listOf(WordId("blue")), made.lines.map(Line::colour))
+        assertEquals(3, made.toppings.size)
+        assertEquals(games.voyage.candles, made.candles)
+    }
+
+    @Test
+    fun whoeverLeavesTheBakeryFindsTheCakeAgain() {
+        games.showTheVoyage(Voyage(train = Stop.BAKERY, luggage = Luggage(friends, cake.copy(candles = 0))))
+        open(Stop.BAKERY)
+        games.touch("${KIDS_TOPPING_TAG}4")
+        games.touch(KIDS_HOME_TAG)
+        theMapIsBack()
+        assertEquals(cake.toppings.size + 1, games.voyage.luggage.cake.toppings.size)
+        assertEquals(Stop.BAKERY, games.voyage.train)
+    }
+
+    @Test
+    fun aStepThatNobodyDoesIsShownAndThenDoesItself() = games.withAnimations(on = true) {
+        games.showTheVoyage(Voyage(train = Stop.BAKERY))
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithTag("${KIDS_STOP_TAG}bakery").performTouchInput { click() }
+        compose.mainClock.advanceTimeBy(3_000)
+        compose.mainClock.advanceTimeBy(8_500)
+        TestShots.take("kids-shown-once")
+        compose.onNodeWithTag("${KIDS_EGG_TAG}0").assertIsDisplayed()
+        compose.mainClock.advanceTimeBy(20_000)
+        compose.onNodeWithTag("${KIDS_EGG_TAG}0").assertDoesNotExist()
+        compose.onNodeWithTag("${KIDS_EGG_TAG}1").assertIsDisplayed()
+    }
+
+    @Test
+    fun thePlaneFliesByItself() = games.withAnimations(on = true) {
+        games.showTheVoyage(packed, widthDp = 1280, heightDp = 800)
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithTag("${KIDS_STOP_TAG}flight").performTouchInput { click() }
+        compose.mainClock.advanceTimeBy(3_000)
+        TestShots.take("kids-flight-1")
+        compose.onNodeWithTag(KIDS_PLANE_TAG).assertIsDisplayed()
+        compose.mainClock.advanceTimeBy(6_000)
+        TestShots.take("kids-flight-2")
+        compose.mainClock.advanceTimeBy(12_000)
+        TestShots.take("kids-flight-3")
+        compose.mainClock.advanceTimeBy(8_000)
+        theMapIsBack()
+        assertEquals(Stop.PARTY, games.voyage.train)
+        assertEquals(cake, games.voyage.luggage.cake)
+    }
+
+    @Test
+    fun atThePartyTheCandlesAreCountedOutAndTheNextRideBegins() {
+        games.showTheVoyage(packed.copy(train = Stop.PARTY), widthDp = 1280, heightDp = 800)
+        open(Stop.PARTY)
+        TestShots.take("kids-party-tablet")
+        blowThemOut(cake.candles)
+        TestShots.take("kids-party-dancing")
+        listOf("one", "two", "three").forEach { assertTrue("$it was not counted", said(it)) }
+        games.touch(KIDS_GO_ON_TAG)
+        theMapIsBack()
+        assertEquals(1, games.voyage.ride)
+        assertEquals(cake, games.voyage.lastCake)
+        assertTrue(games.voyage.candles != cake.candles)
+    }
+
+    @Test
+    fun thePartyOnAPhoneBothWaysUp() {
+        games.showTheVoyage(packed.copy(train = Stop.PARTY), letters = 2f)
+        open(Stop.PARTY)
+        TestShots.take("kids-party")
+        games.turn(widthDp = 800, heightDp = 360)
+        compose.waitForIdle()
+        TestShots.take("kids-party-sideways")
+    }
+
+    @Test
+    fun theFirstStopsSideways() {
+        games.showTheVoyage(Voyage(train = Stop.BAKERY), widthDp = 1280, heightDp = 800)
+        open(Stop.PATCH)
+        TestShots.take("kids-patch-tablet")
+        games.touch(KIDS_HOME_TAG)
+        open(Stop.BAKERY)
+        TestShots.take("kids-bakery-tablet")
+        games.turn(widthDp = 800, heightDp = 360)
+        compose.waitForIdle()
+        TestShots.take("kids-bakery-sideways")
+    }
+
+    private fun blowThemOut(many: Int) = repeat(many) {
+        compose.onNodeWithTag(KIDS_CANDLES_TAG).performTouchInput { click(center) }
+        compose.waitForIdle()
+    }
+
+    private fun TouchInjectionScope.stirs() {
+        val middle = Offset(center.x, center.y * 0.9f)
+        fun at(turn: Float) = (turn * 2 * PI.toFloat()).let { middle + Offset(cos(it), sin(it)) * (width * 0.3f) }
+        down(at(0f))
+        (1..STEPS).forEach { moveTo(at(it / STEPS.toFloat() * TURNS)) }
+        up()
+    }
+
+    private companion object {
+        const val STEPS = 60
+        const val TURNS = 4f
+    }
+}
