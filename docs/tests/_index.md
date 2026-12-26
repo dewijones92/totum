@@ -1,7 +1,7 @@
 ---
 title: Testing
 kind: reference
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 # Testing
@@ -2426,6 +2426,12 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 | The games take the phone's sound: another app is told to pause, a call or an alarm keeps the games quiet, and they speak again afterwards; the alarm still sounds at its own volume | JVM unit, instrumented | `:app` `VoiceOfTheGamesTest`, `AnAlarmComesThroughAPinnedAppTest` (1) |
 | Left alone for two minutes it lets the screen sleep, and a touch wakes it | instrumented | `:app` `KidsGamesTest` |
 | An alarm rings over the games and can be stopped, and the games are back, still locked and pinned; pictures `alarm-over-the-games`, `-afterwards` | instrumented | `:app` `AnAlarmComesThroughAPinnedAppTest` (1) |
+| Who gets off, in the language of the round; six at most and nobody twice; the train keeps its load until the hop; animations off means nobody travels; the whole journey fits in eight seconds | JVM unit | `:lib:kids` `FriendTest`, `:app` `HaltTest` |
+| The label of the language is easy to read over every colour of every place, weather and light; now and then one passes, and the next time another | JVM unit | `:app` `AirTest` |
+| A visit starts in any language that is on and never in one that is off | JVM unit | `:lib:kids` `RoundsTest` |
+| The journey on the screen: over within eight seconds, a touch ends it at once, the grown-up's corner works during it, the friends are big enough and say their word, narrow, sideways and on a tablet; pictures `kids-journey-*`, `kids-meadow*` | instrumented | `:app` `KidsJourneyTest` |
+| Each game in every weather by day and by night; pictures `kids-weather-*`, to be looked at | instrumented | `:app` `KidsWeatherTest` |
+| An alarm in the middle of the journey rings, can be stopped, and the games are back, locked and pinned; pictures `alarm-over-the-journey`, `-afterwards` | instrumented | `:app` `AnAlarmComesThroughAPinnedAppTest` (1) |
 | Each game on the screen, by day and by night, sideways, on a tablet and at the largest letters; big enough to touch; pictures `kids-*` | instrumented | `:app` `KidsGamesTest` |
 
 ## A grown-up's own voice in the kids' corner (25 Dec 2026, ADR 288)

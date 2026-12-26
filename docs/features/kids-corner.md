@@ -2,15 +2,16 @@
 title: 🧸 Kids' corner
 kind: feature
 area: kids
-status: built 2026-12-25 (ADRs 285 and 288); nobody has listened to the voices, no child has played it, and nobody has recorded a word on a real phone
-updated: 2026-12-25
+status: built 2026-12-25, the journey and the weather 2026-12-26 (ADRs 285, 288 and 289); nobody has listened to the voices, no child has played it, and nobody has recorded a word on a real phone
+updated: 2026-12-26
 ---
 
 # 🧸 Kids' corner
 
 Small games for a young child, about three, to hear words in Mandarin, Welsh and English. No reading, no score, no internet.
 Decisions: [ADR 285](../adr/0285-the-kids-corner-is-pictures-and-voices-kept-in-the-app-under-the-kid-lock.md), and
-[ADR 288](../adr/0288-a-grown-up-says-a-word-and-the-recording-stays-on-this-phone.md) for a grown-up's own voice.
+[ADR 288](../adr/0288-a-grown-up-says-a-word-and-the-recording-stays-on-this-phone.md) for a grown-up's own voice, and
+[ADR 289](../adr/0289-the-train-arrives-in-the-meadow-and-every-visit-differs.md) for the journey and the weather.
 
 ## What a person sees
 
@@ -26,9 +27,11 @@ Decisions: [ADR 285](../adr/0285-the-kids-corner-is-pictures-and-voices-kept-in-
 - **🔍 Where is…?**: a word is said, the child finds the picture. The dragon says it again when touched.
 - **🔢 Count with me**: touch each one, three to ten, while the numbers are said.
 - **🃏 Pairs**: two to four pairs of cards.
-- The train leaves when it is full, and the four worlds are back. 🏠 goes there at any time.
+- **When the train is full it rolls to the meadow**, over a bridge and through a tunnel. The passengers hop off, at most six stay there until the games close, and a
+  touch on one says its word again. A touch on the way skips it. With animations off they are simply there. 🏠 goes back to the four worlds at any time.
+- **Every visit starts a little different**: in one of the languages that are on, and in sun, rain with a rainbow, snow or evening. Now and then something passes far off.
 - Nobody there: after two minutes without a touch it stands still, and the phone's screen goes off as usual.
-- The landscape follows the round (a meadow, a valley of dinosaurs, a seaside) and is at night when the phone is dark.
+- The landscape follows the round (a meadow, a valley of dinosaurs, a seaside), and it is at night when the phone is dark.
 
 ## Where it lives
 
@@ -36,12 +39,14 @@ Decisions: [ADR 285](../adr/0285-the-kids-corner-is-pictures-and-voices-kept-in-
 - `app/…/kids/`: `KidsCorner` (settings, start, diagnostics, backup), `KidsVoice`, `KidsStore`.
 - `app/…/ownvoice/`: `OwnVoice` (the recorder and its steps), `OwnRecordings` (the files), `PhoneMicrophone`. Only the grown-up's page names it.
   `OwnTake` in `lib/kids/` cuts the quiet away and sets the loudness.
-- `app/…/ui/kids/`: `KidsCornerStage` (the locked screen), `GameChooser`, `Scenery`, `PictureCard`, `Train`, `Teller`, `Manners` (how each picture moves),
+- `app/…/ui/kids/`: `KidsCornerStage` (the locked screen), `Station` (the four games, the meadow and the train),
+  `Trip` and `Halt` (where the train is and who got off), `Journey` (bridge and tunnel), `Meadow`, `GameChooser`, `Scenery`, `Sky`, `Weather`, `Passers`, `PictureCard`, `Train`, `Teller`, `Manners` (how each picture moves),
   `KidsCornerScreen`, `VoiceCheck` and `Recorder` (the grown-up's page), `Company` (two minutes without a touch).
 - `app/src/main/assets/kids/`: the pictures and the voices. `tools/kids-pictures` and `tools/kids-voices` made them; the build does not run either.
 
 ## Diagnostics
 
-`dewidebug` lines tagged `kids`: opened, a round of which game in which language, closed, a clip that did not play, what was paused at the start. A report has
+`dewidebug` lines tagged `kids`: opened, the weather of the visit, a round of which game in which language, the train left and
+arrived (not who was on it), closed, a clip that did not play, what was paused at the start. A report has
 `kidsCorner.languages`, `kidsCorner.games`, `kidsCorner.clipsLeftOut` and `kidsCorner.ownRecordings`, a number. Lines tagged `ownvoice` say recorded, kept,
 deleted or why a recording ended, never which word. Nothing says how a child played.
