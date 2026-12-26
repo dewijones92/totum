@@ -73,9 +73,13 @@ class ThePictureOnAScreenTest {
         }
 
         fun isThere(id: String) = engine.registerMedia(
-            watchUrl(id),
+            HttpUrl.of(watchUrl(id)),
             MediaMetadata(
-                id, id, null, 900, null,
+                id,
+                id,
+                null,
+                900,
+                null,
                 listOf(
                     MediaFormat("137", "mp4", 1920, 1080, true, false, null, "$MEDIA/$id-video", "avc1", null),
                     MediaFormat("140", "m4a", null, null, false, true, null, "$MEDIA/$id-audio", null, "mp4a"),

@@ -1956,13 +1956,7 @@ class DefaultAppContainer(
                         askedBy = "data-saver",
                     )
                 },
-                isChosen = {
-                    if (playsOnAScreen()) {
-                        listeningNow
-                    } else {
-                        appPreferences.settings.value.playbackMode == PlaybackMode.AUDIO
-                    }
-                },
+                isChosen = ::isSoundChosen,
             ),
             announce = { id ->
                 dataSaverNotifier.switchedToAudio(
@@ -2436,6 +2430,9 @@ class DefaultAppContainer(
         get() = pictureRule.listening()
 
     private fun playsOnAScreen(): Boolean = playbackController.playsOn.value?.showsPictures == true
+
+    private fun isSoundChosen(): Boolean =
+        if (playsOnAScreen()) listeningNow else appPreferences.settings.value.playbackMode == PlaybackMode.AUDIO
 
     private val pictureRule by lazy {
         PictureRule(
