@@ -61,7 +61,7 @@ public sealed interface Happening {
 
     public data object SomethingElse : ByTheChild
 
-    public data object StopDone : ByTheChild
+    public data object StopDone : Happening
 
     public data object Asked : Happening
 

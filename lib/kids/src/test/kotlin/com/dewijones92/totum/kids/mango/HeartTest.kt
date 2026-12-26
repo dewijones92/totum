@@ -56,6 +56,19 @@ class HeartTest {
     }
 
     @Test
+    fun `it dances on while the child only watches, but music does not wake it`() {
+        val asleep = Heart.SLEEPY_MS + Mood.Yawns.lastsMs
+        val music = Happening.Music(beatMs = 500)
+        val watched = Heart().feels(Happening.Touched, 1_000)
+        assertEquals(Mood.Sleeps, watched.mood(1_000 + asleep))
+        assertEquals(Mood.Dances(500), watched.feels(music, 2_000).mood(1_000 + 5 * asleep))
+        val nobodyThere = watched.feels(music, 1_000 + asleep)
+        assertEquals(Mood.Sleeps, nobodyThere.mood(1_000 + asleep))
+        val touched = nobodyThere.feels(Happening.Touched, 2 * asleep)
+        assertEquals(Mood.Dances(500), touched.mood(2 * asleep + Mood.Surprised.lastsMs))
+    }
+
+    @Test
     fun `words that are said while it dances do not stop the dance`() {
         val dancing = Heart().feels(Happening.Music(beatMs = 500), 1_000)
         val said = listOf(Happening.Asked, Happening.AskedAndDone, Happening.Shows(left))
@@ -81,6 +94,16 @@ class HeartTest {
         assertEquals(Mood.Cheers, placed.mood(late - 10_000))
         assertEquals(Mood.Sleeps, placed.mood(late))
         assertEquals(Mood.Sleeps, placed.feels(Happening.InPlace, late).mood(late))
+    }
+
+    @Test
+    fun `the end of a stop makes it slide, but it does not keep Mango awake and does not wake it`() {
+        val touched = Heart().feels(Happening.Touched, 1_000)
+        val late = 1_000 + Heart.SLEEPY_MS + Mood.Yawns.lastsMs
+        val done = touched.feels(Happening.StopDone, late - 10_000)
+        assertEquals(Mood.Slides, done.mood(late - 10_000))
+        assertEquals(Mood.Sleeps, done.mood(late))
+        assertEquals(Mood.Sleeps, done.feels(Happening.StopDone, late).mood(late))
     }
 
     @Test
