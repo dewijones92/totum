@@ -107,7 +107,8 @@ internal class Bench(private val receiver: Receiver, private val media: File, pr
         var seen = receiver.seen()
         while (seen.shows != kind.shows || (seen.title ?: title) != title || (place(seen) ?: -1) !in place) {
             if (System.currentTimeMillis() - from > LIMIT_MS) {
-                return "wanted ${kind.shows} \"$title\" at $place, got $seen, control ${control.reading()?.positionMs}ms"
+                val told = control.reading()?.positionMs
+                return "wanted ${kind.shows} \"$title\" at $place, got $seen, control ${told}ms"
             }
             Thread.sleep(LOOK_MS)
             seen = receiver.seen()
