@@ -31,7 +31,8 @@ class DownloadRoomBannerTest {
             }
         }
 
-        composeTestRule.onNodeWithText("⚠️ Automatic downloads paused: 1.4 GB free, needs 2 GB").assertIsDisplayed()
+        composeTestRule.onNodeWithText("⚠️ Automatic downloads paused: 1.4\u00A0GB free, needs 2\u00A0GB")
+            .assertIsDisplayed()
         composeTestRule
             .onNodeWithText("They start again by themselves once there is room. A download you tap still runs.")
             .assertIsDisplayed()

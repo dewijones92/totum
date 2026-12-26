@@ -57,14 +57,14 @@ class ItemCopiesTest {
     fun `a copy here says so first, then what it is, its height and its size`() {
         val said = lines(DownloadState.Downloaded("/x", height = 720), 412 * MB, home = null)
 
-        assertEquals(listOf("HERE Video · 720p · 412 MB"), said)
+        assertEquals(listOf("HERE Video · 720p · 412\u00A0MB"), said)
     }
 
     @Test
     fun `a copy on the Pi alone says only there, and what it is`() {
         val said = lines(DownloadState.NotDownloaded, null, job(bytes = 1_957_617_746, height = 1040))
 
-        assertEquals(listOf("ONLY_ON_PI Video · 1080p · 1.96 GB"), said)
+        assertEquals(listOf("ONLY_ON_PI Video · 1080p · 1.96\u00A0GB"), said)
     }
 
     @Test
@@ -78,7 +78,7 @@ class ItemCopiesTest {
     fun `the same copy on the Pi too is said second, in no more words than that`() {
         val said = lines(DownloadState.Downloaded("/x", height = 1080), 40 * MB, job(bytes = 40 * MB, height = 1080))
 
-        assertEquals(listOf("HERE Video · 1080p · 40 MB", "ALSO_ON_PI"), said)
+        assertEquals(listOf("HERE Video · 1080p · 40\u00A0MB", "ALSO_ON_PI"), said)
     }
 
     @Test
@@ -89,7 +89,7 @@ class ItemCopiesTest {
             job(audioOnly = true, bytes = 40 * MB),
         )
 
-        assertEquals(listOf("HERE Video · 720p · 412 MB", "ALSO_ON_PI Sound · 40 MB"), said)
+        assertEquals(listOf("HERE Video · 720p · 412\u00A0MB", "ALSO_ON_PI Sound · 40\u00A0MB"), said)
     }
 
     @Test
@@ -97,11 +97,11 @@ class ItemCopiesTest {
         val smaller = DownloadState.Downloaded("/x", height = 720)
 
         assertEquals(
-            listOf("HERE Video · 720p · 412 MB", "ALSO_ON_PI 1080p · 900 MB"),
+            listOf("HERE Video · 720p · 412\u00A0MB", "ALSO_ON_PI 1080p · 900\u00A0MB"),
             lines(smaller, 412 * MB, job(bytes = 900 * MB, height = 1080)),
         )
         assertEquals(
-            listOf("HERE Video · 720p · 412 MB", "ALSO_ON_PI 900 MB"),
+            listOf("HERE Video · 720p · 412\u00A0MB", "ALSO_ON_PI 900\u00A0MB"),
             lines(smaller, 412 * MB, job(bytes = 900 * MB, height = 720)),
         )
         assertEquals(
@@ -131,7 +131,7 @@ class ItemCopiesTest {
     fun `a sound copy never claims a height even when one was recorded`() {
         val said = lines(DownloadState.Downloaded("/x", audioOnly = true, height = 720), 5 * MB, null)
 
-        assertEquals(listOf("HERE Sound · 5 MB"), said)
+        assertEquals(listOf("HERE Sound · 5\u00A0MB"), said)
     }
 
     @Test

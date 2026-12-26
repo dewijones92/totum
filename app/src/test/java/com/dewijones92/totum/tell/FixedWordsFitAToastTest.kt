@@ -20,7 +20,7 @@ class FixedWordsFitAToastTest {
         }
 
     private fun fixedPartOf(text: String): String = text
-        .replace("\\'", "'").replace("\\\"", "\"").replace("%%", "%")
+        .replace("\\u00A0", "\u00A0").replace("\\'", "'").replace("\\\"", "\"").replace("%%", "%")
         .replace(NUMBER, "1234")
         .substringBefore("%")
 

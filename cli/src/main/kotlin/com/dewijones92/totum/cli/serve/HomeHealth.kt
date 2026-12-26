@@ -5,6 +5,7 @@ import com.dewijones92.totum.data.home.HomeJob
 import com.dewijones92.totum.data.home.HomeJobState
 import com.dewijones92.totum.data.home.HomeProblem
 import com.dewijones92.totum.data.home.HomeSeverity
+import com.dewijones92.totum.domain.sizeText
 import com.dewijones92.totum.polite.Politeness
 import java.time.Instant
 import java.time.ZoneId
@@ -50,7 +51,7 @@ internal class HomeHealth(
         val found = buildList {
             val free = probes.freeBytes()
             if (free < lowFreeBytes) {
-                add(HomeProblem("disk", HomeSeverity.WARNING, "⚠️ Only ${free / GB} GB free on the Pi"))
+                add(HomeProblem("disk", HomeSeverity.WARNING, "⚠️ Only ${sizeText(free / GB, "GB")} free on the Pi"))
             }
             when (ai.now()) {
                 AiState.UNREACHABLE -> add(
