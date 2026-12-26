@@ -69,32 +69,19 @@ private const val NO_PHOTOS = "Totum sends no photo over DLNA yet"
 
 private val PHOTO_GAP = Gap(setOf(Kind.PHOTO), Step.entries.toSet(), NO_PHOTOS)
 
-private val PLAYS = setOf(Step.START, Step.KEPT_PLACE, Step.SEEK, Step.PAUSE)
-
-private val HEVC_GAP = Gap(
-    setOf(Kind.PHONE_VIDEO),
-    PLAYS,
-    "Totum takes a TV it does not know for one that shows no HEVC, so it sends the sound alone",
-)
-
 private val ANDROID_KODI_GAPS = listOf(
     Gap(
-        setOf(Kind.SONG, Kind.PODCAST),
-        Step.entries.toSet(),
-        "Kodi's song player tries a jump before it plays, and a jump breaks any list of fMP4 pieces there",
-    ),
-    Gap(
-        setOf(Kind.SAVED_FILM, Kind.YOUTUBE, Kind.SONG_WITH_A_VIDEO),
+        setOf(Kind.YOUTUBE, Kind.SONG_WITH_A_VIDEO),
         setOf(Step.KEPT_PLACE, Step.SEEK, Step.PAUSE, Step.SOUND_FIRST),
         "Kodi 21.3 for Android loses any list of fMP4 pieces at a jump; the plain file and TS pieces work",
     ),
 )
 
-private val KODI_GAPS = listOf(PHOTO_GAP, HEVC_GAP)
+private val KODI_GAPS = listOf(PHOTO_GAP)
 
 internal class CastBay : Receiver {
     override val name = "CastBay"
-    override val gaps = listOf(PHOTO_GAP, HEVC_GAP)
+    override val gaps = listOf(PHOTO_GAP)
 
     override fun seen(): Seen {
         val loaded = said("adb", "logcat", "-d", "-s", "AirPlayManager:I").lines()
@@ -112,10 +99,7 @@ internal class CastBay : Receiver {
 
 internal class CastBayOverAirPlay : Receiver {
     override val name = "CastBay over AirPlay"
-    override val gaps = listOf(
-        Gap(setOf(Kind.PHOTO), Step.entries.toSet(), "Totum sends no photo over AirPlay yet"),
-        HEVC_GAP,
-    )
+    override val gaps = listOf(Gap(setOf(Kind.PHOTO), Step.entries.toSet(), "Totum sends no photo over AirPlay yet"))
 
     override fun control() = AirPlayControl("127.0.0.1", name, wanted("TOTUM_AIRPLAY_PORT").toInt())
 
