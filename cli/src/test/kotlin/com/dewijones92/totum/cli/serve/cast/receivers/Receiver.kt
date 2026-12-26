@@ -52,7 +52,7 @@ internal interface Receiver {
 internal fun receiverNamed(name: String): Receiver = when (name) {
     "castbay" -> CastBay()
     "castbay-airplay" -> CastBayOverAirPlay()
-    "kodi-android" -> Kodi("Kodi for Android", ::androidScreen, KODI_GAPS + OLD_FFMPEG_GAPS)
+    "kodi-android" -> Kodi("Kodi for Android", ::androidScreen, KODI_GAPS + ANDROID_KODI_GAPS)
     "kodi-ubuntu" -> Kodi("Kodi from Ubuntu", ::virtualScreen, KODI_GAPS)
     else -> error("no receiver is called $name")
 }
@@ -69,16 +69,16 @@ private val HEVC_GAP = Gap(
     "Totum takes a TV it does not know for one that shows no HEVC, so it sends the sound alone",
 )
 
-private val OLD_FFMPEG_GAPS = listOf(
+private val ANDROID_KODI_GAPS = listOf(
     Gap(
         setOf(Kind.SONG, Kind.PODCAST),
         Step.entries.toSet(),
-        "The FFmpeg 6.0.1 inside Kodi 21.3 for Android plays nothing of a sound cut into fMP4 pieces",
+        "Totum's fault: a song in its fMP4 pieces stays silent there, and one that FFmpeg cut plays",
     ),
     Gap(
         setOf(Kind.SAVED_FILM, Kind.YOUTUBE),
         setOf(Step.KEPT_PLACE, Step.SEEK, Step.PAUSE),
-        "The FFmpeg 6.0.1 inside Kodi 21.3 for Android loses a film cut into fMP4 pieces at every jump",
+        "Kodi 21.3 for Android loses any list of fMP4 pieces at a jump; the plain file and TS pieces work",
     ),
 )
 

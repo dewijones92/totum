@@ -543,6 +543,9 @@ worse than on main.
 | a live stream | ✅ | 🟡 refused | ✅ | ✅ |
 | a photo | 🟡 not sent | 🟡 not sent | 🟡 not sent | 🟡 not sent |
 
+The same files from a plain server, without Totum, play on Kodi for Android in every step, HEVC too (run on 26 Dec 2026). Its silence is
+ours. The break at a jump is Kodi's own, for any list with fMP4 pieces; the plain file and TS pieces do not have it.
+
 The media are made for the test: "a YouTube video" is a file whose picture and sound come apart, as YouTube gives them. Chromecast and
 the PC page are not in the matrix; `CastStreamServer*Test`, the player soak and "PC screen page (browser)" cover them. Checks for a
 person: [eight checks in front of a real TV](../how-to/check-a-real-tv.md).

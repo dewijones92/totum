@@ -32,6 +32,10 @@ screen, and Kodi says PLAYING while it shows nothing. Every unit test was green 
   the test film on it.
 - **A known gap is written down with its reason** and shows as 🟡. When it starts to work the run goes red (🎉) until the gap is taken
   out, so the table cannot go stale.
+- **A gap is a job, not a fact of life** (Dewi, 26 Dec 2026: "there's no reason why we can't send photos, videos, audio, or anything to
+  any receiver"). Before a receiver is blamed, it plays the same file from a plain server without Totum. Kodi for Android was: there it plays
+  a song, an H.264 and an HEVC film and lists with TS pieces in every step, with and without a sound card. It loses any list with
+  fMP4 pieces at a jump, FFmpeg's own too. So only the jump is Kodi's fault, and there is a way round it.
 - The standard itself is checked without a receiver, in the ordinary unit tests (`DlnaByTheBookTest`).
 - It runs on every pull request that touches casting, and every Sunday against the newest CastBay and Kodi. A red Sunday opens one
   issue, or brings that issue up to date. It also runs on main after a casting merge, for the comparison. It is **not a required check**: it downloads other people's apps and drives an emulator.
