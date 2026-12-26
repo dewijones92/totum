@@ -51,8 +51,11 @@ internal class WaitingLine(private val rest: (tags: List<String>) -> String, pri
         note("${tags.size} failures wait behind the newest, one line tells them: ${tags.groupingBy { it }.eachCount()}")
     }
 
-    /** [covered] was being read, so it is the first of its kind to come back. */
-    fun putBack(covered: Told) = waiting.addFirst(covered.forTheBar(cameBack = true))
+    /** [covered] was on the bar, so it is the first of its kind to come back. */
+    fun putBack(covered: Told) {
+        val overtaken = covered.message.isPassing && waiting.any { it.message.isPassing }
+        if (!overtaken) waiting.addFirst(covered)
+    }
 
     fun next(): Told? {
         val next = waiting.firstOrNull { it.message.answersATap } ?: waiting.firstOrNull()

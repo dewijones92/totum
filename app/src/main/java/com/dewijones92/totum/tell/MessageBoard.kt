@@ -17,7 +17,8 @@ internal class Look(val showing: Shown?, val toasts: List<Message>, val again: L
  *   is dimmed or covered, so the message waits for the focus: at most [FOCUS_WITHIN_MS], and then it is a toast.
  * - A failure that a toast would cut, and anything with a button, is kept after that toast for the bar.
  * - A failure always has its reading time. What went well gives way after [GIVES_WAY_AFTER_MS] once something waits.
- * - What is covered while it is on the bar comes back with its whole time: a failure always, an offer once.
+ * - What is covered while it is on the bar comes back with its whole time: a failure always, an offer once. Covered
+ *   within [SEEN_AFTER_MS], as when it is told just as a sheet opens, it was not told at all and waits again.
  *
  * [WaitingLine] has the rules of who is next.
  */
@@ -42,6 +43,7 @@ internal class MessageBoard(
 
     private val here: MessagePlace? get() = present.lastOrNull { it in focused }
     private val mayGiveWay: Boolean get() = here != null && !line.isEmpty && showing?.message?.isPassing == true
+    private val hardlySeen: Boolean get() = showing != null && unfocusedSince - shownAt < SEEN_AFTER_MS
     private val comesBack: Boolean
         get() = told?.let { it.message is Message.Failure || (it.message.answersATap && !it.cameBack) } == true
 
@@ -108,8 +110,13 @@ internal class MessageBoard(
         when {
             now >= endsAt -> end(shown.id, "its time was up")
             mayGiveWay && now >= shownAt + GIVES_WAY_AFTER_MS -> end(shown.id, "gave way to the next")
-            here == null && comesBack && now >= unfocusedSince + FOCUS_WITHIN_MS -> {
+            here != null || now < unfocusedSince + FOCUS_WITHIN_MS -> Unit
+            hardlySeen -> {
                 told?.let(line::putBack)
+                end(shown.id, "covered as it came, so it waits again")
+            }
+            comesBack -> {
+                told?.let { line.putBack(it.forTheBar(cameBack = true)) }
                 end(shown.id, "covered before it was read, so it comes back")
             }
         }
@@ -144,7 +151,7 @@ internal class MessageBoard(
             if (showing != null) add(endsAt)
             if (mayGiveWay) add(shownAt + GIVES_WAY_AFTER_MS)
             if (here == null) {
-                if (comesBack) add(unfocusedSince + FOCUS_WITHIN_MS)
+                if (hardlySeen || comesBack) add(unfocusedSince + FOCUS_WITHIN_MS)
                 line.forAToast.forEach { add(toastAt(it)) }
             }
         }
@@ -156,6 +163,7 @@ internal class MessageBoard(
 
         /** The way out for a menu or a sheet that stays open. One that closes gives the focus back in 50 to 270 ms. */
         const val FOCUS_WITHIN_MS = 600L
+        const val SEEN_AFTER_MS = 500L
         const val SAME_WORDS_WITHIN_MS = 1_000L
         private const val LONG_AGO = Long.MIN_VALUE / 2
     }

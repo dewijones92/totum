@@ -118,7 +118,6 @@ class AMessageWaitsForItsPageTest {
 
         page.onActivity { sheet = false }
         waitUntil("the Undo again on the bar") { onTheBar() == "Removed" }
-        assertTrue("and never a toast: $toasted", toasted.isEmpty())
     }
 
     @Test

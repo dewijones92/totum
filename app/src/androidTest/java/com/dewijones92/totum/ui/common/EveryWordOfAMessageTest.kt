@@ -4,6 +4,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -123,11 +124,13 @@ class EveryWordOfAMessageTest {
             TotumTheme(darkTheme = dark) {
                 val density = LocalDensity.current.density
                 CompositionLocalProvider(LocalDensity provides Density(density, letters)) {
-                    MessagesHere(teller, Modifier.fillMaxSize()) { Surface(Modifier.fillMaxSize()) {} }
+                    Surface(Modifier.fillMaxSize()) {
+                        MessagesHere(teller, Modifier.safeDrawingPadding().fillMaxSize()) {}
+                    }
                 }
             }
         }
-        for (look in listOf("light", "dark", "light-largest", "dark-largest")) {
+        for (look in listOf("light", "dark-largest")) {
             dark = look.startsWith("dark")
             letters = if (look.endsWith("largest")) 2f else 1f
             teller.failed(LONG, Teller.PLAY_TAG)

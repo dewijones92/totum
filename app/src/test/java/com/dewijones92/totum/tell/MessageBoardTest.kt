@@ -309,6 +309,39 @@ class MessageBoardTest {
     }
 
     @Test
+    fun `told just as a sheet opens it is a toast, and a long failure is also on the bar afterwards`() {
+        inFront()
+        val long = "y".repeat(A_TOAST_SHOWS + 1)
+        board.tell(failure(long), 1_000)
+        assertEquals(long, wordsAt(1_000))
+        board.focus(shell, false, 1_016)
+        assertEquals(600L, board.look(1_016).again)
+        assertTrue(toastsAt(1_615).isEmpty())
+
+        assertEquals(listOf(long), toastsAt(1_616))
+        assertNull(wordsAt(1_617))
+        board.focus(shell, true, 30_000)
+        assertEquals(long, wordsAt(30_000))
+    }
+
+    @Test
+    fun `told just as its page closes for good it is a toast, and only the newest that went well`() {
+        inFront()
+        board.tell(plain("saved"), 1_000)
+        board.look(1_000)
+        board.leave(shell, 1_100)
+        assertTrue(toastsAt(1_699).isEmpty())
+        assertEquals(listOf("saved"), toastsAt(1_700))
+
+        inFront(now = 5_000)
+        board.tell(plain("one"), 5_000)
+        board.look(5_000)
+        board.focus(shell, false, 5_010)
+        board.tell(plain("two"), 5_020)
+        assertEquals(listOf("two"), listOf(5_610L, 5_620L).flatMap(::toastsAt))
+    }
+
+    @Test
     fun `an Undo that something covers comes back once with its whole time`() {
         inFront()
         board.tell(withUndo("removed"), 0)
