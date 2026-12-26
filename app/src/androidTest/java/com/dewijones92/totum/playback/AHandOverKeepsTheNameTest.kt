@@ -98,6 +98,7 @@ class AHandOverKeepsTheNameTest {
                 assertHandedOverWithItsName(item)
                 val played = within(START_MS) { onMain { controller.player?.isPlaying == true } }
                 assertTrue("it never played. ${trail()}", played)
+                android.util.Log.i("dewidebug", "dewidebug asked of the server: ${sound.asked}")
                 assertTrue(
                     "the bytes loaded ahead are the ones played. ${trail()}",
                     said("the player owns ${item.id.value}'s preloaded source now"),
