@@ -18,8 +18,12 @@ import com.dewijones92.totum.innertube.auth.fake.InMemoryTokenStore
 import com.dewijones92.totum.innertube.comments.fake.FakeYouTubeComments
 import com.dewijones92.totum.innertube.history.fake.FakeYouTubeWatchHistory
 import com.dewijones92.totum.innertube.related.fake.FakeYouTubeRelated
+import com.dewijones92.totum.playback.PlaysOn
 import com.dewijones92.totum.playback.fake.FakePlaybackController
+import com.dewijones92.totum.queue.PictureRule
 import com.dewijones92.totum.queue.PlaybackQueue
+import com.dewijones92.totum.queue.QueueNotice
+import com.dewijones92.totum.queue.isSound
 import com.dewijones92.totum.settings.InMemoryAppPreferences
 import com.dewijones92.totum.settings.PlaybackMode
 import com.dewijones92.totum.ui.common.ListenMode
@@ -32,6 +36,7 @@ import com.dewijones92.totum.ytdlp.MediaMetadata
 import com.dewijones92.totum.ytdlp.fake.FakeYtDlpEngine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -49,6 +54,12 @@ class ModeSwitchUsesThePlayingItemTest {
     private val preferences = InMemoryAppPreferences()
     private val engine = FakeYtDlpEngine()
     private val copies = mutableMapOf<MediaItemId, LocalCopy>()
+    private var metered = false
+    private val rule = PictureRule(
+        { preferences.settings.value.playbackMode },
+        { metered },
+        { controller.playsOn.value },
+    )
 
     @Before
     fun setUp() = Dispatchers.setMain(dispatcher)
@@ -179,6 +190,62 @@ class ModeSwitchUsesThePlayingItemTest {
         assertEquals(PlaybackMode.AUDIO, preferences.settings.value.playbackMode)
     }
 
+    @Test
+    fun `Listen and Watch on a TV change what plays there and leave the saved mode alone`() = runTest(dispatcher) {
+        val (queue, model) = fixture(backgroundScope)
+        controller.playsOnFlow.value = TV
+        queue.peek(video("current"))
+        controller.seekTo(POSITION)
+
+        model.listen()
+        advanceUntilIdle()
+        assertEquals("https://media.test/current-audio?n=solved", controller.lastItem?.mediaUrl?.value)
+        assertEquals(POSITION, controller.lastStartPositionMs)
+
+        model.watch()
+        advanceUntilIdle()
+        assertEquals("https://media.test/current-video?n=solved", controller.lastItem?.mediaUrl?.value)
+        assertEquals(PlaybackMode.AUTO, preferences.settings.value.playbackMode)
+    }
+
+    @Test
+    fun `Watch on a speaker says it has no screen, keeps the mode for later and leaves the sound alone`() = runTest(
+        dispatcher
+    ) {
+        val (queue, model) = fixture(backgroundScope)
+        val told = mutableListOf<QueueNotice>()
+        backgroundScope.launch { queue.notices.collect { told += it } }
+        controller.playsOnFlow.value = SPEAKER
+        queue.peek(video("current"))
+        advanceUntilIdle()
+        val before = controller.played.size
+
+        model.watch()
+        advanceUntilIdle()
+
+        assertEquals(listOf(QueueNotice.NoScreenThere(SPEAKER)), told.filterIsInstance<QueueNotice.NoScreenThere>())
+        assertEquals(before, controller.played.size)
+        assertEquals(PlaybackMode.VIDEO, preferences.settings.value.playbackMode)
+    }
+
+    @Test
+    fun `on mobile data the picture asked for on a TV comes for that item and not for the next`() = runTest(
+        dispatcher
+    ) {
+        val (queue, model) = fixture(backgroundScope)
+        controller.playsOnFlow.value = TV
+        metered = true
+        queue.peek(video("current"))
+        assertEquals("https://media.test/current-audio?n=solved", controller.lastItem?.mediaUrl?.value)
+
+        model.watch()
+        advanceUntilIdle()
+        assertEquals("https://media.test/current-video?n=solved", controller.lastItem?.mediaUrl?.value)
+
+        queue.peek(video("earlier"))
+        assertEquals("https://media.test/earlier-audio?n=solved", controller.lastItem?.mediaUrl?.value)
+    }
+
     private fun fixture(scope: kotlinx.coroutines.CoroutineScope): Pair<PlaybackQueue, WatchViewModel> {
         for (id in listOf("earlier", "current")) {
             engine.registerMedia(
@@ -207,13 +274,14 @@ class ModeSwitchUsesThePlayingItemTest {
             controller,
             FakeYouTubeWatchHistory(),
             InMemoryPlayHistoryStore(),
-            audioPreferred = { preferences.settings.value.playbackMode == PlaybackMode.AUDIO },
+            audioPreferred = { rule.of(it).isSound },
         )
         val queue = PlaybackQueue(
             controller,
             launcher,
             scope,
             audioPreferred = { preferences.settings.value.playbackMode == PlaybackMode.AUDIO },
+            pictureRule = rule,
             localCopy = { copies[it] },
         )
         val model = WatchViewModel(
@@ -244,5 +312,7 @@ class ModeSwitchUsesThePlayingItemTest {
 
     private companion object {
         const val POSITION = 289498L
+        val TV = PlaysOn("Living room", showsPictures = true)
+        val SPEAKER = PlaysOn("Kitchen", showsPictures = false)
     }
 }
