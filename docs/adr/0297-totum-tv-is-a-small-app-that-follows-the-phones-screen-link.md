@@ -78,7 +78,8 @@ has commands with numbers, a long poll, a report each second and buttons that as
   kept beside the APK). In doubt it is built.
 - An APK that is not signed with Totum's key is dropped, not published.
 - It goes to one release called `tv`, whose file is replaced. A second APK in the phone's releases would make Obtainium choose.
-- Its device tests run in `tv.yml`, because every job of `ci.yml` holds up the phone's release.
+- Its device tests run in `tv.yml`, on the oldest and the newest Android TV emulator, because every job of `ci.yml` holds up the
+  phone's release.
 - What they still share: the pull request gate compiles, lints and tests every module, so a TV app that does not compile stops a
   merge, for the phone app too.
 

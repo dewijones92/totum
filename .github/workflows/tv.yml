@@ -1,6 +1,7 @@
 name: TV app
 
-# The TV app on a TV: the oldest Android TV emulator there is that starts reliably, 32-bit like the TV it was made for.
+# The TV app on a TV: the oldest Android TV emulator there is that starts reliably, 32-bit like the TV it was made for, plays what a
+# phone sends; the newest one shows that the app is ready at boot and opens by itself, driven over adb.
 # In a workflow of its own because every job of ci.yml holds up the phone app's release (ADR 297).
 on:
   push:
@@ -29,7 +30,17 @@ permissions:
 
 jobs:
   on-a-tv:
-    name: The TV app on an Android TV emulator
+    name: The TV app on Android TV ${{ matrix.android }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - api: 27
+            android: "8.1"
+            tests: ":tv:connectedDebugAndroidTest"
+          - api: 36
+            android: "16"
+            tests: ":tv:testDebugUnitTest -Ptotum.tvOnAnEmulator"
     runs-on: ubuntu-26.04
     timeout-minutes: 45
     steps:
@@ -63,30 +74,32 @@ jobs:
 
       - name: Download the emulator (retried, a download can arrive corrupt)
         timeout-minutes: 17
-        run: tools/ci/install-emulator-sdk.sh 27 android-tv x86
+        run: tools/ci/install-emulator-sdk.sh ${{ matrix.api }} android-tv x86
 
       - name: Run the TV app's tests on it
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
-          api-level: 27
+          api-level: ${{ matrix.api }}
           target: android-tv
           arch: x86
           profile: tv_1080p
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: |
-            sh -c './gradlew :tv:connectedDebugAndroidTest --no-daemon; rc=$?; mkdir -p build/ci-logs; adb logcat -d > build/ci-logs/logcat.txt 2>/dev/null || true; exit $rc'
+            sh -c './gradlew ${{ matrix.tests }} --no-daemon; rc=$?; mkdir -p build/ci-logs; adb logcat -d > build/ci-logs/logcat.txt 2>/dev/null || true; exit $rc'
 
       - name: Summarise
         if: always()
-        run: python3 tools/ci/test-summary.py "The TV app on an Android TV emulator" tv/build/outputs/androidTest-results
+        run: python3 tools/ci/test-summary.py "The TV app on Android TV ${{ matrix.android }}" tv/build/outputs/androidTest-results || true
 
       - name: Upload the pictures and reports
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: tv-reports
+          name: tv-reports-${{ matrix.api }}
           path: |
             tv/build/outputs/connected_android_test_additional_output/**
             tv/build/outputs/androidTest-results/**
             tv/build/reports/androidTests/**
+            tv/build/test-results/**
+            tv/build/tv-shots/**
             build/ci-logs/**

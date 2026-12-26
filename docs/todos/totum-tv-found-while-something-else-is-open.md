@@ -3,14 +3,14 @@ title: Totum TV is found, and opens, while something else is on the TV
 kind: todo
 area: cast
 priority: medium
-status: open — decided 2026-12-26, being built; first after, or with, the pull request that brings Totum TV (ADR 297)
+status: done 2026-12-26 (ADR 297), with the pull request that brings Totum TV; no real TV has been tried
 updated: 2026-12-26
 ---
 
 # Totum TV is found, and opens, while something else is on the TV
 
-Dewi asked for it on 26 Dec 2026: ready when the TV starts, and it opens by itself when a phone sends something. Today Totum TV has to be
-opened on the TV, and Home stops it.
+Dewi asked for it on 26 Dec 2026: ready when the TV starts, and it opens by itself when a phone sends something. Until then Totum TV had
+to be opened on the TV, and Home stopped it.
 
 ## What Android allows, read on 2026-12-26
 
@@ -24,7 +24,7 @@ opened on the TV, and Home stops it.
 - **The page for that permission** is in Google's TV settings from Android 11 on, not in 10. A maker may differ.
 - Android tells nobody when it refuses such a start, so the app has to look whether it is really in front.
 
-None of it is tried on an emulator or a TV yet.
+Tried on Android TV emulators with 9, 12, 14 and 16 (`ATvIsReadyWithoutBeingOpenTest`), not on a real TV.
 
 ## How
 
