@@ -186,6 +186,64 @@ class AirPlayControlTest {
         }
     }
 
+    private class V1Play(server: FakeAirPlayServer) {
+        var now = 0L
+        val told = mutableListOf<String>()
+        val control = AirPlayControl(
+            host = "127.0.0.1",
+            label = "AppleTV3",
+            port = server.port,
+            features = server.features,
+            clock = { now },
+            polls = false,
+        ).also {
+            it.onEnded = { failed -> told += "ended, failed=$failed" }
+            it.onLost = { told += "lost" }
+            it.load("http://192.168.0.5:8771/c/v1/hls.m3u8", CastFormat.HLS.mime, "V1 Show", 0L, picture = false)
+        }
+    }
+
+    private fun toldWhenItHangsUp(atMs: Long): List<String> = FakeAirPlayServer(v2Only = false).use { server ->
+        val play = V1Play(server)
+        server.positionMs = atMs
+        server.durationMs = 60_000L
+        play.control.pollOnce()
+
+        play.now += 1_000L
+        server.hangsUpWhenAsked = true
+        play.control.pollOnce()
+        play.told
+    }
+
+    @Test
+    fun `a v1 receiver that hangs up at the end of the item has finished it`() {
+        assertEquals(listOf("ended, failed=false"), toldWhenItHangsUp(atMs = 58_500L))
+    }
+
+    @Test
+    fun `a v1 receiver that hangs up in the middle of the item is lost`() {
+        assertEquals(listOf("lost"), toldWhenItHangsUp(atMs = 30_000L))
+    }
+
+    @Test
+    fun `a live stream on a v1 receiver has a place and no length, and a wait in it is not its end`() {
+        FakeAirPlayServer(v2Only = false).use { server ->
+            val play = V1Play(server)
+            server.durationMs = 0L
+            server.positionMs = 7_000L
+            play.control.pollOnce()
+
+            val reading = play.control.reading()
+            assertEquals(7_000L, reading?.positionMs)
+            assertEquals(null, reading?.durationMs)
+            assertEquals(true, reading?.playing)
+
+            server.v1Ended = true
+            play.control.pollOnce()
+            assertEquals(emptyList<String>(), play.told)
+        }
+    }
+
     private companion object {
         val V1_ADDRESSES = setOf("/play", "/playback-info", "/rate", "/scrub", "/stop")
     }

@@ -61,6 +61,8 @@ internal class FakeAirPlayServer(
 
     @Volatile var v1Ended: Boolean = false
 
+    @Volatile var hangsUpWhenAsked: Boolean = false
+
     @Volatile var refusesItems = false
 
     @Volatile var away = false
@@ -179,6 +181,7 @@ internal class FakeAirPlayServer(
             while (!closed.get()) {
                 val req = readNextRequest(state.cipher, rawIn) ?: break
                 requests += "${req.method} ${req.uri}"
+                if (hangsUpWhenAsked && req.uri == "/playback-info") break
                 val respHeaders = linkedMapOf<String, String>()
                 req.headers["cseq"]?.let { respHeaders["CSeq"] = it }
                 val (reply, enableKeys) = dispatchRequest(req, state)
