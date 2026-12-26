@@ -860,7 +860,7 @@
     <string name="data_saver_channel_name">Data saving</string>
     <string name="data_saver_channel_description">Tells you when playback switches to audio to save mobile data</string>
     <string name="data_saver_whole_file_title">🎧 Now plays from the whole file</string>
-    <string name="data_saver_whole_file_text">The 🏠 Pi could not go on with only the sound of “%1$s”, so it now plays from the whole file. For a film that is about 15 MB a minute instead of 2, on mobile data too.</string>
+    <string name="data_saver_whole_file_text">The 🏠 Pi could not go on with only the sound of “%1$s”, so it now plays from the whole file. For a film that is about 15\u00A0MB a minute instead of 2, on mobile data too.</string>
     <string name="data_saver_switched_title">🎧 Switched to listening only</string>
     <string name="data_saver_switched_text">📶 You are on mobile data, so “%1$s” is playing as audio to save data. Turn video back on in the player.</string>
     <string name="queue_unavailable_offline">🌐 Not on this phone, so it can\'t play offline</string>

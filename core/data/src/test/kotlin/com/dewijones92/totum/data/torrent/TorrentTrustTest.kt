@@ -56,7 +56,7 @@ class TorrentTrustTest {
     @Test
     fun `a size far too small for its quality is flagged as fake`() {
         val tiny = TorrentTrust.of(result(title = "Some Film 2026 1080p BluRay", sizeBytes = 80_000_000), now)
-        assertEquals(listOf("⚠️ Looks fake: 80 MB for 1080p"), tiny.flags)
+        assertEquals(listOf("⚠️ Looks fake: 80\u00A0MB for 1080p"), tiny.flags)
         assertFalse(TorrentTrust.of(result(title = "Some Film 2026 720p", sizeBytes = 700_000_000), now).flagged)
         assertFalse(TorrentTrust.of(result(title = "Some Film 2026 1080p", sizeBytes = 0), now).flagged)
     }

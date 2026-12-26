@@ -42,7 +42,7 @@ class HomeHealthTest {
         val problems = runBlocking { health.problems(emptyList()) }
         assertEquals(listOf("disk", "ai", "jellyfin"), problems.map { it.key })
         assertEquals(HomeSeverity.BROKEN, problems.single { it.key == "ai" }.severity)
-        assertTrue(problems.first().text, "12 GB" in problems.first().text)
+        assertTrue(problems.first().text, "12\u00A0GB" in problems.first().text)
     }
 
     @Test
