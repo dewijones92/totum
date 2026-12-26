@@ -108,5 +108,9 @@ Somebody who can also change the traffic on the way could replace the stream its
 - Not in this version: photos and album pictures ([first after it](../todos/totum-tv-photos-and-album-pictures.md); today's messages can
   carry them without a new version), subtitles, and an update check on the TV.
 - A phone whose home VPN carries the local network cannot send to it yet, and says so.
-- `CastControl.load` and the receivers of other people are unchanged. What did change for every nearby device: the place is kept when it
-  is let go or lost, and choosing it again plays on.
+- `CastControl.load` and the receivers of other people are unchanged. Totum TV keeps the one contract of every way to a TV
+  (`CastControlContract`, ADR 201), and so does `ScreenControl`, the class it shares with the browser pages of the Pi.
+- An item for a Totum TV waits in `NearbySends`, as for every nearby device. Only a Totum TV or an AirPlay device can ask for a PIN
+  first; until it is typed the item waits in `NearbyDeviceController`.
+- Why it failed has two parts (`WhyItFailed`): the reason, and what helps. The cast strip shows both. The short notice that the queue
+  goes on shows only the reason, because the item is past then.

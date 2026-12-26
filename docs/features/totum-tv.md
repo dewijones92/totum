@@ -33,7 +33,7 @@ Wi-Fi could still do: [ADR 297](../adr/0297-totum-tv-is-a-small-app-that-follows
   screen. From Android 10 Android wants "Display over other apps" for this; Totum TV asks once.
 - **Where it may not open**, the phone hears that Totum TV is not on the screen, and nothing plays.
 - **The screen goes back** to what was there when the phone lets go, or half a minute after the end, if it opened by itself. While the
-  phone still looks up the next item, it stays. If anybody has used the remote in Totum TV since, it is theirs and stays.
+  phone still looks up the next item, it stays, whatever made the queue go on: an end, a refusal, a stall, a press. If anybody has used the remote in Totum TV since, it is theirs and stays.
 - The player is there only while something is sent, and ten seconds after.
 - **Not proven on a real TV:** waking it from standby (many switch their Wi-Fi off then), and makers that stop such services to save
   memory or power. If a TV does not come by itself, open Totum TV on it first.
@@ -43,6 +43,7 @@ Wi-Fi could still do: [ADR 297](../adr/0297-totum-tv-is-a-small-app-that-follows
 Each second and at each change: the load it belongs to, the position, playing, loading, ended, the TV's volume, or why it failed
 (`TvFailure`: no decoder for the picture or the sound, a decoder that gave up, the phone did not answer, it had no such file, the
 connection broke off in the middle, a file that cannot be read, not from the phone, not on the screen, other).
+What was stopped is not sent again, and a TV with nothing loaded yet is not shown as paused.
 
 Both sides then say what went wrong, why, and what helps, in the same words: "This TV cannot show this picture. It has no decoder for
 HEVC 2160p. Play it on the phone, or on another device."
