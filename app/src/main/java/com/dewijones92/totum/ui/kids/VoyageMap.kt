@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
 import com.dewijones92.totum.kids.Cake
 import com.dewijones92.totum.kids.Dot
+import com.dewijones92.totum.kids.Noise
 import com.dewijones92.totum.kids.Stop
 import com.dewijones92.totum.kids.Topping
 import com.dewijones92.totum.kids.Voyage
@@ -95,6 +96,7 @@ private fun TheMap(board: Board, travels: Travels, visit: Visit, look: Look, nig
         if (stop != null && !travels.voyage.open(stop)) return wobbles.touch()
         if (going) return enter(stop)
         going = true
+        travels.sounds(Noise.TOOT)
         scope.launch {
             rolls.animateTo(map.parked(stop), tween(ROLLS_MS))
             if (stop == Stop.PARTY) flies.animateTo(1f, tween(FLIES_MS))
@@ -105,13 +107,21 @@ private fun TheMap(board: Board, travels: Travels, visit: Visit, look: Look, nig
     map.places().forEach { stop ->
         key(stop) { OnTheMap(stop, map, travels, look.clock, wobbles) { go(stop) } }
     }
-    Engine(map) { rolls.value }
+    Engine(map, look.clock) { rolls.value }
     if (going) Flying(map) { flies.value }
+    TheBoxOnTheMap(travels, look)
     if (visit.languages.size > 1) FlagsOnTheMap(visit, look, upright)
     val next = travels.voyage.train
     val at = map.middle(next).let { Dot(it.x / board.wide, it.y / board.high) }
     if (!going) Helping(next, board, Dot(at.x, at.y + 0.2f), Dot(at.x, at.y + 0.04f), help = null)
 }
+
+@Composable
+private fun TheBoxOnTheMap(travels: Travels, look: Look) =
+    Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+        val (away, side) = if (look.room.low) 8.dp to 64.dp else EDGE to CORNER
+        ToTheBox(travels, Modifier.align(Alignment.TopEnd).padding(away).size(side))
+    }
 
 @Composable
 private fun FlagsOnTheMap(visit: Visit, look: Look, upright: Boolean) =
@@ -152,16 +162,17 @@ private fun Ground(map: MapPlan.MapOn, night: Boolean) {
 }
 
 @Composable
-private fun Engine(map: MapPlan.MapOn, along: () -> Float) {
+private fun Engine(map: MapPlan.MapOn, clock: FloatState, along: () -> Float) {
     val engine = rememberPicture("🚂")
-    val mango = rememberPicture("mango waves")
+    val mascot = LocalMango.current
     Spacer(
         Modifier.fillMaxSize().graphicsLayer().drawBehind {
             val foot = map.engine(along()) + Offset(0f, 14f * map.unit)
-            scale(if (map.goesRight(along())) -1f else 1f, 1f, foot) {
-                mango?.let { picture(it, foot + Offset(58f, -16f) * map.unit, 80f * map.unit) }
-                engine?.let { picture(it, foot, 104f * map.unit) }
-            }
+            val right = map.goesRight(along())
+            clock.floatValue
+            val behind = foot + Offset(if (right) -62f else 62f, -14f) * map.unit
+            standing(behind, 150f * map.unit, facesLeft = !right) { mascot?.draw(this, tiny = true) }
+            scale(if (right) -1f else 1f, 1f, foot) { engine?.let { picture(it, foot, 104f * map.unit) } }
         },
     )
 }

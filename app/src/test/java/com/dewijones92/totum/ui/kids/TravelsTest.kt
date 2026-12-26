@@ -34,6 +34,13 @@ class TravelsTest {
     }
 
     @Test
+    fun `a sound of Mango's is heard also when its word was switched off`() {
+        travels().voice.say(listOf(cow), after = shortArrayOf(1))
+        assertEquals(1, voice.before.size)
+        assertEquals(emptyList<Clip>(), heard())
+    }
+
+    @Test
     fun `counting leaves out the number that was switched off`() {
         val travels = travels()
         (1..3).forEach(travels::count)

@@ -32,9 +32,6 @@ internal object KidsPictures {
     private const val JOINS_NOTHING = 0xFE0F
     private const val OWN_SIDE = 512
     val OWN = mapOf(
-        "mango" to R.drawable.kids_mango,
-        "mango waves" to R.drawable.kids_mango_wave,
-        "mango laughs" to R.drawable.kids_mango_joy,
         "temple" to R.drawable.kids_temple,
         "temple lit" to R.drawable.kids_temple_lit,
         "castle" to R.drawable.kids_castle,
@@ -62,8 +59,12 @@ internal object KidsPictures {
         checkNotNull(ResourcesCompat.getDrawable(context.resources, id, context.theme))
 
     private fun read(context: Context, drawn: String): ImageBitmap? = runCatching {
-        val own = OWN[drawn]?.let { drawable(context, it).toBitmap(OWN_SIDE, OWN_SIDE) }
-        (own ?: context.assets.open(fileOf(drawn)).use(BitmapFactory::decodeStream)).asImageBitmap()
+        val own = OWN[drawn]
+        when {
+            drawn == MANGO_DRAWN -> mangoPicture(OWN_SIDE)
+            own != null -> drawable(context, own).toBitmap(OWN_SIDE, OWN_SIDE).asImageBitmap()
+            else -> context.assets.open(fileOf(drawn)).use(BitmapFactory::decodeStream).asImageBitmap()
+        }
     }.onFailure { Diag.warn(KidsCorner.TAG, "no picture for $drawn; its emoji is shown", it) }.getOrNull()
 }
 

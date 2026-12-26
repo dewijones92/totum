@@ -214,7 +214,7 @@ class KidsWordsAndFlagsTest {
     }
 
     @Test
-    fun onALargeTabletTheDragonAsks() {
+    fun onALargeTabletMangoAsks() {
         val asked = Question(games.picture("bike"), listOf("dog", "helicopter", "egg").map(games::picture), place = 2)
         val round = FindRound(Language.MANDARIN, listOf(asked), offered = FindRound.MOST)
         games.show(round, widthDp = 1280, heightDp = 800, settings = zhuyin)
@@ -223,11 +223,11 @@ class KidsWordsAndFlagsTest {
     }
 
     @Test
-    fun theDragonsWordDoesNotGiveTheAnswerAway() {
+    fun mangosWordDoesNotGiveTheAnswerAway() {
         val asked = Question(games.picture("bike"), listOf(games.picture("dog")), place = 1)
         games.show(FindRound(Language.WELSH, listOf(asked)))
         saying("bike", Language.WELSH)
-        assertEquals("the word beside the dragon is lit", KidsSun, paperOf("bike", within = KIDS_AGAIN_TAG))
+        assertEquals("the word beside Mango is lit", KidsSun, paperOf("bike", within = KIDS_AGAIN_TAG))
         assertEquals("its card is not", KidsLight, paperOf("bike", within = "${KIDS_CARD_TAG}1"))
         saying("dog", Language.WELSH)
         assertEquals("a card that was touched says its word", KidsSun, paperOf("dog", within = "${KIDS_CARD_TAG}0"))

@@ -31,12 +31,14 @@ import androidx.compose.ui.unit.dp
 import androidx.core.graphics.Insets
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.platform.app.InstrumentationRegistry
+import com.dewijones92.totum.common.Breadcrumbs
 import com.dewijones92.totum.support.PhoneInHand
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.kids.KIDS_CARD_TAG
 import com.dewijones92.totum.ui.kids.KIDS_FLAG_TAG
 import com.dewijones92.totum.ui.kids.KIDS_FRIEND_TAG
 import com.dewijones92.totum.ui.kids.KIDS_STOP_TAG
+import com.dewijones92.totum.ui.kids.KIDS_THING_TAG
 import com.dewijones92.totum.ui.kids.KidsGames
 import com.dewijones92.totum.ui.kids.LocalDriver
 import com.dewijones92.totum.ui.kids.Travels
@@ -85,10 +87,11 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
         letters: Float = 1f,
         dark: Boolean = false,
         driver: DriverSeen = DriverSeen(),
+        settings: KidsSettings = KidsSettings(),
     ) {
         voyage = from
-        travels = Travels(from, KidsSettings(), voice, recorded = emptySet()) { voyage = it }
-        show(first = null, widthDp, heightDp, letters, dark, driver = driver)
+        travels = Travels(from, settings, voice, recorded = emptySet()) { voyage = it }
+        show(first = null, widthDp, heightDp, letters, dark, driver = driver, settings = settings)
     }
 
     fun show(
@@ -170,7 +173,13 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
         compose.waitForIdle()
     }
 
+    fun moods(): List<String> = Breadcrumbs.snapshot()
+        .filter { it.tag == KidsCorner.TAG && it.message.startsWith(MANGO) }
+        .map { it.message.removePrefix(MANGO) }
+
     fun stops(): List<Float> = sidesOf(KIDS_STOP_TAG)
+
+    fun things(): List<Float> = sidesOf(KIDS_THING_TAG)
 
     fun cards(): List<Float> = sidesOf(KIDS_CARD_TAG)
 
@@ -222,6 +231,7 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
 
     companion object {
         const val ROUND_ENDS_MS = 9_000L
+        private const val MANGO = "Mango: "
         private const val TOUCHED_DP = 64f
         private const val SMALLEST_DP = 63.5f
         private const val A_PIXEL = 1.01f

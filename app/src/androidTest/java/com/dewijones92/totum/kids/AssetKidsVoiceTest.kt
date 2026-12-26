@@ -48,6 +48,20 @@ class AssetKidsVoiceTest {
     }
 
     @Test
+    fun aSoundMadeInCodeComesFirstAndThenTheWord() {
+        val egg = Clip(WordId("egg"), Language.WELSH)
+        var saidAtOnce: Clip? = egg
+        onMain {
+            voice.say(listOf(egg), after = Noise.BELL.sound)
+            saidAtOnce = voice.saying.value
+        }
+        assertNull("the word did not wait for the bell", saidAtOnce)
+        assertTrue("the word never came", eventually(ENDS_WITHIN_MS) { voice.saying.value == egg })
+        assertTrue("it never came to an end", eventually(ENDS_WITHIN_MS) { voice.saying.value == null })
+        assertEquals(emptyList<String>(), troubles)
+    }
+
+    @Test
     fun everyClipStartsOnAPhone() {
         val silent = Clips.all.filterNot { startsToSay(listOf(it)) }
         assertEquals(emptyList<Clip>(), silent)

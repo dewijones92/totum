@@ -15,10 +15,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
+import com.dewijones92.totum.kids.KidsCorner
 import com.dewijones92.totum.ui.kids.KidsBanner
+import com.dewijones92.totum.ui.kids.rememberWardrobe
 
 @Composable
-internal fun KidsCornerTile(onOpen: () -> Unit) {
+internal fun KidsCornerTile(corner: KidsCorner, onOpen: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Column(
         modifier = Modifier
@@ -29,7 +31,7 @@ internal fun KidsCornerTile(onOpen: () -> Unit) {
             .clickable(onClick = onOpen)
             .testTag(KIDS_CORNER_TILE_TAG),
     ) {
-        KidsBanner(Modifier.fillMaxWidth().height(132.dp))
+        KidsBanner(Modifier.fillMaxWidth().height(132.dp), wardrobe = rememberWardrobe(corner))
         Text(
             text = stringResource(R.string.kids_title),
             style = MaterialTheme.typography.titleMedium,

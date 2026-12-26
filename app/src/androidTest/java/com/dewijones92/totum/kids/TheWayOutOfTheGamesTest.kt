@@ -23,20 +23,24 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.R
 import com.dewijones92.totum.di.fake.FakeAppContainer
 import com.dewijones92.totum.kidlock.KidLock
+import com.dewijones92.totum.kids.mango.Wardrobe
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.TestShots
 import com.dewijones92.totum.ui.common.UNLOCK_ICON_TAG
 import com.dewijones92.totum.ui.common.UNLOCK_STAYS_MS
 import com.dewijones92.totum.ui.common.UNLOCK_WORDS_TAG
 import com.dewijones92.totum.ui.kids.KIDS_AGAIN_TAG
+import com.dewijones92.totum.ui.kids.KIDS_BOX_TAG
 import com.dewijones92.totum.ui.kids.KIDS_CARD_TAG
 import com.dewijones92.totum.ui.kids.KIDS_DRIVER_TAG
 import com.dewijones92.totum.ui.kids.KIDS_EGG_TAG
 import com.dewijones92.totum.ui.kids.KIDS_FLAG_TAG
 import com.dewijones92.totum.ui.kids.KIDS_HOME_TAG
 import com.dewijones92.totum.ui.kids.KIDS_LANGUAGE_TAG
+import com.dewijones92.totum.ui.kids.KIDS_MANGO_TAG
 import com.dewijones92.totum.ui.kids.KIDS_STAGE_TAG
 import com.dewijones92.totum.ui.kids.KIDS_STOP_TAG
+import com.dewijones92.totum.ui.kids.KIDS_THING_TAG
 import com.dewijones92.totum.ui.kids.KIDS_TO_THE_MAP_TAG
 import com.dewijones92.totum.ui.kids.KIDS_WORD_TAG
 import com.dewijones92.totum.ui.kids.KidsCornerStage
@@ -288,9 +292,13 @@ class TheWayOutOfTheGamesTest {
 
     private fun theJourneyIsFree(name: String, widthDp: Int, heightDp: Int) {
         games.notPinned = true
-        games.showTheVoyage(Voyage(train = Stop.BAKERY), widthDp, heightDp, driver = aDriver())
+        val aCap = Wardrobe().after(Stop.PATCH, ride = 0)
+        games.showTheVoyage(Voyage(train = Stop.BAKERY, wardrobe = aCap), widthDp, heightDp, driver = aDriver())
         theIconIsFree("map-$name")
         assertEquals(emptyList<String>(), games.flagsOverPlaces())
+        touch(KIDS_BOX_TAG)
+        theIconIsFree("box-$name")
+        touch(KIDS_HOME_TAG)
         touch("${KIDS_STOP_TAG}bakery")
         theIconIsFree("stop-$name")
         touch(KIDS_HOME_TAG)
@@ -307,7 +315,8 @@ class TheWayOutOfTheGamesTest {
         touchBesideThePictures()
         val icon = icon().assertIsDisplayed().fetchSemanticsNode().boundsInRoot
         val others = tagged(KIDS_CARD_TAG, KIDS_DRIVER_TAG, KIDS_FLAG_TAG, KIDS_HOME_TAG, KIDS_LANGUAGE_TAG) or
-            tagged(KIDS_STOP_TAG, KIDS_TO_THE_MAP_TAG, KIDS_EGG_TAG, KIDS_AGAIN_TAG)
+            tagged(KIDS_STOP_TAG, KIDS_TO_THE_MAP_TAG, KIDS_EGG_TAG, KIDS_AGAIN_TAG) or
+            tagged(KIDS_BOX_TAG, KIDS_MANGO_TAG, KIDS_THING_TAG)
         val under = placesOf(others)
         assertTrue("nothing to compare with", under.isNotEmpty())
         val covered = under.filterValues(icon.deflate(A_PIXEL)::overlaps)

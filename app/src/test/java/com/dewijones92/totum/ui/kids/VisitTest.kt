@@ -6,11 +6,16 @@ import com.dewijones92.totum.kids.Game
 import com.dewijones92.totum.kids.KidsSettings
 import com.dewijones92.totum.kids.Language
 import com.dewijones92.totum.kids.ListenRound
+import com.dewijones92.totum.kids.PairsRound
 import com.dewijones92.totum.kids.Picture
+import com.dewijones92.totum.kids.Question
+import com.dewijones92.totum.kids.Round
 import com.dewijones92.totum.kids.Rounds
 import com.dewijones92.totum.kids.SilentKidsVoice
 import com.dewijones92.totum.kids.WordId
 import com.dewijones92.totum.kids.Words
+import com.dewijones92.totum.kids.mango.Heart
+import com.dewijones92.totum.kids.mango.Mood
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -109,6 +114,26 @@ class VisitTest {
         visit.turn()
         assertEquals(Language.WELSH, visit.round!!.language)
         assertEquals(dealt to 2, voice.said.size to voice.stops)
+    }
+
+    @Test
+    fun `the first wrong pick already makes Mango curious, and a word heard again does not`() {
+        fun picture(id: String) = Words[WordId(id)].let { Picture(it, it.pictures.first()) }
+        val (dog, train) = listOf("dog", "train").map(::picture)
+        fun moodsOf(round: Round, vararg spots: Int): List<Mood> {
+            var heart = Heart()
+            val game = Visit(Rounds(KidsSettings(), Random(1)), voice, round)
+            game.tells = { heart = Heart().feels(it, 1_000) }
+            return spots.map { spot ->
+                game.tap(spot)
+                heart.mood(1_000)
+            }
+        }
+        val find = FindRound(Language.WELSH, listOf(Question(dog, listOf(train), place = 0)))
+        assertEquals(listOf(Mood.Curious, Mood.Curious, Mood.Cheers), moodsOf(find, 1, 1, 0))
+        val pairs = PairsRound(Language.WELSH, listOf(dog, train, dog, train))
+        assertEquals(listOf(Mood.Rests, Mood.Curious, Mood.Rests, Mood.Cheers), moodsOf(pairs, 0, 1, 2, 0))
+        assertEquals(listOf(Mood.Cheers, Mood.Rests), moodsOf(ListenRound(Language.WELSH, listOf(dog, train)), 0, 0))
     }
 
     @Test

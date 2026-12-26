@@ -42,10 +42,12 @@ import com.dewijones92.totum.kids.Dot
 import com.dewijones92.totum.kids.Find
 import com.dewijones92.totum.kids.KidsVoice
 import com.dewijones92.totum.kids.Loading
+import com.dewijones92.totum.kids.Noise
 import com.dewijones92.totum.kids.Passenger
 import com.dewijones92.totum.kids.PumpkinField
 import com.dewijones92.totum.kids.PumpkinSize
 import com.dewijones92.totum.kids.Words
+import com.dewijones92.totum.kids.mango.Happening
 import com.dewijones92.totum.theme.KidsLight
 import com.dewijones92.totum.theme.KidsWagons
 import com.dewijones92.totum.theme.KidsWheel
@@ -73,7 +75,8 @@ internal fun PatchStop(travels: Travels, look: Look, voice: KidsVoice) {
                     val next = loading.put(size, wagon)
                     val fits = next != loading
                     loading = next
-                    travels.say(listOfNotNull(size.spoken, next.asked?.spoken))
+                    travels.say(listOfNotNull(size.spoken, next.asked?.spoken), after = Noise.POP)
+                    travels.tells(if (fits) Happening.InPlace else Happening.SomethingElse)
                     fits
                 }
             } else {
@@ -84,6 +87,7 @@ internal fun PatchStop(travels: Travels, look: Look, voice: KidsVoice) {
                     if (met.isNotEmpty()) {
                         val then = next.asked?.what?.word ?: Loading().asked?.spoken
                         travels.say(met.map(Passenger::word) + listOfNotNull(then))
+                        travels.tells(Happening.InPlace)
                     }
                 }
             }

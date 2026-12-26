@@ -16,9 +16,11 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.text.TextLayoutResult
+import com.dewijones92.totum.common.Breadcrumbs
 import com.dewijones92.totum.theme.KidsPaints
 import com.dewijones92.totum.ui.TestShots
 import com.dewijones92.totum.ui.assertWordsShowWhole
+import com.dewijones92.totum.ui.kids.KIDS_AGAIN_TAG
 import com.dewijones92.totum.ui.kids.KIDS_BOWL_TAG
 import com.dewijones92.totum.ui.kids.KIDS_CANDLES_TAG
 import com.dewijones92.totum.ui.kids.KIDS_CANDLE_TAG
@@ -36,7 +38,9 @@ import com.dewijones92.totum.ui.kids.KIDS_STOP_TAG
 import com.dewijones92.totum.ui.kids.KIDS_TOPPING_TAG
 import com.dewijones92.totum.ui.kids.KIDS_TO_THE_MAP_TAG
 import com.dewijones92.totum.ui.kids.KIDS_TRAY_TAG
+import com.dewijones92.totum.ui.kids.KIDS_WORD_TAG
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -62,6 +66,8 @@ class KidsVoyageTest {
     private fun theMapIsBack() = compose.onNodeWithTag(KIDS_MAP_TAG).assertIsDisplayed()
 
     private fun theMapIsGone() = compose.onNodeWithTag(KIDS_MAP_TAG).assertDoesNotExist()
+
+    private fun bells() = games.voice.before.count { it === Noise.BELL.sound }
 
     private fun timesSaid(word: WordId) = games.voice.said.flatten().count { it.word == word }
 
@@ -103,6 +109,7 @@ class KidsVoyageTest {
         games.showTheVoyage(Voyage())
         open(Stop.PATCH)
         TestShots.take("kids-patch")
+        val squeaks = games.voice.squeaks
         PumpkinField.of(ride = 0).finds.forEach { find ->
             val field = compose.onNodeWithTag(KIDS_FIELD_TAG)
             val word = (find.what as Passenger.Ours).word
@@ -111,6 +118,7 @@ class KidsVoyageTest {
             games.pass(ms = 3_000)
             assertEquals("${find.what} was not said again when it was fetched", asked + 1, timesSaid(word))
         }
+        assertTrue("nobody cheered for who got on", games.voice.squeaks > squeaks)
         TestShots.take("kids-patch-wagons")
         theMapIsGone()
         assertEquals(Stop.PATCH, games.voyage.train)
@@ -120,6 +128,26 @@ class KidsVoyageTest {
         theMapIsBack()
         assertEquals(Stop.BAKERY, games.voyage.train)
         assertEquals(friends, games.voyage.luggage.friends)
+    }
+
+    @Test
+    fun aWordThatIsSwitchedOffIsWrittenAtTheStopAndNotSaid() {
+        val pumpkin = Clip(WordId("pumpkin"), Language.WELSH)
+        val written = compose.onNodeWithTag("$KIDS_WORD_TAG${pumpkin.key}", useUnmergedTree = true)
+        games.showTheVoyage(Voyage(), settings = KidsSettings().leavingOut(pumpkin, out = true))
+        written.assertDoesNotExist()
+        open(Stop.PATCH)
+        written.assertIsDisplayed()
+        games.touch(KIDS_AGAIN_TAG)
+        assertEquals("a word that is switched off was said", 0, timesSaid(pumpkin.word))
+    }
+
+    @Test
+    fun aWordThatIsOnIsSaidAtTheStop() {
+        games.showTheVoyage(Voyage())
+        assertEquals(0, timesSaid(WordId("pumpkin")))
+        open(Stop.PATCH)
+        assertEquals(1, timesSaid(WordId("pumpkin")))
     }
 
     @Test
@@ -137,9 +165,11 @@ class KidsVoyageTest {
         games.touch("${KIDS_EGG_TAG}1")
         theseAreLeft(KIDS_EGG_TAG, listOf(0))
         games.touch("${KIDS_EGG_TAG}0")
+        assertEquals("each egg cracks", List(Baking.MOST_EGGS) { Noise.CRACK.sound }, games.voice.before)
         compose.onNodeWithTag(KIDS_BOWL_TAG).performTouchInput { stirs() }
         compose.waitForIdle()
         TestShots.take("kids-bakery-oven")
+        assertEquals("the oven rings before anything is baked", 0, bells())
         games.touch(KIDS_TRAY_TAG)
         games.pass(ms = 3_000)
         games.touch("${KIDS_PAINT_TAG}blue")
@@ -164,6 +194,7 @@ class KidsVoyageTest {
             theseAreLeft(KIDS_CANDLE_TAG, (it + 1..candles.last).toList())
         }
         TestShots.take("kids-bakery-candles")
+        assertEquals("the oven rings once in a whole baking", 1, bells())
         games.pass(ms = 3_000)
         theMapIsBack()
         val made = games.voyage.luggage.cake
@@ -171,6 +202,16 @@ class KidsVoyageTest {
         assertEquals(listOf(WordId("blue")), made.lines.map(Line::colour))
         assertEquals(3, made.toppings.size)
         assertEquals(games.voyage.candles, made.candles)
+    }
+
+    @Test
+    fun theOvenDoesNotRingForACakeThatIsTakenUpAgain() {
+        games.showTheVoyage(Voyage(train = Stop.BAKERY, luggage = Luggage(friends, Cake(layers = 2))))
+        open(Stop.BAKERY)
+        assertEquals("the cake is asked for", 1, timesSaid(WordId("cake")))
+        repeat(2) { games.touch(KIDS_GO_ON_TAG) }
+        assertEquals("the candles are asked for", 1, timesSaid(WordId("candle")))
+        assertEquals("the oven rang", 0, bells())
     }
 
     @Test
@@ -188,12 +229,16 @@ class KidsVoyageTest {
 
     @Test
     fun aStepThatNobodyDoesIsShownAndThenDoesItself() = games.withAnimations(on = true) {
-        games.showTheVoyage(Voyage(train = Stop.BAKERY))
         compose.mainClock.autoAdvance = false
+        games.showTheVoyage(Voyage(train = Stop.BAKERY))
+        compose.mainClock.advanceTimeBy(1_000)
+        Breadcrumbs.clear()
         compose.onNodeWithTag("${KIDS_STOP_TAG}bakery").performTouchInput { click() }
         compose.mainClock.advanceTimeBy(3_000)
+        assertEquals(emptyList<String>(), games.moods().filter { it.startsWith("Points") })
         compose.mainClock.advanceTimeBy(8_500)
         TestShots.take("kids-shown-once")
+        assertTrue("Mango points at ${games.moods().last()}", games.moods().last().startsWith("Points(at=Dot(x=1.0"))
         compose.onNodeWithTag("${KIDS_EGG_TAG}0").assertIsDisplayed()
         compose.mainClock.advanceTimeBy(20_000)
         compose.onNodeWithTag("${KIDS_EGG_TAG}0").assertDoesNotExist()
@@ -238,6 +283,62 @@ class KidsVoyageTest {
         assertEquals(1, games.voyage.ride)
         assertEquals(cake, games.voyage.lastCake)
         assertTrue(games.voyage.candles != cake.candles)
+    }
+
+    @Test
+    fun mangoDancesUntilThePartyIsLeftWhateverIsSaid() {
+        games.showTheVoyage(packed.copy(train = Stop.PARTY), widthDp = 1280, heightDp = 800)
+        open(Stop.PARTY)
+        Breadcrumbs.clear()
+        blowThemOut(cake.candles)
+        assertEquals("Dances", games.moods().last().substringBefore("("))
+        listOf(games.clip("three"), null).forEach { word ->
+            games.voice.saying.value = word
+            compose.waitForIdle()
+            assertEquals("after $word", "Dances", games.moods().last().substringBefore("("))
+        }
+        games.touch(KIDS_HOME_TAG)
+        theMapIsBack()
+        assertEquals("Rests", games.moods().last())
+    }
+
+    @Test
+    fun atThePartyMangoPointsBackAtTheCandles() = games.withAnimations(on = true) {
+        compose.mainClock.autoAdvance = false
+        games.showTheVoyage(packed.copy(train = Stop.PARTY), widthDp = 1280, heightDp = 800)
+        compose.mainClock.advanceTimeBy(1_000)
+        Breadcrumbs.clear()
+        compose.onNodeWithTag("${KIDS_STOP_TAG}party").performTouchInput { click() }
+        compose.mainClock.advanceTimeBy(6_000)
+        theMapIsGone()
+        assertEquals(emptyList<String>(), games.moods().filter { it.startsWith("Points") })
+        compose.mainClock.advanceTimeBy(9_000)
+        TestShots.take("kids-party-points")
+        val points = games.moods().filter { it.startsWith("Points") }
+        assertTrue("Mango points at $points", points.isNotEmpty() && points.all { "Dot(x=-1.0" in it })
+        assertEquals("it does not point any more", points.last(), games.moods().last())
+        compose.onNodeWithTag(KIDS_CANDLES_TAG).performTouchInput { click(center) }
+        compose.mainClock.advanceTimeBy(500)
+        assertEquals("it points on after the candle was blown out", "Rests", games.moods().last())
+    }
+
+    @Test
+    fun whoeverPaintsForLongKeepsMangoAwake() = games.withAnimations(on = true) {
+        val plain = Luggage(friends, Cake(layers = 2))
+        compose.mainClock.autoAdvance = false
+        games.showTheVoyage(Voyage(train = Stop.BAKERY, luggage = plain), widthDp = 1280, heightDp = 800)
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.onNodeWithTag("${KIDS_STOP_TAG}bakery").performTouchInput { click() }
+        compose.mainClock.advanceTimeBy(3_000)
+        Breadcrumbs.clear()
+        fun paintsAfter(ms: Long): Boolean {
+            compose.mainClock.advanceTimeBy(ms)
+            compose.onNodeWithTag(KIDS_ICING_TAG).performTouchInput { click(Offset(width * 0.4f, height * 0.5f)) }
+            compose.mainClock.advanceTimeByFrame()
+            return "Surprised" in games.moods()
+        }
+        repeat(3) { assertFalse("it slept while the cake was painted", paintsAfter(ms = 35_000)) }
+        assertTrue("a touch on the cake did not wake it", paintsAfter(ms = 70_000))
     }
 
     @Test

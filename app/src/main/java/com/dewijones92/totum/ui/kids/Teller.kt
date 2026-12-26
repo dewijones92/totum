@@ -8,9 +8,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -43,37 +43,37 @@ import kotlin.math.sin
 internal fun Teller(asked: Clip, voice: KidsVoice, look: Look, modifier: Modifier = Modifier) {
     val saying by voice.saying.collectAsStateWithLifecycle()
     val speaking = saying != null
-    val lively = rememberLively()
-    LaunchedEffect(speaking) { if (speaking) lively.touch() }
     val again = stringResource(R.string.kids_say_again)
     val side = look.room.teller
+    val elsewhere = LocalMangoIsElsewhere.current
     val touched = modifier
         .testTag(KIDS_AGAIN_TAG)
         .semantics { contentDescription = again }
         .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button) {
-            lively.touch()
             voice.say(listOf(asked))
         }
-    val dragon = @Composable {
-        val sways = Modifier.posed { poseOf(Manner.SWAY, lively.at, look.clock.floatValue, seed = 3) }
-        Drawn("🐉", side, Modifier.whereItFits(SMALLEST_DRAGON).then(sways))
+    val mango = @Composable {
+        LocalMango.current?.takeUnless { elsewhere }?.let { mascot ->
+            val stands = Modifier.whereItFits(SMALLEST_MANGO).height(side * WITH_ROOM_TO_JUMP)
+            MangoHere(mascot, look.clock, stands) { voice.say(listOf(asked)) }
+        }
     }
     val high = LocalWritten.current.high(asked.language)
     when {
         high == 0f -> Row(touched, verticalAlignment = Alignment.Top) {
-            dragon()
+            mango()
             Spacer(
                 Modifier.size(side * 0.86f, side * 0.62f)
                     .drawBehind { bubble(if (speaking) look.clock.floatValue else null) },
             )
         }
         look.room.wide -> Column(touched, Arrangement.spacedBy(side * 0.08f)) {
-            Asked(asked, Modifier.size(side * 1.9f, side * 2f * high).tailed(Offset(0.3f, 1.2f)))
-            dragon()
+            Asked(asked, Modifier.size(side * 1.9f, side * 2f * high).tailed(Offset(0.3f, 1.2f), elsewhere))
+            mango()
         }
         else -> Row(touched, Arrangement.spacedBy(side * 0.12f), Alignment.CenterVertically) {
-            dragon()
-            Asked(asked, Modifier.size(side * 2f, side * 2f * high).tailed(Offset(-0.06f, 0.9f)))
+            mango()
+            Asked(asked, Modifier.size(side * 2f, side * 2f * high).tailed(Offset(-0.06f, 0.9f), elsewhere))
         }
     }
 }
@@ -90,14 +90,17 @@ private fun Modifier.whereItFits(smallest: Dp): Modifier = layout { measurable, 
     }
 }
 
-private fun Modifier.tailed(tip: Offset): Modifier = drawBehind {
-    val tail = Path().apply {
-        moveTo(size.width * 0.12f, size.height * 0.5f)
-        lineTo(size.width * tip.x, size.height * tip.y)
-        lineTo(size.width * 0.3f, size.height * 0.7f)
-        close()
+private fun Modifier.tailed(tip: Offset, nobody: Boolean): Modifier {
+    if (nobody) return this
+    return drawBehind {
+        val tail = Path().apply {
+            moveTo(size.width * 0.12f, size.height * 0.5f)
+            lineTo(size.width * tip.x, size.height * tip.y)
+            lineTo(size.width * 0.3f, size.height * 0.7f)
+            close()
+        }
+        drawPath(tail, KidsTagEdge)
     }
-    drawPath(tail, KidsTagEdge)
 }
 
 private fun DrawScope.bubble(speakingAt: Float?) {
@@ -122,4 +125,4 @@ private fun DrawScope.bubble(speakingAt: Float?) {
 }
 
 internal const val KIDS_AGAIN_TAG = "kids-again"
-private val SMALLEST_DRAGON = 40.dp
+private val SMALLEST_MANGO = 40.dp

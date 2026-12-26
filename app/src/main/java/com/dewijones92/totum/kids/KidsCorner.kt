@@ -9,6 +9,7 @@ import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.kidlock.KidLock
 import com.dewijones92.totum.kidlock.LockedOver
 import com.dewijones92.totum.playback.PlaybackController
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -16,6 +17,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import java.io.File
 
 class KidsCorner(
@@ -32,6 +34,8 @@ class KidsCorner(
     private val state = MutableStateFlow(store.read())
     val settings: StateFlow<KidsSettings> = state.asStateFlow()
     val recorded: Set<Clip> get() = own.kept.value
+    private val ride = MutableStateFlow<Voyage?>(null)
+    val journey: StateFlow<Voyage?> = ride.asStateFlow()
     val inTheGames = VoiceOfTheGames(voice, phoneSound, alarmRings, alarms)
 
     val diagnostics: Map<String, String>
@@ -54,7 +58,14 @@ class KidsCorner(
 
     fun voyage(): Voyage = store.voyage()
 
-    fun keep(voyage: Voyage) = store.keep(voyage)
+    suspend fun readTheJourney() {
+        if (ride.value == null) ride.compareAndSet(null, withContext(Dispatchers.IO) { store.voyage() })
+    }
+
+    fun keep(voyage: Voyage) {
+        store.keep(voyage)
+        ride.value = voyage
+    }
 
     fun rounds(): Rounds = Rounds(state.value, recorded = recorded)
 

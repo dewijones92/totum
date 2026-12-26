@@ -44,7 +44,7 @@ A cake is at most 3,000 points of icing and 40 fruits, so that it stays small en
 
 ### The pictures
 
-The otter, the castle, the island, the temple, the barn, the pumpkin, the plane, the oven and the rest are our own drawings (`tools/kids-pictures/own.py`). None shows a real building or a character of any programme.
+The castle, the island, the temple, the barn, the pumpkin, the plane, the oven and the rest are our own drawings (`tools/kids-pictures/own.py`). None shows a real building or a character of any programme.
 Food, animals and people are Fluent Emoji as before.
 
 ### The sounds

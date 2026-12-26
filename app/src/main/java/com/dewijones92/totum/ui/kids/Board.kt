@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -31,6 +32,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -42,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.kids.Dot
 import com.dewijones92.totum.kids.KidsCorner
+import com.dewijones92.totum.kids.mango.Happening
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -58,8 +62,10 @@ internal data class Board(val wide: Float, val high: Float) {
 
 @Composable
 internal fun OnABoard(modifier: Modifier = Modifier, content: @Composable BoxScope.(Board) -> Unit) =
-    BoxWithConstraints(modifier.fillMaxSize()) {
-        content(remember(constraints) { Board(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat()) })
+    LocalMango.current.let { mango ->
+        BoxWithConstraints(modifier.fillMaxSize().onPlaced { mango?.boardAt = it.positionInRoot() }) {
+            content(remember(constraints) { Board(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat()) })
+        }
     }
 
 @Composable
@@ -118,9 +124,13 @@ internal fun Carried(
 @Composable
 internal fun Helping(step: Any, board: Board, from: Dot, to: Dot, help: (() -> Unit)?) {
     val company = LocalCompany.current
+    val mango = LocalMango.current
     val way = remember { Animatable(0f) }
     var shows by remember { mutableStateOf(false) }
     val helps by rememberUpdatedState(help)
+    DisposableEffect(mango, step, company.touches, company.here) {
+        onDispose { mango?.feels(Happening.ShownEnough) }
+    }
     LaunchedEffect(step, company.touches, company.held, company.here) {
         shows = false
         if (company.held || !company.here) return@LaunchedEffect
@@ -128,6 +138,7 @@ internal fun Helping(step: Any, board: Board, from: Dot, to: Dot, help: (() -> U
             delay(WAITS_MS)
             way.snapTo(0f)
             shows = true
+            mango?.shows(board.spot(to), high = (to.y - MANGO_AT) * 2f)
             way.animateTo(1f, tween(SHOWS_MS, easing = FastOutSlowInEasing))
             delay(STAYS_MS)
             shows = false
@@ -150,3 +161,4 @@ private const val SHOWN_TIMES = 2
 private const val WAITS_MS = 8_000L
 private const val SHOWS_MS = 1_600
 private const val STAYS_MS = 700L
+private const val MANGO_AT = 0.8f

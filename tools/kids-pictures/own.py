@@ -4,46 +4,8 @@ import pathlib
 import sys
 import xml.etree.ElementTree as tree
 
-FUR, DARK, PALE, INK = "#e5a03c", "#b8742a", "#ffe8bf", "#3a2e4f"
+INK = "#3a2e4f"
 WHITE = "#fffdf2"
-
-ARMS = {
-    "": f'<ellipse cx="72" cy="140" rx="11" ry="20" rotate="-28 72 140" fill="{DARK}"/>'
-        f'<ellipse cx="128" cy="140" rx="11" ry="20" rotate="28 128 140" fill="{DARK}"/>',
-    "wave": f'<ellipse cx="72" cy="142" rx="11" ry="20" rotate="-28 72 142" fill="{DARK}"/>'
-            f'<path d="M134 126Q160 116 160 92" stroke="{DARK}" stroke-width="20"/>',
-    "joy": f'<path d="M66 126Q40 116 40 92M134 126Q160 116 160 92" stroke="{DARK}" stroke-width="20"/>',
-}
-OPEN = (f'<circle cx="74" cy="60" r="7.5" fill="{INK}"/><circle cx="126" cy="60" r="7.5" fill="{INK}"/>'
-        '<circle cx="76.6" cy="57" r="2.6" fill="#ffffff"/><circle cx="128.6" cy="57" r="2.6" fill="#ffffff"/>'
-        f'<path d="M100 82V88M84 88Q92 98 100 89Q108 98 116 88" stroke="{INK}" stroke-width="3.6"/>')
-LAUGHING = (f'<path d="M65 62q9-12 18 0M117 62q9-12 18 0" stroke="{INK}" stroke-width="5"/>'
-            '<path d="M86 88Q100 84 114 88Q112 108 100 108Q88 108 86 88Z" fill="#8a3345"/>'
-            '<path d="M92 101q8-7 16 0q-3 7-8 7t-8-7" fill="#ff8b8b"/>')
-WHISKERS = "".join(
-    f"M{100 - side * 30} {84 + row * 6}L{100 - side * 62} {76 + row * 13}" for side in (1, -1) for row in range(3))
-
-
-def otter(arms, face):
-    return f"""
-<path d="M108 186Q170 196 194 146Q206 112 190 108Q180 108 176 124Q164 150 124 146Z" fill="{DARK}"/>
-<path d="M64 104Q48 176 66 190Q100 200 134 190Q152 176 136 104Z" fill="{FUR}"/>
-<path d="M78 118Q66 178 82 187Q100 192 118 187Q134 178 122 118Z" fill="{PALE}"/>
-<ellipse cx="74" cy="192" rx="21" ry="8" fill="{DARK}"/><ellipse cx="126" cy="192" rx="21" ry="8" fill="{DARK}"/>
-<path d="M62 190v6M72 191v7M82 191v6M118 191v6M128 191v7M138 190v6" stroke="{FUR}" stroke-width="2.5"/>
-{ARMS[arms]}
-<circle cx="56" cy="32" r="15" fill="{DARK}"/><circle cx="144" cy="32" r="15" fill="{DARK}"/>
-<circle cx="57" cy="33" r="8" fill="{PALE}"/><circle cx="143" cy="33" r="8" fill="{PALE}"/>
-<path d="M44 66Q42 18 100 16Q158 18 156 66Q156 112 100 112Q44 112 44 66Z" fill="{FUR}"/>
-<path d="M50 84Q58 66 80 68Q92 62 100 66Q108 62 120 68Q142 66 150 84Q140 111 100 111Q60 111 50 84Z" fill="{PALE}"/>
-<circle cx="60" cy="80" r="8" fill="#ff9d7a" opacity="0.55"/><circle cx="140" cy="80" r="8" fill="#ff9d7a" opacity="0.55"/>
-<path d="M88 70Q100 62 112 70Q110 82 100 83Q90 82 88 70Z" fill="{INK}"/>
-<ellipse cx="96" cy="71" rx="4" ry="2" fill="#ffffff" opacity="0.6"/>
-{face}
-<path d="{WHISKERS}" stroke="#7b5a3a" stroke-width="2.4"/>
-<path d="M62 108Q100 128 138 108L134 122Q100 140 66 122Z" fill="#3fae62"/>
-<path d="M98 126q-24 6-24 34q24-2 24-34" fill="#4fc275"/><path d="M98 126q24 6 26 30q-24 0-26-30" fill="#369c56"/>
-<path d="M95 131q-10 10-17 24M102 131q10 9 18 21" stroke="#2c8449" stroke-width="2"/>"""
 
 
 def temple(light):
@@ -132,9 +94,6 @@ def shell():
 
 
 DRAWINGS = {
-    "mango": otter("", OPEN),
-    "mango_wave": otter("wave", OPEN),
-    "mango_joy": otter("joy", LAUGHING),
     "temple": temple("#7a4a34"),
     "temple_lit": temple("#ffe08a"),
     "castle": castle(),

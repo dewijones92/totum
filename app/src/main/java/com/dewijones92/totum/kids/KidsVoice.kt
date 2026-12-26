@@ -2,6 +2,7 @@ package com.dewijones92.totum.kids
 
 import android.content.Context
 import android.media.AudioAttributes
+import android.media.MediaDataSource
 import android.media.MediaPlayer
 import com.dewijones92.totum.common.Diag
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -10,18 +11,27 @@ import kotlinx.coroutines.flow.asStateFlow
 
 interface KidsVoice {
     val saying: StateFlow<Clip?>
-    fun say(clips: List<Clip>)
+    fun say(clips: List<Clip>, after: ShortArray? = null)
+    fun squeak(sound: ShortArray)
     fun stop()
 }
 
 class SilentKidsVoice : KidsVoice {
     val said = mutableListOf<List<Clip>>()
+    val before = mutableListOf<ShortArray>()
+    var squeaks = 0
+        private set
     var stops = 0
         private set
     override val saying = MutableStateFlow<Clip?>(null)
 
-    override fun say(clips: List<Clip>) {
+    override fun say(clips: List<Clip>, after: ShortArray?) {
         said += clips
+        if (after != null) before += after
+    }
+
+    override fun squeak(sound: ShortArray) {
+        squeaks++
     }
 
     override fun stop() {
@@ -36,11 +46,23 @@ class AssetKidsVoice(context: Context, private val own: OwnSounds = NoOwnSounds)
     private val sounding = MutableStateFlow<Clip?>(null)
     override val saying: StateFlow<Clip?> = sounding.asStateFlow()
 
-    override fun say(clips: List<Clip>) {
-        if (clips.isEmpty()) return
+    override fun say(clips: List<Clip>, after: ShortArray?) {
+        if (clips.isEmpty() && after == null) return
         stop()
         waiting += clips
-        next()
+        player = after?.let(::made)
+        if (player == null) next()
+    }
+
+    override fun squeak(sound: ShortArray) {
+        if (player == null) player = made(sound)
+    }
+
+    private fun made(sound: ShortArray): MediaPlayer? {
+        val wav = OwnTake.asWav(sound)
+        return started("a sound made in code") { setDataSource(Held(wav)) }
+            .onFailure { Diag.warn(KidsCorner.TAG, "could not play a sound made in code", it) }
+            .getOrNull()
     }
 
     override fun stop() {
@@ -93,6 +115,19 @@ class AssetKidsVoice(context: Context, private val own: OwnSounds = NoOwnSounds)
                 start()
             }
         }.onFailure { made.release() }
+    }
+
+    private class Held(private val sound: ByteArray) : MediaDataSource() {
+        override fun readAt(position: Long, buffer: ByteArray, offset: Int, size: Int): Int {
+            val count = minOf(size.toLong(), sound.size - position).toInt()
+            if (count <= 0) return if (size == 0) 0 else -1
+            sound.copyInto(buffer, offset, position.toInt(), position.toInt() + count)
+            return count
+        }
+
+        override fun getSize(): Long = sound.size.toLong()
+
+        override fun close() = Unit
     }
 
     companion object {
