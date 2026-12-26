@@ -2,7 +2,7 @@ package com.dewijones92.totum.playback.cast.tv
 
 import java.util.concurrent.CopyOnWriteArrayList
 
-internal class FakeMemory : TvMemory {
+public class FakeMemory : TvMemory {
     private val kept = CopyOnWriteArrayList<PairedPhone>()
 
     override fun phones(): List<PairedPhone> = kept.toList()
@@ -12,19 +12,19 @@ internal class FakeMemory : TvMemory {
         kept += phone
     }
 
-    override fun forgetAll() = kept.clear()
+    override fun forgetAll(): Unit = kept.clear()
 }
 
-internal class FakeTvPlayer : TvPlayer {
+public class FakeTvPlayer : TvPlayer {
     override var onChange: () -> Unit = {}
 
-    @Volatile var state = TvPlayerNow()
+    @Volatile public var state: TvPlayerNow = TvPlayerNow()
 
-    val told = CopyOnWriteArrayList<String>()
+    public val told: CopyOnWriteArrayList<String> = CopyOnWriteArrayList()
 
-    @Volatile var lastLoad: TvLoad? = null
+    @Volatile public var lastLoad: TvLoad? = null
 
-    fun becomes(next: TvPlayerNow) {
+    public fun becomes(next: TvPlayerNow) {
         state = next
         onChange()
     }
@@ -67,4 +67,4 @@ internal class FakeTvPlayer : TvPlayer {
     override fun now(): TvPlayerNow = state
 }
 
-internal const val TV_ID = "tv-for-tests"
+public const val TV_ID: String = "tv-for-tests"
