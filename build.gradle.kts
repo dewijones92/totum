@@ -32,11 +32,13 @@ val lintPolicy: Lint.() -> Unit = {
 // (namespace, dependencies, features).
 val (projectCompileSdk, projectCompileSdkMinor) = libs.versions.compileSdk.get().split(".").map(String::toInt)
 val projectMinSdk = libs.versions.minSdk.get().toInt()
+val tvMinSdk = libs.versions.tvMinSdk.get().toInt()
+val modulesOnTheTv = setOf(":tv", ":core:android")
 
-val androidDefaults: com.android.build.api.dsl.CommonExtension.() -> Unit = {
+val androidDefaults: com.android.build.api.dsl.CommonExtension.(Int) -> Unit = { lowestSdk ->
   compileSdk = projectCompileSdk
   compileSdkMinor = projectCompileSdkMinor
-  defaultConfig.minSdk = projectMinSdk
+  defaultConfig.minSdk = lowestSdk
   compileOptions.sourceCompatibility = JavaVersion.VERSION_17
   compileOptions.targetCompatibility = JavaVersion.VERSION_17
   lint.lintPolicy()
@@ -113,18 +115,19 @@ subprojects {
     }
   }
 
+  val lowestSdk = if (path in modulesOnTheTv) tvMinSdk else projectMinSdk
   plugins.withId("com.android.application") {
-    extensions.configure<ApplicationExtension> { androidDefaults() }
+    extensions.configure<ApplicationExtension> { androidDefaults(lowestSdk) }
   }
   plugins.withId("com.android.library") {
-    extensions.configure<LibraryExtension> { androidDefaults() }
+    extensions.configure<LibraryExtension> { androidDefaults(lowestSdk) }
   }
 
   // Coverage gate on logic modules; :app is report-only (Compose UI distorts numbers).
   // Adapter modules are exempt: they are thin bridges to on-device machinery (Room,
   // embedded Python, Media3) verified by instrumented tests, whose coverage the JVM
   // gate cannot see.
-  val koverExemptAdapters = setOf(":core:database", ":lib:ytdlp-chaquopy", ":core:playback")
+  val koverExemptAdapters = setOf(":core:android", ":core:database", ":lib:ytdlp-chaquopy", ":core:playback")
   if ((path.startsWith(":core") || path.startsWith(":lib")) && path !in koverExemptAdapters) {
     apply(plugin = "org.jetbrains.kotlinx.kover")
     val optInOnly = path == ":lib:exsurge" && !exsurgeTestsRequested
