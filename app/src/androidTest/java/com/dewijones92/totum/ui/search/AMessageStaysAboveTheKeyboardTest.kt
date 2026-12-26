@@ -8,12 +8,10 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import com.dewijones92.totum.MainActivity
 import com.dewijones92.totum.di.fake.FakeAppContainer
+import com.dewijones92.totum.support.KeyboardOnTheScreen
 import com.dewijones92.totum.support.LeavesTheAppAsItFound
-import com.dewijones92.totum.support.PhoneInHand
 import com.dewijones92.totum.tell.Message
 import com.dewijones92.totum.tell.MessageButton
 import com.dewijones92.totum.theme.TotumTheme
@@ -24,7 +22,6 @@ import com.dewijones92.totum.ytdlp.fake.FakeYtDlpEngine
 import kotlinx.coroutines.cancel
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 
@@ -33,31 +30,21 @@ class AMessageStaysAboveTheKeyboardTest {
     @get:Rule(order = LeavesTheAppAsItFound.OUTERMOST)
     val leavesTheAppAsItFound = LeavesTheAppAsItFound()
 
+    @get:Rule(order = KeyboardOnTheScreen.BEFORE_THE_PAGE)
+    val keyboard = KeyboardOnTheScreen()
+
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()
 
     private lateinit var container: FakeAppContainer
-    private lateinit var keyboardSetting: String
-
-    @Before
-    fun keyboardOnTheScreen() {
-        keyboardSetting = PhoneInHand.shell("settings get secure $SETTING").trim()
-        PhoneInHand.shell("settings put secure $SETTING 1")
-    }
 
     @After
     fun tearDown() {
         SearchRequests.consumed()
         compose.runOnUiThread { if (::container.isInitialized) container.applicationScope.cancel() }
-        PhoneInHand.shell("settings put secure $SETTING ${keyboardSetting.takeIf { it == "1" } ?: "0"}")
     }
 
-    private fun topOfTheKeyboard(): Int? {
-        val window = compose.activity.window.decorView
-        val insets = ViewCompat.getRootWindowInsets(window) ?: return null
-        if (!insets.isVisible(WindowInsetsCompat.Type.ime())) return null
-        return window.height - insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
-    }
+    private fun topOfTheKeyboard(): Int? = keyboard.topIn(compose.activity.window.decorView)
 
     @Test
     fun anUndoOfferedWhileYouTypeIsAboveTheKeyboardAndCanBeTapped() {
@@ -93,7 +80,6 @@ class AMessageStaysAboveTheKeyboardTest {
     }
 
     private companion object {
-        const val SETTING = "show_ime_with_hard_keyboard"
         const val FILM = "A film about time"
         const val WAIT_MS = 15_000L
         const val STAYS_MS = 60_000L
