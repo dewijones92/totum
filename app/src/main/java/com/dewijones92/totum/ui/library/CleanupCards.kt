@@ -164,6 +164,7 @@ fun CleanupReview(
                                     entry.kept(piSaysOf(id)),
                                     id.value,
                                     ShownOn.CLEAN_UP,
+                                    nothingHere = false,
                                     style = MaterialTheme.typography.bodySmall,
                                 )
                             }

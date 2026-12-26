@@ -55,7 +55,7 @@ updated: 2026-12-26
 
 
 Since 2026-10-22 the download manager is its own page: Library → **Downloads** (the tile counts what is on the
-phone, running and failed), with the finished list headed "On the phone" ([ADR 73](../adr/0073-the-library-is-a-hub-and-downloads-have-their-own-page.md)).
+phone, running and failed), with the finished list headed "On this phone" ([ADR 73](../adr/0073-the-library-is-a-hub-and-downloads-have-their-own-page.md)).
 
 Dewi, 2026-08-07: *"improve the download manager experience ... e.g. cancel inprogress download, sort
 by size, sort by other stuff etc etc etc etc etc comprehensve please"*.
@@ -65,8 +65,8 @@ Three of these were things that could not be done or seen **at all**.
 ## Three sections, one at a time (2026-10-31)
 
 Dewi: *"I find the download page in the app quite difficult to use. There's like a load of failed
-downloads"*. The page now opens on chips — ⏳ In progress (N) · ❌ Failed (N) · ✅ On the phone (N) — and
-shows one section at a time (In progress when anything runs, else On the phone), so failures no
+downloads"*. The page now opens on chips — ⏳ In progress (N) · ❌ Failed (N) · 📱 On this phone (N) — and
+shows one section at a time (In progress when anything runs, else On this phone), so failures no
 longer sit above everything you have. In progress holds the running downloads (bars), the ones
 ⏳ waiting for a free slot, and 🔁 the failures retrying by themselves ("Retry 2 of 4 in 3 min —
 timeout", with Retry now; ADR 103). Failed holds only what stopped for good or ran out of retries,
@@ -305,7 +305,7 @@ whose trailing slot is the drag handle, so its rows previously had no delete at 
 
 Deliberately **no confirmation**. Clearing space means working down a list, a confirm per item is
 exactly the friction that stops that, and a download is re-fetchable. Every row's copy line carries
-the copy's size (`📱 Sound · 9.4 MB`, ADR 209), which is what makes the Library worth working down —
+the copy's size (`📱 On this phone · Sound · 9.4 MB`, ADR 292), which is what makes the Library worth working down —
 and the Library is where clearing space actually happens. (This paragraph said the other surfaces
 showed no size and that the Library had its own `💾` size line; both stopped being true on 2026-12-04:
 the copy line is the one place a size is written, on every list.)
@@ -466,7 +466,7 @@ When `DefaultDownloadManager` records a finished video copy it asks one shared `
 first video stream) for the file's real height and stores it in `DownloadState.Downloaded.height`: the phone's Room column
 `downloads.videoHeight` (schema 30, nullable), the Pi's JSON store, and the optional `HomeJob.height`. A sound-only copy never
 has one; a copy made before this change, or a file ffprobe could not read, says nothing about quality rather than guess (logged
-`dewidebug … height probe failed`). Rows and the About card show it (`📱 Video · 720p · 412 MB`), and the item page can
+`dewidebug … height probe failed`). Rows and the About card show it (`📱 On this phone · Video · 720p · 412 MB`), and the item page can
 remove a copy or download again. Tests: `ADownloadedVideoRemembersItsHeightTest`, `JsonDownloadStoreTest`, `VideoHeightProbeTest`,
 instrumented `RoomDownloadStoreTest`.
 

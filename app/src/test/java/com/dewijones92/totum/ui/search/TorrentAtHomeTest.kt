@@ -12,7 +12,9 @@ import com.dewijones92.totum.domain.KeptCopy
 import com.dewijones92.totum.domain.KeptWhere
 import com.dewijones92.totum.domain.MediaItemId
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TorrentAtHomeTest {
@@ -120,6 +122,15 @@ class TorrentAtHomeTest {
                 phone = mapOf(one to DownloadState.Downloaded("/x.mkv")),
             ),
         )
+    }
+
+    @Test
+    fun `only on the Pi is not claimed for a torrent while one of its files is on its way here`() {
+        val on = mapOf<MediaItemId, DownloadState>(MediaItemId("torrent:2db6:2") to DownloadState.Downloading(1, 2))
+
+        assertFalse(noneComingHere("2DB6", on))
+        assertTrue("another torrent's file says nothing about this one", noneComingHere("ffff", on))
+        assertTrue(noneComingHere("2db6", mapOf(MediaItemId("torrent:2db6:1") to DownloadState.NotDownloaded)))
     }
 
     @Test

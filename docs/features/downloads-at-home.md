@@ -19,9 +19,9 @@ phone now, or when you turn on the setting below. ADR 110.
 - **Every download says what moves and where**, in one wording on every surface (rows, the Library card, the strip,
   notifications): `⬇️ Web → 📱 Phone · 45%`, `⬇️ Web → 🏠 Pi · 45%`, `📥 🏠 Pi → 📱 Phone · 45%`,
   `📤 📱 Phone → 🏠 Pi · 45%`; waiting is `⏳ … · waiting`, failed is `❌ … · failed: why`. When it rests:
-  `✅ On 🏠 Pi · stays there until you copy it to 📱 Phone` (or `… copies to 📱 Phone on Wi-Fi`) and
-  `✅ On 📱 Phone and 🏠 Pi`. One pure `Transfer` in `:core:domain` and one mapper (`transferText` in `ui/common`).
-- The progress strip and a notification while it runs, in the same wording (`⬇️ Web → 🏠 Pi · title`); "✅ On 🏠 Pi · title" when done.
+  `🏠 Only on the Pi · stays there until you copy it to this phone` (or `… copies to this phone on Wi-Fi`) and
+  `📱 On this phone · 🏠 Also on the Pi`. One pure `Transfer` in `:core:domain` and one mapper (`transferText` in `ui/common`).
+- The progress strip and a notification while it runs, in the same wording (`⬇️ Web → 🏠 Pi · title`); "✅ Saved on the Pi · title" when done.
 - Library → Downloads → 🏠 On the Pi opens with the Pi's space, like the phone's: "🏠 Using 1.8 GB on the Pi ·
   139 GB free" and a meter (Totum's finished downloads, and the disk's free space, from every job-list read).
 - **What the Pi is downloading shows under In progress** (2026-12-08, findings 308-310, [ADR 219](../adr/0219-downloads-show-what-the-pi-is-doing-fold-one-torrent-into-one-row-and-cancel-from-every-place-a-running-download-is-shown.md)):
@@ -243,7 +243,7 @@ the phone, done on the Pi in 7 minutes, copied to the phone over Wi-Fi in ~70 s.
 - **Height of a finished video** (2026-12-04, [ADR 209](../adr/0209-every-row-and-the-item-page-say-where-copies-are-and-what-they-are.md)):
   `HomeJob.height` is the ffprobe height of the finished copy, optional both ways, so a phone and a Pi on different builds
   still talk (an old Pi's job reads as no height; a new Pi's extra field is ignored by an old phone: deploy order any).
-  The row says `🏠 On the Pi · Video · 1.8 GB` for a finished job, and a Pi job that is running or failed stays visible
+  The row says `🏠 Only on the Pi · Video · 1.8 GB` for a finished job, and a Pi job that is running or failed stays visible
   beside a phone copy. Tests: `HomeJobHeightTest`, `HomeJobCopyHeightTest`.
 
 ## When home cannot be reached (2026-12-08, [ADR 228](../adr/0228-when-the-phone-and-the-pi-cannot-reach-each-other.md))

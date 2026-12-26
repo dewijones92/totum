@@ -2,6 +2,7 @@ package com.dewijones92.totum.ui.common
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -27,8 +28,10 @@ internal fun ProvidePlayStates(
     // The account's watched positions count too, merged by the same rule resume uses — so a video
     // half-watched on the website shows half-watched in every list here (report 0.1.477, 22 Aug).
     val states = remember(container) { container.rowPlayStates }.collectAsStateWithLifecycle(emptyMap())
-    val downloads = remember(container) { container.downloadManager.observeDownloads() }
-        .collectAsStateWithLifecycle(emptyMap())
+    val readDownloads = remember(container) { container.downloadManager.observeDownloads() }
+        .collectAsStateWithLifecycle(null)
+    val downloads = remember(readDownloads) { derivedStateOf { readDownloads.value.orEmpty() } }
+    val downloadsRead = remember(readDownloads) { derivedStateOf { readDownloads.value != null } }
     val artwork by remember(container) { container.sourceArtwork }.collectAsStateWithLifecycle(emptyMap())
     val homeJobs = remember(container) { container.homeDownloads.jobs }.collectAsStateWithLifecycle()
     val piKnowledge = remember(container) { container.homeDownloads.knowledge }.collectAsStateWithLifecycle()
@@ -56,6 +59,7 @@ internal fun ProvidePlayStates(
         LocalListeningSwitch provides listeningSwitchUi(container),
         LocalPictureOffer provides pictureOfferUi(container),
         LocalDownloadStates provides downloads,
+        LocalDownloadsRead provides downloadsRead,
         LocalHomeJobs provides homeJobs,
         LocalPiKnowledge provides piKnowledge,
         LocalPinHoldings provides remember(container) { pinHoldingsOf(container) },

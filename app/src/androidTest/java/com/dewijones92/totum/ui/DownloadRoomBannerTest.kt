@@ -4,6 +4,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import com.dewijones92.totum.domain.BYTES_PER_GB
 import com.dewijones92.totum.queue.DownloadRoom
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.common.DOWNLOAD_ROOM_BANNER_TAG
@@ -19,7 +20,7 @@ class DownloadRoomBannerTest {
 
     @Test
     fun pausedAutomaticDownloadsSayHowMuchIsFreeAndHowMuchIsNeeded() {
-        val gb = 1024L * 1024 * 1024
+        val gb = BYTES_PER_GB
         composeTestRule.setContent {
             TotumTheme {
                 StatusBanner(

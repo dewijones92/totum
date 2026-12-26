@@ -16,13 +16,23 @@ internal object TestShots {
         val asked = arguments.getString(ARGUMENT) ?: return
         if (withoutToasts) ToastsOnScreen.waitUntilGone()
         Thread.sleep(if (asked == WITHOUT_HEADS_UPS) SCREEN_DRAWN_MS else HEADS_UP_GONE_MS)
-        val kept = arguments.getString(KEPT_BY_GRADLE)?.let(::File)
-        val dir = (kept ?: File(instrumentation.targetContext.getExternalFilesDir(null), "shots")).apply { mkdirs() }
         val bitmap = onceDrawn(name) { instrumentation.uiAutomation.takeScreenshot() }
         if (bitmap == null) {
             Log.w(TAG, "dewidebug shot $name: the device gave no picture")
             return
         }
+        save(name, bitmap)
+    }
+
+    /** For a picture of something bigger than the screen, which the test draws itself. */
+    fun keep(name: String, draw: () -> Bitmap) {
+        if (InstrumentationRegistry.getArguments().getString(ARGUMENT) != null) save(name, draw())
+    }
+
+    private fun save(name: String, bitmap: Bitmap) {
+        val kept = InstrumentationRegistry.getArguments().getString(KEPT_BY_GRADLE)?.let(::File)
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val dir = (kept ?: File(context.getExternalFilesDir(null), "shots")).apply { mkdirs() }
         val file = File(dir, "$name.png")
         file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, PNG_QUALITY, it) }
         Log.i(TAG, "dewidebug shot $name: ${file.length()} bytes in $dir")

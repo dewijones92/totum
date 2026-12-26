@@ -1,5 +1,6 @@
 package com.dewijones92.totum.queue
 
+import com.dewijones92.totum.domain.BYTES_PER_GB
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.launchIn
@@ -16,7 +17,7 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class DownloadRoomTest {
 
-    private val gb = 1024L * 1024 * 1024
+    private val gb = BYTES_PER_GB
 
     @Test
     fun `the floor is 2 GB and exactly the floor is enough`() {
@@ -40,7 +41,7 @@ class DownloadRoomTest {
 
         assertEquals("1.4 GB", room.freeText)
         assertEquals("2 GB", room.floorText)
-        assertTrue(room.describe(), room.describe().startsWith("free=1.4 GB (1503238553 bytes) floor=2 GB"))
+        assertTrue(room.describe(), room.describe().startsWith("free=1.4 GB (1400000000 bytes) floor=2 GB"))
     }
 
     @Test

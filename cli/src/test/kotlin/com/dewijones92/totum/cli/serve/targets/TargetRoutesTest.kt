@@ -385,7 +385,7 @@ class TargetRoutesTest {
         val removed = stateOf(call("POST", "/targets/control?id=bar&${naming(held)}", removing).second)
         val read = listed("?${naming(held)}")
 
-        assertEquals(1, added.change?.rowsSent)
+        assertEquals(listOf<Int?>(1, 1, 1), listOf(added, removed, read).map { it.change?.rowsSent })
         listOf(added to "abcd", removed to "acd", read to "acd").forEach { (answer, ids) ->
             assertTrue(answer.entries.isEmpty())
             assertFalse(answer.entriesUnchanged)

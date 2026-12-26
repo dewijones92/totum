@@ -1,5 +1,6 @@
 package com.dewijones92.totum.backup.drive
 
+import com.dewijones92.totum.common.DeviceWord
 import java.net.URLDecoder
 
 data class BackupPlace(val kind: Kind, val provider: String, val words: String) {
@@ -25,7 +26,7 @@ data class BackupPlace(val kind: Kind, val provider: String, val words: String) 
             val storagePath = decoded(location.uri.substringAfterLast('/'))
             return when (provider) {
                 in DRIVE -> BackupPlace(Kind.DRIVE, provider, "a $thing on Google Drive")
-                in PHONE_LISTS -> BackupPlace(Kind.PHONE, provider, "a $thing on this phone")
+                in PHONE_LISTS -> BackupPlace(Kind.PHONE, provider, "a $thing on ${DeviceWord.thisDevice}")
                 PHONE_STORAGE -> onStorage(provider, thing, storagePath)
                 else -> BackupPlace(Kind.OTHER_APP, provider, "a $thing in another app ($provider)")
             }
@@ -38,8 +39,8 @@ data class BackupPlace(val kind: Kind, val provider: String, val words: String) 
                 return BackupPlace(Kind.REMOVABLE, provider, "a $thing on a memory card or USB drive")
             }
             val path = storagePath.substringAfter(':')
-            val words = if (path.isBlank()) "a $thing on this phone" else "the $thing $path on this phone"
-            return BackupPlace(Kind.PHONE, provider, words)
+            val what = if (path.isBlank()) "a $thing" else "the $thing $path"
+            return BackupPlace(Kind.PHONE, provider, "$what on ${DeviceWord.thisDevice}")
         }
 
         private fun decoded(segment: String): String =

@@ -9,7 +9,7 @@ import java.time.temporal.ChronoUnit
 class DownloadCleanupTest {
 
     private val now = Instant.parse("2026-10-13T12:00:00Z")
-    private val mb = 1024L * 1024
+    private val mb = BYTES_PER_MB
 
     private fun daysAgo(days: Long) = now.minus(days, ChronoUnit.DAYS)
 
@@ -84,7 +84,7 @@ class DownloadCleanupTest {
             listOf(
                 candidate("exactly-500", sizeBytes = 500 * mb),
                 candidate("just-over", sizeBytes = 500 * mb + 1),
-                candidate("two-gig", sizeBytes = 2048 * mb),
+                candidate("two-gig", sizeBytes = 2_000 * mb),
             ),
             now,
         )

@@ -3,7 +3,7 @@ title: A daily mobile-data budget
 kind: feature
 status: built 2026-11-06 (tests to follow; counter not yet seen on a phone)
 area: playback
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 # A daily mobile-data budget
@@ -16,6 +16,7 @@ sound only on mobile data. Decisions in [ADR 129](../adr/0129-periodic-jobs-reme
   midnight; persisted with the counter, so a restart loses nothing. On mobile data every reading is saved; on Wi-Fi once a
   minute, or as soon as 5 MB has moved (since 25 Dec 2026; [ADR 129](../adr/0129-periodic-jobs-remember-their-last-run-and-data-is-counted-from-the-uid.md)). Covers playback, downloads, the Pi, yt-dlp and
   ffmpeg alike.
+- **A megabyte is a million bytes** (since 26 Dec 2026, [ADR 292](../adr/0292-the-copy-in-your-hand-comes-first-and-says-so.md)), as in Android's own Settings: 500 MB used to stop at 524.
 - **The limit** (Settings → Default video quality, "Daily mobile-data limit"): Off, 500 MB, 1 GB (suggested), 2 GB,
   5 GB. **Off by default.** The row also says today's use ("📶 Today: 312 MB of 1 GB mobile data used", or
   "📶 Data limit reached: …").

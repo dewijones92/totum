@@ -581,7 +581,7 @@ class WarningBannersHideAfterFiveSecondsTest {
     }
 
     private companion object {
-        const val GB = 1024.0 * 1024 * 1024
+        const val GB = 1_000_000_000.0
         const val WALL_START_MS = 1_800_000_000_000L
     }
 }

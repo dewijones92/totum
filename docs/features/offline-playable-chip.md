@@ -3,7 +3,7 @@ title: Offline at a glance
 kind: feature
 status: built 2026-11-06, Batch A (tests written 2026-11-07)
 area: queue
-updated: 2026-11-07
+updated: 2026-12-26
 ---
 
 # Offline at a glance
@@ -16,8 +16,8 @@ Under the queue's offline summary line there is a chip: **✈️ 12 playable now
 signal** while there is one. It counts the queue entries the queue would really play from the phone. Tapping it
 filters the queue to just those; tapping it again, or "Clear" in the sort and filter sheet, brings the rest back.
 
-The same choice is in the sort and filter sheet of every list as **✈️ Plays offline** under "📥 On the phone". In every
-list but the queue it shows what "✅ Downloaded" shows, because only the queue knows a handle's own file.
+The same choice is in the sort and filter sheet of every list as **✈️ Plays offline** under "📱 On this phone". In every
+list but the queue it shows what "📱 Yes" shows, because only the queue knows a handle's own file.
 
 ## One rule
 
