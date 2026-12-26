@@ -1,5 +1,17 @@
 #!/usr/bin/env bash
 set -euo pipefail
+
+# Every test clip in the repo is made with ffmpeg: its test cards (testsrc, testsrc2) or a plain colour, and a sine tone.
+# The ones below are made by this script. The others are older and were made by hand, looked at again on 26 Dec 2026:
+# - app/src/androidTest/assets: clip.mp4 is 90 s of black with silence. gaps.* are 24 s of a 440 Hz tone with silences between,
+#   gaps.mp4 over plain greys, and gaps-quiet.mp3 is the same tone very quiet.
+# - core/cast/src/test/resources/cast: av1-*, vp9-*, hev1-*, hvc1-*, avc.mkv and hevc-audio-first.mkv are testsrc2, the two MKVs with a
+#   300 Hz tone. avc-bframes-* and avc-fragmented-sidx.mp4 are testsrc, the first two with a 440 Hz tone.
+# - core/playback/src/androidTest/assets: keyframes-every-5s* are testsrc2 with a 440 Hz tone, five-point-one.m4a and subtitled.mkv are
+#   tones, tone-* are made for the bundled decoders, and mp3-cut-across-frames.avi comes from tools/avi/unaligned-mp3-avi.py.
+#   speech-* are a computer voice reading a few sentences written for the test, again and again, and then a tone.
+# No test clip is cut from a film, a show or a song. The preview clip in core/playback/src/main/res/raw is from LibriVox (public domain).
+
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 PHONE="$ROOT/core/playback/src/androidTest/assets"
 CAST="$ROOT/core/cast/src/test/resources/cast"
