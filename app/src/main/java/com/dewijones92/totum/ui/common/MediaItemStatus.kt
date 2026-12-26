@@ -33,6 +33,7 @@ import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaKind
 import com.dewijones92.totum.domain.PiSays
 import com.dewijones92.totum.domain.PlayState
+import com.dewijones92.totum.domain.StoppedAt
 import com.dewijones92.totum.domain.transfer
 import com.dewijones92.totum.ui.player.homeTransferShown
 
@@ -116,10 +117,21 @@ private fun StatusSignals(
             )
         }
         noCopy.forEach { KeptText(it) }
+        (downloadState as? DownloadState.Downloaded)?.pictureStoppedAt?.let { PictureStoppedText(it) }
         if (playState.isPlayed) {
             StatusIcon(Icons.Filled.Check, R.string.status_played)
         }
     }
+}
+
+@Composable
+private fun PictureStoppedText(at: StoppedAt) {
+    val words = if (at.refused) R.string.status_picture_refused else R.string.status_picture_stopped
+    Text(
+        text = stringResource(words, at.percent),
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 @Composable

@@ -13,6 +13,7 @@ import com.dewijones92.totum.data.home.busy
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.ItemShields
 import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.pictureStoppedAt
 import com.dewijones92.totum.downloads.FailedAskGate
 import com.dewijones92.totum.operations.OperationEnd
 import com.dewijones92.totum.operations.OperationKind
@@ -157,7 +158,8 @@ internal class HomeFollower(
 
     private fun failedOverTheSound(job: HomeJob, onPhone: DownloadState?): DownloadState.Failed? {
         if (onPhone !is DownloadState.Downloaded) return null
-        val failed = downloads.failedUpgrades.value[MediaItemId(job.id)]?.takeIf { !it.soundOnly } ?: return null
+        val failed = downloads.failedUpgrades.value[MediaItemId(job.id)]
+            ?.takeIf { !it.soundOnly && it.failure.pictureStoppedAt == null } ?: return null
         val finishedAt = job.finishedAtEpochMs
         if (finishedAt == null || finishedAt <= failed.askedAtEpochMs) return failed.failure
         Diag.log(

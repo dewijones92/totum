@@ -5,9 +5,13 @@ import com.dewijones92.totum.domain.DownloadFailureCause
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.cause
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import java.io.File
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
 
 /**
  * Tries [primary], and on a failure [shouldFallBack] recognises, tries [secondary] instead.
@@ -55,7 +59,7 @@ public class FallbackDownloadStrategy(
             "\"${item.item.title}\" was refused (${refused.reason.take(REASON_CHARS)}) — " +
                 "trying the app's own signed-in path",
         )
-        secondary.download(item, target, audioOnly, maxHeight).collect { state ->
+        secondary.download(item, target, audioOnly, maxHeight).flowOn(FirstRoute(refused)).collect { state ->
             emit(if (state is DownloadState.Failed) theOneThatDecides(item, refused, state) else state)
         }
     }
@@ -87,3 +91,10 @@ public class FallbackDownloadStrategy(
         )
     }
 }
+
+private class FirstRoute(val failed: DownloadState.Failed) : AbstractCoroutineContextElement(Key) {
+    object Key : CoroutineContext.Key<FirstRoute>
+}
+
+public suspend fun firstRouteWasToldToWait(): DownloadState.Failed? =
+    currentCoroutineContext()[FirstRoute.Key]?.failed?.takeIf { it.cause == DownloadFailureCause.TOLD_TO_WAIT }

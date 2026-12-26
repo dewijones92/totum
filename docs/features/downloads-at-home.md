@@ -288,7 +288,9 @@ the phone, done on the Pi in 7 minutes, copied to the phone over Wi-Fi in ~70 s.
 
 **When the Pi stops answering (2026-12-24, [ADR 262](../adr/0262-a-saved-place-a-download-part-and-a-server-job-each-say-what-they-know-so-an-older-or-failed-answer-cannot-replace-a-newer-one.md)):** after three failed reads the phone asks every 30 s instead of
 every 2, and while it is offline every 10 minutes; the network coming back or an answer to anything else picks the pace up at
-once. The log says each change of pace (`dewidebug asking home at a new pace`). Tests: `AVanishedPiIsAskedSlowlyTest`.
+once. The log says each change of pace (`dewidebug asking home at a new pace`). When the Pi took a download but its list could not
+be read just after, the phone asks every 30 s until it can (2026-12-26); it used to look again after 10 minutes, and the download
+was nowhere to be seen until then. Tests: `AVanishedPiIsAskedSlowlyTest`.
 
 **How often the phone asks, and for what (2026-12-25, [ADR 279](../adr/0279-the-phone-names-the-pi-job-list-it-holds-and-is-sent-only-what-changed.md)):** every 2 s while a job runs and a Totum screen is
 shown, every 15 s with no screen shown, and at once when one is shown again. The phone names the list it holds and gets only what changed; an app or a Pi from before this gets

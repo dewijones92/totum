@@ -2,8 +2,12 @@ package com.dewijones92.totum.data.download
 
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.domain.DownloadState
+import com.dewijones92.totum.domain.DownloadedMedia
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.StoppedAt
+import com.dewijones92.totum.domain.pictureStopped
+import com.dewijones92.totum.domain.pictureStoppedAt
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -61,7 +65,7 @@ internal class Upgrades(
             val asked = askedAt.remove(media.id) ?: clockMs()
             notes.failedUpgrades.put(media.id, FailedUpgrade(DownloadState.Failed(why), sound, asked))
         }
-        val dropped = clearFiles(media.id)
+        val dropped = clearFiles(media.id, streamsToo = DownloadState.Failed(why).pictureStoppedAt == null)
         ended(media.id)
         Diag.warn(
             "download",
@@ -70,15 +74,20 @@ internal class Upgrades(
         )
     }
 
-    fun soundIsAllThatIsWanted(id: MediaItemId, audioOnly: Boolean): Boolean = audioOnly && soundOnlyAsked(id) != false
-
     fun dropFirstParts(id: MediaItemId) {
         val file = File(downloadDir, DownloadFileNames.current(id))
         file.dropPartialDownload()
         file.engineWorkDir().deleteRecursively()
+        file.keptStreamsDir().deleteRecursively()
     }
 
-    fun clearFiles(id: MediaItemId): Long = File(downloadDir, DownloadFileNames.currentUpgrade(id)).scrub()
+    fun clearFiles(id: MediaItemId, streamsToo: Boolean = true): Long =
+        File(downloadDir, DownloadFileNames.currentUpgrade(id)).scrub(streamsToo)
+
+    fun soundLandedWithout(id: MediaItemId, stoppedAt: StoppedAt) = notes.failedUpgrades.put(
+        id,
+        FailedUpgrade(pictureStopped(stoppedAt), soundOnly = false, clockMs()),
+    )
 
     fun landed(media: MediaItem, state: DownloadState.Downloaded, final: File): DownloadState.Downloaded {
         val fetched = File(state.localPath)
@@ -97,6 +106,8 @@ internal class Upgrades(
     }
 
     fun clearLeftovers() {
+        val nowMs = clockMs()
+        downloadDir.listFiles { file -> file.name.endsWith(STREAMS_SUFFIX) }?.forEach { it.dropIfOutlived(nowMs) }
         downloadDir.listFiles { file -> UPGRADE_MARK in file.name }?.forEach { half ->
             val owned = notes.upgradeIds().any { id ->
                 DownloadFileNames.currentUpgrade(id).substringBefore(UPGRADE_MARK) ==
@@ -118,6 +129,19 @@ internal class Upgrades(
         }
     }
 }
+
+internal fun DownloadState.withPictureOf(failed: FailedUpgrade?): DownloadState {
+    val stoppedAt = failed?.failure?.pictureStoppedAt ?: return this
+    return if (this is DownloadState.Downloaded && audioOnly) copy(pictureStoppedAt = stoppedAt) else this
+}
+
+internal fun DownloadedMedia.withPictureOf(failed: FailedUpgrade?): DownloadedMedia {
+    val stoppedAt = failed?.failure?.pictureStoppedAt ?: return this
+    return if (audioOnly) copy(pictureStoppedAt = stoppedAt) else this
+}
+
+internal fun Upgrades.soundIsAllThatIsWanted(id: MediaItemId, audioOnly: Boolean): Boolean =
+    audioOnly && soundOnlyAsked(id) != false
 
 internal fun Upgrades.onlyItsSoundLanded(id: MediaItemId, held: DownloadState): Boolean =
     held is DownloadState.Downloaded && held.audioOnly && soundOnlyAsked(id) == null

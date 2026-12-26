@@ -912,6 +912,8 @@
     <string name="transfer_told_to_wait_at">%1$s · ⏳ YouTube asked us to wait · trying again at %2$s</string>
     <string name="transfer_told_to_wait_at_kept">%1$s · ⏳ YouTube asked us to wait · trying again at %2$s · %3$s kept</string>
     <string name="transfer_received">%1$s · ⬇️ %2$s received</string>
+    <string name="status_picture_stopped">🎧 The sound is here. The picture stopped at %1$d%% because the connection kept dropping</string>
+    <string name="status_picture_refused">🎧 The sound is here. The picture stopped at %1$d%% because YouTube stopped giving it</string>
     <string name="transfer_saved_as_played">%1$s · 🎧 saved as you play it</string>
     <string name="transfer_waiting">⏳ %1$s · waiting</string>
     <string name="transfer_failed">❌ %1$s · failed: %2$s</string>

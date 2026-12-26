@@ -3,6 +3,7 @@ package com.dewijones92.totum.data.download
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.NO_SMALLER_COPY
 import com.dewijones92.totum.domain.ONLY_ITS_SOUND
+import com.dewijones92.totum.domain.pictureStopped
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
@@ -27,7 +28,11 @@ internal fun AskedHeight?.mark(): CoroutineContext =
     if (this?.firm == true) FirmHeight else EmptyCoroutineContext
 
 internal fun DownloadState.asTheVideoAskedFor(): DownloadState =
-    if (this is DownloadState.Downloaded && audioOnly) DownloadState.Failed(ONLY_ITS_SOUND) else this
+    if (this is DownloadState.Downloaded && audioOnly) {
+        pictureStoppedAt?.let(::pictureStopped) ?: DownloadState.Failed(ONLY_ITS_SOUND)
+    } else {
+        this
+    }
 
 internal fun DownloadState.over(held: DownloadState.Downloaded?, audioOnly: Boolean): DownloadState =
     if (audioOnly || held?.audioOnly != false) this else asTheVideoAskedFor()

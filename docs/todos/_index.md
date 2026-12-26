@@ -52,6 +52,7 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 | [🔁 The Pi rebuilds every device's whole queue every two seconds](the-pi-rebuilds-every-queue-every-two-seconds.md) | performance | medium | done 2026-12-25 |
 | [💾 A playing device writes its whole queue to the Pi's disk every 30 seconds](a-playing-deck-writes-its-whole-queue-every-thirty-seconds.md) | performance | low | parked 2026-12-25 (only while playing; losing a place would be worse) |
 | [⏳ The wait YouTube asks for is not named everywhere](the-wait-youtube-asks-for-is-not-named-everywhere.md) | downloads | low | open 2026-12-25 (the 🤖 banner and the row of a download on the Pi still use the older words) |
+| [💾 The half of an unfinished download is not in the storage line](the-half-of-an-unfinished-download-is-not-in-the-storage-line.md) | downloads | low | open 2026-12-25 (up to 8 GiB while a long film waits; cancel frees it) |
 | [👀 Two places count whether a Totum screen is shown](two-counts-of-the-screens-shown.md) | platform | low | done 2026-12-25 (ADR 279) |
 | [🏠 The phone asks the Pi for every job every 2 seconds](the-phone-asks-the-pi-for-every-job-every-2-seconds.md) | downloads/home | medium | done 2026-12-25 (ADR 279; what it saves is still to be read from a report) |
 | [Open a shared channel or playlist link on its page](open-a-shared-channel-or-playlist.md) | app | low | done 2026-12-25 (ADR 274 amended; offering the list beside a video waits for Dewi) |

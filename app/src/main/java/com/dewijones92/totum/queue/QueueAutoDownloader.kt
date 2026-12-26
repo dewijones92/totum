@@ -417,10 +417,10 @@ class QueueAutoDownloader(
             )
         }
         announceBeside(item)
+        youTube.asksFor(entry.item)
         // The whole entry, handle included, so the video route gets its watch URL.
         withDownloadOrigin(DownloadOrigin.AUTOMATIC) { downloads.download(entry.item, audioOnly = true) }
         awaitSettled(item.id)
-        youTube.wasAskedFor(entry.item)
         return true
     }
 
