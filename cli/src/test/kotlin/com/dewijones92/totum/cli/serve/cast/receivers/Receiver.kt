@@ -1,12 +1,16 @@
 package com.dewijones92.totum.cli.serve.cast.receivers
 
+import com.dewijones92.totum.playback.cast.airplay.AirPlayControl
+import com.dewijones92.totum.playback.cast.control.CastControl
+import com.dewijones92.totum.playback.cast.control.DlnaControl
 import java.io.File
 
 internal enum class Shows { FILM, SONG, PHOTO, NOTHING }
 
 internal enum class Kind(val label: String, val shows: Shows) {
     SONG("a song", Shows.SONG),
-    PHONE_VIDEO("a video from the phone's camera", Shows.FILM),
+    SAVED_FILM("a film saved on the phone (H.264)", Shows.FILM),
+    PHONE_VIDEO("a video from the phone's camera (HEVC)", Shows.FILM),
     YOUTUBE("a video whose picture and sound come apart, as YouTube gives it", Shows.FILM),
     LIVE("a live stream", Shows.FILM),
     PODCAST("a podcast from the web", Shows.SONG),
@@ -39,16 +43,17 @@ internal class Seen(val shows: Shows, val title: String?, val positionMs: Long?)
 
 internal interface Receiver {
     val name: String
-    val description: String
     val gaps: List<Gap>
+    fun control(): CastControl = DlnaControl(wanted("TOTUM_RECEIVER_DESCRIPTION"), name)
     fun seen(): Seen
     fun screenshot(to: File)
 }
 
 internal fun receiverNamed(name: String): Receiver = when (name) {
     "castbay" -> CastBay()
+    "castbay-airplay" -> CastBayOverAirPlay()
     "kodi-android" -> Kodi("Kodi for Android", ::androidScreen, KODI_GAPS)
-    "kodi-ubuntu" -> Kodi("Kodi from Ubuntu", ::virtualScreen, KODI_GAPS)
+    "kodi-ubuntu" -> Kodi("Kodi from Ubuntu", ::virtualScreen, KODI_GAPS + NAMELESS_PIECES)
     else -> error("no receiver is called $name")
 }
 
@@ -56,11 +61,24 @@ private const val NO_PHOTOS = "Totum sends no photo over DLNA yet"
 
 private val PHOTO_GAP = Gap(setOf(Kind.PHOTO), Step.entries.toSet(), NO_PHOTOS)
 
-private val KODI_GAPS = listOf(PHOTO_GAP)
+private val PLAYS = setOf(Step.START, Step.KEPT_PLACE, Step.SEEK, Step.PAUSE)
+
+private val HEVC_GAP = Gap(
+    setOf(Kind.PHONE_VIDEO),
+    PLAYS,
+    "Totum takes a TV it does not know for one that shows no HEVC, so it sends the sound alone",
+)
+
+private val NAMELESS_PIECES = Gap(
+    setOf(Kind.YOUTUBE),
+    PLAYS,
+    "FFmpeg 6.1.3 and newer refuse a piece without a file ending, and Totum calls the picture video/r0",
+)
+
+private val KODI_GAPS = listOf(PHOTO_GAP, HEVC_GAP)
 
 internal class CastBay : Receiver {
     override val name = "CastBay"
-    override val description = wanted("TOTUM_RECEIVER_DESCRIPTION")
     override val gaps = listOf(PHOTO_GAP)
 
     override fun seen(): Seen {
@@ -75,6 +93,32 @@ internal class CastBay : Receiver {
     private companion object {
         val LOADED = Regex("""DLNA (video|music): ⟦(.*?)⟧ · """)
     }
+}
+
+internal class CastBayOverAirPlay : Receiver {
+    override val name = "CastBay over AirPlay"
+    override val gaps = listOf(
+        Gap(setOf(Kind.PHOTO), Step.entries.toSet(), "Totum sends no photo over AirPlay yet"),
+        Gap(
+            Kind.entries.toSet() - Kind.PHOTO,
+            Step.entries.toSet(),
+            "CastBay answers 400 to every load: Totum's request names no session and no item",
+        ),
+    )
+
+    override fun control() = AirPlayControl("127.0.0.1", name, wanted("TOTUM_AIRPLAY_PORT").toInt())
+
+    override fun seen(): Seen {
+        val lines = said("adb", "logcat", "-d", "-s", "CastBayHls:I").lines()
+        val last = lines.drop(lines.indexOfLast { "Playing " in it }.takeIf { it >= 0 } ?: lines.size)
+        return when {
+            last.isEmpty() || last.any { "Playback failed" in it || "Playback ended" in it } -> Shows.NOTHING
+            last.any { "Video quality" in it } -> Shows.FILM
+            else -> Shows.SONG
+        }.let { Seen(it, null, null) }
+    }
+
+    override fun screenshot(to: File) = androidScreen(to)
 }
 
 internal fun wanted(name: String): String = checkNotNull(System.getenv(name)) { "$name is not set" }

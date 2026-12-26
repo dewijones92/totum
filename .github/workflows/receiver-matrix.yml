@@ -51,7 +51,7 @@ jobs:
           ram-size: 4096M
           disk-size: 6000M
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
-          script: tools/ci/receivers/run.sh seen castbay kodi-android
+          script: tools/ci/receivers/run.sh seen castbay castbay-airplay kodi-android
 
       - name: Keep what was seen
         if: ${{ !cancelled() }}

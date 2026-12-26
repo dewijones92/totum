@@ -13,6 +13,8 @@ start_receiver() {
     adb install -g castbay.apk || return 1
     adb shell appops set $castbay SYSTEM_ALERT_WINDOW allow
     adb shell am start -W -n $castbay/.MainActivity
+    export TOTUM_AIRPLAY_PORT=17000
+    adb forward tcp:$TOTUM_AIRPLAY_PORT tcp:7000 > /dev/null
     for _ in $(seq 1 45); do
         for port in $(adb shell ss -ltn | awk 'NR>1{print $4}' | sed 's/.*://' | grep -x '[0-9]*' | grep -vx 5555 | sort -un); do
             adb forward tcp:11900 "tcp:$port" > /dev/null

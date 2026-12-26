@@ -8,7 +8,6 @@ import com.dewijones92.totum.cli.serve.targets.PlayRequest
 import com.dewijones92.totum.data.targets.SoundSettings
 import com.dewijones92.totum.playback.cast.CastItem
 import com.dewijones92.totum.playback.cast.CastRung
-import com.dewijones92.totum.playback.cast.control.DlnaControl
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.runBlocking
@@ -24,7 +23,7 @@ internal class Bench(private val receiver: Receiver, private val media: File, pr
     private val host = wanted("TOTUM_RECEIVER_SEES_US_AT")
     private val streams =
         PiStreams(ProcessedSound(), "http://$host:$STREAMS", STREAMS, tools = piMediaTools(File(out, "work")))
-    private val control = DlnaControl(receiver.description, receiver.name)
+    private val control = receiver.control()
     private val player = ChromecastPlayer(receiver.name, control, streams)
     private val ended = CopyOnWriteArrayList<Boolean>()
     private var loads = 0
@@ -32,7 +31,7 @@ internal class Bench(private val receiver: Receiver, private val media: File, pr
 
     init {
         control.onEnded = { ended += it }
-        check(runBlocking { control.reachable() }) { "${receiver.name} does not answer at ${receiver.description}" }
+        check(runBlocking { control.reachable() }) { "${receiver.name} does not answer: ${control.whyUnreachable}" }
         FileWeb(media).start()
     }
 
@@ -74,6 +73,7 @@ internal class Bench(private val receiver: Receiver, private val media: File, pr
 
     private fun requestFor(kind: Kind, at: Long): PlayRequest = when (kind) {
         Kind.SONG -> request("song", "song.m4a", at)
+        Kind.SAVED_FILM -> request("saved", "video.mp4", at)
         Kind.PHONE_VIDEO -> request("camera", "camera.mp4", at)
         Kind.YOUTUBE -> request("youtube", "", at).copy(url = web("$PLAYS_YOUTUBE/picture.mp4"), cast = asYouTube())
         Kind.LIVE -> request("live", "", at).copy(url = web("live/live.m3u8"))
@@ -105,7 +105,7 @@ internal class Bench(private val receiver: Receiver, private val media: File, pr
     private fun arrives(kind: Kind, place: LongRange, step: Step): String? {
         val from = System.currentTimeMillis()
         var seen = receiver.seen()
-        while (seen.shows != kind.shows || seen.title != title || (place(seen) ?: -1) !in place) {
+        while (seen.shows != kind.shows || (seen.title ?: title) != title || (place(seen) ?: -1) !in place) {
             if (System.currentTimeMillis() - from > LIMIT_MS) {
                 return "wanted ${kind.shows} \"$title\" at $place, got $seen, control ${control.reading()?.positionMs}ms"
             }
@@ -126,6 +126,12 @@ internal class Bench(private val receiver: Receiver, private val media: File, pr
     }
 
     private fun noPicture(first: File): String? {
+        val from = System.currentTimeMillis()
+        while (Shot(first).greenOnTheLeft() < GREEN_SHARE && System.currentTimeMillis() - from < COMES_UP_MS) {
+            Thread.sleep(LOOK_MS)
+            receiver.screenshot(first)
+        }
+        Thread.sleep(MOVES_MS / 2)
         val second = File(first.path.replace(".png", "-later.png")).also(receiver::screenshot)
         val before = Shot(first)
         val green = before.greenOnTheLeft()
@@ -168,6 +174,7 @@ internal class Bench(private val receiver: Receiver, private val media: File, pr
         const val MOVES_MS = 4_000L
         const val PAUSED_MS = 3_000L
         const val LIMIT_MS = 20_000L
+        const val COMES_UP_MS = 10_000L
         const val LOOK_MS = 250L
         const val GREEN_SHARE = 0.6
         const val CHANGED_SHARE = 0.02

@@ -14,8 +14,6 @@ internal class Kodi(
     private val screen: (File) -> Unit,
     override val gaps: List<Gap>,
 ) : Receiver {
-    override val description = wanted("TOTUM_RECEIVER_DESCRIPTION")
-
     private val rpc = wanted("TOTUM_KODI_RPC")
 
     override fun screenshot(to: File) = screen(to)
