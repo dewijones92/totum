@@ -1,0 +1,13 @@
+name: Kids' corner sketch
+on: { push: { branches: [scratch/kids-sketch] } }
+permissions: { contents: read }
+jobs:
+  sketch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get install -y -q fonts-noto-cjk fonts-noto-color-emoji >/dev/null
+      - run: google-chrome --headless=new --no-sandbox --hide-scrollbars --window-size=1110,2300 --screenshot=sketch.png "file://$PWD/sketch.html"
+      - uses: actions/upload-artifact@v7
+        with: { name: sketch, path: sketch.png }
