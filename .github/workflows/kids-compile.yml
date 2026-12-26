@@ -1,0 +1,39 @@
+name: Kids' corner compiles
+
+on:
+  push:
+    branches: [scratch/kids-compile]
+
+concurrency:
+  group: kids-compile
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - run: ./gradlew --no-daemon --continue :lib:kids:test :app:compileDebugKotlin :app:compileDebugUnitTestKotlin :app:compileDebugAndroidTestKotlin
+      - if: ${{ !cancelled() }}
+        run: ./gradlew --no-daemon --continue :lib:kids:koverVerify :lib:kids:koverLog :app:testDebugUnitTest --tests "com.dewijones92.totum.kids.*" --tests "com.dewijones92.totum.ui.kids.*"
+      - if: ${{ !cancelled() }}
+        run: ./gradlew --no-daemon --continue detekt
+      - if: ${{ !cancelled() }}
+        run: git diff > detekt.patch; wc -l detekt.patch
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: detekt
+          path: detekt.patch
