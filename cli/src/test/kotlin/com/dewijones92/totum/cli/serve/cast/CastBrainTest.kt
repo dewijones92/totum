@@ -67,7 +67,7 @@ class CastBrainTest {
         val expected = DashManifest.build(
             2_000,
             CastVideo.Ladder(
-                listOf(CastVideo.Relayed(layout, "video/r0", DashManifest.bandwidthFor(videoUrl, layout.height))),
+                listOf(CastVideo.Relayed(layout, "video/r0.webm", DashManifest.bandwidthFor(videoUrl, layout.height))),
             ),
             CastAudio.Processed(
                 initUrl = "audio/init.mp4",
