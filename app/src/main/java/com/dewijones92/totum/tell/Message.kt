@@ -1,0 +1,55 @@
+package com.dewijones92.totum.tell
+
+/**
+ * Something the app tells whoever is holding the phone, in passing. Which of the two it is, is said where it is told,
+ * never guessed from the words: a [Failure] is never cut short by something that went well.
+ */
+sealed interface Message {
+    val words: String
+    val tag: String
+    val button: MessageButton?
+
+    data class Plain(
+        override val words: String,
+        override val tag: String,
+        override val button: MessageButton? = null,
+    ) : Message
+
+    data class Failure(
+        override val words: String,
+        override val tag: String,
+        override val button: MessageButton? = null,
+    ) : Message
+}
+
+/** What can be done about a message, offered for [atLeastMs] however few words it has. */
+class MessageButton(
+    val label: String,
+    val atLeastMs: Long = READING_AT_LEAST_MS,
+    val onTap: () -> Unit,
+)
+
+/** Went well and has nothing to tap: the only kind that may give way to a newer one. */
+internal val Message.isPassing: Boolean get() = this is Message.Plain && button == null
+
+/** For the log of a phone's report: what kind of message, and never its words. */
+internal val Message.kind: String
+    get() = (if (this is Message.Failure) "failure" else "plain") + (if (button == null) "" else " with a button") +
+        " [$tag, ${words.length} characters]"
+
+/** Long enough to read [message], from 4 to 10 seconds, and never shorter than its button asks for. */
+internal fun readingTimeMs(message: Message): Long = maxOf(
+    (BEFORE_READING_MS + message.words.length * PER_CHARACTER_MS).coerceIn(READING_AT_LEAST_MS, READING_AT_MOST_MS),
+    message.button?.atLeastMs ?: 0,
+)
+
+/**
+ * The most characters a toast shows whole on Android 15 with letters twice as large, measured on a phone 320 dp wide.
+ * Android cuts a toast after two lines.
+ */
+internal const val A_TOAST_SHOWS = 36
+
+private const val BEFORE_READING_MS = 1_500L
+private const val PER_CHARACTER_MS = 60L
+private const val READING_AT_LEAST_MS = 4_000L
+private const val READING_AT_MOST_MS = 10_000L
