@@ -11,6 +11,8 @@ import com.dewijones92.totum.playback.cast.CastFormat
 import com.dewijones92.totum.playback.cast.CastItem
 import com.dewijones92.totum.playback.cast.control.CastReading
 import com.dewijones92.totum.playback.cast.control.CastTrack
+import com.dewijones92.totum.playback.cast.control.FileKind
+import com.dewijones92.totum.playback.cast.control.TakesFile
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -96,6 +98,73 @@ class ChromecastPlayerTest {
         assertTrue(player.tellsOfAPicture("$nobody/stream", "jellyfin:42"))
         control.format = CastFormat.DASH
         assertTrue("DASH carries VP9", player.tellsOfAPicture(vp9))
+        player.stop()
+    }
+
+    private val takesAll: (FileKind) -> TakesFile = { TakesFile.As(it.type) }
+
+    @Test
+    fun `a device that takes the file is given the film and the song as they are, whatever the sound settings`() {
+        val fixtures = CastFixtures()
+        val film = fixtures.film("film.webm", "libvpx-vp9")
+        val song = fixtures.tone("song.wav", 8)
+        val player = readingPlayer()
+        control.format = CastFormat.HLS
+        control.takesFiles = takesAll
+        val sound = SoundSettings(boost = VolumeBoost.AUTO, skipSilence = true)
+
+        player.play(request(url = film.path, sound = sound, picture = true, startAtMs = 2_000))
+        player.play(request(url = song.path, sound = sound))
+
+        val (first, second) = control.whole
+        assertTrue(first.url, Regex("""http://pi:$port/c/[0-9a-f]{16}/original\.webm""").matches(first.url))
+        assertEquals("video/webm" to 2_000L, first.contentType to first.startAtMs)
+        assertEquals(FileKind("video/webm", "vp09") to film.length(), first.file?.let { it.kind to it.bytes })
+        assertTrue(first.picture)
+        assertEquals(FileKind("audio/wav") to song.length(), second.file?.let { it.kind to it.bytes })
+        assertFalse(second.picture)
+        player.stop()
+    }
+
+    @Test
+    fun `a film whose original is refused goes on as it goes today, from the place asked for`() {
+        val film = CastFixtures().film("film.mp4", "libx264").path
+        val player = readingPlayer()
+        control.format = CastFormat.HLS
+        control.takesFiles = takesAll
+        player.play(request(url = film, picture = true))
+
+        val instead = checkNotNull(control.whole.single().ifRefused?.invoke(3_000))
+
+        assertTrue(instead.theDeviceWouldNot)
+        assertTrue(instead.what.url, instead.what.url.endsWith("/hls.m3u8"))
+        assertEquals("application/vnd.apple.mpegurl" to 3_000L, instead.what.contentType to instead.what.startAtMs)
+        assertTrue(instead.what.picture)
+        player.stop()
+    }
+
+    @Test
+    fun `an original refused after the player was stopped goes no other way`() {
+        val film = CastFixtures().film("film.mp4", "libx264").path
+        val streams = streams()
+        val player = player(streams)
+        control.format = CastFormat.HLS
+        control.takesFiles = takesAll
+        player.play(request(url = film, picture = true))
+        player.stop()
+
+        assertNull(control.whole.single().ifRefused?.invoke(0))
+    }
+
+    @Test
+    fun `a Chromecast goes on getting its manifest`() {
+        val film = CastFixtures().film("film.mp4", "libx264").path
+        val player = readingPlayer()
+        control.takesFiles = takesAll
+
+        player.play(request(url = film, picture = true))
+
+        assertTrue(control.loads.single().url.endsWith("/manifest.mpd"))
         player.stop()
     }
 

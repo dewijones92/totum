@@ -3,12 +3,16 @@ package com.dewijones92.totum.playback.cast
 import androidx.media3.common.Player
 import com.dewijones92.totum.common.Breadcrumbs
 import com.dewijones92.totum.playback.cast.airplay.AirPlayControl
+import com.dewijones92.totum.playback.cast.control.CastLoad
 import com.dewijones92.totum.playback.cast.control.CastReading
 import com.dewijones92.totum.playback.cast.control.DlnaControl
+import com.dewijones92.totum.playback.cast.control.FileFacts
+import com.dewijones92.totum.playback.cast.control.FileKind
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredProtocol
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -59,6 +63,27 @@ class CastControlPlayerTest {
         }
 
         assertEquals(listOf(true, false), control.pictures)
+    }
+
+    @Test
+    fun `an original is loaded with what it is and with its other way`() {
+        val kind = FileKind("video/mp4", "hvc1")
+        val control = FakeCastControl()
+        val player = bridge(urlFor = { item, _ ->
+            val url = "http://192.168.0.5:8765/c/${item.id}/original.mp4"
+            NearbyStream(url, direct = false, picture = true) { title, startAtMs ->
+                CastLoad(url, kind.type, title, startAtMs, picture = true, file = FileFacts(kind, 9)) { null }
+            }
+        })
+        player.attach(control)
+
+        player.setMediaItems(listOf(FakeItem("film", "Film")), startIndex = 0, startPositionMs = 15_000L)
+        player.prepare()
+
+        val load = control.whole.single()
+        assertEquals(listOf("load:${load.url}|video/mp4|Film|15000"), control.calls.filter { it.startsWith("load") })
+        assertEquals(kind, load.file?.kind)
+        assertNotNull(load.ifRefused)
     }
 
     @Test

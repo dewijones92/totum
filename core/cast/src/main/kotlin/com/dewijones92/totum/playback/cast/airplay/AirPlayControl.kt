@@ -4,6 +4,8 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.playback.cast.CastFormat
 import com.dewijones92.totum.playback.cast.control.CastControl
 import com.dewijones92.totum.playback.cast.control.CastReading
+import com.dewijones92.totum.playback.cast.control.FileKind
+import com.dewijones92.totum.playback.cast.control.TakesFile
 import com.dewijones92.totum.playback.cast.discovery.AirPlayFeatures
 import java.io.IOException
 import java.net.DatagramPacket
@@ -324,6 +326,8 @@ public class AirPlayControl(
     override val showsPictures: Boolean get() = AirPlayFeatures.takesVideo(activeFeatures) ?: true
 
     override val whyUnreachable: String? get() = unreachableReason
+
+    override fun takes(file: FileKind): TakesFile = AirPlayFiles.takes(file)
 
     private val sessionLock = Any()
     private val generation = AtomicInteger(0)

@@ -63,6 +63,8 @@ internal class PiStreams(
         lookMs = lookMs,
     )
 
+    val originals = PiOriginals(server, tvs)
+
     val available: Boolean get() = base != null
 
     val relayed: Int get() = relay.offered()
