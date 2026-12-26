@@ -105,11 +105,6 @@ class AndroidPhoneUsePorts(private val context: Context) : PhoneUsePorts {
         )
     }
 
-    override fun hideNudge() {
-        nudges.cancel()
-        UnlockNudgeActivity.finishAll()
-    }
-
     private fun packagesHandling(vararg intents: Intent): Set<String> = intents.flatMap { intent ->
         context.packageManager.queryIntentActivities(intent, PackageManager.ResolveInfoFlags.of(0))
             .map { it.activityInfo.packageName }

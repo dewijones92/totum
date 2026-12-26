@@ -107,6 +107,9 @@ class PhoneUse(
 
     fun screenOn(): Boolean = ports.screenOn()
 
+    /** Where reading stopped, while usage access is off; null while it is on, or when nothing was ever read. */
+    fun stoppedReadingAt(): Instant? = if (accessGranted()) null else store.cursor()?.let(Instant::ofEpochMilli)
+
     fun update(source: String, change: (UnlockNudgeSettings) -> UnlockNudgeSettings) {
         val before = _settings.value
         val after = change(before).validated()

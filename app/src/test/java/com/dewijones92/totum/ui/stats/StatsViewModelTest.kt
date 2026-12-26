@@ -51,7 +51,12 @@ class StatsViewModelTest {
         listen("2026-10-01T10:00:00Z", "Chopin"),
     )
 
-    private fun model(access: Boolean = true, label: (String) -> String = { it }) = StatsViewModel(
+    private fun model(
+        access: Boolean = true,
+        screenOn: Boolean = false,
+        readUntil: Instant? = null,
+        label: (String) -> String = { it },
+    ) = StatsViewModel(
         load = { events },
         breaks = { emptyList() },
         exsurgeOn = { true },
@@ -59,7 +64,8 @@ class StatsViewModelTest {
         zone = { ZoneId.of("Europe/London") },
         computation = dispatcher,
         phoneAccess = { access },
-        screenOnNow = { false },
+        screenOnNow = { screenOn },
+        phoneReadUntil = { readUntil },
         appLabel = label,
     )
 
@@ -199,4 +205,21 @@ class StatsViewModelTest {
         assertFalse(model.page.value!!.phone.accessGranted)
         assertEquals(3, model.page.value!!.phone.today.unlocks)
     }
+
+    @Test
+    fun `with usage access taken away the screen time stands still and the page says until when`() =
+        runTest(dispatcher) {
+            val on = Instant.parse("2026-10-14T09:00:00Z")
+            events += StatEvent.PhoneUnlock(on.toEpochMilli(), "com.dewijones92.totum")
+            events += StatEvent.PhoneScreen(on.toEpochMilli(), true)
+            val stopped = on.plusSeconds(120)
+            val model = model(access = false, screenOn = true, readUntil = stopped)
+            model.reload()
+            advanceUntilIdle()
+
+            val phone = model.page.value!!.phone
+            assertEquals(stopped, phone.readUntil)
+            assertEquals(120_000L, phone.today.screenMs)
+            assertEquals(120_000L, phone.trend.screenMs)
+        }
 }

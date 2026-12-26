@@ -52,26 +52,39 @@ public data class BedtimeSettings(
         return end
     }
 
+    /** The night that [at] falls in, or null outside bedtime. */
+    public fun nightAt(at: Instant, zone: ZoneId): BedtimeNight? {
+        val end = runEnd(at, zone) ?: return null
+        val local = at.atZone(zone).toLocalDateTime()
+        val minute = local.hour * DayHours.MINUTES_PER_HOUR + local.minute
+        val sinceTheEveningBefore = startMinuteOfDay > wakeMinuteOfDay && minute < wakeMinuteOfDay
+        val evening = local.toLocalDate().minusDays(if (sinceTheEveningBefore) 1 else 0)
+        val start = evening.atTime(WeeklyWindow.timeOf(startMinuteOfDay)).atZone(zone).toInstant()
+        return BedtimeNight(minOf(start, at), end)
+    }
+
     public fun decide(now: Instant, zone: ZoneId, context: BedtimeContext): BedtimeDecision {
-        val end = runEnd(now, zone)
+        val night = nightAt(now, zone)
         return when {
             !enabled -> BedtimeDecision.Skip("bedtime is switched off")
-            end == null -> BedtimeDecision.Skip(
+            night == null -> BedtimeDecision.Skip(
                 "outside bedtime hours (${hhmm(startMinuteOfDay)} to ${hhmm(wakeMinuteOfDay)})"
             )
             context.timerArmed -> BedtimeDecision.Skip("a sleep timer is already armed")
             context.kidLocked -> BedtimeDecision.Skip("the kid lock is on")
             context.live -> BedtimeDecision.Skip("a live stream never ends")
-            context.declinedRunEnd == end -> BedtimeDecision.Skip("the timer was turned off for tonight")
-            else -> BedtimeDecision.Arm(end)
+            context.hasDeclined(night) -> BedtimeDecision.Skip("the timer was turned off for tonight")
+            else -> BedtimeDecision.Arm(night)
         }
     }
 
     public fun status(now: Instant, zone: ZoneId, context: BedtimeContext): BedtimeStatus {
-        val end = runEnd(now, zone)
+        val night = nightAt(now, zone)
         return when {
             !enabled -> BedtimeStatus.Off
-            end != null -> BedtimeStatus.Tonight(end, context.timerArmed, context.declinedRunEnd == end)
+            nights.isEmpty() -> BedtimeStatus.NoNights
+            startMinuteOfDay == wakeMinuteOfDay -> BedtimeStatus.NoHours
+            night != null -> BedtimeStatus.Tonight(night.end, context.timerArmed, context.hasDeclined(night))
             else -> nextStart(now, zone)?.let(BedtimeStatus::Upcoming) ?: BedtimeStatus.Off
         }
     }
@@ -89,21 +102,51 @@ public data class BedtimeSettings(
     }
 }
 
+public data class BedtimeNight(val start: Instant, val end: Instant) {
+    /**
+     * New hours move a night's start or end, and it is still the same night while the two overlap. The night after
+     * starts once this one has ended, so it never does.
+     */
+    public fun isTheSameNightAs(other: BedtimeNight): Boolean = start < other.end && other.start < end
+
+    public fun encode(): String = "$start$SEPARATOR$end"
+
+    public companion object {
+        private const val SEPARATOR = "/"
+        private const val LAST_MINUTE_SECONDS = 60L
+
+        /** Before 2026-12-25 only the end was kept: its last minute stands for that night. */
+        public fun decode(text: String): BedtimeNight {
+            val parts = text.split(SEPARATOR).map(Instant::parse)
+            val end = parts.last()
+            return BedtimeNight(if (parts.size > 1) parts.first() else end.minusSeconds(LAST_MINUTE_SECONDS), end)
+        }
+    }
+}
+
 public data class BedtimeContext(
     val timerArmed: Boolean,
     val kidLocked: Boolean,
     val live: Boolean,
-    val declinedRunEnd: Instant?,
-)
+    val declined: BedtimeNight?,
+) {
+    internal fun hasDeclined(night: BedtimeNight): Boolean = declined?.isTheSameNightAs(night) == true
+}
 
 public sealed interface BedtimeDecision {
-    public data class Arm(val runEnd: Instant) : BedtimeDecision
+    public data class Arm(val night: BedtimeNight) : BedtimeDecision
 
     public data class Skip(val why: String) : BedtimeDecision
 }
 
 public sealed interface BedtimeStatus {
     public data object Off : BedtimeStatus
+
+    /** Switched on, but no night is chosen, so it never begins. */
+    public data object NoNights : BedtimeStatus
+
+    /** Switched on, but it ends at the minute it starts, so it never begins. */
+    public data object NoHours : BedtimeStatus
 
     public data class Upcoming(val at: Instant) : BedtimeStatus
 

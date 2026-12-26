@@ -57,6 +57,10 @@
         <item quantity="other">🔓 Unlocks in %d days</item>
     </plurals>
     <string name="phone_use_stats_average">📊 Average a day</string>
+    <plurals name="phone_use_stats_average_of">
+        <item quantity="one">📊 Average a day, over the %d day counted</item>
+        <item quantity="other">📊 Average a day, over the %d days counted</item>
+    </plurals>
     <string name="phone_use_stats_average_value">%1$s unlocks · %2$s</string>
     <string name="phone_use_stats_first_apps">📲 First app after an unlock</string>
     <string name="phone_use_stats_nudges">⏳ Unlock nudges</string>
@@ -64,6 +68,7 @@
     <string name="phone_use_stats_nudge_continued">✅ Continued</string>
     <string name="phone_use_stats_nudge_left">🏠 Went home</string>
     <string name="phone_use_stats_nudge_unanswered">🤷 Left without answering</string>
+    <string name="phone_use_stats_read_until">⏸️ Counted until %1$s, usage access is off</string>
     <string name="phone_use_stats_none">📭 No unlocks recorded yet</string>
     <plurals name="phone_use_stats_unlocks_count">
         <item quantity="one">%d unlock</item>

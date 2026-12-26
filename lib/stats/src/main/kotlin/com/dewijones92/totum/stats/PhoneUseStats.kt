@@ -37,6 +37,15 @@ public fun screenSessions(events: List<StatEvent>, now: Long, screenOnNow: Boole
     return ScreenSessions(sessions, unpaired)
 }
 
+/** [readUntil] is where reading stopped, when it has: a screen that was on then is counted no further. */
+private fun sessionsRead(
+    events: List<StatEvent>,
+    now: Long,
+    screenOnNow: Boolean,
+    readUntil: Long?,
+): List<ScreenSession> =
+    screenSessions(events, readUntil ?: now, screenOnNow || readUntil != null).sessions
+
 private data class Chunk(val day: LocalDate, val hour: Int, val ms: Long)
 
 private fun ScreenSession.chunks(zone: ZoneId): List<Chunk> {
@@ -67,10 +76,16 @@ public data class PhoneToday(
     val perHour: List<Bar>,
 )
 
-public fun phoneToday(events: List<StatEvent>, now: Instant, zone: ZoneId, screenOnNow: Boolean): PhoneToday {
+public fun phoneToday(
+    events: List<StatEvent>,
+    now: Instant,
+    zone: ZoneId,
+    screenOnNow: Boolean,
+    readUntil: Instant? = null,
+): PhoneToday {
     val today = now.atZone(zone).toLocalDate()
     val unlocks = events.unlockAts().onDay(today, zone)
-    val chunks = screenSessions(events, now.toEpochMilli(), screenOnNow).sessions
+    val chunks = sessionsRead(events, now.toEpochMilli(), screenOnNow, readUntil?.toEpochMilli())
         .flatMap { it.chunks(zone) }.filter { it.day == today }
     val perHour = (0 until HOURS_IN_DAY).map { hour ->
         Bar(
@@ -83,8 +98,8 @@ public fun phoneToday(events: List<StatEvent>, now: Instant, zone: ZoneId, scree
     return PhoneToday(
         unlocks = unlocks.size,
         screenMs = chunks.sumOf { it.ms },
-        longestGapMs = longestGapMs(unlocks, now.toEpochMilli()),
-        sinceLastUnlockMs = unlocks.lastOrNull()?.let { now.toEpochMilli() - it },
+        longestGapMs = longestGapMs(unlocks, (readUntil ?: now).toEpochMilli()),
+        sinceLastUnlockMs = unlocks.lastOrNull()?.takeIf { readUntil == null }?.let { now.toEpochMilli() - it },
         perHour = perHour,
     )
 }
@@ -95,10 +110,20 @@ private fun longestGapMs(unlocksToday: List<Long>, now: Long): Long? {
     return (between + (now - unlocksToday.last())).max()
 }
 
-public data class PhoneTrend(val days: Int, val bars: List<Bar>, val unlocks: Int, val screenMs: Long) {
-    val averageUnlocksPerDay: Double get() = unlocks.toDouble() / days
-    val averageScreenMsPerDay: Long get() = screenMs / days
+/** [daysCounted] leaves out the days before the first record and those after reading stopped. */
+public data class PhoneTrend(
+    val days: Int,
+    val bars: List<Bar>,
+    val unlocks: Int,
+    val screenMs: Long,
+    val daysCounted: Int = days,
+) {
+    val averageUnlocksPerDay: Double get() = unlocks.toDouble() / daysCounted
+    val averageScreenMsPerDay: Long get() = screenMs / daysCounted
 }
+
+private fun firstRecord(events: List<StatEvent>): Long? =
+    events.filter { it is StatEvent.PhoneUnlock || it is StatEvent.PhoneScreen }.minOfOrNull { it.at }
 
 public fun phoneTrend(
     events: List<StatEvent>,
@@ -106,10 +131,11 @@ public fun phoneTrend(
     now: Instant,
     zone: ZoneId,
     screenOnNow: Boolean,
+    readUntil: Instant? = null,
 ): PhoneTrend {
     val today = now.atZone(zone).toLocalDate()
     val unlocksByDay = events.unlockAts().groupBy { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() }
-    val screenByDay = screenSessions(events, now.toEpochMilli(), screenOnNow).sessions
+    val screenByDay = sessionsRead(events, now.toEpochMilli(), screenOnNow, readUntil?.toEpochMilli())
         .flatMap { it.chunks(zone) }.groupBy({ it.day }, { it.ms })
     val bars = (days - 1 downTo 0).map { back ->
         val day = today.minusDays(back.toLong())
@@ -120,13 +146,22 @@ public fun phoneTrend(
             screenByDay[day].orEmpty().sum()
         )
     }
-    return PhoneTrend(days, bars, bars.sumOf { it.plays }, bars.sumOf { it.heardMs })
+    fun dayOf(at: Instant) = at.atZone(zone).toLocalDate().toString()
+    val first = firstRecord(events)?.let { dayOf(Instant.ofEpochMilli(it)) }
+    val last = dayOf(readUntil ?: now)
+    val counted = bars.count { first != null && it.key in first..last }.coerceAtLeast(1)
+    return PhoneTrend(days, bars, bars.sumOf { it.plays }, bars.sumOf { it.heardMs }, counted)
 }
 
 public data class UnlockRow(val at: Long, val firstApp: String?, val screenMs: Long?)
 
-public fun unlockRows(events: List<StatEvent>, now: Long, screenOnNow: Boolean): List<UnlockRow> {
-    val sessions = screenSessions(events, now, screenOnNow).sessions
+public fun unlockRows(
+    events: List<StatEvent>,
+    now: Long,
+    screenOnNow: Boolean,
+    readUntil: Long? = null,
+): List<UnlockRow> {
+    val sessions = sessionsRead(events, now, screenOnNow, readUntil)
     return events.filterIsInstance<StatEvent.PhoneUnlock>().distinctBy { it.at }.sortedBy { it.at }.map { unlock ->
         UnlockRow(
             unlock.at,

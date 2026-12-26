@@ -6,6 +6,8 @@
     <string name="bedtime_switch">Arm the sleep timer at bedtime</string>
     <string name="bedtime_switch_summary">Stop after the current item once bedtime has begun</string>
     <string name="bedtime_status_off">💤 Bedtime timer is off</string>
+    <string name="bedtime_status_no_nights">⚠️ Switched on, but no night is chosen, so it never starts</string>
+    <string name="bedtime_status_no_hours">⚠️ Switched on, but it starts and ends at %1$s, so it never starts</string>
     <string name="bedtime_status_upcoming">🌙 Bedtime starts at %1$s</string>
     <string name="bedtime_status_waiting">🌙 It is bedtime until %1$s: what you play next will stop when it ends</string>
     <string name="bedtime_status_armed">😴 Stopping after this item, then fading out (bedtime until %1$s)</string>

@@ -3,7 +3,7 @@ title: Phone use — unlocks, screen time and an optional "still want in?" nudge
 kind: feature
 area: library
 status: built 2026-11-13 — checked on totum-api35 (see Verified); not yet on Dewi's phone, which needs Usage access
-updated: 2026-11-14
+updated: 2026-12-25
 ---
 
 # 📱 Phone use
@@ -24,15 +24,18 @@ many times … maybe lock the phone … not be able to open the phone more than 
   | 📅 Today | unlocks, screen on, longest gap between unlocks (same day), time since the last unlock | — |
   | 🕰️ Unlocks per hour today | 24 bars | tap an hour: its unlocks |
   | 📈 Trend | 7 or 30 days, unlocks or screen time | tap a day: its unlocks |
-  | 📊 Summary | unlocks in the range, average a day | — |
+  | 📊 Summary | unlocks in the range, average a day (over the days there are records for, and it says how many when that is fewer) | — |
   | 📲 First app after an unlock | ranked, with the screen time that followed | tap an app: its unlocks |
   | ⏳ Unlock nudges | shown, continued, went home, left without answering | — |
 
+  With usage access taken away, screen time and gaps end where reading stopped, and the section says
+  "⏸️ Counted until Wed 14 Oct, 10:02, usage access is off" (2026-12-25; before, a screen that was on then counted 24 hours a day).
   Each unlock row says the time, the app it opened to and how long the screen then stayed on.
 - **⏳ Unlock nudge (Settings → 📱 Phone use), off by default.** "Nudge me if I unlock within [2–30, default 10] min of the
   last unlock". When it fires: a full-screen "⏳ You unlocked 3 min ago (14 today). Still want in?" with **Not now** (home
   screen) and **Continue**, enabled after 5 s with a countdown. **It never blocks the phone**: Back and Home work, and it
-  closes itself if it is left or alone for 90 s. Android does not let an app lock a phone, and the page says so.
+  closes itself if it is left or alone for 90 s; its notification goes from the shade after 90 s too (2026-12-25; before, one
+  nobody answered stayed there with old words). Android does not let an app lock a phone, and the page says so.
 - **Stays out of the way** of a call, the camera, navigation, Exsurge, a ringing alarm, the kid lock and a video playing
   with Totum in front; the log says which.
 - The nudge starts directly over other apps when "Display over other apps" is granted (as Exsurge's takeover); otherwise

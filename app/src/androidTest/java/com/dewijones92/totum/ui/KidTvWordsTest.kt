@@ -32,6 +32,13 @@ class KidTvWordsTest {
     fun readyNamesThePlaylistAndTheTv() = says(KidTvStatus.Ready, "▶️ Peppa on Living room")
 
     @Test
+    fun readyWithItsPlaylistUnpinnedSaysChooseAgain() = says(
+        KidTvStatus.Ready,
+        "❌ The chosen playlist is no longer pinned. Choose one again.",
+        pinTitle = null,
+    )
+
+    @Test
     fun startingNamesTheTv() = says(KidTvStatus.Starting("Living room", "Peppa"), "⏳ Starting on Living room")
 
     @Test

@@ -302,6 +302,57 @@ class PhoneUseStatsTest {
     }
 
     @Test
+    fun `an average counts only the days there are records for`() {
+        val events = (4..13).flatMap { day ->
+            listOf(8, 9, 10).map { unlock("2026-11-%02dT%02d:00:00Z".format(day, it)) }
+        }
+        val now = Instant.parse("2026-11-13T12:00:00Z")
+
+        val month = phoneTrend(events, 30, now, london, false)
+        assertEquals(10, month.daysCounted)
+        assertEquals(3.0, month.averageUnlocksPerDay, 0.0001)
+
+        val stopped = phoneTrend(events, 30, Instant.parse("2026-11-20T12:00:00Z"), london, false, readUntil = now)
+        assertEquals("the days after reading stopped are not days without the phone", 10, stopped.daysCounted)
+
+        val quiet = phoneTrend(events, 30, Instant.parse("2026-11-14T12:00:00Z"), london, false)
+        assertEquals("a day that was read and had no unlock does count", 11, quiet.daysCounted)
+        assertEquals(1, phoneTrend(emptyList(), 30, now, london, false).daysCounted)
+    }
+
+    @Test
+    fun `a screen that was on when reading stopped is counted no further, for days on end`() {
+        val events = listOf(
+            unlock("2026-11-10T09:00:01Z", "com.whatsapp"),
+            screen("2026-11-10T09:00:00Z", true),
+        )
+        val now = Instant.parse("2026-11-13T12:00:00Z")
+        val stopped = Instant.parse("2026-11-10T09:06:00Z")
+
+        listOf(true, false).forEach { onNow ->
+            val week = phoneTrend(events, 7, now, london, onNow, readUntil = stopped)
+            assertEquals("screen on now: $onNow", 6 * minute, week.screenMs)
+            assertEquals(0L, phoneToday(events, now, london, onNow, readUntil = stopped).screenMs)
+            val row = unlockRows(events, now.toEpochMilli(), onNow, readUntil = stopped.toEpochMilli()).single()
+            assertEquals(6 * minute - 1_000, row.screenMs)
+        }
+    }
+
+    @Test
+    fun `gaps end where reading stopped, and nobody knows the time since the last unlock`() {
+        val events = listOf(unlock("2026-11-13T08:00:00Z"), unlock("2026-11-13T09:00:00Z"))
+        val today = phoneToday(
+            events,
+            Instant.parse("2026-11-13T18:00:00Z"),
+            london,
+            screenOnNow = true,
+            readUntil = Instant.parse("2026-11-13T09:30:00Z"),
+        )
+        assertEquals(hour, today.longestGapMs)
+        assertNull(today.sinceLastUnlockMs)
+    }
+
+    @Test
     fun `the apps opened first after an unlock are ranked by how many times and carry the time that followed`() {
         val events = listOf(
             unlock("2026-11-13T08:00:00Z", "com.whatsapp"),

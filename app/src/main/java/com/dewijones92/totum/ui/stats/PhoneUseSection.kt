@@ -8,9 +8,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -18,6 +20,9 @@ import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
 import com.dewijones92.totum.phoneuse.UsageAccessCard
 import com.dewijones92.totum.stats.TopEntry
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 internal fun LazyListScope.phoneUse(page: StatsViewModel.PhonePage, byTime: Boolean, actions: PhoneUseActions) {
     item { SectionTitle(R.string.phone_use_stats_title) }
@@ -27,6 +32,7 @@ internal fun LazyListScope.phoneUse(page: StatsViewModel.PhonePage, byTime: Bool
         if (page.accessGranted) item { Hint(R.string.phone_use_stats_none) }
         return
     }
+    page.readUntil?.let { until -> item { ReadUntil(until) } }
     item { TodayCard(page) }
     item { Hint(R.string.phone_use_stats_per_hour) }
     item { BarChart(page.today.perHour, false, R.plurals.phone_use_stats_unlocks_count, onBar = actions.onBar) }
@@ -39,6 +45,17 @@ internal fun LazyListScope.phoneUse(page: StatsViewModel.PhonePage, byTime: Bool
     firstAppRows(page, actions.onApp, actions.appLabel)
     item { NudgeCard(page) }
 }
+
+@Composable
+private fun ReadUntil(until: Instant) = Text(
+    stringResource(
+        R.string.phone_use_stats_read_until,
+        DateTimeFormatter.ofPattern("EEE d MMM, HH:mm", LocalConfiguration.current.locales[0])
+            .format(until.atZone(ZoneId.systemDefault())),
+    ),
+    style = MaterialTheme.typography.bodyMedium,
+    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).testTag("phone-use-read-until"),
+)
 
 @Composable
 private fun TodayCard(page: StatsViewModel.PhonePage) = StatCard(R.string.phone_use_stats_today) {
@@ -79,7 +96,11 @@ private fun TrendTotals(page: StatsViewModel.PhonePage) = StatCard(R.string.phon
         pluralStringResource(R.plurals.phone_use_stats_unlocks_count, trend.unlocks, trend.unlocks),
     )
     StatLine(
-        stringResource(R.string.phone_use_stats_average),
+        if (trend.daysCounted < trend.days) {
+            pluralStringResource(R.plurals.phone_use_stats_average_of, trend.daysCounted, trend.daysCounted)
+        } else {
+            stringResource(R.string.phone_use_stats_average)
+        },
         stringResource(
             R.string.phone_use_stats_average_value,
             "%.1f".format(trend.averageUnlocksPerDay),

@@ -18,7 +18,12 @@ import com.dewijones92.totum.ui.common.deviceStateWords
 @Composable
 internal fun kidTvStatusText(status: KidTvStatus, pinTitle: String?, tv: String?): String = when (status) {
     KidTvStatus.NotSetUp -> stringResource(R.string.kidtv_tile_set_up)
-    KidTvStatus.Ready -> stringResource(R.string.kidtv_tile_ready, pinTitle.orEmpty(), tv.orEmpty())
+    KidTvStatus.Ready ->
+        if (pinTitle == null) {
+            stringResource(R.string.kidtv_failed_gone)
+        } else {
+            stringResource(R.string.kidtv_tile_ready, pinTitle, tv.orEmpty())
+        }
     is KidTvStatus.Starting -> deviceStateWords(DeviceMarkState.STARTING, status.tv)
     is KidTvStatus.On -> stringResource(R.string.kidtv_tile_on, status.title, status.tv)
     is KidTvStatus.Failed -> kidTvFailureText(status.failure)

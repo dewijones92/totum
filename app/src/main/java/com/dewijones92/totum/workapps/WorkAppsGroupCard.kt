@@ -125,20 +125,26 @@ private fun HoursSection(group: QuietGroup, update: SettingsUpdate) {
     val locale = LocalConfiguration.current.locales[0]
     DayOfWeek.entries.forEach { day ->
         val name = day.getDisplayName(TextStyle.FULL, locale)
-        DayRow(group.id, name, group.window.hoursOn(day)) { hours ->
+        DayRow(group.id, name, group.window.hoursOn(day), group.hoursWhenOn(day)) { hours ->
             update("hours ${group.id} $day") { it.withDay(group.id, day, hours) }
         }
     }
 }
 
 @Composable
-internal fun DayRow(groupId: String, name: String, hours: DayHours?, onChange: (DayHours?) -> Unit) {
+internal fun DayRow(
+    groupId: String,
+    name: String,
+    hours: DayHours?,
+    whenOn: DayHours,
+    onChange: (DayHours?) -> Unit,
+) {
     var picking by rememberSaveable("$groupId-$name") { mutableStateOf<Boolean?>(null) }
     var refused by rememberSaveable("$groupId-$name", hours?.toString()) { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
         Switch(
             checked = hours != null,
-            onCheckedChange = { on -> onChange(if (on) QuietGroup.DEFAULT_DAY else null) },
+            onCheckedChange = { on -> onChange(if (on) whenOn else null) },
             modifier = Modifier.testTag("work-apps-day-$groupId-$name").padding(end = 12.dp),
         )
         Text(
