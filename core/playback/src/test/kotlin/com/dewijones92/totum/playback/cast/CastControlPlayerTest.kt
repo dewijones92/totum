@@ -414,6 +414,55 @@ class CastControlPlayerTest {
         assertEquals(1, lostReasons.size)
     }
 
+    private fun playingFrom(
+        startMs: Long,
+        reachedMs: Long,
+        clock: () -> Long,
+    ): Pair<CastControlBridge<FakeItem>, FakeCastControl> {
+        val control = FakeCastControl()
+        val player = bridge(now = clock)
+        player.attach(control)
+        player.setPlayWhenReady(true)
+        player.setMediaItems(listOf(FakeItem("ep1", "Episode 1")), startIndex = 0, startPositionMs = startMs)
+        player.prepare()
+        control.currentReading = CastReading(reachedMs, 300_000L, playing = true, atMs = clock())
+        player.pollOnce()
+        return player to control
+    }
+
+    @Test
+    fun `letting go of a device keeps the place it had reached`() {
+        var clockMs = 1_000L
+        val (player, _) = playingFrom(15_000L, 60_000L) { clockMs }
+        clockMs = 1_500L
+
+        player.detach()
+
+        assertEquals(60_500L, player.positionNow())
+    }
+
+    @Test
+    fun `a device that goes silent leaves the last place it told, with no time added`() {
+        var clockMs = 1_000L
+        val (player, control) = playingFrom(15_000L, 60_000L) { clockMs }
+        clockMs = 31_000L
+
+        control.onLost("the TV stopped answering")
+
+        assertEquals(60_000L, player.positionNow())
+    }
+
+    @Test
+    fun `the same device chosen again is sent the item again, from the place it had reached`() {
+        val (player, _) = playingFrom(15_000L, 60_000L) { 1_000L }
+        val again = FakeCastControl()
+
+        player.attach(again)
+        player.prepare()
+
+        assertTrue(again.calls.toString(), again.calls.single().endsWith("|Episode 1|60000"))
+    }
+
     @Test
     fun `volume sets DLNA level and respects AirPlay volume refusal`() {
         val volumes = mutableListOf<Int?>()

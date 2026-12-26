@@ -101,7 +101,10 @@ internal class NearbyCastSession(
         )
         session.switchTo(player)
         when {
-            hadItem -> player.play()
+            hadItem -> {
+                player.prepare()
+                player.play()
+            }
             requestItemIfIdle -> session.wantsAnItem()
         }
     }

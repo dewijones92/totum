@@ -89,7 +89,7 @@ internal class CastControlBridge<T>(
             previous?.let { clearCallbacks(it) }
             if (loadedOn !== control) loadedOn = null
             activeControl = control
-            reading = null
+            keepThePlaceLocked { it.positionAt(now()) }
             ended = false
             failed = false
             initialVolume = if (control.volumeRefusal() == null) control.volumePercent() else null
@@ -118,7 +118,7 @@ internal class CastControlBridge<T>(
             cancelPollLocked()
             old = activeControl
             activeControl = null
-            reading = null
+            keepThePlaceLocked { it.positionAt(now()) }
             ended = false
             failed = false
             prepared = false
@@ -252,7 +252,7 @@ internal class CastControlBridge<T>(
         synchronized(lock) {
             cancelPollLocked()
             prepared = false
-            reading = null
+            keepThePlaceLocked { it.positionAt(now()) }
             ended = false
             failed = false
             loadedOn = null
@@ -448,7 +448,7 @@ internal class CastControlBridge<T>(
             if (activeControl !== control) return
             cancelPollLocked()
             activeControl = null
-            reading = null
+            keepThePlaceLocked { it.positionMs }
             prepared = false
             ended = false
             failed = false
@@ -461,6 +461,11 @@ internal class CastControlBridge<T>(
         onVolumeChanged(null)
         onStateChanged()
         onLost(reason)
+    }
+
+    private fun keepThePlaceLocked(at: (CastReading) -> Long) {
+        if (!ended || failed) reading?.let { askedMs = at(it).coerceAtLeast(0L) }
+        reading = null
     }
 
     private fun startPollLocked() {
