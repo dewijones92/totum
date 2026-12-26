@@ -11,6 +11,31 @@ updated: 2026-12-26
 A small app for an Android TV that plays what Totum on the phone sends it. Why it is made this way, and what somebody on the same
 Wi-Fi could still do: [ADR 297](../adr/0297-totum-tv-is-a-small-app-that-follows-the-phones-screen-link.md).
 
+## Putting it on a TV
+
+The TV needs Android 7 or newer. Its app is one file, always at the same address, in the release called
+[`tv`](https://github.com/dewijones92/totum/releases/tag/tv):
+
+`https://github.com/dewijones92/totum/releases/download/tv/totum-tv.apk`
+
+**Once, on the TV:**
+
+1. 📥 Open that address in a browser or a downloader app on the TV, or bring the file on a USB stick. Android asks whether that app may
+   install unknown apps: allow it, and install.
+2. 📺 Open **Totum TV**. It says "Ready for your phone".
+
+**Once, on the phone** (with the newest Totum, on the same Wi-Fi):
+
+3. 📱 Tap the Cast button, and choose the TV. It stands first, as "Totum TV · asks for a PIN once".
+4. 🔐 Type the PIN the TV shows.
+5. ✅ The TV asks "May Totum TV open by itself?" Choose **Open that page**, and turn on Totum TV there (Android calls it "Display over
+   other apps"). Android 9 and older do not ask. Some TVs have no such page: then open Totum TV on the TV before you send something.
+
+**From then on** it opens by itself when you send something, also after the TV was switched off and on. Nobody has to open it again.
+**A newer one** is installed the same way, over the old one. The pairing stays. The phone says so when the TV's is too old.
+
+If it does not come by itself, open Totum TV on the TV and send it again. No real TV has been tried yet: see "Not proven" below.
+
 ## On the TV
 
 - **Waiting:** the TV's name and three steps. It also says when there is no network, when Android does not let it use the local network,
@@ -32,8 +57,7 @@ Wi-Fi could still do: [ADR 297](../adr/0297-totum-tv-is-a-small-app-that-follows
 - Once a phone is paired, a small service keeps the TV findable: while another app is open, after an update, and from the moment the TV
   starts. "Always ready for your phone" on the waiting screen turns it off after a second press, and on again with one.
 - **It opens by itself**, and wakes the TV, when a paired phone plays something. Not when a phone only connects or sends something paused.
-  No sound is heard before it is on the
-  screen. From Android 10 Android wants "Display over other apps" for this; Totum TV asks once.
+  No sound is heard before it is on the screen. From Android 10 Android wants "Display over other apps" for this; Totum TV asks once.
 - **Where it may not open**, the phone hears that Totum TV is not on the screen, and nothing plays.
 - **The screen goes back** to what was there when the phone lets go, or half a minute after the end, if it opened by itself. While the
   phone still looks up the next item, it stays, whatever made the queue go on: an end, a refusal, a stall, a press. If anybody has
@@ -79,3 +103,4 @@ counts the Totum TVs.
 - Sound the TV has no decoder for (Dolby, DTS), and telling the phone more exactly what it plays:
   [Totum TV decodes for itself](../todos/totum-tv-decodes-for-itself.md).
 - Subtitles, and an update check on the TV.
+- On the TV's screen a tablet is still called "the phone". On the tablet itself every text says "tablet".
