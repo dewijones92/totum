@@ -84,9 +84,8 @@ private fun Page(
             BackHeader(stringResource(R.string.kids_title), onBack, scrollsAway = false)
             LazyColumn(Modifier.weight(1f).testTag(KIDS_PAGE_TAG)) {
                 item {
-                    val wardrobe = remember(playing) { corner.voyage().wardrobe }
                     val clock = rememberSceneClock(watched = !playing)
-                    KidsBanner(Modifier.fillMaxWidth().height(200.dp), clock, wardrobe) {}
+                    KidsBanner(Modifier.fillMaxWidth().height(200.dp), clock, rememberWardrobe(corner)) {}
                 }
                 item { Start(corner, settings, recorder) }
                 item { if (LocalDriver.current.known) DriverChoices(corner.driver, recorder) }

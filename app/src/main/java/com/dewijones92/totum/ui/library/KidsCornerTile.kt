@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
@@ -18,10 +17,10 @@ import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
 import com.dewijones92.totum.kids.KidsCorner
 import com.dewijones92.totum.ui.kids.KidsBanner
+import com.dewijones92.totum.ui.kids.rememberWardrobe
 
 @Composable
 internal fun KidsCornerTile(corner: KidsCorner, onOpen: () -> Unit) {
-    val wardrobe = remember { corner.voyage().wardrobe }
     val scheme = MaterialTheme.colorScheme
     Column(
         modifier = Modifier
@@ -32,7 +31,7 @@ internal fun KidsCornerTile(corner: KidsCorner, onOpen: () -> Unit) {
             .clickable(onClick = onOpen)
             .testTag(KIDS_CORNER_TILE_TAG),
     ) {
-        KidsBanner(Modifier.fillMaxWidth().height(132.dp), wardrobe = wardrobe)
+        KidsBanner(Modifier.fillMaxWidth().height(132.dp), wardrobe = rememberWardrobe(corner))
         Text(
             text = stringResource(R.string.kids_title),
             style = MaterialTheme.typography.titleMedium,

@@ -6,12 +6,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.FloatState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.dewijones92.totum.kids.KidsCorner
 import com.dewijones92.totum.kids.mango.Wardrobe
 
 @Composable
@@ -41,6 +45,13 @@ internal fun KidsBanner(
             onTouch = onTouch,
         )
     }
+}
+
+@Composable
+internal fun rememberWardrobe(corner: KidsCorner): Wardrobe {
+    val journey by corner.journey.collectAsStateWithLifecycle()
+    LaunchedEffect(corner) { corner.readTheJourney() }
+    return journey?.wardrobe ?: Wardrobe()
 }
 
 internal const val DARK = 0.4f

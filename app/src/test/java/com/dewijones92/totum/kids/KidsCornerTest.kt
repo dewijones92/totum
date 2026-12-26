@@ -4,12 +4,15 @@ import com.dewijones92.totum.common.Breadcrumbs
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.kidlock.KidLock
 import com.dewijones92.totum.kidlock.LockedOver
+import com.dewijones92.totum.kids.mango.Wardrobe
 import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.playback.fake.FakePlaybackController
 import com.dewijones92.totum.ui.kids.KidsPictures
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -198,6 +201,49 @@ class KidsCornerTest {
     fun `every animal that can drive has a picture in the app`() {
         val folder = listOf(File("src/main/assets"), File("app/src/main/assets")).first(File::isDirectory)
         assertEquals(emptyList<String>(), Driver.ANIMALS.filterNot { File(folder, KidsPictures.fileOf(it)).exists() })
+    }
+
+    private inner class WatchedStore(val kept: Voyage, val meanwhile: () -> Unit = {}) : KidsStore by store {
+        val readOn = mutableListOf<Thread>()
+        var askedHowItGoes = 0
+            private set
+
+        override fun voyage(): Voyage {
+            readOn += Thread.currentThread()
+            meanwhile()
+            return kept
+        }
+
+        override fun howItGoes(): HowItGoes {
+            askedHowItGoes++
+            return store.howItGoes()
+        }
+    }
+
+    private val capped = Voyage(wardrobe = Wardrobe().after(Stop.PATCH, ride = 0))
+    private val hatted = capped.copy(wardrobe = capped.wardrobe.after(Stop.BAKERY, ride = 0))
+
+    @Test
+    fun `the journey is read when somebody asks, away from the thread that draws, and then follows the games`() =
+        runTest {
+            val kept = WatchedStore(capped)
+            val page = KidsCorner(kept, lock, SilentKidsVoice())
+            assertNull(page.journey.value)
+            assertEquals("it was read before anybody asked", 0, kept.readOn.size)
+            assertEquals("how it goes was read before anybody asked", 0, kept.askedHowItGoes)
+            repeat(2) { page.readTheJourney() }
+            assertEquals(capped, page.journey.value)
+            assertNotEquals(Thread.currentThread(), kept.readOn.single())
+            page.keep(hatted)
+            assertEquals(hatted, page.journey.value)
+        }
+
+    @Test
+    fun `what the games keep while an older journey is being read is not overwritten by it`() = runTest {
+        lateinit var page: KidsCorner
+        page = KidsCorner(WatchedStore(capped) { page.keep(hatted) }, lock, SilentKidsVoice())
+        page.readTheJourney()
+        assertEquals(hatted, page.journey.value)
     }
 
     private companion object {

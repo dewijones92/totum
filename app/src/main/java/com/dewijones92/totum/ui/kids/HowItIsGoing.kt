@@ -142,7 +142,7 @@ private fun JourneyCard(corner: KidsCorner) = PageCard(Modifier.testTag(KIDS_JOU
         style = MaterialTheme.typography.titleMedium,
         modifier = Modifier.padding(horizontal = 16.dp),
     )
-    Note(stringResource(R.string.kids_journey_at, stringResource(journey.train.title)))
+    journey?.let { Note(stringResource(R.string.kids_journey_at, stringResource(it.train.title))) }
 }
 
 internal const val KIDS_LEVEL_TAG = "kids-level-"
