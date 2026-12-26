@@ -11,13 +11,18 @@ class OriginalFirstTest {
         var refuses: (CastLoad) -> Boolean = { false }
         var during: () -> Unit = {}
         var at: CastReading? = null
+        var canStartPaused = false
+        override var startsPaused = false
+            set(value) {
+                field = value && canStartPaused
+            }
         override var onEnded: (failed: Boolean) -> Unit = {}
         override var onLost: (reason: String) -> Unit = {}
         override fun load(url: String, contentType: String, title: String, startAtMs: Long, picture: Boolean) =
             error("a whole load is wanted")
 
         override fun load(what: CastLoad) {
-            told += "load ${what.url} from ${what.startAtMs}"
+            told += "load ${what.url} from ${what.startAtMs}" + if (startsPaused) " paused" else ""
             during()
             if (refuses(what)) onEnded(true)
         }
@@ -178,6 +183,45 @@ class OriginalFirstTest {
         goOn()
 
         assertEquals(listOf("load list from 40000", "pause true"), device.told.takeLast(2))
+    }
+
+    @Test
+    fun `an original sent paused goes the other way paused, with nothing after it`() {
+        device.canStartPaused = true
+        device.refuses = { it.url == "whole" }
+        control.startsPaused = true
+
+        control.load(original())
+        goOn()
+
+        assertEquals(listOf("load whole from 0 paused", "load list from 0 paused"), device.told)
+    }
+
+    @Test
+    fun `the other way starts as was last asked, and the next item does not take that over`() {
+        device.canStartPaused = true
+        device.refuses = { it.url == "whole" }
+        control.load(original())
+        control.pause(true)
+
+        goOn()
+        control.load(CastLoad("next", "audio/mpeg", "Song", 0, picture = false))
+
+        val told = listOf("load whole from 0", "pause true", "load list from 0 paused", "load next from 0")
+        assertEquals(told, device.told)
+    }
+
+    @Test
+    fun `play pressed while the other way is being loaded paused is not lost`() {
+        device.canStartPaused = true
+        device.refuses = { it.url == "whole" }
+        control.startsPaused = true
+        control.load(original())
+        device.during = { control.pause(false) }
+
+        goOn()
+
+        assertEquals(listOf("load list from 0 paused", "pause false", "pause false"), device.told.takeLast(3))
     }
 
     @Test

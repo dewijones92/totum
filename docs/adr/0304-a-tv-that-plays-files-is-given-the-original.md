@@ -42,6 +42,7 @@ Pi alike), and nothing is fetched to find that out.
 | Picture and sound that come apart (YouTube) | the list, as before |
 | A live stream, or a list of pieces | as before |
 | Only the sound of a film | the list with sound alone, as before |
+| Anything to a Totum TV | as before, from the phone, for now |
 | Something still being downloaded | as before: it plays from where it comes from. The half file has a name of its own (`.part`) and is never given out |
 
 **The device says what it takes.** `CastControl.takes(FileKind)`: a DLNA device by its own list (`GetProtocolInfo`), under the name it uses
@@ -62,7 +63,7 @@ halfway ends the answer short, and the next request asks it again.
 
 **A refused original is tried the other way once.** `OriginalFirst` stands before every such control. When the device ends the original with an
 error before it has moved from its place, it is given what it gets today, from the same place, with the pause and the jump that were made
-meanwhile. That second try is not a second refusal for [ADR 201](0201-nearby-device-discovery-and-shared-kotlin-dlna-and-airplay.md)'s count.
+meanwhile. A device that can start paused is told so with that load, from what was asked for last. That second try is not a second refusal for [ADR 201](0201-nearby-device-discovery-and-shared-kotlin-dlna-and-airplay.md)'s count.
 The kind of file (type and codec) is remembered until the device is let go, so the next one does not pay for it again. When the source broke,
 nothing is held against the device. A film that has played and then fails is told as before.
 

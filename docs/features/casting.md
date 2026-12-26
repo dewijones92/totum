@@ -628,7 +628,7 @@ asked for. The device sees one address of ours, good for that item only.
 
 - A speaker or a soundbar goes on getting the sound Totum works on, so Skip silences and the volume boost work there.
 - A film in pieces inside (fMP4, as some recorders write it) goes as it is too, with an index or without one.
-- What comes apart (YouTube with its picture), a live stream and only the sound of a film go as before, and so does every Chromecast.
+- What comes apart (YouTube with its picture), a live stream and only the sound of a film go as before, and so does every Chromecast and every Totum TV.
 - A device that does not list that kind of file is not offered it. One that refuses it is given what it got before, once, from the same
   place, and is not offered that kind again until it is let go.
 - The volume boost and Skip silences do not change a file that is sent as it is. The card says so, for whichever of them is switched on.

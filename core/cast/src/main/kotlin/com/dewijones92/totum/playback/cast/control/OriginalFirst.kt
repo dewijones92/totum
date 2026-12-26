@@ -10,7 +10,9 @@ public class OriginalFirst(
     private val runs: (() -> Unit) -> Unit = { work -> thread(name = "another-way", isDaemon = true) { work() } },
 ) : CastControl by control {
 
-    private class Playing(val what: CastLoad, var askedMs: Long = what.startAtMs, var paused: Boolean = false) {
+    private class Playing(val what: CastLoad, var paused: Boolean) {
+        var askedMs: Long = what.startAtMs
+            private set
         private val place = MovedOn().apply { soughtTo(askedMs) }
         private var hasPlayed = false
         private var hasTried = false
@@ -32,6 +34,7 @@ public class OriginalFirst(
     private val loading = Any()
     private val refused = mutableSetOf<FileKind>()
     private var current: Playing? = null
+    private var toStartPaused = false
     private var endedHandler: (failed: Boolean) -> Unit = {}
     private var lostHandler: (reason: String) -> Unit = {}
 
@@ -55,6 +58,13 @@ public class OriginalFirst(
             lostHandler = value
         }
 
+    override var startsPaused: Boolean
+        get() = control.startsPaused
+        set(value) {
+            toStartPaused = value
+            control.startsPaused = value
+        }
+
     override fun takes(file: FileKind): TakesFile =
         if (synchronized(lock) { file in refused }) TakesFile.No(NoOriginal.REFUSED_BEFORE) else control.takes(file)
 
@@ -62,7 +72,7 @@ public class OriginalFirst(
         load(CastLoad(url, contentType, title, startAtMs, picture))
 
     override fun load(what: CastLoad) {
-        val mine = Playing(what)
+        val mine = Playing(what, paused = toStartPaused && control.startsPaused)
         synchronized(lock) { current = mine }
         loadIfWanted(mine)
     }
@@ -110,7 +120,7 @@ public class OriginalFirst(
                 "once from ${atMs}ms",
         )
         val instead = from.what.ifRefused?.invoke(atMs)
-        val next = instead?.let { Playing(it.what) }
+        val next = instead?.let { Playing(it.what, from.paused) }
         val stillWanted = synchronized(lock) {
             if (instead?.theDeviceWouldNot == true && kind != null && current === from) refused += kind
             (current === from).also { if (it && next != null) current = next.apply { paused = from.paused } }
@@ -127,7 +137,9 @@ public class OriginalFirst(
     }
 
     private fun loadIfWanted(mine: Playing) = synchronized(loading) {
-        if (synchronized(lock) { current === mine }) control.load(mine.what)
+        val pausedNow = synchronized(lock) { mine.paused.takeIf { current === mine } } ?: return@synchronized
+        control.startsPaused = pausedNow
+        control.load(mine.what)
     }
 
     private fun catchUp(next: Playing) {
@@ -135,6 +147,6 @@ public class OriginalFirst(
         if (now == null) control.stop()
         if (now !== next) return
         if (next.askedMs != next.what.startAtMs) control.seek(next.askedMs)
-        if (next.paused) control.pause(true)
+        if (next.paused != control.startsPaused) control.pause(next.paused)
     }
 }
