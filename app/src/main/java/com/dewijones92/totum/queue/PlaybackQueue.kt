@@ -1325,7 +1325,10 @@ class PlaybackQueue(
         val state = controller.state.value?.takeIf { it.itemId == id && !it.hasEnded }
         if (now == null || state == null || item.pictureForSwitching != Picture.YES) return false
         val wanted = decide(item).sound
-        if (wanted.isSound == now.isSound) return false
+        if (wanted.isSound == now.isSound) {
+            _soundOrPicture.compareAndSet(id to now, id to wanted)
+            return false
+        }
         Diag.log("playback", "dewidebug ${id.value} goes from $now to $wanted on ${device ?: "this phone"}")
         controller.disarmNext("${id.value} changes between sound and picture for another device")
         val changed = rescueIntent.keeping(id, "switch", "the device changed") {

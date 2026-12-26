@@ -217,6 +217,21 @@ class ThePictureOnAScreenTest {
     }
 
     @Test
+    fun `a song that already plays as sound is sound to save data on a TV chosen on mobile data`() = rigged {
+        metered = true
+        plays(song("one"))
+        assertEquals(SoundOrPicture.Sound(SoundWhy.MUSIC_ON_THE_PHONE), queue.soundOrPicture.value?.second)
+        val before = playback.played.size
+
+        on(tv)
+        assertEquals(SoundOrPicture.Sound(SoundWhy.MOBILE_DATA), queue.soundOrPicture.value?.second)
+
+        on(null)
+        assertEquals(SoundOrPicture.Sound(SoundWhy.MUSIC_ON_THE_PHONE), queue.soundOrPicture.value?.second)
+        assertEquals("the sound is not touched", before, playback.played.size)
+    }
+
+    @Test
     fun `a paused song that gets its picture on a TV stays paused`() = rigged {
         plays(song("one"))
         playback.setPlaying(false)
