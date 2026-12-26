@@ -16,9 +16,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import com.dewijones92.totum.TestShots
 import com.dewijones92.totum.di.fake.FakeAppContainer
 import com.dewijones92.totum.theme.TotumTheme
+import com.dewijones92.totum.ui.TestShots
 import com.dewijones92.totum.ui.kids.KIDS_ABOUT_THE_WORD_TAG
 import com.dewijones92.totum.ui.kids.KIDS_AGAIN_YES_TAG
 import com.dewijones92.totum.ui.kids.KIDS_EMPTY_THE_LIST_TAG
