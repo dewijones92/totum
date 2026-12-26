@@ -20,7 +20,7 @@ class LevelsTest {
             effort = Effort()
             repeat(TAPS) {
                 if (round.finished) {
-                    progress = progress.learnt(effort).ended(round, effort, TODAY)
+                    progress = progress.played(round, effort, TODAY)
                     return round
                 }
                 val spot = tap(round)
@@ -116,13 +116,13 @@ class LevelsTest {
     @Test
     fun `a round that was left or that changed its language moves nothing`() {
         val round = Rounds(welsh, Random(6)).next(Game.COUNT)!!
-        assertEquals(Progress(), Progress().ended(round, Effort(), TODAY))
+        assertEquals(Progress(), Progress().played(round, Effort(), TODAY))
         val done = Rounds(welsh, Random(6)).next(Game.LISTEN)!!.let {
             (0..5).fold(it) { now, at -> now.tap(at).round }
         }
         val both = Effort(languages = setOf(Language.WELSH, Language.ENGLISH))
         assertTrue(done.finished)
-        assertEquals(Progress(), Progress().ended(done, both, TODAY))
+        assertEquals(Progress(), Progress().played(done, both, TODAY))
     }
 
     @Test
@@ -171,6 +171,16 @@ class LevelsTest {
         val steps = List(60) { child.knows(Game.LISTEN).let { _ -> child.step(Game.LISTEN) } }
         assertEquals(steps.sorted(), steps)
         assertEquals(Step.FOURTH, steps.last())
+    }
+
+    @Test
+    fun `hearing that is put back by hand stays there until new words are heard`() {
+        val listen = Skill.of(Game.LISTEN, Language.WELSH)
+        val all = Words.all.map { it.clip(Language.WELSH) }.toSet()
+        val child = Child(welsh, seed = 11, progress = Progress().set(listen, Step.FOURTH).learnt(Effort(heard = all)))
+        child.progress = child.progress.set(listen, Step.FIRST)
+        repeat(5) { child.knows(Game.LISTEN) }
+        assertEquals(Step.FIRST, child.step(Game.LISTEN))
     }
 
     @Test

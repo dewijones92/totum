@@ -81,7 +81,14 @@ public data class Progress(
         StartAgain.OfEverything -> Progress(practised = practised)
     }
 
-    public fun learnt(effort: Effort): Progress {
+    public fun practisingNothing(): Progress = copy(practised = emptySet())
+
+    public fun played(round: Round, effort: Effort, day: Long): Progress {
+        val news = effort.heard.count { !word(it).heard }
+        return learnt(effort).ended(round, effort, news, day)
+    }
+
+    internal fun learnt(effort: Effort): Progress {
         val heard = effort.heard.fold(words) { all, clip -> all + (clip.key to word(clip).copy(heard = true)) }
         return copy(
             words = effort.answers.fold(heard) { all, answer ->
@@ -90,17 +97,16 @@ public data class Progress(
         )
     }
 
-    public fun ended(round: Round, effort: Effort, day: Long): Progress {
+    private fun ended(round: Round, effort: Effort, news: Int, day: Long): Progress {
         if (!round.finished || (effort.languages + round.language).size > 1) return this
         val skill = Skill.of(round.game, round.language)
         val before = level(skill)
         val played = before.copy(rounds = before.rounds + 1, day = day)
-        return with(skill, if (before.held) played else moved(played, round, effort))
+        return with(skill, if (before.held) played else moved(played, round, effort, news))
     }
 
-    private fun moved(level: Level, round: Round, effort: Effort): Level {
-        val rung = Ladder.rung(round.game, level.step)
-            ?: return level.at(maxOf(level.step, Ladder.heard(met(round.language))))
+    private fun moved(level: Level, round: Round, effort: Effort, news: Int): Level {
+        val rung = Ladder.rung(round.game, level.step) ?: return opened(level, level.easy + news)
         val easy = if (rung.isEasy(effort) && round.isFullFor(rung)) level.easy + 1 else 0
         val flawless = rung.quick && level.rounds <= Ladder.QUICK_ROUNDS && effort.secondTries == 0 && easy > 0
         return when {
@@ -108,6 +114,11 @@ public data class Progress(
             flawless || easy >= rung.easyInARow -> level.at(level.step.up())
             else -> level.copy(easy = easy)
         }
+    }
+
+    private fun opened(level: Level, heard: Int): Level {
+        val needed = Ladder.heardFirst(level.step)
+        return if (needed != null && heard >= needed) level.at(level.step.up()) else level.copy(easy = heard)
     }
 
     private fun with(skill: Skill, level: Level) = copy(levels = levels + (skill.key to level))

@@ -67,7 +67,7 @@ class KidsCorner(
 
     fun played(round: Round, effort: Effort): Boolean {
         val before = goes.value
-        val next = before.learnt(effort).ended(round, effort, today())
+        val next = before.played(round, effort, today())
         if (next == before) return false
         val skill = Skill.of(round.game, round.language)
         if (next.level(skill).step != before.level(skill).step) Diag.log(TAG, "a level moved by itself")

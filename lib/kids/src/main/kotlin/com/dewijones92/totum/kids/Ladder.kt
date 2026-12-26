@@ -50,7 +50,7 @@ public object Ladder {
 
     private val newWords = mapOf(Step.FIRST to 2, Step.SECOND to 3, Step.THIRD to 4, Step.FOURTH to 6)
 
-    private val heardWords = mapOf(Step.FIRST to 0, Step.SECOND to 12, Step.THIRD to 30, Step.FOURTH to 50)
+    private val heardFirst = mapOf(Step.FIRST to 12, Step.SECOND to 18, Step.THIRD to 20)
 
     public fun rung(game: Game, step: Step): Rung? = when (game) {
         Game.LISTEN -> null
@@ -63,5 +63,5 @@ public object Ladder {
 
     public fun newWords(step: Step): Int = newWords.getValue(step)
 
-    public fun heard(words: Int): Step = Step.entries.last { words >= heardWords.getValue(it) }
+    public fun heardFirst(step: Step): Int? = heardFirst[step]
 }

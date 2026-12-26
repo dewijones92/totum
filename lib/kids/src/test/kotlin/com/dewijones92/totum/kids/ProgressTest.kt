@@ -98,6 +98,7 @@ class ProgressTest {
         assertEquals(clips.take(8).map(Clip::key).toSet(), full.practised)
         assertFalse(full.canPractiseMore(Language.WELSH))
         assertTrue(full.canPractiseMore(Language.ENGLISH))
+        assertEquals(emptySet<String>(), full.practisingNothing().practised)
         assertTrue(full.practising(clips.first(), false).canPractiseMore(Language.WELSH))
         assertEquals("it is a choice, not something learnt", full, full.without(StartAgain.OfEverything))
     }
