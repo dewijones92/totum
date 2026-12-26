@@ -2407,7 +2407,7 @@ The JVM tests were run by GitHub before the first push. With the old behaviour p
 | Screen time and gaps end where reading stopped, for days on end; the average counts the days there are records for | JVM unit | `:lib:stats` `PhoneUseStatsTest` (3 new) |
 | With usage access taken away the hub knows where reading stopped, and the Stats page stands still from there | JVM unit | `:app` `PhoneUseHubTest`, `StatsViewModelTest` (1 new each) |
 | "Counted until …, usage access is off" and "over the N days counted"; pictures `phone-use-counted-until`, `phone-use-average` | instrumented | `:app` `PhoneUseStatsWordsTest` |
-| Android takes an ignored unlock nudge out of the shade after 90 s | instrumented | `:app` `AnIgnoredNudgeLeavesTheShadeTest` |
+| The unlock nudge is posted with Android's own time limit of 90 s. No test waits to see Android take it away | instrumented | `:app` `TheUnlockNudgeHasATimeLimitTest` |
 | A day switched on gets its own last hours, else what most of the group's days have; the switch hands on the hours it is offered | JVM unit, instrumented | `:lib:dailyalarms` `WorkAppsSettingsTest` (1 new), `:app` `WorkAppsHoursRefusedTest` (1 new) |
 | Kid TV holds back neither the unlock nudge nor the subscriptions export; a kid lock on the phone holds back both, also one that comes while the export is built | JVM unit | `:app` `PhoneUseHubTest`, `TheExportAndTheKidLockTest` (2) |
 | The Kid TV and the Treat tile say that what was chosen is no longer pinned before they are tapped | instrumented | `:app` `KidTvWordsTest` (1 new), `TreatWordsTest` (2) |
