@@ -187,7 +187,8 @@ class TotumTvControlTest {
         val words = "too many wrong PINs. Try again in 30 seconds"
         assertEquals(words, TotumTvControl.wordsFor(TvAnswer.No(TvRefusal.WRONG_PIN, waitS = 30)))
         assertEquals(words, TotumTvControl.wordsFor(TvAnswer.No(TvRefusal.WAIT, waitS = 30)))
-        assertEquals("that is not the TV's PIN", TotumTvControl.wordsFor(TvAnswer.No(TvRefusal.WRONG_PIN, triesLeft = 2)))
+        val oneLeft = TvAnswer.No(TvRefusal.WRONG_PIN, triesLeft = 1)
+        assertEquals("that is not the TV's PIN", TotumTvControl.wordsFor(oneLeft))
     }
 
     @Test
