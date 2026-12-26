@@ -26,7 +26,7 @@ import org.junit.Test
 class TargetsClientTest {
 
     private val server = MockWebServer()
-    private val item = BackupItem("abc", "src", "Bluey", contentKind = "STANDARD", playbackType = "AUDIO")
+    private val item = BackupItem("abc", "src", "Blonk", contentKind = "STANDARD", playbackType = "AUDIO")
 
     @Before
     fun start() = server.start()
@@ -165,7 +165,7 @@ class TargetsClientTest {
         server.enqueue(
             MockResponse.Builder().code(200).body(
                 """{"epoch":"e1","latest":7,"plays":[{"seq":7,"targetId":"lg-tv","label":"📺 LG TV",""" +
-                    """"item":{"itemId":"abc","sourceId":"src","title":"Bluey","contentKind":"STANDARD",""" +
+                    """"item":{"itemId":"abc","sourceId":"src","title":"Blonk","contentKind":"STANDARD",""" +
                     """"playbackType":"AUDIO"},"atMs":1234}]}""",
             ).build(),
         )

@@ -113,16 +113,16 @@ class MediaStorePlanTest {
         val entry = PhoneMediaRow(
             id = 7,
             data = "/storage/emulated/0/Music/track01.mp3",
-            title = "Blue Monday",
+            title = "Blue Mangle",
             displayName = "track01.mp3",
             artist = "<unknown>",
-            album = "Power, Corruption & Lies",
+            album = "Power, Conkers & Limes",
             isMusic = true,
         ).toEntry(PhoneMediaKind.AUDIO, "content://media/external/audio/media/7")!!
 
-        assertEquals("Blue Monday", entry.title)
+        assertEquals("Blue Mangle", entry.title)
         assertNull(entry.artist)
-        assertEquals("Power, Corruption & Lies", entry.album)
+        assertEquals("Power, Conkers & Limes", entry.album)
         assertEquals(MediaContentKind.MUSIC, entry.contentKind)
     }
 

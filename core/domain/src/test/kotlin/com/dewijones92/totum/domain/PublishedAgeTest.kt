@@ -66,13 +66,13 @@ class PublishedAgeTest {
 
     @Test
     fun `a day-only date is judged against the viewer's own day, not UTC`() {
-        val justAfterMidnightInWales = Instant.parse("2026-11-25T00:30:00Z")
-        val cardiff = java.time.ZoneId.of("Europe/London")
+        val justAfterMidnightInLondon = Instant.parse("2026-11-25T00:30:00Z")
+        val london = java.time.ZoneId.of("Europe/London")
         val tokyo = java.time.ZoneId.of("Asia/Tokyo")
         val day = PublishedAge.ofDay(java.time.LocalDate.of(2026, 11, 25))
 
-        assertEquals("Today", PublishedAge.text(day, justAfterMidnightInWales, cardiff))
-        assertEquals("Today", PublishedAge.text(day, justAfterMidnightInWales, tokyo))
+        assertEquals("Today", PublishedAge.text(day, justAfterMidnightInLondon, london))
+        assertEquals("Today", PublishedAge.text(day, justAfterMidnightInLondon, tokyo))
     }
 
     @Test
@@ -157,20 +157,20 @@ class PublishedAgeTest {
      */
     @Test
     fun `a row with no publisher learns one, and says it learned something`() {
-        val resolved = bare.copy(title = "Ep 214", publisher = "Goalhanger")
+        val resolved = bare.copy(title = "Ep 214", publisher = "Gatehanger")
 
         val learned = bare.fillingSilenceFrom(resolved)
 
-        assertEquals("Goalhanger", learned.publisher)
+        assertEquals("Gatehanger", learned.publisher)
         assertNotSame("returning the same instance means \"nothing to learn\", which would be a lie", bare, learned)
     }
 
     /** And a publisher the row already has is not overwritten by a resolution that disagrees. */
     @Test
     fun `a publisher the row already had stands`() {
-        val knowing = bare.copy(publisher = "Goalhanger")
+        val knowing = bare.copy(publisher = "Gatehanger")
 
-        assertEquals("Goalhanger", knowing.fillingSilenceFrom(bare.copy(publisher = "Someone Else")).publisher)
+        assertEquals("Gatehanger", knowing.fillingSilenceFrom(bare.copy(publisher = "Someone Else")).publisher)
     }
 
     @Test

@@ -53,10 +53,10 @@ Source: `app/…/queue/PlaybackQueue.kt`, `app/…/di/AppContainer.kt`,
 
 ## Watch uses stale launcher state — #38
 
-At `22:11:54`, Watch asks for `y50uWvxGb-A` (Sarah Paine), but immediately starts `WVOxI6Vc2Xo`
-(“Do We Live in a Multiverse?”) at Sarah's position, approximately `289498ms`.
+At `22:11:54`, Watch asks for `y50uWvxGb-A` (Selma Payton), but immediately starts `WVOxI6Vc2Xo`
+(“Do We Live in a Millpond?”) at Selma's position, approximately `289498ms`.
 
-Sarah was playing through the queue's `AudioFile` route. That route calls the playback controller
+Selma was playing through the queue's `AudioFile` route. That route calls the playback controller
 directly and does not replace or clear `VideoPlaybackLauncher.current`. Its picture preparation
 only warms the resolver cache. `WatchViewModel.watch` then calls `launcher.watch`, which plays
 `current` without checking it against the item actually playing.
@@ -71,7 +71,7 @@ Source: `app/…/ui/player/WatchViewModel.kt`, `app/…/video/VideoPlaybackLaunc
 
 ## Listen only ignores a full download — #39 and #40
 
-Both reports concern `eUccYcR6hhs` (“Zheng Qinwen lights up Beijing”). At `12:56:11` the row action
+Both reports concern `eUccYcR6hhs` (“Zhong Qinlan lights up Beijing”). At `12:56:11` the row action
 sets `AUDIO`; the route logs `copy=full listen=true`, chooses the downloaded video, and a
 `1920x1080` picture appears at `12:56:12`. The second report repeats the same failure through
 several mode changes, ending with `hasVideo=true` while `settings.playbackMode=AUDIO`.
@@ -102,7 +102,7 @@ Source: `app/…/ui/common/MediaItemActions.kt`, `app/…/queue/PlaybackQueue.kt
 ## Volume boost needs a sound-quality discussion — #42
 
 The report asks to discuss other options, including compression. It has `AUTO` enabled while
-classical guitar music plays, including “Suite Castellana: II. Arada”. Gain moves from `25.1dB`
+classical guitar music plays, including “Suite Castañera: II. Arada”. Gain moves from `25.1dB`
 at `08:00:30` to `15.6dB` at `08:00:45`, then `23.0dB` at `08:01:08`. Limiter reduction reaches
 `-17.5dB` elsewhere in the report. Every recorded boost measurement has `clipped=0`.
 

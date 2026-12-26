@@ -12,7 +12,7 @@ class LatestUploadLineTest {
     private fun upload(at: Instant?, text: String? = null) = MediaItem(
         id = MediaItemId("v"),
         sourceId = SourceId("s"),
-        title = "24 Hours In An Abandoned Soviet City",
+        title = "24 Hours In An Abandoned Biscuit Tin",
         publishedAt = at,
         publishedText = text,
         duration = null,
@@ -21,14 +21,14 @@ class LatestUploadLineTest {
     @Test
     fun `the latest upload is named however its date is known`() {
         assertEquals(
-            "📅 2 hours ago · 24 Hours In An Abandoned Soviet City",
+            "📅 2 hours ago · 24 Hours In An Abandoned Biscuit Tin",
             latestUploadLine(upload(Instant.parse("2026-10-31T10:00:00Z")), now),
         )
         assertEquals(
-            "📅 3 days ago · 24 Hours In An Abandoned Soviet City",
+            "📅 3 days ago · 24 Hours In An Abandoned Biscuit Tin",
             latestUploadLine(upload(null, "3 days ago"), now)
         )
-        assertEquals("24 Hours In An Abandoned Soviet City", latestUploadLine(upload(null), now))
+        assertEquals("24 Hours In An Abandoned Biscuit Tin", latestUploadLine(upload(null), now))
         assertEquals(null, latestUploadLine(null, now))
     }
 }

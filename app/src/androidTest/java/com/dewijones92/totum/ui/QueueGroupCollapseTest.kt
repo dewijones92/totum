@@ -51,13 +51,13 @@ class QueueGroupCollapseTest {
         handle = PlayHandle.Podcast(),
     )
 
-    private val season = QueueGroup(id = "season-1", title = "Peep Show S01")
+    private val season = QueueGroup(id = "season-1", title = "Pond Show S01")
 
     /**
      * Toggles by tag, which is the only reliable handle on it.
      *
      * Finding the header by its title does not work: merged semantics combine TEXT but not
-     * ACTIONS, so the node carrying "Peep Show S01" has no click to perform.
+     * ACTIONS, so the node carrying "Pond Show S01" has no click to perform.
      */
     private fun toggleSeason() {
         composeTestRule.scrollListTo(hasTestTag(queueGroupHeaderTag(season.id)), hasTestTag(QUEUE_LIST_TAG))

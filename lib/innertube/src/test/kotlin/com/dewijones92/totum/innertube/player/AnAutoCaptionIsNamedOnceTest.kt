@@ -7,7 +7,7 @@ class AnAutoCaptionIsNamedOnceTest {
 
     private val player = """
         {"playabilityStatus":{"status":"OK"},
-         "videoDetails":{"videoId":"dQw4w9WgXcQ","title":"Never Gonna Give You Up","lengthSeconds":"213"},
+         "videoDetails":{"videoId":"dQw4w9WgXcQ","title":"Never Gonna Give You Eggs","lengthSeconds":"213"},
          "streamingData":{"adaptiveFormats":[]},
          "captions":{"playerCaptionsTracklistRenderer":{"captionTracks":[
            {"baseUrl":"https://www.youtube.com/api/timedtext?v=dQw4w9WgXcQ&lang=en","languageCode":"en",

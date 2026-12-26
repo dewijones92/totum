@@ -151,8 +151,8 @@ class TargetDeckSinkProbeTest {
         }
 
     private companion object {
-        const val MAC = "54:15:89:76:CD:A4"
-        const val SINK_LINE = "7\tbluez_sink.54_15_89_76_CD_A4.a2dp_sink\tmodule-bluez5-device.c\n"
+        const val MAC = "00:00:5E:00:53:A4"
+        const val SINK_LINE = "7\tbluez_sink.00_00_5E_00_53_A4.a2dp_sink\tmodule-bluez5-device.c\n"
         const val HANG_TEST_MS = 2_000L
     }
 }

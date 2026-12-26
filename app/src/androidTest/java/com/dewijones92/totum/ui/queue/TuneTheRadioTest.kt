@@ -67,7 +67,7 @@ class TuneTheRadioTest {
 
     @Test
     fun theTuneButtonOpensTheSheetAndRetuningPassesOnBothAnswers() {
-        show(RadioTuning("radio:RDAMVMlive", "Radio · Feeling Good", moods, mood = null))
+        show(RadioTuning("radio:RDAMVMlive", "Radio · Feeling Gold", moods, mood = null))
         composeTestRule.onNodeWithTag(QUEUE_GROUP_TUNE_TAG).assertIsDisplayed()
         TestShots.take("radio-tune-header")
 
@@ -90,9 +90,9 @@ class TuneTheRadioTest {
 
     @Test
     fun theStopsAreSpokenWithoutTheirEmoji() {
-        show(RadioTuning("radio:RDAMVMlive", "Radio · Feeling Good", emptyList(), mood = null))
+        show(RadioTuning("radio:RDAMVMlive", "Radio · Feeling Gold", emptyList(), mood = null))
 
-        composeTestRule.onNodeWithTag(QUEUE_GROUP_TUNE_TAG).assert(hasContentDescription("Tune Radio · Feeling Good"))
+        composeTestRule.onNodeWithTag(QUEUE_GROUP_TUNE_TAG).assert(hasContentDescription("Tune Radio · Feeling Gold"))
         composeTestRule.onNodeWithTag(QUEUE_GROUP_TUNE_TAG).performClick()
         composeTestRule.waitForIdle()
 

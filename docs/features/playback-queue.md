@@ -301,9 +301,9 @@ scrolls (a jump sent to the target would restart the item) and logs `jumped to t
 jump when the tab opens is not repeated there: the remote page opens on its card ([ADR 108](../adr/0108-consistent-everywhere-and-its-recorded-exceptions.md)).
 
 > 🐛 **The playing item vanished in a collapsed group. Fixed 2026-10-31.** Report 20261031T073503-745b9438 (v0.1.778):
-> *"it says … added by you, but there's nothing there. It plays the wrong thing … the Matrix film isn't visible"*. A
-> collapsed group is drawn once, at its first run, with no rows, so the Matrix pack's third run (5717, the playing
-> item) had no header and no row: "➕ Added by you · 39" followed Peter Hitchens directly. Collapsing was not logged,
+> *"it says … added by you, but there's nothing there. It plays the wrong thing … [the Mallet] film isn't visible"*. A
+> collapsed group is drawn once, at its first run, with no rows, so the Mallet pack's third run (5717, the playing
+> item) had no header and no row: "➕ Added by you · 39" followed Percy Hutchins directly. Collapsing was not logged,
 > so the report could not show it (most likely collapse all after the queue opened, since the open-time jump found the
 > row). Now `queueRows` never hides the playing item: its row is drawn, under a header for its run, however collapsed
 > its group is; and collapsing, expanding and collapse all are logged (`collapsed group …`, `collapse all: N of M`).

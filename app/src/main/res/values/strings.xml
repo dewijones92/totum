@@ -1583,7 +1583,7 @@
     </plurals>
     <string name="ask_title">✨ Ask</string>
     <string name="ask_action">Ask for anything to play or download</string>
-    <string name="ask_hint">What would you like? A happy funk radio, my latest vlogs, a Gruffalo film… or ask about your own app</string>
+    <string name="ask_hint">What would you like? A happy funk radio, my latest vlogs, a funny old film… or ask about your own app</string>
     <string name="ask_refine_hint">Reply: more 70s, something newer, shorter…</string>
     <string name="ask_speak">Speak</string>
     <string name="ask_send">Ask</string>

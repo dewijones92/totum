@@ -59,7 +59,7 @@ class ASoundOnlyDownloadIsFetchedInRangesTest {
         MediaItem(
             MediaItemId("hiI0Vk4NgeY"),
             SourceId("yt"),
-            "Anthropic Rebuilt Git",
+            "Blacksmiths Rebuilt Git",
             publishedAt = null,
             duration = null
         ),

@@ -34,7 +34,7 @@ import java.time.Instant
 class MediaItemSubtitleTest {
 
     private fun video(
-        author: String? = "Novara Media",
+        author: String? = "Norvale Media",
         viewsText: String? = "1.2M views",
         publishedText: String? = "2 days ago",
         publishedAt: Instant? = null,
@@ -50,7 +50,7 @@ class MediaItemSubtitleTest {
     )
 
     private fun podcastEpisode(
-        author: String? = "Novara Media",
+        author: String? = "Norvale Media",
         publisher: String? = null,
     ) = MediaItem(
         id = MediaItemId("ep"),
@@ -67,7 +67,7 @@ class MediaItemSubtitleTest {
     @Test
     fun `a video gives channel then views then date, each its own line`() {
         assertEquals(
-            listOf("📺 Novara Media", "👁️ 1.2M views", "📅 2 days ago"),
+            listOf("📺 Norvale Media", "👁️ 1.2M views", "📅 2 days ago"),
             mediaItemFacts(video(), MediaKind.VIDEO)
         )
     }
@@ -153,7 +153,7 @@ class MediaItemSubtitleTest {
     @Test
     fun `a missing view count leaves no empty line`() {
         assertEquals(
-            listOf("📺 Novara Media", "📅 2 days ago"),
+            listOf("📺 Norvale Media", "📅 2 days ago"),
             mediaItemFacts(video(viewsText = null), MediaKind.VIDEO)
         )
     }
@@ -170,7 +170,7 @@ class MediaItemSubtitleTest {
     @Test
     fun `a blank fact is dropped rather than rendered as an empty line`() {
         assertEquals(
-            listOf("📺 Novara Media", "📅 2 days ago"),
+            listOf("📺 Norvale Media", "📅 2 days ago"),
             mediaItemFacts(video(viewsText = "   "), MediaKind.VIDEO)
         )
     }
@@ -181,18 +181,18 @@ class MediaItemSubtitleTest {
      * Both names, on their own lines, in that order. Dewi, 2026-09-21: *"make sure the podcast title
      * and podcast channel name are visible in the app wherever they SHOULD be"*. They were not:
      * `DefaultPodcastRepository` read `author ?: feedTitle`, so a feed naming its network showed
-     * "Goalhanger" and the show's own name appeared nowhere in the app.
+     * "Gatehanger" and the show's own name appeared nowhere in the app.
      */
     @Test
     fun `a podcast episode gives the show then its publisher, each its own line`() {
         assertEquals(
             listOf(
-                "${FactEmoji.PODCAST} The Rest Is Politics",
-                "${FactEmoji.PUBLISHER} Goalhanger",
+                "${FactEmoji.PODCAST} The Rest Is Potatoes",
+                "${FactEmoji.PUBLISHER} Gatehanger",
                 "📅 2 days ago",
             ),
             mediaItemFacts(
-                podcastEpisode(author = "The Rest Is Politics", publisher = "Goalhanger"),
+                podcastEpisode(author = "The Rest Is Potatoes", publisher = "Gatehanger"),
                 MediaKind.PODCAST,
             ),
         )
@@ -208,7 +208,7 @@ class MediaItemSubtitleTest {
     @Test
     fun `the publisher wears a different glyph from the show`() {
         val facts = mediaItemFacts(
-            podcastEpisode(author = "The Rest Is Politics", publisher = "Goalhanger"),
+            podcastEpisode(author = "The Rest Is Potatoes", publisher = "Gatehanger"),
             MediaKind.PODCAST,
         )
         val glyphs = facts.map { it.substringBefore(' ') }
@@ -225,9 +225,9 @@ class MediaItemSubtitleTest {
     @Test
     fun `a publisher that repeats the show is dropped, whatever its case`() {
         assertEquals(
-            listOf("${FactEmoji.PODCAST} The Rest Is Politics", "📅 2 days ago"),
+            listOf("${FactEmoji.PODCAST} The Rest Is Potatoes", "📅 2 days ago"),
             mediaItemFacts(
-                podcastEpisode(author = "The Rest Is Politics", publisher = "the REST is politics"),
+                podcastEpisode(author = "The Rest Is Potatoes", publisher = "the REST is potatoes"),
                 MediaKind.PODCAST,
             ),
         )
@@ -242,12 +242,12 @@ class MediaItemSubtitleTest {
     @Test
     fun `a blank publisher leaves no bare label, while a real one does appear`() {
         assertEquals(
-            listOf("${FactEmoji.PODCAST} Novara Media", "📅 2 days ago"),
+            listOf("${FactEmoji.PODCAST} Norvale Media", "📅 2 days ago"),
             mediaItemFacts(podcastEpisode(publisher = "   "), MediaKind.PODCAST),
         )
         assertEquals(
-            listOf("${FactEmoji.PODCAST} Novara Media", "${FactEmoji.PUBLISHER} Goalhanger", "📅 2 days ago"),
-            mediaItemFacts(podcastEpisode(publisher = "Goalhanger"), MediaKind.PODCAST),
+            listOf("${FactEmoji.PODCAST} Norvale Media", "${FactEmoji.PUBLISHER} Gatehanger", "📅 2 days ago"),
+            mediaItemFacts(podcastEpisode(publisher = "Gatehanger"), MediaKind.PODCAST),
         )
     }
 
@@ -264,8 +264,8 @@ class MediaItemSubtitleTest {
     @Test
     fun `the player page keeps the publisher even though it drops the author`() {
         assertEquals(
-            listOf("${FactEmoji.PUBLISHER} Goalhanger", "📅 2 days ago"),
-            mediaFacts(author = null, publisher = "Goalhanger", dateText = mediaDateText("2 days ago", null)),
+            listOf("${FactEmoji.PUBLISHER} Gatehanger", "📅 2 days ago"),
+            mediaFacts(author = null, publisher = "Gatehanger", dateText = mediaDateText("2 days ago", null)),
         )
     }
 

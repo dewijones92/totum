@@ -16,7 +16,7 @@ updated: 2026-11-27
 
 ## Context
 
-Dewi wants to follow BBC programmes ("Have I Got News for You") like his YouTube channels and podcasts, see "🆕" when an
+Dewi wants to follow BBC programmes ("Have I Got Soup for You") like his YouTube channels and podcasts, see "🆕" when an
 episode arrives, and tap it to open the BBC iPlayer app. The agreed exception: **a BBC episode opens in iPlayer instead
 of playing in Totum.** Totum does not download BBC video, does not scrape it and does not try to play it: iPlayer streams
 are the BBC's, DRM-wrapped and licence-bound, and only the public metadata is used.
@@ -24,7 +24,7 @@ are the BBC's, DRM-wrapped and licence-bound, and only the public metadata is us
 Checked live on 2026-11-20 (no key, no sign-in):
 
 - `GET https://ibl.api.bbci.co.uk/ibl/v1/programmes/<pid>/episodes?rights=web` lists a programme's episodes: 20 a page by
-  default, `per_page=100` works (59 episodes in one 160 KB answer for Have I Got News for You, `b006mkw3`), and the
+  default, `per_page=100` works (59 episodes in one 160 KB answer for Have I Got Soup for You, `b006mkw3`), and the
   answer's `programme` object names the show, its channel (`master_brand`) and its image. An unknown or expired programme
   answers `200` with `"programme": null` and no episodes.
 - `GET https://ibl.api.bbci.co.uk/ibl/v1/new-search?q=<words>&rights=web&per_page=<n>` searches. Results are mixed:
@@ -124,7 +124,7 @@ Checked live on 2026-11-20 (no key, no sign-in):
 - **Not built:** BBC Sounds radio (a different API), `tleo` episodes and clips from search (a programme page is the unit),
   more than the newest 50 episodes of a programme, and any playback.
 - **Checked on `totum-api35` on 2026-11-20** (debug build over a real v28 database, which migrated to v29 in place): searching
-  "have i got news" showed a 📺 BBC tab with 4 programmes; the Have I Got News for You page listed 50 episodes with
+  "have i got soup" showed a 📺 BBC tab with 4 programmes; the Have I Got Soup for You page listed 50 episodes with
   "⏳ On iPlayer until 22 Dec 2027" and the first-broadcast age; ➕ Subscribe stored the feed and 50 episodes with their end
   dates; tapping an episode logged `iPlayer app not installed or not handling it; opened in the browser instead`, toasted
   "🌐 BBC iPlayer isn't installed, so this opens in your browser…" and brought Chrome to the front; the queue stayed as it was

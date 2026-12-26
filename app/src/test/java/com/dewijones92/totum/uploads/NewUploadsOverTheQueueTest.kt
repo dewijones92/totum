@@ -32,9 +32,9 @@ class NewUploadsOverTheQueueTest {
 
     private val dispatcher = StandardTestDispatcher()
     private val controller = FakePlaybackController()
-    private val channel = "https://www.youtube.com/channel/UCpeepshowpeepshowpeepsh"
-    private val peep = MediaSource.VideoChannel(SourceId(channel), "Peep Show", HttpUrl.of(channel))
-    private val group = QueueGroup("shuffle:peep", "Peep Show")
+    private val channel = "https://www.youtube.com/channel/UCpondshowpondshowpondsh"
+    private val peep = MediaSource.VideoChannel(SourceId(channel), "Pond Show", HttpUrl.of(channel))
+    private val group = QueueGroup("shuffle:peep", "Pond Show")
 
     private fun video(id: String, day: Long = 1) = PlayableItem(
         MediaItem(
@@ -78,7 +78,7 @@ class NewUploadsOverTheQueueTest {
             )
             val shuffle = Pin.ShuffleAllOf(
                 "peep",
-                "Peep Show",
+                "Pond Show",
                 null,
                 listOf(PinnedSource.of(peep)),
                 includeShorts = false

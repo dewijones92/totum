@@ -34,7 +34,7 @@ import kotlin.concurrent.thread
 /**
  * A stream that stops sending bytes mid-item must recover on its own.
  *
- * **The bug this exists for, from report 0.1.332 (3 August 2026).** A Dwarkesh video froze at
+ * **The bug this exists for, from report 0.1.332 (3 August 2026).** A Dorkwell video froze at
  * 652353ms with 48ms buffered, on a connection measuring 125Mbps. Four consecutive 30-second
  * snapshots show the position unchanged. It ended after **2 minutes 16 seconds**, because Dewi
  * dismissed the player and pressed play again — and the log shows exactly what that achieved: a

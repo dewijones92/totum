@@ -223,7 +223,7 @@ SmartTube is a **signed-in TV client playing over SABR**. Both halves exist here
    wrong regresses age-restricted playback to 360p. It needs measuring against a signed-in session.
 3. **Play that stream over SABR** — `sabrEnabled` already routes there, and the label's "stops after
    about a minute" was the runaway claim and the lifetime empty-budget, both fixed today.
-4. **Verify at breadth**, with the tests that now exist: hour-deep seek, Ms Rachel, live, 4K, subtitles.
+4. **Verify at breadth**, with the tests that now exist: hour-deep seek, Ms Rowena, live, 4K, subtitles.
 
 ### The one thing blocking it
 
@@ -309,7 +309,7 @@ player stuck at one millisecond reports playing.
 |---|---|---|---|
 | 19-second clip (`jNQXAC9IVRw`) | ✅ | ✗ | only 144p/240p on offer and the 240p stream was refused, so the sound fallback carried it |
 | 97-minute VOD (`uSMGENDH_QI`) | ✅ | ✅ | 480p vp9 merged, `hasVideo=true`, from the start |
-| Ms Rachel, made-for-kids (`gngPQ771Ahk`) | ✅ | ✗ | went to audio; kids content has been served degraded since 2026-07-30 |
+| Ms Rowena, made-for-kids (`gngPQ771Ahk`) | ✅ | ✗ | went to audio; kids content has been served degraded since 2026-07-30 |
 | Live stream (`YDvsBbKfLPA`) | ✅ | ✅ | 480p avc1 single stream, `hasVideo=true` |
 
 **Sound is not guaranteed either, and that correction matters.** A later run had the 97-minute VOD go

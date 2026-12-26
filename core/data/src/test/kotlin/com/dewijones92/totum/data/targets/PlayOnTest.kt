@@ -22,7 +22,7 @@ class PlayOnTest {
 
     private fun entry(id: String) = TargetEntry(
         PlayableItem(
-            MediaItem(MediaItemId(id), SourceId("c"), "Bluey $id", publishedAt = null, duration = null),
+            MediaItem(MediaItemId(id), SourceId("c"), "Blonk $id", publishedAt = null, duration = null),
             PlayHandle.Podcast(audioUrl = HttpUrl.of("https://example.com/$id.mp3")),
         ).toBackup(),
     )

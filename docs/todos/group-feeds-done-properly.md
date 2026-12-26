@@ -9,15 +9,15 @@ updated: 2026-10-29
 
 # Group feeds done properly
 
-**Ask (Dewi, 2026-10-29):** *"Backpacker Ben and the related channel Carry On Cat and related channel Bold and
-Bancroft [Bald and Bankrupt]. I want a way to see those all in just one list … sorted by date … make it clear once I
+**Ask (Dewi, 2026-10-29):** *"[Backpacker Bix] and the related channel [Carry On Cod] and related channel Bold and
+Bancroft [Bare and Buoyant]. I want a way to see those all in just one list … sorted by date … make it clear once I
 go into the app … there's new ones … notifications if there's new ones … make sure the date ordering works correctly
 … scroll down to … 40 items … cross-check with browser tests"*; then *"I know we did something in July … check how
 good it is."*
 
 **What the July groups actually did (checked 2026-10-29 on totum-api35, the real `groupFeed.itemsFor` against the
 three channels' RSS):** all 60 items had `publishedAt = null`, so the newest-first sort did nothing and the list was
-Backpacker Ben's 20, then Carry On Cat's 20, then Bald and Bankrupt's 20 (Carry On Cat's newest, truly #1, sat at
+Backpacker Bix's 20, then Carry On Cod's 20, then Bare and Buoyant's 20 (Carry On Cod's newest, truly #1, sat at
 #21). Each member gives one page (20) and no more. No new marker, no notifications.
 
 **His answers (AskUserQuestion, 2026-10-29):**

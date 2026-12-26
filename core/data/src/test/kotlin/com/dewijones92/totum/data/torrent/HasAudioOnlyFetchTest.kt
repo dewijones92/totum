@@ -30,7 +30,7 @@ class HasAudioOnlyFetchTest {
 
     private val jellyfinFilm = JellyfinItem(
         id = "94effbb4000000000000000000000001",
-        name = "Heat",
+        name = "Hoof",
         kind = JellyfinKind.MOVIE,
         year = 1995,
         runtimeMs = 170 * 60_000L,
@@ -41,7 +41,7 @@ class HasAudioOnlyFetchTest {
         id = "0123456789abcdef0123456789abcdef",
         name = "Mr Wolf",
         kind = JellyfinKind.EPISODE,
-        seriesName = "Bluey",
+        seriesName = "Blonk",
         seasonNumber = 1,
         episodeNumber = 4,
         container = "mkv",

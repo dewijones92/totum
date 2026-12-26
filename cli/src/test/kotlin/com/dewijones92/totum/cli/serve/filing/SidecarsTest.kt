@@ -43,7 +43,7 @@ class SidecarsTest {
 
     @Test
     fun `sidecars are named after the video, forced and SDH apart, never colliding`() {
-        val video = File("/media/videos/movies/Toy Story 5 (2026)/Toy Story 5 (2026).mkv")
+        val video = File("/media/videos/movies/Tin Stork 5 (2026)/Tin Stork 5 (2026).mkv")
         val tracks = listOf(
             SubtitleTrack(2, "ass", "eng", "English"),
             SubtitleTrack(3, "ass", "eng", "English [Forced]"),
@@ -52,10 +52,10 @@ class SidecarsTest {
         )
         assertEquals(
             listOf(
-                "Toy Story 5 (2026).eng.srt",
-                "Toy Story 5 (2026).eng.forced.srt",
-                "Toy Story 5 (2026).eng.sdh.srt",
-                "Toy Story 5 (2026).eng.2.srt"
+                "Tin Stork 5 (2026).eng.srt",
+                "Tin Stork 5 (2026).eng.forced.srt",
+                "Tin Stork 5 (2026).eng.sdh.srt",
+                "Tin Stork 5 (2026).eng.2.srt"
             ),
             Sidecars.names(video, tracks).map { it.second.name },
         )
@@ -85,7 +85,7 @@ class SidecarMakerTest {
             val ass = File(dir, "in.ass").apply {
                 writeText(SidecarMakerTest::class.java.getResource("/sidecar/hello.ass")!!.readText())
             }
-            val video = File(dir, "Toy Story 5 (2026).mkv")
+            val video = File(dir, "Tin Stork 5 (2026).mkv")
             val made = ProcessBuilder(
                 "ffmpeg", "-nostdin", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=black:s=64x64:d=2",
                 "-i", ass.path, "-map", "0", "-map", "1", "-c:v", "libx264", "-c:s", "ass",
@@ -95,9 +95,9 @@ class SidecarMakerTest {
 
             val out = SidecarMaker().make(video)
 
-            assertEquals(listOf("Toy Story 5 (2026).eng.srt"), out.map { it.name })
+            assertEquals(listOf("Tin Stork 5 (2026).eng.srt"), out.map { it.name })
             val srt = out.single().readText()
-            org.junit.Assert.assertTrue(srt, "Hello Woody" in srt && "<font" !in srt)
+            org.junit.Assert.assertTrue(srt, "Hello Stilty" in srt && "<font" !in srt)
             assertEquals(emptyList<File>(), SidecarMaker().make(video))
         } finally {
             dir.deleteRecursively()

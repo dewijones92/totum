@@ -90,7 +90,7 @@ class TidyUndoStoreTest {
     @Test
     fun `a batch survives the process because it is written to its file`() {
         val file = folder.newFile("queue-tidy-undo.json")
-        TidyUndoStore(file, { now }).hold(listOf(held("a", 4, QueueGroup("g", "Peep Show"))))
+        TidyUndoStore(file, { now }).hold(listOf(held("a", 4, QueueGroup("g", "Pond Show"))))
 
         val reopened = TidyUndoStore(file, { now + 60_000 }).take("after a restart")
 

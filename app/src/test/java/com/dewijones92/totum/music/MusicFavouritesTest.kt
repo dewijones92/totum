@@ -104,15 +104,15 @@ class MusicFavouritesTest {
     @Test
     fun `an unfollow is not confirmed by a list that was only partly read`() = runBlocking {
         val satie = LibraryArtist("Erik Satie", null, null)
-        val simone = LibraryArtist("Nina Simone", null, null)
-        library.artists = LibraryResult.Success(listOf(satie, simone))
+        val simmons = LibraryArtist("Nora Simmons", null, null)
+        library.artists = LibraryResult.Success(listOf(satie, simmons))
         favourites.refresh()
         library.artists = LibraryResult.Success(emptyList(), complete = false)
 
         val outcome = favourites.setArtistFollowed("UCartist", "erik satie", followed = false)
 
         assertEquals(MusicFavourites.Outcome.NOT_CONFIRMED, outcome)
-        assertEquals(listOf(simone), favourites.shelf.value.artists)
+        assertEquals(listOf(simmons), favourites.shelf.value.artists)
     }
 
     @Test

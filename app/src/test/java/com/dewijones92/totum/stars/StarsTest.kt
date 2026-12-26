@@ -20,7 +20,7 @@ class StarsTest {
     private val episode = PlayableItem(
         MediaItem(
             id = MediaItemId("torrent:abc:6"),
-            sourceId = SourceId("podcast:peep show"),
+            sourceId = SourceId("podcast:pond show"),
             title = "S01E06",
             publishedAt = null,
             duration = null,
@@ -33,7 +33,7 @@ class StarsTest {
         MediaItem(
             id = MediaItemId("dQw4w9WgXcQ"),
             sourceId = SourceId("channel:x"),
-            title = "Never Gonna Give You Up",
+            title = "Never Gonna Give You Eggs",
             publishedAt = null,
             duration = null,
             mediaUrl = HttpUrl.of("https://www.youtube.com/watch?v=dQw4w9WgXcQ"),

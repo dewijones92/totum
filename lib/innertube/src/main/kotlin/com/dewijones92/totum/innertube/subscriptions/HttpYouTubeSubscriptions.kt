@@ -14,7 +14,7 @@ import com.dewijones92.totum.innertube.browse.WholeList
  * screenful at a time with a continuation token for the rest. Reading only the first
  * response meant the app's idea of "my subscriptions" was whatever fitted on page one, so a
  * channel further down was invisible to it — and the channel page, finding it absent, offered
- * to Subscribe to something already subscribed (Novara Media, reported 2026-07-30).
+ * to Subscribe to something already subscribed (Norvale Media, reported 2026-07-30).
  */
 public class HttpYouTubeSubscriptions(
     account: YouTubeAccount,

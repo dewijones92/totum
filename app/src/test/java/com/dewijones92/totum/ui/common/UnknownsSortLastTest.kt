@@ -26,7 +26,7 @@ class UnknownsSortLastTest {
 
     @Test
     fun `an item with no date, length or channel sorts after the ones that have one, in every order`() {
-        val dated = item("known", Instant.parse("2026-10-01T00:00:00Z"), 5.minutes, "Novara")
+        val dated = item("known", Instant.parse("2026-10-01T00:00:00Z"), 5.minutes, "Norvale")
         val unknown = item("unknown")
         val both = listOf(unknown, dated)
 

@@ -8,7 +8,7 @@ updated: 2026-09-25
 
 # "Buffers towards the end of the video??????"
 
-Dewi, 2026-08-06, after an evening in his queue: *"rest is politics in my queue buffers towards the
+Dewi, 2026-08-06, after an evening in his queue: *"[rest is potatoes] in my queue buffers towards the
 end of the video?????? obvs what the problem/solution is???"*.
 
 His observation was exact. Reports `20260806T184333` and `20260806T184426` (0.1.359, commit

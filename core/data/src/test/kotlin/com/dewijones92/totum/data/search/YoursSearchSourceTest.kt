@@ -99,17 +99,17 @@ class YoursSearchSourceTest {
     @Test
     fun `a film is found wherever it is, each row naming its place`() = runTest {
         val answer = source(
-            phone = listOf(download("torrent:aaa:1", "Spinal Tap (1984) remastered"), download("x", "Heat")),
-            home = { HomeHoldings.Read(listOf(job("torrent:bbb:1", "The Spinal Tap Story"), job("y", "Heat"))) },
-            jellyfin = answering(film("0123456789abcdef", "This Is Spinal Tap Live", 1992)),
-        ).last("spinal tap")
+            phone = listOf(download("torrent:aaa:1", "Spinel Tub (1984) remastered"), download("x", "Hoof")),
+            home = { HomeHoldings.Read(listOf(job("torrent:bbb:1", "The Spinel Tub Story"), job("y", "Hoof"))) },
+            jellyfin = answering(film("0123456789abcdef", "This Is Spinel Tub Live", 1992)),
+        ).last("spinel tub")
 
         val rows = answer.rows()
         assertEquals(
             mapOf(
-                "Spinal Tap (1984) remastered" to setOf(YourPlace.PHONE),
-                "The Spinal Tap Story" to setOf(YourPlace.HOME),
-                "This Is Spinal Tap Live" to setOf(YourPlace.JELLYFIN),
+                "Spinel Tub (1984) remastered" to setOf(YourPlace.PHONE),
+                "The Spinel Tub Story" to setOf(YourPlace.HOME),
+                "This Is Spinel Tub Live" to setOf(YourPlace.JELLYFIN),
             ),
             rows.associate { it.title to it.places },
         )
@@ -137,9 +137,9 @@ class YoursSearchSourceTest {
     @Test
     fun `the same item on the phone and at home is one row in both places`() = runTest {
         val answer = source(
-            phone = listOf(download("torrent:aaa:1", "Spinal Tap II")),
-            home = { HomeHoldings.Read(listOf(job("torrent:aaa:1", "Spinal Tap II"))) },
-        ).last("spinal")
+            phone = listOf(download("torrent:aaa:1", "Spinel Tub II")),
+            home = { HomeHoldings.Read(listOf(job("torrent:aaa:1", "Spinel Tub II"))) },
+        ).last("spinel")
 
         assertEquals(setOf(YourPlace.PHONE, YourPlace.HOME), answer.rows().single().places)
     }
@@ -149,14 +149,14 @@ class YoursSearchSourceTest {
         val answer = source(
             home = {
                 HomeHoldings.Read(
-                    listOf(job("torrent:aaa:1", "Spinal.Tap.II.The.End.Continues.2025.1080p.WEBRip.x265"))
+                    listOf(job("torrent:aaa:1", "Spinel.Tub.II.The.Din.Continues.2025.1080p.WEBRip.x265"))
                 )
             },
-            jellyfin = answering(film("0123456789abcdef", "Spinal Tap II: The End Continues", 2025)),
-        ).last("spinal tap")
+            jellyfin = answering(film("0123456789abcdef", "Spinel Tub II: The Din Continues", 2025)),
+        ).last("spinel tub")
 
         val row = answer.rows().single()
-        assertEquals("Spinal Tap II: The End Continues", row.title)
+        assertEquals("Spinel Tub II: The Din Continues", row.title)
         assertEquals("jellyfin:0123456789abcdef", row.playable.item.id.value)
         assertEquals(setOf(YourPlace.HOME, YourPlace.JELLYFIN), row.places)
     }
@@ -164,9 +164,9 @@ class YoursSearchSourceTest {
     @Test
     fun `a Jellyfin film of another year is not taken for the home file with the same name`() = runTest {
         val answer = source(
-            home = { HomeHoldings.Read(listOf(job("torrent:aaa:1", "Heat.1995.1080p"))) },
-            jellyfin = answering(film("0123456789abcdef", "Heat", 2013)),
-        ).last("heat")
+            home = { HomeHoldings.Read(listOf(job("torrent:aaa:1", "Hoof.1995.1080p"))) },
+            jellyfin = answering(film("0123456789abcdef", "Hoof", 2013)),
+        ).last("hoof")
 
         assertEquals(2, answer.rows().size)
     }
@@ -174,9 +174,9 @@ class YoursSearchSourceTest {
     @Test
     fun `a Jellyfin film with no year is never merged into anything`() = runTest {
         val answer = source(
-            home = { HomeHoldings.Read(listOf(job("torrent:aaa:1", "Heat.1995.1080p"))) },
-            jellyfin = answering(film("0123456789abcdef", "Heat", null)),
-        ).last("heat")
+            home = { HomeHoldings.Read(listOf(job("torrent:aaa:1", "Hoof.1995.1080p"))) },
+            jellyfin = answering(film("0123456789abcdef", "Hoof", null)),
+        ).last("hoof")
 
         assertEquals(2, answer.rows().size)
     }
@@ -184,9 +184,9 @@ class YoursSearchSourceTest {
     @Test
     fun `a copy on the phone keeps its own row and gains Jellyfin, so it still plays offline`() = runTest {
         val answer = source(
-            phone = listOf(download("torrent:aaa:1", "Spinal.Tap.II.2025.1080p")),
-            jellyfin = answering(film("0123456789abcdef", "Spinal Tap II", 2025)),
-        ).last("spinal")
+            phone = listOf(download("torrent:aaa:1", "Spinel.Tub.II.2025.1080p")),
+            jellyfin = answering(film("0123456789abcdef", "Spinel Tub II", 2025)),
+        ).last("spinel")
 
         val row = answer.rows().single()
         assertEquals("torrent:aaa:1", row.playable.item.id.value)
@@ -195,11 +195,11 @@ class YoursSearchSourceTest {
 
     @Test
     fun `a Jellyfin film downloaded to the phone is one row, by its own id`() = runTest {
-        val jelly = film("0123456789abcdef", "Heat", 1995)
+        val jelly = film("0123456789abcdef", "Hoof", 1995)
         val answer = source(
-            phone = listOf(download("jellyfin:0123456789abcdef", "Heat")),
+            phone = listOf(download("jellyfin:0123456789abcdef", "Hoof")),
             jellyfin = answering(jelly),
-        ).last("heat")
+        ).last("hoof")
 
         assertEquals(setOf(YourPlace.PHONE, YourPlace.JELLYFIN), answer.rows().single().places)
     }
@@ -210,13 +210,13 @@ class YoursSearchSourceTest {
             home = {
                 HomeHoldings.Read(
                     listOf(
-                        job("torrent:aaa:2", "Slow.Horses.S02E03.720p.WEB"),
-                        job("torrent:aaa:3", "Slow.Horses.S02E04.720p")
+                        job("torrent:aaa:2", "Slow.Otters.S02E03.720p.WEB"),
+                        job("torrent:aaa:3", "Slow.Otters.S02E04.720p")
                     ),
                 )
             },
-            jellyfin = answering(episode("0123456789abcd03", "Slow Horses", 2, 3, "Dead Cat")),
-        ).last("horses")
+            jellyfin = answering(episode("0123456789abcd03", "Slow Otters", 2, 3, "Dead Cat")),
+        ).last("otters")
 
         val rows = answer.rows()
         assertEquals(2, rows.size)
@@ -231,10 +231,10 @@ class YoursSearchSourceTest {
     @Test
     fun `nothing matching is an empty answer with no note, not a failure`() = runTest {
         val answer = source(
-            phone = listOf(download("x", "Heat")),
-            home = { HomeHoldings.Read(listOf(job("y", "Heat"))) },
+            phone = listOf(download("x", "Hoof")),
+            home = { HomeHoldings.Read(listOf(job("y", "Hoof"))) },
             jellyfin = answering(),
-        ).last("spinal tap")
+        ).last("spinel tub")
 
         assertTrue(answer.page.items.isEmpty())
         assertTrue(answer.notes.isEmpty())
@@ -247,12 +247,12 @@ class YoursSearchSourceTest {
             home = {
                 HomeHoldings.Read(
                     listOf(
-                        job("y", "Spinal Tap", HomeJobState.DOWNLOADING),
-                        job("z", "Spinal Tap 2", HomeJobState.FAILED)
+                        job("y", "Spinel Tub", HomeJobState.DOWNLOADING),
+                        job("z", "Spinel Tub 2", HomeJobState.FAILED)
                     )
                 )
             },
-        ).last("spinal")
+        ).last("spinel")
 
         assertTrue(answer.page.items.isEmpty())
     }
@@ -260,12 +260,12 @@ class YoursSearchSourceTest {
     @Test
     fun `with the Pi unreachable the phone's matches still come, with the note`() = runTest {
         val answer = source(
-            phone = listOf(download("torrent:aaa:1", "Spinal Tap")),
+            phone = listOf(download("torrent:aaa:1", "Spinel Tub")),
             home = { HomeHoldings.NotRead },
             jellyfin = Jelly { HomeAnswer.No("❌ The home server didn't answer") },
-        ).last("spinal")
+        ).last("spinel")
 
-        assertEquals(listOf("Spinal Tap"), answer.rows().map { it.title })
+        assertEquals(listOf("Spinel Tub"), answer.rows().map { it.title })
         assertEquals(listOf(YoursSearchSource.HOME_UNREACHABLE), answer.notes)
         assertTrue(answer.stillWaitingFor.isEmpty())
     }
@@ -273,18 +273,18 @@ class YoursSearchSourceTest {
     @Test
     fun `the phone's matches arrive first, before the Pi has answered`() = runTest {
         val outcomes = source(
-            phone = listOf(download("torrent:aaa:1", "Spinal Tap")),
+            phone = listOf(download("torrent:aaa:1", "Spinel Tub")),
             home = { awaitCancellation() },
             jellyfin = Jelly { awaitCancellation() },
             timeoutMs = 5_000,
-        ).updates(SearchQuery("spinal"), LIMIT).toList().map { it as SearchOutcome.Success }
+        ).updates(SearchQuery("spinel"), LIMIT).toList().map { it as SearchOutcome.Success }
 
         val first = outcomes.first()
-        assertEquals(listOf("Spinal Tap"), first.page.items.map { it.title })
+        assertEquals(listOf("Spinel Tub"), first.page.items.map { it.title })
         assertEquals(listOf(YoursSearchSource.HOME, YoursSearchSource.JELLYFIN), first.stillWaitingFor)
         assertTrue(first.notes.isEmpty())
         val last = outcomes.last()
-        assertEquals(listOf("Spinal Tap"), last.page.items.map { it.title })
+        assertEquals(listOf("Spinel Tub"), last.page.items.map { it.title })
         assertEquals(listOf(YoursSearchSource.HOME_UNREACHABLE), last.notes)
         assertTrue(last.stillWaitingFor.isEmpty())
     }
@@ -292,8 +292,8 @@ class YoursSearchSourceTest {
     @Test
     fun `a Pi that answers without the search echo is an old Pi, said so, and nothing is listed from it`() = runTest {
         val answer = source(
-            jellyfin = answering(film("0123456789abcdef", "Heat", 1995), searched = null),
-        ).last("heat")
+            jellyfin = answering(film("0123456789abcdef", "Hoof", 1995), searched = null),
+        ).last("hoof")
 
         assertTrue(answer.page.items.isEmpty())
         assertEquals(listOf(YoursSearchSource.JELLYFIN_NEEDS_UPDATING), answer.notes)
@@ -303,14 +303,14 @@ class YoursSearchSourceTest {
     fun `a series whose name matches is a row of its own that opens its page`() = runTest {
         val answer = source(
             jellyfin = answering(
-                series("0123456789abcd77", "Bluey", 2018),
-                episode("0123456789abcd78", "Bluey", 1, 2, "Bluey and Bingo"),
+                series("0123456789abcd77", "Blonk", 2018),
+                episode("0123456789abcd78", "Blonk", 1, 2, "Blonk and Bongo"),
             ),
-        ).last("bluey")
+        ).last("blonk")
 
         val found = answer.series().single()
         assertEquals("0123456789abcd77", found.id)
-        assertEquals("Bluey", found.title)
+        assertEquals("Blonk", found.title)
         assertEquals("2018", found.subtitle)
         assertEquals(setOf(YourPlace.JELLYFIN), found.places)
         assertEquals("https://totum.example/fetch/jellyfin/image/0123456789abcd77", found.artworkUrl?.value)
@@ -338,8 +338,8 @@ class YoursSearchSourceTest {
     @Test
     fun `a series from a Pi that gave no search echo is not listed`() = runTest {
         val answer = source(
-            jellyfin = answering(series("0123456789abcd77", "Bluey"), searched = null),
-        ).last("bluey")
+            jellyfin = answering(series("0123456789abcd77", "Blonk"), searched = null),
+        ).last("blonk")
 
         assertTrue(answer.page.items.isEmpty())
         assertEquals(listOf(YoursSearchSource.JELLYFIN_NEEDS_UPDATING), answer.notes)
@@ -348,8 +348,8 @@ class YoursSearchSourceTest {
     @Test
     fun `a Pi that does not know series yet still lists its films and episodes`() = runTest {
         val answer = source(
-            jellyfin = answering(episode("0123456789abcd78", "Bluey", 1, 2, "Bluey and Bingo")),
-        ).last("bluey")
+            jellyfin = answering(episode("0123456789abcd78", "Blonk", 1, 2, "Blonk and Bongo")),
+        ).last("blonk")
 
         assertEquals(0, answer.series().size)
         assertEquals(1, answer.rows().size)
@@ -359,9 +359,9 @@ class YoursSearchSourceTest {
     @Test
     fun `a Pi with no Jellyfin adds no note`() = runTest {
         val answer = source(
-            phone = listOf(download("x", "Heat")),
+            phone = listOf(download("x", "Hoof")),
             jellyfin = Jelly { HomeAnswer.No("ℹ️ Jellyfin isn't set up on the home server", 503) },
-        ).last("heat")
+        ).last("hoof")
 
         assertEquals(1, answer.page.items.size)
         assertTrue(answer.notes.isEmpty())
@@ -369,14 +369,14 @@ class YoursSearchSourceTest {
 
     @Test
     fun `not signed in to the home server says so rather than that home is unreachable`() = runTest {
-        val answer = source(jellyfin = Jelly { HomeAnswer.No(HomePiCall.NOT_SIGNED_IN) }).last("heat")
+        val answer = source(jellyfin = Jelly { HomeAnswer.No(HomePiCall.NOT_SIGNED_IN) }).last("hoof")
 
         assertEquals(listOf(HomePiCall.NOT_SIGNED_IN), answer.notes)
     }
 
     @Test
     fun `with no home server at all only the phone is searched and nothing waits`() = runTest {
-        val outcomes = source(phone = listOf(download("x", "Heat"))).updates(SearchQuery("heat"), LIMIT).toList()
+        val outcomes = source(phone = listOf(download("x", "Hoof"))).updates(SearchQuery("hoof"), LIMIT).toList()
 
         assertEquals(1, outcomes.size)
         val only = outcomes.single() as SearchOutcome.Success
@@ -389,9 +389,9 @@ class YoursSearchSourceTest {
     fun `the Pi is asked with the query as typed`() = runTest {
         val jelly = answering()
 
-        source(jellyfin = jelly).last("spinal tap")
+        source(jellyfin = jelly).last("spinel tub")
 
-        assertEquals(listOf("spinal tap"), jelly.asked)
+        assertEquals(listOf("spinel tub"), jelly.asked)
     }
 
     @Test

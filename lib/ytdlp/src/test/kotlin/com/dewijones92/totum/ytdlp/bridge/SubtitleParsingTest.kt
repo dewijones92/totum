@@ -125,7 +125,7 @@ class SubtitleParsingTest {
     }
 
     /**
-     * Real data from a Veritasium video: YouTube served both "English" (author) and
+     * Real data from a Verisophium video: YouTube served both "English" (author) and
      * "English (Original)" keyed `en-orig`, which an exact-code comparison treats as a
      * different language and lists twice.
      */

@@ -36,8 +36,8 @@ class AskNotForMeTest {
 
     @After fun resetMainDispatcher() = Dispatchers.resetMain()
 
-    private val zog = Suggestion(AskKind.FILM, "Zog", 2018, "dragons", "Zog 2018")
-    private val stickMan = Suggestion(AskKind.FILM, "Stick Man", 2015, "sticks", "Stick Man 2015")
+    private val zib = Suggestion(AskKind.FILM, "Zib", 2018, "dragons", "Zib 2018")
+    private val stiltMop = Suggestion(AskKind.FILM, "Stilt Mop", 2015, "sticks", "Stilt Mop 2015")
 
     private class Service(val answer: AskAnswer) : AskService {
         val asked = mutableListOf<AskRequest>()
@@ -58,44 +58,44 @@ class AskNotForMeTest {
     fun `a suggestion the person marked not for me never reaches the cards, and the others stay`() =
         runTest(dispatcher) {
             val notForMe = NotForMe()
-            notForMe.suppress(suppressed("Zog (2018)"), "test")
-            val service = Service(AskAnswer(listOf(zog, stickMan)))
+            notForMe.suppress(suppressed("Zib (2018)"), "test")
+            val service = Service(AskAnswer(listOf(zib, stiltMop)))
             val vm =
                 AskViewModel(service, AskCopies({ emptyList() }), { emptyList() }, Operations(), notForMe = notForMe)
 
-            vm.ask("a Gruffalo film", "typed")
+            vm.ask("a Grumbark film", "typed")
             advanceUntilIdle()
 
             val cards = vm.uiState.value.turns.single().cards
-            assertEquals(listOf("Stick Man"), cards.map { it.suggestion.title })
+            assertEquals(listOf("Stilt Mop"), cards.map { it.suggestion.title })
         }
 
     @Test
     fun `what is not for me is told to the model as already seen so it picks something else`() =
         runTest(dispatcher) {
             val notForMe = NotForMe()
-            notForMe.suppress(suppressed("Zog (2018)"), "test")
-            val service = Service(AskAnswer(listOf(stickMan)))
+            notForMe.suppress(suppressed("Zib (2018)"), "test")
+            val service = Service(AskAnswer(listOf(stiltMop)))
             val vm = AskViewModel(
                 service,
                 AskCopies({ emptyList() }),
-                { listOf("The Gruffalo") },
+                { listOf("The Grumbark") },
                 Operations(),
                 notForMe = notForMe,
             )
 
-            vm.ask("a Gruffalo film", "typed")
+            vm.ask("a Grumbark film", "typed")
             advanceUntilIdle()
 
-            assertEquals(listOf("Zog (2018)", "The Gruffalo"), service.asked.single().have)
+            assertEquals(listOf("Zib (2018)", "The Grumbark"), service.asked.single().have)
         }
 
     @Test
     fun `nothing is dropped when nothing is marked`() = runTest(dispatcher) {
-        val service = Service(AskAnswer(listOf(zog, stickMan)))
+        val service = Service(AskAnswer(listOf(zib, stiltMop)))
         val vm = AskViewModel(service, AskCopies({ emptyList() }), { emptyList() }, Operations())
 
-        vm.ask("a Gruffalo film", "typed")
+        vm.ask("a Grumbark film", "typed")
         advanceUntilIdle()
 
         assertTrue(vm.uiState.value.turns.single().cards.size == 2)

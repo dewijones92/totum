@@ -32,7 +32,7 @@ Decided with Dewi, 2026-10-24:
 
 Progress 2026-10-24:
 
-- ✅ The torrent section says at once which indexers it is waiting for (bb4276fc). Emulator: "the office" showed
+- ✅ The torrent section says at once which indexers it is waiting for (bb4276fc). Emulator: "the osprey" showed
   "still waiting" at 420 ms and The Pirate Bay's results at 1.4 s.
 - ✅ 1337x: two pages, best-seeded first (`server/prowlarr/definitions/1337x-fast.yml`): 4.7 s warm, 40 results.
 - ✅ A Pi timer keeps the Cloudflare clearance warm (`server/prowlarr/search-warmer.*`, every 15 minutes).

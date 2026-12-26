@@ -5,12 +5,12 @@ import org.junit.Test
 
 class TorrentSubtitlesTest {
 
-    private val folder = "The.White.Lotus.S01.1080p.WEBRip.x265[eztv.re]"
-    private fun ep(n: Int) = "The.White.Lotus.S01E0$n.1080p.WEBRip.x265-RARBG[eztv.re]"
+    private val folder = "The.White.Lupin.S01.1080p.WEBRip.x265[eztv.re]"
+    private fun ep(n: Int) = "The.White.Lupin.S01E0$n.1080p.WEBRip.x265-RARBG[eztv.re]"
 
-    private val whiteLotus = PreparedTorrent(
+    private val whiteLupin = PreparedTorrent(
         "bbea9eeb3d6d",
-        "The White Lotus S01",
+        "The White Lupin S01",
         (1..2).flatMap { n ->
             listOf(
                 TorrentFile(n * 2 - 1, "$folder/Subs/${ep(n)}/2_English.srt", 62_742),
@@ -24,9 +24,9 @@ class TorrentSubtitlesTest {
 
     @Test
     fun `an episode gets the subtitle files in its own Subs folder and no other episode's`() {
-        val episodeOne = whiteLotus.files.single { it.index == 13 }
+        val episodeOne = whiteLupin.files.single { it.index == 13 }
 
-        val found = TorrentSubtitles.forVideo(whiteLotus, episodeOne)
+        val found = TorrentSubtitles.forVideo(whiteLupin, episodeOne)
 
         assertEquals(listOf(1, 2), found.map { it.file.index })
         assertEquals(listOf("en", "en"), found.map { it.languageCode })

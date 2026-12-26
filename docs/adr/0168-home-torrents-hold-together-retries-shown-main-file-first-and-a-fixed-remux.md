@@ -22,13 +22,13 @@ Diagnostics from the first real uses of home torrents (reports of 2026-11-07 and
 `downloads.json` of 2026-11-13) showed a run of faults with one theme: the film was fine on the Pi and the app said
 otherwise, or said nothing.
 
-- A job showed "failed" at 13:58 while the Pi was retrying it; the Spider-Man film landed and was filed at 14:24. The Pi
+- A job showed "failed" at 13:58 while the Pi was retrying it; the Spindle-Man film landed and was filed at 14:24. The Pi
   reported any failed download as FAILED, the strip ended on it, and polling fell back to every 10 minutes.
 - Three retries of one download died at the same byte: the Pi's HTTP client had a 60 s read timeout, and TorrServer
   legitimately holds a request open while it waits for pieces.
 - The Pi stored the rewritten address (`http://gluetun:8090/...`) in the job, so a phone that played the job's item
   tried to reach a host that exists only on the Pi's compose network.
-- Spinal Tap II came as 12 files: the film (5.5 GB) and two featurettes (108 and 139 MB) among them. The picker
+- Spinel Tub II came as 12 files: the film (5.5 GB) and two featurettes (108 and 139 MB) among them. The picker
   listed the three alike, in torrent order, the film titled by its file name; the featurettes finished first, so the
   search row said "At home" while the film was at 8%, and the filer left both extras where they were.
 - 6 of 13 jobs on the Pi had no picture (the share-sheet route passed none and nothing looked one up).
@@ -116,7 +116,7 @@ otherwise, or said nothing.
 - A single-file torrent is still titled by its release name, a film in a pack by its clean name; not unified here.
 - Lengths are not shown in the picker for torrent files: the torrent lists sizes, not durations.
 - Tests: `HomeTorrentJobsTest` (cli; address, retry plan, torrent timeout against a stalled local server, reset),
-  `HomeRetryingJobsTest`, `TorrentRolesTest`, `TorrentPlayablesTest` (the Spinal Tap listing), `CinemetaTest`,
+  `HomeRetryingJobsTest`, `TorrentRolesTest`, `TorrentPlayablesTest` (the Spinel Tub listing), `CinemetaTest`,
   `ProwlarrSearchTest` (paused indexer), `PhoneMovesTest`, `TorrentAtHomeTest`, `SendHomeTest`, `LibraryFilerTest`,
   `MkvRemuxTest` (a byte-built fixture and, when ffmpeg is installed, a real remux), `PosterRepairTest`,
   `SharedMetadataRepairTest`, `EventTailTest`, `DiagTest`, and on the device `EpisodePickerTest`.

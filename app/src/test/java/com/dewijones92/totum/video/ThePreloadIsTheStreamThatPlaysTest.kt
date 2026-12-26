@@ -56,7 +56,7 @@ class ThePreloadIsTheStreamThatPlaysTest {
         override suspend fun extract(url: HttpUrl): ExtractionResult = ExtractionResult.Success(
             MediaMetadata(
                 id = VIDEO_ID,
-                title = "Discoveries That Confirmed Ancient Folklore",
+                title = "Discoveries That Confirmed Ancient Recipes",
                 uploader = "A Channel",
                 durationSeconds = 600,
                 thumbnailUrl = null,
@@ -134,7 +134,7 @@ class ThePreloadIsTheStreamThatPlaysTest {
     private val listing = MediaItem(
         id = MediaItemId(VIDEO_ID),
         sourceId = SourceId("youtube"),
-        title = "Discoveries That Confirmed Ancient Folklore",
+        title = "Discoveries That Confirmed Ancient Recipes",
         publishedAt = null,
         duration = null,
         mediaUrl = watchUrl,

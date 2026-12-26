@@ -218,7 +218,7 @@ class QueueTidyTest {
 
     @Test
     fun `what is playing and the group it belongs to are kept even when finished and old`() = runTest(dispatcher) {
-        val peep = QueueGroup("peep", "Peep Show")
+        val peep = QueueGroup("peep", "Pond Show")
         queued("a", "b", "c", group = peep)
         queued("outsider")
         queue.jumpTo(1)
@@ -360,7 +360,7 @@ class QueueTidyTest {
 
     @Test
     fun `a locked, music, playing-group, queued or unplayed download survives the tidy`() = runTest(dispatcher) {
-        val peep = QueueGroup("peep", "Peep Show")
+        val peep = QueueGroup("peep", "Pond Show")
         queued("a", "b", group = peep)
         queued("queuedPlayed")
         queue.jumpTo(0)

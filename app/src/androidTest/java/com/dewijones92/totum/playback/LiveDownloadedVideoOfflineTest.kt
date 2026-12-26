@@ -36,7 +36,7 @@ import org.junit.Test
  * the queue plays that file.
  *
  * This is the test that would have caught the reported bug with no argument about fidelity. Dewi,
- * 2026-08-06: airplane mode, a Novara episode the queue had already downloaded, nothing played —
+ * 2026-08-06: airplane mode, a Norvale episode the queue had already downloaded, nothing played —
  * because the queue asked the download store for a podcast and never for a video. Everything here
  * is the production path: the real engine, the real `RoutedDownloadStrategy`, a real file, real
  * Room, and `PlaybackQueue` routing a `PlayHandle.Video` with no network.

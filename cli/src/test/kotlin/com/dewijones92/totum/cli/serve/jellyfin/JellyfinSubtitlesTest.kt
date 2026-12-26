@@ -19,7 +19,7 @@ class JellyfinSubtitlesTest {
     private val asked = mutableListOf<String>()
     private var status = 200
     private var body = """
-        {"Items":[{"Id":"$id","Name":"Spinal Tap II","Type":"Movie","MediaSources":[
+        {"Items":[{"Id":"$id","Name":"Spinel Tub II","Type":"Movie","MediaSources":[
           {"Id":"src0123","Container":"mkv","MediaStreams":[
             {"Type":"Video","Index":0,"Codec":"hevc"},
             {"Type":"Audio","Index":1,"Codec":"eac3","Language":"eng"},

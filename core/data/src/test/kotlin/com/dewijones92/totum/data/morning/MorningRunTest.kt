@@ -29,7 +29,7 @@ class MorningRunTest {
     private val store = MorningStore(file, clock = { now })
     private val replaced = mutableListOf<List<PlayableItem>>()
     private val searched = mutableListOf<String>()
-    private val taste = Taste(channels = listOf("Kurzgesagt"), shows = listOf("In Our Time"))
+    private val taste = Taste(channels = listOf("Kurzgebell"), shows = listOf("In Our Tent"))
     private val base get() = server.url("/fetch").toString().trimEnd('/')
 
     @Before
@@ -88,18 +88,18 @@ class MorningRunTest {
     @Test
     fun `the digest sends titles with shielded ones hidden, uses the model's lines and empties the inbox`() = runTest {
         store.setDigest(true)
-        store.addToInbox(entry("Tennis", "a", "Sinner beats Alcaraz", shielded = true))
-        store.addToInbox(entry("Tennis", "b", "Fritz v Fils Highlights"))
+        store.addToInbox(entry("Tennis", "a", "Sollner beats Alcobar", shielded = true))
+        store.addToInbox(entry("Tennis", "b", "Frotz v Fols Highlights"))
         store.addToInbox(entry("Science", "c", "How memories are stored"))
         server.enqueue(job("running"))
-        val line = "Tennis has two new videos, including Fritz v Fils highlights."
+        val line = "Tennis has two new videos, including Frotz v Fols highlights."
         server.enqueue(job("done", ""","result":{"lines":["$line"]}"""))
         val result = run().run()
-        assertEquals(listOf("Tennis has two new videos, including Fritz v Fils highlights."), result.digestLines)
+        assertEquals(listOf("Tennis has two new videos, including Frotz v Fols highlights."), result.digestLines)
         assertTrue(result.digestFromAi)
         assertEquals(3, result.news)
         val sent = server.takeRequest().body!!.utf8()
-        assertTrue(sent, "Sinner beats Alcaraz" !in sent && "Title hidden" in sent)
+        assertTrue(sent, "Sollner beats Alcobar" !in sent && "Title hidden" in sent)
         assertTrue(store.state.value.inbox.isEmpty())
     }
 
@@ -126,11 +126,11 @@ class MorningRunTest {
     @Test
     fun `when the Pi is down the digest still goes out as plain lines`() = runTest {
         store.setDigest(true)
-        store.addToInbox(entry("Tennis", "b", "Fritz v Fils Highlights"))
+        store.addToInbox(entry("Tennis", "b", "Frotz v Fols Highlights"))
         store.addToInbox(entry("Tennis", "d", "Road to Turin"))
         val result = run(withPi = false).run()
         assertFalse(result.digestFromAi)
-        assertEquals(listOf("🆕 Tennis: Fritz v Fils Highlights and 1 more"), result.digestLines)
+        assertEquals(listOf("🆕 Tennis: Frotz v Fols Highlights and 1 more"), result.digestLines)
         assertTrue(store.state.value.inbox.isEmpty())
     }
 
@@ -151,7 +151,7 @@ class MorningRunTest {
             job(
                 "done",
                 ""","result":{"picks":[${pick("youtube", "Fresh video")},${pick("podcast", "Missing show")},
-                ${pick("youtube", "In Our Time")}]}""",
+                ${pick("youtube", "In Our Tent")}]}""",
             ),
         )
         val result = run(find = { if (it.title == "Missing show") null else playable("id-${it.title}", it.title) })

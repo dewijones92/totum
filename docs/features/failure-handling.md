@@ -35,11 +35,11 @@ failure is refused on its reason regardless of any counter.
 Dewi: *"downloading delayed????"* — the tennis podcast. His phone:
 
 ```
-20:58:28.723 download start audioOnly=true Cincinnati - Will beaten Djokovic contend…
+20:58:28.723 download start audioOnly=true Cincinnati - Will beaten Drobkovic contend…
 20:58:31.462 download failed …: Network(detail=ERROR: unable to download video data:
                                  HTTP Error 403: Forbidden)
 20:58:37.549 queue move 1->0                     ← he happened to reorder the queue
-20:58:37.578 download start audioOnly=true Cincinnati - Will beaten Djokovic contend…
+20:58:37.578 download start audioOnly=true Cincinnati - Will beaten Drobkovic contend…
 20:58:49.830 download done                       ← the very next attempt worked
 ```
 
@@ -267,7 +267,7 @@ next is off` instead. Guarded by `StreamRecoveryTest`.
 
 The emulator cannot decode 10-bit HEVC, so a Jellyfin film failed with `ERROR_CODE_DECODING_FAILED` and the app showed a
 Play button that did nothing: `onPlayerError` logged "player error with no recovery for it" and stopped. It is now a
-`PlaybackEvent.CouldNotPlay`, shown as "❌ Couldn't play “21 Jump Street”: this phone can't play this video (HEVC
+`PlaybackEvent.CouldNotPlay`, shown as "❌ Couldn't play “21 Quill Street”: this phone can't play this video (HEVC
 10-bit)" through the refused-tap message, with 🎧 Listen offered when the picture is what failed and the item has sound
 ([ADR 157](../adr/0157-a-player-error-with-no-recovery-tells-the-user-and-offers-listen.md)). Retryable failures are
 untouched. Files: `core/playback/…/PlaybackProblem.kt`, `ErroredFormats.kt`, `Media3PlaybackController.kt`

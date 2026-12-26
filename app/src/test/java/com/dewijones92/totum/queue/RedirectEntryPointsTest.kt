@@ -68,7 +68,7 @@ class RedirectEntryPointsTest {
     fun `all six entry points hand a person's own request to the target, with its mode, group and start item`() =
         runTest(dispatcher) {
             val queue = queue()
-            val group = QueueGroup("g", "Bluey")
+            val group = QueueGroup("g", "Blonk")
 
             queue.enqueue(episode("a"), group)
             queue.playNext(episode("b"), group)
@@ -80,12 +80,12 @@ class RedirectEntryPointsTest {
 
             assertEquals(
                 listOf(
-                    "END:a in Bluey",
-                    "NEXT:b in Bluey",
-                    "END:c+d in Bluey",
-                    "NEXT:e in Bluey",
-                    "PLAY:f in Bluey",
-                    "PLAY:g+h in Bluey",
+                    "END:a in Blonk",
+                    "NEXT:b in Blonk",
+                    "END:c+d in Blonk",
+                    "NEXT:e in Blonk",
+                    "PLAY:f in Blonk",
+                    "PLAY:g+h in Blonk",
                 ),
                 sent.map { it.toString() },
             )

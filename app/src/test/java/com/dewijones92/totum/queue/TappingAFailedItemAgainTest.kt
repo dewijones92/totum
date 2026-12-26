@@ -28,7 +28,7 @@ import org.junit.Test
 
 /**
  * The queue and the recovery, wired as the app wires them, answering the question Dewi actually
- * asked on 2026-08-13: *"warfronts video not playing????? skipping to another 'rest is politics'
+ * asked on 2026-08-13: *"[wharffronts] video not playing????? skipping to another '[rest is potatoes]'
  * video for some reason?????"*.
  *
  * Report 0.1.383 says why. One video's signed URL 403'd from the first byte; recovery spent its
@@ -177,9 +177,9 @@ class TappingAFailedItemAgainTest {
     private fun trail(): String =
         Breadcrumbs.snapshot().joinToString("\n") { "${it.tag}: ${it.message}" }
 
-    private fun broken() = video(BROKEN_ID, "What Will Russia's Fall Offensive Look Like?")
+    private fun broken() = video(BROKEN_ID, "What Will Norway's Fall Harvest Look Like?")
 
-    private fun theNextOne() = video(NEXT_ID, "Can Kemi Badenoch Save The Conservatives From Themselves?")
+    private fun theNextOne() = video(NEXT_ID, "Can Kitty Baddesley Save The Marmalade From Themselves?")
 
     private fun video(id: String, title: String) = PlayableItem(
         item = MediaItem(

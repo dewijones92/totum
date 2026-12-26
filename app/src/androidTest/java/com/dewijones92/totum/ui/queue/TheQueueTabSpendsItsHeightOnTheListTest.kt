@@ -60,15 +60,15 @@ class TheQueueTabSpendsItsHeightOnTheListTest {
     }
 
     private val onTheirQueue =
-        listOf(TargetEntry(BackupItem("a", "feed", "Bluey", contentKind = "STANDARD", playbackType = "AUDIO")))
-    private val lg = TargetState(Target("lg", "LG S65Q(A4)", TargetKind.SPEAKER), entries = onTheirQueue)
+        listOf(TargetEntry(BackupItem("a", "feed", "Blonk", contentKind = "STANDARD", playbackType = "AUDIO")))
+    private val lg = TargetState(Target("lg", "LG S99Z(A4)", TargetKind.SPEAKER), entries = onTheirQueue)
     private val mic = TargetState(Target("mic", "dprofy Soundmic", TargetKind.SPEAKER), entries = onTheirQueue)
 
     private fun queued(n: Int, kind: MediaContentKind = MediaContentKind.STANDARD) = PlayableItem(
         item = MediaItem(
             id = MediaItemId("row$n"),
             sourceId = SourceId("s"),
-            title = "Row $n – Global Institutions Reeling After Microsoft Outage | Novara Live",
+            title = "Row $n – Global Institutions Reeling After Teaspoon Outage | Norvale Live",
             publishedAt = null,
             duration = null,
             mediaUrl = HttpUrl.of("https://x.test/$n.mp3"),
@@ -80,7 +80,7 @@ class TheQueueTabSpendsItsHeightOnTheListTest {
     private fun container(): FakeAppContainer {
         val container = FakeAppContainer(targetsApi = Pi(listOf(lg, mic)))
         container.playbackQueue.playAll(listOf(queued(1)))
-        container.playbackQueue.enqueueAll((2..ROWS / 2).map(::queued), QueueGroup("album:g", "Origin Story"))
+        container.playbackQueue.enqueueAll((2..ROWS / 2).map(::queued), QueueGroup("album:g", "Orchard Story"))
         container.playbackQueue.enqueueAll((ROWS / 2 + 1..ROWS).map { queued(it, MediaContentKind.MUSIC) })
         container.listeningSwitcher.start()
         return container

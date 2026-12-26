@@ -51,8 +51,8 @@ slot since, that one moves down. Log (`group`): `"<channel>" removed from slot N
 - The group page has the shared sort and fuzzy filter (the funnel toggle next to the sort icon) over the merged list;
   "New since you last looked" and "Earlier" are filtered together.
 - The edit sheet's channel search is fuzzy and shows **every** match under a count line. Root cause of "I couldn't find
-  Tennis TV": the search was a substring match over the account's subscriptions in subscription order, cut silently to the
-  first 30, and "tennis" matches 62 of Dewi's channels with Tennis TV the 43rd. Test: `GroupEditMatchesTest`.
+  Tennis Tub": the search was a substring match over the account's subscriptions in subscription order, cut silently to the
+  first 30, and "tennis" matches 62 of Dewi's channels with Tennis Tub the 43rd. Test: `GroupEditMatchesTest`.
 - "Add channel to group" (and "Add show to group" for a podcast) is in every item's menu next to Go to channel; it
   resolves the item's channel or show and opens the group picker.
 - On the Videos tab, a group with a channel that cannot be read keeps the videos last known for that channel (2026-12-25, [ADR 280](../adr/0280-a-look-that-failed-is-not-a-look-that-found-nothing-and-work-that-was-done-is-not-forgotten.md)).

@@ -85,7 +85,7 @@ class DownloadManagementTest {
 
     @Test
     fun `an in-flight download is shown by its title, not its media id`() = runTest(dispatcher) {
-        downloads.know(item("chxbS3N3Llc", "Is this Gary Stevenson's last EVER interview?"))
+        downloads.know(item("chxbS3N3Llc", "Is this Garth Swanston's last EVER interview?"))
         downloads.setDownloading(MediaItemId("chxbS3N3Llc"), downloadedBytes = 10, totalBytes = 100)
         val model = model()
         backgroundScope.launch { model.inProgress.collect {} }
@@ -93,7 +93,7 @@ class DownloadManagementTest {
 
         assertEquals(
             "a downloading row showed the raw id before the records stream carried items",
-            listOf("Is this Gary Stevenson's last EVER interview?"),
+            listOf("Is this Garth Swanston's last EVER interview?"),
             model.inProgress.value.map { it.item.title },
         )
     }

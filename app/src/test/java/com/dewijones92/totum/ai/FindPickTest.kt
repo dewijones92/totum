@@ -25,7 +25,7 @@ import java.time.Instant
 
 class FindPickTest {
 
-    private val taste = Taste(channels = listOf("Kurzgesagt"), shows = listOf("In Our Time"))
+    private val taste = Taste(channels = listOf("Kurzgebell"), shows = listOf("In Our Tent"))
     private val searched = mutableListOf<String>()
     private val podcasts = FakePodcastRepository()
 
@@ -66,8 +66,8 @@ class FindPickTest {
     fun `the first video that is not from a followed channel is the pick`() = runTest {
         val found = findPick(
             copies(
-                video("aaaaaaaaaa1", "From a followed channel", "Kurzgesagt"),
-                video("bbbbbbbbbb2", "From someone new", "Veritasium"),
+                video("aaaaaaaaaa1", "From a followed channel", "Kurzgebell"),
+                video("bbbbbbbbbb2", "From someone new", "Verisophium"),
             ),
             podcasts,
             pick(AskKind.YOUTUBE),
@@ -82,7 +82,7 @@ class FindPickTest {
     @Test
     fun `a followed channel is matched ignoring case and punctuation`() = runTest {
         val found = findPick(
-            copies(video("aaaaaaaaaa1", "Followed", "  KURZGESAGT!  "), video("bbbbbbbbbb2", "New", "Veritasium")),
+            copies(video("aaaaaaaaaa1", "Followed", "  KURZGEBELL!  "), video("bbbbbbbbbb2", "New", "Verisophium")),
             podcasts,
             pick(AskKind.YOUTUBE),
             taste,
@@ -112,7 +112,7 @@ class FindPickTest {
     fun `when every hit is unsuitable there is no pick`() = runTest {
         val found = findPick(
             copies(
-                video("aaaaaaaaaa1", "Followed", "Kurzgesagt"),
+                video("aaaaaaaaaa1", "Followed", "Kurzgebell"),
                 video("mmmmmmmmmm1", "Members", "New", membersOnly = true)
             ),
             podcasts,
@@ -133,7 +133,7 @@ class FindPickTest {
         podcasts.previews[feed] = PreviewResult.Loaded(source, listOf(older, newer))
 
         val found = findPick(
-            copies(show("In Our Time", "https://feed.example/followed.xml"), show("New Show", feed.value)),
+            copies(show("In Our Tent", "https://feed.example/followed.xml"), show("New Show", feed.value)),
             podcasts,
             pick(AskKind.PODCAST),
             taste,

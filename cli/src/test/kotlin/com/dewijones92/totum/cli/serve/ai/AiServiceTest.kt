@@ -25,8 +25,8 @@ class AiServiceTest {
     private val dir = Files.createTempDirectory("ai").toFile()
     private val usage = UsageLog(dir.resolve("ai-usage.jsonl"))
     private var signedIn = true
-    private val answer = """{"suggestions":[{"kind":"film","title":"The Gruffalo","year":2009,"why":"w",""" +
-        """"searchWords":"The Gruffalo 2009","alreadyHave":false}]}"""
+    private val answer = """{"suggestions":[{"kind":"film","title":"The Grumbark","year":2009,"why":"w",""" +
+        """"searchWords":"The Grumbark 2009","alreadyHave":false}]}"""
     private val claude = ClaudeCodeCompleter(
         run = { _, _, _ ->
             val said = if (signedIn) "x" else "Not logged in · Please run /login"
@@ -58,8 +58,8 @@ class AiServiceTest {
     @Test
     fun `a completion asked over HTTP comes back as the structured answer and is counted`() = runBlocking {
         val brain = PromptBrain(remote)
-        val got = brain.suggest(AskRequest(listOf(AskTurn("a Gruffalo film"))))
-        assertEquals("The Gruffalo", got.suggestions.single().title)
+        val got = brain.suggest(AskRequest(listOf(AskTurn("a Grumbark film"))))
+        assertEquals("The Grumbark", got.suggestions.single().title)
         val record = usage.read().single()
         assertEquals("ask", record.caller)
         assertEquals("suggest", record.what)
@@ -86,7 +86,7 @@ class AiServiceTest {
     @Test
     fun `the caller's version, request id and metadata are kept with the call`() = runBlocking {
         val brain = PromptBrain(remote)
-        brain.suggest(AskRequest(listOf(AskTurn("a Gruffalo film"))))
+        brain.suggest(AskRequest(listOf(AskTurn("a Grumbark film"))))
         val record = usage.read().single()
         assertTrue(record.version!!.isNotBlank())
         assertTrue(record.requestId!!.length > 8)

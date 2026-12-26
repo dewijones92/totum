@@ -13,7 +13,7 @@ updated: 2026-11-07
 ## Context
 
 Dewi, 2026-11-01: *"shuffle Vivaldi on my one Bluetooth speaker, but … a separate queue … on my LG soundbar queue,
-shuffle all Bluey"*, then *"a thin layer … just like a different queue … its own colour"* and *"I don't want you
+shuffle all [Blonk]"*, then *"a thin layer … just like a different queue … its own colour"* and *"I don't want you
 duplicating things"*. A phone streams to one Bluetooth speaker at a time. The home Pi is already paired with the LG
 S65Q soundbar and the dprofy Soundmic, and `totum serve` (ADR 110) already resolves YouTube with the app's own code.
 
@@ -23,7 +23,7 @@ S65Q soundbar and the dprofy Soundmic, and `totum serve` (ADR 110) already resol
   and `POST /speakers/control?id=`, behind the same token gate as `/jobs`.
 - **No second queue model.** A speaker's queue is a `QueueSnapshot`, changed only by the queue operations that moved to
   `:core:data` for this (`appendingAll`, `insertingAllNext`, `removingAt`). The wire format (`core/data/…/speakers/`)
-  carries each entry with its group, so a "🔀 Bluey" group looks the same on the phone and the speaker.
+  carries each entry with its group, so a "🔀 Blonk" group looks the same on the phone and the speaker.
 - **Any paired speaker, picked each time.** A speaker is any paired Bluetooth device with an Audio Sink
   (`bluetoothctl info`), named by its alias; discovery is cached for a minute.
 - **Linked only while playing.** The Pi links the speaker when its queue starts (`bluetoothctl connect`, then waits

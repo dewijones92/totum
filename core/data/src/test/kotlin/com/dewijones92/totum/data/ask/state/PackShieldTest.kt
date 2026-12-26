@@ -13,7 +13,7 @@ class PackShieldTest {
         StateTestData.inputs(
             events = listOf(
                 Breadcrumbs.Entry(StateTestData.NOW - 1_000, "stats", "listen began: Day 2 highlights as VIDEO", 1),
-                Breadcrumbs.Entry(StateTestData.NOW - 900, "queue", "queued Peep Show S02E03 Mugging", 2),
+                Breadcrumbs.Entry(StateTestData.NOW - 900, "queue", "queued Pond Show S02E03 Mooring", 2),
             ),
             listens = listOf(
                 ListenFact(
@@ -44,6 +44,6 @@ class PackShieldTest {
 
     @Test
     fun `an unshielded title is untouched`() {
-        assertTrue(pack().contains("Peep Show S02E03 Mugging"))
+        assertTrue(pack().contains("Pond Show S02E03 Mooring"))
     }
 }

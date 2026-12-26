@@ -42,17 +42,17 @@ class FilingStoppedHalfwayTest {
     private val scope = OwnedScope()
     private val notes = MoveJournal.ofFilings(data)
     private val downloaded = File(downloads, "abc.media")
-    private val filed = File(movies, "Toy Story 5 (2026)/Toy Story 5 (2026).mkv")
+    private val filed = File(movies, "Tin Stork 5 (2026)/Tin Stork 5 (2026).mkv")
     private val id = MediaItemId("torrent:abc:1")
     private val film = PlayableItem(
         MediaItem(
             id = id,
             sourceId = TorrentPlayables.SOURCE,
-            title = "Toy Story 5",
+            title = "Tin Stork 5",
             publishedAt = null,
             duration = null,
-            author = "Toy.Story.5.2026.1080p.x265.10bit",
-            mediaUrl = HttpUrl.of("http://gluetun:8090/stream/Toy%20Story%205%20(2026)%20x265.mkv?link=abc&index=1"),
+            author = "Tin.Stork.5.2026.1080p.x265.10bit",
+            mediaUrl = HttpUrl.of("http://gluetun:8090/stream/Tin%20Stork%205%20(2026)%20x265.mkv?link=abc&index=1"),
         ),
         PlayHandle.Podcast(),
     )
@@ -70,7 +70,7 @@ class FilingStoppedHalfwayTest {
         library,
         null,
         decide = {
-            FilePlan(FilePlan.Action.MOVIE, "movies", "Toy Story 5 (2026)", "Toy Story 5 (2026).mkv", "a film")
+            FilePlan(FilePlan.Action.MOVIE, "movies", "Tin Stork 5 (2026)", "Tin Stork 5 (2026).mkv", "a film")
         },
         sidecars = sidecars,
     )
@@ -231,7 +231,7 @@ class FilingStoppedHalfwayTest {
     fun `two files that could both be the film are left for a person`() = runBlocking {
         val store = stored()
         write(filed)
-        write(File(filed.parentFile, "Toy Story 5 (2026) (2).mkv"))
+        write(File(filed.parentFile, "Tin Stork 5 (2026) (2).mkv"))
 
         start(store)
         until { "the downloaded file is missing" in list.readText() }

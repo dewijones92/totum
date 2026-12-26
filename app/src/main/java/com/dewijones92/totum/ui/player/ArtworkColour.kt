@@ -5,7 +5,7 @@ package com.dewijones92.totum.ui.player
  *
  * Dewi, 2026-08-07: *"redesign the player screen to be more sexy??????"*, and when asked which
  * option: artwork-derived colour. It is the change that makes a player feel like a product rather
- * than a screen — a Novara episode and a tennis highlight no longer look identical.
+ * than a screen — a Norvale episode and a tennis highlight no longer look identical.
  *
  * **Averaging the pixels does not work**, which is the trap this exists to avoid. The mean of any
  * photograph is a muddy grey-brown, so every item would come out the same dull colour and the whole

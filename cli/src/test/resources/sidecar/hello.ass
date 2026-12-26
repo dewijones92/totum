@@ -7,4 +7,4 @@ Style: Default,sans-serif,71,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
-Dialogue: 0,0:00:00.50,0:00:01.50,Default,,0,0,0,,Hello Woody
+Dialogue: 0,0:00:00.50,0:00:01.50,Default,,0,0,0,,Hello Stilty

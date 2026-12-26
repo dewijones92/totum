@@ -78,7 +78,7 @@ class DownloadsMigrationTest {
     fun aQueuedEpisodeGetsTheShowsNameAndKeepsTheNetworkAsItsPublisher() {
         val db = openAtV13()
         db.execSQL(
-            "INSERT INTO podcast_feeds VALUES ('feed-1', 'podcast', 'Football Daily', " +
+            "INSERT INTO podcast_feeds VALUES ('feed-1', 'podcast', 'Football Dairy', " +
                 "'https://bbc.example/rss', NULL, 0, 'manual')",
         )
         db.execSQL(
@@ -91,7 +91,7 @@ class DownloadsMigrationTest {
         migrate(db)
 
         assertEquals(
-            listOf(listOf("Football Daily", "BBC Radio 5 Live")),
+            listOf(listOf("Football Dairy", "BBC Radio 5 Live")),
             db.rows("SELECT author, publisher FROM queue_items WHERE itemId = 'ep-1'"),
         )
     }
@@ -136,18 +136,18 @@ class DownloadsMigrationTest {
     fun aQueuedEpisodeWhoseAuthorWasTheShowGetsNoPublisher() {
         val db = openAtV13()
         db.execSQL(
-            "INSERT INTO podcast_feeds VALUES ('feed-2', 'podcast', 'The Rest Is Politics', " +
+            "INSERT INTO podcast_feeds VALUES ('feed-2', 'podcast', 'The Rest Is Potatoes', " +
                 "'https://trip.example/rss', NULL, 0, 'manual')",
         )
         db.execSQL(
-            "INSERT INTO play_history VALUES ('ep-2', 0, 'Ep 214', '  the REST is politics ', NULL, " +
+            "INSERT INTO play_history VALUES ('ep-2', 0, 'Ep 214', '  the REST is potatoes ', NULL, " +
                 "'feed-2', 'STANDARD', 'PODCAST', NULL, 'https://cdn.example/ep2.mp3')",
         )
 
         migrate(db)
 
         assertEquals(
-            listOf(listOf("The Rest Is Politics", null)),
+            listOf(listOf("The Rest Is Potatoes", null)),
             db.rows("SELECT author, publisher FROM play_history WHERE itemId = 'ep-2'"),
         )
     }
@@ -160,20 +160,20 @@ class DownloadsMigrationTest {
     fun aVideoRowIsLeftAloneByTheV22Repair() {
         val db = openAtV13()
         db.execSQL(
-            "INSERT INTO podcast_feeds VALUES ('chan', 'channel', 'Novara Media Feed', " +
+            "INSERT INTO podcast_feeds VALUES ('chan', 'channel', 'Norvale Media Feed', " +
                 "'https://youtube.example/c', NULL, 0, 'manual')",
         )
         db.execSQL(
             "INSERT INTO queue_items (position, groupId, groupTitle, isCurrent, itemId, title, author, " +
                 "thumbnailUrl, sourceId, contentKind, playbackType, handle, mediaUrl) VALUES " +
-                "(0, NULL, NULL, 1, 'vid-9', 'A video', 'Novara Media', NULL, 'chan', 'STANDARD', " +
+                "(0, NULL, NULL, 1, 'vid-9', 'A video', 'Norvale Media', NULL, 'chan', 'STANDARD', " +
                 "'VIDEO', 'https://www.youtube.com/watch?v=zzz', NULL)",
         )
 
         migrate(db)
 
         assertEquals(
-            listOf(listOf("Novara Media", null)),
+            listOf(listOf("Norvale Media", null)),
             db.rows("SELECT author, publisher FROM queue_items WHERE itemId = 'vid-9'"),
         )
     }
@@ -213,8 +213,8 @@ class DownloadsMigrationTest {
     fun aChannelsRowsAreNotRepairedEvenWhenTheyLookLikeAPodcast() {
         val db = openAtV13()
         db.execSQL(
-            "INSERT INTO podcast_feeds VALUES ('chan-1', 'channel', 'Novara Media', " +
-                "'https://youtube.example/@novara', NULL, 0, 'manual')",
+            "INSERT INTO podcast_feeds VALUES ('chan-1', 'channel', 'Norvale Media', " +
+                "'https://youtube.example/@norvale', NULL, 0, 'manual')",
         )
         // A queue row whose handle says PODCAST but whose source is a channel.
         db.execSQL(
@@ -250,7 +250,7 @@ class DownloadsMigrationTest {
         db.execSQL(
             "INSERT INTO queue_items (position, groupId, groupTitle, isCurrent, itemId, title, author, " +
                 "thumbnailUrl, sourceId, contentKind, playbackType, handle, mediaUrl) VALUES " +
-                "(0, NULL, NULL, 1, 'vid-1', 'Backpacking Ben', 'Ben', NULL, 'chan', 'STANDARD', " +
+                "(0, NULL, NULL, 1, 'vid-1', 'Backpacking Bix', 'Ben', NULL, 'chan', 'STANDARD', " +
                 "'VIDEO', 'https://www.youtube.com/watch?v=abc', NULL)",
         )
 
@@ -258,7 +258,7 @@ class DownloadsMigrationTest {
 
         val watch = "https://www.youtube.com/watch?v=abc"
         assertEquals(
-            listOf(listOf("vid-1", "Backpacking Ben", "VIDEO", watch, "/data/vid.media")),
+            listOf(listOf("vid-1", "Backpacking Bix", "VIDEO", watch, "/data/vid.media")),
             db.rows("SELECT itemId, title, playbackType, handle, localPath FROM downloads"),
         )
     }

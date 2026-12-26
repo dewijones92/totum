@@ -157,7 +157,7 @@ class GaplessArmerTest {
         val off = AppPreferences.Settings(repeatMode = RepeatMode.OFF)
         assertEquals(
             "repeat group is on and this is its group's last item",
-            gaplessNotNow(off, false, lastOfItsGroup = true, kidLocked = true, playingGroup = "peppa"),
+            gaplessNotNow(off, false, lastOfItsGroup = true, kidLocked = true, playingGroup = "pimmy"),
         )
         assertEquals(
             "repeat one is on",
@@ -168,14 +168,14 @@ class GaplessArmerTest {
                 playingGroup = null
             ),
         )
-        assertNull(gaplessNotNow(off, false, lastOfItsGroup = false, kidLocked = true, playingGroup = "peppa"))
+        assertNull(gaplessNotNow(off, false, lastOfItsGroup = false, kidLocked = true, playingGroup = "pimmy"))
     }
 
     @Test
     fun `kid lock plays the next one on even with auto-play off, so the arming does not hold back`() {
         val autoPlayOff = AppPreferences.Settings(autoPlayNext = false)
         assertEquals("auto-play next is off", gaplessNotNow(autoPlayOff, false))
-        assertNull(gaplessNotNow(autoPlayOff, false, lastOfItsGroup = false, kidLocked = true, playingGroup = "peppa"))
+        assertNull(gaplessNotNow(autoPlayOff, false, lastOfItsGroup = false, kidLocked = true, playingGroup = "pimmy"))
     }
 
     @Test
@@ -185,7 +185,7 @@ class GaplessArmerTest {
             "Explore is on: a related video follows, not the queue's next",
             gaplessNotNow(on, false, exploring = true),
         )
-        assertNull(gaplessNotNow(on, false, exploring = true, kidLocked = true, playingGroup = "peppa"))
+        assertNull(gaplessNotNow(on, false, exploring = true, kidLocked = true, playingGroup = "pimmy"))
     }
 
     private fun playing(

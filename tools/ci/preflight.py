@@ -91,6 +91,9 @@ Checks, cheapest first:
 23. A toast is made in one place, `tell/Teller.kt` (ADR 291): Android cuts one after two lines, so a page shows its
     messages on its own bar, and the teller decides. A file that must make one itself is in `MAKES_A_TOAST` with its
     reason, and is red once it makes none.
+24. An example written like the name of a download (a title, a year or a season, 1080p, a source or a codec) has a title
+    from `EXAMPLE_TITLES`: made up, or in the public domain. This repo is public, and its examples name no real film or
+    show. It reads such names only: a real title on its own is for the writer and the reviewer to see.
 """
 import argparse
 import fnmatch
@@ -1556,6 +1559,101 @@ def check_required_checks_always_report() -> int:
     return len(problems)
 
 
+# The titles an example of a download may have. Each is made up here, or in the public domain where it says so.
+EXAMPLE_TITLES = {
+    "a made up film", "alston", "amber flux", "bobbins", "cam", "caroline's web", "dorn part two", "film", "hill pass",
+    "lumo", "movie", "my lamp is mended", "one pass", "plums and porridge", "public domain film", "public domain show",
+    "show", "show name", "skrel", "slow otters", "some film", "some show", "spinel tub ii: the din continues",
+    "the mallet", "the mallet 1-4 pack", "the show", "the white lupin", "tin stork 5", "walter's bone", "zib",
+    "night of the living dead",  # 1968, public domain
+    "nosferatu",  # 1922, public domain
+    "sherlock jr",  # 1924, public domain
+    "the bat",  # 1959, public domain
+}
+# Files that may still name real ones, each with the reason. One that names none any more comes off the list.
+NAMES_REAL_DOWNLOADS = {
+    "tools/finder-eval/cases.json":
+        "asks a real model about films it knows; docs/todos/ai-examples-in-the-public-domain.md",
+}
+DOWNLOAD_QUALITY = re.compile(r"(?<![A-Za-z0-9])(?:720|1080|2160)p(?![A-Za-z0-9])", re.I)
+DOWNLOAD_MADE_FROM = re.compile(
+    r"(?<![A-Za-z0-9])(?:blu-?ray|b[rd]rip|web(?:-?dl|-?rip)?|hdtv|dvdrip|remux|(?:hd)?cam"
+    r"|[xh]\.?26[45]|hevc|avc|av1|xvid|divx)(?![A-Za-z0-9])", re.I,
+)
+# A year (not the start of a date) or a season, then the short words a release puts after it, each with a capital or a
+# digit.
+DOWNLOAD_TAIL = re.compile(
+    r"[ ._(\[]+(?:(?:19|20)\d\d(?!-?\d)|S\d\d(?:E[\w$%{}]+?)?)(?=[ ._)\]-])"
+    r"(?:[ ._()\[\]-]+(?:[A-Z0-9][A-Za-z0-9+]*|web(?:rip)?|dl|bluray|brrip|dvdrip|hevc|[xh]26[45])"
+    r"(?![A-Za-z0-9])){2,9}"
+)
+BEFORE_A_NAME = re.compile(r"""["“”`/|<>=;*{]|\\n""")
+
+
+def title_words(text: str) -> str:
+    return " ".join(re.findall(r"[^\W_]+", re.sub(r"\\?['’]", "", text.lower())))
+
+
+def unknown_download_titles(text: str) -> list[tuple[int, str]]:
+    """Line and name of each download-style name whose title is not in [EXAMPLE_TITLES].
+
+    In a sentence nothing shows where a title of several words begins, so its words only have to come last before the
+    year. A title of one word has to stand alone, or any title that ends in "film" would pass.
+    """
+    known = {title_words(title) for title in EXAMPLE_TITLES}
+    several = tuple(f" {title}" for title in known if " " in title)
+    found = []
+    for number, line in enumerate(text.splitlines(), 1):
+        if not DOWNLOAD_QUALITY.search(line):
+            continue
+        for tail in DOWNLOAD_TAIL.finditer(line):
+            made = tail.group(0)
+            if not (DOWNLOAD_QUALITY.search(made) and DOWNLOAD_MADE_FROM.search(made)):
+                continue
+            title = BEFORE_A_NAME.split(line[:tail.start()])[-1].strip()
+            words = title_words(title)
+            if words and words not in known and not f" {words}".endswith(several):
+                found.append((number, f"{title}{made}"))
+    return found
+
+
+def example_title_problems(texts: dict[str, str], allowed: dict[str, str]) -> list[str]:
+    problems = []
+    for path, text in sorted(texts.items()):
+        names = unknown_download_titles(text)
+        if path in allowed:
+            if not names:
+                problems.append(f"{path} is in NAMES_REAL_DOWNLOADS but names no such download any more: take it off")
+            continue
+        problems += [
+            f"{path}:{number} has an example written like a download, and its title is not on the list: `{name}`. "
+            "This repo is public: use a title from EXAMPLE_TITLES in tools/ci/preflight.py with the same number of "
+            "words, or add one you made up. In a sentence, put the name in quotes."
+            for number, name in names
+        ]
+    problems += [f"NAMES_REAL_DOWNLOADS names {path}, which is gone" for path in sorted(allowed.keys() - texts.keys())]
+    return problems
+
+
+def texts_that_name_a_quality() -> dict[str, str]:
+    """Asked of git, because reading every file for it takes seconds and git takes a fraction of one."""
+    listed = subprocess.run(
+        ["git", "grep", "-lzIiE", "--untracked", "(720|1080|2160)p"],
+        cwd=ROOT, capture_output=True, text=True, check=True,
+    ).stdout.split("\0")
+    return {name: (ROOT / name).read_text(errors="replace") for name in listed if name}
+
+
+def check_example_titles_are_made_up() -> int:
+    problems = 0
+    texts = texts_that_name_a_quality()
+    for problem in example_title_problems(texts, NAMES_REAL_DOWNLOADS):
+        problems += fail(problem)
+    if not problems:
+        print(f"  ok: every example written like a download has a made-up title ({len(texts)} files name a quality)")
+    return problems
+
+
 def main() -> int:
     options = argparse.ArgumentParser(description="The parts of CI that the Gradle gate cannot see.")
     options.add_argument("--evidence", type=pathlib.Path, help="an existing folder for the names of some suites' tests")
@@ -1598,6 +1696,7 @@ def main() -> int:
     problems += check_architecture_names_every_module()
     problems += check_no_file_that_must_not_be_pushed()
     problems += check_required_checks_always_report()
+    problems += check_example_titles_are_made_up()
     problems += check_workflow_reach(workflow)
     if problems:
         print(f"\npreflight FAILED with {problems} problem(s) — none of these would show up in the Gradle gate.")

@@ -141,13 +141,13 @@ class DefaultPodcastRepositoryTest {
      */
     @Test
     fun `a refresh gives an existing subscription its publisher`() = runTest {
-        val xml = feed(channelExtras = "<itunes:author>Goalhanger</itunes:author>", episodeExtras = "")
+        val xml = feed(channelExtras = "<itunes:author>Gatehanger</itunes:author>", episodeExtras = "")
         // Subscribed BEFORE the publisher was a thing, exactly like a row upgraded to v22.
         store.saveSource(
             Subscription(
                 source = MediaSource.PodcastFeed(
                     id = SourceId(feedUrl.value),
-                    title = "The Rest Is Politics",
+                    title = "The Rest Is Potatoes",
                     feedUrl = feedUrl,
                     websiteUrl = null,
                 ),
@@ -159,14 +159,14 @@ class DefaultPodcastRepositoryTest {
         repository(FetchResult.Success(xml)).refresh()
 
         val source = checkNotNull(store.saved).first.source as MediaSource.PodcastFeed
-        assertEquals("Goalhanger", source.publisher)
+        assertEquals("Gatehanger", source.publisher)
         assertEquals("the original subscribe date must survive a refresh", now, store.saved!!.first.subscribedAt)
     }
 
     @Test
     fun `the channel's author is the publisher every episode shares`() = runTest {
         val xml = feed(
-            channelExtras = "<itunes:author>Goalhanger</itunes:author>",
+            channelExtras = "<itunes:author>Gatehanger</itunes:author>",
             episodeExtras = "",
         )
 
@@ -175,21 +175,21 @@ class DefaultPodcastRepositoryTest {
         // Most feeds name the network once, on the channel, and never per episode — so without
         // this fallback the publisher would be absent from exactly the feeds that state it.
         val episode = checkNotNull(store.saved).second.single()
-        assertEquals("The Rest Is Politics", episode.author)
-        assertEquals("Goalhanger", episode.publisher)
+        assertEquals("The Rest Is Potatoes", episode.author)
+        assertEquals("Gatehanger", episode.publisher)
     }
 
     @Test
     fun `an episode's own author beats the channel's`() = runTest {
         val xml = feed(
-            channelExtras = "<itunes:author>Goalhanger</itunes:author>",
+            channelExtras = "<itunes:author>Gatehanger</itunes:author>",
             episodeExtras = "<itunes:author>A Guest Author</itunes:author>",
         )
 
         repository(FetchResult.Success(xml)).subscribe(feedUrl)
 
         val episode = checkNotNull(store.saved).second.single()
-        assertEquals("The Rest Is Politics", episode.author)
+        assertEquals("The Rest Is Potatoes", episode.author)
         assertEquals("A Guest Author", episode.publisher)
     }
 
@@ -202,7 +202,7 @@ class DefaultPodcastRepositoryTest {
     @Test
     fun `the log says a publisher was dropped as a repeat, not that none was given`() = runTest {
         Breadcrumbs.clear()
-        val xml = feed(channelExtras = "", episodeExtras = "<itunes:author>The Rest Is Politics</itunes:author>")
+        val xml = feed(channelExtras = "", episodeExtras = "<itunes:author>The Rest Is Potatoes</itunes:author>")
 
         repository(FetchResult.Success(xml)).subscribe(feedUrl)
 
@@ -230,7 +230,7 @@ class DefaultPodcastRepositoryTest {
         // What most feeds actually do: `itunes:author` set to the show's own title. Two identical
         // lines under a title say less than one, so there is no publisher to show here.
         val xml = feed(
-            channelExtras = "<itunes:author>the rest is POLITICS</itunes:author>",
+            channelExtras = "<itunes:author>the rest is POTATOES</itunes:author>",
             episodeExtras = "",
         )
 
@@ -242,7 +242,7 @@ class DefaultPodcastRepositoryTest {
     private fun feed(channelExtras: String, episodeExtras: String) = """
         <rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd">
           <channel>
-            <title>The Rest Is Politics</title>
+            <title>The Rest Is Potatoes</title>
             $channelExtras
             <item>
               <title>Ep 214</title><guid>ep214</guid>
@@ -282,7 +282,7 @@ class DefaultPodcastRepositoryTest {
     @Test
     fun `a refresh gives an existing subscription its artwork`() = runTest {
         store.saveSource(
-            Subscription(MediaSource.PodcastFeed(SourceId(feedUrl.value), "The Rest Is Politics", feedUrl), now),
+            Subscription(MediaSource.PodcastFeed(SourceId(feedUrl.value), "The Rest Is Potatoes", feedUrl), now),
             emptyList(),
         )
         val xml = feed(
@@ -304,7 +304,7 @@ class DefaultPodcastRepositoryTest {
 
         val preview = repository(FetchResult.Success(xml)).preview(feedUrl) as PreviewResult.Loaded
 
-        assertEquals("The Rest Is Politics", preview.source.title)
+        assertEquals("The Rest Is Potatoes", preview.source.title)
         assertEquals("https://img.example.com/show.jpg", preview.source.artworkUrl?.value)
         assertEquals(listOf("Ep 214"), preview.episodes.map { it.title })
         assertNull("a preview must store nothing", store.saved)

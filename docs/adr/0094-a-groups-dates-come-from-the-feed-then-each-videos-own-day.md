@@ -12,11 +12,11 @@ updated: 2026-10-29
 
 ## Context
 
-Dewi, 2026-10-29: one list of Backpacker Ben, Carry On Cat and Bald and Bankrupt, newest first, *"make sure the date
+Dewi, 2026-10-29: one list of Backpacker Bix, Carry On Cod and Bare and Buoyant, newest first, *"make sure the date
 ordering works correctly … scroll down to … 40 items … cross-check"*. The July groups (`GroupFeed`) merged "newest
 first" by `publishedAt`, but a channel page's items carry only an age ("3 weeks ago"), so on the device all 60 items
-were undated and the "merge" was Backpacker Ben's 20, then Carry On Cat's 20, then Bald and Bankrupt's 20 (Carry On
-Cat's newest, truly first, sat 21st). Ages are also too coarse: "4 months ago" put a 14 May video above a 2 June one.
+were undated and the "merge" was Backpacker Bix's 20, then Carry On Cod's 20, then Bare and Buoyant's 20 (Carry On
+Cod's newest, truly first, sat 21st). Ages are also too coarse: "4 months ago" put a 14 May video above a 2 June one.
 
 ## Decision
 

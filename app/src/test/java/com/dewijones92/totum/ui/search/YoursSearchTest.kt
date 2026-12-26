@@ -102,7 +102,7 @@ class YoursSearchTest {
         atHome: (suspend () -> HomeHoldings)? = { homeGate.await() },
         jellyfin: JellyfinApi? = null,
     ) = YoursSearchSource(
-        onPhone = { listOf(DownloadedMedia(playable("torrent:a:1", "Spinal Tap II"), "/data/a.mkv", false)) },
+        onPhone = { listOf(DownloadedMedia(playable("torrent:a:1", "Spinel Tub II"), "/data/a.mkv", false)) },
         atHome = atHome,
         jellyfin = jellyfin,
         compute = dispatcher,
@@ -121,7 +121,7 @@ class YoursSearchTest {
     fun `with no source for it the Yours section is absent and so is its tab`() = runTest(dispatcher) {
         val model = model(yours = null)
 
-        startSearch(model, "spinal tap")
+        startSearch(model, "spinel tub")
 
         assertEquals(SearchSection.Absent, model.loaded().yours)
         assertTrue(searchTabsFor(model.loaded()).none { it.tab == SearchTab.YOURS })
@@ -131,10 +131,10 @@ class YoursSearchTest {
     fun `the phone's match is on screen and Yours is the tab shown while the Pi is still out`() = runTest(dispatcher) {
         val model = model(yoursSource())
 
-        startSearch(model, "spinal tap")
+        startSearch(model, "spinel tub")
 
         val found = model.loaded().yours as SearchSection.Found
-        assertEquals(listOf("Spinal Tap II"), found.items.map { it.title })
+        assertEquals(listOf("Spinel Tub II"), found.items.map { it.title })
         assertEquals(setOf(YourPlace.PHONE), found.items.single().places)
         assertEquals(listOf(YoursSearchSource.HOME), found.stillWaitingFor)
         val tabs = searchTabsFor(model.loaded())
@@ -147,10 +147,10 @@ class YoursSearchTest {
     fun `a Pi that is not reachable leaves the phone's match and says so`() = runTest(dispatcher) {
         val model = model(yoursSource(atHome = { HomeHoldings.NotRead }))
 
-        startSearch(model, "spinal tap")
+        startSearch(model, "spinel tub")
 
         val found = model.loaded().yours as SearchSection.Found
-        assertEquals(listOf("Spinal Tap II"), found.items.map { it.title })
+        assertEquals(listOf("Spinel Tub II"), found.items.map { it.title })
         assertEquals(listOf(YoursSearchSource.HOME_UNREACHABLE), found.notes)
         assertTrue(found.stillWaitingFor.isEmpty())
     }
@@ -184,7 +184,7 @@ class YoursSearchTest {
                 JellyfinListing(
                     null,
                     "🔎",
-                    listOf(JellyfinItem("0123456789abcdef", "This Is Spinal Tap", JellyfinKind.MOVIE, year = 1984)),
+                    listOf(JellyfinItem("0123456789abcdef", "This Is Spinel Tub", JellyfinKind.MOVIE, year = 1984)),
                     1,
                     null,
                     search = term,
@@ -195,10 +195,10 @@ class YoursSearchTest {
         }
         val model = model(yoursSource(atHome = null, jellyfin = jelly))
 
-        startSearch(model, "spinal tap")
+        startSearch(model, "spinel tub")
 
         val rows = (model.loaded().yours as SearchSection.Found).items
-        assertEquals(listOf("Spinal Tap II", "This Is Spinal Tap"), rows.map { it.title })
+        assertEquals(listOf("Spinel Tub II", "This Is Spinel Tub"), rows.map { it.title })
         assertEquals(setOf(YourPlace.JELLYFIN), rows.last().places)
     }
 
@@ -210,7 +210,7 @@ class YoursSearchTest {
                 JellyfinListing(
                     null,
                     "🔎",
-                    listOf(JellyfinItem("0123456789abcd77", "Spinal Tap Diaries", JellyfinKind.SERIES, year = 1999)),
+                    listOf(JellyfinItem("0123456789abcd77", "Spinel Tub Diaries", JellyfinKind.SERIES, year = 1999)),
                     1,
                     null,
                     search = term,
@@ -221,19 +221,19 @@ class YoursSearchTest {
         }
         val model = model(yoursSource(atHome = null, jellyfin = jelly))
 
-        startSearch(model, "spinal tap")
+        startSearch(model, "spinel tub")
 
         val rows = (model.loaded().yours as SearchSection.Found).items
         val series = rows.filterIsInstance<SearchHit.YoursSeries>().single()
         assertEquals("0123456789abcd77", series.id)
-        assertEquals(listOf("Spinal Tap II", "Spinal Tap Diaries"), rows.map { it.title })
+        assertEquals(listOf("Spinel Tub II", "Spinel Tub Diaries"), rows.map { it.title })
         assertEquals(2, searchTabsFor(model.loaded()).first { it.tab == SearchTab.YOURS }.count)
     }
 
     @Test
     fun `tapping a row plays it through the queue`() = runTest(dispatcher) {
         val model = model(yoursSource(atHome = null))
-        startSearch(model, "spinal tap")
+        startSearch(model, "spinel tub")
         val hit = (model.loaded().yours as SearchSection.Found).items.filterIsInstance<SearchHit.Yours>().single()
         assertNull(playback.state.value)
 
@@ -241,14 +241,14 @@ class YoursSearchTest {
         runCurrent()
 
         assertNotNull(playback.state.value)
-        assertEquals("Spinal Tap II", playback.state.value?.title)
+        assertEquals("Spinel Tub II", playback.state.value?.title)
     }
 
     @Test
     fun `a Yours hit is carried as the SearchHit it is`() {
-        val hit: SearchHit = SearchHit.Yours(playable("x", "Heat"), setOf(YourPlace.HOME))
+        val hit: SearchHit = SearchHit.Yours(playable("x", "Hoof"), setOf(YourPlace.HOME))
 
-        assertEquals("Heat", hit.title)
+        assertEquals("Hoof", hit.title)
         assertNull(hit.artworkUrl)
     }
 }

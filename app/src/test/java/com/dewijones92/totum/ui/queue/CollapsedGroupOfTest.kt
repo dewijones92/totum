@@ -12,7 +12,7 @@ import org.junit.Test
 
 class CollapsedGroupOfTest {
 
-    private val group = QueueGroup("artist-all:x", "Craig Trompeter · All songs")
+    private val group = QueueGroup("artist-all:x", "Craig Trumpington · All songs")
     private val entry = QueueEntry(
         MediaItem(MediaItemId("a"), SourceId("s"), "Rondeau", publishedAt = null, duration = null).asPlayable(),
         group,

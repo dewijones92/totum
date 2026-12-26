@@ -20,7 +20,7 @@ import java.io.File
 /**
  * Reaching for the second path, and only when it could help.
  *
- * Novara's members-only uploads are the case: YouTube serves them to the signed-in app and refuses
+ * Norvale's members-only uploads are the case: YouTube serves them to the signed-in app and refuses
  * them to yt-dlp, so they sat in Dewi's queue as "asking again cannot help" — correctly, because
  * nothing was ever going to ask differently (report 0.1.346).
  */

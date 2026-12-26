@@ -48,7 +48,7 @@ class VideoIdMigrationTest {
         MediaItem(
             id = MediaItemId(id),
             sourceId = SourceId("music:radio"),
-            title = "Feeling Good",
+            title = "Feeling Gold",
             publishedAt = null,
             duration = null,
             album = album,

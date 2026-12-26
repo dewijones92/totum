@@ -30,10 +30,10 @@ class TorrentSearchSourceTest {
 
     @Test
     fun `an audiobook source asks for audiobooks and its results say so`() = runTest {
-        server.results = listOf(result("Dune - Frank Herbert [M4B]", 1))
+        server.results = listOf(result("Dorn - Frida Halvard [M4B]", 1))
         val books = TorrentSearchSource(server, category = TorrentCategory.AUDIOBOOKS)
 
-        val hits = (books.search(SearchQuery("dune"), limit = 10, after = null) as SearchOutcome.Success)
+        val hits = (books.search(SearchQuery("dorn"), limit = 10, after = null) as SearchOutcome.Success)
             .page.items.filterIsInstance<SearchHit.Torrent>()
 
         assertEquals(listOf(TorrentCategory.AUDIOBOOKS), server.searchedCategories)
@@ -134,27 +134,27 @@ class TorrentSearchSourceTest {
     @Test
     fun `the everything search leaves audiobooks to their own section`() = runTest {
         server.results = listOf(
-            result("Dune 2021 1080p", 9),
-            result("Dune - Frank Herbert [M4B]", 4).copy(audiobook = true),
+            result("Dorn 2021 1080p", 9),
+            result("Dorn - Frida Halvard [M4B]", 4).copy(audiobook = true),
         )
 
-        val hits = (source.search(SearchQuery("dune"), limit = 10, after = null) as SearchOutcome.Success).page.items
+        val hits = (source.search(SearchQuery("dorn"), limit = 10, after = null) as SearchOutcome.Success).page.items
         val books = (
             TorrentSearchSource(server, category = TorrentCategory.AUDIOBOOKS)
-                .search(SearchQuery("dune"), limit = 10, after = null) as SearchOutcome.Success
+                .search(SearchQuery("dorn"), limit = 10, after = null) as SearchOutcome.Success
             ).page.items
 
-        assertEquals(listOf("Dune 2021 1080p"), hits.map { it.title })
+        assertEquals(listOf("Dorn 2021 1080p"), hits.map { it.title })
         assertEquals(2, books.size)
     }
 
     @Test
     fun `a result whose site does not report seeders does not claim a seeder count`() = runTest {
         server.results = listOf(
-            result("Dune - Frank Herbert [M4B]", 1).copy(seedersReported = false, indexer = "AudioBook Bay"),
+            result("Dorn - Frida Halvard [M4B]", 1).copy(seedersReported = false, indexer = "AudioBook Bay"),
         )
 
-        val hit = (source.search(SearchQuery("dune"), limit = 10, after = null) as SearchOutcome.Success)
+        val hit = (source.search(SearchQuery("dorn"), limit = 10, after = null) as SearchOutcome.Success)
             .page.items.filterIsInstance<SearchHit.Torrent>().single()
 
         assertEquals("1\u00A0GB · AudioBook Bay", hit.subtitle)
@@ -165,20 +165,20 @@ class TorrentSearchSourceTest {
     @Test
     fun `a hit's picture is the site's poster, else the poster for its IMDb id`() = runTest {
         server.results = listOf(
-            result("Dune - Frank Herbert [M4B]", 1).copy(posterUrl = "https://i.ibb.co/x/folder.jpg"),
-            result("Dune 2021 1080p", 9).copy(imdbId = "tt1160419"),
-            result("Dune unknown", 3),
+            result("Dorn - Frida Halvard [M4B]", 1).copy(posterUrl = "https://i.ibb.co/x/folder.jpg"),
+            result("Dorn 2021 1080p", 9).copy(imdbId = "tt1160419"),
+            result("Dorn unknown", 3),
         )
 
-        val hits = (source.search(SearchQuery("dune"), limit = 10, after = null) as SearchOutcome.Success)
+        val hits = (source.search(SearchQuery("dorn"), limit = 10, after = null) as SearchOutcome.Success)
             .page.items.associateBy { it.title }
 
-        assertEquals("https://i.ibb.co/x/folder.jpg", hits.getValue("Dune - Frank Herbert [M4B]").artworkUrl?.value)
+        assertEquals("https://i.ibb.co/x/folder.jpg", hits.getValue("Dorn - Frida Halvard [M4B]").artworkUrl?.value)
         assertEquals(
             "https://images.metahub.space/poster/medium/tt1160419/img",
-            hits.getValue("Dune 2021 1080p").artworkUrl?.value,
+            hits.getValue("Dorn 2021 1080p").artworkUrl?.value,
         )
-        assertEquals(null, hits.getValue("Dune unknown").artworkUrl)
+        assertEquals(null, hits.getValue("Dorn unknown").artworkUrl)
     }
 }
 
@@ -241,10 +241,10 @@ class ProwlarrShapeTest {
 
     @Test
     fun `an audiobook result says so, and AudioBook Bay's placeholder seeders are not reported as health`() {
-        val body = """[{"title":"Dune - Frank Herbert [M4B]",""" +
+        val body = """[{"title":"Dorn - Frida Halvard [M4B]",""" +
             """"downloadUrl":"http://prowlarr:9696/11/download?apikey=k&link=x","seeders":1,"leechers":1,""" +
             """"size":1,"indexer":"AudioBook Bay","categories":[{"id":3030},{"id":146173}]},""" +
-            """{"title":"Dune 2021 1080p","guid":"magnet:?xt=urn:btih:${"A".repeat(40)}","seeders":9,"size":1,""" +
+            """{"title":"Dorn 2021 1080p","guid":"magnet:?xt=urn:btih:${"A".repeat(40)}","seeders":9,"size":1,""" +
             """"indexer":"The Pirate Bay","categories":[{"id":2000}]}]"""
 
         val parsed = parseProwlarr(body)!!
@@ -287,10 +287,10 @@ class ProwlarrShapeTest {
 
     @Test
     fun `a result carries the site's poster or its IMDb id`() {
-        val body = """[{"title":"Dune - Frank Herbert [M4B]",""" +
+        val body = """[{"title":"Dorn - Frida Halvard [M4B]",""" +
             """"guid":"magnet:?xt=urn:btih:${"A".repeat(40)}","seeders":1,""" +
             """"size":1,"indexer":"AudioBook Bay","posterUrl":"https://i.ibb.co/x/folder.jpg","imdbId":0},""" +
-            """{"title":"Dune 2021 1080p","guid":"magnet:?xt=urn:btih:${"B".repeat(40)}","seeders":9,"size":1,""" +
+            """{"title":"Dorn 2021 1080p","guid":"magnet:?xt=urn:btih:${"B".repeat(40)}","seeders":9,"size":1,""" +
             """"indexer":"The Pirate Bay","imdbId":1160419}]"""
 
         val parsed = parseProwlarr(body)!!

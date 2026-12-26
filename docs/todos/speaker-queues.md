@@ -10,7 +10,7 @@ updated: 2026-11-14
 # 🔈 Speaker queues on the Pi
 
 Dewi, 2026-11-01: *"it works great where I can shuffle Vivaldi on my one Bluetooth speaker, but I want a separate queue
-… I can control this LG soundbar via Bluetooth … on my LG soundbar queue, I want to shuffle all Bluey"*.
+… I can control this LG soundbar via Bluetooth … on my LG soundbar queue, I want to shuffle all [Blonk]"*.
 
 A phone streams media to one Bluetooth speaker at a time, so the second queue plays on the home Pi, which is already
 paired with the LG S65Q soundbar and the dprofy Soundmic (memory: pi-bluetooth-audio).

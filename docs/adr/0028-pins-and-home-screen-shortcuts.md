@@ -15,7 +15,7 @@ updated: 2026-12-24
 ## Context
 
 Dewi, 2026-10-09: *"in the app (home screen??) I want to be able to set shortcuts .. e.g. a miss rachael
-train video, e.g. pablo album X"*. Asked, he chose: shortcuts in **both** places (a Pinned row in the app
+train video, e.g. pedro album X"*. Asked, he chose: shortcuts in **both** places (a Pinned row in the app
 and icons on the phone's home screen); a tap **plays straight away**; **everything** pinnable (videos and
 songs, albums and playlists, artists and radios, podcasts); the in-app row on the **Music home and
 Library**; a video pin from the home screen **opens the full player**; a show pin plays its **newest

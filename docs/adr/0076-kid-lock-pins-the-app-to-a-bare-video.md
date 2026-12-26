@@ -13,7 +13,7 @@ updated: 2026-12-26
 ## Context
 
 Dewi, 2026-10-22: hand the phone to a child with one video playing and nothing else reachable, and a home-screen icon
-that opens straight into it locked (Peppa Pig). His choice: Android's screen pinning (unpinned with the phone's PIN),
+that opens straight into it locked (Pimmy Pug). His choice: Android's screen pinning (unpinned with the phone's PIN),
 plus Totum's own controls hidden, full screen.
 
 ## Decision

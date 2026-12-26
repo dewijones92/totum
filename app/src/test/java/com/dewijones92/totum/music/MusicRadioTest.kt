@@ -69,14 +69,14 @@ class MusicRadioTest {
         val catalogue = FakeYouTubeMusicCatalogue(radioBatches = listOf(batch("a", 10, next = 1)))
         val rig = Rig(this, catalogue)
 
-        val started = rig.radio.start(RadioSeed.forSong("seed"), "Feeling Good")
+        val started = rig.radio.start(RadioSeed.forSong("seed"), "Feeling Gold")
         advanceUntilIdle()
 
         assertTrue(started)
         val entries = rig.queue.state.value.entries
         assertEquals(10, entries.size)
         assertTrue(entries.all { it.item.item.contentKind == MediaContentKind.MUSIC })
-        assertEquals("Radio · Feeling Good", entries.first().group?.title)
+        assertEquals("Radio · Feeling Gold", entries.first().group?.title)
         rig.work.cancel()
     }
 
@@ -86,7 +86,7 @@ class MusicRadioTest {
             radioBatches = listOf(batch("a", 4, next = 1), batch("b", 5, next = 2)),
         )
         val rig = Rig(this, catalogue)
-        rig.radio.start(RadioSeed.forSong("seed"), "Feeling Good")
+        rig.radio.start(RadioSeed.forSong("seed"), "Feeling Gold")
         advanceUntilIdle()
 
         rig.queue.jumpTo(1)
@@ -106,7 +106,7 @@ class MusicRadioTest {
             radioBatches = listOf(batch("a", 20, next = 1), batch("b", 5, next = 2)),
         )
         val rig = Rig(this, catalogue)
-        rig.radio.start(RadioSeed.forSong("seed"), "Feeling Good")
+        rig.radio.start(RadioSeed.forSong("seed"), "Feeling Gold")
         advanceUntilIdle()
 
         rig.queue.jumpTo(2)
@@ -121,7 +121,7 @@ class MusicRadioTest {
         val repeat = RadioBatch(listOf(song("a1"), song("a2"), song("c1")), "${TOKEN}2")
         val catalogue = FakeYouTubeMusicCatalogue(radioBatches = listOf(batch("a", 3, next = 1), repeat))
         val rig = Rig(this, catalogue)
-        rig.radio.start(RadioSeed.forSong("seed"), "Feeling Good")
+        rig.radio.start(RadioSeed.forSong("seed"), "Feeling Gold")
         advanceUntilIdle()
         rig.queue.remove(rig.queue.state.value.entries.first { it.item.item.id.value.endsWith("a3") })
 
@@ -139,7 +139,7 @@ class MusicRadioTest {
             radioBatches = listOf(batch("a", 4, next = 1), batch("b", 5, next = 2)),
         )
         val rig = Rig(this, catalogue)
-        rig.radio.start(RadioSeed.forSong("seed"), "Feeling Good")
+        rig.radio.start(RadioSeed.forSong("seed"), "Feeling Gold")
         advanceUntilIdle()
         val requestsBefore = catalogue.radioRequests.size
         rig.queue.enqueue(song("other").toPlayable(MusicSources.radio("x")))
@@ -162,7 +162,7 @@ class MusicRadioTest {
     fun `when YouTube offers no more, the radio carries on from its last song`() = runTest {
         val catalogue = FakeYouTubeMusicCatalogue(radioBatches = listOf(batch("a", 3, next = null)))
         val rig = Rig(this, catalogue)
-        rig.radio.start(RadioSeed.forSong("seed"), "Feeling Good")
+        rig.radio.start(RadioSeed.forSong("seed"), "Feeling Gold")
         advanceUntilIdle()
 
         val reseeded = catalogue.radioRequests.drop(1).map { it.first }
@@ -180,7 +180,7 @@ class MusicRadioTest {
         val work = CoroutineScope(coroutineContext + kotlinx.coroutines.SupervisorJob())
         val queue = Rig(this, catalogue).queue
         val first = MusicRadio(catalogue, queue, work, file = file, variety = { RadioVariety.FAMILIAR })
-        first.start(RadioSeed.forSong("seed"), "Feeling Good")
+        first.start(RadioSeed.forSong("seed"), "Feeling Gold")
         advanceUntilIdle()
 
         val again = MusicRadio(catalogue, queue, work, file = file, variety = { RadioVariety.FAMILIAR })
@@ -195,7 +195,7 @@ class MusicRadioTest {
     fun `a radio that YouTube cannot start says so and queues nothing`() = runTest {
         val rig = Rig(this, FakeYouTubeMusicCatalogue(radioBatches = emptyList()))
 
-        val started = rig.radio.start(RadioSeed.forSong("seed"), "Feeling Good")
+        val started = rig.radio.start(RadioSeed.forSong("seed"), "Feeling Gold")
         advanceUntilIdle()
 
         assertFalse(started)
@@ -245,7 +245,7 @@ class MusicRadioTest {
             val catalogue = FakeYouTubeMusicCatalogue(radioBatches = listOf(RadioBatch(first, "${TOKEN}1")))
             val rig = Rig(this, catalogue)
 
-            rig.radio.start(RadioSeed.forSong("seed"), "Feeling Good")
+            rig.radio.start(RadioSeed.forSong("seed"), "Feeling Gold")
             advanceUntilIdle()
 
             val queued = rig.queue.state.value.entries.map { it.item.item.id.value }
@@ -259,7 +259,7 @@ class MusicRadioTest {
         val first = listOf(song("seed", "Seed Singer")) + busy(6, artist = "Seed Singer", prefix = "own")
         val rig = Rig(this, FakeYouTubeMusicCatalogue(radioBatches = listOf(RadioBatch(first, null))))
 
-        rig.radio.start(RadioSeed.forSong("seed"), "Feeling Good")
+        rig.radio.start(RadioSeed.forSong("seed"), "Feeling Gold")
         advanceUntilIdle()
 
         assertEquals(7, rig.queue.state.value.entries.size)
@@ -274,7 +274,7 @@ class MusicRadioTest {
             radioBatches = listOf(RadioBatch(first, "${TOKEN}1"), RadioBatch(more, null)),
         )
         val rig = Rig(this, catalogue)
-        rig.radio.start(RadioSeed.forSong("seed"), "Feeling Good")
+        rig.radio.start(RadioSeed.forSong("seed"), "Feeling Gold")
         advanceUntilIdle()
 
         rig.queue.jumpTo(1)

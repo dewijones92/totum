@@ -44,7 +44,7 @@ class SpoilerShieldTest {
     private fun item(
         id: String,
         title: String,
-        author: String = "Tennis TV",
+        author: String = "Tennis Tub",
         sourceUrl: HttpUrl? = channelUrl,
     ) = MediaItem(
         id = MediaItemId(id),
@@ -62,8 +62,8 @@ class SpoilerShieldTest {
     @Test
     fun `an item from a channel that is not shielded is shown as it is`() = runTest {
         val shield = shield()
-        val face = shield.face(item("a", "Alcaraz beats Sinner"))
-        assertEquals("Alcaraz beats Sinner", face.title)
+        val face = shield.face(item("a", "Alcobar beats Sollner"))
+        assertEquals("Alcobar beats Sollner", face.title)
         assertFalse(face.shielded)
         assertFalse(face.blurThumbnail)
         assertEquals(90.minutes, face.duration)
@@ -73,44 +73,44 @@ class SpoilerShieldTest {
     @Test
     fun `a shielded item is hidden at once, blurred, with no length, and asked about once`() = runTest {
         val shield = shield()
-        shield.setChannel(ShieldedChannel("UCaaaaaaaaaaaaaaaaaaaaaa", "Tennis TV"), on = true)
-        val first = shield.face(item("a", "Alcaraz beats Sinner"))
-        shield.face(item("a", "Alcaraz beats Sinner"))
+        shield.setChannel(ShieldedChannel("UCaaaaaaaaaaaaaaaaaaaaaa", "Tennis Tub"), on = true)
+        val first = shield.face(item("a", "Alcobar beats Sollner"))
+        shield.face(item("a", "Alcobar beats Sollner"))
         assertEquals(SpoilerRules.NEUTRAL, first.title)
         assertTrue(first.shielded)
         assertTrue(first.blurThumbnail)
         assertNull(first.duration)
         assertNull(first.artworkUrl)
-        reply = answerWith(SpoilerVerdict("a", true, "Alcaraz v Sinner"))
+        reply = answerWith(SpoilerVerdict("a", true, "Alcobar v Sollner"))
         advanceUntilIdle()
-        assertEquals(listOf(listOf(SpoilerQuery("a", "Alcaraz beats Sinner", "Tennis TV"))), asked)
-        assertEquals("Alcaraz v Sinner", shield.face(item("a", "Alcaraz beats Sinner")).title)
+        assertEquals(listOf(listOf(SpoilerQuery("a", "Alcobar beats Sollner", "Tennis Tub"))), asked)
+        assertEquals("Alcobar v Sollner", shield.face(item("a", "Alcobar beats Sollner")).title)
     }
 
     @Test
     fun `a channel is matched by its id or by its name when the item names no channel link`() = runTest {
         val shield = shield()
-        shield.setChannel(ShieldedChannel(id = null, name = "tennis tv"), on = true)
-        assertTrue(shield.isShielded(item("a", "x", author = "Tennis TV", sourceUrl = null)))
+        shield.setChannel(ShieldedChannel(id = null, name = "tennis tub"), on = true)
+        assertTrue(shield.isShielded(item("a", "x", author = "Tennis Tub", sourceUrl = null)))
         assertFalse(shield.isShielded(item("b", "x", author = "Someone Else", sourceUrl = null)))
     }
 
     @Test
     fun `a stored item with no author is known by its channel link`() = runTest {
         val shield = shield()
-        shield.setChannel(ShieldedChannel("UCaaaaaaaaaaaaaaaaaaaaaa", "Tennis TV"), on = true)
-        val nameless = item("a", "Alcaraz beats Sinner").copy(author = null)
+        shield.setChannel(ShieldedChannel("UCaaaaaaaaaaaaaaaaaaaaaa", "Tennis Tub"), on = true)
+        val nameless = item("a", "Alcobar beats Sollner").copy(author = null)
         val stored = PlayableItem(nameless, PlayHandle.Podcast()).toBackup()
 
         assertEquals(SpoilerRules.NEUTRAL, shield.titleOf(stored))
-        assertEquals("Alcaraz beats Sinner", shield.titleOf(stored.copy(sourceUrl = null)))
+        assertEquals("Alcobar beats Sollner", shield.titleOf(stored.copy(sourceUrl = null)))
     }
 
     @Test
     fun `a stored item that cannot be rebuilt is still known by its author`() = runTest {
         val shield = shield()
-        shield.setChannel(ShieldedChannel("UCaaaaaaaaaaaaaaaaaaaaaa", "Tennis TV"), on = true)
-        val stored = PlayableItem(item("a", "Alcaraz beats Sinner"), PlayHandle.Video(channelUrl)).toBackup()
+        shield.setChannel(ShieldedChannel("UCaaaaaaaaaaaaaaaaaaaaaa", "Tennis Tub"), on = true)
+        val stored = PlayableItem(item("a", "Alcobar beats Sollner"), PlayHandle.Video(channelUrl)).toBackup()
         val broken = stored.copy(handle = null)
 
         assertNull(broken.toPlayable())
@@ -120,7 +120,7 @@ class SpoilerShieldTest {
     @Test
     fun `a watched item and a revealed item show their real title`() = runTest {
         val shield = shield()
-        shield.setChannel(ShieldedChannel("UCaaaaaaaaaaaaaaaaaaaaaa", "Tennis TV"), on = true)
+        shield.setChannel(ShieldedChannel("UCaaaaaaaaaaaaaaaaaaaaaa", "Tennis Tub"), on = true)
         watched += "w"
         assertEquals("real", shield.face(item("w", "real")).title)
         shield.reveal(MediaItemId("r"))
@@ -132,15 +132,15 @@ class SpoilerShieldTest {
     @Test
     fun `a failed check leaves the title hidden and waits for the retry time`() = runTest {
         val shield = shield()
-        shield.setChannel(ShieldedChannel("UCaaaaaaaaaaaaaaaaaaaaaa", "Tennis TV"), on = true)
-        shield.face(item("a", "Alcaraz beats Sinner"))
+        shield.setChannel(ShieldedChannel("UCaaaaaaaaaaaaaaaaaaaaaa", "Tennis Tub"), on = true)
+        shield.face(item("a", "Alcobar beats Sollner"))
         advanceUntilIdle()
         assertEquals(1, asked.size)
-        assertEquals(SpoilerRules.NEUTRAL, shield.face(item("a", "Alcaraz beats Sinner")).title)
+        assertEquals(SpoilerRules.NEUTRAL, shield.face(item("a", "Alcobar beats Sollner")).title)
         advanceUntilIdle()
         assertEquals(1, asked.size)
         now += 11 * 60_000
-        shield.face(item("a", "Alcaraz beats Sinner"))
+        shield.face(item("a", "Alcobar beats Sollner"))
         advanceUntilIdle()
         assertEquals(2, asked.size)
     }
@@ -149,12 +149,12 @@ class SpoilerShieldTest {
     fun `a rewrite that names a result is replaced and an item with no verdict stays hidden`() =
         runTest(StandardTestDispatcher()) {
             val shield = shield()
-            shield.setChannel(ShieldedChannel("UCaaaaaaaaaaaaaaaaaaaaaa", "Tennis TV"), on = true)
-            reply = answerWith(SpoilerVerdict("a", true, "Alcaraz wins v Sinner"))
-            shield.face(item("a", "Alcaraz beats Sinner"))
-            shield.face(item("b", "Zverev v Musetti"))
+            shield.setChannel(ShieldedChannel("UCaaaaaaaaaaaaaaaaaaaaaa", "Tennis Tub"), on = true)
+            reply = answerWith(SpoilerVerdict("a", true, "Alcobar wins v Sollner"))
+            shield.face(item("a", "Alcobar beats Sollner"))
+            shield.face(item("b", "Zorelev v Monselli"))
             advanceUntilIdle()
-            assertEquals(SpoilerRules.NEUTRAL, shield.face(item("a", "Alcaraz beats Sinner")).title)
+            assertEquals(SpoilerRules.NEUTRAL, shield.face(item("a", "Alcobar beats Sollner")).title)
             assertEquals(listOf("a"), shield.state.value.safe.keys.toList())
         }
 
@@ -162,21 +162,21 @@ class SpoilerShieldTest {
     fun `what is known is kept in the store and the channel list survives a restart`() = runTest {
         val store = InMemoryShieldStore()
         val before = shield(store)
-        before.setChannel(ShieldedChannel("UCaaaaaaaaaaaaaaaaaaaaaa", "Tennis TV"), on = true)
-        reply = answerWith(SpoilerVerdict("a", true, "Alcaraz v Sinner"))
-        before.face(item("a", "Alcaraz beats Sinner"))
+        before.setChannel(ShieldedChannel("UCaaaaaaaaaaaaaaaaaaaaaa", "Tennis Tub"), on = true)
+        reply = answerWith(SpoilerVerdict("a", true, "Alcobar v Sollner"))
+        before.face(item("a", "Alcobar beats Sollner"))
         advanceUntilIdle()
         val again = shield(store)
         assertTrue(again.channelShielded("UCaaaaaaaaaaaaaaaaaaaaaa", null))
-        assertEquals("Alcaraz v Sinner", again.face(item("a", "Alcaraz beats Sinner")).title)
+        assertEquals("Alcobar v Sollner", again.face(item("a", "Alcobar beats Sollner")).title)
     }
 
     @Test
     fun `switching a channel off shows its titles again`() = runTest {
         val shield = shield()
-        val channel = ShieldedChannel("UCaaaaaaaaaaaaaaaaaaaaaa", "Tennis TV")
+        val channel = ShieldedChannel("UCaaaaaaaaaaaaaaaaaaaaaa", "Tennis Tub")
         shield.setChannel(channel, on = true)
         shield.setChannel(channel, on = false)
-        assertFalse(shield.face(item("a", "Alcaraz beats Sinner")).shielded)
+        assertFalse(shield.face(item("a", "Alcobar beats Sollner")).shielded)
     }
 }

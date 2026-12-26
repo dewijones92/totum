@@ -8,7 +8,7 @@ updated: 2026-11-27
 
 # 🧸 The treat button
 
-Dewi, 2026-11-27: "Toy Story on the TV for 15 minutes, then off", configurable. Decision and design:
+Dewi, 2026-11-27: "[Tin Stork] on the TV for 15 minutes, then off", configurable. Decision and design:
 [ADR 196](../adr/0196-the-treat-button-puts-a-film-on-the-tv-for-a-while-and-the-pi-ends-it.md). Feature:
 [treat-button](../features/treat-button.md).
 
@@ -20,7 +20,7 @@ text detail and a `TREAT` kind), pins as the name for "what to play", and `Targe
 
 ## Owed on the real devices
 
-Nothing here has touched the real LG. Dewi runs once: the tile with Toy Story (a pinned Jellyfin item) on the LG with 5
+Nothing here has touched the real LG. Dewi runs once: the tile with Tin Stork (a pinned Jellyfin item) on the LG with 5
 minutes, to see it play, fade, pause and switch off, and the strip and notification count down; then the same with the phone
 locked and the app swiped away.
 

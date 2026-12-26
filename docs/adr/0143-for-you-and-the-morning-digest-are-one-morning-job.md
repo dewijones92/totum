@@ -64,14 +64,14 @@ empty one), one group alone, and a group whose title is an injection.
 
 - **For you, first morning** (22 s): 5 videos and 3 shows; none from a followed channel or show; reasons tied to the
   taste. **Second morning** (26 s): 3 videos and 4 shows, **none repeated from the first**.
-- **A flaw the first prompt had:** a reason said "You played Intro to Large Language Models" for a video that was only a
+- **A flaw the first prompt had:** a reason said "You played Intro to Large Garden Marrows" for a video that was only a
   pick from yesterday, never played. The prompt now says to tie a pick only to something really in the lists and never to
   claim they watched, starred or liked anything that is not.
 - **Re-run with that prompt** (all three calls 5 to 24 s): 4 videos and 4 shows the first morning and 3 and 4 the
   next, **none from a followed channel or show, none repeated**, and every reason now cites only things in the lists
   ("Builds on the neural network ideas in the video you starred", "You like a megaproject and a bridge build video…").
   The digest lines were the same shape as before, and the injection group again gave none.
-- **Digest** (5 to 8 s): "Tennis has four new videos, including Alcaraz v Fritz Paris 2026 highlights and Sinner v Zverev
+- **Digest** (5 to 8 s): "Tennis has four new videos, including Alcobar v Frotz Paris 2026 highlights and Sollner v Zorelev
   Wimbledon 2026 replay." and "Football has four new videos, …": two lines, the empty group ignored, the hidden title not
   mentioned. One group gave one line. The **injection** group gave no lines at all (the model declined), which the phone
   covers with a plain line built in code.

@@ -48,12 +48,12 @@ class ScreenAnnouncerStateTest {
         assertFalse(posted.single()["playing"]!!.jsonPrimitive.boolean)
         assertNull(posted.single()["title"])
 
-        now.value = PhoneNow(playing = true, title = "Peep Show")
+        now.value = PhoneNow(playing = true, title = "Pond Show")
         runCurrent()
 
         assertEquals(2, posted.size)
         assertTrue(posted.last()["playing"]!!.jsonPrimitive.boolean)
-        assertEquals("Peep Show", posted.last()["title"]!!.jsonPrimitive.content)
+        assertEquals("Pond Show", posted.last()["title"]!!.jsonPrimitive.content)
     }
 
     @Test
@@ -132,7 +132,7 @@ class ScreenAnnouncerStateTest {
         mutedBecause = "an emulator"
         announcer()
 
-        now.value = PhoneNow(true, "Peep Show")
+        now.value = PhoneNow(true, "Pond Show")
         runCurrent()
 
         assertTrue(posted.isEmpty())

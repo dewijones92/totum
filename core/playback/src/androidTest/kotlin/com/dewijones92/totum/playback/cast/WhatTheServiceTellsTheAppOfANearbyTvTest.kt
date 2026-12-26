@@ -43,9 +43,9 @@ class WhatTheServiceTellsTheAppOfANearbyTvTest {
         status.nearby("Living room", deviceId = "tv-1")
         assertEquals("nothing refused yet", null, next().newRefusalThere(counted))
 
-        status.nearbyRefused(NearbyRefusal("zog", "cannot play this", 12_000L, mayMoveOn = true))
+        status.nearbyRefused(NearbyRefusal("zib", "cannot play this", 12_000L, mayMoveOn = true))
         assertEquals(
-            PlaybackEvent.RefusedThere(MediaItemId("zog"), 12_000L, "Living room", "cannot play this", true),
+            PlaybackEvent.RefusedThere(MediaItemId("zib"), 12_000L, "Living room", "cannot play this", true),
             next().newRefusalThere(counted),
         )
 

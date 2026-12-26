@@ -37,9 +37,9 @@ class UpgradeKeepsTheOldCopyTest {
     val temp: TemporaryFolder = TemporaryFolder()
 
     private val item = MediaItem(
-        id = MediaItemId("rachel"),
-        sourceId = SourceId("ms-rachel"),
-        title = "Songs for Littles",
+        id = MediaItemId("rowena"),
+        sourceId = SourceId("ms-rowena"),
+        title = "Songs for Smalls",
         publishedAt = null,
         duration = null,
     ).asPlayable()

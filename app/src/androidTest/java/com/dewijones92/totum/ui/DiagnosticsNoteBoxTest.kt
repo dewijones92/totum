@@ -135,7 +135,7 @@ class DiagnosticsNoteBoxTest {
 
     private companion object {
         const val SEND = "Send diagnostics"
-        const val TYPED = "tapped the WarFronts video and it jumped to another one"
+        const val TYPED = "tapped the WharfFronts video and it jumped to another one"
         const val REPORT_WRITTEN_MS = 10_000L
         const val SAVED = "waiting"
         const val SENT = "Report sent"

@@ -118,7 +118,7 @@ both pillars one routing decision (`routeNow`); the full account, including the 
 [`../todos/downloaded-video-not-played-offline.md`](../todos/downloaded-video-not-played-offline.md).
 
 Also worth knowing: an item YouTube serves but will not let yt-dlp download (members-only —
-Novara's `AD FREE` uploads) can play with signal and never offline. The app marks these
+Norvale's `AD FREE` uploads) can play with signal and never offline. The app marks these
 `Online only` rather than pretending.
 
 ## Several at once, and it keeps going in the background (2026-08-31)

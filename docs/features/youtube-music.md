@@ -57,12 +57,12 @@ sentence is the whole design:
 
 Everything downstream is untouched: extraction, the language rules from 0.1.376, stream picking,
 the queue, downloads, offline routing, speed, boost, the notification. Proven rather than assumed —
-a real YouTube Music song id (`BNMKGYiJpvg`, *Feeling Good*) resolved and streamed as **opus format
+a real YouTube Music song id (`BNMKGYiJpvg`, *Feeling Gold*) resolved and streamed as **opus format
 251** through the CLI with no music-specific code in the path at all.
 
 `SearchHit.Song` is **not a fourth pillar**, for the reason the torrent case already documents: it
 resolves to an ordinary video, so once playing nothing can tell. What earns it its own variant is
-only what it *knows* — a row showing "Nina Simone" where the album belongs is a worse row.
+only what it *knows* — a row showing "Nora Simmons" where the album belongs is a worse row.
 
 ## The parsing, which is the actual work
 
@@ -70,7 +70,7 @@ The second column of a music row is a `•`-separated list, and **its shape depe
 Verified against the live API on 2026-08-11:
 
 ```
-songs filter:  ["Nina Simone", " • ", "I Put A Spell On You", " • ", "2:54"]
+songs filter:  ["Nora Simmons", " • ", "I Put A Spoon On You", " • ", "2:54"]
 no filter:     ["Video", " • ", "M M P F", " • ", "2.6M views", " • ", "2:58"]
 ```
 
@@ -93,7 +93,7 @@ songs would put rows in the list that do nothing when tapped.
 - **Songs above videos.** A music query is answered better by YouTube Music than by video search;
   putting the better answer second makes the worse one look like the answer.
 - **The artist becomes the item's author, not the whole subtitle.** The row shows "artist • album",
-  but an author of "Nina Simone • I Put A Spell On You" would read badly in the queue, the
+  but an author of "Nora Simmons • I Put A Spoon On You" would read badly in the queue, the
   notification and the lock screen.
 - **Its own source id** (`search:ad-hoc-song`), so history and play state can tell a song apart
   from a video of the same thing. The item id still matches, because it is the same YouTube id.
@@ -197,7 +197,7 @@ Tests: `DiscoverWalkTest`, `MusicDiscoverTest`.
 
 ## Only the live radio is called endless (2026-11-27)
 
-Report 20261124T202834: a leftover Christmas radio block played "♾️ Endless radio · Michael Bublé" after Discover
+Report 20261124T202834: a leftover Christmas radio block played "♾️ Endless radio · Mitchell Boublé" after Discover
 ended, though `MusicRadio` has one live station and pauses top-ups otherwise. The group header and the player/notification
 artist line say "♾️ Endless radio" only for `MusicRadio.liveGroupId`; any other radio block reads "📻 Radio · not topping
 up" (a Discover block "🔭 Discover · not topping up"). The state block has `radio.live = <group> topping up=… ahead=N`.

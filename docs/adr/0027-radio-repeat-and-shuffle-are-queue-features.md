@@ -114,7 +114,7 @@ guitar radio was 60% one composer). Dewi approved option (a) of
 - **Same artist** means the credited `artist` text, trimmed and lower-cased. A song with no credited artist is never capped.
   Only the first credited artist is used (`MusicSong.artist`), so a feature credit does not count towards the other
   artist's three. Claude's call.
-- **The seed's own artist is exempt**, so a Pepe Romero radio can stay mostly Pepe Romero. `seedArtists` takes the artist of
+- **The seed's own artist is exempt**, so a Pepe Romano radio can stay mostly Pepe Romano. `seedArtists` takes the artist of
   the song whose id is the seed if the batch holds it, and otherwise the artist of the batch's first song (an artist, album
   or playlist radio has no seed song; its first song is the best available guess). A mix exempts each seed's artist. Claude's
   call; the todo left "the seed artist exempt" to be settled and Dewi chose it.

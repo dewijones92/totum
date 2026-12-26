@@ -76,14 +76,14 @@ class HeaderSlidesAwayOnScrollTest {
     }
 
     private val onTheirQueue =
-        listOf(TargetEntry(BackupItem("a", "feed", "Bluey", contentKind = "STANDARD", playbackType = "AUDIO")))
-    private val lg = TargetState(Target("lg", "LG S65Q(A4)", TargetKind.SPEAKER), entries = onTheirQueue)
+        listOf(TargetEntry(BackupItem("a", "feed", "Blonk", contentKind = "STANDARD", playbackType = "AUDIO")))
+    private val lg = TargetState(Target("lg", "LG S99Z(A4)", TargetKind.SPEAKER), entries = onTheirQueue)
 
     private fun queued(n: Int) = PlayableItem(
         item = MediaItem(
             id = MediaItemId("row$n"),
             sourceId = SourceId("s"),
-            title = "Row $n – Global Institutions Reeling After Microsoft Outage | Novara Live",
+            title = "Row $n – Global Institutions Reeling After Teaspoon Outage | Norvale Live",
             publishedAt = null,
             duration = null,
             mediaUrl = HttpUrl.of("https://x.test/$n.mp3"),

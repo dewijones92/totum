@@ -56,7 +56,7 @@ class SearchViewModelTest {
     private val repository = FakePodcastRepository()
 
     private val podcastHit = SearchHit.Podcast(
-        title = "In Our Time",
+        title = "In Our Tent",
         subtitle = "BBC",
         artworkUrl = null,
         feedUrl = HttpUrl.of("https://podcasts.files.bbci.co.uk/b006qykl.rss"),
@@ -122,8 +122,8 @@ class SearchViewModelTest {
 
     @Test
     fun `the music scope asks only the music catalogues`() = runTest(dispatcher) {
-        val album = MusicAlbumRef("MPREb_x", "Abbey Road", "The Beatles", "1969", MusicReleaseKind.ALBUM, null)
-        val artist = MusicArtistRef("UCx", "The Beatles", null, null)
+        val album = MusicAlbumRef("MPREb_x", "Abbot Road", "The Beetroots", "1969", MusicReleaseKind.ALBUM, null)
+        val artist = MusicArtistRef("UCx", "The Beetroots", null, null)
         val viewModel = viewModel(
             podcastSearch = SearchSource { _, _, _ -> error("podcasts must not be asked in the music scope") },
             videoSearch = SearchSource { _, _, _ -> error("videos must not be asked in the music scope") },
@@ -137,7 +137,7 @@ class SearchViewModelTest {
         )
         backgroundScope.launch { viewModel.uiState.collect {} }
 
-        viewModel.search("abbey road")
+        viewModel.search("abbot road")
         advanceUntilIdle()
 
         val results = viewModel.uiState.value.results as Results.Loaded
@@ -525,7 +525,7 @@ class SearchViewModelTest {
 
     @Test
     fun `clear all hands back every recent search in its slot and empties the history`() = runTest(dispatcher) {
-        val viewModel = viewModel(history = InMemorySearchHistoryStore(listOf("gruffalo", "peppa", "bluey")))
+        val viewModel = viewModel(history = InMemorySearchHistoryStore(listOf("grumbark", "pimmy", "blonk")))
         backgroundScope.launch { viewModel.uiState.collect {} }
         advanceUntilIdle()
 
@@ -533,7 +533,7 @@ class SearchViewModelTest {
         advanceUntilIdle()
 
         assertEquals(
-            listOf(HistorySlot(0, "gruffalo"), HistorySlot(1, "peppa"), HistorySlot(2, "bluey")),
+            listOf(HistorySlot(0, "grumbark"), HistorySlot(1, "pimmy"), HistorySlot(2, "blonk")),
             cleared,
         )
         assertEquals(emptyList<String>(), viewModel.uiState.value.history)
@@ -541,7 +541,7 @@ class SearchViewModelTest {
 
     @Test
     fun `restoring what clear all handed back brings the history back in its old order`() = runTest(dispatcher) {
-        val viewModel = viewModel(history = InMemorySearchHistoryStore(listOf("gruffalo", "peppa", "bluey")))
+        val viewModel = viewModel(history = InMemorySearchHistoryStore(listOf("grumbark", "pimmy", "blonk")))
         backgroundScope.launch { viewModel.uiState.collect {} }
         advanceUntilIdle()
 
@@ -552,7 +552,7 @@ class SearchViewModelTest {
         viewModel.restoreHistory(cleared)
         advanceUntilIdle()
 
-        assertEquals(listOf("gruffalo", "peppa", "bluey"), viewModel.uiState.value.history)
+        assertEquals(listOf("grumbark", "pimmy", "blonk"), viewModel.uiState.value.history)
     }
 
     @Test
@@ -560,10 +560,10 @@ class SearchViewModelTest {
         val viewModel = viewModel()
         backgroundScope.launch { viewModel.uiState.collect {} }
 
-        viewModel.search("in our\ntime")
+        viewModel.search("in our\ntent")
         advanceUntilIdle()
 
-        assertEquals(listOf("in our time"), viewModel.uiState.value.history)
+        assertEquals(listOf("in our tent"), viewModel.uiState.value.history)
     }
 
     @Test

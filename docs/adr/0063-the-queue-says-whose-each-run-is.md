@@ -13,7 +13,7 @@ updated: 2026-12-24
 ## Context
 
 Items added by hand were queued ungrouped, but drawn straight after a group with no heading of their own, so they read as
-part of it ("I don't want it added to e.g. Peep Show group obviously"). And the playing group's header said only
+part of it ("I don't want it added to e.g. [Pond Show] group obviously"). And the playing group's header said only
 "playing", easy to miss; Dewi asked for it to be "really obviously conveyed … like emoji".
 
 ## Decision

@@ -16,7 +16,7 @@ class ShowTidyTest {
     private val library = FolderLibrary(mapOf(Shelf.SERIES to series))
     private val locked = mutableListOf<File>()
 
-    private val release = "My.Life.Is.Murder.S01.COMPLETE.720p.BluRay.x264-GalaxyTV[TGx]"
+    private val release = "My.Lamp.Is.Mended.S01.COMPLETE.720p.BluRay.x264-GalaxyTV[TGx]"
 
     @After
     fun clean() {
@@ -30,12 +30,12 @@ class ShowTidyTest {
     }
 
     private fun splitShow() {
-        file("$release/My.Life.Is.Murder.S01E01.720p.BluRay.mkv")
-        file("$release/My.Life.Is.Murder.S01E02.720p.BluRay.mkv")
+        file("$release/My.Lamp.Is.Mended.S01E01.720p.BluRay.mkv")
+        file("$release/My.Lamp.Is.Mended.S01E02.720p.BluRay.mkv")
         file("$release/Sample/sample.mkv")
         file("$release/poster.jpg")
-        file("$release (2)/Season 02/My.Life.Is.Murder.S02E01.720p.WEB.mkv")
-        file("$release (2)/Season 02/My.Life.Is.Murder.S02E02.720p.WEB.mkv")
+        file("$release (2)/Season 02/My.Lamp.Is.Mended.S02E01.720p.WEB.mkv")
+        file("$release (2)/Season 02/My.Lamp.Is.Mended.S02E02.720p.WEB.mkv")
     }
 
     private fun tidy() = ShowTidy(library)
@@ -49,12 +49,12 @@ class ShowTidyTest {
         val report = tidy().report(plan, null)
 
         val group = plan.groups.single()
-        assertEquals("My Life Is Murder", group.target)
+        assertEquals("My Lamp Is Mended", group.target)
         assertFalse(group.targetExists)
         assertEquals(4, group.moves.size)
         assertEquals(2, group.left.size)
         assertTrue(report, "DRY RUN" in report && "--apply" in report)
-        assertTrue(report, "My Life Is Murder/Season 02/My.Life.Is.Murder.S02E01.720p.WEB.mkv" in report)
+        assertTrue(report, "My Lamp Is Mended/Season 02/My.Lamp.Is.Mended.S02E01.720p.WEB.mkv" in report)
         assertEquals(before, series.walkTopDown().map { it.path }.toSet())
     }
 
@@ -67,8 +67,8 @@ class ShowTidyTest {
 
         assertEquals(4, applied.done.size)
         assertTrue(applied.failed.isEmpty())
-        assertEquals(2, File(series, "My Life Is Murder/Season 01").list()!!.size)
-        assertEquals(2, File(series, "My Life Is Murder/Season 02").list()!!.size)
+        assertEquals(2, File(series, "My Lamp Is Mended/Season 01").list()!!.size)
+        assertEquals(2, File(series, "My Lamp Is Mended/Season 02").list()!!.size)
         assertTrue(File(series, "$release/Sample/sample.mkv").isFile)
         assertTrue(File(series, "$release/poster.jpg").isFile)
         assertTrue(File(series, "$release (2)/Season 02").isDirectory)
@@ -76,19 +76,19 @@ class ShowTidyTest {
 
     @Test
     fun `an existing clean folder is the target and its own season folder names are used`() {
-        file("My Life Is Murder (2019)/Season 1/My.Life.Is.Murder.S01E01.mkv")
-        file("$release/My.Life.Is.Murder.S01E02.720p.mkv")
-        file("$release/My.Life.Is.Murder.S02E01.720p.mkv")
+        file("My Lamp Is Mended (2019)/Season 1/My.Lamp.Is.Mended.S01E01.mkv")
+        file("$release/My.Lamp.Is.Mended.S01E02.720p.mkv")
+        file("$release/My.Lamp.Is.Mended.S02E01.720p.mkv")
 
         val group = tidy().plan().groups.single()
 
-        assertEquals("My Life Is Murder (2019)", group.target)
+        assertEquals("My Lamp Is Mended (2019)", group.target)
         assertTrue(group.targetExists)
         val to = group.moves.map { it.to.relativeTo(series).path }.sorted()
         assertEquals(
             listOf(
-                "My Life Is Murder (2019)/Season 02/My.Life.Is.Murder.S02E01.720p.mkv",
-                "My Life Is Murder (2019)/Season 1/My.Life.Is.Murder.S01E02.720p.mkv",
+                "My Lamp Is Mended (2019)/Season 02/My.Lamp.Is.Mended.S02E01.720p.mkv",
+                "My Lamp Is Mended (2019)/Season 1/My.Lamp.Is.Mended.S01E02.720p.mkv",
             ),
             to,
         )
@@ -96,15 +96,15 @@ class ShowTidyTest {
 
     @Test
     fun `a file is never overwritten`() {
-        file("My Life Is Murder/Season 01/My.Life.Is.Murder.S01E01.mkv", "already there")
-        val source = file("$release/My.Life.Is.Murder.S01E01.mkv", "from the release")
+        file("My Lamp Is Mended/Season 01/My.Lamp.Is.Mended.S01E01.mkv", "already there")
+        val source = file("$release/My.Lamp.Is.Mended.S01E01.mkv", "from the release")
 
         val tidy = tidy()
         val plan = tidy.plan()
         val applied = tidy.apply(plan)
 
         assertTrue(applied.done.isEmpty())
-        val theirs = File(series, "My Life Is Murder/Season 01/My.Life.Is.Murder.S01E01.mkv")
+        val theirs = File(series, "My Lamp Is Mended/Season 01/My.Lamp.Is.Mended.S01E01.mkv")
         assertEquals("already there", theirs.readText())
         assertEquals("from the release", source.readText())
         val why = plan.groups.single().left.single().why
@@ -113,14 +113,14 @@ class ShowTidyTest {
 
     @Test
     fun `a title shared by two different years is skipped, and a lone folder is left alone`() {
-        file("Doctor Who (1963)/Season 01/Doctor.Who.S01E01.mkv")
-        file("Doctor Who (2005)/Season 01/Doctor.Who.S01E01.mkv")
-        file("Slow Horses/Season 01/Slow.Horses.S01E01.mkv")
+        file("Doctor Owl (1963)/Season 01/Doctor.Owl.S01E01.mkv")
+        file("Doctor Owl (2005)/Season 01/Doctor.Owl.S01E01.mkv")
+        file("Slow Otters/Season 01/Slow.Otters.S01E01.mkv")
 
         val plan = tidy().plan()
 
         assertTrue(plan.groups.isEmpty())
-        assertEquals(listOf("Doctor Who (1963)", "Doctor Who (2005)"), plan.skipped.single().folders)
+        assertEquals(listOf("Doctor Owl (1963)", "Doctor Owl (2005)"), plan.skipped.single().folders)
         assertTrue(tidy().report(plan, null), "different years" in tidy().report(plan, null))
     }
 
@@ -142,15 +142,15 @@ class ShowTidyTest {
         assertTrue(blocked.toString(), blocked.all { "not writable" in it })
         assertEquals(2, applied.done.size)
         assertEquals(2, applied.failed.size)
-        assertTrue(File(series, "$release/My.Life.Is.Murder.S01E01.720p.BluRay.mkv").isFile)
-        assertTrue(File(series, "My Life Is Murder/Season 02/My.Life.Is.Murder.S02E01.720p.WEB.mkv").isFile)
+        assertTrue(File(series, "$release/My.Lamp.Is.Mended.S01E01.720p.BluRay.mkv").isFile)
+        assertTrue(File(series, "My Lamp Is Mended/Season 02/My.Lamp.Is.Mended.S02E01.720p.WEB.mkv").isFile)
     }
 
     @Test
     fun `a sample or extras folder is not taken for an episode`() {
-        file("$release/My.Life.Is.Murder.S01E01.mkv")
+        file("$release/My.Lamp.Is.Mended.S01E01.mkv")
         file("$release/Extras/Behind.the.scenes.S01E01.mkv")
-        file("$release (2)/Season 02/My.Life.Is.Murder.S02E01.mkv")
+        file("$release (2)/Season 02/My.Lamp.Is.Mended.S02E01.mkv")
 
         val group = tidy().plan().groups.single()
 

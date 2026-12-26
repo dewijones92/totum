@@ -36,17 +36,17 @@ class FollowMarkTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private val channel = MediaSource.VideoChannel(SourceId(CHANNEL_URL), "Novara Media", HttpUrl.of(CHANNEL_URL))
-    private val feed = MediaSource.PodcastFeed(SourceId(FEED_URL), "Football Daily", HttpUrl.of(FEED_URL))
+    private val channel = MediaSource.VideoChannel(SourceId(CHANNEL_URL), "Norvale Media", HttpUrl.of(CHANNEL_URL))
+    private val feed = MediaSource.PodcastFeed(SourceId(FEED_URL), "Football Dairy", HttpUrl.of(FEED_URL))
     private val calls = mutableListOf<Pair<Following, Boolean>>()
 
     private val video = MediaItem(
         id = MediaItemId("v1"),
         sourceId = SourceId("ytfeed:SUBSCRIPTIONS"),
-        title = "Riot Police Clash With Protesters",
+        title = "Brass Bands Clash With Buskers",
         publishedAt = null,
         duration = null,
-        author = "Novara Media",
+        author = "Norvale Media",
         mediaUrl = HttpUrl.of("https://www.youtube.com/watch?v=v1"),
         sourceUrl = HttpUrl.of(CHANNEL_URL),
     )
@@ -56,7 +56,7 @@ class FollowMarkTest {
         title = "Arsenal win again",
         publishedAt = null,
         duration = null,
-        author = "Football Daily",
+        author = "Football Dairy",
         mediaUrl = HttpUrl.of("https://podcasts.example.com/e1.mp3"),
     )
 
@@ -84,7 +84,7 @@ class FollowMarkTest {
     fun aSubscribedChannelSaysSoBesideItsName() {
         row(video, MediaKind.VIDEO, Following.Subscribed(channel))
 
-        compose.onNodeWithText("📺 Novara Media").assertIsDisplayed()
+        compose.onNodeWithText("📺 Norvale Media").assertIsDisplayed()
         compose.onNodeWithText("✅ subscribed").assertIsDisplayed()
     }
 
@@ -103,7 +103,7 @@ class FollowMarkTest {
 
         compose.onNodeWithText("✅ subscribed").performClick()
         assertEquals(emptyList<Any>(), calls)
-        compose.onNodeWithText("Unsubscribe from Novara Media?").assertIsDisplayed()
+        compose.onNodeWithText("Unsubscribe from Norvale Media?").assertIsDisplayed()
         compose.onNodeWithText("Unsubscribe").performClick()
 
         assertEquals(listOf<Pair<Following, Boolean>>(Following.Subscribed(channel) to false), calls)
@@ -117,7 +117,7 @@ class FollowMarkTest {
         compose.onNodeWithText("Keep").performClick()
 
         assertEquals(emptyList<Any>(), calls)
-        compose.onNodeWithText("Unsubscribe from Novara Media?").assertDoesNotExist()
+        compose.onNodeWithText("Unsubscribe from Norvale Media?").assertDoesNotExist()
     }
 
     @Test
@@ -133,7 +133,7 @@ class FollowMarkTest {
     fun aPodcastEpisodeIsMarkedTheSameWay() {
         row(episode, MediaKind.PODCAST, Following.NotSubscribed(feed))
 
-        compose.onNodeWithText("🎙️ Football Daily").assertIsDisplayed()
+        compose.onNodeWithText("🎙️ Football Dairy").assertIsDisplayed()
         compose.onNodeWithText("➕ not subscribed").performClick()
 
         assertEquals(listOf<Pair<Following, Boolean>>(Following.NotSubscribed(feed) to true), calls)
@@ -141,7 +141,7 @@ class FollowMarkTest {
 
     @Test
     fun aRowKnownOnlyByItsChannelNameOffersToSubscribe() {
-        val nameOnly = video.copy(sourceUrl = null, author = "Middle East Eye")
+        val nameOnly = video.copy(sourceUrl = null, author = "Middle Marsh Eye")
         row(nameOnly, MediaKind.VIDEO, Following.NotSubscribedByName(nameOnly))
 
         compose.onNodeWithText("➕ not subscribed").performClick()
@@ -192,7 +192,7 @@ class FollowMarkTest {
     private fun count(text: String): Int = compose.onAllNodes(hasText(text)).fetchSemanticsNodes().size
 
     private companion object {
-        const val CHANNEL_URL = "https://www.youtube.com/channel/UCnovara"
-        const val FEED_URL = "https://podcasts.example.com/football-daily.xml"
+        const val CHANNEL_URL = "https://www.youtube.com/channel/UCnorvale"
+        const val FEED_URL = "https://podcasts.example.com/football-dairy.xml"
     }
 }

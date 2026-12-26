@@ -96,7 +96,7 @@ Probed on 2026-10-21 against both TVs (Pi webcam stills, the C920 microphone, re
 - The phone relays the video bytes over Wi-Fi and encodes the audio while casting; the TV decodes.
 - A downloaded video's picture: its video track is remuxed (stream copy, no re-encode) with the bundled ffmpeg into a
   WebM with its Cues at the front, or a fragmented MP4 with a global `sidx` when the codec cannot go in WebM, cached in
-  `cacheDir/cast-remux`, and served by byte range beside the processed audio from the same file (Gangnam Style, 53 MB:
+  `cacheDir/cast-remux`, and served by byte range beside the processed audio from the same file (Gingham Style, 53 MB:
   0.2 s). The bundled binaries' names live once in `:lib:common` (`BundledBinaries`).
 - **Formats are chosen for the TV, from measurements, not spec sheets.** While a Cast session is up, the resolver's
   codec support is the TV's (`CastScreen`, by the device's model name) and the height cap is the TV's; a cached
@@ -115,7 +115,7 @@ Probed on 2026-10-21 against both TVs (Pi webcam stills, the C920 microphone, re
   H.264, B-frames, open GOP, audio track first), and both TVs played a 2-minute HEVC MKV through the phone with no
   jumps. Laced or compressed tracks go as sound only and say so; an audio-only file sends no picture and no warning.
 - An **ordinary MP4** (not fragmented, its index anywhere, often at the end) is remuxed on demand the same way
-  (2026-10-28, Dewi's choice after *The Apprentice* cast sound only): `Mp4Video` finds `moov` by walking the top-level
+  (2026-10-28, Dewi's choice after *The Applecart* cast sound only): `Mp4Video` finds `moov` by walking the top-level
   boxes with ranged reads, takes the video track's sample tables (`stsz`, `stco`/`co64` + `stsc`, `stts`, `ctts`,
   `stss`) and its sample entry as is, and serves keyframe-to-keyframe spans of at least 2 s as fMP4 segments through
   the same `Fmp4.videoSegment` as Matroska (`RemuxedVideo` is the seam both implement). H.264 and HEVC only. Every
@@ -227,7 +227,7 @@ unnamed item as the continuation of the last named one, so a long pause then a s
 
 ## Amended 2026-10-23: a VPN that carries the home network is named on the strip
 
-Report 0.1.698 (*"peep show failed to cast???"*): the TV asked the phone for nothing; the phone had a VPN up
+Report 0.1.698 (*"[pond show] failed to cast???"*): the TV asked the phone for nothing; the phone had a VPN up
 (`wifi+vpn 10.13.13.2`), and Dewi confirmed he was on it. A VPN whose routes cover the address the TV is given
 (`0.0.0.0/0`, or the home subnet) can send the phone's replies into the tunnel, so the TV never connects. Now the
 address line logs each VPN's routes, `CastAddress.vpnCarries` checks them, and when one covers the address the cast card
@@ -243,7 +243,7 @@ else. Now, when a VPN covers the TV's network and the phone's tunnel address is 
 `https://<home server>/cast` (`CastAddress.relayFor`, the host from `HomeServerAuth`) and logs it. The Pi's nginx
 passes `/cast/c/<16-hex session key>/…` (no token: a TV cannot send one; nothing but per-session paths) to
 `192.168.0.19:18766`, which `wg-home` forwards down the tunnel to `10.13.13.2:8765` (dot-files ADR 7). It works
-from Dewi's mum's TV as from his own, since the router loops the public address back for the home LAN (measured:
+from a TV in another house as from Dewi's own, since the router loops the public address back for the home LAN (measured:
 401 in 57 ms from the laptop). Verified the same afternoon: a made-up session key through the public address was
 answered 404 by the phone's own server while it was on the VPN. The cost: casting on the VPN goes phone → home
 broadband → TV, so it is limited by the home upload. The 🔒 strip stays for any other VPN, and when the cast server
@@ -251,7 +251,7 @@ could not get port 8765. The PC screen page is not relayed. Tests: `VpnInTheWayT
 
 ## Amended 2026-10-31: frames are timed at the film's own rate
 
-Dewi's Matrix cast juddered on both TVs with no buffering. The file (`ffprobe` on the real MKV): HEVC Main,
+Dewi's Mallet cast juddered on both TVs with no buffering. The file (`ffprobe` on the real MKV): HEVC Main,
 1920×800, 24000/1001 fps, timestamps in whole milliseconds, so frame gaps of 41 and 42 ms (339 and 140 in 20 s).
 Both on-demand repackagers wrote the video at a 1000 Hz clock and copied those uneven gaps to the TV (the MP4 one
 also truncated each time to a millisecond). Now a `FrameClock` from the source's declared constant rate (MKV
@@ -275,7 +275,7 @@ another copy. Transcoding such sound on the Pi is a recorded follow-up, not buil
 
 ## Amended 2026-10-31: captions sit at 85% of the screen, not on its edge
 
-Report 20261031T201948-970e1ae9 (v0.1.811, The Matrix, 2.40:1, cast to the TV): "the subtitles are cut off … half
+Report 20261031T201948-970e1ae9 (v0.1.811, The Mallet, 2.40:1, cast to the TV): "the subtitles are cut off … half
 below the picture". With every cue setting stripped (2026-10-24), the TV placed captions at its own default, the very
 bottom edge, which its overscan crops. `TvCaptions.clean` now gives every cue one safe place instead,
 `line:85%,end align:center`: the bottom of the text at 85% of the height, centred, clear of overscan, and for a

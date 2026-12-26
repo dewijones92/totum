@@ -32,7 +32,7 @@ class TargetWordsTest {
     fun aTvSwitchedOffMidItemSaysSo() {
         assertEquals(
             "📺 LG TV was switched off",
-            words.trouble("LG TV", TargetTrouble(TroubleKind.SWITCHED_OFF), "Bluey")
+            words.trouble("LG TV", TargetTrouble(TroubleKind.SWITCHED_OFF), "Blonk")
         )
     }
 
@@ -46,15 +46,15 @@ class TargetWordsTest {
         )
         assertEquals(
             sentence,
-            words.trouble("Soundmic", TargetTrouble(TroubleKind.SWITCHED_OFF), "Bluey", TargetKind.SPEAKER),
+            words.trouble("Soundmic", TargetTrouble(TroubleKind.SWITCHED_OFF), "Blonk", TargetKind.SPEAKER),
         )
     }
 
     @Test
     fun anItemThatCouldNotPlayNamesItAndTheReason() {
         assertEquals(
-            "❌ Couldn't play “Bluey”: it is not on this Pi",
-            words.trouble("LG TV", TargetTrouble(TroubleKind.COULD_NOT_PLAY, "a", "it is not on this Pi"), "Bluey"),
+            "❌ Couldn't play “Blonk”: it is not on this Pi",
+            words.trouble("LG TV", TargetTrouble(TroubleKind.COULD_NOT_PLAY, "a", "it is not on this Pi"), "Blonk"),
         )
     }
 
