@@ -1,6 +1,7 @@
 package com.dewijones92.totum.cli.serve.relay
 
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.domain.sizeText
 import java.io.IOException
 
 private val RELAY_TOKEN = Regex("""/y/[0-9a-f]{32}""")
@@ -136,7 +137,7 @@ internal class RelayedSound(
         )
         if (!cut) return null
         return SoundCut(
-            "the sound broke off before its end (${at.at / KB} of ${at.total / KB} KB came)",
+            "the sound broke off before its end (${at.at / KB} of ${sizeText(at.total / KB, "KB")} came)",
             heard = !untouched,
         )
     }
