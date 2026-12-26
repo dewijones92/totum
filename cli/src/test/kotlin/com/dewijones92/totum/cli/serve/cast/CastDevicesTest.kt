@@ -8,8 +8,12 @@ import com.dewijones92.totum.data.targets.TargetKind
 import com.dewijones92.totum.data.targets.TargetsJson
 import com.dewijones92.totum.playback.cast.CastFormat
 import com.dewijones92.totum.playback.cast.control.CastControl
+import com.dewijones92.totum.playback.cast.control.CastLoad
 import com.dewijones92.totum.playback.cast.control.CastReading
 import com.dewijones92.totum.playback.cast.control.DlnaControl
+import com.dewijones92.totum.playback.cast.control.FileFacts
+import com.dewijones92.totum.playback.cast.control.FileKind
+import com.dewijones92.totum.playback.cast.control.TakesFile
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -226,6 +230,28 @@ class CastDevicesTest {
             calls += "release"
         }
         override fun reading(): CastReading? = null
+        override fun load(what: CastLoad) {
+            calls += "file ${what.file?.kind}"
+        }
+        override fun takes(file: FileKind): TakesFile = TakesFile.As("$format")
+    }
+
+    @Test
+    fun `a whole file is offered to the protocol in use and loaded there as a file`() = runBlocking {
+        val cast = Stub(false, CastFormat.DASH)
+        val airplay = Stub(true, CastFormat.HLS)
+        val both = FirstReachableControl(
+            "LG TV",
+            listOf(CastProtocol.CHROMECAST to cast, CastProtocol.AIRPLAY to airplay)
+        )
+        val kind = FileKind("video/mp4", "hvc1")
+        both.reachable()
+
+        val taken = both.takes(kind)
+        both.load(CastLoad("u", kind.type, "T", 0, picture = true, file = FileFacts(kind, bytes = 9)))
+
+        assertEquals(TakesFile.As("HLS"), taken)
+        assertEquals(listOf("reachable=true", "file video/mp4 hvc1"), airplay.calls)
     }
 
     @Test

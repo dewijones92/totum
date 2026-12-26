@@ -17,6 +17,7 @@ import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.picture
 import com.dewijones92.totum.playback.cast.CastItem
 import com.dewijones92.totum.playback.cast.CastRung
+import com.dewijones92.totum.playback.cast.control.OriginalFirst
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.runBlocking
@@ -32,7 +33,7 @@ internal class Bench(private val receiver: Receiver, private val media: File, pr
     private val host = wanted("TOTUM_RECEIVER_SEES_US_AT")
     private val streams =
         PiStreams(ProcessedSound(), "http://$host:$STREAMS", STREAMS, tools = piMediaTools(File(out, "work")))
-    private val control = receiver.control()
+    private val control = OriginalFirst(receiver.name, receiver.control())
     private val player = ChromecastPlayer(receiver.name, control, streams)
     private val ended = CopyOnWriteArrayList<Boolean>()
     private var loads = 0

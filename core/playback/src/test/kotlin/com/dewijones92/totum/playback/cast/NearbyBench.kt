@@ -1,6 +1,7 @@
 package com.dewijones92.totum.playback.cast
 
 import com.dewijones92.totum.playback.cast.control.CastControl
+import com.dewijones92.totum.playback.cast.control.CastLoad
 import com.dewijones92.totum.playback.cast.control.CastReading
 import java.io.IOException
 import java.util.concurrent.Executor
@@ -14,6 +15,7 @@ internal class FakeCastControl(
 ) : CastControl {
     val calls = mutableListOf<String>()
     val pictures = mutableListOf<Boolean>()
+    val whole = mutableListOf<CastLoad>()
     var currentReading: CastReading? = null
     var onLoad: () -> Unit = {}
 
@@ -24,6 +26,11 @@ internal class FakeCastControl(
         calls += "load:$url|$contentType|$title|$startAtMs"
         pictures += picture
         onLoad()
+    }
+
+    override fun load(what: CastLoad) {
+        whole += what
+        super.load(what)
     }
 
     override fun pause(paused: Boolean) {

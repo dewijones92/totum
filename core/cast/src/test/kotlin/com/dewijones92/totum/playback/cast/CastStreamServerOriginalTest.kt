@@ -1,7 +1,9 @@
 package com.dewijones92.totum.playback.cast
 
+import com.dewijones92.totum.playback.cast.control.CastLoad
 import com.dewijones92.totum.playback.cast.control.DlnaFile
 import com.dewijones92.totum.playback.cast.control.FileKind
+import com.dewijones92.totum.playback.cast.control.InsteadOfIt
 import com.dewijones92.totum.playback.cast.control.NoOriginal
 import com.dewijones92.totum.playback.cast.control.TakesFile
 import org.junit.After
@@ -64,6 +66,13 @@ class CastStreamServerOriginalTest {
     ) = server.originalFor(item, owner, takes)
 
     private fun given(item: CastItem, owner: String = "TV"): Original.Given = original(item, owner) as Original.Given
+
+    private fun refused(given: Original.Given): InsteadOfIt {
+        val load = server.loadOf(given, "Film", startAtMs = 5_000) { atMs ->
+            CastLoad("http://pi/list", "application/x-mpegURL", "Film", atMs, picture = true)
+        }
+        return checkNotNull(load.ifRefused?.invoke(7_000))
+    }
 
     private fun whyNot(item: CastItem): NoOriginal = (original(item) as Original.None).why
 
@@ -176,7 +185,8 @@ class CastStreamServerOriginalTest {
         var gone = false
         val url = source { request ->
             val whole = whole(song, "audio/mpeg")(request) as HttpReply.Stream
-            if (!gone) whole else HttpReply.Stream(whole.status, whole.type, whole.length, whole.extra) { EndsAfter(50) }
+            val short = HttpReply.Stream(whole.status, whole.type, whole.length, whole.extra) { EndsAfter(50) }
+            if (gone) short else whole
         }
         val given = given(CastItem("song", url))
 
@@ -189,7 +199,7 @@ class CastStreamServerOriginalTest {
         gone = false
         val rest = song.readBytes().copyOfRange(50, song.length().toInt())
         assertTrue(get(given.url, "bytes=50-").second.contentEquals(rest))
-        assertEquals(OriginalRefusal.THE_DEVICE_WOULD_NOT, server.originalRefused(given.url))
+        assertTrue("it is the device that would not", refused(given).theDeviceWouldNot)
     }
 
     @Test
@@ -204,8 +214,22 @@ class CastStreamServerOriginalTest {
         val answer = get(given.url, "bytes=0-")
 
         assertEquals(502, answer.first)
-        assertEquals(OriginalRefusal.ITS_SOURCE_BROKE, server.originalRefused(given.url))
+        assertFalse("nothing is held against the device", refused(given).theDeviceWouldNot)
         assertEquals("and its address is gone", 404, get(given.url).first)
+    }
+
+    @Test
+    fun `an original is loaded with what it is, and when it is refused its address goes and the other way starts`() {
+        val given = given(CastItem("film", resource("hvc1-320x180.mp4").path, durationMs = 9_000))
+
+        val load = server.loadOf(given, "Film", startAtMs = 5_000) { null }
+        val instead = refused(given).what
+
+        assertEquals(listOf(given.url, "video/mp4", "Film"), listOf(load.url, load.contentType, load.title))
+        assertEquals(5_000L to true, load.startAtMs to load.picture)
+        assertEquals(given.file, load.file)
+        assertEquals("http://pi/list" to 7_000L, instead.url to instead.startAtMs)
+        assertEquals(404, get(given.url).first)
     }
 
     @Test

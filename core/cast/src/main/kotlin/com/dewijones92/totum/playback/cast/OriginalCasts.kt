@@ -21,7 +21,7 @@ public sealed interface Original {
     public class None(public val why: NoOriginal) : Original
 }
 
-public enum class OriginalRefusal { THE_DEVICE_WOULD_NOT, ITS_SOURCE_BROKE }
+internal enum class OriginalRefusal { THE_DEVICE_WOULD_NOT, ITS_SOURCE_BROKE }
 
 internal class OriginalCasts(
     private val upstream: (String, String?) -> UpstreamReply,
