@@ -114,10 +114,12 @@ class KeptStreamsTest {
     @Test
     fun `the parts that are kept count as space taken by the file they belong to`() {
         target.writeBytes(ByteArray(7))
+        kept.open(asked = 720)
         holds(kept.sound, 7)
         holds(kept.picture, 90)
 
-        assertEquals(104, target.bytesWithItsKeptParts())
+        val noteOfTheHeight = "720".length
+        assertEquals(104L + noteOfTheHeight, target.bytesWithItsKeptParts())
         kept.drop()
         assertEquals(7, target.bytesWithItsKeptParts())
     }
