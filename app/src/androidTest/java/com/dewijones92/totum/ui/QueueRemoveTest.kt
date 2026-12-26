@@ -105,7 +105,7 @@ class QueueRemoveTest {
 
         removeRow(1)
         composeTestRule.waitUntil(TIMEOUT_MS) { ids() == listOf("first", "third") }
-        composeTestRule.waitForNode(hasText(label(R.string.queue_undo)), TIMEOUT_MS)
+        composeTestRule.waitUntilDisplayed(hasText(label(R.string.queue_undo)), TIMEOUT_MS)
         composeTestRule.onNodeWithText(label(R.string.queue_undo)).assertIsDisplayed().performClick()
 
         composeTestRule.waitUntil(TIMEOUT_MS) { ids() == listOf("first", "second", "third") }
