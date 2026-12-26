@@ -28,14 +28,15 @@ class InMemoryKidsStore(private var settings: KidsSettings = KidsSettings()) : K
 
 class SharedPrefsKidsStore(context: Context) : KidsStore {
     private val prefs = JsonPrefs(context.applicationContext, "totum_kids_corner", KidsCorner.TAG)
+    private val onlyHere = JsonPrefs(context.applicationContext, "totum_kids_voyage", KidsCorner.TAG)
 
     override fun read(): KidsSettings = prefs.read(KEY, KidsSettings(), KidsSettings::decode)
 
     override fun write(settings: KidsSettings) = prefs.write(KEY, KidsSettings.encode(settings))
 
-    override fun voyage(): Voyage = prefs.read(VOYAGE, Voyage(), Voyage::decode)
+    override fun voyage(): Voyage = onlyHere.read(VOYAGE, Voyage(), Voyage::decode)
 
-    override fun keep(voyage: Voyage) = prefs.write(VOYAGE, Voyage.encode(voyage))
+    override fun keep(voyage: Voyage) = onlyHere.write(VOYAGE, Voyage.encode(voyage))
 
     private companion object {
         const val KEY = "settings"

@@ -37,7 +37,7 @@ Mango the otter has a birthday, on an island over the sea. The train brings the 
 
 ### What is kept
 
-The journey is kept on this device after each step of the cake and after each stop, so a child can stop anywhere. It is not in a backup. A report says only which stop the train is at.
+The journey is kept on this device after each step of the cake and after each stop, so a child can stop anywhere. It has a file of its own, which is in no backup of ours or of Android. A report says only which stop the train is at.
 It holds no name. A passenger is `Passenger.Ours` or `Passenger.Own`, and of an own one only a number; nothing makes an own one yet.
 A cake is at most 3,000 points of icing and 40 fruits, so that it stays small enough to keep.
 
