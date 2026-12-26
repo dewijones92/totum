@@ -307,3 +307,4 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 299 | [Every casting change is played to real receivers](0299-every-casting-change-is-played-to-real-receivers.md) | Accepted |
 | 300 | [Mango the otter is the mascot of the kids' corner, alive and everywhere in it](0300-mango-the-otter-is-the-mascot-of-the-kids-corner.md) | Accepted |
 | 302 | [A screen gets the picture, a speaker the sound, and one rule decides](0302-a-screen-gets-the-picture-and-a-speaker-the-sound.md) | Accepted |
+| 306 | [The kids' games remember on this device how it goes, and a visit can end with an evening](0306-the-kids-games-remember-on-this-device-how-it-goes.md) | Accepted |

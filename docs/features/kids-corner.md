@@ -2,7 +2,7 @@
 title: 🧸 Kids' corner
 kind: feature
 area: kids
-status: built 2026-12-25, the journey and the weather 2026-12-26 (ADRs 285, 288, 289 and 290), flags to choose from and written words 2026-12-26 (ADR 293), the map and the birthday journey 2026-12-26 (ADR 295), Mango the mascot 2026-12-26 (ADR 300); nobody has listened to the voices, no child has played it, and nobody has recorded a word on a real phone
+status: built 2026-12-25, the journey and the weather 2026-12-26 (ADRs 285, 288, 289 and 290), flags to choose from and written words 2026-12-26 (ADR 293), the map and the birthday journey 2026-12-26 (ADR 295), Mango the mascot 2026-12-26 (ADR 300), levels and the evening 2026-12-26 (ADR 306); nobody has listened to the voices, no child has played it, and nobody has recorded a word on a real phone
 updated: 2026-12-26
 ---
 
@@ -14,12 +14,19 @@ Decisions: [ADR 285](../adr/0285-the-kids-corner-is-pictures-and-voices-kept-in-
 [ADR 289](../adr/0289-the-train-arrives-in-the-meadow-and-every-visit-differs.md) for the journey and the weather, and
 [ADR 293](../adr/0293-the-kids-games-change-language-at-a-touch-and-show-their-words.md) for the flags to touch and the written words, and
 [ADR 295](../adr/0295-one-long-journey-carries-what-the-child-made.md) for the map and the birthday journey, and
-[ADR 300](../adr/0300-mango-the-otter-is-the-mascot-of-the-kids-corner.md) for Mango.
+[ADR 300](../adr/0300-mango-the-otter-is-the-mascot-of-the-kids-corner.md) for Mango, and
+[ADR 306](../adr/0306-the-kids-games-remember-on-this-device-how-it-goes.md) for the levels, the grown-up's page and the evening.
 
 ## What a person sees
 
-- **Library → 🧸 Kids' corner** (below Stats, Downloads and the other everyday tiles) opens the grown-up's page: **🚂 Start and lock the phone to the games**, the languages, the games, **Check the voices**
-  (play each one, 🔇 leave out what sounds wrong) and whose voices they are.
+- **Library → 🧸 Kids' corner** (below Stats, Downloads and the other everyday tiles) opens the grown-up's page: **🚂 Start and lock the phone to the games**, who drives, and six groups that open at a touch:
+  how it is going, games, languages with **Check the voices** (play each one, 🔇 leave out what sounds wrong), how long a visit lasts, start again, and whose voices and pictures they are.
+- **🌱 How it is going**: the level of each game in each language as pennants, − and + to change it, 📌 to hold it, when it was played last, and the words: found at the first try how many of the last five times,
+  heard, or not met yet. A touch on a word says it; ⭐ makes it come more often, eight words for each language. The next stop of the journey stands there too.
+- **Levels move by themselves**: up after a few easy rounds, down after a hard one, never by touching everything. All of it stays on this device, in no backup and no report.
+- **↩️ Start again**: a game, a language, the journey or everything. It says first what goes and what stays. Recordings, the driver, the settings and the words to practise always stay.
+- **Pennants** hang over a game, one for every level climbed. They are only to look at.
+- **🌙 The evening**: after 10, 20 or 30 minutes, if a grown-up chose that, and when the round or stop is finished, night falls and Mango and the train sleep. A touch says good night. The lock, the way out and alarms work as before.
 - **Say a word yourself**: the microphone beside each word. Press, say it, press again (it stops by itself after 4 seconds), then ▶️ hear it, ✅ keep it,
   🔁 again or ✖️ drop it. The games then use that recording, also for 阿嬤, which has no sound otherwise. 🗑️ Delete brings the app's voice back, and
   🗑️ Delete all recordings asks first. The recordings stay on this phone and are not in a backup.
@@ -44,7 +51,7 @@ Decisions: [ADR 285](../adr/0285-the-kids-corner-is-pictures-and-voices-kept-in-
 - **👂 Tap and hear**: six pictures; each says its word and hops into the train.
 - **🔍 Where is…?**: a word is said, the child finds the picture. Mango says it again when touched.
 - **🔢 Count with me**: touch each one, three to ten, while the numbers are said.
-- **🃏 Pairs**: two to four pairs of cards.
+- **🃏 Pairs**: two to six pairs of cards, at most four on a low screen.
 - **When the train is full it rolls to the meadow**, large and close, over a bridge and through a tunnel. The passengers hop off, at most six stay there until the games
   close, and a touch on one says its word again, or its number after counting. A touch on the way skips it. With animations off they are simply there. 🏠 goes back to the four games at any time.
 - **Every visit starts a little different**: in one of the languages that are on, and in sun, rain with a rainbow, snow or evening. Now and then something passes far off,
@@ -64,6 +71,7 @@ Decisions: [ADR 285](../adr/0285-the-kids-corner-is-pictures-and-voices-kept-in-
   `…Look` in `app/…/ui/kids/` is a `GameLook`: its tile, its board, its words and its landscape. Then one line each in `Game` (`GameRules.kt`) and `Game.look` (`GameLook.kt`).
   The first screen, the grown-up's page and the tests read that list.
 - `lib/kids/`: `Round`, `Rounds` (what comes next), `Words`, `Clips`, `Instead` (a family's own word for grandma or grandad), `KidsSettings`, `Zhuyin` (ㄅㄆㄇ out of pinyin), `Voyage` with its `Luggage` and `Cake`, `PumpkinField`, `Baking` and `Stirring` (the rules of the stops); tables in `resources/kids/`.
+- `lib/kids/`, how it goes: `Ladder` (the one table of levels), `Effort` (what happened in a round), `Progress` (what follows from it, and what starting again takes away). `KidsCorner` keeps it, `HowItIsGoing`, `WordsCard`, `StartAgainChoices` and `PageGroups` show it, `Garland` hangs the pennants, `Evening` ends a visit.
 - `lib/kids/…/mango/`: `Mango` (the one place that decides), `Heart` (moods), `Rig` and `Aims` (springs and poses), `Bones`, `Pen` and the `Mango…` drawings, `Wardrobe`, `Squeak`. `Noise` beside them has the sounds of things.
 - `app/…/kids/`: `KidsCorner` (settings, start, diagnostics, backup), `KidsVoice`, `KidsStore`.
 - `KeptDriver` and `PickedPhoto` in `app/…/kids/`, `Driver` and `Cut` in `lib/kids/`: the driver. `NotInReports` in `app/…/diagnostics/quick/` keeps a name or face out of a report's picture.
@@ -81,8 +89,8 @@ Decisions: [ADR 285](../adr/0285-the-kids-corner-is-pictures-and-voices-kept-in-
 ## Diagnostics
 
 `dewidebug` lines tagged `kids`: opened, the weather of the visit, a round of which game in which language, a language chosen or changed, the train left and
-arrived (not who was on it), a stop opened or done, a step that did itself, Mango's mood when it changes, the dressing-up box opened, closed, a clip that did not play, what was paused at the start. A report has
+arrived (not who was on it), a stop opened or done, a step that did itself, Mango's mood when it changes, the dressing-up box opened, that a level moved by itself (not which), something started again by hand, that evening came, closed, a clip that did not play, what was paused at the start. A report has
 `kidsCorner.languages`, `kidsCorner.games`, `kidsCorner.written` (off, or how Mandarin is read), `kidsCorner.clipsLeftOut`, `kidsCorner.ownRecordings` (a number), `kidsCorner.voyage` (the stop the train is at) and `kidsCorner.driver` (nobody, animal, photo, or not read yet; never the name).
-Its `vitals` have `kids.pictures.first_screen`, `.journey`, `.game` and `.voyage`: how many of a hundred pictures were late and the longest, never how many were drawn, and
+Its `vitals` have `kids.pictures.first_screen`, `.journey`, `.game`, `.voyage` and `.evening`: how many of a hundred pictures were late and the longest, never how many were drawn, and
 `kids.pictures.stopped_falling` when it stopped raining or snowing. Lines tagged `ownvoice` say recorded, kept,
 deleted or why a recording ended, never which word. Nothing says how a child played.
