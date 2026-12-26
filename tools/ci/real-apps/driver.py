@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Plays from the installed Totum to a real receiver app on the same emulator, and judges by what the receiver does.
 
-    driver.py <folder for what was seen> <media folder> [rounds]
+    driver.py <folder for what was seen> <media folder> [rounds] [castbay|kodi-android]
 
 Nothing here asks our own log whether it worked. The receiver's screen says whether the film is there and how far it is
 (media.sh draws the second into it), Android says which app's sound is running, and the network table says which address the
@@ -17,6 +17,7 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.request
 
 TOTUM = "com.dewijones92.totum"
 PORT = 8971
@@ -219,18 +220,54 @@ class CastBay:
     def start(self, on):
         shell(f"am start -W --display {on} -n {self.app}/.MainActivity")
 
+    def given(self):
+        """Each ("video" or "music", the title) that it was given since it was started."""
+        return re.findall(r"DLNA (video|music): ⟦(.*?)⟧ · ",
+                          shell(f"logcat -d -s AirPlayManager:I --pid=$(pidof {self.app})"))
+
     def shows(self):
-        """("video" or "music", the title), or None when it was given nothing since it was started."""
-        given = re.findall(r"DLNA (video|music): ⟦(.*?)⟧ · ",
-                           shell(f"logcat -d -s AirPlayManager:I --pid=$(pidof {self.app})"))
-        return given[-1] if given else None
+        return next(reversed(self.given()), None)
+
+
+class Kodi:
+    """Says over its own JSON-RPC what it shows (tools/ci/receivers/kodi-settings.sh switches that on)."""
+    name = "Living room Kodi"
+    app = "org.xbmc.kodi"
+
+    def start(self, on):
+        shell(f"am start -W --display {on} -n {self.app}/.Splash")
+        wait_for("Kodi did not come up", lambda: self.ask("JSONRPC.Ping") == "pong", 120)
+
+    @staticmethod
+    def ask(method, **what):
+        call = {"jsonrpc": "2.0", "id": 1, "method": method, "params": what}
+        request = urllib.request.Request(os.environ["TOTUM_KODI_RPC"], json.dumps(call).encode(),
+                                         {"Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(request, timeout=5) as answer:
+                return json.load(answer).get("result")
+        except (OSError, ValueError):
+            return None
+
+    def shows(self):
+        """Kodi plays a stream of sound alone in its film player too, so its list of pictures says which of the two it is."""
+        player = next(iter(self.ask("Player.GetActivePlayers") or []), None)
+        if player is None:
+            return None
+        its = player["playerid"]
+        item = (self.ask("Player.GetItem", playerid=its, properties=["title"]) or {}).get("item", {})
+        pictures = (self.ask("Player.GetProperties", playerid=its, properties=["videostreams"]) or {}).get("videostreams")
+        return "video" if pictures else "music", item.get("title") or item.get("label")
+
+
+RECEIVERS = {"castbay": CastBay, "kodi-android": Kodi}
 
 
 class Bench:
-    def __init__(self, out, media):
+    def __init__(self, out, media, receiver):
         self.out, self.media = pathlib.Path(out), pathlib.Path(media)
         self.out.mkdir(parents=True, exist_ok=True)
-        self.receiver = CastBay()
+        self.receiver = receiver
         self.hands = Hands()
         self.wires = Wires()
         self.phone_uid, self.receiver_uid = uid_of(TOTUM), uid_of(self.receiver.app)
@@ -335,8 +372,8 @@ class Bench:
         if not self.told_doors:
             self.told_doors = True
             self.note("who listens, and to which group:\n" + shell(
-                "ss -ltnup | grep -E 'castbay|totum'; dumpsys window displays | grep -E 'mCurrentFocus|mDisplayId'; "
-                "cat /proc/net/igmp; ps -A | grep -E 'castbay|totum'")[:3000])
+                "ss -ltnup | grep -E 'castbay|kodi|totum'; dumpsys window displays | grep -E 'mCurrentFocus|mDisplayId'; "
+                "cat /proc/net/igmp; ps -A | grep -E 'castbay|kodi|totum'")[:3000])
 
     def new_phone(self):
         """A second round must not carry on where the first left the film. Only ever on a CI machine's own emulator."""
@@ -528,6 +565,37 @@ class Bench:
         self.note(f"of the song that is gone the phone said {sorted(told)}")
         self.sound_runs(f"the song after it has no sound running on {self.receiver.name}")
 
+    def a_slow_receiver_tapped_twice_gets_the_song_once(self):
+        """The receiver is put to sleep, as a TV that takes its time, and woken after the second tap."""
+        self.fresh()
+        self.open_file("Song of one note")
+        self.hands.press(TOTUM, r"This phone.*▾$", "the list of devices to play on", 40)
+        wait_for(f"{self.receiver.name} is not in the list of devices",
+                 lambda: self.hands.says(TOTUM, self.receiver.name), 30)
+        shell(f"kill -STOP $(pidof {self.receiver.app})")
+        try:
+            self.hands.press(TOTUM, self.receiver.name, f"{self.receiver.name} in the list of devices")
+            self.keep("after the first tap")
+            self.hands.press(TOTUM, "▾$", "the list of devices, a second time")
+            self.hands.press(TOTUM, self.receiver.name, f"{self.receiver.name} in the list, a second time")
+            self.keep("after the second tap")
+        finally:
+            shell(f"kill -CONT $(pidof {self.receiver.app})")
+        self.is_shown("music", "Song of one note", 40)
+        self.sound_runs(f"{self.receiver.name} has no sound running")
+        if isinstance(self.receiver, CastBay) and len(self.receiver.given()) != 1:
+            raise Red(f"{self.receiver.name} was given more than one song: {self.receiver.given()}")
+
+    def after_the_last_item_the_phone_lets_go(self):
+        """The song that the journey before left running is the last of the queue."""
+        wait_for(lambda: f"the queue is over, and the phone did not let go; it said {self.hands.texts(TOTUM)[:40]}",
+                 lambda: self.hands.says(TOTUM, "This phone.*▾$"), 45)
+        until = time.monotonic() + 4
+        while time.monotonic() < until:
+            if sounding(self.phone_uid) or self.hands.says(TOTUM, "^Pause$"):
+                raise Red("the song that was over on the receiver started again on the phone")
+            time.sleep(LOOK_S)
+
     def is_shown(self, screen, title, limit=20.0):
         wait_for(lambda: f"{self.receiver.name} does not show \"{title}\"; it shows {self.receiver.shows()}",
                  lambda: self.receiver.shows() == (screen, title), limit)
@@ -540,15 +608,19 @@ class Bench:
     def run(self, rounds):
         journeys = [self.a_song_plays, self.a_film_plays_with_its_picture, self.pause_jump_and_leave_the_app,
                     self.let_go_of_the_receiver, self.a_queue_of_two_goes_on_by_itself,
-                    self.an_item_that_is_gone_is_told_and_passed_over]
-        after_the_film = {self.pause_jump_and_leave_the_app, self.let_go_of_the_receiver}
-        no_film = False
+                    self.a_slow_receiver_tapped_twice_gets_the_song_once,
+                    self.an_item_that_is_gone_is_told_and_passed_over, self.after_the_last_item_the_phone_lets_go]
+        goes_on_from = {self.pause_jump_and_leave_the_app: self.a_film_plays_with_its_picture,
+                        self.let_go_of_the_receiver: self.a_film_plays_with_its_picture,
+                        self.after_the_last_item_the_phone_lets_go: self.an_item_that_is_gone_is_told_and_passed_over}
+        came_through = {}
         red = 0
         covered = None
         for number, journey in ((number, journey) for number in range(1, rounds + 1) for journey in journeys):
             name, began = journey.__name__.replace("_", " "), time.monotonic()
-            if journey in after_the_film and no_film:
-                self.note(f"round {number}, {name}: ➖ not tried, because the film did not play")
+            before = goes_on_from.get(journey)
+            if before and not came_through[before]:
+                self.note(f"round {number}, {name}: ➖ not tried, because \"{before.__name__.replace('_', ' ')}\" was red")
                 continue
             try:
                 if journey == journeys[0] and number > 1:
@@ -566,9 +638,8 @@ class Bench:
                 self.keep(f"red {name}")
                 result = f"❌ on {self.receiver.name}: {why if isinstance(why, Red) else repr(why)}"
             self.note(f"round {number}, {name}: {result} [{time.monotonic() - began:.1f} s]")
-            self.last_was_red = result != "✅"
-            if journey == self.a_film_plays_with_its_picture:
-                no_film = self.last_was_red
+            came_through[journey] = result == "✅"
+            self.last_was_red = not came_through[journey]
             if covered:
                 break
         (self.out / "report.txt").write_text("\n".join(self.notes))
@@ -581,7 +652,8 @@ class Bench:
 
 def main():
     try:
-        bench = Bench(sys.argv[1], sys.argv[2])
+        receiver = RECEIVERS[sys.argv[4] if len(sys.argv) > 4 else "castbay"]()
+        bench = Bench(sys.argv[1], sys.argv[2], receiver)
         bench.prepare()
         bench.second_screen()
     except Red as why:
