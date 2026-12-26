@@ -16,6 +16,8 @@ class ChromecastPorts(
     val operations: Operations?,
     val connecting: (device: String) -> String,
     val settleHandOver: suspend () -> Unit,
+    val playsAskedFor: () -> Long,
+    val homeDeviceChosen: () -> Boolean,
 )
 
 class ChromecastSends(
@@ -28,6 +30,8 @@ class ChromecastSends(
 ) {
     private class Send(val device: String, val routeId: String?, var item: PlayableItem?) {
         var job: Job? = null
+        var connected = false
+        var playsBefore = 0L
     }
 
     private class Unsent(val problem: CastStartEnd.Problem, val send: Send)
@@ -41,7 +45,7 @@ class ChromecastSends(
     fun choose(device: String, routeId: String?, item: PlayableItem?) {
         val now = sending
         if (now != null && now.routeId == routeId && now.device == device) {
-            if (item != null) now.item = item
+            if (item != null) nowFor(now, item)
             Diag.log(TAG, "dewidebug $device was tapped again while it connects: one try, for ${now.item.named()}")
             return
         }
@@ -50,6 +54,12 @@ class ChromecastSends(
         val send = Send(device, routeId, item)
         sending = send
         send.job = scope.launch(start = CoroutineStart.LAZY) { carryOut(send) }.also { it.start() }
+    }
+
+    private fun nowFor(send: Send, item: PlayableItem) {
+        send.item = item
+        send.playsBefore = ports.playsAskedFor()
+        if (send.connected) selectPhoneTarget()
     }
 
     @Synchronized
@@ -67,35 +77,58 @@ class ChromecastSends(
     }
 
     private suspend fun carryOut(send: Send) {
-        val wasThere = ports.starts.device.value.equals(send.device, ignoreCase = true)
-        val end = try {
-            ports.operations.showing("cast-start", ports.connecting(send.device)) {
-                ports.starts.connect(send.device, CastStarts.WAIT_MS) {
+        try {
+            val end = ports.operations.showing("cast-start", ports.connecting(send.device)) {
+                val wasThere = ports.starts.device.value.equals(send.device, ignoreCase = true)
+                val start = ports.starts.connect(send.device, CastStarts.WAIT_MS) {
                     send.routeId != null && scanner.selectChromecastRoute(send.routeId)
                 }
+                send.connected = start is CastStartEnd.Connected
+                if (send.connected) arrived(send, wasThere)
+                start
             }
+            if (!send.connected) notConnected(send, end)
         } catch (cancelled: CancellationException) {
-            ports.starts.letGo(send.device, cancelled.message ?: "cancelled")
-            send.routeId?.let(scanner::letGoOfChromecastRoute)
-            synchronized(this) { if (sending === send) sending = null }
+            if (!send.connected) {
+                ports.starts.letGo(send.device, cancelled.message ?: "cancelled")
+                send.routeId?.let(scanner::letGoOfChromecastRoute)
+            }
+            handedOver(send)
             throw cancelled
         }
-        val item = finished(send, end)
-        if (end !is CastStartEnd.Connected) return
-        selectPhoneTarget()
-        if (item == null) return
-        if (!wasThere && playback.state.value != null) ports.settleHandOver()
+        val item = handedOver(send) ?: return
         Diag.log(TAG, "dewidebug ${send.device} is connected; playing ${item.named()} on it")
         play(item)
     }
 
+    private suspend fun arrived(send: Send, wasThere: Boolean) {
+        selectPhoneTarget()
+        if (wasThere || send.item == null || playback.state.value == null) return
+        send.playsBefore = ports.playsAskedFor()
+        ports.settleHandOver()
+        val since = ports.playsAskedFor() - send.playsBefore
+        val homeDevice = ports.homeDeviceChosen()
+        if (since == 0L && !homeDevice) return
+        Diag.log(
+            TAG,
+            "dewidebug ${send.item.named()} is not played on ${send.device}: something else was chosen while it " +
+                "waited for the hand-over [plays asked for=$since, a home device chosen=$homeDevice]",
+        )
+        send.item = null
+    }
+
     @Synchronized
-    private fun finished(send: Send, end: CastStartEnd): PlayableItem? {
-        if (sending === send) sending = null
-        if (end is CastStartEnd.Connected) return send.item
-        if (end is CastStartEnd.Problem) unsent = Unsent(end, send)
+    private fun handedOver(send: Send): PlayableItem? {
+        if (sending !== send) return null
+        sending = null
+        return send.item
+    }
+
+    @Synchronized
+    private fun notConnected(send: Send, end: CastStartEnd) {
+        if (end is CastStartEnd.Problem) unsent = Unsent(end, Send(send.device, send.routeId, send.item))
         Diag.log(TAG, "dewidebug nothing was started: ${send.device} ended as $end, with ${send.item.named()} chosen")
-        return null
+        send.item = null
     }
 
     private fun PlayableItem?.named(): String = this?.item?.id?.value ?: "no item"

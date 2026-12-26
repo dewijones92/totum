@@ -6,6 +6,7 @@ import com.dewijones92.totum.data.sponsorblock.SkipSegmentSource
 import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.PlayReason
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.asPlayable
@@ -22,6 +23,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.currentTime
@@ -37,6 +40,7 @@ class ChromecastSendsTest {
 
     private val tv = tv("Living Room")
     private val kitchen = tv("Kitchen")
+    private val dlna = tv("Bedroom").copy(protocol = DiscoveredProtocol.DLNA, routeId = null)
     private val episode = item("ep-1")
     private val song = item("song-1", MediaContentKind.MUSIC)
     private val list = listOf(item("a"), item("b"), item("c")).map { it.asPlayable() }
@@ -78,19 +82,29 @@ class ChromecastSendsTest {
         )
         var phoneSelected = 0
         var settled = 0
+        var settlesForMs = 0L
+        var homeDevice = false
         var session = Any()
 
         val nearby = NearbyDeviceController(
             scanner = scanner,
             credentials = InMemoryAirPlayCredentialStore(),
             playbackController = playback,
-            selectPhoneTarget = { phoneSelected++ },
+            selectPhoneTarget = {
+                phoneSelected++
+                homeDevice = false
+            },
             playOnPhone = { queue.playNow(it) },
             chromecast = ChromecastPorts(
                 starts = starts,
                 operations = operations,
                 connecting = { "Connecting to $it" },
-                settleHandOver = { settled++ },
+                settleHandOver = {
+                    settled++
+                    delay(settlesForMs)
+                },
+                playsAskedFor = { queue.playsAskedFor },
+                homeDeviceChosen = { homeDevice },
             ),
             scope = work,
         )
@@ -157,6 +171,78 @@ class ChromecastSendsTest {
         assertEquals(1, rig.settled)
         assertEquals(1, rig.phoneSelected)
         assertTrue(rig.operations.running.value.isEmpty())
+    }
+
+    private fun TestScope.whileTheLoadedItemMovesOver(rig: Rig, meanwhile: () -> Unit) {
+        rig.settlesForMs = 15_000
+        rig.playsAListOnThePhone(list)
+        runCurrent()
+        rig.nearby.playItemOnNearby(episode, tv)
+        runCurrent()
+        rig.connects()
+        advanceTimeBy(5_000)
+        meanwhile()
+        advanceTimeBy(60_000)
+    }
+
+    @Test
+    fun `a second item for the TV while the first waits for the hand-over is the only one that plays`() =
+        rigged { rig ->
+            whileTheLoadedItemMovesOver(rig) { rig.nearby.playItemOnNearby(song, tv) }
+
+            assertEquals(listOf("a", "song-1"), rig.playback.played.toList())
+        }
+
+    @Test
+    fun `something played in the ordinary way during the hand-over is not played over`() = rigged { rig ->
+        whileTheLoadedItemMovesOver(rig) { rig.playsAListOnThePhone(listOf(song.asPlayable())) }
+
+        assertEquals(listOf("a", "song-1"), rig.playback.played.toList())
+    }
+
+    @Test
+    fun `an item sent to the TV after something else was played is the last word`() = rigged { rig ->
+        whileTheLoadedItemMovesOver(rig) {
+            rig.playsAListOnThePhone(listOf(song.asPlayable()))
+            rig.nearby.playItemOnNearby(item("ep-2"), tv)
+        }
+
+        assertEquals("ep-2", rig.playback.played.last())
+        assertTrue("ep-1" !in rig.playback.played)
+    }
+
+    @Test
+    fun `the queue going on by itself during the hand-over does not lose the chosen item`() = rigged { rig ->
+        whileTheLoadedItemMovesOver(rig) {
+            rig.work.launch { rig.queue.playNow(list[1], reason = PlayReason.Next(null)) }
+        }
+
+        assertEquals(listOf("a", "b", "ep-1"), rig.playback.played.toList())
+    }
+
+    @Test
+    fun `another device chosen during the hand-over ends the wait, and the TV stays connected`() = rigged { rig ->
+        whileTheLoadedItemMovesOver(rig) { rig.nearby.connect(dlna) }
+
+        assertEquals(listOf("a"), rig.playback.played.toList())
+        assertEquals(listOf(dlna), rig.playback.nearbyConnects.map { it.first })
+        assertTrue(rig.scanner.letGoRoutes.isEmpty())
+    }
+
+    @Test
+    fun `a home device chosen during the hand-over does not get the TV's item`() = rigged { rig ->
+        whileTheLoadedItemMovesOver(rig) { rig.homeDevice = true }
+
+        assertEquals(listOf("a"), rig.playback.played.toList())
+    }
+
+    @Test
+    fun `Cancel during the hand-over leaves the TV connected and does not play the item`() = rigged { rig ->
+        whileTheLoadedItemMovesOver(rig) { rig.operations.cancel(rig.operations.running.value.single().id) }
+
+        assertEquals(listOf("a"), rig.playback.played.toList())
+        assertTrue(rig.scanner.letGoRoutes.isEmpty())
+        assertEquals("Living Room", rig.starts.device.value)
     }
 
     @Test

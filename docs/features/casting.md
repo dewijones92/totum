@@ -515,7 +515,8 @@ phone" or a home device chosen under **Play on…**, while the first is still co
 Totum says so at once, with the TV's name and **Try again**, whether the TV failed, said nothing, or is gone from the list. From the second
 failure in a row it also gives Google's advice: unplug the TV for a few seconds, plug it in, wait two minutes. An item chosen for a TV from
 the nearby list plays only once the TV is connected; until then the strip says "Connecting to …", with Cancel. If it fails, the queue, what is
-loaded and the chosen device stay as they were, and **Try again** sends the same item. Kid TV fails at once too, in its own words.
+loaded and the chosen device stay as they were, and **Try again** sends the same item. A newer choice made while the loaded item moves over to
+the TV wins over the item that waits. Kid TV fails at once too, in its own words.
 
 In a report: `the cast route … was selected … [the route says: …]`, `session START FAILED on …: code …, reason …`, then `no cast on …: FAILED
 (…) …ms after it was chosen and …ms after the session began to start [failed in a row=…, the one before=…]`, and `connected after … failed

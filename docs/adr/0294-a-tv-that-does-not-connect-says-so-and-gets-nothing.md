@@ -18,8 +18,7 @@ updated: 2026-12-26
 
 Found in two phone reports: a TV refused every try, eight of eight, each 55 to 240 ms after the session began to start. The app wrote it in the
 log and told nobody. Only a Cast framework that said *nothing* for 5 s got a message. An item chosen for that TV began to play on the phone,
-because the nearby list played it without waiting for the TV. After a failed try the route stayed chosen in Android, so choosing it again did
-nothing at all.
+because the nearby list played it without waiting for the TV.
 
 ## Decision
 
@@ -41,8 +40,12 @@ asks it. A start ends as connected, as a problem (failed, said nothing, not ther
 - Two fast taps on the same TV are one try. Another item for that TV takes the first one's place.
 - A TV that connects after the 20 s is connected, but the item is not sent by itself.
 - When something was loaded on the phone, it moves to the TV first and the chosen item follows, as Kid TV has always done
-  (`settleCastHandOver`, now shared).
-- A route that is still chosen with no session is let go before it is chosen again (`selectAfresh`).
+  (`settleCastHandOver`, now shared). That takes 1.5 s, and 20 s more at most. A newer choice made in that time wins: another item for that TV takes
+  the place of the first, and something played in the ordinary way or another device chosen means that the item is not played. The queue going
+  on by itself is no choice (`PlayReason.wentOnByItself`).
+- A route that is still chosen with no session is let go before it is chosen again (`selectAfresh`). That is the case of ADR 179, where the
+  framework says nothing: Android ignores a second choice of the same route. The Retry there did it already; now every way in does. The failures
+  in the two reports were not this case: each later choice did begin a new session.
 
 **The code 2278 has no name.** Google's own library calls 2250 to 2299 a socket error (`CastStatusCodes`, `CastReasonCodes.CAST_SOCKET_ERROR`),
 so the log now says that and no more. No public page explains 2278.

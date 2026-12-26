@@ -72,7 +72,14 @@ class NearbyDeviceControllerTest {
     )
 
     private fun TestScope.chromecastPorts(starts: CastStarts = CastStarts { testScheduler.currentTime }) =
-        ChromecastPorts(starts, operations = null, connecting = { it }, settleHandOver = {})
+        ChromecastPorts(
+            starts,
+            operations = null,
+            connecting = { it },
+            settleHandOver = {},
+            playsAskedFor = { 0 },
+            homeDeviceChosen = { false },
+        )
 
     private class FakePairingHandle(
         private val onBegin: () -> Unit = {},
