@@ -234,12 +234,11 @@ internal class ChromecastPlayer(
         control.load(url, type, request.title, request.startAtMs, picture = type.startsWith("video/"))
     }
 
-    private fun sendsPicture(request: PlayRequest, manifest: String, format: CastFormat): Boolean =
-        when (if (hasAPicture(request)) Picture.YES else pictureOf(request.cast?.mediaId.orEmpty(), request.url)) {
-            Picture.YES -> true
-            Picture.NO -> false
-            Picture.UNKNOWN -> format != CastFormat.HLS || streams.sendsPicture(manifest) ?: true
-        }
+    private fun sendsPicture(request: PlayRequest, manifest: String, format: CastFormat): Boolean {
+        val inTheStream = if (format == CastFormat.HLS) streams.sendsPicture(manifest) else null
+        return inTheStream
+            ?: (hasAPicture(request) || pictureOf(request.cast?.mediaId.orEmpty(), request.url) != Picture.NO)
+    }
 
     override fun refuses(item: PlayableItem): String? =
         if (item.isStill && !control.showsStills) StillPictures.NO_STILLS else super.refuses(item)

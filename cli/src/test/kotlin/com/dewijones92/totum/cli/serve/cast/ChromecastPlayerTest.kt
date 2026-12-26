@@ -54,36 +54,46 @@ class ChromecastPlayerTest {
         assertEquals(listOf("stop"), control.calls)
     }
 
+    private fun ChromecastPlayer.tellsOfAPicture(url: String, id: String = url, picture: Boolean = true): Boolean {
+        play(request(url = url, picture = picture).copy(cast = CastItem(id, url, listening = !picture)))
+        return control.loads.last().picture
+    }
+
+    private fun readingPlayer() =
+        player(PiStreams(ProcessedSound(weights = { null }), "http://pi:$port", port))
+
     @Test
     fun `a device is told that a film is sent with its picture, and that a song and a film it only plays are not`() {
+        val fixtures = CastFixtures()
+        val film = fixtures.film("film.mp4", "libx264").path
+        val song = fixtures.tone("song.wav", 8).path
+        val player = readingPlayer()
         control.format = CastFormat.HLS
-        fun told(url: String, picture: Boolean): Boolean {
-            player().play(request(url = url, picture = picture))
-            return control.loads.last().picture
-        }
 
-        assertTrue(told("https://example.com/film.mp4", picture = true))
-        assertFalse(told("https://example.com/talk.mp3", picture = true))
-        assertFalse(told("https://example.com/film.mp4", picture = false))
+        assertTrue(player.tellsOfAPicture(film))
+        assertFalse(player.tellsOfAPicture(song))
+        assertFalse(player.tellsOfAPicture(film, picture = false))
         control.showsPictures = false
-        assertFalse(told("https://example.com/film.mp4", picture = true))
+        assertFalse(player.tellsOfAPicture(film))
+        player.stop()
     }
 
     @Test
-    fun `an episode whose name has no ending is told by what is in it, not guessed to be a film`() {
+    fun `over HLS the stream says whether it has a picture, and the name and the id only when it cannot be read`() {
         val fixtures = CastFixtures()
-        val episode = fixtures.tone("episode.wav", 8).let { it.copyTo(File(dir, "episode")) }
-        val streams = PiStreams(ProcessedSound(weights = { null }), "http://pi:$port", port)
-        val player = player(streams)
-        fun told(id: String): Boolean {
-            val cast = CastItem(id, episode.path)
-            player.play(request(url = episode.path, picture = true).copy(cast = cast))
-            return control.loads.last().picture
-        }
+        val vp9 = fixtures.film("film.webm", "libvpx-vp9").path
+        val episode = fixtures.tone("episode.wav", 8).copyTo(File(dir, "episode")).path
+        val nobody = "http://127.0.0.1:${ServerSocket(0).use { it.localPort }}"
+        val player = readingPlayer()
         control.format = CastFormat.HLS
 
-        assertFalse(told("episode"))
-        assertTrue("a film from Jellyfin is known by its id", told("jellyfin:42"))
+        assertFalse("plain HLS carries no VP9", player.tellsOfAPicture(vp9))
+        assertFalse(player.tellsOfAPicture(episode))
+        assertFalse("its id says film, but only sound is sent", player.tellsOfAPicture(episode, "jellyfin:42"))
+        assertTrue(player.tellsOfAPicture("$nobody/film.mkv"))
+        assertTrue(player.tellsOfAPicture("$nobody/stream", "jellyfin:42"))
+        control.format = CastFormat.DASH
+        assertTrue("DASH carries VP9", player.tellsOfAPicture(vp9))
         player.stop()
     }
 

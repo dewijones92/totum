@@ -38,6 +38,14 @@ internal class CastFixtures {
         )
     }
 
+    fun film(name: String, videoCodec: String): File = File(dir, name).also {
+        ffmpeg(
+            "-f", "lavfi", "-i", "testsrc=duration=4:size=320x180:rate=10",
+            "-f", "lavfi", "-i", "sine=frequency=440:duration=4",
+            "-c:v", videoCodec, "-pix_fmt", "yuv420p", "-g", "10", "-b:v", "80k", it.path,
+        )
+    }
+
     fun webm(name: String, seconds: Int): File = File(dir, name).also {
         ffmpeg(
             "-f", "lavfi", "-i", "testsrc=duration=$seconds:size=320x180:rate=10",

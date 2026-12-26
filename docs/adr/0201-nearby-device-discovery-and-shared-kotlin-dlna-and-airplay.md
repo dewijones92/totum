@@ -199,8 +199,10 @@ film on its music screen: it fetched the picture and never showed it. Now the cl
 - `Didl.item` has no default class and `CastControl.load` takes `picture`, so no caller can leave it out.
 - On the phone the answer comes from the stream itself (`CastStreamServer.sendsPicture`): a film sent as sound by choice, or whose
   picture HLS cannot carry, is music. For a stream the home server makes, the item decides: its pillar, its id and its address
-  (`pictureOf`), because a torrent or Jellyfin film travels as a podcast episode. The Pi goes by the same rule, and asks its stream
-  when that says nothing.
+  (`pictureOf`), because a torrent or Jellyfin film travels as a podcast episode. A finished copy on the home server is played from
+  an address that names nothing, so the route keeps what was known before (`PlayRoute.AudioStream.picture`) and it travels with
+  the item to the player. The Pi asks its stream first when it sends HLS, and goes by the name, the id and the address when
+  the stream cannot be read, or when it sends DASH.
 - A picture is never sent under an `audio/` type, even when that is the only list the renderer names. A renderer that lists only
   sound is told of music, in a type it lists.
 
