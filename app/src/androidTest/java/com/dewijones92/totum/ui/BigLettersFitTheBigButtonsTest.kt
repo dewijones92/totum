@@ -97,7 +97,7 @@ class BigLettersFitTheBigButtonsTest {
         shown {
             QuickAlarmScreen(
                 listOf("Tea"),
-                LocalDateTime.of(2026, 12, 24, 10, 0),
+                { LocalDateTime.of(2026, 12, 24, 10, 0) },
                 QuickPresetActions({}, { _, _ -> }, {}),
             ) { _, _ -> }
         }
