@@ -22,9 +22,9 @@ import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.kidlock.LockedOver
 import com.dewijones92.totum.kids.AndroidPhoneSound
 import com.dewijones92.totum.kids.Clip
+import com.dewijones92.totum.kids.Game
 import com.dewijones92.totum.kids.Language
 import com.dewijones92.totum.kids.WordId
-import com.dewijones92.totum.kids.Words
 import com.dewijones92.totum.ownvoice.OwnRecordings
 import com.dewijones92.totum.ownvoice.OwnVoice
 import com.dewijones92.totum.ownvoice.OwnVoiceStep
@@ -37,9 +37,13 @@ import com.dewijones92.totum.reminders.kit.OverAPin
 import com.dewijones92.totum.settings.PlaybackMode
 import com.dewijones92.totum.support.ActivityWatch
 import com.dewijones92.totum.support.LeavesTheAppAsItFound
+import com.dewijones92.totum.support.OwnScreen
 import com.dewijones92.totum.support.PhoneInHand
 import com.dewijones92.totum.support.PhoneInHand.eventually
 import com.dewijones92.totum.ui.TestShots
+import com.dewijones92.totum.ui.kids.KIDS_CARD_TAG
+import com.dewijones92.totum.ui.kids.KIDS_FRIEND_TAG
+import com.dewijones92.totum.ui.kids.KIDS_JOURNEY_TAG
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
@@ -55,6 +59,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.time.Duration
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.time.Duration.Companion.seconds
 
@@ -257,21 +262,14 @@ class AnAlarmComesThroughAPinnedAppTest {
         animationsWere = Settings.Global.getFloat(context.contentResolver, moves, 1f)
         PhoneInHand.shell("$ANIMATIONS 1")
         kidLockWithItsOwnPin { onMain { container.kidsCorner.start("test") } }
-        val tile = context.getString(R.string.kids_game_listen)
-        fun tiles() = PhoneInHand.describedOnTheScreen().filter { (says, _) -> says == tile }
-        ring(asItComes = {
-            assertTrue("no games", eventually { tiles().isNotEmpty() })
-            val words = Words.all.flatMap { it.written.values }.toSet()
-            fun cards() = PhoneInHand.describedOnTheScreen().filter { (says, _) -> says in words }
-            val opened = eventually {
-                tiles().firstOrNull()?.let { (_, at) -> PhoneInHand.touch(at) }
-                cards().size == PICTURES
-            }
-            assertTrue("no pictures: ${PhoneInHand.describedOnTheScreen()}", opened)
-            cards().forEach { (_, at) -> PhoneInHand.touch(at) }
-            assertTrue("the train did not leave", eventually { cards().size < PICTURES })
-            assertTrue("it is there already", tiles().isEmpty())
-        })
+        fun cards() = OwnScreen.tagged(KIDS_CARD_TAG)
+        fun rolling() = OwnScreen.tagged(KIDS_JOURNEY_TAG).isNotEmpty()
+        assertTrue("no games", eventually { cards().size == Game.entries.size })
+        PhoneInHand.touch(OwnScreen.tagged("$KIDS_CARD_TAG${Game.LISTEN.ordinal}").single())
+        assertTrue("no pictures", eventually { cards().size == PICTURES })
+        cards().forEach(PhoneInHand::touch)
+        assertTrue("the train did not leave", eventually { rolling() })
+        ring(dueInS = 3, asItComes = { assertTrue("the alarm did not come on the way", rolling()) })
         assertItCanBeStopped()
         TestShots.take("alarm-over-the-journey")
         letTheFirstMomentsPass()
@@ -279,7 +277,9 @@ class AnAlarmComesThroughAPinnedAppTest {
         assertItStopped()
         assertTrue("the app is not back", eventually { app.inFront })
         assertTrue("the lock or its pin is gone", container.kidLock.locked.value && PhoneInHand.pinned)
-        assertTrue("the train never came to the meadow", eventually(JOURNEY_WITHIN_MS) { tiles().isNotEmpty() })
+        val arrived = eventually(JOURNEY_WITHIN_MS) { !rolling() && cards().size == Game.entries.size }
+        assertTrue("the train never came to the meadow", arrived)
+        assertTrue("nobody got off", OwnScreen.tagged(KIDS_FRIEND_TAG).isNotEmpty())
         TestShots.take("alarm-over-the-journey-afterwards")
     }
 
@@ -428,14 +428,16 @@ class AnAlarmComesThroughAPinnedAppTest {
         assertTrue("the kid lock did not see its pin", eventually { container.kidLock.pinnedBySystem.value })
     }
 
-    private fun ring(asItComes: () -> Unit = {}, meanwhile: () -> Unit = {}) {
-        val at = alarms.localNow().plusSeconds(DUE_IN_S)
+    private fun ring(dueInS: Long = DUE_IN_S, asItComes: () -> Unit = {}, meanwhile: () -> Unit = {}) {
+        val at = alarms.localNow().plusSeconds(dueInS)
         assertTrue("no alarm was set", alarms.addOneOff(LABEL, at.toLocalDate(), at.toLocalTime(), "test"))
         val set = alarms.view.value.alarms.last { it.isOneOff && it.label == LABEL }
         ringing = set.id
         meanwhile()
         val due = eventually(DUE_WITHIN_MS) { alarms.view.value.state(set.id) is DayState.Ringing }
         assertTrue("Android's alarm clock never came: ${alarms.view.value.state(set.id)}", due)
+        val late = Duration.between(at, alarms.localNow()).toMillis()
+        Log.i(DailyAlarmController.TAG, "dewidebug test: the alarm was seen ${late}ms after its time")
         asItComes()
         ports.ring(set, set.defaultTime)
     }
