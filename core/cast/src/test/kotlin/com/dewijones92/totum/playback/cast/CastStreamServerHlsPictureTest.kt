@@ -102,7 +102,7 @@ class CastStreamServerHlsPictureTest {
 
         assertTrue(master, master.contains("RESOLUTION=320x180"))
         val video = String(get("$base/hls-video.m3u8").second)
-        assertTrue(video, video.contains("#EXT-X-MAP:URI=\"video\",BYTERANGE=\"778@0\""))
+        assertTrue(video, video.contains("#EXT-X-MAP:URI=\"video.mp4\",BYTERANGE=\"778@0\""))
         val ranges = lines(video).filter { it.startsWith("#EXT-X-BYTERANGE:") }.map { it.substringAfter(':') }
         assertEquals(3, ranges.size)
         assertEquals(3, lines(video).count { it == "video.mp4" })
@@ -404,7 +404,7 @@ class CastStreamServerHlsPictureTest {
         val items = listOf(
             CastItem("cut", resource("avc.mkv").path, durationMs = 4_000),
             CastItem("whole", resource("avc-fragmented-sidx.mp4").path, durationMs = 6_000),
-            CastItem("split", split, ladder = listOf(CastRung(split, 1080, "avc1.64001e")), durationMs = 6_000),
+            CastItem("split", split, split, ladder = listOf(CastRung(split, 1080, "avc1.64001e")), durationMs = 6_000),
         )
 
         items.forEach { item ->
