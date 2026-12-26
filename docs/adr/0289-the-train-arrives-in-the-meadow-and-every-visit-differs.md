@@ -66,7 +66,17 @@ would tell how long a child played, and nothing here may (ADR 285).
 
 When 40 of 100 pictures were late over a stretch of 90 while it rained or snowed, it stops falling for the rest of that visit. The clouds and the white land stay.
 
-MEASURED_HERE
+Measured on CI's emulator, which has no graphics chip, so painting there says nothing about a phone. What the app's own thread needs for one picture can be
+compared (middle value, and what 90 of 100 stay under):
+
+| | The four games | The journey | The meadow |
+|---|---|---|---|
+| ☀️ Sun | 3.1 / 7.6 ms | 3.4 / 15.5 ms | 4.5 / 14.0 ms |
+| 🌧️ Rain, twice | 4.0 / 13.4 and 4.2 / 14.1 ms | 3.2 / 8.9 and 2.7 / 9.4 ms | 4.2 / 11.7 and 3.6 / 22.7 ms |
+| ❄️ Snow | 2.5 / 8.1 ms | 2.7 / 11.6 ms | 2.5 / 7.0 ms |
+
+The journey and the rain cost no more than the first screen. In an earlier run the slowest pictures of one of two equal rainy journeys took up to 54 ms and those of the
+other 21: such bursts come and go without a change here, and why is not known. Whether it runs smoothly on a weak phone nobody has seen yet; `Pace` is there to tell.
 
 ## Alternatives not taken
 

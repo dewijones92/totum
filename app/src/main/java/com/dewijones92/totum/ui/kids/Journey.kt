@@ -65,6 +65,7 @@ internal fun BeforeTheTrain(trip: Trip, stage: Stage, air: Air) {
             val hill = Hill(size, stage, size.height - insets.getBottom(this), ahead)
             onDrawBehind {
                 clipRect(left = hill.ways.first(), right = hill.ways.last()) { tunnel(hill) }
+                darkness(hill)
             }
         },
     )
@@ -115,8 +116,16 @@ private fun DrawScope.tunnel(hill: Hill) {
     }
 }
 
+private fun DrawScope.darkness(hill: Hill) {
+    hill.ways.zip(listOf(-1f, 1f)).forEach { (way, side) ->
+        val edge = way + side * hill.tall * HALF_AN_ARCH
+        val deeper = Brush.horizontalGradient(listOf(KidsTunnel.copy(alpha = 0f), KidsTunnel), startX = edge, endX = way)
+        clipRect(left = minOf(edge, way), right = maxOf(edge, way)) { arch(Offset(way, hill.rail), hill.tall, deeper) }
+    }
+}
+
 private fun DrawScope.arch(foot: Offset, tall: Float, brush: Brush) {
-    val half = tall * 0.46f
+    val half = tall * HALF_AN_ARCH
     drawRoundRect(brush, foot - Offset(half, tall), Size(half * 2, half * 2), CornerRadius(half))
     drawRect(brush, foot - Offset(half, tall - half), Size(half * 2, tall - half + tall * 0.05f))
 }
@@ -166,3 +175,4 @@ private fun DrawScope.bridge(rail: Float, track: Color) {
 internal const val KIDS_JOURNEY_TAG = "kids-journey"
 private const val MIDDLE = 0.5f - Trip.INSIDE
 private const val RIVER = -0.32f
+private const val HALF_AN_ARCH = 0.46f
