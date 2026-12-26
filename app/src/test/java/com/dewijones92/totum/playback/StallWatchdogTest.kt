@@ -34,6 +34,27 @@ class StallWatchdogTest {
     private val replayedAt = mutableListOf<Long>()
     private val replayedItems = mutableListOf<MediaItemId>()
 
+    private val loweredAt = mutableListOf<Pair<String, Long>>()
+    private var aLowerHeightExists = true
+
+    private fun TestScope.watchdogThatCanLower() = StallWatchdog(
+        states = states,
+        advance = {
+            advanced++
+            true
+        },
+        replay = { _, positionMs ->
+            replayedAt += positionMs
+            true
+        },
+        isEnabled = { enabled },
+        scope = backgroundScope,
+        oneHeightLower = { id, positionMs ->
+            loweredAt += id.value to positionMs
+            aLowerHeightExists
+        },
+    ).also { it.start() }
+
     private fun TestScope.watchdog() = StallWatchdog(
         states = states,
         advance = {
@@ -148,6 +169,40 @@ class StallWatchdogTest {
 
         assertEquals("bounded rescues", 2, replayedAt.size)
         assertEquals("then gives up exactly once", 1, advanced)
+    }
+
+    @Test
+    fun `the last rescue of a starved stream goes one height lower, and only the last`() = runTest {
+        watchdogThatCanLower()
+        states.value = state(positionMs = 500_000, buffering = true)
+        advanceTimeBy(26_000)
+        assertEquals("the first rescue keeps the picture", emptyList<Pair<String, Long>>(), loweredAt)
+
+        advanceTimeBy(600_000)
+
+        assertEquals(listOf("vid" to 500_000L), loweredAt)
+        assertEquals("the lower picture is the second rescue, not one more", listOf(500_000L), replayedAt)
+        assertEquals("and then it gives up as before", 1, advanced)
+    }
+
+    @Test
+    fun `with no lower height the last rescue is the replay it always was`() = runTest {
+        aLowerHeightExists = false
+        watchdogThatCanLower()
+        states.value = state(positionMs = 500_000, buffering = true)
+        advanceTimeBy(46_000)
+
+        assertEquals(listOf(500_000L, 500_000L), replayedAt)
+    }
+
+    @Test
+    fun `a stall with plenty loaded is the decoder, so the last rescue keeps the height`() = runTest {
+        watchdogThatCanLower()
+        states.value = state(positionMs = 500_000, buffering = true).copy(bufferedPositionMs = 512_000)
+        advanceTimeBy(46_000)
+
+        assertEquals(emptyList<Pair<String, Long>>(), loweredAt)
+        assertEquals(listOf(500_000L, 500_000L), replayedAt)
     }
 
     /** A short mid-item re-buffer is ordinary and must not restart the stream. */

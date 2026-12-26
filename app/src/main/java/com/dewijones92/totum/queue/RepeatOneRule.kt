@@ -27,6 +27,7 @@ sealed interface QueueNotice {
     data class NothingToExplore(val afterAFilm: Boolean) : QueueNotice
     data class SavePaused(val reason: QueueSavePausedReason) : QueueNotice
     data class PictureSteppedDown(val rungText: String) : QueueNotice
+    data class PictureLoweredForTheLink(val rungText: String) : QueueNotice
     data class BeyondThisDevice(val limit: PictureLimit) : QueueNotice
 }
 

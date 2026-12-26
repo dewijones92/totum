@@ -2,7 +2,7 @@
 title: One network health says how good the connection is, and weak is judged, not guessed
 kind: adr
 status: accepted
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 # 227. One network health says how good the connection is, and weak is judged, not guessed
@@ -111,6 +111,24 @@ at the link, that was about 3,120 looks and 18,700 questions an hour, day and ni
 
 The loops left as they are: the data counter and the switch to sound (every 5 s, they must read fresh), the statistics' own
 15 s look and the held-progress edge (every 15 s).
+
+## The last rescue of a stall goes one height lower (amended 26 December 2026)
+
+From an old phone report: on a weak link a video froze, was replayed twice at the same height, and was then passed over. A stall
+raises no error, so the step-down above, which waits for a failed stream, never came. The choice is Claude's while Dewi is away.
+
+- **The first rescue keeps the picture, the second goes one height lower**, from where it stopped, never below the lowest
+  height, and still counts as the second and last one. With no lower height, a sound-only item or a film, it is the replay it
+  always was.
+- **Only when bytes are missing.** With 10 s or more loaded (`BufferingCause`) it is the decoder, and the picture judge of
+  [ADR 204](0204-a-picture-that-stops-drawing-steps-down-its-frame-rate-then-its-height.md) answers that one. A copy on the phone
+  is never exchanged for a smaller stream.
+- **It does not go up again by itself.** The lower height is the video's own ceiling of ADR 204: it stays for that video, the next
+  video opens at its best, and a height picked by hand lifts it.
+- **The screen says so**, for a height picked by hand and for an automatic one, and for the step after a failed stream too, which
+  said nothing until now: "📉 The connection is too slow for this picture, so this video now plays at 480p30".
+- It uses the addresses the first rescue has just fetched, so it asks YouTube nothing.
+- Logged: `dewidebug <id> last rescue one height lower=<true or false>: <what was loaded>`.
 
 ## Consequences
 

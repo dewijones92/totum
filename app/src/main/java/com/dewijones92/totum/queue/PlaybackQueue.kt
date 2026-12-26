@@ -1582,8 +1582,12 @@ class PlaybackQueue(
         return rescued
     }
 
-    suspend fun playCurrentOneHeightLower(positionMs: Long): Boolean {
+    suspend fun playCurrentOneHeightLower(positionMs: Long, expected: MediaItemId? = null): Boolean {
         val id = playingNow?.item?.id ?: return false
+        if (expected != null && id != expected) {
+            rescueIntent.dropped("step-down", expected, id)
+            return true
+        }
         return rescueIntent.keeping(id, "step-down rescue") { playCurrentOneHeightLowerNow(positionMs) }
     }
 
@@ -1597,7 +1601,7 @@ class PlaybackQueue(
             )
             return false
         }
-        val rung = launcher.stepOneHeightDown(item.item.id.value, positionMs, "weak link after a failed stream")
+        val rung = launcher.stepOneHeightDown(item.item.id.value, positionMs, "the link does not keep up")
         Diag.log(
             "playback",
             if (rung != null) {
@@ -1606,6 +1610,7 @@ class PlaybackQueue(
                 "dewidebug no lower height to step ${item.item.id.value} to"
             },
         )
+        rung?.let { _notices.tryEmit(QueueNotice.PictureLoweredForTheLink(it.text)) }
         return rung != null
     }
 

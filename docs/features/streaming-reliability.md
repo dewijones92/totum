@@ -3,7 +3,7 @@ title: Streaming reliability — chunked fetch, codec choice, expired-URL recove
 kind: feature
 status: shipped
 area: playback
-updated: 2026-12-24
+updated: 2026-12-26
 ---
 
 # Making video actually play
@@ -527,6 +527,10 @@ It replays from the failed position at the next lower height (`PlaybackQueue.pla
 frame-rate rung). `StreamRecovery` reports an unreachable stream, and `StallWatchdog` a stall it rescues, to the health as
 evidence; a 403 is not reported, it says nothing about the link. Log: `dewidebug link is WEAK: stepped <id> down one height and
 kept the place at <ms> [reason= spent= rescues=]`.
+
+**So does the last rescue of a stall (26 Dec 2026).** A stall raises no error, so the ladder above never sees it. `StallWatchdog`'s first
+rescue replays at the same height; its second goes one height lower when bytes are missing (not with 10 s or more loaded, not
+from a copy on the phone), and both steps now say so on the screen (`QueueNotice.PictureLoweredForTheLink`).
 
 **A buffering freeze with plenty loaded is the decoder, and the device remembers it.** Media3 goes BUFFERING when the
 decoder cannot keep up even with the bytes already in hand, and the sound freezes with it. When 10 s or more is loaded ahead

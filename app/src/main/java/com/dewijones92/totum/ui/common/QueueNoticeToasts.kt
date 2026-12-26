@@ -85,9 +85,13 @@ internal fun Context.noticeMessage(notice: QueueNotice): String = when (notice) 
         resources.getQuantityString(R.plurals.notice_some_already_queued, notice.count, notice.count)
     is QueueNotice.BeyondThisDevice -> warningWords(notice.limit)
     is QueueNotice.PictureSteppedDown -> getString(R.string.notice_picture_stepped_down, notice.rungText)
-    is QueueNotice.SavePaused -> when (val reason = notice.reason) {
-        is QueueSavePausedReason.TimedOut -> getString(R.string.notice_queue_load_timed_out)
-        is QueueSavePausedReason.LoadFailed -> getString(R.string.notice_queue_load_failed, reason.detail)
-        is QueueSavePausedReason.SaveFailed -> getString(R.string.notice_queue_save_failed, reason.detail)
-    }
+    is QueueNotice.PictureLoweredForTheLink ->
+        getString(R.string.notice_picture_lowered_for_the_link, notice.rungText)
+    is QueueNotice.SavePaused -> savePausedMessage(notice.reason)
+}
+
+private fun Context.savePausedMessage(reason: QueueSavePausedReason): String = when (reason) {
+    is QueueSavePausedReason.TimedOut -> getString(R.string.notice_queue_load_timed_out)
+    is QueueSavePausedReason.LoadFailed -> getString(R.string.notice_queue_load_failed, reason.detail)
+    is QueueSavePausedReason.SaveFailed -> getString(R.string.notice_queue_save_failed, reason.detail)
 }

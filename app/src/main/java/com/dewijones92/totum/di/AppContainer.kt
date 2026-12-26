@@ -1941,6 +1941,10 @@ class DefaultAppContainer(
             scope = applicationScope,
             holdsItsPlace = { id -> id.value.startsWith(TorrentProgress.ITEM_PREFIX) },
             noteStall = { networkHealth.noteTrouble(LinkTrouble.PLAYBACK_STALL) },
+            oneHeightLower = { id, positionMs ->
+                !PlayRoutes.playsFromThisPhone(id.value) &&
+                    playbackQueue.playCurrentOneHeightLower(positionMs, expected = id)
+            },
         ).start()
         // Resolving one item ahead, defined ONCE. Two things want it for the same reason —
         // an extraction costs 20-25s on a phone, and any second of that spent while the user is

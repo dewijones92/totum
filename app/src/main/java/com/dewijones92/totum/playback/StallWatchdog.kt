@@ -2,6 +2,7 @@ package com.dewijones92.totum.playback
 
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.playback.cast.BufferingCause
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
@@ -63,6 +64,7 @@ internal class StallWatchdog(
     private val checkEveryMs: Long = CHECK_MS,
     private val holdsItsPlace: (MediaItemId) -> Boolean = { false },
     private val noteStall: () -> Unit = {},
+    private val oneHeightLower: suspend (MediaItemId, Long) -> Boolean = { _, _ -> false },
 ) {
     private var stuckItem: MediaItemId? = null
     private var stuckPositionMs = -1L
@@ -278,7 +280,20 @@ internal class StallWatchdog(
                 "${remainingMs}ms left — replaying it from there with a fresh stream " +
                 "(rescue $rescues of $MAX_RESCUES)",
         )
+        if (steppedDown(state)) return
         Diag.log("advance", "${state.itemId.value} stall replay=${replay(state.itemId, state.positionMs)}")
+    }
+
+    private suspend fun steppedDown(state: PlaybackState): Boolean {
+        if (rescues < MAX_RESCUES) return false
+        val cause = BufferingCause.describe(state.bufferedPositionMs - state.positionMs)
+        if (BufferingCause.of(state.bufferedPositionMs - state.positionMs) == BufferingCause.Culprit.DECODER) {
+            Diag.log("advance", "dewidebug ${state.itemId.value} keeps its picture for the last rescue: $cause")
+            return false
+        }
+        val lower = oneHeightLower(state.itemId, state.positionMs)
+        Diag.log("advance", "dewidebug ${state.itemId.value} last rescue one height lower=$lower: $cause")
+        return lower
     }
 
     /** At its end and frozen: whatever the player believes, this item is over. */
