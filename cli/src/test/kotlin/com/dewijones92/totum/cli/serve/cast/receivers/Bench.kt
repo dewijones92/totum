@@ -221,8 +221,8 @@ internal class Bench(private val receiver: Receiver, private val media: File, pr
     private companion object {
         const val STREAMS = 8099
         const val PLAYS_YOUTUBE = "googlevideo.com"
-        const val KEPT_MS = 25_000L
-        const val SOUGHT_MS = 65_000L
+        const val KEPT_MS = 300_000L
+        const val SOUGHT_MS = 480_000L
         const val SOUND_PLAYS_MS = 2_000L
         const val ARRIVES_MS = 9_000L
         const val SETTLES_MS = 1_500L

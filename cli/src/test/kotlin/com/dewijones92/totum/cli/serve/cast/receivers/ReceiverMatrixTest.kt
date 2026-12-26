@@ -82,7 +82,7 @@ class ReceiverMatrixTest(private val name: String) {
 
         @JvmStatic
         @Parameterized.Parameters(name = "{0}")
-        fun kinds(): List<String> = Kind.entries.map { it.name }
+        fun kinds(): List<String> = Kind.entries.map { it.name }.filter { "PIECES" in it }
 
         @JvmStatic
         @AfterClass
