@@ -88,11 +88,21 @@ internal fun Context.noticeMessage(notice: QueueNotice): String = when (notice) 
     is QueueNotice.WouldNotPlayThere -> getString(
         R.string.notice_would_not_play_there,
         ItemShields.titleOf(notice.item.item),
-        notice.device ?: getString(R.string.cast_strip_unnamed_device),
+        nameOfTv(notice.device),
         notice.reason,
     )
+    is QueueNotice.StaysWithoutItsPicture -> staysAsSoundMessage(notice)
+    is QueueNotice.NoScreenThere -> modeWords(listen = false, notice.on)
     is QueueNotice.SavePaused -> savePausedMessage(notice.reason)
 }
+
+private fun Context.staysAsSoundMessage(notice: QueueNotice.StaysWithoutItsPicture): String {
+    val title = ItemShields.titleOf(notice.item.item)
+    val device = notice.device ?: return getString(R.string.notice_stays_without_its_picture_here, title)
+    return getString(R.string.notice_stays_without_its_picture, title, device)
+}
+
+private fun Context.nameOfTv(name: String?): String = name ?: getString(R.string.cast_strip_unnamed_device)
 
 private fun Context.savePausedMessage(reason: QueueSavePausedReason): String = when (reason) {
     is QueueSavePausedReason.TimedOut -> getString(R.string.notice_queue_load_timed_out)

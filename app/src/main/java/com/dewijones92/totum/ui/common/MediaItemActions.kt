@@ -6,8 +6,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
-import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.source.SourceLocator
 import com.dewijones92.totum.di.AppContainer
@@ -195,9 +193,7 @@ fun rememberMediaItemActions(
     val uiScope = rememberCoroutineScope()
     val context = LocalContext.current
     val expandPlayer = LocalExpandPlayer.current
-    val audioOn = stringResource(R.string.mode_audio_on)
-    val videoOn = stringResource(R.string.mode_video_on)
-    return remember(container, adder, uiScope, snackbar, expandPlayer, audioOn, videoOn) {
+    return remember(container, adder, uiScope, snackbar, expandPlayer, context) {
         MediaItemActions(
             queue = container.playbackQueue,
             openPlaylistPicker = adder,
@@ -206,7 +202,7 @@ fun rememberMediaItemActions(
             mode = object : ListenMode {
                 override val listening: Boolean get() = container.listeningNow
                 override fun choose(audio: Boolean) =
-                    container.appPreferences.setPlaybackMode(if (audio) PlaybackMode.AUDIO else PlaybackMode.VIDEO)
+                    container.playbackQueue.pictureRule.choose(listen = audio, container.appPreferences)
             },
             ui = object : UiEffects {
                 override fun announce(message: String) {
@@ -219,7 +215,8 @@ fun rememberMediaItemActions(
 
                 override fun expandPlayer() = expandPlayer()
 
-                override fun modeMessage(audio: Boolean): String = if (audio) audioOn else videoOn
+                override fun modeMessage(audio: Boolean): String =
+                    context.modeWords(listen = audio, container.playbackController.playsOn.value)
             },
             channels = container.channelChooser,
         )

@@ -91,7 +91,8 @@ fun ShortsReelScreen(
     // metered the connection is, so on mobile data this reel offered "Listen only" while already
     // listening. Recomposes with the settings it depends on.
     val settings = container.appPreferences.settings.collectAsStateWithLifecycle().value
-    val audioMode = remember(settings) { container.listeningNow }
+    val there = playback.playsOn.collectAsStateWithLifecycle().value
+    val audioMode = remember(settings, there) { container.listeningNow }
     val context = LocalContext.current
     val kept = stringResource(R.string.watching_this_one)
     val shortsRun = stringResource(R.string.shorts_title)

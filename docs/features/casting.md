@@ -600,3 +600,17 @@ person: [eight checks in front of a real TV](../how-to/check-a-real-tv.md).
 
 A relayed picture is called `video/r0.mp4` or `video.mp4`, because FFmpeg 6.1 and later refuse a piece of a list without a file ending.
 The matrix found that on its first day: Ubuntu's Kodi played such a video as sound alone.
+
+## Sound or picture on a device (2026-12-26, [ADR 302](../adr/0302-a-screen-gets-the-picture-and-a-speaker-the-sound.md))
+
+A device with a screen gets the picture of whatever has one, music too, also when the phone is in Listen mode. A speaker gets the sound.
+
+- On mobile data a TV gets the sound, unless Watch is the mode or the item is saved on the phone. The strip says
+  `📶 Sound only, to save mobile data`; **Show the picture** brings the picture for that one item.
+- Listen or Watch pressed while on a TV holds until the TV is let go. The phone's saved mode stays as it is.
+- Choosing a TV while a song plays as sound brings its picture at the same place, and back on the phone it is sound again. When the picture
+  cannot be loaded the sound goes on: `🎧 <title> goes on as sound on <TV>: its picture could not be loaded`.
+
+In a report: `<id> as Sound(why=…)` or `Picture(why=…)` with `mode=`, `metered=`, `on=`, `listenThere=` and `overTheNetwork=`; `<id> goes
+from … to … on <device>`; `it plays on <device> now; sound or picture changed=`; `Listen counts on <device> until it is let go`. Not seen on
+a real TV.
