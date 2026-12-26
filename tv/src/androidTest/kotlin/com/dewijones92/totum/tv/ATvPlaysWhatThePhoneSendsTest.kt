@@ -1,6 +1,5 @@
 package com.dewijones92.totum.tv
 
-import android.graphics.Bitmap
 import android.view.KeyEvent
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -24,8 +23,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
-import java.io.FileInputStream
 import java.net.InetAddress
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
@@ -86,15 +83,6 @@ class ATvPlaysWhatThePhoneSendsTest {
     }
 
     private fun pin(): String? = ((home.face as? TvFace.Pairing)?.shown as? TvPairingShown.Pin)?.pin
-
-    private fun shot(name: String) {
-        Thread.sleep(DRAWN_MS)
-        val picture = instrumentation.uiAutomation.takeScreenshot() ?: return
-        val folder = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")?.let(::File)
-            ?: File(instrumentation.targetContext.getExternalFilesDir(null), "shots")
-        folder.mkdirs()
-        File(folder, "$name.png").outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, FULL_QUALITY, it) }
-    }
 
     private fun press(key: Int) = instrumentation.sendKeyDownUpSync(key)
 
@@ -176,16 +164,7 @@ class ATvPlaysWhatThePhoneSendsTest {
 
     @Test
     fun theLargestLettersStillFit() {
-        val letters = { scale: String ->
-            instrumentation.uiAutomation.executeShellCommand("settings put system font_scale $scale").use { answer ->
-                FileInputStream(answer.fileDescriptor).use { it.readBytes() }
-            }
-            eventually("Android has the size", SLOW_MS) {
-                onMain { instrumentation.targetContext.resources.configuration.fontScale } == scale.toFloat()
-            }
-        }
-        try {
-            letters(LARGEST)
+        withTheLargestLetters {
             scenario.recreate()
             shot("tv-waiting-largest-letters")
             pairAndConnect("-largest-letters")
@@ -193,24 +172,11 @@ class ATvPlaysWhatThePhoneSendsTest {
             phone.load(1, "/p/song.m4a")
             eventually("the song moves", SLOW_MS) { phone.last.let { it?.playing == true && it.positionMs > 500 } }
             shot("tv-song-largest-letters")
-        } finally {
-            letters(ORDINARY)
         }
-    }
-
-    private fun <T> onMain(ask: () -> T): T {
-        var answer: Result<T>? = null
-        instrumentation.runOnMainSync { answer = runCatching(ask) }
-        return answer!!.getOrThrow()
     }
 
     private companion object {
         const val LONG_NAME = "A song with a name so long that it needs more than one line, even on a TV"
-        const val LARGEST = "1.3"
-        const val ORDINARY = "1.0"
-        const val SLOW_MS = 60_000L
-        const val DRAWN_MS = 1_500L
-        const val FULL_QUALITY = 100
         const val NONSENSE_BYTES = 4_096
     }
 }

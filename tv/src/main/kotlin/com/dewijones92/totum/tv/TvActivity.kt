@@ -36,11 +36,7 @@ class TvActivity : ComponentActivity() {
                 TvScreen(
                     face = home.face,
                     player = home.player.exo,
-                    network = when {
-                        !allowed -> TvNetwork.NOT_ALLOWED
-                        !home.online -> TvNetwork.NONE
-                        else -> TvNetwork.THERE
-                    },
+                    network = if (allowed) home.network else TvNetwork.NOT_ALLOWED,
                     touchedAtMs = touched,
                     backAtMs = backAt,
                     ready = home.ready,

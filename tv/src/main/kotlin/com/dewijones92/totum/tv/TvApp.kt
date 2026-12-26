@@ -39,7 +39,7 @@ internal class TvHome(private val context: Context) {
     var face: TvFace by mutableStateOf(TvFace.Waiting("", 0))
         private set
 
-    var online by mutableStateOf(true)
+    var network by mutableStateOf(TvNetwork.THERE)
         private set
 
     val notes = TvNotes(context)
@@ -60,7 +60,7 @@ internal class TvHome(private val context: Context) {
         },
     )
 
-    private val announcer = TvAnnouncer(context) { online = it }
+    private val announcer = TvAnnouncer(context) { network = it }
     private val openFor = mutableSetOf<For>()
 
     private val ticking = object : Runnable {

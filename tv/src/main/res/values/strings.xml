@@ -6,9 +6,10 @@
     <string name="waiting_name">This TV is called %1$s</string>
     <string name="waiting_step_open">1️⃣ Open Totum on your phone, on the same Wi-Fi as this TV</string>
     <string name="waiting_step_cast">2️⃣ Tap the Cast button</string>
-    <string name="waiting_step_choose">3️⃣ Choose %1$s</string>
+    <string name="waiting_step_choose">3️⃣ Choose this TV</string>
     <string name="waiting_lost">📡 The connection to %1$s was lost. Send it again from the phone.</string>
     <string name="waiting_no_network">📡 This TV is not on a network. Connect it to the same Wi-Fi as your phone.</string>
+    <string name="waiting_not_heard">📡 This TV cannot announce itself on the network just now, so a phone may not find it. Trying again…</string>
     <string name="waiting_not_allowed">🔒 Totum TV may not use the local network, so no phone can find it.</string>
     <string name="waiting_allow">🔓 Allow it</string>
     <plurals name="waiting_forget">

@@ -13,8 +13,9 @@ Wi-Fi could still do: [ADR 297](../adr/0297-totum-tv-is-a-small-app-that-follows
 
 ## On the TV
 
-- **Waiting:** the TV's name and three steps. It also says when there is no network, when Android does not let it use the local
-  network, and when the phone was lost. A button forgets the paired phones, after a second press.
+- **Waiting:** the TV's name and three steps. It also says when there is no network, when Android does not let it use the local network,
+  when it cannot announce itself after three tries (it goes on trying), and, in place of the steps, when the phone was lost. A button
+  forgets the paired phones, after a second press.
 - **Pairing:** the phone's name and a PIN of six digits, for two minutes. Back refuses.
 - **Playing:** the picture, or the title in the middle when there is only sound. The words go away five seconds after the last
   button while it plays, and stay while it loads, is paused or has failed. The screen stays on only while something plays.
@@ -40,7 +41,8 @@ Each second and at each change: the load it belongs to, the position, playing, l
 
 ## On the phone
 
-- **Finding it:** Totum TV stands first in the Cast list when it is ready on a TV in the same Wi-Fi. "Totum TV · asks for a PIN once"
+- **Finding it:** Totum TV stands first in the Cast list when it is ready on a TV in the same Wi-Fi. A very long name is cut there
+  (58 bytes, a limit of the network), between two characters. "Totum TV · asks for a PIN once"
   means this phone is not paired with it yet.
 - **Not found?** A paired TV stays in the list, last, and says what to do. A tap tries it at its last address, where
   it has to prove first that it is the same TV.

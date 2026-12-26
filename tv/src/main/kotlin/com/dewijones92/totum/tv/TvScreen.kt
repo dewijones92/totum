@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -32,6 +34,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.Player
@@ -46,7 +49,7 @@ import com.dewijones92.totum.playback.cast.tv.TvPairingShown
 import com.dewijones92.totum.playback.cast.tv.TvPlayerNow
 import kotlinx.coroutines.delay
 
-internal enum class TvNetwork { THERE, NONE, NOT_ALLOWED }
+internal enum class TvNetwork { THERE, NONE, NOT_HEARD, NOT_ALLOWED }
 
 internal object TvTimes {
     const val BACK_AGAIN_MS = 3_000L
@@ -83,10 +86,13 @@ internal fun TvScreen(
 }
 
 @Composable
-internal fun Middle(content: @Composable () -> Unit) {
+internal fun Middle(gap: Dp = 16.dp, content: @Composable () -> Unit) {
     Column(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 96.dp, vertical = 36.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 96.dp, vertical = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(gap, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) { content() }
 }
@@ -112,17 +118,17 @@ private fun Waiting(
     ready: TvReady,
     onAllow: () -> Unit,
     onForget: () -> Unit,
-) = Middle {
+) = Middle(gap = 12.dp) {
     Big(stringResource(R.string.waiting_title))
     when (network) {
         TvNetwork.THERE -> {
-            face.lost?.let { Line(stringResource(R.string.waiting_lost, it), MaterialTheme.colorScheme.tertiary) }
             Line(stringResource(R.string.waiting_name, face.name), MaterialTheme.colorScheme.primary)
-            val step = MaterialTheme.typography.titleLarge
-            Line(stringResource(R.string.waiting_step_open), style = step)
-            Line(stringResource(R.string.waiting_step_cast), style = step)
-            Line(stringResource(R.string.waiting_step_choose, face.name), style = step)
+            when (val lost = face.lost) {
+                null -> Steps()
+                else -> Line(stringResource(R.string.waiting_lost, lost), MaterialTheme.colorScheme.tertiary)
+            }
         }
+        TvNetwork.NOT_HEARD -> Line(stringResource(R.string.waiting_not_heard), MaterialTheme.colorScheme.tertiary)
         TvNetwork.NONE -> Line(stringResource(R.string.waiting_no_network), MaterialTheme.colorScheme.tertiary)
         TvNetwork.NOT_ALLOWED -> {
             Line(stringResource(R.string.waiting_not_allowed), MaterialTheme.colorScheme.tertiary)
@@ -136,6 +142,10 @@ private fun Waiting(
         Forget(face.phones, onForget)
     }
 }
+
+@Composable
+private fun Steps() = listOf(R.string.waiting_step_open, R.string.waiting_step_cast, R.string.waiting_step_choose)
+    .forEach { Line(stringResource(it), style = MaterialTheme.typography.titleLarge) }
 
 @Composable
 private fun Forget(phones: Int, onForget: () -> Unit) {
