@@ -75,6 +75,7 @@ internal class CastControlBridge<T>(
     private var failed: Boolean = false
     private var volumePercent: Int? = null
     private var loadGeneration: Long = 0L
+    private var loadedOn: CastControl? = null
     private var pollTask: ScheduledFuture<*>? = null
     private val pauses = PauseMirror(now)
 
@@ -85,6 +86,7 @@ internal class CastControlBridge<T>(
             cancelPollLocked()
             previous = activeControl.takeIf { it !== control }
             previous?.let { clearCallbacks(it) }
+            if (loadedOn !== control) loadedOn = null
             activeControl = control
             reading = null
             ended = false
@@ -120,6 +122,7 @@ internal class CastControlBridge<T>(
             failed = false
             prepared = false
             volumePercent = null
+            loadedOn = null
             loadGeneration++
         }
         if (old != null) {
@@ -151,11 +154,10 @@ internal class CastControlBridge<T>(
 
     fun prepare() {
         val underWay = synchronized(lock) {
-            val already = prepared && !ended && !failed
             prepared = true
             ended = false
             failed = false
-            already
+            loadedOn != null && loadedOn === activeControl
         }
         if (underWay) {
             Diag.log(TAG, "dewidebug nearby prepare: the item is loaded already, so it is not sent again")
@@ -240,6 +242,7 @@ internal class CastControlBridge<T>(
             reading = null
             ended = false
             failed = false
+            loadedOn = null
             loadGeneration++
             controlToStop = activeControl
         }
@@ -338,6 +341,7 @@ internal class CastControlBridge<T>(
             ended = false
             failed = false
             generation = ++loadGeneration
+            loadedOn = control
             pauses.loaded()
             startPollLocked()
         }
@@ -395,6 +399,7 @@ internal class CastControlBridge<T>(
             cancelPollLocked()
             ended = true
             failed = true
+            loadedOn = null
             true
         }
         if (stillCurrent) {
@@ -410,6 +415,7 @@ internal class CastControlBridge<T>(
             cancelPollLocked()
             ended = true
             failed = didFail
+            loadedOn = null
             currentId = items.getOrNull(index)?.let { itemMeta(it).mediaId }
         }
         Diag.log(TAG, "dewidebug nearby onEnded item=${currentId ?: "?"} failed=$didFail")
@@ -429,6 +435,7 @@ internal class CastControlBridge<T>(
             ended = false
             failed = false
             volumePercent = null
+            loadedOn = null
             loadGeneration++
         }
         clearCallbacks(control)

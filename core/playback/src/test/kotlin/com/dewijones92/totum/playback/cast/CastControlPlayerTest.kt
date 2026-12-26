@@ -319,6 +319,48 @@ class CastControlPlayerTest {
     }
 
     @Test
+    fun `an item that ended is sent again when it is taken back to its start and prepared`() {
+        val control = FakeCastControl()
+        val player = bridge()
+        player.attach(control)
+        player.playsFromTheApp("film")
+        control.onEnded(false)
+
+        player.seek(mediaItemIndex = 0, positionMs = 0L)
+        player.prepare()
+
+        assertEquals(listOf("film", "film"), control.loads)
+    }
+
+    @Test
+    fun `an item that one device has is sent to the next one when that is prepared`() {
+        val old = FakeCastControl()
+        val new = FakeCastControl()
+        val player = bridge()
+        player.attach(old)
+        player.playsFromTheApp("film")
+
+        player.attach(new)
+        player.prepare()
+
+        assertEquals(listOf("film"), old.loads)
+        assertEquals(listOf("film"), new.loads)
+    }
+
+    @Test
+    fun `an item prepared before there was a device is sent once to the first one that comes`() {
+        val control = FakeCastControl()
+        val player = bridge()
+        player.playsFromTheApp("film")
+
+        player.attach(control)
+        player.prepare()
+        player.prepare()
+
+        assertEquals(listOf("film"), control.loads)
+    }
+
+    @Test
     fun `onLost disconnects cleanly and ignores stale callbacks`() {
         val lostReasons = mutableListOf<String>()
         val volumes = mutableListOf<Int?>()
