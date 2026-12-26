@@ -31,7 +31,7 @@ Decisions: [ADR 285](../adr/0285-the-kids-corner-is-pictures-and-voices-kept-in-
 - **Start** pauses what plays on the phone, in Totum and in other apps, asks Android to pin the app and shows a map to touch. To leave: unpin
   the app; when Android did not pin it, hold the top left corner for 3 seconds (a tap there goes to what is under it). Not pinned after 30 seconds, it says so once, as over a video: the only
   message of Totum's on this screen.
-- **Mango the otter** is everywhere: on the card in Library, on the grown-up's page, on the map, in every stop, and beside the word in *Where is…?*. It looks at a finger, listens, thinks, points, cheers,
+- **Mango the otter** is everywhere: on the card in Library, on the grown-up's page, on the map, in every stop, and in every game: beside the word in *Where is…?*, in the free corner on a tablet, and for a second from the edge on an upright phone when something goes right. It looks at a finger, listens, thinks, points, cheers,
   dances, juggles its pebble, yawns and sleeps, and giggles differently when its tummy, nose, ears or tail is touched. It is never sad and never waits for anybody.
 - **The dressing-up box** (top right on the map, once there is something in it): each stop gives one thing to wear or hold. A touch puts it on or takes it off. The box fills over two rides; nothing is ever taken away.
 - **Things have a sound**: the train toots, eggs crack, the oven rings, fruit and pumpkins pop, candles are puffed out, a whale splashes. All soft, and never under a word.

@@ -29,6 +29,8 @@ The games had many friends and no face of their own. Mango waited at the last st
 
 **Mango says the words.** In the games it stands where the dragon of ADR 285 stood, and a touch says the word again. A still picture of Mango, as in the grown-up's list of words, is drawn by the same code.
 
+**Never two of it, and never in the way.** On a wide screen Mango stands in the free corner of every game. On an upright phone there is no free corner, so it peeks in from the edge for a second when something goes right, and is gone. At the party and on the flight it has its own seat, so nothing else on that screen draws it.
+
 **Its voice** is squeaks and giggles made in code (`Squeak`), quieter than the words. The words that teach stay in the clear voices.
 
 **Things have a sound** (`Noise`): the train toots when it leaves, an egg cracks, the oven rings, a piece of fruit and a pumpkin pop into place, a candle is puffed out, a whale splashes. All are made in code, last at most a second and are 6 dB quieter than the words. A sound that goes with a word is played before it by the same player, so no sound lies under a word. They go through `VoiceOfTheGames`, so an alarm or a call silences them too.
