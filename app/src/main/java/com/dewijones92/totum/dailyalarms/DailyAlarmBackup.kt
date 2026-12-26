@@ -2,23 +2,33 @@ package com.dewijones92.totum.dailyalarms
 
 import com.dewijones92.totum.backup.BackupService
 import com.dewijones92.totum.backup.withExtra
+import com.dewijones92.totum.common.Diag
 import java.time.LocalDate
 
+private val readyMade = listOf(DailyAlarm(id = DailyAlarmController.PICKUP_ID), DailyAlarm.FRIDGE)
+
+/** A restore takes no alarm away from a phone in use (ADR 53). */
 internal fun mergedAlarms(phone: List<DailyAlarm>, saved: List<DailyAlarm>, today: LocalDate): List<DailyAlarm> {
-    val factory = listOf(DailyAlarm(id = DailyAlarmController.PICKUP_ID), DailyAlarm.FRIDGE).associateBy { it.id }
-    val kept = phone.mapNotNull { mine ->
+    val kept = phone.map { mine ->
         val theirs = saved.firstOrNull { it.id == mine.id }
-        when {
-            factory[mine.id] != mine -> mine
-            theirs != null -> theirs
-            saved.isEmpty() || !mine.enabled -> null
-            else -> mine
-        }
+        if (theirs != null && mine in readyMade) theirs else mine
     }
     val added = saved.filter { alarm ->
         phone.none { it.id == alarm.id } && alarm.once?.isBefore(today) != true
     }
     return kept + added
+}
+
+/** On a new phone, the ready-made alarms the backup shows were deleted; one that is on goes only for an empty list. */
+internal fun withoutTheDeleted(phone: List<DailyAlarm>, saved: List<DailyAlarm>): List<DailyAlarm> =
+    phone.filterNot { mine ->
+        mine in readyMade && saved.none { it.id == mine.id } && (saved.isEmpty() || !mine.enabled)
+    }
+
+internal fun DailyAlarmController.restoredOnANewPhone(settings: Map<String, String>) {
+    val saved = settings[KEY]?.let { runCatching { AlarmCodec.decodeAlarms(it) }.getOrNull() }
+    Diag.log(DailyAlarmController.TAG, "dewidebug restored on a new phone: the backup has ${saved?.size} alarm(s)")
+    if (saved != null) update("backup restore on a new phone") { withoutTheDeleted(it, saved) }
 }
 
 internal fun BackupService.BackupSettings.withDailyAlarms(alarms: DailyAlarmController): BackupService.BackupSettings =

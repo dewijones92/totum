@@ -31,6 +31,7 @@ import com.dewijones92.totum.playback.PlaybackProgressStore
 import com.dewijones92.totum.queue.QueueRestored
 import com.dewijones92.totum.stars.STARRED_PLAYLIST
 import com.dewijones92.totum.stars.STARRED_PLAYLIST_NAME
+import com.dewijones92.totum.stars.observeYourPlaylists
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import java.time.Instant
@@ -63,6 +64,7 @@ class BackupService(
         val places: Flow<*>? = null,
         val runningQueue: (suspend (List<QueueEntry>) -> QueueRestored)? = null,
         val others: List<Pair<String, Flow<*>>> = emptyList(),
+        val restoredOnANewPhone: (settings: Map<String, String>) -> Unit = {},
     )
 
     companion object {
@@ -74,6 +76,10 @@ class BackupService(
         fun export(): Map<String, String>
         fun restore(values: Map<String, String>)
     }
+
+    /** Nothing played and no playlist made. The launch prompt then offers a restore instead of a backup. */
+    suspend fun isANewPhone(): Boolean = extras.history?.observe()?.first()?.isEmpty() == true &&
+        playlists.observeYourPlaylists().first().isEmpty()
 
     fun changes(): List<Pair<String, Flow<*>>> = listOfNotNull(
         "subscriptions" to subscriptions.observeSubscriptions(),
@@ -136,6 +142,8 @@ class BackupService(
     }
 
     suspend fun restore(backup: Backup): RestoreSummary {
+        val ontoANewPhone = isANewPhone()
+        Diag.log("backup", "dewidebug restoring onto a new phone=$ontoANewPhone, judged before anything is written")
         var restoredSubscriptions = 0
         backup.subscriptions.forEach { entry ->
             val source = entry.toSource() ?: return@forEach
@@ -156,6 +164,7 @@ class BackupService(
         val groups = restoreGroups(backup.groups)
 
         if (backup.settings.isNotEmpty()) settings.restore(backup.settings.withQuietGroupsAs(groups.idsHere))
+        if (ontoANewPhone) extras.restoredOnANewPhone(backup.settings)
 
         return RestoreSummary(
             subscriptions = restoredSubscriptions,

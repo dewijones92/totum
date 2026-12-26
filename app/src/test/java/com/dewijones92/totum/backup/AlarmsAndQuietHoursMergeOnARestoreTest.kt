@@ -5,6 +5,7 @@ import com.dewijones92.totum.dailyalarms.DailyAlarmController
 import com.dewijones92.totum.dailyalarms.QuietGroup
 import com.dewijones92.totum.dailyalarms.WorkAppsSettings
 import com.dewijones92.totum.dailyalarms.mergedAlarms
+import com.dewijones92.totum.dailyalarms.withoutTheDeleted
 import com.dewijones92.totum.workapps.mergedWorkApps
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -50,26 +51,25 @@ class AlarmsAndQuietHoursMergeOnARestoreTest {
     }
 
     @Test
-    fun `an empty backup takes away no alarm that was changed on this phone`() {
-        assertEquals(listOf(savedPickup), mergedAlarms(listOf(savedPickup), emptyList(), today))
-    }
-
-    @Test
-    fun `a backup with an empty list stays empty on a new phone`() {
-        assertEquals(
-            emptyList<DailyAlarm>(),
-            mergedAlarms(listOf(factoryPickup, DailyAlarm.FRIDGE), emptyList(), today),
-        )
-    }
-
-    @Test
-    fun `Pick up time deleted before the backup does not come back, and a reminder that is on is never taken away`() {
+    fun `a backup without this phone's alarms takes none away, changed or not`() {
+        val phone = listOf(savedPickup, DailyAlarm.FRIDGE)
         val bins = oneOff("once-4", today)
 
+        assertEquals(phone, mergedAlarms(phone, emptyList(), today))
+        assertEquals(phone + bins, mergedAlarms(phone, listOf(bins), today))
+        assertEquals(listOf(factoryPickup), mergedAlarms(listOf(factoryPickup), emptyList(), today))
+    }
+
+    @Test
+    fun `on a new phone the deleted ones go, a reminder that is on only for an empty list, a changed one never`() {
+        val bins = oneOff("once-4", today)
+
+        assertEquals(emptyList<DailyAlarm>(), withoutTheDeleted(listOf(factoryPickup, DailyAlarm.FRIDGE), emptyList()))
         assertEquals(
             listOf(DailyAlarm.FRIDGE, bins),
-            mergedAlarms(listOf(factoryPickup, DailyAlarm.FRIDGE), listOf(bins), today),
+            withoutTheDeleted(listOf(factoryPickup, DailyAlarm.FRIDGE, bins), listOf(bins)),
         )
+        assertEquals(listOf(savedPickup), withoutTheDeleted(listOf(savedPickup), emptyList()))
     }
 
     private val until = Instant.parse("2026-12-24T15:00:00Z")

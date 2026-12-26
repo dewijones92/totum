@@ -2498,16 +2498,18 @@ Not covered: a real phone asleep (Doze), and an alarm due after a restart before
 ## Small things on the alarms, work apps and stats pages (26 Dec 2026, ADR 23 amended)
 
 Run by GitHub before the first push, as they are and with the old behaviour put back. With the old behaviour 7 JVM tests were red
-(5 in `AnEmptiedAlarmListStaysEmptyTest`, 2 in `AlarmsAndQuietHoursMergeOnARestoreTest`), and on the emulator 5 in `NarrowScreensTest`, 2 in
+(5 in `AnEmptiedAlarmListStaysEmptyTest`, 2 in `AlarmsAndQuietHoursMergeOnARestoreTest`; the review then changed what a restore does,
+and the tests of that have not been run against the older code), and on the emulator 5 in `NarrowScreensTest`, 2 in
 `TheWorkAppsPageFollowsTheClockTest`, and 1 each in `QuickAlarmScreenTest`, `DailyAlarmDeviceTest` (Turn on) and
 `TheStoresOnThePhoneKeepWhatWasChosenTest`. `TheBoardsChoiceIsReadWholeTest` was written because "Choose which to turn on" was seen cut.
 
 | What | Kind | Test |
 |---|---|---|
-| The ready-made alarms are given once: an emptied list stays empty after a restart, on a new phone, on one from an older version, and after a restore of an empty or an older backup | JVM unit | `:app` `AnEmptiedAlarmListStaysEmptyTest` (6) |
-| A restore on a new phone brings back no ready-made alarm that was deleted, and takes away none that was changed, nor the fridge reminder unless the backup's list is empty | JVM unit | `:app` `AlarmsAndQuietHoursMergeOnARestoreTest` (2 new, 2 changed) |
+| The ready-made alarms are given once: an emptied list stays empty after a restart, on a new phone, on one from an older version, and after a restore of an older backup | JVM unit | `:app` `AnEmptiedAlarmListStaysEmptyTest` (5) |
+| A restore of a backup without alarms: a phone with something played, or with a playlist, keeps its untouched fridge reminder and "Pick up time"; a new phone ends without alarms, also after a restart, though the same restore fills its history and playlists | JVM unit | `:app` `ARestoreRemovesNoAlarmFromAPhoneInUseTest` (4) |
+| Which alarms go on a new phone, and that none goes on any other | JVM unit | `:app` `AlarmsAndQuietHoursMergeOnARestoreTest` (2 new) |
 | With every alarm off the board names the one there is, or none when there are several; its button switches on that one only, or opens the page | JVM unit, instrumented | `:lib:dailyalarms` `AlarmBoardTest` (1 new), `:app` `DailyAlarmDeviceTest` (2 new) |
-| The buttons of that board are not cut at six sizes of letters, in Android's own layout of the notification made as wide as the shade of a screen 320 wide; pictures from the real shade: `board-choose`, `board-choose-larger-letters`, `board-choose-largest-letters` | instrumented | `:app` `TheBoardsChoiceIsReadWholeTest` (4) |
+| The buttons of that board are not cut at six sizes of letters, in Android's own layout of the notification made as wide as the shade of a screen 320 wide; pictures from the real shade: `board-choose`, `board-choose-larger-letters`, `board-choose-largest-letters`. The pinned board is made again when the size of the letters changes | instrumented | `:app` `TheBoardsChoiceIsReadWholeTest` (5) |
 | "Rings in …" on the quick alarm page counts down and says tomorrow once the time has gone, while the time stays | instrumented | `:app` `QuickAlarmScreenTest` (1 new) |
 | The work apps page left open past 17:30, and past the end of a pause, says what is true now | instrumented | `:app` `TheWorkAppsPageFollowsTheClockTest` (2) |
 | How many labels fit under a chart | JVM unit | `:app` `ChartLabelsFitTheirBarsTest` (3) |

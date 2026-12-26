@@ -4,6 +4,7 @@ import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.dewijones92.totum.TotumApplication
 import com.dewijones92.totum.support.PhoneInHand
 import com.dewijones92.totum.support.WordsOfANotification
 import com.dewijones92.totum.ui.TestShots
@@ -24,6 +25,7 @@ class TheBoardsChoiceIsReadWholeTest {
         PhoneInHand.shell("cmd statusbar collapse")
         manager.cancel(ALONE, ALONE_ID)
         letters(1f)
+        AlarmBoardService.reconcile(context, (context as TotumApplication).container.dailyAlarms.board())
     }
 
     /** Android can miss a change that comes right after another, so it is asked again, from another size. */
@@ -36,10 +38,33 @@ class TheBoardsChoiceIsReadWholeTest {
         assertTrue("the letters did not become $scale", changed)
     }
 
-    private fun board(): Notification {
+    private fun twoAlarmsOff(): AlarmBoard {
         val off = listOf(DailyAlarm(DailyAlarmController.PICKUP_ID), DailyAlarm.FRIDGE.copy(enabled = false))
-        val at = Instant.parse("2026-10-05T09:00:00Z")
-        return DailyAlarmNotifications(context).board(alarmBoard(off, emptyMap(), at, ZoneOffset.UTC))
+        return alarmBoard(off, emptyMap(), Instant.parse("2026-10-05T09:00:00Z"), ZoneOffset.UTC)
+    }
+
+    private fun board(): Notification = DailyAlarmNotifications(context).board(twoAlarmsOff())
+
+    private fun buttonsOfThePinnedBoard(): List<String> = manager.activeNotifications
+        .firstOrNull { it.id == DailyAlarmNotifications.BOARD_ID && it.tag == null }
+        ?.notification?.actions.orEmpty().map { it.title.toString() }
+
+    private fun assertThePinnedBoardOffers(vararg buttons: String) {
+        PhoneInHand.eventually { buttonsOfThePinnedBoard() == buttons.toList() }
+        assertEquals(buttons.toList(), buttonsOfThePinnedBoard())
+    }
+
+    @Test
+    fun thePinnedBoardFollowsTheSizeOfTheLetters() {
+        letters(1f)
+        AlarmBoardService.reconcile(context, twoAlarmsOff())
+        assertThePinnedBoardOffers("Choose alarms", "⚡ Quick alarm")
+
+        letters(1.5f)
+        assertThePinnedBoardOffers("Choose alarms")
+
+        letters(1f)
+        assertThePinnedBoardOffers("Choose alarms", "⚡ Quick alarm")
     }
 
     @Test

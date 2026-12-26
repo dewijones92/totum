@@ -35,11 +35,12 @@ my toddler?"* Decisions: [ADR 18](../adr/0018-daily-alarms.md), built on the rem
   that is not a reminder).
 - Ships with "Pick up time" 17:30, **switched off**. Deleted, it stays deleted, and so does an emptied list (2026-12-26; before,
   "Pick up time" came back at the next start). That the ready-made alarms were given is remembered in the store's `seeded` set; a
-  phone that has alarms, or was given the fridge reminder, counts as set up. **A restore agrees:** when the
-  backup's list is empty, the ready-made alarms that nobody has touched go, the fridge reminder too. An untouched "Pick up time" also
-  goes when the backup holds other alarms but not that one; the fridge reminder then stays. An alarm that was changed on the phone is
-  never taken away.
-  Tests: `AnEmptiedAlarmListStaysEmptyTest`, `AlarmsAndQuietHoursMergeOnARestoreTest`.
+  phone that has alarms, or was given the fridge reminder, counts as set up. **On a phone in use a restore takes no alarm away**,
+  whatever the backup holds (ADR 53). **On a new phone** (nothing played and no playlist made, `BackupService.isANewPhone`, judged
+  before the restore writes anything) it brings the deletions back too: when the backup's list is empty, the ready-made alarms that
+  nobody has touched go, the fridge reminder too; when it holds other alarms but not "Pick up time", only that one goes.
+  Tests: `AnEmptiedAlarmListStaysEmptyTest`, `AlarmsAndQuietHoursMergeOnARestoreTest`,
+  `ARestoreRemovesNoAlarmFromAPhoneInUseTest`.
 
 **The screen stays awake** (Dewi, 2026-10-08) on the ringing screen, the morning question and the alarm
 settings, at the phone's normal brightness, through the kit's `KeepScreenAwake`.

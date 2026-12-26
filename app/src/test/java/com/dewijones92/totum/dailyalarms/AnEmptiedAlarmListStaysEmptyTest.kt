@@ -68,12 +68,4 @@ class AnEmptiedAlarmListStaysEmptyTest {
 
         assertEquals(emptyList<String>(), idsOn(store))
     }
-
-    @Test
-    fun `a backup with an empty list, restored on a new phone, is still empty after a restart`() {
-        val store = InMemoryDailyAlarmStore(alarms = emptyList())
-        started(store).update("backup restore") { mergedAlarms(it, emptyList(), today) }
-
-        assertEquals(emptyList<String>(), idsOn(store))
-    }
 }
