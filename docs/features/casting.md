@@ -542,7 +542,8 @@ Totum says so at once, with the TV's name and **Try again**, whether the TV fail
 failure in a row it also gives Google's advice: unplug the TV, plug it in, wait two minutes. The one `Teller` tells it, as a failure
 ([ADR 291](../adr/0291-a-message-is-told-where-every-word-of-it-can-be-read.md)). An item chosen for a TV from
 the nearby list plays only once the TV is connected; until then the strip says "Connecting to …", with Cancel. If it fails, the queue, what is
-loaded and the chosen device stay as they were, and **Try again** sends the same item. A newer choice wins over
+loaded and the chosen device stay as they were, and **Try again** sends the same item. A TV given up for another one that answers after all
+takes nothing from the other. A newer choice wins over
 the item that waits, while the TV connects and while the loaded item moves over to it: another item for that TV, something played in the
 ordinary way, or a home device or "This phone" chosen under **Play on…**. A TV that is gone by then gets nothing, and
 nothing starts on the phone. Kid TV fails at once too, in its own words, and stays in kid mode on a TV whose session has another name than the

@@ -36,7 +36,7 @@ class DeviceSends(
     private val play: suspend (PlayableItem) -> Unit,
     private val scope: CoroutineScope,
 ) {
-    private class Send(val road: SendRoad, var item: PlayableItem?) {
+    private class Send(val road: SendRoad, var item: PlayableItem?, val insteadOf: Set<String>) {
         var job: Job? = null
 
         @Volatile var connected = false
@@ -78,7 +78,7 @@ class DeviceSends(
             return
         }
         giveUp("\"${road.device}\" was chosen")
-        val send = Send(road, item)
+        val send = Send(road, item, insteadOf = now?.let { it.insteadOf + it.road.device }.orEmpty())
         noteWhatIsChosen(send)
         sending = send
         send.job = scope.launch(start = CoroutineStart.LAZY) { carryOut(send) }.also { it.start() }
@@ -128,7 +128,7 @@ class DeviceSends(
         try {
             val end = ports.operations.showing("cast-start", ports.connecting(road.device)) {
                 val wasThere = road.isThere()
-                val end = road.connect(itemWaits = { send.item != null })
+                val end = road.connect(send.insteadOf) { send.item != null }
                 send.connected = end is CastStartEnd.Connected
                 if (send.connected) arrived(send, wasThere)
                 end

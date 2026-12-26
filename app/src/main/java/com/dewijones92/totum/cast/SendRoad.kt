@@ -19,8 +19,11 @@ internal interface SendRoad {
 
     fun isThere(): Boolean
 
-    /** Asks for the connection and waits for its end. [itemWaits] says whether something is chosen for the device. */
-    suspend fun connect(itemWaits: () -> Boolean): CastStartEnd
+    /**
+     * Asks for the connection and waits for its end. [itemWaits] says whether something is chosen for the device, and
+     * [insteadOf] which devices were given up for it: one of those that connects after all is no newer choice.
+     */
+    suspend fun connect(insteadOf: Set<String>, itemWaits: () -> Boolean): CastStartEnd
 
     fun letGo(why: String)
 }
@@ -51,7 +54,7 @@ private class ChromecastRoad(
 
     override fun isThere(): Boolean = starts.isOn(device)
 
-    override suspend fun connect(itemWaits: () -> Boolean): CastStartEnd =
+    override suspend fun connect(insteadOf: Set<String>, itemWaits: () -> Boolean): CastStartEnd =
         starts.connect(device, CastStarts.WAIT_MS) { routeId != null && scanner.selectChromecastRoute(routeId) }
 
     override fun letGo(why: String) {
@@ -74,7 +77,10 @@ private class NearbyRoad(
     /** Never: a device that is connected already is connected to afresh. */
     override fun isThere(): Boolean = false
 
-    override suspend fun connect(itemWaits: () -> Boolean): CastStartEnd = ports.starts.reach(device) {
+    override suspend fun connect(
+        insteadOf: Set<String>,
+        itemWaits: () -> Boolean,
+    ): CastStartEnd = ports.starts.reach(device) {
         val connection = playback.nearbyConnection.value
         val miss = playback.nearbyMiss.value
         val plays = ports.playsAskedFor.value
@@ -88,7 +94,8 @@ private class NearbyRoad(
             // Without an item of its own the device gets whatever plays by then.
             ports.playsAskedFor.filter { it != plays && itemWaits() }.map { Heard.Newer },
             ports.homeDevicePicks.filter { it != picks }.map { Heard.Newer },
-            playback.castDevice.filter { it != null && it != castTo && it != device }.map { Heard.Newer },
+            playback.castDevice.filter { it != null && it != castTo && it != device && it !in insteadOf }
+                .map { Heard.Newer },
         ).first()
     }
 

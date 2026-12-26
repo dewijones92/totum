@@ -354,6 +354,33 @@ class AnItemForASlowTvTest {
     }
 
     @Test
+    fun `an answer of the first TV that was already on its way does not take the item from the second`() = rigged {
+        chooses("a")
+        waits(1_000)
+        chooses("b", on = otherTv)
+
+        answers(slowTv)
+        assertEquals("neither item goes to the first TV", emptyList<String>(), played)
+        assertEquals(listOf("Connecting to Other TV"), shown)
+
+        answers(otherTv)
+        assertEquals(listOf("b"), played)
+    }
+
+    @Test
+    fun `nor does the answer of a TV that was given up two choices ago`() = rigged {
+        chooses("a")
+        chooses("b", on = otherTv)
+        chooses("c", on = tv("Third TV"))
+
+        answers(slowTv)
+        answers(otherTv)
+        answers(tv("Third TV"))
+
+        assertEquals(listOf("c"), played)
+    }
+
+    @Test
     fun `tapping the slow TV again while it connects keeps the item that waits for it`() = rigged {
         chooses("a")
         waits(1_000)
