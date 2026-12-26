@@ -7,8 +7,6 @@ import com.dewijones92.totum.cli.serve.sound.ProcessedSound
 import com.dewijones92.totum.cli.serve.targets.PlayRequest
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.targets.SoundSettings
-import com.dewijones92.totum.playback.cast.CastItem
-import com.dewijones92.totum.playback.cast.CastRung
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.runBlocking
@@ -23,12 +21,12 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
 
 internal enum class Shape(val label: String, val path: String, val mime: String) {
-    TODAY("today: picture and sound in fMP4 lists, by Totum", "", ""),
-    WHOLE("a plain MP4 with byte ranges (for comparison)", "whole.mp4", "video/mp4"),
-    ONE_FILE("both halves as one fMP4 file with one index and byte ranges", "onefile.mp4", "video/mp4"),
-    TS_LIST("a list of TS pieces, picture and sound together", "ts/index.m3u8", "application/vnd.apple.mpegurl"),
-    MAP_LIST("a list of fMP4 pieces with the header named before each", "map/index.m3u8", "application/vnd.apple.mpegurl"),
-    TS_STREAM("one TS stream without a length, begun again at every jump", "stream.ts", "video/mp2t"),
+    TODAY("today: the sound in a list of fMP4 pieces, by Totum", "", ""),
+    M4A("a plain M4A with byte ranges", "whole.m4a", "audio/mp4"),
+    MP3("a plain MP3 with byte ranges", "whole.mp3", "audio/mpeg"),
+    TS_LIST("a list of TS pieces with only sound", "ts/index.m3u8", "application/vnd.apple.mpegurl"),
+    ADTS_LIST("a list of plain ADTS pieces", "adts/index.m3u8", "application/vnd.apple.mpegurl"),
+    ADTS_TIMED("a list of ADTS pieces that each say their time (ID3)", "timed/index.m3u8", "application/vnd.apple.mpegurl"),
 }
 
 @RunWith(Parameterized::class)
@@ -62,19 +60,14 @@ class ShapeBenchTest(name: String) {
         addMs = 0
         when (shape) {
             Shape.TODAY -> player.play(
-                PlayRequest(asYouTube().uri, host, SoundSettings(), at, picture = true, title = title, cast = asYouTube()),
+                PlayRequest(web("whole.m4a"), host, SoundSettings(), at, picture = false, title = title),
             )
-            Shape.TS_STREAM -> {
-                addMs = at
-                control.load("${web("stream.ts")}?from=$at", shape.mime, title, 0, picture = true)
-            }
-            else -> control.load(web(shape.path), shape.mime, title, at, picture = true)
+            else -> control.load(web(shape.path), shape.mime, title, at, picture = false)
         }
     }
 
     private fun seek(to: Long) = when (shape) {
         Shape.TODAY -> player.seek(to)
-        Shape.TS_STREAM -> load(to)
         else -> control.seek(to)
     }
 
@@ -82,7 +75,6 @@ class ShapeBenchTest(name: String) {
         (seen.positionMs ?: control.reading()?.takeIf { it.playing && !it.isOwnGuess }?.positionMs)?.plus(addMs)
 
     private fun timed(at: Long = 0, step: () -> Unit): String {
-        val shot = File(out, "${shape.name}-$at-$loads.png".lowercase())
         val from = System.currentTimeMillis()
         step()
         val wanted = at + (if (at == 0L) 1 else 0)..at + ARRIVES
@@ -94,20 +86,14 @@ class ShapeBenchTest(name: String) {
             }
             Thread.sleep(LOOK)
             seen = receiver.seen()
-            if (seen.shows != Shows.NOTHING && (place(seen) ?: -1) in wanted) {
-                receiver.screenshot(shot)
-                shown = Shot(shot).greenOnTheLeft() >= GREEN
-            }
+            shown = seen.shows != Shows.NOTHING && (place(seen) ?: -1) in wanted
         }
         val took = System.currentTimeMillis() - from
         val first = checkNotNull(place(seen))
         Thread.sleep(MOVES)
-        val later = File(shot.path.replace(".png", "-later.png")).also(receiver::screenshot)
         val moved = (place(receiver.seen()) ?: 0) - first
-        val changed = Shot(shot).changedOnTheRight(Shot(later))
         return when {
             moved !in MOVES / 2..MOVES * 3 -> "❌ stands\nmoved ${moved}ms in ${MOVES}ms from $first"
-            changed < CHANGED -> "❌ stands still\nchanged $changed"
             ended.isNotEmpty() -> "❌ called ended"
             else -> "✅ %.1f s".format(took / 1000.0) + "\nat $first, length ${control.reading()?.durationMs}"
         }
@@ -148,8 +134,6 @@ class ShapeBenchTest(name: String) {
         const val MOVES = 3_000L
         const val PAUSES = 2_500L
         const val SETTLES = 1_500L
-        const val GREEN = 0.6
-        const val CHANGED = 0.02
         const val CELL = 60
         private const val STREAMS = 8099
         private val host by lazy { wanted("TOTUM_RECEIVER_SEES_US_AT") }
@@ -175,14 +159,6 @@ class ShapeBenchTest(name: String) {
         }
 
         private fun web(path: String) = "http://$host:${SlowWeb.PORT}/$path"
-
-        private fun asYouTube() = CastItem(
-            "youtube",
-            web("googlevideo.com/picture.mp4"),
-            separateAudioUrl = web("googlevideo.com/sound.m4a"),
-            ladder = listOf(CastRung(web("googlevideo.com/picture.mp4"), 720, "avc1.64001f")),
-            durationMs = LENGTH,
-        )
 
         private fun say(line: String) = synchronized(ended) {
             File(out, "report.txt").appendText("%6.1f %s\n".format((System.currentTimeMillis() - began) / 1000.0, line))
@@ -274,6 +250,8 @@ private class SlowWeb(private val folder: File) {
             "m4a" to "audio/mp4",
             "mp4" to "video/mp4",
             "m4s" to "video/mp4",
+            "mp3" to "audio/mpeg",
+            "aac" to "audio/aac",
         )
     }
 }

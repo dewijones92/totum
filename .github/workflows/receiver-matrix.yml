@@ -11,7 +11,7 @@ on:
       - "tools/ci/receivers-against-main.py"
       - ".github/workflows/receiver-matrix.yml"
   push:
-    branches: [scratch/shapes]
+    branches: [scratch/sound-shapes]
   schedule:
     - cron: "17 3 * * 0"
   workflow_dispatch:

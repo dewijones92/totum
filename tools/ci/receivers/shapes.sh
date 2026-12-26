@@ -1,24 +1,16 @@
 #!/bin/bash
-# The ten minutes ShapeBenchTest plays, in every shape: shapes.sh <the folder media.sh filled>
+# The ten minutes of sound ShapeBenchTest plays, in every shape: shapes.sh <the folder media.sh filled>
 set -eu
 here=$(dirname "$(realpath "$0")")
 cd "$1"
-mkdir -p shapes/ts shapes/map
+mkdir -p shapes/ts shapes/adts shapes/timed
 make() { ffmpeg -y -hide_banner -loglevel error "$@" < /dev/null; }
-apart=(-c copy -movflags +empty_moov+default_base_moof+dash+global_sidx)
-make -stream_loop 9 -i video.mp4 -c copy -t 600 shapes/long.mp4
 cd shapes
-make -i long.mp4 -map 0:v "${apart[@]}+frag_keyframe" picture.mp4
-make -i long.mp4 -map 0:a "${apart[@]}" -frag_duration 5000000 sound.m4a
-both=(-i picture.mp4 -i sound.m4a -map 0:v -map 1:a -c copy)
-make "${both[@]}" -movflags +faststart whole.mp4
-python3 -I "$here/onefile.py" picture.mp4 sound.m4a onefile.mp4
-make "${both[@]}" -f hls -hls_time 4 -hls_playlist_type vod ts/index.m3u8
-make "${both[@]}" -f hls -hls_time 4 -hls_playlist_type vod -hls_segment_type fmp4 -hls_fmp4_init_filename init.mp4 map/index.m3u8
-map=$(grep EXT-X-MAP map/index.m3u8)
-sed -i -e '/EXT-X-MAP/d' -e "s|^#EXTINF|$map\n&|" map/index.m3u8
-head -12 map/index.m3u8
-ls -l
-for at in 0 300 597; do
-    ffmpeg -hide_banner -ss "$at" -i onefile.mp4 -t 3 -f null - 2>&1 < /dev/null | grep -E "Duration|Stream|frame=|rror" | tail -6
-done
+make -f lavfi -i sine=frequency=330 -t 600 -c:a aac -b:a 128k -ac 2 -movflags +faststart whole.m4a
+make -i whole.m4a -c:a libmp3lame -b:a 128k whole.mp3
+make -i whole.m4a -c copy -f hls -hls_time 4 -hls_playlist_type vod ts/index.m3u8
+make -i whole.m4a -c copy -f segment -segment_time 4 -segment_format adts -segment_list_type m3u8 -segment_list adts/index.m3u8 adts/%d.aac
+python3 -I "$here/timed.py" adts timed
+head -9 ts/index.m3u8 adts/index.m3u8 timed/index.m3u8
+ls | head -20
+ffprobe -hide_banner timed/3.aac 2>&1 | tail -4
