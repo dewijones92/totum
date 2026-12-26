@@ -70,7 +70,7 @@
     <string name="kids_credits_licence">These recordings keep their own licences, which are not the app’s.</string>
     <string name="kids_pictures">Whose pictures these are</string>
     <string name="kids_pictures_credit">Fluent Emoji (3D), Copyright Microsoft Corporation. MIT licence. Changes: made smaller, saved as WebP.\nhttps://github.com/microsoft/fluentui-emoji</string>
-    <string name="kids_flags_credit">The flags: flag-icons, Copyright (c) 2013 Panayiotis Lipiridis. MIT licence. Changes: saved as Android vector drawings.\nhttps://github.com/lipis/flag-icons</string>
+    <string name="kids_flags_credit">The flags: flag-icons, Copyright © 2013 Panayiotis Lipiridis. MIT licence. Changes: saved as Android vector drawings.\nhttps://github.com/lipis/flag-icons</string>
     <string name="kids_stage">Kids’ corner</string>
     <string name="kids_home">Choose another game</string>
     <string name="kids_say_again">Say it again</string>
