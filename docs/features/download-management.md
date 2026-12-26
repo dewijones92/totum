@@ -3,7 +3,7 @@ title: Managing downloads — cancel, retry, sort, and see what failed
 kind: feature
 status: shipped
 area: downloads
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 # Managing downloads
@@ -42,7 +42,8 @@ updated: 2026-12-25
 > `❌ The downloader hit an internal error and stopped this download (<Class>: <message>)`, which is not a permanent or refused
 > failure and so is retried, and the bytes fetched so far are kept for that retry ([ADR 212](../adr/0212-a-bad-network-pauses-a-download-it-never-fails-it-and-one-retry-brain-keeps-the-bytes.md)). See the amendment to [ADR 189](../adr/0189-an-adapter-owns-transport-only-policy-is-shared-and-pinned-by-the-contract-suite.md).
 > Tests: `TempDirTest` (python), `FaultSafeBridgeTest`, `BridgeFaultTest`, `EngineDownloadStrategyTest`. At Dewi's scale (509
-> downloads, the queue auto-downloading) this path is hit most often, so a transient fault now costs one retry, not the app.
+> downloads, the queue auto-downloading) this path is hit most often, so a transient fault now costs one retry, not the app. Since 2026-12-26 a finished file that cannot be
+> put in its place ends the same way; its row used to stay "downloading" with nothing running, until the app was restarted.
 
 > 🐛 **A download that ended at once could crash the app. Fixed 2026-10-31.** CI run of e294d360 crashed with
 > `ForegroundServiceDidNotStartInTimeException` in `DownloadKeepAliveService`: `hold(true)` asks Android to start a
@@ -130,6 +131,13 @@ failures on a poor connection, retries that restarted from zero, and rows stuck 
   port or a length. When the signed-in route also fails, its reason decides if it is one that passes (network, full disk, wait).
 - **The bytes are kept** across failures (the yt-dlp work directory) and dropped on success, cancel, a permanent failure,
   or when untouched for 7 days or over 8 GiB.
+- **A picture that is cut goes on where it stopped** on the signed-in route too (2026-12-25). Its sound is fetched first. After
+  four tries in a row that each brought under 1 MiB of new picture, the sound is given and the row says "🎧 The sound is here. The
+  picture stopped at 40% because the connection kept dropping"; asking for the video again goes on from there. The finished
+  row on the Downloads page says the same.
+  The half picture counts as space taken by that row. When YouTube refuses the picture halfway, as
+  it does when the phone changes its network, a fresh address is asked for and the picture goes on: up to five times for each ask, and only
+  while it gets further in between. After that the row says "… because YouTube stopped giving it", and the half picture stays.
 - **Mobile data is allowed, with no daily cap.** Only the **Wi-Fi only** setting gates automatic downloads, shown as
   "📶 Waiting for Wi-Fi"; a download started by hand, and its retries, use any network.
 - **"starting…" says which**: "⏳ Waiting for a slot (2 ahead)", "🔍 Looking up the stream…", the bytes so far when the

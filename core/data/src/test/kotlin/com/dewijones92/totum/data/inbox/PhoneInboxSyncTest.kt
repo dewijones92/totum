@@ -67,6 +67,19 @@ class PhoneInboxSyncTest {
     }
 
     @Test
+    fun `an item sent twice in one go is one row, also when an older build wrote it down twice`() {
+        val inbox = received()
+        answer = HomeAnswer.Ok(InboxAnswer(listOf(message("s1", "v1", "v2", "v1"))))
+
+        assertEquals(2, poll(sync(inbox)).newItems)
+        assertEquals(listOf("s1|v1", "s1|v2"), inbox.entries.value.map { it.key })
+
+        val written = inbox.entries.value
+        val again = received(InMemoryNewFromPhones(written + written))
+        assertEquals(written, again.entries.value)
+    }
+
+    @Test
     fun `a message handed over twice is filed once and does not announce again`() {
         val inbox = received()
         answer = HomeAnswer.Ok(InboxAnswer(listOf(message("s1", "v1"))))

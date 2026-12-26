@@ -3,7 +3,7 @@ title: Shorts and live streams in the feed
 kind: feature
 status: shipped
 area: video
-updated: 2026-10-30
+updated: 2026-12-26
 ---
 
 # Shorts and live streams in the feed
@@ -133,7 +133,8 @@ Tapping one: `[queue] play-all(19)` — the feed's 19 Shorts became the reel —
 
 - `FeedWithShortsTest` — spacing, ordering, dedupe, overflow, a zero interval
 - `SubscriptionShortsTest` — which channels are asked, the caps, the author and views, one channel
-  failing without costing the rest
+  failing without costing the rest, and a Short that two channels list coming once (two rows with one id
+  would crash the list)
 - `ShortsReachTheFeedTest` — the ViewModel actually calling both, tagged, and **the videos on screen
   before the Shorts request finishes**
 - `ShortsReelTest` — the reel holds every Short in feed order, opens on the tapped one, keeps the

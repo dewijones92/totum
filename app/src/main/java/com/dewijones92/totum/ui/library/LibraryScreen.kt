@@ -51,7 +51,6 @@ import com.dewijones92.totum.data.home.HomeJobState
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.di.fake.FakeAppContainer
 import com.dewijones92.totum.domain.CleanupGroup
-import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayState
 import com.dewijones92.totum.domain.PlaylistId
@@ -494,11 +493,7 @@ private fun FinishedRow(
                 stringResource(R.string.download_locked_row)
                     .takeIf { isDownloadLocked(entry.item.id) },
             ),
-        downloadState = DownloadState.Downloaded(
-            entry.media.localPath,
-            entry.media.audioOnly,
-            height = entry.media.height,
-        ),
+        downloadState = entry.media.state,
         pillar = entry.media.pillar,
         onPlay = { onPlay(entry) },
         onDownload = { },

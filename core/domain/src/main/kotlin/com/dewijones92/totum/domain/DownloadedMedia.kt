@@ -20,6 +20,7 @@ public data class DownloadedMedia(
     public val downloadedAt: Instant? = null,
     public val openedAt: Instant? = null,
     public val height: Int? = null,
+    public val pictureStoppedAt: StoppedAt? = null,
 ) {
     public val youTubeVideoId: String?
         get() = playable.fetchUrl?.youTubeVideoId()?.takeIf { pillar == MediaKind.VIDEO && !sponsorSegmentsCut }
@@ -27,6 +28,15 @@ public data class DownloadedMedia(
     public val segmentsToSkip: List<SkipSegment> get() = if (youTubeVideoId == null) emptyList() else skipSegments
 
     public val item: MediaItem get() = playable.item
+
+    public val state: DownloadState.Downloaded
+        get() = DownloadState.Downloaded(
+            localPath,
+            audioOnly,
+            sponsorSegmentsCut,
+            height,
+            pictureStoppedAt,
+        )
 
     /** Which pillar it came from — for labelling. The file may still be audio-only. */
     public val pillar: MediaKind get() = playable.handle.pillar
