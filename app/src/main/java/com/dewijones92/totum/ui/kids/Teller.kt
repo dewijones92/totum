@@ -45,7 +45,9 @@ internal fun Teller(asked: Clip, voice: KidsVoice, look: Look, modifier: Modifie
     val touched = modifier
         .testTag(KIDS_AGAIN_TAG)
         .semantics { contentDescription = again }
-        .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button) { voice.say(listOf(asked)) }
+        .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button) {
+            voice.say(listOf(asked))
+        }
     val mango = @Composable {
         LocalMango.current?.let { mascot ->
             MangoHere(mascot, look.clock, Modifier.height(side)) { voice.say(listOf(asked)) }

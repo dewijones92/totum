@@ -136,10 +136,10 @@ internal fun MangoHere(
 )
 
 internal fun DrawScope.standing(foot: Offset, wide: Float, facesLeft: Boolean = false, draw: DrawScope.() -> Unit) {
-    val scale = wide / Bones.WIDE
+    val larger = wide / Bones.WIDE
     withTransform({
         translate(foot.x, foot.y)
-        scale(if (facesLeft) -scale else scale, scale, Offset.Zero)
+        scale(if (facesLeft) -larger else larger, larger, Offset.Zero)
     }) { draw() }
 }
 

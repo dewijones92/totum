@@ -100,18 +100,18 @@ private fun Thing(treasure: Treasure, travels: Travels, side: Dp) {
             .alpha(if (here) 1f else 0.4f)
             .shadow(if (here) 4.dp else 0.dp, CircleShape)
             .background(if (worn) KidsSun else KidsLight, CircleShape),
-    ) { if (here) Picture(treasure) else Spacer(Modifier.align(Alignment.Center).size(side * 0.2f).dot()) }
+    ) { if (here) ThingDrawn(treasure) else Spacer(Modifier.align(Alignment.Center).size(side * 0.2f).dot()) }
 }
 
 @Composable
-private fun BoxScope.Picture(treasure: Treasure) {
+private fun BoxScope.ThingDrawn(treasure: Treasure) {
     val pen = remember { MangoPen() }
     Spacer(
         Modifier.align(Alignment.Center).fillMaxSize().drawBehind {
-            val scale = size.width / 250f
+            val larger = size.width / 250f
             withTransform({
                 translate(center.x, center.y)
-                scale(scale, scale, Offset.Zero)
+                scale(larger, larger, Offset.Zero)
             }) { pen.on(this) { treasure.draw(this) } }
         },
     )
@@ -133,7 +133,7 @@ internal fun ToTheBox(travels: Travels, modifier: Modifier) {
             }
             .shadow(4.dp, CircleShape)
             .background(KidsLight, CircleShape),
-    ) { Picture(shown) }
+    ) { ThingDrawn(shown) }
 }
 
 private val Treasure.title: Int
