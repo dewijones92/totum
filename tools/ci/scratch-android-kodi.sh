@@ -25,6 +25,11 @@ apart="-c copy -movflags +empty_moov+default_base_moof+dash+global_sidx"
     make_media -i "$media/video.mp4" -map 0:a $apart -frag_duration 5000000 "$media/apart-sound.m4a"
 }
 
+ways() { bash tools/ci/probe/ways.sh "$media/long.mp4" "$media/ways" && cp "$media/vp9.webm" "$media/ways/"; }
+make_media $(picture 1280x720 60) $h264 $sound "$media/long.mp4"
+make_media $(picture 1280x720 60) -c:v libvpx-vp9 -deadline realtime -cpu-used 8 -g 60 -c:a libopus "$media/vp9.webm"
+ways || exit 1
+
 adb wait-for-device root; sleep 3; adb wait-for-device
 adb shell getprop ro.product.cpu.abilist
 curl -sSfL --retry 3 -o kodi.apk https://mirrors.kodi.tv/releases/android/arm64-v8a/kodi-21.3-Omega-arm64-v8a.apk
@@ -61,12 +66,10 @@ curl -sSf --retry 90 --retry-delay 2 --retry-all-errors -m 5 -H 'Content-Type: a
 sleep 5; shot started
 adb shell ss -ltn
 curl -sS -m 10 http://127.0.0.1:11806/ | head -c 1500
-export TOTUM_KODI_IP=10.0.2.2 TOTUM_KODI_RPC_PORT=18080 TOTUM_KODI_DESCRIPTION=http://127.0.0.1:11806/ TOTUM_REAL_KODI=1 TOTUM_KODI_OUT="$out" TOTUM_KODI_MEDIA="$media"
-( for i in $(seq 1 60); do sleep 5; shot "at-$i"; done ) &
-./gradlew :cli:test --tests '*.RealKodiTest'
+export TOTUM_WAYS=1 TOTUM_KODI_IP=10.0.2.2 TOTUM_KODI_RPC_PORT=18080 TOTUM_KODI_DESCRIPTION=http://127.0.0.1:11806/ TOTUM_KODI_OUT="$out" TOTUM_KODI_MEDIA="$media"
+timeout 1500 ./gradlew :cli:test --tests '*.ScratchWaysTest'
 code=$?
-kill %1 2>/dev/null
 adb pull $data/temp/kodi.log "$out/kodi.log"
 adb logcat -d > "$out/logcat.txt"
-rm -rf "$out/work"
+grep '=>' "$out/report.txt"
 exit $code

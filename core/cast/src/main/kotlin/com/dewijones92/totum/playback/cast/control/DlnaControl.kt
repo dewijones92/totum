@@ -153,7 +153,7 @@ public class DlnaControl(
         watch.beforeLoad()
         loadedUrl = url
         val asVideo = isKodi && picture == true
-        val mime = if (asVideo) contentType else hlsMime ?: contentType
+        val mime = if (asVideo || contentType !in HLS_MIMES) contentType else hlsMime ?: contentType
         val upnpClass = if (asVideo) Didl.VIDEO else Didl.MUSIC
         try {
             runCatching { transport("Stop") }
