@@ -9,6 +9,7 @@ import com.dewijones92.totum.playback.CastCodecStep
 import com.dewijones92.totum.playback.CastProblem
 import com.dewijones92.totum.playback.CastStage
 import com.dewijones92.totum.playback.NearbyConnection
+import com.dewijones92.totum.playback.NearbyMiss
 
 @Suppress("TooManyFunctions")
 internal class CastStatus(private val tellTheApp: (Bundle) -> Unit) : CastTvPort {
@@ -30,6 +31,7 @@ internal class CastStatus(private val tellTheApp: (Bundle) -> Unit) : CastTvPort
     private var nearbyDevice: String? = null
     private var nearbyConnection: NearbyConnection? = null
     private var nearbyConnections = 0
+    private var nearbyMiss: NearbyMiss? = null
     private var nearbyProblem: String? = null
     private var nearbyVolume: Int? = null
     private var nearbyRefusal: NearbyRefusal? = null
@@ -121,6 +123,14 @@ internal class CastStatus(private val tellTheApp: (Bundle) -> Unit) : CastTvPort
         }
     }
 
+    fun nearbyMissed(deviceId: String, problem: String) {
+        main.post {
+            nearbyMiss = NearbyMiss(deviceId, (nearbyMiss?.count ?: 0) + 1)
+            nearbyProblem = problem
+            publish()
+        }
+    }
+
     fun nearbyVolume(percent: Int?) {
         main.post {
             if (nearbyVolume == percent) return@post
@@ -190,6 +200,10 @@ internal class CastStatus(private val tellTheApp: (Bundle) -> Unit) : CastTvPort
             putString(EXTRA_NEARBY_ID, it.deviceId)
             putInt(EXTRA_NEARBY_COUNT, it.count)
         }
+        nearbyMiss?.let {
+            putString(EXTRA_NEARBY_MISSED_ID, it.deviceId)
+            putInt(EXTRA_NEARBY_MISSED_COUNT, it.count)
+        }
         nearbyProblem?.let { putString(EXTRA_NEARBY_PROBLEM, it) }
         nearbyVolume?.let { putInt(EXTRA_NEARBY_VOLUME, it) }
         putInt(EXTRA_NEARBY_REFUSALS, nearbyRefusals)
@@ -234,6 +248,8 @@ internal class CastStatus(private val tellTheApp: (Bundle) -> Unit) : CastTvPort
         const val EXTRA_NEARBY_DEVICE: String = "nearby_device"
         const val EXTRA_NEARBY_ID: String = "nearby_connection_id"
         const val EXTRA_NEARBY_COUNT: String = "nearby_connection_count"
+        const val EXTRA_NEARBY_MISSED_ID: String = "nearby_missed_id"
+        const val EXTRA_NEARBY_MISSED_COUNT: String = "nearby_missed_count"
         const val EXTRA_NEARBY_PROBLEM: String = "nearby_problem"
         const val EXTRA_NEARBY_VOLUME: String = "nearby_volume"
         const val EXTRA_NEARBY_REFUSALS: String = "nearby_refusals"

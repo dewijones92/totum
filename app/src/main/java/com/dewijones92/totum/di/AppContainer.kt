@@ -1241,7 +1241,7 @@ class DefaultAppContainer(
             skipCategories = { appPreferences.settings.value.skipCategories },
             places = placesFromDevices,
             placesToSend = PlacesToSend(placesFromDevices, { randomStarts.peek(it) != null }) { playStatesNow.value },
-            phonePicked = { nearbyDevices.chromecasts.giveUp("this phone was chosen") },
+            phonePicked = { nearbyDevices.giveUp("this phone was chosen") },
         )
     }
 
@@ -1267,8 +1267,8 @@ class DefaultAppContainer(
                 operations = operations,
                 connecting = { device -> context.getString(R.string.cast_connecting, device) },
                 settleHandOver = { settleCastHandOver(operations, before = "the chosen item") },
-                playsAskedFor = { playbackQueue.playsAskedFor },
-                homeDevicePicks = { targets.devicePicks },
+                playsAskedFor = playbackQueue.playsAskedFor,
+                homeDevicePicks = targets.devicePicks,
             ),
             scope = applicationScope,
         )

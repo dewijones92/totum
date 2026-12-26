@@ -11,6 +11,7 @@ import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredProtocol
 import com.dewijones92.totum.playback.fake.FakePlaybackController
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -77,8 +78,8 @@ class NearbyDeviceControllerTest {
             operations = null,
             connecting = { it },
             settleHandOver = {},
-            playsAskedFor = { 0 },
-            homeDevicePicks = { 0 },
+            playsAskedFor = MutableStateFlow(0L),
+            homeDevicePicks = MutableStateFlow(0L),
         )
 
     private class FakePairingHandle(
@@ -377,6 +378,7 @@ class NearbyDeviceControllerTest {
             playbackController = playback,
             selectPhoneTarget = {},
             playOnPhone = { played += it },
+            chromecast = chromecastPorts(),
             scope = this,
             ioDispatcher = StandardTestDispatcher(testScheduler),
         )

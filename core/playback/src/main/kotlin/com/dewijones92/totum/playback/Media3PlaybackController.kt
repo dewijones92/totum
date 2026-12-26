@@ -139,6 +139,8 @@ public class Media3PlaybackController(
     override val nearbyDeviceName: StateFlow<String?> = _nearbyDeviceName
     private val _nearbyConnection = MutableStateFlow<NearbyConnection?>(null)
     override val nearbyConnection: StateFlow<NearbyConnection?> = _nearbyConnection
+    private val _nearbyMiss = MutableStateFlow<NearbyMiss?>(null)
+    override val nearbyMiss: StateFlow<NearbyMiss?> = _nearbyMiss
     private val _nearbyProblem = MutableStateFlow<String?>(null)
     override val nearbyProblem: StateFlow<String?> = _nearbyProblem
 
@@ -1143,6 +1145,9 @@ public class Media3PlaybackController(
             NearbyConnection(id, extras.getInt(CastStatus.EXTRA_NEARBY_COUNT))
         }
         _nearbyProblem.value = extras.getString(CastStatus.EXTRA_NEARBY_PROBLEM)
+        _nearbyMiss.value = extras.getString(CastStatus.EXTRA_NEARBY_MISSED_ID)?.let { id ->
+            NearbyMiss(id, extras.getInt(CastStatus.EXTRA_NEARBY_MISSED_COUNT))
+        }
         nearbyVolumePercent = extras.getInt(CastStatus.EXTRA_NEARBY_VOLUME, -1).takeIf { it >= 0 }
         if (nearbyRefusals.rose(extras.getInt(CastStatus.EXTRA_NEARBY_REFUSALS))) tellOfTheRefusalThere(extras)
     }
@@ -1165,6 +1170,7 @@ public class Media3PlaybackController(
             "cast",
             "cast status: device=${castDeviceName ?: "none"} nearby=${_nearbyDeviceName.value ?: "none"} " +
                 "nearbyConnection=${_nearbyConnection.value?.count ?: "none"} " +
+                "nearbyMiss=${_nearbyMiss.value?.count ?: "none"} " +
                 "nearbyProblem=${_nearbyProblem.value ?: "none"} nearbyVol=${nearbyVolumePercent ?: "none"} " +
                 "refused=$castRefused sentHeights=$castSentHeights " +
                 "sentCodecs=$castSentCodecs droppedFrom=$castDroppedFrom codecSteps=$castCodecSteps " +

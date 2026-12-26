@@ -64,16 +64,14 @@ internal class NearbyCastSession(
         if (control == null) {
             val problem = "❌ ${device.name}: unsupported or incomplete ${device.protocol.name} target"
             Diag.warn(TAG, "dewidebug nearby connect aborted: $problem")
-            status.nearby(deviceName = null, problem = problem, volumePercent = null)
+            status.nearbyMissed(device.id, problem)
             return
         }
         attempts.begin(
             device.name,
             control,
             onReached = { activate(device, control, requestItemIfIdle) },
-            onFailed = { why ->
-                status.nearby(deviceName = null, problem = "❌ ${device.name}: $why", volumePercent = null)
-            },
+            onFailed = { why -> status.nearbyMissed(device.id, "❌ ${device.name}: $why") },
         )
     }
 

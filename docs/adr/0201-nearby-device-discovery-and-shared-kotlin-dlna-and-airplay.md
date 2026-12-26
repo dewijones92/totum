@@ -220,7 +220,8 @@ A TV app went silent or lost the place in ways that looked like its own faults. 
 
 - **The connection is there before anything plays on it.** Changing devices sent the item to the old connection first, and choosing
   an item on a TV sent what the phone had loaded, then the item. `CastControlBridge.whileAnotherFollows` holds what was loaded until
-  the chosen item comes. What was paused stays paused.
+  the chosen item comes. What was paused stays paused. The chosen item waits until the attempt ends, by a connection, a failure
+  (`nearbyMiss`) or a newer choice, not for a time of its own; an attempt ends after 30 s at the latest and says so.
 - **A stop is not an end.** An item counts as finished when the device stops within 10 s of its end: two polls of a second, one
   piece of up to 4 s and rounding. The end is where the sound we cut ends, or the length the device tells. With only a promised
   length a stop in the second half counts as the end, and with none every stop does, so nothing is stuck. Any other stop waits

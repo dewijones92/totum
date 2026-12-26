@@ -14,6 +14,7 @@ import com.dewijones92.totum.domain.SkipSegment
 import com.dewijones92.totum.playback.CastVolume
 import com.dewijones92.totum.playback.ItemActionRequest
 import com.dewijones92.totum.playback.NearbyConnection
+import com.dewijones92.totum.playback.NearbyMiss
 import com.dewijones92.totum.playback.PlaybackContext
 import com.dewijones92.totum.playback.PlaybackController
 import com.dewijones92.totum.playback.PlaybackEvent
@@ -115,6 +116,14 @@ public class FakePlaybackController(override val player: Player? = null) : Playb
         nearbyConnectionFlow.value = NearbyConnection(device.id, nearbyConnects.size)
         nearbyDeviceFlow.value = device.name
         castDeviceFlow.value = device.name
+    }
+
+    public val nearbyMissFlow: MutableStateFlow<NearbyMiss?> = MutableStateFlow(null)
+    override val nearbyMiss: StateFlow<NearbyMiss?> = nearbyMissFlow
+
+    public fun nearbyFails(device: DiscoveredDevice, problem: String) {
+        nearbyProblemFlow.value = problem
+        nearbyMissFlow.value = NearbyMiss(device.id, nearbyConnects.size)
     }
 
     public val nearbyProblemFlow: MutableStateFlow<String?> = MutableStateFlow(null)

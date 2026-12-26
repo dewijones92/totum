@@ -9,6 +9,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 class ChromecastPorts(
@@ -16,8 +17,8 @@ class ChromecastPorts(
     val operations: Operations?,
     val connecting: (device: String) -> String,
     val settleHandOver: suspend () -> Unit,
-    val playsAskedFor: () -> Long,
-    val homeDevicePicks: () -> Long,
+    val playsAskedFor: StateFlow<Long>,
+    val homeDevicePicks: StateFlow<Long>,
 )
 
 class ChromecastSends(
@@ -60,15 +61,15 @@ class ChromecastSends(
 
     private fun tappedAgain(send: Send, item: PlayableItem?) {
         if (send.connected) selectPhoneTarget()
-        send.devicePicksBefore = ports.homeDevicePicks()
+        send.devicePicksBefore = ports.homeDevicePicks.value
         if (item == null) return
         send.item = item
-        send.playsBefore = ports.playsAskedFor()
+        send.playsBefore = ports.playsAskedFor.value
     }
 
     private fun noteWhatIsChosen(send: Send) {
-        send.playsBefore = ports.playsAskedFor()
-        send.devicePicksBefore = ports.homeDevicePicks()
+        send.playsBefore = ports.playsAskedFor.value
+        send.devicePicksBefore = ports.homeDevicePicks.value
     }
 
     @Synchronized
@@ -133,8 +134,8 @@ class ChromecastSends(
     }
 
     private fun droppedForNewer(send: Send): Boolean {
-        val plays = ports.playsAskedFor() - send.playsBefore
-        val devicePicks = ports.homeDevicePicks() - send.devicePicksBefore
+        val plays = ports.playsAskedFor.value - send.playsBefore
+        val devicePicks = ports.homeDevicePicks.value - send.devicePicksBefore
         val homeDeviceChosen = devicePicks != 0L
         if (!homeDeviceChosen && (plays == 0L || send.item == null)) return false
         Diag.log(
