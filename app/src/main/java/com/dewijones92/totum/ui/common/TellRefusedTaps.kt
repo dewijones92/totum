@@ -1,12 +1,9 @@
 package com.dewijones92.totum.ui.common
 
 import android.content.Context
-import android.widget.Toast
-import androidx.compose.material3.SnackbarDuration
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -22,24 +19,23 @@ import com.dewijones92.totum.queue.PlaybackQueue
 import com.dewijones92.totum.queue.RefusedTap
 import com.dewijones92.totum.targets.WayOut
 import com.dewijones92.totum.targets.comesBeforeListen
+import com.dewijones92.totum.tell.Message
+import com.dewijones92.totum.tell.MessageButton
+import com.dewijones92.totum.tell.Teller
 import com.dewijones92.totum.video.LivePhase
 import com.dewijones92.totum.video.LiveState
 import com.dewijones92.totum.video.LiveWaitSchedule
 import com.dewijones92.totum.video.PictureLimit
 
-private val shownTaps = DuplicateTaps()
-
 @Composable
-internal fun RefusedTapToasts(queue: PlaybackQueue, signedIn: Boolean, ways: RefusalWays) {
+internal fun TellRefusedTaps(queue: PlaybackQueue, signedIn: Boolean, ways: RefusalWays, teller: Teller) {
     val context = LocalContext.current
     val signedInNow by rememberUpdatedState(signedIn)
     val liveStates = LocalLiveStates.current
     val downloadStates = LocalDownloadStates.current
-    val offers by rememberUpdatedState(LocalSnackbarOffers.current)
     val actions by rememberUpdatedState(LocalItemActions.current)
     val listenLabel by rememberUpdatedState(stringResource(R.string.play_audio_only))
-    val collector = remember { Any() }
-    LaunchedEffect(queue) {
+    LaunchedEffect(queue, teller) {
         queue.refusedTaps.collect { tap ->
             val isDownloaded = { id: MediaItemId -> downloadStates.value[id] is DownloadState.Downloaded }
             val refusal = context.refusalMessage(
@@ -49,43 +45,24 @@ internal fun RefusedTapToasts(queue: PlaybackQueue, signedIn: Boolean, ways: Ref
                 reach = ways::reachOf,
             )
             val message = context.withNoSmallerCopy(refusal, ways.lacksASmallerCopy(tap, isDownloaded))
-            val now = System.currentTimeMillis()
-            if (shownTaps.isRepeat(message, now)) {
-                Diag.log(
-                    "ui",
-                    "toast dropped, the same words were shown ${shownTaps.msSinceLast(now)}ms ago: $message " +
-                        "[collector=${System.identityHashCode(collector)}]",
-                )
-                return@collect
-            }
             val wayOut = ways.wayOut(tap, isDownloaded)
             val rows = actions
-            val shell = offers
+            val item = tap.item
             val listen = tap.listen?.takeIf { rows?.audioMode == false }
-            val listenFirst = wayOut?.comesBeforeListen != true || tap.item == null
-            if (listen != null && listenFirst && shell != null) {
-                Diag.log("ui", "snackbar with 🎧 Listen: $message [collector=${System.identityHashCode(collector)}]")
-                shell.offer(message, listenLabel, "listen", SnackbarDuration.Long) {
+            val listenFirst = wayOut?.comesBeforeListen != true || item == null
+            val button = when {
+                listen != null && listenFirst -> MessageButton(listenLabel, LONG_OFFER_MS) {
                     Diag.log("listen", "🎧 Listen tapped on the failure of ${listen.item.id.value}")
                     rows?.switchMode(listen.item)
                 }
-            } else if (wayOut != null && shell != null && tap.item != null) {
-                val item = tap.item
-                val label = context.wayOutLabel(wayOut)
-                Diag.log(
-                    "ui",
-                    "snackbar with a way out ($wayOut, listenToo=${listen != null}) for ${item.item.id.value}: " +
-                        "$message " +
-                        "[collector=${System.identityHashCode(collector)}]",
-                )
-                shell.offer(message, label, "way-out", SnackbarDuration.Long) {
+                wayOut != null && item != null -> MessageButton(context.wayOutLabel(wayOut), LONG_OFFER_MS) {
                     Diag.log("ui", "way out taken for ${item.item.id.value}: $wayOut")
                     ways.take(wayOut, item)
                 }
-            } else {
-                Diag.log("ui", "toast: $message [collector=${System.identityHashCode(collector)}]")
-                Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                else -> null
             }
+            Diag.log("ui", "refused play, told with ${button?.label ?: "no button"} (way out $wayOut): $message")
+            teller.tell(Message.Failure(message, "play", button))
         }
     }
 }
@@ -96,28 +73,6 @@ private fun Context.withNoSmallerCopy(refusal: String, none: Boolean): String =
 private fun Context.wayOutLabel(way: WayOut): String = when (way) {
     is WayOut.PlayOn -> getString(R.string.refused_way_play_on, way.option.target.label)
     is WayOut.FetchCopy -> getString(R.string.refused_way_fetch_copy, way.maxHeight)
-}
-
-internal class DuplicateTaps(private val windowMs: Long = DUPLICATE_WINDOW_MS) {
-    private var lastMessage: String? = null
-    private var lastAt = 0L
-
-    @Synchronized
-    fun isRepeat(message: String, nowMs: Long): Boolean {
-        val repeat = message == lastMessage && nowMs - lastAt < windowMs
-        if (!repeat) {
-            lastMessage = message
-            lastAt = nowMs
-        }
-        return repeat
-    }
-
-    @Synchronized
-    fun msSinceLast(nowMs: Long): Long = nowMs - lastAt
-
-    private companion object {
-        const val DUPLICATE_WINDOW_MS = 1_000L
-    }
 }
 
 internal fun Context.refusalMessage(

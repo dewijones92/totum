@@ -38,7 +38,7 @@ internal class QueueChanges(
         val edited = if (allowed) queue.edit(edit, beforePlaying) else null
         if (edited == null) {
             Diag.log("queue", "dewidebug ${edit.summary} not made on ${queue.name} [the home server takes it=$allowed]")
-            if (!allowed) say(HomePiCall.NEEDS_UPDATING)
+            if (!allowed) couldNot(HomePiCall.NEEDS_UPDATING)
         }
         return edited
     }
@@ -67,13 +67,13 @@ internal class QueueChanges(
     fun putInOrder(picks: OrderPicks) {
         val edited = picks.done { make(it) } ?: return
         val placed = (edited.edit as QueueEdit.InOrder).ids.count { it != edited.before.placeId?.value }
-        if (placed == 0) return say(context.getString(R.string.queue_in_order_nothing))
+        if (placed == 0) return couldNot(context.getString(R.string.queue_in_order_nothing))
         offerUndo(edited, context.resources.getQuantityString(R.plurals.queue_in_order_done, placed, placed))
     }
 
     fun putPlayingAfter(anchor: MediaItem) {
         val edited = make(QueueEdit.CurrentAfter(anchor.id.value)) ?: return
-        if (!edited.changed) return say(context.getString(R.string.queue_playing_after_refused))
+        if (!edited.changed) return couldNot(context.getString(R.string.queue_playing_after_refused))
         offerUndo(edited, context.getString(R.string.queue_playing_after_done, ItemShields.titleOf(anchor)))
     }
 
@@ -95,6 +95,10 @@ internal class QueueChanges(
         if (offers == null) toast(text) else offers.offer(text, null, "queue")
     }
 
+    private fun couldNot(why: String) {
+        if (offers == null) toast(why) else offers.failed(why, "queue")
+    }
+
     private fun offerUndo(edited: EditedQueue, message: String, stays: SnackbarDuration = SnackbarDuration.Long) {
         if (offers == null) {
             Diag.log("queue", "dewidebug ${edited.edit.summary}: no snackbar here, so there is no undo")
@@ -106,7 +110,7 @@ internal class QueueChanges(
         }
         offers.offer(message, context.getString(R.string.queue_undo), "queue", stays) {
             Diag.log("queue", "dewidebug ${edited.edit.summary} on ${queue.name}: undo asked")
-            if (!edited.undo()) say(context.getString(R.string.queue_undo_refused))
+            if (!edited.undo()) couldNot(context.getString(R.string.queue_undo_refused))
         }
     }
 

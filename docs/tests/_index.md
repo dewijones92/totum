@@ -1,7 +1,7 @@
 ---
 title: Testing
 kind: reference
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 # Testing
@@ -1474,7 +1474,7 @@ Playback and queue fixes ([todo](../todos/batch-c-playback-and-queue-fixes.md), 
 | `UpNextViewTest` (4) | the rows `upNextSkips` marks, a finished song, repeat on, and that the first unmarked row is what the advance and `NextLine` start |
 | `PlaybackProblemTest` (+2) | `format_supported=YES` is a stopped decoder, the size and mime are read |
 | `WayOutTest` (6) | Pi offers for a torrent, a Pi file and a Jellyfin-only device; the copy at the reach |
-| `ADuplicateProblemIsToldOnceTest`, `DuplicateTapsTest` | the doubled toast, dropped at both ends |
+| `ADuplicateProblemIsToldOnceTest`, `MessageBoardTest` | the doubled message, dropped at both ends |
 | `ABestDownloadIsTheBestThisDeviceDecodesTest` (4) | the capped "best" selector, uncapped on a Pixel, an explicit height wins, `reach` |
 | `LandscapeStageCapTest` (5) | the windowed landscape stage cap |
 | `EndlessLabelTest` (+2) | a non-live radio block is "📻 Radio", Discover keeps its mark |
@@ -2500,3 +2500,16 @@ The JVM tests were run by GitHub before the first push. Against the rules of bef
 | An alarm made on the page after its last ask: Android's own alarm clock makes it due, the ring screen opens, and Dismiss there ends it and silences it. The test starts the sound itself, because the app keeps quiet in a test run; that the app starts it is shown after a restart, in `DailyAlarmDeviceTest`; picture `alarm-made-after-the-last-ask` | instrumented | `:app` `AnAlarmMadeAfterItsLastAskRingsTest` |
 
 Not covered: a real phone asleep (Doze), and an alarm due after a restart before the phone has been unlocked, which does not ring.
+
+## Messages that can be read (2026-12-26)
+
+| Behaviour | Kind | Test |
+|---|---|---|
+| Where a message is told, for how long, what gives way to what, and what is kept for the bar | JVM | `:app` `MessageBoardTest` (21) |
+| The clock around those rules: it goes by itself, a toast nobody has to ask for, a button that runs once | JVM | `:app` `TellerTest` (6) |
+| Every word at twice the letters, an endless reason that never covers the screen, a swipe, a tap beside it; picture `message-at-twice-the-letters` | instrumented | `:app` `EveryWordOfAMessageTest` (5) |
+| Picked in a menu: told on the page. Under a sheet: a toast, and a long failure again on the bar. A screen reader is given the words | instrumented | `:app` `AMessageWaitsForItsPageTest` (3) |
+| An Undo offered while the keyboard is up is above it and can be tapped; picture `message-above-the-keyboard` | instrumented | `:app` `AMessageStaysAboveTheKeyboardTest` |
+| Over a full-screen film it leaves the seek bar free; picture `message-above-the-controls` | instrumented | `:app` `AMessageStaysAboveTheControlsTest` |
+
+Not covered: what TalkBack says aloud. The test sees the event that Android hands it, with the words in it.

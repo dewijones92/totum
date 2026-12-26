@@ -76,7 +76,7 @@ class ARestoreOutlivesThePageTest {
                         drive,
                         container.operations,
                         outlivesThePage = container.applicationScope,
-                        tell = { told += it },
+                        tell = { told += it.words },
                     )
                 }
             }

@@ -144,6 +144,8 @@ internal class FoundAppState private constructor(
         fun take(): FoundAppState {
             val context = InstrumentationRegistry.getInstrumentation().targetContext
             val app = (context.applicationContext as TotumApplication).container
+            // What the test before this one was told would lie over the bottom of this one's page.
+            app.teller.forget()
             val loaded = runBlocking { withTimeoutOrNull(HYDRATE_MS) { app.playbackQueue.hydrated.first { it } } }
             check(loaded == true) {
                 "the saved queue never loaded, so it cannot be promised back after the test: the test is not run"

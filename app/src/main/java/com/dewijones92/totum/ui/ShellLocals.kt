@@ -17,8 +17,10 @@ import com.dewijones92.totum.ui.common.LocalOpenMusicPage
 import com.dewijones92.totum.ui.common.LocalOpenSearch
 import com.dewijones92.totum.ui.common.LocalQueueSkip
 import com.dewijones92.totum.ui.common.LocalRecentSearches
+import com.dewijones92.totum.ui.common.LocalRoomForControls
 import com.dewijones92.totum.ui.common.LocalSnackbarOffers
 import com.dewijones92.totum.ui.common.QueueSkip
+import com.dewijones92.totum.ui.common.RoomForControls
 import com.dewijones92.totum.ui.common.SnackbarOffers
 import com.dewijones92.totum.ui.player.LocalVideoBounds
 import com.dewijones92.totum.ui.player.VideoBounds
@@ -49,6 +51,7 @@ internal fun ProvideShellLocals(
         LocalOpenMusicPage provides remember(tabs) { tabs.pageOpener(closeFullPlayer) },
         LocalRecentSearches provides container.recentSearches,
         LocalSnackbarOffers provides offers,
+        LocalRoomForControls provides remember { RoomForControls() },
         content = content,
     )
 }

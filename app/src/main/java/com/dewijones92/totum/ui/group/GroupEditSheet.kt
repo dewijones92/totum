@@ -2,7 +2,6 @@ package com.dewijones92.totum.ui.group
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -16,12 +15,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,10 +42,8 @@ import com.dewijones92.totum.domain.MediaSource
 import com.dewijones92.totum.domain.SourceGroup
 import com.dewijones92.totum.domain.fuzzyFiltered
 import com.dewijones92.totum.domain.searchableText
-import com.dewijones92.totum.ui.common.LocalSnackbarOffers
-import com.dewijones92.totum.ui.common.MessageBar
+import com.dewijones92.totum.ui.common.MessagesHere
 import com.dewijones92.totum.ui.common.SearchBox
-import com.dewijones92.totum.ui.common.SnackbarOffers
 import com.dewijones92.totum.ui.common.rememberRemoveWithUndo
 import com.dewijones92.totum.ui.common.rememberSnackbarOffers
 import kotlinx.coroutines.Deferred
@@ -64,10 +59,9 @@ internal fun GroupEditSheet(container: AppContainer, group: SourceGroup, onDismi
     var name by rememberSaveable(group.id.value) { mutableStateOf(group.name) }
     var query by rememberSaveable { mutableStateOf("") }
     var confirmingDelete by rememberSaveable { mutableStateOf(false) }
-    val snackbar = remember { SnackbarHostState() }
     val resources = LocalResources.current
     val actions = remember(store) { GroupActions(store) }
-    val offers = rememberSnackbarOffers(snackbar)
+    val offers = rememberSnackbarOffers(container.teller)
     val removeWithUndo = rememberRemoveWithUndo(
         offers = offers,
         undoLabel = stringResource(R.string.undo),
@@ -75,9 +69,12 @@ internal fun GroupEditSheet(container: AppContainer, group: SourceGroup, onDismi
         removedMessage = { gone: RemovedMember ->
             resources.getString(R.string.group_member_removed, gone.source.title)
         },
-        remove = { source: MediaSource -> RemovedMember(source, scope.async { actions.remove(group, source) }) },
+        remove = { source: MediaSource ->
+            RemovedMember(source, container.applicationScope.async { actions.remove(group, source) })
+        },
         restore = { gone: RemovedMember ->
-            scope.launch { gone.slot.await()?.let { actions.putBack(group, gone.source, it) } }
+            // The Undo can still be on the bar once this sheet is closed.
+            container.applicationScope.launch { gone.slot.await()?.let { actions.putBack(group, gone.source, it) } }
         },
     )
     val toggle: (MediaSource) -> Unit = { source ->
@@ -87,7 +84,7 @@ internal fun GroupEditSheet(container: AppContainer, group: SourceGroup, onDismi
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ) {
-        Box(Modifier.fillMaxWidth()) {
+        MessagesHere(container.teller, Modifier.fillMaxWidth()) {
             val found = remember(subscribed, group, query) { matches(subscribed, group, query) }
             LazyColumn(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -102,7 +99,7 @@ internal fun GroupEditSheet(container: AppContainer, group: SourceGroup, onDismi
                 }
                 item { Text(stringResource(R.string.group_channels), style = MaterialTheme.typography.titleMedium) }
                 items(group.members, key = { "member:${it.id.value}" }) { MemberRow(it, member = true, toggle) }
-                findChannel(offers, query, { query = it }, found, toggle)
+                findChannel(query, { query = it }, found, toggle)
                 item {
                     OutlinedButton(
                         onClick = { confirmingDelete = true },
@@ -112,7 +109,6 @@ internal fun GroupEditSheet(container: AppContainer, group: SourceGroup, onDismi
                     }
                 }
             }
-            MessageBar(snackbar, Modifier.align(Alignment.BottomCenter))
         }
     }
     if (confirmingDelete) {
@@ -128,25 +124,22 @@ internal fun GroupEditSheet(container: AppContainer, group: SourceGroup, onDismi
 private class RemovedMember(val source: MediaSource, val slot: Deferred<MemberSlot?>)
 
 private fun LazyListScope.findChannel(
-    offers: SnackbarOffers,
     query: String,
     onQuery: (String) -> Unit,
     found: List<MediaSource>,
     toggle: (MediaSource) -> Unit,
 ) {
     item {
-        CompositionLocalProvider(LocalSnackbarOffers provides offers) {
-            SearchBox(
-                query = query,
-                onQueryChange = onQuery,
-                hint = stringResource(R.string.group_find_channel),
-                recentsScope = "group-find-channel",
-                worthKeeping = found.isNotEmpty(),
-                why = "${found.size} channel(s) found",
-                modifier = Modifier.testTag("group-find-channel"),
-                inset = 0.dp,
-            )
-        }
+        SearchBox(
+            query = query,
+            onQueryChange = onQuery,
+            hint = stringResource(R.string.group_find_channel),
+            recentsScope = "group-find-channel",
+            worthKeeping = found.isNotEmpty(),
+            why = "${found.size} channel(s) found",
+            modifier = Modifier.testTag("group-find-channel"),
+            inset = 0.dp,
+        )
     }
     if (query.isNotBlank()) {
         item {

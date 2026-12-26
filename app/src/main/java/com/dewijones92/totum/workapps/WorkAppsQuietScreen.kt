@@ -2,7 +2,6 @@ package com.dewijones92.totum.workapps
 
 import android.content.Intent
 import android.provider.Settings
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,7 +16,6 @@ import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -42,16 +40,24 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.dailyalarms.QuietGroup
 import com.dewijones92.totum.dailyalarms.WorkAppsSettings
 import com.dewijones92.totum.reminders.kit.KeepScreenAwake
+import com.dewijones92.totum.tell.Teller
 import com.dewijones92.totum.ui.common.BackHeader
 import com.dewijones92.totum.ui.common.LocalSnackbarOffers
-import com.dewijones92.totum.ui.common.MessageBar
+import com.dewijones92.totum.ui.common.MessagesHereOutsideTheShell
 import com.dewijones92.totum.ui.common.SnackbarOffers
 import com.dewijones92.totum.ui.common.rememberRemoveWithUndo
-import com.dewijones92.totum.ui.common.rememberSnackbarOffers
 import com.dewijones92.totum.ui.settings.QuestCard
 
 @Composable
-fun WorkAppsQuietScreen(workApps: WorkAppsQuiet, onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun WorkAppsQuietScreen(
+    workApps: WorkAppsQuiet,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    teller: Teller? = null,
+) = MessagesHereOutsideTheShell(teller, modifier.fillMaxSize()) { WorkAppsPage(workApps, onBack) }
+
+@Composable
+private fun WorkAppsPage(workApps: WorkAppsQuiet, onBack: () -> Unit) {
     KeepScreenAwake("work apps quiet hours page")
     val settings by workApps.settings.collectAsStateWithLifecycle()
     var generation by remember { mutableIntStateOf(0) }
@@ -62,36 +68,30 @@ fun WorkAppsQuietScreen(workApps: WorkAppsQuiet, onBack: () -> Unit, modifier: M
         onPauseOrDispose { }
     }
     val update: SettingsUpdate = { source, change -> workApps.update("page: $source", change) }
-    val snackbar = remember { SnackbarHostState() }
-    val ownOffers = rememberSnackbarOffers(snackbar)
-    val offers = LocalSnackbarOffers.current ?: ownOffers
-    val removals = rememberGroupRemovals(workApps, offers)
-    Surface(modifier = modifier.fillMaxSize()) {
-        Box {
-            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                BackHeader(stringResource(R.string.work_apps_name), onBack, scrollsAway = false)
+    val removals = rememberGroupRemovals(workApps, LocalSnackbarOffers.current)
+    Surface(modifier = Modifier.fillMaxSize()) {
+        Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+            BackHeader(stringResource(R.string.work_apps_name), onBack, scrollsAway = false)
+            Text(
+                stringResource(R.string.work_apps_intro),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+            StatusCard(workApps, settings, access, generation, update)
+            AccessCard(access)
+            if (settings.groups.isEmpty()) {
                 Text(
-                    stringResource(R.string.work_apps_intro),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp),
+                    stringResource(R.string.work_apps_groups_none),
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.padding(16.dp),
                 )
-                StatusCard(workApps, settings, access, generation, update)
-                AccessCard(access)
-                if (settings.groups.isEmpty()) {
-                    Text(
-                        stringResource(R.string.work_apps_groups_none),
-                        style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier.padding(16.dp),
-                    )
-                }
-                settings.groups.forEach { group ->
-                    key(group.id) { WorkAppsGroupCard(workApps, group, settings, update, removals) }
-                }
-                AddGroupButton(workApps, settings)
-                Spacer(Modifier.size(32.dp))
             }
-            MessageBar(snackbar, modifier = Modifier.align(Alignment.BottomCenter))
+            settings.groups.forEach { group ->
+                key(group.id) { WorkAppsGroupCard(workApps, group, settings, update, removals) }
+            }
+            AddGroupButton(workApps, settings)
+            Spacer(Modifier.size(32.dp))
         }
     }
 }

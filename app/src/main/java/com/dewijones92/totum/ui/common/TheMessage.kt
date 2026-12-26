@@ -9,8 +9,11 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.absoluteOffset
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.offset
@@ -19,8 +22,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Snackbar
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -51,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.tell.Message
+import com.dewijones92.totum.tell.MessageButton
 import com.dewijones92.totum.tell.MessagePlace
 import com.dewijones92.totum.tell.Teller
 import kotlinx.coroutines.launch
@@ -109,13 +114,22 @@ internal fun MessageBar(teller: Teller, place: MessagePlace, modifier: Modifier 
     }
 }
 
+/**
+ * Material's own Snackbar keeps its distance from the last line of its text, wherever that is: once the text scrolls,
+ * that line lies far below the bar, and the bar grew over the whole screen to make room for it. So this is a layout of
+ * our own, in Material's colours and shape.
+ */
 @Composable
 private fun TheMessage(message: Message, onButton: () -> Unit, onAway: () -> Unit) {
-    val button = message.button
-    Snackbar(
+    Surface(
+        shape = SnackbarDefaults.shape,
+        color = SnackbarDefaults.color,
+        contentColor = SnackbarDefaults.contentColor,
+        shadowElevation = 6.dp,
         modifier = Modifier
             .padding(12.dp)
             .widthIn(max = WIDEST)
+            .fillMaxWidth()
             .swipedAway(onAway)
             .semantics {
                 // A new pane is what a screen reader reads out by itself, as it does a toast.
@@ -126,19 +140,37 @@ private fun TheMessage(message: Message, onButton: () -> Unit, onAway: () -> Uni
                 }
             }
             .testTag(MESSAGE_TAG),
-        action = button?.let {
-            {
-                val colours = ButtonDefaults.textButtonColors(contentColor = SnackbarDefaults.actionColor)
-                TextButton(onButton, colors = colours) {
-                    Text(it.label)
-                }
-            }
-        },
-        actionOnNewLine = LocalDensity.current.fontScale >= BUTTON_BELOW_FROM,
     ) {
-        Text(message.words, Modifier.heightIn(max = halfOfWhatIsFree()).verticalScroll(rememberScrollState()))
+        if (LocalDensity.current.fontScale >= BUTTON_BELOW_FROM) {
+            Column {
+                Words(message.words)
+                message.button?.let { ButtonOf(it, onButton, Modifier.align(Alignment.End).padding(bottom = 4.dp)) }
+            }
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Words(message.words, Modifier.weight(1f))
+                message.button?.let { ButtonOf(it, onButton) }
+            }
+        }
     }
 }
+
+@Composable
+private fun Words(words: String, modifier: Modifier = Modifier) = Text(
+    words,
+    style = MaterialTheme.typography.bodyMedium,
+    modifier = modifier
+        .padding(horizontal = 16.dp, vertical = 14.dp)
+        .heightIn(max = halfOfWhatIsFree())
+        .verticalScroll(rememberScrollState()),
+)
+
+@Composable
+private fun ButtonOf(button: MessageButton, onTap: () -> Unit, modifier: Modifier = Modifier) = TextButton(
+    onTap,
+    modifier.padding(end = 8.dp),
+    colors = ButtonDefaults.textButtonColors(contentColor = SnackbarDefaults.actionColor),
+) { Text(button.label) }
 
 /** Half of the window above the keyboard: a very long message scrolls in it, and its button stays in sight. */
 @Composable

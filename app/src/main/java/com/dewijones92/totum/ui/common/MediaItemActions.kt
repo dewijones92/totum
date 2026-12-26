@@ -1,11 +1,7 @@
 package com.dewijones92.totum.ui.common
 
-import android.widget.Toast
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
@@ -177,31 +173,19 @@ class MediaItemActions internal constructor(
     }
 }
 
-/** Wires [MediaItemActions] from the container and hosts the add-to-playlist picker dialog. */
-/**
- * Wires [MediaItemActions] from the container, hosting the add-to-playlist picker and
- * the snackbar its mode switch announces through. [snackbar] lets a screen that
- * already has a host share it; otherwise messages fall back to a toast.
- */
+/** Wires [MediaItemActions] from the container, hosting the add-to-playlist picker. */
 @Composable
-fun rememberMediaItemActions(
-    container: AppContainer,
-    snackbar: SnackbarHostState? = null,
-): MediaItemActions {
+fun rememberMediaItemActions(container: AppContainer): MediaItemActions {
     val adder = com.dewijones92.totum.ui.playlist.rememberPlaylistPicker(container)
-    // Two scopes, deliberately. Starting playback goes on the application scope so that
-    // changing tabs mid-resolve cannot cancel it; only the snackbar — which genuinely has
-    // nothing to say once its host is gone — stays tied to the composition.
-    val uiScope = rememberCoroutineScope()
-    val context = LocalContext.current
     val expandPlayer = LocalExpandPlayer.current
     val audioOn = stringResource(R.string.mode_audio_on)
     val videoOn = stringResource(R.string.mode_video_on)
-    return remember(container, adder, uiScope, snackbar, expandPlayer, audioOn, videoOn) {
+    return remember(container, adder, expandPlayer, audioOn, videoOn) {
         MediaItemActions(
             queue = container.playbackQueue,
             openPlaylistPicker = adder,
             locator = container.sourceLocator,
+            // Not the page's: changing tabs while a play is being resolved must not cancel it.
             scope = container.applicationScope,
             mode = object : ListenMode {
                 override val listening: Boolean get() = container.listeningNow
@@ -209,13 +193,7 @@ fun rememberMediaItemActions(
                     container.appPreferences.setPlaybackMode(if (audio) PlaybackMode.AUDIO else PlaybackMode.VIDEO)
             },
             ui = object : UiEffects {
-                override fun announce(message: String) {
-                    if (snackbar != null) {
-                        uiScope.launch { snackbar.showSnackbar(message) }
-                    } else {
-                        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
-                    }
-                }
+                override fun announce(message: String) = container.teller.wentWell(message, "mode")
 
                 override fun expandPlayer() = expandPlayer()
 

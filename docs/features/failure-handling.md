@@ -3,7 +3,7 @@ title: Permanent vs transient failure, and playback that goes nowhere
 kind: feature
 status: shipped
 area: playback
-updated: 2026-12-24
+updated: 2026-12-26
 ---
 
 # Knowing when to stop asking
@@ -272,7 +272,7 @@ Play button that did nothing: `onPlayerError` logged "player error with no recov
 ([ADR 157](../adr/0157-a-player-error-with-no-recovery-tells-the-user-and-offers-listen.md)). Retryable failures are
 untouched. Files: `core/playback/…/PlaybackProblem.kt`, `ErroredFormats.kt`, `Media3PlaybackController.kt`
 (`announceCouldNotPlay`), `app/…/queue/PlaybackQueue.kt` (`announceCouldNotPlay`), `PlayAttempts.kt`,
-`ui/common/RefusedTapToasts.kt`.
+`ui/common/TellRefusedTaps.kt`.
 
 ## A stopped decoder is not an unsupported format, and a failure offers a way out (2026-11-27)
 
@@ -292,9 +292,9 @@ Way out (`wayOutOf`, `targets/WayOut.kt`; one snackbar action; for a picture, a 
 Listen, then the rest, and never a speaker, since 24 Dec): a torrent, Jellyfin item or Pi file is
 offered "▶️ Play on <first Pi device that is on>" through the Play on… seam; a downloaded video beyond the reach is offered
 "⬇️ Get a 1080p copy" (deletes the undecodable file, downloads again capped, [ADR 194](../adr/0194-best-means-the-best-this-device-decodes-and-a-failure-says-why-and-offers-a-way-out.md)).
-The doubled toast: the same item's problem within a second is dropped in `PlayAttempts`, identical words in
-`DuplicateTaps`, each logging why with the collector's identity. Tests: `PlaybackProblemTest`, `WayOutTest`,
-`ADuplicateProblemIsToldOnceTest`, `DuplicateTapsTest`, `AnUnplayableVideoSaysWhyWordsTest` (instrumented).
+The doubled toast: the same item's problem within a second is dropped in `PlayAttempts`, identical words of
+a failure within a second in `MessageBoard`, each logging why. Tests: `PlaybackProblemTest`, `WayOutTest`,
+`ADuplicateProblemIsToldOnceTest`, `MessageBoardTest`, `AnUnplayableVideoSaysWhyWordsTest` (instrumented).
 
 ## Dolby and DTS sound decoded in software via FFmpeg (2026-11-29)
 

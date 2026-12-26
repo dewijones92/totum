@@ -1,12 +1,10 @@
 package com.dewijones92.totum.diagnostics
 
 import android.content.Context
-import android.os.Handler
-import android.os.Looper
-import android.widget.Toast
 import androidx.annotation.StringRes
 import com.dewijones92.totum.R
 import com.dewijones92.totum.notifications.HousekeepingNotifier
+import com.dewijones92.totum.tell.Message
 
 @StringRes
 internal fun ReportFate.toastText(): Int = when (this) {
@@ -50,7 +48,10 @@ public fun announceDeliveredReports(context: Context, count: Int) {
     )
 }
 
-public fun announceReport(context: Context, fate: ReportFate) {
-    val app = context.applicationContext
-    Handler(Looper.getMainLooper()).post { Toast.makeText(app, fate.toastText(), Toast.LENGTH_LONG).show() }
+internal fun reportMessage(context: Context, fate: ReportFate): Message {
+    val words = context.getString(fate.toastText())
+    return when (fate) {
+        is ReportFate.Refused, ReportFate.NotWritten -> Message.Failure(words, "report")
+        ReportFate.Sent, is ReportFate.WillRetry, ReportFate.NothingLeft -> Message.Plain(words, "report")
+    }
 }

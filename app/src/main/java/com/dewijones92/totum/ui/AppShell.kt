@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -44,12 +42,17 @@ import com.dewijones92.totum.navigation.TabSeenStore
 import com.dewijones92.totum.navigation.TopLevelDestination
 import com.dewijones92.totum.playback.PlaybackController
 import com.dewijones92.totum.playback.PlaybackState
+import com.dewijones92.totum.tell.Message
+import com.dewijones92.totum.tell.MessageButton
+import com.dewijones92.totum.tell.MessagePlace
+import com.dewijones92.totum.tell.Teller
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.common.BannerVisibility
 import com.dewijones92.totum.ui.common.CountRecompositions
 import com.dewijones92.totum.ui.common.Dock
 import com.dewijones92.totum.ui.common.HeaderScrollHost
 import com.dewijones92.totum.ui.common.ItemActionSheet
+import com.dewijones92.totum.ui.common.LONG_OFFER_MS
 import com.dewijones92.totum.ui.common.LocalAnimationsHidden
 import com.dewijones92.totum.ui.common.LocalItemActions
 import com.dewijones92.totum.ui.common.LocalQueueSkip
@@ -59,10 +62,10 @@ import com.dewijones92.totum.ui.common.ProvidePlayStates
 import com.dewijones92.totum.ui.common.RequestNotificationPermissionOnce
 import com.dewijones92.totum.ui.common.ShellBannerEndsInPictureInPicture
 import com.dewijones92.totum.ui.common.ShellBanners
-import com.dewijones92.totum.ui.common.SnackbarOffers
 import com.dewijones92.totum.ui.common.SteadyPlayback
 import com.dewijones92.totum.ui.common.rememberBannerVisibility
 import com.dewijones92.totum.ui.common.rememberFacedFrom
+import com.dewijones92.totum.ui.common.rememberMessagePlace
 import com.dewijones92.totum.ui.common.rememberSnackbarOffers
 import com.dewijones92.totum.ui.library.LibraryScreen
 import com.dewijones92.totum.ui.motion.sharedXAxis
@@ -118,9 +121,8 @@ fun AppShell(
     // "Go to channel" / "Go to podcast" work from ANY row because the shell hosts the destination once.
     val pages = remember { ShellPages() }
     val tabs = rememberTabNavigation()
-    val snackbar = remember { SnackbarHostState() }
     val banners = rememberBannerVisibility()
-    val offers = rememberSnackbarOffers(snackbar)
+    val offers = rememberSnackbarOffers(container.teller)
     val controller = container.playbackController
     val shell by rememberShellPlayback(controller)
     CountRecompositions("shell")
@@ -140,6 +142,7 @@ fun AppShell(
         return
     }
 
+    val messages = rememberPlaceOfTheShell(container)
     val openPlayer = remember { { showFullPlayer = !container.kidLock.locked.value } }
     // The callback, not the gate, checks search: gating on it would reopen
     // the player when search closes (the gate flipping back on reads as a
@@ -153,7 +156,7 @@ fun AppShell(
     )
     AnswerOpenPlayerRequests(openPlayerRequest, controller, openPlayer)
     LaunchedEffect(openMusicPage) { openMusicPage?.let(tabs::open) }
-    AnswerCastStarts(offers)
+    AnswerCastStarts(container.teller)
     val uncover: (String) -> Unit = remember {
         {
                 why ->
@@ -182,7 +185,7 @@ fun AppShell(
                     tabs,
                     shellCovered,
                     openPlayer,
-                    snackbar.takeUnless { shellCovered },
+                    messages.takeUnless { shellCovered },
                     { selected = it }
                 ) { shortsReel = it }
 
@@ -197,7 +200,10 @@ fun AppShell(
                 // The Shorts reel is a full-screen overlay (above the nav + mini player),
                 // so vertical swipes page between shorts without the app chrome in the way.
                 shortsReel?.let { ShortsReelScreen(container, it, onBack = { shortsReel = null }) }
-                SnackbarOverTheShell(snackbar, shellCovered, Modifier.align(Alignment.BottomCenter))
+                if (shellCovered) {
+                    val bottom = Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
+                    MessageBar(container.teller, messages, bottom)
+                }
                 // Last in the Box so it draws over everything, including the full player and
                 // any overlay: "is the app doing something" is a question worth answering
                 // from whatever screen the user is on.
@@ -231,9 +237,11 @@ private fun AnswerShellRequests(
     }
 }
 
+/** Under the kid lock the locked stage lies over the shell and its bar, so what is told then is a toast. */
 @Composable
-private fun SnackbarOverTheShell(snackbar: SnackbarHostState, shellCovered: Boolean, modifier: Modifier) {
-    if (shellCovered) MessageBar(snackbar, modifier.navigationBarsPadding())
+private fun rememberPlaceOfTheShell(container: AppContainer): MessagePlace {
+    val locked by container.kidLock.locked.collectAsStateWithLifecycle()
+    return rememberMessagePlace(container.teller, open = !locked)
 }
 
 @Composable
@@ -250,17 +258,17 @@ private fun PictureInPicture(
 @Suppress("LongParameterList")
 /** Offers a retry when a cast start could not make a sound (see CastTarget). */
 @Composable
-private fun AnswerCastStarts(offers: SnackbarOffers) {
+private fun AnswerCastStarts(teller: Teller) {
     val castContext = LocalContext.current
     val castResources = LocalResources.current
     LaunchedEffect(Unit) {
         CastTarget.silentStarts.collect { start ->
-            offers.offer(
-                castResources.getString(R.string.cast_start_silent, start.device),
-                castResources.getString(R.string.cast_start_retry),
-                "cast",
-                SnackbarDuration.Long,
-            ) { CastTarget.retry(castContext, start) }
+            val again = MessageButton(castResources.getString(R.string.cast_start_retry), LONG_OFFER_MS) {
+                CastTarget.retry(castContext, start)
+            }
+            teller.tell(
+                Message.Failure(castResources.getString(R.string.cast_start_silent, start.device), "cast", again),
+            )
         }
     }
 }
@@ -294,14 +302,14 @@ private fun ShellScaffold(
     tabs: TabNavigation,
     covered: Boolean,
     onExpand: () -> Unit,
-    snackbar: SnackbarHostState?,
+    messages: MessagePlace?,
     onSelect: (TopLevelDestination) -> Unit,
     onOpenShorts: (ReelStart) -> Unit,
 ) {
     CompositionLocalProvider(LocalAnimationsHidden provides covered) {
         Scaffold(
             topBar = { ShellBanners(container, selected, banners) },
-            snackbarHost = { snackbar?.let { MessageBar(it) } },
+            snackbarHost = { messages?.let { MessageBar(container.teller, it) } },
             bottomBar = {
                 BottomBar(
                     container,

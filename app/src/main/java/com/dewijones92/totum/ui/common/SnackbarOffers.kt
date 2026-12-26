@@ -1,19 +1,18 @@
 package com.dewijones92.totum.ui.common
 
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.dewijones92.totum.common.Diag
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
+import com.dewijones92.totum.tell.Message
+import com.dewijones92.totum.tell.MessageButton
+import com.dewijones92.totum.tell.Teller
 
-class SnackbarOffers(val host: SnackbarHostState, private val scope: CoroutineScope) {
+/** What the rows and pages offer with a button, such as Undo, told through the one [Teller]. */
+class SnackbarOffers(private val teller: Teller) {
     fun offer(
         message: String,
         actionLabel: String?,
@@ -21,21 +20,28 @@ class SnackbarOffers(val host: SnackbarHostState, private val scope: CoroutineSc
         duration: SnackbarDuration = SnackbarDuration.Short,
         onAction: () -> Unit = {},
     ) {
-        scope.launch {
-            val result = host.showSnackbar(message = message, actionLabel = actionLabel, duration = duration)
-            Diag.log(tag, "dewidebug snackbar \"$message\" ($actionLabel): $result")
-            if (result == SnackbarResult.ActionPerformed) onAction()
-        }
+        Diag.log(tag, "dewidebug told \"$message\" ($actionLabel)")
+        teller.tell(Message.Plain(message, tag, actionLabel?.let { MessageButton(it, duration.atLeastMs, onAction) }))
+    }
+
+    fun failed(message: String, tag: String) {
+        Diag.log(tag, "dewidebug told \"$message\"")
+        teller.failed(message, tag)
     }
 }
+
+private val SnackbarDuration.atLeastMs: Long
+    get() = if (this == SnackbarDuration.Short) OFFER_MS else LONG_OFFER_MS
+
+private const val OFFER_MS = 4_000L
+
+/** How long a button stays that is easily missed, or whose loss would be felt. */
+internal const val LONG_OFFER_MS = 10_000L
 
 val LocalSnackbarOffers = staticCompositionLocalOf<SnackbarOffers?> { null }
 
 @Composable
-fun rememberSnackbarOffers(
-    host: SnackbarHostState,
-    scope: CoroutineScope = rememberCoroutineScope(),
-): SnackbarOffers = remember(host, scope) { SnackbarOffers(host, scope) }
+fun rememberSnackbarOffers(teller: Teller): SnackbarOffers = remember(teller) { SnackbarOffers(teller) }
 
 @Composable
 fun <T, R : Any> rememberRemoveWithUndo(
