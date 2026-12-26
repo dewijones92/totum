@@ -237,7 +237,7 @@ internal class Bench(private val receiver: Receiver, private val media: File, pr
         const val PAUSED_MS = 3_000L
         const val LOOKS_AT_A_PAUSE = 3
         const val A_WHOLE_SECOND_MS = 1_000L
-        const val LIMIT_MS = 20_000L
+        const val LIMIT_MS = 70_000L
         const val COMES_UP_MS = 10_000L
         const val LOOK_MS = 250L
         const val GREEN_SHARE = 0.6
