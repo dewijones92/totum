@@ -117,7 +117,9 @@ class LevelsTest {
     fun `a round that was left or that changed its language moves nothing`() {
         val round = Rounds(welsh, Random(6)).next(Game.COUNT)!!
         assertEquals(Progress(), Progress().ended(round, Effort(), TODAY))
-        val done = Rounds(welsh, Random(6)).next(Game.LISTEN)!!.let { (0..5).fold(it) { now, at -> now.tap(at).round } }
+        val done = Rounds(welsh, Random(6)).next(Game.LISTEN)!!.let {
+            (0..5).fold(it) { now, at -> now.tap(at).round }
+        }
         val both = Effort(languages = setOf(Language.WELSH, Language.ENGLISH))
         assertTrue(done.finished)
         assertEquals(Progress(), Progress().ended(done, both, TODAY))
@@ -186,7 +188,8 @@ class LevelsTest {
     fun `a word to practise comes up far more often`() {
         val egg = Clip(WordId("egg"), Language.WELSH)
         fun asked(settings: KidsSettings) = (1..200).count { seed ->
-            (Rounds(settings, Random(seed)).next(Game.FIND) as FindRound).questions.any { it.target.word.id == egg.word }
+            val round = Rounds(settings, Random(seed)).next(Game.FIND) as FindRound
+            round.questions.any { it.target.word.id == egg.word }
         }
         val before = asked(welsh)
         val after = asked(welsh.practising(egg, true))
