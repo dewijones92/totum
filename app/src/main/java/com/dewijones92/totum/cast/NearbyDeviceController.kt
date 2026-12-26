@@ -5,7 +5,6 @@ import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.toPlayableOrNull
 import com.dewijones92.totum.playback.PlaybackController
-import com.dewijones92.totum.playback.cast.airplay.HapCredentials
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredProtocol
 import com.dewijones92.totum.playback.cast.tv.PairedTvs

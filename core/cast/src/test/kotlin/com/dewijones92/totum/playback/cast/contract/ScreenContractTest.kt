@@ -15,7 +15,8 @@ class ScreenContractTest : CastControlContract() {
         var now = 1_000L
         val clock = { now }
         val link = ScreenLink(null, { ByteArray(0) }, clock, pollWaitMs = 0, host = ScreenHost.PI)
-        val listeners = ScreenListeners(link, TAG, ScreenWords(closed = "it was closed", silent = "it is silent"), clock)
+        val words = ScreenWords(closed = "it was closed", silent = "it stopped answering")
+        val listeners = ScreenListeners(link, TAG, words, clock)
         link.onReport = listeners::report
         val control = ScreenControl(ScreenBench.ID, link, listeners, TAG, clock, wordsFor = { WhyItFailed(it) })
         return ScreenBench(link, control.listening(), listeners::sweep) { now += it }
