@@ -300,3 +300,4 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 292 | [The copy in your hand comes first, and says so](0292-the-copy-in-your-hand-comes-first-and-says-so.md) | Accepted |
 | 293 | [The kids' games change language at a touch, and show their words](0293-the-kids-games-change-language-at-a-touch-and-show-their-words.md) | Accepted |
 | 295 | [One long journey carries what the child made from stop to stop](0295-one-long-journey-carries-what-the-child-made.md) | Accepted |
+| 300 | [Mango the otter is the mascot of the kids' corner, alive and everywhere in it](0300-mango-the-otter-is-the-mascot-of-the-kids-corner.md) | Accepted |
