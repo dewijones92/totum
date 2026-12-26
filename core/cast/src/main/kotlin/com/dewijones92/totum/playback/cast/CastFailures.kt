@@ -34,7 +34,7 @@ public class CastFailures(
             cause,
         )
         told[mediaId]?.failedLastAt = at
-        if (recent.size < threshold || mediaId in told) return false
+        if (recent.size < threshold || told.containsKey(mediaId)) return false
         Diag.warn("cast", "$mediaId: ${recent.size} failures in ${windowMs / MS_PER_S}s; telling the user: $reason")
         tvs.failed(mediaId, reason)
         tell(mediaId, what, Why(Reason.CANNOT_BE_READ, reason))
