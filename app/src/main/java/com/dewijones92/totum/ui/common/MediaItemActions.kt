@@ -221,8 +221,9 @@ fun rememberMediaItemActions(
 
                 override fun modeMessage(audio: Boolean): String {
                     val there = container.playbackController.playsOn.value?.takeIf { it.showsPictures }?.device
+                    val onADevice = if (audio) R.string.listen_there else R.string.watch_there
                     return when {
-                        there != null -> context.getString(if (audio) R.string.listen_there else R.string.watch_there, there)
+                        there != null -> context.getString(onADevice, there)
                         audio -> audioOn
                         else -> videoOn
                     }

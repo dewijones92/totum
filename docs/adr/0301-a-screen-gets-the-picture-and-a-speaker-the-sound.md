@@ -1,0 +1,52 @@
+---
+title: A screen gets the picture, a speaker the sound, and one rule decides
+kind: adr
+status: accepted
+updated: 2026-12-26
+---
+
+# 301. A screen gets the picture, a speaker the sound, and one rule decides
+
+- Status: Accepted (26 Dec 2026; the choices are Claude's while Dewi is away). Tested with stand-ins. No real TV has been tried.
+- Date: 2026-12-26
+- Extends: [ADR 70](0070-listen-and-watch-follow-the-picture-not-the-pillar.md) (Listen and Watch),
+  [ADR 201](0201-nearby-device-discovery-and-shared-kotlin-dlna-and-airplay.md) (nearby devices)
+
+## Context
+
+Whether an item goes out as sound or with its picture was decided from the phone's own mode, wherever it played. So a song with a video
+came to a TV as sound over a blank screen, and so did everything while the phone was in Listen mode. The mode answers "do I want to look at
+this phone?", which says nothing about a TV across the room.
+
+## Decision
+
+One fact, `PlaybackController.playsOn`: the device it plays on and whether that shows pictures, or nothing for this phone. The device says
+so itself (`CastControl.showsPictures`, a Chromecast's video capability). A device that does not say counts as a screen, so a TV is never
+silently taken for a speaker.
+
+One decider, `PictureRule`, answers sound or picture with a typed reason. The queue, the next item made ready, the launcher, the rows and
+Shorts all ask it; no cast code decides it again.
+
+| Where | Picture | Sound only |
+|---|---|---|
+| This phone | as before: the mode, and music only when asked for | as before |
+| A device with a screen | everything that has a picture, music too, also in Listen mode | Listen was pressed there; mobile data |
+| A device without one | never | always |
+
+- **Mobile data** counts only for bytes that come over it, and not in Watch mode. A film saved on the phone keeps its picture. The cast strip
+  says `📶 Sound only, to save mobile data` and **Show the picture** brings it, for that one item, because it costs money.
+- **Listen or Watch on a screen** holds until that device is let go and is then forgotten. The phone's saved mode is not touched, by a tap or
+  by the data saver.
+- **A device chosen while something plays**: it is loaded once more, at its place and paused if it was paused, only when the answer changed
+  and there is a picture. If the picture cannot be had, the sound goes on and a message says so. Back on the phone, the phone's mode rules.
+- **A copy saved as sound only** does not stand in for the picture on a screen, as it does not while watching. With no network it plays.
+- **A picture given up on** for an item stays given up on until it is asked for, wherever it plays.
+
+## Consequences
+
+- The Pi already answers the same for its own devices (`TargetState.showsPicture`, `TargetDeck.wantsPicture`): a kind with a picture gets the
+  picture whatever the item is. It knows no mobile data, being on the home network, and offers no Listen for a TV.
+- The kid lock and the bedtime rules are not touched. While kids' TV runs, the rule gives a TV its picture as for anyone else.
+- On mobile data at a friend's house a TV now starts with sound where Watch mode is not on. That is on purpose, and one tap changes it.
+- A saved sound-only copy of an item that came as a podcast still plays: for that pillar such a copy has always been enough.
+- Not done: the same device chosen again soon after a lost connection counts as a new visit, so Listen has to be pressed again.

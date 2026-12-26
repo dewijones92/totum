@@ -572,3 +572,17 @@ In a report: `nearby <id> would not play at <n>ms (<reason>); the queue may go o
 the device … -> the queue goes on|it waits here: <why>`; `nearby onEnded … short of its end, so it waits here`; `the look for a picture
 took <n>ms`. Not seen on a real TV. Why:
 [ADR 201](../adr/0201-nearby-device-discovery-and-shared-kotlin-dlna-and-airplay.md)'s last amendment.
+
+## Sound or picture on a device (2026-12-26, [ADR 301](../adr/0301-a-screen-gets-the-picture-and-a-speaker-the-sound.md))
+
+A device with a screen gets the picture of whatever has one, music too, also when the phone is in Listen mode. A speaker gets the sound.
+
+- On mobile data a TV gets the sound, unless Watch is the mode or the item is saved on the phone. The strip says
+  `📶 Sound only, to save mobile data`; **Show the picture** brings the picture for that one item.
+- Listen or Watch pressed while on a TV holds until the TV is let go. The phone's saved mode stays as it is.
+- Choosing a TV while a song plays as sound brings its picture at the same place, and back on the phone it is sound again. When the picture
+  cannot be loaded the sound goes on: `🎧 <title> goes on as sound on <TV>: its picture could not be loaded`.
+
+In a report: `<id> as Sound(why=…)` or `Picture(why=…)` with `mode=`, `metered=`, `on=`, `listenThere=` and `overTheNetwork=`; `<id> goes
+from … to … on <device>`; `it plays on <device> now; sound or picture changed=`; `Listen counts on <device> until it is let go`. Not seen on
+a real TV.

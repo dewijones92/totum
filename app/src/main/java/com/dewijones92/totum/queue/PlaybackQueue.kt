@@ -1331,6 +1331,7 @@ class PlaybackQueue(
         val changed = rescueIntent.keeping(id, "switch", "the device changed") {
             play(item, state.positionMs, retry = true)
         }
+        if (!changed) _soundOrPicture.compareAndSet(id to wanted, id to now)
         if (!changed && !wanted.isSound) _notices.tryEmit(QueueNotice.StaysWithoutItsPicture(item, device))
         return changed
     }
