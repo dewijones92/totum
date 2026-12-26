@@ -1,0 +1,60 @@
+package com.dewijones92.totum.kids
+
+import kotlin.random.Random
+
+public class Rounds(
+    public val settings: KidsSettings,
+    private val random: Random = Random.Default,
+    recorded: Set<Clip> = emptySet(),
+) {
+    private val known = Language.entries.associateWith { settings.words(it, recorded).toSet() }
+    private val bags = Language.entries.associateWith(::bag)
+    private val played = mutableMapOf<Game, Int>()
+    private var last: Language? = null
+
+    public val games: List<Game> = Game.entries.filter { it in settings.games && languages(it).isNotEmpty() }
+
+    public val languages: List<Language> = Language.entries.filter { on -> games.any { on in languages(it) } }
+
+    public fun languages(game: Game): List<Language> =
+        Language.entries.filter { it in settings.languages && game.rules.possible(bags.getValue(it)) }
+
+    public fun greeting(language: Language): Clip? =
+        Words.greeting.takeIf { it in known.getValue(language) }?.clip(language)
+
+    public fun next(game: Game, chosen: Language? = null): Round? {
+        val possible = languages(game)
+        val language = chosen?.takeIf { it in possible } ?: nextLanguage(possible) ?: return null
+        last = language
+        val before = played.getOrDefault(game, 0)
+        played[game] = before + 1
+        return game.rules.deal(bags.getValue(language), before)
+    }
+
+    public fun others(round: Round): List<Language> {
+        val possible = languages.filter { it != round.language && known.getValue(it).containsAll(round.words) }
+        return possible.filter { it > round.language } + possible.filter { it < round.language }
+    }
+
+    public fun turned(round: Round, to: Language? = others(round).firstOrNull()): Round? {
+        if (to == null || to !in others(round)) return null
+        last = to
+        return round.inLanguage(to)
+    }
+
+    private fun nextLanguage(possible: List<Language>): Language? {
+        val before = last ?: return possible.randomOrNull(random)
+        return possible.firstOrNull { it > before } ?: possible.firstOrNull()
+    }
+
+    private fun bag(language: Language): Bag {
+        val own = known.getValue(language)
+        val others = settings.languages.map { known.getValue(it) }
+        val shared = own.filter { word -> word.set == WordSet.NUMBERS || others.all { word in it } }.toSet()
+        return Bag(language, shared, random).takeIf { it.looks >= PLENTY } ?: Bag(language, own, random)
+    }
+
+    private companion object {
+        const val PLENTY = 8
+    }
+}

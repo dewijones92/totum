@@ -1,0 +1,30 @@
+name: Mango moves
+on: { push: { branches: [scratch/kids-mango] } }
+permissions: { contents: read }
+concurrency: { group: kids-mango, cancel-in-progress: true }
+jobs:
+  mango:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - run: |
+          set +e; mkdir -p out
+          (timeout 150 sudo apt-get install -y -q librsvg2-bin ffmpeg > apt.txt 2>&1 || (sudo apt-get update -q; timeout 200 sudo apt-get install -y -q librsvg2-bin ffmpeg) >> apt.txt 2>&1) &
+          ./gradlew --no-daemon --continue :lib:kids:test > gradle.txt 2>&1; code=$?
+          tail -60 gradle.txt; cp gradle.txt out/; wait; tail -3 apt.txt; exit $code
+      - if: ${{ !cancelled() }}
+        timeout-minutes: 3
+        run: |
+          mkdir -p out; cd lib/kids/build/mango || exit 0
+          time rsvg-convert sheet.svg -o "$GITHUB_WORKSPACE/out/sheet.png"
+          time (ls f*.svg | xargs -P 4 -I{} rsvg-convert {} -o {}.png)
+          time ffmpeg -nostdin -loglevel error -framerate 12.5 -i f%04d.svg.png -i squeaks.wav -c:a aac -b:a 128k -pix_fmt yuv420p -c:v libx264 -crf 20 "$GITHUB_WORKSPACE/out/mango.mp4"
+          ffmpeg -nostdin -loglevel error -i things.wav -c:a aac -b:a 128k "$GITHUB_WORKSPACE/out/things.m4a"
+          ffmpeg -nostdin -loglevel error -i "$GITHUB_WORKSPACE/out/mango.mp4" -vf "fps=2.5,scale=230:-1,tile=9x11" -frames:v 1 "$GITHUB_WORKSPACE/out/strip.png"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: mango, path: out }

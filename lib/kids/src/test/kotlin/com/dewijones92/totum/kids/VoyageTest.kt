@@ -1,0 +1,100 @@
+package com.dewijones92.totum.kids
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.random.Random
+
+class VoyageTest {
+    private val cow = Passenger.Ours("🐮", WordId("cow"))
+    private val cake = Cake(layers = 2).begin(WordId("blue"), Dot(0.2f, 0.2f)).draw(Dot(0.4f, 0.3f)).copy(candles = 3)
+    private val packed = Luggage(listOf(cow), cake)
+
+    private fun after(vararg stops: Stop) = stops.fold(Voyage()) { voyage, stop -> voyage.finished(stop, packed) }
+
+    @Test
+    fun `the train goes on by one stop, and what was made goes along`() {
+        val voyage = after(Stop.PATCH, Stop.BAKERY)
+        assertEquals(Stop.FLIGHT, voyage.train)
+        assertEquals(packed, voyage.luggage)
+        assertEquals(setOf(Stop.PATCH, Stop.BAKERY), voyage.stickers)
+    }
+
+    @Test
+    fun `after the party the next ride begins empty, and every place stays open`() {
+        val voyage = after(Stop.PATCH, Stop.BAKERY, Stop.FLIGHT, Stop.PARTY)
+        assertEquals(1, voyage.ride)
+        assertEquals(Stop.PATCH, voyage.train)
+        assertEquals(Luggage(), voyage.luggage)
+        assertEquals("the cake of the last party can be looked at", cake, voyage.lastCake)
+        assertTrue(Stop.entries.all(voyage::open))
+    }
+
+    @Test
+    fun `a stop that was reached is open, and one further on is not there yet`() {
+        val voyage = after(Stop.PATCH)
+        assertTrue(voyage.open(Stop.PATCH) && voyage.open(Stop.BAKERY))
+        assertFalse(voyage.open(Stop.PARTY))
+    }
+
+    @Test
+    fun `playing an earlier stop again leaves the train, and its new cake travels`() {
+        val other = packed.copy(cake = Cake(layers = 1))
+        val voyage = after(Stop.PATCH, Stop.BAKERY).finished(Stop.BAKERY, other)
+        assertEquals(Stop.FLIGHT, voyage.train)
+        assertEquals(other, voyage.luggage)
+    }
+
+    @Test
+    fun `a child who leaves in the middle finds the train and the half painted cake again`() {
+        val half = Luggage(listOf(cow), cake.copy(candles = 0))
+        val voyage = Voyage.decode(Voyage.encode(after(Stop.PATCH).keeping(Stop.BAKERY, half)))
+        assertEquals(Stop.BAKERY, voyage.train)
+        assertEquals(half, voyage.luggage)
+        assertFalse(Stop.BAKERY in voyage.stickers)
+    }
+
+    @Test
+    fun `no birthday has as many candles as the one before, and every number from one to five comes`() {
+        val random = Random(7)
+        val birthdays = generateSequence(Voyage(train = Stop.PARTY)) {
+            it.finished(Stop.PARTY, packed, random).copy(train = Stop.PARTY)
+        }.map(Voyage::candles).take(60).toList()
+        assertTrue(birthdays.zipWithNext().all { (one, next) -> one != next })
+        assertEquals(Voyage.CANDLES.toSet(), birthdays.toSet())
+    }
+
+    @Test
+    fun `playing a later stop of an earlier ride again changes nothing on this one`() {
+        val voyage = after(Stop.PATCH, Stop.BAKERY, Stop.FLIGHT, Stop.PARTY)
+        assertEquals(voyage, voyage.finished(Stop.PARTY, packed))
+    }
+
+    @Test
+    fun `a friend added on this device travels like any other, and a deleted one is nowhere any more`() {
+        val own = Passenger.Own(3)
+        val voyage = Voyage(birthday = own).finished(Stop.PATCH, packed.copy(friends = listOf(cow, own)))
+        assertEquals(voyage, Voyage.decode(Voyage.encode(voyage)))
+        val without = voyage.without(own)
+        assertEquals(listOf(cow), without.luggage.friends)
+        assertEquals(Voyage.MANGO, without.birthday)
+        assertFalse("\"number\"" in Voyage.encode(without))
+    }
+
+    @Test
+    fun `it goes on where it stopped`() {
+        val voyage = after(Stop.PATCH, Stop.BAKERY)
+        assertEquals(voyage, Voyage.decode(Voyage.encode(voyage)))
+        assertEquals(Voyage(), Voyage.decode("{}"))
+    }
+
+    @Test
+    fun `however long a child paints, the cake stays small enough to keep`() {
+        val painted = (0..5_000).fold(Cake(layers = 1).begin(WordId("red"), Dot(0f, 0f))) { now, nth ->
+            now.draw(Dot(nth % 2 * 0.5f, 0.5f)).with(Topping("🍓", Dot(0.5f, 0.5f)))
+        }
+        assertEquals(Cake.MOST_DOTS, painted.lines.sumOf { it.dots.size })
+        assertEquals(Cake.MOST_TOPPINGS, painted.toppings.size)
+    }
+}
