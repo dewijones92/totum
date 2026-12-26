@@ -203,9 +203,8 @@ class SharedMediaTest {
 
     @Test
     fun `the phone stays awake for a TV that plays an original, also when no shared file is asked for`() {
-        val song = File(dir, "song.mp3").apply {
-            writeBytes(checkNotNull(javaClass.getResourceAsStream("/cast/song.mp3")).use { it.readBytes() })
-        }
+        val bytes = checkNotNull(javaClass.getResourceAsStream("/cast/song.mp3")).use { it.readBytes() }
+        val song = File(dir, "song.mp3").apply { writeBytes(bytes) }
 
         isHeldUntilLetGo("song") {
             val original = server.originalFor(CastItem("song", song.path), "TV", TakesFiles { TakesFile.As(it.type) })
