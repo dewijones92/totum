@@ -13,9 +13,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
+import com.dewijones92.totum.common.DeviceWord
 import com.dewijones92.totum.data.home.PiKnowledge
 import com.dewijones92.totum.domain.CopyPlace
 import com.dewijones92.totum.domain.DownloadState
@@ -35,6 +37,22 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 internal val LocalPiKnowledge = staticCompositionLocalOf<State<PiKnowledge>> { mutableStateOf(PiKnowledge.NoPi) }
+
+/** Files of another device that cannot be played here, and what to call that device (ADR 296). */
+internal val LocalFilesElsewhere =
+    staticCompositionLocalOf<State<Map<MediaItemId, String>>> { mutableStateOf(emptyMap()) }
+
+@Composable
+internal fun fileElsewhere(id: MediaItemId): String? {
+    val elsewhere = LocalFilesElsewhere.current
+    val word by remember(elsewhere, id) { derivedStateOf { elsewhere.value[id] } }
+    return word
+}
+
+@Composable
+internal fun onlyElsewhereLine(word: String): KeptLine = KeptLine(
+    stringResource(if (word == DeviceWord.word) R.string.kept_only_on_another else R.string.kept_only_elsewhere, word),
+)
 
 internal val LocalPinHoldings = staticCompositionLocalOf<PinHoldings?> { null }
 
@@ -133,6 +151,10 @@ internal fun KeptLines(
     style: TextStyle = MaterialTheme.typography.labelSmall,
     saysOffline: Boolean = false,
 ) {
+    fileElsewhere(item.id)?.let { word ->
+        NoteKept(shownOn, item.id.value, KeptAnswer.OTHER_DEVICE)
+        return KeptText(listOf(onlyElsewhereLine(word)), modifier, style)
+    }
     val kept = keptWhereOf(item, download)
     KeptLines(kept, item.id.value, shownOn, nothingHere(download), modifier, style, saysOffline)
 }

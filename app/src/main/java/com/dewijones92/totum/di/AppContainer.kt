@@ -9,6 +9,7 @@ import com.dewijones92.totum.R
 import com.dewijones92.totum.SharedPages
 import com.dewijones92.totum.account.SharedPrefsTokenStore
 import com.dewijones92.totum.ai.AiFeatures
+import com.dewijones92.totum.ai.FOR_YOU_PLAYLIST
 import com.dewijones92.totum.ai.aiFeaturesOf
 import com.dewijones92.totum.audiobooks.BookPlayer
 import com.dewijones92.totum.backup.BackupService
@@ -27,6 +28,7 @@ import com.dewijones92.totum.cast.CastTarget
 import com.dewijones92.totum.cast.NearbyDeviceController
 import com.dewijones92.totum.cast.SharedPrefsAirPlayCredentialStore
 import com.dewijones92.totum.cast.nearbySearchWanted
+import com.dewijones92.totum.common.DeviceWord
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.FirstUses
 import com.dewijones92.totum.common.HomeServerAuth
@@ -110,6 +112,9 @@ import com.dewijones92.totum.data.notforme.FileNotForMeStore
 import com.dewijones92.totum.data.notforme.NotForMe
 import com.dewijones92.totum.data.phone.google.GooglePhotosConfig
 import com.dewijones92.totum.data.playlist.LocalPlaylistStore
+import com.dewijones92.totum.data.playlist.shared.PlaylistSharing
+import com.dewijones92.totum.data.playlist.shared.PlaylistSyncClient
+import com.dewijones92.totum.data.playlist.shared.SharingDevice
 import com.dewijones92.totum.data.podcast.DefaultPodcastRepository
 import com.dewijones92.totum.data.podcast.PodcastRepository
 import com.dewijones92.totum.data.podcast.subscribedSources
@@ -154,6 +159,7 @@ import com.dewijones92.totum.database.RoomFeedCache
 import com.dewijones92.totum.database.RoomLocalPlaylistStore
 import com.dewijones92.totum.database.RoomPlayHistoryStore
 import com.dewijones92.totum.database.RoomPlaybackProgressStore
+import com.dewijones92.totum.database.RoomPlaylistNotes
 import com.dewijones92.totum.database.RoomQueueStore
 import com.dewijones92.totum.database.RoomReconciledAccountProgress
 import com.dewijones92.totum.database.RoomSourceGroupStore
@@ -238,6 +244,7 @@ import com.dewijones92.totum.downloads.home.PrefsKeptAtHome
 import com.dewijones92.totum.downloads.home.chosenForHome
 import com.dewijones92.totum.downloads.home.sendHome
 import com.dewijones92.totum.downloads.home.tellLargerThanAsked
+import com.dewijones92.totum.downloads.observeStandings
 import com.dewijones92.totum.durations.LengthBackfill
 import com.dewijones92.totum.durations.lengthBackfillOf
 import com.dewijones92.totum.durations.startLearningLengthsFromPlayback
@@ -376,6 +383,10 @@ import com.dewijones92.totum.playback.startActiveModes
 import com.dewijones92.totum.playback.startPlaybackContext
 import com.dewijones92.totum.playback.startStreamRecovery
 import com.dewijones92.totum.playback.withPlayerChoices
+import com.dewijones92.totum.playlists.CopiesOfFiles
+import com.dewijones92.totum.playlists.PlaylistsBeforeSharing
+import com.dewijones92.totum.playlists.SharedPlaylists
+import com.dewijones92.totum.playlists.SharingMoments
 import com.dewijones92.totum.polite.Politeness
 import com.dewijones92.totum.polite.PrefsVisitorIdStore
 import com.dewijones92.totum.queue.BesideStream
@@ -464,6 +475,7 @@ import com.dewijones92.totum.ui.common.formatClock
 import com.dewijones92.totum.ui.common.toMediaItem
 import com.dewijones92.totum.ui.player.GestureLock
 import com.dewijones92.totum.ui.player.sharedPrefsGestureLockStore
+import com.dewijones92.totum.ui.settings.signedInToHome
 import com.dewijones92.totum.update.AppUpdateInstaller
 import com.dewijones92.totum.update.PrefsLastSeenVersion
 import com.dewijones92.totum.update.WhatsNew
@@ -713,6 +725,9 @@ interface AppContainer {
     /** User-curated local playlists, mixing podcasts and videos. */
     val localPlaylistStore: LocalPlaylistStore
 
+    /** The same playlists on every device signed in to the Pi (ADR 296). */
+    val sharedPlaylists: SharedPlaylists
+
     /** Recently-played items across both pillars. */
     val playHistoryStore: PlayHistoryStore
 
@@ -811,6 +826,8 @@ interface AppContainer {
      * called unconditionally at app start rather than when an account appears.
      */
     fun startWatchHistorySync()
+
+    fun startSharingPlaylists()
 
     /**
      * Load the signed-in account's subscribed channels into [accountSubscriptions]
@@ -1366,6 +1383,7 @@ class DefaultAppContainer(
             ),
             phoneVersion = BuildConfig.VERSION_NAME,
             onNewerPi = { appUpdate.newerBuildSeen(it, "the Pi") },
+            onPlaylistsNumber = { sharedPlaylists.heardOfNumber(it) },
         ).also {
             it.shareSender = { text -> sendHome().send(text) }
             it.phoneInbox = phoneInboxApi()
@@ -1493,6 +1511,7 @@ class DefaultAppContainer(
                     "player-choices" to playbackSpeedStore.saves.combine(volumeBoostStore.saves, ::Pair),
                 ),
                 alarmsUntouched = dailyAlarms::hasOnlyUntouchedReadyMade,
+                forYouName = context.getString(R.string.for_you_playlist_name),
                 restoredOnANewPhone = dailyAlarms::restoredOnANewPhone,
             ),
         )
@@ -2048,7 +2067,7 @@ class DefaultAppContainer(
                 modes = { activeModes.value },
                 liveStreams = liveStates::diagnostics,
                 radio = { mapOf("radio.live" to musicRadio.liveSummary()) },
-                home = { homeDownloads.diagnostics() },
+                home = { homeDownloads.diagnostics() + sharedPlaylists.diagnostics() },
                 pictureCeiling = { mediaId -> videoPlaybackLauncher.pictureCeilingOf(mediaId)?.text },
                 decodeLimits = videoPlaybackLauncher::decodeLimitsExplained,
                 firstUses = FirstUses::report,
@@ -2276,8 +2295,50 @@ class DefaultAppContainer(
 
     private val sourceArtworkNow by lazy { sourceArtwork.stateIn(applicationScope, SharingStarted.Eagerly, emptyMap()) }
 
-    override val localPlaylistStore: LocalPlaylistStore by lazy {
-        RoomLocalPlaylistStore(database.localPlaylistDao())
+    override val localPlaylistStore: LocalPlaylistStore by lazy { playlistSharing.store }
+
+    private val playlistsBeforeSharing by lazy {
+        PlaylistsBeforeSharing(context, { backupService.createOfPlaylists() })
+    }
+
+    private val sharePlaylists: StateFlow<Boolean> by lazy {
+        appPreferences.settings.map { it.sharePlaylists }
+            .stateIn(applicationScope, SharingStarted.Eagerly, appPreferences.settings.value.sharePlaylists)
+    }
+
+    private val playlistSharing: PlaylistSharing by lazy {
+        PlaylistSharing(
+            own = RoomLocalPlaylistStore(database.localPlaylistDao()),
+            notes = RoomPlaylistNotes(database),
+            api = {
+                appPreferences.settings.value.homeServerBase.takeIf { it.isNotBlank() }?.let { base ->
+                    PlaylistSyncClient(transferClient, "https://totum.$base/fetch") {
+                        appPreferences.settings.value.homeServerToken
+                    }
+                }
+            },
+            on = sharePlaylists,
+            device = SharingDevice({ DeviceWord.word }, setOf(FOR_YOU_PLAYLIST), playlistsBeforeSharing::keep),
+        )
+    }
+
+    override val sharedPlaylists: SharedPlaylists by lazy {
+        SharedPlaylists(
+            playlistSharing,
+            SharingMoments(
+                on = sharePlaylists,
+                signedIn = appPreferences.settings.map { it.signedInToHome() },
+                screenShown = screenShown,
+                online = networkStatus.onlineChanges(),
+            ),
+            CopiesOfFiles(homeDownloads.knowledge, downloadManager.observeStandings()),
+            applicationScope,
+        )
+    }
+
+    override fun startSharingPlaylists() {
+        sharedPlaylists.start()
+        applicationScope.launch { playlistsBeforeSharing.deleteOld() }
     }
 
     override val sourceLocator: SourceLocator by lazy {

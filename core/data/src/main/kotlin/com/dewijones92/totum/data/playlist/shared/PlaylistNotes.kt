@@ -54,6 +54,7 @@ public data class SharingState(
     val deleted: List<DeletedPlaylist> = emptyList(),
     /** What a restore wrote here before the first join, as list and key. */
     val fromBackup: Set<String> = emptySet(),
+    val cameFromElsewhere: Set<String> = emptySet(),
 )
 
 /**

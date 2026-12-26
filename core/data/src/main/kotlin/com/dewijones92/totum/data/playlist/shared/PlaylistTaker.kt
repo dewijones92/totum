@@ -5,7 +5,13 @@ import com.dewijones92.totum.data.playlist.RemovedPlaylist
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlaylistId
 
-internal class TookNews(val together: Set<String>, val added: Int, val removed: Int, val missing: Int)
+internal class TookNews(
+    val together: Set<String>,
+    val newLists: Set<String>,
+    val added: Int,
+    val removed: Int,
+    val missing: Int,
+)
 
 /**
  * Makes this device's playlists what the Pi says, with the changes that still wait here on top. Every call is made
@@ -19,12 +25,14 @@ internal class PlaylistTaker(
     private var removed = 0
     private var missing = 0
     private val together = mutableSetOf<String>()
+    private val newLists = mutableSetOf<String>()
 
     suspend fun take(news: PlaylistNews, asked: List<WaitingChange>): TookNews {
         added = 0
         removed = 0
         missing = 0
         together.clear()
+        newLists.clear()
         val before = notes.links().mapTo(HashSet()) { it.shared }
         news.joined.forEach { (named, real) -> joined(named, real) }
         val sent = asked.map { it.copy(change = it.change.copy(list = news.joined[it.change.list] ?: it.change.list)) }
@@ -37,7 +45,7 @@ internal class PlaylistTaker(
         news.goneLists.forEach { goneList(it) }
         val rowsSent = sent.filter { it.itemId != null }.associate { it.change.key to it.itemId }
         news.lists.forEach { takeList(it, rowsSent, known = it.id in before) }
-        return TookNews(together.toSet(), added, removed, missing)
+        return TookNews(together.toSet(), newLists.toSet(), added, removed, missing)
     }
 
     private suspend fun linkTo(shared: String) = notes.links().firstOrNull { it.shared == shared }
@@ -151,6 +159,7 @@ internal class PlaylistTaker(
         val id = PlaylistId(news.id)
         if (store.nameOf(id) == null) {
             store.restore(RemovedPlaylist(id, news.name, news.createdAtMs, emptyList()))
+            newLists += id.value
             added++
         }
         return ListLink(news.id, news.id)

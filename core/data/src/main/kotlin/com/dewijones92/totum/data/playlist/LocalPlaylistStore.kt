@@ -45,6 +45,9 @@ public interface LocalPlaylistStore {
 
     public suspend fun learnFacts(resolved: MediaItem)
 
+    /** Playlists another device made and nobody has touched here: they are no sign that this device is in use. */
+    public suspend fun cameFromElsewhere(): Set<PlaylistId> = emptySet()
+
     /** Runs [restore], whose writes come from a backup and are therefore old. */
     public suspend fun <T> fromABackup(restore: suspend () -> T): T = restore()
 }

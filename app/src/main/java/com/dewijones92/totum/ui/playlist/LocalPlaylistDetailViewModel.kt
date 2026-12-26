@@ -34,6 +34,7 @@ import com.dewijones92.totum.stars.Stars
 import com.dewijones92.totum.stars.starredWithLikes
 import com.dewijones92.totum.ui.common.toMediaItem
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -54,6 +55,7 @@ class LocalPlaylistDetailViewModel(
     private val stars: Stars? = null,
     accountLikes: YouTubePlaylists? = null,
     val playlistRemovals: PlaylistRemovals,
+    private val filesElsewhere: StateFlow<Map<MediaItemId, String>> = MutableStateFlow(emptyMap()),
 ) : ViewModel() {
 
     val isStarred: Boolean = id == STARRED_PLAYLIST
@@ -106,9 +108,19 @@ class LocalPlaylistDetailViewModel(
         )
     }
 
+    /** Without the files that only another device can play. */
+    fun playable(): List<PlayableItem> {
+        val elsewhere = filesElsewhere.value
+        val here = items.value.filter { it.item.id !in elsewhere }
+        if (here.size < items.value.size) {
+            Diag.log("playlist", "dewidebug ${items.value.size - here.size} file(s) of another device are passed over")
+        }
+        return here
+    }
+
     /** Queues the whole playlist as one removable run, placed where [placement] says. */
     fun playAll(placement: PlayPlacement = PlayPlacement.NOW) {
-        queue.placeAll(placement, items.value, group())
+        queue.placeAll(placement, playable(), group())
     }
 
     /** Play from [item] to the end (the tapped item now, the rest queued as a run). */
@@ -117,7 +129,7 @@ class LocalPlaylistDetailViewModel(
             chooser,
             "local playlist row",
             name.value,
-            RunFromRow(items.value, item.item.id, group(), nowKeepsTheListAbove = false),
+            RunFromRow(playable(), item.item.id, group(), nowKeepsTheListAbove = false),
         )
     }
 
@@ -192,6 +204,7 @@ class LocalPlaylistDetailViewModel(
                     stars = container.stars,
                     accountLikes = container.youTubePlaylists,
                     playlistRemovals = PlaylistRemovals(container.localPlaylistStore, container.applicationScope),
+                    filesElsewhere = container.sharedPlaylists.filesElsewhere,
                 )
             }
         }

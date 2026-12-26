@@ -218,6 +218,7 @@ public class PlaylistSharing(
                 batch = null,
                 heardAtMs = clock(),
                 deleted = news.deleted ?: state.deleted,
+                cameFromElsewhere = state.cameFromElsewhere + took.newLists,
                 together = if (state.joining) state.together + took.together else emptySet(),
             ),
         )

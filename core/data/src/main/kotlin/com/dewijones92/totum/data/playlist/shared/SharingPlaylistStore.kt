@@ -39,10 +39,17 @@ public class SharingPlaylistStore internal constructor(
         return done
     }
 
+    override suspend fun cameFromElsewhere(): Set<PlaylistId> =
+        notes.state().cameFromElsewhere.mapTo(HashSet()) { PlaylistId(it) }
+
     private suspend fun recording(id: PlaylistId, item: PlayableItem? = null, write: suspend (Boolean) -> Unit) {
         val restoring = currentCoroutineContext()[Restoring]
         restoring?.wrote?.add(PlaylistScribe.restoredMark(id, item))
-        if (scribe.shares(id) && notes.state().joined) write(restoring != null)
+        val state = notes.state()
+        if (id.value in state.cameFromElsewhere) {
+            notes.save(state.copy(cameFromElsewhere = state.cameFromElsewhere - id.value))
+        }
+        if (scribe.shares(id) && state.joined) write(restoring != null)
     }
 
     override suspend fun create(name: String): PlaylistId = notes.together {

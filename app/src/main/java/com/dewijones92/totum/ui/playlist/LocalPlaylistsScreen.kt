@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
@@ -24,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,6 +69,8 @@ fun LocalPlaylistsScreen(
     val viewModel: LocalPlaylistsViewModel = viewModel(factory = LocalPlaylistsViewModel.factory(container))
     val playlists by viewModel.playlists.collectAsStateWithLifecycle()
     val offline by viewModel.offline.collectAsStateWithLifecycle()
+    val deleted by container.sharedPlaylists.sharing.recentlyDeleted.collectAsStateWithLifecycle(emptyList())
+    var deletedOpen by rememberSaveable { mutableStateOf(false) }
     val resources = LocalResources.current
     var creating by remember { mutableStateOf(false) }
     val listFilter = rememberListFilter("local-playlists")
@@ -82,6 +86,7 @@ fun LocalPlaylistsScreen(
                     )
                 }
             }
+            SharingSignLine(container.sharedPlaylists, container.applicationScope)
             PlaylistList(
                 playlists,
                 offline,
@@ -93,7 +98,11 @@ fun LocalPlaylistsScreen(
                     container.collectionDownloads.ask(title, "the playlists list") { viewModel.everythingIn(chosen) }
                 },
                 onDelete = rememberDeletePlaylistsWithUndo(viewModel.removals),
-            )
+            ) {
+                recentlyDeleted(deleted, deletedOpen, onOpen = { deletedOpen = it }) {
+                    container.sharedPlaylists.bringBack(it.id)
+                }
+            }
         }
     }
 
@@ -185,17 +194,23 @@ private fun PlaylistList(
     onOpen: (PlaylistId) -> Unit,
     onDownload: (List<LocalPlaylist>) -> Unit,
     onDelete: (List<LocalPlaylist>) -> Unit,
+    atTheEnd: LazyListScope.() -> Unit,
 ) {
     val selection = rememberSelection("local-playlists")
     if (playlists.isEmpty()) {
-        Text(
-            text = stringResource(R.string.local_playlists_empty),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(32.dp),
-        )
+        LazyColumn(Modifier.fillMaxSize()) {
+            item(key = "none") {
+                Text(
+                    text = stringResource(R.string.local_playlists_empty),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(32.dp),
+                )
+            }
+            atTheEnd()
+        }
         return
     }
     FilterableList("local-playlists", playlists, { listOf(it.name) }, filter = listFilter) { shown, _ ->
@@ -217,6 +232,7 @@ private fun PlaylistList(
                     PlaylistRow(playlist, offline[playlist.id], onClick = { onOpen(playlist.id) })
                     HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
                 }
+                atTheEnd()
             }
         }
     }
