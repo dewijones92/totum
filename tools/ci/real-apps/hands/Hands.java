@@ -153,7 +153,7 @@ public final class Hands extends Instrumentation {
 
     private AccessibilityNodeInfo find(AccessibilityNodeInfo node, Pattern wanted) {
         String said = said(node);
-        if (said != null && node.isEnabled() && wanted.matcher(said).find()) return node;
+        if (said != null && node.isEnabled() && node.isVisibleToUser() && wanted.matcher(said).find()) return node;
         for (int i = 0; i < node.getChildCount(); i++) {
             AccessibilityNodeInfo child = node.getChild(i);
             AccessibilityNodeInfo found = child == null ? null : find(child, wanted);
