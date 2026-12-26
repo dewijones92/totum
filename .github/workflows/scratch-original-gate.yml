@@ -1,11 +1,11 @@
 name: Scratch original gate
 on:
   push:
-    branches: ["scratch/original-gate"]
+    branches: ["scratch/original-gate-red"]
 permissions:
   contents: read
 concurrency:
-  group: scratch-original-gate
+  group: scratch-original-gate-red
   cancel-in-progress: true
 jobs:
   gate:
@@ -16,14 +16,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - part: rules
-            tasks: detekt cpdCheck
-          - part: core
-            tasks: :core:cast:test :core:playback:testDebugUnitTest :core:playback:compileDebugAndroidTestKotlin
-          - part: cli
-            tasks: :cli:test
-          - part: app
-            tasks: :app:compileDebugAndroidTestKotlin :app:compileDebugUnitTestKotlin
+          - part: red
+            tasks: :core:cast:test --tests *KeptStreamsTest --tests *CastStreamServerTest --tests *CastStreamServerHlsRelayTest
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/gate-tools

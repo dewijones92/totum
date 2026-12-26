@@ -15,6 +15,7 @@ internal class KeptStreams(private val most: Int = MOST) {
 
     @Synchronized
     fun askedFor(token: String) {
+        if (token.isNotEmpty()) return
         if (!leastRecentFirst.remove(token)) return
         leastRecentFirst.add(token)
         lastAskedFor.remove(token)
