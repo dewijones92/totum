@@ -7,6 +7,17 @@
     <string name="kids_nothing_left">🧸 Nothing is left to play. Switch on a language and a game below.</string>
     <string name="kids_way_out">When Android asks, tap Got it. If it never asks, switch on App pinning in Settings. To leave: unpin the app the way Android shows you when the games open. If Android did not pin it, hold the top left corner for 3 seconds.</string>
     <string name="kids_quiet">Starting pauses what plays on this phone, in other apps too. It stays paused until you press play. A speaker or TV is left alone.</string>
+    <string name="kids_driver">Who drives the train</string>
+    <string name="kids_driver_detail">🚂 A name and a face for the engine, if you like. They stay on this phone: not in your backup, not in a report, not on your home server. A photo is made small, and the place and time inside it are left out.</string>
+    <string name="kids_driver_name">Name</string>
+    <string name="kids_driver_photo">📷 Choose a photo</string>
+    <string name="kids_driver_unread">❌ This photo could not be used. The old one stays.</string>
+    <string name="kids_driver_hello">👋 “Hello, …”</string>
+    <string name="kids_driver_forget">🗑️ Delete the name, the face and the hello</string>
+    <string name="kids_driver_cut">Move the face into the circle</string>
+    <string name="kids_driver_cut_detail">Your photo. Drag to move it, pinch to come closer.</string>
+    <string name="kids_driver_closer">Closer</string>
+    <string name="kids_driver_use">✅ Use it</string>
     <string name="kids_languages">Languages</string>
     <string name="kids_voiced_mandarin">Mandarin</string>
     <string name="kids_voiced_welsh">Welsh, with the words and the voice of the south</string>

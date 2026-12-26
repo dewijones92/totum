@@ -46,6 +46,7 @@ internal fun Train(
     travelled: () -> Float = { 0f },
 ) {
     val engine = rememberPicture("🚂")
+    val crew = rememberCrew()
     val loads = List(wagons) { wagon -> rememberLoad(aboard.getOrNull(wagon)) }
     BoxWithConstraints(modifier.fillMaxWidth().testTag(KIDS_TRAIN_TAG), contentAlignment = Alignment.BottomStart) {
         val long = wagonIn(maxWidth.value, wagons, tallest.value).dp
@@ -72,6 +73,7 @@ internal fun Train(
                     val hum = sin(clock.floatValue * 5f) * unit * 0.01f
                     val foot = Offset(start + unit * 0.66f, rail(unit) + unit * 0.08f + hum)
                     engine?.let { picture(it, foot, unit * 1.3f) }
+                    drawCrew(crew, foot, unit * 1.3f)
                 },
         )
     }

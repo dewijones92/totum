@@ -1,0 +1,158 @@
+@file:Suppress("MagicNumber")
+
+package com.dewijones92.totum.ui.kids
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.dewijones92.totum.kids.DriverSeen
+import com.dewijones92.totum.kids.Face
+import com.dewijones92.totum.theme.KidsInk
+import com.dewijones92.totum.theme.KidsLight
+
+internal val LocalDriver = compositionLocalOf { DriverSeen() }
+
+internal class Crew(val face: ImageBitmap?, val photo: Boolean, val name: TextLayoutResult?)
+
+@Composable
+internal fun rememberCrew(): Crew {
+    val seen = LocalDriver.current
+    val animal = seen.driver.animal?.takeIf { seen.driver.face == Face.ANIMAL }?.let { rememberPicture(it) }
+    val measurer = rememberTextMeasurer()
+    return remember(seen, animal, measurer) {
+        Crew(
+            face = seen.photo?.asImageBitmap() ?: animal,
+            photo = seen.photo != null,
+            name = seen.driver.name.trim().takeIf(String::isNotEmpty)
+                ?.let { measurer.measure(it, LETTERS, softWrap = false, maxLines = 1) },
+        )
+    }
+}
+
+internal fun DrawScope.drawCrew(crew: Crew, foot: Offset, side: Float) {
+    crew.face?.let { face ->
+        val middle = foot + Offset(side * 0.247f, -side * 0.64f)
+        val round = side * 0.17f
+        drawCircle(KidsLight, round * 1.14f, middle)
+        drawFace(face, middle, round, crew.photo)
+    }
+    crew.name?.let { name ->
+        val plate = Rect(foot + Offset(-side * 0.31f, -side * 0.47f), Size(side * 0.7f, side * 0.2f))
+        drawRoundRect(KidsLight, plate.topLeft, plate.size, CornerRadius(plate.height * 0.35f))
+        drawName(name, plate.deflate(plate.height * 0.1f))
+    }
+}
+
+private fun DrawScope.drawFace(face: ImageBitmap, middle: Offset, round: Float, photo: Boolean) {
+    val window = Path().apply { addOval(Rect(middle, round)) }
+    clipPath(window) {
+        val side = if (photo) round * 2 else round * 1.8f
+        picture(face, middle + Offset(0f, side / 2), side)
+    }
+}
+
+private fun DrawScope.drawName(name: TextLayoutResult, inside: Rect) {
+    val scale = minOf(inside.width / name.size.width, inside.height / name.size.height)
+    val at = inside.center - Offset(name.size.width * scale / 2, name.size.height * scale / 2)
+    withTransform({
+        translate(at.x, at.y)
+        scale(scale, scale, Offset.Zero)
+    }) { drawText(name) }
+}
+
+@Composable
+internal fun WhoDrives(room: Room, modifier: Modifier = Modifier) {
+    if (!LocalDriver.current.driver.there) return
+    val tagged = modifier.testTag(KIDS_DRIVER_TAG)
+    if (room.wide) {
+        Column(tagged, Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) {
+            FaceInARing(56.dp)
+            NameOnAPlate(Modifier.size(68.dp, 24.dp))
+        }
+    } else {
+        Row(tagged.padding(top = 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+            FaceInARing(60.dp)
+            NameOnAPlate(Modifier.weight(1f, fill = false).size(148.dp, 44.dp))
+        }
+    }
+}
+
+@Composable
+internal fun FaceInARing(side: Dp, modifier: Modifier = Modifier) {
+    val seen = LocalDriver.current
+    val photo = remember(seen) { seen.photo?.asImageBitmap() }
+    if (seen.driver.face == Face.NOBODY) return
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .size(side)
+            .shadow(3.dp, CircleShape)
+            .background(KidsLight, CircleShape)
+            .padding(side * 0.06f),
+    ) {
+        if (photo != null) {
+            Image(
+                bitmap = photo,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().clip(CircleShape),
+            )
+        } else {
+            seen.driver.animal?.let { Drawn(it, side * 0.78f) }
+        }
+    }
+}
+
+@Composable
+private fun NameOnAPlate(modifier: Modifier) {
+    val crew = rememberCrew()
+    val name = LocalDriver.current.driver.name
+    val written = crew.name ?: return
+    Spacer(
+        modifier
+            .semantics { contentDescription = name }
+            .background(KIDS_PAPER, CircleShape)
+            .drawBehind { drawName(written, Rect(Offset.Zero, size).deflate(size.height * 0.12f)) },
+    )
+}
+
+internal const val KIDS_DRIVER_TAG = "kids-driver"
+private val LETTERS = TextStyle(color = KidsInk, fontSize = 40.sp, fontWeight = FontWeight.ExtraBold)

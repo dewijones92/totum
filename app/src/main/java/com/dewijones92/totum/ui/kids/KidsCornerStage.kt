@@ -29,6 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.LaunchedEffect
@@ -52,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.diagnostics.quick.KeepOutOfReports
 import com.dewijones92.totum.kidlock.KidLock
 import com.dewijones92.totum.kidlock.UnlockCorner
 import com.dewijones92.totum.kids.CountRound
@@ -75,10 +77,13 @@ import kotlin.random.Random
 @Composable
 fun KidsCornerStage(corner: KidsCorner, kidLock: KidLock) {
     val pinned by kidLock.pinnedBySystem.collectAsStateWithLifecycle()
+    val driver by corner.driver.seen.collectAsStateWithLifecycle()
+    if (driver.driver.there) KeepOutOfReports()
     BackHandler { Diag.log(KidsCorner.TAG, "back pressed while locked; ignored") }
     FullscreenEffect(active = true, lockLandscape = false)
     DisposableEffect(Unit) {
         corner.inTheGames.open()
+        corner.sayHello()
         onDispose {
             corner.inTheGames.close()
             Diag.log(KidsCorner.TAG, "closed")
@@ -87,7 +92,9 @@ fun KidsCornerStage(corner: KidsCorner, kidLock: KidLock) {
     LaunchedEffect(Unit) { corner.inTheGames.hushForAlarms() }
     val label = stringResource(R.string.kids_stage)
     Box(Modifier.fillMaxSize().testTag(KIDS_STAGE_TAG).semantics { contentDescription = label }) {
-        KidsGames(remember { corner.rounds() }, corner.inTheGames)
+        CompositionLocalProvider(LocalDriver provides driver) {
+            KidsGames(remember { corner.rounds() }, corner.inTheGames)
+        }
         if (!pinned) UnlockCorner(kidLock, Modifier.align(Alignment.TopStart).safeDrawingPadding())
     }
 }
@@ -118,6 +125,7 @@ internal fun KidsGames(
             val room = Room(wide = maxWidth > maxHeight, train = tallestTrain(maxHeight))
             val look = Look(land, clock, room)
             if (now == null) {
+                WhoDrives(room, Modifier.align(if (room.wide) Alignment.TopEnd else Alignment.TopCenter))
                 Station(rounds.games, air.night, halt, look, voice) { game ->
                     round = rounds.next(game)?.also { next ->
                         Diag.log(KidsCorner.TAG, "a round of ${game.name.lowercase()} in ${next.language.englishName}")

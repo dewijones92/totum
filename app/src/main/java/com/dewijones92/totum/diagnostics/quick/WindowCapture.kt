@@ -22,6 +22,10 @@ internal fun Context.findActivity(): Activity? = when (this) {
 }
 
 internal suspend fun captureWindow(view: View, index: Int = 0): EncodedScreenshot? {
+    if (NotInReports.onScreen) {
+        Diag.log(TAG, "dewidebug screenshot not taken: somebody's name or face is on the screen")
+        return null
+    }
     val window = view.context.findActivity()?.window
     val decor = window?.decorView
     if (window == null || decor == null || !decor.isDrawn()) {

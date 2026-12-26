@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
 import com.dewijones92.totum.kids.Clip
 import com.dewijones92.totum.kids.Clips
+import com.dewijones92.totum.kids.Driver
 import com.dewijones92.totum.kids.KidsSettings
 import com.dewijones92.totum.kids.Language
 import com.dewijones92.totum.kids.Word
@@ -71,6 +72,26 @@ internal fun WordVoice(word: Word, language: Language, settings: KidsSettings, r
     val clip = Clip(word.id, language)
     val said = listOfNotNull(word.written.getValue(language), word.pinyin.takeIf { language == Language.MANDARIN })
         .joinToString(" ")
+    val english = word.written.getValue(Language.ENGLISH)
+    Spoken(clip, said, if (language == Language.ENGLISH) said else "$said · $english", recorder) { modifier ->
+        AwayWithIt(clip, settings, recorder, modifier)
+    }
+}
+
+@Composable
+internal fun HelloVoice(recorder: Recorder) {
+    val said = stringResource(R.string.kids_driver_hello)
+    Spoken(Driver.HELLO, said, said, recorder)
+}
+
+@Composable
+private fun Spoken(
+    clip: Clip,
+    said: String,
+    title: String,
+    recorder: Recorder,
+    away: @Composable (Modifier) -> Unit = {},
+) {
     val waiting = (recorder.step as? OwnVoiceStep.Waiting)?.clip == clip
     val largeLetters = LocalDensity.current.fontScale >= BUTTON_BELOW_FROM
     Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
@@ -80,11 +101,7 @@ internal fun WordVoice(word: Word, language: Language, settings: KidsSettings, r
                 enabled = !recorder.busy && (waiting || clip in recorder.kept || clip in Clips.all),
             ) { Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(R.string.kids_play, said)) }
             Column(Modifier.weight(1f)) {
-                val english = word.written.getValue(Language.ENGLISH)
-                Text(
-                    text = if (language == Language.ENGLISH) said else "$said · $english",
-                    style = MaterialTheme.typography.bodyLarge,
-                )
+                Text(title, style = MaterialTheme.typography.bodyLarge)
                 Text(
                     text = whoseVoice(clip, recorder),
                     style = MaterialTheme.typography.bodySmall,
@@ -92,9 +109,9 @@ internal fun WordVoice(word: Word, language: Language, settings: KidsSettings, r
                 )
             }
             if (!waiting) RecordButton(clip, said, recorder)
-            if (!largeLetters) AwayWithIt(clip, settings, recorder)
+            if (!largeLetters) away(Modifier)
         }
-        if (largeLetters) AwayWithIt(clip, settings, recorder, Modifier.align(Alignment.End))
+        if (largeLetters) away(Modifier.align(Alignment.End))
         if (waiting) KeepIt(clip, recorder)
         messageFor(clip, recorder.step)?.let { Note(it) }
     }
@@ -167,11 +184,13 @@ private fun messageFor(clip: Clip, step: OwnVoiceStep): String? = when (step) {
     is OwnVoiceStep.Waiting ->
         stringResource(
             R.string.kids_own_first_the_other,
-            Words[step.clip.word].written.getValue(step.clip.language),
+            if (step.clip == Driver.HELLO) stringResource(R.string.kids_driver_hello) else writtenOf(step.clip),
             step.clip.language.ownName,
         ).takeIf { step.alsoAskedFor == clip }
     OwnVoiceStep.Idle, is OwnVoiceStep.Recording -> null
 }
+
+private fun writtenOf(clip: Clip) = Words[clip.word].written.getValue(clip.language)
 
 private val WhyStopped.said: Int
     get() = when (this) {

@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.map
+import java.io.File
 
 class KidsCorner(
     private val store: KidsStore,
@@ -25,6 +26,7 @@ class KidsCorner(
     phoneSound: PhoneSound = NobodyElseSounds,
     alarmRings: () -> Boolean = { false },
     alarms: Flow<Boolean> = emptyFlow(),
+    val driver: KeptDriver = KeptDriver(),
     private val quietenThisPhone: () -> Unit = {},
 ) {
     private val state = MutableStateFlow(store.read())
@@ -37,6 +39,7 @@ class KidsCorner(
             "kidsCorner.games" to state.value.games.joinToString { it.name.lowercase() },
             "kidsCorner.clipsLeftOut" to state.value.leftOut.size.toString(),
             "kidsCorner.ownRecordings" to own.kept.value.size.toString(),
+            "kidsCorner.driver" to driver.seen.value.driver.face.name.lowercase(),
         )
 
     fun change(what: String, by: (KidsSettings) -> KidsSettings) {
@@ -51,6 +54,10 @@ class KidsCorner(
     fun hear(clip: Clip) {
         if (lock.locked.value) return Diag.log(TAG, "locked for a child; the page plays nothing")
         voice.say(listOf(clip))
+    }
+
+    fun sayHello() {
+        if (Driver.HELLO in own.kept.value) inTheGames.say(listOf(Driver.HELLO))
     }
 
     fun start(why: String) {
@@ -87,6 +94,7 @@ internal fun kidsCornerFor(c: AppContainer, context: Context): KidsCorner = Kids
     phoneSound = AndroidPhoneSound(context),
     alarmRings = { c.dailyAlarms.ringingNow },
     alarms = c.dailyAlarms.view.map { it.ringing }.distinctUntilChanged(),
+    driver = KeptDriver(File(context.noBackupFilesDir, "kids-driver")),
     quietenThisPhone = { quietenThisPhone(c) },
 )
 
