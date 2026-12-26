@@ -1,5 +1,7 @@
 package com.dewijones92.totum.playback.cast.tv
 
+import com.dewijones92.totum.common.DeviceWord
+
 public data class TvFailure(val kind: Kind, val detail: String = "") {
     public enum class Kind {
         PICTURE,
@@ -28,9 +30,12 @@ public data class TvFailure(val kind: Kind, val detail: String = "") {
     }
 }
 
-public enum class TvTeller(internal val tv: String, internal val phone: String) {
-    THE_TV("this TV", "the phone"),
-    THE_PHONE("the TV", "this phone"),
+public enum class TvTeller(internal val tv: String) {
+    THE_TV("this TV"),
+    THE_PHONE("the TV"),
+    ;
+
+    internal val phone: String get() = if (this == THE_TV) "the phone" else DeviceWord.thisDevice
 }
 
 public data class TvFailureWords(val what: String, val why: String, val helps: String)

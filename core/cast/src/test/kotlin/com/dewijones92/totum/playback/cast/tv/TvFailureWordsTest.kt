@@ -1,5 +1,6 @@
 package com.dewijones92.totum.playback.cast.tv
 
+import com.dewijones92.totum.common.DeviceWord
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -42,6 +43,21 @@ class TvFailureWordsTest {
         assertEquals("the TV could not fetch it", failure.words(TvTeller.THE_PHONE).what)
         assertEquals("this phone did not answer", failure.words(TvTeller.THE_PHONE).why)
     }
+
+    @Test
+    fun `a tablet calls itself a tablet, in every failure and in every refusal`() = try {
+        DeviceWord.word = "tablet"
+
+        val failures = TvFailure.Kind.entries.map { TvFailure(it).words(TvTeller.THE_PHONE) }
+        failures.forEach { said -> listOf(said.what, said.why, said.helps).forEach(::callsItNoPhone) }
+        TvRefusal.entries.forEach { callsItNoPhone(TotumTvControl.wordsFor(TvAnswer.No(it, waitS = 30))) }
+        assertTrue(TotumTvControl.wordsFor(TvAnswer.No(TvRefusal.NOT_PAIRED)).startsWith("this tablet is not paired"))
+    } finally {
+        DeviceWord.word = DeviceWord.PHONE
+    }
+
+    private fun callsItNoPhone(words: String) =
+        assertFalse(words, Regex("(this|the|your) phone").containsMatchIn(words))
 
     @Test
     fun `a failure of a later version is still told, with what the TV sent`() {

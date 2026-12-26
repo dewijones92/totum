@@ -1,5 +1,6 @@
 package com.dewijones92.totum.playback.cast.tv
 
+import com.dewijones92.totum.common.DeviceWord
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.playback.cast.ScreenLink
 import com.dewijones92.totum.playback.cast.ScreenListeners
@@ -94,7 +95,7 @@ public class TotumTvControl private constructor(
     }
 
     private fun come(): String? {
-        val secret = paired.secretFor(tvId) ?: return NOT_PAIRED
+        val secret = paired.secretFor(tvId) ?: return notPaired
         val port = when (val given = phone.screenPort()) {
             is ScreenPort.At -> given.port
             is ScreenPort.None -> return given.why
@@ -105,7 +106,7 @@ public class TotumTvControl private constructor(
             phone.guests.expect(tvId, it)
         }
         return when (said) {
-            is TvAnswer.Yes -> if (saysHello(before)) null else NO_HELLO
+            is TvAnswer.Yes -> if (saysHello(before)) null else noHello
             is TvAnswer.No -> {
                 if (said.why == TvRefusal.NOT_PAIRED) paired.forget(tvId)
                 wordsFor(said)
@@ -131,20 +132,22 @@ public class TotumTvControl private constructor(
         private const val TAG = PhoneForTvs.TAG
         private const val HELLO_WITHIN_MS = 4_000L
         private const val LOOK_AGAIN_MS = 50L
-        private const val NOT_PAIRED = "this phone is not paired with it. Tap it again, and type the PIN it shows"
-        private const val NO_HELLO = "it could not reach this phone. Are both on the same Wi-Fi?"
         public const val SILENT: String = "it does not answer. Open Totum TV on the TV, and try again"
 
+        private val here get() = DeviceWord.thisDevice
+        private val notPaired get() = "$here is not paired with it. Tap it again, and type the PIN it shows"
+        private val noHello get() = "it could not reach $here. Are both on the same Wi-Fi?"
+
         public fun wordsFor(no: TvAnswer.No): String = when (no.why) {
-            TvRefusal.NOT_PAIRED -> NOT_PAIRED
+            TvRefusal.NOT_PAIRED -> notPaired
             TvRefusal.WRONG_PIN -> if (no.waitS > 0) tooMany(no.waitS) else "that is not the TV's PIN"
             TvRefusal.WAIT -> tooMany(no.waitS)
             TvRefusal.BUSY -> "the TV is busy with another phone, or it is playing something"
             TvRefusal.TOO_LATE -> "that took too long. Try again"
             TvRefusal.NOT_ON_SCREEN -> "it shows a PIN only while Totum TV is open. Open it on the TV, and try again"
-            TvRefusal.TV_TOO_OLD -> "Totum TV is too old there for this phone. Update it on the TV, and try again"
-            TvRefusal.PHONE_TOO_OLD -> "it needs a newer Totum on this phone. Update Totum here, and try again"
-            TvRefusal.NOT_UNDERSTOOD -> "it did not understand this phone. Is Totum up to date on both?"
+            TvRefusal.TV_TOO_OLD -> "Totum TV is too old there for $here. Update it on the TV, and try again"
+            TvRefusal.PHONE_TOO_OLD -> "it needs a newer Totum on $here. Update Totum here, and try again"
+            TvRefusal.NOT_UNDERSTOOD -> "it did not understand $here. Is Totum up to date on both?"
         }
 
         private fun tooMany(waitS: Int) = "too many wrong PINs. Try again in $waitS seconds"

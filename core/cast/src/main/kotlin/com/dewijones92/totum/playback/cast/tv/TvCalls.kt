@@ -1,5 +1,6 @@
 package com.dewijones92.totum.playback.cast.tv
 
+import com.dewijones92.totum.common.DeviceWord
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.playback.cast.Http
 import com.dewijones92.totum.playback.cast.airplay.SrpClient
@@ -79,7 +80,7 @@ public class TvCalls(
         return ask(TvWire.path(TvWire.ONCE, "phone" to phoneId, "dare" to dare), TvOnce.serializer()).then { given ->
             if (TvKeys.proven(secret, given, dare)) return@then TvAnswer.Yes(given)
             Diag.warn(TAG, "dewidebug what answers at $base cannot prove it is the TV of this pairing; nothing is sent")
-            TvAnswer.Silent("it is not the TV this phone is paired with")
+            TvAnswer.Silent("it is not the TV ${DeviceWord.thisDevice} is paired with")
         }
     }
 

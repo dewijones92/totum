@@ -7,6 +7,7 @@ import androidx.core.content.edit
 import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import com.dewijones92.totum.common.DeviceWord
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.playback.SkipDirection
 import com.dewijones92.totum.playback.cast.control.CastControl
@@ -75,8 +76,11 @@ internal class PcScreens(
     }
 
     private fun portForTvs(): ScreenPort {
-        val base = streams.serveScreens() ?: return ScreenPort.None("this phone is not on a Wi-Fi network")
-        if (CastAddress.isRelay(base)) return ScreenPort.None(VPN_ON)
+        val here = DeviceWord.thisDevice
+        val base = streams.serveScreens() ?: return ScreenPort.None("$here is not on a Wi-Fi network")
+        if (CastAddress.isRelay(base)) {
+            return ScreenPort.None("a VPN on $here is in the way. Turn it off, or leave Totum out of it, and try again")
+        }
         return ScreenPort.At(URI(base).port)
     }
 
@@ -204,8 +208,6 @@ internal class PcScreens(
     companion object {
         private const val TAG = "screen"
         private const val KEY = "key"
-        private const val VPN_ON =
-            "a VPN on this phone is in the way. Turn it off, or leave Totum out of it, and try again"
         private const val KEY_BITS = 128
         private const val KEY_RADIX = 36
 
