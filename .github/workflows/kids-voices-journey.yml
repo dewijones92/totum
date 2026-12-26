@@ -1,0 +1,32 @@
+name: Kids' corner voices
+
+on:
+  push:
+    branches: [scratch/kids-voices-journey]
+
+permissions:
+  contents: read
+
+env:
+  PYTHONFAULTHANDLER: "1"
+  HF_HUB_OFFLINE: "1"
+  TRANSFORMERS_OFFLINE: "1"
+
+jobs:
+  voices:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: tools/ci/apt-install.sh ffmpeg
+      - run: tools/kids-voices/setup.sh
+      - run: python tools/kids-voices/build.py welsh "$RUNNER_TEMP/work" out mango && mv out out-cy
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: voices
+          path: out-*
+          retention-days: 14
