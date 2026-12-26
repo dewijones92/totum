@@ -204,6 +204,7 @@ class ChromecastSendsTest {
     fun `an item sent to the TV after something else was played is the last word`() = rigged { rig ->
         whileTheLoadedItemMovesOver(rig) {
             rig.playsAListOnThePhone(listOf(song.asPlayable()))
+            runCurrent()
             rig.nearby.playItemOnNearby(item("ep-2"), tv)
         }
 
