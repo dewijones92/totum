@@ -94,7 +94,9 @@ internal class DeckSending(label: String, private val kind: TargetKind, clock: (
         name?.let { recorder.failed(StepKind.PLAYING, why, it) }
     }
 
-    fun end() {
+    /** While the deck [waitsAtAFailure], what failed stays to be read. Anything else is over when the deck stops. */
+    fun end(waitsAtAFailure: Boolean = false) {
+        if (waitsAtAFailure && now()?.failure != null) return
         itemId = null
         told.mapNotNull { it.itemId }.forEach(recorder::forget)
     }
@@ -105,14 +107,8 @@ internal class DeckSending(label: String, private val kind: TargetKind, clock: (
         return told.lastOrNull()?.takeIf { it.itemId != null }?.copy(itemId = id)
     }
 
-    fun text(): String? = now()?.let(SendingText::write)
-
-    fun isAbout(id: String?): Boolean = id != null && id == itemId
-
-    /** What failed stays to be read while the deck waits at it. Anything else is over when the deck stops. */
-    fun stops(waitsAtTheFailure: Boolean) {
-        if (!waitsAtTheFailure || now()?.failure == null) end()
-    }
+    /** Null when it is about another item than the one the queue is [at]. */
+    fun text(at: String?): String? = now()?.takeIf { it.itemId == at }?.let(SendingText::write)
 
     private fun pictureOf(item: PlayableItem, withPicture: Boolean): Part = when {
         withPicture -> Part.Sent(Shape(), Made.AsItIs)

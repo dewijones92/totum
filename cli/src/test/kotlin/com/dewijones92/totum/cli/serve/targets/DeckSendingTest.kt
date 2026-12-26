@@ -137,7 +137,7 @@ class DeckSendingTest {
 
         assertEquals(Why(Reason.STOPPED_WITH_AN_ERROR, "exit 2"), sending.now()?.failure)
         sending.end()
-        assertNull(sending.text())
+        assertNull(sending.text(at = "aaaaaaaaaaa"))
         assertFalse(sending.now()?.isPlaying == true)
     }
 

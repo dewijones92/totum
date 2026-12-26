@@ -261,7 +261,7 @@ internal class TargetDeck(
         anchor = queue.anchor?.value.takeIf { queue.currentIndex < 0 },
         skips = skips.state(),
         lastStart = startTimes.state(),
-        sendingText = sending.text().takeIf { sending.isAbout(queue.current?.itemId()) },
+        sendingText = sending.text(at = queue.current?.itemId()),
         startsAt = startPlaces.startsAt({ entries.mapTo(HashSet()) { it.item.itemId } }, queue.current?.itemId()),
         carriedOn = startPlaces.carriedOn(queue.current?.itemId()).takeIf { destination != null },
     )
@@ -1966,7 +1966,7 @@ internal class TargetDeck(
         val wasLinked = destination != null
         skips.end()
         startTimes.end()
-        sending.stops(waitsAtTheFailure = atAFailure)
+        sending.end(waitsAtAFailure = atAFailure)
         captions.end()
         if (report && playing) reportProgress(finished = false)
         if (keepPlace) captureThePlace() else placeMs = queue.current?.let { heldPlaceOf(it.itemId()) } ?: 0
