@@ -31,8 +31,9 @@ Breaking one destroys something only Dewi can restore, costs a release, or is no
 3. **Never re-run an older `main` CI run while one is in flight**: it cancels the current one, and the tip run is what
    publishes the APK. The release is published when both "Quality gates + build" and "Signed release" are green, and becomes
    Latest when every job is (about 20 to 30 min). Do not merge to main again until then, or until the run has ended red and
-   you know why. A merge of Aerarium alone has no Totum run to wait for. Check
-   `gh release view <tag> --json targetCommitish` before concluding a fix did not ship.
+   you know why. A merge of only Aerarium or only the crash sink (`tools/crashlog-server/`) has no Totum run to wait for,
+   and leaves Latest's commit older than main's tip. Check `gh release view <tag> --json targetCommitish` before
+   concluding a fix did not ship.
 4. **Every YouTube call goes through the one gate**, on the phone, the Pi and the CLI ("Be a polite client to YouTube").
 5. **Nothing secret or personal goes into the repo (it is public), a log or a link**: the release signing key, the
    emulator's `~/.credentials/totum-emulator/youtube_account.xml`, Dewi's state dumps in `~/claude-tasks/state-dumps/`
