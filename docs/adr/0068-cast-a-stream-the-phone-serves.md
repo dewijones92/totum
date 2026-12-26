@@ -243,7 +243,7 @@ else. Now, when a VPN covers the TV's network and the phone's tunnel address is 
 `https://<home server>/cast` (`CastAddress.relayFor`, the host from `HomeServerAuth`) and logs it. The Pi's nginx
 passes `/cast/c/<16-hex session key>/…` (no token: a TV cannot send one; nothing but per-session paths) to
 `192.168.0.19:18766`, which `wg-home` forwards down the tunnel to `10.13.13.2:8765` (dot-files ADR 7). It works
-from Dewi's mum's TV as from his own, since the router loops the public address back for the home LAN (measured:
+from a TV in another house as from Dewi's own, since the router loops the public address back for the home LAN (measured:
 401 in 57 ms from the laptop). Verified the same afternoon: a made-up session key through the public address was
 answered 404 by the phone's own server while it was on the VPN. The cost: casting on the VPN goes phone → home
 broadband → TV, so it is limited by the home upload. The 🔒 strip stays for any other VPN, and when the cast server

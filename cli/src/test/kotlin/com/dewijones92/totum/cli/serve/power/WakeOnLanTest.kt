@@ -11,23 +11,23 @@ import java.net.InetAddress
 
 class WakeOnLanTest {
 
-    private val lg = byteArrayOf(0x20, 0x28, 0xbc.toByte(), 0x6b, 0xf7.toByte(), 0xf8.toByte())
+    private val lg = byteArrayOf(0x00, 0x00, 0x5e, 0x00, 0x53, 0xf8.toByte())
 
     @Test
     fun `a MAC is read with colons or dashes, in either case`() {
-        assertArrayEquals(lg, WakeOnLan.parseMac("20:28:bc:6b:f7:f8"))
-        assertArrayEquals(lg, WakeOnLan.parseMac(" 20-28-BC-6B-F7-F8 "))
+        assertArrayEquals(lg, WakeOnLan.parseMac("00:00:5e:00:53:f8"))
+        assertArrayEquals(lg, WakeOnLan.parseMac(" 00-00-5E-00-53-F8 "))
     }
 
     @Test
     fun `anything that is not six hex pairs is refused`() {
         listOf(
             "",
-            "20:28:bc:6b:f7",
-            "20:28:bc:6b:f7:f8:00",
-            "zz:28:bc:6b:f7:f8",
-            "2028bc6bf7f8",
-            "20:28:bc:6b:f7:f"
+            "00:00:5e:00:53",
+            "00:00:5e:00:53:f8:00",
+            "zz:00:5e:00:53:f8",
+            "00005e0053f8",
+            "00:00:5e:00:53:f"
         ).forEach {
             assertNull("'$it' is not a MAC", WakeOnLan.parseMac(it))
         }
@@ -35,7 +35,7 @@ class WakeOnLanTest {
 
     @Test
     fun `a MAC is shown the same way whatever way it was written`() {
-        assertEquals("20:28:bc:6b:f7:f8", WakeOnLan.show(lg))
+        assertEquals("00:00:5e:00:53:f8", WakeOnLan.show(lg))
     }
 
     @Test

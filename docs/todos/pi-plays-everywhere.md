@@ -73,7 +73,7 @@ Cast arming (2026-11-06): the next item reaches the TV only in its last 75 s (ca
 
 ## Other phones in the house (Dewi, 2026-11-06)
 
-Any phone signed in to the home server (Dewi's wife's included) sees and controls the Pi's target queues exactly as
+Any phone signed in to the home server (another person's included) sees and controls the Pi's target queues exactly as
 Dewi's phone does: see what plays, add, reorder, remove, play/pause. Each phone's own queue stays private. Built in:
 live updates across phones (a change shows on the others within a second or two); edits sent as small operations
 (add X after Y, remove Z), never a whole-queue replace, so two phones editing at once don't clobber each other; each

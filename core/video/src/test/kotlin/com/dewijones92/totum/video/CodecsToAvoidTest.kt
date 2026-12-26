@@ -65,13 +65,13 @@ class CodecsToAvoidTest {
     @Test
     fun `while casting the TV answers what can be decoded and ranks the codecs, and the phone answers otherwise`() {
         val phone = phone(PhoneDecoder("avc", 2160, hardware = true), PhoneDecoder("av1", 2160, hardware = true))
-        var tv: CastScreen? = CastScreen.of("OLED65C24LA")
+        var tv: CastScreen? = CastScreen.of("OLED99Z94LA")
         val support = CastAwareCodecSupport(phone) { tv }
         assertFalse(support.canDecode("av01.0.08M.08", 1920, 1080))
         assertFalse(support.isHardware("av01.0.08M.08", 1920, 1080))
         assertTrue(support.canDecode("vp09.00.50.08", 3840, 2160))
         assertEquals(tv!!.preference("vp09"), support.preference("vp09", 3840, 2160))
-        assertEquals("tv:OLED65C24LA", support.screen)
+        assertEquals("tv:OLED99Z94LA", support.screen)
         tv = null
         assertTrue(support.canDecode("av01.0.08M.08", 1920, 1080))
         assertTrue(support.isHardware("av01.0.08M.08", 1920, 1080))

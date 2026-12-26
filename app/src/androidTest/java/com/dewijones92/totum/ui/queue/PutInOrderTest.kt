@@ -249,7 +249,7 @@ class PutInOrderTest {
     @Test
     fun onADeviceDoneSendsTheNumberedItemsInOrderToIt() {
         val deck = TargetState(
-            Target("lg", "LG S65Q", TargetKind.SPEAKER),
+            Target("lg", "LG S99Z", TargetKind.SPEAKER),
             entries = listOf("now", "a", "b", "c").map(::entry),
             at = 0,
         )
@@ -257,7 +257,7 @@ class PutInOrderTest {
         val container = FakeAppContainer(targetsApi = pi)
         compose.setContent { TotumTheme { QueueScreen(container) } }
         compose.waitUntil(WAIT_MS) { container.targets.options.value.size > 1 }
-        compose.onNodeWithText("🔈 LG S65Q").performClick()
+        compose.onNodeWithText("🔈 LG S99Z").performClick()
         compose.waitForIdle()
         startNumbering()
 
@@ -274,7 +274,7 @@ class PutInOrderTest {
     @Test
     fun onADeviceTheChooseItsNumberActionPlacesTheRowAndDoneSendsThatOrder() {
         val deck = TargetState(
-            Target("lg", "LG S65Q", TargetKind.SPEAKER),
+            Target("lg", "LG S99Z", TargetKind.SPEAKER),
             entries = listOf("now", "a", "b", "c").map(::entry),
             at = 0,
         )
@@ -282,7 +282,7 @@ class PutInOrderTest {
         val container = FakeAppContainer(targetsApi = pi)
         compose.setContent { TotumTheme { QueueScreen(container) } }
         compose.waitUntil(WAIT_MS) { container.targets.options.value.size > 1 }
-        compose.onNodeWithText("🔈 LG S65Q").performClick()
+        compose.onNodeWithText("🔈 LG S99Z").performClick()
         compose.waitForIdle()
         startNumbering()
         tap("a")

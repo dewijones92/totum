@@ -42,14 +42,14 @@ class TvArpTest(unittest.TestCase):
 
     def test_pins_every_target_that_has_a_mac_and_skips_the_rest(self):
         done, calls = self.run_script(
-            "TOTUM_X=1\nTOTUM_CAST_TARGETS=LG TV=192.168.0.219@20:28:bc:6b:f7:f8;"
+            "TOTUM_X=1\nTOTUM_CAST_TARGETS=LG TV=192.168.0.219@00:00:5e:00:53:f8;"
             "Chromecast Ultra=192.168.0.31;Kitchen=192.168.0.40@AA:BB:CC:DD:EE:FF\nTOTUM_Y=2\n"
         )
 
         self.assertEqual(0, done.returncode, done.stdout + done.stderr)
         self.assertEqual(
             [
-                "neigh replace 192.168.0.219 lladdr 20:28:bc:6b:f7:f8 nud permanent dev wlan0",
+                "neigh replace 192.168.0.219 lladdr 00:00:5e:00:53:f8 nud permanent dev wlan0",
                 "neigh replace 192.168.0.40 lladdr AA:BB:CC:DD:EE:FF nud permanent dev wlan0",
             ],
             calls,
@@ -59,16 +59,16 @@ class TvArpTest(unittest.TestCase):
 
     def test_falls_back_to_eth0_when_no_route_is_known(self):
         done, calls = self.run_script(
-            "TOTUM_CAST_TARGETS=LG TV=192.168.0.219@20:28:bc:6b:f7:f8\n", FAKE_NO_ROUTE="1"
+            "TOTUM_CAST_TARGETS=LG TV=192.168.0.219@00:00:5e:00:53:f8\n", FAKE_NO_ROUTE="1"
         )
 
         self.assertEqual(0, done.returncode, done.stdout)
-        self.assertEqual(["neigh replace 192.168.0.219 lladdr 20:28:bc:6b:f7:f8 nud permanent dev eth0"], calls)
+        self.assertEqual(["neigh replace 192.168.0.219 lladdr 00:00:5e:00:53:f8 nud permanent dev eth0"], calls)
         self.assertIn("no route found to 192.168.0.219, using eth0", done.stdout)
 
     def test_a_bad_mac_or_address_is_skipped_and_named(self):
         done, calls = self.run_script(
-            "TOTUM_CAST_TARGETS=A=192.168.0.1@zz:zz;B=tv.local@20:28:bc:6b:f7:f8\n"
+            "TOTUM_CAST_TARGETS=A=192.168.0.1@zz:zz;B=tv.local@00:00:5e:00:53:f8\n"
         )
 
         self.assertEqual(0, done.returncode)
@@ -77,7 +77,7 @@ class TvArpTest(unittest.TestCase):
         self.assertIn("'tv.local' is not an IPv4 address", done.stdout)
 
     def test_a_failing_ip_command_fails_the_unit_and_says_which(self):
-        done, _ = self.run_script("TOTUM_CAST_TARGETS=LG TV=192.168.0.219@20:28:bc:6b:f7:f8\n", FAKE_FAIL="1")
+        done, _ = self.run_script("TOTUM_CAST_TARGETS=LG TV=192.168.0.219@00:00:5e:00:53:f8\n", FAKE_FAIL="1")
 
         self.assertNotEqual(0, done.returncode)
         self.assertIn("FAILED to pin 192.168.0.219", done.stdout)
@@ -97,7 +97,7 @@ class TvArpTest(unittest.TestCase):
         self.assertIn("TOTUM_CAST_TARGETS is not set", done.stdout)
 
     def test_quoted_value_is_read(self):
-        done, calls = self.run_script('TOTUM_CAST_TARGETS="LG TV=192.168.0.219@20:28:bc:6b:f7:f8"\n')
+        done, calls = self.run_script('TOTUM_CAST_TARGETS="LG TV=192.168.0.219@00:00:5e:00:53:f8"\n')
 
         self.assertEqual(0, done.returncode, done.stdout)
         self.assertEqual(1, len(calls))

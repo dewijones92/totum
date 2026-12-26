@@ -340,7 +340,7 @@ def lg_config(features, credentials=None):
     from pyatv.const import Protocol
 
     config = pyatv.conf.AppleTV(IPv4Address("192.168.0.219"), "Fake LG")
-    properties = {"features": features, "deviceid": LG_RECEIVER_ID, "model": "OLED65C24LA"}
+    properties = {"features": features, "deviceid": LG_RECEIVER_ID, "model": "OLED99Z94LA"}
     config.add_service(pyatv.conf.ManualService("fake-lg", Protocol.AirPlay, 7000, properties))
     if credentials:
         config.set_credentials(Protocol.AirPlay, credentials)
@@ -873,8 +873,8 @@ class WakeGraceRetryTest(unittest.TestCase):
             properties = {"features": LG_FEATURES}
 
         class FakeDeviceInfo:
-            raw_model = "OLED65C24LA"
-            model = "OLED65C24LA"
+            raw_model = "OLED99Z94LA"
+            model = "OLED99Z94LA"
 
         class FakeConfig:
             name = "Fake LG"

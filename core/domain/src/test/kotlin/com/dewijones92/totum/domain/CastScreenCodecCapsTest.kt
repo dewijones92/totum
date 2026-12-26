@@ -7,7 +7,7 @@ import org.junit.Test
 
 class CastScreenCodecCapsTest {
 
-    private val lg = CastScreen.of("OLED65C24LA")
+    private val lg = CastScreen.of("OLED99Z94LA")
 
     @Test
     fun `an LG model takes VP9 and HEVC to 2160p, H264 only to 1080p, and never AV1`() {
@@ -96,7 +96,7 @@ class CastScreenCodecCapsTest {
 
     @Test
     fun `the measured TVs keep VP9 ahead of H264`() {
-        listOf("OLED65C24LA", "Chromecast Ultra").map(CastScreen::of).forEach { screen ->
+        listOf("OLED99Z94LA", "Chromecast Ultra").map(CastScreen::of).forEach { screen ->
             assertTrue(screen.model, screen.preference("vp09.00.40.08") < screen.preference("avc1.640028"))
         }
     }

@@ -12,7 +12,7 @@ updated: 2026-11-14
 
 ## Context
 
-Dewi, for Marvin's nap stories (Pimmy on a bedroom speaker): a gradual sleep-timer fade of about 20 s, steady, and it
+Dewi, for nap stories (Pimmy on a bedroom speaker): a gradual sleep-timer fade of about 20 s, steady, and it
 must work when the story plays on a Pi target (ADR 152), not only on the phone. [ADR 133](0133-bedtime-arms-the-sleep-timer-and-every-sleep-timer-fades.md)
 already fades every phone sleep timer, but with the ramp written inline in `SleepTimer`, linear in raw amplitude (so
 the first half of a fade is barely heard and the last few seconds fall off a cliff), and a sleep timer chosen while a

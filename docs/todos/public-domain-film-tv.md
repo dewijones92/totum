@@ -133,7 +133,7 @@ since the two interact.
 
 **The Pi torrents; the phone is a remote control and a screen.** Search, add, progress and
 playback all happen over plain HTTP to the Pi, gated by the existing Google login and restricted
-to `dewijones92@gmail.com`. Nothing on the phone ever speaks to a peer.
+to Dewi's own account. Nothing on the phone ever speaks to a peer.
 
 Two earlier decisions were reversed on the way here, and the reasons matter more than the
 conclusions:

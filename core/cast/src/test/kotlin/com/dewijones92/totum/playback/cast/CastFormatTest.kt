@@ -11,7 +11,7 @@ import org.junit.Test
 
 class CastFormatTest {
 
-    private val lg = CastScreen.of("OLED65C24LA")
+    private val lg = CastScreen.of("OLED99Z94LA")
 
     @Test
     fun `DASH judges a screen as it is and carries any container`() {

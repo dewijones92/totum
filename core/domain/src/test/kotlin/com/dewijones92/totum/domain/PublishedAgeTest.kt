@@ -66,13 +66,13 @@ class PublishedAgeTest {
 
     @Test
     fun `a day-only date is judged against the viewer's own day, not UTC`() {
-        val justAfterMidnightInWales = Instant.parse("2026-11-25T00:30:00Z")
-        val cardiff = java.time.ZoneId.of("Europe/London")
+        val justAfterMidnightInLondon = Instant.parse("2026-11-25T00:30:00Z")
+        val london = java.time.ZoneId.of("Europe/London")
         val tokyo = java.time.ZoneId.of("Asia/Tokyo")
         val day = PublishedAge.ofDay(java.time.LocalDate.of(2026, 11, 25))
 
-        assertEquals("Today", PublishedAge.text(day, justAfterMidnightInWales, cardiff))
-        assertEquals("Today", PublishedAge.text(day, justAfterMidnightInWales, tokyo))
+        assertEquals("Today", PublishedAge.text(day, justAfterMidnightInLondon, london))
+        assertEquals("Today", PublishedAge.text(day, justAfterMidnightInLondon, tokyo))
     }
 
     @Test

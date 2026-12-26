@@ -68,7 +68,7 @@ This file said "adapter not deployed". **It has been live since 2026-11-07.** Re
 - **The soundbar's deck is stuck on `repeat: ONE`** (the live `GET /targets` says so, 150 entries). It was left by the 7 Nov stopgap
   adapter (ADR 158 says a deck left on ONE keeps it until someone changes it). Every phone item sent to the soundbar would repeat,
   and so would a HA show or station (brown noise loops by its own entry flag and is unaffected). One line fixes it and is a
-  write, so it waits for Dewi's go: `curl -s -X POST '127.0.0.1:8772/targets/control?id=54158976cda4' -H 'Content-Type:
+  write, so it waits for Dewi's go: `curl -s -X POST '127.0.0.1:8772/targets/control?id=<the soundbar's id>' -H 'Content-Type:
   application/json' -d '{"action":"REPEAT","repeat":"OFF"}'` (or the Remote queue's repeat picker on the phone).
 - **The Soundmic is not reachable right now**: its state says `power ASLEEP`, `keepAwake RECONNECTING`, `linked false`. HA's
   jazz is pinned to it, so a Jazz tap would answer 200 and then show `last_error` "📶 Couldn't reach dprofy Soundmic" (that is the
@@ -173,7 +173,7 @@ from HA and from the phone, and `switch.brown_noise` / `switch.jazz` report the 
   `audio-ctl.py.pre-20261127` (md5 `9b81ad32…`).
 - `POST /play/jazz?speaker=soundbar` linked the soundbar at its own volume (5, `HARDWARE`). The adapter said `playing`
   with `media.station=jazz` for 2 minutes and logged no error.
-- Totum logged `station:jazz: Podcast picture=false -> a stream` and `mpv … on bluez_sink.54_15_89_76_CD_A4.a2dp_sink`, then
+- Totum logged `station:jazz: Podcast picture=false -> a stream` and `mpv … on bluez_sink.00_00_5E_00_53_A4.a2dp_sink`, then
   progress lines added by 🏠 Home Assistant to 123 s.
 - `POST /stop` left the soundbar's other 175 entries.
 - The step-2 grep for `station:jazz` counts 0, because the id is built as `f"station:{name}"`; it now greps the URL.

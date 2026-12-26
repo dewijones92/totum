@@ -102,7 +102,7 @@ to send a queue to. ADR 116 had built that for speakers only, with its own wire 
 - **A TV that is off is listed, and a play wakes it (amended 2026-11-07).** Dewi: with the TV off its cast receiver is
   off too, so he had to wake it by hand. HDMI-CEC does not reliably wake the LG (1 in 5, measured for `firetv-ctl`);
   Wake-on-LAN does, in about 5 s, on the right input.
-  - **Config.** `TOTUM_CAST_TARGETS` takes an optional MAC after an `@`: `LG TV=192.168.0.219@20:28:bc:6b:f7:f8;Living
+  - **Config.** `TOTUM_CAST_TARGETS` takes an optional MAC after an `@`: `LG TV=192.168.0.219@00:00:5e:00:53:f8;Living
     Room=192.168.0.13`. The old `name=address` form is unchanged. A MAC is validated (six hex pairs, `:` or `-`); a bad
     one is logged and ignored, and the target is still listed without a wake. Extra broadcast addresses can be given
     in `TOTUM_WAKE_BROADCAST` (comma-separated).

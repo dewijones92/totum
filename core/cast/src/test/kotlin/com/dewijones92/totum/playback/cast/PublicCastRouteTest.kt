@@ -171,7 +171,7 @@ class PublicCastRouteTest {
     fun `a nearby TV away from home asks for HLS and preserves backward-compatible DASH default`() {
         val pick = route.pick(
             film,
-            model = "OLED65C24LA",
+            model = "OLED99Z94LA",
             boost = null,
             audience = PublicCastAudience.NEARBY_TV,
             format = CastFormat.HLS,
