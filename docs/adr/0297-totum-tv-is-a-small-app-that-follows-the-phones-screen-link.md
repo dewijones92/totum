@@ -1,0 +1,76 @@
+---
+title: Totum TV is a small app that follows the phone's screen link
+kind: adr
+status: accepted
+updated: 2026-12-26
+---
+
+# 297. Totum TV is a small app that follows the phone's screen link
+
+- Status: Accepted. The TV app is written; the phone's side is not. Nothing here has been tried on a real TV.
+- Date: 2026-12-26
+- Builds on: [ADR 68](0068-cast-a-stream-the-phone-serves.md) (the phone serves the stream),
+  [ADR 119](0119-cast-and-sound-code-shared-with-the-pi.md) (the shared cast code) and the PC screen page's link
+- Source: Dewi, 26 Dec 2026: "make Totum also an Android TV app that is like a receiver ... don't repeat all the code, just have an
+  Android TV entry point for our app ... make this receiver a key pillar of Totum."
+
+## Context
+
+An ordinary Android TV can refuse Google Cast, and the receivers that other people write each read a stream in their own way. A
+receiver of our own can say what the TV decodes, where it is to the second, and why something does not play.
+
+The phone already has a way to drive a player that is not on the phone: the screen link, which the PC screen page and the Pi use. It
+has commands with numbers, a long poll, a report each second and buttons that ask the phone. A TV needs the same things.
+
+## Decision
+
+**A second app, `:tv`, speaks the screen link as one more screen. There is no new playback protocol.**
+
+- **One module for what both Android apps share.** `:core:android` holds the theme, the font, the launcher mark and the question
+  "how tall a picture can this device decode". `:core:cast` holds everything of the TV that is not Android, in
+  `playback.cast.tv`, so its tests run on the JVM with real sockets.
+- **Android 7 or newer** (`tvMinSdk`, 24), because `androidx.core` needs it. The phone app stays at 33.
+- **The TV's own port** (8766) answers four questions: who are you, pair, give me a number, come here. Local addresses only, eight
+  callers at a time, five calls a second each after the first twenty.
+- **Pairing is a PIN on the TV, typed on the phone**, once for each phone and TV, proved with SRP-6a. Neither the PIN nor the secret
+  crosses the network. Three wrong tries take the PIN away and make everybody wait 30 s, doubling to 10 minutes. Nobody can pair
+  while something plays.
+- **"Come here" is signed** with the pairing's secret, over its method and path and a number that is used once and lasts 30 s. It
+  carries a port and no address: the TV goes to whoever called.
+- **The TV's calls to the phone use a key made for that visit**, which opens only hello, poll, state, do and bye, only as this TV,
+  and never the queue.
+- **It loads only the phone's own streams**: paths under `/c/` or `/p/`, at the address that called. The player's data source refuses
+  any other address, a manifest's included. It runs nothing it is sent and holds no account.
+- **What it cannot play is a failure with its reason**, on the TV and in the report to the phone, and never an end.
+- **The phone stays in charge.** The remote's buttons ask the phone. The TV acts by itself only when the phone does not answer.
+
+**The phone app's release never waits for the TV app's.**
+
+- The phone's APK is built first. The TV's is built after it in the same signing step, in at most eight minutes, and a failure there
+  is a warning.
+- An APK that is not signed with Totum's key is dropped, not published.
+- It goes to one release called `tv`, whose file is replaced. A second APK in the phone's releases would make Obtainium choose.
+- Its device tests run in `tv.yml`, because every job of `ci.yml` holds up the phone's release.
+- What they still share: the pull request gate compiles, lints and tests every module, so a TV app that does not compile stops a
+  merge, for the phone app too.
+
+## What somebody listening on the same Wi-Fi could still do
+
+The link is plain HTTP, as every cast is. They could:
+
+- see what is played, and copy the stream while it is sent;
+- copy the key of this visit from a call, and until the next visit read the phone's commands to this TV, press its buttons (play,
+  pause, seek, next, previous) and send false reports;
+- see that a TV called Totum is there, and put a PIN on its screen, or use up the tries and make pairing wait.
+
+They could not pair without seeing the TV, make the TV come to them, make a copied call work again, open the queue, or get the secret.
+Somebody who can also change the traffic on the way could replace the stream itself.
+
+## Consequences
+
+- Totum TV has to be opened once on the TV. Leaving it with Home stops it, and phones cannot find it until it is opened again. A
+  screen saver does not stop it.
+- From Android 10 an app may not open itself over another. If the phone calls then, the phone is told that Totum TV is not on the
+  screen.
+- Not in this version: photos, subtitles, artwork, an update check on the TV, and receiving in the background.
+- `CastControl.load` and the receivers of other people are unchanged.

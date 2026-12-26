@@ -165,6 +165,8 @@ expressive UI, never template-default, palette only in `theme/Color.kt`, **dynam
 - **Pi targets**: a new protocol is one more `CastControl` behind the one cast player and `CastStreamServer` (ADRs 156, 174),
   or a `TargetPlayer` when the device is handed an id (ADR 187); power is `DevicePower` (ADR 177), colour `TargetColours.of`
   (ADR 170), the sleep fade `SleepFade` (ADR 166).
+- **Totum TV** (`:tv`) is one more screen on `ScreenLink`: its brain is `:core:cast` `…cast.tv`, what both Android apps share is
+  `:core:android`, and nothing of it may hold up the phone app's release (ADR 297).
 - **AI calls** go through the Pi's AI service (`totum ai-serve`, Haiku only; ADR 113), and a new caller joins its
   tools-per-caller table (ADR 121).
 - **Side quests** build on the reminder kit (ADR 17) and alone use the laurel gold `LocalLaurel` (ADR 34). Exsurge keeps its
@@ -188,8 +190,8 @@ python3 tools/ci/preflight.py    # what the Gradle gate cannot see; run before e
 
 ## Architecture (rules; modules and seams are in `docs/architecture.md`)
 
-- Dependencies point inward. Only `:app`, `:core:database`, `:core:playback` and `:lib:ytdlp-chaquopy` are Android modules;
-  the rest are pure JVM, and `explicitApi()` stays on where it is on. Business logic lives in `:core:data`; entities meet
+- Dependencies point inward. Only `:app`, `:tv`, `:core:android`, `:core:database`, `:core:playback` and `:lib:ytdlp-chaquopy` are Android
+  modules; the rest are pure JVM, and `explicitApi()` stays on where it is on. Business logic lives in `:core:data`; entities meet
   domain types only in `:core:database`; `:lib:ytdlp` is independent of `:core:domain`. `:core:video`, `:core:cast` and
   `:core:sound` also run on the Pi (ADR 119).
 - Manual DI in `AppContainer`; no Hilt or Koin.

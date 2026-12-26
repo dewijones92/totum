@@ -298,3 +298,4 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 289 | [The train arrives in the meadow, and every visit to the kids' corner is a little different](0289-the-train-arrives-in-the-meadow-and-every-visit-differs.md) | Accepted |
 | 290 | [The driver of the kids' train has a name and a face, and they stay on this phone](0290-the-driver-of-the-train-stays-on-this-phone.md) | Accepted |
 | 292 | [The copy in your hand comes first, and says so](0292-the-copy-in-your-hand-comes-first-and-says-so.md) | Accepted |
+| 297 | [Totum TV is a small app that follows the phone's screen link](0297-totum-tv-is-a-small-app-that-follows-the-phones-screen-link.md) | Accepted |

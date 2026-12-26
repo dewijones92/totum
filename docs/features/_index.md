@@ -1,7 +1,7 @@
 ---
 title: Features
 kind: index
-updated: 2026-12-24
+updated: 2026-12-26
 ---
 
 # Features
@@ -106,6 +106,7 @@ alone until they need more.
 | Play history (recently played, both pillars) | library | shipped | [play-history.md](play-history.md) |
 | Source pages (channel page + podcast feed page, shared `SourceHeader`) | channel/podcasts | shipped | — |
 | Go to channel / podcast from any row (`SourceLocator`) | ui | shipped | [../todos/go-to-channel-action.md](../todos/go-to-channel-action.md) |
+| 📺 Totum TV: a small app for an Android TV that plays what the phone sends, paired once with a PIN | cast | in progress 2026-12-26 (ADR 297): the TV app is written, not yet compiled or run; the phone's side is not written; no real TV tried | [totum-tv.md](totum-tv.md) |
 | Cast to TV (Chromecast): podcasts, local files and video, to the LG and the Chromecast Ultra | cast | built, in use since 2026-10-21 (this row said "best-effort, video casting fragile" and contradicted the casting row above; see ADR 164) | [casting.md](casting.md) |
 | Explore channel content (InnerTube tabs: Videos/Shorts/Playlists) | channel | shipped | [channel-browse.md](channel-browse.md) |
 | One visual language across the app | ui | shipped | [visual-language.md](visual-language.md) |
