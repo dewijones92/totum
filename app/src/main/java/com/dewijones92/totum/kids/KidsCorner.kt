@@ -9,24 +9,34 @@ import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.kidlock.KidLock
 import com.dewijones92.totum.kidlock.LockedOver
 import com.dewijones92.totum.playback.PlaybackController
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.map
 
 class KidsCorner(
     private val store: KidsStore,
     private val lock: KidLock,
     val voice: KidsVoice,
+    private val own: OwnSounds = NoOwnSounds,
+    phoneSound: PhoneSound = NobodyElseSounds,
+    alarmRings: () -> Boolean = { false },
+    alarms: Flow<Boolean> = emptyFlow(),
     private val quietenThisPhone: () -> Unit = {},
 ) {
     private val state = MutableStateFlow(store.read())
     val settings: StateFlow<KidsSettings> = state.asStateFlow()
+    val inTheGames = VoiceOfTheGames(voice, phoneSound, alarmRings, alarms)
 
     val diagnostics: Map<String, String>
         get() = mapOf(
             "kidsCorner.languages" to state.value.languages.joinToString { it.code },
             "kidsCorner.games" to state.value.games.joinToString { it.name.lowercase() },
             "kidsCorner.clipsLeftOut" to state.value.leftOut.size.toString(),
+            "kidsCorner.ownRecordings" to own.kept.value.size.toString(),
         )
 
     fun change(what: String, by: (KidsSettings) -> KidsSettings) {
@@ -36,9 +46,17 @@ class KidsCorner(
         state.value = next
     }
 
+    fun rounds(): Rounds = Rounds(state.value, recorded = own.kept.value)
+
+    fun hear(clip: Clip) {
+        if (lock.locked.value) return Diag.log(TAG, "locked for a child; the page plays nothing")
+        voice.say(listOf(clip))
+    }
+
     fun start(why: String) {
-        if (Rounds(state.value).games.isEmpty()) return Diag.log(TAG, "nothing is left to play; not opened from $why")
+        if (rounds().games.isEmpty()) return Diag.log(TAG, "nothing is left to play; not opened from $why")
         Diag.log(TAG, "opened from $why")
+        voice.stop()
         quietenThisPhone()
         lock.lock("the kids' corner", LockedOver.GAMES)
     }
@@ -64,13 +82,17 @@ internal fun quietenThisPhone(controller: PlaybackController, elsewhere: () -> S
 internal fun kidsCornerFor(c: AppContainer, context: Context): KidsCorner = KidsCorner(
     store = SharedPrefsKidsStore(context),
     lock = c.kidLock,
-    voice = AssetKidsVoice(context),
-    quietenThisPhone = {
-        quietenThisPhone(c.playbackController) {
-            CastTarget.device.value ?: CastTarget.screen?.label ?: c.kidLock.tv.value
-        }
-    },
+    voice = AssetKidsVoice(context, c.ownVoice),
+    own = c.ownVoice,
+    phoneSound = AndroidPhoneSound(context),
+    alarmRings = { c.dailyAlarms.ringingNow },
+    alarms = c.dailyAlarms.view.map { it.ringing }.distinctUntilChanged(),
+    quietenThisPhone = { quietenThisPhone(c) },
 )
+
+internal fun quietenThisPhone(c: AppContainer) = quietenThisPhone(c.playbackController) {
+    CastTarget.device.value ?: CastTarget.screen?.label ?: c.kidLock.tv.value
+}
 
 internal fun BackupService.BackupSettings.withKidsCorner(corner: KidsCorner): BackupService.BackupSettings =
     withExtra(

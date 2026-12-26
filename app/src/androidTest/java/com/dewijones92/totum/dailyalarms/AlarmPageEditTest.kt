@@ -61,7 +61,7 @@ class AlarmPageEditTest {
         composeTestRule.onNodeWithTag("dailyalarm-later-fridge").performClick()
         composeTestRule.onNodeWithTag("dailyalarm-earlier-fridge").performClick()
         assertEquals(LocalTime.of(21, 15), fridge(alarms).defaultTime)
-        assertEquals(DayState.Set(monday, LocalTime.of(21, 15)), alarms.view.value.state("fridge"))
+        assertEquals(DayState.Set(monday, LocalTime.of(21, 15), byItself = true), alarms.view.value.state("fridge"))
         composeTestRule.onNodeWithTag("dailyalarm-next-fridge").assertTextEquals("21:15")
     }
 

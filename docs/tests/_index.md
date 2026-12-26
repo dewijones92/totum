@@ -2425,13 +2425,28 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 | The four games: a wrong touch says its own word and then the one asked for, a round ends, more and fewer pictures, counting, pairs | JVM unit | `:lib:kids` `RoundTest`, `RoundsTest` |
 | Every word has its three languages; every sound has a word and a credit with a licence that allows it; each language alone is enough for every game | JVM unit | `:lib:kids` `WordsAndClipsTest`, `KidsSettingsTest` |
 | Every picture a game shows and every clip in the table is a file in the app; every way of moving ends at rest | JVM unit | `:app` `KidsCornerTest`, `MannersTest` |
-| Starting pauses this phone only, and never a speaker or TV; the lock is over the games; nothing in the corner's code can reach the network or open another screen | JVM unit | `:app` `KidsCornerTest` |
+| Starting pauses this phone only, and never a speaker or TV; the lock is over the games; nothing in the corner's code can reach the network, open another screen or open the microphone itself | JVM unit | `:app` `KidsCornerTest` |
 | The real voice: a word and then the one asked for are both played to the end; every clip starts | instrumented | `:app` `AssetKidsVoiceTest` |
-| Android's question about the pin is declined: the games say once that the phone is not pinned, and the corner still lets you out; picture `kids-not-pinned`. The test reads the whole text; only the picture shows whether Android cut it, so look at it when the words change | instrumented | `:app` `TheGamesSayWhenThePhoneIsNotPinnedTest` |
+| Android's question about the pin is declined: the games say once that the phone is not pinned, and the corner still lets you out; pictures `kids-not-pinned`, `-largest-letters`. The test reads the whole text; only the picture shows whether Android cut it, so look at it when the words change | instrumented | `:app` `TheGamesSayWhenThePhoneIsNotPinnedTest` |
 | The top of Library still shows the everyday tiles; the kids' corner is further down and its tile opens the grown-up's page; pictures `library-top`, `library-top-ordinary-phone`, `library-kids-corner` | instrumented | `:app` `TheKidsCornerIsFurtherDownInLibraryTest` |
+| The games take the phone's sound: another app is told to pause, a call or an alarm keeps the games quiet, and they speak again afterwards; the alarm still sounds at its own volume | JVM unit, instrumented | `:app` `VoiceOfTheGamesTest`, `AnAlarmComesThroughAPinnedAppTest` (1) |
 | Left alone for two minutes it lets the screen sleep, and a touch wakes it | instrumented | `:app` `KidsGamesTest` |
 | An alarm rings over the games and can be stopped, and the games are back, still locked and pinned; pictures `alarm-over-the-games`, `-afterwards` | instrumented | `:app` `AnAlarmComesThroughAPinnedAppTest` (1) |
 | Each game on the screen, by day and by night, sideways, on a tablet and at the largest letters; big enough to touch; pictures `kids-*` | instrumented | `:app` `KidsGamesTest` |
+
+## A grown-up's own voice in the kids' corner (25 Dec 2026, ADR 288)
+
+All with made-up tones, never a voice.
+
+| What | Kind | Test |
+|---|---|---|
+| The quiet and a tap on the glass go, a pause inside a word stays; as loud as the app's clips and never above their peak; a room without a word gives nothing | JVM unit | `:lib:kids` `OwnTakeTest` |
+| A recording gives a sound to a word that has none or was left out, and a game can be played with recordings alone | JVM unit | `:lib:kids` `KidsSettingsTest`, `RoundsTest` (1 new each) |
+| Nothing kept before ✅, the old one stays until then, each way a recording ends, one begun while the one before still closes, refusal under the lock, a file left by a crash | JVM unit | `:app` `OwnVoiceTest` |
+| The games do not name the recorder, the voices know no speaker or TV, the page plays nothing under the lock, a report has the number only | JVM unit | `:app` `KidsCornerTest` (4 new) |
+| Say, hear, keep and delete on the page; declined; delete all asks first; the lock ends it; pictures `recorded-word-*`, four of them at the largest letters | instrumented | `:app` `OwnVoiceOnThePageTest` |
+| The real player says the recording, or the app's voice when it cannot; no report, state dump or backup has its bytes or its name; the real microphone opens and is let go. That test grants the microphone to the app for the rest of its shard: the two screen recorder tests do not start a recording or look at the permission, and the page's "declined" test has a stand-in, so none needs it refused | instrumented | `:app` `OwnVoiceOnThePhoneTest` |
+| An alarm during a recording rings, can be stopped, and nothing is kept | instrumented | `:app` `AnAlarmComesThroughAPinnedAppTest` (1 new) |
 
 ## Search, restore and casting (25 Dec 2026, the seventh bug hunt)
 
@@ -2450,3 +2465,20 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 | Search is back with its words and without its results after Android ended the app: one search more, no history entry; none when the results are there, when a newer search ran, or for words never searched for | Instrumented, JVM unit | `:app` `WhatTheSearchPageShowsTest` (2), `SearchViewModelTest` (1 new) |
 | Select all in Search takes the rows of the tab on screen and none behind it, with a picture | Instrumented | `:app` `WhatTheSearchPageShowsTest` (1) |
 | The speed, skip silence and volume boost come along in a backup, each only where the phone has not chosen its own; an unreadable part is left out | JVM unit, instrumented | `:app` `PlayerChoicesBackupTest` (5), `BatchAStoresTest` (1 new, the real stores under names of their own) |
+
+## What the alarms page says is what happens (25 Dec 2026, ADR 92 amended)
+
+The JVM tests were run by GitHub before the first push. Against the rules of before, 15 were red: 3 in `AsksAtLeastOnceTest`, 1 in `OneOffAlarmTest`, 11 in
+`AnAlarmRingsWhenThePageSaysTest`. `AnEditReachesTodayTest` does not compile against them, and the instrumented tests have not been seen red.
+
+| What | Kind | Test |
+|---|---|---|
+| Whatever the first and last ask are (24 by 24 hours), a day asks before the alarm's time or rings without asking; crossed, it asks once and the question stays | JVM unit | `:lib:dailyalarms` `AsksAtLeastOnceTest` |
+| What an edit does to today: made, switched on, today's day on or off, a new time for today, −15/+15, each by what today was (asked, answered, set by itself, moved by hand, over) and whether the time has gone; a time that had gone, then its day switched off, then a new time; a question that is up says the new time without a sound; taken back; round midnight and on the days the clocks change; stored days from before | JVM unit | `:lib:dailyalarms` `AnEditReachesTodayTest` |
+| A one-off moved while it rings, is snoozed or nags | JVM unit | `:lib:dailyalarms` `OneOffAlarmTest` (2 new) |
+| The same as a person meets it, minute by minute: when it asks, rings, nags and falls silent; a new time while the question is up is what its Yes sets; a phone that slept through the asks still has no alarm; an undone delete, also with the question or the last nag up; a one-off is not called moved when the clock went back past its time | JVM unit | `:app` `AnAlarmRingsWhenThePageSaysTest` |
+| The card's and the editor's new sentences; pictures `alarm-set-without-asking`, `alarm-still-set-on-a-day-switched-off`, `reminder-day-switched-off`, `reminder-still-set-on-a-day-switched-off`, `alarm-new-time-has-gone`, `alarm-asks-once`, `oneoff-moved-while-snoozed` | instrumented | `:app` `TodayFollowsThePageTest` |
+| A question whose time is changed says the new time in its place | instrumented | `:app` `DailyAlarmDeviceTest` (1 new) |
+| An alarm made on the page after its last ask: Android's own alarm clock wakes it, it sounds, and Dismiss on the screen stops it; picture `alarm-made-after-the-last-ask` | instrumented | `:app` `AnAlarmMadeAfterItsLastAskRingsTest` |
+
+Not covered: a real phone asleep (Doze), and an alarm due after a restart before the phone has been unlocked, which does not ring.

@@ -71,13 +71,13 @@ internal fun AlarmCard(
             CardTime(alarm, next, now, alarms)
             if (alarm.isReminder) {
                 Text(
-                    todayText(alarm, state),
+                    todayText(alarm, state, now),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.primary,
                 )
                 ReminderToday(alarm, state, alarms, now)
             } else {
-                TodayPanel(alarm, state, alarms, now, todayText(alarm, state))
+                TodayPanel(alarm, state, alarms, now, todayText(alarm, state, now))
             }
             DayToggles(alarm, change)
             TextButton(
@@ -223,8 +223,18 @@ private fun DayToggles(alarm: DailyAlarm, change: Change) {
 private val INITIAL_SIZE = 36.dp
 
 @Composable
-private fun todayText(alarm: DailyAlarm, state: DayState): String =
-    if (alarm.isReminder) reminderTodayText(state) else alarmTodayText(state)
+private fun todayText(alarm: DailyAlarm, state: DayState, now: LocalDateTime): String = when {
+    state is DayState.Set && now.dayOfWeek !in alarm.days -> stringResource(
+        if (alarm.isReminder) R.string.reminder_today_set_off_day else R.string.dailyalarm_today_set_off_day,
+        DailyAlarmNotifications.hhmm(state.time),
+        now.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.UK),
+    )
+    state is DayState.Set && state.byItself && alarm.lastAskHasGone(now) ->
+        stringResource(R.string.dailyalarm_today_set_no_ask, DailyAlarmNotifications.hhmm(state.time))
+    state == DayState.Idle && now.dayOfWeek !in alarm.days -> stringResource(R.string.reminder_today_not)
+    alarm.isReminder -> reminderTodayText(state)
+    else -> alarmTodayText(state)
+}
 
 @Composable
 private fun reminderTodayText(state: DayState): String = when {
@@ -247,15 +257,20 @@ private fun alarmTodayText(state: DayState): String = when (state) {
         R.string.dailyalarm_today_snoozed,
         DailyAlarmNotifications.hhmm(state.until.atZone(ZoneId.systemDefault()).toLocalTime()),
     )
-    is DayState.Done -> stringResource(
-        when (state.outcome) {
-            Outcome.RANG -> R.string.dailyalarm_today_rang
-            Outcome.DECLINED -> R.string.dailyalarm_today_declined
-            Outcome.CANCELLED -> R.string.dailyalarm_today_cancelled
-            Outcome.UNANSWERED -> R.string.dailyalarm_today_unanswered
-            Outcome.MISSED -> R.string.dailyalarm_today_missed
-        },
-    )
+    is DayState.Done -> doneText(state)
 }
+
+@Composable
+private fun doneText(state: DayState.Done): String = state.gone?.let {
+    stringResource(R.string.dailyalarm_today_gone, DailyAlarmNotifications.hhmm(it.time))
+} ?: stringResource(
+    when (state.outcome) {
+        Outcome.RANG -> R.string.dailyalarm_today_rang
+        Outcome.DECLINED -> R.string.dailyalarm_today_declined
+        Outcome.CANCELLED -> R.string.dailyalarm_today_cancelled
+        Outcome.UNANSWERED -> R.string.dailyalarm_today_unanswered
+        Outcome.MISSED -> R.string.dailyalarm_today_missed
+    },
+)
 
 internal fun shortName(day: DayOfWeek): String = day.getDisplayName(TextStyle.SHORT, Locale.UK)
