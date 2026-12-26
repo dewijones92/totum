@@ -15,13 +15,14 @@ import com.dewijones92.totum.domain.sending.Unseen
 import com.dewijones92.totum.domain.sending.Why
 import com.dewijones92.totum.domain.sending.failure
 import com.dewijones92.totum.domain.sending.inOneLine
+import com.dewijones92.totum.domain.sending.isPlaying
 
 /**
  * Writes down what happens while items are sent to one device. The code that decides calls it, on the phone and on
  * the Pi alike, and nothing else makes a [Sending]. [tell] gets all of them after each change, and one without an item
  * while there is only the device. A step of the device needs no item id. What is told about an item that was not begun,
- * or was let go, is passed over: it comes from a try that is over. Only the last few items are kept, for they are all
- * told each time. A device fetches [from] here unless told otherwise.
+ * or was let go, is passed over: it comes from a try that is over. Only the last few items are kept and the one that
+ * plays, for they are all told each time. A device fetches [from] here unless told otherwise.
  *
  * [tell] is called while the recorder is locked, so that what is told comes in the order in which it happened. It must
  * only hand the list over, to a flow for example: whatever waits in it holds up the code that sends.
@@ -59,7 +60,8 @@ public class SendingRecorder(
     @Synchronized
     public fun begin(itemId: String) {
         items.remove(itemId)
-        while (items.size >= ITEMS_KEPT) items.remove(items.keys.first())
+        val playsNow = items.values.lastOrNull { it.isPlaying }?.itemId
+        while (items.size >= ITEMS_KEPT) items.remove(items.keys.first { it != playsNow })
         beforeFailing.keys.removeAll { (id, _) -> id != null && id !in items }
         items[itemId] = anItem(itemId, to, from, now())
         publish(items.getValue(itemId))

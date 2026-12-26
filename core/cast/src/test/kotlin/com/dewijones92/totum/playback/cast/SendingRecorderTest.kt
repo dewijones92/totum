@@ -161,6 +161,19 @@ class SendingRecorderTest {
     }
 
     @Test
+    fun `the item that plays stays told, however often the one after it is another`() {
+        recorder.begin("song")
+        recorder.done(StepKind.PLAYING, "song")
+        (1..5).forEach { recorder.begin("next $it") }
+        assertEquals(listOf("song", "next 3", "next 4", "next 5"), told.last().map { it.itemId })
+
+        recorder.done(StepKind.PLAYING, "next 5")
+        (6..10).forEach { recorder.begin("next $it") }
+
+        assertEquals(listOf("next 5", "next 8", "next 9", "next 10"), told.last().map { it.itemId })
+    }
+
+    @Test
     fun `an item that cannot be sent says so, whether it was begun or not, and a failure told before stays`() {
         val why = Why(Reason.THIS_WAY_CANNOT_CARRY_IT)
         recorder.cannotBeSent("live", why)

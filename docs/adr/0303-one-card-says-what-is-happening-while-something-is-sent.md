@@ -38,7 +38,8 @@ and what does not work this way. What is not known is `Unknown` and the card say
 - **Sent another way, it is still the same item.** What was tried before stays on the card, and the steps are ticked anew, also where a device
   of the Pi first lets the item go. An item for which there is no address of the right kind fails on the card with its reason, unless a more
   exact one was told already.
-- **Only the last four items are kept**, because all of them are told with each change and a speaker can play hundreds of songs in one go.
+- **Only the last four items are kept, the one that plays always among them**, because all of them are told with each change and a speaker can
+  play hundreds of songs in one go. A next item that is replaced before it plays is not let go on the phone, so the oldest can be the one that plays.
 - **How much the device fetched** is counted where the server answers it, and told at most every 5 s while something comes. It gets no line
   in the log. What a device fetches from the internet by itself is not counted.
 - **The sound is always converted when the phone or the Pi serves it.** The reason said is the volume boost when that is on, then the
