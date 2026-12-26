@@ -11,6 +11,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -24,11 +25,16 @@ import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.boundsInParent
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -40,7 +46,9 @@ import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.diagnostics.quick.KeepOutOfReports
 import com.dewijones92.totum.kidlock.KidLock
-import com.dewijones92.totum.kidlock.UnlockCorner
+import com.dewijones92.totum.kidlock.UNLOCK_CORNER_SIDE
+import com.dewijones92.totum.kidlock.UNLOCK_CORNER_TAG
+import com.dewijones92.totum.kidlock.unlockedByHolding
 import com.dewijones92.totum.kids.KidsCorner
 import com.dewijones92.totum.kids.KidsVoice
 import com.dewijones92.totum.kids.Round
@@ -49,8 +57,8 @@ import com.dewijones92.totum.theme.KidsLight
 import com.dewijones92.totum.theme.KidsMapSea
 import com.dewijones92.totum.ui.common.rememberAnimatorScale
 import com.dewijones92.totum.ui.player.FullscreenEffect
-import kotlinx.coroutines.withContext
 import kotlin.random.Random
+import kotlinx.coroutines.withContext
 
 @Composable
 fun KidsCornerStage(corner: KidsCorner, kidLock: KidLock) {
@@ -70,14 +78,30 @@ fun KidsCornerStage(corner: KidsCorner, kidLock: KidLock) {
     LaunchedEffect(Unit) { corner.inTheGames.hushForAlarms() }
     LaunchedEffect(Unit) { corner.driver.open() }
     val label = stringResource(R.string.kids_stage)
-    Box(Modifier.fillMaxSize().testTag(KIDS_STAGE_TAG).semantics { contentDescription = label }) {
+    var wayOut by remember { mutableStateOf<Rect?>(null) }
+    Box(
+        Modifier
+            .fillMaxSize()
+            .testTag(KIDS_STAGE_TAG)
+            .semantics { contentDescription = label }
+            .unlockedByHolding({ wayOut.takeIf { !pinned } }, kidLock),
+    ) {
         CompositionLocalProvider(LocalDriver provides driver) {
             val travels = remember {
                 Travels(corner.voyage(), corner.settings.value, corner.inTheGames, corner::keep)
             }
             KidsGames(remember { corner.rounds() }, corner.inTheGames, pace = rememberPace(), travels = travels)
         }
-        if (!pinned) UnlockCorner(kidLock, Modifier.align(Alignment.TopStart).safeDrawingPadding())
+        if (!pinned) {
+            Spacer(
+                Modifier
+                    .align(Alignment.TopStart)
+                    .safeDrawingPadding()
+                    .size(UNLOCK_CORNER_SIDE)
+                    .testTag(UNLOCK_CORNER_TAG)
+                    .onPlaced { wayOut = it.boundsInParent() },
+            )
+        }
     }
 }
 

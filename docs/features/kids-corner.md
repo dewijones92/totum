@@ -27,7 +27,7 @@ Decisions: [ADR 285](../adr/0285-the-kids-corner-is-pictures-and-voices-kept-in-
 - **Who drives the train**: a name, a face (a photo or an animal) and a "Hello, …" in a grown-up's own voice, all optional. The face looks out of the engine's window, the name is on its
   side and on the first screen, and the hello is said as the games open. They stay on this phone ([ADR 290](../adr/0290-the-driver-of-the-train-stays-on-this-phone.md)); one tap deletes them.
 - **Start** pauses what plays on the phone, in Totum and in other apps, asks Android to pin the app and shows a map to touch. To leave: unpin
-  the app; when Android did not pin it, hold the top left corner for 3 seconds. Not pinned after 30 seconds, it says so once, as over a video: the only
+  the app; when Android did not pin it, hold the top left corner for 3 seconds (a tap there goes to what is under it). Not pinned after 30 seconds, it says so once, as over a video: the only
   message of Totum's on this screen.
 - **The map** has five places. One is the four games below; 🏠 and the small castle lead back to it. The others are the birthday journey: the train goes from one to the next, and the next one glows.
 - **🎃 The pumpkin patch**: drive the tractor to the pumpkin and two animals, then load three pumpkins onto wagons of their size.

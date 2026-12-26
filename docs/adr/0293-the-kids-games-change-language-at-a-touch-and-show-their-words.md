@@ -24,7 +24,7 @@ it to come up again. The words were only heard, although a child of three likes 
 - **On the first screen the flags hang on a rope**: each language that is on, and a rainbow for all of them in turn, which is where a visit starts. The chosen
   one is larger and has a golden edge. A touch says hello in that language; the rainbow says it in each. With one language on there is no rope.
 - **In a round, a touch on the large flag changes this same round**: the same pictures in the same places and the same passengers. The question of "Where is…?",
-  or else the last word that was said, is said again in the new language. If nothing was said yet, it says hello.
+  or else the last word that was said, is said again in the new language. If nothing was said yet, it says hello. A hello that the grown-up left out is not said.
 - It goes to the next language that can say **every** word of the round. So that there nearly always is one, a round takes its words from those that all the languages
   that are on can say, as long as eight different pictures are left; numbers are not limited that way.
 - **Where there is room, each other language has its own flag** beside or beneath the large one (from 600 dp wide and 500 dp high), and it goes straight there. On a
@@ -38,9 +38,9 @@ it to come up again. The words were only heard, although a child of three likes 
 - **A name tag lies along the lower edge of each card**, in the language of the round, and the picture stands above it: the tag never covers it, not even while it
   grows, because it grows downwards into the gap between the cards. No card is smaller for it; above two lines of Mandarin the picture is a little. **It is golden only as
   long as the voice says its word**, so that the eye learns which letters are that sound. A tag is as wide as its word, and a long word gets smaller letters: nothing is cut off.
-- Beside the dragon stands the word it asks for, and only that one is golden while it asks: the card with the answer stays plain, or a child would touch the golden one without listening.
-  When counting, a number is written once it is counted. A pair card shows its word only face up. A friend in the
-  meadow shows it while it speaks.
+- Beside the dragon stands the word it asks for, and only that one is golden while it asks: the card with the answer stays plain, or a child would touch the golden one
+  without listening. Once that card was touched, it turns golden too. When counting, a number is written once it is counted. A pair card shows its word only face up.
+  A friend in the meadow shows it while it speaks.
 - **Mandarin** is written with the locale `zh-Hant-TW`, so that a phone draws the characters the way Taiwan writes them. Beneath them stands the reading: pinyin,
   ㄅㄆㄇ or nothing, chosen on the grown-up's page. ㄅㄆㄇ is made from the pinyin by a small table (`Zhuyin`); a test holds eighteen words against how they are
   written, and every word must give one syllable for each character.

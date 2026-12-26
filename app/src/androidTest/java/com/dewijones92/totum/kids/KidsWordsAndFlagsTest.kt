@@ -1,19 +1,32 @@
 package com.dewijones92.totum.kids
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.di.fake.FakeAppContainer
+import com.dewijones92.totum.kidlock.KidLock
+import com.dewijones92.totum.kidlock.UNLOCK_CORNER_TAG
 import com.dewijones92.totum.theme.KidsLight
 import com.dewijones92.totum.theme.KidsSun
 import com.dewijones92.totum.theme.TotumTheme
@@ -28,11 +41,15 @@ import com.dewijones92.totum.ui.kids.KIDS_PICTURE_TAG
 import com.dewijones92.totum.ui.kids.KIDS_READING_TAG
 import com.dewijones92.totum.ui.kids.KIDS_WORD_TAG
 import com.dewijones92.totum.ui.kids.KidsCornerScreen
+import com.dewijones92.totum.ui.kids.KidsCornerStage
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 class KidsWordsAndFlagsTest {
 
@@ -73,7 +90,9 @@ class KidsWordsAndFlagsTest {
         games.assertBigEnough(count = 4)
         TestShots.take("kids-flag-chosen")
         games.tap(0)
-        assertTrue(tagsOf(KIDS_WORD_TAG).all { it.startsWith("cy/") })
+        val words = tagsOf(KIDS_WORD_TAG)
+        assertEquals(6, words.size)
+        assertTrue("$words", words.all { it.startsWith("cy/") })
     }
 
     @Test
@@ -101,6 +120,61 @@ class KidsWordsAndFlagsTest {
             saying("bike", language)
             TestShots.take("kids-words-${language.code}")
         }
+    }
+
+    @Test
+    fun sidewaysAndNotPinnedATapOnTheSignChangesTheLanguageAndAHoldOnlyUnlocks() {
+        val lock = lockedSideways()
+        val before = language()
+        val corner = compose.onNodeWithTag(UNLOCK_CORNER_TAG)
+
+        corner.performTouchInput { click(center) }
+        compose.waitForIdle()
+        val after = language()
+        assertNotEquals("the tap did not reach the sign", before, after)
+        assertTrue("a tap unlocked", lock.locked.value)
+
+        corner.performTouchInput { down(center) }
+        compose.mainClock.advanceTimeBy(3_500)
+        compose.waitForIdle()
+        assertFalse("the hold did not unlock", lock.locked.value)
+        corner.performTouchInput { up() }
+        compose.waitForIdle()
+        assertEquals("the hold changed the language too", after, language())
+    }
+
+    @Test
+    fun aHandThatRestsOnThePicturesDoesNotKeepAGrownUpIn() {
+        val lock = lockedSideways()
+        val corner = compose.onNodeWithTag(UNLOCK_CORNER_TAG)
+        corner.performTouchInput { down(1, Offset(width * 5f, height * 2.5f)) }
+        compose.mainClock.advanceTimeBy(500)
+        corner.performTouchInput { down(2, center) }
+        compose.mainClock.advanceTimeBy(3_500)
+        compose.waitForIdle()
+        assertFalse("the hold did not unlock", lock.locked.value)
+        corner.performTouchInput {
+            up(2)
+            up(1)
+        }
+    }
+
+    private fun language() = tagsOf(KIDS_WORD_TAG).first().substringBefore('/')
+
+    private fun lockedSideways(): KidLock {
+        val container = FakeAppContainer()
+        compose.setContent {
+            val pxPerDp = LocalWindowInfo.current.containerSize.width / 800f
+            CompositionLocalProvider(LocalDensity provides Density(pxPerDp)) {
+                TotumTheme(darkTheme = false) {
+                    Box(Modifier.size(800.dp, 360.dp)) { KidsCornerStage(container.kidsCorner, container.kidLock) }
+                }
+            }
+        }
+        compose.runOnIdle { container.kidsCorner.start("test") }
+        games.tap(0)
+        assertTrue("the games are not locked", container.kidLock.locked.value)
+        return container.kidLock
     }
 
     @Test
@@ -141,8 +215,17 @@ class KidsWordsAndFlagsTest {
         assertEquals(listOf("cy", "en"), tagsOf(KIDS_FLAG_TAG))
         games.assertBigEnough(count = 2, games.flags())
         touch("${KIDS_FLAG_TAG}en")
-        assertTrue(tagsOf(KIDS_WORD_TAG).all { it.startsWith("en/") })
+        assertEquals(six.map { "en/${it.word.id.value}" }, tagsOf(KIDS_WORD_TAG))
         assertEquals(listOf("zh", "cy"), tagsOf(KIDS_FLAG_TAG))
+    }
+
+    @Test
+    fun theSmallFlagsAreBigEnoughOnAScreenBetweenAPhoneAndATablet() {
+        games.show(ListenRound(Language.MANDARIN, six), widthDp = 840, heightDp = 700)
+        games.assertBigEnough(count = 2, games.flags())
+        games.assertBigEnough(count = 6)
+        assertEquals("both are of one size", 1, games.flags().map { it.roundToInt() }.toSet().size)
+        TestShots.take("kids-between-phone-and-tablet")
     }
 
     @Test
@@ -218,6 +301,19 @@ class KidsWordsAndFlagsTest {
         assertEquals("its card is not", KidsLight, paperOf("bike", within = "${KIDS_CARD_TAG}1"))
         saying("dog", Language.WELSH)
         assertEquals("a card that was touched says its word", KidsSun, paperOf("dog", within = "${KIDS_CARD_TAG}0"))
+    }
+
+    @Test
+    fun theRightCardLightsUpOnceItIsTouched() = games.withAnimations(on = true) {
+        val bike = Question(games.picture("bike"), listOf(games.picture("dog")), place = 1)
+        val egg = Question(games.picture("egg"), listOf(games.picture("cat")), place = 1)
+        games.show(FindRound(Language.WELSH, listOf(bike, egg)))
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithTag("${KIDS_CARD_TAG}1").performClick()
+        compose.mainClock.advanceTimeBy(100)
+        saying("bike", Language.WELSH)
+        compose.mainClock.advanceTimeBy(400)
+        assertEquals("it says its word", KidsSun, paperOf("bike", within = "${KIDS_CARD_TAG}1"))
     }
 
     private fun paperOf(id: String, within: String): Color {
