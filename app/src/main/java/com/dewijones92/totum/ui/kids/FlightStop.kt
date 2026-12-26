@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.kids.Dot
 import com.dewijones92.totum.kids.KidsVoice
 import com.dewijones92.totum.kids.Passenger
+import com.dewijones92.totum.kids.Voyage
 import com.dewijones92.totum.kids.Words
 import com.dewijones92.totum.theme.KidsCloud
 import com.dewijones92.totum.theme.KidsEveningCloud
@@ -78,7 +79,7 @@ internal fun FlightStop(travels: Travels, look: Look, voice: KidsVoice) {
                     .testTag(KIDS_PLANE_TAG),
             ) {
                 Drawn("plane", side)
-                Windows(luggage.friends, side)
+                Windows(listOf(Voyage.MANGO) + luggage.friends, side)
             }
         }
     }
@@ -180,7 +181,7 @@ private val CLOUDS = listOf(
     Triple(2.7f, 0.22f, 0.13f),
     Triple(3.2f, 0.1f, 0.14f),
 )
-private val WINDOWS = listOf(0.49f, -0.13f, 0.18f)
+private val WINDOWS = listOf(0.82f, 0.49f, -0.13f, 0.18f)
 private val WHALES = listOf(0.34f, 0.66f)
 internal const val KIDS_PLANE_TAG = "kids-plane"
 internal const val KIDS_WHALE_TAG = "kids-whale-"
