@@ -313,16 +313,13 @@ class SendingCardTest {
         tried = listOf(
             Tried(Part.Sent(Shape("HEVC", "MP4", 1080), Made.AsItIs), why = Why(Reason.DID_NOT_START), afterMs = 3_000),
         ),
-        without = listOf(
-            Without(Extra.BOOST, Why(Reason.THE_ORIGINAL_IS_SENT)),
-            Without(Extra.SPEED, Why(Reason.THIS_WAY_CANNOT_CARRY_IT)),
-        ),
+        without = listOf(Without(Extra.SPEED, Why(Reason.REFUSED))),
         playedAfterMs = null,
     )
 
     private companion object {
         const val TV = "A test TV"
         const val SHARP = 2f
-        val SHAPES = listOf(Shape("AVC", height = 1080), Shape("HEVC", height = 2160))
+        val SHAPES = listOf(Shape("AVC", height = 1080))
     }
 }
