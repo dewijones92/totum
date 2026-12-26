@@ -109,7 +109,7 @@ fun TargetChips(targets: TargetsRepository, modifier: Modifier = Modifier) {
                 colour = TargetColours.of(colours, TargetColours.PHONE_ID),
                 selected = selected == null,
                 connection = null,
-                onClick = { targets.select(null) },
+                onClick = { targets.choosePhone() },
             )
             InUseTargetChips(targets, states, inUse, colours, selected)
             if (idle.isNotEmpty() || address != null || nearbyDevices.isNotEmpty()) {
