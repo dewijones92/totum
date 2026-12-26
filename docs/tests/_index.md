@@ -2550,3 +2550,16 @@ and the tests of that have not been run against the older code), and on the emul
 | No text on a tablet says "phone" but the three left alone; half a tablet says tablet, a third says phone | instrumented | `:app` `ATabletIsNeverCalledAPhoneTest` |
 | The question before a delete says "tablet" on a tablet (picture `delete-question-tablet-light`); no text goes back to the words from before ADR 292 | instrumented + JVM unit | `:app` `TheCopyInYourHandComesFirstTest`, `EveryThingShownSaysWhereItIsKeptTest` |
 | A play here is named after what the device is now, whatever word was stored with it | JVM unit | `:app` `DeviceMarksTest` |
+
+**The same playlists on every device (26 Dec 2026, ADR 296):**
+
+| What | Kind | Where |
+|---|---|---|
+| The rule: a first join, two devices apart, remove and add crossing, delete and undo, bring back, a restore, a lost answer, a Pi put back to an older file, a device away for longer than 30 days, an older Pi, a newer app, the switch | JVM unit | `:core:data` `PlaylistsAreTheSameEverywhereTest` |
+| Three devices with wrong clocks, any order, lost and repeated calls: all end the same, nothing added is lost and nothing removed returns; 6,000 items | JVM unit | `:core:data` `AnyOrderOfChangesEndsTheSameTest` |
+| The same through the real server, with its file, a restart, an older and an unreadable file, and the real token check in front | JVM, needs python3 | `:cli` `PlaylistsAreSharedThroughARealServerTest` |
+| When the Pi is asked: the front, the network, a sign-in, once after several changes, and never on a clock; off asks nothing | JVM unit | `:app` `PlaylistsAreSharedAtTheRightMomentsTest` |
+| A restore does not undo what another device removed; a new phone that only heard of playlists is still new; the copy before the join is read by Restore | JVM unit | `:app` `BackupServiceTest` |
+| Room 32 to 33 keeps the playlists; a playlist and its change are written together or not at all; 6,000 items joining, with the longest write measured | instrumented | `:core:database` `SharedPlaylistsStorageTest` |
+| The line and each reason, the joined sentence, Recently deleted and Bring back, the grey file, the switch (pictures `shared-playlists-*`) | instrumented | `:app` `SharedPlaylistsPageTest` |
+| The copy before the first join is in Downloads, and goes after 30 days | instrumented | `:app` `PlaylistsBeforeSharingTest` |
