@@ -74,6 +74,7 @@ internal class CastControlBridge<T>(
     private var ended: Boolean = false
     private var failed: Boolean = false
     private var volumePercent: Int? = null
+    private var rate: Float = 1f
     private var loadGeneration: Long = 0L
     private var loadedOn: CastControl? = null
     private var pollTask: ScheduledFuture<*>? = null
@@ -216,6 +217,18 @@ internal class CastControlBridge<T>(
         }
     }
 
+    fun setRate(wanted: Float) {
+        val control = synchronized(lock) {
+            rate = wanted
+            activeControl
+        } ?: return
+        io.execute {
+            Diag.log(TAG, "dewidebug nearby speed(${wanted}x)")
+            runCatching { control.rate(wanted) }
+                .onFailure { Diag.warn(TAG, "dewidebug nearby speed(${wanted}x) failed: ${it.message}") }
+        }
+    }
+
     fun setVolume(percent: Int) {
         val clamped = percent.coerceIn(0, MAX_VOLUME)
         val control = synchronized(lock) { activeControl } ?: return
@@ -332,7 +345,9 @@ internal class CastControlBridge<T>(
         val startAtMs: Long
         val shouldPause: Boolean
         val generation: Long
+        val rateNow: Float
         synchronized(lock) {
+            rateNow = rate
             item = items.getOrNull(index) ?: return
             control = activeControl ?: return
             startAtMs = askedMs
@@ -367,7 +382,10 @@ internal class CastControlBridge<T>(
                     "mime=$mime picture=${stream.picture} direct=${stream.direct} " +
                     "startAtMs=$startAtMs wantsToPlay=${!shouldPause}",
             )
-            val result = runCatching { control.load(stream.url, mime, meta.title, startAtMs, stream.picture) }
+            val result = runCatching {
+                control.rate(rateNow)
+                control.load(stream.url, mime, meta.title, startAtMs, stream.picture)
+            }
             if (result.isFailure) {
                 val err = result.exceptionOrNull()?.message ?: "load failed"
                 Diag.warn(TAG, "dewidebug nearby load failed for ${meta.mediaId}: $err", result.exceptionOrNull())
@@ -420,7 +438,7 @@ internal class CastControlBridge<T>(
         }
         Diag.log(TAG, "dewidebug nearby onEnded item=${currentId ?: "?"} failed=$didFail")
         if (didFail && currentId != null) {
-            onLoadFailed(currentId, "the receiver stopped with an error")
+            onLoadFailed(currentId, control.whyFailed ?: "the receiver stopped with an error")
         }
         onStateChanged()
     }
@@ -585,6 +603,7 @@ internal class CastControlPlayer(
 
     override fun handleSetPlaybackParameters(playbackParameters: PlaybackParameters): ListenableFuture<*> {
         parameters = playbackParameters
+        bridge.setRate(playbackParameters.speed)
         return Futures.immediateVoidFuture()
     }
 

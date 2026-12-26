@@ -15,6 +15,7 @@ public class CastReading(
     public val playing: Boolean,
     public val atMs: Long,
     public val paused: Boolean = false,
+    public val rate: Float = 1f,
 ) {
     public val playsNow: Boolean?
         get() = when {
@@ -24,10 +25,10 @@ public class CastReading(
         }
 
     public fun movedTo(positionMs: Long, atMs: Long): CastReading =
-        CastReading(positionMs, durationMs, playing, atMs, paused)
+        CastReading(positionMs, durationMs, playing, atMs, paused, rate)
 
     public fun positionAt(now: Long): Long =
-        if (playing) positionMs + (now - atMs).coerceAtLeast(0) else positionMs
+        if (playing) positionMs + ((now - atMs).coerceAtLeast(0) * rate).toLong() else positionMs
 }
 
 @Suppress("TooManyFunctions")
@@ -35,6 +36,7 @@ public interface CastControl {
     public fun load(url: String, contentType: String, title: String, startAtMs: Long, picture: Boolean)
     public fun pause(paused: Boolean)
     public fun seek(positionMs: Long)
+    public fun rate(rate: Float) {}
     public fun volume(percent: Int)
     public fun volumeRefusal(): String? = null
     public fun volumePercent(): Int?
@@ -45,9 +47,11 @@ public interface CastControl {
     public var onLost: (reason: String) -> Unit
     public suspend fun reachable(): Boolean
     public val whyUnreachable: String? get() = null
+    public val whyFailed: String? get() = null
     public val model: String? get() = null
     public val screen: CastScreen? get() = null
     public val keepsAddressesPrivate: Boolean get() = false
+    public val playsOnlyFromThePhone: Boolean get() = false
     public val format: CastFormat get() = CastFormat.DASH
     public val showsPictures: Boolean get() = true
     public val showsStills: Boolean get() = false

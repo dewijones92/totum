@@ -20,16 +20,21 @@ public class ScreenControl(
     private val listeners: ScreenListeners,
     private val tag: String,
     private val clock: () -> Long = System::currentTimeMillis,
+    private val wordsFor: ((error: String) -> String)? = null,
 ) : CastControl {
 
     private val stale = StaleReports(clock)
     private var loads = 0L
     private var endedFor = NONE
+    private var rate = 1f
     private var wanted: Wanted? = null
 
     @Volatile private var latest: CastReading? = null
 
     @Volatile private var volume: Int? = null
+
+    @Volatile override var whyFailed: String? = null
+        private set
 
     @Volatile private var volumeSetAt = NONE
 
@@ -53,6 +58,7 @@ public class ScreenControl(
         loads++
         stale.current()
         latest = null
+        whyFailed = null
         if (contentType.startsWith("image/")) {
             wanted = null
             Diag.log(tag, "$screenId: load $loads of the photo \"$title\" ($contentType), shown from its own address")
@@ -69,7 +75,7 @@ public class ScreenControl(
         link.send(
             screenId,
             loadCommand(
-                ScreenLoad(loads, RoutedStream(now.url, direct = false), now.startAtMs, true, 1f, now.title, null)
+                ScreenLoad(loads, RoutedStream(now.url, direct = false), now.startAtMs, true, rate, now.title, null)
             ),
         )
     }
@@ -81,6 +87,13 @@ public class ScreenControl(
     override fun seek(positionMs: Long) {
         latest = latest?.movedTo(positionMs, clock())
         link.send(screenId, """{"do":"seek","pos":$positionMs}""")
+    }
+
+    @Synchronized
+    override fun rate(rate: Float) {
+        if (this.rate == rate) return
+        this.rate = rate
+        link.send(screenId, """{"do":"rate","rate":$rate}""")
     }
 
     override fun volume(percent: Int) {
@@ -125,6 +138,7 @@ public class ScreenControl(
             playing = report.playing && !report.buffering,
             atMs = report.atMs,
             paused = !report.playing && !report.ended && report.error == null,
+            rate = rate,
         )
         latest = now
         now.playsNow?.takeIf { it != before }?.let(onPlaysNow)
@@ -133,6 +147,16 @@ public class ScreenControl(
             Diag.log(tag, "$screenId: load $loads reached its end at ${report.positionMs}ms")
             onEnded(false)
         }
+        report.error?.let(::failed)
+    }
+
+    private fun failed(error: String) {
+        val words = wordsFor ?: return
+        if (endedFor == loads) return
+        endedFor = loads
+        whyFailed = words(error)
+        Diag.warn(tag, "dewidebug $screenId: load $loads cannot be played there: $whyFailed")
+        onEnded(true)
     }
 
     private fun noteVolume(report: ScreenReport) {

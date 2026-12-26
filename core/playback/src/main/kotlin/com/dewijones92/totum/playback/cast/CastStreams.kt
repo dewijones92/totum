@@ -115,10 +115,15 @@ internal class CastStreams(
         ) { urlFor(item) }
     }
 
-    fun urlForNearby(item: MediaItem, model: String?, format: CastFormat): NearbyStream? {
+    fun urlForNearby(
+        item: MediaItem,
+        model: String?,
+        format: CastFormat,
+        onlyFromThePhone: Boolean = false,
+    ): NearbyStream? {
         val uri = item.localConfiguration?.uri?.toString() ?: return null
         val castItem = item.toCastItem(uri)
-        val routed = publicRoute.routedStream(
+        val routed = publicRoute.takeUnless { onlyFromThePhone }.routedStream(
             item = castItem,
             model = model,
             boost = boostNow().name,

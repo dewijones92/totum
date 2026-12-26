@@ -43,6 +43,7 @@ import com.dewijones92.totum.playback.cast.CastTv
 import com.dewijones92.totum.playback.cast.CodecRefusals
 import com.dewijones92.totum.playback.cast.NearbyCastSession
 import com.dewijones92.totum.playback.cast.PcScreens
+import com.dewijones92.totum.playback.cast.PrefsPairedTvs
 import com.dewijones92.totum.playback.cast.PlayServices
 import com.dewijones92.totum.playback.cast.PrefsRefusalStore
 import com.dewijones92.totum.playback.cast.ScreenPage
@@ -494,7 +495,7 @@ public class PlaybackService : MediaSessionService() {
         )
         screens = screensFor(streams, localPlayer, sessionHooks)
         screens?.player?.let { screen -> screen.addListener(CastStepDownWatch(screen, streams::stepDown)) }
-        val nearbySession = NearbyCastSession(streams, castStatus, sessionHooks)
+        val nearbySession = NearbyCastSession(streams, castStatus, sessionHooks) { screens?.totumTv(it) }
         nearbySession.player.addListener(watchTheTv(nearbySession.player))
         screens?.observe(nearbySession.player)
         nearby = nearbySession
@@ -578,6 +579,7 @@ public class PlaybackService : MediaSessionService() {
         PcScreens.keyIn(getSharedPreferences(SCREEN_PREFS, MODE_PRIVATE)),
         page = ScreenPage::bundled,
         session = session,
+        paired = PrefsPairedTvs(this),
     ).also { pc ->
         pc.observe(localPlayer)
         pc.observe(pc.player)

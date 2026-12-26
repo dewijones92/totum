@@ -1,6 +1,7 @@
 package com.dewijones92.totum.playback.cast.discovery
 
 public enum class DiscoveredProtocol {
+    TOTUM_TV,
     CHROMECAST,
     DLNA,
     AIRPLAY,

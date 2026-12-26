@@ -23,6 +23,7 @@ import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredProtocol
 import com.dewijones92.totum.playback.cast.discovery.NearbyDeduplicator
 import com.dewijones92.totum.playback.cast.discovery.SsdpDiscovery
+import com.dewijones92.totum.playback.cast.tv.TvWire
 import com.dewijones92.totum.ui.cast.needsLocalNetwork
 import com.google.android.gms.cast.CastDevice
 import com.google.android.gms.cast.CastMediaControlIntent
@@ -41,6 +42,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
@@ -59,10 +61,11 @@ internal data class NearbyMergeCounts(
     val homeHosts: Int,
     val homeLabels: Int,
     val shown: Int,
+    val tvs: Int = 0,
 ) {
     fun line(): String =
-        "dewidebug nearby scan merged: raw=${chromecasts + airplays + dlnas} (cc=$chromecasts, ap=$airplays, " +
-            "dlna=$dlnas) atHome=$atHome homeHosts=$homeHosts homeLabels=$homeLabels -> shown=$shown"
+        "dewidebug nearby scan merged: raw=${tvs + chromecasts + airplays + dlnas} (tv=$tvs, cc=$chromecasts, " +
+            "ap=$airplays, dlna=$dlnas) atHome=$atHome homeHosts=$homeHosts homeLabels=$homeLabels -> shown=$shown"
 }
 
 interface NearbyScanner {
@@ -118,12 +121,12 @@ class AndroidNearbyScanner(
 
     override val devices: StateFlow<List<DiscoveredDevice>> = combine(
         chromecastFlow(),
-        airplayFlow(),
+        serviceFlow(),
         dlnaFlow(),
         homeTargets,
         atHome,
-    ) { chromecasts, airplays, dlnas, homeStates, isAtHome ->
-        val raw = chromecasts + airplays + dlnas
+    ) { chromecasts, services, dlnas, homeStates, isAtHome ->
+        val raw = chromecasts + services + dlnas
         val homeHosts = if (isAtHome) {
             homeStates.mapNotNull { it.target.host?.takeIf(String::isNotBlank) }.toSet()
         } else {
@@ -138,12 +141,13 @@ class AndroidNearbyScanner(
         logNearbyMerge(
             NearbyMergeCounts(
                 chromecasts = chromecasts.size,
-                airplays = airplays.size,
+                airplays = services.count { it.protocol == DiscoveredProtocol.AIRPLAY },
                 dlnas = dlnas.size,
                 atHome = isAtHome,
                 homeHosts = homeHosts.size,
                 homeLabels = homeLabels.size,
                 shown = merged.size,
+                tvs = services.count { it.protocol == DiscoveredProtocol.TOTUM_TV },
             ),
         )
         merged
@@ -241,9 +245,18 @@ class AndroidNearbyScanner(
         }
     }
 
-    private fun airplayFlow(): Flow<List<DiscoveredDevice>> = callbackFlow {
+    private fun serviceFlow(): Flow<List<DiscoveredDevice>> = combine(
+        serviceFlow(AIRPLAY_SERVICE_TYPE, "AirPlay", ::airPlayDeviceFrom).onStart { emit(emptyList()) },
+        serviceFlow(TvWire.SERVICE_TYPE, "Totum TV", ::totumTvFrom).onStart { emit(emptyList()) },
+    ) { airplays, tvs -> tvs + airplays }
+
+    private fun serviceFlow(
+        type: String,
+        kind: String,
+        read: (String, String, Int, Map<String, ByteArray?>) -> DiscoveredDevice?,
+    ): Flow<List<DiscoveredDevice>> = callbackFlow {
         if (needsLocalNetwork(appContext)) {
-            Diag.log(TAG, "dewidebug nearby AirPlay scan skipped: local network permission needed")
+            Diag.log(TAG, "dewidebug nearby $kind scan skipped: local network permission needed")
             trySend(emptyList())
             awaitClose {}
             return@callbackFlow
@@ -266,29 +279,29 @@ class AndroidNearbyScanner(
             if (!closed.get()) trySend(resolved.values.sortedBy { it.name.lowercase() })
         }
 
-        val resolveContext = AirPlayResolveContext(nsd, safeExecutor, api34Callbacks, resolved, ::publish)
+        val resolveContext = ResolveContext(kind, read, nsd, safeExecutor, api34Callbacks, resolved, ::publish)
 
         val discoveryListener = object : NsdManager.DiscoveryListener {
             override fun onDiscoveryStarted(serviceType: String) {
-                Diag.log(TAG, "dewidebug nearby AirPlay NSD discovery started ($serviceType)")
+                Diag.log(TAG, "dewidebug nearby $kind NSD discovery started ($serviceType)")
                 publish()
             }
 
             override fun onServiceFound(serviceInfo: NsdServiceInfo) {
                 if (closed.get()) return
                 val serviceName = serviceInfo.serviceName ?: return
-                Diag.log(TAG, "dewidebug nearby AirPlay NSD found \"$serviceName\"")
+                Diag.log(TAG, "dewidebug nearby $kind NSD found \"$serviceName\"")
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                    registerAirPlayInfoApi34(serviceInfo, serviceName, resolveContext)
+                    registerInfoApi34(serviceInfo, serviceName, resolveContext)
                 } else {
-                    resolveAirPlayLegacy(serviceInfo, serviceName, resolveContext)
+                    resolveLegacy(serviceInfo, serviceName, resolveContext)
                 }
             }
 
             override fun onServiceLost(serviceInfo: NsdServiceInfo) {
                 if (closed.get()) return
                 val serviceName = serviceInfo.serviceName ?: return
-                Diag.log(TAG, "dewidebug nearby AirPlay NSD lost \"$serviceName\"")
+                Diag.log(TAG, "dewidebug nearby $kind NSD lost \"$serviceName\"")
                 resolved.remove(serviceName)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                     unregisterApi34Callback(nsd, api34Callbacks.remove(serviceName))
@@ -297,23 +310,23 @@ class AndroidNearbyScanner(
             }
 
             override fun onDiscoveryStopped(serviceType: String) {
-                Diag.log(TAG, "dewidebug nearby AirPlay NSD discovery stopped ($serviceType)")
+                Diag.log(TAG, "dewidebug nearby $kind NSD discovery stopped ($serviceType)")
             }
 
             override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) {
-                Diag.warn(TAG, "dewidebug nearby AirPlay NSD start failed code=$errorCode")
+                Diag.warn(TAG, "dewidebug nearby $kind NSD start failed code=$errorCode")
                 trySend(emptyList())
             }
 
             override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) {
-                Diag.warn(TAG, "dewidebug nearby AirPlay NSD stop failed code=$errorCode")
+                Diag.warn(TAG, "dewidebug nearby $kind NSD stop failed code=$errorCode")
             }
         }
 
         runCatching {
-            nsd.discoverServices(AIRPLAY_SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, discoveryListener)
+            nsd.discoverServices(type, NsdManager.PROTOCOL_DNS_SD, discoveryListener)
         }.onFailure { err ->
-            Diag.warn(TAG, "dewidebug nearby AirPlay NSD failed to start: ${err.message}", err)
+            Diag.warn(TAG, "dewidebug nearby $kind NSD failed to start: ${err.message}", err)
             trySend(emptyList())
         }
 
@@ -327,7 +340,9 @@ class AndroidNearbyScanner(
         }
     }
 
-    private class AirPlayResolveContext(
+    private class ResolveContext(
+        val kind: String,
+        val read: (String, String, Int, Map<String, ByteArray?>) -> DiscoveredDevice?,
         val nsd: NsdManager,
         val executor: Executor,
         val callbacks: ConcurrentHashMap<String, Any>,
@@ -336,19 +351,19 @@ class AndroidNearbyScanner(
     )
 
     @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
-    private fun registerAirPlayInfoApi34(
+    private fun registerInfoApi34(
         serviceInfo: NsdServiceInfo,
         serviceName: String,
-        ctx: AirPlayResolveContext,
+        ctx: ResolveContext,
     ) {
         val cb = object : NsdManager.ServiceInfoCallback {
             override fun onServiceInfoCallbackRegistrationFailed(errorCode: Int) {
-                Diag.warn(TAG, "dewidebug nearby AirPlay info callback failed for \"$serviceName\" code=$errorCode")
+                Diag.warn(TAG, "dewidebug nearby ${ctx.kind} info callback failed for \"$serviceName\" code=$errorCode")
             }
 
             override fun onServiceUpdated(info: NsdServiceInfo) {
                 val host = pickBestHost(info.hostAddresses) ?: return
-                val device = airPlayDeviceFrom(serviceName, host, info.port, info.attributes)
+                val device = ctx.read(serviceName, host, info.port, info.attributes)
                 if (device != null) {
                     ctx.resolved[serviceName] = device
                 } else {
@@ -366,7 +381,9 @@ class AndroidNearbyScanner(
         }
         ctx.callbacks.put(serviceName, cb)?.let { old -> unregisterApi34Callback(ctx.nsd, old) }
         runCatching { ctx.nsd.registerServiceInfoCallback(serviceInfo, ctx.executor, cb) }
-            .onFailure { Diag.warn(TAG, "dewidebug nearby AirPlay registerServiceInfoCallback failed: ${it.message}") }
+            .onFailure {
+                Diag.warn(TAG, "dewidebug nearby ${ctx.kind} registerServiceInfoCallback failed: ${it.message}")
+            }
     }
 
     @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
@@ -376,10 +393,10 @@ class AndroidNearbyScanner(
     }
 
     @Suppress("DEPRECATION")
-    private fun resolveAirPlayLegacy(
+    private fun resolveLegacy(
         serviceInfo: NsdServiceInfo,
         serviceName: String,
-        ctx: AirPlayResolveContext,
+        ctx: ResolveContext,
     ) {
         ctx.executor.execute {
             runCatching {
@@ -389,13 +406,17 @@ class AndroidNearbyScanner(
                         override fun onResolveFailed(info: NsdServiceInfo, errorCode: Int) {
                             Diag.warn(
                                 TAG,
-                                "dewidebug nearby AirPlay legacy resolve failed for \"$serviceName\" code=$errorCode",
+                                "dewidebug nearby ${ctx.kind} legacy resolve failed for \"$serviceName\" " +
+                                    "code=$errorCode",
                             )
+                            if (errorCode == NsdManager.FAILURE_ALREADY_ACTIVE) {
+                                main.postDelayed({ resolveLegacy(serviceInfo, serviceName, ctx) }, RESOLVE_AGAIN_MS)
+                            }
                         }
 
                         override fun onServiceResolved(info: NsdServiceInfo) {
                             val host = info.host?.hostAddress ?: return
-                            val device = airPlayDeviceFrom(serviceName, host, info.port, info.attributes)
+                            val device = ctx.read(serviceName, host, info.port, info.attributes)
                             if (device != null) {
                                 ctx.resolved[serviceName] = device
                                 ctx.onChanged()
@@ -404,7 +425,7 @@ class AndroidNearbyScanner(
                     },
                 )
             }.onFailure {
-                Diag.warn(TAG, "dewidebug nearby AirPlay legacy resolve of \"$serviceName\" did not start", it)
+                Diag.warn(TAG, "dewidebug nearby ${ctx.kind} legacy resolve of \"$serviceName\" did not start", it)
             }
         }
     }
@@ -464,6 +485,7 @@ class AndroidNearbyScanner(
         private const val MULTICAST_LOCK_TAG = "totum-ssdp"
         private const val STOP_TIMEOUT_MS = 3_000L
         private const val SSDP_RESCAN_MS = 6_000L
+        private const val RESOLVE_AGAIN_MS = 500L
         private const val CHROMECAST_PORT = 8_009
 
         private val merges = LogOnChange(TAG)
@@ -509,6 +531,26 @@ class AndroidNearbyScanner(
                 features = features,
                 deviceId = deviceId,
                 requiresPairing = needsPin,
+            )
+        }
+
+        internal fun totumTvFrom(
+            serviceName: String,
+            host: String,
+            port: Int,
+            attributes: Map<String, ByteArray?>,
+        ): DiscoveredDevice? {
+            val tvId = attributes["id"]?.toString(Charsets.UTF_8)?.trim()?.takeIf { it.isNotEmpty() }
+            Diag.log(TAG, "dewidebug nearby Totum TV resolved \"$serviceName\" host=$host:$port id=${tvId ?: "none"}")
+            if (tvId == null) return null
+            return DiscoveredDevice(
+                id = "totum-tv-$tvId",
+                name = serviceName,
+                host = host,
+                port = port,
+                protocol = DiscoveredProtocol.TOTUM_TV,
+                deviceId = tvId,
+                requiresPairing = true,
             )
         }
 
