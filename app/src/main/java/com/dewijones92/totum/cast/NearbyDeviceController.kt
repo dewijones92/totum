@@ -125,7 +125,9 @@ class NearbyDeviceController(
     private fun selectOrConnect(device: DiscoveredDevice, pendingItem: PlayableItem?) {
         if (device.alternatives.isNotEmpty()) {
             val options = device.allOptions
-            val item = pendingItem ?: options.firstNotNullOfOrNull(sends::waitingFor)
+            val item = pendingItem ?: options.firstNotNullOfOrNull {
+                sends.waitingFor(it) ?: chromecasts.waitingFor(it.name, it.routeId)
+            }
             Diag.log(
                 TAG,
                 "dewidebug nearby opening protocol chooser for \"${device.name}\": " +

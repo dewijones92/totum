@@ -34,6 +34,8 @@ class ChromecastSends(
         var connected = false
         var playsBefore = 0L
         var devicePicksBefore = 0L
+
+        fun isTo(device: String, routeId: String?): Boolean = this.routeId == routeId && this.device == device
     }
 
     private class Unsent(val problem: CastStartEnd.Problem, val send: Send)
@@ -46,7 +48,7 @@ class ChromecastSends(
     @Synchronized
     fun choose(device: String, routeId: String?, item: PlayableItem?) {
         val now = sending
-        if (now != null && now.routeId == routeId && now.device == device) {
+        if (now != null && now.isTo(device, routeId)) {
             tappedAgain(now, item)
             Diag.log(TAG, "dewidebug $device was tapped again while it connects: one try, for ${now.item.named()}")
             return
@@ -58,6 +60,9 @@ class ChromecastSends(
         sending = send
         send.job = scope.launch(start = CoroutineStart.LAZY) { carryOut(send) }.also { it.start() }
     }
+
+    @Synchronized
+    fun waitingFor(device: String, routeId: String?): PlayableItem? = sending?.takeIf { it.isTo(device, routeId) }?.item
 
     private fun tappedAgain(send: Send, item: PlayableItem?) {
         if (send.connected) selectPhoneTarget()
