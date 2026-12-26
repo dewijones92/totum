@@ -152,6 +152,13 @@
     <string name="group_add_channel">Add channel to group</string>
     <string name="group_add_show">Add show to group</string>
     <string name="go_to_artist">Go to artist</string>
+    <string name="row_no_channel">🔍 Couldn\'t find the channel of “%1$s”</string>
+    <string name="row_no_podcast">🔍 Couldn\'t find the podcast of “%1$s”</string>
+    <string name="row_nothing_to_play">❌ There is nothing to play in “%1$s”</string>
+    <plurals name="row_left_out">
+        <item quantity="one">❌ %1$d left out: nothing to play in it</item>
+        <item quantity="other">❌ %1$d left out: nothing to play in them</item>
+    </plurals>
     <string name="go_to_album">Go to album</string>
     <string name="music_see_all_songs">See all songs</string>
     <string name="music_see_all_albums">See all albums</string>
@@ -241,10 +248,10 @@
         <item quantity="one">⬇️ Downloading: %2$s</item>
         <item quantity="other">⬇️ Downloading %1$d items</item>
     </plurals>
-    <string name="item_action_not_queued">📭 Not added: already in the queue, or it cannot be queued</string>
+    <string name="item_action_not_queued">📭 Already queued, or can\'t be</string>
     <string name="item_action_moment_saved">🔖 Saved: %1$s</string>
     <string name="item_action_moment_held">🔖 Already saved: %1$s</string>
-    <string name="item_action_nothing_found">⚠️ Could not find what that notification was about</string>
+    <string name="item_action_nothing_found">⚠️ That item could not be found</string>
     <string name="item_action_play_next">Play next</string>
     <string name="item_action_add_to_queue">Add to queue</string>
     <string name="moment_default_label">Moment at %1$s</string>
@@ -427,8 +434,8 @@
     <string name="pillar_jellyfin">Jellyfin</string>
     <string name="pillar_bbc">BBC iPlayer</string>
     <string name="external_opening_iplayer">📺 Opening in BBC iPlayer…</string>
-    <string name="external_opening_browser">🌐 BBC iPlayer isn\'t installed, so this opens in your browser…</string>
-    <string name="external_nothing_opens">❌ Nothing on this phone could open that link.</string>
+    <string name="external_opening_browser">🌐 No iPlayer app: opening browser</string>
+    <string name="external_nothing_opens">❌ No app here can open that link</string>
     <string name="pillar_podcast">Podcast</string>
     <string name="comment_hint">Add a comment…</string>
     <string name="comment_post">Post</string>
@@ -724,10 +731,10 @@
         <item quantity="other">🧹 Cleared %d recent searches</item>
     </plurals>
     <string name="recent_forgotten">🧹 Removed \"%1$s\" from Recently</string>
-    <string name="pin_home_unsupported">⚠️ This home screen does not take shortcuts; \"%1$s\" is pinned in the app</string>
+    <string name="pin_home_unsupported">⚠️ No shortcuts on this home screen; pinned in the app: \"%1$s\"</string>
     <string name="pin_could_not_play">❌ Couldn\'t play \"%1$s\" right now</string>
     <string name="pinned_title">📌 Pinned</string>
-    <string name="pin_gone">📭 That shortcut is no longer pinned in Totum</string>
+    <string name="pin_gone">📭 No longer pinned in Totum</string>
     <string name="music_play">Play</string>
     <string name="music_shuffle">Shuffle</string>
     <string name="music_shuffle_all_songs">Shuffle all songs</string>
@@ -978,11 +985,20 @@
     </plurals>
     <string name="notice_nothing_to_explore_film">📭 Nothing to explore after a film: your queue carries on</string>
     <string name="notice_nothing_to_explore">📭 Nothing to explore after this: your queue carries on</string>
-    <string name="notice_picture_stepped_down">📉 The picture kept freezing while the sound played, so this video now plays at %1$s</string>
+    <string name="notice_picture_stepped_down">📉 The picture kept freezing, so it now plays at %1$s</string>
+    <string name="notice_would_not_play_there">⏭️ %1$s would not play on %2$s: %3$s</string>
     <string name="notice_repeat_one_off">🔁 Repeat one is off for “%1$s”, so it can play on</string>
-    <string name="notice_queue_load_timed_out">⚠️ Saved queue took too long to load — changes aren\'t saved so it isn\'t overwritten</string>
-    <string name="notice_queue_load_failed">⚠️ Couldn\'t load saved queue (%1$s) — changes aren\'t saved so it isn\'t overwritten</string>
-    <string name="notice_queue_save_failed">⚠️ Your queue can\'t be saved right now (%1$s). Totum keeps trying. If the phone is full, free some space</string>
+    <string name="notice_queue_load_timed_out">⚠️ The queue loaded too slowly: changes are not saved</string>
+    <string name="notice_queue_load_failed">⚠️ The queue didn\'t load: changes are not saved (%1$s)</string>
+    <string name="notice_queue_save_failed">⚠️ Queue not saved yet. Phone full? Free some space. (%1$s)</string>
+    <plurals name="failures_more_plays">
+        <item quantity="one">⚠️ %1$d more could not be played</item>
+        <item quantity="other">⚠️ %1$d more could not be played</item>
+    </plurals>
+    <plurals name="failures_more">
+        <item quantity="one">⚠️ %1$d more did not work</item>
+        <item quantity="other">⚠️ %1$d more did not work</item>
+    </plurals>
     <string name="refused_offline">it is not downloaded and there is no network</string>
     <string name="refused_stream">its stream will not play and there is no copy on disk</string>
     <string name="refused_nothing">there is nothing to play</string>
@@ -1001,9 +1017,10 @@
     <string name="sound_no_decoder_another_track">🔇 No decoder for %2$s on this phone, so “%1$s” plays its %3$s sound track instead</string>
     <string name="sound_no_decoder_strip">🔇 No sound: no decoder for %1$s on this phone</string>
     <string name="refused_no_stream">YouTube gave no stream for it</string>
+    <string name="refused_sign_in">🔑 Sign in to play this: Library → Account. “%1$s”</string>
     <string name="refused_live_soon">🔴 “%1$s” has not started yet. Totum will tell you when it is live.</string>
     <string name="refused_live_at">🔴 “%1$s” starts %2$s. Totum will tell you when it is live.</string>
-    <string name="refused_live_far">🔴 “%1$s” starts %2$s, too far ahead to wait for. Try again nearer the time.</string>
+    <string name="refused_live_far">🔴 Too early to wait for this: it starts %2$s. “%1$s”</string>
     <string name="live_wait_subject">Waiting for “%1$s” to go live</string>
     <string name="live_channel_name">Live streams starting</string>
     <string name="live_channel_description">Tells you when a live stream you tapped before it began has gone live.</string>
@@ -1015,7 +1032,6 @@
         <item quantity="one">It had still not gone live after %1$d hour. Tap it again to ask again.</item>
         <item quantity="other">It had still not gone live after %1$d hours. Tap it again to ask again.</item>
     </plurals>
-    <string name="refused_no_stream_signed_out">YouTube gave no stream for it. Signing in usually fixes this: Library → Account</string>
     <string name="details_copy_link">link</string>
     <string name="hold_to_download">⏳ Hold to download</string>
     <string name="hold_to_confirm">⏳ Hold to confirm</string>
@@ -1169,7 +1185,7 @@
     <string name="drive_backup_failed">❌ The backup at %1$s failed: %2$s</string>
     <string name="drive_backup_refused">⛔ Not used: %1$s already holds a backup, and Totum will not write over it. Choose a folder or a new file.</string>
     <string name="drive_backup_unlisted">❌ Couldn\'t look for backups there: %1$s</string>
-    <string name="drive_backup_first_failed">❌ The first backup failed: %1$s\nTotum tries again when your library next changes, or from Settings.</string>
+    <string name="drive_backup_first_failed">❌ First backup failed. Totum retries, or use Settings. %1$s</string>
     <string name="drive_backup_restore_failed_why">❌ Couldn\'t restore: %1$s</string>
     <string name="drive_backup_trouble_title">❌ Couldn\'t restore your backup</string>
     <string name="drive_backup_trouble_body">What went wrong: %1$s\n\nThe backup there has not been touched, and this phone does not back up there yet.\n\nStart fresh leaves out the restore and backs up this phone. The backup already there is kept under another name.</string>
@@ -1349,9 +1365,9 @@
     <string name="cast_strip_codec_step">📺 %1$s didn\'t start %2$s, trying %3$s</string>
     <string name="cast_strip_another_codec">another format</string>
     <string name="cast_connecting">Connecting to %1$s</string>
-    <string name="cast_start_failed">⚠️ Totum could not connect to %1$s. Nothing changed here.</string>
-    <string name="cast_start_failed_again">⚠️ Totum still could not connect to %1$s. Unplug the TV for a few seconds, plug it in, and wait two minutes before you try again.</string>
-    <string name="cast_start_lost">⚠️ Totum lost %1$s and could not connect to it again.</string>
+    <string name="cast_start_failed">⚠️ Nothing was sent. Couldn\'t connect to %1$s</string>
+    <string name="cast_start_failed_again">⚠️ Unplug the TV, plug it in, wait 2 min. Still can\'t connect to %1$s</string>
+    <string name="cast_start_lost">⚠️ Lost the TV. Couldn\'t reconnect to %1$s</string>
     <string name="cast_start_retry">Try again</string>
     <string name="cast_strip_volume">🔊 Volume %1$d%% on %2$s</string>
     <string name="cast_strip_muted">🔇 %1$s is muted</string>
@@ -1557,7 +1573,7 @@
     <string name="home_notice_retry_unreached">⚠️ 🏠 Pi couldn\'t be reached, so it was not started again · %1$s</string>
     <string name="home_notice_not_done">❌ 🏠 Pi did not do that · %1$s · %2$s</string>
     <string name="share_no_link">⚠️ No link in what was shared</string>
-    <string name="share_link_not_opened">⚠️ Totum can\'t open that kind of link yet. It opens YouTube videos, channels, playlists and albums</string>
+    <string name="share_link_not_opened">⚠️ Only YouTube videos, channels, playlists and albums open here</string>
     <string name="share_channel_unnamed">YouTube channel</string>
     <string name="playlist_unnamed">YouTube playlist</string>
     <string name="home_notice_larger">⚠️ Copied from 🏠 Pi at %1$s, not %2$s: there was no smaller one to be had · %3$s</string>

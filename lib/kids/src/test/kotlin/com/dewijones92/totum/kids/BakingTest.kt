@@ -10,7 +10,7 @@ class BakingTest {
     private val round = listOf(Dot(0.9f, 0.5f), Dot(0.5f, 0.9f), Dot(0.1f, 0.5f), Dot(0.5f, 0.1f))
     private val berry = Topping("🍓", middle)
 
-    private fun eggsIn() = (1..Baking.MOST_EGGS).fold(Baking.of(Voyage())) { baking, _ -> baking.crack() }
+    private fun eggsIn() = (0 until Baking.MOST_EGGS).fold(Baking.of(Voyage())) { baking, egg -> baking.crack(egg) }
 
     private fun stirred() = (0..1 + 4 * Stirring.ENOUGH.toInt()).fold(eggsIn()) { baking, at ->
         baking.stir(round[at % round.size], middle)
@@ -18,7 +18,7 @@ class BakingTest {
 
     @Test
     fun `eggs, spoon and oven follow each other, each when the one before is done`() {
-        assertEquals(BakingStep.EGGS, Baking.of(Voyage()).crack().step)
+        assertEquals(BakingStep.EGGS, Baking.of(Voyage()).crack(egg = 0).step)
         assertEquals(BakingStep.STIR, eggsIn().step)
         assertEquals(BakingStep.OVEN, stirred().step)
         val baked = stirred().bake(layers = 2)
@@ -37,15 +37,25 @@ class BakingTest {
     @Test
     fun `the cake gets as many candles as the birthday has, and not one more`() {
         val last = stirred().bake(layers = 1).decorated().decorated().copy(candles = 2)
-        assertFalse(last.candle().finished)
-        assertTrue(last.candle().candle().finished)
-        assertEquals(2, last.candle().candle().candle().cake.candles)
+        assertFalse(last.candle(0).finished)
+        assertTrue(last.candle(0).candle(1).finished)
+        assertEquals(2, last.candle(0).candle(1).candle(2).cake.candles)
+    }
+
+    @Test
+    fun `the egg and the candle that were used are the ones that are gone, and one counts only once`() {
+        val last = Baking.of(Voyage()).crack(egg = 2)
+        assertEquals(setOf(2), last.cracked)
+        assertEquals(last, last.crack(egg = 2))
+        val candles = stirred().bake(layers = 1).decorated().decorated().copy(candles = 3)
+        assertEquals(setOf(1), candles.candle(1).onTheCake)
+        assertEquals(1, candles.candle(1).candle(1).cake.candles)
     }
 
     @Test
     fun `a gesture that belongs to another step changes nothing`() {
         val start = Baking.of(Voyage())
-        assertEquals(start, start.stir(round[0], middle).bake(layers = 2).decorated().candle())
+        assertEquals(start, start.stir(round[0], middle).bake(layers = 2).decorated().candle(0))
     }
 
     @Test
@@ -64,6 +74,7 @@ class BakingTest {
         val begun = back(Cake(layers = 2, toppings = listOf(berry), candles = 1))
         assertEquals(BakingStep.CANDLES, begun.step)
         assertEquals(1, begun.cake.candles)
+        assertEquals(setOf(0), begun.onTheCake)
     }
 
     @Test

@@ -40,6 +40,8 @@ internal class FakeKodi(
 
     @Volatile var totalMs = 0L
 
+    @Volatile var movesItsPlace = false
+
     @Volatile var refuse: Set<String> = emptySet()
 
     @Volatile var down = false
@@ -77,6 +79,16 @@ internal class FakeKodi(
         put("minutes", ms / MS / MINUTE % MINUTE)
         put("seconds", ms / MS % MINUTE)
         put("milliseconds", ms % MS)
+    }
+
+    private fun movedTo(placeMs: Long) {
+        if (movesItsPlace) timeMs = placeMs
+    }
+
+    private fun placeAskedFor(params: JsonObject): Long {
+        val time = params.getValue("value").jsonObject.getValue("time").jsonObject
+        fun part(name: String) = time.getValue(name).jsonPrimitive.content.toLong()
+        return ((part("hours") * MINUTE + part("minutes")) * MINUTE + part("seconds")) * MS + part("milliseconds")
     }
 
     private fun versionOf(major: Int, minor: Int) = buildJsonObject {
@@ -125,7 +137,9 @@ internal class FakeKodi(
         "Player.Open" -> JsonPrimitive("OK").also {
             playing = true
             speed = 1
+            movedTo(0)
         }
+        "Player.Seek" -> JsonPrimitive("OK").also { movedTo(placeAskedFor(params)) }
         "Player.PlayPause" -> buildJsonObject {
             speed = if (params["play"]!!.jsonPrimitive.content == "true") 1 else 0
             put("speed", speed)

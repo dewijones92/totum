@@ -74,9 +74,10 @@ internal fun BakeryStop(travels: Travels, look: Look, voice: KidsVoice) {
     StopScreen(travels, look, voice, asked.takeUnless { baking.step.free }, onDone = decorated) {
         OnABoard { board ->
             when (baking.step) {
-                BakingStep.EGGS -> Eggs(board, baking) {
-                    now(baking.crack())
-                    travels.count(baking.cracked, after = Noise.CRACK)
+                BakingStep.EGGS -> Eggs(board, baking) { egg ->
+                    if (egg in baking.cracked) return@Eggs
+                    now(baking.crack(egg))
+                    travels.count(baking.cracked.size, after = Noise.CRACK)
                 }
                 BakingStep.STIR -> Bowl(
                     board = board,
@@ -90,8 +91,9 @@ internal fun BakeryStop(travels: Travels, look: Look, voice: KidsVoice) {
                 }
                 BakingStep.ICING -> Icing(board, baking.cake, travels) { now(baking.copy(cake = it)) }
                 BakingStep.FRUIT -> Fruit(board, baking.cake, travels) { now(baking.copy(cake = it)) }
-                BakingStep.CANDLES -> Candles(board, baking, travels) {
-                    now(baking.candle())
+                BakingStep.CANDLES -> Candles(board, baking, travels) { which ->
+                    if (which in baking.onTheCake) return@Candles
+                    now(baking.candle(which))
                     travels.count(baking.cake.candles)
                 }
             }
@@ -124,13 +126,13 @@ private fun Kitchen() = Spacer(
 )
 
 @Composable
-private fun Eggs(board: Board, baking: Baking, onCrack: () -> Unit) {
+private fun Eggs(board: Board, baking: Baking, onCrack: (Int) -> Unit) {
     val egg = stringResource(R.string.kids_an_egg)
     val side = maxOf(board.share(0.24f), 64.dp)
     MixtureInTheMiddle(board, baking, turned = 0f)
-    repeat(baking.eggs) { nth ->
-        val at = Dot(0.5f + (nth - (baking.eggs - 1) / 2f) * 0.28f, 0.98f)
-        if (nth < baking.cracked) {
+    repeat(Baking.MOST_EGGS) { nth ->
+        val at = eggAt(nth, down = 0.98f)
+        if (nth in baking.cracked) {
             Drawn("shell", side, Modifier.standing(board, side) { at })
         } else {
             Carried(
@@ -139,14 +141,16 @@ private fun Eggs(board: Board, baking: Baking, onCrack: () -> Unit) {
                 side = side,
                 spoken = egg,
                 tag = "$KIDS_EGG_TAG$nth",
-                onDrop = { there -> (there.y < 0.75f).also { if (it) onCrack() } },
-                onTap = onCrack,
+                onDrop = { there -> (there.y < 0.75f).also { if (it) onCrack(nth) } },
+                onTap = { onCrack(nth) },
             ) { Drawn("🥚", side) }
         }
     }
-    val next = Dot(0.5f + (baking.cracked - (baking.eggs - 1) / 2f) * 0.28f, 0.94f)
-    Helping(baking.cracked, board, next, Dot(0.5f, 0.6f), onCrack)
+    val next = (0 until Baking.MOST_EGGS).firstOrNull { it !in baking.cracked } ?: return
+    Helping(baking.cracked, board, eggAt(next, down = 0.94f), Dot(0.5f, 0.6f)) { onCrack(next) }
 }
+
+private fun eggAt(nth: Int, down: Float) = Dot(0.5f + (nth - (Baking.MOST_EGGS - 1) / 2f) * 0.28f, down)
 
 @Composable
 private fun MixtureInTheMiddle(board: Board, baking: Baking, turned: Float) {
@@ -164,7 +168,7 @@ private fun Mixture(side: Dp, baking: Baking, turned: Float, modifier: Modifier 
                 val middle = Offset(size.width * 0.5f, size.height * 0.31f)
                 val round = Size(size.width * 0.8f, size.height * 0.2f)
                 val corner = middle - Offset(round.width / 2, round.height / 2)
-                if (baking.cracked > 0) drawOval(lerp(KidsBatter[0], KidsBatter[1], orange), corner, round)
+                if (baking.cracked.isNotEmpty()) drawOval(lerp(KidsBatter[0], KidsBatter[1], orange), corner, round)
                 if (baking.step == BakingStep.STIR) {
                     val tip = middle + Offset(cos(turned) * round.width * 0.32f, sin(turned) * round.height * 0.3f)
                     val shine = corner + Offset(round.width * 0.2f, round.height * 0.3f)
@@ -198,10 +202,18 @@ private fun Bowl(board: Board, baking: Baking, onStir: (Dot, Dot) -> Unit, onLif
     ) {
         MixtureInTheMiddle(board, baking, turned)
         Helping(baking.step, board, Dot(0.34f, 0.5f), Dot(0.66f, 0.5f)) {
+            fun stirTo(turns: Float) {
+                val angle = turns * 2 * PI.toFloat()
+                stir(middle + Offset(cos(angle), sin(angle)) * board.side * 0.2f)
+            }
             scope.launch {
+                var stirred = 0f
+                stirTo(stirred)
                 Animatable(0f).animateTo(Stirring.ENOUGH + 0.1f, tween(STIRS_MS, easing = LinearEasing)) {
-                    val angle = value * 2 * PI.toFloat()
-                    stir(middle + Offset(cos(angle), sin(angle)) * board.side * 0.2f)
+                    while (stirred < value) {
+                        stirred = minOf(stirred + A_BIT_OF_A_TURN, value)
+                        stirTo(stirred)
+                    }
                 }
             }
         }
@@ -241,6 +253,7 @@ private const val LAYERS = 2
 private const val BOWL = 0.62f
 private const val BAKES_MS = 2_600L
 private const val STIRS_MS = 5_000
+private const val A_BIT_OF_A_TURN = 0.1f
 private val MIDDLE = Dot(0.5f, 0.72f)
 private val OVEN = Dot(0.72f, 0.86f)
 private val TRAY = Dot(0.22f, 0.9f)

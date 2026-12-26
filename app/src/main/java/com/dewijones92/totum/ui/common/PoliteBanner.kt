@@ -186,9 +186,9 @@ fun ShellBanners(
     val contents = shellBannerContents(container, signedIn)
     RecordRoomAndHomeEnds(container, banners, inPictureInPicture = false)
     val ways = remember(container) { refusalWaysOf(container) }
-    RefusedTapToasts(container.playbackQueue, signedIn, ways)
-    QueueNoticeToasts(container.playbackQueue, rememberGoingBack(container))
-    OperationResultToasts(container.operations)
+    TellRefusedTaps(container.playbackQueue, signedIn, ways, container.teller)
+    TellQueueNotices(container.playbackQueue, container.teller, rememberGoingBack(container))
+    TellOperationResults(container.operations, container.teller)
     WhatsNewCardHost(container.whatsNew)
     CheckForAnUpdateAtTheFront(container)
     Column(Modifier.heightIn(min = WindowInsets.statusBars.asPaddingValues().calculateTopPadding())) {

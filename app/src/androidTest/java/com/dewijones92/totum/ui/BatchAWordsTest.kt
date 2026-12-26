@@ -15,13 +15,18 @@ import com.dewijones92.totum.queue.QueueNotice
 import com.dewijones92.totum.queue.QueueTidy
 import com.dewijones92.totum.queue.ReachedOn
 import com.dewijones92.totum.queue.SentTo
+import com.dewijones92.totum.tell.Message
+import com.dewijones92.totum.ui.common.RowRefusal
+import com.dewijones92.totum.ui.common.asMessage
 import com.dewijones92.totum.ui.common.backLabel
 import com.dewijones92.totum.ui.common.noticeMessage
 import com.dewijones92.totum.ui.common.phrase
 import com.dewijones92.totum.ui.common.shareListMessage
+import com.dewijones92.totum.ui.common.words
 import com.dewijones92.totum.video.LiveTag
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -51,6 +56,39 @@ class BatchAWordsTest {
             "📌 “Zog” is already queued at #7. Move it up?",
             context.noticeMessage(QueueNotice.AlreadyQueued(item, 7, false, false)),
         )
+    }
+
+    @Test
+    fun `what a row could not do is said with the name last`() {
+        val item = playable("Zog").item
+
+        assertEquals("❌ There is nothing to play in “Zog”", RowRefusal.NothingToPlay(item).words(context.resources))
+        assertTrue(RowRefusal.NoSource(item).words(context.resources).endsWith(" of “Zog”"))
+        assertEquals("❌ 1 left out: nothing to play in it", RowRefusal.LeftOut(1).words(context.resources))
+        assertEquals("❌ 3 left out: nothing to play in them", RowRefusal.LeftOut(3).words(context.resources))
+    }
+
+    @Test
+    fun `an item the TV would not play is named with the TV and the reason`() {
+        assertEquals(
+            "⏭️ Zog would not play on Living room: cannot play this",
+            context.noticeMessage(QueueNotice.WouldNotPlayThere(playable("Zog"), "Living room", "cannot play this")),
+        )
+        assertEquals(
+            "⏭️ Zog would not play on the TV: cannot play this",
+            context.noticeMessage(QueueNotice.WouldNotPlayThere(playable("Zog"), null, "cannot play this")),
+        )
+    }
+
+    @Test
+    fun `what a TV would not play is told as a failure and only the newest for one TV has to wait`() {
+        fun refused(title: String, device: String?): Message.Failure {
+            val notice = QueueNotice.WouldNotPlayThere(playable(title), device, "cannot play this")
+            return notice.asMessage("words") as Message.Failure
+        }
+
+        assertEquals(refused("Zog", "Living room").about, refused("Stick Man", "Living room").about)
+        assertNotEquals(refused("Zog", "Living room").about, refused("Zog", "Bedroom").about)
     }
 
     @Test

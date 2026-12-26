@@ -12,6 +12,20 @@ class AnUnplayableVideoSaysWhyWordsTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
     @Test
+    fun signedOutTheWayOutComesFirstAndTheTitleLast() {
+        val tap = RefusedTap("21 Jump Street", null)
+
+        assertEquals(
+            "🔑 Sign in to play this: Library → Account. “21 Jump Street”",
+            context.refusalMessage(tap, signedIn = false),
+        )
+        assertEquals(
+            "❌ Couldn't play “21 Jump Street”: YouTube gave no stream for it",
+            context.refusalMessage(tap, signedIn = true),
+        )
+    }
+
+    @Test
     fun aVideoThePhoneCannotDecodeNamesItsCodec() {
         val tap = RefusedTap(
             "21 Jump Street",

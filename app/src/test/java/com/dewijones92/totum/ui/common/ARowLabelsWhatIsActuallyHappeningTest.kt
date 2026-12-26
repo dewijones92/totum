@@ -81,6 +81,7 @@ class ARowLabelsWhatIsActuallyHappeningTest {
                 override fun choose(audio: Boolean) = Unit
             },
             ui = object : UiEffects {
+                override fun couldNot(refusal: RowRefusal) = Unit
                 override fun announce(message: String) = Unit
                 override fun expandPlayer() = Unit
             },

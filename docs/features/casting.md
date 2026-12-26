@@ -507,14 +507,24 @@ Not seen on the Pi or the LG after the change; before-numbers on the Pi are in t
 
 A DLNA or AirPlay device that answers after another was chosen, or after a disconnect, changes nothing and is let go. In a
 report: `nearby connect to "<name>" given up before it finished: <why>`, then `nearby "<name>" answered too late`. Tests:
-`ConnectAttemptsTest`, `NearbyDeviceControllerTest`. Not covered: a Chromecast chosen from the system's Cast button, and "This
-phone" or a home device chosen under **Play on…**, while the first is still connecting (when the first is a Chromecast, both are
-covered: see the next section). Not tried on a real slow TV.
+`ConnectAttemptsTest`, `NearbyDeviceControllerTest`.
+
+**An item chosen for a TV waits as long as the TV takes to connect** (26 Dec 2026). It waited 6 s, and a TV that wakes up can take
+longer: it then connected and got nothing, without a word. Now the wait ends when the TV is there, when the attempt fails, or when
+something newer is chosen: another item or device, "This phone", a home device, a play on the phone, a Chromecast from the system's
+Cast button, or letting go. Only one item waits (`NearbySends`), so a second film for the same slow TV replaces the first. Tapping the
+TV again keeps the item, also when it asks how to connect and the item waits for its Chromecast. A TV that has not answered after 30 s
+is told of on the screen and tried no longer (`ConnectAttempts`). A
+failure is a fact of its own (`nearbyMiss`), so a message left over from another TV ends no wait, and a TV that fails no longer hides
+the one that still plays. In a report: `<item> no longer waits for "<name>": <why>`, `did not connect, so <item> is not played`,
+`something newer was chosen meanwhile`. Tests: `AnItemForASlowTvTest`, `ConnectAttemptsTest`. Not covered: a TV tapped without an item
+still connects after a home device was chosen. Not tried on a real slow TV.
 
 ## A TV that does not connect (2026-12-26, [ADR 294](../adr/0294-a-tv-that-does-not-connect-says-so-and-gets-nothing.md))
 
 Totum says so at once, with the TV's name and **Try again**, whether the TV failed, said nothing, or is gone from the list. From the second
-failure in a row it also gives Google's advice: unplug the TV for a few seconds, plug it in, wait two minutes. An item chosen for a TV from
+failure in a row it also gives Google's advice: unplug the TV, plug it in, wait two minutes. The one `Teller` tells it, as a failure
+([ADR 291](../adr/0291-a-message-is-told-where-every-word-of-it-can-be-read.md)). An item chosen for a TV from
 the nearby list plays only once the TV is connected; until then the strip says "Connecting to …", with Cancel. If it fails, the queue, what is
 loaded and the chosen device stay as they were, and **Try again** sends the same item. A newer choice wins over
 the item that waits, while the TV connects and while the loaded item moves over to it: another item for that TV, something played in the
@@ -536,7 +546,8 @@ sent. Not skipped on a target: a show's own intro and outro, and anything live.
 ## Paused or resumed with the TV's own remote (2026-12-24)
 
 The app follows a pause or a resume made on the device: a TV over Chromecast, AirPlay, DLNA or Kodi, a Jellyfin app, a browser page,
-and a device the phone casts to by itself. Speakers cannot be paused except from Totum. See
+and a device the phone casts to by itself. For a browser page the pause is told at once since 26 Dec 2026; before, it waited
+for the Pi's next look. Speakers cannot be paused except from Totum. See
 [ADR 217](../adr/0217-a-seek-on-a-processed-speaker-restarts-it-from-the-new-place-and-a-tvs-natural-end-counts-when-the-deck-thought-it-paused.md)'s amendment of the same day.
 
 ## A film on a DLNA TV is called a video (2026-12-26)
@@ -544,3 +555,21 @@ and a device the phone casts to by itself. Speakers cannot be paused except from
 Totum tells a DLNA TV whether it gets a film or a song, so a TV app with a video screen and a music screen opens the right one. In a
 report: `DLNA load sent as <type> <class>`, where the class is `object.item.videoItem` with a picture. See
 [ADR 201](../adr/0201-nearby-device-discovery-and-shared-kotlin-dlna-and-airplay.md)'s amendment of the same day.
+
+## What a TV refuses, and where it stops (2026-12-26)
+
+For every DLNA and AirPlay device the phone casts to by itself:
+
+- An item the device refuses waits at its place with the reason. Once something has played there, the queue goes on past one refusal and
+  says `⏭️ <title> would not play on <TV>: <reason>`. A second in a row, or the first item of a connection, waits.
+- An item stopped on the TV waits where it was: `⏹️ It stopped on <TV>. Press play to go on from there.`
+- Letting go of a device, or losing it, keeps the place. An item that had finished there does not start on the phone.
+- A TV that never tells its place is counted by the phone's own clock, from where it was asked to start. So the place shown and
+  saved is right, and the queue goes on after it too.
+- An older AirPlay receiver that hangs up when an item is over has finished it, and the next one plays.
+- A DLNA device that offers no volume says `it takes no volume from Totum, so use its own remote`.
+
+In a report: `nearby <id> would not play at <n>ms (<reason>); the queue may go on|it waits here`, then `[advance] <id> would not play on
+the device … -> the queue goes on|it waits here: <why>`; `nearby onEnded … short of its end, so it waits here`; `the look for a picture
+took <n>ms`. Not seen on a real TV. Why:
+[ADR 201](../adr/0201-nearby-device-discovery-and-shared-kotlin-dlna-and-airplay.md)'s last amendment.

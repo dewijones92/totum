@@ -115,6 +115,7 @@ class VideosPagingTest {
             groups = GroupServices(
                 FakeSourceGroupStore(),
                 GroupFeed { emptyList() },
+                { _, _ -> },
             ),
         )
     }

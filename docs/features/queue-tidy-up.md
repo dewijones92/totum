@@ -3,7 +3,7 @@ title: The queue tidies itself
 kind: feature
 status: built 2026-11-06 (tests written 2026-11-07); frees played downloads from 2026-12-12 (JVM tests green; not seen on a phone)
 area: queue
-updated: 2026-12-12
+updated: 2026-12-26
 ---
 
 # The queue tidies itself
@@ -34,7 +34,7 @@ A deleted file cannot come back, so **the delete waits for the Undo window**: th
 for 6 hours later) runs `QueueTidy.commitFrees`. It waits for the queue to load, judges every planned item again (queued
 since, locked since, no longer played, file gone: kept and logged), and deletes through `DownloadManager.delete`, so through
 `LockingDownloadManager` (ADR 75; a locked item is refused there too). **Undo** puts the queue entries back and keeps the
-downloads (the toast says "↩️ Put 2 played items back in the queue, 3 played downloads kept"); **swiping the notification
+downloads (the toast says "↩️ Back in queue: 2, kept: 3"); **swiping the notification
 away** ends the Undo but not the free. The Undo button now also shows when only downloads are planned. The tidy switch covers
 it (off means nothing planned, and a planned free is dropped if the switch goes off first); the Settings summary says so.
 The free is **phone only**: `QueueTidy` calls `deleteOnThisPhoneOnly`, so `DeletesAtHomeToo` leaves the Pi's copy (how other

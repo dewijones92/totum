@@ -228,7 +228,7 @@ class ChannelViewModel(
     private fun List<MediaSource.VideoChannel>.artworkFor(c: Content): HttpUrl? =
         findChannel(source, channelId ?: c.resolvedChannelId)?.artworkUrl
 
-    private val groupActions = GroupActions(groups.store)
+    private val groupActions = GroupActions(groups.store, groups.offers)
 
     fun toggleGroup(group: SourceGroup) {
         viewModelScope.launch { groupActions.toggle(group, source) }
@@ -621,7 +621,7 @@ class ChannelViewModel(
                         queue = container.playbackQueue,
                         accountSubscriptions = container.accountSubscriptions,
                         downloads = container.downloadManager,
-                        groups = GroupServices(container.sourceGroupStore, container.groupFeed),
+                        groups = GroupServices(container.sourceGroupStore, container.groupFeed, container.teller),
                     )
                 }
             }

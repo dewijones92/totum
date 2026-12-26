@@ -1,7 +1,7 @@
 ---
 title: Releases, tags, CI cancellation, signing keys and measured performance
 kind: reference
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 # Releases and performance
@@ -97,7 +97,7 @@ The rule itself is in `CLAUDE.md` (hard stop 3, the merge rule in Build & test, 
   `gh release view <tag> --json targetCommitish` before concluding a fix did not ship. **But the build job
   ("Quality gates + build") takes about 15 to 30 min (24 and 25 Dec 2026) and the `publish` job after it needs a minute more, so pushes closer together than that
   release nothing** (2026-10-23: four pushes ~15 min apart, three cancelled builds, no release for an hour while a
-  crash fix waited). So do not merge to main again before the last merge's release is Latest (about 20 to 30 min) or its run has ended red, or put several commits in one PR. After a red run the merge that repairs it need not wait, and a merge of Aerarium alone starts no Totum run. Release signing key lives in
+  crash fix waited). So do not merge to main again before the last merge's release is Latest (about 20 to 30 min) or its run has ended red, or put several commits in one PR. After a red run the merge that repairs it need not wait, and a merge of only Aerarium or only the crash sink (`tools/crashlog-server/`, since 26 Dec 2026) starts no Totum run. After such a merge the commit of Latest is older than the tip of main, and that is right: nothing in the app or the CLI changed. Release signing key lives in
   three places, never this repo: locally at `/home/dewi/code/dewiuniapp-signing/`,
   in this repo's Actions secrets (CI signing; write-only), and backed up in
   the PRIVATE repo `dewijones92/uniapp-signing-backup` (survives laptop

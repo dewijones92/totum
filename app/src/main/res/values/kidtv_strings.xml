@@ -10,8 +10,8 @@
     <string name="kidtv_toast_on">👶📺 Kid TV is on: %1$s on %2$s</string>
     <string name="kidtv_failed_gone">❌ The chosen playlist is no longer pinned. Choose one again.</string>
     <string name="kidtv_failed_not_found">❌ %1$s isn\'t showing up as a cast TV. Is it on? Seen: %2$s</string>
-    <string name="kidtv_failed_none_seen">❌ %1$s isn\'t showing up as a cast TV, and no other TV was found. Is it on, on the same Wi-Fi?</string>
-    <string name="kidtv_failed_network">❌ Android hasn\'t given Totum local network access. Tap Cast once to allow it.</string>
+    <string name="kidtv_failed_none_seen">❌ No TV found. Is %1$s on, and on the same Wi-Fi?</string>
+    <string name="kidtv_failed_network">❌ Totum may not use the local network: tap Cast once</string>
     <string name="kidtv_failed_cast">❌ Couldn\'t start casting to %1$s: %2$s</string>
     <string name="kidtv_failed_play">❌ Couldn\'t start %1$s: %2$s</string>
     <string name="kidtv_playlist_section">Playlist</string>

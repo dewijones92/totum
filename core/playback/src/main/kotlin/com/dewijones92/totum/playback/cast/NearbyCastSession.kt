@@ -44,6 +44,9 @@ internal class NearbyCastSession(
         onLost = { reason -> handleConnectionLost(reason) },
         onVolumeChanged = { percent -> status.nearbyVolume(percent) },
         onLoadFailed = { mediaId, reason -> status.failed(mediaId, reason) },
+        onStoppedThere = { stopped -> status.nearbyProblem(if (stopped) stoppedThere() else null) },
+        onRefused = status::nearbyRefused,
+        endsAtMs = { mediaId -> streams.timelineFor(mediaId)?.endTvUs?.div(MICROS_PER_MS) },
     )
 
     val player: TimeMappedCastPlayer = TimeMappedCastPlayer(controlPlayer, streams::timelineFor)
@@ -61,26 +64,25 @@ internal class NearbyCastSession(
         if (control == null) {
             val problem = "❌ ${device.name}: unsupported or incomplete ${device.protocol.name} target"
             Diag.warn(TAG, "dewidebug nearby connect aborted: $problem")
-            status.nearby(deviceName = null, problem = problem, volumePercent = null)
+            status.nearbyMissed(device.id, problem)
             return
         }
         attempts.begin(
             device.name,
             control,
             onReached = { activate(device, control, requestItemIfIdle) },
-            onFailed = { why ->
-                status.nearby(deviceName = null, problem = "❌ ${device.name}: $why", volumePercent = null)
-            },
+            onFailed = { why -> status.nearbyMissed(device.id, "❌ ${device.name}: $why") },
         )
     }
 
     fun abandonConnect(why: String) = attempts.abandon(why)
 
     private fun activate(device: DiscoveredDevice, control: CastControl, requestItemIfIdle: Boolean) {
-        if (session.current() === player && activeDevice != null && activeDevice?.id != device.id) {
+        if (session.current() === player && activeDevice != null) {
             Diag.log(
                 TAG,
-                "dewidebug nearby switching from \"${activeDevice?.name}\" to \"${device.name}\"",
+                "dewidebug nearby switching from \"${activeDevice?.name}\" (${activeDevice?.protocol}) to " +
+                    "\"${device.name}\" (${device.protocol})",
             )
             session.switchTo(session.phone)
         }
@@ -89,19 +91,23 @@ internal class NearbyCastSession(
         val model = control.model ?: device.model
         val vol = if (control.volumeRefusal() == null) control.volumePercent() else null
         status.connected(CastTv(device.name, CastScreen.of(model)))
-        status.nearby(deviceName = device.name, problem = null, volumePercent = vol)
+        status.nearby(deviceName = device.name, problem = null, volumePercent = vol, deviceId = device.id)
         val hadItem = session.hasItem()
         Diag.log(
             TAG,
             "dewidebug nearby connected to \"${device.name}\" (${device.protocol}) model=${model ?: "?"} " +
                 "volume=$vol hadItem=$hadItem requestItemIfIdle=$requestItemIfIdle",
         )
-        session.switchTo(player)
-        when {
-            hadItem -> player.play()
-            requestItemIfIdle -> session.wantsAnItem()
+        if (!requestItemIfIdle) {
+            controlPlayer.whileAnotherFollows { session.switchTo(player) }
+            return
         }
+        session.switchTo(player)
+        if (!hadItem) session.wantsAnItem()
     }
+
+    private fun stoppedThere(): String =
+        "⏹️ It stopped on ${activeDevice?.name ?: "the TV"}. Press play to go on from there."
 
     fun disconnect(reason: String = "user disconnected") {
         attempts.abandon(reason)
@@ -187,6 +193,7 @@ internal class NearbyCastSession(
 
     companion object {
         private const val TAG = "nearby-cast"
+        private const val MICROS_PER_MS = 1_000L
 
         const val ACTION_NEARBY_CONNECT: String = "com.dewijones92.totum.NEARBY_CONNECT"
         const val ACTION_NEARBY_DISCONNECT: String = "com.dewijones92.totum.NEARBY_DISCONNECT"
