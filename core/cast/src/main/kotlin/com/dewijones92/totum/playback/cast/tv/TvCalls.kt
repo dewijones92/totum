@@ -21,6 +21,7 @@ public sealed interface TvAnswer<out T> {
 public class TvCalls(
     host: String,
     port: Int,
+    private val tvId: String? = null,
     private val http: UpnpHttp = JdkUpnpHttp(TIMEOUT_MS, followsRedirects = false),
 ) {
     private val base = "http://${if (':' in host) "[$host]" else host}:$port"
@@ -75,7 +76,13 @@ public class TvCalls(
             ask(signed, TvNothing.serializer()).then { TvAnswer.Yes(Unit) }
         }
 
-    private fun aboutOneWeUnderstand(): TvAnswer<TvAbout> = about().then { tv ->
+    private fun theOneWeKnow(): TvAnswer<TvAbout> = about().then { tv ->
+        if (tvId == null || tv.id == tvId) return@then TvAnswer.Yes(tv)
+        Diag.warn(TAG, "dewidebug another TV (\"${tv.name}\", ${tv.id}) is at $base now, not $tvId")
+        TvAnswer.Silent("another TV is at this address")
+    }
+
+    private fun aboutOneWeUnderstand(): TvAnswer<TvAbout> = theOneWeKnow().then { tv ->
         val tooOld = when {
             tv.version < TvWire.OLDEST_UNDERSTOOD -> TvRefusal.TV_TOO_OLD
             TvWire.VERSION < tv.oldest -> TvRefusal.PHONE_TOO_OLD

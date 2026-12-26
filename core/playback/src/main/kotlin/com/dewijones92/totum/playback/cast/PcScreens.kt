@@ -71,7 +71,7 @@ internal class PcScreens(
 
     fun totumTv(device: DiscoveredDevice): CastControl? {
         val tvId = device.deviceId?.takeIf { it.isNotBlank() } ?: return null
-        return TotumTvControl(tvId, TvCalls(device.host, device.port), paired, forTvs)
+        return TotumTvControl(tvId, TvCalls(device.host, device.port, tvId), paired, forTvs)
     }
 
     private fun portForTvs(): ScreenPort {

@@ -26,6 +26,7 @@ import com.dewijones92.totum.cast.AndroidNearbyScanner
 import com.dewijones92.totum.cast.CastTarget
 import com.dewijones92.totum.cast.ChromecastPorts
 import com.dewijones92.totum.cast.NearbyDeviceController
+import com.dewijones92.totum.cast.RememberingScanner
 import com.dewijones92.totum.cast.SharedPrefsAirPlayCredentialStore
 import com.dewijones92.totum.cast.nearbySearchWanted
 import com.dewijones92.totum.cast.settleCastHandOver
@@ -1245,18 +1246,24 @@ class DefaultAppContainer(
         )
     }
 
+    private val pairedTvs by lazy { PrefsPairedTvs(context) }
+
     override val nearbyDevices: NearbyDeviceController by lazy {
         NearbyDeviceController(
-            scanner = AndroidNearbyScanner(
-                context = context,
-                homeTargets = targets.targets,
-                atHome = targets.atHome,
-                scope = applicationScope,
-                searchWanted = nearbySearchWanted(
-                    kidLocked = kidLock.locked,
-                    castingTo = CastTarget.device,
-                    nearbyPlayingOn = playbackController.nearbyDeviceName,
+            scanner = RememberingScanner(
+                search = AndroidNearbyScanner(
+                    context = context,
+                    homeTargets = targets.targets,
+                    atHome = targets.atHome,
+                    scope = applicationScope,
+                    searchWanted = nearbySearchWanted(
+                        kidLocked = kidLock.locked,
+                        castingTo = CastTarget.device,
+                        nearbyPlayingOn = playbackController.nearbyDeviceName,
+                    ),
                 ),
+                tvs = pairedTvs,
+                scope = applicationScope,
             ),
             credentials = SharedPrefsAirPlayCredentialStore(context),
             playbackController = playbackController,
@@ -1271,7 +1278,7 @@ class DefaultAppContainer(
                 homeDevice = { targets.lastUsed },
             ),
             scope = applicationScope,
-            tvs = PrefsPairedTvs(context),
+            tvs = pairedTvs,
         )
     }
 

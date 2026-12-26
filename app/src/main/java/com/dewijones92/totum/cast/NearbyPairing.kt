@@ -5,6 +5,7 @@ import com.dewijones92.totum.playback.cast.airplay.HapCredentials
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredProtocol
 import com.dewijones92.totum.playback.cast.tv.PairedTvs
+import com.dewijones92.totum.playback.cast.tv.RememberedTv
 import com.dewijones92.totum.playback.cast.tv.TotumTvControl
 import com.dewijones92.totum.playback.cast.tv.TvAnswer
 import com.dewijones92.totum.playback.cast.tv.TvCalls
@@ -24,9 +25,9 @@ private class AirPlayPairing(device: DiscoveredDevice) : NearbyPairing {
     override fun close() = session.close()
 }
 
-private class TotumTvPairing(device: DiscoveredDevice, private val tvs: PairedTvs) : NearbyPairing {
+private class TotumTvPairing(private val device: DiscoveredDevice, private val tvs: PairedTvs) : NearbyPairing {
     private val tvId = device.deviceId.orEmpty()
-    private val calls = TvCalls(device.host, device.port)
+    private val calls = TvCalls(device.host, device.port, tvId)
     private var asked: TvCalls.PinAsked? = null
 
     override fun begin() {
@@ -36,6 +37,7 @@ private class TotumTvPairing(device: DiscoveredDevice, private val tvs: PairedTv
     override fun finish(pin: String): HapCredentials? {
         val offer = checkNotNull(asked) { "the TV has shown no PIN yet" }
         tvs.keep(tvId, calls.finishPairing(offer, tvs.phoneId, pin).orRefuse())
+        tvs.remember(RememberedTv(tvId, device.name, device.host, device.port))
         return null
     }
 

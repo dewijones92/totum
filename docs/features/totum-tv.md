@@ -40,6 +40,7 @@ Each second and at each change: the load it belongs to, the position, playing, l
 
 - **Finding it:** Totum TV stands first in the Cast list when it is ready on a TV in the same Wi-Fi. "Totum TV · asks for a PIN once"
   means this phone is not paired with it yet.
+- **Not found?** A paired TV stays in the list, last, and says what to do. A tap tries it at its last address.
 - **Pairing:** type the PIN the TV shows. A TV that forgot the phone is forgotten by the phone too, and the next tap asks again. The
   secret is kept with the other credentials: never in a backup and never in a report.
 - **Playing:** as on any device chosen from the list. The TV gets the phone's own copy of the stream, never a link of the home server.
@@ -59,5 +60,3 @@ counts the Totum TVs.
 - Sound the TV has no decoder for (Dolby, DTS), and telling the phone more exactly what it plays:
   [Totum TV decodes for itself](../todos/totum-tv-decodes-for-itself.md).
 - Subtitles, and an update check on the TV.
-- A paired TV whose Totum TV is closed is not in the list
-  ([todo](../todos/totum-tv-found-while-something-else-is-open.md)).

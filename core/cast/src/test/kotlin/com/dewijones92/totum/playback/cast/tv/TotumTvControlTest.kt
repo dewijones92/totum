@@ -167,6 +167,18 @@ class TotumTvControlTest {
     }
 
     @Test
+    fun `another TV at the old address does not make this phone forget its own`() {
+        paired.keep("a-tv-elsewhere", "its secret")
+        val calls = TvCalls("127.0.0.1", tvPort, "a-tv-elsewhere")
+        val control = TotumTvControl("a-tv-elsewhere", calls, paired, phone)
+
+        assertFalse(runSuspend { control.reachable() })
+
+        assertEquals(TotumTvControl.SILENT, control.whyUnreachable)
+        assertEquals("its secret", paired.secretFor("a-tv-elsewhere"))
+    }
+
+    @Test
     fun `a TV that forgot this phone is forgotten too, and the words say what to do`() {
         pair()
         receiver.forgetPhones()

@@ -1715,6 +1715,7 @@
     <string name="play_on_nearby_header">📡 Nearby on this Wi-Fi</string>
     <string name="nearby_device_label">📺 %1$s</string>
     <string name="nearby_protocol_totum_tv">Totum TV</string>
+    <string name="nearby_protocol_totum_tv_not_found">😴 Not found yet. Switch the TV on and open Totum TV, or tap to try</string>
     <string name="nearby_protocol_totum_tv_pair">Totum TV · asks for a PIN once</string>
     <string name="nearby_protocol_chromecast">Chromecast</string>
     <string name="nearby_protocol_dlna">DLNA</string>

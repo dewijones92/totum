@@ -89,11 +89,13 @@ internal fun CastVpnWarningCard(device: String?, modifier: Modifier = Modifier) 
 @Composable
 internal fun nearbySingleProtocolHint(device: DiscoveredDevice, isPaired: Boolean): String =
     when (device.protocol) {
-        DiscoveredProtocol.TOTUM_TV -> if (isPaired) {
-            stringResource(R.string.nearby_protocol_totum_tv)
-        } else {
-            stringResource(R.string.nearby_protocol_totum_tv_pair)
-        }
+        DiscoveredProtocol.TOTUM_TV -> stringResource(
+            when {
+                !isPaired -> R.string.nearby_protocol_totum_tv_pair
+                device.remembered -> R.string.nearby_protocol_totum_tv_not_found
+                else -> R.string.nearby_protocol_totum_tv
+            },
+        )
         DiscoveredProtocol.CHROMECAST -> stringResource(R.string.nearby_protocol_chromecast)
         DiscoveredProtocol.DLNA -> stringResource(R.string.nearby_protocol_dlna)
         DiscoveredProtocol.AIRPLAY -> if (!device.requiresPairing || isPaired) {
