@@ -3,6 +3,7 @@
 import importlib.resources
 import itertools
 import json
+import re
 
 import sound
 
@@ -25,7 +26,9 @@ WRITTEN_OUT = {
     "ceg": ("kkˈeːɡ", "kkˈeːɡɡ", "kˈeːɡɡ"),
 }
 WRITTEN_OUT_WAYS = list(itertools.product((0.4, 0.667), (0.3, 0.6), (1.1, 1.3)))
-KOKORO_WAYS = list(itertools.product(("zf_001", "zf_002", "zf_003", "zf_017"), (0.8, 0.95)))
+KOKORO_VOICES = ("zf_001", "zf_002", "zf_003", "zf_017")
+KOKORO_WAYS = list(itertools.product(KOKORO_VOICES, (0.8, 0.95)))
+KOKORO_MORE_WAYS = list(itertools.product(KOKORO_VOICES, (0.7, 0.75, 0.8, 0.85, 0.9, 0.95, 1.0)))
 
 
 class Piper:
@@ -91,21 +94,35 @@ class Piper:
 
 
 class Kokoro:
-    def __init__(self, folder):
+    """`tones` holds the words to say with other tones than the voice's own dictionary has, such as "31"."""
+
+    def __init__(self, folder, tones):
         from kokoro import KModel, KPipeline
 
         repo = "hexgrad/Kokoro-82M-v1.1-zh"
         model = KModel(repo_id=repo, config=str(folder / "config.json"), model=str(folder / "kokoro-v1_1-zh.pth"))
         self.folder = folder
+        self.tones = tones
         self.pipeline = KPipeline(lang_code="z", repo_id=repo, model=model.eval())
 
     def sounds(self, text):
-        return self.pipeline.g2p(text)[0]
+        own = self.pipeline.g2p(text + "。")[0]
+        if text not in self.tones:
+            return own
+        said = iter(self.tones[text].replace("33", "23"))
+        if len(re.findall("[1-5]", own)) != len(self.tones[text]):
+            raise SystemExit(f"{text}: {own} does not have {len(self.tones[text])} tones")
+        return re.sub("[1-5]", lambda _: next(said), own)
 
-    def ways(self, text):
-        for voice, speed in KOKORO_WAYS:
-            results = list(self.pipeline(text + "。", voice=str(self.folder / f"{voice}.pt"), speed=speed))
+    def ways(self, text, ways=KOKORO_WAYS):
+        sounds = self.sounds(text)
+        for voice, speed in ways:
+            path = str(self.folder / f"{voice}.pt")
+            results = list(self.pipeline.generate_from_tokens(sounds, voice=path, speed=speed))
             yield f"{voice} speed={speed}", results[0].audio.numpy(), 24_000
+
+    def more_ways(self, text):
+        yield from self.ways(text, KOKORO_MORE_WAYS)
 
 
 class BritishKokoro:

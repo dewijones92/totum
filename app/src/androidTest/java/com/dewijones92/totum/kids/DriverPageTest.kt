@@ -134,11 +134,19 @@ class DriverPageTest {
     }
 
     @Test
-    fun aReportTakesNoPictureOfAFaceOrAName() {
+    fun aReportTakesNoPictureOfAName() = noPictureWith { it.named(MADE_UP_NAME) }
+
+    @Test
+    fun aReportTakesNoPictureOfAFaceWithoutAName() = noPictureWith { it.drawnAs("🦖") }
+
+    @Test
+    fun aReportTakesNoPictureOfAPhotoWithoutAName() = noPictureWith(Driver::photographed)
+
+    private fun noPictureWith(change: (Driver) -> Driver) {
         show()
         compose.waitForIdle()
         assertNotNull("without a driver a picture is taken as before", picture())
-        compose.runOnIdle { container.kidsCorner.driver.change { it.named(MADE_UP_NAME) } }
+        compose.runOnIdle { container.kidsCorner.driver.change(change) }
         compose.waitForIdle()
         assertNull("the grown-up's page is in the picture", picture())
         compose.runOnIdle { container.kidsCorner.start("test") }
