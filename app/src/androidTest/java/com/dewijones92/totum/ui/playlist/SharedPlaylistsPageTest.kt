@@ -30,11 +30,9 @@ import com.dewijones92.totum.playlists.SharingMoments
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.TestShots
 import com.dewijones92.totum.ui.common.ProvidePlayStates
+import com.dewijones92.totum.ui.mainThreadScope
 import com.dewijones92.totum.ui.settings.SettingsScreen
 import com.dewijones92.totum.ui.waitForNode
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
@@ -55,7 +53,7 @@ class SharedPlaylistsPageTest {
     private val pi = TestPi(clock = System.currentTimeMillis())
     private val phone = SharingTestDevice("phone", pi)
     private val tablet = SharingTestDevice("tablet", pi)
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val scope = mainThreadScope()
     private val container by lazy {
         FakeAppContainer(
             localPlaylistStore = phone.store,
@@ -151,6 +149,11 @@ class SharedPlaylistsPageTest {
         rule.onNode(hasTestTag(SHARING_SIGN_TAG)).assertDoesNotExist()
 
         phone.api = pi
+        phone.keepCopy = { error("the disk is full") }
+        sync()
+        waitFor("⚠️ Not shared yet: no copy of your playlists could be saved in Downloads")
+        TestShots.take("shared-playlists-no-copy")
+        phone.keepCopy = {}
         pi.refusing = TestPi.LOST
         sync()
         waitFor("📴 The Pi does not answer. Your playlists here are as you left them")
