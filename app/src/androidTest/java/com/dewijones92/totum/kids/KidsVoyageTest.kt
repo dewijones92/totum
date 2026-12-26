@@ -19,6 +19,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import com.dewijones92.totum.theme.KidsPaints
 import com.dewijones92.totum.ui.TestShots
 import com.dewijones92.totum.ui.assertWordsShowWhole
+import com.dewijones92.totum.ui.kids.KIDS_AGAIN_TAG
 import com.dewijones92.totum.ui.kids.KIDS_BOWL_TAG
 import com.dewijones92.totum.ui.kids.KIDS_CANDLES_TAG
 import com.dewijones92.totum.ui.kids.KIDS_CANDLE_TAG
@@ -36,6 +37,7 @@ import com.dewijones92.totum.ui.kids.KIDS_STOP_TAG
 import com.dewijones92.totum.ui.kids.KIDS_TOPPING_TAG
 import com.dewijones92.totum.ui.kids.KIDS_TO_THE_MAP_TAG
 import com.dewijones92.totum.ui.kids.KIDS_TRAY_TAG
+import com.dewijones92.totum.ui.kids.KIDS_WORD_TAG
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -120,6 +122,26 @@ class KidsVoyageTest {
         theMapIsBack()
         assertEquals(Stop.BAKERY, games.voyage.train)
         assertEquals(friends, games.voyage.luggage.friends)
+    }
+
+    @Test
+    fun aWordThatIsSwitchedOffIsWrittenAtTheStopAndNotSaid() {
+        val pumpkin = Clip(WordId("pumpkin"), Language.WELSH)
+        val written = compose.onNodeWithTag("$KIDS_WORD_TAG${pumpkin.key}", useUnmergedTree = true)
+        games.showTheVoyage(Voyage(), settings = KidsSettings().leavingOut(pumpkin, out = true))
+        written.assertDoesNotExist()
+        open(Stop.PATCH)
+        written.assertIsDisplayed()
+        games.touch(KIDS_AGAIN_TAG)
+        assertEquals("a word that is switched off was said", 0, timesSaid(pumpkin.word))
+    }
+
+    @Test
+    fun aWordThatIsOnIsSaidAtTheStop() {
+        games.showTheVoyage(Voyage())
+        assertEquals(0, timesSaid(WordId("pumpkin")))
+        open(Stop.PATCH)
+        assertEquals(1, timesSaid(WordId("pumpkin")))
     }
 
     @Test
