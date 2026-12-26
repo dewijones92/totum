@@ -30,7 +30,8 @@ same on the others, with no button and no Google account. ⭐ Starred is one of 
 - **A delete is remembered for 30 days**, so a device from a drawer does not bring the playlist back, and "🗑️ Recently deleted" can. A device
   away longer than that gets the list of what is left, and keeps only what it never told anyone.
 - **A playlist brought back is itself again.** While it was deleted, a device may have joined its own copy to a newer playlist of that name.
-  The two then stay two, on that device too.
+  The two then stay two, on that device too. If that device later switches sharing off and on again, the songs of the two can come together
+  in one playlist, because it then says them by name again. Nothing is lost.
 - **A restore from a backup is old by definition** (`fromABackup`): it adds playlists and songs, but not what a device removed since.
 
 The rule is pure code in `:core:data` (`data/playlist/shared/`). The Pi runs `SharedPlaylistBook.hear`; the app runs `PlaylistTaker` on the
