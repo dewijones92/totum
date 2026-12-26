@@ -247,10 +247,12 @@ class AnItemForASlowTvTest {
 
         controller.sends.tryAgain(problem)
         waits(1_000)
-        answers(otherTv)
+        assertEquals(listOf("Connecting to Slow TV"), shown)
         answers()
-
         assertEquals(listOf("a"), played)
+
+        answers(otherTv)
+        assertEquals("the other TV was given up, with its item", listOf("a"), played)
     }
 
     @Test
