@@ -18,6 +18,7 @@ import com.dewijones92.totum.ytdlp.YtDlpEngine
 import com.dewijones92.totum.ytdlp.fake.FakeYtDlpEngine
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -232,10 +233,21 @@ class AStalledPictureStepsDownTest {
         launcher.selectQuality("720")
         playback.seekTo(PLACE_MS)
 
-        launcher.askForSubtitlesAgain()
+        assertTrue(launcher.askForSubtitlesAgain(MediaItemId(FIRST)))
 
         assertEquals("720p60", playedRung())
         assertEquals(PLACE_MS, playback.lastStartPositionMs)
+    }
+
+    @Test
+    fun `asking for the subtitles of another video does not bring this one back`() = runTest {
+        val launcher = launcher()
+        launcher.play(listing(FIRST), watch(FIRST))
+        val playedBefore = playback.played.size
+
+        assertFalse(launcher.askForSubtitlesAgain(MediaItemId(SECOND)))
+
+        assertEquals(playedBefore, playback.played.size)
     }
 
     private class LadderEngine : YtDlpEngine by FakeYtDlpEngine() {

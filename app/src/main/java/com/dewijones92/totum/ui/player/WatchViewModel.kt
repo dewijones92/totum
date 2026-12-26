@@ -69,7 +69,9 @@ constructor(
 
     fun selectQuality(id: String): Unit = launcher.selectQuality(id)
 
-    fun askForSubtitlesAgain(): Unit = launcher.askForSubtitlesAgain()
+    fun askForSubtitlesAgain() {
+        viewModelScope.launch { queue.askForSubtitlesAgain() }
+    }
 
     /** Switches the current video's audio track — see [VideoPlaybackLauncher.selectAudioTrack]. */
     fun selectAudioTrack(languageCode: String) {

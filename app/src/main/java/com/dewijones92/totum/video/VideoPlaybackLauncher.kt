@@ -693,12 +693,12 @@ class VideoPlaybackLauncher(
         playVideoQuality(resolved, whereWeAre())
     }
 
-    fun askForSubtitlesAgain() {
-        val resolved = current
-        Diag.log("subtitles", "dewidebug asked again by hand for the subtitles of ${resolved?.item?.id?.value}")
-        if (resolved == null) return
+    fun askForSubtitlesAgain(expected: MediaItemId): Boolean {
+        val resolved = current?.takeIf { it.item.id == expected } ?: return false
+        Diag.log("subtitles", "dewidebug asked again by hand for the subtitles of ${expected.value}")
         val at = whereWeAre()
         if (_quality.value.listening) listen(at) else playVideoQuality(resolved, at)
+        return true
     }
 
     /**

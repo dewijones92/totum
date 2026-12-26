@@ -75,6 +75,22 @@ class ModeSwitchUsesThePlayingItemTest {
     }
 
     @Test
+    fun `asking for the subtitles again works from a copy on the phone, at its exact position`() = runTest(dispatcher) {
+        val (queue, model) = fixture(backgroundScope)
+        preferences.setPlaybackMode(PlaybackMode.VIDEO)
+        copies[MediaItemId("current")] = LocalCopy("/downloads/current.mkv")
+        queue.peek(video("current"))
+        controller.seekTo(POSITION)
+
+        model.askForSubtitlesAgain()
+        advanceUntilIdle()
+
+        assertEquals(listOf("current", "current"), controller.played)
+        assertEquals("/downloads/current.mkv", controller.lastLocalPath)
+        assertEquals(POSITION, controller.lastStartPositionMs)
+    }
+
+    @Test
     fun `the row mode switch keeps the current full download at its exact position`() = runTest(dispatcher) {
         val (queue, _) = fixture(backgroundScope)
         copies[MediaItemId("current")] = LocalCopy("/downloads/current.mkv")

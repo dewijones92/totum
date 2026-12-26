@@ -1332,6 +1332,14 @@ class PlaybackQueue(
         return rescueIntent.keeping(item.item.id, "replay", askedBy) { replayNow(item, positionMs, reason) }
     }
 
+    suspend fun askForSubtitlesAgain(): Boolean {
+        val id = playingNow?.item?.id ?: return false
+        if (launcher.askForSubtitlesAgain(id)) return true
+        Diag.log("subtitles", "dewidebug no stream is held for ${id.value}, so it is replayed to ask for its subtitles")
+        val at = controller.state.value?.takeUnless { it.hasEnded }?.positionMs ?: 0L
+        return replayCurrent(at, expected = id, askedBy = "subtitles")
+    }
+
     private suspend fun replayNow(item: PlayableItem, positionMs: Long, reason: PlayReason?): Boolean {
         if (decide(item).route.isFromDisk()) {
             forgetResolved(item.item.id)

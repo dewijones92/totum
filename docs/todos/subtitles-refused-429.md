@@ -63,7 +63,7 @@ connection is not a refusal and is left as it was: the stream needs the same con
 The subtitle menu says "⚠️ YouTube didn't give the subtitles" while the chosen language stands refused, with "🔁 Try again" under it.
 `SubtitleRefusals` keeps which caption addresses were refused, until they arrive; `PlaybackState.refusedSubtitles` carries the
 languages; trying again plays the same picture on from where it is, which asks for the captions once more and looks nothing
-else up. While casting it says nothing: the TV fetches its own.
+else up; where no stream is held (a copy on the phone), the queue replays the item from its place instead. While casting it says nothing: the TV fetches its own.
 
 ## Open
 
