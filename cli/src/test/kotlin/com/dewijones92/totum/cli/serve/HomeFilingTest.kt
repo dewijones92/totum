@@ -193,8 +193,8 @@ class HomeFilingTest {
         val home = home()
 
         until("the record follows the file") { home.fileOf("torrent:abc:1")?.canonicalPath == now.canonicalPath }
+        until("the journal is put away") { journal.pending().isEmpty() }
 
-        assertTrue(journal.pending().isEmpty())
         assertTrue(data.list()!!.any { it.startsWith("library-moves.applied-") })
         assertTrue(File(data, "downloads.json").readText().contains("moved by library tidy-shows"))
     }
@@ -253,14 +253,16 @@ class HomeFilingTest {
         )
 
         HomeFiling(unwritable, downloads, filer).start(scope, records)
-        until("filing to carry on past the failed write") { asked.isNotEmpty() || scope.uncaught.isNotEmpty() }
+        until("both failed writes to be told") {
+            listOf("ep3", "torrent:abc:1").all(::isCarriedOnPast) || scope.uncaught.isNotEmpty()
+        }
 
         assertEquals(emptyList<Throwable>(), scope.uncaught)
         assertEquals(listOf("Toy Story 5 (2026) x265.mkv" to "Toy.Story.5.2026.1080p.x265.10bit"), asked)
-        val said = Breadcrumbs.snapshot().filter { it.tag == "filing" }.map { it.message }
-        assertTrue(said.toString(), said.any { "ep3" in it && "filing carries on" in it })
-        assertTrue(said.toString(), said.any { "torrent:abc:1" in it && "filing carries on" in it })
     }
+
+    private fun isCarriedOnPast(id: String) =
+        Breadcrumbs.snapshot().any { it.tag == "filing" && id in it.message && "filing carries on" in it.message }
 
     @Test
     fun `a film downloaded again after it was filed is filed again`() = runBlocking {
@@ -272,9 +274,8 @@ class HomeFilingTest {
         records.value = listOf(DownloadRecord(torrent, DownloadState.Downloaded(filed.path)))
         delay(300)
         records.value = listOf(DownloadRecord(torrent, DownloadState.Downloaded(fresh("second").path)))
-        delay(600)
-
-        assertEquals("the second download was never offered to the filer: $asked", 2, asked.size)
+        until("the second copy to be offered to the filer") { asked.size == 2 }
+        Unit
     }
 
     private fun fresh(text: String) = File(downloads, "abc.media").apply { writeText(text) }

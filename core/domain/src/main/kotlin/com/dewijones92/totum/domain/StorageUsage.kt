@@ -27,11 +27,14 @@ public const val BYTES_PER_GB: Long = 1_000_000_000L
  * itself a round number of [BYTES_PER_MB] or [BYTES_PER_GB], so that what is shown is what is kept to.
  */
 public fun formatBytes(bytes: Long): String = when {
-    bytes < BYTES_PER_KB -> "$bytes B"
-    bytes < BYTES_PER_MB -> "${bytes / BYTES_PER_KB} KB"
-    bytes < BYTES_PER_GB -> "${rounded(bytes, BYTES_PER_MB, TENTHS)} MB"
-    else -> "${rounded(bytes, BYTES_PER_GB, HUNDREDTHS)} GB"
+    bytes < BYTES_PER_KB -> sizeText(bytes, "B")
+    bytes < BYTES_PER_MB -> sizeText(bytes / BYTES_PER_KB, "KB")
+    bytes < BYTES_PER_GB -> sizeText(rounded(bytes, BYTES_PER_MB, TENTHS), "MB")
+    else -> sizeText(rounded(bytes, BYTES_PER_GB, HUNDREDTHS), "GB")
 }
+
+/** A number and its unit, with a space between them at which no line ever ends. */
+public fun sizeText(amount: Any, unit: String): String = "$amount\u00A0$unit"
 
 private const val BYTES_PER_KB = 1_000L
 

@@ -108,7 +108,7 @@ jobs:
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         run: |
           mkdir -p evidence
-          for names in queue-pc:screen-queue-wide queue-idle:screen-queue-nothing-loaded queue-narrow:screen-queue-phone-width; do
+          for names in queue-pc:screen-queue-wide queue-idle:screen-queue-nothing-loaded queue-narrow:screen-queue-phone-width relay/queue-pc:screen-queue-served-by-a-tablet; do
             shot="${RUNNER_TEMP}/screen-shots/${names%%:*}.png"
             if [ -f "$shot" ]; then
               cp "$shot" "evidence/${names#*:}.png"

@@ -451,9 +451,9 @@ class QueueTidyTest {
         val lines = said { kotlinx.coroutines.runBlocking { tidy.commitFrees("window over") } }
 
         val one = lines.single { "one" in it && "frees" in it }
-        assertTrue(one, "10 MB" in one && "played and no longer in the queue" in one)
+        assertTrue(one, "10\u00A0MB" in one && "played and no longer in the queue" in one)
         val total = lines.single { "freed" in it && "total" in it }
-        assertTrue(total, "2 download(s)" in total && "40 MB" in total)
+        assertTrue(total, "2 download(s)" in total && "40\u00A0MB" in total)
     }
 
     private class QuietNotices : HomeNotices {

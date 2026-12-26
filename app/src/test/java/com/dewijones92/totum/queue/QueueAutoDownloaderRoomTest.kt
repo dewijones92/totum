@@ -80,8 +80,8 @@ class QueueAutoDownloaderRoomTest {
 
             assertTrue(downloads.requested.isEmpty())
             val line = said.single { "not fetching" in it }
-            assertTrue(line, "paused for space: 1.4 GB free, needs 2 GB" in line)
-            assertTrue(line, "free=1.4 GB (1400000000 bytes) floor=2 GB (2000000000 bytes)" in line)
+            assertTrue(line, "paused for space: 1.4\u00A0GB free, needs 2\u00A0GB" in line)
+            assertTrue(line, "free=1.4\u00A0GB (1400000000 bytes) floor=2\u00A0GB (2000000000 bytes)" in line)
         }
 
     @Test
@@ -154,7 +154,7 @@ class QueueAutoDownloaderRoomTest {
 
         val over = said.single { it.startsWith("pass over") }
         val done = said.single { it.startsWith("pass done") }
-        assertTrue(over, "free=5 GB (5000000000 bytes) floor=2 GB" in over)
-        assertTrue(done, "free=5 GB (5000000000 bytes) floor=2 GB" in done)
+        assertTrue(over, "free=5\u00A0GB (5000000000 bytes) floor=2\u00A0GB" in over)
+        assertTrue(done, "free=5\u00A0GB (5000000000 bytes) floor=2\u00A0GB" in done)
     }
 }

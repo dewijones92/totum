@@ -71,7 +71,17 @@ object PhoneInHand {
     fun whereIsTheOneDescribedAs(words: String): Rect? =
         where { it.contentDescription?.toString().equals(words, ignoreCase = true) }
 
-    private fun where(isIt: (AccessibilityNodeInfo) -> Boolean): Rect? {
+    /** Presses the words as a screen reader does: it is told what can be pressed, and never touches the glass. */
+    fun pressAsAScreenReader(words: String): Boolean {
+        val said = nodeWhere { it.text?.toString() == words } ?: return false
+        val pressed = generateSequence(said) { it.parent }.firstOrNull { it.isClickable } ?: return false
+        return pressed.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+    }
+
+    private fun where(isIt: (AccessibilityNodeInfo) -> Boolean): Rect? =
+        nodeWhere(isIt)?.let { node -> Rect().also(node::getBoundsInScreen) }
+
+    private fun nodeWhere(isIt: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? {
         automation.serviceInfo = automation.serviceInfo.apply {
             flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
         }
@@ -79,9 +89,9 @@ object PhoneInHand {
         return automation.windows.firstNotNullOfOrNull { it.root?.find(isIt) }
     }
 
-    private fun AccessibilityNodeInfo.find(isIt: (AccessibilityNodeInfo) -> Boolean): Rect? = when {
+    private fun AccessibilityNodeInfo.find(isIt: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? = when {
         !isVisibleToUser -> null
-        isIt(this) -> Rect().also(::getBoundsInScreen)
+        isIt(this) -> this
         else -> (0 until childCount).firstNotNullOfOrNull { getChild(it)?.find(isIt) }
     }
 
@@ -98,6 +108,23 @@ object PhoneInHand {
         ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command))
             .bufferedReader().use { it.readText() }
 
+    /**
+     * Sets how large the phone's letters are. Android can miss a change that comes right after another, so it is asked
+     * again, from another size.
+     */
+    fun letters(scale: Float) {
+        val resources = InstrumentationRegistry.getInstrumentation().targetContext.resources
+        val changed = (1..LETTERS_TRIES).any { attempt ->
+            if (attempt > 1) shell("settings put system font_scale ${scale + A_LITTLE}")
+            shell("settings put system font_scale $scale")
+            eventually(LETTERS_CHANGE_IN_MS) { resources.configuration.fontScale == scale }
+        }
+        check(changed) { "the letters did not become $scale" }
+    }
+
+    private const val LETTERS_TRIES = 4
+    private const val LETTERS_CHANGE_IN_MS = 3_000L
+    private const val A_LITTLE = 0.05f
     private const val WITHIN_MS = 10_000L
     private const val POLL_MS = 100L
 }

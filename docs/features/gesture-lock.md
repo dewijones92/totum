@@ -51,7 +51,7 @@ The same in this lock and in the kid lock over a video.
   "🔒 Locked / Hold the padlock to unlock" beside it. It also comes up as the lock lands and when a locked
   video opens.
 - **Hold it for 3 seconds.** A ring fills round it and the words count down: "⏳ Unlocking / Keep holding: 2".
-- **A tap or a shorter hold does not unlock** and says "✋ Keep holding the padlock for 3 seconds". The touch that brought the icon
+- **A tap or a shorter hold does not unlock** and says "✋ Keep holding the lock for 3 seconds". The touch that brought the icon
   up never counts, so lift the finger first. A hand that rests on the picture does not matter: another finger can hold the icon.
 - **It fades 4 seconds after the last touch.** It stays while a finger is on the screen, and longer for someone who asked Android
   for more time to act.

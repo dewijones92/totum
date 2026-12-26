@@ -1,5 +1,6 @@
 package com.dewijones92.totum.playback.cast
 
+import com.dewijones92.totum.common.DeviceWord
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -39,6 +40,23 @@ class ScreenOnThePiTest {
     fun `the phone still serves its page only at the screen path, with its own host`() {
         assertNull(get(phone, "/"))
         assertTrue(get(phone, "/screen")!!.text().contains("data-host=\"phone\""))
+    }
+
+    @Test
+    fun `a tablet's page says tablet, and so does what it is refused, and the Pi's page does not change`() {
+        try {
+            DeviceWord.word = "tablet"
+
+            val shown = get(phone, "/screen")!!.text()
+            assertTrue(shown.contains("data-host=\"phone\" data-device=\"tablet\""))
+            get(phone, "/screen/hello?name=PC&id=pc1&key=k3y")
+            val refused = get(phone, "/screen/do?id=pc1&action=next&key=k3y")!!.text()
+            assertTrue(refused, refused.contains("⚠️ no play controls on the tablet yet"))
+            assertTrue(get(pi, "/")!!.text().contains("data-host=\"pi\" data-device=\"phone\""))
+        } finally {
+            DeviceWord.word = DeviceWord.PHONE
+        }
+        assertTrue(get(phone, "/screen")!!.text().contains("data-device=\"phone\""))
     }
 
     private fun helloFrom(vararg headers: Pair<String, String>, link: ScreenLink = pi, key: String = "") =

@@ -1,5 +1,6 @@
 package com.dewijones92.totum.data.torrent
 
+import com.dewijones92.totum.domain.sizeText
 import java.time.Duration
 import java.time.Instant
 
@@ -86,7 +87,7 @@ public data class TorrentTrust(
             val (quality, floor) = SMALLEST.firstOrNull { (quality, _) -> quality.lowercase() in tail } ?: return null
             val enough = if (name.singleEpisode) floor / EPISODE_SHARE else floor
             if (result.sizeBytes >= enough) return null
-            return "⚠️ Looks fake: ${result.sizeBytes / BYTES_PER_MB} MB for $quality"
+            return "⚠️ Looks fake: ${sizeText(result.sizeBytes / BYTES_PER_MB, "MB")} for $quality"
         }
 
         internal fun groupOf(title: String): String? {
