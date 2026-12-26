@@ -97,7 +97,7 @@ class Rig:
             "  esac\n"
             '  echo "${FAKE_RESTARTS:-0}"; exit 0\n'
             "fi\n"
-            'case "$1" in ps) echo totum-fetch; exit 0 ;; tag) exit 0 ;; esac\n'
+            'case "$1" in ps) echo totum-fetch; exit 0 ;; tag | image) exit 0 ;; esac\n'
             f'echo "TOTUM_VERSION=$TOTUM_VERSION" >> "{self.calls}"\n'
             'if [ "$2" = -f ]; then\n'
             f'  : > "{self.dir}/backed"\n'

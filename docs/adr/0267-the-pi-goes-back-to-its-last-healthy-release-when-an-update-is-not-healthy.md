@@ -85,8 +85,8 @@ The new release may have written to `/var/lib/totum-fetch/home` before it was ta
 
 ## What it does not do
 
-- **It does not remove old images.** Each release already leaves a `totum-fetch:0.1.N` image behind, and did before. What
-  clears them on the Pi was not checked.
+- **It did not remove old images** until 26 December 2026 (below). Each release left a `totum-fetch:0.1.N` image behind, and
+  nothing on the Pi cleared them.
 - **It does not go back from a release that was healthy and dies later.** That is exit 12, and a newer release may replace it.
 - **A hold still stops everything**, going back included: somebody is at work there.
 - **The first deploy that brings these scripts runs the old one.** Nothing has to be done by hand on the Pi. If that very
@@ -110,6 +110,28 @@ in each belonged to it alone: about 0.9 GB by the layers' sizes. The cause was t
   it starts, as it did before.
 - CI's "Ship check" builds two releases of both images and fails unless they differ in exactly one layer, and unless another
   week makes the packages anew.
+
+## Amended 26 December 2026: old images are removed after a good update
+
+`deploy-when-idle.sh` does it, not the updater, so that a deploy by hand tidies up too and the deploy lock is still held.
+
+- **When:** only after a release has answered on `/health` with its own number and its `pending` record is gone. Never after a
+  failed build, a failed start or a going back, and never when nothing is remembered to go back to.
+- **What stays:** the release that runs, the remembered one (by the record and by `totum-fetch:previous`, however old it is),
+  the two newest of the rest, and any image that a container uses, stopped ones too. So four releases as a rule, and a fifth
+  removes one. The two are for going back by hand past a release that turns out bad later.
+- **How:** `docker image rm totum-fetch:<release>`, one at a time, oldest first. Only that name, only release numbers older
+  than the one running. No force and no `prune`, so another project's image is never touched. If docker's lists cannot be read,
+  nothing is removed. If docker refuses one, it is said and the next one goes.
+- **It stops when something plays.** Deleting many thousands of small files can make a film stutter on the Pi, and the first
+  run has a big pile. It looks before each image; the rest goes after the next good update.
+- **It is said** for each image: which of how many, and the free space before and after. The exit stays 0 whatever happens here.
+- **The room comes back at once.** On the Pi a separate builder (`docker-container` driver) makes the images and keeps its
+  cache for itself, so a removed image shares its layers with no cache (looked at on 26 December 2026). With docker's own
+  builder the room would come back only once docker clears its cache.
+- **The build cache is left alone** (11 GB that day). Other projects on the Pi use the same builder, and a limit on it would
+  be theirs too: Dewi's to decide. It grows by far less now that a release makes one small layer.
+- `ai-service` images are not touched: a person builds those, seldom.
 
 ## Tests
 

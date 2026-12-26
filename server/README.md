@@ -145,6 +145,12 @@ first deploy of a week takes as long as every one did before (15 to 20 minutes o
 command-line tool. A build by hand gives the same argument, as in the commands below. CI's "Ship check" builds two releases
 and fails if they differ in more than one layer.
 
+**Old images are removed after a good update** (ADR 267, amended 26 December 2026). Once the new release has proved healthy the
+script removes `totum-fetch:0.1.N` images older than it, one at a time and by name. It keeps the one that runs, the one to go
+back to, the two newest of the rest, and any that a container uses. It stops when something plays, and the rest goes after the
+next good update. To see it: `journalctl -u totum-update.service | grep 'old images'`. The build cache is not touched, as other
+projects share the builder.
+
 The phone's home banner says it too. The records are in the clone's `.git`: `totum-update-pending` (a release put in and not
 yet proved), `totum-update-previous`, `totum-update-good-compose` and `totum-update-bad-release`. To have a skipped release
 tried again now, remove `totum-update-bad-release` and start the service, or deploy it by hand. Files the newer release wrote

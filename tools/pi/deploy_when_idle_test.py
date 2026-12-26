@@ -49,6 +49,14 @@ class DeployWhenIdleTest(unittest.TestCase):
             "sleep", self.fd_note("sleep") + f'echo "sleep $1" >> "{self.calls}"\n' + self.advance("$1") + "exit 0\n"
         )
         self.fake("python", self.fd_note("python") + f'echo "python" >> "{self.calls}"\nexec python3 "$@"\n')
+        self.fake(
+            "df",
+            self.fd_note("df")
+            + f'echo "df $@" >> "{self.calls}"\n'
+            + self.counter("df")
+            + 'printf "Filesystem 1024-blocks Used Available Capacity Mounted on\\n"\n'
+            + 'printf "/dev/root 1 1 %s 99%% /\\n" "$((1024 * (100 + n)))"\n',
+        )
         self.fake("flock", f'echo "flock $@" >> "{self.calls}"\nexit ${{FAKE_FLOCK_EXIT:-0}}\n')
         self.fake("systemctl", self.systemctl_body())
         (self.dir / "deploy").mkdir()
@@ -150,10 +158,19 @@ class DeployWhenIdleTest(unittest.TestCase):
             + '      echo "no answer from dockerd"; exit "$FAKE_INSPECT_EXIT"\n'
             + "    fi\n"
             + '    case "$3" in\n'
+            + '      *Config.Image*) printf "%b" "${FAKE_USED:-sha256:new totum-fetch:0.1.1130\\n}"\n'
+            + '        exit "${FAKE_USED_EXIT:-0}" ;;\n'
             + '      *State.Status*) echo "${FAKE_STATE:-running healthy}" ;;\n'
             + '      *) echo "${FAKE_IMAGE:-sha256:0ld}" ;;\n'
             + "    esac\n"
             + "    exit 0 ;;\n"
+            + '  info) echo /var/lib/docker; exit 0 ;;\n'
+            + "  image)\n"
+            + '    if [ "$2" = ls ]; then printf "%b" "${FAKE_IMAGES:-}"; exit "${FAKE_IMAGES_EXIT:-0}"; fi\n'
+            + '    if [ "$3" = "totum-fetch:${FAKE_RM_REFUSED:-none}" ]; then\n'
+            + '      echo "conflict: unable to remove repository reference" >&2; exit 1\n'
+            + "    fi\n"
+            + '    echo "Untagged: $3"; exit 0 ;;\n'
             + "  tag)\n"
             + '    [ -n "${FAKE_TAG_EXIT:-}" ] && echo "no space left on device" >&2\n'
             + '    exit "${FAKE_TAG_EXIT:-0}" ;;\n'
@@ -230,6 +247,7 @@ class DeployWhenIdleTest(unittest.TestCase):
             "TOTUM_SLEEP": str(self.dir / "sleep"),
             "TOTUM_PYTHON": str(self.dir / "python"),
             "TOTUM_FLOCK": str(self.dir / "flock"),
+            "TOTUM_DF": str(self.dir / "df"),
             "TOTUM_SYSTEMCTL": str(self.dir / "systemctl"),
             "TOTUM_DEPLOY_LOCK": str(self.lock),
             "TOTUM_UPDATE_STATE": str(self.dir / "last-ok"),
@@ -591,8 +609,9 @@ class DeployWhenIdleTest(unittest.TestCase):
         self.sequence("logs", [""])
         self.sequence("health", [health("0.1.1")])
         self.sequence("built", ["FAIL", health("0.1.912")])
+        images = "0.1.912 sha256:new\\n0.1.4 sha256:d\\n0.1.3 sha256:c\\n0.1.2 sha256:b\\n"
 
-        done, calls = self.run_script("0.1.912", TOTUM_ONLY_IF_PI_OLDER="1")
+        done, calls = self.run_script("0.1.912", TOTUM_ONLY_IF_PI_OLDER="1", FAKE_IMAGES=images)
 
         self.assertEqual(0, done.returncode, done.stdout + done.stderr)
         self.assertTrue(self.deployed(calls))
@@ -605,6 +624,8 @@ class DeployWhenIdleTest(unittest.TestCase):
             "python",
             PULL,
             "systemctl is-enabled totum-update.timer",
+            "docker image rm totum-fetch:0.1.2",
+            "df -Pk /var/lib/docker",
         )
         for child in (*children, BUILD, "docker compose up -d"):
             self.assertIn(child, calls, "each kind of child ran, so the check below covers it")
@@ -1552,6 +1573,138 @@ class DeployWhenIdleTest(unittest.TestCase):
         for child in ("docker tag", "docker inspect", "docker compose -f"):
             self.assertTrue(any(c.startswith(child) for c in calls), child)
         self.assertEqual("", self.fds.read_text() if self.fds.exists() else "", done.stdout)
+
+    def images(self, *releases, remembered="0.1.1076"):
+        named = {"0.1.1130": "sha256:new", remembered: "sha256:0ld", "previous": "sha256:0ld", "<none>": "sha256:x"}
+        named.update((release, f"sha256:{release}") for release in releases)
+        return "".join(f"{tag} {image}\\n" for tag, image in named.items())
+
+    def removed(self, calls):
+        return [c.removeprefix("docker image rm totum-fetch:") for c in calls if c.startswith("docker image rm")]
+
+    def test_after_a_good_update_the_fifth_release_removes_exactly_one_image_and_the_fourth_none(self):
+        for older, gone in ((("0.1.1050", "0.1.1049"), []), (("0.1.1050", "0.1.1049", "0.1.1048"), ["0.1.1048"])):
+            with self.subTest(older=older):
+                self.setUp()
+                self.older_pi()
+
+                done, calls = self.update(FAKE_IMAGES=self.images(*older))
+
+                self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+                self.assertEqual(gone, self.removed(calls))
+                self.assertFalse(any("prune" in c or " -f totum" in c or "--force " in c for c in calls), calls)
+                if gone:
+                    self.assertIn(
+                        "removed totum-fetch:0.1.1048 (1 of 1), free space 101 MB before, 102 MB after", done.stdout
+                    )
+                    self.assertIn(
+                        "removed 1 of 1; free space in /var/lib/docker 100 MB before, 103 MB after", done.stdout
+                    )
+                    gone_at = calls.index("docker image rm totum-fetch:0.1.1048")
+                    self.assertLess(calls.index("curl health-built"), gone_at, "only once it is proved healthy")
+
+    def test_the_first_run_removes_the_whole_pile_oldest_first_counting_releases_as_numbers(self):
+        self.older_pi()
+        pile = [f"0.1.{n}" for n in range(995, 1006)]
+
+        done, calls = self.update(FAKE_IMAGES=self.images(*reversed(pile)))
+
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertEqual(pile[:-2], self.removed(calls))
+        self.assertIn("removed 9 of 9", done.stdout)
+
+    def test_an_image_that_is_in_use_newer_or_not_a_release_is_never_removed(self):
+        self.older_pi()
+        used = "sha256:new totum-fetch:0.1.1130\\nsha256:0.1.1001 other-name\\nsha256:moved totum-fetch:0.1.1002\\n"
+        listed = self.images("0.1.1200", "0.1.1050", "0.1.1049", "0.1.1003", "0.1.1002", "0.1.1001", "debug", "0.1")
+
+        done, calls = self.update(FAKE_IMAGES=listed, FAKE_USED=used)
+
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertEqual(["0.1.1003"], self.removed(calls))
+        self.assertIn("0.1.1002 (a container uses it), 0.1.1001 (a container uses it)", done.stdout)
+
+    def test_the_image_to_go_back_to_is_kept_however_old_it_is(self):
+        self.quiet()
+        self.sequence("health", ["FAIL"])
+        self.previous.write_text("# 0.1.900 sha256:0ld\nold compose\n")
+
+        done, calls = self.update(FAKE_IMAGES=self.images("0.1.1050", "0.1.1049", "0.1.1048", remembered="0.1.900"))
+
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertEqual(["0.1.1048"], self.removed(calls))
+        self.assertIn("0.1.900 (to go back to)", done.stdout)
+
+    def test_an_update_that_did_not_end_well_removes_no_image(self):
+        pile = self.images("0.1.1050", "0.1.1049", "0.1.1048")
+        for name, built, back, extra, code in (
+            ("went back", "FAIL", None, {}, 18),
+            ("going back failed too", "FAIL", "FAIL", {}, 19),
+            ("the build failed", None, None, {"FAKE_BUILD_EXIT": "1"}, 8),
+            ("the record of the try is still there", None, None, {"FAKE_PENDING_STAYS": "1"}, 0),
+        ):
+            with self.subTest(name=name):
+                self.setUp()
+                self.older_pi()
+                if built:
+                    self.sequence("built", [built])
+                if back:
+                    self.sequence("back", [back])
+                if "FAKE_PENDING_STAYS" in extra:
+                    self.fake("rm", 'case "$*" in *pending*) exit 1 ;; esac\nexec /bin/rm "$@"\n')
+                    extra = {"PATH": f"{self.dir}:{os.environ['PATH']}"}
+
+                done, calls = self.update(FAKE_IMAGES=pile, **extra)
+
+                self.assertEqual(code, done.returncode, done.stdout + done.stderr)
+                self.assertEqual([], self.removed(calls))
+
+    def test_when_docker_does_not_say_what_there_is_or_what_is_used_nothing_is_removed_and_the_update_stays_good(self):
+        pile = self.images("0.1.1050", "0.1.1049", "0.1.1048")
+        for extra in ({"FAKE_IMAGES_EXIT": "1"}, {"FAKE_PS_EXIT": "1"}, {"FAKE_PS": ""}, {"FAKE_USED_EXIT": "1"}):
+            with self.subTest(extra=extra):
+                self.setUp()
+                self.older_pi()
+
+                done, calls = self.update(FAKE_IMAGES=pile, **extra)
+
+                self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+                self.assertEqual([], self.removed(calls))
+                self.assertIn("old images: none removed, as docker could not", done.stdout)
+
+    def test_an_image_docker_will_not_remove_is_said_and_the_next_one_still_goes(self):
+        self.older_pi()
+
+        done, calls = self.update(
+            FAKE_IMAGES=self.images("0.1.1050", "0.1.1049", "0.1.1048", "0.1.1047"), FAKE_RM_REFUSED="0.1.1047"
+        )
+
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertEqual(["0.1.1047", "0.1.1048"], self.removed(calls))
+        self.assertIn("docker kept totum-fetch:0.1.1047 (1 of 2): conflict", done.stdout)
+        self.assertIn("removed 1 of 2", done.stdout)
+
+    def test_when_something_starts_to_play_the_rest_of_the_pile_waits_for_the_next_good_update(self):
+        self.older_pi()
+        self.sequence("targets", [IDLE, IDLE, IDLE, IDLE, PLAYING])
+
+        done, calls = self.update(FAKE_IMAGES=self.images(*(f"0.1.{n}" for n in range(1000, 1006))))
+
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertEqual(["0.1.1000"], self.removed(calls))
+        self.assertIn("stopping here, the rest goes after the next good update (playing or starting on", done.stdout)
+
+    def test_a_killed_update_that_the_next_run_finds_healthy_removes_old_images_then(self):
+        self.older_pi()
+        pile = self.images("0.1.1050", "0.1.1049", "0.1.1048")
+        done, calls = self.update(FAKE_KILL_AT_UP="1", FAKE_IMAGES=pile)
+        self.assertEqual([], self.removed(calls))
+        self.sequence("built", [health("0.1.1130")])
+
+        done, calls = self.update("--finish", FAKE_IMAGES=pile)
+
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertEqual(["0.1.1048"], self.removed(calls))
 
     def test_a_pull_that_rewrites_the_script_in_place_does_not_change_the_run_going_on(self):
         for exit_code, built in ((0, None), (18, ["FAIL"])):
