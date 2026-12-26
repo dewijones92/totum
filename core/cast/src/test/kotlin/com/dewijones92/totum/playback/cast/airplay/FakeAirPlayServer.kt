@@ -2,11 +2,9 @@ package com.dewijones92.totum.playback.cast.airplay
 
 import com.dewijones92.totum.playback.cast.discovery.AirPlayFeatures
 import java.io.IOException
-import java.math.BigInteger
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
-import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
@@ -133,10 +131,7 @@ internal class FakeAirPlayServer(
     }
 
     private class SrpState(
-        val salt: ByteArray,
-        val serverPriv: BigInteger,
-        val verifier: BigInteger,
-        val serverPub: BigInteger,
+        val server: SrpServer,
         var sessionKey: ByteArray = ByteArray(0),
     )
 
@@ -268,46 +263,28 @@ internal class FakeAirPlayServer(
     }
 
     private fun handlePairSetupM1(): Pair<SrpState, Triple<Int, ByteArray, String>> {
-        val salt = ByteArray(16).also(random::nextBytes)
-        val serverPriv = BigInteger(1, ByteArray(32).also(random::nextBytes)).mod(SrpClient.N)
-        val inner = AirPlayCrypto.sha512("Pair-Setup:$pin".toByteArray(Charsets.UTF_8))
-        val x = BigInteger(1, AirPlayCrypto.sha512(salt, inner))
-        val v = SrpClient.G.modPow(x, SrpClient.N)
-        val b = SrpClient.K_MULTIPLIER.multiply(v)
-            .add(SrpClient.G.modPow(serverPriv, SrpClient.N)).mod(SrpClient.N)
-        val next = SrpState(salt, serverPriv, v, b)
+        val server = SrpServer(pin)
         val reply = Tlv8.encode(
             listOf(
                 Tlv8.TAG_STATE to byteArrayOf(0x02),
-                Tlv8.TAG_SALT to salt,
-                Tlv8.TAG_PUBLIC_KEY to SrpClient.toMinimalUnsigned(b),
+                Tlv8.TAG_SALT to server.salt,
+                Tlv8.TAG_PUBLIC_KEY to server.publicKeyBytes(),
             ),
         )
-        return next to Triple(200, reply, "application/octet-stream")
+        return SrpState(server) to Triple(200, reply, "application/octet-stream")
     }
 
     private fun handlePairSetupM3(
         tlv: Map<Int, ByteArray>,
         st: SrpState,
     ): Pair<SrpState, Triple<Int, ByteArray, String>> {
-        val aBytes = tlv[Tlv8.TAG_PUBLIC_KEY]!!
-        val clientM1 = tlv[Tlv8.TAG_PROOF]!!
-        val aInt = BigInteger(1, aBytes)
-        val u = BigInteger(1, AirPlayCrypto.sha512(SrpClient.padToN(aInt), SrpClient.padToN(st.serverPub)))
-        val s = aInt.multiply(st.verifier.modPow(u, SrpClient.N)).mod(SrpClient.N).modPow(st.serverPriv, SrpClient.N)
-        val k = AirPlayCrypto.sha512(SrpClient.toMinimalUnsigned(s))
-        val hN = AirPlayCrypto.sha512(SrpClient.N_BYTES)
-        val hG = AirPlayCrypto.sha512(SrpClient.toMinimalUnsigned(SrpClient.G))
-        val hXor = ByteArray(hN.size) { i -> (hN[i].toInt() xor hG[i].toInt()).toByte() }
-        val hI = AirPlayCrypto.sha512("Pair-Setup".toByteArray(Charsets.UTF_8))
-        val expectedM1 = AirPlayCrypto.sha512(hXor, hI, st.salt, aBytes, SrpClient.toMinimalUnsigned(st.serverPub), k)
-        if (!MessageDigest.isEqual(clientM1, expectedM1)) {
+        val accepted = st.server.judge(tlv[Tlv8.TAG_PUBLIC_KEY]!!, tlv[Tlv8.TAG_PROOF]!!)
+        if (accepted == null) {
             val err = Tlv8.encode(listOf(Tlv8.TAG_STATE to byteArrayOf(0x04), Tlv8.TAG_ERROR to byteArrayOf(0x02)))
             return st to Triple(200, err, "application/octet-stream")
         }
-        st.sessionKey = k
-        val m2 = AirPlayCrypto.sha512(aBytes, expectedM1, k)
-        val reply = Tlv8.encode(listOf(Tlv8.TAG_STATE to byteArrayOf(0x04), Tlv8.TAG_PROOF to m2))
+        st.sessionKey = accepted.sessionKey
+        val reply = Tlv8.encode(listOf(Tlv8.TAG_STATE to byteArrayOf(0x04), Tlv8.TAG_PROOF to accepted.proof))
         return st to Triple(200, reply, "application/octet-stream")
     }
 
