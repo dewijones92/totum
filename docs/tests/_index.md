@@ -2054,6 +2054,7 @@ Written with [ADR 260](../adr/0260-one-queue-page-and-one-set-of-edits-for-the-p
 
 | What | Kind | Where |
 |---|---|---|
+| Shuffle is never pressed for nothing: the seed is drawn again until the order changes (up next, inside a group, the groups, together), once when there is nothing to shuffle, and at most 20 times | JVM unit | `:core:data` `DrawnShuffleTest` |
 | Every edit, from one table, gives the same order and the same playing item on the phone and on a deck | JVM unit | `:core:data` `QueueEditTest`; `:app` `EveryEditOnThePhoneTest`; `:cli` `TargetDeckEditTest` |
 | A deck edited while playing, paused and starting; a stale edit is refused; an undo only at its own revision; repeats dropped | JVM unit | `:cli` `TargetDeckEditTest` |
 | An edit shows at once, a late poll does not undo it and a 409 does; edits go one at a time; what an older Pi is sent | JVM unit | `:app` `DeviceQueueEditsTest` |
