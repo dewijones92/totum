@@ -36,9 +36,9 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class GoToChannelAsksWhichChannelTest {
 
-    private val daily = ChannelCredit("UCwWhs_6x42TyRM4Wstoq8HA", "The Daily Show")
-    private val ronny = ChannelCredit("UC1111111111111111111111", "Ronny Chieng")
-    private val third = ChannelCredit("UC2222222222222222222222", "Comedy Central")
+    private val daily = ChannelCredit("UCwWhs_6x42TyRM4Wstoq8HA", "The Dairy Show")
+    private val ronny = ChannelCredit("UC1111111111111111111111", "Rowan Chivers")
+    private val third = ChannelCredit("UC2222222222222222222222", "Comedy Cupboard")
 
     private class Lookup(var answer: ChannelCreditsResult) : YouTubeChannelCredits {
         var asked = 0
@@ -109,13 +109,13 @@ class GoToChannelAsksWhichChannelTest {
         }
         val opened = mutableListOf<MediaSource>()
 
-        actions(this).goToSource(item("The Daily Show and 2 more")) { opened += it }
+        actions(this).goToSource(item("The Dairy Show and 2 more")) { opened += it }
         advanceUntilIdle()
 
-        assertEquals(listOf(listOf("The Daily Show", "Ronny Chieng", "Comedy Central")), offered)
+        assertEquals(listOf(listOf("The Dairy Show", "Rowan Chivers", "Comedy Cupboard")), offered)
         assertEquals(
-            "went to the byline's channel page (\"The Daily Show and 2 more\") instead of the one picked",
-            listOf("Ronny Chieng"),
+            "went to the byline's channel page (\"The Dairy Show and 2 more\") instead of the one picked",
+            listOf("Rowan Chivers"),
             opened.map { it.title },
         )
         assertEquals(ronny.channelId, (opened.single() as MediaSource.VideoChannel).channelUrl.value.takeLast(24))
@@ -123,7 +123,7 @@ class GoToChannelAsksWhichChannelTest {
 
     @Test
     fun `a channel that cannot be found is said, and nothing opens`() = runTest {
-        val nameless = item("The Daily Show").copy(sourceUrl = null)
+        val nameless = item("The Dairy Show").copy(sourceUrl = null)
         val opened = mutableListOf<MediaSource>()
 
         actions(this).goToSource(nameless) { opened += it }
@@ -135,7 +135,7 @@ class GoToChannelAsksWhichChannelTest {
 
     @Test
     fun `a row with nothing to play says so however it is asked for`() = runTest {
-        val empty = item("The Daily Show").copy(mediaUrl = null)
+        val empty = item("The Dairy Show").copy(mediaUrl = null)
         val rows = actions(this)
 
         rows.peek(empty)
@@ -148,7 +148,7 @@ class GoToChannelAsksWhichChannelTest {
 
     @Test
     fun `adding several says how many were left out, and nothing when none was`() = runTest {
-        val whole = item("The Daily Show")
+        val whole = item("The Dairy Show")
         val rows = actions(this)
 
         rows.queueAll(listOf(whole, whole.copy(mediaUrl = null)), next = false)
@@ -163,13 +163,13 @@ class GoToChannelAsksWhichChannelTest {
             FirstUses.configure(realPhone = true, notAPhoneBecause = "", memory = FirstUses.InMemory())
             hostAnswering { ask -> ask.pick(ask.channels[1]) }
 
-            actions(this).goToSource(item("The Daily Show and 2 more")) { }
+            actions(this).goToSource(item("The Dairy Show and 2 more")) { }
             advanceUntilIdle()
 
             val proved = FirstUses.report().getValue("firstUses")
             assertTrue(proved, proved.startsWith("CHANNEL_CHOOSER_ASKED at "))
             assertTrue(proved, "purpose=GO offered=3" in proved)
-            assertTrue(proved, "picked Ronny Chieng" in proved)
+            assertTrue(proved, "picked Rowan Chivers" in proved)
         }
 
     @Test
@@ -186,13 +186,13 @@ class GoToChannelAsksWhichChannelTest {
             locate = { null },
         )
 
-        channelQuestion(following, this, chooser, { emptySet() }) { _, _ -> }(item("The Daily Show and 2 more")) { }
+        channelQuestion(following, this, chooser, { emptySet() }) { _, _ -> }(item("The Dairy Show and 2 more")) { }
         advanceUntilIdle()
 
-        assertEquals(listOf("Ronny Chieng" to true), written)
+        assertEquals(listOf("Rowan Chivers" to true), written)
         val proved = FirstUses.report().getValue("firstUses")
         assertTrue(proved, "CHANNEL_SUBSCRIPTION_FROM_CHOICE at " in proved)
-        assertTrue(proved, "picked Ronny Chieng, asked to subscribe" in proved)
+        assertTrue(proved, "picked Rowan Chivers, asked to subscribe" in proved)
         assertTrue(proved, "written to the account" in proved)
     }
 
@@ -207,7 +207,7 @@ class GoToChannelAsksWhichChannelTest {
         hostAnswering { it.dismiss() }
         val opened = mutableListOf<MediaSource>()
 
-        actions(this).goToSource(item("The Daily Show and 2 more")) { opened += it }
+        actions(this).goToSource(item("The Dairy Show and 2 more")) { opened += it }
         advanceUntilIdle()
 
         assertTrue("a dismissed question still opened ${opened.map { it.title }}", opened.isEmpty())
@@ -218,11 +218,11 @@ class GoToChannelAsksWhichChannelTest {
         hostAnswering { error("asked which channel of a one-channel video") }
         val opened = mutableListOf<MediaSource>()
 
-        actions(this).goToSource(item("The Daily Show")) { opened += it }
+        actions(this).goToSource(item("The Dairy Show")) { opened += it }
         advanceUntilIdle()
 
         assertEquals(0, lookup.asked)
-        assertEquals(listOf("The Daily Show"), opened.map { it.title })
+        assertEquals(listOf("The Dairy Show"), opened.map { it.title })
     }
 
     @Test
@@ -231,9 +231,9 @@ class GoToChannelAsksWhichChannelTest {
         hostAnswering { error("nothing to choose between") }
         val opened = mutableListOf<MediaSource>()
 
-        actions(this).goToSource(item("The Daily Show and 2 more")) { opened += it }
+        actions(this).goToSource(item("The Dairy Show and 2 more")) { opened += it }
         advanceUntilIdle()
 
-        assertEquals(listOf("The Daily Show and 2 more"), opened.map { it.title })
+        assertEquals(listOf("The Dairy Show and 2 more"), opened.map { it.title })
     }
 }

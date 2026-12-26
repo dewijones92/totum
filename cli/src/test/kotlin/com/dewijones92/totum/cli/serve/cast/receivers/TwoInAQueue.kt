@@ -31,7 +31,7 @@ internal class TwoInAQueue(private val player: TargetPlayer, host: String, file:
         scope = scope,
     )
 
-    val second: String = "Peppa second-$number"
+    val second: String = "Pimmy second-$number"
 
     fun goesOnByItself(withinMs: Long): String? {
         player.onEnded = { failed -> scope.launch { deck.ended(failed) } }

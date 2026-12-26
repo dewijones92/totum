@@ -19,7 +19,7 @@ class DeckStoreTest {
 
     private val state = TargetState(
         speaker("bar"),
-        entries = listOf(TargetEntry(podcastItem("a"), "g", "Bluey", "My phone", reportsToYouTube = true)),
+        entries = listOf(TargetEntry(podcastItem("a"), "g", "Blonk", "My phone", reportsToYouTube = true)),
         at = 0,
         volume = 33,
         sound = SoundSettings(skipSilence = true, boost = VolumeBoost.AUTO),

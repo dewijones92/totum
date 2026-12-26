@@ -111,11 +111,11 @@ class NotForMeTest {
     @Test
     fun `a label is matched by its letters and digits whatever the case, punctuation or ampersand`() {
         val list = notForMe()
-        list.suppress(item("a", title = "Tom & Jerry: The Movie (2021)"), "ask")
+        list.suppress(item("a", title = "Tam & Jorry: The Movie (2021)"), "ask")
 
-        assertTrue(list.mentions("tom and jerry the movie 2021"))
-        assertTrue(list.mentions("TOM AND JERRY - THE MOVIE (2021)"))
-        assertFalse(list.mentions("Tom and Jerry"))
+        assertTrue(list.mentions("tam and jorry the movie 2021"))
+        assertTrue(list.mentions("TAM AND JORRY - THE MOVIE (2021)"))
+        assertFalse(list.mentions("Tam and Jorry"))
         assertFalse(list.mentions(""))
         assertFalse(list.mentions("   !?  "))
     }

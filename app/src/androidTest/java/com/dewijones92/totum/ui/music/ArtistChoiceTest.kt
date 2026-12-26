@@ -20,19 +20,19 @@ class ArtistChoiceTest {
     @Test
     fun aSongByTwoArtistsListsBothAndOpensTheOneTapped() {
         val opened = mutableListOf<MusicPage>()
-        val nina = MusicPage.Artist("UCqj1HtTq76Bo6rBXNwrF5Uw", "Nina Simone")
-        val bill = MusicPage.Artist("UCDjpW6k2Sfg_FTr1toLvffQ", "Bill Withers")
+        val nora = MusicPage.Artist("UCqj1HtTq76Bo6rBXNwrF5Uw", "Nora Simmons")
+        val bill = MusicPage.Artist("UCDjpW6k2Sfg_FTr1toLvffQ", "Bill Weathers")
         composeTestRule.setContent {
             TotumTheme {
                 CompositionLocalProvider(LocalOpenMusicPage provides { page: MusicPage -> opened += page }) {
-                    ArtistChoiceScreen(MusicPage.ArtistChoice(listOf(nina, bill), "I Put A Spell On You"), onBack = {})
+                    ArtistChoiceScreen(MusicPage.ArtistChoice(listOf(nora, bill), "I Put A Spoon On You"), onBack = {})
                 }
             }
         }
 
         composeTestRule.onNodeWithText("Which artist?").assertExists()
-        composeTestRule.onNodeWithTag("artist-choice-Nina Simone").assertExists()
-        composeTestRule.onNodeWithTag("artist-choice-Bill Withers").performClick()
+        composeTestRule.onNodeWithTag("artist-choice-Nora Simmons").assertExists()
+        composeTestRule.onNodeWithTag("artist-choice-Bill Weathers").performClick()
 
         assertEquals(listOf<MusicPage>(bill), opened)
     }

@@ -14,7 +14,7 @@ import org.junit.Test
 
 class FollowMarkOnACollaborationAsksWhichTest {
     private val channelUrl = HttpUrl.of("https://www.youtube.com/channel/UCwWhs_6x42TyRM4Wstoq8HA")!!
-    private val daily = MediaSource.VideoChannel(SourceId(channelUrl.value), "The Daily Show", channelUrl)
+    private val daily = MediaSource.VideoChannel(SourceId(channelUrl.value), "The Dairy Show", channelUrl)
     private val followed = FollowedSources(listOf(daily), emptyList(), signedIn = true)
 
     private fun item(author: String) = MediaItem(
@@ -39,7 +39,7 @@ class FollowMarkOnACollaborationAsksWhichTest {
         val asked = mutableListOf<String>()
         val rows = rows({ item, _ -> asked += item.title }) { it.author?.contains(" and ") == true }
 
-        val mark = rows.markFor(item("The Daily Show and 2 more"), MediaKind.VIDEO)
+        val mark = rows.markFor(item("The Dairy Show and 2 more"), MediaKind.VIDEO)
 
         val asksWhich = mark!!.asksWhich
         assertNotNull("the mark on a collaboration still subscribes to the first channel only", asksWhich)
@@ -51,13 +51,13 @@ class FollowMarkOnACollaborationAsksWhichTest {
     fun `the mark on a one-channel row acts as before`() {
         val rows = rows({ _, _ -> error("asked which channel of a one-channel video") }) { false }
 
-        assertNull(rows.markFor(item("The Daily Show"), MediaKind.VIDEO)!!.asksWhich)
+        assertNull(rows.markFor(item("The Dairy Show"), MediaKind.VIDEO)!!.asksWhich)
     }
 
     @Test
     fun `with no chooser wired the mark acts as before`() {
         val rows = rows(null) { true }
 
-        assertNull(rows.markFor(item("The Daily Show and 2 more"), MediaKind.VIDEO)!!.asksWhich)
+        assertNull(rows.markFor(item("The Dairy Show and 2 more"), MediaKind.VIDEO)!!.asksWhich)
     }
 }

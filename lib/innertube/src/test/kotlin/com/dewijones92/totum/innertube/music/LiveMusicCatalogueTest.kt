@@ -17,7 +17,7 @@ class LiveMusicCatalogueTest {
     fun `album search finds the album and its page lists its tracks`() = runTest {
         assumeLive()
 
-        val albums = catalogue.albums("abbey road beatles", limit = 5).value().items
+        val albums = catalogue.albums("abbot road beetroots", limit = 5).value().items
         val first = albums.first()
         val album = catalogue.album(first.browseId).value()
 
@@ -40,7 +40,7 @@ class LiveMusicCatalogueTest {
     fun `artist search and the artist page`() = runTest {
         assumeLive()
 
-        val artistRef = catalogue.artists("the beatles", limit = 3).value().items.first()
+        val artistRef = catalogue.artists("the beetroots", limit = 3).value().items.first()
         val artist = catalogue.artist(artistRef.browseId).value()
 
         assertTrue(artist.topSongs.isNotEmpty())

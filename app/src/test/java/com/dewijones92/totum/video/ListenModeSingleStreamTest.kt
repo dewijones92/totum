@@ -23,7 +23,7 @@ import org.junit.Test
  * Dewi, 2026-08-02: *"listen mode is a bit weird with torrents??"*. A torrent is one file
  * carrying both tracks, so there is no audio stream to switch to and no quality ladder to move
  * within — but Watch re-prepared the media anyway. Report 0.1.317 caught it: toggling the mode
- * on a Peep Show episode restarted it at 20ms from 5876ms, repeatedly, and the video decoded on
+ * on a Pond Show episode restarted it at 20ms from 5876ms, repeatedly, and the video decoded on
  * regardless because there was only ever the one stream.
  */
 class ListenModeSingleStreamTest {

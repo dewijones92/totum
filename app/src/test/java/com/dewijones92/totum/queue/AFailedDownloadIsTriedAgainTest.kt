@@ -34,7 +34,7 @@ import org.junit.rules.TemporaryFolder
 /**
  * A download that fails is tried again by itself, and by ONE mechanism: the download manager's.
  *
- * Dewi, on report 0.1.390: *"downloading delayed????"* — the tennis podcast 403'd at 20:58:31 and
+ * Dewi, on report 0.1.390: *"downloading delayed????"* — the racquet podcast 403'd at 20:58:31 and
  * the attempt that worked came six seconds later only because he happened to reorder the queue.
  * The queue downloader once had its own retry loop to fix that, beside the manager's; on a train
  * with no signal (0.1.1026, 3 Dec 2026) the two multiplied into "retry 2/4 · in 0 seconds" and

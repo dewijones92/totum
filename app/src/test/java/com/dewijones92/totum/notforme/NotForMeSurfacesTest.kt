@@ -19,16 +19,16 @@ import org.junit.Test
 
 class NotForMeSurfacesTest {
 
-    private val channelUrl = "https://www.youtube.com/channel/UCpeepshowpeepshowpeepsh"
-    private val channel = MediaSource.VideoChannel(SourceId(channelUrl), "Peep Show", HttpUrl.of(channelUrl))
+    private val channelUrl = "https://www.youtube.com/channel/UCpondshowpondshowpondsh"
+    private val channel = MediaSource.VideoChannel(SourceId(channelUrl), "Pond Show", HttpUrl.of(channelUrl))
 
     private fun entry(id: String, title: String, day: Int) = """
         <entry>
           <yt:videoId>$id</yt:videoId>
-          <yt:channelId>UCpeepshowpeepshowpeepsh</yt:channelId>
+          <yt:channelId>UCpondshowpondshowpondsh</yt:channelId>
           <title>$title</title>
           <link rel="alternate" href="https://www.youtube.com/watch?v=$id"/>
-          <author><name>Peep Show</name></author>
+          <author><name>Pond Show</name></author>
           <published>2026-10-0${day}T10:00:00+00:00</published>
         </entry>
     """.trimIndent().trim()
@@ -36,10 +36,10 @@ class NotForMeSurfacesTest {
     private val feed = """
         <?xml version="1.0" encoding="UTF-8"?>
         <feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns="http://www.w3.org/2005/Atom">
-          <title>Peep Show</title>
+          <title>Pond Show</title>
           ${entry("aaaaaaaaaaa", "Mark's day", 3)}
           ${entry("bbbbbbbbbbb", "Jez's day", 2)}
-          ${entry("ccccccccccc", "Super Hans", 1)}
+          ${entry("ccccccccccc", "Major Hobb", 1)}
         </feed>
     """.trimIndent().trimStart()
 
@@ -124,7 +124,7 @@ class NotForMeSurfacesTest {
         source.suppress(suppressed("bbbbbbbbbbb", "Jez's day"), "test")
         val inner = Memory()
         val phone = NotForMe()
-        phone.suppress(suppressed("ccccccccccc", "Super Hans"), "test")
+        phone.suppress(suppressed("ccccccccccc", "Major Hobb"), "test")
 
         inner.withNotForMe(phone).restore(mapOf("other" to "2", "notforme.v1" to source.encode()))
 
@@ -138,7 +138,7 @@ class NotForMeSurfacesTest {
     @Test
     fun `an unreadable list in a backup is ignored and an absent one leaves the phone's alone`() {
         val phone = NotForMe()
-        phone.suppress(suppressed("ccccccccccc", "Super Hans"), "test")
+        phone.suppress(suppressed("ccccccccccc", "Major Hobb"), "test")
         val inner = Memory()
         val wrapped = inner.withNotForMe(phone)
 
@@ -146,7 +146,7 @@ class NotForMeSurfacesTest {
         wrapped.restore(mapOf("other" to "3"))
 
         assertEquals(
-            listOf(SuppressedItem("ccccccccccc", "Super Hans", null, phone.items.value.single().atMs)),
+            listOf(SuppressedItem("ccccccccccc", "Major Hobb", null, phone.items.value.single().atMs)),
             phone.items.value
         )
         assertEquals(mapOf("other" to "3"), inner.restored)

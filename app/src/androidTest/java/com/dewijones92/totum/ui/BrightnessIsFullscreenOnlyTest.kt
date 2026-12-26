@@ -53,8 +53,8 @@ class BrightnessIsFullscreenOnlyTest {
 
     private val state = PlaybackState(
         itemId = MediaItemId("abc123"),
-        title = "Is this Gary Stevensons last EVER interview?",
-        artist = "Novara Media",
+        title = "Is this Garth Swanstons last EVER interview?",
+        artist = "Norvale Media",
         artworkUrl = null,
         kind = MediaKind.VIDEO,
         // Deliberately paused: playing would start the controls auto-hide timer, which has nothing

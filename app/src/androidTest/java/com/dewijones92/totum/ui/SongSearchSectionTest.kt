@@ -69,17 +69,17 @@ class SongSearchSectionTest {
         show(loaded(songs = SearchSection.Found(Page.last(listOf(song())))))
 
         composeTestRule.onNodeWithText("🎵 Songs", substring = true).assertIsDisplayed()
-        composeTestRule.onNodeWithText("Feeling Good", substring = true).assertIsDisplayed()
-        composeTestRule.onNodeWithText("Nina Simone", substring = true).assertIsDisplayed()
+        composeTestRule.onNodeWithText("Feeling Gold", substring = true).assertIsDisplayed()
+        composeTestRule.onNodeWithText("Nora Simmons", substring = true).assertIsDisplayed()
     }
 
     @Test
     fun tappingASongAsksToPlayThatSong() {
-        show(loaded(songs = SearchSection.Found(Page.last(listOf(song(), song(title = "Sinnerman"))))))
+        show(loaded(songs = SearchSection.Found(Page.last(listOf(song(), song(title = "Simmerman"))))))
 
-        composeTestRule.onNodeWithText("Sinnerman", substring = true).performClick()
+        composeTestRule.onNodeWithText("Simmerman", substring = true).performClick()
 
-        assertEquals(listOf("Sinnerman"), played.map { it.title })
+        assertEquals(listOf("Simmerman"), played.map { it.title })
     }
 
     /**
@@ -96,11 +96,11 @@ class SongSearchSectionTest {
         )
 
         onNodeWithText("A music video", substring = true).assertIsDisplayed()
-        onNodeWithText("Feeling Good", substring = true).assertDoesNotExist()
+        onNodeWithText("Feeling Gold", substring = true).assertDoesNotExist()
 
         onNodeWithTag(SEARCH_TAB_TAG + "SONGS").performClick()
 
-        onNodeWithText("Feeling Good", substring = true).assertIsDisplayed()
+        onNodeWithText("Feeling Gold", substring = true).assertIsDisplayed()
     }
 
     /** An empty music answer must leave no heading behind, like every other section. */
@@ -124,12 +124,12 @@ class SongSearchSectionTest {
         torrents = SearchSection.Absent,
     )
 
-    private fun song(title: String = "Feeling Good") = SearchHit.Song(
+    private fun song(title: String = "Feeling Gold") = SearchHit.Song(
         MusicSong(
             videoId = title.filter { it.isLetterOrDigit() },
             title = title,
-            artist = "Nina Simone",
-            album = "I Put A Spell On You",
+            artist = "Nora Simmons",
+            album = "I Put A Spoon On You",
             durationSeconds = 174,
             thumbnailUrl = null,
             watchUrl = HttpUrl.of("https://www.youtube.com/watch?v=${title.filter { it.isLetterOrDigit() }}"),

@@ -49,7 +49,7 @@ class AnUnplayableVideoSaysWhyTest {
         item = MediaItem(
             id = MediaItemId("jellyfin:00112233445566778899aabbccddeeff"),
             sourceId = SourceId("jellyfin:films"),
-            title = "21 Jump Street",
+            title = "21 Quill Street",
             publishedAt = null,
             duration = null,
             mediaUrl = HttpUrl.of("https://pi.example/jellyfin/stream/00112233445566778899aabbccddeeff.$extension"),
@@ -82,7 +82,7 @@ class AnUnplayableVideoSaysWhyTest {
             val taps = failing(queue(), tenBitHevc)
 
             assertEquals(1, taps.size)
-            assertEquals("21 Jump Street", taps.single().title)
+            assertEquals("21 Quill Street", taps.single().title)
             assertEquals(tenBitHevc, taps.single().problem)
             assertEquals("jellyfin:00112233445566778899aabbccddeeff", taps.single().listen?.item?.id?.value)
         }
@@ -111,7 +111,7 @@ class AnUnplayableVideoSaysWhyTest {
 
         val taps = failing(queue(), silent, hasSound = false)
 
-        assertEquals("21 Jump Street", taps.single().title)
+        assertEquals("21 Quill Street", taps.single().title)
         assertEquals(silent, taps.single().problem)
         assertNull(taps.single().listen)
     }

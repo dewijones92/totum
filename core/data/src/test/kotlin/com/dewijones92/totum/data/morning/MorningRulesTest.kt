@@ -30,7 +30,7 @@ class MorningRulesTest {
         Suggestion(kind, title, year = 2020, why = why, searchWords = title, alreadyHave = true)
 
     private val request = ForYouRequest(
-        taste = Taste(channels = listOf("Kurzgesagt"), shows = listOf("In Our Time")),
+        taste = Taste(channels = listOf("Kurzgebell"), shows = listOf("In Our Tent")),
         have = listOf("Owned Video"),
         earlier = listOf("Picked Yesterday"),
     )
@@ -40,13 +40,13 @@ class MorningRulesTest {
     @Test
     fun `a channel or show already followed is never recommended, by name or by containing it`() {
         val kept = tidy(
-            pick(AskKind.YOUTUBE, "Kurzgesagt"),
-            pick(AskKind.YOUTUBE, "KURZGESAGT - In a Nutshell"),
-            pick(AskKind.PODCAST, "in our time"),
-            pick(AskKind.YOUTUBE, "Veritasium"),
+            pick(AskKind.YOUTUBE, "Kurzgebell"),
+            pick(AskKind.YOUTUBE, "KURZGEBELL - In a Walnut"),
+            pick(AskKind.PODCAST, "in our tent"),
+            pick(AskKind.YOUTUBE, "Verisophium"),
         )
 
-        assertEquals(listOf("Veritasium"), kept.map { it.title })
+        assertEquals(listOf("Verisophium"), kept.map { it.title })
     }
 
     @Test
@@ -92,22 +92,22 @@ class MorningRulesTest {
     @Test
     fun `the digest keeps two whole lines that name something it was given`() {
         val digest = MorningDigestRequest(
-            listOf(GroupHeadlines("Tennis", listOf("Sinner serves")), GroupHeadlines("Travel", listOf("Lisbon walk"))),
+            listOf(GroupHeadlines("Tennis", listOf("Sollner serves")), GroupHeadlines("Travel", listOf("Lisbon walk"))),
         )
 
         val tidy = MorningRules.tidyDigest(
             digest,
             MorningDigestAnswer(
                 listOf(
-                    "**Tennis** has Sinner serves.",
+                    "**Tennis** has Sollner serves.",
                     "Totally invented news about nothing",
                     "Travel: a Lisbon walk.",
-                    "Tennis again with Sinner.",
+                    "Tennis again with Sollner.",
                 ),
             ),
         )
 
-        assertEquals(listOf("Tennis has Sinner serves.", "Travel: a Lisbon walk."), tidy.lines)
+        assertEquals(listOf("Tennis has Sollner serves.", "Travel: a Lisbon walk."), tidy.lines)
     }
 
     @Test

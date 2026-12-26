@@ -18,19 +18,19 @@ class TabNavigationTest {
     @Test
     fun `a pending external search request survives being saved and restored`() {
         val nav = TabNavigation()
-        nav.openSearch(SearchRequests.Request(7L, "gruffalo"))
+        nav.openSearch(SearchRequests.Request(7L, "grumbark"))
 
         val restored = TabNavigation.Saver.restore(saved(nav))!!
 
         assertTrue(restored.showSearch)
         assertEquals(7L, restored.pendingSearchRequest?.id)
-        assertEquals("gruffalo", restored.pendingSearchRequest?.query)
+        assertEquals("grumbark", restored.pendingSearchRequest?.query)
     }
 
     @Test
     fun `an applied request is no longer pending, so a restore does not run it again`() {
         val nav = TabNavigation()
-        nav.openSearch(SearchRequests.Request(7L, "gruffalo"))
+        nav.openSearch(SearchRequests.Request(7L, "grumbark"))
         nav.searchRequestApplied()
 
         val restored = TabNavigation.Saver.restore(saved(nav))!!
@@ -42,7 +42,7 @@ class TabNavigationTest {
     @Test
     fun `opening ask drops a pending search request`() {
         val nav = TabNavigation()
-        nav.openSearch(SearchRequests.Request(7L, "gruffalo"))
+        nav.openSearch(SearchRequests.Request(7L, "grumbark"))
 
         nav.openAsk("test")
 

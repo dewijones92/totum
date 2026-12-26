@@ -14,10 +14,10 @@ class TorrentsAreShownAsTorrentsTest {
     private val film = MediaItem(
         id = MediaItemId("torrent:2db6546a:1"),
         sourceId = SourceId("torrent"),
-        title = "Toy Story 5",
+        title = "Tin Stork 5",
         publishedAt = null,
         duration = null,
-        author = "Toy.Story.5.2026.1080p.x265",
+        author = "Tin.Stork.5.2026.1080p.x265",
         mediaUrl = HttpUrl.of("https://totum.example/ts/stream/toy.mkv?link=2db6546a&index=1&play"),
     )
 

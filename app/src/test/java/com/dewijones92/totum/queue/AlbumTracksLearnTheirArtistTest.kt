@@ -53,15 +53,15 @@ class AlbumTracksLearnTheirArtistTest {
             {},
             backgroundScope,
             io = EmptyCoroutineContext,
-            artistOf = { "Nina Simone" },
+            artistOf = { "Nora Simmons" },
         ).start()
         runCurrent()
 
         assertEquals(
-            setOf("queued00001" to "Nina Simone", "saved000001" to "Nina Simone"),
+            setOf("queued00001" to "Nora Simmons", "saved000001" to "Nora Simmons"),
             learned.map { it.id.value to it.author }.toSet(),
         )
-        assertEquals("Nina Simone", downloads.observeRecords().first().single().item.item.author)
+        assertEquals("Nora Simmons", downloads.observeRecords().first().single().item.item.author)
     }
 
     @Test

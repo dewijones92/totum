@@ -128,7 +128,7 @@ class OperationsTest {
         val ended = mutableListOf<Ended>()
         val collector = launch { operations.ended.collect { ended += it } }
         launch {
-            operations.track("k", OperationKind.SHUFFLE_SOURCES, "Peep Show") { progress ->
+            operations.track("k", OperationKind.SHUFFLE_SOURCES, "Pond Show") { progress ->
                 progress.report(found = 40)
                 CompletableDeferred<Unit>().await()
                 OperationEnd.Done(40)

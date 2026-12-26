@@ -13,14 +13,14 @@ class AnUnplayableVideoSaysWhyWordsTest {
 
     @Test
     fun signedOutTheWayOutComesFirstAndTheTitleLast() {
-        val tap = RefusedTap("21 Jump Street", null)
+        val tap = RefusedTap("21 Quill Street", null)
 
         assertEquals(
-            "🔑 Sign in to play this: Library → Account. “21 Jump Street”",
+            "🔑 Sign in to play this: Library → Account. “21 Quill Street”",
             context.refusalMessage(tap, signedIn = false),
         )
         assertEquals(
-            "❌ Couldn't play “21 Jump Street”: YouTube gave no stream for it",
+            "❌ Couldn't play “21 Quill Street”: YouTube gave no stream for it",
             context.refusalMessage(tap, signedIn = true),
         )
     }
@@ -28,13 +28,13 @@ class AnUnplayableVideoSaysWhyWordsTest {
     @Test
     fun aVideoThePhoneCannotDecodeNamesItsCodec() {
         val tap = RefusedTap(
-            "21 Jump Street",
+            "21 Quill Street",
             null,
             problem = PlaybackProblem.CannotDecode(TrackKind.VIDEO, "HEVC 10-bit", "ERROR_CODE_DECODING_FAILED"),
         )
 
         assertEquals(
-            "❌ Couldn't play “21 Jump Street”: this phone can't play this video (HEVC 10-bit)",
+            "❌ Couldn't play “21 Quill Street”: this phone can't play this video (HEVC 10-bit)",
             context.refusalMessage(tap, signedIn = true),
         )
     }
@@ -42,13 +42,13 @@ class AnUnplayableVideoSaysWhyWordsTest {
     @Test
     fun aSoundItCannotDecodeSaysSound() {
         val tap = RefusedTap(
-            "Heat",
+            "Hoof",
             null,
             problem = PlaybackProblem.CannotDecode(TrackKind.AUDIO, "E-AC-3", "ERROR_CODE_DECODING_FAILED"),
         )
 
         assertEquals(
-            "❌ Couldn't play “Heat”: this phone can't play this sound (E-AC-3)",
+            "❌ Couldn't play “Hoof”: this phone can't play this sound (E-AC-3)",
             context.refusalMessage(tap, signedIn = true),
         )
     }
@@ -56,7 +56,7 @@ class AnUnplayableVideoSaysWhyWordsTest {
     @Test
     fun aDecoderThatStoppedOnASupportedFormatSaysSo() {
         val tap = RefusedTap(
-            "Heat",
+            "Hoof",
             null,
             problem = PlaybackProblem.CannotDecode(
                 TrackKind.AUDIO,
@@ -67,7 +67,7 @@ class AnUnplayableVideoSaysWhyWordsTest {
         )
 
         assertEquals(
-            "❌ Couldn't play “Heat”: this phone's E-AC-3 decoder stopped on this sound",
+            "❌ Couldn't play “Hoof”: this phone's E-AC-3 decoder stopped on this sound",
             context.refusalMessage(tap, signedIn = true),
         )
     }
@@ -75,7 +75,7 @@ class AnUnplayableVideoSaysWhyWordsTest {
     @Test
     fun aPictureBeyondTheDeviceSaysWhatItReaches() {
         val tap = RefusedTap(
-            "Heat",
+            "Hoof",
             null,
             problem = PlaybackProblem.CannotDecode(
                 TrackKind.VIDEO,
@@ -88,37 +88,37 @@ class AnUnplayableVideoSaysWhyWordsTest {
         )
 
         assertEquals(
-            "❌ Couldn't play “Heat”: VP9 at 3840×2160 is beyond this device, which reaches 1080p",
+            "❌ Couldn't play “Hoof”: VP9 at 3840×2160 is beyond this device, which reaches 1080p",
             context.refusalMessage(tap, signedIn = true, reach = { 1080 }),
         )
     }
 
     @Test
     fun aFilmPlayingWithoutSoundIsNotCalledUnplayable() {
-        val tap = RefusedTap("Heat", null, problem = PlaybackProblem.NoDecoderForSound("AC-4", instead = null))
+        val tap = RefusedTap("Hoof", null, problem = PlaybackProblem.NoDecoderForSound("AC-4", instead = null))
 
         assertEquals(
-            "🔇 “Heat” plays without sound: no decoder for AC-4 on this phone",
+            "🔇 “Hoof” plays without sound: no decoder for AC-4 on this phone",
             context.refusalMessage(tap, signedIn = true),
         )
     }
 
     @Test
     fun aFilmPlayingItsOtherSoundTrackSaysWhichAndWhy() {
-        val tap = RefusedTap("Heat", null, problem = PlaybackProblem.NoDecoderForSound("AC-4", instead = "AAC"))
+        val tap = RefusedTap("Hoof", null, problem = PlaybackProblem.NoDecoderForSound("AC-4", instead = "AAC"))
 
         assertEquals(
-            "🔇 No decoder for AC-4 on this phone, so “Heat” plays its AAC sound track instead",
+            "🔇 No decoder for AC-4 on this phone, so “Hoof” plays its AAC sound track instead",
             context.refusalMessage(tap, signedIn = true),
         )
     }
 
     @Test
     fun anyOtherFailureNamesTheError() {
-        val tap = RefusedTap("Heat", null, problem = PlaybackProblem.Failed("ERROR_CODE_IO_FILE_NOT_FOUND"))
+        val tap = RefusedTap("Hoof", null, problem = PlaybackProblem.Failed("ERROR_CODE_IO_FILE_NOT_FOUND"))
 
         assertEquals(
-            "❌ Couldn't play “Heat”: playback failed (ERROR_CODE_IO_FILE_NOT_FOUND)",
+            "❌ Couldn't play “Hoof”: playback failed (ERROR_CODE_IO_FILE_NOT_FOUND)",
             context.refusalMessage(tap, signedIn = true),
         )
     }

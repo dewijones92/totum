@@ -27,7 +27,7 @@ import java.io.File
  * Queue something and the app fetches its AUDIO by itself, with nobody tapping download.
  *
  * `QueueAutoDownloader` is what makes the queue listenable on a plane, and it is the feature behind
- * *"also it should have downloaded the audio???"* (0.1.435, a Ms Rachel video 52 minutes in, first in a
+ * *"also it should have downloaded the audio???"* (0.1.435, a Ms Rowena video 52 minutes in, first in a
  * 47-item queue, with no download event at all). Its LOGIC has unit tests. What had no test at all is
  * the thing that actually has to happen on a device: put an item in the queue, touch nothing else, and
  * find an audio file on disk afterwards.

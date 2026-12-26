@@ -21,15 +21,15 @@ class SourceSkipsTest {
 
     @Test
     fun `a season pack's episodes are keyed by the show, shared across packs, and a film has no key`() {
-        val s4 = torrentFile("aaa", 2, "S04E02", "Slow.Horses.S04.COMPLETE.720p.ATVP.WEBRip.x264-GalaxyTV")
-        val s5 = torrentFile("bbb", 1, "S05E01", "Slow Horses (2022) Season 5 S05 1080p")
+        val s4 = torrentFile("aaa", 2, "S04E02", "Slow.Otters.S04.COMPLETE.720p.ATVP.WEBRip.x264-GalaxyTV")
+        val s5 = torrentFile("bbb", 1, "S05E01", "Slow Otters (2022) Season 5 S05 1080p")
         val film = torrentFile(
             "ccc",
             1,
             "Night of the Living Dead (1968) 1080p BRRip x264 -YTS",
             "Night of the Living Dead (1968) 1080p BRRip x264 -YTS"
         )
-        assertEquals(SourceId("show:slow horses"), s4.showKey())
+        assertEquals(SourceId("show:slow otters"), s4.showKey())
         assertEquals(s4.showKey(), s5.showKey())
         assertNull(film.showKey())
     }

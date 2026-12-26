@@ -41,9 +41,9 @@ class PlayReasonPhraseTest {
 
     @Test
     fun `a reason with a name uses the sentence that names it and one without uses the plain sentence`() {
-        val named = PlayReason.Next("Peep Show").phrase()
+        val named = PlayReason.Next("Pond Show").phrase()
         assertEquals(R.string.why_next_group, named.withDetail)
-        assertEquals("Peep Show", named.detail)
+        assertEquals("Pond Show", named.detail)
         assertEquals(R.string.why_next_queue, named.withoutDetail)
         assertNotEquals(named.withDetail, named.withoutDetail)
 
@@ -76,7 +76,7 @@ class PlayReasonPhraseTest {
     fun `the report names every reason and spells the detail in brackets when there is one`() {
         assertEquals("chosen-tap", PlayReason.Chosen(ChosenWay.TAP).describe())
         assertEquals("repeat-one", PlayReason.RepeatOne.describe())
-        assertEquals("next-in-queue[Peep Show]", PlayReason.Next("Peep Show").describe())
+        assertEquals("next-in-queue[Pond Show]", PlayReason.Next("Pond Show").describe())
         assertEquals("next-in-queue[none]", PlayReason.Next(null).describe())
         assertEquals("explore[Tune]", PlayReason.Explore("Tune").describe())
         assertEquals("radio[Jazz]", PlayReason.Radio("Jazz").describe())

@@ -8,7 +8,7 @@ class ChannelSearchKeepsTest {
 
     @Test
     fun `results still showing from the previous query do not count while the new one loads`() {
-        val old = listOf("peppa 1", "peppa 2")
+        val old = listOf("pimmy 1", "pimmy 2")
 
         assertFalse(ChannelViewModel.TabState(loading = true, loaded = true, items = old).foundSomething)
         assertTrue(ChannelViewModel.TabState(loading = false, loaded = true, items = old).foundSomething)

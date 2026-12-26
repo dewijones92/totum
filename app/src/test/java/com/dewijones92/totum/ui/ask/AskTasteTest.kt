@@ -25,40 +25,40 @@ class AskTasteTest {
     @Test
     fun `taste splits channels from shows and ranks what was heard most lately`() {
         val taste = tasteOf(
-            listOf(channel("Bald and Bankrupt"), show("The Rest Is Politics")),
-            artists = listOf("Jackson 5"),
+            listOf(channel("Bare and Buoyant"), show("The Rest Is Potatoes")),
+            artists = listOf("Jaxon 5"),
             albums = listOf("ABC"),
             listens = listOf(
-                listen("ABC", "Jackson 5", ListenKind.MUSIC, 1_000),
-                listen("September", "Earth, Wind & Fire", ListenKind.MUSIC, 9_000),
-                listen("Ep 1", "Peep Show", ListenKind.VIDEO, 5_000),
-                listen("Ep 2", "Peep Show", ListenKind.VIDEO, 5_000),
+                listen("ABC", "Jaxon 5", ListenKind.MUSIC, 1_000),
+                listen("September", "Earth, Wine & Firs", ListenKind.MUSIC, 9_000),
+                listen("Ep 1", "Pond Show", ListenKind.VIDEO, 5_000),
+                listen("Ep 2", "Pond Show", ListenKind.VIDEO, 5_000),
                 listen("Old", "Forgotten", ListenKind.PODCAST, 99_000, daysAgo = 200),
-                listen("Week", "Rest Is Politics", ListenKind.PODCAST, 6_000),
+                listen("Week", "Rest Is Potatoes", ListenKind.PODCAST, 6_000),
             ),
             now = now,
         )
-        assertEquals(listOf("Bald and Bankrupt"), taste.channels)
-        assertEquals(listOf("The Rest Is Politics"), taste.shows)
-        assertEquals(listOf("September — Earth, Wind & Fire", "ABC — Jackson 5"), taste.songs)
-        assertEquals(listOf("Peep Show", "Rest Is Politics"), taste.played)
+        assertEquals(listOf("Bare and Buoyant"), taste.channels)
+        assertEquals(listOf("The Rest Is Potatoes"), taste.shows)
+        assertEquals(listOf("September — Earth, Wine & Firs", "ABC — Jaxon 5"), taste.songs)
+        assertEquals(listOf("Pond Show", "Rest Is Potatoes"), taste.played)
     }
 
     @Test
     fun `a channel is found by its name whatever the spacing and case, the exact one first`() {
-        val sources = listOf(channel("Bald and Bankrupt Extra"), channel("Bald and Bankrupt"), show("Ben"))
-        assertEquals("Bald and Bankrupt", sourceNamed("baldandbankrupt", sources)?.title)
-        assertEquals("Bald and Bankrupt Extra", sourceNamed("Bald & Bankrupt Extra", sources)?.title)
-        assertEquals("Bald and Bankrupt", sourceNamed("Bald and Bankrupt", sources)?.title)
+        val sources = listOf(channel("Bare and Buoyant Extra"), channel("Bare and Buoyant"), show("Ben"))
+        assertEquals("Bare and Buoyant", sourceNamed("bareandbuoyant", sources)?.title)
+        assertEquals("Bare and Buoyant Extra", sourceNamed("Bare & Buoyant Extra", sources)?.title)
+        assertEquals("Bare and Buoyant", sourceNamed("Bare and Buoyant", sources)?.title)
         assertNull(sourceNamed("Someone else", sources))
     }
 
     @Test
     fun `a channel that could not be read is not one with nothing new`() = runTest {
-        val followed = listOf(channel("Bald and Bankrupt"))
+        val followed = listOf(channel("Bare and Buoyant"))
 
-        assertNull(AskLatest({ followed }, { null }).find("Bald and Bankrupt"))
-        assertEquals(emptyList<Any>(), AskLatest({ followed }, { emptyList() }).find("Bald and Bankrupt"))
+        assertNull(AskLatest({ followed }, { null }).find("Bare and Buoyant"))
+        assertEquals(emptyList<Any>(), AskLatest({ followed }, { emptyList() }).find("Bare and Buoyant"))
         assertEquals(emptyList<Any>(), AskLatest({ followed }, { null }).find("Someone else"))
     }
 }

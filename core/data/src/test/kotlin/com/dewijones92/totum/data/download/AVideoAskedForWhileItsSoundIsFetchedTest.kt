@@ -35,7 +35,7 @@ class AVideoAskedForWhileItsSoundIsFetchedTest {
     private val id = MediaItemId("aaaaaaaaaaa")
 
     private val video = PlayableItem(
-        MediaItem(id, SourceId("s"), "Songs for Littles", publishedAt = null, duration = null),
+        MediaItem(id, SourceId("s"), "Songs for Smalls", publishedAt = null, duration = null),
         PlayHandle.Video(HttpUrl.of("https://www.youtube.com/watch?v=aaaaaaaaaaa")),
     )
 

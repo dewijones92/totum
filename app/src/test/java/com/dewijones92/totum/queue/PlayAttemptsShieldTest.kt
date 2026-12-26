@@ -40,7 +40,7 @@ class PlayAttemptsShieldTest {
     fun `the starting bar names a shielded item by its safe title`() {
         val attempts = PlayAttempts(shield) { 10L }
 
-        val starting = attempts.begin(item("Alcaraz beats Sinner"))
+        val starting = attempts.begin(item("Alcobar beats Sollner"))
 
         assertEquals("🙈 Title hidden", starting.title)
         assertEquals("🙈 Title hidden", attempts.starting.value?.title)
@@ -59,11 +59,11 @@ class PlayAttemptsShieldTest {
         val seen = mutableListOf<RefusedTap>()
         val job = attempts.taps.onEach { seen += it }.launchIn(CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
 
-        attempts.announce(item("Alcaraz beats Sinner"))
+        attempts.announce(item("Alcobar beats Sollner"))
 
         job.cancel()
         assertEquals(listOf("🙈 Title hidden"), seen.map { it.title })
-        assertFalse(seen.single().title.contains("Alcaraz"))
+        assertFalse(seen.single().title.contains("Alcobar"))
     }
 
     @Test

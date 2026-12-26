@@ -47,7 +47,7 @@ class HomeFilingTest {
         null,
         decide = { r ->
             asked += r.name to r.from
-            FilePlan(FilePlan.Action.MOVIE, "movies", "Toy Story 5 (2026)", "Toy Story 5 (2026).mkv", "a film")
+            FilePlan(FilePlan.Action.MOVIE, "movies", "Tin Stork 5 (2026)", "Tin Stork 5 (2026).mkv", "a film")
         },
     )
 
@@ -64,10 +64,10 @@ class HomeFilingTest {
         MediaItem(
             id = MediaItemId(id),
             sourceId = source,
-            title = "Toy Story 5",
+            title = "Tin Stork 5",
             publishedAt = null,
             duration = null,
-            author = "Toy.Story.5.2026.1080p.x265.10bit",
+            author = "Tin.Stork.5.2026.1080p.x265.10bit",
             mediaUrl = HttpUrl.of(url),
         ),
         PlayHandle.Podcast(),
@@ -76,7 +76,7 @@ class HomeFilingTest {
     private val torrent = item(
         "torrent:abc:1",
         TorrentPlayables.SOURCE,
-        "http://gluetun:8090/stream/Toy%20Story%205%20(2026)%20x265.mkv?link=abc&index=1&play",
+        "http://gluetun:8090/stream/Tin%20Stork%205%20(2026)%20x265.mkv?link=abc&index=1&play",
     )
 
     private fun seed(item: PlayableItem, path: String, audioOnly: Boolean = false) = runBlocking {
@@ -88,10 +88,10 @@ class HomeFilingTest {
         MediaItem(
             id = MediaItemId(id),
             sourceId = SourceId("yt:channel"),
-            title = "Muddy Puddles - Peppa Pig Full Episode",
+            title = "Murky Paddles - Pimmy Pug Full Episode",
             publishedAt = null,
             duration = null,
-            author = "Peppa Pig - Official Channel",
+            author = "Pimmy Pug - Official Channel",
         ),
         PlayHandle.Video(HttpUrl.of("https://www.youtube.com/watch?v=$id")),
     )
@@ -142,10 +142,10 @@ class HomeFilingTest {
     fun `a finished torrent is filed into the library and its record follows it`() = runBlocking {
         seed(torrent, File(downloads, "abc.media").apply { writeText("film") }.path)
         val home = home()
-        val filed = File(movies, "Toy Story 5 (2026)/Toy Story 5 (2026).mkv")
+        val filed = File(movies, "Tin Stork 5 (2026)/Tin Stork 5 (2026).mkv")
         until("filed") { home.fileOf("torrent:abc:1")?.canonicalPath == filed.canonicalPath }
         assertEquals("film", filed.readText())
-        assertEquals(listOf("Toy Story 5 (2026) x265.mkv" to "Toy.Story.5.2026.1080p.x265.10bit"), asked)
+        assertEquals(listOf("Tin Stork 5 (2026) x265.mkv" to "Tin.Stork.5.2026.1080p.x265.10bit"), asked)
         assertTrue(home.jobs().jobs.single().bytes == 4L)
     }
 
@@ -153,12 +153,12 @@ class HomeFilingTest {
     fun `the job record says where it was filed and why`() = runBlocking {
         seed(torrent, File(downloads, "abc.media").apply { writeText("film") }.path)
         val home = home()
-        val filed = File(movies, "Toy Story 5 (2026)/Toy Story 5 (2026).mkv")
+        val filed = File(movies, "Tin Stork 5 (2026)/Tin Stork 5 (2026).mkv")
         until("filed") { home.fileOf("torrent:abc:1")?.canonicalPath == filed.canonicalPath }
 
         val saved = File(data, "downloads.json").readText()
 
-        assertTrue(saved, "MOVIE movies/Toy Story 5 (2026): a film" in saved)
+        assertTrue(saved, "MOVIE movies/Tin Stork 5 (2026): a film" in saved)
     }
 
     @Test
@@ -211,7 +211,7 @@ class HomeFilingTest {
         until("asked") { asked.isNotEmpty() }
         delay(300)
         assertEquals(
-            listOf("Muddy Puddles - Peppa Pig Full Episode.mkv" to "YouTube channel: Peppa Pig - Official Channel"),
+            listOf("Murky Paddles - Pimmy Pug Full Episode.mkv" to "YouTube channel: Pimmy Pug - Official Channel"),
             asked,
         )
         assertEquals(File(downloads, "bbbbbbbbbbb.m4a").canonicalPath, home.fileOf("bbbbbbbbbbb")?.canonicalPath)
@@ -258,7 +258,7 @@ class HomeFilingTest {
         }
 
         assertEquals(emptyList<Throwable>(), scope.uncaught)
-        assertEquals(listOf("Toy Story 5 (2026) x265.mkv" to "Toy.Story.5.2026.1080p.x265.10bit"), asked)
+        assertEquals(listOf("Tin Stork 5 (2026) x265.mkv" to "Tin.Stork.5.2026.1080p.x265.10bit"), asked)
     }
 
     private fun isCarriedOnPast(id: String) =
@@ -270,7 +270,7 @@ class HomeFilingTest {
         HomeFiling(JsonDownloadStore(File(data, "downloads.json")), downloads, filer).start(scope, records)
         until("the first copy to be offered to the filer") { asked.size == 1 }
 
-        val filed = File(movies, "Toy Story 5 (2026)/Toy Story 5 (2026).mkv")
+        val filed = File(movies, "Tin Stork 5 (2026)/Tin Stork 5 (2026).mkv")
         records.value = listOf(DownloadRecord(torrent, DownloadState.Downloaded(filed.path)))
         delay(300)
         records.value = listOf(DownloadRecord(torrent, DownloadState.Downloaded(fresh("second").path)))
@@ -287,7 +287,7 @@ class HomeFilingTest {
         val raw = File(downloads, "abc.media").apply { writeText("film") }
         seed(torrent, raw.path)
         val home = home(mediaTools)
-        val filed = File(movies, "Toy Story 5 (2026)/Toy Story 5 (2026).mkv")
+        val filed = File(movies, "Tin Stork 5 (2026)/Tin Stork 5 (2026).mkv")
 
         until("filed") { home.fileOf("torrent:abc:1")?.canonicalPath == filed.canonicalPath }
         until("subtitles pre-extracted") { EmbeddedSubtitles.isDone(mediaTools, filed) }

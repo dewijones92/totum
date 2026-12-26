@@ -233,7 +233,7 @@ class SeekBeforeReadyTest(unittest.TestCase):
         asyncio.run(go())
 
     def load(self, url="http://pi/c/ab/hls.m3u8"):
-        return self.player.command({"cmd": "load", "url": url, "type": "x", "title": "Toy Story 2", "startMs": 0})
+        return self.player.command({"cmd": "load", "url": url, "type": "x", "title": "Tin Stork 2", "startMs": 0})
 
     def starts_playing(self):
         self.device.ready = True

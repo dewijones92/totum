@@ -32,7 +32,7 @@ class YoursSeriesRowTest {
 
     private val series = SearchHit.YoursSeries(
         id = "0123456789abcdef",
-        title = "Bluey",
+        title = "Blonk",
         year = 2018,
         artworkUrl = HttpUrl.of("https://pi.example/jellyfin/image/0123456789abcdef"),
     )
@@ -75,7 +75,7 @@ class YoursSeriesRowTest {
     fun aSeriesRowSaysWhatItIsAndWhereItIs() {
         show()
 
-        composeTestRule.onNodeWithText("📺 Bluey").assertIsDisplayed()
+        composeTestRule.onNodeWithText("📺 Blonk").assertIsDisplayed()
         composeTestRule.onNodeWithText("2018", substring = true).assertIsDisplayed()
         composeTestRule.onNodeWithText("🎞️ In Jellyfin", substring = true).assertIsDisplayed()
     }
@@ -84,7 +84,7 @@ class YoursSeriesRowTest {
     fun tappingASeriesRowOpensThatSeries() {
         show()
 
-        composeTestRule.onNodeWithText("📺 Bluey").performClick()
+        composeTestRule.onNodeWithText("📺 Blonk").performClick()
 
         assertEquals(listOf("0123456789abcdef"), opened.map { it.id })
     }

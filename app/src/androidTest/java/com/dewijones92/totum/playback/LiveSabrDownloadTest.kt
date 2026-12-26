@@ -42,7 +42,7 @@ import java.io.File
  * Fetching a video's audio through the app's OWN signed-in path, then playing it with no network.
  *
  * This is the mechanism that reaches what yt-dlp cannot. YouTube serves members-only uploads to the
- * signed-in app and refuses them to yt-dlp, so three Novara episodes in Dewi's queue could be played
+ * signed-in app and refuses them to yt-dlp, so three Norvale episodes in Dewi's queue could be played
  * and never downloaded (report 0.1.346, 2026-08-06). The fix routes such a refusal to the same
  * resolution playback uses — which for an authenticated stream means SABR, because a plain ranged
  * GET of an ANDROID-client URL serves its first megabyte and then 403s forever.

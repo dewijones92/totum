@@ -25,28 +25,28 @@ class WithStreamFromTest {
     private val listing = MediaItem(
         id = MediaItemId("abc123"),
         sourceId = SourceId("ytfeed:SUBSCRIPTIONS"),
-        title = "What Happened In Ceuta",
+        title = "What Happened In Cromer",
         publishedAt = Instant.parse("2026-08-01T09:00:00Z"),
         publishedText = "5 days ago",
         duration = 600.seconds,
-        author = "Novara Media",
+        author = "Norvale Media",
         publisher = "A Network",
         thumbnailUrl = HttpUrl.of("https://i.ytimg.com/vi/abc123/hq.jpg"),
         viewsText = "1.2M views",
         membersOnly = true,
         contentKind = MediaContentKind.STANDARD,
-        sourceUrl = HttpUrl.of("https://www.youtube.com/channel/UCnovara"),
+        sourceUrl = HttpUrl.of("https://www.youtube.com/channel/UCnorvale"),
     )
 
     /** What a resolver actually produces: a stream, a description, and nulls for the rest. */
     private val stream = MediaItem(
         id = MediaItemId("abc123"),
         sourceId = SourceId("ytfeed:SUBSCRIPTIONS"),
-        title = "What Happened In Ceuta & How Do We Fix It",
+        title = "What Happened In Cromer & How Do We Fix It",
         publishedAt = null,
         duration = 601.seconds,
-        author = "Novara Media ",
-        description = "Aaron Bastani speaks to…",
+        author = "Norvale Media ",
+        description = "Aidan Bostock speaks to…",
         mediaUrl = HttpUrl.of("https://rr1---sn-x.googlevideo.com/videoplayback?itag=399"),
         chapters = listOf(Chapter(0.seconds, "Intro")),
     )
@@ -88,10 +88,10 @@ class WithStreamFromTest {
         val resolved = listing.withStreamFrom(stream)
 
         // The author follows the existing rule — a resolution that names one wins, trailing space
-        // and all, which is what this fixture's `"Novara Media "` is here to pin. The publisher is
+        // and all, which is what this fixture's `"Norvale Media "` is here to pin. The publisher is
         // the new half: an extractor has no concept of one, so its silence must not take the
         // feed's name away at the moment of playing.
-        assertEquals("Novara Media ", resolved.author)
+        assertEquals("Norvale Media ", resolved.author)
         assertEquals("A Network", resolved.publisher)
     }
 
@@ -100,7 +100,7 @@ class WithStreamFromTest {
     fun `a resolution fills a publisher the listing never had`() {
         val silent = listing.copy(publisher = null)
 
-        assertEquals("Goalhanger", silent.withStreamFrom(stream.copy(publisher = "Goalhanger")).publisher)
+        assertEquals("Gatehanger", silent.withStreamFrom(stream.copy(publisher = "Gatehanger")).publisher)
     }
 
     @Test
@@ -122,7 +122,7 @@ class WithStreamFromTest {
         assertEquals("1.2M views", played.viewsText)
         assertEquals("5 days ago", played.publishedText)
         assertEquals(600.seconds, played.duration)
-        assertEquals("Novara Media", played.author)
+        assertEquals("Norvale Media", played.author)
         assertEquals(listing.thumbnailUrl, played.thumbnailUrl)
         assertEquals(listing.sourceUrl, played.sourceUrl)
     }
@@ -152,7 +152,7 @@ class WithStreamFromTest {
     @Test
     fun `the description and chapters come from the resolution`() {
         val played = listing.withStreamFrom(stream)
-        assertEquals("Aaron Bastani speaks to…", played.description)
+        assertEquals("Aidan Bostock speaks to…", played.description)
         assertEquals(listOf(Chapter(0.seconds, "Intro")), played.chapters)
     }
 
@@ -173,17 +173,17 @@ class WithStreamFromTest {
      */
     @Test
     fun `the resolved title wins, as it always did`() {
-        assertEquals("What Happened In Ceuta & How Do We Fix It", listing.withStreamFrom(stream).title)
+        assertEquals("What Happened In Cromer & How Do We Fix It", listing.withStreamFrom(stream).title)
     }
 
     @Test
     fun `a blank resolved title falls back to the listing`() {
-        assertEquals("What Happened In Ceuta", listing.withStreamFrom(stream.copy(title = " ")).title)
+        assertEquals("What Happened In Cromer", listing.withStreamFrom(stream.copy(title = " ")).title)
     }
 
     @Test
     fun `the resolved author wins, as it always did`() {
-        assertEquals("Novara Media ", listing.withStreamFrom(stream).author)
+        assertEquals("Norvale Media ", listing.withStreamFrom(stream).author)
     }
 
     @Test
@@ -210,7 +210,7 @@ class WithStreamFromTest {
         assertNull("nothing said the view count, so nothing must claim one", played.viewsText)
         assertNull(played.publishedText)
         assertEquals(stream.mediaUrl, played.mediaUrl)
-        assertEquals("Novara Media ", played.author)
+        assertEquals("Norvale Media ", played.author)
     }
 
     private val youTube = listing.copy(id = MediaItemId(YOUTUBE_ID))
@@ -222,19 +222,19 @@ class WithStreamFromTest {
             mediaUrl = HttpUrl.of("https://rr1---sn.googlevideo.com/videoplayback")
         )
 
-        assertEquals("What Happened In Ceuta", youTube.withStreamFrom(untitled).title)
+        assertEquals("What Happened In Cromer", youTube.withStreamFrom(untitled).title)
     }
 
     @Test
     fun `a row with only its id as a title learns the real one, and never learns the id`() {
         val bare = youTube.copy(title = YOUTUBE_ID)
         val untitled = youTube.copy(title = YOUTUBE_ID, publishedAt = null)
-        val titled = youTube.copy(title = "What Happened In Ceuta")
+        val titled = youTube.copy(title = "What Happened In Cromer")
 
         assertEquals(YOUTUBE_ID, bare.fillingSilenceFrom(untitled).title)
-        assertEquals("What Happened In Ceuta", bare.fillingSilenceFrom(titled).title)
+        assertEquals("What Happened In Cromer", bare.fillingSilenceFrom(titled).title)
         assertEquals(
-            "What Happened In Ceuta",
+            "What Happened In Cromer",
             youTube.copy(title = placeholderTitleFor(youTube.id)).fillingSilenceFrom(titled).title
         )
         assertEquals(

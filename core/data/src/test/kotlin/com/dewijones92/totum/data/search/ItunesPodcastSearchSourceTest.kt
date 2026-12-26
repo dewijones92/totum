@@ -8,13 +8,13 @@ import org.junit.Test
 
 class ItunesPodcastSearchSourceTest {
 
-    private val query = SearchQuery("in our time")
+    private val query = SearchQuery("in our tent")
 
     @Test
     fun `maps directory results to podcast hits`() = runTest {
         val body = """
             {"resultCount": 3, "results": [
-                {"collectionName": "In Our Time", "artistName": "BBC",
+                {"collectionName": "In Our Tent", "artistName": "BBC",
                  "feedUrl": "https://podcasts.files.bbci.co.uk/b006qykl.rss",
                  "artworkUrl600": "https://is1.example.com/art.jpg"},
                 {"collectionName": "No feed url podcast", "artistName": "X"},
@@ -27,7 +27,7 @@ class ItunesPodcastSearchSourceTest {
 
         assertEquals(1, hits.size)
         val hit = hits[0] as SearchHit.Podcast
-        assertEquals("In Our Time", hit.title)
+        assertEquals("In Our Tent", hit.title)
         assertEquals("BBC", hit.subtitle)
         assertEquals("https://podcasts.files.bbci.co.uk/b006qykl.rss", hit.feedUrl.value)
     }

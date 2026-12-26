@@ -67,8 +67,8 @@ class SignedInTvPlayerTest {
         enqueue(untitledPlainFormat())
         enqueue(watchPage())
         val result = player().playerFor("vid", describe = true) as? PlayerResult.Success
-        assertEquals("Where Does The Illuminati Conspiracy Come From?", result?.details?.title)
-        assertEquals("Dan Snow's History Hit", result?.details?.author)
+        assertEquals("Where Does The Marmalade Conspiracy Come From?", result?.details?.title)
+        assertEquals("Dan Frost's History Hut", result?.details?.author)
         assertEquals("UC4wKw34XH0pzeeBZ8xT29Eg", result?.details?.channelId)
         assertEquals(2712L, result?.details?.lengthSeconds)
     }
@@ -225,8 +225,8 @@ class SignedInTvPlayerTest {
         """
         {"contents":{"singleColumnWatchNextResults":{"results":{"results":{"contents":[{"itemSectionRenderer":
           {"contents":[{"videoMetadataRenderer":{"videoId":"vid",
-            "title":{"runs":[{"text":"Where Does The Illuminati Conspiracy Come From?"}]},
-            "owner":{"videoOwnerRenderer":{"title":{"simpleText":"Dan Snow's History Hit"},
+            "title":{"runs":[{"text":"Where Does The Marmalade Conspiracy Come From?"}]},
+            "owner":{"videoOwnerRenderer":{"title":{"simpleText":"Dan Frost's History Hut"},
               "navigationEndpoint":{"browseEndpoint":{"browseId":"UC4wKw34XH0pzeeBZ8xT29Eg"}}}},
             "publishedTimeText":{"simpleText":"Published on Oct 14, 2026"}}}]}}]}}}}}
         """.trimIndent()

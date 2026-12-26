@@ -97,7 +97,7 @@ class ExternalSearchTakesTheStageTest {
         // The shell's own landscape rule has opened the full player.
         composeTestRule.onNodeWithContentDescription("Exit fullscreen").assertIsDisplayed()
 
-        composeTestRule.runOnUiThread { SearchRequests.request("the gruffalo", via = "test") }
+        composeTestRule.runOnUiThread { SearchRequests.request("the grumbark", via = "test") }
         composeTestRule.waitForIdle()
 
         // The search that was asked for is what shows; the player has left.

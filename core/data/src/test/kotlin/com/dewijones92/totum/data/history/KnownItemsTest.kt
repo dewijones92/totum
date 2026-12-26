@@ -34,7 +34,7 @@ class KnownItemsTest {
             "Wimbledon 2024 final highlights",
             publishedAt = null,
             duration = 12.minutes,
-            author = "Tennis Channel",
+            author = "Tennis Chapel",
             thumbnailUrl = HttpUrl.of("https://i.ytimg.com/vi/$value/hq.jpg"),
         ),
         watch(value),
@@ -53,7 +53,7 @@ class KnownItemsTest {
 
         assertEquals("Wimbledon 2024 final highlights", recorded.item.title)
         assertEquals(HttpUrl.of("https://i.ytimg.com/vi/abcdefghijk/hq.jpg"), recorded.item.thumbnailUrl)
-        assertEquals("Tennis Channel", recorded.item.author)
+        assertEquals("Tennis Chapel", recorded.item.author)
         assertEquals(12.minutes, recorded.item.duration)
     }
 
@@ -120,7 +120,7 @@ class KnownItemsTest {
         assertEquals("the first source's title stands", "Wimbledon 2024 final highlights", found.item.title)
         assertEquals(12.minutes, found.item.duration)
         assertEquals(HttpUrl.of("https://i.ytimg.com/vi/abcdefghijk/hq.jpg"), found.item.thumbnailUrl)
-        assertEquals("Tennis Channel", found.item.author)
+        assertEquals("Tennis Chapel", found.item.author)
         assertNull(combined.find(id("nothere0000")))
     }
 

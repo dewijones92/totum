@@ -20,10 +20,10 @@ class GroupEditMatchesTest {
     )
 
     private val subscribed =
-        (1..42).map { channel("Tennis Channel $it") } +
-            channel("Tennis TV", "UCbcxFkd6B9xUU54InHv4Tig") +
-            (43..61).map { channel("Tennis Channel $it") } +
-            listOf(channel("Fireship"), channel("Veritasium"))
+        (1..42).map { channel("Tennis Chapel $it") } +
+            channel("Tennis Tub", "UCbcxFkd6B9xUU54InHv4Tig") +
+            (43..61).map { channel("Tennis Chapel $it") } +
+            listOf(channel("Firesloop"), channel("Verisophium"))
 
     private val group = SourceGroup(SourceGroupId("g"), "tennis")
 
@@ -32,24 +32,24 @@ class GroupEditMatchesTest {
         val titles = matches(subscribed, group, "tennis").map { it.title }
 
         assertEquals(62, titles.size)
-        assertTrue("Tennis TV" in titles)
+        assertTrue("Tennis Tub" in titles)
     }
 
     @Test
     fun `typing the whole name finds it`() {
-        assertTrue(matches(subscribed, group, "tennis tv").any { it.title == "Tennis TV" })
+        assertTrue(matches(subscribed, group, "tennis tub").any { it.title == "Tennis Tub" })
     }
 
     @Test
     fun `a channel already in the group is not offered again, and a blank query offers nothing`() {
-        val tennisTv = subscribed.first { it.title == "Tennis TV" }
+        val tennisTv = subscribed.first { it.title == "Tennis Tub" }
 
-        assertFalse(matches(subscribed, group.with(tennisTv), "tennis").any { it.title == "Tennis TV" })
+        assertFalse(matches(subscribed, group.with(tennisTv), "tennis").any { it.title == "Tennis Tub" })
         assertEquals(emptyList<MediaSource>(), matches(subscribed, group, "  "))
     }
 
     @Test
     fun `the match is fuzzy like every other list, so a small typo still finds it`() {
-        assertTrue(matches(subscribed, group, "tenis tv").any { it.title == "Tennis TV" })
+        assertTrue(matches(subscribed, group, "tenis tub").any { it.title == "Tennis Tub" })
     }
 }

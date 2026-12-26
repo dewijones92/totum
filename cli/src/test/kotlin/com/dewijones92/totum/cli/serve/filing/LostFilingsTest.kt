@@ -28,35 +28,35 @@ class LostFilingsTest {
 
     @Test
     fun `an episode is found by its show and its number`() {
-        val third = video(series, "Slow Horses (2022)/Season 02/Slow.Horses.S02E03.mkv")
-        video(series, "Slow Horses (2022)/Season 02/Slow.Horses.S02E04.mkv")
-        video(series, "Peep Show/Season 02/Peep.Show.S02E03.mkv")
+        val third = video(series, "Slow Otters (2022)/Season 02/Slow.Otters.S02E03.mkv")
+        video(series, "Slow Otters (2022)/Season 02/Slow.Otters.S02E04.mkv")
+        video(series, "Pond Show/Season 02/Pond.Show.S02E03.mkv")
 
-        val found = lost.find("Slow.Horses.S02E03.1080p.mkv", "Slow.Horses.S02.1080p", now, emptySet())
+        val found = lost.find("Slow.Otters.S02E03.1080p.mkv", "Slow.Otters.S02.1080p", now, emptySet())
 
         assertEquals(third, found)
     }
 
     @Test
     fun `a file another record already holds is not taken`() {
-        val held = video(movies, "Zog (2018)/Zog (2018).mkv")
+        val held = video(movies, "Zib (2018)/Zib (2018).mkv")
 
-        assertNull(lost.find("Zog.2018.1080p.mkv", null, now, setOf(held.canonicalPath)))
+        assertNull(lost.find("Zib.2018.1080p.mkv", null, now, setOf(held.canonicalPath)))
     }
 
     @Test
     fun `another year, another kind of file and a film with no year are not taken`() {
-        video(movies, "Zog (1999)/Zog (1999).mkv")
-        video(movies, "Bean (1997)/Bean (1997).avi")
-        video(movies, "Up/Up.mkv")
+        video(movies, "Zib (1999)/Zib (1999).mkv")
+        video(movies, "Bunt (1997)/Bunt (1997).avi")
+        video(movies, "Ox/Ox.mkv")
 
-        assertNull(lost.find("Zog.2018.1080p.mkv", null, now, emptySet()))
-        assertNull(lost.find("Bean.1997.1080p.mkv", null, now, emptySet()))
+        assertNull(lost.find("Zib.2018.1080p.mkv", null, now, emptySet()))
+        assertNull(lost.find("Bunt.1997.1080p.mkv", null, now, emptySet()))
         assertNull(lost.find("Up.mkv", null, now, emptySet()))
     }
 
     @Test
     fun `an empty library finds nothing`() {
-        assertNull(lost.find("Zog.2018.1080p.mkv", null, now, emptySet()))
+        assertNull(lost.find("Zib.2018.1080p.mkv", null, now, emptySet()))
     }
 }

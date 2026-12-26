@@ -17,7 +17,7 @@ class LibraryFilerTest {
 
     private val root = Files.createTempDirectory("filer").toFile()
     private val movies = File(root, "movies").apply { mkdirs() }
-    private val series = File(root, "series").apply { File(this, "Slow Horses/Series 2").mkdirs() }
+    private val series = File(root, "series").apply { File(this, "Slow Otters/Series 2").mkdirs() }
     private val incoming = File(root, "totum").apply { mkdirs() }
     private val library = FolderLibrary(mapOf(Shelf.MOVIES to movies, Shelf.SERIES to series))
     private val told = mutableListOf<String>()
@@ -55,34 +55,34 @@ class LibraryFilerTest {
     fun `an episode moves into the season folder the brain chose and Jellyfin is told its path`() = runBlocking {
         val source = download()
         val outcome = filer { request ->
-            assertTrue(request.context, "Slow Horses/Series 2/" in request.context)
-            FilePlan(FilePlan.Action.EPISODE, "series", "Slow Horses/Series 2", request.name, "next episode")
-        }.file(source, "Slow.Horses.S02E03.mkv", "Slow.Horses.S02.1080p")
+            assertTrue(request.context, "Slow Otters/Series 2/" in request.context)
+            FilePlan(FilePlan.Action.EPISODE, "series", "Slow Otters/Series 2", request.name, "next episode")
+        }.file(source, "Slow.Otters.S02E03.mkv", "Slow.Otters.S02.1080p")
 
         val moved = (outcome as LibraryFiler.Outcome.Moved).file
-        assertEquals(File(series, "Slow Horses/Series 2/Slow.Horses.S02E03.mkv").canonicalPath, moved.canonicalPath)
+        assertEquals(File(series, "Slow Otters/Series 2/Slow.Otters.S02E03.mkv").canonicalPath, moved.canonicalPath)
         assertEquals("film", moved.readText())
         assertFalse(source.exists())
         assertEquals(1, told.size)
         assertTrue(told[0], told[0].startsWith("/Library/Media/Updated MediaBrowser Token=\"k3y\""))
-        assertTrue(told[0], "/data/tvshows/Slow Horses/Series 2/Slow.Horses.S02E03.mkv" in told[0])
+        assertTrue(told[0], "/data/tvshows/Slow Otters/Series 2/Slow.Otters.S02E03.mkv" in told[0])
         assertTrue(told[0], "\"UpdateType\":\"Created\"" in told[0])
     }
 
     @Test
     fun `when the targeted update fails the whole library is refreshed`() = runBlocking {
         updatedCode = 500
-        filer { FilePlan(FilePlan.Action.MOVIE, "movies", "Zog (2018)", "Zog (2018).mkv", "film") }
-            .file(download(), "Zog.2018.1080p.mkv", null)
+        filer { FilePlan(FilePlan.Action.MOVIE, "movies", "Zib (2018)", "Zib (2018).mkv", "film") }
+            .file(download(), "Zib.2018.1080p.mkv", null)
         assertEquals(listOf("/Library/Media/Updated", "/Library/Refresh"), told.map { it.substringBefore(' ') })
     }
 
     @Test
     fun `a failing brain files by rules instead`() = runBlocking {
         val outcome = filer { throw IllegalStateException("not signed in") }
-            .file(download(), "Slow.Horses.S02E04.mkv", null)
+            .file(download(), "Slow.Otters.S02E04.mkv", null)
         assertEquals(
-            File(series, "Slow Horses/Series 2/Slow.Horses.S02E04.mkv").canonicalPath,
+            File(series, "Slow Otters/Series 2/Slow.Otters.S02E04.mkv").canonicalPath,
             (outcome as LibraryFiler.Outcome.Moved).file.canonicalPath,
         )
     }
@@ -91,10 +91,10 @@ class LibraryFilerTest {
     fun `a YouTube video is never filed by rules when the brain is unavailable or refused`() = runBlocking {
         val source = download()
         val failing = filer { throw IllegalStateException("not signed in") }
-            .file(source, "Inside the Forbidden Town.mkv", "YouTube channel: Bald and Bankrupt")
+            .file(source, "Inside the Forbidden Town.mkv", "YouTube channel: Bare and Buoyant")
         assertTrue(failing is LibraryFiler.Outcome.Left)
         val refused = filer { FilePlan(FilePlan.Action.MOVIE, "movies", "../../etc", "x.mkv", "evil") }
-            .file(source, "Inside the Forbidden Town.mkv", "YouTube channel: Bald and Bankrupt")
+            .file(source, "Inside the Forbidden Town.mkv", "YouTube channel: Bare and Buoyant")
         assertTrue(refused is LibraryFiler.Outcome.Left)
         assertTrue(source.isFile)
     }
@@ -102,9 +102,9 @@ class LibraryFilerTest {
     @Test
     fun `a plan escaping the library is refused and filed by rules`() = runBlocking {
         val outcome = filer { FilePlan(FilePlan.Action.MOVIE, "movies", "../../etc", "x.mkv", "evil") }
-            .file(download(), "Zog.2018.1080p.mkv", null)
+            .file(download(), "Zib.2018.1080p.mkv", null)
         assertEquals(
-            File(movies, "Zog (2018)/Zog (2018).mkv").canonicalPath,
+            File(movies, "Zib (2018)/Zib (2018).mkv").canonicalPath,
             (outcome as LibraryFiler.Outcome.Moved).file.canonicalPath,
         )
     }
@@ -127,17 +127,17 @@ class LibraryFilerTest {
 
     @Test
     fun `a name already taken gets a number rather than overwriting`() = runBlocking {
-        File(movies, "Zog (2018)").mkdirs()
-        File(movies, "Zog (2018)/Zog (2018).mkv").writeText("older copy")
-        val outcome = filer { FilePlan(FilePlan.Action.MOVIE, "movies", "Zog (2018)", "Zog (2018).mkv", "film") }
-            .file(download(), "Zog.2018.mkv", null)
-        assertEquals("Zog (2018) (2).mkv", (outcome as LibraryFiler.Outcome.Moved).file.name)
-        assertEquals("older copy", File(movies, "Zog (2018)/Zog (2018).mkv").readText())
+        File(movies, "Zib (2018)").mkdirs()
+        File(movies, "Zib (2018)/Zib (2018).mkv").writeText("older copy")
+        val outcome = filer { FilePlan(FilePlan.Action.MOVIE, "movies", "Zib (2018)", "Zib (2018).mkv", "film") }
+            .file(download(), "Zib.2018.mkv", null)
+        assertEquals("Zib (2018) (2).mkv", (outcome as LibraryFiler.Outcome.Moved).file.name)
+        assertEquals("older copy", File(movies, "Zib (2018)/Zib (2018).mkv").readText())
     }
 
     @Test
     fun `a folder it cannot write to is skipped for a fresh, clean-named folder beside it`() = runBlocking {
-        val locked = File(movies, "www.UIndex.org - Zog 2018 1080p").apply {
+        val locked = File(movies, "www.UIndex.org - Zib 2018 1080p").apply {
             mkdirs()
             setWritable(false)
         }
@@ -147,17 +147,17 @@ class LibraryFilerTest {
             FilePlan(
                 FilePlan.Action.MOVIE,
                 "movies",
-                "www.UIndex.org - Zog 2018 1080p",
-                "www.UIndex.org - Zog.mkv",
+                "www.UIndex.org - Zib 2018 1080p",
+                "www.UIndex.org - Zib.mkv",
                 "film",
             )
-        }.file(source, "Zog.2018.1080p.mkv", null)
+        }.file(source, "Zib.2018.1080p.mkv", null)
         locked.setWritable(true)
 
         val moved = (outcome as LibraryFiler.Outcome.Moved).file
-        assertEquals(File(movies, "Zog (2018)/Zog (2018).mkv").canonicalPath, moved.canonicalPath)
+        assertEquals(File(movies, "Zib (2018)/Zib (2018).mkv").canonicalPath, moved.canonicalPath)
         assertFalse(source.exists())
-        assertTrue(File(locked, "Zog.mkv").exists().not())
+        assertTrue(File(locked, "Zib.mkv").exists().not())
     }
 
     @Test
@@ -174,27 +174,27 @@ class LibraryFilerTest {
                 emptyList()
             },
         )
-        filer.file(download(), "Zog.2018.1080p.mkv", null)
+        filer.file(download(), "Zib.2018.1080p.mkv", null)
         assertTrue(reported.single(), "refused" in reported.single())
-        assertEquals(listOf("Zog (2018).mkv"), made)
+        assertEquals(listOf("Zib (2018).mkv"), made)
     }
 
     @Test
     fun `a file nowhere writable stays and is a home problem until it is filed`() = runBlocking {
         val problems = com.dewijones92.totum.cli.serve.FilingProblems()
-        val locked = File(movies, "Zog 2018 1080p").apply { mkdirs() }
+        val locked = File(movies, "Zib 2018 1080p").apply { mkdirs() }
         locked.setWritable(false)
         movies.setWritable(false)
         assumeTrue("the test user can write to a read-only folder", !locked.canWrite() && !movies.canWrite())
         val filer = LibraryFiler(
             library,
             jellyfin,
-            { FilePlan(FilePlan.Action.MOVIE, "movies", "Zog 2018 1080p", "Zog.mkv", "film") },
+            { FilePlan(FilePlan.Action.MOVIE, "movies", "Zib 2018 1080p", "Zib.mkv", "film") },
             problems = problems,
         )
         val source = download()
 
-        val left = filer.file(source, "Zog.2018.1080p.mkv", null)
+        val left = filer.file(source, "Zib.2018.1080p.mkv", null)
 
         assertTrue(left.toString(), left is LibraryFiler.Outcome.Left)
         assertTrue(source.exists())
@@ -202,7 +202,7 @@ class LibraryFilerTest {
 
         movies.setWritable(true)
         locked.setWritable(true)
-        val moved = filer.file(source, "Zog.2018.1080p.mkv", null)
+        val moved = filer.file(source, "Zib.2018.1080p.mkv", null)
 
         assertTrue(moved.toString(), moved is LibraryFiler.Outcome.Moved)
         assertTrue(problems.current().isEmpty())
@@ -216,7 +216,7 @@ class LibraryFilerTest {
             val filer = LibraryFiler(
                 library,
                 jellyfin,
-                { FilePlan(FilePlan.Action.MOVIE, "movies", "Zog (2018)", "Zog (2018).mkv", "film") },
+                { FilePlan(FilePlan.Action.MOVIE, "movies", "Zib (2018)", "Zib (2018).mkv", "film") },
                 remux = {
                     fixed += it.name
                     MkvRemuxOutcome.Failed("ffmpeg exited 1")
@@ -224,7 +224,7 @@ class LibraryFilerTest {
                 problems = problems,
             )
 
-            val outcome = filer.file(download(), "Zog.2018.mkv", null)
+            val outcome = filer.file(download(), "Zib.2018.mkv", null)
 
             assertEquals(listOf("torrent-abc-1.media"), fixed)
             assertTrue(outcome.toString(), outcome is LibraryFiler.Outcome.Moved)

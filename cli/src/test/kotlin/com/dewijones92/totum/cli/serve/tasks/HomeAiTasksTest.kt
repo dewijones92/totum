@@ -82,14 +82,14 @@ class HomeAiTasksTest {
     @Test
     fun `the spoiler task answers with the rule-checked titles and asks as the spoiler caller with no tools`() {
         answer = """{"verdicts":[
-            {"id":"a","spoils":true,"safeTitle":"Alcaraz v Sinner Highlights"},
-            {"id":"b","spoils":true,"safeTitle":"Alcaraz wins v Sinner"},
+            {"id":"a","spoils":true,"safeTitle":"Alcobar v Sollner Highlights"},
+            {"id":"b","spoils":true,"safeTitle":"Alcobar wins v Sollner"},
             {"id":"c","spoils":false,"safeTitle":"Draw ceremony"},
             {"id":"zzz","spoils":false,"safeTitle":"not asked about"}]}"""
         val request = SpoilerRequest(
             listOf(
-                SpoilerQuery("a", "Sinner beats Alcaraz Highlights", "Tennis TV"),
-                SpoilerQuery("b", "Alcaraz beats Sinner", "Tennis TV"),
+                SpoilerQuery("a", "Sollner beats Alcobar Highlights", "Tennis Tub"),
+                SpoilerQuery("b", "Alcobar beats Sollner", "Tennis Tub"),
                 SpoilerQuery("c", "Draw ceremony", "ATP"),
                 SpoilerQuery("d", "Never answered", "ATP"),
             ),
@@ -97,14 +97,14 @@ class HomeAiTasksTest {
         val status = finished("spoiler", encode(SpoilerRequest.serializer(), request))
         assertEquals(JobState.DONE, status.state)
         val verdicts = status.result!!["verdicts"].toString()
-        assertTrue(verdicts, "\"safeTitle\":\"Alcaraz v Sinner Highlights\"" in verdicts)
+        assertTrue(verdicts, "\"safeTitle\":\"Alcobar v Sollner Highlights\"" in verdicts)
         assertTrue(verdicts, "\"safeTitle\":\"🙈 Title hidden\"" in verdicts)
         assertTrue(verdicts, "\"safeTitle\":\"Draw ceremony\"" in verdicts)
         assertTrue("an id that was not asked about is dropped", "zzz" !in verdicts)
         assertTrue("an id with no verdict is left out so it stays hidden", "\"id\":\"d\"" !in verdicts)
         assertEquals(CallerTools.SPOILER, calls.single().caller)
         assertEquals("", calls.single().tools)
-        assertTrue("a: Sinner beats Alcaraz Highlights (channel: Tennis TV)" in calls.single().message)
+        assertTrue("a: Sollner beats Alcobar Highlights (channel: Tennis Tub)" in calls.single().message)
     }
 
     @Test
@@ -141,15 +141,15 @@ class HomeAiTasksTest {
             """{"kind":"$kind","title":"$title","year":2020,"why":"[a](https://x.example) fits",
                 "searchWords":"$title","alreadyHave":true}"""
         }
-        answer = """{"picks":[${pick("Fireship", "podcast")},${pick("A fresh video", "youtube")},
+        answer = """{"picks":[${pick("Firesloop", "podcast")},${pick("A fresh video", "youtube")},
             ${pick("A fresh video", "youtube")},${pick("A film", "film")},${pick("Old pick", "youtube")}]}"""
-        val taste = Taste(channels = listOf("Kurzgesagt"), shows = listOf("Fireship"))
+        val taste = Taste(channels = listOf("Kurzgebell"), shows = listOf("Firesloop"))
         val request = ForYouRequest(taste, have = emptyList(), earlier = listOf("Old pick"))
         val status = finished("for-you", encode(ForYouRequest.serializer(), request))
         val text = status.result.toString()
         assertTrue(text, "A fresh video" in text)
         assertEquals(1, Regex("\"title\":\"A fresh video\"").findAll(text).count())
-        assertTrue(text, "\"film\"" !in text && "Old pick" !in text && "\"title\":\"Fireship\"" !in text)
+        assertTrue(text, "\"film\"" !in text && "Old pick" !in text && "\"title\":\"Firesloop\"" !in text)
         assertTrue("links are stripped from why: $text", "https" !in text && "\"year\":2020" !in text)
         assertEquals(CallerTools.FOR_YOU, calls.single().caller)
     }
@@ -157,7 +157,7 @@ class HomeAiTasksTest {
     @Test
     fun `the digest line must name a group or title it was given`() {
         answer = """{"lines":["Tennis has two new highlights.","Cryptocurrency prices surged overnight."]}"""
-        val request = MorningDigestRequest(listOf(GroupHeadlines("Tennis", listOf("Fritz v Alcaraz Highlights"))))
+        val request = MorningDigestRequest(listOf(GroupHeadlines("Tennis", listOf("Frotz v Alcobar Highlights"))))
         val status = finished("morning-digest", encode(MorningDigestRequest.serializer(), request))
         val text = status.result.toString()
         assertTrue(text, "Tennis has two" in text && "Cryptocurrency" !in text)

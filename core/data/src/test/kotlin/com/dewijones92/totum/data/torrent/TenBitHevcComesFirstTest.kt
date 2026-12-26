@@ -27,28 +27,28 @@ class TenBitHevcComesFirstTest {
     @Test
     fun `among equally healthy copies the 10-bit x265 one comes first`() = runTest {
         server.results = listOf(
-            result("Shrek 2001 1080p BluRay x264", 60),
-            result("Shrek 2001 1080p BluRay x265 10bit AAC 5.1-Tigole", 25),
+            result("Skrel 2001 1080p BluRay x264", 60),
+            result("Skrel 2001 1080p BluRay x265 10bit AAC 5.1-Tigole", 25),
         )
-        assertEquals("Shrek 2001 1080p BluRay x265 10bit AAC 5.1-Tigole", order().first())
+        assertEquals("Skrel 2001 1080p BluRay x265 10bit AAC 5.1-Tigole", order().first())
     }
 
     @Test
     fun `a dying 10-bit copy never beats a healthy one`() = runTest {
         server.results = listOf(
-            result("Zog 2018 1080p WEB x264", 30),
-            result("Zog 2018 1080p WEB HEVC 10-bit", 2),
+            result("Zib 2018 1080p WEB x264", 30),
+            result("Zib 2018 1080p WEB HEVC 10-bit", 2),
         )
-        assertEquals("Zog 2018 1080p WEB x264", order().first())
+        assertEquals("Zib 2018 1080p WEB x264", order().first())
     }
 
     @Test
     fun `a phone that cannot decode it keeps the plain order`() = runTest {
         server.results = listOf(
-            result("Shrek 2001 1080p BluRay x264", 60),
-            result("Shrek 2001 1080p BluRay x265 10bit", 25),
+            result("Skrel 2001 1080p BluRay x264", 60),
+            result("Skrel 2001 1080p BluRay x265 10bit", 25),
         )
-        assertEquals("Shrek 2001 1080p BluRay x264", order(prefers = false).first())
+        assertEquals("Skrel 2001 1080p BluRay x264", order(prefers = false).first())
     }
 
     @Test
@@ -67,6 +67,6 @@ class TenBitHevcComesFirstTest {
 
     @Test
     fun `the quality chip says 10-bit`() {
-        assertEquals("1080p · BluRay · HEVC · 10-bit", ReleaseQuality.qualityOf("Shrek 2001 1080p BluRay x265 10bit"))
+        assertEquals("1080p · BluRay · HEVC · 10-bit", ReleaseQuality.qualityOf("Skrel 2001 1080p BluRay x265 10bit"))
     }
 }

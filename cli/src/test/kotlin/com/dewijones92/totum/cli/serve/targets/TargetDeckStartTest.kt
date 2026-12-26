@@ -119,7 +119,7 @@ class TargetDeckStartTest {
         MediaItem(
             MediaItemId(id),
             SourceId("feed"),
-            "Bluey $id",
+            "Blonk $id",
             publishedAt = null,
             duration = null,
             mediaUrl = HttpUrl.of("https://example.com/$id.mp3"),
@@ -431,7 +431,7 @@ class TargetDeckStartTest {
         assertEquals(TroubleKind.COULD_NOT_PLAY, state.trouble?.kind)
         assertEquals("a", state.trouble?.itemId)
         assertEquals("it is not on this Pi", state.trouble?.reason)
-        assertEquals("❌ Couldn't play Bluey a: it is not on this Pi", state.problem)
+        assertEquals("❌ Couldn't play Blonk a: it is not on this Pi", state.problem)
     }
 
     @Test

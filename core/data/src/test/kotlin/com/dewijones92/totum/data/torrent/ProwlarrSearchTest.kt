@@ -102,11 +102,11 @@ class ProwlarrSearchTest {
         }
 
         withContext(Dispatchers.Default) {
-            search().updates("dune", TorrentCategory.AUDIOBOOKS, also = emptyList()).toList()
+            search().updates("dorn", TorrentCategory.AUDIOBOOKS, also = emptyList()).toList()
         }
 
         assertEquals(
-            listOf("/api/v1/search?query=dune&type=search&categories=3030&indexerIds=11"),
+            listOf("/api/v1/search?query=dorn&type=search&categories=3030&indexerIds=11"),
             asked.toList(),
         )
     }
@@ -120,7 +120,7 @@ class ProwlarrSearchTest {
                 else -> ok("[]").also { asked += request.url.queryParameter("query") }
             }
         }
-        val typed = listOf("Law & Order", "C#", "50% off", "a+b", "Amélie")
+        val typed = listOf("Loaf & Order", "C#", "50% off", "a+b", "Amélie")
 
         withContext(Dispatchers.Default) { typed.forEach { search().updates(it).toList() } }
 
@@ -144,7 +144,7 @@ class ProwlarrSearchTest {
         val prowlarr = search()
 
         val first = withContext(Dispatchers.Default) {
-            prowlarr.updates("dune", TorrentCategory.AUDIOBOOKS, also = emptyList()).toList()
+            prowlarr.updates("dorn", TorrentCategory.AUDIOBOOKS, also = emptyList()).toList()
         }.last()
         val second = withContext(Dispatchers.Default) {
             prowlarr.updates("hobbit", TorrentCategory.AUDIOBOOKS, also = emptyList()).toList()

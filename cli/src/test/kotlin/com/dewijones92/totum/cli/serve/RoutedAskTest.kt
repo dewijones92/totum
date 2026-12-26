@@ -40,8 +40,8 @@ class RoutedAskTest {
             webCalls += request
             order += "web"
             return AskAnswer(
-                listOf(Suggestion(AskKind.FILM, "Zog", 2018, "dragons", "Zog 2018")),
-                "web says zog",
+                listOf(Suggestion(AskKind.FILM, "Zib", 2018, "dragons", "Zib 2018")),
+                "web says zib",
             )
         }
 
@@ -131,7 +131,7 @@ class RoutedAskTest {
         val answer = RoutedAsk(brain, states).answer(asking(earlier, AskTurn("both please")))
         assertEquals(AskSource.BOTH, answer.source)
         assertTrue(answer.reply.startsWith("🗂️ you have 3"))
-        assertTrue(answer.reply.contains("🌐 web says zog"))
+        assertTrue(answer.reply.contains("🌐 web says zib"))
         val web = brain.webCalls.single()
         assertEquals("news on the Madrid Open", web.turns.last().request)
         assertTrue("the web call carries nothing from the app", web.taste == Taste() && web.have.isEmpty())
@@ -157,7 +157,7 @@ class RoutedAskTest {
         assertEquals(listOf("a title I own"), web.have)
         assertEquals(AskSource.BOTH, answer.source)
         assertTrue(answer.reply.startsWith("🗂️ you have 3"))
-        assertTrue(answer.reply.contains("🌐 web says zog"))
+        assertTrue(answer.reply.contains("🌐 web says zib"))
         assertEquals(listOf(AskKind.APP, AskKind.FILM), answer.suggestions.map { it.kind })
         assertEquals("answered by the app half, then the web half with its answer", answer.trace?.note)
     }
@@ -195,7 +195,7 @@ class RoutedAskTest {
         assertEquals("", brain.webCalls.single().fromApp)
         assertEquals(listOf("My Channel"), brain.webCalls.single().taste.channels)
         assertTrue(answer.reply.contains("⚠️ The part about your app failed: jq fell over"))
-        assertTrue(answer.reply.contains("🌐 web says zog"))
+        assertTrue(answer.reply.contains("🌐 web says zib"))
     }
 
     @Test
@@ -214,7 +214,7 @@ class RoutedAskTest {
         val brain = brain(AskSource.BOTH, appQ = "a", webQ = "b").also { it.appFails = true }
         val answer = RoutedAsk(brain, states).answer(asking(AskTurn("both")))
         assertTrue(answer.reply.contains("⚠️ The part about your app failed: jq fell over"))
-        assertTrue(answer.reply.contains("🌐 web says zog"))
+        assertTrue(answer.reply.contains("🌐 web says zib"))
     }
 
     @Test

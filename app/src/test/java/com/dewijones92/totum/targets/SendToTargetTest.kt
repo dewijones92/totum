@@ -138,7 +138,7 @@ class SendToTargetTest {
     @Test
     fun `what plays and the rest of its group go to the target from the second it was at, and leave the phone`() =
         runTest(dispatcher) {
-            queue.playAll(listOf(episode("a"), episode("b"), episode("c")), QueueGroup("g", "Bluey"))
+            queue.playAll(listOf(episode("a"), episode("b"), episode("c")), QueueGroup("g", "Blonk"))
             queue.enqueue(episode("z"))
             advanceUntilIdle()
             controller.seekTo(45_000)
@@ -153,7 +153,7 @@ class SendToTargetTest {
             assertEquals(listOf("a", "b", "c"), request.items.map { it.itemId })
             assertEquals("a", request.startItemId)
             assertEquals(45_000L, request.startAtMs)
-            assertEquals("Bluey", request.groupTitle)
+            assertEquals("Blonk", request.groupTitle)
             assertEquals("me", request.from?.id)
             assertEquals(listOf("z"), queued())
             assertFalse("the phone pauses", controller.state.value?.wantsToPlay == true)
@@ -166,7 +166,7 @@ class SendToTargetTest {
         runTest(dispatcher) {
             rows.put("a", PlayState.InProgress(20_000, 3_600_000))
             rows.put("c", PlayState.InProgress(720_000, 3_600_000))
-            queue.playAll(listOf(episode("a"), episode("b"), episode("c")), QueueGroup("g", "Bluey"))
+            queue.playAll(listOf(episode("a"), episode("b"), episode("c")), QueueGroup("g", "Blonk"))
             advanceUntilIdle()
             controller.seekTo(45_000)
 
@@ -224,7 +224,7 @@ class SendToTargetTest {
 
     @Test
     fun `a target that is still starting is waited for, and the queue moves once it plays`() = runTest(dispatcher) {
-        queue.playAll(listOf(episode("a"), episode("b")), QueueGroup("g", "Bluey"))
+        queue.playAll(listOf(episode("a"), episode("b")), QueueGroup("g", "Blonk"))
         advanceUntilIdle()
         pi.queueAnswer = HomeAnswer.Ok(tv(starting = true))
         pi.reads = ArrayDeque(listOf(tv(starting = true), tv(playing = true)))
@@ -247,7 +247,7 @@ class SendToTargetTest {
     @Test
     fun `the place noted for a sent item is where the phone paused, not where it was when the Pi took it`() =
         runTest(dispatcher) {
-            queue.playAll(listOf(episode("a"), episode("b")), QueueGroup("g", "Bluey"))
+            queue.playAll(listOf(episode("a"), episode("b")), QueueGroup("g", "Blonk"))
             advanceUntilIdle()
             controller.seekTo(45_000)
             pi.queueAnswer = HomeAnswer.Ok(tv(starting = true))

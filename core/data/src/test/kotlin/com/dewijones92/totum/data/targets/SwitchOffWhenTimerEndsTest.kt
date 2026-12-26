@@ -156,13 +156,13 @@ class SwitchOffWhenTimerEndsTest {
 
     @Test
     fun `a tick during an after-items timer names the items left from the one playing`() {
-        val sleep = TargetSleep(SleepKind.AFTER_ITEMS, itemsLeft = 2, title = "Bluey", fadeSeconds = 20)
+        val sleep = TargetSleep(SleepKind.AFTER_ITEMS, itemsLeft = 2, title = "Blonk", fadeSeconds = 20)
 
         val ask = (switchOffTick(state(sleep, at = 1), switchOff = true) as SwitchOffTick.UpdateTimer).ask
 
         assertEquals(SleepKind.AFTER_ITEMS, ask.kind)
         assertEquals(listOf("b", "c"), ask.itemIds)
-        assertEquals("Bluey", ask.title)
+        assertEquals("Blonk", ask.title)
         assertEquals(20, ask.fadeSeconds)
         assertTrue(ask.switchOff)
         assertTrue(ask.onlySwitchOff)

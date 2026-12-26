@@ -24,7 +24,7 @@ class IPlayerEpisodesAreShownTest {
         title = "Series 70: Episode 9",
         publishedAt = Instant.parse("2025-12-05T00:00:00Z"),
         duration = null,
-        author = "Have I Got News for You",
+        author = "Have I Got Soup for You",
         publisher = "BBC One",
         mediaUrl = mediaUrl,
         availableUntil = until,
@@ -73,7 +73,7 @@ class IPlayerEpisodesAreShownTest {
     fun `the row's facts end with the availability and the maker wears the BBC glyph`() {
         val facts = mediaItemFacts(episode(Instant.parse("2027-12-22T00:45:00Z")), MediaKind.PODCAST, now)
 
-        assertTrue(facts.toString(), facts.first().startsWith("${FactEmoji.BBC} Have I Got News for You"))
+        assertTrue(facts.toString(), facts.first().startsWith("${FactEmoji.BBC} Have I Got Soup for You"))
         assertTrue(facts.toString(), facts.last().startsWith("⏳ On iPlayer until"))
     }
 

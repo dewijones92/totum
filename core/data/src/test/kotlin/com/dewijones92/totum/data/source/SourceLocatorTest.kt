@@ -157,9 +157,9 @@ class SourceLocatorTest {
     @Test
     fun `signed in, the account names the channel and yt-dlp is never asked`() = runTest {
         val channel = MediaSource.VideoChannel(
-            id = SourceId("https://www.youtube.com/channel/UCpeepshowpeepshowpeepsh"),
-            title = "Peep Show",
-            channelUrl = HttpUrl.of("https://www.youtube.com/channel/UCpeepshowpeepshowpeepsh"),
+            id = SourceId("https://www.youtube.com/channel/UCpondshowpondshowpondsh"),
+            title = "Pond Show",
+            channelUrl = HttpUrl.of("https://www.youtube.com/channel/UCpondshowpondshowpondsh"),
         )
         engine.registerMedia(watchUrl, metadata("https://www.youtube.com/@wrong"))
         val signedIn = DefaultSourceLocator(podcasts, engine, accountChannel = { url ->

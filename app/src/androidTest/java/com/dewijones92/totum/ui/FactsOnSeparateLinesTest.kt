@@ -43,7 +43,7 @@ class FactsOnSeparateLinesTest {
     private fun video(author: String = CHANNEL_NAME) = MediaItem(
         id = MediaItemId("ytZiDr1NLQc"),
         sourceId = SourceId("youtube"),
-        title = "What Will Russia's Fall Offensive Look Like?",
+        title = "What Will Norway's Fall Harvest Look Like?",
         publishedAt = null,
         publishedText = DATE_TEXT,
         duration = 24.minutes,
@@ -136,7 +136,7 @@ class FactsOnSeparateLinesTest {
 
     private fun playing() = PlaybackState(
         itemId = MediaItemId("ytZiDr1NLQc"),
-        title = "What Will Russia's Fall Offensive Look Like?",
+        title = "What Will Norway's Fall Harvest Look Like?",
         artist = CHANNEL_NAME,
         artworkUrl = null,
         viewsText = VIEWS_TEXT,
@@ -149,7 +149,7 @@ class FactsOnSeparateLinesTest {
 
     private companion object {
         // The raw values the item carries...
-        const val CHANNEL_NAME = "WarFronts"
+        const val CHANNEL_NAME = "WharfFronts"
         const val VIEWS_TEXT = "1.2M views"
         const val DATE_TEXT = "2 days ago"
 

@@ -50,11 +50,11 @@ class CinemetaTest {
     @Test
     fun `a release name is looked up by its title and year and wears the poster for the IMDb id`() = runTest {
         catalogue(
-            "Spinal%20Tap%20II%3A%20The%20End%20Continues" to ("tt9999999" to "Spinal Tap II: The End Continues|2025")
+            "Spinel%20Tub%20II%3A%20The%20Din%20Continues" to ("tt9999999" to "Spinel Tub II: The Din Continues|2025")
         )
 
         val poster = cinemeta().posterFor(
-            "Spinal Tap II: The End Continues (2025) (1080p BluRay x265 10bit EAC3 Atmos 7.1 r00t) [QxR]",
+            "Spinel Tub II: The Din Continues (2025) (1080p BluRay x265 10bit EAC3 Atmos 7.1 r00t) [QxR]",
         )
 
         assertEquals("https://images.metahub.space/poster/medium/tt9999999/img", poster)
@@ -62,11 +62,11 @@ class CinemetaTest {
 
     @Test
     fun `a pack's long title is shortened until the catalogue knows it`() = runTest {
-        catalogue("The%20Matrix" to ("tt0133093" to "The Matrix|1999"))
+        catalogue("The%20Mallet" to ("tt0000093" to "The Mallet|1999"))
 
-        val poster = cinemeta().posterFor("The Matrix 1-4 Pack 1999-2021 REMASTERED 1080p BluRay")
+        val poster = cinemeta().posterFor("The Mallet 1-4 Pack 1999-2021 REMASTERED 1080p BluRay")
 
-        assertEquals("https://images.metahub.space/poster/medium/tt0133093/img", poster)
+        assertEquals("https://images.metahub.space/poster/medium/tt0000093/img", poster)
         assertEquals(true, asked.size > 1)
     }
 
@@ -79,7 +79,7 @@ class CinemetaTest {
 
     @Test
     fun `the catalogue's reply is read off the thread that asked for the poster`() {
-        catalogue("The%20Matrix" to ("tt0133093" to "The Matrix|1999"))
+        catalogue("The%20Mallet" to ("tt0000093" to "The Mallet|1999"))
         val readOn = java.util.Collections.synchronizedList(mutableListOf<String>())
         val client = OkHttpClient.Builder()
             .addInterceptor { chain ->
@@ -103,13 +103,13 @@ class CinemetaTest {
         val main = Executors.newSingleThreadExecutor { Thread(it, "pretend-main") }
         val poster = try {
             runBlocking(main.asCoroutineDispatcher()) {
-                Cinemeta(client, server.url("").toString().trimEnd('/')).posterFor("The Matrix 1999 1080p BluRay")
+                Cinemeta(client, server.url("").toString().trimEnd('/')).posterFor("The Mallet 1999 1080p BluRay")
             }
         } finally {
             main.shutdown()
         }
 
-        assertEquals("https://images.metahub.space/poster/medium/tt0133093/img", poster)
+        assertEquals("https://images.metahub.space/poster/medium/tt0000093/img", poster)
         assertTrue("read on $readOn", readOn.isNotEmpty() && readOn.none { it.startsWith("pretend-main") })
     }
 }

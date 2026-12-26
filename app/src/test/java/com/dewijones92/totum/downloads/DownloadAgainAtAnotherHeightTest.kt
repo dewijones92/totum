@@ -40,14 +40,14 @@ class DownloadAgainAtAnotherHeightTest {
     val temp = TemporaryFolder()
 
     private val video = MediaItem(
-        id = MediaItemId("peppa"),
-        sourceId = SourceId("peppa"),
-        title = "Peppa",
+        id = MediaItemId("pimmy"),
+        sourceId = SourceId("pimmy"),
+        title = "Pimmy",
         publishedAt = null,
         duration = null,
-        mediaUrl = HttpUrl.of("https://www.youtube.com/watch?v=peppa"),
+        mediaUrl = HttpUrl.of("https://www.youtube.com/watch?v=pimmy"),
     )
-    private val playable = PlayableItem(video, PlayHandle.Video(HttpUrl.of("https://www.youtube.com/watch?v=peppa")))
+    private val playable = PlayableItem(video, PlayHandle.Video(HttpUrl.of("https://www.youtube.com/watch?v=pimmy")))
 
     private class Heights : DownloadStrategy {
         val asked = mutableListOf<Int?>()

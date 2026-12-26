@@ -16,7 +16,7 @@ import org.junit.Test
 class HttpAskServiceTest {
 
     private val server = MockWebServer()
-    private val request = AskRequest(listOf(AskTurn("a Gruffalo film")))
+    private val request = AskRequest(listOf(AskTurn("a Grumbark film")))
 
     @Before
     fun start() = server.start()
@@ -31,7 +31,7 @@ class HttpAskServiceTest {
         MockResponse.Builder().code(200).body("""{"id":"j1","state":"$state","elapsedMs":900$extra}""").build()
 
     private val answer = ""","ask":{"suggestions":[""" +
-        """{"kind":"film","title":"Zog","year":2018,"why":"dragons","searchWords":"Zog 2018"}]}"""
+        """{"kind":"film","title":"Zib","year":2018,"why":"dragons","searchWords":"Zib 2018"}]}"""
 
     @Test
     fun `an ask is started, polled and answered, carrying the device token`() = runTest {
@@ -40,7 +40,7 @@ class HttpAskServiceTest {
         server.enqueue(job("done", answer))
         val progress = mutableListOf<Long>()
         val outcome = service().ask(request) { progress += it }
-        assertEquals("Zog", (outcome as AskOutcome.Answered).value.suggestions.single().title)
+        assertEquals("Zib", (outcome as AskOutcome.Answered).value.suggestions.single().title)
         val post = server.takeRequest()
         assertEquals("POST", post.method)
         assertEquals("/fetch/ask", post.url.encodedPath)

@@ -16,10 +16,10 @@ class OneSongOneIdTest {
 
     @Test
     fun `a song from an album, from search and from a shared link is one item`() {
-        val fromAlbum = MusicSong("Nn_CcTBataE", "Sevillana", "Pablo Sainz Villegas", null, 347, null, watch)
+        val fromAlbum = MusicSong("Nn_CcTBataE", "Sevillana", "Pedro Saenz Valverde", null, 347, null, watch)
             .toMediaItem(MusicSources.album("MPREb_ky8xEro8eK9"))
         val fromSearch = SearchHit.Song(
-            MusicSong("Nn_CcTBataE", "Sevillana", "Pablo Sainz Villegas", null, 347, null, watch)
+            MusicSong("Nn_CcTBataE", "Sevillana", "Pedro Saenz Valverde", null, 347, null, watch)
         )
             .toMediaItem(SourceId("search:ad-hoc-song"))
         val fromShare = requireNotNull(placeholderFor(watch, SourceId("shared")))
@@ -39,11 +39,11 @@ class OneSongOneIdTest {
     @Test
     fun `a song knows its artist's channel and its album, so the player can go to either`() {
         val song = MusicSong(
-            "Nn_CcTBataE", "Sevillana", "Pablo Sainz Villegas", "Soñando España", 347, null, watch,
+            "Nn_CcTBataE", "Sevillana", "Pedro Saenz Valverde", "Soñando Cabañas", 347, null, watch,
             artistId = "UCqj1HtTq76Bo6rBXNwrF5Uw", albumId = "MPREb_ky8xEro8eK9",
         ).toMediaItem(MusicSources.radio("RDAMVMx"))
 
         assertEquals("https://www.youtube.com/channel/UCqj1HtTq76Bo6rBXNwrF5Uw", song.sourceUrl?.value)
-        assertEquals(AlbumRef("MPREb_ky8xEro8eK9", "Soñando España"), song.album)
+        assertEquals(AlbumRef("MPREb_ky8xEro8eK9", "Soñando Cabañas"), song.album)
     }
 }

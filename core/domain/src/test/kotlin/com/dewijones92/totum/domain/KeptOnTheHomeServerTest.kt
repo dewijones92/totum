@@ -17,7 +17,7 @@ class KeptOnTheHomeServerTest {
     @Test
     fun `a Jellyfin item is kept on the home server, film or episode`() {
         assertTrue(item("jellyfin:abcd", "jellyfin:films").keptOnTheHomeServer)
-        assertTrue(item("jellyfin:ef01", "jellyfin:Bluey").keptOnTheHomeServer)
+        assertTrue(item("jellyfin:ef01", "jellyfin:Blonk").keptOnTheHomeServer)
     }
 
     @Test

@@ -19,11 +19,11 @@ class TasteOfTest {
     @Test
     fun `starred and liked titles are carried, once each, and capped`() {
         val taste = tasteOf(
-            sources = listOf(channel("Kurzgesagt")),
+            sources = listOf(channel("Kurzgebell")),
             artists = emptyList(),
             albums = emptyList(),
             listens = listOf(
-                StatEvent.Listen(now - day, "p", "i", "A", author = "Kurzgesagt", kind = ListenKind.VIDEO, heardMs = 1),
+                StatEvent.Listen(now - day, "p", "i", "A", author = "Kurzgebell", kind = ListenKind.VIDEO, heardMs = 1),
             ),
             now = now,
             starred = listOf("One", "One", "Two") + (0 until 100).map { "s$it" },
@@ -32,6 +32,6 @@ class TasteOfTest {
         assertEquals(60, taste.starred.size)
         assertEquals(listOf("One", "Two"), taste.starred.take(2))
         assertEquals(listOf("Liked"), taste.liked)
-        assertEquals(listOf("Kurzgesagt"), taste.played)
+        assertEquals(listOf("Kurzgebell"), taste.played)
     }
 }

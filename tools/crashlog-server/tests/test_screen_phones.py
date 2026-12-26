@@ -131,14 +131,14 @@ class PhonesTest(unittest.TestCase):
         self.assertIn("&lt;script&gt;alert(1)&lt;/script&gt;", page)
 
     def test_the_chooser_links_each_phone_and_says_what_it_is_doing(self):
-        self.put(a=entry(1, playing=True, model="Pixel 7", title="Peep Show", address=url(42)),
+        self.put(a=entry(1, playing=True, model="Pixel 7", title="Pond Show", address=url(42)),
                  b=entry(2, model="Pixel 4a", address=url(43)))
 
         page = main.screen_page(self.phones())
 
         self.assertIn(f'href="{url(42)}"', page)
         self.assertIn(f'href="{url(43)}"', page)
-        self.assertIn("Playing · Peep Show", page)
+        self.assertIn("Playing · Pond Show", page)
         self.assertIn("Not playing", page)
         self.assertIn("Pixel 7", page)
 

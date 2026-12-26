@@ -25,7 +25,7 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class KidTvTest {
 
-    private val playlist = Pin.Playlist("PL1", "Peppa", null, music = false)
+    private val playlist = Pin.Playlist("PL1", "Pimmy", null, music = false)
     private val device = MutableStateFlow<String?>(null)
 
     private class Rig(
@@ -113,7 +113,7 @@ class KidTvTest {
 
         assertEquals(listOf("Living room TV"), rig.connectCalls)
         assertEquals(listOf<Pin>(playlist), rig.played)
-        assertEquals(KidTvStatus.On("Living room TV", "Peppa"), rig.kidTv.status.value)
+        assertEquals(KidTvStatus.On("Living room TV", "Pimmy"), rig.kidTv.status.value)
         assertTrue(rig.lock.modeOn.value)
         assertFalse("the phone itself is not locked", rig.lock.locked.value)
         assertEquals("Living room TV", rig.lock.tv.value)
@@ -165,7 +165,7 @@ class KidTvTest {
         advanceUntilIdle()
 
         assertEquals(
-            KidTvStatus.Failed(KidTvFailure.PlayFailed("Peppa", "nothing in it to play")),
+            KidTvStatus.Failed(KidTvFailure.PlayFailed("Pimmy", "nothing in it to play")),
             rig.kidTv.status.value,
         )
         assertFalse(rig.lock.modeOn.value)
@@ -292,7 +292,7 @@ class KidTvTest {
 
         rig.kidTv.tap("test")
         advanceUntilIdle()
-        assertEquals(KidTvRunning("Living room TV", "Peppa", "Living room TV"), rig.store.readRunning())
+        assertEquals(KidTvRunning("Living room TV", "Pimmy", "Living room TV"), rig.store.readRunning())
 
         rig.kidTv.tap("stop")
         advanceUntilIdle()
@@ -302,17 +302,17 @@ class KidTvTest {
     @Test
     fun `after a restart with the TV still casting, it is on again and offers Stop`() = runTest {
         device.value = "Living room TV"
-        val rig = rig(running = KidTvRunning("Living room TV", "Peppa"))
+        val rig = rig(running = KidTvRunning("Living room TV", "Pimmy"))
         advanceUntilIdle()
 
-        assertEquals(KidTvStatus.On("Living room TV", "Peppa"), rig.kidTv.status.value)
+        assertEquals(KidTvStatus.On("Living room TV", "Pimmy"), rig.kidTv.status.value)
         assertEquals("Living room TV", rig.lock.tv.value)
         assertTrue(rig.lock.modeOn.value)
     }
 
     @Test
     fun `after a restart with no cast any more, it is off and the memory is cleared`() = runTest {
-        val rig = rig(running = KidTvRunning("Living room TV", "Peppa"))
+        val rig = rig(running = KidTvRunning("Living room TV", "Pimmy"))
         assertTrue(rig.kidTv.status.value is KidTvStatus.Starting)
 
         advanceTimeBy(20_000)

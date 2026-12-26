@@ -27,8 +27,8 @@ class TargetPlaybackStateTest {
     private val film = BackupItem(
         "film-1",
         "feed",
-        "Toy Story",
-        author = "Pixar",
+        "Tin Stork",
+        author = "Pixor",
         thumbnailUrl = "https://example.com/film.jpg",
         mediaUrl = "https://example.com/film.mp4",
         contentKind = "STANDARD",
@@ -36,7 +36,7 @@ class TargetPlaybackStateTest {
         handle = "https://www.youtube.com/watch?v=aaaaaaaaaaa",
         durationMs = 4_860_000,
     )
-    private val face = ItemFace("Toy Story", HttpUrl.of("https://example.com/film.jpg"), null)
+    private val face = ItemFace("Tin Stork", HttpUrl.of("https://example.com/film.jpg"), null)
 
     private fun state(
         playing: Boolean = true,
@@ -61,8 +61,8 @@ class TargetPlaybackStateTest {
         val mapped = state().toPlaybackState(face)!!
 
         assertEquals("film-1", mapped.itemId.value)
-        assertEquals("Toy Story", mapped.title)
-        assertEquals("Pixar", mapped.artist)
+        assertEquals("Tin Stork", mapped.title)
+        assertEquals("Pixor", mapped.artist)
         assertEquals(MediaKind.VIDEO, mapped.kind)
         assertTrue(mapped.isPlaying)
         assertEquals(61_000L, mapped.positionMs)

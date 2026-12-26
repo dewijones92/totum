@@ -89,7 +89,7 @@ class StateScrubTest {
 
     @Test
     fun `ordinary titles and numbers pass through untouched`() {
-        val text = "Day 2 in Hong Kong featuring Eala | WTA Match Highlights 2026-11-06T21:10:51Z 12:34 " +
+        val text = "Day 2 in Hong Kong featuring Eola | WTA Match Highlights 2026-11-06T21:10:51Z 12:34 " +
             "Chopin Op. 10 No. 4"
         assertEquals(text, StateScrub.IDENTIFIERS.redact(text))
         val tree = clean("""{"n":5,"b":true,"t":"$text","l":[1,2,"abc"]}""")

@@ -46,8 +46,8 @@ class BackupServiceTest {
         title = "Item $id",
         publishedAt = null,
         duration = null,
-        author = "The Rest Is Politics",
-        publisher = "Goalhanger",
+        author = "The Rest Is Potatoes",
+        publisher = "Gatehanger",
         mediaUrl = HttpUrl.of("https://cdn.example.com/$id.mp3"),
     )
 
@@ -59,7 +59,7 @@ class BackupServiceTest {
             title = "Feed $id",
             feedUrl = HttpUrl.of(id),
             websiteUrl = null,
-            publisher = "Goalhanger",
+            publisher = "Gatehanger",
         ),
         subscribedAt = Instant.ofEpochMilli(1_600_000_000_000),
     )
@@ -249,11 +249,11 @@ class BackupServiceTest {
     @Test
     fun `the queue's groups travel in a backup, and a copy without the queue carries none`() = runTest {
         val from = Fixture()
-        val bluey = QueueGroup("g", "Bluey")
+        val blonk = QueueGroup("g", "Blonk")
         val rows = listOf(
-            QueueEntry(playable("one"), bluey),
+            QueueEntry(playable("one"), blonk),
             QueueEntry(playable("two")),
-            QueueEntry(playable("three"), bluey),
+            QueueEntry(playable("three"), blonk),
         )
         from.queue.save(QueueSnapshot(rows))
         val file = BackupCodec.encode(from.service().create())
@@ -261,7 +261,7 @@ class BackupServiceTest {
         val onto = Fixture()
         onto.service().restore((BackupCodec.decode(file) as BackupReadResult.Ok).backup)
 
-        assertEquals(listOf(bluey, null, bluey), onto.queue.load().entries.map { it.group })
+        assertEquals(listOf(blonk, null, blonk), onto.queue.load().entries.map { it.group })
         assertEquals(emptyList<Any>(), from.service().create(includeQueue = false).queueGroups)
     }
 
@@ -481,8 +481,8 @@ class BackupServiceTest {
         onto.service().restore((BackupCodec.decode(file) as BackupReadResult.Ok).backup)
 
         val restored = onto.queue.load().entries.single().item.item
-        assertEquals("The Rest Is Politics", restored.author)
-        assertEquals("Goalhanger", restored.publisher)
+        assertEquals("The Rest Is Potatoes", restored.author)
+        assertEquals("Gatehanger", restored.publisher)
     }
 
     /**
@@ -505,7 +505,7 @@ class BackupServiceTest {
         onto.service().restore((BackupCodec.decode(file) as BackupReadResult.Ok).backup)
 
         val source = onto.subscriptions.observeSubscriptions().first().single().source
-        assertEquals("Goalhanger", (source as MediaSource.PodcastFeed).publisher)
+        assertEquals("Gatehanger", (source as MediaSource.PodcastFeed).publisher)
     }
 
     @Test

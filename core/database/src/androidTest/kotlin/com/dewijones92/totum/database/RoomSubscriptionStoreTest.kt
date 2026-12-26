@@ -134,11 +134,11 @@ class RoomSubscriptionStoreTest {
      */
     @Test
     fun aFeedKeepsItsPublisher() = runTest {
-        val withNetwork = podcastSource.copy(title = "Football Daily", publisher = "BBC Radio 5 Live")
+        val withNetwork = podcastSource.copy(title = "Football Dairy", publisher = "BBC Radio 5 Live")
         podcasts.saveSource(Subscription(withNetwork, podcastSub.subscribedAt), listOf(episode))
 
         val read = podcasts.observeSubscriptions().first().single().source as MediaSource.PodcastFeed
-        assertEquals("Football Daily", read.title)
+        assertEquals("Football Dairy", read.title)
         assertEquals("BBC Radio 5 Live", read.publisher)
     }
 

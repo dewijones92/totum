@@ -34,7 +34,7 @@ class TargetStreamsTest {
         SoundFiles(sounds),
     )
 
-    private val film = JellyfinItem("0123456789abcdef0123456789abcdef", "Heat", JellyfinKind.MOVIE, container = "mp4")
+    private val film = JellyfinItem("0123456789abcdef0123456789abcdef", "Hoof", JellyfinKind.MOVIE, container = "mp4")
         .toPlayable(HttpUrl.of("https://totum.example/fetch/jellyfin/stream/x.mp4"))
 
     private val episode = PlayableItem(

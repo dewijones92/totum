@@ -157,20 +157,20 @@ class PublishedAgeTest {
      */
     @Test
     fun `a row with no publisher learns one, and says it learned something`() {
-        val resolved = bare.copy(title = "Ep 214", publisher = "Goalhanger")
+        val resolved = bare.copy(title = "Ep 214", publisher = "Gatehanger")
 
         val learned = bare.fillingSilenceFrom(resolved)
 
-        assertEquals("Goalhanger", learned.publisher)
+        assertEquals("Gatehanger", learned.publisher)
         assertNotSame("returning the same instance means \"nothing to learn\", which would be a lie", bare, learned)
     }
 
     /** And a publisher the row already has is not overwritten by a resolution that disagrees. */
     @Test
     fun `a publisher the row already had stands`() {
-        val knowing = bare.copy(publisher = "Goalhanger")
+        val knowing = bare.copy(publisher = "Gatehanger")
 
-        assertEquals("Goalhanger", knowing.fillingSilenceFrom(bare.copy(publisher = "Someone Else")).publisher)
+        assertEquals("Gatehanger", knowing.fillingSilenceFrom(bare.copy(publisher = "Someone Else")).publisher)
     }
 
     @Test

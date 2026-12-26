@@ -15,7 +15,7 @@ import org.junit.Test
 
 class ClaudeCodeBrainTest {
 
-    private val gruffalo = AskRequest(listOf(AskTurn("a Gruffalo film for my toddler")))
+    private val grumbark = AskRequest(listOf(AskTurn("a Grumbark film for my toddler")))
 
     private fun envelope(structured: String?, isError: Boolean = false) = ProcessResult(
         0,
@@ -26,15 +26,15 @@ class ClaudeCodeBrainTest {
     )
 
     private val answer =
-        """{"suggestions":[{"kind":"film","title":"The Gruffalo","year":2009,"why":"the original",""" +
-            """"searchWords":"The Gruffalo 2009","alreadyHave":false}]}"""
+        """{"suggestions":[{"kind":"film","title":"The Grumbark","year":2009,"why":"the original",""" +
+            """"searchWords":"The Grumbark 2009","alreadyHave":false}]}"""
 
     @Test
     fun `the structured answer becomes suggestions`() = runTest {
         val brain = claudeCodeBrain(run = { _, _, _ -> envelope(answer) })
-        val got = brain.suggest(gruffalo).suggestions.single()
+        val got = brain.suggest(grumbark).suggestions.single()
         assertEquals(AskKind.FILM, got.kind)
-        assertEquals("The Gruffalo (2009)", got.label)
+        assertEquals("The Grumbark (2009)", got.label)
     }
 
     @Test
@@ -44,8 +44,8 @@ class ClaudeCodeBrainTest {
             calls += args
             if (args.any { "verdicts" in it }) envelope("""{"verdicts":[]}""") else envelope(answer)
         })
-        brain.suggest(gruffalo)
-        brain.vet(VetRequest(listOf(VetItem(Suggestion(AskKind.FILM, "Zog", 2018, "w", "Zog 2018"), emptyList()))))
+        brain.suggest(grumbark)
+        brain.vet(VetRequest(listOf(VetItem(Suggestion(AskKind.FILM, "Zib", 2018, "w", "Zib 2018"), emptyList()))))
         val tools = calls.map { it[it.indexOf("--tools") + 1] }
         assertEquals(listOf("WebSearch,WebFetch", ""), tools)
         assertTrue(calls.all { it[it.indexOf("--model") + 1] == "haiku" && "--strict-mcp-config" in it })
@@ -59,7 +59,7 @@ class ClaudeCodeBrainTest {
             attempts++
             if (attempts == 1) envelope("""{"suggestions":[{"kind":"opera"}]}""") else envelope(answer)
         })
-        assertEquals("The Gruffalo", brain.suggest(gruffalo).suggestions.single().title)
+        assertEquals("The Grumbark", brain.suggest(grumbark).suggestions.single().title)
         assertEquals(2, attempts)
     }
 
@@ -70,7 +70,7 @@ class ClaudeCodeBrainTest {
             attempts++
             ProcessResult(-1, "", "", timedOut = true)
         })
-        val failure = runCatching { brain.suggest(gruffalo) }.exceptionOrNull()
+        val failure = runCatching { brain.suggest(grumbark) }.exceptionOrNull()
         assertTrue(failure is BrainFailure && "timed out" in failure.message.orEmpty())
         assertEquals(2, attempts)
     }
@@ -78,7 +78,7 @@ class ClaudeCodeBrainTest {
     @Test
     fun `an error envelope says why`() = runTest {
         val brain = claudeCodeBrain(run = { _, _, _ -> envelope(null, isError = true) })
-        val failure = runCatching { brain.suggest(gruffalo) }.exceptionOrNull()
+        val failure = runCatching { brain.suggest(grumbark) }.exceptionOrNull()
         assertTrue(failure?.message.orEmpty().startsWith("no structured answer"))
     }
 
@@ -86,13 +86,13 @@ class ClaudeCodeBrainTest {
     fun `the message carries the conversation and what is already there`() {
         val text = Prompts.suggestMessage(
             AskRequest(
-                listOf(AskTurn("a Gruffalo film", listOf("Zog (2018)")), AskTurn("something newer")),
-                have = listOf("The Gruffalo (2009)"),
+                listOf(AskTurn("a Grumbark film", listOf("Zib (2018)")), AskTurn("something newer")),
+                have = listOf("The Grumbark (2009)"),
             ),
         )
         assertTrue("Newest message: something newer" in text)
-        assertTrue("they said \"a Gruffalo film\"; suggested: Zog (2018)" in text)
-        assertTrue("Already have: The Gruffalo (2009)" in text)
+        assertTrue("they said \"a Grumbark film\"; suggested: Zib (2018)" in text)
+        assertTrue("Already have: The Grumbark (2009)" in text)
     }
 
     @Test
@@ -104,22 +104,22 @@ class ClaudeCodeBrainTest {
                     AskTurn("more 70s")
                 ),
                 taste = Taste(
-                    channels = listOf("Bald and Bankrupt"),
-                    shows = listOf("The Rest Is Politics"),
-                    artists = listOf("Jackson 5"),
+                    channels = listOf("Bare and Buoyant"),
+                    shows = listOf("The Rest Is Potatoes"),
+                    artists = listOf("Jaxon 5"),
                     albums = listOf("ABC"),
                     songs = listOf("September"),
-                    played = listOf("Peep Show"),
+                    played = listOf("Pond Show"),
                 ),
             ),
         )
         assertTrue("you answered \"Here is a funk radio\"" in text)
-        assertTrue("YouTube channels they subscribe to: Bald and Bankrupt" in text)
-        assertTrue("Podcasts they follow: The Rest Is Politics" in text)
-        assertTrue("Artists they follow: Jackson 5" in text)
+        assertTrue("YouTube channels they subscribe to: Bare and Buoyant" in text)
+        assertTrue("Podcasts they follow: The Rest Is Potatoes" in text)
+        assertTrue("Artists they follow: Jaxon 5" in text)
         assertTrue("Albums they saved: ABC" in text)
         assertTrue("Songs they like: September" in text)
-        assertTrue("Most played lately: Peep Show" in text)
+        assertTrue("Most played lately: Pond Show" in text)
     }
 
     @Test
@@ -127,13 +127,13 @@ class ClaudeCodeBrainTest {
         val text = Prompts.suggestMessage(
             AskRequest(
                 listOf(AskTurn("films like what I have starred")),
-                taste = Taste(starred = listOf("Threads 1984"), liked = listOf("A liked video")),
-                fromApp = "You watched The Matrix",
+                taste = Taste(starred = listOf("Thimble 1984"), liked = listOf("A liked video")),
+                fromApp = "You watched The Mallet",
             ),
         )
-        assertTrue("Items they starred: Threads 1984" in text)
+        assertTrue("Items they starred: Thimble 1984" in text)
         assertTrue("Videos they liked: A liked video" in text)
-        assertTrue("From their own app: You watched The Matrix" in text)
+        assertTrue("From their own app: You watched The Mallet" in text)
     }
 
     @Test
@@ -145,12 +145,12 @@ class ClaudeCodeBrainTest {
     @Test
     fun `the answer may be music, a radio or the latest from a channel, with a reply`() = runTest {
         val music = """{"reply":"Funk it is","suggestions":[""" + listOf(
-            pick("radio", "Happy funk", "September Earth Wind & Fire; Dean Town Vulfpeck"),
-            pick("latest", "Bald and Bankrupt", "Bald and Bankrupt"),
-            pick("song", "September", "September Earth Wind & Fire"),
+            pick("radio", "Happy funk", "September Earth Wine & Firs; Dane Town Wulfbeck"),
+            pick("latest", "Bare and Buoyant", "Bare and Buoyant"),
+            pick("song", "September", "September Earth Wine & Firs"),
         ).joinToString(",") + "]}"
         val brain = claudeCodeBrain(run = { _, _, _ -> envelope(music) })
-        val got = brain.suggest(gruffalo)
+        val got = brain.suggest(grumbark)
         assertEquals("Funk it is", got.reply)
         assertEquals(listOf(AskKind.RADIO, AskKind.LATEST, AskKind.SONG), got.suggestions.map { it.kind })
         listOf("song", "album", "artist", "radio", "latest", "\"reply\"").forEach {
@@ -164,15 +164,15 @@ class ClaudeCodeBrainTest {
             VetRequest(
                 listOf(
                     VetItem(
-                        Suggestion(AskKind.FILM, "Shrek", 2001, "fav", "Shrek 2001"),
-                        listOf(CopyToVet("Shrek.2001.1080p", 2_000_000_000), CopyToVet("Shrek 2 2004")),
+                        Suggestion(AskKind.FILM, "Skrel", 2001, "fav", "Skrel 2001"),
+                        listOf(CopyToVet("Skrel.2001.1080p", 2_000_000_000), CopyToVet("Skrel 2 2004")),
                     ),
                 ),
             ),
         )
-        assertTrue("Item 0: film \"Shrek (2001)\"" in text)
-        assertTrue("  copy 0: Shrek.2001.1080p · 2.00 GB" in text)
-        assertTrue("  copy 1: Shrek 2 2004" in text)
+        assertTrue("Item 0: film \"Skrel (2001)\"" in text)
+        assertTrue("  copy 0: Skrel.2001.1080p · 2.00 GB" in text)
+        assertTrue("  copy 1: Skrel 2 2004" in text)
     }
 
     @Test
@@ -188,7 +188,7 @@ class ClaudeCodeBrainTest {
                 timedOut = false,
             )
         })
-        val failure = runCatching { brain.suggest(gruffalo) }.exceptionOrNull()
+        val failure = runCatching { brain.suggest(grumbark) }.exceptionOrNull()
         assertEquals("The home server isn't signed in to Claude yet", failure?.message)
         assertEquals(1, attempts)
     }

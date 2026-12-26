@@ -24,7 +24,7 @@ class AShieldedPinShowsNoPictureTest {
                 title = "A beats B",
                 publishedAt = null,
                 duration = null,
-                author = "A tennis channel",
+                author = "A tennis chapel",
                 thumbnailUrl = HttpUrl.of(picture),
             ),
             PlayHandle.Video(HttpUrl.of("https://www.youtube.com/watch?v=theFinal001")),
@@ -32,7 +32,7 @@ class AShieldedPinShowsNoPictureTest {
     )
     private val hidesTennis = object : ItemShield {
         override fun face(item: MediaItem): ItemFace {
-            val hidden = item.author == "A tennis channel"
+            val hidden = item.author == "A tennis chapel"
             return ItemFace(item.title, item.thumbnailUrl, item.duration, blurThumbnail = hidden, shielded = hidden)
         }
     }

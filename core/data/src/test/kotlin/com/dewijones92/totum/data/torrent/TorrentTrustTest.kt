@@ -50,7 +50,7 @@ class TorrentTrustTest {
         assertTrue(cam.flagged)
         assertEquals(listOf("⚠️ Looks like a cinema recording (HDCAM)"), cam.flags)
         assertFalse(TorrentTrust.of(result(title = "Some Film 2026 1080p WEB DTS-HD x264"), now).flagged)
-        assertFalse(TorrentTrust.of(result(title = "The Hearts of Lights 2026 1080p"), now).flagged)
+        assertFalse(TorrentTrust.of(result(title = "The Carts of Kilts 2026 1080p"), now).flagged)
     }
 
     @Test
@@ -120,9 +120,9 @@ class TorrentTrustTest {
     fun `words that are part of a film's own title raise no flag`() {
         listOf(
             "The Bat 1959 1080p BluRay x264",
-            "Hall Pass 2011 1080p BluRay",
-            "Cam 2018 1080p WEB",
-            "The Pass 2016 720p",
+            "Hill Pass 2011 1080p BluRay",
+            "Cam 1931 1080p WEB",
+            "One Pass 2016 720p",
         ).forEach { title ->
             assertFalse(
                 title,
@@ -145,13 +145,13 @@ class TorrentTrustTest {
 
     @Test
     fun `a release group is read from the release's tag, not from a word of the title`() {
-        assertNull(TorrentTrust.groupOf("Winter's Bone 2010 1080p BluRay x264"))
-        assertNull(TorrentTrust.groupOf("Aeon Flux 2005 720p BluRay"))
+        assertNull(TorrentTrust.groupOf("Walter's Bone 2010 1080p BluRay x264"))
+        assertNull(TorrentTrust.groupOf("Amber Flux 2005 720p BluRay"))
         assertEquals("FLUX", TorrentTrust.groupOf("Some Film 2024 1080p WEB-DL DDP5.1 H.264-FLUX"))
     }
 
     @Test
     fun `a word of the title is not read as the source`() {
-        assertEquals("DVD", ReleaseQuality.qualityOf("Charlotte's Web 1973 DVDRip"))
+        assertEquals("DVD", ReleaseQuality.qualityOf("Caroline's Web 1973 DVDRip"))
     }
 }

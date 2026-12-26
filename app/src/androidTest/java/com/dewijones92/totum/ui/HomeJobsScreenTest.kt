@@ -69,13 +69,13 @@ class HomeJobsScreenTest {
         val jobs = listOf(
             job(
                 "torrent:aaa:1",
-                "Spider-Man: Brand New Day (2026)",
+                "Spindle-Man: Brand New Hay (2026)",
                 HomeJobState.WAITING,
                 HomeRetry(2, 4, System.currentTimeMillis() + 60_000),
                 "timeout",
             ),
-            job("torrent:bbb:1", "Frankenstein (2025)", HomeJobState.FAILED, error = "HTTP 404"),
-            job("torrent:ccc:1", "Spinal Tap II: The End Continues (2025)", HomeJobState.DONE),
+            job("torrent:bbb:1", "Frankenhaus (2025)", HomeJobState.FAILED, error = "HTTP 404"),
+            job("torrent:ccc:1", "Spinel Tub II: The Din Continues (2025)", HomeJobState.DONE),
         )
         val known = androidx.compose.runtime.mutableStateOf(jobs.associateBy { MediaItemId(it.id) })
         val knowing = androidx.compose.runtime.mutableStateOf(PiKnowledge.Heard(known.value, fromDisk = false))
@@ -124,12 +124,12 @@ class HomeJobsScreenTest {
         val jobs = listOf(
             job(
                 "torrent:aaa:1",
-                "Spider-Man: Brand New Day (2026)",
+                "Spindle-Man: Brand New Hay (2026)",
                 HomeJobState.WAITING,
                 HomeRetry(2, 4, System.currentTimeMillis() + 60_000),
                 "timeout",
             ),
-            job("torrent:bbb:1", "Frankenstein (2025)", HomeJobState.DOWNLOADING),
+            job("torrent:bbb:1", "Frankenhaus (2025)", HomeJobState.DOWNLOADING),
         )
         val known = androidx.compose.runtime.mutableStateOf(jobs.associateBy { MediaItemId(it.id) })
         val knowing = androidx.compose.runtime.mutableStateOf(PiKnowledge.Heard(known.value, fromDisk = false))
@@ -162,7 +162,7 @@ class HomeJobsScreenTest {
         }
         rule.waitForIdle()
 
-        rule.onNodeWithText("Frankenstein (2025)", substring = true).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Frankenhaus (2025)", substring = true).performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("Retry 2 of 4", substring = true).performScrollTo().assertIsDisplayed()
         rule.onNodeWithText(context.getString(R.string.transfer_place_pi), substring = true).assertExists()
     }

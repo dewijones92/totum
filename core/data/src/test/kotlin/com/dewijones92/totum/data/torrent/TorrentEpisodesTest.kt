@@ -18,7 +18,7 @@ class TorrentEpisodesTest {
 
     @Test
     fun `a file whose name holds a hash or a question mark is still playable, a sample is not`() {
-        val playable = listOf("Show/Peep Show #3.mkv", "Show/Why?.mp4", "Show/sample.mkv", "Show/notes.txt")
+        val playable = listOf("Show/Pond Show #3.mkv", "Show/Why?.mp4", "Show/sample.mkv", "Show/notes.txt")
             .mapIndexed { i, path -> TorrentFile(i, path, 1L).isPlayable }
         assertEquals(listOf(true, true, false, false), playable)
     }
@@ -121,6 +121,6 @@ class TorrentEpisodesTest {
 
     @Test
     fun `an m4b book is playable`() {
-        assertEquals(true, TorrentFile(0, "Book/Dune.m4b", 1L).isPlayable)
+        assertEquals(true, TorrentFile(0, "Book/Dorn.m4b", 1L).isPlayable)
     }
 }

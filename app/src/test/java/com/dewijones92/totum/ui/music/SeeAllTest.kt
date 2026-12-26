@@ -50,7 +50,7 @@ class SeeAllTest {
     fun tearDown() = Dispatchers.resetMain()
 
     private fun song(id: String) =
-        MusicSong(id, "song $id", "The Beatles", null, 120, null, HttpUrl.of("https://www.youtube.com/watch?v=$id"))
+        MusicSong(id, "song $id", "The Beetroots", null, 120, null, HttpUrl.of("https://www.youtube.com/watch?v=$id"))
 
     private fun TestScope.queue(): Pair<PlaybackQueue, CoroutineScope> {
         val work = CoroutineScope(coroutineContext + SupervisorJob())
@@ -92,14 +92,14 @@ class SeeAllTest {
         advanceUntilIdle()
         val entries = queue.state.value.entries
         assertEquals(listOf("a2", "a3"), entries.map { it.item.item.id.value })
-        assertEquals("The Beatles · All songs", entries.first().group?.title)
+        assertEquals("The Beetroots · All songs", entries.first().group?.title)
         assertTrue(entries.all { it.item.item.contentKind == MediaContentKind.MUSIC })
         work.cancel()
     }
 
     private fun songsPage(catalogue: FakeYouTubeMusicCatalogue, queue: PlaybackQueue, work: CoroutineScope) =
         ArtistSongsViewModel(
-            MusicPage.ArtistSongs(listing, "The Beatles"),
+            MusicPage.ArtistSongs(listing, "The Beetroots"),
             catalogue,
             queue,
             ArtistShuffle(catalogue, queue, recent = null),
@@ -130,13 +130,13 @@ class SeeAllTest {
     @Test
     fun `every album or single is listed to open`() = runTest(dispatcher) {
         val albums = listOf(
-            MusicAlbumRef("MPREb_1", "Abbey Road", "The Beatles", "1969", MusicReleaseKind.ALBUM, null),
-            MusicAlbumRef("MPREb_2", "Revolver", "The Beatles", "1966", MusicReleaseKind.ALBUM, null),
+            MusicAlbumRef("MPREb_1", "Abbot Road", "The Beetroots", "1969", MusicReleaseKind.ALBUM, null),
+            MusicAlbumRef("MPREb_2", "Revolver", "The Beetroots", "1966", MusicReleaseKind.ALBUM, null),
         )
         val catalogue = FakeYouTubeMusicCatalogue(releasesByListing = mapOf("MPADUC_x" to albums))
 
         val vm = ArtistReleasesViewModel(
-            MusicPage.ArtistReleases(MusicListing("MPADUC_x", "p"), "The Beatles", singles = false),
+            MusicPage.ArtistReleases(MusicListing("MPADUC_x", "p"), "The Beetroots", singles = false),
             catalogue,
         )
         advanceUntilIdle()

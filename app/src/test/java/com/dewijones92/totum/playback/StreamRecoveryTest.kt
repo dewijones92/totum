@@ -368,14 +368,14 @@ class StreamRecoveryTest {
     fun `tapping the item again gets a whole new budget, not an instant skip`() = runTest {
         recovery(maxAttempts = 3)
         runCurrent()
-        repeat(4) { failures.emit(expired("warfronts", at = 6_063)) }
+        repeat(4) { failures.emit(expired("wharffronts", at = 6_063)) }
         runCurrent()
         assertEquals("the budget is spent and it moves on", 1, movedOn)
         replayedFrom.clear()
 
-        freshStarts.emit(MediaItemId("warfronts"))
+        freshStarts.emit(MediaItemId("wharffronts"))
         runCurrent()
-        failures.emit(expired("warfronts", at = 6_063))
+        failures.emit(expired("wharffronts", at = 6_063))
         runCurrent()
 
         assertEquals("a tap must be retried, not skipped on sight", listOf(6_063L), replayedFrom)
@@ -472,7 +472,7 @@ class StreamRecoveryTest {
      *
      * An audio-only download does not stand in while you are watching a working stream — Dewi's
      * call, 2026-08-06 — but once the stream has failed every retry there is no working stream to
-     * prefer. Report 0.1.383 skipped past the WarFronts video three times with its audio already
+     * prefer. Report 0.1.383 skipped past the WharfFronts video three times with its audio already
      * downloaded (`copy=audio-only`, 29 of 29 queue items ready).
      */
     @Test

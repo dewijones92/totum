@@ -70,7 +70,7 @@ class TargetDeckTest {
         MediaItem(
             MediaItemId(id),
             SourceId("feed"),
-            "Bluey $id",
+            "Blonk $id",
             publishedAt = null,
             duration = null,
             mediaUrl = HttpUrl.of("https://example.com/$id.mp3"),
@@ -193,10 +193,10 @@ class TargetDeckTest {
     fun `adding to an idle speaker starts it, and a group comes with its items`() = runBlocking {
         val deck = deck()
         deck.enqueue(
-            TargetQueueRequest(listOf(item("a"), item("b")), QueueMode.END, groupId = "bluey", groupTitle = "Bluey")
+            TargetQueueRequest(listOf(item("a"), item("b")), QueueMode.END, groupId = "blonk", groupTitle = "Blonk")
         )
         assertEquals(listOf("https://sound/a@bar-sink"), player.played)
-        assertEquals("Bluey", deck.state().entries.first().groupTitle)
+        assertEquals("Blonk", deck.state().entries.first().groupTitle)
     }
 
     @Test
@@ -261,7 +261,7 @@ class TargetDeckTest {
     }
 
     private fun youtube(id: String): BackupItem = PlayableItem(
-        MediaItem(MediaItemId(id), SourceId("chan"), "Peppa $id", publishedAt = null, duration = null),
+        MediaItem(MediaItemId(id), SourceId("chan"), "Pimmy $id", publishedAt = null, duration = null),
         PlayHandle.Video(HttpUrl.of("https://www.youtube.com/watch?v=$id")),
     ).toBackup()
 
@@ -630,7 +630,7 @@ class TargetDeckTest {
 
         deck.enqueue(TargetQueueRequest(listOf(item("missing")), QueueMode.REPLACE))
         assertFalse(deck.state().playing)
-        assertEquals("❌ Couldn't play Bluey missing: that stream is not available", deck.state().problem)
+        assertEquals("❌ Couldn't play Blonk missing: that stream is not available", deck.state().problem)
 
         deck.enqueue(TargetQueueRequest(listOf(item("b")), QueueMode.PLAY))
         assertTrue(deck.state().playing)
@@ -647,7 +647,7 @@ class TargetDeckTest {
         deck.ended(failed = true)
 
         assertFalse(deck.state().playing)
-        assertEquals("❌ Couldn't play Bluey a: the player exited with code 2", deck.state().problem)
+        assertEquals("❌ Couldn't play Blonk a: the player exited with code 2", deck.state().problem)
 
         deck.enqueue(TargetQueueRequest(listOf(item("b")), QueueMode.PLAY))
         assertEquals(null, deck.state().problem)
@@ -667,7 +667,7 @@ class TargetDeckTest {
             assertTrue("b plays", deck.state().playing)
             assertEquals("https://sound/b@bar-sink", player.played.last())
             assertEquals(
-                "❌ Couldn't play Bluey a: mpv could not open the stream",
+                "❌ Couldn't play Blonk a: mpv could not open the stream",
                 deck.state().problem,
             )
 
@@ -685,7 +685,7 @@ class TargetDeckTest {
         deck.enqueue(TargetQueueRequest(listOf(item("missing"), item("b")), QueueMode.REPLACE))
 
         assertTrue(deck.state().playing)
-        assertTrue(deck.state().problem!!.contains("Couldn't play Bluey missing"))
+        assertTrue(deck.state().problem!!.contains("Couldn't play Blonk missing"))
     }
 
     @Test
@@ -707,7 +707,7 @@ class TargetDeckTest {
 
         deck.ended(failed = true)
 
-        assertEquals("❌ Couldn't play Bluey a: the player stopped with an error", deck.state().problem)
+        assertEquals("❌ Couldn't play Blonk a: the player stopped with an error", deck.state().problem)
     }
 
     @Test

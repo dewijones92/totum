@@ -80,7 +80,7 @@ class BackupCodecTest {
 
     @Test
     fun `queue groups round trip in a file the released app still reads, and an old file has none`() {
-        val grouped = backup.copy(queueGroups = listOf(BackupQueueGroup("g", "Bluey", listOf("abc"))))
+        val grouped = backup.copy(queueGroups = listOf(BackupQueueGroup("g", "Blonk", listOf("abc"))))
         val file = BackupCodec.encode(grouped)
 
         assertEquals(BackupReadResult.Ok(grouped), BackupCodec.decode(file))
