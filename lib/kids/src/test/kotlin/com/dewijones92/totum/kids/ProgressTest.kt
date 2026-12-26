@@ -94,11 +94,11 @@ class ProgressTest {
     @Test
     fun `eight words of a language can be practised at once`() {
         val clips = Clips.all.filter { it.language == Language.WELSH }.take(9)
-        val full = clips.fold(KidsSettings()) { settings, clip -> settings.practising(clip, true) }
+        val full = clips.fold(Progress()) { all, clip -> all.practising(clip, true) }
         assertEquals(clips.take(8).map(Clip::key).toSet(), full.practised)
         assertFalse(full.canPractiseMore(Language.WELSH))
         assertTrue(full.canPractiseMore(Language.ENGLISH))
         assertTrue(full.practising(clips.first(), false).canPractiseMore(Language.WELSH))
-        assertEquals(full, KidsSettings.decode(KidsSettings.encode(full)))
+        assertEquals("it is a choice, not something learnt", full, full.without(StartAgain.OfEverything))
     }
 }

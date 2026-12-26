@@ -10,7 +10,7 @@ public class Rounds(
     private val progress: () -> Progress = ::Progress,
 ) {
     private val known = Language.entries.associateWith { settings.words(it, recorded).toSet() }
-    private val turns = Turns(settings.practised, progress)
+    private val turns = Turns(progress)
     private val bags = Language.entries.associateWith(::bag)
     private var last: Language? = null
 
@@ -59,8 +59,8 @@ public class Rounds(
         return Bag(language, shared, random, turns).takeIf { it.looks >= PLENTY } ?: Bag(language, own, random, turns)
     }
 
-    private companion object {
-        const val PLENTY = 8
-        const val ALL_PAIRS = 6
+    public companion object {
+        public const val ALL_PAIRS: Int = 6
+        private const val PLENTY = 8
     }
 }

@@ -151,7 +151,7 @@ class LevelsTest {
     fun `a level above the words that are left uses what there is and never climbs on it`() {
         val kept = setOf("dog", "train", "one", "two", "three")
         val few = welsh.copy(
-            leftOut = Clips.all.filter { it.language == Language.WELSH && it.word.value !in kept }.map(Clip::key).toSet(),
+            leftOut = Clips.all.filter { it.word.value !in kept }.map(Clip::key).toSet(),
         )
         graded.forEach { game ->
             Step.entries.forEach { step ->
@@ -187,12 +187,12 @@ class LevelsTest {
     @Test
     fun `a word to practise comes up far more often`() {
         val egg = Clip(WordId("egg"), Language.WELSH)
-        fun asked(settings: KidsSettings) = (1..200).count { seed ->
-            val round = Rounds(settings, Random(seed)).next(Game.FIND) as FindRound
+        fun asked(progress: Progress) = (1..200).count { seed ->
+            val round = Rounds(welsh, Random(seed), progress = { progress }).next(Game.FIND) as FindRound
             round.questions.any { it.target.word.id == egg.word }
         }
-        val before = asked(welsh)
-        val after = asked(welsh.practising(egg, true))
+        val before = asked(Progress())
+        val after = asked(Progress().practising(egg, true))
         assertTrue("$before before, $after after", after > before * 2)
     }
 

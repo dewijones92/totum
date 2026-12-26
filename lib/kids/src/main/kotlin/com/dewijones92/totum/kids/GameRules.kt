@@ -37,7 +37,6 @@ internal class Bag(
 }
 
 internal class Turns(
-    private val practised: Set<String> = emptySet(),
     private val progress: () -> Progress = ::Progress,
 ) {
     fun isNew(word: Word, language: Language): Boolean = !progress().word(word.clip(language)).heard
@@ -46,7 +45,7 @@ internal class Turns(
         val clip = word.clip(language)
         val liked = if (word.set in FAVOURITES) FAVOURITE_WEIGHT else 1.0
         return when {
-            clip.key in practised -> liked * PRACTISED_WEIGHT
+            progress().practises(clip) -> liked * PRACTISED_WEIGHT
             progress().word(clip).again -> liked * AGAIN_WEIGHT
             else -> liked
         }

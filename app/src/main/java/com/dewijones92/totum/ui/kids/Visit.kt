@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.kids.Clip
+import com.dewijones92.totum.kids.Effort
 import com.dewijones92.totum.kids.Game
 import com.dewijones92.totum.kids.KidsCorner
 import com.dewijones92.totum.kids.KidsVoice
@@ -13,13 +14,21 @@ import com.dewijones92.totum.kids.Round
 import com.dewijones92.totum.kids.Rounds
 import com.dewijones92.totum.kids.mango.Happening
 
-internal class Visit(private val rounds: Rounds, private val voice: KidsVoice, first: Round? = null) {
+internal class Visit(
+    private val rounds: Rounds,
+    private val voice: KidsVoice,
+    first: Round? = null,
+    private val played: (Round, Effort) -> Boolean = { _, _ -> false },
+) {
     var round: Round? by mutableStateOf(first)
         private set
     var chosen: Language? by mutableStateOf(null)
         private set
     private var said: Clip? = null
+    private var effort = Effort()
     var tells: (Happening) -> Unit = {}
+    var pennant: Game? by mutableStateOf(null)
+        private set
 
     val games: List<Game> get() = rounds.games
     val languages: List<Language> get() = rounds.languages
@@ -34,6 +43,7 @@ internal class Visit(private val rounds: Rounds, private val voice: KidsVoice, f
         val next = rounds.next(game, chosen) ?: return
         Diag.log(KidsCorner.TAG, "a round of ${game.name.lowercase()} in ${next.language.englishName}")
         said = null
+        effort = Effort()
         round = next
         voice.say(listOfNotNull(next.question))
     }
@@ -42,6 +52,7 @@ internal class Visit(private val rounds: Rounds, private val voice: KidsVoice, f
         val before = round ?: return
         val turn = before.tap(spot)
         round = turn.round
+        effort = effort.after(before, spot, turn.round)
         said = turn.say.lastOrNull() ?: said
         voice.say(turn.say)
         tells(
@@ -51,6 +62,7 @@ internal class Visit(private val rounds: Rounds, private val voice: KidsVoice, f
                 else -> Happening.Touched
             },
         )
+        if (turn.round.finished && !before.finished && played(turn.round, effort)) pennant = turn.round.game
     }
 
     fun others(round: Round): List<Language> = rounds.others(round)

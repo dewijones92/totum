@@ -204,4 +204,29 @@ class KidsCornerTest {
         const val SMALLEST_CLIP_BYTES = 500
         const val FEWEST_FILES = 8
     }
+
+    @Test
+    fun `what a child has learnt outlives the app, and starting everything again leaves the settings`() {
+        val page = KidsCorner(store, lock, SilentKidsVoice())
+        page.change("test") { it.with(Language.ENGLISH, on = false) }
+        page.keep(Voyage(train = Stop.BAKERY))
+        val find = Skill.of(Game.FIND, Language.WELSH)
+        page.byHand("test") { it.set(find, Step.THIRD) }
+        val opened = KidsCorner(store, lock, SilentKidsVoice())
+        assertEquals(Step.THIRD, opened.progress.value.level(find).step)
+        val before = opened.startAgain(StartAgain.OfEverything)
+        assertEquals("Undo has it", Step.THIRD, before.level(find).step)
+        assertEquals(Progress(), store.howItGoes().of())
+        assertEquals(Voyage(), store.voyage())
+        assertFalse(Language.ENGLISH in opened.settings.value.languages)
+    }
+
+    @Test
+    fun `nothing of how it goes is in a report or the log`() {
+        val find = Skill.of(Game.FIND, Language.WELSH)
+        val about = corner.diagnostics
+        corner.byHand("a level") { it.set(find, Step.THIRD).learnt(Effort(heard = setOf(Clip(WordId("dog"), Language.WELSH)))) }
+        assertEquals(about, corner.diagnostics)
+        assertFalse(Breadcrumbs.snapshot().any { "find/cy" in it.message || "THIRD" in it.message })
+    }
 }

@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.map
 import java.io.File
+import java.time.LocalDate
 
 class KidsCorner(
     private val store: KidsStore,
@@ -27,10 +28,13 @@ class KidsCorner(
     alarmRings: () -> Boolean = { false },
     alarms: Flow<Boolean> = emptyFlow(),
     val driver: KeptDriver = KeptDriver(),
+    private val today: () -> Long = { LocalDate.now().toEpochDay() },
     private val quietenThisPhone: () -> Unit = {},
 ) {
     private val state = MutableStateFlow(store.read())
     val settings: StateFlow<KidsSettings> = state.asStateFlow()
+    private val goes = MutableStateFlow(store.howItGoes().of())
+    val progress: StateFlow<Progress> = goes.asStateFlow()
     val recorded: Set<Clip> get() = own.kept.value
     val inTheGames = VoiceOfTheGames(voice, phoneSound, alarmRings, alarms)
 
@@ -56,7 +60,40 @@ class KidsCorner(
 
     fun keep(voyage: Voyage) = store.keep(voyage)
 
-    fun rounds(): Rounds = Rounds(state.value, recorded = recorded)
+    fun rounds(mostPairs: () -> Int = { Rounds.ALL_PAIRS }): Rounds =
+        Rounds(state.value, recorded = recorded, mostPairs = mostPairs, progress = { goes.value })
+
+    fun played(round: Round, effort: Effort): Boolean {
+        val before = goes.value
+        val next = before.learnt(effort).ended(round, effort, today())
+        if (next == before) return false
+        val skill = Skill.of(round.game, round.language)
+        if (next.level(skill).step != before.level(skill).step) Diag.log(TAG, "a level moved by itself")
+        keep(next)
+        return next.level(skill).pennants > before.level(skill).pennants
+    }
+
+    fun byHand(what: String, by: (Progress) -> Progress) {
+        Diag.log(TAG, "how it goes, by hand: $what")
+        keep(by(goes.value))
+    }
+
+    fun startAgain(what: StartAgain): Progress {
+        val before = goes.value
+        byHand("started again") { it.without(what) }
+        if (what == StartAgain.OfEverything) startTheJourneyAgain()
+        return before
+    }
+
+    fun startTheJourneyAgain(): Voyage = store.voyage().also {
+        Diag.log(TAG, "the journey was started again by hand")
+        store.keep(Voyage())
+    }
+
+    private fun keep(progress: Progress) {
+        store.keep(store.howItGoes().with(progress))
+        goes.value = progress
+    }
 
     fun hear(clip: Clip) {
         if (lock.locked.value) return Diag.log(TAG, "locked for a child; the page plays nothing")

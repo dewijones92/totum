@@ -47,6 +47,7 @@ public sealed interface StartAgain {
 public data class Progress(
     val levels: Map<String, Level> = emptyMap(),
     val words: Map<String, WordSoFar> = emptyMap(),
+    val practised: Set<String> = emptySet(),
 ) {
     public fun level(skill: Skill): Level = levels[skill.key] ?: Level()
 
@@ -60,13 +61,24 @@ public data class Progress(
 
     public fun hold(skill: Skill, held: Boolean): Progress = with(skill, level(skill).copy(held = held))
 
+    public fun practises(clip: Clip): Boolean = clip.key in practised
+
+    public fun canPractiseMore(language: Language): Boolean =
+        practised.count { it.isIn(language) } < MOST_PRACTISED
+
+    public fun practising(clip: Clip, on: Boolean): Progress = when {
+        !on -> copy(practised = practised - clip.key)
+        practises(clip) || !canPractiseMore(clip.language) -> this
+        else -> copy(practised = practised + clip.key)
+    }
+
     public fun without(what: StartAgain): Progress = when (what) {
         is StartAgain.OfGame -> copy(levels = levels - Skill.all(what.game).map(Skill::key).toSet())
-        is StartAgain.OfLanguage -> Progress(
+        is StartAgain.OfLanguage -> copy(
             levels = levels.filterKeys { !it.endsWith("/${what.language.code}") },
             words = words.filterKeys { !it.isIn(what.language) },
         )
-        StartAgain.OfEverything -> Progress()
+        StartAgain.OfEverything -> Progress(practised = practised)
     }
 
     public fun learnt(effort: Effort): Progress {
@@ -101,6 +113,10 @@ public data class Progress(
     private fun with(skill: Skill, level: Level) = copy(levels = levels + (skill.key to level))
 
     private fun String.isIn(language: Language) = startsWith("${language.code}/")
+
+    public companion object {
+        public const val MOST_PRACTISED: Int = 8
+    }
 }
 
 private fun Round.isFullFor(rung: Rung): Boolean = when (this) {
