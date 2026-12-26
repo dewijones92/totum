@@ -54,6 +54,7 @@ import com.dewijones92.totum.playback.cast.cachedHttpFactory
 import com.dewijones92.totum.playback.cast.goesOnElsewhere
 import com.dewijones92.totum.playback.cast.publicCastRoute
 import com.dewijones92.totum.playback.cast.standInScreen
+import com.google.android.gms.cast.CastDevice
 import com.google.android.gms.cast.framework.CastContext
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
@@ -534,7 +535,9 @@ public class PlaybackService : MediaSessionService() {
                 override fun onCastSessionAvailable() {
                     val device = castContext.sessionManager.currentCastSession?.castDevice
                     receiverWatch.attach(castContext.sessionManager.currentCastSession?.remoteMediaClient)
-                    castStatus.connected(CastTv(device?.friendlyName ?: "the TV", CastScreen.of(device?.modelName)))
+                    val showsPictures = device?.hasCapability(CastDevice.CAPABILITY_VIDEO_OUT) ?: true
+                    val name = device?.friendlyName ?: "the TV"
+                    castStatus.connected(CastTv(name, CastScreen.of(device?.modelName), showsPictures))
                     switchTo(cast)
                 }
 

@@ -6,7 +6,7 @@ import com.dewijones92.totum.playback.CastCodecStep
 import com.dewijones92.totum.playback.CastProblem
 import com.dewijones92.totum.playback.CastStage
 
-public class CastTv(public val name: String, public val screen: CastScreen)
+public class CastTv(public val name: String, public val screen: CastScreen, public val showsPictures: Boolean = true)
 
 public interface CastTvPort {
     public fun current(): CastTv?
