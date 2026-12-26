@@ -4,18 +4,18 @@ import android.media.AudioManager
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.core.content.getSystemService
 import androidx.media3.exoplayer.ExoPlayer
@@ -27,6 +27,10 @@ import com.dewijones92.totum.domain.MediaKind
 import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.TestShots
+import com.dewijones92.totum.ui.common.LOCKED_SHEET_TAG
+import com.dewijones92.totum.ui.common.UNLOCK_ICON_TAG
+import com.dewijones92.totum.ui.common.UNLOCK_STAYS_MS
+import com.dewijones92.totum.ui.common.UNLOCK_WORDS_TAG
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -47,11 +51,12 @@ class GestureLockStageTest {
 
     private var playing by mutableStateOf(false)
     private var swipesOff by mutableStateOf(false)
+    private var locked by mutableStateOf(false)
 
     private val paused = PlaybackState(
         itemId = MediaItemId("padlock"),
         title = "A very long title for a film that runs well past the middle of the stage, " +
-            "so a badge drawn across it could not be missed",
+            "so words drawn across it could not be missed",
         artist = "A channel",
         artworkUrl = null,
         kind = MediaKind.VIDEO,
@@ -78,7 +83,6 @@ class GestureLockStageTest {
     private fun show() {
         composeTestRule.setContent {
             TotumTheme {
-                var locked by remember { mutableStateOf(false) }
                 VideoStageWithControls(
                     state = paused.copy(isPlaying = playing),
                     player = player,
@@ -106,13 +110,27 @@ class GestureLockStageTest {
 
     private fun seekBar() = composeTestRule.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress))
 
-    private fun badge() = composeTestRule.onNodeWithTag(GESTURE_LOCK_BADGE_TAG, useUnmergedTree = true)
+    private fun icon() = composeTestRule.onNodeWithTag(UNLOCK_ICON_TAG)
 
-    /** The repo's existence check (StarAnythingTest): the collection fetch, not a node fetch. */
-    private fun badgeExists(): Boolean = composeTestRule
-        .onAllNodesWithTag(GESTURE_LOCK_BADGE_TAG, useUnmergedTree = true)
-        .fetchSemanticsNodes()
-        .isNotEmpty()
+    private fun words() = composeTestRule.onNodeWithTag(UNLOCK_WORDS_TAG, useUnmergedTree = true)
+
+    private fun nothingIsOverThePicture() {
+        icon().assertDoesNotExist()
+        words().assertDoesNotExist()
+        seekBar().assertDoesNotExist()
+    }
+
+    private fun leaveItAloneUntilTheIconIsGone() {
+        composeTestRule.mainClock.advanceTimeBy(UNLOCK_STAYS_MS + LONG_PAST_ANY_FADE_MS)
+        nothingIsOverThePicture()
+    }
+
+    private fun holdTheIcon(forMs: Long) {
+        icon().performTouchInput { down(center) }
+        composeTestRule.mainClock.advanceTimeBy(forMs)
+        if (locked) icon().performTouchInput { up() } else stage().performTouchInput { up() }
+        composeTestRule.mainClock.advanceTimeBy(A_FEW_FRAMES_MS)
+    }
 
     private fun stage() = composeTestRule.onNodeWithTag(VIDEO_STAGE_TAG)
 
@@ -121,10 +139,9 @@ class GestureLockStageTest {
         composeTestRule.mainClock.advanceTimeByFrame()
     }
 
-    private fun holdOnTheStage(x: Float, y: Float, until: () -> Boolean) {
+    private fun holdOnTheStage(x: Float, y: Float) {
         stage().performTouchInput { down(Offset(width * x, height * y)) }
         composeTestRule.mainClock.advanceTimeBy(PAST_THE_HOLD_MS)
-        composeTestRule.waitUntil(WAIT_FOR_THE_HOLD_MS) { until() }
         stage().performTouchInput { up() }
         composeTestRule.mainClock.advanceTimeByFrame()
     }
@@ -164,7 +181,7 @@ class GestureLockStageTest {
     }
 
     @Test
-    fun aHoldLocksTheScreenAndACornerHoldUnlocksIt() {
+    fun aHoldLocksTheScreenAndAHoldOnTheIconUnlocksIt() {
         show()
         seekBar().assertExists()
 
@@ -175,8 +192,10 @@ class GestureLockStageTest {
         composeTestRule.mainClock.advanceTimeBy(LONG_PAST_ANY_FADE_MS)
         seekBar().assertExists()
 
-        holdOnTheStage(EMPTY_SPOT_X, EMPTY_SPOT_Y) { badgeExists() }
-        badge().assertIsDisplayed()
+        holdOnTheStage(EMPTY_SPOT_X, EMPTY_SPOT_Y)
+        composeTestRule.mainClock.advanceTimeBy(LONG_PAST_ANY_FADE_MS)
+        assertTrue("a 3-second hold on the picture did not lock", locked)
+        icon().assertIsDisplayed()
         seekBar().assertDoesNotExist()
 
         val volumeBefore = musicVolume()
@@ -186,50 +205,124 @@ class GestureLockStageTest {
         assertEquals(
             "a swipe on the brightness half claimed the window brightness while locked",
             ChosenBrightness.FOLLOW_SYSTEM,
-            composeTestRule.activity.window.attributes.screenBrightness,
+            windowBrightness(),
             BRIGHTNESS_EXACT,
         )
         tapTheVideoAwayFromEveryControl()
         composeTestRule.mainClock.advanceTimeBy(LONG_PAST_ANY_FADE_MS)
         seekBar().assertDoesNotExist()
-        badge().assertIsDisplayed()
 
-        TestShots.take("lock-badge")
-
-        holdOnTheStage(CORNER_X, CORNER_Y) { !badgeExists() }
-        badge().assertDoesNotExist()
+        holdTheIcon(PAST_THE_HOLD_MS)
+        assertFalse("a 3-second hold on the icon did not unlock", locked)
+        icon().assertDoesNotExist()
         tapTheVideoAwayFromEveryControl()
         composeTestRule.mainClock.advanceTimeBy(LONG_PAST_ANY_FADE_MS)
         seekBar().assertExists()
     }
 
     @Test
-    fun theLockButtonLocksAndSaysHowToUnlock() {
+    fun atRestNothingIsOverThePictureAndATouchBringsTheIconWhereThePadlockWas() {
         show()
-        val howToUnlock = composeTestRule.activity.getString(R.string.gesture_lock_hint)
-        val locked = composeTestRule.activity.getString(R.string.gesture_lock_badge)
+        val padlock = composeTestRule.onNodeWithTag(GESTURE_LOCK_BUTTON_TAG).assertIsDisplayed()
+        val padlockAt = padlock.fetchSemanticsNode().boundsInRoot
         TestShots.take("lock-button")
 
-        composeTestRule.onNodeWithTag(GESTURE_LOCK_BUTTON_TAG).assertIsDisplayed().performClick()
+        padlock.performClick()
         composeTestRule.mainClock.advanceTimeBy(LONG_PAST_ANY_FADE_MS)
-        seekBar().assertDoesNotExist()
-        badge().assertIsDisplayed().assertTextEquals(howToUnlock)
-        TestShots.take("lock-hint")
+        icon().assertIsDisplayed()
+        words().assertIsDisplayed().assertTextEquals(text(R.string.unlock_hint))
+        val iconAt = icon().fetchSemanticsNode().boundsInRoot
+        assertTrue("the icon at $iconAt is not over the padlock at $padlockAt", iconAt.contains(padlockAt.center))
 
-        composeTestRule.mainClock.advanceTimeBy(GESTURE_LOCK_HINT_MS)
-        badge().assertTextEquals(locked)
+        leaveItAloneUntilTheIconIsGone()
+        TestShots.take("lock-at-rest", withoutToasts = true)
+
         tapTheVideoAwayFromEveryControl()
         composeTestRule.mainClock.advanceTimeBy(LONG_PAST_ANY_FADE_MS)
-        badge().assertTextEquals(howToUnlock)
+        icon().assertIsDisplayed()
+        words().assertTextEquals(text(R.string.unlock_hint))
+        TestShots.take("lock-icon", withoutToasts = true)
+        leaveItAloneUntilTheIconIsGone()
+        assertTrue(locked)
+    }
 
-        composeTestRule.mainClock.advanceTimeBy(GESTURE_LOCK_HINT_MS)
-        badge().assertTextEquals(locked)
-        stage().performTouchInput { click(Offset(width * CORNER_X, height * CORNER_Y)) }
+    @Test
+    fun aTapOrATwoSecondHoldOnTheIconDoesNotUnlockAndSaysToKeepHolding() {
+        locked = true
+        show()
         composeTestRule.mainClock.advanceTimeBy(LONG_PAST_ANY_FADE_MS)
-        badge().assertTextEquals(howToUnlock)
 
-        holdOnTheStage(CORNER_X, CORNER_Y) { !badgeExists() }
-        badge().assertDoesNotExist()
+        icon().performClick()
+        composeTestRule.mainClock.advanceTimeBy(A_FEW_FRAMES_MS)
+        assertTrue("a tap on the icon unlocked", locked)
+        words().assertTextEquals(text(R.string.unlock_keep_holding))
+
+        icon().performTouchInput { down(center) }
+        composeTestRule.mainClock.advanceTimeBy(HALF_THE_UNLOCK_HOLD_MS)
+        words().assertTextEquals(text(R.string.unlock_holding, 2))
+        TestShots.take("lock-hold", withoutToasts = true)
+        icon().performTouchInput { up() }
+        composeTestRule.mainClock.advanceTimeBy(PAST_THE_HOLD_MS)
+        assertTrue("a short hold on the icon unlocked", locked)
+        words().assertTextEquals(text(R.string.unlock_keep_holding))
+
+        leaveItAloneUntilTheIconIsGone()
+        assertTrue(locked)
+    }
+
+    @Test
+    fun aHoldThatBeginsWithTheTouchThatShowedTheIconDoesNotUnlockAndNeitherDoesTheOldCorner() {
+        locked = true
+        show()
+        composeTestRule.mainClock.advanceTimeBy(LONG_PAST_ANY_FADE_MS)
+        val middle = icon().fetchSemanticsNode().boundsInRoot.center
+        val onTheStage = middle - stage().fetchSemanticsNode().boundsInRoot.topLeft
+        leaveItAloneUntilTheIconIsGone()
+
+        stage().performTouchInput { down(onTheStage) }
+        composeTestRule.mainClock.advanceTimeBy(UNLOCK_STAYS_MS + PAST_THE_HOLD_MS)
+        assertTrue("the touch that brought the icon up unlocked", locked)
+        icon().assertIsDisplayed()
+        stage().performTouchInput { up() }
+        leaveItAloneUntilTheIconIsGone()
+
+        holdOnTheStage(CORNER_X, CORNER_Y)
+        composeTestRule.mainClock.advanceTimeBy(PAST_THE_HOLD_MS)
+        assertTrue("the unmarked corner still unlocks", locked)
+    }
+
+    @Test
+    fun aLockKeptFromBeforeTheUpdateShowsTheIconAtOnceAndBackIsStillIgnored() {
+        locked = true
+        show()
+        composeTestRule.mainClock.advanceTimeBy(LONG_PAST_ANY_FADE_MS)
+
+        composeTestRule.runOnUiThread { composeTestRule.activity.onBackPressedDispatcher.onBackPressed() }
+        composeTestRule.mainClock.advanceTimeBy(A_FEW_FRAMES_MS)
+        assertTrue("back unlocked", locked)
+        assertFalse("back left the locked screen", composeTestRule.activity.isFinishing)
+
+        holdTheIcon(PAST_THE_HOLD_MS)
+        assertFalse("the icon of a lock kept from before did not unlock", locked)
+    }
+
+    @Test
+    fun withAScreenReaderTheIconHasANameAndUnlocksWithoutAHold() {
+        locked = true
+        show()
+        leaveItAloneUntilTheIconIsGone()
+
+        composeTestRule.onNodeWithTag(LOCKED_SHEET_TAG)
+            .assertContentDescriptionEquals(text(R.string.gesture_lock_sheet))
+            .performSemanticsAction(SemanticsActions.OnClick)
+        composeTestRule.mainClock.advanceTimeBy(LONG_PAST_ANY_FADE_MS)
+        assertTrue("asking for the controls unlocked", locked)
+
+        icon()
+            .assertContentDescriptionEquals(text(R.string.unlock_icon))
+            .performSemanticsAction(SemanticsActions.OnClick)
+        composeTestRule.mainClock.advanceTimeBy(A_FEW_FRAMES_MS)
+        assertFalse("the icon's action did not unlock", locked)
     }
 
     @Test
@@ -246,7 +339,7 @@ class GestureLockStageTest {
         holdTheSwipesButton(NOT_QUITE_THE_SWIPES_HOLD_MS)
         swipesWords().assertTextEquals(text(R.string.swipes_switch_hint_off))
         assertFalse("a 4-second hold switched the swipes off", swipesOff)
-        assertFalse("a 4-second hold on the swipes button engaged the padlock", badgeExists())
+        assertFalse("a 4-second hold on the swipes button engaged the padlock", locked)
         seekBar().assertExists()
     }
 
@@ -262,7 +355,7 @@ class GestureLockStageTest {
         swipesButton().performTouchInput { up() }
         composeTestRule.mainClock.advanceTimeBy(A_FEW_FRAMES_MS)
         assertTrue("a 5-second hold did not switch the swipes off", swipesOff)
-        assertFalse("the hold on the swipes button engaged the padlock", badgeExists())
+        assertFalse("the hold on the swipes button engaged the padlock", locked)
         swipesWords().assertTextEquals(text(R.string.swipes_switch_now_off))
         TestShots.take("swipes-off")
 
@@ -315,15 +408,14 @@ class GestureLockStageTest {
         swipesButton().performTouchInput { up() }
         composeTestRule.mainClock.advanceTimeBy(A_FEW_FRAMES_MS)
         assertFalse("a finger that slid off switched the swipes off", swipesOff)
-        assertFalse("a finger that slid off the swipes button engaged the padlock", badgeExists())
+        assertFalse("a finger that slid off the swipes button engaged the padlock", locked)
         assertEquals("sliding off the swipes button changed the volume", volumeBefore, musicVolume())
 
         seekBar().performTouchInput { down(center) }
         composeTestRule.mainClock.advanceTimeBy(PAST_THE_HOLD_MS)
-        composeTestRule.waitUntil(WAIT_FOR_THE_HOLD_MS) { badgeExists() }
         stage().performTouchInput { up() }
         composeTestRule.mainClock.advanceTimeBy(A_FEW_FRAMES_MS)
-        badge().assertIsDisplayed()
+        assertTrue("a 3-second hold on the seek bar did not lock", locked)
     }
 
     @Test
@@ -353,7 +445,7 @@ class GestureLockStageTest {
         const val SWIPE_START_Y = 0.7f
         const val SWIPE_TRAVEL = 0.4f
         const val PAST_THE_HOLD_MS = 3_600L
-        const val WAIT_FOR_THE_HOLD_MS = 5_000L
+        const val HALF_THE_UNLOCK_HOLD_MS = 1_500L
         const val LONG_PAST_ANY_FADE_MS = 2_000L
         const val BRIGHTNESS_EXACT = 0.001f
         const val A_FEW_FRAMES_MS = 100L

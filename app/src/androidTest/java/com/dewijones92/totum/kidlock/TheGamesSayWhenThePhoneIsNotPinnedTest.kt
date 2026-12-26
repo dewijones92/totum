@@ -70,7 +70,7 @@ class TheGamesSayWhenThePhoneIsNotPinnedTest {
     @Test
     fun withTheLargestLettersItIsSaidTooAndTheWayOutComesFirst() {
         PhoneInHand.shell("settings put system font_scale 2.0")
-        assertTrue(message, message.startsWith("📌 Hold top left 3s to leave."))
+        assertTrue(message, message.startsWith("📌 Tap, hold 🔓 3s to leave."))
         startAndDecline()
         TestShots.take("kids-not-pinned-largest-letters")
     }
