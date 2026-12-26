@@ -143,12 +143,13 @@ class ATvPlaysWhatThePhoneSendsTest {
 
         phone.load(1, "/p/nonsense.mp4")
         eventually("the reason reaches the phone", SLOW_MS) { phone.last?.error != null }
+        assertEquals(TvFailure.Kind.FILE, TvFailure.read(phone.last!!.error!!).kind)
         assertEquals(false, phone.last!!.ended)
         shot("tv-cannot-play")
 
         phone.load(2, "/p/missing.mp4")
         eventually("so does a file that is not there", SLOW_MS) {
-            phone.last.let { it?.load == 2L && it.error?.let(TvFailure::read)?.kind == TvFailure.Kind.NOT_REACHED }
+            phone.last.let { it?.load == 2L && it.error?.let(TvFailure::read)?.kind == TvFailure.Kind.NOT_THERE }
         }
     }
 

@@ -47,11 +47,4 @@
     <string name="playing_ended">🏁 Finished</string>
     <string name="playing_from">📱 From %1$s</string>
     <string name="playing_back_again">⏹️ Press Back again to stop</string>
-
-    <string name="cannot_picture">⚠️ This TV cannot show this picture</string>
-    <string name="cannot_sound">⚠️ This TV cannot play this sound</string>
-    <string name="cannot_reach">📡 This TV could not get it from the phone</string>
-    <string name="cannot_other_source">🔒 The phone sent an address that is not its own, so this TV did not open it</string>
-    <string name="cannot_not_on_screen">📺 Totum TV is not on the screen. Open it on the TV.</string>
-    <string name="cannot_other">⚠️ This TV could not play it</string>
 </resources>

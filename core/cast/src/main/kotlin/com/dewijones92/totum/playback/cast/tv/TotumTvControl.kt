@@ -147,13 +147,6 @@ public class TotumTvControl private constructor(
 
         private fun tooMany(waitS: Int) = "too many wrong PINs. Try again in $waitS seconds"
 
-        public fun wordsFor(failure: TvFailure): String = when (failure.kind) {
-            TvFailure.Kind.PICTURE -> "the TV cannot show this picture"
-            TvFailure.Kind.SOUND -> "the TV cannot play this sound"
-            TvFailure.Kind.NOT_REACHED -> "the TV could not fetch it from this phone"
-            TvFailure.Kind.NOT_FROM_THE_PHONE -> "Totum TV only plays what comes from this phone"
-            TvFailure.Kind.NOT_ON_SCREEN -> "Totum TV is not on the TV's screen. Open it there, and try again"
-            TvFailure.Kind.OTHER -> "the TV could not play it"
-        }
+        public fun wordsFor(failure: TvFailure): String = failure.words(TvTeller.THE_PHONE).line
     }
 }

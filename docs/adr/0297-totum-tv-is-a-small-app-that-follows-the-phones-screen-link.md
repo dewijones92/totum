@@ -47,7 +47,8 @@ has commands with numbers, a long poll, a report each second and buttons that as
 - **It loads only the phone's own streams**: paths under `/c/` or `/p/`, at the address that called. The player's data source refuses
   any other address, a manifest's included, and does not follow a redirect (OkHttp, because Media3's own source always does). It runs
   nothing it is sent and holds no account.
-- **What it cannot play is a failure with its reason**, on the TV and in the report to the phone, and never an end.
+- **What it cannot play is a failure with its reason**, on the TV and in the report to the phone, and never an end. The TV reports the
+  kind and the format; one set of words in `:core:cast` (`TvFailure.words`) says on both what went wrong, why, and what helps.
 - **The phone stays in charge.** The remote's buttons ask the phone. The TV acts by itself only when the phone does not answer.
 
 **On the phone, a Totum TV is one more nearby device** ([ADR 201](0201-nearby-device-discovery-and-shared-kotlin-dlna-and-airplay.md)).
@@ -101,6 +102,9 @@ Somebody who can also change the traffic on the way could replace the stream its
   it refuses, so the app looks whether it got on the screen, and tells the phone if not.
 - A test inside the app cannot show that: Android gives an app under test the right to open itself. `ATvIsReadyWithoutBeingOpenTest`
   drives the plain app over adb, on Android 9, 12, 14 and 16.
+- **Not proven**, because an emulator cannot show it: that a real TV wakes from standby and still hears the phone there (many switch
+  their Wi-Fi off), and that every maker leaves the service alone (some stop services in the background to save memory or power).
+  Where it does not work, opening Totum TV on the TV by hand does.
 - Not in this version: photos and album pictures ([first after it](../todos/totum-tv-photos-and-album-pictures.md); today's messages can
   carry them without a new version), subtitles, and an update check on the TV.
 - A phone whose home VPN carries the local network cannot send to it yet, and says so.

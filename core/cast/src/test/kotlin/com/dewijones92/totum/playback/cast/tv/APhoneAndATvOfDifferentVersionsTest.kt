@@ -254,7 +254,7 @@ class APhoneAndATvOfDifferentVersionsTest {
         assertStillSays(old["do"], tvAsks("ask-do"))
         assertEquals(listOf<ScreenTransportCommand>(ScreenTransportCommand.Next), buttons)
         tvAsks("ask-state-failed")
-        assertEquals("the TV cannot show this picture", control.whyFailed)
+        assertEquals(TotumTvControl.wordsFor(TvFailure(TvFailure.Kind.PICTURE, "HEVC 2160p")), control.whyFailed)
         control.load("http://203.0.113.9:1234/c/a-token/manifest.mpd", "application/dash+xml", "A song", 0, false)
         ask(phonePort, old["ask-state-ended"].with("key", key).with("load", "2"))
         assertEquals("a failure, then an honest end", listOf(true, false), ended)

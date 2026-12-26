@@ -1,0 +1,44 @@
+package com.dewijones92.totum.playback.cast.tv
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class TvFailureWordsTest {
+    @Test
+    fun `every failure says what, why and what helps, on both sides`() = TvFailure.Kind.entries.forEach { kind ->
+        TvTeller.entries.forEach { by ->
+            val said = TvFailure(kind, "HEVC 2160p").words(by)
+
+            listOf(said.what, said.why, said.helps).forEach { assertTrue("$kind by $by: $said", it.isNotBlank()) }
+            assertFalse("$kind: a why ends without its own full stop, $said", said.why.endsWith('.'))
+        }
+    }
+
+    @Test
+    fun `both sides name the same reason`() {
+        val failure = TvFailure(TvFailure.Kind.SOUND, "DTS")
+
+        assertEquals("it has no decoder for DTS", failure.words(TvTeller.THE_TV).why)
+        assertEquals("it has no decoder for DTS", failure.words(TvTeller.THE_PHONE).why)
+    }
+
+    @Test
+    fun `each side calls itself this one`() {
+        val failure = TvFailure(TvFailure.Kind.NOT_REACHED)
+
+        assertEquals("this TV could not fetch it", failure.words(TvTeller.THE_TV).what)
+        assertEquals("the phone did not answer", failure.words(TvTeller.THE_TV).why)
+        assertEquals("the TV could not fetch it", failure.words(TvTeller.THE_PHONE).what)
+        assertEquals("this phone did not answer", failure.words(TvTeller.THE_PHONE).why)
+    }
+
+    @Test
+    fun `a failure of a later version is still told, with what the TV sent`() {
+        val later = TvFailure.read("totum-tv:TOO_BRIGHT:4000 nits")
+
+        assertEquals(TvFailure.Kind.OTHER, later.kind)
+        assertTrue(later.words(TvTeller.THE_PHONE).why.contains("TOO_BRIGHT:4000 nits"))
+    }
+}

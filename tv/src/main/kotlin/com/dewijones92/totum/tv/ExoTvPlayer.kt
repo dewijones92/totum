@@ -12,7 +12,6 @@ import androidx.core.net.toUri
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
-import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Tracks
@@ -20,6 +19,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlaybackException
 import androidx.media3.exoplayer.ExoPlayer
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.domain.CodecWords
 import com.dewijones92.totum.playback.cast.tv.TvFailure
 import com.dewijones92.totum.playback.cast.tv.TvLoad
 import com.dewijones92.totum.playback.cast.tv.TvPlayer
@@ -42,6 +42,7 @@ internal class ExoTvPlayer(
     private var loaded: TvLoad? = null
     private var failure: TvFailure? = null
     private var opening = false
+    private var begun = false
     private var wanted = false
 
     override var onChange: () -> Unit = {}
@@ -70,6 +71,7 @@ internal class ExoTvPlayer(
         loaded = load
         failure = null
         opening = false
+        begun = false
         wanted = load.play
         val exo = player()
         exo.setPlaybackSpeed(load.rate)
@@ -151,6 +153,7 @@ internal class ExoTvPlayer(
     private fun look() {
         val exo = exo
         val state = exo?.playbackState ?: Player.STATE_IDLE
+        if (state == Player.STATE_READY && !opening) begun = true
         val length = exo?.duration?.takeIf { it != C.TIME_UNSET && !exo.isCurrentMediaItemLive }
         seen = Seen(
             TvPlayerNow(
@@ -200,21 +203,21 @@ internal class ExoTvPlayer(
 
         override fun onPlayerError(error: PlaybackException) {
             val format = (error as? ExoPlaybackException)?.rendererFormat
-            val kind = when {
-                error.errorCode in NETWORK_ERRORS -> TvFailure.Kind.NOT_REACHED
-                MimeTypes.isVideo(format?.sampleMimeType) -> TvFailure.Kind.PICTURE
-                MimeTypes.isAudio(format?.sampleMimeType) -> TvFailure.Kind.SOUND
-                else -> TvFailure.Kind.OTHER
-            }
-            Diag.warn(TAG, "dewidebug the player stopped: ${error.errorCodeName}", error)
-            fail(TvFailure(kind, listOfNotNull(format?.words(), error.errorCodeName).joinToString(" ")))
+            val kind = kindOf(error.errorCode, begun, format?.sampleMimeType)
+            Diag.warn(
+                TAG,
+                "dewidebug the player stopped: ${error.errorCodeName} kind=$kind begun=$begun " +
+                    "type=${format?.sampleMimeType} codecs=${format?.codecs}",
+                error,
+            )
+            fail(TvFailure(kind, format?.words()?.takeIf { kind in ABOUT_THE_FORMAT } ?: error.errorCodeName))
         }
     }
 
     private companion object {
         const val TAG = "tv-player"
         const val REST_MS = 10_000L
-        val NETWORK_ERRORS = 2_000..2_999
+        val ABOUT_THE_FORMAT = setOf(TvFailure.Kind.PICTURE, TvFailure.Kind.SOUND, TvFailure.Kind.DECODER)
     }
 }
 
@@ -226,4 +229,4 @@ private fun Tracks.cannotPlay(type: Int): String? {
 
 @OptIn(UnstableApi::class)
 private fun Format.words(): String =
-    listOfNotNull(codecs ?: sampleMimeType, height.takeIf { it > 0 }?.let { "${it}p" }).joinToString(" ")
+    listOfNotNull(CodecWords.of(sampleMimeType, codecs), height.takeIf { it > 0 }?.let { "${it}p" }).joinToString(" ")

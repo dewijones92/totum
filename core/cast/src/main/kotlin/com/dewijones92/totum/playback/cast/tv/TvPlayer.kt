@@ -39,20 +39,3 @@ public interface TvPlayer {
 
     public fun now(): TvPlayerNow
 }
-
-public data class TvFailure(val kind: Kind, val detail: String = "") {
-    public enum class Kind { PICTURE, SOUND, NOT_REACHED, NOT_FROM_THE_PHONE, NOT_ON_SCREEN, OTHER }
-
-    public fun onTheWire(): String = "$MARK${kind.name}:${detail.take(DETAIL_CHARS)}"
-
-    public companion object {
-        private const val MARK = "totum-tv:"
-        private const val DETAIL_CHARS = 200
-
-        public fun read(error: String): TvFailure {
-            val said = error.removePrefix(MARK)
-            val kind = Kind.entries.firstOrNull { it.name == said.substringBefore(':') }
-            return if (kind == null) TvFailure(Kind.OTHER, error) else TvFailure(kind, said.substringAfter(':', ""))
-        }
-    }
-}

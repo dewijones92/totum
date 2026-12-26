@@ -105,7 +105,11 @@ class TotumTvControlTest {
         Thread.sleep(200)
 
         assertEquals(listOf(true), ended.toList())
-        assertEquals("the TV cannot show this picture", control.whyFailed)
+        assertEquals(
+            "the TV cannot show this picture: it has no decoder for HEVC 2160p. " +
+                "Play it on this phone, or on another device.",
+            control.whyFailed,
+        )
 
         control.loads()
         assertNull(control.whyFailed)

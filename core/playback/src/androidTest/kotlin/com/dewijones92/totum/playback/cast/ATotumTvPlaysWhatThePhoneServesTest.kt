@@ -190,10 +190,11 @@ class ATotumTvPlaysWhatThePhoneServesTest {
         playTheFilmOnThePhone()
         connect()
 
-        tvPlayer.becomes(TvPlayerNow(load = tvPlayer.lastLoad!!.load, failure = TvFailure(TvFailure.Kind.PICTURE)))
+        val failure = TvFailure(TvFailure.Kind.PICTURE, "HEVC 2160p")
+        tvPlayer.becomes(TvPlayerNow(load = tvPlayer.lastLoad!!.load, failure = failure))
 
         eventually("the phone says why") { told.getString(CastStatus.EXTRA_CAST_FAILED_REASON) != null }
-        assertEquals("the TV cannot show this picture", told.getString(CastStatus.EXTRA_CAST_FAILED_REASON))
+        assertEquals(TotumTvControl.wordsFor(failure), told.getString(CastStatus.EXTRA_CAST_FAILED_REASON))
         assertEquals("a-film", told.getString(CastStatus.EXTRA_CAST_FAILED_ITEM))
     }
 
