@@ -24,7 +24,6 @@ public enum class Paint {
     STRAW_DARK,
     RED,
     GLASS,
-    SHADE,
 }
 
 public interface Pen {
