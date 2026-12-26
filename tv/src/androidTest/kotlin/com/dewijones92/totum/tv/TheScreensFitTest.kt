@@ -23,14 +23,17 @@ import org.junit.runner.RunWith
 class TheScreensFitTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
 
-    private fun whereIs(words: String): Rect? = instrumentation.uiAutomation.rootInActiveWindow
-        ?.findAccessibilityNodeInfosByText(words)?.firstOrNull { it.isVisibleToUser }
-        ?.let { node -> Rect().also(node::getBoundsInScreen) }
-
     private fun AccessibilityNodeInfo.all(): List<AccessibilityNodeInfo> =
         listOf(this) + (0 until childCount).mapNotNull { getChild(it) }.flatMap { it.all() }
 
-    private fun chosen(): List<String> = instrumentation.uiAutomation.rootInActiveWindow?.all().orEmpty()
+    private fun everything(): List<AccessibilityNodeInfo> =
+        instrumentation.uiAutomation.rootInActiveWindow?.all().orEmpty()
+
+    private fun whereIs(words: String): Rect? = everything()
+        .firstOrNull { it.isVisibleToUser && it.text?.contains(words) == true }
+        ?.let { node -> Rect().also(node::getBoundsInScreen) }
+
+    private fun chosen(): List<String> = everything()
         .filter { it.isFocused && it.isClickable }
         .map { button -> button.all().mapNotNull { it.text }.joinToString(" ") }
 
