@@ -686,7 +686,7 @@ class VideoPlaybackLauncher(
         if (resolved.isOneStream) {
             // Nothing to switch TO. A torrent is a single file carrying both tracks, so
             // re-preparing it changes nothing except losing your place — measured 2026-08-02,
-            // report 0.1.317: toggling the mode on a Peep Show episode restarted it at 20ms
+            // report 0.1.317: toggling the mode on a Pond Show episode restarted it at 20ms
             // from 5876ms, every time, and the video decoded on regardless because there is
             // only the one stream. Silence beats a pointless restart.
             Diag.log("playback", "${resolved.item.id.value} has one stream; staying where it is")

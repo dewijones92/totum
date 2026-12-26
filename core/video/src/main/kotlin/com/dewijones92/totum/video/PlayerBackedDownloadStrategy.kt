@@ -24,7 +24,7 @@ import java.io.File
  * The path exists because of an asymmetry Dewi hit on 2026-08-06: YouTube serves members-only
  * videos to the signed-in app and refuses them to yt-dlp, which has no account (it removed OAuth
  * login, and the app holds TV device-code tokens for InnerTube, which is a different mechanism).
- * So three Novara episodes in his queue could be played and never downloaded.
+ * So three Norvale episodes in his queue could be played and never downloaded.
  *
  * It resolves through the SAME [VideoResolver] playback uses — so whatever reaches a video for
  * playing reaches it for downloading, with no second idea of how to get at a stream — and then

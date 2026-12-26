@@ -26,7 +26,7 @@ import kotlinx.coroutines.withContext
  * The player's backdrop, tinted by whatever is playing.
  *
  * Dewi, 2026-08-07, asked which redesign option was "more sexy" and this is the answer: the surface
- * takes its colour from the artwork, so a Novara episode and a tennis highlight no longer look
+ * takes its colour from the artwork, so a Norvale episode and a tennis highlight no longer look
  * identical. It is what makes a player feel like a product rather than a screen.
  *
  * **One flag, because it cuts against a recorded decision.** `CLAUDE.md` says dynamic colour is OFF
