@@ -101,6 +101,7 @@ internal class Bench(private val receiver: Receiver, private val media: File, pr
         Kind.SONG -> request("song", "song.m4a", at)
         Kind.SAVED_FILM -> request("saved", "video.mp4", at)
         Kind.PHONE_VIDEO -> request("camera", "camera.mp4", at)
+        Kind.UPRIGHT_VIDEO -> request("upright", "upright.mp4", at)
         Kind.YOUTUBE -> request("youtube", "", at).copy(url = web("$PLAYS_YOUTUBE/picture.mp4"), cast = asYouTube())
         Kind.SONG_WITH_A_VIDEO -> requestFor(Kind.YOUTUBE, at).copy(
             picture = aSongWithAVideo.picture != Picture.NO,
@@ -163,25 +164,26 @@ internal class Bench(private val receiver: Receiver, private val media: File, pr
         val moved = (place(receiver.seen()) ?: 0) - at
         return when {
             moved !in MOVES_MS / 2..MOVES_MS * 2 -> "it stands: moved ${moved}ms in ${MOVES_MS}ms from ${at}ms"
-            kind.shows == Shows.FILM -> noPicture(shot)
+            kind == Kind.UPRIGHT_VIDEO -> noPicture(shot, TOP_OF_AN_UPRIGHT_ONE, BOTTOM_OF_AN_UPRIGHT_ONE)
+            kind.shows == Shows.FILM -> noPicture(shot, LEFT_HALF, RIGHT_HALF)
             ended.isNotEmpty() -> "it was called ended while it played"
             else -> null
         }
     }
 
-    private fun noPicture(first: File): String? {
+    private fun noPicture(first: File, green: Part, moves: Part): String? {
         val from = System.currentTimeMillis()
-        while (Shot(first).greenOnTheLeft() < GREEN_SHARE && System.currentTimeMillis() - from < COMES_UP_MS) {
+        while (Shot(first).greenIn(green) < GREEN_SHARE && System.currentTimeMillis() - from < COMES_UP_MS) {
             Thread.sleep(LOOK_MS)
             receiver.screenshot(first)
         }
         Thread.sleep(MOVES_MS / 2)
         val second = File(first.path.replace(".png", "-later.png")).also(receiver::screenshot)
         val before = Shot(first)
-        val green = before.greenOnTheLeft()
-        val changed = before.changedOnTheRight(Shot(second))
+        val isGreen = before.greenIn(green)
+        val changed = before.changedIn(moves, Shot(second))
         return when {
-            green < GREEN_SHARE -> "the film is not on the screen: only ${(green * PERCENT).toInt()}% of its left half"
+            isGreen < GREEN_SHARE -> "the film is not as it should be: ${(isGreen * PERCENT).toInt()}% green in $green"
             changed < CHANGED_SHARE -> "the picture stands still"
             else -> null
         }
@@ -233,22 +235,31 @@ internal class Bench(private val receiver: Receiver, private val media: File, pr
 
 private fun short(kind: Kind) = if (kind.shows == Shows.SONG) "short.m4a" else "short.mp4"
 
+private data class Part(val left: Double, val right: Double, val top: Double, val bottom: Double)
+
+private val LEFT_HALF = Part(left = 0.0, right = 0.5, top = 0.0, bottom = 1.0)
+private val RIGHT_HALF = Part(left = 0.5, right = 1.0, top = 0.0, bottom = 1.0)
+private val TOP_OF_AN_UPRIGHT_ONE = Part(left = 0.42, right = 0.58, top = 0.0, bottom = 0.5)
+private val BOTTOM_OF_AN_UPRIGHT_ONE = Part(left = 0.42, right = 0.58, top = 0.5, bottom = 1.0)
+
 private class Shot(file: File) {
     private val image = checkNotNull(ImageIO.read(file)) { "$file is not a picture" }
 
-    private fun share(from: Int, to: Int, test: (x: Int, y: Int) -> Boolean): Double {
-        val spots = (from until to step EVERY).flatMap { x -> (0 until image.height step EVERY).map { y -> x to y } }
+    private fun share(part: Part, test: (x: Int, y: Int) -> Boolean): Double {
+        val across = (image.width * part.left).toInt() until (image.width * part.right).toInt() step EVERY
+        val down = (image.height * part.top).toInt() until (image.height * part.bottom).toInt() step EVERY
+        val spots = across.flatMap { x -> down.map { y -> x to y } }
         return spots.count { (x, y) -> test(x, y) }.toDouble() / spots.size
     }
 
     private fun colours(x: Int, y: Int) = java.awt.Color(image.getRGB(x, y)).let { listOf(it.red, it.green, it.blue) }
 
-    fun greenOnTheLeft(): Double = share(0, image.width / 2) { x, y ->
+    fun greenIn(part: Part): Double = share(part) { x, y ->
         val (red, green, blue) = colours(x, y)
         green > BRIGHT && red < DARK && blue < DARK
     }
 
-    fun changedOnTheRight(later: Shot): Double = share(image.width / 2, image.width) { x, y ->
+    fun changedIn(part: Part, later: Shot): Double = share(part) { x, y ->
         colours(x, y).zip(later.colours(x, y)).any { (before, after) -> abs(before - after) > DIFFERENT }
     }
 
