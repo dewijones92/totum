@@ -47,6 +47,7 @@ private class ALineThatCuts : Interceptor {
     var bytesPerLease = Int.MAX_VALUE
     var tooManyAsked = false
     var rangesIgnored = false
+    var answersFromTheStart = false
 
     override fun intercept(chain: Interceptor.Chain): Response {
         val path = chain.request().url.encodedPath
@@ -60,8 +61,9 @@ private class ALineThatCuts : Interceptor {
         if (ranOut) return answer.code(403).body(Buffer().asResponseBody()).build()
         if (tooManyAsked) return answer.code(429).body(Buffer().asResponseBody()).build()
         if (rangesIgnored) return answer.code(200).body(cutting(bytes)).build()
-        return answer.code(206).header("Content-Range", "bytes $from-$to/${bytes.size}")
-            .body(cutting(bytes.copyOfRange(from, to + 1))).build()
+        val begins = if (answersFromTheStart) 0 else from
+        return answer.code(206).header("Content-Range", "bytes $begins-$to/${bytes.size}")
+            .body(cutting(bytes.copyOfRange(begins, to + 1))).build()
     }
 
     private fun cutting(bytes: ByteArray) = object : ForwardingSource(Buffer().write(bytes)) {
@@ -121,13 +123,16 @@ class APictureThatIsCutGoesOnTest {
                 VideoQuality("1080", "1080p", 1080, address("/video", itag), address("/audio", 251))
                     .takeUnless { lookupsFail }
             },
-            fetch = RangedFetch(OkHttpClient.Builder().addInterceptor(line).build(), chunkBytes = chunkBytes),
+            fetch = inRanges(),
             merge = { video, audio, out -> null.also { out.writeBytes(video.readBytes() + audio.readBytes()) } },
             forgetAddress = {
                 lease++
                 lookupsFail = lookupsFail || lookupsFailAfterARefusal
             },
         )
+
+    private fun inRanges() =
+        RangedFetch(OkHttpClient.Builder().addInterceptor(line).build(), chunkBytes = chunkBytes)
 
     private fun assertStoppedByTheNetwork(state: DownloadState) =
         assertEquals("$state", DownloadFailureCause.NETWORK, (state as DownloadState.Failed).cause)
@@ -411,4 +416,20 @@ class APictureThatIsCutGoesOnTest {
         assertTrue(given.audioOnly)
         assertArrayEquals(sound, target.readBytes())
     }
+
+    @Test
+    fun `a part keeps exactly its own bytes when the server answers with the whole file or from another place`() =
+        runTest {
+            val begun = picture.copyOf(2 * MIB)
+            listOf(true, false).forEach { sendsTheWholeFile ->
+                line.rangesIgnored = sendsTheWholeFile
+                line.answersFromTheStart = !sendsTheWholeFile
+                val part = File(temp.root, "part").apply { writeBytes(begun) }
+
+                val stopped = inRanges().fetch(address("/video", itag), part, goOn = true) {}
+
+                assertArrayEquals("the whole file sent: $sendsTheWholeFile", begun, part.readBytes())
+                assertTrue("$stopped", stopped?.reason.orEmpty().startsWith("the server sent"))
+            }
+        }
 }
