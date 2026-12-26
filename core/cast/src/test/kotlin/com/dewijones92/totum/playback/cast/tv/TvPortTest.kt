@@ -84,6 +84,10 @@ class TvPortTest {
 
     @Test
     fun `an unknown phone, a wrong secret and a changed call are all refused alike`() {
+        assertEquals("the paired phone's own call is let in", 200, ask(come()).first)
+        assertEquals(1, invitations.size)
+        invitations.clear()
+
         refused(come(phone = "b"), why = "NOT_PAIRED")
         refused(come(secret = "secret-b"), why = "NOT_PAIRED")
         refused(come().replace("port=8765", "port=8080"), why = "NOT_PAIRED")

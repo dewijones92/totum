@@ -129,6 +129,9 @@ class BrowserControlTest {
     @Test
     fun `what the browser cannot play ends once as failed with its reason, and the next item starts clean`() {
         control.load("u1", "application/dash+xml", "A", 0, picture = false)
+        report(load = 1, pos = 0)
+        assertTrue(ended.isEmpty())
+        assertNull(control.whyFailed)
 
         repeat(2) { report(load = 1, pos = 0, playing = 0, error = "cannot-play:FORMAT:shaka 4032") }
         assertEquals(listOf(true), ended)

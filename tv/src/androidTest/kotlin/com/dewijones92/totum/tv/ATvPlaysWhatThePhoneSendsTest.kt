@@ -111,8 +111,10 @@ class ATvPlaysWhatThePhoneSendsTest {
         Thread.sleep(DRAWN_MS)
         assertEquals(paused.toDouble(), phone.last!!.positionMs.toDouble(), 100.0)
 
-        val length = onMain { home.player.exo!!.duration }
-        phone.send("""{"do":"seek","pos":${length - 1_500}}""")
+        val nearTheEnd = onMain { home.player.exo!!.duration } - 1_500
+        assertTrue("it is not there yet: $paused of $nearTheEnd", paused < nearTheEnd - 1_500)
+        phone.send("""{"do":"seek","pos":$nearTheEnd}""")
+        eventually("the phone hears the jump") { phone.last.let { it?.ended == false && it.positionMs >= nearTheEnd } }
         phone.send("""{"do":"play"}""")
         eventually("the end reaches the phone", SLOW_MS) { phone.last.let { it?.ended == true && it.error == null } }
     }

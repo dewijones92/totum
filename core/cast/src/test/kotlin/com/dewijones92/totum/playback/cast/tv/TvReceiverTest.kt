@@ -102,6 +102,7 @@ class TvReceiverTest {
 
         phone.stream(3)
         eventually("the next good one plays") { phone.last.let { it?.load == 3L && it.error == null } }
+        assertEquals(3L, player.lastLoad?.load)
     }
 
     @Test

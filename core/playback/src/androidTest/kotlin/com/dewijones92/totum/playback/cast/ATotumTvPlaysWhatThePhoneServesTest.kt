@@ -186,6 +186,7 @@ class ATotumTvPlaysWhatThePhoneServesTest {
         receiver.press(TvKey.NEXT)
         eventually("the remote asks for the next one") { skips == listOf(SkipDirection.NEXT) }
 
+        assertTrue("the phone's own player was not that far", onMain { phone.currentPosition } < 9_000L)
         onMain { nearby.disconnect() }
         eventually("the TV waits again") { face is TvFace.Waiting }
         assertTrue(onMain { phone.currentPosition } in 9_000L..12_000L)
