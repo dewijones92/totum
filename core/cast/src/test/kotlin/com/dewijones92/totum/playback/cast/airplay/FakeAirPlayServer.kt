@@ -179,9 +179,7 @@ internal class FakeAirPlayServer(
             val state = ConnState()
 
             while (!closed.get()) {
-                val req = readNextRequest(state.cipher, rawIn) ?: break
-                requests += "${req.method} ${req.uri}"
-                if (hangsUpWhenAsked && req.uri == "/playback-info") break
+                val req = nextToAnswer(state.cipher, rawIn) ?: break
                 val respHeaders = linkedMapOf<String, String>()
                 req.headers["cseq"]?.let { respHeaders["CSeq"] = it }
                 val (reply, enableKeys) = dispatchRequest(req, state)
@@ -194,6 +192,12 @@ internal class FakeAirPlayServer(
                 }
             }
         }
+    }
+
+    private fun nextToAnswer(cipher: HapCipherChannel?, rawIn: java.io.InputStream): RtspRequest? {
+        val req = readNextRequest(cipher, rawIn) ?: return null
+        requests += "${req.method} ${req.uri}"
+        return req.takeUnless { hangsUpWhenAsked && it.uri == "/playback-info" }
     }
 
     private fun readNextRequest(cipher: HapCipherChannel?, rawIn: java.io.InputStream): RtspRequest? = try {
