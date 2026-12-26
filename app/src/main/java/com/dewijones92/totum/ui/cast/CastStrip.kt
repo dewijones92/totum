@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
 import com.dewijones92.totum.domain.QualityLabel
+import com.dewijones92.totum.domain.pictureHeightName
 import com.dewijones92.totum.domain.plainName
 import com.dewijones92.totum.playback.CastProblem
 import com.dewijones92.totum.playback.CastStage
@@ -135,7 +136,7 @@ private fun CastQualityLine(state: PlaybackState, device: String) {
     val shown = QualityLabel(height, state.castVideoCodec.takeIf { height == best }).text
     Text(
         if (best != null && best > height) {
-            stringResource(R.string.cast_strip_quality_climbing, shown, device, "${best}p")
+            stringResource(R.string.cast_strip_quality_climbing, shown, device, pictureHeightName(best))
         } else {
             stringResource(R.string.cast_strip_quality, shown, device)
         },

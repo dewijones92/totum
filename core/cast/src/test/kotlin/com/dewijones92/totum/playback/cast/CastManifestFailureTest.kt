@@ -38,7 +38,7 @@ class CastManifestFailureTest {
 
         repeat(3) { assertEquals(502, get(url).first) }
 
-        assertEquals(listOf<Pair<String, String?>>("a" to CastFailures.TRACK_LIST_AT_THE_END), tv.failures)
+        assertEquals(listOf<Pair<String, String?>>("a" to CastFailures.trackListAtTheEnd), tv.failures)
         assertTrue(tv.stages.toString(), tv.stages.none { it.second == null })
     }
 

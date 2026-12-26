@@ -2,7 +2,7 @@
 title: A bad network pauses a download and never fails it, and one retry brain keeps the bytes
 kind: adr
 status: accepted
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 # 212. A bad network pauses a download and never fails it, and one retry brain keeps the bytes
@@ -286,7 +286,8 @@ Found by reading in bug hunt 8. The cause was read from the failure's text alone
     while eight wait. A minute after fewer than eight do, it goes over the queue again.
   - A block can last for days, and then the signed-in route still brings most videos. Eight that no route can fetch must not hold
     those up. So while eight wait, one further video is asked for each hour, and when a video lands, videos are asked for again until
-    eight more wait.
+    eight more wait. The landing is read from what the download manager reports, not in the lane that asked, because a lane is
+    given up whenever the queue is gone over again.
 - **When both routes fail, the second one's reason decides only if it is one that passes**: the network, a full disk, or the wait.
   It is then the row's only text, because the store would read "members-only" in a joined one after a restart; the first reason is
   in the log. Otherwise the first reason decides, as before, and is carried as a value.
@@ -294,3 +295,47 @@ Found by reading in bug hunt 8. The cause was read from the failure's text alone
   rate limit for a bot check. The Pi's look-up of a live stream does (`YtDlpLiveHls`).
 - Tested by `DownloadFailedByTest`, `DownloadFailureCauseTest`, `ToldToWaitTest`, `RetryPolicyTest`, `FallbackDownloadStrategyTest`,
   `PoliteDownloadTest`, `ABadConnectionPausesADownloadTest` and `AnOfflineQueueDoesNotParkEveryItemTest`.
+
+## Amendment, 25 December 2026: a picture that is cut goes on where it stopped, and after four poor tries its sound is given
+
+The signed-in route fetched the picture first, then the sound, into a folder it deleted at every start and end, and any failure
+ended as a finished copy of the sound only. A cut line lost the picture for good; had the failure only been called the network,
+the same picture would have been fetched from zero for ever.
+
+- **The sound comes first.** It is small, so it is whole early.
+- **The parts stay when what stopped them passes** (the network, the wait YouTube asks for), in `<name>.parts` (`KeptStreams`,
+  `:core:data`). They go when the video is whole, when the download is cancelled or deleted or fails for good, and after 7 days
+  untouched or over 8 GiB, which is now one rule with the engine's own bytes (`dropIfOutlived`). An upgrade has another file
+  name, and uses the same folder. They are not kept in the engine's folder: a "members-only" from yt-dlp clears that one.
+- **The same file?** The address can change from one try to the next, so each part has a note of its `itag`, `clen`, `lmt` and `xtags`. The
+  same note goes on from the byte it had, and the server's `Content-Range` must agree. Another note starts the part afresh, once;
+  a second time only the sound is fetched. `lmt` is optional: no address in our tests has it. Without it a new encoding of
+  exactly the same length would not be noticed.
+- **Another height asked for counts afresh.** The parts remember the height they were asked for. When a person asks for another one, the
+  poor tries, the restart, the fresh addresses and "only the sound from now on" all start again. Under one ask a file that changes
+  is always counted, even when only its `itag` changed: the height is fixed for all tries of one ask, but the stream is picked again
+  at each try, so it can flip by itself, and not counting that would start from zero for ever.
+- **Refused halfway: a fresh address, up to five.** A lookup is remembered until half an hour before it runs out, and an address belongs to
+  the network it was asked from (ADR 189), so a phone that leaves Wi-Fi is refused with most of the film here. The remembered lookup is
+  forgotten, a new one is asked for, a young address is given its few seconds (ADR 13), and the picture goes on in the same try.
+  A journey can change network more than once, so a later refusal gets another one when the film is at least 1 MiB further than at the
+  refusal before, and there are five for each ask at most (2026-12-26; it was one). The cap is there because an address that only
+  ever gives a little would otherwise cost a lookup for every MiB. The count is kept beside the parts, so a restart of the app does not
+  begin it again; giving the picture up, or another height, does. Being told to wait is no refusal and uses none of them. After the
+  last one, or two refusals with no progress between them, the sound is given, the half picture stays, and the row says "🎧 The
+  sound is here. The picture stopped at 40% because YouTube stopped giving it". A lookup that
+  finds no picture while parts are kept is one more poor try, never the end at once: a phone that changes its network gets no answer
+  either, and it cannot tell that from a video that is gone. After four the sound that is here is given with the same sentence. When
+  yt-dlp was told to wait just before, the empty lookup waits as told instead, and is no poor try. A picture refused at its first byte gives the sound at once, as before.
+- **The kept parts count as space taken** by the file they belong to (`bytesWithItsKeptParts`): on its row, in the storage line and in
+  the clean-up suggestions. Deleting the file deletes them.
+- **No `clen`, no repeats.** One try, then the sound, and while that sound is still being fetched the picture is not asked for.
+- **When the sound is given instead:** at once when the picture is refused at its first byte, as before. On a bad line after four tries in a row
+  that each got less than 1 MiB further than any try before. A try that ended with no usable connection, or because YouTube asked
+  us to wait, does not count. With the ladder that is about 20 minutes, or 5 if not even the first try got anywhere.
+- **The row says it:** "🎧 The sound is here. The picture stopped at 40% because the connection kept dropping". It is remembered as
+  a replacement that failed (`FailedUpgrade`), so it is there after a restart. The half picture stays, and asking for the video
+  again goes on from it. The Pi's finished copy may still come by itself, unlike after a failure for good.
+- The sound cannot be played while the picture is still tried: a row both ready and coming would need a state of its own.
+- Tested by `APictureThatIsCutGoesOnTest`, `KeptStreamsTest`, `AReplacementThatFailsIsRememberedTest`, `HomeDownloadsTest`,
+  `LibraryViewModelTest` and `ASoundWhosePictureStoppedSaysSoTest`.

@@ -150,6 +150,19 @@ class SubscriptionShortsTest {
     }
 
     @Test
+    fun `a short that two channels list comes once, as a list cannot show one id twice`() = runTest {
+        val both = object : YouTubeChannel by FakeYouTubeChannel() {
+            override suspend fun shorts(channelId: String, after: PageToken?): ChannelVideos =
+                ChannelVideos.Success(Page.last(listOf(short("made-together"), short("$channelId-own"))))
+        }
+
+        val shorts = SubscriptionShorts(both).forFeed(listOf(feedItem("UCaaa", "Alpha"), feedItem("UCbbb", "Beta")))
+
+        assertEquals(listOf("made-together", "UCaaa-own", "UCbbb-own"), shorts.map { it.id.value })
+        assertEquals("the channel nearest the top has it", "Alpha", shorts.first().author)
+    }
+
+    @Test
     fun `an empty feed asks nothing`() = runTest {
         SubscriptionShorts(channels()).forFeed(emptyList())
 

@@ -26,12 +26,13 @@ import android.view.ViewOutlineProvider
 import android.view.WindowManager
 import android.widget.FrameLayout
 import androidx.core.content.ContextCompat
+import com.dewijones92.totum.common.DeviceWord
 import com.dewijones92.totum.common.Diag
 import kotlin.math.abs
 import kotlin.math.max
 
 internal fun whyNoFace(show: () -> Boolean, hide: () -> Unit): String? = runCatching(show).fold(
-    onSuccess = { shown -> if (shown) null else "this phone has no front camera" },
+    onSuccess = { shown -> if (shown) null else "${DeviceWord.thisDevice} has no front camera" },
     onFailure = {
         Diag.warn("recorder", "dewidebug recorder face bubble could not be shown", it)
         hide()

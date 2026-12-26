@@ -22,6 +22,7 @@ import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.QualityLabel
+import com.dewijones92.totum.domain.pictureHeightName
 import com.dewijones92.totum.domain.pillar
 import com.dewijones92.totum.domain.titleOf
 import com.dewijones92.totum.downloads.DownloadChooser
@@ -100,7 +101,7 @@ private fun BeyondThisDevice(limit: PictureLimit) {
 internal fun videoChoiceText(height: Int?, known: QualityLabel?): String = when {
     known != null && height != null -> stringResource(R.string.download_choice_video_label, known.text)
     known != null -> stringResource(R.string.download_choice_video_best_label, known.text)
-    height != null -> stringResource(R.string.download_choice_video_height, height)
+    height != null -> stringResource(R.string.download_choice_video_label, pictureHeightName(height))
     else -> stringResource(R.string.download_choice_video_best)
 }
 

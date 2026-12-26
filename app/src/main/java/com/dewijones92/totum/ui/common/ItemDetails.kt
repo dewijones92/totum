@@ -118,6 +118,7 @@ internal fun DetailsSection(item: MediaItem) {
                 ShownOn.ITEM_MENU,
                 Modifier.padding(vertical = 4.dp),
                 MaterialTheme.typography.bodyMedium,
+                saysOffline = true,
             )
         }
     }

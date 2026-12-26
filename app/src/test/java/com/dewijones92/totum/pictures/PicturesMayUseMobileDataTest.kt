@@ -1,6 +1,6 @@
 package com.dewijones92.totum.pictures
 
-import com.dewijones92.totum.mobiledata.BYTES_PER_MB
+import com.dewijones92.totum.domain.BYTES_PER_MB
 import com.dewijones92.totum.mobiledata.MobileDataState
 import com.dewijones92.totum.settings.AppPreferences
 import org.junit.Assert.assertFalse

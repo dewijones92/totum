@@ -2,13 +2,15 @@
 title: Everything you can play says where it is kept
 kind: adr
 status: accepted
-updated: 2026-12-24
+updated: 2026-12-26
 ---
 
 # 278. Everything you can play says where it is kept
 
 - Status: Accepted
 - Date: 2026-12-24
+- Amended: 2026-12-26 by [ADR 292](0292-the-copy-in-your-hand-comes-first-and-says-so.md): the words for a copy, which copy stands out, one word for the
+  device, and `☁️ Online only` for a radio and Discover. The answers of `keptWhere` are unchanged; the words quoted below are the old ones.
 - Extends: [ADR 209](0209-every-row-and-the-item-page-say-where-copies-are-and-what-they-are.md) (the words for a copy),
   [ADR 264](0264-a-pin-says-what-its-row-says-and-pins-can-be-rearranged.md) (what a pin's card says)
 - Exceptions: recorded in [ADR 108](0108-consistent-everywhere-and-its-recorded-exceptions.md)

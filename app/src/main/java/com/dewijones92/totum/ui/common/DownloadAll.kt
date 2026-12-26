@@ -16,6 +16,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
+import com.dewijones92.totum.domain.CopyPlace
 import com.dewijones92.totum.domain.OfflineCount
 import com.dewijones92.totum.downloads.CollectionDownloads
 import com.dewijones92.totum.downloads.WholeList
@@ -24,18 +25,23 @@ import com.dewijones92.totum.ui.music.MusicButton
 const val DOWNLOAD_ALL_TAG: String = "download-all"
 const val OFFLINE_LINE_TAG: String = "offline-line"
 
-fun offlineText(resources: Resources, offline: OfflineCount, moreToRead: Boolean = false): String {
+fun offlineText(resources: Resources, offline: OfflineCount, moreToRead: Boolean = false): String =
+    offlineLine(resources, offline, moreToRead).text
+
+/** How much of a collection is on this device, in the look a copy that is here has everywhere. */
+internal fun offlineLine(resources: Resources, offline: OfflineCount, moreToRead: Boolean = false): KeptLine {
     val here = when {
         moreToRead -> resources.getString(R.string.offline_on_phone_so_far, offline.downloaded, offline.total)
         offline.complete && offline.cannot == 0 ->
             resources.getQuantityString(R.plurals.offline_all, offline.total, offline.total)
         else -> resources.getString(R.string.offline_on_phone, offline.downloaded, offline.total)
     }
-    return listOfNotNull(
-        here,
+    val rest = listOfNotNull(
         offline.inProgress.takeIf { it > 0 }?.let { resources.getQuantityString(R.plurals.offline_coming, it, it) },
-        offline.cannot.takeIf { it > 0 }?.let { resources.getQuantityString(R.plurals.offline_cannot, it, it) },
-    ).joinToString(" · ")
+        offline.cannot.takeIf { it > 0 }?.let { resources.getQuantityString(R.plurals.online_only_count, it, it) },
+    ).joinToString(FACT_SEPARATOR)
+    val look = if (offline.downloaded > 0) KeptLook.HERE else KeptLook.QUIET
+    return KeptLine(here, CopyPlace.PHONE, look, rest)
 }
 
 fun wholeListText(resources: Resources, whole: WholeList): String = listOfNotNull(
@@ -46,11 +52,10 @@ fun wholeListText(resources: Resources, whole: WholeList): String = listOfNotNul
 @Composable
 fun OfflineLine(offline: OfflineCount, moreToRead: Boolean = false) {
     if (offline.total == 0) return
-    val done = offline.complete && !moreToRead
     Text(
-        text = offlineText(LocalResources.current, offline, moreToRead),
+        text = offlineLine(LocalResources.current, offline, moreToRead).styled(),
         style = MaterialTheme.typography.bodyMedium,
-        color = if (done) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp).testTag(OFFLINE_LINE_TAG),
     )
 }

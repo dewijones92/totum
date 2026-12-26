@@ -438,7 +438,7 @@ class TargetsRepositoryTest {
 
         val answer = repository.playOnly("lg-tv", listOf(phoneVideo), null, "a test")
 
-        assertEquals(HomeAnswer.No(PhoneFiles.HOME_WIFI_ONLY, 412), answer)
+        assertEquals(HomeAnswer.No(PhoneFiles.homeWifiOnly, 412), answer)
         assertTrue(api.queued.isEmpty())
         assertTrue(playedHere.isEmpty())
     }

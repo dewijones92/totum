@@ -49,7 +49,7 @@ internal suspend fun PhoneFileSharing.prepared(label: String, request: TargetQue
     )
     if (onHomeWifi == false) {
         Diag.warn("targets", "dewidebug $label: refusing $files phone file(s): this phone is not on the home Wi-Fi")
-        return Prepared.Refuse(PhoneFiles.HOME_WIFI_ONLY)
+        return Prepared.Refuse(PhoneFiles.homeWifiOnly)
     }
     return when (val shared = PhoneFiles.share(request.items, ::share)) {
         is PhoneShare.Ready -> {

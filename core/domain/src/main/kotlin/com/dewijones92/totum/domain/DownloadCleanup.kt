@@ -31,11 +31,10 @@ public fun DownloadedMedia.asCleanupCandidate(sizeBytes: Long, finished: Boolean
 
 public data class CleanupRules(
     val notOpenedFor: Duration = 30.days,
-    val bigOverBytes: Long = BIG_OVER_MEGABYTES * BYTES_PER_MEGABYTE,
+    val bigOverBytes: Long = BIG_OVER_MEGABYTES * BYTES_PER_MB,
 )
 
 private const val BIG_OVER_MEGABYTES = 500L
-private const val BYTES_PER_MEGABYTE = 1024L * 1024L
 
 public fun suggestCleanup(
     candidates: List<CleanupCandidate>,

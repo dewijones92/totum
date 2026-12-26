@@ -35,8 +35,6 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.domain.CleanupGroup
 import com.dewijones92.totum.domain.CleanupRules
 import com.dewijones92.totum.domain.CleanupSuggestion
-import com.dewijones92.totum.domain.DownloadState
-import com.dewijones92.totum.domain.DownloadedMedia
 import com.dewijones92.totum.domain.KeptWhere
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PiSays
@@ -166,6 +164,7 @@ fun CleanupReview(
                                     entry.kept(piSaysOf(id)),
                                     id.value,
                                     ShownOn.CLEAN_UP,
+                                    nothingHere = false,
                                     style = MaterialTheme.typography.bodySmall,
                                 )
                             }
@@ -186,9 +185,7 @@ fun CleanupReview(
 }
 
 private fun LibraryViewModel.Entry.kept(pi: PiSays): KeptWhere =
-    keptWhere(item.id, media.asState(), sizeBytes.takeIf { it > 0 }, pi)
-
-private fun DownloadedMedia.asState() = DownloadState.Downloaded(localPath, audioOnly = audioOnly, height = height)
+    keptWhere(item.id, media.state, sizeBytes.takeIf { it > 0 }, pi)
 
 @Composable
 fun CleanupReviewOf(

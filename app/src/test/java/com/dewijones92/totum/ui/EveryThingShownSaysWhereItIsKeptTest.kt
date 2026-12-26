@@ -1,6 +1,7 @@
 package com.dewijones92.totum.ui
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
@@ -41,5 +42,17 @@ class EveryThingShownSaysWhereItIsKeptTest {
             agreedToSayNothing.keys.toSortedSet(),
             silent,
         )
+    }
+
+    @Test
+    fun `a text says where a copy is in the words of ADR 292, not in the ones it had before`() {
+        val old = Regex(
+            "ready offline|saved offline|only be streamed|On 🏠 Pi|this 📱 Phone|📥 [Oo]n the phone|to 📱 Phone</",
+        )
+        val texts = File("src/main/res/values").walkTopDown().filter { it.extension == "xml" }.toList()
+        assertTrue("the texts were not found", texts.isNotEmpty())
+        val back = texts.flatMap { file -> file.readLines().filter(old::containsMatchIn).map { "${file.name}: $it" } }
+
+        assertEquals("say it as KeptLines does: On this phone, Also on the Pi, Online only", emptyList<String>(), back)
     }
 }

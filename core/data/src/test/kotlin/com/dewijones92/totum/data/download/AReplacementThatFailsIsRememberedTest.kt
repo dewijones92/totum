@@ -6,12 +6,15 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.ONLY_ITS_SOUND
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.domain.StoppedAt
 import com.dewijones92.totum.domain.asPlayable
+import com.dewijones92.totum.domain.pictureStoppedAt
 import com.dewijones92.totum.domain.saysNoSmallerCopy
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -145,6 +148,76 @@ class AReplacementThatFailsIsRememberedTest {
         assertEquals(DownloadState.Failed(ONLY_ITS_SOUND), manager.failedUpgrades.value.getValue(id).failure)
         assertEquals(held, store.get(id))
         assertEquals("2160p", File((held as DownloadState.Downloaded).localPath).readText())
+    }
+
+    private val pictureStopped =
+        DownloadState.Downloaded("put where it goes", audioOnly = true, pictureStoppedAt = StoppedAt(40))
+
+    private fun streamsAreKept() = temp.root.listFiles()!!.any { it.name.endsWith(".parts") }
+
+    private fun keepSomeStreams() = File(temp.root, DownloadFileNames.current(id)).keptStreamsDir().run {
+        mkdirs()
+        File(this, "video").writeText("half")
+    }
+
+    @Test
+    fun `a sound given because its picture stopped says so, also after a restart, and Retry asks for the video`() =
+        runTest {
+            keepSomeStreams()
+            val manager = app(Answers(pictureStopped, 720))
+            manager.download(item, audioOnly = false)
+            advanceUntilIdle()
+
+            assertEquals(StoppedAt(40), (manager.observe(id).first() as DownloadState.Downloaded).pictureStoppedAt)
+            val afterARestart = app(Answers()).observe(id).first() as DownloadState.Downloaded
+            assertEquals(StoppedAt(40), afterARestart.pictureStoppedAt)
+            val onTheDownloadsPage = manager.observeDownloaded().first().single().state
+            assertEquals("the Downloads page says it too", StoppedAt(40), onTheDownloadsPage.pictureStoppedAt)
+            assertTrue("the half picture stays for later", streamsAreKept())
+
+            manager.retry(id)
+            advanceUntilIdle()
+
+            val video = manager.observe(id).first() as DownloadState.Downloaded
+            assertEquals(false, video.audioOnly)
+            assertEquals(null, video.pictureStoppedAt)
+            assertTrue("the whole video needs no half picture", !streamsAreKept())
+        }
+
+    @Test
+    fun `a picture that stops over the sound held brings its sound and leaves the half picture, a delete neither`() =
+        runTest {
+            keepSomeStreams()
+            val manager = app(Answers(0, pictureStopped.copy(pictureStoppedAt = StoppedAt(60, refused = true))))
+            manager.download(item, audioOnly = true)
+            advanceUntilIdle()
+            manager.download(item, audioOnly = false)
+            advanceUntilIdle()
+
+            val held = manager.observe(id).first() as DownloadState.Downloaded
+            assertEquals("sound", File(held.localPath).readText())
+            assertEquals(StoppedAt(60, refused = true), held.pictureStoppedAt)
+            assertTrue(streamsAreKept())
+
+            manager.delete(id)
+            assertTrue(!streamsAreKept())
+        }
+
+    @Test
+    fun `a picture that stops over the video held leaves that video, and the half picture stays for later`() = runTest {
+        val manager = app(Answers(720, pictureStopped))
+        manager.download(item, audioOnly = false)
+        advanceUntilIdle()
+        keepSomeStreams()
+        manager.replace(item, audioOnly = false, maxHeight = 1080)
+        advanceUntilIdle()
+
+        val held = manager.observe(id).first() as DownloadState.Downloaded
+        assertEquals("720p", File(held.localPath).readText())
+        assertEquals(null, held.pictureStoppedAt)
+        assertEquals(null, manager.observeDownloaded().first().single().pictureStoppedAt)
+        assertEquals(StoppedAt(40), manager.failedUpgrades.value.getValue(id).failure.pictureStoppedAt)
+        assertTrue(streamsAreKept())
     }
 
     @Test

@@ -26,6 +26,7 @@ import com.dewijones92.totum.cast.AndroidNearbyScanner
 import com.dewijones92.totum.cast.CastTarget
 import com.dewijones92.totum.cast.NearbyDeviceController
 import com.dewijones92.totum.cast.SharedPrefsAirPlayCredentialStore
+import com.dewijones92.totum.cast.nearbySearchWanted
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.FirstUses
 import com.dewijones92.totum.common.HomeServerAuth
@@ -1242,7 +1243,17 @@ class DefaultAppContainer(
 
     override val nearbyDevices: NearbyDeviceController by lazy {
         NearbyDeviceController(
-            scanner = AndroidNearbyScanner(context, targets.targets, targets.atHome, applicationScope),
+            scanner = AndroidNearbyScanner(
+                context = context,
+                homeTargets = targets.targets,
+                atHome = targets.atHome,
+                scope = applicationScope,
+                searchWanted = nearbySearchWanted(
+                    kidLocked = kidLock.locked,
+                    castingTo = CastTarget.device,
+                    nearbyPlayingOn = playbackController.nearbyDeviceName,
+                ),
+            ),
             credentials = SharedPrefsAirPlayCredentialStore(context),
             playbackController = playbackController,
             selectPhoneTarget = { targets.select(null) },

@@ -17,6 +17,7 @@ import com.dewijones92.totum.playback.cast.airplay.AirPlayCrypto
 import com.dewijones92.totum.playback.cast.airplay.HapCredentials
 import com.dewijones92.totum.playback.cast.control.UpnpDevice
 import com.dewijones92.totum.playback.cast.control.UpnpXml
+import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.cast.CAST_VPN_BANNER_TAG
 import com.dewijones92.totum.ui.cast.CAST_VPN_SETTINGS_TAG
@@ -25,6 +26,7 @@ import com.dewijones92.totum.ui.mainThreadScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
@@ -33,6 +35,7 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Exercises Android-runtime boundaries (Apache Harmony XML parser, Android Keystore AES-GCM,
@@ -113,6 +116,32 @@ class NearbyRuntimeSmokeTest {
     }
 
     @Test
+    fun theScannerLooksForSpeakersOnlyWhileTheSearchIsWanted() {
+        val wanted = MutableStateFlow(false)
+        val searches = AtomicInteger()
+        val scope = mainThreadScope()
+        try {
+            val scanner = AndroidNearbyScanner(
+                context = context,
+                homeTargets = MutableStateFlow(emptyList()),
+                atHome = MutableStateFlow(false),
+                scope = scope,
+                searchWanted = wanted,
+                ssdpScan = { _ -> emptyList<DiscoveredDevice>().also { searches.incrementAndGet() } },
+            )
+            scanner.devices.launchIn(scope)
+
+            Thread.sleep(LONGER_THAN_A_START_MS)
+            assertEquals("searches while paused", 0, searches.get())
+
+            wanted.value = true
+            composeRule.waitUntil(5_000L) { searches.get() > 0 }
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
     fun castVpnWarningCardShowsProminentBannerAndSettingsAction() {
         composeRule.setContent {
             TotumTheme {
@@ -144,5 +173,9 @@ class NearbyRuntimeSmokeTest {
         val said = Breadcrumbs.snapshot().map { it.message }
         assertTrue("$said", said.any { "the VPN settings could not be opened" in it })
         composeRule.onNodeWithTag(CAST_VPN_BANNER_TAG).assertIsDisplayed()
+    }
+
+    private companion object {
+        const val LONGER_THAN_A_START_MS = 1_500L
     }
 }

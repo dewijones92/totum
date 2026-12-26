@@ -1,5 +1,6 @@
 package com.dewijones92.totum.downloads.home
 
+import com.dewijones92.totum.common.DeviceWord
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.backup.toBackup
 import com.dewijones92.totum.data.home.HomeAnswer
@@ -41,7 +42,7 @@ internal class PhoneUploads(
         val file = File(forThePi.phonePath).takeIf { it.isFile && it.canRead() }
         if (file == null) {
             Diag.warn(TAG, "\"$title\": the phone file is no longer there or cannot be read; nothing sent to the Pi")
-            return notices.refused(title, "the file is no longer on this phone")
+            return notices.refused(title, "the file is no longer on ${DeviceWord.thisDevice}")
         }
         Diag.log(
             TAG,

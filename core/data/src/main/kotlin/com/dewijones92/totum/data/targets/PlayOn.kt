@@ -1,5 +1,7 @@
 package com.dewijones92.totum.data.targets
 
+import com.dewijones92.totum.common.DeviceWord
+
 public data class PlayOnOption(
     val target: Target,
     val power: TargetPower = TargetPower.ON,
@@ -33,7 +35,7 @@ public enum class PlayOnHint {
 
 public object PlayOn {
 
-    public val phone: Target = Target(TargetColours.PHONE_ID, "This phone", TargetKind.PHONE)
+    public val phone: Target get() = Target(TargetColours.PHONE_ID, "This ${DeviceWord.word}", TargetKind.PHONE)
 
     public fun options(listed: List<TargetState>, atHome: Boolean): List<PlayOnOption> {
         val devices = listed.filter { atHome || it.target.kind.reachableAway }

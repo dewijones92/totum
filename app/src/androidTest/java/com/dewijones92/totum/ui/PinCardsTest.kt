@@ -115,7 +115,7 @@ class PinCardsTest {
         shown { LazyColumn { pinnedSection() } }
 
         card(halfway).assert(hasText("🎙️ $MAKER"))
-        card(halfway).assert(hasText("📱 Sound"))
+        card(halfway).assert(hasText("📱 On this phone · Sound"))
         card(halfway).assert(!says(R.string.status_offline_audio))
         card(finished).assert(says(R.string.status_played))
         card(fresh).assert(hasText("45%", substring = true))
@@ -161,7 +161,7 @@ class PinCardsTest {
         container.recentActions.record(pinOf(halfway), from = "test")
         shown { LazyColumn { recentlySection() } }
 
-        card(halfway).assert(hasText("📱 Sound"))
+        card(halfway).assert(hasText("📱 On this phone · Sound"))
         card(halfway).assert(hasText("🎙️ $MAKER"))
     }
 
