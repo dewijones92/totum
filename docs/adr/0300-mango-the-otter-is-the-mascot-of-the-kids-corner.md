@@ -7,7 +7,7 @@ updated: 2026-12-26
 
 # 300. Mango the otter is the mascot of the kids' corner, alive and everywhere in it
 
-- Status: Accepted (Dewi, 26 Dec 2026, asked for a mascot and an adventure; the design is Claude's). Not built whole yet, and no child has met it.
+- Status: Accepted (Dewi, 26 Dec 2026, asked for a mascot and an adventure; the design is Claude's). No child has met it, and nobody has heard its squeaks or the sounds of things.
 - Date: 2026-12-26
 - Extends: [ADR 295](0295-one-long-journey-carries-what-the-child-made.md): Mango was only the friend at the end of the journey
 
@@ -29,7 +29,7 @@ The games had many friends and no face of their own. Mango waited at the last st
 
 **Mango says the words.** In the games it stands where the dragon of ADR 285 stood, and a touch says the word again. A still picture of Mango, as in the grown-up's list of words, is drawn by the same code.
 
-**Never two of it, and never in the way.** On a wide screen Mango stands in the free corner of every game. On an upright phone there is no free corner, so it peeks in from the edge for a second when something goes right, and is gone. It leaves that corner to the way out whenever Android has not pinned the app. At the party and on the flight it has its own seat, so nothing else on that screen draws it.
+**Never two of it, and never in the way.** On a wide screen Mango stands in the free corner of every game. On an upright phone there is no free corner, so it peeks in from the edge for a second when something goes right, and is gone. It leaves that corner to the way out whenever Android has not pinned the app. At the party and on the flight it has its own seat, so nothing else on that screen draws it. At the party whoever sits nearer is drawn in front, so its tail covers nobody's face.
 
 **Its voice** is squeaks and giggles made in code (`Squeak`), quieter than the words. The words that teach stay in the clear voices.
 

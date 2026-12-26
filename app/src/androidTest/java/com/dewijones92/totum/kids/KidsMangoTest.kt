@@ -50,6 +50,7 @@ class KidsMangoTest {
         games.touch(KIDS_BOX_TAG)
         games.assertBigEnough(count = Treasure.entries.size, games.things())
         TestShots.take("kids-mango-box-tablet")
+        assertEquals("the last thing found is worn", setOf(Treasure.BAKERS_HAT), games.voyage.wardrobe.worn)
         touch(Treasure.DRIVERS_CAP)
         assertEquals(setOf(Treasure.DRIVERS_CAP), games.voyage.wardrobe.worn)
         TestShots.take("kids-mango-cap-tablet")
@@ -57,6 +58,7 @@ class KidsMangoTest {
         assertEquals(emptySet<Treasure>(), games.voyage.wardrobe.worn)
         touch(Treasure.CROWN)
         assertEquals("a thing that is not there yet", twoHats.box, games.voyage.wardrobe.box)
+        assertEquals("a thing that is not there yet", emptySet<Treasure>(), games.voyage.wardrobe.worn)
         games.touch(KIDS_HOME_TAG)
         compose.onNodeWithTag(KIDS_MAP_TAG).assertIsDisplayed()
     }
