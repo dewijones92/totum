@@ -1,6 +1,7 @@
 package com.dewijones92.totum.cast
 
 import com.google.android.gms.cast.CastStatusCodes
+import com.google.android.gms.cast.framework.CastReasonCodes
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -73,6 +74,20 @@ class CastCodesTest {
         listOf(2055, 2154, 2155).forEach { code ->
             assertTrue(CastCodes.name(code), "unknown code" in CastCodes.name(code))
         }
+    }
+
+    @Test
+    fun `a code from Google's socket range is called what Google calls it, and the ones beside it are not`() {
+        listOf(2250, 2278, 2299).forEach { code ->
+            assertEquals("$code a Cast socket error (Google gives this number no name)", CastCodes.name(code))
+        }
+        listOf(2249, 2300).forEach { code -> assertTrue(CastCodes.name(code), "unknown code" in CastCodes.name(code)) }
+    }
+
+    @Test
+    fun `Google's reason is given by its name`() {
+        assertEquals("6 CAST_SOCKET_ERROR", CastCodes.reason(CastReasonCodes.CAST_SOCKET_ERROR))
+        assertEquals("99 with no name", CastCodes.reason(99))
     }
 
     @Test

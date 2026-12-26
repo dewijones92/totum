@@ -73,11 +73,14 @@ class TargetChipsTest {
 
     private fun repository(vararg states: TargetState) = repository(Pi(states.toList()))
 
+    private var phonePicks = 0
+
     private fun repository(pi: Pi) = TargetsRepository(
         pi,
         { Requester("me", "My phone") },
         InMemoryTargetColours(),
         scope,
+        phonePicked = { phonePicks++ },
     )
 
     private fun show(targets: TargetsRepository) {
@@ -107,9 +110,11 @@ class TargetChipsTest {
 
         assertEquals("lg-tv", repo.selected.value)
         compose.onNodeWithText("📺 LG TV").assertIsSelected()
+        assertEquals(0, phonePicks)
         compose.onNodeWithText(text(R.string.target_chip_phone)).performClick()
         compose.waitForIdle()
         assertNull(repo.selected.value)
+        assertEquals("a start on a TV must hear of it", 1, phonePicks)
     }
 
     @Test

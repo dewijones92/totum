@@ -87,6 +87,7 @@ class TargetsRepository(
     private val skipCategories: () -> Set<SkipCategory>? = { null },
     val places: PlacesFromDevices? = null,
     private val placesToSend: PlacesToSend? = null,
+    private val phonePicked: () -> Unit = {},
     working: CoroutineDispatcher = Dispatchers.Default,
 ) : QueueDestination, TargetDeck {
 
@@ -200,7 +201,12 @@ class TargetsRepository(
         playOn.save(id)
     }
 
-    fun choose(option: PlayOnOption) = select(option.target.id.takeUnless { option.isPhone }, wake = true)
+    fun choose(option: PlayOnOption) = if (option.isPhone) choosePhone() else select(option.target.id, wake = true)
+
+    fun choosePhone() {
+        phonePicked()
+        select(null)
+    }
 
     private fun destinationNow(): String? = PlayOn.destination(chosen.value, PlayOn.options(live.value, homeNow.value))
 

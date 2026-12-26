@@ -2555,3 +2555,15 @@ and the tests of that have not been run against the older code), and on the emul
 | Totum TV follows a phone, end to end over real sockets against the real `ScreenLink`: load, commands in order, an honest end, a failure with its reason, the remote, goodbye, a phone that goes silent, a second phone, and a key that opens only what the TV needs | JVM unit | `:core:cast` `TvReceiverTest` (15; not yet run) |
 | Totum TV on an Android 8.1 TV emulator: pairs, plays a film and a song, pauses, seeks, ends, says what it cannot play, with pictures of each screen | instrumented, in `tv.yml` | `:tv` `ATvPlaysWhatThePhoneSendsTest` (5; not yet run): also a stream that redirects is not followed, and the largest letters |
 | Whoever comes in at the port is counted out, also when no thread takes the call | JVM unit | `:core:cast` `CastHttpServerTest` (not yet run) |
+
+## A TV that does not connect (26 Dec 2026, ADR 294)
+
+A stand-in gives Google's session callbacks; no real TV was tried.
+
+| What | Kind | Test |
+|---|---|---|
+| How a cast start ends: at once, late, connected, nothing said, gone from the list, another TV chosen, let go, an old session's failure, a session that begins before its route is reported, an old cast not picked up again, said once and not when old, counted in a row, and Kid TV told at once | JVM unit | `:app` `CastStartsTest` (17) |
+| An item for a TV, with the real queue behind it: a failure starts nothing and leaves the queue, what is loaded and the chosen device; the wait is in the strip; Cancel and another TV let go of the first; two fast taps are one try; Try again sends the same item and never an old one; one song; a whole list; a newer choice made while the TV connects or while the loaded item moves over wins, "This phone" is one as well (with the real `TargetsRepository`), and the queue going on by itself is none; a TV that is gone, or another one, after the hand-over does not start the item | JVM unit | `:app` `ChromecastSendsTest` (37) |
+| The message on the screen, its second wording, Try again, and a failure kept until the app is opened again; pictures `a-tv-that-does-not-connect` and `-again` | instrumented | `:app` `ATvThatDoesNotConnectIsSaidTest` (2) |
+| Which plays someone asked for and which the queue went on to by itself | JVM unit | `:core:domain` `PlayReasonTest` (1) |
+| Google's socket errors and reasons by name | JVM unit | `:app` `CastCodesTest` (2 new) |

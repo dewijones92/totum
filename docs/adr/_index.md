@@ -299,3 +299,4 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 290 | [The driver of the kids' train has a name and a face, and they stay on this phone](0290-the-driver-of-the-train-stays-on-this-phone.md) | Accepted |
 | 292 | [The copy in your hand comes first, and says so](0292-the-copy-in-your-hand-comes-first-and-says-so.md) | Accepted |
 | 297 | [Totum TV is a small app that follows the phone's screen link](0297-totum-tv-is-a-small-app-that-follows-the-phones-screen-link.md) | Accepted |
+| 294 | [A TV that does not connect says so, and nothing starts until it is connected](0294-a-tv-that-does-not-connect-says-so-and-gets-nothing.md) | Accepted |
