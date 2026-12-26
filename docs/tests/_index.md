@@ -2432,6 +2432,9 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 | The journey on the screen: over within eight seconds, a touch ends it at once, the grown-up's corner works during it, the friends are big enough and say their word, narrow, sideways and on a tablet; pictures `kids-journey-*`, `kids-meadow*` | instrumented | `:app` `KidsJourneyTest` |
 | Each game in every weather by day and by night; pictures `kids-weather-*`, to be looked at | instrumented | `:app` `KidsWeatherTest` |
 | An alarm in the middle of the journey rings, can be stopped, and the games are back, locked and pinned; pictures `alarm-over-the-journey`, `-afterwards` | instrumented | `:app` `AnAlarmComesThroughAPinnedAppTest` (1) |
+| The driver: one face at a time, a short name, the circle never leaves the photo | JVM unit | `:lib:kids` `DriverTest` |
+| A kept photo has no place, time or camera in it; deleting leaves no file; the name and the face are in no report, state dump, backup or log | JVM unit, instrumented | `:app` `KidsCornerTest` (3 new), `DriverOnThePhoneTest` |
+| A report takes no copy of the window while a name or face is on the grown-up's page or in the games, and takes one again afterwards; pictures `kids-driver*`, with a drawn face and a made-up name | instrumented | `:app` `DriverPageTest`, `DriverOnThePhoneTest` |
 | Each game on the screen, by day and by night, sideways, on a tablet and at the largest letters; big enough to touch; pictures `kids-*` | instrumented | `:app` `KidsGamesTest` |
 
 ## A grown-up's own voice in the kids' corner (25 Dec 2026, ADR 288)

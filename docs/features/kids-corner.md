@@ -2,7 +2,7 @@
 title: 🧸 Kids' corner
 kind: feature
 area: kids
-status: built 2026-12-25, the journey and the weather 2026-12-26 (ADRs 285, 288 and 289); nobody has listened to the voices, no child has played it, and nobody has recorded a word on a real phone
+status: built 2026-12-25, the journey and the weather 2026-12-26 (ADRs 285, 288, 289 and 290); nobody has listened to the voices, no child has played it, and nobody has recorded a word on a real phone
 updated: 2026-12-26
 ---
 
@@ -20,6 +20,8 @@ Decisions: [ADR 285](../adr/0285-the-kids-corner-is-pictures-and-voices-kept-in-
 - **Say a word yourself**: the microphone beside each word. Press, say it, press again (it stops by itself after 4 seconds), then ▶️ hear it, ✅ keep it,
   🔁 again or ✖️ drop it. The games then use that recording, also for *ear*, which has no English sound otherwise. 🗑️ Delete brings the app's voice back, and
   🗑️ Delete all recordings asks first. The recordings stay on this phone and are not in a backup.
+- **Who drives the train**: a name, a face (a photo or an animal) and a "Hello, …" in a grown-up's own voice, all optional. The face looks out of the engine's window, the name is on its
+  side and on the first screen, and the hello is said as the games open. They stay on this phone ([ADR 290](../adr/0290-the-driver-of-the-train-stays-on-this-phone.md)); one tap deletes them.
 - **Start** pauses what plays on the phone, in Totum and in other apps, asks Android to pin the app and shows four little worlds to touch. To leave: unpin
   the app; when Android did not pin it, hold the top left corner for 3 seconds. Not pinned after 30 seconds, it says so once, as over a video: the only
   message of Totum's on this screen.
@@ -37,6 +39,7 @@ Decisions: [ADR 285](../adr/0285-the-kids-corner-is-pictures-and-voices-kept-in-
 
 - `lib/kids/`: `Round` and its four kinds, `Rounds` (what comes next), `Words`, `Clips`, `KidsSettings`; tables in `resources/kids/`.
 - `app/…/kids/`: `KidsCorner` (settings, start, diagnostics, backup), `KidsVoice`, `KidsStore`.
+- `KeptDriver` and `PickedPhoto` in `app/…/kids/`, `Driver` and `Cut` in `lib/kids/`: the driver. `NotInReports` in `app/…/diagnostics/quick/` keeps a name or face out of a report's picture.
 - `app/…/ownvoice/`: `OwnVoice` (the recorder and its steps), `OwnRecordings` (the files), `PhoneMicrophone`. Only the grown-up's page names it.
   `OwnTake` in `lib/kids/` cuts the quiet away and sets the loudness.
 - `app/…/ui/kids/`: `KidsCornerStage` (the locked screen), `Station` (the four games, the meadow and the train),
@@ -48,5 +51,5 @@ Decisions: [ADR 285](../adr/0285-the-kids-corner-is-pictures-and-voices-kept-in-
 
 `dewidebug` lines tagged `kids`: opened, the weather of the visit, a round of which game in which language, the train left and
 arrived (not who was on it), closed, a clip that did not play, what was paused at the start. A report has
-`kidsCorner.languages`, `kidsCorner.games`, `kidsCorner.clipsLeftOut` and `kidsCorner.ownRecordings`, a number. Lines tagged `ownvoice` say recorded, kept,
+`kidsCorner.languages`, `kidsCorner.games`, `kidsCorner.clipsLeftOut`, `kidsCorner.ownRecordings` (a number) and `kidsCorner.driver` (nobody, animal or photo, never the name). Lines tagged `ownvoice` say recorded, kept,
 deleted or why a recording ended, never which word. Nothing says how a child played.
