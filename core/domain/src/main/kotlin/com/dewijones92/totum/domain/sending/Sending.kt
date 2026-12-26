@@ -133,9 +133,10 @@ public data class Without(val extra: Extra = Extra.UNKNOWN, val why: Why = Why()
 @Serializable
 public enum class Extra { BOOST, SILENCE_SKIPPING, SPEED, SEGMENT_SKIPS, UNKNOWN }
 
-/** [said] is what the device or the system answered, word for word. */
 @Serializable
-public data class Why(val reason: Reason = Reason.UNKNOWN, val said: String? = null)
+public data class Why(val reason: Reason = Reason.UNKNOWN, val said: Said? = null)
+
+public fun Why(reason: Reason, said: String): Why = Why(reason, Said.by(said))
 
 @Serializable
 public enum class Reason {

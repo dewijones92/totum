@@ -17,6 +17,9 @@ import com.dewijones92.totum.domain.sending.inOneLine
  * the Pi alike, and nothing else makes a [Sending]. [tell] gets all of them after each change, and one without an item
  * while there is only the device. A step of the device needs no item id. What is told about an item that was not begun,
  * or was let go, is passed over: it comes from a try that is over.
+ *
+ * [tell] is called while the recorder is locked, so that what is told comes in the order in which it happened. It must
+ * only hand the list over, to a flow for example: whatever waits in it holds up the code that sends.
  */
 public class SendingRecorder(
     private var to: Receiver,

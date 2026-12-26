@@ -115,6 +115,31 @@ class SendingTest {
     }
 
     @Test
+    fun `an address or a key in what the device answered is in no text, wherever the answer stands`() {
+        val answer = "404 for http://192.168.1.20:8099/s/k3yInThePath/film.mp4?token=k3yInAQuery (Bearer k3yInTheHead)"
+        val why = Why(Reason.DID_NOT_FETCH_IT, answer)
+        val everywhere = sending(StepKind.PLAYING to StepState.Failed(why)).copy(
+            picture = film.copy(made = Made.Converted(Shape("av01"), why)),
+            sound = Part.LeftOut(why),
+            tried = listOf(Tried(Part.LeftOut(why), sound, why)),
+            without = listOf(Without(Extra.BOOST, why)),
+        )
+        val fromAnotherTotum = SendingText.read(
+            """{"to":{"name":"TV"},"without":[{"why":{"said":"$answer"}}]}""",
+        )
+
+        listOf(
+            everywhere.inOneLine(),
+            everywhere.toString(),
+            SendingText.write(everywhere),
+            fromAnotherTotum.toString(),
+        ).forEach { text ->
+            assertTrue(text, "404 for http" in text)
+            listOf("192.168", "k3y", "film.mp4").forEach { assertFalse("$it is in: $text", it in text) }
+        }
+    }
+
+    @Test
     fun `the line for the log names the step that hangs, what was done and what was tried`() {
         val line = sending(StepKind.FETCHES_SOUND to StepState.Hangs(1, 2_000)).copy(
             picture = film.copy(made = Made.Converted(Shape("av01"), Why(Reason.CANNOT_PLAY_THIS_FORMAT))),
