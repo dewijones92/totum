@@ -91,6 +91,13 @@ class AnItemForASlowTvTest {
             test.runCurrent()
         }
 
+        fun cancelsInTheStrip() {
+            operations.cancel(operations.running.value.single().id)
+            waits(1_000)
+            assertEquals(emptyList<String>(), shown)
+            assertEquals(Operations.CANCELLED_FROM_STRIP, playback.nearbyAbandons.last())
+        }
+
         fun theChromecastConnects(name: String) {
             starts.connected(session, name)
             test.runCurrent()
@@ -132,15 +139,41 @@ class AnItemForASlowTvTest {
     }
 
     @Test
-    fun `cancel in the progress strip gives the TV up, and it gets nothing when it answers after all`() = rigged {
-        chooses("a")
+    fun `cancel in the progress strip gives the TV up, and it gets nothing when it answers after all`() {
+        listOf(slowTv, slowTv.copy(id = "airplay-Slow TV", protocol = DiscoveredProtocol.AIRPLAY)).forEach { device ->
+            rigged {
+                chooses("a", on = device)
+                cancelsInTheStrip()
 
-        operations.cancel(operations.running.value.single().id)
+                answers(device)
+                waits(60_000)
+                assertEquals("${device.protocol}", emptyList<String>(), played)
+            }
+        }
+    }
+
+    @Test
+    fun `cancel without an item gives the TV up as well`() = rigged {
+        controller.connect(slowTv)
         waits(1_000)
-        assertEquals(emptyList<String>(), shown)
-        assertEquals(Operations.CANCELLED_FROM_STRIP, playback.nearbyAbandons.last())
+        cancelsInTheStrip()
 
         answers()
+        waits(60_000)
+        assertEquals(emptyList<String>(), played)
+    }
+
+    @Test
+    fun `cancel lets go of the item too, so the TV tapped later does not get it`() = rigged {
+        chooses("a")
+        cancelsInTheStrip()
+
+        controller.connect(slowTv)
+        waits(1_000)
+        assertEquals("nothing is chosen for it", true, playback.nearbyConnects.last().third)
+        answers()
+        waits(60_000)
+
         assertEquals(emptyList<String>(), played)
     }
 

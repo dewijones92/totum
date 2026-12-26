@@ -85,7 +85,7 @@ a video plays locally.
 Superseding the 2026-10-22 ladder: the LG picks one rung when it starts and never changes, so Totum sends only the
 best the target can show (per-codec limits in `CastScreen`; a PC screen reports its own through the browser's media
 capabilities, so Edge gets AV1 and 4K). After two stalls in 90 s Totum re-sends the item one height lower, at the same
-place, and the card says what is sent now, what was tried before and why it was dropped (ADR 301). Logs: `the TV gets … only [… ceiling=…]`, `the TV stalled at …ms after playing`, `stepping
+place, and the card says what is sent now, what was tried before and why it was dropped (ADR 303). Logs: `the TV gets … only [… ceiling=…]`, `the TV stalled at …ms after playing`, `stepping
 down from … to …p`, `sending …p instead of …`.
 
 ## The TV's volume (2026-11-06)
@@ -513,13 +513,13 @@ something newer is chosen: another item or device, "This phone", a home device, 
 Cast button, or letting go. Only one item waits (`DeviceSends`), so a second film for the same slow TV replaces the first. Tapping the
 TV again is still one try and keeps the item, also when it asks how to connect and the item waits for its
 Chromecast. The wait is in the progress strip with Cancel. A TV that has not answered after 30 s is tried no longer (`ConnectAttempts`). Any failure is said once, in the TV's own words, with **Try again**, which sends the
-same item; a home device chosen before stays chosen until the TV is connected (ADR 301). A
+same item; a home device chosen before stays chosen until the TV is connected (ADR 303). A
 failure is a fact of its own (`nearbyMiss`), so a message left over from another TV ends no wait, and a TV that fails no longer hides
 the one that still plays. In a report: `the start on <name> is given up, with <item>: <why>`, `nothing was started: <name> ended as …`,
 `something newer was chosen meanwhile`. Tests: `AnItemForASlowTvTest`, `ConnectAttemptsTest`. Not covered: a TV tapped without an item
 still connects after a home device was chosen. Not tried on a real slow TV.
 
-## What is happening (2026-12-26, [ADR 301](../adr/0301-one-card-says-what-is-happening-while-something-is-sent.md))
+## What is happening (2026-12-26, [ADR 303](../adr/0303-one-card-says-what-is-happening-while-something-is-sent.md))
 
 Over the player, for the phone's own casting and for a device of the Pi alike, one sentence says what goes on: "🔄 Converting the sound for
 LG TV.", "📺 Picture and sound play, only the sound converted, on LG TV". A tap opens the card: the steps with their times, what is

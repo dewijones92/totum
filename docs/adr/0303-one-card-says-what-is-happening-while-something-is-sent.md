@@ -5,7 +5,7 @@ status: accepted
 updated: 2026-12-26
 ---
 
-# 301. One card says what is happening while something is sent to a TV or speaker, and why
+# 303. One card says what is happening while something is sent to a TV or speaker, and why
 
 - Status: Accepted (26 Dec 2026). Dewi asked for it: *"things like casting or converting: I want the app to clearly say what is going on. Don't
   worry about being verbose, I like lots of information. Where it makes sense, make it expandable."* How is Claude's while Dewi is away.

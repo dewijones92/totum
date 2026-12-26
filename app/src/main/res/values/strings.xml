@@ -1784,7 +1784,7 @@
     <string name="jellyfin_retry">🔁 Try again</string>
     <string name="jellyfin_empty">📭 Nothing here</string>
 
-    <!-- The card "What is happening" while something is sent to a device (ADR 301). %1$s is the device's name, which
+    <!-- The card "What is happening" while something is sent to a device (ADR 303). %1$s is the device's name, which
          can be long, so it comes last in a sentence of the closed card. -->
     <string name="sending_now_finding">🔎 Looking for %1$s</string>
     <string name="sending_now_connecting">🔌 Connecting to %1$s</string>
