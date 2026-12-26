@@ -21,7 +21,7 @@ public enum class PublicCastAudience(internal val phrase: String) {
     NEARBY_TV("the nearby TV"),
 }
 
-public data class RoutedStream(val url: String, val direct: Boolean)
+public data class RoutedStream(val url: String, val direct: Boolean, val picture: Boolean? = null)
 
 public fun PublicCastRoute?.routedStream(
     item: CastItem,
@@ -90,7 +90,7 @@ public class PublicCastRoute(
                 boost = boost,
                 durationMs = item.durationMs,
                 model = model,
-                format = format.name,
+                format = format.onTheWire,
             ),
         )
         val url = answer?.url?.takeIf { answer.route == CastOutAnswer.PUBLIC && answer.sessionId != null }

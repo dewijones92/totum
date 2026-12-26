@@ -59,6 +59,18 @@ class CastScreenCodecCapsTest {
     }
 
     @Test
+    fun `a Kodi decodes what we know Kodi decodes, and is sent H264 first where there is a choice`() {
+        val kodi = CastScreen.of("Kodi")
+
+        assertEquals(CastScreen.kodi("Kodi").codecs, kodi.codecs)
+        assertTrue(kodi.canDecode("hvc1.1.6.L150.90", 2160))
+        assertTrue(kodi.canDecode("avc1.640028", 1080))
+        assertFalse(kodi.canDecode("avc1.640033", 2160))
+        assertTrue(kodi.preference("avc1") < kodi.preference("hvc1"))
+        assertFalse(kodi.known)
+    }
+
+    @Test
     fun `webOS and Chromecast Ultra are recognised, anything else is an assumed plain screen`() {
         val webos = CastScreen.of("webOS TV OLED")
         assertTrue(webos.known)

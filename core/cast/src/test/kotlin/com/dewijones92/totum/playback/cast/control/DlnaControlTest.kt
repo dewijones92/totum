@@ -1,5 +1,6 @@
 package com.dewijones92.totum.playback.cast.control
 
+import com.dewijones92.totum.playback.cast.CastFormat
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -343,5 +344,102 @@ class DlnaControlTest {
         assertTrue(DlnaControl.takesPictures("http-get:*:audio/mpeg:*, http-get:*:video/x-matroska:*"))
         assertFalse(DlnaControl.takesPictures("http-get:*:audio/mpeg:*,http-get:*:audio/x-wav:*"))
         assertTrue(DlnaControl.takesPictures(""))
+    }
+
+    private fun withKodi(check: (FakeRenderer, DlnaControl) -> Unit) =
+        FakeRenderer(sink = "http-get:*:audio/mpegurl:*,http-get:*:video/mp4:*", model = "Kodi").use { kodi ->
+            check(kodi, ready(control(kodi)))
+        }
+
+    private fun FakeRenderer.opens(url: String) {
+        trackUri = url
+        trackDuration = "0:40:00"
+    }
+
+    @Test
+    fun `Kodi is told that a video is a video, and never that its HLS is audio`() = withKodi { kodi, c ->
+        c.load(URL, HLS, "Film", 0, picture = true)
+
+        val didl = kodi.last("SetAVTransportURI").args.getValue("CurrentURIMetaData")
+        assertTrue(didl, didl.contains("<upnp:class>object.item.videoItem</upnp:class>"))
+        assertTrue(didl, didl.contains("protocolInfo=\"http-get:*:application/vnd.apple.mpegurl:*\""))
+        assertFalse(didl, didl.contains("audio"))
+        assertEquals(CastFormat.HLS_KODI_DLNA, c.format)
+    }
+
+    @Test
+    fun `a song on Kodi and a film on any other renderer are described as ever`() = withKodi { kodi, c ->
+        c.load(URL, HLS, "Song", 0, picture = false)
+        val song = kodi.last("SetAVTransportURI").args.getValue("CurrentURIMetaData")
+        assertTrue(song, song.contains("<upnp:class>object.item.audioItem.musicTrack</upnp:class>"))
+        assertTrue(song, song.contains("protocolInfo=\"http-get:*:audio/mpegurl:*\""))
+
+        val other = ready()
+        other.load(URL, HLS, "Film", 0, picture = true)
+        val film = renderer.last("SetAVTransportURI").args.getValue("CurrentURIMetaData")
+        assertTrue(film, film.contains("<upnp:class>object.item.audioItem.musicTrack</upnp:class>"))
+        assertEquals(CastFormat.HLS, other.format)
+    }
+
+    @Test
+    fun `the kept place waits until Kodi has opened this item, whatever it says it is playing`() = withKodi { kodi, c ->
+        kodi.opens("http://pi/x/the-one-before/hls.m3u8")
+        kodi.relTime = "0:12:00"
+        c.load(URL, HLS, "Film", 125_000, picture = true)
+        c.poll()
+        kodi.trackUri = ""
+        kodi.trackDuration = "0:00:00"
+        c.poll()
+        kodi.trackUri = URL
+        kodi.relTime = "0:00:00"
+        c.poll()
+        assertEquals(0, kodi.count("Seek"))
+        assertNull(c.reading()!!.playsNow)
+
+        kodi.opens(URL)
+        c.poll()
+        c.poll()
+
+        assertEquals(1, kodi.count("Seek"))
+        assertEquals("0:02:05", kodi.last("Seek").args["Target"])
+        assertEquals(true, c.reading()!!.playsNow)
+    }
+
+    @Test
+    fun `a seek while Kodi is paused shows at once and is sent when it plays again`() = withKodi { kodi, c ->
+        c.load(URL, HLS, "Film", 0, picture = true)
+        kodi.opens(URL)
+        c.poll()
+        c.pause(true)
+        c.poll()
+
+        c.seek(600_000)
+        c.poll()
+        assertEquals(0, kodi.count("Seek"))
+        assertEquals(600_000L, c.reading()!!.positionMs)
+
+        c.pause(false)
+        c.poll()
+        c.poll()
+        assertEquals(1, kodi.count("Seek"))
+        assertEquals("0:10:00", kodi.last("Seek").args["Target"])
+    }
+
+    @Test
+    fun `any other renderer is still sought while it is paused`() {
+        val c = ready()
+        c.load(URL, HLS, "T", 0)
+        c.poll()
+        c.pause(true)
+        c.poll()
+
+        c.seek(600_000)
+
+        assertEquals("0:10:00", renderer.last("Seek").args["Target"])
+    }
+
+    private companion object {
+        const val URL = "http://pi/x/ab/hls.m3u8"
+        const val HLS = "application/vnd.apple.mpegurl"
     }
 }

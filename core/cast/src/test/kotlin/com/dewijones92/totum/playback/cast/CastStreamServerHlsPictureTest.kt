@@ -118,6 +118,33 @@ class CastStreamServerHlsPictureTest {
     }
 
     @Test
+    fun `Kodi over DLNA is given a picture by address and range under a name that ends as a film's does`() {
+        val film = resource("avc-fragmented-sidx.mp4", "fragmented.mp4")
+
+        val url = server.urlFor(CastItem("frag", film.path, durationMs = 6_000), CastFormat.HLS_KODI_DLNA)!!
+
+        assertEquals(true, server.sendsPicture(url))
+        val base = url.substringBeforeLast('/')
+        val video = String(get("$base/hls-video.m3u8").second)
+        assertTrue(video, video.contains("#EXT-X-MAP:URI=\"video.mp4\",BYTERANGE=\"778@0\""))
+        assertEquals(3, lines(video).count { it == "video.mp4" })
+        listOf("video", "video.mp4").forEach { name ->
+            val init = get("$base/$name", "bytes=0-777")
+            assertEquals(name, 206, init.first)
+            assertTrue(name, init.second.contentEquals(film.readBytes().copyOfRange(0, 778)))
+        }
+    }
+
+    @Test
+    fun `whether a picture is sent is known for a song, and for an address that is no session it is not`() {
+        val url = server.urlFor(CastItem("song", resource("song.mp3").path), CastFormat.HLS_KODI_DLNA)!!
+
+        assertEquals(false, server.sendsPicture(url))
+        assertNull(server.sendsPicture("http://pi:$port/c/0123456789abcdef/hls.m3u8"))
+        assertNull(server.sendsPicture("https://home.test/cast-out/ab/hls.m3u8"))
+    }
+
+    @Test
     fun `a fragmented MP4 at an address is probed, indexed and relayed by range`() {
         val origin = RangeOrigin(mapOf("film.mp4" to resource("avc-fragmented-sidx.mp4"))).also { origins += it }
 

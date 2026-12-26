@@ -11,6 +11,7 @@ public enum class CastFormat(
     private val families: Set<VideoCodecFamily>?,
     private val containers: Set<Container>?,
     private val extraFileFamilies: Set<VideoCodecFamily> = emptySet(),
+    internal val pictureEnding: String = "",
 ) {
     DASH("manifest.mpd", Http.MPD, families = null, containers = null),
     HLS(
@@ -26,7 +27,17 @@ public enum class CastFormat(
         containers = setOf(Container.MP4),
         extraFileFamilies = setOf(VideoCodecFamily.VP9, VideoCodecFamily.AV1),
     ),
+    HLS_KODI_DLNA(
+        "hls.m3u8",
+        HLS_MIME_TYPE,
+        families = setOf(VideoCodecFamily.AVC, VideoCodecFamily.HEVC),
+        containers = setOf(Container.MP4),
+        extraFileFamilies = setOf(VideoCodecFamily.VP9, VideoCodecFamily.AV1),
+        pictureEnding = ".mp4",
+    ),
     ;
+
+    public val onTheWire: String get() = if (this == HLS_KODI_DLNA) HLS_FFMPEG.name else name
 
     internal fun screenFor(screen: CastScreen?): CastScreen? = families?.let { carried ->
         (screen ?: CastScreen.of(null)).let { it.copy(codecs = it.codecs intersect carried) }
@@ -55,6 +66,11 @@ public enum class CastFormat(
 
         internal const val HLS_VIDEO: String = "hls-video.m3u8"
         internal const val HLS_SOUND: String = "hls-audio.m3u8"
+
+        private val NAMED_PICTURE = Regex("""(video(?:/r\d+)?)\.mp4""")
+
+        internal fun withoutPictureEnding(what: String): String =
+            NAMED_PICTURE.matchEntire(what)?.groupValues?.get(1) ?: what
 
         internal fun isManifest(what: String): Boolean =
             entries.any { it.file == what } || what == HLS_VIDEO || what == HLS_SOUND

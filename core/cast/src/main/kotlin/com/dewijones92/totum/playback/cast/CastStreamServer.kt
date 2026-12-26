@@ -615,18 +615,21 @@ public class CastStreamServer(
         private fun rangedPicture(video: CastVideo.Relayed): HlsPicture {
             val l = video.layout
             val segments = Sidx.read(readerFor(video.url).read(l.index), l.index.first)
+            val address = video.url + format.pictureEnding
             return HlsPicture(
                 l.codecs,
                 l.width ?: 0,
                 l.height ?: 0,
                 video.bandwidth,
                 HlsPlaylist.media(
-                    video.url,
+                    address,
                     l.init,
-                    segments.map { HlsSegment(video.url, it.durationUs / MICROS_D, it.bytes) },
+                    segments.map { HlsSegment(address, it.durationUs / MICROS_D, it.bytes) },
                 ),
             )
         }
+
+        fun sendsPicture(): Boolean = hlsPicture() != null
 
         fun hls(what: String): String? {
             val picture = hlsPicture()
@@ -800,6 +803,16 @@ public class CastStreamServer(
         return "$base/c/${open(item, sources, base, format)}/${format.file}"
     }
 
+    public fun sendsPicture(url: String): Boolean? {
+        val session = sessions[url.substringAfter("/c/", "").substringBefore('/')] ?: return null
+        return try {
+            session.sendsPicture()
+        } catch (e: IOException) {
+            Diag.warn("cast", "dewidebug ${session.item.mediaId}: not known yet whether it has a picture", e)
+            null
+        }
+    }
+
     public fun openFor(item: CastItem, format: CastFormat = CastFormat.DASH): OpenedCast? {
         if (LocalManifests.manifestAt(item.uri) != null) {
             Diag.log("cast", "${item.mediaId}: a live manifest is not opened for a session another host serves")
@@ -958,7 +971,7 @@ public class CastStreamServer(
             Diag.log("cast", "${request.from} asked for ${request.path}: no such session")
             return HttpReply.Bytes(Http.NOT_FOUND, "text/plain", "no such cast".toByteArray())
         }
-        val what = parts.drop(2).joinToString("/")
+        val what = CastFormat.withoutPictureEnding(parts.drop(2).joinToString("/"))
         reach.reached(session.item.mediaId, request.from)
         val started = System.currentTimeMillis()
         val reply = try {

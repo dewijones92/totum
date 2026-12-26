@@ -2,7 +2,6 @@ package com.dewijones92.totum.cli.serve.cast
 
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.domain.CastScreen
-import com.dewijones92.totum.domain.VideoCodecFamily
 import com.dewijones92.totum.playback.cast.CastFormat
 import com.dewijones92.totum.playback.cast.control.CastControl
 import com.dewijones92.totum.playback.cast.control.CastReading
@@ -143,13 +142,7 @@ internal class KodiControl(
         val named = listOfNotNull(version["major"], version["minor"]).joinToString(".") { it.jsonPrimitive.content }
         model = "Kodi${if (named.isEmpty()) "" else " $named"}"
         format = if (dashWhenAble && adaptive) CastFormat.DASH else CastFormat.HLS_FFMPEG
-        screen = CastScreen(
-            model.orEmpty(),
-            setOf(VideoCodecFamily.AVC, VideoCodecFamily.HEVC, VideoCodecFamily.VP9, VideoCodecFamily.AV1),
-            UHD,
-            known = false,
-            codecHeights = mapOf(VideoCodecFamily.AVC to FULL_HD),
-        )
+        screen = CastScreen.kodi(model.orEmpty())
         Diag.log(
             "cast-target",
             "$label: $model, inputstream.adaptive ${if (adaptive) "present" else "absent"}, " +
@@ -311,8 +304,6 @@ internal class KodiControl(
     companion object {
         private const val POLL_MS = 1_000L
         private const val ADAPTIVE = "inputstream.adaptive"
-        private const val UHD = 2160
-        private const val FULL_HD = 1080
         private const val MAX_PERCENT = 100
         private const val MILLIS = 1000L
         private const val SECONDS = 60L

@@ -25,6 +25,7 @@ class CastControlPlayerTest {
         private val pauseFails: Boolean = false,
     ) : CastControl {
         val calls = mutableListOf<String>()
+        val pictures = mutableListOf<Boolean?>()
         var currentReading: CastReading? = null
 
         override var onEnded: (failed: Boolean) -> Unit = {}
@@ -32,6 +33,11 @@ class CastControlPlayerTest {
 
         override fun load(url: String, contentType: String, title: String, startAtMs: Long) {
             calls += "load:$url|$contentType|$title|$startAtMs"
+        }
+
+        override fun load(url: String, contentType: String, title: String, startAtMs: Long, picture: Boolean?) {
+            pictures += picture
+            load(url, contentType, title, startAtMs)
         }
 
         override fun pause(paused: Boolean) {
@@ -117,6 +123,23 @@ class CastControlPlayerTest {
         assertEquals(300_000L, player.snapshot().durationMs)
         clockMs = 3_500L
         assertEquals(18_500L, player.positionNow())
+    }
+
+    @Test
+    fun `the device is told whether what it is sent has a picture`() {
+        val control = FakeCastControl()
+        val player = bridge(urlFor = { item, _ ->
+            RoutedStream("http://192.168.0.5:8765/c/${item.id}/hls.m3u8", direct = false, picture = item.id == "film")
+        })
+        player.attach(control)
+        player.setPlayWhenReady(true)
+
+        listOf("film", "song").forEach { id ->
+            player.setMediaItems(listOf(FakeItem(id, id)), startIndex = 0, startPositionMs = 0L)
+            player.prepare()
+        }
+
+        assertEquals(listOf(true, false), control.pictures.distinct())
     }
 
     @Test

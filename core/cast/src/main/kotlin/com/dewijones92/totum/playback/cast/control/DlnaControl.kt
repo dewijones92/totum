@@ -13,7 +13,7 @@ public class DlnaControl(
     private val polls: Boolean = true,
 ) : CastControl {
 
-    override val format: CastFormat get() = CastFormat.HLS
+    override val format: CastFormat get() = if (isKodi) CastFormat.HLS_KODI_DLNA else CastFormat.HLS
 
     override val keepsAddressesPrivate: Boolean get() = true
 
@@ -43,6 +43,10 @@ public class DlnaControl(
 
     @Volatile private var device: UpnpDevice? = null
 
+    private val isKodi: Boolean get() = device?.model == KODI
+
+    @Volatile private var loadedUrl: String? = null
+
     @Volatile private var hlsMime: String? = null
 
     @Volatile private var picturesListed = true
@@ -57,6 +61,7 @@ public class DlnaControl(
         look = ::look,
         seekNow = ::seekNow,
         extras = ::readVolume,
+        seeksOnlyWhilePlaying = { isKodi },
     )
 
     private fun avTransport() = device?.service(UpnpDevice.AV_TRANSPORT)
@@ -141,15 +146,21 @@ public class DlnaControl(
         }
     }
 
-    override fun load(url: String, contentType: String, title: String, startAtMs: Long) {
+    override fun load(url: String, contentType: String, title: String, startAtMs: Long): Unit =
+        load(url, contentType, title, startAtMs, picture = null)
+
+    override fun load(url: String, contentType: String, title: String, startAtMs: Long, picture: Boolean?) {
         watch.beforeLoad()
-        val mime = hlsMime ?: contentType
+        loadedUrl = url
+        val asVideo = isKodi && picture == true
+        val mime = if (asVideo) contentType else hlsMime ?: contentType
+        val upnpClass = if (asVideo) Didl.VIDEO else Didl.MUSIC
         try {
             runCatching { transport("Stop") }
             transport(
                 "SetAVTransportURI",
                 "CurrentURI" to url,
-                "CurrentURIMetaData" to Didl.item(title, url, Didl.protocolInfo(mime)),
+                "CurrentURIMetaData" to Didl.item(title, url, Didl.protocolInfo(mime), upnpClass),
             )
             transport("Play", "Speed" to "1")
         } catch (e: java.io.IOException) {
@@ -158,7 +169,7 @@ public class DlnaControl(
             return
         }
         watch.loaded(startAtMs)
-        Diag.log("cast-target", "$label: DLNA load sent as $mime from=${startAtMs}ms \"$title\"")
+        Diag.log("cast-target", "$label: DLNA load sent as $mime $upnpClass from=${startAtMs}ms \"$title\"")
     }
 
     public fun poll(readVolumeToo: Boolean = false) {
@@ -173,15 +184,18 @@ public class DlnaControl(
         val position = said("GetPositionInfo")
         val transportState = state["CurrentTransportState"].orEmpty()
         val status = state["CurrentTransportStatus"].orEmpty()
+        val positionMs = UpnpTime.parse(position["RelTime"]) ?: 0
+        val durationMs = UpnpTime.parse(position["TrackDuration"])?.takeIf { it > 0 }
+        val opened = position["TrackURI"]?.trim() == loadedUrl && (positionMs > 0 || durationMs != null)
         return RendererSnapshot(
             state = when (transportState) {
-                "PLAYING" -> RendererState.PLAYING
+                "PLAYING" -> if (isKodi && !opened) RendererState.OTHER else RendererState.PLAYING
                 "PAUSED_PLAYBACK" -> RendererState.PAUSED
                 "STOPPED", "NO_MEDIA_PRESENT" -> RendererState.OVER
                 else -> RendererState.OTHER
             },
-            positionMs = UpnpTime.parse(position["RelTime"]) ?: 0,
-            durationMs = UpnpTime.parse(position["TrackDuration"])?.takeIf { it > 0 },
+            positionMs = positionMs,
+            durationMs = durationMs,
             errored = status == "ERROR_OCCURRED",
             detail = "$transportState (status ${status.ifEmpty { "unreported" }})",
         )
@@ -253,6 +267,7 @@ public class DlnaControl(
         private const val POLL_MS = 1_000L
         private const val SINK_LOGGED = 240
         private const val MAX_PERCENT = 100
+        private const val KODI = "Kodi"
         private val HTTP_OK = 200..299
         private val HLS_MIMES = setOf(
             "application/vnd.apple.mpegurl",

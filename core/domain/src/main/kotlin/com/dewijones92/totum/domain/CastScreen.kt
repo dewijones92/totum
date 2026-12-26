@@ -91,6 +91,14 @@ public data class CastScreen(
         public fun rank(codec: String?): Int =
             VideoCodecFamily.of(codec)?.let { PREFERRED.indexOf(it) }?.takeIf { it >= 0 } ?: Int.MAX_VALUE
 
+        public fun kodi(model: String): CastScreen = CastScreen(
+            model,
+            setOf(VideoCodecFamily.AVC, VideoCodecFamily.HEVC, VideoCodecFamily.VP9, VideoCodecFamily.AV1),
+            UHD,
+            known = false,
+            codecHeights = mapOf(VideoCodecFamily.AVC to FULL_HD),
+        )
+
         public fun of(modelName: String?): CastScreen {
             val model = modelName?.trim().orEmpty()
             val lower = model.lowercase()
@@ -103,6 +111,7 @@ public data class CastScreen(
                     known = true,
                     codecHeights = mapOf(VideoCodecFamily.AVC to FULL_HD),
                 )
+                lower == "kodi" -> kodi(model).copy(order = SAFEST_FIRST)
                 else -> CastScreen(model.ifEmpty { UNKNOWN }, PLAIN, FULL_HD, known = false, order = SAFEST_FIRST)
             }
         }

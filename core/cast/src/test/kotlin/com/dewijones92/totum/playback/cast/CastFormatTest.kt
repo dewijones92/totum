@@ -105,4 +105,26 @@ class CastFormatTest {
         assertTrue(sound.ladder.isEmpty())
         assertEquals(item.uri, sound.uri)
     }
+
+    @Test
+    fun `Kodi over DLNA carries what Kodi carries, and a home server that does not know its name is told Kodi's`() {
+        val kodi = CastScreen.of("Kodi")
+
+        assertEquals(CastFormat.HLS_FFMPEG.screenFor(kodi), CastFormat.HLS_KODI_DLNA.screenFor(kodi))
+        assertEquals(CastFormat.HLS_FFMPEG.screenForFiles(kodi), CastFormat.HLS_KODI_DLNA.screenForFiles(kodi))
+        assertEquals("HLS_FFMPEG", CastFormat.HLS_KODI_DLNA.onTheWire)
+        (CastFormat.entries - CastFormat.HLS_KODI_DLNA).forEach {
+            assertEquals(it.name, it.onTheWire)
+            assertEquals("", it.pictureEnding)
+        }
+    }
+
+    @Test
+    fun `only the picture's own address loses its ending, and its parts keep theirs`() {
+        assertEquals("video", CastFormat.withoutPictureEnding("video.mp4"))
+        assertEquals("video/r12", CastFormat.withoutPictureEnding("video/r12.mp4"))
+        listOf("video", "video/r1", "video/init.mp4", "video/3.m4s", "audio/init.mp4", "hls.m3u8").forEach {
+            assertEquals(it, CastFormat.withoutPictureEnding(it))
+        }
+    }
 }

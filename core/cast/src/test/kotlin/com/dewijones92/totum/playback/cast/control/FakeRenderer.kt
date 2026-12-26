@@ -18,6 +18,7 @@ internal fun <T> runSuspend(block: suspend () -> T): T {
 internal class FakeRenderer(
     private val sink: String = "http-get:*:application/x-mpegURL:*,http-get:*:audio/mpeg:*",
     private val withVolume: Boolean = true,
+    private val model: String = "Fake",
 ) : AutoCloseable {
 
     class Call(val action: String, val args: Map<String, String>)
@@ -31,6 +32,8 @@ internal class FakeRenderer(
     @Volatile var relTime = "0:00:00"
 
     @Volatile var trackDuration = "0:00:00"
+
+    @Volatile var trackUri = ""
 
     @Volatile var volume = 30
 
@@ -63,7 +66,7 @@ internal class FakeRenderer(
             ""
         }
         return """<?xml version="1.0"?><root xmlns="urn:schemas-upnp-org:device-1-0"><device>
-            <friendlyName>Fake renderer</friendlyName><modelName>Fake</modelName><serviceList>
+            <friendlyName>Fake renderer</friendlyName><modelName>$model</modelName><serviceList>
             <service><serviceType>urn:schemas-upnp-org:service:AVTransport:1</serviceType><controlURL>/av/control</controlURL></service>
             <service><serviceType>urn:schemas-upnp-org:service:ConnectionManager:1</serviceType><controlURL>/cm/control</controlURL></service>
             $rendering
@@ -111,7 +114,7 @@ internal class FakeRenderer(
                 "CurrentTransportStatus" to transportStatus,
                 "CurrentSpeed" to "1",
             )
-            "GetPositionInfo" -> mapOf("RelTime" to relTime, "TrackDuration" to trackDuration)
+            "GetPositionInfo" -> mapOf("TrackURI" to trackUri, "RelTime" to relTime, "TrackDuration" to trackDuration)
             "GetVolume" -> mapOf("CurrentVolume" to volume.toString())
             "SetVolume" -> {
                 volume = args.getValue("DesiredVolume").toInt()

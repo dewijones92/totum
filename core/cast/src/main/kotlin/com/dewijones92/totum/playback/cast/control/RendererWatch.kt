@@ -22,6 +22,7 @@ public class RendererWatch(
     private val look: () -> RendererSnapshot,
     private val seekNow: (Long) -> Unit,
     private val extras: () -> Unit = {},
+    private val seeksOnlyWhilePlaying: () -> Boolean = { false },
 ) {
     public var onEnded: (failed: Boolean) -> Unit = {}
 
@@ -78,7 +79,7 @@ public class RendererWatch(
         moved(positionMs)
         var replaced: Long? = null
         val held = synchronized(lock) {
-            val holding = loaded && !settled
+            val holding = loaded && (!settled || latest?.paused == true && seeksOnlyWhilePlaying())
             if (holding) {
                 replaced = pendingSeekMs
                 pendingSeekMs = positionMs
@@ -160,11 +161,13 @@ public class RendererWatch(
             val playing = seen.state == RendererState.PLAYING
             val before = latest?.playsNow
             val paused = seen.state == RendererState.PAUSED
-            latest = CastReading(seen.positionMs, seen.durationMs, playing, clock(), paused)
+            val seekable = playing || paused && !seeksOnlyWhilePlaying()
+            val place = pendingSeekMs?.takeIf { paused && !seekable } ?: seen.positionMs
+            latest = CastReading(place, seen.durationMs, playing, clock(), paused)
             changedTo = latest?.playsNow?.takeIf { it != before }
             if (playing) sawPlaying = true
-            if (playing || paused) {
-                settled = true
+            if (playing || paused) settled = true
+            if (seekable) {
                 pendingSeekMs?.let { wanted ->
                     pendingSeekMs = null
                     Diag.log(

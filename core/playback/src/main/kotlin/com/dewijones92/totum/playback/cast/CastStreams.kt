@@ -3,6 +3,7 @@ package com.dewijones92.totum.playback.cast
 import android.content.Context
 import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.util.UnstableApi
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.SharedGate
@@ -121,7 +122,11 @@ internal class CastStreams(
             audience = PublicCastAudience.NEARBY_TV,
             onPublic = { releasePhoneServing(item.mediaId, PublicCastAudience.NEARBY_TV) },
             format = format,
-        ) { server.urlFor(castItem, format) }
+        ) { server.urlFor(castItem, format) }?.let { routed ->
+            if (format != CastFormat.HLS_KODI_DLNA) return routed
+            val meantToBeWatched = item.mediaMetadata.mediaType == MediaMetadata.MEDIA_TYPE_VIDEO && !castItem.listening
+            routed.copy(picture = server.sendsPicture(routed.url) ?: meantToBeWatched)
+        }
     }
 
     private fun releasePhoneServing(mediaId: String, audience: PublicCastAudience) {

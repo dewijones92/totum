@@ -352,7 +352,7 @@ internal class CastControlBridge<T>(
                 "dewidebug nearby load \"${meta.title}\" (${meta.mediaId}) format=${control.format} " +
                     "mime=$mime direct=${stream.direct} startAtMs=$startAtMs wantsToPlay=${!shouldPause}",
             )
-            val result = runCatching { control.load(stream.url, mime, meta.title, startAtMs) }
+            val result = runCatching { control.load(stream.url, mime, meta.title, startAtMs, stream.picture) }
             if (result.isFailure) {
                 val err = result.exceptionOrNull()?.message ?: "load failed"
                 Diag.warn(TAG, "dewidebug nearby load failed for ${meta.mediaId}: $err", result.exceptionOrNull())
