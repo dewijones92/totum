@@ -1,10 +1,12 @@
 package com.dewijones92.totum.kids
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import com.dewijones92.totum.di.fake.FakeAppContainer
@@ -12,6 +14,7 @@ import com.dewijones92.totum.kidlock.UNLOCK_CORNER_TAG
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.TestShots
 import com.dewijones92.totum.ui.TopLayers
+import com.dewijones92.totum.ui.kids.KIDS_CARD_TAG
 import com.dewijones92.totum.ui.kids.KIDS_FRIEND_TAG
 import com.dewijones92.totum.ui.kids.KIDS_JOURNEY_TAG
 import com.dewijones92.totum.ui.kids.Weather
@@ -72,6 +75,45 @@ class KidsJourneyTest {
         assertEquals(5, games.friends().size)
         pass(ms = 400)
         games.assertBigEnough(count = 4)
+    }
+
+    @Test
+    fun aFingerStillOnTheLastPictureDoesNotEndItButANewTouchDoes() = moving(full) {
+        val screen = compose.onRoot()
+        screen.performTouchInput { down(0, center) }
+        pass(ms = 1_600)
+        assertTrue("it did not leave", rolling)
+        screen.performTouchInput { moveBy(0, Offset(40f, 40f)) }
+        pass(ms = 500)
+        assertTrue("the finger that was there already ended it", rolling)
+        screen.performTouchInput { down(1, topCenter + Offset(0f, 200f)) }
+        pass(ms = 100)
+        assertFalse("a new finger did not end it", rolling)
+        screen.performTouchInput {
+            up(1)
+            up(0)
+        }
+    }
+
+    @Test
+    fun liftingThatFingerDoesNotEndItEither() = moving(full) {
+        compose.onRoot().performTouchInput { down(center) }
+        pass(ms = 1_600)
+        compose.onRoot().performTouchInput { up() }
+        pass(ms = 500)
+        assertTrue("lifting the finger ended it", rolling)
+    }
+
+    @Test
+    fun moreTapsOnTheLastPictureDoNotEndIt() = moving(full) {
+        repeat(4) {
+            compose.onNodeWithTag("${KIDS_CARD_TAG}5").performClick()
+            pass(ms = 300)
+        }
+        pass(ms = 400)
+        assertTrue("it did not leave", rolling)
+        pass(ms = 3_000)
+        assertTrue("a second tap on the last picture ended it", rolling)
     }
 
     @Test

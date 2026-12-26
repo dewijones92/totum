@@ -11,6 +11,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.MotionDurationScale
 import com.dewijones92.totum.kids.Friend
 import com.dewijones92.totum.kids.Round
 import com.dewijones92.totum.kids.friends
@@ -75,6 +76,8 @@ internal class Trip(
         private const val ONE_HOP = 0.45f
     }
 }
+
+internal class MovesAt(override val scaleFactor: Float) : MotionDurationScale
 
 internal class Halt {
     var trip by mutableStateOf<Trip?>(null)

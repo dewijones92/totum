@@ -33,8 +33,10 @@ bridge, and a hill with a tunnel. Inside the hill the place becomes the meadow. 
 - **Never a collection.** At most six stand there, and fewer where six would be smaller than 64 dp each: the newest stay, the oldest make room. Nothing counts them,
   nothing is saved or logged, and all are gone when the games close. Whoever finds no room stays on the train.
 - **Eight seconds from the last touch at most**: 1.4 standing and fading, 4.9 rolling, 1.7 hopping. **A touch anywhere ends it at once**, with everybody in the meadow
-  and the four games back. The grown-up's corner lies above it and works during it; it is the one spot whose touch does not skip.
-- **With animations switched off in Android there is no journey.** The passengers are simply in the meadow.
+  and the four games back. The grown-up's corner lies above it and works during it; it is the one spot whose touch does not skip. Only a new press counts: a finger
+  that was on the screen before the train left does not end the journey, nor does lifting it, nor another tap on the last picture.
+- **With animations switched off in Android there is no journey.** The passengers are simply in the meadow. The journey reads that setting itself.
+  Compose was seen to keep the speed the app had started with, so that the train was there after 0.4 seconds once animations had been switched on again.
 - **After *Count with me* everybody gets off too**, up to six, and each says its own number: five ducks in the meadow say one to five. So the railway wagons (🚃), for
   which there is no word, have something to say as well. (An earlier design let one duck off, and no wagon; a train that had just been filled with five then
   arrived with one.)
@@ -77,6 +79,12 @@ compared (middle value, and what 90 of 100 stay under):
 
 The journey and the rain cost no more than the first screen. In an earlier run the slowest pictures of one of two equal rainy journeys took up to 54 ms and those of the
 other 21: such bursts come and go without a change here, and why is not known. Whether it runs smoothly on a weak phone nobody has seen yet; `Pace` is there to tell.
+
+### An alarm on the way
+
+It rings over the journey, can be stopped, and the games are back afterwards, still locked. Measured there with six alarms each, from the moment Android could
+give one at the earliest until the app had it: 7 to 20 ms with the games still, 180 to 370 ms with everything moving. A message to the app's own thread waited 0.42 s
+at most. (Android gives no app an alarm less than five seconds after it was set. A test that asks for one sooner sees it "late".)
 
 ## Alternatives not taken
 

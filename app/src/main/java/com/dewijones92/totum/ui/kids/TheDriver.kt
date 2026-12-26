@@ -62,7 +62,7 @@ internal fun rememberCrew(): Crew {
             face = seen.photo?.asImageBitmap() ?: animal,
             photo = seen.photo != null,
             name = seen.driver.name.trim().takeIf(String::isNotEmpty)
-                ?.let { measurer.measure(it, LETTERS, softWrap = false, maxLines = 1) },
+                ?.let { measurer.measure(it, LETTERS, softWrap = false) },
         )
     }
 }

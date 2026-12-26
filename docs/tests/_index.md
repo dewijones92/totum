@@ -2456,7 +2456,7 @@ The JVM tests were run by GitHub before the first push. With the old behaviour p
 | The label of the language is easy to read over every colour of every place, weather and light; now and then one passes, and the next time another | JVM unit | `:app` `AirTest` |
 | Every language has its own flag, all in one shape; the sign of a round is read as the name of its language and not as a flag; pictures `kids-flags`, `kids-flags-night` | JVM unit, instrumented | `:app` `FlagsTest`, `KidsFlagsTest` |
 | A visit starts in any language that is on and never in one that is off | JVM unit | `:lib:kids` `RoundsTest` |
-| The journey on the screen: over within eight seconds, a touch ends it at once, the grown-up's corner works during it, the friends are big enough and say their word or number, narrow, sideways and on a tablet; pictures `kids-journey-*`, `kids-meadow*` | instrumented | `:app` `KidsJourneyTest` |
+| The journey on the screen: over within eight seconds, a new touch ends it at once and a finger that was already there does not, the grown-up's corner works during it, the friends are big enough and say their word or number, narrow, sideways and on a tablet; pictures `kids-journey-*`, `kids-meadow*` | instrumented | `:app` `KidsJourneyTest` |
 | Each game in every weather by day and by night; pictures `kids-weather-*`, to be looked at | instrumented | `:app` `KidsWeatherTest` |
 | An alarm in the middle of the journey rings, can be stopped, and the games are back, locked and pinned; pictures `alarm-over-the-journey`, `-afterwards` | instrumented | `:app` `AnAlarmComesThroughAPinnedAppTest` (1) |
 | The driver: one face at a time, a short name, the circle never leaves the photo | JVM unit | `:lib:kids` `DriverTest` |

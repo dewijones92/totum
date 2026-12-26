@@ -77,6 +77,7 @@ import com.dewijones92.totum.theme.KidsWindows
 import com.dewijones92.totum.ui.common.rememberAnimatorScale
 import com.dewijones92.totum.ui.player.FullscreenEffect
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlin.random.Random
 
 @Composable
@@ -117,7 +118,8 @@ internal fun KidsGames(
     val halt = remember { Halt() }
     val company = rememberCompany()
     val clock = rememberSceneClock(watched = company.here)
-    val moves = rememberAnimatorScale() > 0f
+    val speed = rememberAnimatorScale()
+    val moves = speed > 0f
     val now = round
     val air = Air(
         night = MaterialTheme.colorScheme.background.luminance() < DARK,
@@ -171,13 +173,13 @@ internal fun KidsGames(
             AnyTouchSkips(it)
         }
     }
-    halt.trip?.let { Rolls(it) }
+    halt.trip?.let { Rolls(it, speed) }
 }
 
 @Composable
-private fun Rolls(trip: Trip) = LaunchedEffect(trip, trip.over) {
+private fun Rolls(trip: Trip, speed: Float) = LaunchedEffect(trip, trip.over) {
     Diag.log(KidsCorner.TAG, if (trip.over) "the train is in the meadow" else "the train leaves for the meadow")
-    if (trip.over) trip.settle() else trip.go()
+    withContext(MovesAt(speed)) { if (trip.over) trip.settle() else trip.go() }
 }
 
 private fun showing(round: Round?, halt: Halt): Showing = when {

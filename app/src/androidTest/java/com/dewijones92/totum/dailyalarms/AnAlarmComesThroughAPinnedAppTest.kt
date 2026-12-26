@@ -261,17 +261,18 @@ class AnAlarmComesThroughAPinnedAppTest {
         val moves = Settings.Global.ANIMATOR_DURATION_SCALE
         animationsWere = Settings.Global.getFloat(context.contentResolver, moves, 1f)
         PhoneInHand.shell("$ANIMATIONS 1")
-        val moving = eventually { OwnScreen.animationsRunAt() == 1f }
-        assertTrue("the animations run at ${OwnScreen.animationsRunAt()}", moving)
         kidLockWithItsOwnPin { onMain { container.kidsCorner.start("test") } }
         fun cards() = OwnScreen.tagged(KIDS_CARD_TAG)
         fun rolling() = OwnScreen.tagged(KIDS_JOURNEY_TAG).isNotEmpty()
         assertTrue("no games", eventually { cards().size == Game.entries.size })
         PhoneInHand.touch(OwnScreen.tagged("$KIDS_CARD_TAG${Game.LISTEN.ordinal}").single())
         assertTrue("no pictures", eventually { cards().size == PICTURES })
-        cards().forEach(PhoneInHand::touch)
-        assertTrue("the train did not leave", eventually { rolling() })
-        ring(dueInS = 3, asItComes = { assertTrue("the alarm did not come on the way", rolling()) })
+        val pictures = cards()
+        pictures.dropLast(1).forEach(PhoneInHand::touch)
+        ring(asItComes = { assertTrue("the alarm did not come on the way", rolling()) }) {
+            PhoneInHand.touch(pictures.last())
+            assertTrue("the train did not leave", eventually { rolling() })
+        }
         assertItCanBeStopped()
         TestShots.take("alarm-over-the-journey")
         letTheFirstMomentsPass()
@@ -430,8 +431,8 @@ class AnAlarmComesThroughAPinnedAppTest {
         assertTrue("the kid lock did not see its pin", eventually { container.kidLock.pinnedBySystem.value })
     }
 
-    private fun ring(dueInS: Long = DUE_IN_S, asItComes: () -> Unit = {}, meanwhile: () -> Unit = {}) {
-        val at = alarms.localNow().plusSeconds(dueInS)
+    private fun ring(asItComes: () -> Unit = {}, meanwhile: () -> Unit = {}) {
+        val at = alarms.localNow().plusSeconds(ANDROIDS_SOONEST_S)
         assertTrue("no alarm was set", alarms.addOneOff(LABEL, at.toLocalDate(), at.toLocalTime(), "test"))
         val set = alarms.view.value.alarms.last { it.isOneOff && it.label == LABEL }
         ringing = set.id
@@ -472,7 +473,7 @@ class AnAlarmComesThroughAPinnedAppTest {
         const val LABEL = DailyAlarmController.ONE_OFF_TITLE
         const val BETWEEN_TAPS_MS = 50L
         const val ANDROIDS_YES = "Got it"
-        const val DUE_IN_S = 5L
+        const val ANDROIDS_SOONEST_S = 5L
         const val SOMEBODY_READS_THE_QUESTION_MS = 6_000L
         const val DUE_WITHIN_MS = 60_000L
         const val JOURNEY_WITHIN_MS = 15_000L
