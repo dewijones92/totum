@@ -40,7 +40,8 @@ public sealed interface BoardHeading {
 
     public data object NothingToday : BoardHeading
 
-    public data object AlarmsOff : BoardHeading
+    /** [only] is the one alarm there is, or null when there are several and the person has to choose. */
+    public data class AlarmsOff(val only: String?) : BoardHeading
 
     public data object NoAlarms : BoardHeading
 }
@@ -98,7 +99,7 @@ private fun heading(alarms: List<DailyAlarm>, rows: List<BoardRow>, today: Local
     val todays = rows.filter { it.date == today }
     return when {
         alarms.isEmpty() -> BoardHeading.NoAlarms
-        alarms.none { it.enabled } -> BoardHeading.AlarmsOff
+        alarms.none { it.enabled } -> BoardHeading.AlarmsOff(only = alarms.singleOrNull()?.id)
         next != null -> BoardHeading.Next(next)
         todays.any { it.status is RowStatus.Asking } -> BoardHeading.AskingToday
         nextReminder != null -> BoardHeading.Next(nextReminder)

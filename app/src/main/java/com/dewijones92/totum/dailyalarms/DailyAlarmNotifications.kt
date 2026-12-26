@@ -155,7 +155,11 @@ class DailyAlarmNotifications(private val context: Context) {
     fun board(board: AlarmBoard): Notification {
         ensureChannels()
         val next = board.nextToRing
-        val lines = board.rows.map { context.boardLine(it, board.today) }
+        val lines = if (board.asksWhichToTurnOn) {
+            listOf(context.getString(R.string.dailyalarm_choose_which_on))
+        } else {
+            board.rows.map { context.boardLine(it, board.today) }
+        }
         val workAppsLine = board.workApps?.let { context.workAppsLine(it) }
         val herald = heraldOnce(board)
         val builder = Notification.Builder(context, BOARD_CHANNEL)
@@ -172,7 +176,12 @@ class DailyAlarmNotifications(private val context: Context) {
         workAppsLine?.let(builder::setSubText)
         val actions = context.boardActions(board)
         val open = context.alarmAction(context.getString(R.string.dailyalarm_open), context.openAlarmSettings())
-        (actions + open).take(MAX_ACTIONS_SHOWN).forEach(builder::addAction)
+        val shown = when {
+            !board.asksWhichToTurnOn -> actions + open
+            context.resources.configuration.fontScale <= LETTERS_TWO_BUTTONS_FIT -> actions
+            else -> actions.take(1)
+        }
+        shown.take(MAX_ACTIONS_SHOWN).forEach(builder::addAction)
         val countdown = next?.takeUnless {
             it.status is RowStatus.Ringing || it.status is RowStatus.Reminding || it.kind == AlarmKind.REMINDER
         }?.at
@@ -246,7 +255,7 @@ private fun Context.boardTitle(heading: BoardHeading): String = when (heading) {
     }
     BoardHeading.AskingToday, BoardHeading.LaterToday -> getString(R.string.dailyalarm_board_title)
     BoardHeading.NothingToday -> getString(R.string.dailyalarm_board_nothing_today)
-    BoardHeading.AlarmsOff -> getString(R.string.dailyalarm_board_off)
+    is BoardHeading.AlarmsOff -> getString(R.string.dailyalarm_board_off)
     BoardHeading.NoAlarms -> getString(R.string.dailyalarm_board_none)
 }
 
@@ -294,6 +303,7 @@ private fun Context.boardActions(board: AlarmBoard): List<Notification.Action> =
     val skipped = board.firstSkipped
     val set = next?.takeIf { it.status is RowStatus.Set && (it.kind == AlarmKind.ALARM || skipped == null) }
     val reminding = board.rows.firstOrNull { it.status is RowStatus.Reminding }
+    val off = board.heading as? BoardHeading.AlarmsOff
     when {
         reminding != null -> add(
             alarmAction(
@@ -330,15 +340,21 @@ private fun Context.boardActions(board: AlarmBoard): List<Notification.Action> =
                 QuestionActivity.pending(this@boardActions, skipped.alarmId),
             ),
         )
-        board.heading == BoardHeading.AlarmsOff -> add(
-            alarmAction(
-                getString(R.string.dailyalarm_turn_on),
-                DailyAlarmReceiver.pending(this@boardActions, DailyAlarmReceiver.TURN_ON, DailyAlarmReceiver.BOARD),
-            ),
-        )
+        off != null -> add(turnOnAction(off.only))
     }
     add(alarmAction(getString(R.string.quick_alarm), QuickAlarmActivity.pending(this@boardActions)))
 }
+
+private fun Context.turnOnAction(only: String?): Notification.Action = if (only == null) {
+    alarmAction(getString(R.string.dailyalarm_choose), openAlarmSettings())
+} else {
+    alarmAction(
+        getString(R.string.dailyalarm_turn_on),
+        DailyAlarmReceiver.pending(this, DailyAlarmReceiver.TURN_ON, only),
+    )
+}
+
+private val AlarmBoard.asksWhichToTurnOn: Boolean get() = heading == BoardHeading.AlarmsOff(only = null)
 
 private fun Notification.Builder.quiet(quietly: Boolean) =
     if (quietly) setGroup(QUIET_GROUP).setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY) else this
@@ -349,5 +365,6 @@ private fun Context.alarmAction(label: String, intent: PendingIntent): Notificat
     Notification.Action.Builder(alarmIcon(), label, intent).build()
 
 private const val MAX_ACTIONS_SHOWN = 3
+private const val LETTERS_TWO_BUTTONS_FIT = 1.15f
 private const val QUIET_GROUP = "dailyalarm_put_back"
 private const val DAYS_A_WEEK = 7L
