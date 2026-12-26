@@ -573,16 +573,16 @@ class Bench:
 
         def went_on():
             texts = self.hands.texts(TOTUM)
-            told.update(text for text in texts if "Song that is gone" in text or "no longer there" in text)
+            told.update(text for text in texts if "Song that is gone" in text or text.startswith("❌"))
             raw.update(text for text in texts if "/storage/" in text or "Exception" in text)
             return self.receiver.shows() == ("music", "Second of two")
         wait_for(lambda: f"{self.receiver.name} did not get past the song that is gone; it shows {self.receiver.shows()}, "
                  f"and the phone said {self.hands.texts(TOTUM)[:40]}", went_on, 60)
 
-        def why():
+        def named():
             went_on()
-            return any(text != "Song that is gone" for text in told)
-        wait_for(lambda: f"the phone did not say why it passed over the song that is gone; it said {sorted(told)}", why, 10)
+            return any("Song that is gone" in text and text != "Song that is gone" for text in told)
+        wait_for(lambda: f"the phone did not say that it passed over the song that is gone; it said {sorted(told)}", named, 10)
         self.note(f"of the song that is gone the phone said {sorted(told)}")
         if raw:
             raise Red(f"the phone showed what the system said, not words for a person: {sorted(raw)}")
