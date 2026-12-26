@@ -36,7 +36,7 @@ class SendMyStateTest {
 
         assertEquals(messages.size, messages.toSet().size)
         messages.forEach { assertTrue("\"$it\" starts with an emoji", it.first().code > ASCII_MAX) }
-        assertTrue(messages.first().contains("94 KB"))
+        assertTrue(messages.first().contains("94\u00A0KB"))
     }
 
     private companion object {
