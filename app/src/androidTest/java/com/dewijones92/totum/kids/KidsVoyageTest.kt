@@ -106,7 +106,7 @@ class KidsVoyageTest {
         open(Stop.BAKERY)
         TestShots.take("kids-bakery-eggs")
         repeat(Baking.MOST_EGGS) { games.touch("$KIDS_EGG_TAG$it") }
-        assertEquals("each egg cracks", List(Baking.MOST_EGGS) { Noise.CRACK.sound }, games.voice.before)
+        assertEquals("each egg cracks", List(Baking.MOST_EGGS) { Noise.CRACK }, games.voice.before)
         compose.onNodeWithTag(KIDS_BOWL_TAG).performTouchInput { stirs() }
         compose.waitForIdle()
         TestShots.take("kids-bakery-oven")

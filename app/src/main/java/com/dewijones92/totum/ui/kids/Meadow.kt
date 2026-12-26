@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import com.dewijones92.totum.kids.Calls
 import com.dewijones92.totum.kids.Friend
 import com.dewijones92.totum.kids.KidsVoice
 import com.dewijones92.totum.kids.MOST_FRIENDS
@@ -102,7 +103,7 @@ private fun Standing(
             .semantics { contentDescription = word }
             .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button) {
                 lively.touch()
-                voice.say(listOf(friend.says))
+                voice.say(listOf(friend.says), after = Calls.of(friend.says.word))
             }
             .sparkling(lively)
             .drawBehind {

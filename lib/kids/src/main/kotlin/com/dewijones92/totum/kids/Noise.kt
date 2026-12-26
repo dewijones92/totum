@@ -2,7 +2,7 @@
 
 package com.dewijones92.totum.kids
 
-public enum class Noise(private val tones: List<Tone>) {
+public enum class Noise(private val tones: List<Tone>) : Sounding {
     TOOT(chord(0, 170, 415.0, 523.0, 622.0) + chord(230, 480, 415.0, 523.0, 622.0)),
     PUFF(listOf(Tone(0, 170, breath = 1.0, bright = 0.12, struck = true))),
     POP(listOf(Tone(0, 90, 260.0, 780.0, breath = 0.02, pure = true))),

@@ -190,7 +190,7 @@ private fun Guest(
         spoken = Words.written(travels.clip(guest.word)),
         tag = "$KIDS_GUEST_TAG$nth",
         clock = clock,
-        onTouch = { travels.say(guest.word) },
+        onTouch = { travels.meets(guest.word) },
         modifier = Modifier.offset {
             val foot = board.spot(seat.at)
             IntOffset((foot.x - side.toPx() / 2).roundToInt(), (foot.y - side.toPx() * tall).roundToInt())

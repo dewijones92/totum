@@ -106,7 +106,7 @@ class VoiceOfTheGamesTest {
 
     @Test
     fun `the sound before a word goes with the word, and both are kept back while the games are quiet`() {
-        val crack = Noise.CRACK.sound
+        val crack = Noise.CRACK
         voice.open()
         voice.say(dog, after = crack)
         assertEquals(listOf(crack), inner.before)

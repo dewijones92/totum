@@ -61,7 +61,7 @@ class WordsAndClipsTest {
 
     @Test
     fun `every credit names its author, its licence, its link and what was changed`() {
-        Clips.credits.forEach { credit ->
+        (Clips.credits + Calls.credits).forEach { credit ->
             listOf(credit.author, credit.work, credit.licence, credit.changes).forEach {
                 assertTrue(credit.key, it.isNotBlank())
             }
@@ -73,9 +73,17 @@ class WordsAndClipsTest {
     @Test
     fun `only licences that let a free app carry the sound`() {
         val allowed = listOf("CC0", "CC BY ", "CC BY-SA ", "Apache-2.0", "MIT", "Public domain")
-        Clips.credits.forEach { credit ->
+        (Clips.credits + Calls.credits).forEach { credit ->
             assertTrue("${credit.key}: ${credit.licence}", allowed.any(credit.licence::startsWith))
         }
+    }
+
+    @Test
+    fun `every call is of an animal, and none stands there twice`() {
+        val animals = Words.all.filter { it.set == WordSet.ANIMALS }.map(Word::id)
+        assertEquals(emptyList<Call>(), Calls.all.filterNot { it.animal in animals })
+        assertEquals(Calls.credits.size, Calls.all.size)
+        assertEquals(null, Calls.of(WordId("dragon")))
     }
 
     @Test

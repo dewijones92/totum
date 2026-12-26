@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.kids.Calls
 import com.dewijones92.totum.kids.Clip
 import com.dewijones92.totum.kids.KidsCorner
 import com.dewijones92.totum.kids.KidsSettings
@@ -12,6 +13,7 @@ import com.dewijones92.totum.kids.Language
 import com.dewijones92.totum.kids.Luggage
 import com.dewijones92.totum.kids.Noise
 import com.dewijones92.totum.kids.Passenger
+import com.dewijones92.totum.kids.Sounding
 import com.dewijones92.totum.kids.Stop
 import com.dewijones92.totum.kids.Voyage
 import com.dewijones92.totum.kids.Word
@@ -47,14 +49,16 @@ internal class Travels(
 
     fun clip(word: String): Clip = (words[WordId(word)] ?: Words[WordId(word)]).clip(language)
 
-    fun say(word: String, after: Noise? = null) = say(listOf(word), after)
+    fun say(word: String, after: Sounding? = null) = say(listOf(word), after)
 
-    fun say(spoken: List<String>, after: Noise? = null) {
+    fun say(spoken: List<String>, after: Sounding? = null) {
         asked = listOfNotNull(spoken.lastOrNull())
-        voice.say(spoken.map(::clip), after?.sound)
+        voice.say(spoken.map(::clip), after)
     }
 
-    fun count(number: Int, after: Noise? = null) = say(Words.numbers[number - 1].id.value, after)
+    fun meets(word: String) = say(word, after = Calls.of(WordId(word)))
+
+    fun count(number: Int, after: Sounding? = null) = say(Words.numbers[number - 1].id.value, after)
 
     fun sounds(noise: Noise) = plays(noise.sound)
 

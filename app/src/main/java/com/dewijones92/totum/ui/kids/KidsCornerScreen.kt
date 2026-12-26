@@ -31,6 +31,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.diagnostics.quick.KeepOutOfReports
+import com.dewijones92.totum.kids.Calls
 import com.dewijones92.totum.kids.Clips
 import com.dewijones92.totum.kids.Credit
 import com.dewijones92.totum.kids.Game
@@ -85,7 +86,7 @@ private fun Page(
                 item { DeleteAllRecordings(recorder) }
                 item { Heading(R.string.kids_credits) }
                 item { Note(stringResource(R.string.kids_credits_licence)) }
-                items(Clips.credits, key = Credit::key) { CreditText(it) }
+                items(Clips.credits + Calls.credits, key = Credit::key) { CreditText(it) }
                 item { Heading(R.string.kids_pictures) }
                 item { Note(stringResource(R.string.kids_pictures_credit)) }
                 item { Note(stringResource(R.string.kids_flags_credit)) }

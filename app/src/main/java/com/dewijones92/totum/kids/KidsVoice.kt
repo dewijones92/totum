@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.asStateFlow
 
 interface KidsVoice {
     val saying: StateFlow<Clip?>
-    fun say(clips: List<Clip>, after: ShortArray? = null)
+    fun say(clips: List<Clip>, after: Sounding? = null)
     fun squeak(sound: ShortArray)
     fun hums(tune: ShortArray?)
     fun stop()
@@ -19,7 +19,7 @@ interface KidsVoice {
 
 class SilentKidsVoice : KidsVoice {
     val said = mutableListOf<List<Clip>>()
-    val before = mutableListOf<ShortArray>()
+    val before = mutableListOf<Sounding>()
     var hummed: ShortArray? = null
         private set
     var squeaks = 0
@@ -28,7 +28,7 @@ class SilentKidsVoice : KidsVoice {
         private set
     override val saying = MutableStateFlow<Clip?>(null)
 
-    override fun say(clips: List<Clip>, after: ShortArray?) {
+    override fun say(clips: List<Clip>, after: Sounding?) {
         said += clips
         if (after != null) before += after
     }
@@ -55,12 +55,12 @@ class AssetKidsVoice(context: Context, private val own: OwnSounds = NoOwnSounds)
     private val sounding = MutableStateFlow<Clip?>(null)
     override val saying: StateFlow<Clip?> = sounding.asStateFlow()
 
-    override fun say(clips: List<Clip>, after: ShortArray?) {
+    override fun say(clips: List<Clip>, after: Sounding?) {
         if (clips.isEmpty()) return
         clear()
         waiting += clips
         backing?.pause()
-        player = after?.let(::made)
+        player = after?.let(::heard)
         if (player == null) next()
     }
 
@@ -69,6 +69,16 @@ class AssetKidsVoice(context: Context, private val own: OwnSounds = NoOwnSounds)
         player?.release()
         player = made(sound)
     }
+
+    private fun heard(first: Sounding): MediaPlayer? = when (first) {
+        is Noise -> made(first.sound)
+        is Call -> started("the voice of ${first.animal.value}") { opens(first.asset) }
+            .onFailure { Diag.warn(KidsCorner.TAG, "could not play the voice of ${first.animal.value}", it) }
+            .getOrNull()
+    }
+
+    private fun MediaPlayer.opens(asset: String) =
+        assets.openFd(asset).use { setDataSource(it.fileDescriptor, it.startOffset, it.length) }
 
     private fun made(sound: ShortArray): MediaPlayer? {
         val wav = OwnTake.asWav(sound)
@@ -134,9 +144,9 @@ class AssetKidsVoice(context: Context, private val own: OwnSounds = NoOwnSounds)
 
     private fun fromTheApp(clip: Clip): MediaPlayer? {
         if (clip !in Clips.all) return null
-        return started("the clip ${clip.key}") {
-            assets.openFd(clip.asset).use { setDataSource(it.fileDescriptor, it.startOffset, it.length) }
-        }.onFailure { Diag.warn(KidsCorner.TAG, "could not play the clip ${clip.key}", it) }.getOrNull()
+        return started("the clip ${clip.key}") { opens(clip.asset) }
+            .onFailure { Diag.warn(KidsCorner.TAG, "could not play the clip ${clip.key}", it) }
+            .getOrNull()
     }
 
     private fun started(

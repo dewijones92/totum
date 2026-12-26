@@ -60,16 +60,16 @@ def loudness(samples):
     return pyloudnorm.Meter(RATE, block_size=0.1).integrated_loudness(samples.astype(np.float64))
 
 
-def levelled(samples):
-    wanted = 10 ** ((LOUDNESS - loudness(samples)) / 20)
+def levelled(samples, loud=LOUDNESS):
+    wanted = 10 ** ((loud - loudness(samples)) / 20)
     most = 10 ** (PEAK / 20) / np.abs(samples).max()
     return samples * min(wanted, most)
 
 
-def finish(samples, path):
+def finish(samples, path, loud=LOUDNESS):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    done = levelled(trimmed(samples)).astype(np.float32)
+    done = levelled(trimmed(samples), loud).astype(np.float32)
     with tempfile.NamedTemporaryFile(suffix=".wav") as file:
         soundfile.write(file.name, done, RATE, subtype="PCM_16")
         subprocess.run(

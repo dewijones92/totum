@@ -95,12 +95,15 @@ class KidsCornerTest {
     }
 
     @Test
-    fun `every clip listed is in the app, and every clip in the app is listed`() {
+    fun `every sound listed is in the app, and every sound in the app is listed`() {
         val folder = listOf(File("src/main/assets"), File("app/src/main/assets")).first(File::isDirectory)
-        val there = File(folder, Clip.FOLDER).walkTopDown().filter(File::isFile)
-            .map { it.relativeTo(folder).invariantSeparatorsPath }.toSet()
-        assertEquals(Clips.all.map(Clip::asset).toSet(), there)
-        assertTrue(there.all { File(folder, it).length() > SMALLEST_CLIP_BYTES })
+        val sounds = mapOf(Clip.FOLDER to Clips.all.map(Clip::asset), Call.FOLDER to Calls.all.map(Call::asset))
+        sounds.forEach { (name, listed) ->
+            val there = File(folder, name).walkTopDown().filter(File::isFile)
+                .map { it.relativeTo(folder).invariantSeparatorsPath }.toSet()
+            assertEquals(listed.toSet(), there)
+            assertTrue(there.all { File(folder, it).length() > SMALLEST_CLIP_BYTES })
+        }
     }
 
     @Test

@@ -1,5 +1,6 @@
 package com.dewijones92.totum.ui.kids
 
+import com.dewijones92.totum.kids.Calls
 import com.dewijones92.totum.kids.Clip
 import com.dewijones92.totum.kids.FindRound
 import com.dewijones92.totum.kids.Game
@@ -43,6 +44,19 @@ class VisitTest {
             visit.round!!.language
         }
         assertEquals(Language.entries.toSet(), heard.toSet())
+    }
+
+    @Test
+    fun `an animal that is touched calls before its word, and only when its call is known`() {
+        repeat(6) {
+            visit.play(Game.LISTEN)
+            val pictures = (visit.round as ListenRound).pictures
+            pictures.forEachIndexed { spot, picture ->
+                val before = voice.before.size
+                visit.tap(spot)
+                assertEquals(listOfNotNull(Calls.of(picture.word.id)), voice.before.drop(before))
+            }
+        }
     }
 
     @Test

@@ -52,12 +52,23 @@ class AssetKidsVoiceTest {
         val egg = Clip(WordId("egg"), Language.WELSH)
         var saidAtOnce: Clip? = egg
         onMain {
-            voice.say(listOf(egg), after = Noise.BELL.sound)
+            voice.say(listOf(egg), after = Noise.BELL)
             saidAtOnce = voice.saying.value
         }
         assertNull("the word did not wait for the bell", saidAtOnce)
         assertTrue("the word never came", eventually(ENDS_WITHIN_MS) { voice.saying.value == egg })
         assertTrue("it never came to an end", eventually(ENDS_WITHIN_MS) { voice.saying.value == null })
+        assertEquals(emptyList<String>(), troubles)
+    }
+
+    @Test
+    fun everyAnimalCallsAndThenItsWordComes() {
+        Calls.all.forEach { call ->
+            val word = Clip(call.animal, Language.ENGLISH)
+            onMain { voice.say(listOf(word), after = call) }
+            assertNull("the word did not wait for the ${call.animal.value}", voice.saying.value)
+            assertTrue("the word never came", eventually(ENDS_WITHIN_MS) { voice.saying.value == word })
+        }
         assertEquals(emptyList<String>(), troubles)
     }
 

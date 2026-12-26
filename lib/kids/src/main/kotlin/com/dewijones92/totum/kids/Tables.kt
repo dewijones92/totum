@@ -79,19 +79,19 @@ public data class Credit(
     val changes: String,
 )
 
+internal fun creditIn(row: Map<String, String>, key: String) = Credit(
+    key = key,
+    author = row.getValue("author"),
+    work = row.getValue("work"),
+    link = row.getValue("link"),
+    licence = row.getValue("licence"),
+    licenceLink = row.getValue("licence_link"),
+    changes = row.getValue("changes"),
+)
+
 public object Clips {
     public val credits: List<Credit> by lazy {
-        Tables.rows("credits.tsv").map { row ->
-            Credit(
-                key = row.getValue("key"),
-                author = row.getValue("author"),
-                work = row.getValue("work"),
-                link = row.getValue("link"),
-                licence = row.getValue("licence"),
-                licenceLink = row.getValue("licence_link"),
-                changes = row.getValue("changes"),
-            )
-        }
+        Tables.rows("credits.tsv").map { creditIn(it, key = it.getValue("key")) }
     }
 
     public val creditOf: Map<Clip, String> by lazy {

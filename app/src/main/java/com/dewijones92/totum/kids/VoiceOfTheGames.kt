@@ -50,7 +50,7 @@ class VoiceOfTheGames(
         voice.stop()
     }
 
-    override fun say(clips: List<Clip>, after: ShortArray?) {
+    override fun say(clips: List<Clip>, after: Sounding?) {
         if (maySpeak()) voice.say(clips, after)
     }
 

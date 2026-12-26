@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.kids.Calls
 import com.dewijones92.totum.kids.Clip
 import com.dewijones92.totum.kids.Game
 import com.dewijones92.totum.kids.KidsCorner
@@ -43,7 +44,7 @@ internal class Visit(private val rounds: Rounds, private val voice: KidsVoice, f
         val turn = before.tap(spot)
         round = turn.round
         said = turn.say.lastOrNull() ?: said
-        voice.say(turn.say)
+        voice.say(turn.say, after = said?.takeIf { before.game == Game.LISTEN }?.let { Calls.of(it.word) })
         tells(
             when {
                 turn.round.friends.size > before.friends.size -> Happening.Right
