@@ -97,7 +97,7 @@ class TvReceiverTest {
         assertEquals(null, player.lastLoad)
 
         phone.stream(3)
-        eventually("the next good one plays") { phone.reports.last().let { it.load == 3L && it.error == null } }
+        eventually("the next good one plays") { phone.last.let { it?.load == 3L && it.error == null } }
     }
 
     @Test
@@ -128,7 +128,7 @@ class TvReceiverTest {
         val failure = TvFailure(TvFailure.Kind.PICTURE, "HEVC 2160p")
 
         player.becomes(TvPlayerNow(load = 1, playing = true, ended = true, failure = failure))
-        eventually("the failure reaches the phone") { phone.reports.last().error != null }
+        eventually("the failure reaches the phone") { phone.last?.error != null }
 
         val report = phone.reports.last()
         assertEquals(failure, TvFailure.read(report.error!!))
@@ -144,7 +144,7 @@ class TvReceiverTest {
 
         player.becomes(TvPlayerNow(load = 7, positionMs = 180_000, ended = true))
 
-        eventually("the end reaches the phone") { phone.reports.last().let { it.ended && it.load == 7L } }
+        eventually("the end reaches the phone") { phone.last.let { it?.load == 7L && it.ended } }
     }
 
     @Test

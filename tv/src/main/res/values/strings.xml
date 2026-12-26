@@ -21,7 +21,10 @@
     <string name="pairing_how">Type this PIN on the phone</string>
     <string name="pairing_not_you">Not you? Press Back.</string>
     <string name="pairing_done">✅ Paired with %1$s</string>
-    <string name="pairing_too_many">🔒 Too many wrong PINs from %1$s. Try again in %2$d seconds.</string>
+    <plurals name="pairing_too_many">
+        <item quantity="one">🔒 Too many wrong PINs from %1$s. Try again in %2$d second.</item>
+        <item quantity="other">🔒 Too many wrong PINs from %1$s. Try again in %2$d seconds.</item>
+    </plurals>
 
     <string name="ready_title">✅ Connected to %1$s</string>
     <string name="ready_how">Choose something to play on the phone.</string>

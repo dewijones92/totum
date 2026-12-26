@@ -2,11 +2,11 @@ package com.dewijones92.totum.tv
 
 import android.app.ActivityManager
 import android.content.Context
-import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import androidx.annotation.OptIn
+import androidx.core.net.toUri
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.Format
@@ -73,7 +73,7 @@ internal class ExoTvPlayer(
     }
 
     override fun load(load: TvLoad) = onMain {
-        val address = Uri.parse(load.url)
+        val address = load.url.toUri()
         phone = address.encodedAuthority
         loaded = load
         failure = null
