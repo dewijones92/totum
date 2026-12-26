@@ -229,8 +229,9 @@ class KidsVoyageTest {
 
     @Test
     fun aStepThatNobodyDoesIsShownAndThenDoesItself() = games.withAnimations(on = true) {
-        games.showTheVoyage(Voyage(train = Stop.BAKERY))
         compose.mainClock.autoAdvance = false
+        games.showTheVoyage(Voyage(train = Stop.BAKERY))
+        compose.mainClock.advanceTimeBy(1_000)
         Breadcrumbs.clear()
         compose.onNodeWithTag("${KIDS_STOP_TAG}bakery").performTouchInput { click() }
         compose.mainClock.advanceTimeBy(3_000)
@@ -303,8 +304,9 @@ class KidsVoyageTest {
 
     @Test
     fun atThePartyMangoPointsBackAtTheCandles() = games.withAnimations(on = true) {
-        games.showTheVoyage(packed.copy(train = Stop.PARTY), widthDp = 1280, heightDp = 800)
         compose.mainClock.autoAdvance = false
+        games.showTheVoyage(packed.copy(train = Stop.PARTY), widthDp = 1280, heightDp = 800)
+        compose.mainClock.advanceTimeBy(1_000)
         Breadcrumbs.clear()
         compose.onNodeWithTag("${KIDS_STOP_TAG}party").performTouchInput { click() }
         compose.mainClock.advanceTimeBy(6_000)
@@ -323,8 +325,9 @@ class KidsVoyageTest {
     @Test
     fun whoeverPaintsForLongKeepsMangoAwake() = games.withAnimations(on = true) {
         val plain = Luggage(friends, Cake(layers = 2))
-        games.showTheVoyage(Voyage(train = Stop.BAKERY, luggage = plain), widthDp = 1280, heightDp = 800)
         compose.mainClock.autoAdvance = false
+        games.showTheVoyage(Voyage(train = Stop.BAKERY, luggage = plain), widthDp = 1280, heightDp = 800)
+        compose.mainClock.advanceTimeBy(1_000)
         compose.onNodeWithTag("${KIDS_STOP_TAG}bakery").performTouchInput { click() }
         compose.mainClock.advanceTimeBy(3_000)
         Breadcrumbs.clear()
