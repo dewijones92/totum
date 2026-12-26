@@ -161,6 +161,24 @@ class AskStateSourceTest {
     }
 
     @Test
+    fun `a short id finds one file or none, never another with the same number`() = runTest(dispatcher) {
+        fun file(kind: PhoneMediaKind, number: String, path: String) =
+            video(PhoneMediaIds.id(kind, PhoneMediaIds.keyOf(number, path)).value, path)
+        val song = file(PhoneMediaKind.AUDIO, "42", "/made/up/Tin boat.m4a")
+        val film = file(PhoneMediaKind.VIDEO, "42", "/made/up/Tin boat.mp4")
+        val before = file(PhoneMediaKind.AUDIO, "7", "/made/up/One.m4a")
+        val since = file(PhoneMediaKind.AUDIO, "7", "/card/made/up/Two.m4a")
+        queue = listOf(song, film, before, since)
+        val source = source()
+        source.snapshot()
+
+        assertEquals(listOf(song), source.resolve(listOf("phone:audio:42")))
+        assertEquals(listOf(film), source.resolve(listOf("phone:video:42")))
+        assertEquals(emptyList<PlayableItem>(), source.resolve(listOf("phone:audio:7")))
+        assertEquals(listOf(before, since), source.resolve(listOf(before, since).map { it.item.id.value }))
+    }
+
+    @Test
     fun `the items of the last snapshot are looked up again without gathering the state a second time`() =
         runTest(dispatcher) {
             val source = source()

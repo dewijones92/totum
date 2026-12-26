@@ -343,5 +343,6 @@ recorded; only the new prompt's routes are.
 ## Amendment, 2026-12-26: ids of files on the phone are shortened
 
 In both modes of the redactor the id of a file on the phone keeps its kind and number and loses the rest (Claude's choice). A card still
-finds its file: the phone also looks its items up by the short id (`PhoneMediaIds.withoutPath`). The queue in a state dump names such a
-file, but cannot play it after a restore on the emulator, which does not have the file anyway.
+finds its file: the phone also looks its items up by the short id (`PhoneMediaIds.withoutPath`). Android can give a number to another file
+later, so a short id that two items share finds neither. A short id is never written to the queue, the progress or a playlist: a state
+dump that is loaded on the emulator leaves such files out (`StateDump.backupOf`).

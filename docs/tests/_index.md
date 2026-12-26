@@ -717,7 +717,7 @@ flow with no e2e is a flow whose next regression is found by Dewi on a plane.
 | A live stream or a Short keeps its kind in a signed-in search, and in a channel search with its views, membership and channel | `AuthenticatedSearchTest`, `HttpYouTubeChannelPagingTest` | every commit |
 | The New inbox does not take a half-read subscription list for the whole one | `InboxSourcesTest` | every commit |
 | A home torrent search with `&`, `#`, `%`, `+` or an accent is asked as typed | `ProwlarrSearchTest` | every commit |
-| The id of a file on the phone keeps only its kind and number, in a sentence, in JSON and twice in one line; other ids stay; an Ask card still finds the file | JVM: `ReportRedactorTest`, `SendingTest`, `AskStateSourceTest`; on Android's own regex engine `RedactionOnThePhoneTest` | every commit |
+| The id of a file on the phone keeps only its kind and number, in a sentence, in JSON and twice in one line; other ids stay; an Ask card still finds the file, and never another with the same number; the short id is never stored | JVM: `ReportRedactorTest`, `SendingTest`, `AskStateSourceTest`, `StateDumpTest`; on Android's own regex engine `RedactionOnThePhoneTest` | every commit |
 | A word ending in "sk" ("ask-the-doctor…") is not taken for a secret key, and a real key still is, also straight after an escape (`\n`, `%3D`) | `ReportRedactorTest`, `StateCallTest` (the AI answer guard) | every commit |
 | A periodic job re-armed after it has run really runs at the new time | `RearmedJobTest` (instrumented; the real WorkManager says when the next run is) | every commit |
 | The account token is attached to every client that accepts one, and no others | `AuthAttachedByIdentityTest` | every commit |

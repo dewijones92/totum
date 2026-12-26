@@ -3,6 +3,14 @@ package com.dewijones92.totum.data.diagnostics
 import com.dewijones92.totum.common.Breadcrumbs
 import com.dewijones92.totum.common.HomeServerHosts
 import com.dewijones92.totum.data.ask.state.StateTestData
+import com.dewijones92.totum.data.backup.BackupPlaylist
+import com.dewijones92.totum.data.backup.BackupProgress
+import com.dewijones92.totum.data.backup.BackupQueueGroup
+import com.dewijones92.totum.data.backup.toBackup
+import com.dewijones92.totum.data.queue.QueueEntry
+import com.dewijones92.totum.data.queue.QueueSnapshot
+import com.dewijones92.totum.domain.PhoneMediaIds
+import com.dewijones92.totum.domain.PhoneMediaKind
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
@@ -168,6 +176,38 @@ class StateDumpTest {
         assertEquals(StateTestData.backup.groups.map { it.name }, backup.groups.map { it.name })
         assertFalse(backup.settings.containsKey("homeServerToken"))
         assertEquals("true", backup.settings["autoPlayNext"])
+    }
+
+    @Test
+    fun `a file on the phone is short in the dump, and a dump that is loaded never stores the short id`() {
+        val whole = PhoneMediaIds.id(PhoneMediaKind.AUDIO, PhoneMediaIds.keyOf("42", "/made/up/Tin boat.m4a")).value
+        val file = StateTestData.media(whole, "Tin boat")
+        val stays = StateTestData.queue.first()
+        val given = StateTestData.inputs()
+        val dump = StateDump.build(
+            given.copy(
+                queue = QueueSnapshot(listOf(QueueEntry(file), stays)),
+                backup = given.backup.copy(
+                    playlists = listOf(BackupPlaylist("Mixed", listOf(file.toBackup(), stays.item.toBackup()))),
+                    history = listOf(file.toBackup()),
+                    progress = listOf(BackupProgress(whole, 9_000), BackupProgress("v1", 0)),
+                    cancelledDownloads = listOf(whole),
+                    queueGroups = listOf(BackupQueueGroup("g", "Together", listOf(whole, "v1"))),
+                ),
+            ),
+            preferences,
+        ).gzipped
+
+        val text = gunzip(dump)
+        assertTrue("\"phone:audio:42\"" in text)
+        assertFalse(whole in text)
+        val loaded = StateDump.backupOf(StateDump.unpack(dump))!!
+        assertEquals(listOf("v1"), loaded.queue.map { it.itemId })
+        assertEquals(listOf("v1"), loaded.queueGroups.flatMap { it.itemIds })
+        assertEquals(listOf("v1"), loaded.playlists.single().items.map { it.itemId })
+        assertEquals(listOf("v1"), loaded.progress.map { it.itemId })
+        assertTrue(loaded.history.isEmpty())
+        assertTrue(loaded.cancelledDownloads.isEmpty())
     }
 
     @Test

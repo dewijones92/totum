@@ -450,7 +450,6 @@ public object AppStateBuilder {
             fun add(item: PlayableItem) {
                 putIfAbsent(item.item.id.value, item)
                 putIfAbsent(canonicalItemId(item.item.id.value), item)
-                putIfAbsent(PhoneMediaIds.withoutPath(item.item.id.value), item)
             }
             queueEntries.forEach { add(it.item) }
             inputs.downloaded.forEach { add(it.playable) }
@@ -458,6 +457,9 @@ public object AppStateBuilder {
             inputs.trail.forEach(::add)
             val backed = inputs.backup.history + inputs.backup.playlists.flatMap { it.items }
             backed.mapNotNull { it.toPlayable() }.forEach(::add)
+            // Android can give a number to another file later. A short id that two items share finds neither.
+            val byShortId = keys.filter { it.startsWith(PhoneMediaIds.PREFIX) }.groupBy(PhoneMediaIds::withoutPath)
+            byShortId.forEach { (short, whole) -> whole.singleOrNull()?.let { putIfAbsent(short, getValue(it)) } }
         }
     }
 

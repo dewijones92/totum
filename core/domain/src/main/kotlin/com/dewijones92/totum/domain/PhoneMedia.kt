@@ -41,6 +41,9 @@ public object PhoneMediaIds {
         return id(kind, refOf(key)).value
     }
 
+    /** Whether [itemId] came from [withoutPath]. Such an id is for reading only and is never stored. */
+    public fun isShort(itemId: String): Boolean = parse(itemId)?.let { (_, key) -> pathOf(key) == null } ?: false
+
     public fun thumbnail(kind: PhoneMediaKind, key: String): HttpUrl =
         HttpUrl.of("https://$THUMBNAIL_HOST/${kind.key}/$key")
 
