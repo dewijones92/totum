@@ -244,6 +244,12 @@ A TV app went silent or lost the place in ways that looked like its own faults. 
   UxPlay, and apps built on it, answer the first question after a film's end by closing the connection, as its public source
   says. Totum took that for a lost TV, so a queue stopped after one item. Closed within 2 s of the end by the TV's own last
   answer, the item is over; closed anywhere else, the TV is lost, as before. In a report: `poll failed: … so the item is over`.
+- **A DLNA TV that never tells a place is counted by the phone's own clock** (found by the review of the same day). The standard lets
+  a renderer leave its time out, and Totum reads that as 0. Its natural end then looked like a stop at the start, so the queue
+  stood still. Once a TV has played for 10 s and its place has not moved at all, the time it has played is the place. In a
+  report: `placeByOurClock=true`.
+- **An item that finished on the TV does not start on the phone when the TV is let go.** The hand-over asks whether the item is over,
+  not only whether it was to play.
 - **A live stream there has a place and no length** (the same day). Without a length Totum took no reading at all, so it never
   knew that the stream played.
 - **Two apps on one TV are two rows**, each with its own name; before, one hid the other because they share an address.
