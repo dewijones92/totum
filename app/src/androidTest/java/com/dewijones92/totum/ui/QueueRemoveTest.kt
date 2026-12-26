@@ -2,6 +2,7 @@ package com.dewijones92.totum.ui
 
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -104,6 +105,7 @@ class QueueRemoveTest {
 
         removeRow(1)
         composeTestRule.waitUntil(TIMEOUT_MS) { ids() == listOf("first", "third") }
+        composeTestRule.waitForNode(hasText(label(R.string.queue_undo)), TIMEOUT_MS)
         composeTestRule.onNodeWithText(label(R.string.queue_undo)).assertIsDisplayed().performClick()
 
         composeTestRule.waitUntil(TIMEOUT_MS) { ids() == listOf("first", "second", "third") }
