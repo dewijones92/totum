@@ -65,7 +65,7 @@ private class OnTheWeb(
             val reply = upstream(url, "bytes=0-")
             return reply.body().use { body ->
                 val total = reply.totalLength ?: reply.contentLength ?: 0
-                if (reply.status != Http.PARTIAL || total <= 0) {
+                if (total <= 0 || !reply.givesParts()) {
                     null
                 } else {
                     val head = ByteArray(minOf(total, StreamLayouts.HEAD_BYTES).toInt())

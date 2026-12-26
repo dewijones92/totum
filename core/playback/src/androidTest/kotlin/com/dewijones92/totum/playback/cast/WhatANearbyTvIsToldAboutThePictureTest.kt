@@ -19,6 +19,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.net.InetAddress
+import java.util.concurrent.CopyOnWriteArrayList
 
 @UnstableApi
 @RunWith(AndroidJUnit4::class)
@@ -26,6 +28,8 @@ class WhatANearbyTvIsToldAboutThePictureTest {
 
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val files = mutableListOf<File>()
+    private val sources = mutableListOf<CastHttpServer>()
+    private val askedOfTheSource = CopyOnWriteArrayList<String?>()
 
     private val homeServer = object : PublicCastApi {
         override fun start(request: CastOutStart) =
@@ -47,6 +51,7 @@ class WhatANearbyTvIsToldAboutThePictureTest {
     @After
     fun tidy() {
         streams.stopAll()
+        sources.forEach { it.stop() }
         files.forEach(File::delete)
     }
 
@@ -70,6 +75,44 @@ class WhatANearbyTvIsToldAboutThePictureTest {
 
         assertEquals("hls.m3u8", there.substringAfterLast('/'))
         assertEquals("original.m4a", onATv.substringAfterLast('/'))
+    }
+
+    private fun songAt(host: String, givesParts: Boolean): String {
+        val file = File(onThisPhone("keyframes-every-5s-sound-only.m4a"))
+        val source = CastHttpServer(
+            { request ->
+                askedOfTheSource += request.header("range")
+                LocalRanges.reply(file, request.header("range").takeIf { givesParts }, "audio/mp4")
+            },
+            InetAddress.getByName(host),
+        )
+        sources += source
+        return "http://$host:${source.start(0)}/song.m4a"
+    }
+
+    private fun sentAs(url: String): String {
+        val item = MediaItem.Builder().setMediaId(url).setUri(url).build()
+        return checkNotNull(streams.urlForNearby(item, "A TV", CastFormat.HLS)).url.substringAfterLast('/')
+    }
+
+    @Test
+    fun aSongIsSentAsItIsOnlyFromAPlaceThatGivesPartsOfIt() {
+        assertEquals("original.m4a", sentAs(songAt(NOT_KEPT, givesParts = true)))
+        assertEquals("hls.m3u8", sentAs(songAt(NOT_KEPT, givesParts = false)))
+    }
+
+    @Test
+    fun aSongThePhoneAlreadyHoldsIsStillAskedForInPartsWhereItComesFrom() {
+        val inParts = songAt(KEPT, givesParts = true)
+        val whole = songAt(KEPT, givesParts = false)
+        sentAs(inParts)
+        sentAs(whole)
+        askedOfTheSource.clear()
+
+        assertEquals("original.m4a", sentAs(inParts))
+        assertEquals("hls.m3u8", sentAs(whole))
+
+        assertEquals("each place is asked for one byte", 2, askedOfTheSource.count { it == "bytes=0-0" })
     }
 
     private fun hasPicture(
@@ -130,5 +173,7 @@ class WhatANearbyTvIsToldAboutThePictureTest {
 
     private companion object {
         const val HOME = "home.example"
+        const val NOT_KEPT = "127.0.0.1"
+        const val KEPT = "127.0.0.2"
     }
 }

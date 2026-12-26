@@ -123,14 +123,29 @@ internal class CachedUpstream(
         val bytes = opened.takeIf { it != C.LENGTH_UNSET.toLong() }
         val total = url.substringAfter("clen=", "").substringBefore('&').toLongOrNull()
         val last = bytes?.let { ask.position + it - 1 } ?: total?.let { it - 1 }
+        val said = source.responseHeaders
         val contentRange = if (ask.ranged && last != null) "bytes ${ask.position}-$last/${total ?: "*"}" else null
         return UpstreamReply(
             status = if (ask.ranged) PARTIAL else OK,
-            contentType = source.responseHeaders["Content-Type"]?.firstOrNull() ?: mimeOf(url),
+            contentType = said["Content-Type"]?.firstOrNull() ?: mimeOf(url),
             contentRange = contentRange,
             contentLength = bytes,
+            parts = { if (said.isEmpty()) givesItsFirstByteAlone(url) else said.nameAPart() },
         ) { Reading(source) }
     }
+
+    private fun givesItsFirstByteAlone(url: String): Boolean =
+        when (val opened = attempt(direct, DataSpec.Builder().setUri(url.toUri()).setLength(1).build())) {
+            is Attempt.Refused -> false
+            is Attempt.Opened -> try {
+                opened.source.responseHeaders.nameAPart()
+            } finally {
+                runCatching { opened.source.close() }
+            }
+        }
+
+    private fun Map<String, List<String>>.nameAPart(): Boolean =
+        keys.any { it.equals("Content-Range", ignoreCase = true) }
 
     private fun mimeOf(url: String): String =
         url.substringAfter("mime=", "").substringBefore('&').replace("%2F", "/", ignoreCase = true)

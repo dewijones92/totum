@@ -10,12 +10,15 @@ public class UpstreamReply(
     public val contentType: String,
     public val contentRange: String?,
     public val contentLength: Long?,
+    private val parts: () -> Boolean = { status == Http.PARTIAL },
     private val open: () -> InputStream,
 ) {
     public val failed: Boolean get() = status >= Http.CLIENT_ERROR
     internal val totalLength: Long? get() = contentRange?.substringAfter('/')?.toLongOrNull()
 
     public fun body(): InputStream = open()
+
+    public fun givesParts(): Boolean = parts()
 
     public companion object {
         public fun of(conn: HttpURLConnection): UpstreamReply {

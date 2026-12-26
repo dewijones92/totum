@@ -77,7 +77,9 @@ refused original stands under "Tried before".
 
 - **On the Pi an address that redirects has no original**, mostly `http` to `https`. The Pi reads the web without following a redirect to
   another scheme, and that rule is not changed here. Such an item goes as before.
-- **A source that ignores ranges has no original**, and neither has one that does not say its length. The device could not jump in it.
+- **A source that ignores ranges has no original**, and neither has one that does not say its length. The device could not jump in it. The
+  phone reads through its own cache, which answers in parts whatever the source does. So it goes by the source's own `Content-Range`, and when
+  the first bytes come from the cache it asks the source for one byte.
 - **A refusal over DLNA is only sure after 20 s** when the device says nothing about an error, as before.
 - An original at more than the network carries is sent all the same: nothing here lowers the picture.
 - What a real TV's list says and what it plays are two things. The other way is for that.
