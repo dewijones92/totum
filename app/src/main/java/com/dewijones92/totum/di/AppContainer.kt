@@ -38,6 +38,7 @@ import com.dewijones92.totum.common.SubtitleTrack
 import com.dewijones92.totum.common.ThrottleLedger
 import com.dewijones92.totum.dailyalarms.DailyAlarmController
 import com.dewijones92.totum.dailyalarms.dailyAlarmController
+import com.dewijones92.totum.dailyalarms.hasOnlyUntouchedReadyMade
 import com.dewijones92.totum.dailyalarms.restoredOnANewPhone
 import com.dewijones92.totum.dailyalarms.withDailyAlarms
 import com.dewijones92.totum.data.ask.AskChatStore
@@ -1480,6 +1481,7 @@ class DefaultAppContainer(
                     "target-colours" to flow { emitAll(targets.colourChoices) },
                     "player-choices" to playbackSpeedStore.saves.combine(volumeBoostStore.saves, ::Pair),
                 ),
+                alarmsUntouched = dailyAlarms::hasOnlyUntouchedReadyMade,
                 restoredOnANewPhone = dailyAlarms::restoredOnANewPhone,
             ),
         )

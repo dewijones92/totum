@@ -5,6 +5,7 @@ import com.dewijones92.totum.dailyalarms.DailyAlarm
 import com.dewijones92.totum.dailyalarms.DailyAlarmController
 import com.dewijones92.totum.dailyalarms.InMemoryDailyAlarmStore
 import com.dewijones92.totum.dailyalarms.NoDailyAlarmPorts
+import com.dewijones92.totum.dailyalarms.hasOnlyUntouchedReadyMade
 import com.dewijones92.totum.dailyalarms.restoredOnANewPhone
 import com.dewijones92.totum.dailyalarms.withDailyAlarms
 import com.dewijones92.totum.data.history.fake.InMemoryPlayHistoryStore
@@ -13,14 +14,20 @@ import com.dewijones92.totum.data.queue.fake.InMemoryQueueStore
 import com.dewijones92.totum.data.subscription.fake.InMemorySubscriptionStore
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.MediaSource
 import com.dewijones92.totum.domain.PlayHandle
+import com.dewijones92.totum.domain.PlayState
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.domain.Subscription
 import com.dewijones92.totum.playback.fake.InMemoryPlaybackProgressStore
+import com.dewijones92.totum.stars.STARRED_PLAYLIST
+import com.dewijones92.totum.stars.STARRED_PLAYLIST_NAME
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
+import java.time.Instant
 
 class ARestoreRemovesNoAlarmFromAPhoneInUseTest {
 
@@ -39,6 +46,8 @@ class ARestoreRemovesNoAlarmFromAPhoneInUseTest {
     private class Phone {
         val history = InMemoryPlayHistoryStore()
         val playlists = InMemoryLocalPlaylistStore()
+        val subscriptions = InMemorySubscriptionStore()
+        val places = InMemoryPlaybackProgressStore()
         private val store = InMemoryDailyAlarmStore(alarms = emptyList())
         val alarms = started()
 
@@ -47,10 +56,10 @@ class ARestoreRemovesNoAlarmFromAPhoneInUseTest {
         fun idsAfterARestart() = started().view.value.alarms.map { it.id }
 
         val backups = BackupService(
-            subscriptions = InMemorySubscriptionStore(),
+            subscriptions = subscriptions,
             playlists = playlists,
             queueStore = InMemoryQueueStore(),
-            progress = InMemoryPlaybackProgressStore(),
+            progress = places,
             settings = object : BackupService.BackupSettings {
                 override fun export() = emptyMap<String, String>()
                 override fun restore(values: Map<String, String>) = Unit
@@ -58,6 +67,7 @@ class ARestoreRemovesNoAlarmFromAPhoneInUseTest {
             appVersion = "test",
             extras = BackupService.Extras(
                 history = history,
+                alarmsUntouched = alarms::hasOnlyUntouchedReadyMade,
                 restoredOnANewPhone = alarms::restoredOnANewPhone,
             ),
         )
@@ -91,6 +101,31 @@ class ARestoreRemovesNoAlarmFromAPhoneInUseTest {
         phone.backups.restore(backupWithNoAlarms())
 
         assertEquals(listOf("pickup", "fridge"), phone.idsAfterARestart())
+    }
+
+    @Test
+    fun `a phone in use whose history was cleared keeps them, by any other sign of use`() = runTest {
+        val feed = MediaSource.PodcastFeed(SourceId("feed"), "Feed", HttpUrl.of("https://example.com/rss"))
+        val signs: Map<String, suspend (Phone) -> Unit> = mapOf(
+            "a podcast followed" to { it.subscriptions.saveSource(Subscription(feed, Instant.EPOCH), emptyList()) },
+            "a place saved" to { it.places.restore(MediaItemId("b"), PlayState.InProgress(60_000, null), 1) },
+            "a star" to {
+                it.playlists.ensure(STARRED_PLAYLIST, STARRED_PLAYLIST_NAME)
+                it.playlists.addItem(STARRED_PLAYLIST, played("b"))
+            },
+            "an alarm of its own" to { phone ->
+                phone.alarms.update("page") { it + DailyAlarm(id = "bins", label = "Bins", enabled = true) }
+            },
+        )
+
+        signs.forEach { (sign, use) ->
+            val phone = Phone()
+            use(phone)
+
+            phone.backups.restore(backupWithNoAlarms())
+
+            assertEquals(sign, listOf("pickup", "fridge"), phone.idsAfterARestart().take(2))
+        }
     }
 
     @Test

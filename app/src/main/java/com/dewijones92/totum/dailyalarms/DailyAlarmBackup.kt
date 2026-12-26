@@ -25,6 +25,8 @@ internal fun withoutTheDeleted(phone: List<DailyAlarm>, saved: List<DailyAlarm>)
         mine in readyMade && saved.none { it.id == mine.id } && (saved.isEmpty() || !mine.enabled)
     }
 
+internal fun DailyAlarmController.hasOnlyUntouchedReadyMade(): Boolean = view.value.alarms.all { it in readyMade }
+
 internal fun DailyAlarmController.restoredOnANewPhone(settings: Map<String, String>) {
     val saved = settings[KEY]?.let { runCatching { AlarmCodec.decodeAlarms(it) }.getOrNull() }
     Diag.log(DailyAlarmController.TAG, "dewidebug restored on a new phone: the backup has ${saved?.size} alarm(s)")

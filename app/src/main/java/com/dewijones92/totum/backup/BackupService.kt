@@ -64,6 +64,7 @@ class BackupService(
         val places: Flow<*>? = null,
         val runningQueue: (suspend (List<QueueEntry>) -> QueueRestored)? = null,
         val others: List<Pair<String, Flow<*>>> = emptyList(),
+        val alarmsUntouched: () -> Boolean = { true },
         val restoredOnANewPhone: (settings: Map<String, String>) -> Unit = {},
     )
 
@@ -80,6 +81,13 @@ class BackupService(
     /** Nothing played and no playlist made. The launch prompt then offers a restore instead of a backup. */
     suspend fun isANewPhone(): Boolean = extras.history?.observe()?.first()?.isEmpty() == true &&
         playlists.observeYourPlaylists().first().isEmpty()
+
+    /** A history can be cleared on a phone in daily use, so a restore looks for any other sign of use as well. */
+    private suspend fun showsNoUse(): Boolean = isANewPhone() &&
+        playlists.observePlaylists().first().all { it.itemCount == 0 } &&
+        subscriptions.observeSubscriptions().first().isEmpty() &&
+        progress.savedPlaces().isEmpty() &&
+        extras.alarmsUntouched()
 
     fun changes(): List<Pair<String, Flow<*>>> = listOfNotNull(
         "subscriptions" to subscriptions.observeSubscriptions(),
@@ -125,7 +133,7 @@ class BackupService(
      * Applies [backup]. Additive: nothing already on the device is removed, because a
      * restore that quietly replaced a library would be unforgivable with the wrong file.
      * The queue is the exception — an order cannot be merged — and is replaced only when
-     * the backup has one.
+     * the backup has one. On a phone that shows no use, a ready-made alarm the backup shows was deleted goes too.
      */
     private suspend fun restorePlaylists(backup: Backup): Int {
         val existing = playlists.observePlaylists().first().associate { it.name to it.id }
@@ -142,7 +150,7 @@ class BackupService(
     }
 
     suspend fun restore(backup: Backup): RestoreSummary {
-        val ontoANewPhone = isANewPhone()
+        val ontoANewPhone = showsNoUse()
         Diag.log("backup", "dewidebug restoring onto a new phone=$ontoANewPhone, judged before anything is written")
         var restoredSubscriptions = 0
         backup.subscriptions.forEach { entry ->
