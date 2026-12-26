@@ -51,6 +51,7 @@ import com.dewijones92.totum.kidlock.UNLOCK_CORNER_TAG
 import com.dewijones92.totum.kidlock.unlockedByHolding
 import com.dewijones92.totum.kids.KidsCorner
 import com.dewijones92.totum.kids.KidsVoice
+import com.dewijones92.totum.kids.Noise
 import com.dewijones92.totum.kids.Round
 import com.dewijones92.totum.kids.Rounds
 import com.dewijones92.totum.kids.mango.Happening
@@ -162,6 +163,7 @@ internal fun KidsGames(
                     TheFourGames(visit, air.night, halt, look, voice, travels)
                 } else {
                     RoundScreen(now, visit, look, voice) {
+                        voice.squeak(Noise.TOOT.sound)
                         halt.depart(now, room.friends, moves)
                         visit.over()
                     }

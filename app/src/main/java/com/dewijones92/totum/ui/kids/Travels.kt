@@ -10,6 +10,7 @@ import com.dewijones92.totum.kids.KidsSettings
 import com.dewijones92.totum.kids.KidsVoice
 import com.dewijones92.totum.kids.Language
 import com.dewijones92.totum.kids.Luggage
+import com.dewijones92.totum.kids.Noise
 import com.dewijones92.totum.kids.Passenger
 import com.dewijones92.totum.kids.Stop
 import com.dewijones92.totum.kids.Voyage
@@ -46,14 +47,16 @@ internal class Travels(
 
     fun clip(word: String): Clip = (words[WordId(word)] ?: Words[WordId(word)]).clip(language)
 
-    fun say(word: String) = say(listOf(word))
+    fun say(word: String, after: Noise? = null) = say(listOf(word), after)
 
-    fun say(spoken: List<String>) {
+    fun say(spoken: List<String>, after: Noise? = null) {
         asked = listOfNotNull(spoken.lastOrNull())
-        voice.say(spoken.map(::clip))
+        voice.say(spoken.map(::clip), after?.sound)
     }
 
-    fun count(number: Int) = say(Words.numbers[number - 1].id.value)
+    fun count(number: Int, after: Noise? = null) = say(Words.numbers[number - 1].id.value, after)
+
+    fun sounds(noise: Noise) = voice.squeak(noise.sound)
 
     fun arrive(at: Stop, chosen: Language?) {
         language = chosen ?: others.firstOrNull() ?: language

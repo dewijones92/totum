@@ -27,10 +27,15 @@ The games had many friends and no face of their own. Mango waited at the last st
 
 **The dressing-up box** (`Wardrobe`): each stop of the journey gives one thing to wear or hold, and Mango puts it on. The box fills over two rides, which is how going further shows. Nothing is ever taken away. It is kept with the journey, so only on this device.
 
+**Mango says the words.** In the games it stands where the dragon of ADR 285 stood, and a touch says the word again. A still picture of Mango, as in the grown-up's list of words, is drawn by the same code.
+
 **Its voice** is squeaks and giggles made in code (`Squeak`), quieter than the words. The words that teach stay in the clear voices.
+
+**Things have a sound** (`Noise`): the train toots when it leaves, an egg cracks, the oven rings, a piece of fruit and a pumpkin pop into place, a candle is puffed out, a whale splashes. All are made in code, last at most a second and are 6 dB quieter than the words. A sound that goes with a word is played before it by the same player, so no sound lies under a word. They go through `VoiceOfTheGames`, so an alarm or a call silences them too.
 
 ## Alternatives not taken
 
+- **Recorded sounds of things**: each needs a licence that allows it and a credit. Animals' voices will need recordings; a toot and a crack do not.
 - **An animation library with a designer's file**: one more dependency and a tool nobody here has, for one figure.
 - **Pictures or a film for each mood**: it could not look at a finger, wear a hat or go from any pose to any other.
 - **A second character as the mascot**: the journey is already about Mango.

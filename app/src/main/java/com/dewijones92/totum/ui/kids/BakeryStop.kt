@@ -37,6 +37,7 @@ import com.dewijones92.totum.kids.BakingStep
 import com.dewijones92.totum.kids.Dot
 import com.dewijones92.totum.kids.KidsVoice
 import com.dewijones92.totum.kids.Luggage
+import com.dewijones92.totum.kids.Noise
 import com.dewijones92.totum.kids.Stirring
 import com.dewijones92.totum.theme.KidsBatter
 import com.dewijones92.totum.theme.KidsCounter
@@ -59,7 +60,8 @@ internal fun BakeryStop(travels: Travels, look: Look, voice: KidsVoice) {
         baking = next
         if (next.cake.baked) travels.keep(Luggage(friends, next.cake))
     }
-    LaunchedEffect(baking.step) { asked?.let { travels.say(it) } }
+    var rings: Noise? by remember { mutableStateOf(null) }
+    LaunchedEffect(baking.step) { asked?.let { travels.say(it, after = rings) } }
     LaunchedEffect(baking.finished) {
         if (!baking.finished) return@LaunchedEffect
         delay(STANDS_MS * 2)
@@ -72,7 +74,7 @@ internal fun BakeryStop(travels: Travels, look: Look, voice: KidsVoice) {
             when (baking.step) {
                 BakingStep.EGGS -> Eggs(board, baking) {
                     now(baking.crack())
-                    travels.count(baking.cracked)
+                    travels.count(baking.cracked, after = Noise.CRACK)
                 }
                 BakingStep.STIR -> Bowl(
                     board = board,
@@ -80,7 +82,10 @@ internal fun BakeryStop(travels: Travels, look: Look, voice: KidsVoice) {
                     onStir = { at, middle -> now(baking.stir(at, middle)) },
                     onLift = { now(baking.copy(stirring = baking.stirring.lifted())) },
                 )
-                BakingStep.OVEN -> Oven(board) { now(baking.bake(LAYERS)) }
+                BakingStep.OVEN -> Oven(board) {
+                    rings = Noise.BELL
+                    now(baking.bake(LAYERS))
+                }
                 BakingStep.ICING -> Icing(board, baking.cake, travels) { now(baking.copy(cake = it)) }
                 BakingStep.FRUIT -> Fruit(board, baking.cake, travels) { now(baking.copy(cake = it)) }
                 BakingStep.CANDLES -> Candles(board, baking, travels) {

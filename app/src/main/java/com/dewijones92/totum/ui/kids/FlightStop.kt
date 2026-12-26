@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.kids.Dot
 import com.dewijones92.totum.kids.KidsVoice
+import com.dewijones92.totum.kids.Noise
 import com.dewijones92.totum.kids.Passenger
 import com.dewijones92.totum.kids.Words
 import com.dewijones92.totum.theme.KidsCloud
@@ -182,7 +183,7 @@ private fun Whales(travels: Travels, clock: FloatState, flown: () -> Float) = On
                 spoken = spoken,
                 tag = "$KIDS_WHALE_TAG$nth",
                 clock = clock,
-                onTouch = { travels.say("whale") },
+                onTouch = { travels.say("whale", after = Noise.SPLASH) },
                 modifier = Modifier
                     .standing(board, side) { Dot(0.5f + (met - flown()) * AWAY, 0.97f) },
                 seed = nth,

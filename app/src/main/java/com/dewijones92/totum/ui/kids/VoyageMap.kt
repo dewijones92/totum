@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.IntOffset
 import com.dewijones92.totum.R
 import com.dewijones92.totum.kids.Cake
 import com.dewijones92.totum.kids.Dot
+import com.dewijones92.totum.kids.Noise
 import com.dewijones92.totum.kids.Stop
 import com.dewijones92.totum.kids.Topping
 import com.dewijones92.totum.kids.Voyage
@@ -94,6 +95,7 @@ private fun TheMap(board: Board, travels: Travels, visit: Visit, look: Look, nig
         if (stop != null && !travels.voyage.open(stop)) return wobbles.touch()
         if (going) return enter(stop)
         going = true
+        travels.sounds(Noise.TOOT)
         scope.launch {
             rolls.animateTo(map.parked(stop), tween(ROLLS_MS))
             if (stop == Stop.PARTY) flies.animateTo(1f, tween(FLIES_MS))

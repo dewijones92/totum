@@ -42,6 +42,7 @@ import com.dewijones92.totum.kids.Dot
 import com.dewijones92.totum.kids.Find
 import com.dewijones92.totum.kids.KidsVoice
 import com.dewijones92.totum.kids.Loading
+import com.dewijones92.totum.kids.Noise
 import com.dewijones92.totum.kids.Passenger
 import com.dewijones92.totum.kids.PumpkinField
 import com.dewijones92.totum.kids.PumpkinSize
@@ -73,7 +74,7 @@ internal fun PatchStop(travels: Travels, look: Look, voice: KidsVoice) {
                     val next = loading.put(size, wagon)
                     val fits = next != loading
                     loading = next
-                    travels.say(listOfNotNull(size.spoken, next.asked?.spoken))
+                    travels.say(listOfNotNull(size.spoken, next.asked?.spoken), after = Noise.POP)
                     fits
                 }
             } else {

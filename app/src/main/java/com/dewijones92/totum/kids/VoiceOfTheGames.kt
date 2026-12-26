@@ -44,8 +44,8 @@ class VoiceOfTheGames(
         voice.stop()
     }
 
-    override fun say(clips: List<Clip>) {
-        if (maySpeak()) voice.say(clips)
+    override fun say(clips: List<Clip>, after: ShortArray?) {
+        if (maySpeak()) voice.say(clips, after)
     }
 
     override fun squeak(sound: ShortArray) {

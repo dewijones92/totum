@@ -22,7 +22,7 @@ public enum class Noise(private val tones: List<Tone>) {
     ),
     ;
 
-    public fun sound(): ShortArray = Synth.played(tones)
+    public val sound: ShortArray by lazy { Synth.played(tones) }
 }
 
 private fun chord(startsMs: Int, lastsMs: Int, vararg hz: Double): List<Tone> =

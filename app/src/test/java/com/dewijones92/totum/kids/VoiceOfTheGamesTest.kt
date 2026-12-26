@@ -103,6 +103,17 @@ class VoiceOfTheGamesTest {
     }
 
     @Test
+    fun `the sound before a word goes with the word, and both are kept back while the games are quiet`() {
+        val crack = Noise.CRACK.sound
+        voice.open()
+        voice.say(dog, after = crack)
+        assertEquals(listOf(crack), inner.before)
+        phone.changed(SoundChange.LOST_FOR_A_WHILE)
+        voice.say(dog, after = crack)
+        assertEquals(1, inner.before.size)
+    }
+
+    @Test
     fun `a short prompt of another app does not make the games quiet`() {
         voice.open()
         phone.changed(SoundChange.SPOKEN_OVER)

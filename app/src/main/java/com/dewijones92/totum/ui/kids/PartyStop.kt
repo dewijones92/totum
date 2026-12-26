@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.kids.Cake
 import com.dewijones92.totum.kids.Dot
 import com.dewijones92.totum.kids.KidsVoice
+import com.dewijones92.totum.kids.Noise
 import com.dewijones92.totum.kids.Passenger
 import com.dewijones92.totum.kids.Voyage
 import com.dewijones92.totum.kids.WordId
@@ -66,7 +67,7 @@ internal fun PartyStop(travels: Travels, look: Look, voice: KidsVoice) {
     fun blow(nth: Int) {
         if (nth in out) return
         out = out + nth
-        travels.count(out.size)
+        travels.count(out.size, after = Noise.PUFF)
     }
     LaunchedEffect(dances) {
         if (dances) travels.tells(Happening.Music(BEAT_MS))
