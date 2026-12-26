@@ -525,3 +525,10 @@ already passes `/fetch/` through; **not checked on the Pi**):
   directory). It runs 02:00 to 06:00 local time, 3 summaries a night, Haiku only, caller `presummary`. **`TOTUM_PRESUMMARY=off` stops the
   job** (the routes stay up). The phone switch "Summaries ready overnight" is off by default; do not switch it on until the dry runs in
   ADR 235 are recorded (`tools/ai-dry-runs/presummary_run.py`).
+
+## The shared playlists (2026-12-26, ADR 296)
+
+`POST /playlists/sync` on `totum-fetch`, behind the same `X-Totum-Token` as the rest of `/fetch/`. State is `playlists/shared.json` under the
+data directory, with a copy of each of the last seven days beside it (`before-<day>.json`), so the data directory's backup covers it. Putting an
+older file back loses nothing: stop the container, replace the file, start it, and each device says again what it has. Look for
+`[playlists] dewidebug heard` in `docker logs totum-fetch`; it says how many, never which.

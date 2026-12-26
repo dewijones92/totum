@@ -92,14 +92,14 @@
   }
 </style>
 </head>
-<body data-host="phone">
+<body data-host="phone" data-device="phone">
 <div id="wait" class="pane">
   <div>
     <h1>📺 Totum on this screen</h1>
     <p id="who">⏳ Connecting to Totum</p>
     <p id="now"></p>
     <button id="watch" hidden>▶️ Watch here</button>
-    <p id="hint">Or pick this screen in Totum's 🖥️ menu on the phone.</p>
+    <p id="hint">Or pick this screen in Totum's 🖥️ menu on the <span id="device">phone</span>.</p>
     <p id="switchrow"><a id="switch" href="https://crashlog.333133333.xyz/screen?choose=1">🔀 Switch phone</a></p>
   </div>
 </div>
@@ -121,7 +121,9 @@
   const key = new URLSearchParams(location.hash.slice(1)).get('key') || '';
   const base = location.pathname.replace(/\/screen\/?$/, '').replace(/\/+$/, '');
   const onPi = document.body.dataset.host === 'pi';
-  const brain = onPi ? 'Totum at home' : 'your phone';
+  const device = document.body.dataset.device || 'phone';
+  document.getElementById('device').textContent = device;
+  const brain = onPi ? 'Totum at home' : 'your ' + device;
   const ua = navigator.userAgent;
   const browserName = ua.includes('Silk/') ? 'Silk' : ua.includes('Edg/') ? 'Edge' : ua.includes('Firefox/') ? 'Firefox'
     : ua.includes('Chrome/') ? 'Chrome' : ua.includes('Safari/') ? 'Safari' : 'browser';
@@ -156,8 +158,8 @@
     phoneNowAt = Date.now();
     if (now) startingAt = 0;
     nowEl.textContent = now
-      ? (now.playing ? '▶️ ' : '⏸️ ') + 'On your phone: ' + now.title + (now.by ? ' · ' + now.by : '')
-      : '📭 Nothing playing on the phone. Watch here plays the queue’s current item.';
+      ? (now.playing ? '▶️ ' : '⏸️ ') + 'On your ' + device + ': ' + now.title + (now.by ? ' · ' + now.by : '')
+      : '📭 Nothing playing on the ' + device + '. Watch here plays the queue’s current item.';
     watch.hidden = !greeted || !!(now && now.here);
     if (now && now.here) { asked = 0; watch.disabled = false; }
   }
@@ -171,7 +173,7 @@
       const reply = await api('watch', { id });
       if (reply.status === 409) { await replacedByAnotherTab(); return; }
       if (reply.ok) {
-        say('📱 Your phone is handing over…');
+        say('📱 Your ' + device + ' is handing over…');
       } else {
         say('⚠️ ' + brain + ' said no (' + reply.status + '); try again');
         watch.disabled = false;
@@ -185,7 +187,7 @@
     if (!asked || Date.now() - asked < 20000) return;
     asked = 0;
     watch.disabled = false;
-    if (!stage.classList.contains('on')) say('⚠️ Nothing started here: is the queue on your phone empty?');
+    if (!stage.classList.contains('on')) say('⚠️ Nothing started here: is the queue on your ' + device + ' empty?');
   }, 1000);
   const MARK = { 'X-Totum-Screen': '1' };
   const api = (path, params) => {

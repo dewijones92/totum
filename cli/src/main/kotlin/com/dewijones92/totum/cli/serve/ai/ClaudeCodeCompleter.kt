@@ -6,6 +6,7 @@ import com.dewijones92.totum.cli.serve.NotSignedIn
 import com.dewijones92.totum.cli.serve.ProcessResult
 import com.dewijones92.totum.cli.serve.runProcess
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.domain.sizeText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
@@ -114,8 +115,8 @@ internal class ClaudeCodeCompleter(
             "${completion.caller} ${completion.what}: prompt of $bytes bytes refused, over $MAX_PROMPT_BYTES"
         )
         throw BrainFailure(
-            "❌ The text is too long to send (${bytes / BYTES_PER_KB} KB, the most is " +
-                "${MAX_PROMPT_BYTES / BYTES_PER_KB} KB)",
+            "❌ The text is too long to send (${sizeText(bytes / BYTES_PER_KB, "KB")}, the most is " +
+                "${sizeText(MAX_PROMPT_BYTES / BYTES_PER_KB, "KB")})",
         )
     }
 

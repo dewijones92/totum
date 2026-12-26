@@ -166,6 +166,17 @@ class LocalPlaylistStoreTest {
     }
 
     @Test
+    fun `adding to a playlist deleted elsewhere says that nothing was added, not that it was there`() = runTest {
+        val id = store.create("Road trip")
+        store.addItem(id, video("v1"))
+        store.delete(id)
+
+        val outcome = store.addAll(id, "Road trip", listOf(video("v1"), video("v2")), couldNot = 1)
+
+        assertEquals(PlaylistAddition(id, "Road trip", added = 0, already = 0, couldNot = 3), outcome)
+    }
+
+    @Test
     fun `every playlist's members can be read at once, without their items`() = runTest {
         val road = store.create("Road")
         val empty = store.create("Empty")

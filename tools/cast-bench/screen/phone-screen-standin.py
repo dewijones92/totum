@@ -21,9 +21,11 @@ loaded is refused as an empty queue is), /standin/blip (the next poll fails as a
 hello again), /standin/play-here and /standin/stop-here (the phone sends the page a video, which never arrives, and
 stops it) and /standin/starts (how many starts it was asked for and how many repeats it ignored).
 /standin/thumb/<n>.svg is the made-up picture of item n; item 4002's title is shielded and its picture marked blurred.
+SCREEN_DEVICE=tablet makes it a tablet, as ScreenLink says in the page it serves (ADR 292).
 Everything the page asks for is printed, with keys and links shortened.
 """
 import json
+import os
 import re
 import sys
 import threading
@@ -35,7 +37,9 @@ page_path, port, stream_url = sys.argv[1], int(sys.argv[2]), sys.argv[3]
 mode = sys.argv[4] if len(sys.argv) > 4 else "direct"
 session = sys.argv[5] if len(sys.argv) > 5 else None
 prefix = f"/c/{session}" if session else ""
+device = os.environ.get("SCREEN_DEVICE", "phone")
 page = open(page_path, "rb").read()
+page = page.replace(b'data-device="phone"', f'data-device="{device}"'.encode())
 lock = threading.Lock()
 commands = []
 state = {"hello": False, "reports": []}
@@ -100,7 +104,7 @@ def queue_command(query):
             say("▶️ again while the current item is still starting: ignored, as the phone ignores it")
         elif action == "playpause" and queue["idle"] and queue["refuse_start"]:
             queue.update(refuse_start=False)
-            return 400, {"error": "⚠️ the queue on the phone is empty"}
+            return 400, {"error": f"⚠️ the queue on the {device} is empty"}
         elif action == "playpause" and queue["idle"]:
             started = time.time() + START_TAKES_S
             queue.update(idle=False, pos=0, playing=True, at=started, starting_until=started,

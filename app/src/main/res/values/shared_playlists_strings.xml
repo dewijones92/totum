@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_share_playlists">🔄 Same playlists on all your devices</string>
+    <string name="settings_share_playlists_summary">On (the default): every device signed in to your Pi has the same playlists. What you add, remove or delete on one changes on all. Off: this phone keeps its playlists and shares nothing.</string>
+    <string name="share_same">🔄 Same on all your devices · %1$s</string>
+    <string name="share_asking">🔄 Making your playlists the same on all your devices…</string>
+    <string name="share_joining">🔄 Joining your playlists with the ones on your other devices…</string>
+    <string name="share_off">⏸️ Not shared with your other devices: it is off in Settings</string>
+    <string name="share_not_signed_in">🔑 Not shared with your other devices: sign in to your home server in Settings</string>
+    <string name="share_pi_too_old">⏳ Not shared yet: your Pi has to update itself first</string>
+    <string name="share_no_copy">⚠️ Not shared yet: no copy of your playlists could be saved in Downloads. Is there room on this phone?</string>
+    <string name="share_not_reached">📴 The Pi does not answer. Your playlists here are as you left them</string>
+    <string name="share_not_reached_since">📴 The Pi does not answer. Last the same: %1$s</string>
+    <plurals name="share_waiting">
+        <item quantity="one">1 change goes to your other devices later</item>
+        <item quantity="other">%1$d changes go to your other devices later</item>
+    </plurals>
+    <plurals name="share_joined">
+        <item quantity="one">🔄 1 playlist joined with the one on your other devices</item>
+        <item quantity="other">🔄 %1$d playlists joined with the ones on your other devices</item>
+    </plurals>
+    <string name="recently_deleted">🗑️ Recently deleted (%1$d)</string>
+    <string name="recently_deleted_intro">Kept for 30 days. Bring one back and it is on all your devices again.</string>
+    <string name="recently_deleted_on">deleted on the %1$s · %2$s</string>
+    <string name="recently_deleted_when">deleted %1$s</string>
+    <string name="bring_back">Bring back</string>
+    <string name="kept_only_elsewhere">📱 Only on the %1$s</string>
+    <string name="kept_only_on_another">📱 Only on another %1$s</string>
+</resources>

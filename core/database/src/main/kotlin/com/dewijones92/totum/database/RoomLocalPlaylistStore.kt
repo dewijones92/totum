@@ -2,6 +2,7 @@ package com.dewijones92.totum.database
 
 import com.dewijones92.totum.data.playlist.LocalPlaylistStore
 import com.dewijones92.totum.data.playlist.RemovedPlaylist
+import com.dewijones92.totum.data.playlist.shared.OwnPlaylists
 import com.dewijones92.totum.domain.CollectionMember
 import com.dewijones92.totum.domain.LocalPlaylist
 import com.dewijones92.totum.domain.MediaItem
@@ -14,13 +15,26 @@ import kotlinx.coroutines.flow.map
 import java.util.UUID
 
 /** [LocalPlaylistStore] backed by Room; the one place playlist entities meet domain types. */
-public class RoomLocalPlaylistStore(private val dao: LocalPlaylistDao) : LocalPlaylistStore {
+@Suppress("TooManyFunctions")
+public class RoomLocalPlaylistStore(private val dao: LocalPlaylistDao) : OwnPlaylists {
 
     override fun observePlaylists(): Flow<List<LocalPlaylist>> =
-        dao.observePlaylists().map { rows -> rows.map { LocalPlaylist(PlaylistId(it.id), it.name, it.itemCount) } }
+        dao.observePlaylists().map { rows -> rows.map { it.toPlaylist() } }
+
+    override suspend fun lists(): List<LocalPlaylist> = dao.playlists().map { it.toPlaylist() }
+
+    private fun PlaylistCountRow.toPlaylist() = LocalPlaylist(PlaylistId(id), name, itemCount, createdAtEpochMs)
 
     override fun observeItems(id: PlaylistId): Flow<List<PlayableItem>> =
         dao.observeItems(id.value).map { list -> list.mapNotNull(::playlistItemFrom) }
+
+    override suspend fun items(id: PlaylistId): List<PlayableItem> = dao.items(id.value).mapNotNull(::playlistItemFrom)
+
+    override suspend fun itemsOf(id: PlaylistId, itemIds: List<MediaItemId>): List<PlayableItem> =
+        dao.itemsOf(id.value, itemIds.map { it.value }).mapNotNull(::playlistItemFrom)
+
+    override suspend fun place(id: PlaylistId, itemId: MediaItemId, place: Long): Unit =
+        dao.place(id.value, itemId.value, place)
 
     override fun observeMembers(): Flow<Map<PlaylistId, List<CollectionMember>>> = dao.observeMembers().map { rows ->
         rows.groupBy({ PlaylistId(it.playlistId) }) { row ->

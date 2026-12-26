@@ -23,6 +23,7 @@ import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
+import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.QualityLabel
 import com.dewijones92.totum.domain.pictureHeightName
 import com.dewijones92.totum.domain.plainName
@@ -31,6 +32,8 @@ import com.dewijones92.totum.playback.CastStage
 import com.dewijones92.totum.playback.CastVolume
 import com.dewijones92.totum.playback.PlaybackController
 import com.dewijones92.totum.playback.PlaybackState
+import com.dewijones92.totum.ui.common.LocalItemActions
+import com.dewijones92.totum.ui.common.LocalSoundToSaveData
 import com.dewijones92.totum.ui.common.PlayerStrip
 import com.dewijones92.totum.ui.common.rememberField
 
@@ -75,7 +78,28 @@ fun CastStrip(state: PlaybackState, modifier: Modifier = Modifier, actions: @Com
 }
 
 @Composable
+private fun SoundToSaveDataLine(item: MediaItem) {
+    val actions = LocalItemActions.current
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            stringResource(R.string.cast_strip_saving_data),
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.weight(1f),
+        )
+        if (actions != null) {
+            TextButton(
+                onClick = { actions.watch(item) },
+                modifier = Modifier.semantics { testTag = SHOW_THE_PICTURE_TAG },
+            ) {
+                Text(stringResource(R.string.cast_strip_show_picture))
+            }
+        }
+    }
+}
+
+@Composable
 private fun CastStripDetails(state: PlaybackState, device: String, nearbyProblem: String?) {
+    LocalSoundToSaveData.current?.takeIf { it.id == state.itemId }?.let { SoundToSaveDataLine(it) }
     state.castStage?.let { stage -> CastStageLine(stage, state.castStagePercent, device) }
     CastQualityLine(state, device)
     state.castVolume?.let { volume -> CastVolumeRow(volume, device) }
@@ -205,6 +229,7 @@ private const val PERCENT = 100f
 
 const val CAST_STRIP_TAG: String = "cast-strip"
 const val NEARBY_DISCONNECT_TAG: String = "nearby-disconnect"
+const val SHOW_THE_PICTURE_TAG: String = "show-the-picture"
 private val CAST_BUTTON_SIZE = 40.dp
 
 @Composable
