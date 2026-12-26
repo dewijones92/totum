@@ -1,24 +1,22 @@
 name: TV app
 
-# The TV app on a TV: the oldest Android TV emulator there is that starts reliably, 32-bit like the TV it was made for, plays what a
-# phone sends; the newest one shows that the app is ready at boot and opens by itself, driven over adb.
-# In a workflow of its own because every job of ci.yml holds up the phone app's release (ADR 297).
+# The TV app on a TV. On a pull request, two jobs of about 12 minutes: the oldest Android TV emulator that starts reliably, 32-bit
+# like the TV it was made for, plays what a phone sends; the newest one shows that the app is ready at boot and opens by itself,
+# driven over adb. Once a week, or by hand, the versions between them do the same as the newest.
+# In a workflow of its own because every job of ci.yml holds up the phone app's release (ADR 297). It runs where the TV app itself,
+# or how it plays, changes. A change in :core:domain or :lib:common is compiled, linted and tested with it in ci.yml.
 on:
-  push:
-    branches: [main]
-    paths: &paths
+  pull_request:
+    paths:
       - "tv/**"
       - "core/android/**"
-      - "core/cast/**"
-      - "core/domain/**"
-      - "core/playback/src/*/kotlin/com/dewijones92/totum/playback/cast/**"
-      - "lib/common/**"
-      - "gradle/**"
-      - "build.gradle.kts"
-      - "settings.gradle.kts"
+      - "core/cast/build.gradle.kts"
+      - "core/cast/src/main/**"
+      - "core/cast/src/testFixtures/**"
+      - "gradle/libs.versions.toml"
       - ".github/workflows/tv.yml"
-  pull_request:
-    paths: *paths
+  schedule:
+    - cron: "47 3 * * 0"
   workflow_dispatch:
 
 concurrency:
@@ -33,14 +31,19 @@ jobs:
     name: The TV app on Android TV ${{ matrix.android }}
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix:
-        include:
-          - api: 27
-            android: "8.1"
-            tests: ":tv:connectedDebugAndroidTest"
-          - api: 36
-            android: "16"
-            tests: ":tv:testDebugUnitTest -Ptotum.tvOnAnEmulator"
+        include: >-
+          ${{ fromJSON(github.event_name == 'pull_request' && '[
+          {"api":27,"android":"8.1","tests":":tv:connectedDebugAndroidTest"},
+          {"api":36,"android":"16","tests":":tv:testDebugUnitTest -Ptotum.tvOnAnEmulator"}
+          ]' || '[
+          {"api":27,"android":"8.1","tests":":tv:connectedDebugAndroidTest"},
+          {"api":28,"android":"9","tests":":tv:testDebugUnitTest -Ptotum.tvOnAnEmulator"},
+          {"api":31,"android":"12","tests":":tv:testDebugUnitTest -Ptotum.tvOnAnEmulator"},
+          {"api":34,"android":"14","tests":":tv:testDebugUnitTest -Ptotum.tvOnAnEmulator"},
+          {"api":36,"android":"16","tests":":tv:testDebugUnitTest -Ptotum.tvOnAnEmulator"}
+          ]') }}
     runs-on: ubuntu-26.04
     timeout-minutes: 45
     steps:
