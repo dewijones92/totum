@@ -2,6 +2,9 @@
 
 package com.dewijones92.totum.ui.kids
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,81 +15,60 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
-import com.dewijones92.totum.theme.KidsLight
-import com.dewijones92.totum.theme.KidsMoon
-import com.dewijones92.totum.theme.KidsSun
 import kotlin.math.sin
 
 @Composable
-internal fun Scenery(place: Place, night: Boolean, clock: FloatState, modifier: Modifier = Modifier) {
-    val land = remember(place, night) { landOf(place, night) }
+internal fun Scenery(
+    place: Place,
+    air: Air,
+    clock: FloatState,
+    modifier: Modifier = Modifier,
+    travel: Travel = Travel.NONE,
+) {
+    val land = remember(place, air.night, air.weather) { landOf(place, air) }
     val far = when (place) {
         Place.VALLEY -> rememberPicture("🌋")
         Place.SEASIDE -> rememberPicture("⛵")
         Place.MEADOW -> null
     }
     Box(modifier.clipToBounds()) {
-        Sky(land, night)
-        SkyInMotion(land, night, clock)
-        FarAway(land, place, far.takeIf { place == Place.VALLEY })
-        if (place == Place.SEASIDE) Boat(far, clock)
-        Ground(land)
-        Flowers(land, clock)
+        Sky(land, air)
+        SkyInMotion(land, air, clock)
+        if (air.weather == Weather.RAIN && !air.night) Rainbow()
+        FarAway(land, place, far.takeIf { place == Place.VALLEY }, travel)
+        if (place == Place.SEASIDE) Boat(far, clock, travel)
+        air.firstToPass?.let { Passers(place, it, clock) }
+        FurtherOff(land, travel)
+        NearBy(land, travel)
+        if (land.snow != null) Snowmen(land.snow, travel) else Flowers(land, clock, travel)
+        Falling(air, clock)
     }
 }
 
-@Composable
-private fun Sky(land: Land, night: Boolean) = Spacer(
-    Modifier.fillMaxSize().graphicsLayer().drawWithCache {
-        val sky = Brush.verticalGradient(land.sky, endY = size.height * 0.75f)
-        val round = sunIn(size)
-        val light = Brush.radialGradient(
-            listOf(KidsLight, if (night) KidsMoon else KidsSun),
-            center = round.middle - Offset(round.radius * 0.3f, round.radius * 0.3f),
-            radius = round.radius * 1.3f,
-        )
-        onDrawBehind {
-            drawRect(sky)
-            for (ring in 4 downTo 1) {
-                drawCircle(if (night) KidsMoon else KidsSun, round.radius * (1f + ring * 0.45f), round.middle, 0.1f)
-            }
-            drawCircle(light, round.radius, round.middle)
-        }
-    },
-)
+internal class Travel(private val far: Boolean, val by: () -> Float) {
+    fun beyond(share: Float): Float = if (far) REACH * share else 0f
 
-@Composable
-private fun SkyInMotion(land: Land, night: Boolean, clock: FloatState) {
-    val cloud = remember { cloudPath() }
-    Spacer(
-        Modifier.fillMaxSize().graphicsLayer().drawBehind {
-            val seconds = clock.floatValue
-            if (night) stars(seconds) else rays(seconds)
-            CLOUDS.forEachIndexed { nth, (x, y, wide) ->
-                val across = (x + seconds * 0.006f * (nth + 1)) % 1.3f - 0.15f
-                val alpha = if (night) 0.5f else 0.92f - nth * 0.14f
-                placed(cloud, Offset(across * size.width, y * size.height), wide * unitOf(size), land.cloud, alpha)
-            }
-        },
-    )
+    companion object {
+        val NONE = Travel(far = false) { 0f }
+        private const val REACH = 2.4f
+    }
+}
+
+private fun Modifier.rolling(travel: Travel, share: Float): Modifier = graphicsLayer {
+    translationX = travel.by() * share * size.width
 }
 
 @Composable
-private fun FarAway(land: Land, place: Place, volcano: ImageBitmap?) = Spacer(
-    Modifier.fillMaxSize().graphicsLayer().drawWithCache {
+private fun FarAway(land: Land, place: Place, volcano: ImageBitmap?, travel: Travel) = Spacer(
+    Modifier.fillMaxSize().rolling(travel, FAR).drawWithCache {
         val ridge = if (place == Place.SEASIDE) SEA else HILLS[0]
-        val path = ridge.path(size)
+        val path = ridge.path(size, travel.beyond(FAR))
         val brush = Brush.verticalGradient(land.far, startY = ridge.top(size))
         val unit = unitOf(size)
         onDrawBehind {
@@ -100,8 +82,8 @@ private fun FarAway(land: Land, place: Place, volcano: ImageBitmap?) = Spacer(
 )
 
 @Composable
-private fun Boat(boat: ImageBitmap?, clock: FloatState) = Spacer(
-    Modifier.fillMaxSize().graphicsLayer().drawBehind {
+private fun Boat(boat: ImageBitmap?, clock: FloatState, travel: Travel) = Spacer(
+    Modifier.fillMaxSize().rolling(travel, FAR).drawBehind {
         val seconds = clock.floatValue
         val unit = unitOf(size)
         val across = (0.3f + seconds * 0.008f) % 1.3f - 0.15f
@@ -111,34 +93,62 @@ private fun Boat(boat: ImageBitmap?, clock: FloatState) = Spacer(
 )
 
 @Composable
-private fun Ground(land: Land) = Spacer(
-    Modifier.fillMaxSize().graphicsLayer().drawWithCache {
-        val (mid, near) = HILLS.drop(1)
-        val midPath = mid.path(size)
-        val nearPath = near.path(size)
-        val midBrush = Brush.verticalGradient(land.mid, startY = mid.top(size))
-        val nearBrush = Brush.verticalGradient(land.near, startY = near.top(size))
+private fun FurtherOff(land: Land, travel: Travel) = Spacer(
+    Modifier.fillMaxSize().rolling(travel, FURTHER).drawWithCache {
+        val mid = HILLS[1]
+        val beyond = travel.beyond(FURTHER)
+        val path = mid.path(size, beyond)
+        val brush = Brush.verticalGradient(land.mid, startY = mid.top(size))
         val unit = unitOf(size)
+        val trees = (-1..1).flatMap { away -> TREES.map { (x, tall) -> x + away to tall } }
+            .filter { (x, _) -> x > -beyond - 0.1f && x < 1.1f + beyond }
         onDrawBehind {
-            drawPath(midPath, midBrush)
-            TREES.forEach { (x, tall) ->
-                tree(Offset(x * size.width, mid.heightAt(x) * size.height + unit * 0.01f), tall * unit, land.leaf)
+            drawPath(path, brush)
+            trees.forEach { (x, tall) ->
+                val foot = Offset(x * size.width, mid.heightAt(x) * size.height + unit * 0.01f)
+                tree(foot, tall * unit, land.leaf, land.snow)
             }
-            drawPath(nearPath, nearBrush)
         }
     },
 )
 
 @Composable
-private fun Flowers(land: Land, clock: FloatState) = Spacer(
+private fun NearBy(land: Land, travel: Travel) = Spacer(
+    Modifier.fillMaxSize().rolling(travel, 1f).drawWithCache {
+        val path = NEAR.path(size, travel.beyond(1f))
+        val brush = Brush.verticalGradient(land.near, startY = NEAR.top(size))
+        onDrawBehind { drawPath(path, brush) }
+    },
+)
+
+@Composable
+private fun Snowmen(snow: Color, travel: Travel) = AnimatedVisibility(
+    visible = travel !== Travel.NONE,
+    enter = fadeIn(),
+    exit = fadeOut(),
+    label = "the snowmen come and go",
+) {
+    Spacer(
+        Modifier.fillMaxSize().rolling(travel, 1f).drawBehind {
+            SNOWMEN.forEach { x ->
+                snowman(Offset(size.width * x, NEAR.heightAt(x) * size.height), unitOf(size) * 0.31f, snow)
+            }
+        },
+    )
+}
+
+@Composable
+private fun Flowers(land: Land, clock: FloatState, travel: Travel) = Spacer(
     Modifier.fillMaxSize().graphicsLayer().drawBehind {
         val seconds = clock.floatValue
         val unit = unitOf(size)
+        val gone = travel.by()
         repeat(FLOWERS) { nth ->
-            val x = (nth * 37 % 100) / 100f
-            val foot = HILLS[2].heightAt(x) + 0.03f + 0.035f * (nth % 3)
+            val grows = (nth * 37 % 100) / 100f
+            val seen = (grows + gone + MARGIN).mod(1f + 2 * MARGIN) - MARGIN
+            val foot = NEAR.heightAt(seen - gone) + 0.03f + 0.035f * (nth % 3)
             flower(
-                at = Offset(x * size.width, foot * size.height),
+                at = Offset(seen * size.width, foot * size.height),
                 tall = unit * 0.026f,
                 petal = land.petals[nth % land.petals.size],
                 sway = sin(seconds * 1.4f + nth) * 7f,
@@ -147,51 +157,15 @@ private fun Flowers(land: Land, clock: FloatState) = Spacer(
     },
 )
 
-internal fun DrawScope.picture(picture: ImageBitmap, foot: Offset, side: Float) {
-    if (side < 1f) return
-    drawImage(
-        image = picture,
-        dstOffset = IntOffset((foot.x - side / 2).toInt(), (foot.y - side).toInt()),
-        dstSize = IntSize(side.toInt(), side.toInt()),
-        filterQuality = FilterQuality.Medium,
-    )
-}
-
-private fun DrawScope.stars(seconds: Float) = repeat(STARS) { nth ->
-    val at = Offset((nth * 73 % 101) / 101f * size.width, (nth * 41 % 97) / 97f * size.height * 0.5f)
-    val twinkle = sin(seconds * 1.3f + nth)
-    drawCircle(KidsLight, (1 + nth % 3) * unitOf(size) * 0.0024f, at, alpha = 0.4f + 0.5f * twinkle * twinkle)
-}
-
-private fun DrawScope.rays(seconds: Float) {
-    val round = sunIn(size)
-    repeat(RAYS) { nth ->
-        rotate(nth * 360f / RAYS + seconds * 4f, round.middle) {
-            drawRoundRect(
-                color = KidsSun,
-                topLeft = round.middle + Offset(round.radius * 1.25f, -round.radius * 0.07f),
-                size = Size(round.radius * 0.42f, round.radius * 0.14f),
-                cornerRadius = CornerRadius(round.radius * 0.07f),
-                alpha = 0.5f,
-            )
-        }
-    }
-}
-
-private class Orb(val middle: Offset, val radius: Float)
-
-private fun sunIn(size: Size) = Orb(Offset(size.width * 0.15f, size.height * 0.16f), unitOf(size) * 0.085f)
-
-private fun unitOf(size: Size) = minOf(size.width, size.height * 0.62f)
-
 private val HILLS = listOf(
     Ridge(level = 0.5f, swell = 0.03f, waves = 2.2f, phase = 0.4f),
     Ridge(level = 0.59f, swell = 0.035f, waves = 1.6f, phase = 2.1f),
-    Ridge(level = 0.74f, swell = 0.025f, waves = 1.9f, phase = 0.9f),
 )
+internal val NEAR = Ridge(level = 0.74f, swell = 0.025f, waves = 1.9f, phase = 0.9f)
+private const val FAR = 0.15f
+private const val FURTHER = 0.45f
 private val SEA = Ridge(level = 0.47f, swell = 0f, waves = 1f, phase = 0f)
-private val CLOUDS = listOf(Triple(0.72f, 0.1f, 0.13f), Triple(0.45f, 0.19f, 0.1f), Triple(0.84f, 0.28f, 0.075f))
 private val TREES = listOf(0.1f to 0.24f, 0.27f to 0.18f, 0.9f to 0.27f, 0.74f to 0.18f)
+private val SNOWMEN = listOf(0.84f, -0.7f)
 private const val FLOWERS = 11
-private const val STARS = 46
-private const val RAYS = 12
+private const val MARGIN = 0.04f

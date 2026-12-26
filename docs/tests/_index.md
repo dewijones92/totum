@@ -2456,6 +2456,19 @@ The JVM tests were run by GitHub before the first push. With the old behaviour p
 | The games take the phone's sound: another app is told to pause, a call or an alarm keeps the games quiet, and they speak again afterwards; the alarm still sounds at its own volume | JVM unit, instrumented | `:app` `VoiceOfTheGamesTest`, `AnAlarmComesThroughAPinnedAppTest` (1) |
 | Left alone for two minutes it lets the screen sleep, and a touch wakes it | instrumented | `:app` `KidsGamesTest` |
 | An alarm rings over the games and can be stopped, and the games are back, still locked and pinned; pictures `alarm-over-the-games`, `-afterwards` | instrumented | `:app` `AnAlarmComesThroughAPinnedAppTest` (1) |
+| Who gets off, in the language of the round, and every counted one with its own number; six at most; each hops in its own time; animations off means nobody travels; the whole journey fits in eight seconds | JVM unit | `:lib:kids` `FriendTest`, `:app` `HaltTest` |
+| The view on the way: from where the round's train stands to the first screen's size, every wagon at the bridge, the engine always in the picture; in the meadow everybody large and apart, from a small phone to a tablet | JVM unit | `:app` `ShotTest` |
+| It stops raining on a phone that cannot keep up and not on one that can; the report tells shares, and a long visit reads like a short one | JVM unit | `:app` `PaceTest` |
+| The label of the language is easy to read over every colour of every place, weather and light; now and then one passes, and the next time another | JVM unit | `:app` `AirTest` |
+| Every language has its own flag, all in one shape; the sign of a round is read as the name of its language and not as a flag; pictures `kids-flags`, `kids-flags-night` | JVM unit, instrumented | `:app` `FlagsTest`, `KidsFlagsTest` |
+| A visit starts in any language that is on and never in one that is off | JVM unit | `:lib:kids` `RoundsTest` |
+| The journey on the screen: over within eight seconds, a new touch ends it at once and a finger that was already there does not, the grown-up's corner works during it, the friends are big enough and say their word or number, narrow, sideways and on a tablet; pictures `kids-journey-*`, `kids-meadow*` | instrumented | `:app` `KidsJourneyTest` |
+| Each game in every weather by day and by night; pictures `kids-weather-*`, to be looked at | instrumented | `:app` `KidsWeatherTest` |
+| An alarm in the middle of the journey rings, can be stopped, and the games are back, locked and pinned; pictures `alarm-over-the-journey`, `-afterwards` | instrumented | `:app` `AnAlarmComesThroughAPinnedAppTest` (1) |
+| The driver: one face at a time, a short name, the circle never leaves the photo | JVM unit | `:lib:kids` `DriverTest` |
+| A kept photo has no place, time or camera in it; deleting leaves no file; the name and the face are in no report, state dump, backup or log | JVM unit, instrumented | `:app` `KidsCornerTest` (3 new), `KeptDriverOnThePhoneTest` |
+| The driver is written off the caller's thread, the last letter wins, no late write brings back a deleted name or face, a name that cannot be saved is said so on the page, and nothing is read before the corner or its page opens | JVM unit, instrumented | `:app` `KeptDriverTest`, `KeptDriverOnThePhoneTest`, `DriverPageTest` |
+| A report takes no copy of the window while a name or face is on the grown-up's page or in the games, and takes one again afterwards; pictures `kids-driver*`, with a drawn face and a made-up name | instrumented | `:app` `DriverPageTest`, `DriverOnThePhoneTest` |
 | Each game on the screen, by day and by night, sideways, on a tablet and at the largest letters; big enough to touch; pictures `kids-*` | instrumented | `:app` `KidsGamesTest` |
 
 ## A grown-up's own voice in the kids' corner (25 Dec 2026, ADR 288)
