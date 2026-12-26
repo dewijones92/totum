@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -115,13 +114,15 @@ private fun Waiting(
         TvNetwork.NONE -> Line(stringResource(R.string.waiting_no_network), MaterialTheme.colorScheme.tertiary)
         TvNetwork.NOT_ALLOWED -> {
             Line(stringResource(R.string.waiting_not_allowed), MaterialTheme.colorScheme.tertiary)
-            Button(onClick = onAllow) { Text(stringResource(R.string.waiting_allow)) }
+            TvButton(stringResource(R.string.waiting_allow), first = true, onClick = onAllow)
         }
     }
     if (face.phones > 0) {
-        Button(onClick = ready::turn) {
-            Text(stringResource(if (ready.wanted) R.string.ready_always_on else R.string.ready_always_off))
-        }
+        TvButton(
+            stringResource(if (ready.wanted) R.string.ready_always_on else R.string.ready_always_off),
+            first = network != TvNetwork.NOT_ALLOWED,
+            onClick = ready::turn,
+        )
         Forget(face.phones, onForget)
     }
 }
@@ -137,20 +138,17 @@ private fun Forget(phones: Int, onForget: () -> Unit) {
         delay(TvTimes.WORDS_STAY_MS)
         sure = false
     }
-    Button(
+    TvButton(
+        if (sure) {
+            stringResource(R.string.waiting_forget_sure)
+        } else {
+            pluralStringResource(R.plurals.waiting_forget, phones, phones)
+        },
         onClick = {
             if (sure) onForget()
             sure = !sure
         },
-    ) {
-        Text(
-            if (sure) {
-                stringResource(R.string.waiting_forget_sure)
-            } else {
-                pluralStringResource(R.plurals.waiting_forget, phones, phones)
-            },
-        )
-    }
+    )
 }
 
 @Composable
