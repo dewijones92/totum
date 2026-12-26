@@ -297,6 +297,7 @@ class AndroidNearbyScanner(
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                     registerInfoApi34(serviceInfo, serviceName, resolveContext)
                 } else {
+                    resolveContext.sighted[serviceName] = serviceInfo
                     resolveLegacy(serviceInfo, serviceName, resolveContext)
                 }
             }
@@ -306,6 +307,7 @@ class AndroidNearbyScanner(
                 val serviceName = serviceInfo.serviceName ?: return
                 Diag.log(TAG, "dewidebug nearby $kind NSD lost \"$serviceName\"")
                 resolved.remove(serviceName)
+                resolveContext.sighted.remove(serviceName)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                     unregisterApi34Callback(nsd, api34Callbacks.remove(serviceName))
                 }
@@ -335,6 +337,7 @@ class AndroidNearbyScanner(
 
         awaitClose {
             closed.set(true)
+            resolveContext.sighted.clear()
             runCatching { nsd.stopServiceDiscovery(discoveryListener) }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 api34Callbacks.values.forEach { cb -> unregisterApi34Callback(nsd, cb) }
@@ -352,6 +355,9 @@ class AndroidNearbyScanner(
         val onChanged: () -> Unit,
     ) {
         val kind: String get() = sought.kind
+        val sighted = ConcurrentHashMap<String, NsdServiceInfo>()
+
+        fun stillLooksFor(serviceName: String, serviceInfo: NsdServiceInfo) = sighted[serviceName] === serviceInfo
     }
 
     @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
@@ -401,24 +407,32 @@ class AndroidNearbyScanner(
         serviceInfo: NsdServiceInfo,
         serviceName: String,
         ctx: ResolveContext,
+        attempt: Int = 1,
     ) {
+        if (!ctx.stillLooksFor(serviceName, serviceInfo)) return
         ctx.executor.execute {
             runCatching {
                 ctx.nsd.resolveService(
                     serviceInfo,
                     object : NsdManager.ResolveListener {
                         override fun onResolveFailed(info: NsdServiceInfo, errorCode: Int) {
-                            Diag.warn(
-                                TAG,
-                                "dewidebug nearby ${ctx.kind} legacy resolve failed for \"$serviceName\" " +
-                                    "code=$errorCode",
-                            )
-                            if (errorCode == NsdManager.FAILURE_ALREADY_ACTIVE) {
-                                main.postDelayed({ resolveLegacy(serviceInfo, serviceName, ctx) }, RESOLVE_AGAIN_MS)
+                            val again = errorCode == NsdManager.FAILURE_ALREADY_ACTIVE && attempt < RESOLVE_ATTEMPTS
+                            if (again) {
+                                main.postDelayed(
+                                    { resolveLegacy(serviceInfo, serviceName, ctx, attempt + 1) },
+                                    RESOLVE_AGAIN_MS,
+                                )
+                            } else {
+                                Diag.warn(
+                                    TAG,
+                                    "dewidebug nearby ${ctx.kind} legacy resolve given up for \"$serviceName\" " +
+                                        "code=$errorCode attempts=$attempt",
+                                )
                             }
                         }
 
                         override fun onServiceResolved(info: NsdServiceInfo) {
+                            if (!ctx.stillLooksFor(serviceName, serviceInfo)) return
                             val host = info.host?.hostAddress ?: return
                             val device = ctx.sought.read(serviceName, host, info.port, info.attributes)
                             if (device != null) {
@@ -490,6 +504,7 @@ class AndroidNearbyScanner(
         private const val STOP_TIMEOUT_MS = 3_000L
         private const val SSDP_RESCAN_MS = 6_000L
         private const val RESOLVE_AGAIN_MS = 500L
+        private const val RESOLVE_ATTEMPTS = 20
         private const val CHROMECAST_PORT = 8_009
 
         private val merges = LogOnChange(TAG)
