@@ -50,7 +50,7 @@ class BrowserControlTest {
 
     @Test
     fun `a load reaches the page as a numbered command with the manifest, the place and the title`() {
-        control.load("http://pi:8771/c/ab/manifest.mpd", "application/dash+xml", "Peep \"Show\"", 12_000)
+        control.load("http://pi:8771/c/ab/manifest.mpd", "application/dash+xml", "Peep \"Show\"", 12_000, false)
 
         val sent = commands()
         assertTrue(sent, sent.contains("\"do\":\"load\""))
@@ -63,7 +63,7 @@ class BrowserControlTest {
 
     @Test
     fun `a photo reaches the page as a show command with its own address, and no load is waited on`() {
-        control.load("http://192.168.1.20:8890/p/0123456789abcdef/media.jpg", "image/jpeg", "Beach", 0)
+        control.load("http://192.168.1.20:8890/p/0123456789abcdef/media.jpg", "image/jpeg", "Beach", 0, picture = false)
 
         val sent = commands()
         assertTrue(sent, sent.contains("\"do\":\"show\""))
@@ -76,7 +76,7 @@ class BrowserControlTest {
 
     @Test
     fun `the page's reports are the player's reading, and a paused or buffering page is not moving`() {
-        control.load("http://pi:8771/c/ab/manifest.mpd", "application/dash+xml", "A", 0)
+        control.load("http://pi:8771/c/ab/manifest.mpd", "application/dash+xml", "A", 0, picture = false)
 
         report(load = 1, pos = 5_000)
         assertEquals(5_000L, control.reading()?.positionMs)
@@ -90,8 +90,8 @@ class BrowserControlTest {
 
     @Test
     fun `a report about the item before is ignored, so its ending cannot skip the new one`() {
-        control.load("u1", "application/dash+xml", "A", 0)
-        control.load("u2", "application/dash+xml", "B", 0)
+        control.load("u1", "application/dash+xml", "A", 0, picture = false)
+        control.load("u2", "application/dash+xml", "B", 0, picture = false)
 
         report(load = 1, pos = 90_000, playing = 0, ended = 1)
 
@@ -101,14 +101,14 @@ class BrowserControlTest {
 
     @Test
     fun `the end of the current item is told once, however often the page repeats it`() {
-        control.load("u1", "application/dash+xml", "A", 0)
+        control.load("u1", "application/dash+xml", "A", 0, picture = false)
 
         report(load = 1, pos = 60_000, playing = 0, ended = 1)
         report(load = 1, pos = 60_000, playing = 0, ended = 1)
         report(load = 1, pos = 60_000, playing = 0, ended = 1)
         assertEquals(listOf(false), ended)
 
-        control.load("u2", "application/dash+xml", "B", 0)
+        control.load("u2", "application/dash+xml", "B", 0, picture = false)
         report(load = 2, pos = 30_000, playing = 0, ended = 1)
         assertEquals(listOf(false, false), ended)
     }
@@ -139,7 +139,7 @@ class BrowserControlTest {
 
     @Test
     fun `the page's own seek bar is a seek command sent back to it, in the page's own time`() {
-        control.load("u1", "application/dash+xml", "A", 0)
+        control.load("u1", "application/dash+xml", "A", 0, picture = false)
         report(load = 1, pos = 1_000)
 
         browser("/screen/seek?id=fire1&pos=93000")
@@ -203,8 +203,8 @@ class BrowserControlTest {
 
     @Test
     fun `a report about the item before still brings the volume`() {
-        control.load("u1", "application/dash+xml", "A", 0)
-        control.load("u2", "application/dash+xml", "B", 0)
+        control.load("u1", "application/dash+xml", "A", 0, picture = false)
+        control.load("u2", "application/dash+xml", "B", 0, picture = false)
 
         report(load = 1, pos = 1_000, volume = 80)
 

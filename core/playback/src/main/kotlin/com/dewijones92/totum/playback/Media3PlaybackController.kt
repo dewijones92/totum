@@ -35,6 +35,7 @@ import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.MediaKind
 import com.dewijones92.totum.domain.NoShield
+import com.dewijones92.totum.domain.Picture
 import com.dewijones92.totum.domain.PictureRung
 import com.dewijones92.totum.domain.PlayReason
 import com.dewijones92.totum.domain.SegmentSkip
@@ -509,6 +510,7 @@ public class Media3PlaybackController(
         audioOnly: Boolean,
         videoLadder: List<VideoRung>,
         pinnedPicture: PictureRung?,
+        picture: Picture,
     ) {
         val uri = localPath?.let { File(it).toURI().toString() }
             ?: requireNotNull(item.mediaUrl) { "MediaItem ${item.id.value} has no mediaUrl" }.value
@@ -535,7 +537,7 @@ public class Media3PlaybackController(
         // leave the player on one item with another's source/segments/chapters.
         val generation = ++playGeneration
         requestedContext = ItemContext.of(item, kind, skipSegments, subtitles)
-        val media3Item = media3ItemFor(item, kind, uri, audioUrl, subtitles, 0, audioOnly, pinnedPicture)
+        val media3Item = media3ItemFor(item, kind, uri, audioUrl, subtitles, 0, audioOnly, pinnedPicture, picture)
             .withLadder(videoLadder)
         // Resume where this item was left (both pillars). Fetched first so we
         // can hand the start position straight to the player — no jump from 0.
@@ -654,11 +656,13 @@ public class Media3PlaybackController(
         startMs: Long = 0,
         audioOnly: Boolean = false,
         pinnedPicture: PictureRung? = null,
+        picture: Picture = Picture.UNKNOWN,
     ): Media3MediaItem {
         // A separate audio track (higher-than-muxed qualities) rides along in
         // the request metadata; the service merges it with the video-only URI.
         val extras = Bundle().apply {
             putBoolean(EXTRA_AUDIO_ONLY, audioOnly)
+            putPicture(picture)
             PicturePinning.encode(pinnedPicture)?.let { putString(EXTRA_PICTURE_PIN, it) }
             putBoolean(EXTRA_SKIP_SILENCE, skipsSilence(item.contentKind, userSpeed, skipSilence))
             audioUrl?.let { putString(EXTRA_AUDIO_URL, it.value) }
@@ -912,6 +916,7 @@ public class Media3PlaybackController(
         subtitles: List<SubtitleTrack>,
         audioOnly: Boolean,
         pinnedPicture: PictureRung?,
+        picture: Picture,
     ) {
         val uri = localPath?.let { File(it).toURI().toString() } ?: item.mediaUrl?.value ?: run {
             Diag.warn("gapless", "not arming ${item.id.value}: it has nothing to play from")
@@ -923,7 +928,8 @@ public class Media3PlaybackController(
                 startChoiceFor(item, tuningFor(item.contentKind, PlaybackChoices(speedStore.speed(), skipSilence)))
             Diag.log("gapless", "${item.id.value} would start at ${start.positionMs}ms if armed: ${start.why}")
             val startMs = start.positionMs
-            val media3Item = media3ItemFor(item, kind, uri, audioUrl, subtitles, startMs, audioOnly, pinnedPicture)
+            val media3Item =
+                media3ItemFor(item, kind, uri, audioUrl, subtitles, startMs, audioOnly, pinnedPicture, picture)
             withController { controller ->
                 val playing = controller.currentMediaItem?.mediaId
                 when {

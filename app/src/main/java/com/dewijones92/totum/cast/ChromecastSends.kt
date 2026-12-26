@@ -17,7 +17,7 @@ class ChromecastPorts(
     val connecting: (device: String) -> String,
     val settleHandOver: suspend () -> Unit,
     val playsAskedFor: () -> Long,
-    val homeDevice: () -> String?,
+    val homeDevicePicks: () -> Long,
 )
 
 class ChromecastSends(
@@ -32,7 +32,7 @@ class ChromecastSends(
         var job: Job? = null
         var connected = false
         var playsBefore = 0L
-        var homeDeviceBefore: String? = null
+        var devicePicksBefore = 0L
     }
 
     private class Unsent(val problem: CastStartEnd.Problem, val send: Send)
@@ -60,7 +60,7 @@ class ChromecastSends(
 
     private fun tappedAgain(send: Send, item: PlayableItem?) {
         if (send.connected) selectPhoneTarget()
-        send.homeDeviceBefore = ports.homeDevice()
+        send.devicePicksBefore = ports.homeDevicePicks()
         if (item == null) return
         send.item = item
         send.playsBefore = ports.playsAskedFor()
@@ -68,7 +68,7 @@ class ChromecastSends(
 
     private fun noteWhatIsChosen(send: Send) {
         send.playsBefore = ports.playsAskedFor()
-        send.homeDeviceBefore = ports.homeDevice()
+        send.devicePicksBefore = ports.homeDevicePicks()
     }
 
     @Synchronized
@@ -88,7 +88,7 @@ class ChromecastSends(
     private suspend fun carryOut(send: Send) {
         try {
             val end = ports.operations.showing("cast-start", ports.connecting(send.device)) {
-                val wasThere = ports.starts.device.value.equals(send.device, ignoreCase = true)
+                val wasThere = ports.starts.isOn(send.device)
                 val start = ports.starts.connect(send.device, CastStarts.WAIT_MS) {
                     send.routeId != null && scanner.selectChromecastRoute(send.routeId)
                 }
@@ -134,16 +134,16 @@ class ChromecastSends(
 
     private fun droppedForNewer(send: Send): Boolean {
         val plays = ports.playsAskedFor() - send.playsBefore
-        val homeDevice = ports.homeDevice()
-        val anotherDevice = homeDevice != send.homeDeviceBefore
-        if (!anotherDevice && (plays == 0L || send.item == null)) return false
+        val devicePicks = ports.homeDevicePicks() - send.devicePicksBefore
+        val homeDeviceChosen = devicePicks != 0L
+        if (!homeDeviceChosen && (plays == 0L || send.item == null)) return false
         Diag.log(
             TAG,
             "dewidebug ${send.item.named()} is not played on ${send.device}: something newer was chosen meanwhile " +
-                "[plays asked for=$plays, home device ${send.homeDeviceBefore} -> $homeDevice]",
+                "[plays asked for=$plays, home devices picked or played on=$devicePicks]",
         )
         send.item = null
-        return anotherDevice
+        return homeDeviceChosen
     }
 
     @Synchronized

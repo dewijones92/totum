@@ -12,6 +12,7 @@ import com.dewijones92.totum.data.home.HomePiCall
 import com.dewijones92.totum.data.queue.QueueEdit
 import com.dewijones92.totum.data.queue.QueueEntry
 import com.dewijones92.totum.data.queue.QueueSnapshot
+import com.dewijones92.totum.data.queue.drawingAShuffle
 import com.dewijones92.totum.data.queue.placeId
 import com.dewijones92.totum.data.queue.sortedAfterCurrent
 import com.dewijones92.totum.data.queue.toMixIn
@@ -25,7 +26,6 @@ import com.dewijones92.totum.queue.EditedQueue
 import com.dewijones92.totum.ui.common.MediaSort
 import com.dewijones92.totum.ui.common.SnackbarOffers
 import com.dewijones92.totum.ui.common.rememberTelling
-import kotlin.random.Random
 
 @Stable
 internal class QueueChanges(
@@ -41,6 +41,12 @@ internal class QueueChanges(
             if (!allowed) couldNot(HomePiCall.NEEDS_UPDATING)
         }
         return edited
+    }
+
+    fun shuffle(edit: (seed: Long) -> QueueEdit, beforePlaying: (QueueSnapshot) -> Unit = {}): EditedQueue? {
+        val drawn = queue.now().drawingAShuffle(queue.name, edit = edit)
+        Diag.log("queue", "dewidebug ${drawn.edit.summary} on ${queue.name}: seed drawn ${drawn.draws} time(s)")
+        return make(drawn.edit, beforePlaying)
     }
 
     fun send(edit: QueueEdit) {
@@ -81,14 +87,9 @@ internal class QueueChanges(
         val chosen = queue.now().toMixIn(ids.toSet())
         Diag.log("queue", "shuffle together: ${chosen.size} item(s) still to play of ${ids.size} ticked")
         if (chosen.size < 2) return
-        make(
-            QueueEdit.ShuffleTogether(
-                ids = chosen.map { it.item.item.id.value },
-                groupId = "$TOGETHER_PREFIX${System.currentTimeMillis()}",
-                title = chosen.togetherTitle(fallbackTitle),
-                seed = Random.nextLong(),
-            ),
-        )
+        val groupId = "$TOGETHER_PREFIX${System.currentTimeMillis()}"
+        val title = chosen.togetherTitle(fallbackTitle)
+        shuffle({ seed -> QueueEdit.ShuffleTogether(chosen.map { it.item.item.id.value }, groupId, title, seed) })
     }
 
     fun say(text: String) = offers.wentWell(text, "queue")

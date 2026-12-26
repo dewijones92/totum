@@ -7,7 +7,7 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.support.PhoneInHand.eventually
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -40,7 +40,7 @@ class AssetKidsVoiceTest {
         val two = listOf("dog", "train").map { Clip(WordId(it), Language.WELSH) }
         val began = SystemClock.elapsedRealtime()
         assertTrue("nothing plays", startsToSay(two))
-        assertTrue("it never came to an end", eventually(ENDS_WITHIN_MS) { !voice.speaking.value })
+        assertTrue("it never came to an end", eventually(ENDS_WITHIN_MS) { voice.saying.value == null })
         val took = SystemClock.elapsedRealtime() - began
         val longest = two.maxOf(::lengthOf)
         assertTrue("both together took ${took}ms, and one alone is ${longest}ms", took > longest)
@@ -53,14 +53,14 @@ class AssetKidsVoiceTest {
         assertEquals(emptyList<Clip>(), silent)
         assertEquals(emptyList<String>(), troubles)
         onMain { voice.stop() }
-        assertFalse(voice.speaking.value)
+        assertNull(voice.saying.value)
     }
 
     private fun startsToSay(clips: List<Clip>): Boolean {
         var speaks = false
         onMain {
             voice.say(clips)
-            speaks = voice.speaking.value
+            speaks = voice.saying.value == clips.first()
         }
         return speaks
     }

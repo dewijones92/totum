@@ -4,11 +4,12 @@ package com.dewijones92.totum.ui.kids
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -25,37 +26,65 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
+import com.dewijones92.totum.kids.Clip
 import com.dewijones92.totum.kids.KidsVoice
 import com.dewijones92.totum.theme.KidsLight
+import com.dewijones92.totum.theme.KidsTagEdge
 import com.dewijones92.totum.theme.KidsWagons
 import kotlin.math.abs
 import kotlin.math.sin
 
 @Composable
-internal fun Teller(voice: KidsVoice, clock: FloatState, side: Dp, onAgain: () -> Unit, modifier: Modifier = Modifier) {
-    val speaking by voice.speaking.collectAsStateWithLifecycle()
+internal fun Teller(asked: Clip, voice: KidsVoice, look: Look, modifier: Modifier = Modifier) {
+    val saying by voice.saying.collectAsStateWithLifecycle()
+    val speaking = saying != null
     val lively = rememberLively()
     LaunchedEffect(speaking) { if (speaking) lively.touch() }
     val again = stringResource(R.string.kids_say_again)
-    Row(
-        verticalAlignment = Alignment.Top,
-        modifier = modifier
-            .testTag(KIDS_AGAIN_TAG)
-            .semantics { contentDescription = again }
-            .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button) {
-                lively.touch()
-                onAgain()
-            },
-    ) {
-        Drawn("🐉", side, Modifier.posed { poseOf(Manner.SWAY, lively.at, clock.floatValue, seed = 3) })
-        Spacer(
-            Modifier.size(side * 0.86f, side * 0.62f)
-                .drawBehind { bubble(if (speaking) clock.floatValue else null) },
-        )
+    val side = look.room.teller
+    val touched = modifier
+        .testTag(KIDS_AGAIN_TAG)
+        .semantics { contentDescription = again }
+        .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button) {
+            lively.touch()
+            voice.say(listOf(asked))
+        }
+    val dragon = @Composable {
+        Drawn("🐉", side, Modifier.posed { poseOf(Manner.SWAY, lively.at, look.clock.floatValue, seed = 3) })
     }
+    val high = LocalWritten.current.high(asked.language)
+    when {
+        high == 0f -> Row(touched, verticalAlignment = Alignment.Top) {
+            dragon()
+            Spacer(
+                Modifier.size(side * 0.86f, side * 0.62f)
+                    .drawBehind { bubble(if (speaking) look.clock.floatValue else null) },
+            )
+        }
+        look.room.wide -> Column(touched, Arrangement.spacedBy(side * 0.08f)) {
+            Asked(asked, Modifier.size(side * 1.9f, side * 2f * high).tailed(Offset(0.3f, 1.2f)))
+            dragon()
+        }
+        else -> Row(touched, Arrangement.spacedBy(side * 0.12f), Alignment.CenterVertically) {
+            dragon()
+            Asked(asked, Modifier.size(side * 2f, side * 2f * high).tailed(Offset(-0.06f, 0.9f)))
+        }
+    }
+}
+
+@Composable
+private fun Asked(word: Clip, modifier: Modifier) = NameTag(word, modifier, grows = 0.08f, middle = false)
+
+private fun Modifier.tailed(tip: Offset): Modifier = drawBehind {
+    val tail = Path().apply {
+        moveTo(size.width * 0.12f, size.height * 0.5f)
+        lineTo(size.width * tip.x, size.height * tip.y)
+        lineTo(size.width * 0.3f, size.height * 0.7f)
+        close()
+    }
+    drawPath(tail, KidsTagEdge)
 }
 
 private fun DrawScope.bubble(speakingAt: Float?) {

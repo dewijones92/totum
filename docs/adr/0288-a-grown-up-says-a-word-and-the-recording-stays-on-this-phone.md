@@ -42,6 +42,9 @@ On the grown-up's page each word has a microphone beside ▶️. Press it, say t
 - **It plays where the games' clips play: on this phone.** The same player plays both, and it knows no speaker or TV.
 - While it records, Totum's own playback on this phone is paused and stays paused, as for the games. Other apps pause and may go on afterwards.
 
+**When the app changes a word**, a recording of the word before is kept but never played for the new one, and the page says so beside it (`words-before.tsv`, 26 Dec 2026).
+When only the characters or the reading change, the recording goes on being played.
+
 ## Alternatives not taken
 
 - **In the backup**: a voice would then leave the phone. Saving the recordings to a file that the person chooses is a [todo](../todos/save-the-recorded-words-to-a-file.md).

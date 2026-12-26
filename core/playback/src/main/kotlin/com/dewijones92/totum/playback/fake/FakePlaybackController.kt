@@ -7,6 +7,7 @@ import com.dewijones92.totum.domain.Listening
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.MediaKind
+import com.dewijones92.totum.domain.Picture
 import com.dewijones92.totum.domain.PictureRung
 import com.dewijones92.totum.domain.PlayReason
 import com.dewijones92.totum.domain.SkipSegment
@@ -231,6 +232,12 @@ public class FakePlaybackController(override val player: Player? = null) : Playb
     public var armedPinnedPicture: PictureRung? = null
         private set
 
+    public var lastPicture: Picture = Picture.UNKNOWN
+        private set
+
+    public var armedPicture: Picture = Picture.UNKNOWN
+        private set
+
     override fun play(
         item: MediaItem,
         kind: MediaKind,
@@ -242,7 +249,9 @@ public class FakePlaybackController(override val player: Player? = null) : Playb
         audioOnly: Boolean,
         videoLadder: List<VideoRung>,
         pinnedPicture: PictureRung?,
+        picture: Picture,
     ) {
+        lastPicture = picture
         lastVideoLadder = videoLadder
         lastPinnedPicture = pinnedPicture
         played += item.id.value
@@ -397,7 +406,9 @@ public class FakePlaybackController(override val player: Player? = null) : Playb
         subtitles: List<SubtitleTrack>,
         audioOnly: Boolean,
         pinnedPicture: PictureRung?,
+        picture: Picture,
     ) {
+        armedPicture = picture
         armedPinnedPicture = pinnedPicture
         armedItem = item
         armedLocalPath = localPath

@@ -81,6 +81,8 @@ class MediaRouterTvConnector(
         }
     }
 
+    override fun isOn(tvName: String): Boolean = starts.isOn(tvName)
+
     private fun castRoutes(router: MediaRouter): List<MediaRouter.RouteInfo> =
         router.routes.filter { it.matchesSelector(selector) }
 

@@ -41,6 +41,11 @@ class CastStarts(private val nowMs: () -> Long) {
     private val connectedTo = MutableStateFlow<String?>(null)
     val device: StateFlow<String?> = connectedTo.asStateFlow()
 
+    /** The name under which the connected TV was chosen: its session can have another one. */
+    @Volatile
+    var chosenAs: String? = null
+        private set
+
     private val unsaid = MutableStateFlow<CastStartEnd.Problem?>(null)
     val toSay: StateFlow<CastStartEnd.Problem?> = unsaid.asStateFlow()
 
@@ -98,6 +103,7 @@ class CastStarts(private val nowMs: () -> Long) {
         if (mine != null) attempt = null
         castSinceOpened = true
         unsaid.value = null
+        chosenAs = mine?.device ?: chosenAs.takeIf { connectedTo.value == device }
         connectedTo.value = device
         ends.tryEmit(CastStartEnd.Connected(mine?.device ?: device))
     }
@@ -136,6 +142,7 @@ class CastStarts(private val nowMs: () -> Long) {
 
     @Synchronized
     fun pretend(name: String?) {
+        chosenAs = null
         connectedTo.value = name
     }
 
@@ -145,7 +152,7 @@ class CastStarts(private val nowMs: () -> Long) {
         saysItself: Boolean = false,
         choose: suspend () -> Boolean,
     ): CastStartEnd {
-        if (connectedTo.value.equals(device, ignoreCase = true)) return CastStartEnd.Connected(device)
+        if (isOn(device)) return CastStartEnd.Connected(device)
         if (saysItself) saidByTheOneWhoWaits = device
         try {
             return withTimeoutOrNull(waitMs) {
@@ -204,6 +211,12 @@ class CastStarts(private val nowMs: () -> Long) {
         private const val UNNAMED = "the TV"
         private const val ENDS_HELD = 8
     }
+}
+
+/** Whether the connected TV is [device], by the name of its session or by the one it was chosen under. */
+internal fun CastStarts.isOn(device: String): Boolean {
+    val now = this.device.value ?: return false
+    return now.equals(device, ignoreCase = true) || chosenAs.equals(device, ignoreCase = true)
 }
 
 private fun CastStartEnd.answers(asked: String): Boolean =

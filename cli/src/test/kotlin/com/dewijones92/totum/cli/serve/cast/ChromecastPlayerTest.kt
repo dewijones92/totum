@@ -20,7 +20,9 @@ import org.junit.Test
 import java.io.File
 import java.net.ServerSocket
 import java.nio.file.Files
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.TimeUnit
 
 class ChromecastPlayerTest {
 
@@ -52,6 +54,63 @@ class ChromecastPlayerTest {
         assertEquals("Talk", load.title)
         assertEquals(9_000L, load.startAtMs)
         assertEquals(listOf("stop"), control.calls)
+    }
+
+    private fun ChromecastPlayer.tellsOfAPicture(url: String, id: String = url, picture: Boolean = true): Boolean {
+        play(request(url = url, picture = picture).copy(cast = CastItem(id, url, listening = !picture)))
+        return this@ChromecastPlayerTest.control.loads.last().picture
+    }
+
+    private fun readingPlayer() =
+        player(PiStreams(ProcessedSound(weights = { null }), "http://pi:$port", port, lookMs = 60_000))
+
+    @Test
+    fun `a device is told that a film is sent with its picture, and that a song and a film it only plays are not`() {
+        val fixtures = CastFixtures()
+        val film = fixtures.film("film.mp4", "libx264").path
+        val song = fixtures.tone("song.wav", 8).path
+        val player = readingPlayer()
+        control.format = CastFormat.HLS
+
+        assertTrue(player.tellsOfAPicture(film))
+        assertFalse(player.tellsOfAPicture(song))
+        assertFalse(player.tellsOfAPicture(film, picture = false))
+        control.showsPictures = false
+        assertFalse(player.tellsOfAPicture(film))
+        player.stop()
+    }
+
+    @Test
+    fun `over HLS the stream says whether it has a picture, and the name and the id only when it cannot be read`() {
+        val fixtures = CastFixtures()
+        val vp9 = fixtures.film("film.webm", "libvpx-vp9").path
+        val episode = fixtures.tone("episode.wav", 8).copyTo(File(dir, "episode")).path
+        val nobody = "http://127.0.0.1:${ServerSocket(0).use { it.localPort }}"
+        val player = readingPlayer()
+        control.format = CastFormat.HLS
+
+        assertFalse("plain HLS carries no VP9", player.tellsOfAPicture(vp9))
+        assertFalse(player.tellsOfAPicture(episode))
+        assertFalse("its id says film, but only sound is sent", player.tellsOfAPicture(episode, "jellyfin:42"))
+        assertTrue(player.tellsOfAPicture("$nobody/film.mkv"))
+        assertTrue(player.tellsOfAPicture("$nobody/stream", "jellyfin:42"))
+        control.format = CastFormat.DASH
+        assertTrue("DASH carries VP9", player.tellsOfAPicture(vp9))
+        player.stop()
+    }
+
+    @Test
+    fun `a film that is slow to open holds up neither its start nor a stop, and its name says what it is`() {
+        control.format = CastFormat.HLS
+        val streams = PiStreams(ProcessedSound(weights = { null }), "http://pi:$port", port, lookMs = 200)
+        val player = player(streams)
+        ServerSocket(0).use { silent ->
+            val film = "http://127.0.0.1:${silent.localPort}/film.mkv"
+
+            val told = CompletableFuture.supplyAsync { player.tellsOfAPicture(film).also { player.stop() } }
+
+            assertTrue(told.get(10, TimeUnit.SECONDS))
+        }
     }
 
     @Test
@@ -201,12 +260,12 @@ class ChromecastPlayerTest {
         val streams = streams()
         val p = player(streams)
         p.play(request(url = youtube, picture = true))
-        assertEquals(1, streams.relayed())
+        assertEquals(1, streams.relayed)
 
         p.stop()
 
         assertEquals("stop", control.calls.last())
-        assertEquals(0, streams.relayed())
+        assertEquals(0, streams.relayed)
         assertNull(p.durationMs)
     }
 
@@ -274,11 +333,11 @@ class ChromecastPlayerTest {
         val load = control.loads.single()
         assertTrue(load.url, Regex("""http://pi:$port/c/[0-9a-f]{16}/manifest\.mpd""").matches(load.url))
         assertEquals("application/dash+xml", load.type)
-        assertEquals(1, streams.relayed())
+        assertEquals(1, streams.relayed)
 
         p.stop()
 
-        assertEquals(0, streams.relayed())
+        assertEquals(0, streams.relayed)
     }
 
     @Test
