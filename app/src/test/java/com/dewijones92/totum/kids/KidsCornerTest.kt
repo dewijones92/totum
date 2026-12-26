@@ -225,7 +225,8 @@ class KidsCornerTest {
     fun `nothing of how it goes is in a report or the log`() {
         val find = Skill.of(Game.FIND, Language.WELSH)
         val about = corner.diagnostics
-        corner.byHand("a level") { it.set(find, Step.THIRD).learnt(Effort(heard = setOf(Clip(WordId("dog"), Language.WELSH)))) }
+        val heard = Effort(heard = setOf(Clip(WordId("dog"), Language.WELSH)))
+        corner.byHand("a level") { it.set(find, Step.THIRD).learnt(heard) }
         assertEquals(about, corner.diagnostics)
         assertFalse(Breadcrumbs.snapshot().any { "find/cy" in it.message || "THIRD" in it.message })
     }
