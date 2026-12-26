@@ -33,7 +33,7 @@ class QuickAlarmActivity : ComponentActivity() {
         setContent {
             val view by alarms.view.collectAsStateWithLifecycle()
             TotumTheme(darkTheme = false) {
-                QuickAlarmScreen(view.presets, alarms.localNow(), actions) { title, time ->
+                QuickAlarmScreen(view.presets, alarms::localNow, actions) { title, time ->
                     val at = alarms.setQuickAlarm(title, time, SOURCE)
                     if (at == null) {
                         val refused = getString(R.string.quick_alarm_refused, DailyAlarmNotifications.hhmm(time))

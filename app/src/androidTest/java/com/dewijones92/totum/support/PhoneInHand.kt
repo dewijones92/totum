@@ -62,18 +62,23 @@ object PhoneInHand {
         }
     }
 
-    fun whereOnTheScreen(words: String): Rect? {
+    fun whereOnTheScreen(words: String): Rect? = where { it.text?.toString().equals(words, ignoreCase = true) }
+
+    fun whereIsTheOneDescribedAs(words: String): Rect? =
+        where { it.contentDescription?.toString().equals(words, ignoreCase = true) }
+
+    private fun where(isIt: (AccessibilityNodeInfo) -> Boolean): Rect? {
         automation.serviceInfo = automation.serviceInfo.apply {
             flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
         }
         if (!screenOn) return null
-        return automation.windows.firstNotNullOfOrNull { it.root?.find(words) }
+        return automation.windows.firstNotNullOfOrNull { it.root?.find(isIt) }
     }
 
-    private fun AccessibilityNodeInfo.find(words: String): Rect? = when {
+    private fun AccessibilityNodeInfo.find(isIt: (AccessibilityNodeInfo) -> Boolean): Rect? = when {
         !isVisibleToUser -> null
-        text?.toString().equals(words, ignoreCase = true) -> Rect().also(::getBoundsInScreen)
-        else -> (0 until childCount).firstNotNullOfOrNull { getChild(it)?.find(words) }
+        isIt(this) -> Rect().also(::getBoundsInScreen)
+        else -> (0 until childCount).firstNotNullOfOrNull { getChild(it)?.find(isIt) }
     }
 
     fun eventually(withinMs: Long = WITHIN_MS, isTrue: () -> Boolean): Boolean {

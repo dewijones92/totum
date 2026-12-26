@@ -4,6 +4,7 @@ import android.app.NotificationManager
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.IBinder
 import com.dewijones92.totum.TotumApplication
 import com.dewijones92.totum.common.Diag
@@ -17,9 +18,23 @@ class AlarmBoardService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    private var letters = 0f
+
     override fun onCreate() {
         super.onCreate()
         running = true
+        letters = resources.configuration.fontScale
+    }
+
+    /** How many buttons fit depends on the size of the letters, so the pinned board is made again for a new one. */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val before = letters
+        letters = newConfig.fontScale
+        val board = latest?.takeIf { letters != before } ?: return
+        Diag.log(TAG, "dewidebug dailyalarm board made again: the letters went from $before to $letters")
+        getSystemService(NotificationManager::class.java)
+            .notify(DailyAlarmNotifications.BOARD_ID, DailyAlarmNotifications(this).board(board))
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
