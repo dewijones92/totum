@@ -139,6 +139,8 @@ public class TotumTvControl private constructor(
             TvRefusal.WAIT -> tooMany(no.waitS)
             TvRefusal.BUSY -> "the TV is busy with another phone, or it is playing something"
             TvRefusal.TOO_LATE -> "that took too long. Try again"
+            TvRefusal.TV_TOO_OLD -> "Totum TV is too old there for this phone. Update it on the TV, and try again"
+            TvRefusal.PHONE_TOO_OLD -> "it needs a newer Totum on this phone. Update Totum here, and try again"
             TvRefusal.NOT_UNDERSTOOD -> "it did not understand this phone. Is Totum up to date on both?"
         }
 

@@ -54,6 +54,16 @@ has commands with numbers, a long poll, a report each second and buttons that as
 - It is sent only what the phone serves (`playsOnlyFromThePhone`), so a home server's public link is not used.
 - It stands first in the list, and is never merged away because the Pi knows a device at the same address.
 
+**Phone and TV may have different versions**, because they update apart.
+
+- Each says which version it speaks and the oldest one it still understands (`TvWire.VERSION`, `OLDEST_UNDERSTOOD`). The phone looks
+  before it pairs or calls. When they are too far apart it says which of the two to update, and asks nothing else.
+- Something new that the other may ignore does not change the number: an unknown field or command is passed over, and an unknown
+  failure is still a failure. The number goes up only when an old app would do the wrong thing.
+- The messages of a version are written down in `core/cast/src/test/resources/totum-tv/version-N.txt`, the PIN handshake and the
+  signature included. A test plays an older phone and an older TV from them against today's code, for every version still understood. A
+  written version is never edited, only left behind by raising `OLDEST_UNDERSTOOD`.
+
 **The phone app's release never waits for the TV app's.**
 
 - The phone's APK is built first. The TV's is built after it in the same signing step, in at most eight minutes, and a failure there

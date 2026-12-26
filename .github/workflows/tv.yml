@@ -10,6 +10,7 @@ on:
       - "core/android/**"
       - "core/cast/**"
       - "core/domain/**"
+      - "core/playback/src/*/kotlin/com/dewijones92/totum/playback/cast/**"
       - "lib/common/**"
       - "gradle/**"
       - "build.gradle.kts"

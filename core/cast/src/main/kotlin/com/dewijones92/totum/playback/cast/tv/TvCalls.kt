@@ -29,15 +29,11 @@ public class TvCalls(
 
     public fun about(): TvAnswer<TvAbout> = ask(TvWire.ABOUT, TvAbout.serializer())
 
-    public fun startPairing(phoneId: String, phoneName: String): TvAnswer<PinAsked> {
-        val tv = when (val said = about()) {
-            is TvAnswer.Yes -> said.value
-            is TvAnswer.No -> return said
-            is TvAnswer.Silent -> return said
+    public fun startPairing(phoneId: String, phoneName: String): TvAnswer<PinAsked> =
+        aboutOneWeUnderstand().then { tv ->
+            val path = TvWire.path(TvWire.PAIR_START, "phone" to phoneId, "name" to phoneName)
+            ask(path, TvPairingOffer.serializer()).then { TvAnswer.Yes(PinAsked(it, tv.id)) }
         }
-        val path = TvWire.path(TvWire.PAIR_START, "phone" to phoneId, "name" to phoneName)
-        return ask(path, TvPairingOffer.serializer()).then { TvAnswer.Yes(PinAsked(it, tv.id)) }
-    }
 
     public fun finishPairing(asked: PinAsked, phoneId: String, pin: String): TvAnswer<String> {
         val salt = TvWire.bytes(asked.offer.salt)
@@ -65,7 +61,7 @@ public class TvCalls(
     }
 
     public fun invite(phoneId: String, secret: String, screenPort: Int, expect: (String) -> Unit): TvAnswer<Unit> =
-        ask(TvWire.ONCE, TvOnce.serializer()).then { given ->
+        aboutOneWeUnderstand().then { ask(TvWire.ONCE, TvOnce.serializer()) }.then { given ->
             val path = TvWire.path(
                 TvWire.COME,
                 "phone" to phoneId,
@@ -76,6 +72,19 @@ public class TvCalls(
             expect(TvKeys.screenKey(secret, given.once))
             ask(signed, TvNothing.serializer()).then { TvAnswer.Yes(Unit) }
         }
+
+    private fun aboutOneWeUnderstand(): TvAnswer<TvAbout> = about().then { tv ->
+        val tooOld = when {
+            tv.version < TvWire.OLDEST_UNDERSTOOD -> TvRefusal.TV_TOO_OLD
+            TvWire.VERSION < tv.oldest -> TvRefusal.PHONE_TOO_OLD
+            else -> null
+        }
+        if (tooOld != null) {
+            val spoken = "speaks=${tv.version} understands from=${tv.oldest}"
+            Diag.warn(TAG, "dewidebug $tooOld: \"${tv.name}\" $spoken, this phone speaks ${TvWire.VERSION}")
+        }
+        if (tooOld == null) TvAnswer.Yes(tv) else TvAnswer.No(tooOld)
+    }
 
     private fun <T> ask(path: String, reads: KSerializer<T>): TvAnswer<T> = try {
         val answer = http.get(base + path)

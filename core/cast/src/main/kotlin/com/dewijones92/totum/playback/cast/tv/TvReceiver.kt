@@ -52,7 +52,7 @@ public class TvReceiver(
     )
 
     private val port = TvPort(
-        about = { facts().let { TvAbout(it.id, it.name) } },
+        about = { facts().let { TvAbout(it.id, it.name, TvWire.VERSION, TvWire.OLDEST_UNDERSTOOD) } },
         pairing = pairing,
         memory = memory,
         clock = clock,

@@ -8,6 +8,7 @@ public object TvWire {
     public const val SERVICE_TYPE: String = "_totum-tv._tcp"
     public const val PORT: Int = 8766
     public const val VERSION: Int = 1
+    public const val OLDEST_UNDERSTOOD: Int = 1
 
     internal const val ABOUT = "/totum-tv/about"
     internal const val PAIR_START = "/totum-tv/pair/start"
@@ -38,7 +39,7 @@ public object TvWire {
 }
 
 @Serializable
-public data class TvAbout(val id: String, val name: String, val version: Int = TvWire.VERSION)
+public data class TvAbout(val id: String, val name: String, val version: Int = 1, val oldest: Int = 1)
 
 @Serializable
 internal data class TvPairingOffer(val attempt: String, val salt: String, val key: String)
@@ -62,4 +63,6 @@ public enum class TvRefusal {
     BUSY,
     TOO_LATE,
     NOT_UNDERSTOOD,
+    TV_TOO_OLD,
+    PHONE_TOO_OLD,
 }

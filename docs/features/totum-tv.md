@@ -35,6 +35,7 @@ Each second and at each change: the load it belongs to, the position, playing, l
 - **Playing:** as on any device chosen from the list. The TV gets the phone's own copy of the stream, never a link of the home server.
 - **The place is kept** when the TV is let go, closed or lost, and when it is chosen again.
 - **When it fails** the phone says the TV's reason ("the TV cannot show this picture").
+- **Phone and TV update apart.** An older one still plays, or the phone says which of the two to update.
 - **With the home VPN carrying the local network** the TV cannot reach the phone, and the phone says to turn it off.
 
 ## In a report
