@@ -1,0 +1,258 @@
+package com.dewijones92.totum.cli.serve.cast.receivers
+
+import com.dewijones92.totum.cli.serve.cast.ChromecastPlayer
+import com.dewijones92.totum.cli.serve.cast.PiStreams
+import com.dewijones92.totum.cli.serve.cast.piMediaTools
+import com.dewijones92.totum.cli.serve.sound.ProcessedSound
+import com.dewijones92.totum.cli.serve.targets.PlayRequest
+import com.dewijones92.totum.data.targets.SoundSettings
+import com.dewijones92.totum.playback.cast.CastItem
+import com.dewijones92.totum.playback.cast.CastRung
+import com.dewijones92.totum.playback.cast.control.DlnaControl
+import com.sun.net.httpserver.HttpExchange
+import com.sun.net.httpserver.HttpServer
+import kotlinx.coroutines.runBlocking
+import java.io.File
+import java.io.RandomAccessFile
+import java.net.InetSocketAddress
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.Executors
+import javax.imageio.ImageIO
+import kotlin.math.abs
+
+internal class Bench(private val receiver: Receiver, private val media: File, private val out: File) {
+    private val host = wanted("TOTUM_RECEIVER_SEES_US_AT")
+    private val streams =
+        PiStreams(ProcessedSound(), "http://$host:$STREAMS", STREAMS, tools = piMediaTools(File(out, "work")))
+    private val control = DlnaControl(receiver.description, receiver.name)
+    private val player = ChromecastPlayer(receiver.name, control, streams)
+    private val ended = CopyOnWriteArrayList<Boolean>()
+    private var loads = 0
+    private var title = ""
+
+    init {
+        control.onEnded = { ended += it }
+        check(runBlocking { control.reachable() }) { "${receiver.name} does not answer at ${receiver.description}" }
+        FileWeb(media).start()
+    }
+
+    fun tried(kind: Kind, step: Step): String? = runCatching {
+        when (step) {
+            Step.START -> from(kind, 0, 1_000L..ARRIVES_MS)
+            Step.KEPT_PLACE -> from(kind, KEPT_MS, KEPT_MS..KEPT_MS + ARRIVES_MS)
+            Step.SEEK -> {
+                player.seek(SOUGHT_MS)
+                Thread.sleep(SETTLES_MS)
+                arrives(kind, SOUGHT_MS..SOUGHT_MS + ARRIVES_MS, step)
+            }
+            Step.PAUSE -> pausedAndOn(kind)
+            Step.NEXT -> {
+                load(if (kind.shows == Shows.SONG) request("song", "short.m4a", 0) else request("film", "short.mp4", 0))
+                arrives(kind, 1_000L..ARRIVES_MS, step)
+            }
+            Step.END -> endsOnce()
+        }
+    }.getOrElse { "failed: $it" }
+
+    fun stop() {
+        player.stop()
+        Thread.sleep(SETTLES_MS)
+    }
+
+    private fun from(kind: Kind, startAtMs: Long, place: LongRange): String? {
+        if (kind == Kind.PHOTO && !control.showsStills) return "it is not offered one"
+        load(requestFor(kind, startAtMs))
+        val step = if (startAtMs == 0L) Step.START else Step.KEPT_PLACE
+        return arrives(kind, if (kind == Kind.LIVE) 0L..Long.MAX_VALUE else place, step)
+    }
+
+    private fun load(request: PlayRequest) {
+        ended.clear()
+        title = request.title
+        player.play(request)
+    }
+
+    private fun requestFor(kind: Kind, at: Long): PlayRequest = when (kind) {
+        Kind.SONG -> request("song", "song.m4a", at)
+        Kind.PHONE_VIDEO -> request("camera", "camera.mp4", at)
+        Kind.YOUTUBE -> request("youtube", "", at).copy(url = web("$PLAYS_YOUTUBE/picture.mp4"), cast = asYouTube())
+        Kind.LIVE -> request("live", "", at).copy(url = web("live/live.m3u8"))
+        Kind.PODCAST -> request("podcast", "", at).copy(url = web("podcast.mp3"), picture = false)
+        Kind.PHOTO -> request("photo", "", at).copy(url = web("photo.jpg"), still = true)
+    }
+
+    private fun web(path: String) = "http://$host:${FileWeb.PORT}/$path"
+
+    private fun request(name: String, file: String, at: Long) = PlayRequest(
+        File(media, file).path,
+        host,
+        SoundSettings(),
+        at,
+        picture = true,
+        title = "$name ${++loads}",
+    )
+
+    private fun asYouTube() = CastItem(
+        "youtube",
+        web("$PLAYS_YOUTUBE/picture.mp4"),
+        separateAudioUrl = web("$PLAYS_YOUTUBE/sound.m4a"),
+        ladder = listOf(CastRung(web("$PLAYS_YOUTUBE/picture.mp4"), 720, "avc1.64001f")),
+        durationMs = 60_000,
+    )
+
+    private fun place(seen: Seen): Long? = seen.positionMs ?: control.reading()?.takeIf { it.playing }?.positionMs
+
+    private fun arrives(kind: Kind, place: LongRange, step: Step): String? {
+        val from = System.currentTimeMillis()
+        var seen = receiver.seen()
+        while (seen.shows != kind.shows || seen.title != title || (place(seen) ?: -1) !in place) {
+            if (System.currentTimeMillis() - from > LIMIT_MS) {
+                return "wanted ${kind.shows} \"$title\" at $place, got $seen, control ${control.reading()?.positionMs}ms"
+            }
+            Thread.sleep(LOOK_MS)
+            seen = receiver.seen()
+        }
+        val at = checkNotNull(place(seen))
+        val shot = File(out, "${kind.name}-${step.name}.png".lowercase())
+        receiver.screenshot(shot)
+        Thread.sleep(MOVES_MS)
+        val moved = (place(receiver.seen()) ?: 0) - at
+        return when {
+            moved !in MOVES_MS / 2..MOVES_MS * 2 -> "it stands: moved ${moved}ms in ${MOVES_MS}ms from ${at}ms"
+            kind.shows == Shows.FILM -> noPicture(shot)
+            ended.isNotEmpty() -> "it was called ended while it played"
+            else -> null
+        }
+    }
+
+    private fun noPicture(first: File): String? {
+        val second = File(first.path.replace(".png", "-later.png")).also(receiver::screenshot)
+        val before = Shot(first)
+        val green = before.greenOnTheLeft()
+        val changed = before.changedOnTheRight(Shot(second))
+        return when {
+            green < GREEN_SHARE -> "the film is not on the screen: only ${(green * PERCENT).toInt()}% of its left half"
+            changed < CHANGED_SHARE -> "the picture stands still"
+            else -> null
+        }
+    }
+
+    private fun pausedAndOn(kind: Kind): String? {
+        player.pause(true)
+        Thread.sleep(PAUSED_MS)
+        val at = control.reading()?.positionMs ?: 0
+        Thread.sleep(PAUSED_MS)
+        val reading = control.reading()
+        if (reading?.paused != true || reading.positionMs != at) {
+            return "not paused: ${reading?.positionMs}ms after ${at}ms, paused=${reading?.paused}"
+        }
+        player.pause(false)
+        Thread.sleep(SETTLES_MS)
+        return arrives(kind, at..at + ARRIVES_MS, Step.PAUSE)
+    }
+
+    private fun endsOnce(): String? {
+        val from = System.currentTimeMillis()
+        while (ended.isEmpty() && System.currentTimeMillis() - from < LIMIT_MS) Thread.sleep(LOOK_MS)
+        Thread.sleep(PAUSED_MS)
+        return if (ended.toList() == listOf(false)) null else "ends heard, failed or not: $ended"
+    }
+
+    private companion object {
+        const val STREAMS = 8099
+        const val PLAYS_YOUTUBE = "googlevideo.com"
+        const val KEPT_MS = 12_000L
+        const val SOUGHT_MS = 30_000L
+        const val ARRIVES_MS = 9_000L
+        const val SETTLES_MS = 1_500L
+        const val MOVES_MS = 4_000L
+        const val PAUSED_MS = 3_000L
+        const val LIMIT_MS = 20_000L
+        const val LOOK_MS = 250L
+        const val GREEN_SHARE = 0.6
+        const val CHANGED_SHARE = 0.02
+        const val PERCENT = 100
+    }
+}
+
+private class Shot(file: File) {
+    private val image = checkNotNull(ImageIO.read(file)) { "$file is not a picture" }
+
+    private fun share(from: Int, to: Int, test: (x: Int, y: Int) -> Boolean): Double {
+        val spots = (from until to step EVERY).flatMap { x -> (0 until image.height step EVERY).map { y -> x to y } }
+        return spots.count { (x, y) -> test(x, y) }.toDouble() / spots.size
+    }
+
+    private fun colours(x: Int, y: Int) = java.awt.Color(image.getRGB(x, y)).let { listOf(it.red, it.green, it.blue) }
+
+    fun greenOnTheLeft(): Double = share(0, image.width / 2) { x, y ->
+        val (red, green, blue) = colours(x, y)
+        green > BRIGHT && red < DARK && blue < DARK
+    }
+
+    fun changedOnTheRight(later: Shot): Double = share(image.width / 2, image.width) { x, y ->
+        colours(x, y).zip(later.colours(x, y)).any { (before, after) -> abs(before - after) > DIFFERENT }
+    }
+
+    private companion object {
+        const val EVERY = 4
+        const val BRIGHT = 90
+        const val DARK = 80
+        const val DIFFERENT = 40
+    }
+}
+
+private class FileWeb(private val folder: File) {
+    private val server = HttpServer.create(InetSocketAddress(PORT), 0)
+
+    fun start() {
+        server.executor = Executors.newCachedThreadPool()
+        server.createContext("/") { exchange -> runCatching { answer(exchange) }.also { exchange.close() } }
+        server.start()
+    }
+
+    private fun answer(exchange: HttpExchange) {
+        val file = File(folder, exchange.requestURI.path.trimStart('/').removePrefix("googlevideo.com/"))
+        if (!file.isFile) return exchange.sendResponseHeaders(NOT_FOUND, -1)
+        val range = exchange.requestHeaders.getFirst("Range")?.removePrefix("bytes=")?.split('-')
+        RandomAccessFile(file, "r").use { source ->
+            val first = range?.first()?.toLongOrNull() ?: 0
+            val last = minOf(range?.getOrNull(1)?.toLongOrNull() ?: Long.MAX_VALUE, source.length() - 1)
+            val length = last - first + 1
+            if (range != null) exchange.responseHeaders.add("Content-Range", "bytes $first-$last/${source.length()}")
+            exchange.responseHeaders.add("Accept-Ranges", "bytes")
+            exchange.responseHeaders.add("Content-Type", TYPES[file.extension] ?: "application/octet-stream")
+            val status = if (range == null) OK else PARTIAL
+            if (exchange.requestMethod == "HEAD") {
+                exchange.responseHeaders.add("Content-Length", "$length")
+                return exchange.sendResponseHeaders(status, -1)
+            }
+            exchange.sendResponseHeaders(status, length)
+            source.seek(first)
+            val buffer = ByteArray(BUFFER)
+            var left = length
+            while (left > 0) {
+                val read = source.read(buffer, 0, minOf(left, BUFFER.toLong()).toInt())
+                if (read < 0) return
+                exchange.responseBody.write(buffer, 0, read)
+                left -= read
+            }
+        }
+    }
+
+    companion object {
+        const val PORT = 8097
+        private const val BUFFER = 65_536
+        private const val OK = 200
+        private const val PARTIAL = 206
+        private const val NOT_FOUND = 404
+        private val TYPES = mapOf(
+            "m3u8" to "application/vnd.apple.mpegurl",
+            "ts" to "video/mp2t",
+            "m4a" to "audio/mp4",
+            "mp3" to "audio/mpeg",
+            "mp4" to "video/mp4",
+            "jpg" to "image/jpeg",
+        )
+    }
+}
