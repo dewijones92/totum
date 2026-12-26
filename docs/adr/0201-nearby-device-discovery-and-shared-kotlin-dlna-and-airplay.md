@@ -240,6 +240,12 @@ A TV app went silent or lost the place in ways that looked like its own faults. 
   player built on it played the sound alone. The names without one are still answered, for a list a device already has.
 - **AirPlay's first form names its session and the item** (`X-Apple-Session-ID`, `uuid`). UxPlay, and apps built on it, answer 400
   without them.
+- **A receiver of AirPlay's first form that hangs up at the end of an item has finished it** (added the same day, seen on CastBay).
+  UxPlay, and apps built on it, answer the first question after a film's end by closing the connection, as its public source
+  says. Totum took that for a lost TV, so a queue stopped after one item. Closed within 2 s of the end by the TV's own last
+  answer, the item is over; closed anywhere else, the TV is lost, as before. In a report: `poll failed: … so the item is over`.
+- **A live stream there has a place and no length** (the same day). Without a length Totum took no reading at all, so it never
+  knew that the stream played.
 - **Two apps on one TV are two rows**, each with its own name; before, one hid the other because they share an address.
 
 **One contract for every way to a TV.** `CastControlContract` (shared test code of `:core:cast`) holds what a person notices: the
