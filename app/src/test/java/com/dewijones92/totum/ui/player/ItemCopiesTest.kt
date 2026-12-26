@@ -5,6 +5,7 @@ import com.dewijones92.totum.data.backup.toBackup
 import com.dewijones92.totum.data.home.HomeJob
 import com.dewijones92.totum.data.home.HomeJobState
 import com.dewijones92.totum.data.home.PiKnowledge
+import com.dewijones92.totum.domain.BYTES_PER_MB
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.KeptCopy
 import com.dewijones92.totum.domain.KeptWhere
@@ -57,7 +58,7 @@ class ItemCopiesTest {
     fun `a Pi video copy says where it is and what it is`() {
         val kept = copies(DownloadState.NotDownloaded, null, job(bytes = 1_932_735_283, height = 1080))
 
-        assertEquals(listOf("🏠 On the Pi · Video · 1080p · 1.8 GB"), kept.map { it.rowText() })
+        assertEquals(listOf("🏠 On the Pi · Video · 1080p · 1.93 GB"), kept.map { it.rowText() })
     }
 
     @Test
@@ -144,6 +145,6 @@ class ItemCopiesTest {
     }
 
     private companion object {
-        const val MB = 1024L * 1024L
+        const val MB = BYTES_PER_MB
     }
 }

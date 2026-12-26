@@ -1,5 +1,6 @@
 package com.dewijones92.totum.queue
 
+import com.dewijones92.totum.domain.BYTES_PER_GB
 import com.dewijones92.totum.domain.formatBytes
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -17,7 +18,7 @@ data class DownloadRoom(val freeBytes: Long?, val floorBytes: Long = FLOOR_BYTES
     fun describe(): String = "free=$freeText (${freeBytes ?: "unreadable"} bytes) floor=$floorText ($floorBytes bytes)"
 
     companion object {
-        const val FLOOR_BYTES = 2L * 1024 * 1024 * 1024
+        const val FLOOR_BYTES = 2 * BYTES_PER_GB
         const val CHECK_EVERY_MS = 60_000L
 
         fun watch(

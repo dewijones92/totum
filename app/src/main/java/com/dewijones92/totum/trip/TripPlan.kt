@@ -2,6 +2,7 @@ package com.dewijones92.totum.trip
 
 import com.dewijones92.totum.data.queue.QueueEntry
 import com.dewijones92.totum.data.queue.QueueSnapshot
+import com.dewijones92.totum.domain.BYTES_PER_GB
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayHandle
@@ -147,5 +148,5 @@ private fun onPhoneOrComing(state: DownloadState?): Boolean =
 private fun groupKey(entry: QueueEntry): String = entry.group?.id ?: UNGROUPED
 
 const val MAX_ATTEMPTS = 2
-const val RESERVE_BYTES = 2L * 1024 * 1024 * 1024
+const val RESERVE_BYTES = 2 * BYTES_PER_GB
 private const val REASON_CHARS = 100

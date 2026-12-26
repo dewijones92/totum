@@ -16,6 +16,7 @@ import com.dewijones92.totum.domain.DownloadedMedia
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.canonicalItemId
 import com.dewijones92.totum.domain.episodeCodeOf
+import com.dewijones92.totum.domain.formatBytes
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -198,18 +199,9 @@ public object AppStateBuilder {
         return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%d:%02d".format(m, s)
     }
 
-    public fun sizeText(bytes: Long): String = when {
-        bytes >= BYTES_PER_GB -> "%.2f GB".format(bytes / BYTES_PER_GB.toDouble())
-        bytes >= BYTES_PER_MB -> "%.1f MB".format(bytes / BYTES_PER_MB.toDouble())
-        else -> "${bytes / BYTES_PER_KB} KB"
-    }
-
     private const val MS_PER_SECOND = 1_000L
     private const val SECONDS_PER_MINUTE = 60L
     private const val SECONDS_PER_HOUR = 3_600L
-    private const val BYTES_PER_KB = 1_000L
-    private const val BYTES_PER_MB = 1_000_000L
-    private const val BYTES_PER_GB = 1_000_000_000L
 
     private val TIME: DateTimeFormatter = DateTimeFormatter.ISO_OFFSET_DATE_TIME
 
@@ -340,7 +332,7 @@ public object AppStateBuilder {
                 starred = id in starred,
                 downloaded = downloaded[id]?.let { copy ->
                     val size = inputs.sizeOf(copy.localPath)
-                    DownloadedHere(copy.audioOnly, size, size?.let(::sizeText))
+                    DownloadedHere(copy.audioOnly, size, size?.let(::formatBytes))
                 },
             )
         }
@@ -380,7 +372,7 @@ public object AppStateBuilder {
                     state = "downloaded",
                     audioOnly = copy.audioOnly,
                     sizeBytes = size,
-                    sizeText = size?.let(::sizeText),
+                    sizeText = size?.let(::formatBytes),
                     downloadedAt = copy.downloadedAt?.toEpochMilli()?.let(::at),
                     openedAt = copy.openedAt?.toEpochMilli()?.let(::at),
                     locked = id in inputs.locked,

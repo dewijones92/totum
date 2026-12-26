@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.domain.BYTES_PER_MB
 import com.dewijones92.totum.domain.CleanupGroup
 import com.dewijones92.totum.domain.CleanupSuggestion
 import com.dewijones92.totum.domain.DownloadedMedia
@@ -27,7 +28,7 @@ class CleanupCardsTest {
     @get:Rule
     val composeTestRule = createComposeRule()
 
-    private val mb = 1024L * 1024
+    private val mb = BYTES_PER_MB
 
     private fun entry(id: String, sizeMb: Long) = LibraryViewModel.Entry(
         DownloadedMedia(
@@ -99,7 +100,7 @@ class CleanupCardsTest {
         show(suggestion(CleanupGroup.BIG, "a", "b", "c"))
         openCard(CleanupGroup.BIG)
 
-        composeTestRule.onNodeWithText("Delete 3 · 1000 MB").assertExists()
+        composeTestRule.onNodeWithText("Delete 3 · 1 GB").assertExists()
         composeTestRule.onNodeWithTag("$CLEANUP_ROW_TAG-b").performClick()
         composeTestRule.onNodeWithText("Delete 2 · 700 MB").assertExists()
         composeTestRule.onNodeWithTag(CLEANUP_DELETE_TAG).performClick()

@@ -157,7 +157,7 @@ class TorrentSearchSourceTest {
         val hit = (source.search(SearchQuery("dune"), limit = 10, after = null) as SearchOutcome.Success)
             .page.items.filterIsInstance<SearchHit.Torrent>().single()
 
-        assertEquals("1.00 GB · AudioBook Bay", hit.subtitle)
+        assertEquals("1 GB · AudioBook Bay", hit.subtitle)
         assertTrue(hit.trust.toString(), hit.trust.any { it.startsWith("❔ Seeders not reported by AudioBook Bay") })
         assertTrue(hit.trust.toString(), hit.trust.none { it.contains("seeding") })
     }

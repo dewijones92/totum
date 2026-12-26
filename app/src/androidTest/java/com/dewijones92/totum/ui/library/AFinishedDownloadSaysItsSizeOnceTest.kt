@@ -3,6 +3,7 @@ package com.dewijones92.totum.ui.library
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.test.platform.app.InstrumentationRegistry
+import com.dewijones92.totum.domain.BYTES_PER_MB
 import com.dewijones92.totum.domain.DownloadedMedia
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
@@ -88,7 +89,7 @@ class AFinishedDownloadSaysItsSizeOnceTest {
     }
 
     private companion object {
-        const val FIVE_MB = 5L * 1024 * 1024
+        const val FIVE_MB = 5 * BYTES_PER_MB
         const val WAIT_MS = 5_000L
     }
 }

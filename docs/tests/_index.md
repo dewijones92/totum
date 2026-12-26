@@ -2356,6 +2356,7 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 | The log lines on disk: only new lines are added; killed while the file is made short, half a line at the end, the old form as the released app writes it, a late line, a chatty tag, and the cleaning before a report | JVM unit | `:app` `EventTailTest` (9 new) |
 | Lines read back get the running log's share per tag, and a line from a clock that was ahead costs no other line | JVM unit | `:lib:common` `BreadcrumbsRingShareTest` (2 new) |
 | The data counter: once a minute on Wi-Fi, every reading on mobile data, saved first at the change, a big download, a kill between two saves | JVM unit | `:app` `MobileDataMeterTest` (6 new) |
+| A size is counted in thousands, and a limit is the number it shows: the data limit, the 2 GB floors, the clean-up's 500 MB | JVM unit | `:core:domain` `StorageUsageTest`, `DownloadCleanupTest`; `:app` `DataLimitTextTest` (2), `DownloadRoomTest`, `TripPlanTest` |
 
 ## A place reached on a device comes back (25 Dec 2026, ADR 283)
 

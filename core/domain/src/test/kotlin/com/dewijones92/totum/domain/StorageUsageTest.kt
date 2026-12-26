@@ -8,17 +8,26 @@ class StorageUsageTest {
     @Test
     fun `bytes read as a person would say them`() {
         assertEquals("512 B", formatBytes(512))
-        assertEquals("1 KB", formatBytes(1024))
-        assertEquals("412 KB", formatBytes(422_000))
-        assertEquals("1.5 MB", formatBytes(1_572_864))
-        assertEquals("1.2 GB", formatBytes(1_288_490_189))
+        assertEquals("1 KB", formatBytes(1_000))
+        assertEquals("412 KB", formatBytes(412_900))
+        assertEquals("1.5 MB", formatBytes(1_540_000))
+        assertEquals("1.29 GB", formatBytes(1_288_490_189))
     }
 
     /** "5 MB" rather than "5.0 MB" — the decimal is only there when it says something. */
     @Test
     fun `a whole number keeps no decimal point`() {
-        assertEquals("5 MB", formatBytes(5L * 1024 * 1024))
-        assertEquals("2 GB", formatBytes(2L * 1024 * 1024 * 1024))
+        assertEquals("5 MB", formatBytes(5 * BYTES_PER_MB))
+        assertEquals("2 GB", formatBytes(2 * BYTES_PER_GB))
+    }
+
+    /** One 1,957,617,746-byte film read 1.8 GB on its card and 1.96 GB in a report (#355). */
+    @Test
+    fun `a size is counted in thousands, as Android's own settings count it`() {
+        assertEquals("1.96 GB", formatBytes(1_957_617_746))
+        assertEquals("999 KB", formatBytes(999_999))
+        assertEquals("1 MB", formatBytes(BYTES_PER_MB))
+        assertEquals("1 GB", formatBytes(BYTES_PER_GB))
     }
 
     @Test
