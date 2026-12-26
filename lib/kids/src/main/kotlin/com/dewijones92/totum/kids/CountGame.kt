@@ -34,7 +34,7 @@ public data class CountRound(
         if (spot !in numbers.indices || spot in counted) return Turn(this, listOfNotNull(friends.lastOrNull()?.says))
         val next = copy(counted = counted + spot)
         val said = next.number(next.counted.size)
-        return Turn(next, if (next.finished) listOf(said, said) else listOf(said))
+        return Turn(next, if (next.finished) listOf(said, said) else listOf(said), Pick.RIGHT)
     }
 
     private fun number(count: Int) = numbers[count - 1].clip(language)

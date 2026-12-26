@@ -10,6 +10,7 @@ import com.dewijones92.totum.kids.Game
 import com.dewijones92.totum.kids.KidsCorner
 import com.dewijones92.totum.kids.KidsVoice
 import com.dewijones92.totum.kids.Language
+import com.dewijones92.totum.kids.Pick
 import com.dewijones92.totum.kids.Round
 import com.dewijones92.totum.kids.Rounds
 import com.dewijones92.totum.kids.mango.Happening
@@ -69,8 +70,8 @@ internal class Visit(
         tells(
             when {
                 higher -> Happening.StopDone
-                turn.round.friends.size > before.friends.size -> Happening.Right
-                turn.round == before -> Happening.SomethingElse
+                turn.pick == Pick.RIGHT -> Happening.Right
+                turn.pick == Pick.SOMETHING_ELSE -> Happening.SomethingElse
                 else -> Happening.Touched
             },
         )

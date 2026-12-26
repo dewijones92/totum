@@ -161,7 +161,8 @@ internal fun KidsGames(
     LaunchedEffect(Unit) { Diag.log(KidsCorner.TAG, "this visit has ${weather.name.lowercase()}, moving=$moves") }
     val land = landOf(now?.let(::placeOf) ?: halt.place, air)
     CompositionLocalProvider(LocalWritten provides written, LocalMango provides mascot) {
-        BoxWithConstraints(Modifier.fillMaxSize().background(land.sky.last()).noticing(company, mascot::looksAt)) {
+        val touched = Modifier.noticing(company, mascot::looksAt) { mascot.feels(Happening.Touched) }
+        BoxWithConstraints(Modifier.fillMaxSize().background(land.sky.last()).then(touched)) {
             val room = roomIn(constraints)
             val look = Look(land, clock, room)
             SideEffect { visit.fits(room.low) }

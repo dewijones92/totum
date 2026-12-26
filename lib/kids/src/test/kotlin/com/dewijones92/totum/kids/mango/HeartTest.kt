@@ -56,14 +56,43 @@ class HeartTest {
     }
 
     @Test
-    fun `at bedtime Mango yawns once and sleeps, and what the games say does not wake it`() {
+    fun `at bedtime Mango yawns once and sleeps, and neither the games nor a touch wake it`() {
         val abed = Heart().feels(Happening.Touched, 500).feels(Happening.Bedtime, 1_000)
         val sleeps = 1_000 + Mood.Yawns.lastsMs
         assertEquals(Mood.Yawns, abed.mood(sleeps - 1))
-        listOf(abed, abed.feels(Happening.Asked, sleeps), abed.feels(Happening.AskedAndDone, sleeps)).forEach { heart ->
+        val later = listOf(Happening.Asked, Happening.AskedAndDone, Happening.Touched).map { abed.feels(it, sleeps) }
+        (later + abed).forEach { heart ->
             assertEquals(Mood.Sleeps, heart.mood(sleeps))
             assertEquals("it yawned again", Mood.Sleeps, heart.mood(500 + Heart.SLEEPY_MS + 1))
         }
+    }
+
+    @Test
+    fun `words that are said while it dances do not stop the dance`() {
+        val dancing = Heart().feels(Happening.Music(beatMs = 500), 1_000)
+        val said = listOf(Happening.Asked, Happening.AskedAndDone, Happening.Shows(left))
+        assertEquals(Mood.Listens, Heart().feels(Happening.Asked, 2_000).mood(2_000))
+        val moods = said.runningFold(dancing) { heart, what -> heart.feels(what, 2_000) }.map { it.mood(2_000) }
+        assertEquals(setOf(Mood.Dances(500)), moods.toSet())
+    }
+
+    @Test
+    fun `it points until that was enough, and nothing else ends with it`() {
+        val points = Heart().feels(Happening.Shows(left), 1_000)
+        assertEquals(Mood.Points(left), points.mood(2_000))
+        assertEquals(Mood.Rests, points.feels(Happening.ShownEnough, 2_000).mood(2_000))
+        val listens = Heart().feels(Happening.Asked, 1_000)
+        assertEquals(Mood.Listens, listens.feels(Happening.ShownEnough, 2_000).mood(2_000))
+    }
+
+    @Test
+    fun `a thing in its place is cheered, but it does not keep Mango awake and does not wake it`() {
+        val touched = Heart().feels(Happening.Touched, 1_000)
+        val late = 1_000 + Heart.SLEEPY_MS + Mood.Yawns.lastsMs
+        val placed = touched.feels(Happening.InPlace, late - 10_000)
+        assertEquals(Mood.Cheers, placed.mood(late - 10_000))
+        assertEquals(Mood.Sleeps, placed.mood(late))
+        assertEquals(Mood.Sleeps, placed.feels(Happening.InPlace, late).mood(late))
     }
 
     @Test

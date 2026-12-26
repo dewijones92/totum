@@ -41,6 +41,7 @@ import com.dewijones92.totum.kids.KidsVoice
 import com.dewijones92.totum.kids.Luggage
 import com.dewijones92.totum.kids.Noise
 import com.dewijones92.totum.kids.Stirring
+import com.dewijones92.totum.kids.mango.Happening
 import com.dewijones92.totum.theme.KidsBatter
 import com.dewijones92.totum.theme.KidsCounter
 import com.dewijones92.totum.theme.KidsKitchen
@@ -81,6 +82,7 @@ internal fun BakeryStop(travels: Travels, look: Look, voice: KidsVoice) {
                     if (egg in baking.cracked) return@Eggs
                     now(baking.crack(egg))
                     travels.count(baking.cracked.size, after = Noise.CRACK)
+                    travels.tells(Happening.InPlace)
                 }
                 BakingStep.STIR -> Bowl(
                     board = board,
@@ -98,6 +100,7 @@ internal fun BakeryStop(travels: Travels, look: Look, voice: KidsVoice) {
                     if (which in baking.onTheCake) return@Candles
                     now(baking.candle(which))
                     travels.count(baking.cake.candles)
+                    travels.tells(Happening.InPlace)
                 }
             }
         }

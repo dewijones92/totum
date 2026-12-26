@@ -4,7 +4,9 @@ public data class Picture(val word: Word, val drawn: String) {
     public fun friend(language: Language): Friend = Friend(drawn, word.clip(language))
 }
 
-public data class Turn(val round: Round, val say: List<Clip>)
+public enum class Pick { RIGHT, SOMETHING_ELSE, NEITHER }
+
+public data class Turn(val round: Round, val say: List<Clip>, val pick: Pick = Pick.NEITHER)
 
 public sealed interface Round {
     public val game: Game

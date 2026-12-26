@@ -76,4 +76,8 @@ public sealed interface Happening {
     public data object Wonder : Happening
 
     public data object Bedtime : Happening
+
+    public data object InPlace : Happening
+
+    public data object ShownEnough : Happening
 }

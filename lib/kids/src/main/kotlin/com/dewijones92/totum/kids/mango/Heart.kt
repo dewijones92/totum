@@ -13,7 +13,7 @@ public data class Heart(
     public fun sinceMs(nowMs: Long): Long = nowMs - now(nowMs).second
 
     public fun feels(what: Happening, nowMs: Long): Heart {
-        if (lasting == Mood.Sleeps && what !is Happening.ByTheChild) return this
+        if (lasting == Mood.Sleeps) return this
         val slept = mood(nowMs) == Mood.Sleeps
         val awake = if (what is Happening.ByTheChild) copy(touchedMs = nowMs) else this
         val brief = passingAfter(what, slept)
@@ -27,22 +27,27 @@ public data class Heart(
         Happening.Touched -> Mood.Surprised.takeIf { slept }
         is Happening.Tickle -> Mood.Tickled(what.spot, giggles)
         Happening.Right -> Mood.Cheers
+        Happening.InPlace -> Mood.Cheers.takeUnless { slept }
         Happening.SomethingElse -> Mood.Curious
         Happening.StopDone -> Mood.Slides
         Happening.Wonder -> Mood.Surprised
         Happening.Bedtime -> Mood.Yawns
-        Happening.Asked, Happening.AskedAndDone, Happening.MusicEnds, is Happening.Shows, is Happening.Music -> null
+        is Happening.Shows, Happening.ShownEnough, Happening.Asked, Happening.AskedAndDone -> null
+        is Happening.Music, Happening.MusicEnds -> null
     }
 
     private fun lastingAfter(what: Happening): Mood.Lasting? = when (what) {
-        Happening.Asked -> Mood.Listens
-        Happening.AskedAndDone -> Mood.Thinks
-        is Happening.Shows -> Mood.Points(what.at)
+        Happening.Asked -> Mood.Listens.unlessItDances()
+        Happening.AskedAndDone -> Mood.Thinks.unlessItDances()
+        is Happening.Shows -> Mood.Points(what.at).unlessItDances()
+        Happening.ShownEnough -> Mood.Rests.takeIf { lasting is Mood.Points }
         is Happening.Music -> Mood.Dances(what.beatMs)
         Happening.MusicEnds -> Mood.Rests
         Happening.Bedtime -> Mood.Sleeps
-        is Happening.ByTheChild, Happening.Wonder -> null
+        is Happening.ByTheChild, Happening.Wonder, Happening.InPlace -> null
     }
+
+    private fun Mood.Lasting.unlessItDances(): Mood.Lasting? = takeUnless { lasting is Mood.Dances }
 
     private fun briefly(mood: Mood.Passing, nowMs: Long) = copy(passing = mood, passingSinceMs = nowMs)
 

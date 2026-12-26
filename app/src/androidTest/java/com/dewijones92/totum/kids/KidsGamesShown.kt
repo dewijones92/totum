@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.graphics.Insets
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.platform.app.InstrumentationRegistry
+import com.dewijones92.totum.common.Breadcrumbs
 import com.dewijones92.totum.support.PhoneInHand
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.kids.KIDS_CARD_TAG
@@ -175,6 +176,10 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
         compose.waitForIdle()
     }
 
+    fun moods(): List<String> = Breadcrumbs.snapshot()
+        .filter { it.tag == KidsCorner.TAG && it.message.startsWith(MANGO) }
+        .map { it.message.removePrefix(MANGO) }
+
     fun stops(): List<Float> = sidesOf(KIDS_STOP_TAG)
 
     fun things(): List<Float> = sidesOf(KIDS_THING_TAG)
@@ -229,6 +234,7 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
 
     companion object {
         const val ROUND_ENDS_MS = 9_000L
+        private const val MANGO = "Mango: "
         private const val TOUCHED_DP = 64f
         private const val SMALLEST_DP = 63.5f
         private const val A_PIXEL = 1.01f

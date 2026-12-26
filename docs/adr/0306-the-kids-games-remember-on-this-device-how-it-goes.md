@@ -44,7 +44,7 @@ Every round began at the easiest again. A child who knew all the animals was sti
 
 **A child sees only pennants.** One hangs over a game for every level climbed in any language, up to nine. None is taken down by playing, a game without one shows no empty place, and they are nothing to touch. Mango slides for a new one.
 
-**A visit can end after 10, 20 or 30 minutes.** The default is no limit. The round or the stop is finished first. Then night falls, Mango yawns and sleeps, the engine stands in its shed and the passengers lie under blankets. A touch says "good night" in the language that was played. Nothing asks the child to go on and no clock is shown.
+**A visit can end after 10, 20 or 30 minutes.** The default is no limit. The round or the stop is finished first. Then night falls, Mango yawns and sleeps, the engine stands in its shed and the passengers lie under blankets. A touch says "good night" in the language that was played, and Mango sleeps on. Nothing asks the child to go on and no clock is shown.
 The way out for the grown-up and an alarm work there as everywhere.
 
 Nobody who speaks these languages has listened to the three clips of "good night" either.

@@ -54,7 +54,7 @@ public data class FindRound(
         return when {
             target == null || tapped == null -> Turn(this, emptyList())
             tapped == target -> rightAfter(target)
-            else -> Turn(copy(missed = true), listOf(clip(tapped), clip(target)))
+            else -> Turn(copy(missed = true), listOf(clip(tapped), clip(target)), Pick.SOMETHING_ELSE)
         }
     }
 
@@ -63,7 +63,7 @@ public data class FindRound(
             found = found + 1,
             missed = false,
         )
-        return Turn(next, listOfNotNull(clip(target), next.question))
+        return Turn(next, listOfNotNull(clip(target), next.question), Pick.RIGHT)
     }
 
     private fun clip(picture: Picture) = picture.word.clip(language)
