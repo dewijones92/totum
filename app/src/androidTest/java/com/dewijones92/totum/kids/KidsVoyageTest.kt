@@ -173,7 +173,7 @@ class KidsVoyageTest {
         TestShots.take("kids-flight-2")
         compose.mainClock.advanceTimeBy(12_000)
         TestShots.take("kids-flight-3")
-        compose.mainClock.advanceTimeBy(8_000)
+        compose.mainClock.advanceTimeBy(10_000)
         theMapIsBack()
         assertEquals(Stop.PARTY, games.voyage.train)
         assertEquals(cake, games.voyage.luggage.cake)

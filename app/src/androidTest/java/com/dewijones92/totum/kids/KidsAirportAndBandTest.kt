@@ -2,6 +2,7 @@ package com.dewijones92.totum.kids
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
@@ -63,8 +64,9 @@ class KidsAirportAndBandTest {
     @Test
     fun aFingerFliesThePlaneAndTheCloudsSound() = games.withAnimations(on = true) {
         games.showTheVoyage(packed)
-        open(Stop.FLIGHT)
         compose.mainClock.autoAdvance = false
+        compose.onNodeWithTag("${KIDS_STOP_TAG}flight").performTouchInput { click() }
+        compose.mainClock.advanceTimeBy(3_000)
         games.loadThePlane { compose.mainClock.advanceTimeBy(500) }
         compose.mainClock.advanceTimeBy(2_000)
         val before = games.voice.squeaks
