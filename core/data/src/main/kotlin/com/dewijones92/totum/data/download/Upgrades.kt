@@ -2,6 +2,7 @@ package com.dewijones92.totum.data.download
 
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.domain.DownloadState
+import com.dewijones92.totum.domain.DownloadedMedia
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.pictureStopped
@@ -131,6 +132,11 @@ internal class Upgrades(
 internal fun DownloadState.withPictureOf(failed: FailedUpgrade?): DownloadState {
     val stoppedAt = failed?.failure?.pictureStoppedAt ?: return this
     return if (this is DownloadState.Downloaded && audioOnly) copy(pictureStoppedAt = stoppedAt) else this
+}
+
+internal fun DownloadedMedia.withPictureOf(failed: FailedUpgrade?): DownloadedMedia {
+    val stoppedAt = failed?.failure?.pictureStoppedAt ?: return this
+    return if (audioOnly) copy(pictureStoppedAt = stoppedAt) else this
 }
 
 internal fun Upgrades.soundIsAllThatIsWanted(id: MediaItemId, audioOnly: Boolean): Boolean =

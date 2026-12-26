@@ -168,6 +168,8 @@ class AReplacementThatFailsIsRememberedTest {
 
             assertEquals(40, (manager.observe(id).first() as DownloadState.Downloaded).pictureStoppedAt)
             assertEquals(40, (app(Answers()).observe(id).first() as DownloadState.Downloaded).pictureStoppedAt)
+            val onTheDownloadsPage = manager.observeDownloaded().first().single().state
+            assertEquals("the Downloads page says it too", 40, onTheDownloadsPage.pictureStoppedAt)
             assertTrue("the half picture stays for later", streamsAreKept())
 
             manager.retry(id)
@@ -210,6 +212,7 @@ class AReplacementThatFailsIsRememberedTest {
         val held = manager.observe(id).first() as DownloadState.Downloaded
         assertEquals("720p", File(held.localPath).readText())
         assertEquals(null, held.pictureStoppedAt)
+        assertEquals(null, manager.observeDownloaded().first().single().pictureStoppedAt)
         assertEquals(40, manager.failedUpgrades.value.getValue(id).failure.pictureStoppedAt)
         assertTrue(streamsAreKept())
     }

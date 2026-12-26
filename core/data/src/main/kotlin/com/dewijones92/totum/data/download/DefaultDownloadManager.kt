@@ -240,7 +240,11 @@ public class DefaultDownloadManager(
             states.mapValues { (id, state) -> state.withPhase(phase[id]).withPictureOf(failed[id]) }
         }
 
-    override fun observeDownloaded(): Flow<List<DownloadedMedia>> = store.observeDownloaded()
+    override fun observeDownloaded(): Flow<List<DownloadedMedia>> =
+        combine(store.observeDownloaded(), upgrades.failed) { copies, failed ->
+            if (failed.isEmpty()) return@combine copies
+            copies.map { it.withPictureOf(failed[it.item.id]) }
+        }
 
     override fun observeRecords(): Flow<List<DownloadRecord>> =
         combine(store.observeRecords(), phases.byItem, upgrades.failed) { rows, phase, failed ->
