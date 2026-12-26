@@ -44,7 +44,7 @@ Decisions: [ADR 285](../adr/0285-the-kids-corner-is-pictures-and-voices-kept-in-
   close, and a touch on one says its word again, or its number after counting. A touch on the way skips it. With animations off they are simply there. 🏠 goes back to the four games at any time.
 - **Every visit starts a little different**: in one of the languages that are on, and in sun, rain with a rainbow, snow or evening. Now and then something passes far off,
   but never during a round. On a phone that cannot keep up it stops raining or snowing by itself.
-- **Every language has its flag**: large on the sign of a round, where it waves once as the round begins, and small on the grown-up's page beside each language and each word.
+- **Every language has its flag**: large on the sign of a round, where it waves once as the round begins, and small on the grown-up's page beside each language and each word. The name beside it stays whole: where it does not fit, its letters are a little smaller (`rememberOneSizeForAll`).
   Mandarin has the flag of Taiwan, Welsh the Welsh one, English the British one. TalkBack reads the name of the language, never the flag.
 - **Choose a language by its flag**: on the first screen the flags hang on a rope, with a rainbow for all in turn; a touch says hello and the games are in that language until they
   close. In a round, a touch on the large flag goes on in the next language with the same pictures, and says the word again.

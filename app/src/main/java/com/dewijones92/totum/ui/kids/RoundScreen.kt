@@ -14,6 +14,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -54,6 +55,7 @@ import com.dewijones92.totum.kids.KidsVoice
 import com.dewijones92.totum.kids.Round
 import com.dewijones92.totum.theme.KidsInk
 import com.dewijones92.totum.theme.KidsLight
+import com.dewijones92.totum.ui.common.rememberOneSizeForAll
 import kotlinx.coroutines.delay
 
 @Composable
@@ -94,10 +96,8 @@ private fun RoundAt(round: Round, visit: Visit, look: Look, voice: KidsVoice, mo
 ) { ChangingBoard(round, look.clock, visit::tap) }
 
 @Composable
-internal fun LanguageSign(sign: Sign, room: Room) = FlowRow(
-    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
-    itemVerticalAlignment = Alignment.CenterVertically,
-    modifier = Modifier
+internal fun LanguageSign(sign: Sign, room: Room) = BoxWithConstraints(
+    Modifier
         .testTag(KIDS_LANGUAGE_TAG)
         .clickable(
             interactionSource = remember { MutableInteractionSource() },
@@ -110,21 +110,28 @@ internal fun LanguageSign(sign: Sign, room: Room) = FlowRow(
         .background(KIDS_PAPER, RoundedCornerShape(20.dp))
         .padding(horizontal = 12.dp, vertical = 8.dp),
 ) {
-    Box {
-        WavingFlag(sign.now, room.flag)
-        if (!room.flags && sign.others.isNotEmpty()) {
-            Turning(Modifier.align(Alignment.BottomEnd).offset(x = 8.dp, y = 6.dp))
-        }
-    }
     val names = listOf(sign.now.ownName, sign.now.englishName).distinct().take(if (room.low) 1 else 2)
-    Column {
-        names.forEachIndexed { nth, name ->
-            Text(
-                text = name,
-                style = MaterialTheme.typography.titleMedium.copy(localeList = sign.now.letters),
-                fontWeight = if (nth == 0) FontWeight.Bold else FontWeight.Normal,
-                color = KidsInk,
-            )
+    val letters = MaterialTheme.typography.titleMedium.copy(localeList = sign.now.letters)
+    val whole = rememberOneSizeForAll(names, letters.copy(fontWeight = FontWeight.Bold), maxWidth)
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box {
+            WavingFlag(sign.now, room.flag)
+            if (!room.flags && sign.others.isNotEmpty()) {
+                Turning(Modifier.align(Alignment.BottomEnd).offset(x = 8.dp, y = 6.dp))
+            }
+        }
+        Column {
+            names.forEachIndexed { nth, name ->
+                Text(
+                    text = name,
+                    style = whole,
+                    fontWeight = if (nth == 0) FontWeight.Bold else FontWeight.Normal,
+                    color = KidsInk,
+                )
+            }
         }
     }
 }
