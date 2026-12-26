@@ -59,6 +59,24 @@ class CastStartsTest {
     }
 
     @Test
+    fun `a connected TV is known by both its names, also after a short break, until it is gone`() {
+        starts.chosen(TV, ROUTE)
+        starts.sessionStarting(session, null)
+        starts.connected(session, "$TV by the window")
+        assertTrue(starts.isOn(TV))
+        assertTrue(starts.isOn("$TV by the window"))
+        assertFalse(starts.isOn(OTHER))
+
+        starts.connected(session, "$TV by the window")
+        assertTrue("its session came back, and nobody chose it again", starts.isOn(TV))
+
+        starts.ended()
+        assertFalse(starts.isOn(TV))
+        starts.connected(Any(), OTHER)
+        assertFalse("another TV does not take the name over", starts.isOn(TV))
+    }
+
+    @Test
     fun `tries that fail in a row are counted, and one that works starts the count again`() {
         refusedOnce()
         assertEquals(1, starts.toSay.value?.inARow)
