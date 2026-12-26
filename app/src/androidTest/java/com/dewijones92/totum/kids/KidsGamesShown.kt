@@ -36,6 +36,7 @@ import com.dewijones92.totum.ui.kids.KIDS_CARD_TAG
 import com.dewijones92.totum.ui.kids.KIDS_FLAG_TAG
 import com.dewijones92.totum.ui.kids.KIDS_FRIEND_TAG
 import com.dewijones92.totum.ui.kids.KIDS_STOP_TAG
+import com.dewijones92.totum.ui.kids.KIDS_THING_TAG
 import com.dewijones92.totum.ui.kids.KidsGames
 import com.dewijones92.totum.ui.kids.LocalDriver
 import com.dewijones92.totum.ui.kids.Travels
@@ -157,6 +158,8 @@ internal class KidsGamesShown(private val compose: ComposeContentTestRule) {
     }
 
     fun stops(): List<Float> = sidesOf(KIDS_STOP_TAG)
+
+    fun things(): List<Float> = sidesOf(KIDS_THING_TAG)
 
     fun cards(): List<Float> = sidesOf(KIDS_CARD_TAG)
 
