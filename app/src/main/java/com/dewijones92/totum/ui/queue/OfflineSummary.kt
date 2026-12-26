@@ -52,7 +52,7 @@ internal fun OfflineSummary(
     if (readiness.total + readiness.streamOnly == 0) return
 
     val streamOnly = readiness.streamOnly.takeIf { it > 0 }
-        ?.let { pluralStringResource(R.plurals.queue_offline_stream_only, it, it) }
+        ?.let { pluralStringResource(R.plurals.online_only_count, it, it) }
     if (readiness.total == 0 && streamOnly != null) {
         return Banner(icon = Icons.Filled.CloudOff, text = streamOnly, playable = playable, modifier = modifier)
     }

@@ -57,7 +57,8 @@ internal fun MediaItemStatus(
     val shown = shownAs(item, pillar).takeUnless { kindInWords }
     val kept = keptWhereOf(item, downloadState)
     NoteKept(shownOn, item.id.value, kept.answer())
-    val (copies, noCopy) = kept.lines(LocalResources.current).partition { it.place != null }
+    val (copies, noCopy) = kept.lines(LocalResources.current, nothingHere(downloadState))
+        .partition { it.place != null }
     Column(modifier) {
         StatusSignals(
             shown = shown,
