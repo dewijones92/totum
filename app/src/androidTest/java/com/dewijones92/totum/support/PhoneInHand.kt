@@ -108,6 +108,23 @@ object PhoneInHand {
         ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command))
             .bufferedReader().use { it.readText() }
 
+    /**
+     * Sets how large the phone's letters are. Android can miss a change that comes right after another, so it is asked
+     * again, from another size.
+     */
+    fun letters(scale: Float) {
+        val resources = InstrumentationRegistry.getInstrumentation().targetContext.resources
+        val changed = (1..LETTERS_TRIES).any { attempt ->
+            if (attempt > 1) shell("settings put system font_scale ${scale + A_LITTLE}")
+            shell("settings put system font_scale $scale")
+            eventually(LETTERS_CHANGE_IN_MS) { resources.configuration.fontScale == scale }
+        }
+        check(changed) { "the letters did not become $scale" }
+    }
+
+    private const val LETTERS_TRIES = 4
+    private const val LETTERS_CHANGE_IN_MS = 3_000L
+    private const val A_LITTLE = 0.05f
     private const val WITHIN_MS = 10_000L
     private const val POLL_MS = 100L
 }

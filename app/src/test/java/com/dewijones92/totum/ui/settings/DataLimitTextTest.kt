@@ -15,7 +15,7 @@ class DataLimitTextTest {
 
     @Test
     fun `each limit is offered as a round size`() {
-        assertEquals(listOf("500 MB", "1 GB", "2 GB", "5 GB"), limits.map(::limitText))
+        assertEquals(listOf("500\u00A0MB", "1\u00A0GB", "2\u00A0GB", "5\u00A0GB"), limits.map(::limitText))
     }
 
     @Test

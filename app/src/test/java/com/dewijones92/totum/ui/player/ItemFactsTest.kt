@@ -65,7 +65,7 @@ class ItemFactsTest {
                 ItemFact.By("Channel 4 Comedy"),
                 ItemFact.Publisher("Channel 4"),
                 ItemFact.Kind(MediaContentKind.STANDARD, isVideo = true),
-                ItemFact.Copy(CopyLine(CopySays.HERE, "Sound · 48 MB", playsOffline = true)),
+                ItemFact.Copy(CopyLine(CopySays.HERE, "Sound · 48\u00A0MB", playsOffline = true)),
                 ItemFact.Source("www.youtube.com"),
             ),
             facts,

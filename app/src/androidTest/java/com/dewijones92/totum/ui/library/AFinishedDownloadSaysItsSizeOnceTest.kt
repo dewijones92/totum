@@ -71,21 +71,21 @@ class AFinishedDownloadSaysItsSizeOnceTest {
     @Test
     fun aSoundCopySaysItsSizeOnceInsideItsCopyLine() {
         show(entryOf(FIVE_MB, audioOnly = true))
-        composeTestRule.waitUntil(WAIT_MS) { linesSaying("Sound · 5 MB") == 1 }
+        composeTestRule.waitUntil(WAIT_MS) { linesSaying("Sound · 5\u00A0MB") == 1 }
 
-        assertEquals("the size is in the copy line", 1, linesSaying("📱 On this phone · Sound · 5 MB"))
-        assertEquals("no separate size fact on the row", 0, linesSaying("💾 5 MB"))
-        assertEquals("the copy line and the storage total only", 2, linesSaying("5 MB"))
+        assertEquals("the size is in the copy line", 1, linesSaying("📱 On this phone · Sound · 5\u00A0MB"))
+        assertEquals("no separate size fact on the row", 0, linesSaying("💾 5\u00A0MB"))
+        assertEquals("the copy line and the storage total only", 2, linesSaying("5\u00A0MB"))
     }
 
     @Test
     fun aVideoCopySaysItsSizeOnceInsideItsCopyLine() {
         show(entryOf(FIVE_MB, audioOnly = false))
-        composeTestRule.waitUntil(WAIT_MS) { linesSaying("Video · 5 MB") == 1 }
+        composeTestRule.waitUntil(WAIT_MS) { linesSaying("Video · 5\u00A0MB") == 1 }
 
-        assertEquals(1, linesSaying("📱 On this phone · Video · 5 MB"))
-        assertEquals("no separate size fact on the row", 0, linesSaying("💾 5 MB"))
-        assertEquals("the copy line and the storage total only", 2, linesSaying("5 MB"))
+        assertEquals(1, linesSaying("📱 On this phone · Video · 5\u00A0MB"))
+        assertEquals("no separate size fact on the row", 0, linesSaying("💾 5\u00A0MB"))
+        assertEquals("the copy line and the storage total only", 2, linesSaying("5\u00A0MB"))
     }
 
     private companion object {

@@ -29,18 +29,8 @@ class TheBoardsChoiceIsReadWholeTest {
     fun tidy() {
         PhoneInHand.shell("cmd statusbar collapse")
         manager.cancel(ALONE, ALONE_ID)
-        letters(1f)
+        PhoneInHand.letters(1f)
         AlarmBoardService.reconcile(context, (context as TotumApplication).container.dailyAlarms.board())
-    }
-
-    /** Android can miss a change that comes right after another, so it is asked again, from another size. */
-    private fun letters(scale: Float) {
-        val changed = (1..TRIES).any { attempt ->
-            if (attempt > 1) PhoneInHand.shell("settings put system font_scale ${scale + A_LITTLE}")
-            PhoneInHand.shell("settings put system font_scale $scale")
-            PhoneInHand.eventually(CHANGES_IN_MS) { context.resources.configuration.fontScale == scale }
-        }
-        assertTrue("the letters did not become $scale", changed)
     }
 
     private fun twoAlarmsOff(): AlarmBoard {
@@ -61,21 +51,21 @@ class TheBoardsChoiceIsReadWholeTest {
 
     @Test
     fun thePinnedBoardFollowsTheSizeOfTheLetters() {
-        letters(1f)
+        PhoneInHand.letters(1f)
         AlarmBoardService.reconcile(context, twoAlarmsOff())
         assertThePinnedBoardOffers("Choose alarms", "⚡ Quick alarm")
 
-        letters(1.5f)
+        PhoneInHand.letters(1.5f)
         assertThePinnedBoardOffers("Choose alarms")
 
-        letters(1f)
+        PhoneInHand.letters(1f)
         assertThePinnedBoardOffers("Choose alarms", "⚡ Quick alarm")
     }
 
     @Test
     fun onANarrowScreenNoButtonIsCutWhateverTheSizeOfTheLetters() {
         val cut = SIZES.associateWith { size ->
-            letters(size)
+            PhoneInHand.letters(size)
             WordsOfANotification.buttonsCutShort(context, board())
         }
 
@@ -103,7 +93,7 @@ class TheBoardsChoiceIsReadWholeTest {
 
     /** In a group of its own, or Android would fold it into one line with the app's other notifications. */
     private fun inTheShade(size: Float, name: String) {
-        letters(size)
+        PhoneInHand.letters(size)
         manager.notify(ALONE, ALONE_ID, Notification.Builder.recoverBuilder(context, board()).setGroup(ALONE).build())
         PhoneInHand.shell("cmd statusbar expand-notifications")
 
@@ -126,8 +116,5 @@ class TheBoardsChoiceIsReadWholeTest {
         const val OPENS_IN_MS = 700L
         const val OPENED_WITHIN_MS = 20_000L
         const val SCROLLS_IN_MS = 400L
-        const val CHANGES_IN_MS = 3_000L
-        const val TRIES = 4
-        const val A_LITTLE = 0.05f
     }
 }

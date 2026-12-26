@@ -61,7 +61,7 @@
     <string name="drive_backup_check_notification_text">%1$s. Open Settings and back up again.</string>
 
     <string name="settings_data_limit">Daily mobile-data limit</string>
-    <string name="settings_data_limit_summary">📶 Past the limit, video plays as sound only while you are on mobile data. Off until you choose one; 1 GB is a good start.</string>
+    <string name="settings_data_limit_summary">📶 Past the limit, video plays as sound only while you are on mobile data. Off until you choose one; 1\u00A0GB is a good start.</string>
     <string name="settings_data_limit_today">📶 Today: %1$s of mobile data used</string>
     <string name="settings_data_limit_today_of">📶 Today: %1$s of %2$s mobile data used</string>
     <string name="settings_data_limit_reached">📶 Data limit reached: %1$s of %2$s used today</string>
