@@ -12,8 +12,10 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.test.espresso.Espresso.closeSoftKeyboard
 import com.dewijones92.totum.di.fake.FakeAppContainer
 import com.dewijones92.totum.diagnostics.quick.captureWindow
 import com.dewijones92.totum.theme.TotumTheme
@@ -55,7 +57,7 @@ class DriverPageTest {
     private fun touch(tag: String) {
         compose.onNodeWithTag(KIDS_PAGE_TAG)
             .performScrollToNode(SemanticsMatcher.expectValue(SemanticsProperties.TestTag, KIDS_DRIVER_NAME_TAG))
-        compose.onNodeWithTag(tag).performClick()
+        compose.onNodeWithTag(tag).performScrollTo().performClick()
         compose.waitForIdle()
     }
 
@@ -66,6 +68,7 @@ class DriverPageTest {
         show()
         touch(KIDS_DRIVER_NAME_TAG)
         compose.onNodeWithTag(KIDS_DRIVER_NAME_TAG).performTextInput(MADE_UP_NAME)
+        closeSoftKeyboard()
         touch("${KIDS_DRIVER_ANIMAL_TAG}🦖")
         assertEquals(Driver(MADE_UP_NAME, Face.ANIMAL, "🦖"), driver)
         TestShots.take("kids-driver-page")

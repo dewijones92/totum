@@ -261,10 +261,13 @@ class AnAlarmComesThroughAPinnedAppTest {
         fun tiles() = PhoneInHand.describedOnTheScreen().filter { (says, _) -> says == tile }
         ring(asItComes = {
             assertTrue("no games", eventually { tiles().isNotEmpty() })
-            PhoneInHand.touch(tiles().first().second)
             val words = Words.all.flatMap { it.written.values }.toSet()
             fun cards() = PhoneInHand.describedOnTheScreen().filter { (says, _) -> says in words }
-            assertTrue("no pictures: ${PhoneInHand.describedOnTheScreen()}", eventually { cards().size == PICTURES })
+            val opened = eventually {
+                tiles().firstOrNull()?.let { (_, at) -> PhoneInHand.touch(at) }
+                cards().size == PICTURES
+            }
+            assertTrue("no pictures: ${PhoneInHand.describedOnTheScreen()}", opened)
             cards().forEach { (_, at) -> PhoneInHand.touch(at) }
             assertTrue("the train did not leave", eventually { cards().size < PICTURES })
             assertTrue("it is there already", tiles().isEmpty())

@@ -112,5 +112,5 @@ private fun Standing(
 internal const val KIDS_FRIEND_TAG = "kids-friend-"
 private const val MEADOW_SHARE = 0.94f
 private const val DRAWN_SHARE = 0.86f
-private val SMALLEST_FRIEND = 64.dp
+internal val SMALLEST_FRIEND = 64.dp
 internal val LARGEST_FRIEND = 96.dp

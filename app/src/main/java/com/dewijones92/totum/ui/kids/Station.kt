@@ -58,7 +58,7 @@ internal fun Station(
     val sides = if (look.room.wide) CORNER else EDGE
     val top = if (look.room.wide) EDGE else CORNER
     val field = halt.friends.takeIf { it.isNotEmpty() }
-        ?.let { Field(stage, it.size, with(LocalDensity.current) { LARGEST_FRIEND.toPx() }) }
+        ?.let { Field(stage, it.size, with(LocalDensity.current) { (if (look.room.wide) SMALLEST_FRIEND else LARGEST_FRIEND).toPx() }) }
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f).padding(horizontal = sides).padding(top = top, bottom = GAP)) {

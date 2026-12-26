@@ -48,12 +48,16 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun DriverChoices(kept: KeptDriver, recorder: Recorder) {
     val driver = LocalDriver.current.driver
+    var name by remember { mutableStateOf(driver.name) }
     Column {
         Heading(R.string.kids_driver)
         Note(stringResource(R.string.kids_driver_detail))
         OutlinedTextField(
-            value = driver.name,
-            onValueChange = { typed -> kept.change { it.named(typed) } },
+            value = name,
+            onValueChange = { typed ->
+                name = driver.named(typed).name
+                kept.change { it.named(typed) }
+            },
             label = { Text(stringResource(R.string.kids_driver_name)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag(KIDS_DRIVER_NAME_TAG),
@@ -70,6 +74,7 @@ internal fun DriverChoices(kept: KeptDriver, recorder: Recorder) {
         if (driver.there || Driver.HELLO in recorder.kept) {
             TextButton(
                 onClick = {
+                    name = ""
                     kept.forget()
                     recorder.forgetHello()
                 },
