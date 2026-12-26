@@ -29,7 +29,7 @@ public data class Heart(
         Happening.Right -> Mood.Cheers
         Happening.InPlace -> Mood.Cheers.takeUnless { slept }
         Happening.SomethingElse -> Mood.Curious
-        Happening.StopDone -> Mood.Slides
+        Happening.StopDone -> Mood.Slides.takeUnless { slept }
         Happening.Bedtime -> Mood.Yawns
         is Happening.Shows, Happening.ShownEnough, Happening.Asked, Happening.AskedAndDone -> null
         is Happening.Music, Happening.MusicEnds -> null
@@ -43,7 +43,7 @@ public data class Heart(
         is Happening.Music -> Mood.Dances(what.beatMs)
         Happening.MusicEnds -> Mood.Rests
         Happening.Bedtime -> Mood.Sleeps
-        is Happening.ByTheChild, Happening.InPlace -> null
+        is Happening.ByTheChild, Happening.InPlace, Happening.StopDone -> null
     }
 
     private fun Mood.Lasting.unlessItDances(): Mood.Lasting? = takeUnless { lasting is Mood.Dances }
@@ -58,8 +58,10 @@ public data class Heart(
         if (brief != null && nowMs - passingSinceMs < brief.lastsMs) return brief to passingSinceMs
         val alone = nowMs - touchedMs
         val asleep = SLEEPY_MS + Mood.Yawns.lastsMs
+        val sleptBefore = lastingSinceMs - touchedMs >= asleep
         return when {
             lasting == Mood.Sleeps -> Mood.Sleeps to lastingSinceMs
+            lasting is Mood.Dances && !sleptBefore -> lasting to lastingSinceMs
             alone >= asleep -> Mood.Sleeps to touchedMs + asleep
             alone >= SLEEPY_MS -> Mood.Yawns to touchedMs + SLEEPY_MS
             !lasting.givesWay -> lasting to lastingSinceMs
