@@ -135,22 +135,20 @@ public class TotumTvControl private constructor(
 
         public fun wordsFor(no: TvAnswer.No): String = when (no.why) {
             TvRefusal.NOT_PAIRED -> NOT_PAIRED
-            TvRefusal.WRONG_PIN -> {
-                if (no.waitS > 0) "that PIN was wrong too often. ${waitFor(no.waitS)}" else "that is not the TV's PIN"
-            }
-            TvRefusal.WAIT -> "too many wrong PINs. ${waitFor(no.waitS)}"
+            TvRefusal.WRONG_PIN -> if (no.waitS > 0) tooMany(no.waitS) else "that is not the TV's PIN"
+            TvRefusal.WAIT -> tooMany(no.waitS)
             TvRefusal.BUSY -> "the TV is busy with another phone, or it is playing something"
             TvRefusal.TOO_LATE -> "that took too long. Try again"
             TvRefusal.NOT_UNDERSTOOD -> "it did not understand this phone. Is Totum up to date on both?"
         }
 
-        private fun waitFor(seconds: Int) = "Try again in $seconds seconds"
+        private fun tooMany(waitS: Int) = "too many wrong PINs. Try again in $waitS seconds"
 
         public fun wordsFor(failure: TvFailure): String = when (failure.kind) {
             TvFailure.Kind.PICTURE -> "the TV cannot show this picture"
             TvFailure.Kind.SOUND -> "the TV cannot play this sound"
             TvFailure.Kind.NOT_REACHED -> "the TV could not fetch it from this phone"
-            TvFailure.Kind.NOT_FROM_THE_PHONE -> "the TV only plays what this phone sends itself"
+            TvFailure.Kind.NOT_FROM_THE_PHONE -> "Totum TV only plays what comes from this phone"
             TvFailure.Kind.NOT_ON_SCREEN -> "Totum TV is not on the TV's screen. Open it there, and try again"
             TvFailure.Kind.OTHER -> "the TV could not play it"
         }

@@ -183,6 +183,14 @@ class TotumTvControlTest {
     }
 
     @Test
+    fun `too many wrong PINs are said in one way, at the last try and while everybody waits`() {
+        val words = "too many wrong PINs. Try again in 30 seconds"
+        assertEquals(words, TotumTvControl.wordsFor(TvAnswer.No(TvRefusal.WRONG_PIN, waitS = 30)))
+        assertEquals(words, TotumTvControl.wordsFor(TvAnswer.No(TvRefusal.WAIT, waitS = 30)))
+        assertEquals("that is not the TV's PIN", TotumTvControl.wordsFor(TvAnswer.No(TvRefusal.WRONG_PIN, triesLeft = 2)))
+    }
+
+    @Test
     fun `a TV with Totum TV closed is said to be closed`() {
         pair()
         receiver.stop()
