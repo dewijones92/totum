@@ -73,6 +73,9 @@ public class PlaylistSharing(
     private val lock = Mutex()
     private val trouble = MutableStateFlow<Trouble?>(null)
 
+    @Volatile
+    private var lastHeardOf: String? = null
+
     public val store: LocalPlaylistStore = SharingPlaylistStore(own, notes, scribe, clock)
 
     public val onlyOn: Flow<Map<MediaItemId, String>> = notes.observeOnlyOn()
@@ -106,9 +109,10 @@ public class PlaylistSharing(
         Diag.log(TAG, "dewidebug bring back asked for $shared")
     }
 
-    /** The number the Pi gave with something else it was asked: only a newer one is worth a call. */
+    /** The number the Pi gave with something else it was asked. One number is worth one call, whatever came of it. */
     public suspend fun heardOfNumber(number: String?) {
-        if (number == null || !on.value) return
+        if (number == null || !on.value || number == lastHeardOf) return
+        lastHeardOf = number
         val held = notes.state().number
         if (held != number) sync("the Pi has another number, $number, and $held is held")
     }

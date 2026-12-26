@@ -436,4 +436,21 @@ class PlaylistsAreTheSameEverywhereTest {
         phone.sharing.heardOfNumber(pi.book.number)
         assertEquals(setOf("Mix", "New"), phone.shows().keys)
     }
+
+    @Test
+    fun `one number is asked about once, even when the call for it fails`() = runTest {
+        phone.sync()
+        tablet.has("New", "n")
+        tablet.sync()
+        val number = pi.book.number
+        val before = pi.asks
+        pi.losesAsk = { true }
+
+        repeat(5) { phone.sharing.heardOfNumber(number) }
+
+        assertEquals(before + 1, pi.asks)
+        pi.losesAsk = { false }
+        phone.sync()
+        assertEquals(setOf("New"), phone.shows().keys)
+    }
 }
