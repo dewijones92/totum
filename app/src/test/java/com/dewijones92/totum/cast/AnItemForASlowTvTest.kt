@@ -91,7 +91,7 @@ class AnItemForASlowTvTest {
             scope = test.backgroundScope,
             tvs = pairedTvs,
             ioDispatcher = StandardTestDispatcher(test.testScheduler),
-            pairingFactory = { PairsAtOnce },
+            pairingFactory = { KnowsItsPin },
         )
 
         fun chooses(id: String, on: DiscoveredDevice = slowTv) {
@@ -122,9 +122,13 @@ class AnItemForASlowTvTest {
         }
     }
 
-    private object PairsAtOnce : NearbyPairing {
+    private object KnowsItsPin : NearbyPairing {
         override fun begin() = Unit
-        override fun finish(pin: String): HapCredentials? = null
+        override fun finish(pin: String): HapCredentials? {
+            check(pin == "246810") { "that is not the TV's PIN" }
+            return null
+        }
+
         override fun close() = Unit
     }
 
@@ -413,6 +417,26 @@ class AnItemForASlowTvTest {
         assertEquals(emptyList<String>(), played)
         answers(totumTv)
 
+        assertEquals(listOf("a"), played)
+    }
+
+    @Test
+    fun `a wrong PIN and then the right one play the item once`() = rigged {
+        pairedTvs.forget("tv-1")
+        chooses("a", on = totumTv)
+
+        controller.submitPin("111111")
+        waits(1_000)
+        assertTrue(controller.pairingState.value is NearbyPairingUiState.Failed)
+        assertEquals("it still waits", true, controller.itemOnItsWay)
+        controller.retryPairing()
+        waits(1_000)
+        controller.submitPin("246810")
+        waits(1_000)
+        answers(totumTv)
+        waits(60_000)
+
+        assertEquals(1, playback.nearbyConnects.size)
         assertEquals(listOf("a"), played)
     }
 

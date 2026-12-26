@@ -23,4 +23,4 @@ Done for a Totum TV and AirPlay alike:
 connected before plays on, and the card is about that one. So nobody would see the step while it waits. The dialog has the PIN, the strip
 has the wait.
 
-Tests: `AnItemForASlowTvTest` (4 for the PIN), `NearbyDeviceControllerTest`.
+Tests: `AnItemForASlowTvTest` (6 for the PIN), `ChromecastSendsTest` (the queue going on by itself), `NearbyDeviceControllerTest`.

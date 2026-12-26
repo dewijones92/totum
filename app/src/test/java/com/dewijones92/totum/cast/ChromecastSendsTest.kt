@@ -20,6 +20,7 @@ import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.asPlayable
 import com.dewijones92.totum.innertube.history.fake.FakeYouTubeWatchHistory
 import com.dewijones92.totum.operations.Operations
+import com.dewijones92.totum.playback.cast.airplay.HapCredentials
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredProtocol
 import com.dewijones92.totum.playback.cast.tv.PairedTvsInMemory
@@ -90,6 +91,12 @@ class ChromecastSendsTest {
         override suspend fun control(id: String, control: TargetControl) = HomeAnswer.Ok(speaker)
     }
 
+    private object TakesAnyPin : NearbyPairing {
+        override fun begin() = Unit
+        override fun finish(pin: String): HapCredentials? = null
+        override fun close() = Unit
+    }
+
     private class Rig(scope: TestScope) {
         val work = CoroutineScope(scope.coroutineContext + SupervisorJob())
         val starts = CastStarts { scope.currentTime }
@@ -145,6 +152,8 @@ class ChromecastSendsTest {
                 homeDevicePicks = targets.devicePicks,
             ),
             scope = work,
+            ioDispatcher = StandardTestDispatcher(scope.testScheduler),
+            pairingFactory = { TakesAnyPin },
         )
 
         init {
@@ -276,6 +285,23 @@ class ChromecastSendsTest {
         assertEquals(listOf("a"), rig.playback.played.toList())
         assertEquals(listOf(dlna), rig.playback.nearbyConnects.map { it.first })
         assertTrue(rig.scanner.letGoRoutes.isEmpty())
+    }
+
+    @Test
+    fun `the queue going on by itself while a PIN is asked for does not lose the chosen item`() = rigged { rig ->
+        val totumTv = dlna.copy(id = "totum-tv-1", protocol = DiscoveredProtocol.TOTUM_TV, deviceId = "tv-1")
+        rig.playsAListOnThePhone(list)
+        runCurrent()
+        rig.nearby.playItemOnNearby(episode, totumTv)
+        advanceTimeBy(5_000)
+
+        rig.work.launch { rig.queue.playNow(list[1], reason = PlayReason.Next(null)) }
+        advanceTimeBy(5_000)
+        assertTrue(rig.nearby.pairingState.value is NearbyPairingUiState.AwaitingPin)
+        rig.nearby.submitPin("246810")
+        advanceTimeBy(60_000)
+
+        assertEquals(listOf("a", "b", "ep-1"), rig.playback.played.toList())
     }
 
     private fun TestScope.whileTheTvConnects(rig: Rig, meanwhile: () -> Unit) {
