@@ -3,6 +3,7 @@ package com.dewijones92.totum.tell
 import android.content.Context
 import android.view.accessibility.AccessibilityManager
 import android.widget.Toast
+import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -21,9 +22,10 @@ class Teller(
     private val scope: CoroutineScope,
     private val toast: (String) -> Unit,
     readingMs: (Message) -> Long = ::readingTimeMs,
+    rest: (tags: List<String>) -> String = { "⚠️ +${it.size}" },
     private val nowMs: () -> Long = { System.nanoTime() / NANOS_PER_MS },
 ) {
-    private val board = MessageBoard(readingMs) { Diag.log("tell", "dewidebug $it") }
+    private val board = MessageBoard(readingMs, rest) { Diag.log("tell", "dewidebug $it") }
     private val onTheBar = MutableStateFlow<Shown?>(null)
     private var lookingAgain: Job? = null
 
@@ -71,6 +73,9 @@ class Teller(
     }
 
     companion object {
+        /** The tag of a failed play, which the line for the rest of many failures calls by its name. */
+        const val PLAY_TAG = "play"
+
         private const val NANOS_PER_MS = 1_000_000L
 
         /** [scope] must run on the main thread, where Android wants its toasts made. */
@@ -80,6 +85,7 @@ class Teller(
                 scope = scope,
                 toast = { Toast.makeText(app, it, Toast.LENGTH_LONG).show() },
                 readingMs = { app.longerIfAskedFor(it) },
+                rest = { app.theRestOfTheFailures(it) },
             )
         }
 
@@ -95,3 +101,10 @@ class Teller(
         }
     }
 }
+
+/** One line for the failures with these [tags], short enough for a toast. */
+internal fun Context.theRestOfTheFailures(tags: List<String>): String = resources.getQuantityString(
+    if (tags.all { it == Teller.PLAY_TAG }) R.plurals.failures_more_plays else R.plurals.failures_more,
+    tags.size,
+    tags.size,
+)

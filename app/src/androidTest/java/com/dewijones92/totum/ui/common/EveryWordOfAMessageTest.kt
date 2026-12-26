@@ -25,9 +25,12 @@ import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.height
+import androidx.test.platform.app.InstrumentationRegistry
+import com.dewijones92.totum.tell.A_TOAST_SHOWS
 import com.dewijones92.totum.tell.Message
 import com.dewijones92.totum.tell.MessageButton
 import com.dewijones92.totum.tell.Teller
+import com.dewijones92.totum.tell.theRestOfTheFailures
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.TestShots
 import kotlinx.coroutines.CoroutineScope
@@ -104,6 +107,17 @@ class EveryWordOfAMessageTest {
         compose.onNodeWithText("Undo").assertIsDisplayed().performClick()
         waitForTheBar(there = false)
         assertEquals(1, undone)
+    }
+
+    @Test
+    fun theLineForManyFailuresSaysHowManyAndFitsAToast() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val plays = context.theRestOfTheFailures(List(188) { Teller.PLAY_TAG })
+        val mixed = context.theRestOfTheFailures(listOf(Teller.PLAY_TAG, "queue", "row"))
+
+        assertEquals("⚠️ 188 more could not be played", plays)
+        assertEquals("⚠️ 3 more did not work", mixed)
+        listOf(plays, mixed).forEach { assertTrue(it, it.length <= A_TOAST_SHOWS) }
     }
 
     @Test

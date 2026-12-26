@@ -18,6 +18,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.test.core.app.ActivityScenario
 import com.dewijones92.totum.support.StandInScreenReader
+import com.dewijones92.totum.tell.Message
+import com.dewijones92.totum.tell.MessageButton
 import com.dewijones92.totum.tell.Teller
 import com.dewijones92.totum.theme.TotumTheme
 import kotlinx.coroutines.CoroutineScope
@@ -102,6 +104,21 @@ class AMessageWaitsForItsPageTest {
 
         page.onActivity { sheet = false }
         waitUntil("the message on the bar") { onTheBar() == LONG }
+    }
+
+    @Test
+    fun anUndoThatASheetCoversIsOfferedAgainOnceTheSheetIsClosed() = onAPage { page ->
+        val undo = Message.Plain("Removed", "test", MessageButton("Undo", atLeastMs = WAIT_MS) {})
+        page.onActivity { teller.tell(undo) }
+        waitUntil("the Undo on the bar") { onTheBar() == "Removed" }
+
+        page.onActivity { sheet = true }
+        page.waitForFocus(false)
+        waitUntil("the Undo to wait for its page") { onTheBar() == null }
+
+        page.onActivity { sheet = false }
+        waitUntil("the Undo again on the bar") { onTheBar() == "Removed" }
+        assertTrue("and never a toast: $toasted", toasted.isEmpty())
     }
 
     @Test

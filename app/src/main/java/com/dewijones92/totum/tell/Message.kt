@@ -32,6 +32,13 @@ class MessageButton(
 /** Went well and has nothing to tap: the only kind that may give way to a newer one. */
 internal val Message.isPassing: Boolean get() = this is Message.Plain && button == null
 
+/** Offers something about what was done just now, such as an Undo. */
+internal val Message.answersATap: Boolean get() = this is Message.Plain && button != null
+
+/** A toast has no button, and cuts what is longer than [A_TOAST_SHOWS]. */
+internal val Message.outlivesAToast: Boolean
+    get() = button != null || (this is Message.Failure && words.length > A_TOAST_SHOWS)
+
 /** For the log of a phone's report: what kind of message, and never its words. */
 internal val Message.kind: String
     get() = (if (this is Message.Failure) "failure" else "plain") + (if (button == null) "" else " with a button") +

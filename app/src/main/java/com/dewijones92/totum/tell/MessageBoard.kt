@@ -16,17 +16,17 @@ internal class Look(val showing: Shown?, val toasts: List<Message>, val again: L
  * - The place whose window has the focus shows the message. While a menu, a dialog or a sheet has it, the page behind
  *   is dimmed or covered, so the message waits for the focus: at most [FOCUS_WITHIN_MS], and then it is a toast.
  * - A failure that a toast would cut, and anything with a button, is kept after that toast for the bar.
- * - A failure always has its reading time. What went well gives way after [GIVES_WAY_AFTER_MS] once something waits,
- *   and of several of those that wait only the newest is kept.
+ * - A failure always has its reading time. What went well gives way after [GIVES_WAY_AFTER_MS] once something waits.
+ * - What is covered while it is on the bar comes back with its whole time: a failure always, an offer once.
+ *
+ * [WaitingLine] has the rules of who is next.
  */
 internal class MessageBoard(
     private val readingMs: (Message) -> Long = ::readingTimeMs,
+    rest: (tags: List<String>) -> String = { "+${it.size}" },
     private val note: (String) -> Unit = {},
 ) {
-    private class Told(val message: Message, val at: Long)
-
-    private val line = ArrayDeque<Told>()
-    private val kept = ArrayDeque<Told>()
+    private val line = WaitingLine(rest, note)
     private val present = LinkedHashSet<MessagePlace>()
     private val focused = HashSet<MessagePlace>()
 
@@ -41,15 +41,15 @@ internal class MessageBoard(
     private var emptySince = LONG_AGO
 
     private val here: MessagePlace? get() = present.lastOrNull { it in focused }
-    private val somethingWaits: Boolean get() = line.isNotEmpty() || kept.isNotEmpty()
-    private val mayGiveWay: Boolean get() = here != null && somethingWaits && showing?.message?.isPassing == true
+    private val mayGiveWay: Boolean get() = here != null && !line.isEmpty && showing?.message?.isPassing == true
+    private val comesBack: Boolean
+        get() = told?.let { it.message is Message.Failure || (it.message.answersATap && !it.cameBack) } == true
 
     fun tell(message: Message, now: Long) {
         if (repeats(message, now)) return note("the same words again, dropped: ${message.kind}")
         val new = Told(message, now)
         last = new
-        if (message.isPassing) line.removeAll { it.message.isPassing }
-        line += new
+        line.add(new)
     }
 
     // One failure can reach us through several collectors within milliseconds. Two Undos with the same words are two.
@@ -88,15 +88,14 @@ internal class MessageBoard(
 
     fun forget() {
         line.clear()
-        kept.clear()
         last = null
         showing?.let { end(it.id, "forgotten") }
     }
 
     fun look(now: Long): Look {
         val place = here
-        kept.removeAll { now - it.at > KEPT_FOR_MS }
         endWhatIsOver(now)
+        line.dropTheOld(now)
         val toasts = if (place == null) takeWhatCannotWait(now) else emptyList()
         if (place != null) {
             showing = showing?.let { if (it.place === place) it else it.copy(place = place) } ?: next(now, place)
@@ -109,15 +108,15 @@ internal class MessageBoard(
         when {
             now >= endsAt -> end(shown.id, "its time was up")
             mayGiveWay && now >= shownAt + GIVES_WAY_AFTER_MS -> end(shown.id, "gave way to the next")
-            here == null && shown.message is Message.Failure && now >= unfocusedSince + FOCUS_WITHIN_MS -> {
-                told?.let { kept.addFirst(it) }
+            here == null && comesBack && now >= unfocusedSince + FOCUS_WITHIN_MS -> {
+                told?.let(line::putBack)
                 end(shown.id, "covered before it was read, so it comes back")
             }
         }
     }
 
     private fun next(now: Long, place: MessagePlace): Shown? {
-        val next = kept.removeFirstOrNull() ?: line.removeFirstOrNull() ?: return null
+        val next = line.next() ?: return null
         val reading = readingMs(next.message)
         told = next
         shownAt = now
@@ -130,14 +129,12 @@ internal class MessageBoard(
         if (present.isEmpty()) emptySince + FOCUS_WITHIN_MS else maxOf(waiting.at, unfocusedSince) + FOCUS_WITHIN_MS
 
     private fun takeWhatCannotWait(now: Long): List<Message> {
-        val due = line.filter { now >= toastAt(it) }
-        line.removeAll(due)
+        val due = line.forAToast.filter { now >= toastAt(it) }
+        line.toldAsToasts(due)
         for (waited in due) {
-            val message = waited.message
-            val back = message.button != null || (message is Message.Failure && message.words.length > A_TOAST_SHOWS)
-            if (back) kept += waited
             val why = if (present.isEmpty()) "no page to show it" else "no focus after ${now - waited.at}ms"
-            note("a toast, $why${if (back) ", and kept for the bar" else ""}: ${message.kind}")
+            val back = if (waited.message.outlivesAToast) ", and kept for the bar" else ""
+            note("a toast, $why$back: ${waited.message.kind}")
         }
         return due.map { it.message }
     }
@@ -147,8 +144,8 @@ internal class MessageBoard(
             if (showing != null) add(endsAt)
             if (mayGiveWay) add(shownAt + GIVES_WAY_AFTER_MS)
             if (here == null) {
-                if (showing?.message is Message.Failure) add(unfocusedSince + FOCUS_WITHIN_MS)
-                line.forEach { add(toastAt(it)) }
+                if (comesBack) add(unfocusedSince + FOCUS_WITHIN_MS)
+                line.forAToast.forEach { add(toastAt(it)) }
             }
         }
         return moments.minOrNull()?.let { (it - now).coerceAtLeast(1) }
@@ -160,7 +157,6 @@ internal class MessageBoard(
         /** The way out for a menu or a sheet that stays open. One that closes gives the focus back in 50 to 270 ms. */
         const val FOCUS_WITHIN_MS = 600L
         const val SAME_WORDS_WITHIN_MS = 1_000L
-        const val KEPT_FOR_MS = 10 * 60_000L
         private const val LONG_AGO = Long.MIN_VALUE / 2
     }
 }

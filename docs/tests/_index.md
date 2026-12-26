@@ -2505,10 +2505,10 @@ Not covered: a real phone asleep (Doze), and an alarm due after a restart before
 
 | Behaviour | Kind | Test |
 |---|---|---|
-| Where a message is told, for how long, what gives way to what, and what is kept for the bar | JVM | `:app` `MessageBoardTest` (21) |
+| Where a message is told, for how long, what gives way to what, an Undo before the failures that wait, one line for the rest of many failures, and what is kept for the bar | JVM | `:app` `MessageBoardTest` (25) |
 | The clock around those rules: it goes by itself, a toast nobody has to ask for, a button that runs once | JVM | `:app` `TellerTest` (6) |
-| Every word at twice the letters, an endless reason that never covers the screen, a swipe, a tap beside it; picture `message-at-twice-the-letters` | instrumented | `:app` `EveryWordOfAMessageTest` (5) |
-| Picked in a menu: told on the page. Under a sheet: a toast, and a long failure again on the bar. A screen reader is given the words | instrumented | `:app` `AMessageWaitsForItsPageTest` (3) |
+| Every word at twice the letters, an endless reason that never covers the screen, a swipe, a tap beside it, the words for the rest of many failures; picture `message-at-twice-the-letters` | instrumented | `:app` `EveryWordOfAMessageTest` (6) |
+| Picked in a menu: told on the page. Under a sheet: a toast, and a long failure again on the bar. An Undo that a sheet covers is offered again. A screen reader is given the words | instrumented | `:app` `AMessageWaitsForItsPageTest` (4) |
 | An Undo offered while the keyboard is up is above it and can be tapped; picture `message-above-the-keyboard` | instrumented | `:app` `AMessageStaysAboveTheKeyboardTest` |
 | "Go to channel" that finds nothing, a row with nothing to play and a bulk add that leaves some out all say so | JVM and instrumented | `:app` `GoToChannelAsksWhichChannelTest` (3 new), `BatchAWordsTest` (1 new) |
 | Over a full-screen film it leaves the seek bar free; picture `message-above-the-controls` | instrumented | `:app` `AMessageStaysAboveTheControlsTest` |

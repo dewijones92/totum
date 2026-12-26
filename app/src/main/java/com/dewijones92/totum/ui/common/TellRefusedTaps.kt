@@ -62,7 +62,7 @@ internal fun TellRefusedTaps(queue: PlaybackQueue, signedIn: Boolean, ways: Refu
                 else -> null
             }
             Diag.log("ui", "refused play, told with ${button?.label ?: "no button"} (way out $wayOut): $message")
-            teller.tell(Message.Failure(message, "play", button))
+            teller.tell(Message.Failure(message, Teller.PLAY_TAG, button))
         }
     }
 }

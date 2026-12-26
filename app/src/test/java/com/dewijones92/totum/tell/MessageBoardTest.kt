@@ -9,7 +9,7 @@ import org.junit.Test
 
 class MessageBoardTest {
     private val notes = mutableListOf<String>()
-    private val board = MessageBoard(readingMs = { READING }) { notes += it }
+    private val board = MessageBoard({ READING }, rest = { "${it.size} more of ${it.distinct()}" }) { notes += it }
     private val shell = MessagePlace()
     private val sheet = MessagePlace()
 
@@ -23,6 +23,9 @@ class MessageBoardTest {
     }
 
     private fun wordsAt(now: Long) = board.look(now).showing?.message?.words
+
+    private fun wordsFrom(now: Long, forMs: Long): List<String> =
+        generateSequence(now) { it + 100 }.takeWhile { it < now + forMs }.mapNotNull { wordsAt(it) }.toList().distinct()
 
     private fun toastsAt(now: Long) = board.look(now).toasts.map { it.words }
 
@@ -87,9 +90,48 @@ class MessageBoardTest {
         board.tell(plain("news"), 300)
         board.tell(failure("third"), 400)
 
-        val shown = generateSequence(0L) { it + 100 }.takeWhile { it < 6 * READING }.mapNotNull { wordsAt(it) }
+        assertEquals(listOf("first", "second", "news", "third"), wordsFrom(400, 6 * READING))
+    }
 
-        assertEquals(listOf("first", "second", "news", "third"), shown.toList().distinct())
+    @Test
+    fun `an Undo behind ten failures is next, and of the failures the newest and one line for the rest`() {
+        inFront()
+        (1..10).forEach { n ->
+            board.tell(failure("failure $n"), n * 100L)
+            board.look(n * 100L)
+        }
+        board.tell(withUndo("removed"), 2_000)
+
+        assertEquals("the one being read keeps its time", "failure 1", wordsAt(100 + READING - 1))
+        assertEquals("removed", wordsAt(100 + READING))
+        assertEquals(listOf("removed", "failure 10", "8 more of [test]"), wordsFrom(100 + READING, 6 * READING))
+    }
+
+    @Test
+    fun `three failures that wait are all told, and the fourth makes one line of the others`() {
+        inFront()
+        board.tell(failure("being read"), 0)
+        board.look(0)
+        listOf("a", "b", "c").forEach { board.tell(failure(it), 100) }
+        assertEquals(listOf("being read", "a", "b", "c"), wordsFrom(100, 5 * READING))
+
+        board.tell(failure("being read"), 6 * READING)
+        board.look(6 * READING)
+        listOf("a", "b", "c").forEach { board.tell(failure(it), 6 * READING) }
+        board.tell(Message.Failure("d", "play"), 6 * READING)
+        assertEquals(listOf("being read", "d", "3 more of [test]"), wordsFrom(6 * READING, 5 * READING))
+    }
+
+    @Test
+    fun `a failure that comes while the line for the rest waits is told itself, and the line counts on`() {
+        inFront()
+        (1..5).forEach { board.tell(failure("failure $it"), 0) }
+        assertEquals("failure 5", wordsAt(0))
+
+        board.tell(failure("failure 6"), 1_000)
+        board.tell(Message.Failure("failure 7", "play"), 1_100)
+
+        assertEquals(listOf("failure 5", "failure 7", "5 more of [test]"), wordsFrom(1_100, 5 * READING))
     }
 
     @Test
@@ -217,13 +259,36 @@ class MessageBoardTest {
     }
 
     @Test
-    fun `what was kept for the bar is not told hours later`() {
-        board.tell(failure("y".repeat(A_TOAST_SHOWS + 1)), 0)
+    fun `kept for the bar, a failure is dropped after two minutes and an Undo after ten`() {
+        val long = "y".repeat(A_TOAST_SHOWS + 1)
+        board.tell(failure(long), 0)
+        board.tell(withUndo("removed"), 0)
         board.look(0)
+        board.look(WaitingLine.A_FAILURE_KEPT_FOR_MS + 1)
+        inFront(now = WaitingLine.AN_OFFER_KEPT_FOR_MS)
+        assertEquals(listOf("removed"), wordsFrom(WaitingLine.AN_OFFER_KEPT_FOR_MS, 3 * READING))
+        assertTrue(notes.any { it.startsWith("too old to tell") && "failure" in it })
 
-        inFront(now = MessageBoard.KEPT_FOR_MS + 1)
+        val later = 2 * WaitingLine.AN_OFFER_KEPT_FOR_MS
+        board.leave(shell, later)
+        board.tell(failure(long), later + 1_000)
+        board.tell(withUndo("removed"), later + 1_000)
+        board.look(later + 1_000)
+        inFront(now = later + 1_001 + WaitingLine.AN_OFFER_KEPT_FOR_MS)
+        assertNull(wordsAt(later + 1_001 + WaitingLine.AN_OFFER_KEPT_FOR_MS))
+    }
 
-        assertNull(wordsAt(MessageBoard.KEPT_FOR_MS + 1))
+    @Test
+    fun `within its two minutes a kept failure is told, after an Undo that is also kept`() {
+        val long = "y".repeat(A_TOAST_SHOWS + 1)
+        board.tell(failure(long), 0)
+        board.tell(withUndo("removed"), 0)
+        assertEquals(listOf(long, "removed"), toastsAt(0))
+
+        val back = WaitingLine.A_FAILURE_KEPT_FOR_MS - READING
+        inFront(now = back)
+
+        assertEquals(listOf("removed", long), wordsFrom(back, 3 * READING))
     }
 
     @Test
@@ -244,14 +309,23 @@ class MessageBoardTest {
     }
 
     @Test
-    fun `an Undo behind a menu stays, and runs out in its own time`() {
+    fun `an Undo that something covers comes back once with its whole time`() {
         inFront()
         board.tell(withUndo("removed"), 0)
         board.look(0)
         board.focus(shell, false, 1_000)
+        assertEquals("removed", wordsAt(1_599))
+        assertNull(wordsAt(1_600))
+        assertTrue("it was a bar, not a toast", toastsAt(1_601).isEmpty())
 
-        assertEquals("removed", wordsAt(READING - 1))
-        assertNull(wordsAt(READING))
+        board.focus(shell, true, 8_000)
+        assertEquals("removed", wordsAt(8_000))
+        board.focus(shell, false, 9_000)
+
+        assertEquals("the second time it runs out where it is", "removed", wordsAt(8_000 + READING - 1))
+        assertNull(wordsAt(8_000 + READING))
+        board.focus(shell, true, 20_000)
+        assertNull(wordsAt(20_000))
     }
 
     @Test
