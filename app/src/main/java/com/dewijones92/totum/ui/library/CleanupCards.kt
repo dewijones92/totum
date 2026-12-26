@@ -35,7 +35,6 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.domain.CleanupGroup
 import com.dewijones92.totum.domain.CleanupRules
 import com.dewijones92.totum.domain.CleanupSuggestion
-import com.dewijones92.totum.domain.DownloadedMedia
 import com.dewijones92.totum.domain.KeptWhere
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PiSays
