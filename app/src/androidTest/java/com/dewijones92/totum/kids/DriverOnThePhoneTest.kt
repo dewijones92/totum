@@ -140,6 +140,16 @@ class DriverOnThePhoneTest {
         TestShots.take("kids-driver-sideways")
     }
 
+    @Test
+    fun theLongestNameAtTheLargestLettersShrinksAndLeavesTheFaceFree() {
+        val long = Driver().named("Wimmowammowummow").photographed()
+        assertEquals(Driver.MOST_LETTERS, long.name.length)
+        games.show(first = null, letters = 2f, driver = aDriver().copy(driver = long))
+        games.assertBigEnough(count = 4)
+        compose.onNodeWithContentDescription(long.name).assertIsDisplayed()
+        TestShots.take("kids-driver-longest-name")
+    }
+
     private companion object {
         const val PLACE = ExifInterface.TAG_GPS_LATITUDE
         const val SMALL_BYTES = 60_000L

@@ -37,6 +37,8 @@ bridge, and a hill with a tunnel. Inside the hill the place becomes the meadow. 
   that was on the screen before the train left does not end the journey, nor does lifting it, nor another tap on the last picture.
 - **With animations switched off in Android there is no journey.** The passengers are simply in the meadow. The journey reads that setting itself.
   Compose was seen to keep the speed the app had started with, so that the train was there after 0.4 seconds once animations had been switched on again.
+  Known limit: rain, snow, clouds, the train and its passengers go by the setting, but a card that hops or turns and the pictures fading away go by
+  Compose, and are at once until Totum is started again.
 - **After *Count with me* everybody gets off too**, up to six, and each says its own number: five ducks in the meadow say one to five. So the railway wagons (🚃), for
   which there is no word, have something to say as well. (An earlier design let one duck off, and no wagon; a train that had just been filled with five then
   arrived with one.)
