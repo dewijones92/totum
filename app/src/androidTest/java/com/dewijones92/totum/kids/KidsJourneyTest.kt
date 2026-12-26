@@ -33,7 +33,7 @@ class KidsJourneyTest {
 
     private val rolling get() = compose.onAllNodesWithTag(KIDS_JOURNEY_TAG).fetchSemanticsNodes().isNotEmpty()
 
-    private fun wait(ms: Long) {
+    private fun pass(ms: Long) {
         compose.mainClock.advanceTimeBy(ms)
         compose.waitForIdle()
     }
@@ -48,14 +48,14 @@ class KidsJourneyTest {
 
     @Test
     fun aFullTrainRollsToTheMeadowAndEverybodyGetsOffWithinEightSeconds() = moving(full) {
-        wait(ms = 1_900)
+        pass(ms = 1_900)
         assertFalse("it left before the last word was over", rolling)
-        wait(ms = 300)
+        pass(ms = 300)
         assertTrue("it did not leave", rolling)
         assertEquals("a game can be chosen on the way", 0, games.cards().size)
-        wait(ms = 6_200)
+        pass(ms = 6_200)
         assertFalse("it takes longer than eight seconds", rolling)
-        wait(ms = 400)
+        pass(ms = 400)
         games.assertBigEnough(count = 4)
         games.assertBigEnough(count = 5, games.friends())
         TestShots.take("kids-meadow")
@@ -63,20 +63,20 @@ class KidsJourneyTest {
 
     @Test
     fun aTouchSkipsItAtOnce() = moving(full) {
-        wait(ms = 3_000)
+        pass(ms = 3_000)
         assertTrue(rolling)
         compose.onNodeWithTag(KIDS_JOURNEY_TAG).performTouchInput { down(center) }
         compose.mainClock.advanceTimeByFrame()
         compose.mainClock.advanceTimeByFrame()
         assertFalse("a touch did not end it", rolling)
         assertEquals(5, games.friends().size)
-        wait(ms = 400)
+        pass(ms = 400)
         games.assertBigEnough(count = 4)
     }
 
     @Test
     fun aFriendSaysItsWordAgain() = moving(found) {
-        wait(ms = 9_000)
+        pass(ms = 9_000)
         games.assertBigEnough(count = 2, games.friends())
         compose.onNodeWithTag("${KIDS_FRIEND_TAG}1").performClick()
         assertEquals(listOf(games.clip("dinosaur")), games.voice.said.last())
@@ -87,7 +87,7 @@ class KidsJourneyTest {
         compose.mainClock.autoAdvance = false
         games.show(full)
         repeat(30) {
-            wait(ms = 100)
+            pass(ms = 100)
             assertFalse("it moves with animations off", rolling)
         }
         games.assertBigEnough(count = 4)
@@ -96,7 +96,7 @@ class KidsJourneyTest {
 
     @Test
     fun onANarrowPhoneFewerStayButEachIsBigEnough() = moving(full, widthDp = 320, heightDp = 600) {
-        wait(ms = 9_000)
+        pass(ms = 9_000)
         games.assertBigEnough(count = 4)
         games.assertBigEnough(count = 4, games.friends())
         TestShots.take("kids-meadow-narrow")
@@ -104,9 +104,9 @@ class KidsJourneyTest {
 
     @Test
     fun sidewaysThereIsRoomForAllSix() = moving(full, widthDp = 800, heightDp = 360) {
-        wait(ms = 4_900)
+        pass(ms = 4_900)
         TestShots.take("kids-journey-sideways")
-        wait(ms = 4_100)
+        pass(ms = 4_100)
         games.assertBigEnough(count = 4)
         games.assertBigEnough(count = 6, games.friends())
         TestShots.take("kids-meadow-sideways")
@@ -114,9 +114,9 @@ class KidsJourneyTest {
 
     @Test
     fun onATabletItRollsToo() = moving(full, widthDp = 900, heightDp = 1200) {
-        wait(ms = 3_600)
+        pass(ms = 3_600)
         TestShots.take("kids-journey-tablet")
-        wait(ms = 5_400)
+        pass(ms = 5_400)
         games.assertBigEnough(count = 6, games.friends())
         TestShots.take("kids-meadow-tablet")
     }
@@ -132,15 +132,15 @@ class KidsJourneyTest {
         compose.mainClock.autoAdvance = false
         games.showFour(dark, listOf(full, found, counted, full).zip(Weather.entries))
         compose.mainClock.advanceTimeByFrame()
-        wait(ms = 3_500)
+        pass(ms = 3_500)
         TestShots.take("kids-journey-1-bridge$night")
-        wait(ms = 1_100)
+        pass(ms = 1_100)
         TestShots.take("kids-journey-2-tunnel$night")
-        wait(ms = 1_300)
+        pass(ms = 1_300)
         TestShots.take("kids-journey-3-arriving$night")
-        wait(ms = 1_500)
+        pass(ms = 1_500)
         TestShots.take("kids-journey-4-hopping$night")
-        wait(ms = 1_600)
+        pass(ms = 1_600)
         TestShots.take("kids-journey-5-there$night")
     }
 
@@ -150,17 +150,17 @@ class KidsJourneyTest {
         compose.mainClock.autoAdvance = false
         compose.setContent { TotumTheme(darkTheme = false) { Box { TopLayers(container, still = false) {} } } }
         compose.runOnIdle { container.kidsCorner.start("test") }
-        wait(ms = 500)
+        pass(ms = 500)
         games.tap(0)
-        wait(ms = 1_000)
+        pass(ms = 1_000)
         repeat(6) { spot ->
             games.tap(spot)
-            wait(ms = 200)
+            pass(ms = 200)
         }
-        wait(ms = 2_000)
+        pass(ms = 2_000)
         assertTrue("the train is not on its way", rolling)
         compose.onNodeWithTag(UNLOCK_CORNER_TAG).assertIsDisplayed().performTouchInput { down(center) }
-        wait(ms = 3_500)
+        pass(ms = 3_500)
         assertFalse("the way out does not work on the way", container.kidLock.locked.value)
     }
 }
