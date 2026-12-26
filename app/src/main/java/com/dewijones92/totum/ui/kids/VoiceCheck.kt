@@ -50,7 +50,6 @@ internal fun CheckHeader(checking: Language, onCheck: (Language) -> Unit) {
         Heading(R.string.kids_check)
         Note(stringResource(R.string.kids_check_detail))
         Note(stringResource(R.string.kids_own_detail))
-        if (checking == Language.MANDARIN) Note(stringResource(R.string.kids_check_family))
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.padding(horizontal = 16.dp),
@@ -65,14 +64,14 @@ internal fun CheckHeader(checking: Language, onCheck: (Language) -> Unit) {
                 )
             }
         }
+        Clips.usualVoice[checking]?.let { Note(stringResource(R.string.kids_voice_usual, it)) }
     }
 }
 
 @Composable
 internal fun WordVoice(word: Word, language: Language, settings: KidsSettings, recorder: Recorder) {
-    val clip = Clip(word.id, language)
-    val said = listOfNotNull(word.written.getValue(language), word.pinyin.takeIf { language == Language.MANDARIN })
-        .joinToString(" ")
+    val clip = word.clip(language)
+    val said = listOfNotNull(Words.written(clip), Words.pinyin(clip)).joinToString(" ")
     val english = word.written.getValue(Language.ENGLISH)
     val title = if (language == Language.ENGLISH) said else "$said · $english"
     Spoken(clip, said, title, recorder, language) { modifier ->
@@ -105,12 +104,14 @@ private fun Spoken(
             ) { Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(R.string.kids_play, said)) }
             flag?.let { Flag(it, 20.dp, Modifier.padding(end = 10.dp)) }
             Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.bodyLarge)
-                Text(
-                    text = whoseVoice(clip, recorder),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Text(title, style = MaterialTheme.typography.bodyLarge.copy(localeList = clip.language.letters))
+                whoseVoice(clip, recorder)?.let {
+                    Text(
+                        text = it,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
             if (!waiting) RecordButton(clip, said, recorder)
             if (!largeLetters) away(Modifier)
@@ -118,15 +119,18 @@ private fun Spoken(
         if (largeLetters) away(Modifier.align(Alignment.End))
         if (waiting) KeepIt(clip, recorder)
         messageFor(clip, recorder.step)?.let { Note(it) }
+        recorder.earlier[clip]?.let { Note(stringResource(R.string.kids_own_earlier, it)) }
     }
 }
 
 @Composable
-private fun whoseVoice(clip: Clip, recorder: Recorder): String = when {
+private fun whoseVoice(clip: Clip, recorder: Recorder): String? = when {
     recorder.step == OwnVoiceStep.Recording(clip) -> stringResource(R.string.kids_own_recording)
     (recorder.step as? OwnVoiceStep.Waiting)?.clip == clip -> stringResource(R.string.kids_own_waiting)
     clip in recorder.kept -> stringResource(R.string.kids_own_kept)
-    clip in Clips.all -> stringResource(R.string.kids_voice_by, Clips.creditFor(clip).author)
+    clip in Clips.all ->
+        Clips.creditFor(clip).author.takeIf { it != Clips.usualVoice[clip.language] }
+            ?.let { stringResource(R.string.kids_voice_by, it) }
     else -> stringResource(R.string.kids_own_none_yet)
 }
 
@@ -188,13 +192,11 @@ private fun messageFor(clip: Clip, step: OwnVoiceStep): String? = when (step) {
     is OwnVoiceStep.Waiting ->
         stringResource(
             R.string.kids_own_first_the_other,
-            if (step.clip == Driver.HELLO) stringResource(R.string.kids_driver_hello) else writtenOf(step.clip),
+            if (step.clip == Driver.HELLO) stringResource(R.string.kids_driver_hello) else Words.written(step.clip),
             step.clip.language.ownName,
         ).takeIf { step.alsoAskedFor == clip }
     OwnVoiceStep.Idle, is OwnVoiceStep.Recording -> null
 }
-
-private fun writtenOf(clip: Clip) = Words[clip.word].written.getValue(clip.language)
 
 private val WhyStopped.said: Int
     get() = when (this) {
@@ -211,7 +213,7 @@ private val WhyStopped.said: Int
 @Composable
 internal fun DeleteAllRecordings(recorder: Recorder) {
     var asking by rememberSaveable { mutableStateOf(false) }
-    val count = recorder.kept.size
+    val count = recorder.kept.size + recorder.earlier.size
     if (count == 0) return
     TextButton(
         onClick = { asking = true },

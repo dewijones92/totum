@@ -12,7 +12,7 @@ class FriendTest {
     @Test
     fun `whoever was touched gets off, and says its word in the language of the round`() {
         val round = ListenRound(Language.WELSH, listOf("dog", "train", "cat").map(::picture), heard = listOf(2, 0))
-        assertEquals(listOf(friend("cat"), friend("dog")), round.friends())
+        assertEquals(listOf(friend("cat"), friend("dog")), round.friends)
     }
 
     @Test
@@ -20,18 +20,18 @@ class FriendTest {
         val questions = listOf("train", "egg").map { Question(picture(it), listOf(picture("dog")), place = 0) }
         assertEquals(
             listOf(friend("train", Language.MANDARIN), friend("egg", Language.MANDARIN)),
-            FindRound(Language.MANDARIN, questions, found = 2).friends(),
+            FindRound(Language.MANDARIN, questions, found = 2).friends,
         )
         val bears = listOf("bear", "bear").map(::picture)
         val pairs = PairsRound(Language.ENGLISH, bears, matched = listOf(WordId("bear")))
-        assertEquals(listOf(friend("bear", Language.ENGLISH)), pairs.friends())
+        assertEquals(listOf(friend("bear", Language.ENGLISH)), pairs.friends)
     }
 
     @Test
-    fun `everybody that was counted gets off, and each says its own number`() = Rounds.COUNTED.forEach { thing ->
+    fun `everybody that was counted gets off, and each says its own number`() = CountRound.COUNTED.forEach { thing ->
         val round = CountRound(Language.MANDARIN, thing, Words.numbers.take(4), counted = listOf(2, 0, 3, 1))
         val each = listOf("one", "two", "three", "four").map { Friend(thing, Clip(WordId(it), Language.MANDARIN)) }
-        assertEquals(each, round.friends())
+        assertEquals(each, round.friends)
         assertEquals("one took the place of another", each, emptyList<Friend>().joinedBy(each))
     }
 

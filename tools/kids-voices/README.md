@@ -7,7 +7,9 @@ The build and CI never run them. They need several large models, so run them on 
 2. `python tools/kids-voices/build.py <welsh|mandarin|english> <work folder> out`, one job for each language, with `HF_HUB_OFFLINE=1` and
    `TRANSFORMERS_OFFLINE=1`. It makes several takes of each word, has two speech recognisers listen, and writes `clips-*.tsv`: the best take first, and what
    was heard. A last argument (`bear,lion`) makes many more takes of only those words. For English that is in the second voice, cori.
+   The voices know Mandarin in simplified characters only: `mandarin.tsv` has those, and the tones of a word that is said otherwise in Taiwan.
 3. Put each run's `out` in `results/<zh|cy|en>/<round>/`, the rounds named so that the last one sorts last, and run
-   `python3 -I tools/kids-voices/collect.py results`. It copies one take of each word into the app and writes `clips.tsv` and `credits.tsv`.
+   `python3 -I tools/kids-voices/collect.py results`. It copies one take of each word into the app and writes `clips.tsv` and `credits.tsv`. A word
+   that no round has keeps the clip it has.
 
 `choices.tsv` overrules the best take for a word, with the reason. `-` as the take leaves the word out in that language.

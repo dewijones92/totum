@@ -6,6 +6,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.FloatState
@@ -47,12 +49,13 @@ internal fun Meadow(
     voice: KidsVoice,
 ) {
     val trip = halt.trip ?: return
+    val said = LocalWritten.current.saying.value
     val side = with(LocalDensity.current) { field.side.toDp() }
     Box(Modifier.fillMaxSize()) {
         friends.forEachIndexed { nth, friend ->
             key(friend) {
                 val stands = Modifier
-                    .zIndex(if (field.inFront(nth)) 1f else 0f)
+                    .zIndex(if (friend.says == said) 2f else if (field.inFront(nth)) 1f else 0f)
                     .graphicsLayer { stand(trip, stage, field, nth, wagon = trip.leaving.indexOf(friend)) }
                 Standing(friend, nth, side, clock, voice, stands)
             }
@@ -89,7 +92,7 @@ private fun Standing(
     modifier: Modifier = Modifier,
 ) {
     val lively = rememberLively()
-    val word = Words[friend.says.word].written.getValue(friend.says.language)
+    val word = Words.written(friend.says)
     val manner = remember(friend.drawn) { mannerOf(friend.drawn) }
     Box(
         contentAlignment = Alignment.BottomCenter,
@@ -112,10 +115,22 @@ private fun Standing(
             },
     ) {
         Drawn(friend.drawn, side * DRAWN_SHARE, Modifier.posed { poseOf(manner, lively.at, clock.floatValue, nth) })
+        val written = LocalWritten.current
+        if (written.shown && written.saying.value == friend.says) {
+            val wide = side * WORD_SHARE
+            NameTag(
+                friend.says,
+                Modifier.align(Alignment.TopCenter).offset(y = -side * WORD_RISES)
+                    .requiredSize(wide, wide * written.high(friend.says.language)),
+                grows = 0f,
+            )
+        }
     }
 }
 
 internal const val KIDS_FRIEND_TAG = "kids-friend-"
+private const val WORD_SHARE = 1.4f
+private const val WORD_RISES = 0.36f
 private const val MEADOW_SHARE = 0.94f
 private const val DRAWN_SHARE = 0.86f
 internal val SMALLEST_FRIEND = 64.dp

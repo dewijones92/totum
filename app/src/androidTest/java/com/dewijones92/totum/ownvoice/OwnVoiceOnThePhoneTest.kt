@@ -70,9 +70,9 @@ class OwnVoiceOnThePhoneTest {
         var speaks = false
         onMain {
             voice.say(listOf(clip))
-            speaks = voice.speaking.value
+            speaks = voice.saying.value != null
         }
-        return speaks && eventually { !voice.speaking.value }
+        return speaks && eventually { voice.saying.value == null }
     }
 
     @Test
