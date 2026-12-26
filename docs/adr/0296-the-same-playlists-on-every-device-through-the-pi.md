@@ -36,9 +36,10 @@ answer. `SharingPlaylistStore` decorates `LocalPlaylistStore`, so every way in (
 
 ### When something in an answer is missing
 
-- **An item only a newer app can read** is passed over: the number moves on, and everything after it arrives. The device remembers its mark
-  without a row, so deleting that playlist here deletes that item too. It counts such items for the log and the state report, with the app's
-  version. Once another version of the app runs, it asks once for everything from the start, and the item appears in its place.
+- **An item only a newer app can read** (a kind of playback this one does not know) is passed over: the number moves on, and everything
+  after it arrives. The device remembers its mark without a row, so deleting that playlist here deletes that item too. It counts such items
+  for the log and the state report, with the app's version. Once another version of the app runs, it asks once for everything from the
+  start, and the item appears in its place.
 - **An item the Pi left out because it should be here, but is not**: the device asks from the start the next time. It sends its number
   along, so the Pi also says what is left, and nothing that was removed meanwhile stays behind.
 
@@ -61,7 +62,8 @@ Number 0 fits every file: a device that holds it heard of nothing yet, and all i
 number, it made the device say its playlists twice, and the second time brought back what another had deleted. A random test found it.)
 
 The whole file is written for every batch of changes. In daily use that is a few changes at a time. A first join of 6,000 items is 31
-batches, so it writes a growing file 31 times. That happens once for each device with so much to say, so it stays simple.
+batches, so it writes a growing file 31 times. With the short items of the test it ends at 1.6 MB, so about 25 MB are written in all. That
+happens once for each device with so much to say, so it stays simple.
 
 ## The ways back
 

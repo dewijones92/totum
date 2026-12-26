@@ -30,6 +30,11 @@ private fun PlayableItem.withoutItsPath(): PlayableItem? = when (val how = handl
     is PlayHandle.Video, is PlayHandle.External -> this
 }
 
-/** Null for what only a newer version of the app can read. */
-public fun JsonObject.toSharedPlayable(): PlayableItem? =
-    runCatching { SharedPlaylistJson.decodeFromJsonElement(BackupItem.serializer(), this).toPlayable() }.getOrNull()
+/**
+ * Null for what only a newer version of the app can read. [toPlayable] takes a kind of playback it does not know for a
+ * podcast; here that would keep a wrong item for good, so the kind has to be the same when it is written again.
+ */
+public fun JsonObject.toSharedPlayable(): PlayableItem? = runCatching {
+    val sent = SharedPlaylistJson.decodeFromJsonElement(BackupItem.serializer(), this)
+    sent.toPlayable()?.takeIf { it.toBackup().playbackType == sent.playbackType }
+}.getOrNull()
