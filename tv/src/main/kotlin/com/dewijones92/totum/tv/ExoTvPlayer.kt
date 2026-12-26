@@ -1,6 +1,5 @@
 package com.dewijones92.totum.tv
 
-import android.app.ActivityManager
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
@@ -10,7 +9,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.net.toUri
-import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
@@ -19,21 +17,13 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.datasource.DataSource
-import androidx.media3.datasource.ResolvingDataSource
-import androidx.media3.datasource.okhttp.OkHttpDataSource
-import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlaybackException
 import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.playback.cast.tv.TvFailure
 import com.dewijones92.totum.playback.cast.tv.TvLoad
 import com.dewijones92.totum.playback.cast.tv.TvPlayer
 import com.dewijones92.totum.playback.cast.tv.TvPlayerNow
-import okhttp3.OkHttpClient
-import java.io.IOException
-import java.util.concurrent.TimeUnit
 
 @OptIn(UnstableApi::class)
 internal class ExoTvPlayer(
@@ -67,29 +57,12 @@ internal class ExoTvPlayer(
 
     private fun player(): ExoPlayer {
         main.removeCallbacks(putAway)
-        return exo ?: newPlayer().also { exo = it }
-    }
-
-    private fun newPlayer(): ExoPlayer = ExoPlayer.Builder(context)
-        .setMediaSourceFactory(DefaultMediaSourceFactory(phoneOnly()))
-        .setLoadControl(
-            DefaultLoadControl.Builder()
-                .setTargetBufferBytes(bufferBytes(context))
-                .setPrioritizeTimeOverSizeThresholds(false)
-                .build(),
-        )
-        .setAudioAttributes(
-            AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),
-            true,
-        )
-        .build()
-        .apply {
-            trackSelectionParameters = trackSelectionParameters.buildUpon()
-                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
-                .build()
-            this@ExoTvPlayer.volume.applyTo(this)
-            addListener(Watcher())
+        return exo ?: phoneOnlyPlayer(context) { phone }.also {
+            volume.applyTo(it)
+            it.addListener(Watcher())
+            exo = it
         }
+    }
 
     override fun load(load: TvLoad) = onMain {
         val address = load.url.toUri()
@@ -209,20 +182,6 @@ internal class ExoTvPlayer(
         look()
     }
 
-    private fun phoneOnly(): DataSource.Factory {
-        val client = OkHttpClient.Builder()
-            .followRedirects(false)
-            .followSslRedirects(false)
-            .connectTimeout(CONNECT_S, TimeUnit.SECONDS)
-            .readTimeout(READ_S, TimeUnit.SECONDS)
-            .build()
-        val http = OkHttpDataSource.Factory(client)
-        return ResolvingDataSource.Factory(http) { asked ->
-            if (asked.uri.encodedAuthority != phone) throw IOException("not an address of the phone: ${asked.uri.host}")
-            asked
-        }
-    }
-
     private inner class Watcher : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) = look()
 
@@ -250,15 +209,8 @@ internal class ExoTvPlayer(
 
     private companion object {
         const val TAG = "tv-player"
-        const val CONNECT_S = 10L
-        const val READ_S = 40L
         const val REST_MS = 10_000L
-        const val BUFFER_SHARE = 3
-        const val MB = 1024 * 1024
         val NETWORK_ERRORS = 2_000..2_999
-
-        fun bufferBytes(context: Context): Int =
-            context.getSystemService(ActivityManager::class.java).memoryClass / BUFFER_SHARE * MB
     }
 }
 

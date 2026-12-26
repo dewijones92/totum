@@ -69,14 +69,21 @@ internal fun TvScreen(
         when (face) {
             is TvFace.Waiting -> if (ask == null) Waiting(face, network, ready, onAllow, onForget) else Ask(ask, ready)
             is TvFace.Pairing -> Pairing(face.shown)
-            is TvFace.Ready -> if (ask == null) Connected(face.phone) else Ask(ask, ready)
+            is TvFace.Ready -> if (ask == null) {
+                Middle {
+                    Big(stringResource(R.string.ready_title, face.phone))
+                    Line(stringResource(R.string.ready_how))
+                }
+            } else {
+                Ask(ask, ready)
+            }
             is TvFace.Playing -> Playing(face, player, touchedAtMs, backAtMs)
         }
     }
 }
 
 @Composable
-private fun Middle(content: @Composable () -> Unit) {
+internal fun Middle(content: @Composable () -> Unit) {
     Column(
         modifier = Modifier.fillMaxSize().padding(horizontal = 96.dp, vertical = 36.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
@@ -85,40 +92,17 @@ private fun Middle(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun Big(text: String, style: TextStyle = MaterialTheme.typography.displayMedium) {
+internal fun Big(text: String, style: TextStyle = MaterialTheme.typography.displayMedium) {
     Text(text, color = MaterialTheme.colorScheme.onBackground, style = style, textAlign = TextAlign.Center)
 }
 
 @Composable
-private fun Line(
+internal fun Line(
     text: String,
     color: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     style: TextStyle = MaterialTheme.typography.headlineSmall,
 ) {
     Text(text, color = color, style = style, textAlign = TextAlign.Center)
-}
-
-@Composable
-private fun Connected(phone: String) = Middle {
-    Big(stringResource(R.string.ready_title, phone))
-    Line(stringResource(R.string.ready_how))
-}
-
-@Composable
-private fun Ask(ask: TvAsk, ready: TvReady) = Middle {
-    when (ask) {
-        TvAsk.OPEN_THE_PAGE -> {
-            Big(stringResource(R.string.ask_title))
-            Line(stringResource(R.string.ask_why))
-            Button(onClick = ready::openThePage) { Text(stringResource(R.string.ask_open)) }
-            Button(onClick = ready::answered) { Text(stringResource(R.string.ask_not_now)) }
-        }
-        TvAsk.THERE_IS_NO_PAGE -> {
-            Big(stringResource(R.string.ask_no_page))
-            Line(stringResource(R.string.ask_no_page_how))
-            Button(onClick = ready::answered) { Text(stringResource(R.string.ask_understood)) }
-        }
-    }
 }
 
 @Composable
