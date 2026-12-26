@@ -508,15 +508,17 @@ Not seen on the Pi or the LG after the change; before-numbers on the Pi are in t
 A DLNA or AirPlay device that answers after another was chosen, or after a disconnect, changes nothing and is let go. In a
 report: `nearby connect to "<name>" given up before it finished: <why>`, then `nearby "<name>" answered too late`. Tests:
 `ConnectAttemptsTest`, `NearbyDeviceControllerTest`. Not covered: a Chromecast chosen from the system's Cast button, and "This
-phone" or a home device chosen under **Play on…**, while the first is still connecting. Not tried on a real slow TV.
+phone" or a home device chosen under **Play on…**, while the first is still connecting (when the first is a Chromecast, a home device is covered:
+see the next section). Not tried on a real slow TV.
 
 ## A TV that does not connect (2026-12-26, [ADR 294](../adr/0294-a-tv-that-does-not-connect-says-so-and-gets-nothing.md))
 
 Totum says so at once, with the TV's name and **Try again**, whether the TV failed, said nothing, or is gone from the list. From the second
 failure in a row it also gives Google's advice: unplug the TV for a few seconds, plug it in, wait two minutes. An item chosen for a TV from
 the nearby list plays only once the TV is connected; until then the strip says "Connecting to …", with Cancel. If it fails, the queue, what is
-loaded and the chosen device stay as they were, and **Try again** sends the same item. A newer choice made while the loaded item moves over to
-the TV wins over the item that waits. Kid TV fails at once too, in its own words.
+loaded and the chosen device stay as they were, and **Try again** sends the same item. A newer choice wins over
+the item that waits, while the TV connects and while the loaded item moves over to it: another item for that TV, something played in the
+ordinary way, or a home device chosen under **Play on…**. Kid TV fails at once too, in its own words.
 
 In a report: `the cast route … was selected … [the route says: …]`, `session START FAILED on …: code …, reason …`, then `no cast on …: FAILED
 (…) …ms after it was chosen and …ms after the session began to start [failed in a row=…, the one before=…]`, and `connected after … failed

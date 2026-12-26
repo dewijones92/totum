@@ -78,7 +78,7 @@ class NearbyDeviceControllerTest {
             connecting = { it },
             settleHandOver = {},
             playsAskedFor = { 0 },
-            homeDeviceChosen = { false },
+            homeDevice = { null },
         )
 
     private class FakePairingHandle(

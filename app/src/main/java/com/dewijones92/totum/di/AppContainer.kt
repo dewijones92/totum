@@ -1255,7 +1255,7 @@ class DefaultAppContainer(
                 connecting = { device -> context.getString(R.string.cast_connecting, device) },
                 settleHandOver = { settleCastHandOver(operations, before = "the chosen item") },
                 playsAskedFor = { playbackQueue.playsAskedFor },
-                homeDeviceChosen = { targets.selected.value != null },
+                homeDevice = { targets.lastUsed },
             ),
             scope = applicationScope,
         )

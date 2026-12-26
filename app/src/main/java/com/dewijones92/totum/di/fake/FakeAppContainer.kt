@@ -473,7 +473,7 @@ class FakeAppContainer(
                 connecting = { device -> "Connecting to $device" },
                 settleHandOver = {},
                 playsAskedFor = { playbackQueue.playsAskedFor },
-                homeDeviceChosen = { targets.selected.value != null },
+                homeDevice = { targets.lastUsed },
             ),
             scope = applicationScope,
         )

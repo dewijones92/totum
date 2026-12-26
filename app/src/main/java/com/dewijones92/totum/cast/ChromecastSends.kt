@@ -17,7 +17,7 @@ class ChromecastPorts(
     val connecting: (device: String) -> String,
     val settleHandOver: suspend () -> Unit,
     val playsAskedFor: () -> Long,
-    val homeDeviceChosen: () -> Boolean,
+    val homeDevice: () -> String?,
 )
 
 class ChromecastSends(
@@ -32,6 +32,7 @@ class ChromecastSends(
         var job: Job? = null
         var connected = false
         var playsBefore = 0L
+        var homeDeviceBefore: String? = null
     }
 
     private class Unsent(val problem: CastStartEnd.Problem, val send: Send)
@@ -45,21 +46,29 @@ class ChromecastSends(
     fun choose(device: String, routeId: String?, item: PlayableItem?) {
         val now = sending
         if (now != null && now.routeId == routeId && now.device == device) {
-            if (item != null) nowFor(now, item)
+            tappedAgain(now, item)
             Diag.log(TAG, "dewidebug $device was tapped again while it connects: one try, for ${now.item.named()}")
             return
         }
         giveUp("$device was chosen")
         unsent = null
         val send = Send(device, routeId, item)
+        noteWhatIsChosen(send)
         sending = send
         send.job = scope.launch(start = CoroutineStart.LAZY) { carryOut(send) }.also { it.start() }
     }
 
-    private fun nowFor(send: Send, item: PlayableItem) {
+    private fun tappedAgain(send: Send, item: PlayableItem?) {
+        if (send.connected) selectPhoneTarget()
+        send.homeDeviceBefore = ports.homeDevice()
+        if (item == null) return
         send.item = item
         send.playsBefore = ports.playsAskedFor()
-        if (send.connected) selectPhoneTarget()
+    }
+
+    private fun noteWhatIsChosen(send: Send) {
+        send.playsBefore = ports.playsAskedFor()
+        send.homeDeviceBefore = ports.homeDevice()
     }
 
     @Synchronized
@@ -102,19 +111,26 @@ class ChromecastSends(
     }
 
     private suspend fun arrived(send: Send, wasThere: Boolean) {
+        if (droppedForNewer(send)) return
         selectPhoneTarget()
+        noteWhatIsChosen(send)
         if (wasThere || send.item == null || playback.state.value == null) return
-        send.playsBefore = ports.playsAskedFor()
         ports.settleHandOver()
-        val since = ports.playsAskedFor() - send.playsBefore
-        val homeDevice = ports.homeDeviceChosen()
-        if (since == 0L && !homeDevice) return
+        droppedForNewer(send)
+    }
+
+    private fun droppedForNewer(send: Send): Boolean {
+        val plays = ports.playsAskedFor() - send.playsBefore
+        val homeDevice = ports.homeDevice()
+        val anotherDevice = homeDevice != send.homeDeviceBefore
+        if (!anotherDevice && (plays == 0L || send.item == null)) return false
         Diag.log(
             TAG,
-            "dewidebug ${send.item.named()} is not played on ${send.device}: something else was chosen while it " +
-                "waited for the hand-over [plays asked for=$since, a home device chosen=$homeDevice]",
+            "dewidebug ${send.item.named()} is not played on ${send.device}: something newer was chosen meanwhile " +
+                "[plays asked for=$plays, home device ${send.homeDeviceBefore} -> $homeDevice]",
         )
         send.item = null
+        return anotherDevice
     }
 
     @Synchronized

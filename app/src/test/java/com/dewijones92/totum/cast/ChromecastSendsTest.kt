@@ -83,7 +83,7 @@ class ChromecastSendsTest {
         var phoneSelected = 0
         var settled = 0
         var settlesForMs = 0L
-        var homeDevice = false
+        var homeDevice: String? = null
         var session = Any()
 
         val nearby = NearbyDeviceController(
@@ -92,7 +92,7 @@ class ChromecastSendsTest {
             playbackController = playback,
             selectPhoneTarget = {
                 phoneSelected++
-                homeDevice = false
+                homeDevice = null
             },
             playOnPhone = { queue.playNow(it) },
             chromecast = ChromecastPorts(
@@ -104,7 +104,7 @@ class ChromecastSendsTest {
                     delay(settlesForMs)
                 },
                 playsAskedFor = { queue.playsAskedFor },
-                homeDeviceChosen = { homeDevice },
+                homeDevice = { homeDevice },
             ),
             scope = work,
         )
@@ -230,9 +230,97 @@ class ChromecastSendsTest {
         assertTrue(rig.scanner.letGoRoutes.isEmpty())
     }
 
+    private fun TestScope.whileTheTvConnects(rig: Rig, meanwhile: () -> Unit) {
+        rig.nearby.playItemOnNearby(episode, tv)
+        advanceTimeBy(5_000)
+        meanwhile()
+        advanceTimeBy(5_000)
+        rig.connects()
+        advanceTimeBy(60_000)
+        assertEquals("the TV stays connected", "Living Room", rig.starts.device.value)
+        assertTrue(rig.scanner.letGoRoutes.isEmpty())
+    }
+
+    @Test
+    fun `something played on the phone while the TV connects is not played over`() = rigged { rig ->
+        rig.playsAListOnThePhone(list)
+        runCurrent()
+        whileTheTvConnects(rig) { rig.playsAListOnThePhone(listOf(song.asPlayable())) }
+
+        assertEquals(listOf("a", "song-1"), rig.playback.played.toList())
+    }
+
+    @Test
+    fun `the same with nothing loaded when the TV was chosen`() = rigged { rig ->
+        whileTheTvConnects(rig) { rig.playsAListOnThePhone(listOf(song.asPlayable())) }
+
+        assertEquals(listOf("song-1"), rig.playback.played.toList())
+    }
+
+    @Test
+    fun `a home device chosen while the TV connects stays chosen, and the item is dropped`() = rigged { rig ->
+        rig.homeDevice = "bedroom speaker"
+        whileTheTvConnects(rig) { rig.homeDevice = "speaker" }
+
+        assertEquals("speaker", rig.homeDevice)
+        assertEquals(0, rig.phoneSelected)
+        assertTrue(rig.playback.played.isEmpty())
+    }
+
+    @Test
+    fun `a home device chosen after a TV with no item stays chosen as well`() = rigged { rig ->
+        rig.nearby.connect(tv)
+        runCurrent()
+        rig.homeDevice = "speaker"
+        rig.connects()
+        runCurrent()
+
+        assertEquals("speaker", rig.homeDevice)
+    }
+
+    @Test
+    fun `the TV tapped once more after a home device is the last word`() = rigged { rig ->
+        whileTheTvConnects(rig) {
+            rig.homeDevice = "speaker"
+            rig.nearby.connect(tv)
+        }
+
+        assertNull(rig.homeDevice)
+        assertEquals(listOf("ep-1"), rig.playback.played.toList())
+    }
+
+    @Test
+    fun `a home device chosen before the TV gives way to the TV once it is there`() = rigged { rig ->
+        rig.homeDevice = "speaker"
+        whileTheTvConnects(rig) { assertEquals("speaker", rig.homeDevice) }
+
+        assertNull(rig.homeDevice)
+        assertEquals(listOf("ep-1"), rig.playback.played.toList())
+    }
+
+    @Test
+    fun `the queue going on by itself while the TV connects does not lose the chosen item`() = rigged { rig ->
+        rig.playsAListOnThePhone(list)
+        runCurrent()
+        whileTheTvConnects(rig) { rig.work.launch { rig.queue.playNow(list[1], reason = PlayReason.Next(null)) } }
+
+        assertEquals(listOf("a", "b", "ep-1"), rig.playback.played.toList())
+    }
+
+    @Test
+    fun `an item sent to the TV again after something was played on the phone is the last word`() = rigged { rig ->
+        whileTheTvConnects(rig) {
+            rig.playsAListOnThePhone(listOf(song.asPlayable()))
+            runCurrent()
+            rig.nearby.playItemOnNearby(item("ep-2"), tv)
+        }
+
+        assertEquals(listOf("song-1", "ep-2"), rig.playback.played.toList())
+    }
+
     @Test
     fun `a home device chosen during the hand-over does not get the TV's item`() = rigged { rig ->
-        whileTheLoadedItemMovesOver(rig) { rig.homeDevice = true }
+        whileTheLoadedItemMovesOver(rig) { rig.homeDevice = "speaker" }
 
         assertEquals(listOf("a"), rig.playback.played.toList())
     }
