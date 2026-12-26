@@ -1,6 +1,7 @@
 package com.dewijones92.totum.playback.cast
 
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.domain.sending.Fetched
 import com.dewijones92.totum.playback.cast.control.DlnaFile
 import com.dewijones92.totum.playback.cast.control.FileFacts
 import com.dewijones92.totum.playback.cast.control.FileKind
@@ -24,10 +25,14 @@ public sealed interface Original {
 
 internal enum class OriginalRefusal { THE_DEVICE_WOULD_NOT, ITS_SOURCE_BROKE }
 
+internal class RefusedOriginal(val mediaId: String?, val why: OriginalRefusal)
+
 internal class OriginalCasts(
     private val upstream: (String, String?) -> UpstreamReply,
     private val lookMs: Long,
     private val later: (Long, () -> Unit) -> Unit,
+    private val now: () -> Long,
+    private val fetched: (mediaId: String, soFar: Fetched) -> Unit,
 ) {
     private val entries = ConcurrentHashMap<String, Entry>()
 
@@ -50,7 +55,7 @@ internal class OriginalCasts(
                 when (val taken = takes.takes(kind)) {
                     is TakesFile.No -> noneOf(item, taken.why, kind)
                     is TakesFile.As -> {
-                        entries[token] = Entry(item.mediaId, owner, file, taken.type)
+                        entries[token] = Entry(item, owner, file, taken.type, kind.picture, meterOf(item, token))
                         val url = "$base/c/$token/$NAME${endingOf(kind.type)}"
                         Diag.log(
                             "cast",
@@ -63,6 +68,10 @@ internal class OriginalCasts(
                 }
             }
         }
+    }
+
+    private fun meterOf(item: CastItem, token: String) = FetchedMeter(later, now) { soFar ->
+        if (entries.containsKey(token)) fetched(item.mediaId, soFar)
     }
 
     private fun readable(item: CastItem, address: String, use: (WholeFile, FileKind) -> Original): Original {
@@ -99,11 +108,11 @@ internal class OriginalCasts(
 
     fun askedFor(request: HttpRequest): Entry? = entries[tokenIn(request.path)]
 
-    fun refused(url: String): OriginalRefusal {
+    fun refused(url: String): RefusedOriginal {
         val entry = entries.remove(tokenIn("/c/" + url.substringAfter("/c/", "")))
         val why = if (entry?.broke == true) OriginalRefusal.ITS_SOURCE_BROKE else OriginalRefusal.THE_DEVICE_WOULD_NOT
         Diag.warn("cast", "dewidebug ${entry?.mediaId ?: "an item let go"}: the original was not played ($why)")
-        return why
+        return RefusedOriginal(entry?.mediaId, why)
     }
 
     fun release(mediaId: String) {
@@ -150,16 +159,16 @@ internal class OriginalCasts(
     }
 
     internal class Entry(
-        val mediaId: String,
+        val item: CastItem,
         val owner: String,
         private val file: WholeFile,
         private val type: String,
+        val picture: Boolean,
+        val meter: FetchedMeter,
     ) {
+        val mediaId: String get() = item.mediaId
+
         private val asked = AtomicInteger()
-
-        private val flowing = AtomicBoolean(false)
-
-        fun startsNow(): Boolean = flowing.compareAndSet(false, true)
 
         @Volatile
         var broke = false

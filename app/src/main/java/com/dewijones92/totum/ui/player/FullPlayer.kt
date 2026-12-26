@@ -398,7 +398,7 @@ private fun PlayerDetails(
     if (destinationStrip != null) {
         destinationStrip(Modifier.padding(bottom = 12.dp), subtitleMenu)
     } else {
-        CastStrip(state, Modifier.padding(bottom = 12.dp), subtitleMenu)
+        CastStrip(state, Modifier.padding(bottom = 12.dp), whole = true, actions = subtitleMenu)
         NoSoundStrip(state, Modifier.padding(bottom = 12.dp))
     }
     TitleBlock(state)

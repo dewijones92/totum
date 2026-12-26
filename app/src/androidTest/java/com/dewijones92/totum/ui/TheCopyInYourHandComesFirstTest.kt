@@ -11,11 +11,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.graphics.layer.GraphicsLayer
-import androidx.compose.ui.graphics.layer.drawLayer
-import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
@@ -56,8 +51,6 @@ import com.dewijones92.totum.ui.common.destructiveTexts
 import com.dewijones92.totum.ui.library.LibraryCarryOn
 import com.dewijones92.totum.ui.library.carryOnCardTag
 import com.dewijones92.totum.ui.library.carryOnSection
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -153,7 +146,7 @@ class TheCopyInYourHandComesFirstTest {
         }
     }
 
-    private var tabletScreen: GraphicsLayer? = null
+    private val tabletScreen = WholeDrawing()
 
     /** A landscape tablet's 1280 by 800 dp with a tablet's texts, drawn whole though this screen is small. */
     @Composable
@@ -169,19 +162,13 @@ class TheCopyInYourHandComesFirstTest {
             orientation = Configuration.ORIENTATION_LANDSCAPE
         }
         val tabletContext = context.createConfigurationContext(tabletConfiguration)
-        val whole = rememberGraphicsLayer().also { tabletScreen = it }
         CompositionLocalProvider(
             LocalConfiguration provides tabletConfiguration,
             LocalResources provides tabletContext.resources,
             LocalDensity provides Density(TABLET_DENSITY, fontScale),
         ) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopStart) {
-                Box(
-                    Modifier.requiredSize(TABLET_WIDTH.dp, TABLET_HEIGHT.dp).drawWithContent {
-                        whole.record { this@drawWithContent.drawContent() }
-                        drawLayer(whole)
-                    },
-                ) { content() }
+                tabletScreen.Of(Modifier.requiredSize(TABLET_WIDTH.dp, TABLET_HEIGHT.dp), content)
             }
         }
     }
@@ -191,9 +178,7 @@ class TheCopyInYourHandComesFirstTest {
 
     private fun tabletShot(name: String) {
         compose.waitForIdle()
-        TestShots.keep(name) {
-            runBlocking(Dispatchers.Main) { checkNotNull(tabletScreen).toImageBitmap() }.asAndroidBitmap()
-        }
+        tabletScreen.keep(name)
     }
 
     private fun line(film: PlayableItem, words: String) = compose.onNode(

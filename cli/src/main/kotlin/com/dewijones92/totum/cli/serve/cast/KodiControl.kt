@@ -3,6 +3,7 @@ package com.dewijones92.totum.cli.serve.cast
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.domain.CastScreen
 import com.dewijones92.totum.domain.VideoCodecFamily
+import com.dewijones92.totum.domain.sending.SendWay
 import com.dewijones92.totum.playback.cast.CastFormat
 import com.dewijones92.totum.playback.cast.control.CastControl
 import com.dewijones92.totum.playback.cast.control.CastReading
@@ -33,6 +34,8 @@ internal class KodiControl(
     private val polls: Boolean = true,
     private val dashWhenAble: Boolean = false,
 ) : CastControl {
+
+    override val way: SendWay get() = SendWay.KODI
 
     override val keepsAddressesPrivate: Boolean get() = true
 

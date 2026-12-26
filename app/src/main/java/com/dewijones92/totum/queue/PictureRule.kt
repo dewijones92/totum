@@ -14,6 +14,9 @@ import com.dewijones92.totum.settings.listeningIn
 
 enum class SoundWhy {
     PICTURE_GIVEN_UP,
+
+    /** It was asked for when the device changed, and did not come, so the sound went on. */
+    PICTURE_NOT_LOADED,
     MUSIC_ON_THE_PHONE,
     LISTEN_MODE,
     MOBILE_DATA,

@@ -267,7 +267,7 @@ internal class HlsCasts(
     private val upstream: (String, String?) -> UpstreamReply,
     private val subtitlesFrom: (String, String?) -> UpstreamReply = upstream,
 ) {
-    private class Entry(val mediaId: String, val relay: HlsRelay)
+    class Entry(val mediaId: String, val relay: HlsRelay, val meter: FetchedMeter)
 
     private val relays = mutableMapOf<String, Entry>()
     private val kept = KeptStreams()
@@ -277,21 +277,19 @@ internal class HlsCasts(
         mediaId: String,
         token: String,
         masterUrl: String,
+        meter: FetchedMeter,
         subtitles: List<CastSubtitleSource> = emptyList(),
         durationMs: Long? = null,
     ) {
-        relays[token] = Entry(mediaId, HlsRelay(mediaId, masterUrl, upstream, subtitles, durationMs, subtitlesFrom))
+        val relay = HlsRelay(mediaId, masterUrl, upstream, subtitles, durationMs, subtitlesFrom)
+        relays[token] = Entry(mediaId, relay, meter)
         kept.opened(token).mapNotNull { relays.remove(it) }.forEach { left ->
             Diag.log("cast", "dewidebug ${left.mediaId}: its relayed stream closed to make room, not asked for lately")
         }
     }
 
     @Synchronized
-    fun relayFor(token: String): Pair<String, HlsRelay>? {
-        val entry = relays[token] ?: return null
-        kept.askedFor(token)
-        return entry.mediaId to entry.relay
-    }
+    fun relayFor(token: String): Entry? = relays[token]?.also { kept.askedFor(token) }
 
     @Synchronized
     fun release(mediaId: String): Int {

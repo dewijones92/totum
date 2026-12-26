@@ -3,11 +3,11 @@ package com.dewijones92.totum.playback.cast
 import com.dewijones92.totum.common.testing.TestPorts
 import com.dewijones92.totum.domain.CastScreen
 import com.dewijones92.totum.domain.VideoCodecFamily
-import com.dewijones92.totum.playback.CastCodecStep
+import com.dewijones92.totum.domain.sending.Part
+import com.dewijones92.totum.domain.sending.Reason
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayInputStream
@@ -122,7 +122,9 @@ class CastStreamServerCodecStepTest {
         assertEquals("yt", id)
         assertEquals(VideoCodecFamily.VP9, step.refusedCodec)
         assertEquals(VideoCodecFamily.AVC, step.toCodec)
-        assertEquals(CastCodecStep(VideoCodecFamily.VP9, VideoCodecFamily.AVC), tv.codecSteps["yt"])
+        val dropped = tv.told.single { it.itemId == "yt" }.tried.single()
+        assertEquals(Reason.DID_NOT_START, dropped.why.reason)
+        assertEquals(VideoCodecFamily.VP9.name, (dropped.picture as Part.Sent).what.codec)
         assertEquals(setOf(VideoCodecFamily.VP9), refusals.refusedFor("Odd TV"))
         assertTrue("not remembered until another codec plays", store.saved.isEmpty())
 
@@ -187,7 +189,7 @@ class CastStreamServerCodecStepTest {
         runStartWatch()
 
         assertTrue(steps.isEmpty())
-        assertNull(tv.codecSteps["yt"])
+        assertTrue(tv.told.single { it.itemId == "yt" }.tried.isEmpty())
         assertTrue(refusals.refusedFor("Only VP9").isEmpty())
     }
 

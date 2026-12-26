@@ -4,7 +4,8 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.testing.TestPorts
 import com.dewijones92.totum.domain.CastScreen
 import com.dewijones92.totum.domain.VideoCodecFamily
-import com.dewijones92.totum.playback.CastStage
+import com.dewijones92.totum.domain.sending.Made
+import com.dewijones92.totum.domain.sending.Part
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -294,7 +295,8 @@ class CastStreamServerHlsPictureTest {
         open("over-hls", CastFormat.HLS)
         open("over-dash", CastFormat.DASH)
 
-        assertEquals(listOf("over-dash"), tv.stages.filter { it.second == CastStage.REPACKAGING }.map { it.first })
+        val repackaged = tv.everythingTold.filter { (it.picture as? Part.Sent)?.made is Made.Repackaged }
+        assertEquals(listOf("over-dash"), repackaged.map { it.itemId }.distinct())
         assertTrue(tv.refused.toString(), tv.refused["over-hls"]?.isNotEmpty() == true)
     }
 

@@ -1,6 +1,7 @@
 package com.dewijones92.totum.playback.cast.airplay
 
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.domain.sending.SendWay
 import com.dewijones92.totum.playback.cast.CastFormat
 import com.dewijones92.totum.playback.cast.control.CastControl
 import com.dewijones92.totum.playback.cast.control.CastReading
@@ -310,6 +311,8 @@ public class AirPlayControl(
     private val polls: Boolean = true,
     private val random: SecureRandom = SecureRandom(),
 ) : CastControl {
+
+    override val way: SendWay get() = SendWay.AIRPLAY
 
     override val format: CastFormat get() = CastFormat.HLS
 

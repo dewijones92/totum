@@ -6,10 +6,16 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.testing.TestPorts
 import com.dewijones92.totum.data.targets.SoundSettings
 import com.dewijones92.totum.data.targets.TargetKind
+import com.dewijones92.totum.domain.sending.Extra
+import com.dewijones92.totum.domain.sending.Reason
+import com.dewijones92.totum.domain.sending.Receiver
+import com.dewijones92.totum.domain.sending.Sending
+import com.dewijones92.totum.domain.sending.Without
 import com.dewijones92.totum.domain.toStillOrNull
 import com.dewijones92.totum.playback.VolumeBoost
 import com.dewijones92.totum.playback.cast.CastFormat
 import com.dewijones92.totum.playback.cast.CastItem
+import com.dewijones92.totum.playback.cast.SendingRecorder
 import com.dewijones92.totum.playback.cast.control.CastReading
 import com.dewijones92.totum.playback.cast.control.CastTrack
 import com.dewijones92.totum.playback.cast.control.FileKind
@@ -171,6 +177,27 @@ class ChromecastPlayerTest {
         assertTrue(instead.what.url, instead.what.url.endsWith("/hls.m3u8"))
         assertEquals("application/vnd.apple.mpegurl" to 3_000L, instead.what.contentType to instead.what.startAtMs)
         assertTrue(instead.what.picture)
+        player.stop()
+    }
+
+    @Test
+    fun `the Pi says that the boost and the silences do not reach a TV with the original, until it goes the old way`() {
+        val song = CastFixtures().tone("song.wav", 8).path
+        var told = emptyList<Sending>()
+        val player = readingPlayer()
+        player.tellsWhatItSendsTo(SendingRecorder(Receiver("LG TV")) { told = it })
+        control.format = CastFormat.HLS
+        control.takesFiles = takesAll
+
+        player.play(request(url = song, sound = SoundSettings(boost = VolumeBoost.AUTO, skipSilence = true)))
+        assertEquals(listOf(Extra.BOOST, Extra.SILENCE_SKIPPING), told.last().without.map { it.extra })
+
+        checkNotNull(control.whole.single().ifRefused?.invoke(0))
+        assertEquals(emptyList<Without>(), told.last().without)
+        assertEquals(Reason.REFUSED, told.last().tried.single().why.reason)
+
+        player.play(request(url = song))
+        assertEquals("nothing is switched on", emptyList<Without>(), told.last().without)
         player.stop()
     }
 

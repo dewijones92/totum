@@ -1,0 +1,145 @@
+package com.dewijones92.totum.playback.cast
+
+import com.dewijones92.totum.domain.VideoCodecFamily
+import com.dewijones92.totum.domain.sending.ComesFrom
+import com.dewijones92.totum.domain.sending.Made
+import com.dewijones92.totum.domain.sending.Part
+import com.dewijones92.totum.domain.sending.Reason
+import com.dewijones92.totum.domain.sending.Sending
+import com.dewijones92.totum.domain.sending.Shape
+import com.dewijones92.totum.domain.sending.StepKind
+import com.dewijones92.totum.domain.sending.Unseen
+import com.dewijones92.totum.domain.sending.Why
+import com.dewijones92.totum.domain.sending.Without
+
+/**
+ * What the stream server finds out and does, in the words of the one model (`Sending`). It decides nothing. Where no
+ * device keeps a recorder it says nothing.
+ */
+internal class SendingFacts(private val tvs: CastTvPort) {
+
+    /** [again] is for the same item sent another way, after [SendingRecorder.tryAnotherWay]. */
+    fun opened(mediaId: String, soFar: Part, again: Boolean) = tell(mediaId) {
+        if (!again) begin(mediaId)
+        about(mediaId) { copy(picture = soFar) }
+        going(StepKind.MADE_READY, mediaId)
+    }
+
+    fun repackaging(mediaId: String, percent: Int) = tell(mediaId) {
+        about(mediaId) { copy(picture = Part.Sent(Shape(), Made.Repackaged(to = Container.MP4.name))) }
+        going(StepKind.MADE_READY, mediaId, percent)
+    }
+
+    /** With no picture [sent], what [picture] said about it stays. */
+    fun madeReady(mediaId: String, sent: Part.Sent?, itsSound: Part) = tell(mediaId) {
+        about(mediaId) { copy(picture = sent ?: picture.unlessSent(), sound = itsSound) }
+        if (sent == null) notNeeded(StepKind.FETCHES_PICTURE, mediaId)
+        done(StepKind.MADE_READY, mediaId)
+    }
+
+    /** The item has no picture, or the device does not get it. */
+    fun picture(mediaId: String, notSent: Part) = tell(mediaId) {
+        about(mediaId) { copy(picture = notSent) }
+        notNeeded(StepKind.FETCHES_PICTURE, mediaId)
+    }
+
+    /** Unless it is [relayed], the device gets the address of the source, so nothing of it passes through here. */
+    fun givenAsItIs(
+        mediaId: String,
+        relayed: Boolean = false,
+        itsPicture: Part = AS_IT_IS,
+        itsSound: Part = AS_IT_IS,
+        lacks: List<Without> = emptyList(),
+    ) = tell(mediaId) {
+        begin(mediaId)
+        about(mediaId) {
+            copy(
+                picture = itsPicture,
+                sound = itsSound,
+                without = lacks,
+                from = if (relayed) from else ComesFrom.INTERNET,
+            )
+        }
+        notNeeded(StepKind.MADE_READY, mediaId)
+        if (itsPicture !is Part.Sent) notNeeded(StepKind.FETCHES_PICTURE, mediaId)
+        if (!relayed) {
+            cannotSee(StepKind.FETCHES_PICTURE, Unseen.FETCHED_ELSEWHERE, mediaId)
+            cannotSee(StepKind.FETCHES_SOUND, Unseen.FETCHED_ELSEWHERE, mediaId)
+        }
+    }
+
+    fun fetchesTheFile(mediaId: String, picture: Boolean) = tell(mediaId) {
+        done(StepKind.ASKED_TO_PLAY, mediaId)
+        if (picture) done(StepKind.FETCHES_PICTURE, mediaId)
+        done(StepKind.FETCHES_SOUND, mediaId)
+    }
+
+    fun anotherWayThanTheOriginal(mediaId: String, why: Why) = tell(mediaId) {
+        tryAnotherWay(mediaId, why)
+        about(mediaId) { copy(without = emptyList()) }
+    }
+
+    fun noAddress(mediaId: String) = tell(mediaId) {
+        begin(mediaId)
+        failed(StepKind.MADE_READY, Why(Reason.NO_ADDRESS), mediaId)
+    }
+
+    /**
+     * The device asked for [what] and got it. Picture and sound of a relayed stream can come in the same pieces, so
+     * there the start counts for both.
+     */
+    fun fetched(mediaId: String, what: String) = tell(mediaId) {
+        when {
+            what == HlsRelay.ENTRY -> {
+                done(StepKind.ASKED_TO_PLAY, mediaId)
+                done(StepKind.FETCHES_PICTURE, mediaId)
+                done(StepKind.FETCHES_SOUND, mediaId)
+            }
+            CastFormat.isManifest(what) -> {
+                done(StepKind.ASKED_TO_PLAY, mediaId)
+                going(StepKind.FETCHES_PICTURE, mediaId)
+                going(StepKind.FETCHES_SOUND, mediaId)
+            }
+            what.startsWith("video") -> done(StepKind.FETCHES_PICTURE, mediaId)
+            what.startsWith("audio/") && what != SOUND_START -> done(StepKind.FETCHES_SOUND, mediaId)
+        }
+    }
+
+    fun fetchesNow(mediaId: String, height: Int) = tell(mediaId) {
+        about(mediaId) {
+            val sent = picture as? Part.Sent
+            if (sent == null) this else copy(picture = sent.copy(heightNow = height.takeIf { it != sent.what.height }))
+        }
+    }
+
+    fun asksForNothing(mediaId: String) = tell(mediaId) { hangs(StepKind.FETCHES_SOUND, mediaId) }
+
+    fun cannotFetch(mediaId: String, why: Why) = tell(mediaId) { failed(StepKind.FETCHES_SOUND, why, mediaId) }
+
+    /** [what] is what the device asked for and did not get. */
+    fun failed(mediaId: String, what: String, why: Why) = tell(mediaId) {
+        failed(if (CastFormat.isManifest(what)) StepKind.MADE_READY else StepKind.FETCHES_SOUND, why, mediaId)
+    }
+
+    /** What failed because of [why] works after all. */
+    fun overcome(mediaId: String, why: Why) = tell(mediaId) { takeBack(why, mediaId) }
+
+    fun about(mediaId: String, facts: Sending.() -> Sending) = tell(mediaId) { about(mediaId, facts) }
+
+    private inline fun tell(mediaId: String, what: SendingRecorder.() -> Unit) {
+        tvs.sendings(mediaId)?.what()
+    }
+
+    companion object {
+        private const val SOUND_START = "audio/init.mp4"
+        val AS_IT_IS = Part.Sent(Shape(), Made.AsItIs)
+
+        fun containerOf(type: String): String =
+            (SharedFiles.endingOf(type) ?: type.substringAfter('/')).uppercase()
+
+        fun shapeOf(codecs: String?, height: Int?, container: Container? = null): Shape =
+            Shape(VideoCodecFamily.of(codecs)?.name ?: codecs, container?.name, height)
+    }
+}
+
+private fun Part.unlessSent(): Part = if (this is Part.Sent) Part.Unknown else this

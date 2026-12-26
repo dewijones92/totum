@@ -8,6 +8,7 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.targets.Target
 import com.dewijones92.totum.data.targets.TargetKind
 import com.dewijones92.totum.domain.CastScreen
+import com.dewijones92.totum.domain.sending.SendWay
 import com.dewijones92.totum.playback.cast.CastFormat
 import com.dewijones92.totum.playback.cast.control.CastControl
 import com.dewijones92.totum.playback.cast.control.CastLoad
@@ -148,6 +149,7 @@ internal class FirstReachableControl(
             lostHandler = value
         }
 
+    override val way: SendWay get() = current.way
     override val format: CastFormat get() = current.format
     override val showsPictures: Boolean get() = current.showsPictures
     override val showsStills: Boolean get() = current.showsStills

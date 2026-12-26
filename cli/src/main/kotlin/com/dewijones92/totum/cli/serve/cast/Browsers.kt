@@ -7,6 +7,7 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.targets.Target
 import com.dewijones92.totum.data.targets.TargetKind
 import com.dewijones92.totum.domain.CastScreen
+import com.dewijones92.totum.domain.sending.SendWay
 import com.dewijones92.totum.playback.cast.RoutedStream
 import com.dewijones92.totum.playback.cast.Screen
 import com.dewijones92.totum.playback.cast.ScreenHost
@@ -148,6 +149,8 @@ internal class BrowserControl(
     override var onEnded: (failed: Boolean) -> Unit = {}
     override var onLost: (reason: String) -> Unit = {}
     override var onPlaysNow: (playing: Boolean) -> Unit = {}
+
+    override val way: SendWay get() = SendWay.BROWSER
 
     override val screen: CastScreen? get() = screenProfile(screens.screenOf(screenId))
 

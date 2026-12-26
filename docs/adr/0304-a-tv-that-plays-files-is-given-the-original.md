@@ -68,7 +68,10 @@ The kind of file (type and codec) is remembered until the device is let go, so t
 nothing is held against the device. A film that has played and then fails is told as before.
 
 **The volume boost and Skip silences do not reach a TV that plays the original**, because the file is not touched. The choice is the
-picture or the song over the setting. On a speaker they work as before.
+picture or the song over the setting. On a speaker they work as before. The card of [ADR 303](0303-one-card-says-what-is-happening-while-something-is-sent.md)
+says so under "What does not work this way", with the original as the reason, and only for what is switched on. For a film only the boost is
+named, because the silences of a film were never cut. When the original is refused the lines go, for the old way has both again, and the
+refused original stands under "Tried before".
 
 ## Limits
 

@@ -4,6 +4,7 @@ import com.dewijones92.totum.cli.serve.relay.SoundCut
 import com.dewijones92.totum.cli.serve.sound.ProcessedSound
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.targets.SoundSettings
+import com.dewijones92.totum.playback.VolumeBoost
 import com.dewijones92.totum.playback.cast.CastFormat
 import com.dewijones92.totum.playback.cast.CastItem
 import com.dewijones92.totum.playback.cast.CastOutPaths
@@ -35,7 +36,9 @@ internal class PiStreams(
     private val mayAskYouTubeAgain: () -> Boolean = { true },
     lookMs: Long = CastStreamServer.LOOK_MS,
 ) {
-    private class Playing(val sound: SoundSettings, val durationUs: Long?)
+    private class Playing(item: CastItem, val sound: SoundSettings) {
+        val durationUs: Long? = item.durationMs?.let { it * MICROS_PER_MS }
+    }
 
     private val tvs = PiCastTvs()
     private val playing = ConcurrentHashMap<String, Playing>()
@@ -61,9 +64,10 @@ internal class PiStreams(
         alsoServes = { request -> lanCheck(request) ?: relay.handle(request) },
         upstream = upstream,
         lookMs = lookMs,
+        boosts = { id -> (playing[id]?.sound ?: SoundSettings()).boost != VolumeBoost.OFF },
     )
 
-    val originals = PiOriginals(server, tvs)
+    val originals = PiOriginals(server, tvs) { item, sound -> playing[item.mediaId] = Playing(item, sound) }
 
     val available: Boolean get() = base != null
 
@@ -81,7 +85,7 @@ internal class PiStreams(
 
     fun urlFor(tv: PiCastTv, item: CastItem, sound: SoundSettings, format: CastFormat = CastFormat.DASH): String? {
         tvs.expect(item.mediaId, tv)
-        playing[item.mediaId] = Playing(sound, item.durationMs?.let { it * MICROS_PER_MS })
+        playing[item.mediaId] = Playing(item, sound)
         return server.urlFor(item, format).also {
             Diag.log(
                 "cast-target",
@@ -103,7 +107,7 @@ internal class PiStreams(
         format: CastFormat = CastFormat.DASH,
     ): OpenedCast? {
         tvs.expect(item.mediaId, tv)
-        playing[item.mediaId] = Playing(sound, item.durationMs?.let { it * MICROS_PER_MS })
+        playing[item.mediaId] = Playing(item, sound)
         return server.openFor(item, format).also {
             Diag.log(
                 "cast-out",

@@ -1,6 +1,7 @@
 package com.dewijones92.totum.playback.cast.control
 
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.domain.sending.SendWay
 import com.dewijones92.totum.playback.cast.CastFormat
 
 @Suppress("TooManyFunctions", "LongParameterList")
@@ -13,6 +14,8 @@ public class DlnaControl(
     private val polls: Boolean = true,
     loadHttp: UpnpHttp = JdkUpnpHttp(LOAD_TIMEOUT_MS),
 ) : CastControl {
+
+    override val way: SendWay get() = SendWay.DLNA
 
     override val format: CastFormat get() = CastFormat.HLS
 

@@ -100,7 +100,7 @@ internal fun CastStartEnd.asTvConnection(): TvConnection = when (this) {
     is CastStartEnd.LeftForAnother -> TvConnection.Failed("$other was chosen instead")
     is CastStartEnd.Problem -> TvConnection.Failed(
         when (trouble) {
-            CastTrouble.FAILED -> "the connection failed"
+            CastTrouble.FAILED, CastTrouble.NOT_REACHED -> "the connection failed"
             CastTrouble.NOT_THERE -> "the TV is not there now"
             CastTrouble.SAID_NOTHING, CastTrouble.NOT_PICKED_UP -> "the TV did not answer"
         },
