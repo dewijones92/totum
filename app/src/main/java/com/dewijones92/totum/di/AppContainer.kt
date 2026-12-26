@@ -461,6 +461,7 @@ import com.dewijones92.totum.ui.ask.AskLatest
 import com.dewijones92.totum.ui.ask.AskStatePorts
 import com.dewijones92.totum.ui.ask.AskStateSource
 import com.dewijones92.totum.ui.ask.PASSED_OVER_STATS
+import com.dewijones92.totum.ui.cast.SendingCardOpen
 import com.dewijones92.totum.ui.common.ChannelChooser
 import com.dewijones92.totum.ui.common.KeptTally
 import com.dewijones92.totum.ui.common.formatClock
@@ -630,6 +631,7 @@ interface AppContainer {
     val pendingDownloadDeletes: PendingDownloadDeletes? get() = null
     val kidLock: KidLock
     val gestureLock: GestureLock
+    val sendingCardOpen: SendingCardOpen
     val kidTv: KidTv? get() = null
     val kidsCorner: KidsCorner
     val ownVoice: OwnVoice
@@ -1524,6 +1526,8 @@ class DefaultAppContainer(
     override val kidLock: KidLock = KidLock()
 
     override val gestureLock: GestureLock = GestureLock(sharedPrefsGestureLockStore(context))
+
+    override val sendingCardOpen: SendingCardOpen = SendingCardOpen.keptOnThisPhone(context)
 
     override val kidTv: KidTv by lazy { kidTvFor(this, context) }
 

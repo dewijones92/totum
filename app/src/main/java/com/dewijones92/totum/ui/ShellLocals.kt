@@ -9,6 +9,7 @@ import com.dewijones92.totum.navigation.TopLevelDestination
 import com.dewijones92.totum.playback.SkipDirection
 import com.dewijones92.totum.ui.cast.LocalNearbyDevices
 import com.dewijones92.totum.ui.cast.LocalScreenControl
+import com.dewijones92.totum.ui.cast.LocalSendingCardOpen
 import com.dewijones92.totum.ui.cast.rememberCastingTo
 import com.dewijones92.totum.ui.common.LocalCastingTo
 import com.dewijones92.totum.ui.common.LocalExpandPlayer
@@ -41,6 +42,7 @@ internal fun ProvideShellLocals(
         LocalQueueSkip provides rememberQueueSkip(container),
         LocalScreenControl provides container.playbackController,
         LocalNearbyDevices provides container.nearbyDevices,
+        LocalSendingCardOpen provides container.sendingCardOpen,
         // Peeking opens the player, and the shell is what owns "open".
         LocalExpandPlayer provides openPlayer,
         LocalOpenSearch provides rememberSearchOpener(tabs, selected),

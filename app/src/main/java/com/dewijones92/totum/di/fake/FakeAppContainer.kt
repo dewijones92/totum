@@ -164,6 +164,7 @@ import com.dewijones92.totum.shuffle.AppSourcePages
 import com.dewijones92.totum.shuffle.ShuffleAll
 import com.dewijones92.totum.stars.Stars
 import com.dewijones92.totum.stats.StatsLog
+import com.dewijones92.totum.ui.cast.SendingCardOpen
 import com.dewijones92.totum.ui.common.ChannelChooser
 import com.dewijones92.totum.ui.player.GestureLock
 import com.dewijones92.totum.ui.player.InMemoryGestureLockStore
@@ -239,6 +240,7 @@ class FakeAppContainer(
     override val kidLock: KidLock = KidLock(),
     override val autoDownloadsPausedForRoom: StateFlow<DownloadRoom?> = MutableStateFlow(null),
     override val gestureLock: GestureLock = GestureLock(InMemoryGestureLockStore()),
+    override val sendingCardOpen: SendingCardOpen = SendingCardOpen(),
     override val feedCache: FeedCache = NoOpFeedCache,
     override val channelLatestUploads: ChannelLatestUploads = ChannelLatestUploads(
         fetcher = { FetchResult.Failure("no network in the fake") },

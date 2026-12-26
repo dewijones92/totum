@@ -37,6 +37,10 @@ public fun Sending.now(paused: Boolean = false): SendNow {
 public val Sending.isPlaying: Boolean
     get() = steps.any { it.kind == StepKind.PLAYING && it.state is StepState.Done }
 
+/** Why it does not play. Null while nothing has failed. */
+public val Sending.failure: Why?
+    get() = steps.firstOfState<StepState.Failed>()?.second?.why
+
 /** Whether the steps open by themselves: only while one of them hangs or has failed. */
 public val Sending.needsALook: Boolean
     get() = steps.any { it.state is StepState.Hangs || it.state is StepState.Failed }

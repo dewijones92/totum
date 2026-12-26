@@ -49,6 +49,8 @@ class SendingTest {
         assertFalse(sending(going).needsALook)
         assertTrue(sending(hangs).needsALook)
         assertTrue(sending(failed).needsALook)
+        assertEquals((sending(failed).now() as SendNow.Failed).why, sending(failed).failure)
+        assertEquals(null, sending(hangs).failure)
     }
 
     @Test
