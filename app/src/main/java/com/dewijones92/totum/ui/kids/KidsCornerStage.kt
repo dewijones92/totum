@@ -43,8 +43,12 @@ import com.dewijones92.totum.diagnostics.quick.KeepOutOfReports
 import com.dewijones92.totum.kidlock.KidLock
 import com.dewijones92.totum.kids.KidsCorner
 import com.dewijones92.totum.kids.KidsVoice
+import com.dewijones92.totum.kids.Noise
 import com.dewijones92.totum.kids.Round
 import com.dewijones92.totum.kids.Rounds
+import com.dewijones92.totum.kids.mango.Happening
+import com.dewijones92.totum.kids.mango.Squeak
+import com.dewijones92.totum.kids.mango.Wardrobe
 import com.dewijones92.totum.theme.KidsLight
 import com.dewijones92.totum.theme.KidsMapSea
 import com.dewijones92.totum.ui.common.UnlockIcon
@@ -53,6 +57,9 @@ import com.dewijones92.totum.ui.common.bringsUpTheWayOut
 import com.dewijones92.totum.ui.common.rememberAnimatorScale
 import com.dewijones92.totum.ui.common.rememberUnlockPeek
 import com.dewijones92.totum.ui.player.FullscreenEffect
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import kotlin.random.Random
 
@@ -96,7 +103,7 @@ internal fun WithAWayOut(pinned: Boolean, onUnlock: (why: String) -> Unit, games
     BoxWithConstraints(
         Modifier.fillMaxSize().testTag(KIDS_STAGE_TAG).semantics { contentDescription = label }.then(touches),
     ) {
-        games()
+        CompositionLocalProvider(LocalAWayOutMayCome provides !pinned, content = games)
         if (!pinned) {
             val wide = roomIn(constraints).wide
             Box(Modifier.fillMaxSize().safeDrawingPadding()) {
@@ -120,6 +127,8 @@ internal fun KidsGames(
     val halt = remember { Halt() }
     val company = rememberCompany()
     val clock = rememberSceneClock(watched = company.here)
+    val mascot = rememberMascot(clock, travels?.voyage?.wardrobe ?: Wardrobe()) { Squeak.of(it)?.let(voice::squeak) }
+    Listens(mascot, voice)
     val speed = rememberAnimatorScale()
     val moves = speed > 0f
     val now = visit.round
@@ -132,11 +141,16 @@ internal fun KidsGames(
         firstToPass = firstToPass.takeIf { now == null },
         falls = pace.falls,
     )
+    SideEffect {
+        visit.tells = mascot::feels
+        travels?.tells = mascot::feels
+    }
     SideEffect { pace.now(if (away != null) Showing.VOYAGE else showing(now, halt), falling = weather.falls) }
     LaunchedEffect(Unit) { Diag.log(KidsCorner.TAG, "this visit has ${weather.name.lowercase()}, moving=$moves") }
     val land = landOf(now?.let(::placeOf) ?: halt.place, air)
-    CompositionLocalProvider(LocalWritten provides written) {
-        BoxWithConstraints(Modifier.fillMaxSize().background(land.sky.last()).noticing(company)) {
+    CompositionLocalProvider(LocalWritten provides written, LocalMango provides mascot) {
+        val touched = Modifier.noticing(company, mascot::looksAt) { mascot.feels(Happening.Touched) }
+        BoxWithConstraints(Modifier.fillMaxSize().background(land.sky.last()).then(touched)) {
             val room = roomIn(constraints)
             val look = Look(land, clock, room)
             if (away != null) {
@@ -151,6 +165,7 @@ internal fun KidsGames(
                     TheFourGames(visit, air.night, halt, look, voice, travels)
                 } else {
                     RoundScreen(now, visit, look, voice) {
+                        voice.squeak(Noise.TOOT.sound)
                         halt.depart(now, room.friends, moves)
                         visit.over()
                     }
@@ -164,6 +179,13 @@ internal fun KidsGames(
         }
     }
     halt.trip?.let { Rolls(it, speed) }
+}
+
+@Composable
+private fun Listens(mascot: Mascot, voice: KidsVoice) = LaunchedEffect(mascot, voice) {
+    voice.saying.map { it != null }.distinctUntilChanged().drop(1).collect { speaks ->
+        mascot.feels(if (speaks) Happening.Asked else Happening.AskedAndDone)
+    }
 }
 
 private fun Travels.onTheMap(visit: Visit, halt: Halt): Travels? =

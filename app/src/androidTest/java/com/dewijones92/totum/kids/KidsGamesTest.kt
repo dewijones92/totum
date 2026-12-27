@@ -167,7 +167,7 @@ class KidsGamesTest {
     }
 
     @Test
-    fun sidewaysTheDragonStandsBesideThePictures() {
+    fun sidewaysMangoStandsBesideThePictures() {
         games.show(games.finding, widthDp = 800, heightDp = 360)
         games.assertBigEnough(count = 2)
         compose.onNodeWithTag(KIDS_AGAIN_TAG).assertIsDisplayed()

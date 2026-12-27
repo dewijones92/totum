@@ -140,6 +140,22 @@ val KidsSpoon = Color(0xFFB9773F)
 val KidsSponge = listOf(Color(0xFFFFD98A), Color(0xFFFFB45C))
 val KidsCream = listOf(Color(0xFF8FD3FF), Color(0xFFFFB3CB))
 val KidsPlate = Color(0xFFDFE9F5)
+
+val KidsHoney = listOf(Color(0xFFFFCB66), Color(0xFFF3A63A), Color(0xFFD47D22))
+val KidsMuzzle = listOf(Color(0xFFFFF8E6), Color(0xFFFBD9A0))
+val KidsFur = listOf(Color(0xFFB06527), Color(0xFF7D4216), Color(0xFFC98038))
+val KidsBrow = Color(0xFFB87324)
+val KidsLook = Color(0xFF33243F)
+val KidsBlush = Color(0xFFFF8F6B)
+val KidsMouth = listOf(Color(0xFF7C2440), Color(0xFFFF8B8B))
+val KidsScarf = listOf(Color(0xFF46B566), Color(0xFF6FD07F), Color(0xFF2F9A52))
+val KidsPebble = listOf(Color(0xFF8FA6C4), Color(0xFFE6EEFB), Color(0xFF5F789C))
+val KidsCap = listOf(Color(0xFF3F7FD6), Color(0xFF2B5FA8))
+val KidsGold = Color(0xFFFFD23F)
+val KidsStraw = listOf(Color(0xFFF6DC8C), Color(0xFFCF9D4A))
+val KidsToy = Color(0xFFE8503A)
+val KidsGlass = Color(0xFF5CC8F5)
+
 val KidsFlame = Color(0xFFFF9A2B)
 val KidsPaints = listOf(
     Color(0xFFF2583E),

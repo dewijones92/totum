@@ -39,7 +39,9 @@ import com.dewijones92.totum.kids.BakingStep
 import com.dewijones92.totum.kids.Dot
 import com.dewijones92.totum.kids.KidsVoice
 import com.dewijones92.totum.kids.Luggage
+import com.dewijones92.totum.kids.Noise
 import com.dewijones92.totum.kids.Stirring
+import com.dewijones92.totum.kids.mango.Happening
 import com.dewijones92.totum.theme.KidsBatter
 import com.dewijones92.totum.theme.KidsCounter
 import com.dewijones92.totum.theme.KidsKitchen
@@ -61,7 +63,11 @@ internal fun BakeryStop(travels: Travels, look: Look, voice: KidsVoice) {
         baking = next
         if (next.cake.baked) travels.keep(Luggage(friends, next.cake))
     }
-    LaunchedEffect(baking.step) { asked?.let { travels.say(it) } }
+    var rings: Noise? by remember { mutableStateOf(null) }
+    LaunchedEffect(baking.step) {
+        asked?.let { travels.say(it, after = rings) }
+        rings = null
+    }
     LaunchedEffect(baking.finished) {
         if (!baking.finished) return@LaunchedEffect
         delay(STANDS_MS * 2)
@@ -75,7 +81,8 @@ internal fun BakeryStop(travels: Travels, look: Look, voice: KidsVoice) {
                 BakingStep.EGGS -> Eggs(board, baking) { egg ->
                     if (egg in baking.cracked) return@Eggs
                     now(baking.crack(egg))
-                    travels.count(baking.cracked.size)
+                    travels.count(baking.cracked.size, after = Noise.CRACK)
+                    travels.tells(Happening.InPlace)
                 }
                 BakingStep.STIR -> Bowl(
                     board = board,
@@ -83,13 +90,17 @@ internal fun BakeryStop(travels: Travels, look: Look, voice: KidsVoice) {
                     onStir = { at, middle -> now(baking.stir(at, middle)) },
                     onLift = { now(baking.copy(stirring = baking.stirring.lifted())) },
                 )
-                BakingStep.OVEN -> Oven(board, baking) { now(baking.bake(LAYERS)) }
+                BakingStep.OVEN -> Oven(board, baking) {
+                    rings = Noise.BELL
+                    now(baking.bake(LAYERS))
+                }
                 BakingStep.ICING -> Icing(board, baking.cake, travels) { now(baking.copy(cake = it)) }
                 BakingStep.FRUIT -> Fruit(board, baking.cake, travels) { now(baking.copy(cake = it)) }
                 BakingStep.CANDLES -> Candles(board, baking, travels) { which ->
                     if (which in baking.onTheCake) return@Candles
                     now(baking.candle(which))
                     travels.count(baking.cake.candles)
+                    travels.tells(Happening.InPlace)
                 }
             }
         }
