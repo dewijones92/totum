@@ -311,3 +311,4 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 303 | [One card says what is happening while something is sent to a TV or speaker, and why](0303-one-card-says-what-is-happening-while-something-is-sent.md) | Accepted |
 | 304 | [A TV that plays files is given the original](0304-a-tv-that-plays-files-is-given-the-original.md) | Accepted |
 | 305 | [A karaoke song is kept by its id, and looked up when it plays](0305-a-karaoke-song-is-kept-by-its-id-and-looked-up-when-it-plays.md) | Accepted |
+| 309 | [YouTube comments support sorting, pagination, rich badges, clickable timestamps and a per-video cache](0309-youtube-comments-support-sorting-pagination-badges-timestamps-and-per-video-cache.md) | Accepted |
