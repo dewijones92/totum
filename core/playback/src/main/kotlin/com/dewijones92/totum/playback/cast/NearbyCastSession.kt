@@ -33,10 +33,10 @@ internal class NearbyCastSession(
     private val streams: CastStreams,
     private val status: CastStatus,
     private val session: ScreenSession,
+    private val totumTv: (DiscoveredDevice) -> CastControl? = { null },
     private val upnpHttp: (timeoutMs: Int?) -> UpnpHttp = { ms ->
         if (ms == null) JdkUpnpHttp() else JdkUpnpHttp(ms)
     },
-    private val totumTv: (DiscoveredDevice) -> CastControl? = { null },
 ) {
     private val main = Handler(Looper.getMainLooper())
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)

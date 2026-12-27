@@ -511,8 +511,9 @@ public class PlaybackService : MediaSessionService() {
             streams = streams,
             status = castStatus,
             session = sessionHooks,
+            totumTv = { screens?.totumTv(it) },
             upnpHttp = { timeoutMs -> WifiLanNetwork.upnpHttp(this, timeoutMs) },
-        ) { screens?.totumTv(it) }
+        )
         nearbySession.player.addListener(watchTheTv(nearbySession.player))
         nearbySession.player.addListener(SendingWatch(castStatus::sendings))
         screens?.observe(nearbySession.player)
