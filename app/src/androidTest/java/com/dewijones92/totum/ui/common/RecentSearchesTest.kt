@@ -77,7 +77,7 @@ class RecentSearchesTest {
     @Test
     fun `a long press forgets a recent search on every kind of list`() {
         val picked = mutableListOf<String>()
-        val shown = mutableStateOf(listOf("peep show", "tennis"))
+        val shown = mutableStateOf(listOf("pond show", "tennis"))
         composeTestRule.setContent {
             RecentChips(shown.value, onPick = { picked += it }, onRemove = { gone -> shown.value = shown.value - gone })
         }

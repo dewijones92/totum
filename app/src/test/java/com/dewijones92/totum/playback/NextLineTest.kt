@@ -19,7 +19,7 @@ import org.junit.Test
 
 class NextLineTest {
 
-    private val peep = QueueGroup("peep", "Peep Show")
+    private val peep = QueueGroup("peep", "Pond Show")
     private val other = QueueGroup("other", "Other")
 
     private fun entry(id: String, group: QueueGroup? = null, kind: MediaContentKind = MediaContentKind.STANDARD) =

@@ -12,7 +12,7 @@ updated: 2026-11-27
 
 ## Context
 
-Dewi, 2026-10-29, about his Backpacker Ben / Carry On Cat / Bald and Bankrupt group: *"make it clear once I go into
+Dewi, 2026-10-29, about his Backpacker Bix / Carry On Cod / Bare and Buoyant group: *"make it clear once I go into
 the app … there's new ones there, and I want to have notifications if there's new ones … Obviously, I want to be able
 to CRUD these things."* Groups were a chip on the Videos tab only (behind Show videos), with no notion of new, and
 managed only from a dialog on a channel page. His answers: a **Library tile** per group plus the chip; **"N new" and

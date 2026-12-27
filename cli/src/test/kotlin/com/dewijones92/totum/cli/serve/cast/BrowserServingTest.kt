@@ -4,6 +4,7 @@ import com.dewijones92.totum.cli.serve.browserAddressOf
 import com.dewijones92.totum.cli.serve.sound.ProcessedSound
 import com.dewijones92.totum.cli.serve.targets.TargetDecks
 import com.dewijones92.totum.cli.serve.targets.TargetSounds
+import com.dewijones92.totum.common.testing.TestPorts
 import com.dewijones92.totum.data.targets.TargetKind
 import com.dewijones92.totum.playback.cast.ScreenCaller
 import kotlinx.coroutines.CoroutineScope
@@ -19,12 +20,11 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.net.ServerSocket
 import java.nio.file.Files
 
 class BrowserServingTest {
 
-    private val port = ServerSocket(0).use { it.localPort }
+    private val port = TestPorts.free()
     private val screens = BrowserScreens(pollWaitMs = 0)
     private val streams = PiStreams(ProcessedSound(), "http://127.0.0.1:$port", port)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)

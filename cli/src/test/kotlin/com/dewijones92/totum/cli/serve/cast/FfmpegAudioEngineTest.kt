@@ -2,6 +2,7 @@ package com.dewijones92.totum.cli.serve.cast
 
 import com.dewijones92.totum.cli.serve.sound.AdtsFrames
 import com.dewijones92.totum.cli.serve.sound.ProcessedSound
+import com.dewijones92.totum.common.testing.TestPorts
 import com.dewijones92.totum.data.targets.SoundSettings
 import com.dewijones92.totum.playback.cast.AacFormat
 import com.dewijones92.totum.playback.cast.Fmp4Aac
@@ -100,7 +101,7 @@ class FfmpegAudioEngineTest {
 
     @Test
     fun `an input ffmpeg cannot open is an unreachable source that carries ffmpeg's own words, not an empty end`() {
-        val closedPort = java.net.ServerSocket(0).use { it.localPort }
+        val closedPort = TestPorts.free()
         val sink = RecordingSink()
         val engine = FfmpegAudioEngine(
             "t",

@@ -166,7 +166,7 @@ class SubscriptionImporterTest {
 
     private val warFronts = SubscribedChannel(
         channelId = "UCbbbbbbbbbbbbbbbbbbbbbb",
-        title = "WarFronts",
+        title = "WharfFronts",
         channelUrl = HttpUrl.of("https://www.youtube.com/channel/UCbbbbbbbbbbbbbbbbbbbbbb"),
         avatarUrl = null,
     )

@@ -12,7 +12,11 @@ internal enum class Kind(val label: String, val shows: Shows) {
     SAVED_FILM("a film saved on the phone (H.264)", Shows.FILM),
     KARAOKE("a karaoke film from its page", Shows.FILM),
     PHONE_VIDEO("a video from the phone's camera (HEVC)", Shows.FILM),
+    UPRIGHT_VIDEO("the same, filmed upright", Shows.FILM),
+    FILM_IN_PIECES("a film in pieces, picture and sound in one file", Shows.FILM),
+    PIECES_WITH_NO_INDEX("the same, with no index", Shows.FILM),
     YOUTUBE("a video whose picture and sound come apart, as YouTube gives it", Shows.FILM),
+    YOUTUBE_SOUND("only the sound of such a video", Shows.SONG),
     SONG_WITH_A_VIDEO("a song that has a video", Shows.FILM),
     LIVE("a live stream", Shows.FILM),
     PODCAST("a podcast from the web", Shows.SONG),
@@ -31,7 +35,7 @@ internal enum class Step(val label: String) {
     ;
 
     fun appliesTo(kind: Kind): Boolean = when (kind) {
-        Kind.PHOTO -> this == START
+        Kind.PHOTO, Kind.UPRIGHT_VIDEO -> this == START
         Kind.LIVE -> this == START || this == NEXT || this == END
         Kind.SONG -> this != SOUND_FIRST
         Kind.SAVED_FILM -> true
@@ -68,32 +72,19 @@ private const val NO_PHOTOS = "Totum sends no photo over DLNA yet"
 
 private val PHOTO_GAP = Gap(setOf(Kind.PHOTO), Step.entries.toSet(), NO_PHOTOS)
 
-private val PLAYS = setOf(Step.START, Step.KEPT_PLACE, Step.SEEK, Step.PAUSE)
-
-private val HEVC_GAP = Gap(
-    setOf(Kind.PHONE_VIDEO),
-    PLAYS,
-    "Totum takes a TV it does not know for one that shows no HEVC, so it sends the sound alone",
-)
-
 private val ANDROID_KODI_GAPS = listOf(
     Gap(
-        setOf(Kind.SONG, Kind.PODCAST),
-        Step.entries.toSet(),
-        "Kodi's song player tries a jump before it plays, and a jump breaks any list of fMP4 pieces there",
-    ),
-    Gap(
-        setOf(Kind.SAVED_FILM, Kind.KARAOKE, Kind.YOUTUBE, Kind.SONG_WITH_A_VIDEO),
+        setOf(Kind.YOUTUBE, Kind.SONG_WITH_A_VIDEO),
         setOf(Step.KEPT_PLACE, Step.SEEK, Step.PAUSE, Step.SOUND_FIRST),
         "Kodi 21.3 for Android loses any list of fMP4 pieces at a jump; the plain file and TS pieces work",
     ),
 )
 
-private val KODI_GAPS = listOf(PHOTO_GAP, HEVC_GAP)
+private val KODI_GAPS = listOf(PHOTO_GAP)
 
 internal class CastBay : Receiver {
     override val name = "CastBay"
-    override val gaps = listOf(PHOTO_GAP, HEVC_GAP)
+    override val gaps = listOf(PHOTO_GAP)
 
     override fun seen(): Seen {
         val loaded = said("adb", "logcat", "-d", "-s", "AirPlayManager:I").lines()
@@ -111,10 +102,7 @@ internal class CastBay : Receiver {
 
 internal class CastBayOverAirPlay : Receiver {
     override val name = "CastBay over AirPlay"
-    override val gaps = listOf(
-        Gap(setOf(Kind.PHOTO), Step.entries.toSet(), "Totum sends no photo over AirPlay yet"),
-        HEVC_GAP,
-    )
+    override val gaps = listOf(Gap(setOf(Kind.PHOTO), Step.entries.toSet(), "Totum sends no photo over AirPlay yet"))
 
     override fun control() = AirPlayControl("127.0.0.1", name, wanted("TOTUM_AIRPLAY_PORT").toInt())
 

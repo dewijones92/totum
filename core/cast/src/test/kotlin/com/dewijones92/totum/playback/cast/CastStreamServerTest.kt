@@ -1,5 +1,6 @@
 package com.dewijones92.totum.playback.cast
 
+import com.dewijones92.totum.common.testing.TestPorts
 import com.dewijones92.totum.domain.sending.Sending
 import com.dewijones92.totum.domain.sending.StepKind
 import com.dewijones92.totum.domain.sending.StepState
@@ -12,12 +13,11 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
-import java.net.ServerSocket
 import java.nio.file.Files
 
 class CastStreamServerTest {
 
-    private val port = ServerSocket(0).use { it.localPort }
+    private val port = TestPorts.free()
     private val host = FakeCastHost("http://pi:$port")
     private val tv = FakeCastTv()
     private val engines = mutableListOf<FakeAudioEngine>()
@@ -189,6 +189,17 @@ class CastStreamServerTest {
         repeat(8) { server.urlFor(sound("item$it")) }
 
         assertEquals((0..1).toList(), engines.indices.filter { engines[it].closed })
+    }
+
+    @Test
+    fun `the stream a TV plays from is still there after the next item was changed many times`() {
+        val playing = server.urlFor(sound("playing"))!!.substringBeforeLast('/')
+        assertEquals(200, get("$playing/audio/0.m4s").first)
+
+        repeat(12) { server.urlFor(sound("next$it")) }
+
+        assertEquals(200, get("$playing/audio/1.m4s").first)
+        assertEquals((1..7).toList(), engines.indices.filter { engines[it].closed })
     }
 
     @Test

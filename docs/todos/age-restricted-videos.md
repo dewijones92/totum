@@ -168,7 +168,7 @@ we have one, which is the advantage to spend.
 ## The two videos that started this were never age-restricted
 
 Report 0.1.289's failures, `skUpycGyI_A` and `goQ3z52qqD4`, are **Paramount+ paid content** —
-"Yogurt Shop / Pizzeria" (a Nathan For You episode) and "The Dictator" (a film), both on the
+"Yoghurt Shed / Bakery" (a Norman For You episode) and "The Dictaphone" (a film), both on the
 `Paramount+ Global` channel. The signed-in TV client's `"This video requires payment to watch"`
 was **literally true**, and an earlier version of this document dismissed it as misdirection.
 

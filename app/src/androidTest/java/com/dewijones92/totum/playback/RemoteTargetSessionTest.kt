@@ -137,7 +137,7 @@ class RemoteTargetSessionTest {
             id,
             "feed",
             title,
-            author = "The Rest Is Football",
+            author = "The Rest Is Footwear",
             thumbnailUrl = art.url,
             mediaUrl = "https://example.com/$id.mp3",
             contentKind = "STANDARD",
@@ -216,7 +216,7 @@ class RemoteTargetSessionTest {
 
         assertEquals("Episode two", title.toString())
         assertTrue("the device and its state are on the second line: $artist", "📺 LG TV · ▶️ Playing" in "$artist")
-        assertTrue("the author is there too: $artist", "The Rest Is Football" in artist.toString())
+        assertTrue("the author is there too: $artist", "The Rest Is Footwear" in artist.toString())
         assertEquals(600_000L, length)
         assertTrue(playWhenReady)
         assertTrue("next is offered", next)

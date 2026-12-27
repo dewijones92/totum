@@ -133,7 +133,7 @@ def versions():
 
 # Ask the ANDROID player client as well as yt-dlp's defaults.
 #
-# Made-for-kids videos — Ms Rachel and everything like her — serve NO playable streams to
+# Made-for-kids videos — Ms Rowena and everything like her — serve NO playable streams to
 # any default client. Measured against this exact yt-dlp (2026.07.04) on 2026-07-30: tv,
 # tv_embedded, web, web_safari, mweb, ios, android_vr and web_embedded each returned zero
 # audio/video formats (the web client returns only storyboards, and tv reports "DRM
@@ -1273,7 +1273,7 @@ def download(url, target_dir, format_id, listener, ffmpeg_location, sponsorblock
         # Proven on-device: an https input gives "Protocol not found", and its protocol list
         # holds only file/pipe/hls/concat. yt-dlp reaches for its ffmpeg *downloader* for
         # m3u8 and live formats, which then fails with the singularly unhelpful "ffmpeg
-        # exited with code 8" — the unexplained download failure in a real report (Novara
+        # exited with code 8" — the unexplained download failure in a real report (Norvale
         # Media, 0.1.201). "native" tells yt-dlp to use no external downloader at all, which
         # covers non-live HLS and live DASH; ffmpeg is then only ever asked to merge local
         # files, which is exactly what a remux-only build is for.

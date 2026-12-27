@@ -67,7 +67,8 @@ the same `/cast-out/<link>/`, absolute, https, on the public host (a test resolv
 - **Revoked when the cast ends:** the phone's `CastStreams.stopAll()` (the Cast session ending) asks the Pi to end every link it
   minted; minting a second link for an item ends the first. Each link has a separate 128-bit **session id** that only the minting phone
   holds, used to revoke, so revoking needs no link and a link cannot revoke.
-- At most **8** public sessions at once; the oldest is ended first.
+- At most **8** public sessions at once. For a new one the session not asked for the longest is ended, never one of the two asked for last
+  (26 Dec 2026; it was the oldest). A session in use still ends after its six hours, and when the phone ends the cast.
 - A link's session id and the link itself are never logged whole: the Pi, nginx and the phone log the first six characters.
 
 ### Minting

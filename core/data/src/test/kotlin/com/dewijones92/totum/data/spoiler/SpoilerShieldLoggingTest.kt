@@ -86,16 +86,16 @@ class SpoilerShieldLoggingTest {
             reply = AskOutcome.Answered(
                 SpoilerAnswer(
                     listOf(
-                        SpoilerVerdict("over", true, "Alcaraz wins v Sinner"),
+                        SpoilerVerdict("over", true, "Alcobar wins v Sollner"),
                         SpoilerVerdict("fine", false),
-                        SpoilerVerdict("redone", true, "Zverev v Musetti"),
+                        SpoilerVerdict("redone", true, "Zorelev v Monselli"),
                     ),
                 ),
                 1,
             )
-            shield.face(item("over", "Alcaraz beats Sinner"))
-            shield.face(item("fine", "Zverev v Musetti highlights"))
-            shield.face(item("redone", "Zverev beats Musetti"))
+            shield.face(item("over", "Alcobar beats Sollner"))
+            shield.face(item("fine", "Zorelev v Monselli highlights"))
+            shield.face(item("redone", "Zorelev beats Monselli"))
             advanceUntilIdle()
 
             assertEquals(lines.toString(), 1, lines.count { it.startsWith("item over:") })

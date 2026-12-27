@@ -16,7 +16,7 @@ class BtLinkTest(unittest.TestCase):
         self.fake.write_text(
             "#!/bin/sh\n"
             'case "$1" in\n'
-            "  con) printf 'Connections:\\n\\t< ACL F4:4E:FD:21:92:6D handle 12 state 1 lm MASTER AUTH ENCRYPT\\n' ;;\n"
+            "  con) printf 'Connections:\\n\\t< ACL 00:00:5E:00:53:6D handle 12 state 1 lm MASTER AUTH ENCRYPT\\n' ;;\n"
             "  rssi) printf 'RSSI return value: -13\\n' ;;\n"
             "  lq) printf 'Link quality: 255\\n' ;;\n"
             "  tpl) printf 'Current transmit power level: 12\\n' ;;\n"
@@ -37,7 +37,7 @@ class BtLinkTest(unittest.TestCase):
         done = self.run_once()
 
         self.assertEqual(0, done.returncode, done.stdout + done.stderr)
-        text = (self.out / "F4_4E_FD_21_92_6D.txt").read_text().strip()
+        text = (self.out / "00_00_5E_00_53_6D.txt").read_text().strip()
         fields = dict(part.split("=") for part in text.split())
         self.assertEqual("-13", fields["rssi"])
         self.assertEqual("255", fields["lq"])

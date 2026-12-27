@@ -54,7 +54,7 @@ All in `SubtitleJson.kt`, all with tests:
 3. **Collapse auto-captions by *base* language, and never where an author wrote it.**
 
 That third rule came from real data, not from thinking about it. The first build listed
-both "English" *and* "English (Original) (auto)" for a Veritasium video, because YouTube
+both "English" *and* "English (Original) (auto)" for a Verisophium video, because YouTube
 keys the original-language ASR as **`en-orig`** — which an exact-code comparison sees as a
 different language. Same for "Portuguese" and "Portuguese (Portugal)" machine versions of
 one thing. Hence `SubtitleTrack.baseLanguage`, and three tests using those exact shapes.
@@ -113,7 +113,7 @@ Status: built and tested on the JVM; not yet looked at on a device (offline `fil
 
 ## Verified on-device
 
-On a real Veritasium video: the **Subtitles** button appears in the overlay, the menu lists
+On a real Verisophium video: the **Subtitles** button appears in the overlay, the menu lists
 the true tracks ("English" author-provided, plus auto-generated Dutch/French/German/Italian/
 Portuguese/Spanish), selecting English logged `[subtitles] language -> en`, and the cue
 **"(light music)"** rendered over the video.

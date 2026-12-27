@@ -71,7 +71,7 @@ one lease. Without that, three expiries in one sitting would disable recovery fo
 
 ### A stuck point also ends when a human picks the item (0.1.383, 2026-08-13)
 
-Dewi: *"warfronts video not playing????? skipping to another 'rest is politics' video for
+Dewi: *"[wharffronts] video not playing????? skipping to another '[rest is potatoes]' video for
 some reason?????"*. The report answers it exactly, and the answer is three separate
 defects compounding around one genuinely bad URL.
 
@@ -104,7 +104,7 @@ all three parts were individually defensible and the answer was still wrong.
 
 ### The audio was on the disk the whole time (2026-08-14)
 
-A fourth thing the same report showed, raised with Dewi and settled by him: the WarFronts video was
+A fourth thing the same report showed, raised with Dewi and settled by him: the WharfFronts video was
 **already downloaded audio-only** (`copy=audio-only`, all 29 queue items ready), and the app skipped
 past it three times without reaching for the file.
 
@@ -176,7 +176,7 @@ the next report decides. See also the `youtube-android-client-first-megabyte` no
 The single worst thing in the same report, and the direct answer to "more buffering":
 
 ```
-20:56:17.066 queue play-at-4 "Discoveries That Confirmed Ancient Folklore"   (watching)
+20:56:17.066 queue play-at-4 "Discoveries That Confirmed Ancient Recipes"   (watching)
 20:56:17.075 route -> streaming the video                                     resolve begins
 20:56:19.351 settings playbackMode -> AUDIO
 20:56:19.359 route -> the downloaded audio at /data/…/3138547848.media

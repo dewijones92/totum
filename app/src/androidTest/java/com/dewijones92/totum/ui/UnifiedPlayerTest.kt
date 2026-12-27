@@ -75,7 +75,7 @@ class UnifiedPlayerTest {
     private val film = BackupItem(
         "film-1",
         "feed",
-        "Toy Story",
+        "Tin Stork",
         thumbnailUrl = null,
         mediaUrl = "https://example.com/film.mp4",
         contentKind = "STANDARD",
@@ -91,12 +91,12 @@ class UnifiedPlayerTest {
         positionMs = 125_000,
         durationMs = 4_860_000,
     )
-    private val face = ItemFace("Toy Story", HttpUrl.of("https://example.com/film.jpg"), null)
+    private val face = ItemFace("Tin Stork", HttpUrl.of("https://example.com/film.jpg"), null)
 
     private val phone = PlaybackState(
         itemId = MediaItemId("film-1"),
-        title = "Toy Story",
-        artist = "Pixar",
+        title = "Tin Stork",
+        artist = "Pixor",
         artworkUrl = null,
         speed = 1f,
         kind = MediaKind.VIDEO,

@@ -15,7 +15,7 @@ class JellyfinSeriesRunTest {
 
     private val stream = HttpUrl.of("https://pi.test/jellyfin/stream/x.mkv")
 
-    private fun episode(id: String, season: Int, number: Int, series: String = "Bluey") = JellyfinItem(
+    private fun episode(id: String, season: Int, number: Int, series: String = "Blonk") = JellyfinItem(
         id = id,
         name = "Episode $number",
         kind = JellyfinKind.EPISODE,
@@ -27,12 +27,12 @@ class JellyfinSeriesRunTest {
 
     private val library = mapOf<String?, List<JellyfinItem>>(
         null to listOf(
-            JellyfinItem("film0000", "Heat", JellyfinKind.MOVIE),
-            JellyfinItem("series00", "Bluey", JellyfinKind.SERIES),
+            JellyfinItem("film0000", "Hoof", JellyfinKind.MOVIE),
+            JellyfinItem("series00", "Blonk", JellyfinKind.SERIES),
         ),
         "series00" to listOf(
-            JellyfinItem("season01", "Season 1", JellyfinKind.SEASON, seriesName = "Bluey"),
-            JellyfinItem("season02", "Season 2", JellyfinKind.SEASON, seriesName = "Bluey"),
+            JellyfinItem("season01", "Season 1", JellyfinKind.SEASON, seriesName = "Blonk"),
+            JellyfinItem("season02", "Season 2", JellyfinKind.SEASON, seriesName = "Blonk"),
         ),
         "season01" to listOf(episode("ep0101", 1, 1), episode("ep0102", 1, 2), episode("ep0103", 1, 3)),
         "season02" to listOf(episode("ep0201", 2, 1), episode("ep0202", 2, 2)),
@@ -76,7 +76,7 @@ class JellyfinSeriesRunTest {
                 listOf("ep0101", "ep0102", "ep0103", "ep0201", "ep0202").map { "jellyfin:$it" },
                 run.items.map { it.item.id.value },
             )
-            assertEquals(QueueGroup("jellyfin:series:series00", "📺 Bluey"), run.group)
+            assertEquals(QueueGroup("jellyfin:series:series00", "📺 Blonk"), run.group)
         }
 
     @Test
@@ -88,21 +88,21 @@ class JellyfinSeriesRunTest {
             run(searching, 1, 1)
             run(old, 1, 1)
 
-            assertEquals(listOf("Bluey"), searching.searched)
+            assertEquals(listOf("Blonk"), searching.searched)
             assertEquals(listOf<String?>("series00", "season01", "season02"), searching.browsed)
             assertEquals(listOf<String?>(null, "series00", "season01", "season02"), old.browsed)
         }
 
     @Test
     fun `a film has no series to carry on through`() = runTest {
-        val film = JellyfinItem("film0000", "Heat", JellyfinKind.MOVIE).toPlayable(stream)
+        val film = JellyfinItem("film0000", "Hoof", JellyfinKind.MOVIE).toPlayable(stream)
 
         assertNull(Api(library).seriesRunOf(film.item))
     }
 
     @Test
     fun `a series that is not in the library is unknown, so the episode plays alone`() = runTest {
-        val stranger = episode("zz9999", 1, 1, series = "Peppa").toPlayable(stream)
+        val stranger = episode("zz9999", 1, 1, series = "Pimmy").toPlayable(stream)
 
         assertNull(Api(library).seriesRunOf(stranger.item))
     }
@@ -120,7 +120,7 @@ class JellyfinSeriesRunTest {
 
     @Test
     fun `a film that shares the series name is not mistaken for the series`() = runTest {
-        val film = JellyfinItem("film1111", "Bluey", JellyfinKind.MOVIE)
+        val film = JellyfinItem("film1111", "Blonk", JellyfinKind.MOVIE)
         val tricky = library + (null to (listOf(film) + library.getValue(null)))
 
         assertEquals(5, run(Api(tricky, searchable = true), 1, 1)!!.items.size)

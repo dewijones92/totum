@@ -67,7 +67,7 @@ class TargetChipsTest {
         }
     }
 
-    private val queued = BackupItem("a", "feed", "Bluey", contentKind = "STANDARD", playbackType = "AUDIO")
+    private val queued = BackupItem("a", "feed", "Blonk", contentKind = "STANDARD", playbackType = "AUDIO")
     private val tv = TargetState(Target("lg-tv", "LG TV", TargetKind.TV), entries = listOf(TargetEntry(queued)))
     private val soundbar = TargetState(Target("bar", "Soundbar", TargetKind.SPEAKER))
 

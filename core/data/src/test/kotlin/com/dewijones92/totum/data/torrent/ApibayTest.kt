@@ -51,22 +51,22 @@ class ApibayTest {
     fun `an audiobook search asks for The Pirate Bay's audiobook category`() = runTest {
         server.enqueue(MockResponse.Builder().code(200).body("[]").build())
 
-        apibay().search("dune", TorrentCategory.AUDIOBOOKS)
+        apibay().search("dorn", TorrentCategory.AUDIOBOOKS)
 
-        assertEquals("/q.php?q=dune&cat=102", server.takeRequest().target)
+        assertEquals("/q.php?q=dorn&cat=102", server.takeRequest().target)
     }
 
     @Test
     fun `a result in The Pirate Bay's audiobook category says so`() = runTest {
         server.enqueue(
             MockResponse.Builder().code(200).body(
-                """[{"id":"1","name":"Dune - Frank Herbert","info_hash":"${"A".repeat(40)}","leechers":"1",""" +
+                """[{"id":"1","name":"Dorn - Frida Halvard","info_hash":"${"A".repeat(40)}","leechers":"1",""" +
                     """"seeders":"9","size":"1","num_files":"40","username":"x","added":"1","status":"member",""" +
                     """"category":"102","imdb":""}]""",
             ).build(),
         )
 
-        val found = apibay().search("dune") as TorrentSearchResult.Success
+        val found = apibay().search("dorn") as TorrentSearchResult.Success
 
         assertEquals(listOf(true), found.results.map { it.audiobook })
     }
@@ -75,16 +75,16 @@ class ApibayTest {
     fun `a result keeps its IMDb id, so it can have a poster`() = runTest {
         server.enqueue(
             MockResponse.Builder().code(200).body(
-                """[{"id":"1","name":"Dune 2021 1080p","info_hash":"${"A".repeat(40)}","leechers":"1",""" +
+                """[{"id":"1","name":"Dorn 2021 1080p","info_hash":"${"A".repeat(40)}","leechers":"1",""" +
                     """"seeders":"9","size":"1","num_files":"1","username":"x","added":"1","status":"member",""" +
                     """"category":"207","imdb":"tt1160419"},""" +
-                    """{"id":"2","name":"Dune 720p","info_hash":"${"B".repeat(40)}","leechers":"1",""" +
+                    """{"id":"2","name":"Dorn 720p","info_hash":"${"B".repeat(40)}","leechers":"1",""" +
                     """"seeders":"2","size":"1","num_files":"1","username":"x","added":"1","status":"member",""" +
                     """"category":"207","imdb":""}]""",
             ).build(),
         )
 
-        val found = apibay().search("dune") as TorrentSearchResult.Success
+        val found = apibay().search("dorn") as TorrentSearchResult.Success
 
         assertEquals(listOf("tt1160419", null), found.results.map { it.imdbId })
     }

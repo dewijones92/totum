@@ -68,7 +68,7 @@ class AppStateBuilderTest {
         assertEquals("1:30", orphan.getValue("positionText").jsonPrimitive.content)
         assertNull(orphan["title"])
         val known = rows("progress").first { it.getValue("itemId").jsonPrimitive.content == "v2" }
-        assertEquals("Peep Show S02E03 Mugging", known.getValue("title").jsonPrimitive.content)
+        assertEquals("Pond Show S02E03 Mooring", known.getValue("title").jsonPrimitive.content)
     }
 
     @Test
@@ -77,7 +77,7 @@ class AppStateBuilderTest {
         assertEquals(2, queue.getValue("currentPosition").jsonPrimitive.int)
         val groups = queue.getValue("groups").jsonArray.map { it.jsonObject }
         assertEquals(
-            listOf("Tennis", "Peep Show", "Tennis", "(added by you, no group)"),
+            listOf("Tennis", "Pond Show", "Tennis", "(added by you, no group)"),
             groups.map {
                 it.getValue("title").jsonPrimitive.content
             }

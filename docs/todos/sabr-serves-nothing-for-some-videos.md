@@ -13,7 +13,7 @@ updated: 2026-10-14
 
 ```
 SABR resolved these and the player never got a video track, so nothing was decodable:
-Ms Rachel (kids) (player error ERROR_CODE_IO_UNSPECIFIED: Source error
+Ms Rowena (kids) (player error ERROR_CODE_IO_UNSPECIFIED: Source error
   <- SabrGaveUpException: SABR served nothing for gngPQ771Ahk:251; not retrying it)
 ```
 
@@ -83,7 +83,7 @@ The closure above held for the runs read on 2026-09-25. Since the live phase sta
 
 | Run | Date | Video |
 |---|---|---|
-| 37957711766 | 10-09 | Ms Rachel (kids) — `SABR served nothing for gngPQ771Ahk:251` |
+| 37957711766 | 10-09 | Ms Rowena (kids) — `SABR served nothing for gngPQ771Ahk:251` |
 | 38004468268 | 10-09 | 97-minute VOD — `SABR served nothing for uSMGENDH_QI:251` |
 | 38256355632 | 10-12 | 97-minute VOD — `SABR served nothing for uSMGENDH_QI:251` |
 

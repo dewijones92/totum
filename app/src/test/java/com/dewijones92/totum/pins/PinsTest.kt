@@ -49,7 +49,7 @@ class PinsTest {
         MediaItem(
             id = MediaItemId("trainVideo1"),
             sourceId = SourceId("ytfeed:SUBSCRIPTIONS"),
-            title = "Trains with Ms Rachel",
+            title = "Trains with Ms Rowena",
             publishedAt = null,
             duration = null,
             thumbnailUrl = HttpUrl.of("https://i.ytimg.com/vi/trainVideo1/hq.jpg"),
@@ -61,8 +61,8 @@ class PinsTest {
         Pin.of(trainVideo),
         Pin.Album("MPREb_x", "Guitar Recital", "https://art/x"),
         Pin.Playlist("VLLM", "Liked Music", null, music = true),
-        Pin.Artist(null, "Pablo Sáinz-Villegas", null, radioPlaylistId = "RDEMabc"),
-        Pin.Radio("BNMKGYiJpvg", "RDAMVMBNMKGYiJpvg", "Feeling Good", null),
+        Pin.Artist(null, "Pedro Sáenz-Valverde", null, radioPlaylistId = "RDEMabc"),
+        Pin.Radio("BNMKGYiJpvg", "RDAMVMBNMKGYiJpvg", "Feeling Gold", null),
         Pin.Radio("xUNqsfFUwhY", "RDAODwfWqCd9jXCuVO7pjkJHTw", "A shuffle station", null, params = "wAEB8gECGAE%3D"),
         Pin.ArtistSongs("VLOLAK5uy_all", "ggMCCAI%3D", "Erik Satie", null),
         Pin.Discover("UCabc", "Erik Satie", "Gymnopédie", "https://art/d"),
@@ -96,12 +96,12 @@ class PinsTest {
         val album = """{"kind":"album","browseId":"MPREb_x","title":"Guitar Recital","artUrl":null}"""
         val future = """{"kind":"from-a-newer-build","what":"unknown"}"""
         val broken = """{"kind":"artist","name":"missing the other fields"}"""
-        val artist = """{"kind":"artist","browseId":null,"name":"Pablo","artUrl":null,"radioPlaylistId":"RDEM"}"""
+        val artist = """{"kind":"artist","browseId":null,"name":"Pedro","artUrl":null,"radioPlaylistId":"RDEM"}"""
 
         val read = PinCodec.decode("[$album,$future,$broken,$artist]")
 
         assertEquals(
-            listOf(Pin.Album("MPREb_x", "Guitar Recital", null), Pin.Artist(null, "Pablo", null, "RDEM")),
+            listOf(Pin.Album("MPREb_x", "Guitar Recital", null), Pin.Artist(null, "Pedro", null, "RDEM")),
             read,
         )
     }
@@ -232,7 +232,7 @@ class PinsTest {
         val catalogue = FakeYouTubeMusicCatalogue(radioBatches = listOf(RadioBatch(listOf(song("r1")), null)))
         val rig = Rig(this, catalogue, FakePodcastRepository())
 
-        rig.player.play(Pin.Radio("r1", "RDAMVMr1", "Feeling Good", null), from = "test")
+        rig.player.play(Pin.Radio("r1", "RDAMVMr1", "Feeling Gold", null), from = "test")
         advanceUntilIdle()
 
         assertEquals("radio:RDAMVMr1", rig.recent.recent.value.first().key)
@@ -248,7 +248,7 @@ class PinsTest {
         rig.queue.playAll(listOf(trainVideo))
         advanceUntilIdle()
 
-        rig.player.play(Pin.Radio("r1", "RDAMVMr1", "Feeling Good", null), from = "test", placement = PlayPlacement.END)
+        rig.player.play(Pin.Radio("r1", "RDAMVMr1", "Feeling Gold", null), from = "test", placement = PlayPlacement.END)
         advanceUntilIdle()
 
         assertEquals(listOf("trainVideo1", "r1", "r2"), rig.queue.state.value.entries.map { it.item.item.id.value })
@@ -265,7 +265,7 @@ class PinsTest {
         rig.queue.playAll(listOf(trainVideo))
         advanceUntilIdle()
 
-        rig.player.play(Pin.Radio("r1", "RDAMVMr1", "Feeling Good", null), from = "home-screen shortcut")
+        rig.player.play(Pin.Radio("r1", "RDAMVMr1", "Feeling Gold", null), from = "home-screen shortcut")
         advanceUntilIdle()
 
         assertEquals(1, rig.queue.state.value.currentIndex)

@@ -60,7 +60,7 @@ What is available, from the Pi on 2026-11-27 (read-only):
 
 | Source | In the `totum-fetch` container | On the Pi host |
 |---|---|---|
-| `hcitool con` / `rssi` / `lq` / `tpl`, `btmgmt`, `hciconfig` | installed, but **blind**: `hcitool con` and `dev` list nothing, because the container's network namespace sees no HCI device | works as the `pi` user: `hcitool rssi F4:4E:FD:21:92:6D` gave `-13`, `lq` 255, `tpl` 12 |
+| `hcitool con` / `rssi` / `lq` / `tpl`, `btmgmt`, `hciconfig` | installed, but **blind**: `hcitool con` and `dev` list nothing, because the container's network namespace sees no HCI device | works as the `pi` user: `hcitool rssi 00:00:5E:00:53:6D` gave `-13`, `lq` 255, `tpl` 12 |
 | BlueZ D-Bus `Device1.RSSI` | empty for a connected BR/EDR device | the same |
 | mpv's log | `Audio device underrun detected.` lines | |
 

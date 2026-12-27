@@ -566,7 +566,7 @@ listening history remains untouched.
 
 ## Reading the report itself was the bug (0.1.383, 2026-08-14)
 
-Dewi, having had the WarFronts diagnosis: *"any weird stuff in the diags i sent you??"*. Six
+Dewi, having had the WharfFronts diagnosis: *"any weird stuff in the diags i sent you??"*. Six
 things, and three of them were the instrumentation lying rather than the app misbehaving. Worth
 recording as a class, because every one of them reads perfectly in a **debug** build or in a
 **short** session, which is why they survived.
@@ -624,8 +624,8 @@ first; what you type becomes the report's `note`.
 The field always existed and always said `Sent by hand from Settings`, which the `kind` field
 already implies — so every hand-sent report arrived with no statement of what it was about. That is
 a bigger gap than it sounds, because a report is four hundred events and the reader's whole problem
-is knowing **which moment to look at**. On 0.1.383 the sentence *"warfronts video not playing,
-skipping to another Rest Is Politics video"* is what made `21:03:48` the interesting timestamp;
+is knowing **which moment to look at**. On 0.1.383 the sentence *"wharffronts video not playing,
+skipping to another [Rest Is Potatoes] video"* is what made `21:03:48` the interesting timestamp;
 without it the trail reads as a video that failed and was skipped, which is the app working
 correctly. Six words turned an ambiguous trail into a three-defect diagnosis.
 

@@ -21,7 +21,7 @@ import org.junit.Test
 class HttpAiJobsTest {
 
     private val server = MockWebServer()
-    private val request = SpoilerRequest(listOf(SpoilerQuery("a", "Alcaraz beats Sinner", "Tennis TV")))
+    private val request = SpoilerRequest(listOf(SpoilerQuery("a", "Alcobar beats Sollner", "Tennis Tub")))
 
     @Before
     fun start() = server.start()
@@ -46,15 +46,15 @@ class HttpAiJobsTest {
     fun `a task is posted, polled and answered, carrying the device token`() = runTest {
         server.enqueue(status("running"))
         server.enqueue(status("running"))
-        val answer = ""","result":{"verdicts":[{"id":"a","spoils":true,"safeTitle":"Alcaraz v Sinner"}]}"""
+        val answer = ""","result":{"verdicts":[{"id":"a","spoils":true,"safeTitle":"Alcobar v Sollner"}]}"""
         server.enqueue(status("done", answer))
         val outcome = run()
-        assertEquals("Alcaraz v Sinner", (outcome as AskOutcome.Answered).value.verdicts.single().safeTitle)
+        assertEquals("Alcobar v Sollner", (outcome as AskOutcome.Answered).value.verdicts.single().safeTitle)
         val post = server.takeRequest()
         assertEquals("POST", post.method)
         assertEquals("/fetch/ai/spoiler", post.url.encodedPath)
         assertEquals("device-token", post.headers[HomeServerAuth.HEADER])
-        assertTrue(post.body!!.utf8().contains("Alcaraz beats Sinner"))
+        assertTrue(post.body!!.utf8().contains("Alcobar beats Sollner"))
         assertEquals("/fetch/ai/job/j1", server.takeRequest().url.encodedPath)
     }
 

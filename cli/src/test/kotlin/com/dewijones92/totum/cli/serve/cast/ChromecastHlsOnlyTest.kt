@@ -2,6 +2,7 @@ package com.dewijones92.totum.cli.serve.cast
 
 import com.dewijones92.totum.cli.serve.sound.ProcessedSound
 import com.dewijones92.totum.cli.serve.targets.PlayRequest
+import com.dewijones92.totum.common.testing.TestPorts
 import com.dewijones92.totum.data.targets.SoundSettings
 import com.dewijones92.totum.playback.cast.CastFormat
 import com.dewijones92.totum.playback.cast.UpstreamReply
@@ -11,7 +12,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayInputStream
-import java.net.ServerSocket
 import java.util.Collections
 
 class ChromecastHlsOnlyTest {
@@ -34,7 +34,7 @@ class ChromecastHlsOnlyTest {
 
     private fun heldStreams(): Pair<PiStreams, Int> {
         repeat(HELD_TRIES) {
-            val candidate = ServerSocket(0).use { it.localPort }
+            val candidate = TestPorts.free()
             val made = PiStreams(
                 ProcessedSound("ffmpeg-not-run") { null },
                 "http://127.0.0.1:$candidate",

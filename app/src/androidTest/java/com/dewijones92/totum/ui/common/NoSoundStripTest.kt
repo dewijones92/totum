@@ -18,7 +18,7 @@ class NoSoundStripTest {
 
     private fun playing(undecodableSound: String?) = PlaybackState(
         itemId = MediaItemId("film"),
-        title = "Heat",
+        title = "Hoof",
         artist = null,
         artworkUrl = null,
         isPlaying = false,

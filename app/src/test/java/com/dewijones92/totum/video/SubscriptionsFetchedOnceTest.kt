@@ -52,7 +52,7 @@ class SubscriptionsFetchedOnceTest {
                 listOf(
                     SubscribedChannel(
                         channelId = "UCwarfronts",
-                        title = "WarFronts",
+                        title = "WharfFronts",
                         channelUrl = HttpUrl.of("https://www.youtube.com/channel/UCwarfronts"),
                         avatarUrl = null,
                     ),
@@ -457,7 +457,7 @@ class SubscriptionsFetchedOnceTest {
         )
 
         assertEquals(false, subs.setSubscribed(ghost, subscribed = false))
-        assertEquals(listOf("WarFronts"), subs.channels.value.map { it.title })
+        assertEquals(listOf("WharfFronts"), subs.channels.value.map { it.title })
     }
 
     /** The mirror image: a failed subscribe must not delete a channel that was already there. */
@@ -469,7 +469,7 @@ class SubscriptionsFetchedOnceTest {
         advanceUntilIdle()
 
         assertEquals(false, subs.setSubscribed(subs.channels.value.single(), subscribed = true))
-        assertEquals(listOf("WarFronts"), subs.channels.value.map { it.title })
+        assertEquals(listOf("WharfFronts"), subs.channels.value.map { it.title })
     }
 
     /**
@@ -505,7 +505,7 @@ class SubscriptionsFetchedOnceTest {
             actions.completeWrite(0, ActionResult.Failure("no network"))
             assertEquals(false, subscribe.await())
 
-            assertEquals(listOf("WarFronts"), subs.channels.value.map { it.title })
+            assertEquals(listOf("WharfFronts"), subs.channels.value.map { it.title })
         }
 
     /**
@@ -538,7 +538,7 @@ class SubscriptionsFetchedOnceTest {
         actions.completeWrite(1, ActionResult.Failure("no network"))
         assertEquals(false, unsubscribe.await())
 
-        assertEquals(listOf("WarFronts", "Other"), subs.channels.value.map { it.title })
+        assertEquals(listOf("WharfFronts", "Other"), subs.channels.value.map { it.title })
     }
 
     /**
@@ -560,7 +560,7 @@ class SubscriptionsFetchedOnceTest {
         val write = async { subs.setSubscribed(other, subscribed = true) }
         runCurrent()
         actions.awaitWriteStarted(0)
-        assertEquals(listOf("WarFronts", "Other"), subs.channels.value.map { it.title })
+        assertEquals(listOf("WharfFronts", "Other"), subs.channels.value.map { it.title })
         assertEquals(1, subs.writesInFlight.value)
 
         write.cancel()
@@ -568,7 +568,7 @@ class SubscriptionsFetchedOnceTest {
 
         assertEquals(
             "a cancelled write leaves the list as it was before the edit",
-            listOf("WarFronts"),
+            listOf("WharfFronts"),
             subs.channels.value.map { it.title },
         )
         assertEquals(0, subs.writesInFlight.value)
@@ -580,7 +580,7 @@ class SubscriptionsFetchedOnceTest {
         assertEquals(false, retry.await())
         assertEquals(
             "a later edit still resolves after the cancelled one",
-            listOf("WarFronts"),
+            listOf("WharfFronts"),
             subs.channels.value.map { it.title },
         )
     }
@@ -598,9 +598,9 @@ class SubscriptionsFetchedOnceTest {
         runTest(dispatcher) {
             val gate = CompletableDeferred<Unit>()
             val fetch = GatedSecondFetch(
-                first = listOf(channel("UCwarfronts", "WarFronts")),
+                first = listOf(channel("UCwarfronts", "WharfFronts")),
                 gate = gate,
-                later = listOf(channel("UCwarfronts", "WarFronts"), channel("UCother", "Other")),
+                later = listOf(channel("UCwarfronts", "WharfFronts"), channel("UCother", "Other")),
             )
             val actions = SequencedYouTubeActions(2)
             val subs = AccountSubscriptions(fetch, actions, account, CoroutineScope(dispatcher)) { clock }
@@ -622,14 +622,14 @@ class SubscriptionsFetchedOnceTest {
             assertEquals(true, unsubscribe.await())
             actions.completeWrite(0, ActionResult.Success)
             assertEquals(true, subscribe.await())
-            assertEquals(listOf("WarFronts"), subs.channels.value.map { it.title })
+            assertEquals(listOf("WharfFronts"), subs.channels.value.map { it.title })
 
             gate.complete(Unit)
             advanceUntilIdle()
 
             assertEquals(
                 "the overlay keeps the newest edit, not the last answer",
-                listOf("WarFronts"),
+                listOf("WharfFronts"),
                 subs.channels.value.map { it.title },
             )
         }
@@ -645,7 +645,7 @@ class SubscriptionsFetchedOnceTest {
     fun `an edit after an account change is not resolved by the previous account's batch`() =
         runTest(dispatcher) {
             val fetch = GatedSecondFetch(
-                first = listOf(channel("UCwarfronts", "WarFronts")),
+                first = listOf(channel("UCwarfronts", "WharfFronts")),
                 gate = CompletableDeferred(Unit),
                 later = listOf(channel("UCthird", "Third")),
             )
@@ -703,16 +703,16 @@ class SubscriptionsFetchedOnceTest {
         val first = async { subs.setSubscribed(other, subscribed = true) }
         runCurrent()
         actions.awaitWriteStarted(0)
-        assertEquals(listOf("WarFronts", "Other"), subs.channels.value.map { it.title })
+        assertEquals(listOf("WharfFronts", "Other"), subs.channels.value.map { it.title })
 
         subs.refresh(force = true)
         advanceUntilIdle()
-        assertEquals(listOf("WarFronts"), subs.channels.value.map { it.title })
+        assertEquals(listOf("WharfFronts"), subs.channels.value.map { it.title })
 
         val second = async { subs.setSubscribed(other, subscribed = true) }
         runCurrent()
         actions.awaitWriteStarted(1)
-        assertEquals(listOf("WarFronts", "Other"), subs.channels.value.map { it.title })
+        assertEquals(listOf("WharfFronts", "Other"), subs.channels.value.map { it.title })
 
         actions.completeWrite(0, ActionResult.Failure("no network"))
         assertEquals(false, first.await())
@@ -721,7 +721,7 @@ class SubscriptionsFetchedOnceTest {
 
         assertEquals(
             "both writes failed, so the channel is not subscribed",
-            listOf("WarFronts"),
+            listOf("WharfFronts"),
             subs.channels.value.map { it.title },
         )
     }

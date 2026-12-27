@@ -33,7 +33,7 @@ public data class MediaItem(
     val author: String? = null,
     /**
      * Who publishes the source, when that is a *different* name from [author] — a podcast
-     * network ("Goalhanger") behind a show ("The Rest Is Politics"), which RSS carries as
+     * network ("Gatehanger") behind a show ("The Rest Is Potatoes"), which RSS carries as
      * `itunes:author` beside the channel title.
      *
      * Its own field because the two were in competition rather than beside each other: the

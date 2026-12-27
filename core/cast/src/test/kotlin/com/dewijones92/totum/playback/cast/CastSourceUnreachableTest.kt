@@ -1,5 +1,6 @@
 package com.dewijones92.totum.playback.cast
 
+import com.dewijones92.totum.common.testing.TestPorts
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -7,14 +8,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
 import java.net.ConnectException
-import java.net.ServerSocket
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 
 class CastSourceUnreachableTest {
 
-    private val port = ServerSocket(0).use { it.localPort }
-    private val closedPort = ServerSocket(0).use { it.localPort }
+    private val port = TestPorts.free()
+    private val closedPort = TestPorts.free()
     private val host = FakeCastHost("http://pi:$port")
     private val tv = FakeCastTv()
     private val origins = mutableListOf<RangeOrigin>()

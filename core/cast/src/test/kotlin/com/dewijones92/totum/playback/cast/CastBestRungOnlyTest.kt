@@ -12,7 +12,7 @@ import org.junit.Test
 
 class CastBestRungOnlyTest {
 
-    private val lg = CastScreen.of("OLED65C24LA")
+    private val lg = CastScreen.of("OLED99Z94LA")
 
     private val vp9At2160 = CastRung("https://g/vp9-2160", 2160, "vp09.00.50.08")
     private val vp9At1080 = CastRung("https://g/vp9-1080", 1080, "vp09.00.40.08")

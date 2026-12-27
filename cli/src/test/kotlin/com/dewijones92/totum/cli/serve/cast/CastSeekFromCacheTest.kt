@@ -3,6 +3,7 @@ package com.dewijones92.totum.cli.serve.cast
 import com.dewijones92.totum.cli.serve.sound.ProcessedSound
 import com.dewijones92.totum.cli.serve.targets.PlayRequest
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.common.testing.TestPorts
 import com.dewijones92.totum.data.targets.SoundSettings
 import com.dewijones92.totum.playback.cast.CastItem
 import org.junit.After
@@ -11,13 +12,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.io.File
-import java.net.ServerSocket
 import java.nio.file.Files
 
 class CastSeekFromCacheTest {
 
     private val fixtures = CastFixtures()
-    private val port = ServerSocket(0).use { it.localPort }
+    private val port = TestPorts.free()
     private val cacheDir = Files.createTempDirectory("audio-cache").toFile()
     private val control = FakeCastControl()
     private val lines = java.util.Collections.synchronizedList(mutableListOf<String>())

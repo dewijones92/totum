@@ -28,7 +28,7 @@ class IPlayerEpisodesTest {
         assertEquals("m0033v6x", IPlayer.pidOf(link))
         assertEquals(
             "m0033v6x",
-            IPlayer.pidOf(HttpUrl.of("https://www.bbc.co.uk/iplayer/episode/m0033v6x/have-i-got-news?x=1")),
+            IPlayer.pidOf(HttpUrl.of("https://www.bbc.co.uk/iplayer/episode/m0033v6x/have-i-got-soup?x=1")),
         )
         assertFalse(IPlayer.isEpisode(HttpUrl.of("https://www.youtube.com/watch?v=aaaaaaaaaaa")))
         assertNull(IPlayer.pidOf(HttpUrl.of("https://example.com/feed.mp3")))

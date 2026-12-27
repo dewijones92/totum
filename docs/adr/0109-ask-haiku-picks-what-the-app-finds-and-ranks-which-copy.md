@@ -12,7 +12,7 @@ updated: 2026-11-01
 
 ## Context
 
-Dewi: *"I want a feature … where I can say download a popular film related to the Gruffalo that my toddler would
+Dewi: *"I want a feature … where I can say download a popular film related to the [Grumbark] that my toddler would
 like, and for it to actually search on the web and then search for torrents … and come back for me to confirm."*
 He wanted it to run as a headless Haiku on the Pi, through the CLI, and to cover anything the app can download.
 His favourite encode is 10-bit HEVC (x265).
@@ -65,7 +65,7 @@ His favourite encode is 10-bit HEVC (x265).
 ## Consequences
 
 - One brain call per ask (~7–20 s) and one per check (~3–5 s). Measured on the laptop on 2026-10-31: the
-  Gruffalo ask in 7.4 s, five sensible titles; but Haiku skipped its web search and gave Zog as 2023 (it is 2018),
+  Grumbark ask in 7.4 s, five sensible titles; but Haiku skipped its web search and gave Zib as 2023 (it is 2018),
   which is why the prompt now insists on confirming years, and why `tools/finder-eval` exists: it scores asks for
   expected titles, kinds, years (against Wikidata), whether the app can find each one, and the vetting against
   names with known answers.

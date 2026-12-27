@@ -82,7 +82,7 @@ class TreatRulesTest {
     @Test
     fun `a saved choice survives a round trip, including the running treat`() {
         val choice = TreatChoice("item:x", "lg", "LG TV", 25, TreatEnd.STOP, fade = false)
-        val running = TreatRunning("lg", "LG TV", "Toy Story", 42, TreatEnd.STOP)
+        val running = TreatRunning("lg", "LG TV", "Tin Stork", 42, TreatEnd.STOP)
 
         assertEquals(choice, TreatCodec.decode(TreatCodec.encode(choice)))
         assertEquals(running, TreatCodec.decodeRunning(TreatCodec.encodeRunning(running)))
@@ -90,7 +90,7 @@ class TreatRulesTest {
 
     @Test
     fun `only playlists and single pictures can be a treat, and only a TV can be where it plays`() {
-        assertTrue(TreatRules.treatable(Pin.Playlist("PL", "Toy Story", null, music = false)))
+        assertTrue(TreatRules.treatable(Pin.Playlist("PL", "Tin Stork", null, music = false)))
         assertFalse(TreatRules.treatable(Pin.Playlist("PL", "Songs", null, music = true)))
         assertFalse(TreatRules.treatable(Pin.Album("a", "An album", null)))
 

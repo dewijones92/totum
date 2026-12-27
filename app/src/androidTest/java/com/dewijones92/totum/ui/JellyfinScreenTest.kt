@@ -33,13 +33,13 @@ class JellyfinScreenTest {
     private val episodeId = "fedcba9876543210fedcba9876543210"
     private val filmId = "00112233445566778899aabbccddeeff"
 
-    private val show = JellyfinItem(showId, "Bluey", JellyfinKind.SERIES)
-    private val film = JellyfinItem(filmId, "Heat", JellyfinKind.MOVIE, year = 1995, container = "mkv")
+    private val show = JellyfinItem(showId, "Blonk", JellyfinKind.SERIES)
+    private val film = JellyfinItem(filmId, "Hoof", JellyfinKind.MOVIE, year = 1995, container = "mkv")
     private val episode = JellyfinItem(
         episodeId,
         "Mr Wolf",
         JellyfinKind.EPISODE,
-        seriesName = "Bluey",
+        seriesName = "Blonk",
         seasonNumber = 1,
         episodeNumber = 4,
         container = "mkv",
@@ -75,8 +75,8 @@ class JellyfinScreenTest {
     fun theTopLevelListsFolderAndFilm() {
         show(FakeJellyfin(mutableMapOf((null to 0) to top(show, film))))
 
-        compose.onNodeWithText("📺 Bluey").assertIsDisplayed()
-        compose.onNodeWithText("Heat").assertIsDisplayed()
+        compose.onNodeWithText("📺 Blonk").assertIsDisplayed()
+        compose.onNodeWithText("Hoof").assertIsDisplayed()
     }
 
     @Test
@@ -89,7 +89,7 @@ class JellyfinScreenTest {
         compose.onNodeWithText(text(R.string.jellyfin_retry)).performClick()
         compose.waitForIdle()
 
-        compose.onNodeWithText("Heat").assertIsDisplayed()
+        compose.onNodeWithText("Hoof").assertIsDisplayed()
         assertEquals(2, pi.asked.size)
     }
 
@@ -98,19 +98,19 @@ class JellyfinScreenTest {
         val pi = FakeJellyfin(
             mutableMapOf(
                 (null to 0) to top(show, film),
-                (showId to 0) to HomeAnswer.Ok(JellyfinListing(showId, "Bluey", listOf(episode))),
+                (showId to 0) to HomeAnswer.Ok(JellyfinListing(showId, "Blonk", listOf(episode))),
             ),
         )
         show(pi)
 
-        compose.onNodeWithText("📺 Bluey").performClick()
+        compose.onNodeWithText("📺 Blonk").performClick()
         compose.waitForIdle()
         compose.onNodeWithText("S01E04 · Mr Wolf").assertIsDisplayed()
 
         compose.onNodeWithContentDescription(text(R.string.back)).performClick()
         compose.waitForIdle()
 
-        compose.onNodeWithText("Heat").assertIsDisplayed()
+        compose.onNodeWithText("Hoof").assertIsDisplayed()
         assertTrue("not left the screen: $backed", !backed)
         assertEquals("the top level is not read again on the way back", listOf(null to 0, showId to 0), pi.asked)
     }
@@ -118,7 +118,7 @@ class JellyfinScreenTest {
     @Test
     fun openedAtASeriesItListsItsChildrenAndBackLeavesTheScreen() {
         val pi = FakeJellyfin(
-            mutableMapOf((showId to 0) to HomeAnswer.Ok(JellyfinListing(showId, "Bluey", listOf(episode)))),
+            mutableMapOf((showId to 0) to HomeAnswer.Ok(JellyfinListing(showId, "Blonk", listOf(episode)))),
         )
         val container = FakeAppContainer(jellyfin = pi)
         compose.setContent { TotumTheme { JellyfinScreen(container, onBack = { backed = true }, openAt = showId) } }
@@ -161,8 +161,8 @@ class JellyfinScreenTest {
         compose.onNodeWithText(text(R.string.jellyfin_more)).performClick()
         compose.waitForIdle()
 
-        compose.onNodeWithText("📺 Bluey").assertIsDisplayed()
-        compose.onNodeWithText("Heat").assertIsDisplayed()
+        compose.onNodeWithText("📺 Blonk").assertIsDisplayed()
+        compose.onNodeWithText("Hoof").assertIsDisplayed()
         assertEquals(listOf(null to 0, null to 1), pi.asked)
         assertEquals(0, compose.onAllNodesWithText(text(R.string.jellyfin_more)).fetchSemanticsNodes().size)
     }
@@ -180,15 +180,15 @@ class JellyfinScreenTest {
         compose.onNodeWithText(text(R.string.jellyfin_more)).performClick()
         compose.waitForIdle()
 
-        compose.onNodeWithText("📺 Bluey").assertIsDisplayed()
-        assertEquals(1, compose.onAllNodesWithText("Heat").fetchSemanticsNodes().size)
+        compose.onNodeWithText("📺 Blonk").assertIsDisplayed()
+        assertEquals(1, compose.onAllNodesWithText("Hoof").fetchSemanticsNodes().size)
     }
 
     @Test
     fun tappingAFilmPlaysItThroughTheQueueFromTheTopLevelGroup() {
         val container = show(FakeJellyfin(mutableMapOf((null to 0) to top(film, show))))
 
-        compose.onNodeWithText("Heat").performClick()
+        compose.onNodeWithText("Hoof").performClick()
         compose.waitForIdle()
 
         val queued = container.playbackQueue.state.value.entries

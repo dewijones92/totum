@@ -1,5 +1,6 @@
 package com.dewijones92.totum.playback
 
+import com.dewijones92.totum.common.testing.TestPorts
 import java.io.InputStream
 import java.net.ServerSocket
 import java.util.concurrent.atomic.AtomicInteger
@@ -79,6 +80,6 @@ internal class LoopbackHttp(private val answer: (Int) -> Reply) : AutoCloseable 
 
         /** A port bound and released, so a connection to it is refused rather than merely slow. */
         fun aPortNothingIsListeningOn(): String =
-            ServerSocket(0).use { "http://127.0.0.1:${it.localPort}/videoplayback" }
+            "http://127.0.0.1:${TestPorts.free()}/videoplayback"
     }
 }

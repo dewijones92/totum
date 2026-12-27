@@ -14,12 +14,12 @@ class OnePerTorrentTest {
     fun `the same torrent from two sites keeps the whole title, not a site's shortened one`() {
         val merged = onePerTorrent(
             listOf(
-                result("Pride.and.Prejudice.2005.1080p.BluRay.x264 ...", 30, "Knaben"),
-                result("Pride.and.Prejudice.2005.1080p.BluRay.x264.DTS-GROUP", 12, "The Pirate Bay"),
+                result("Plums.and.Porridge.2005.1080p.BluRay.x264 ...", 30, "Knaben"),
+                result("Plums.and.Porridge.2005.1080p.BluRay.x264.DTS-GROUP", 12, "The Pirate Bay"),
             ),
         ).single()
 
-        assertEquals("Pride.and.Prejudice.2005.1080p.BluRay.x264.DTS-GROUP", merged.title)
+        assertEquals("Plums.and.Porridge.2005.1080p.BluRay.x264.DTS-GROUP", merged.title)
         assertEquals(30, merged.seeders)
     }
 }

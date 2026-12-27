@@ -39,7 +39,7 @@ class EpisodeDownloadsTest {
         val downloads = FakeDownloadManager()
         val episodes = EpisodeDownloads(downloads, this)
         val ask = EpisodeDownloads.Ask(
-            "Peppa",
+            "Pimmy",
             listOf(video("aaaaaaaaaaa"), video("bbbbbbbbbbb"), video("ccccccccccc"))
         )
 
@@ -55,7 +55,7 @@ class EpisodeDownloadsTest {
     fun `a torrent's files are fetched as files whatever was chosen`() = runTest {
         val downloads = FakeDownloadManager()
         val episodes = EpisodeDownloads(downloads, this)
-        val ask = EpisodeDownloads.Ask("Peep Show", listOf(torrentFile("torrent:h:1"), torrentFile("torrent:h:2")))
+        val ask = EpisodeDownloads.Ask("Pond Show", listOf(torrentFile("torrent:h:1"), torrentFile("torrent:h:2")))
 
         assertFalse(ask.offersAChoice)
         episodes.start(ask, ask.items.mapTo(mutableSetOf()) { it.item.id }, DownloadChoice.Sound)
@@ -69,7 +69,7 @@ class EpisodeDownloadsTest {
         val downloads = FakeDownloadManager()
         val episodes = EpisodeDownloads(downloads, this)
         val song = video("aaaaaaaaaaa").let { it.copy(item = it.item.copy(contentKind = MediaContentKind.MUSIC)) }
-        val ask = EpisodeDownloads.Ask("Pablo", listOf(song))
+        val ask = EpisodeDownloads.Ask("Pedro", listOf(song))
 
         assertFalse(ask.offersAChoice)
         episodes.start(ask, setOf(song.item.id), DownloadChoice.Video(null))
@@ -82,7 +82,7 @@ class EpisodeDownloadsTest {
     fun `asking offers every episode`() = runTest {
         val episodes = EpisodeDownloads(FakeDownloadManager(), this)
 
-        episodes.ask("Peppa", listOf(video("aaaaaaaaaaa"), video("bbbbbbbbbbb")))
+        episodes.ask("Pimmy", listOf(video("aaaaaaaaaaa"), video("bbbbbbbbbbb")))
 
         assertEquals(2, episodes.asking.value?.items?.size)
         assertTrue(episodes.asking.value!!.offersAChoice)

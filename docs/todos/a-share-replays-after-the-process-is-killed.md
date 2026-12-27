@@ -10,7 +10,7 @@ updated: 2026-12-17
 
 # An old share replays after the process is killed
 
-Report 0.1.514 (`3370f14`, Pixel 7), note: *"why did Gill gross randomly start playing???"*. The app
+Report 0.1.514 (`3370f14`, Pixel 7), note: *"why did [Gilda groves] randomly start playing???"*. The app
 cold-started at 13:21:14.435 and **48ms later** logged `shared link -> …2CDgKw6bpj4`. Nobody had
 shared anything. After a 17s resolve, `play-now` inserted it (queue 150 → 151) and put it over the
 news. It was a share from an earlier session: the video was already downloaded and resumed from

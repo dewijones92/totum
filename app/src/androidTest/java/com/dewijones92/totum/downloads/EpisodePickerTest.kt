@@ -64,17 +64,17 @@ class EpisodePickerTest {
         rule.setContent { TotumTheme { EpisodePicker(episodes, downloads, DownloadChoice.Video(720)) } }
         rule.runOnIdle {
             episodes.ask(
-                "Peppa",
+                "Pimmy",
                 listOf(
-                    video("aaaaaaaaaaa", "Muddy Puddles"),
-                    video("bbbbbbbbbbb", "Mr Dinosaur"),
+                    video("aaaaaaaaaaa", "Murky Paddles"),
+                    video("bbbbbbbbbbb", "Mr Dromedary"),
                     video("ccccccccccc", "Best Friend")
                 ),
             )
         }
 
-        reveal(hasText("Mr Dinosaur", substring = true))
-        rule.onNodeWithText("Mr Dinosaur", substring = true).performClick()
+        reveal(hasText("Mr Dromedary", substring = true))
+        rule.onNodeWithText("Mr Dromedary", substring = true).performClick()
         rule.onNodeWithText(context.getString(R.string.episodes_download, 2)).performClick()
 
         rule.waitUntil(TIMEOUT_MS) { downloads.requested.size == 2 }
@@ -86,10 +86,10 @@ class EpisodePickerTest {
     fun anEpisodeAlreadyOnThePhoneStartsUnticked() {
         val downloads = FakeDownloadManager()
         val episodes = EpisodeDownloads(downloads, CoroutineScope(SupervisorJob() + Dispatchers.Main))
-        val kept = video("aaaaaaaaaaa", "Muddy Puddles")
+        val kept = video("aaaaaaaaaaa", "Murky Paddles")
         kotlinx.coroutines.runBlocking { downloads.download(kept, audioOnly = false) }
         rule.setContent { TotumTheme { EpisodePicker(episodes, downloads, DownloadChoice.Video(null)) } }
-        rule.runOnIdle { episodes.ask("Peppa", listOf(kept, video("bbbbbbbbbbb", "Mr Dinosaur"))) }
+        rule.runOnIdle { episodes.ask("Pimmy", listOf(kept, video("bbbbbbbbbbb", "Mr Dromedary"))) }
 
         rule.onNodeWithText(context.getString(R.string.episodes_download, 1)).performClick()
 
@@ -102,11 +102,11 @@ class EpisodePickerTest {
         val downloads = FakeDownloadManager()
         val episodes = EpisodeDownloads(downloads, CoroutineScope(SupervisorJob() + Dispatchers.Main))
         rule.setContent { TotumTheme { EpisodePicker(episodes, downloads, DownloadChoice.Video(720)) } }
-        val film = video("aaaaaaaaaaa", "Spinal Tap II")
-        val featurette = video("bbbbbbbbbbb", "History of the Group")
+        val film = video("aaaaaaaaaaa", "Spinel Tub II")
+        val featurette = video("bbbbbbbbbbb", "History of the Choir")
         rule.runOnIdle {
             episodes.ask(
-                "Spinal Tap II",
+                "Spinel Tub II",
                 listOf(film, featurette),
                 mapOf(
                     film.item.id to TorrentFileDetail(5_500_000_000, TorrentFileRole.MAIN),
@@ -115,13 +115,13 @@ class EpisodePickerTest {
             )
         }
 
-        reveal(hasText("Spinal Tap II", substring = true))
-        rule.onAllNodesWithText("Spinal Tap II", substring = true).assertCountEquals(2)
+        reveal(hasText("Spinel Tub II", substring = true))
+        rule.onAllNodesWithText("Spinel Tub II", substring = true).assertCountEquals(2)
         reveal(hasTestTag(EPISODE_EXTRAS_TAG))
-        rule.onNodeWithText("History of the Group", substring = true).assertDoesNotExist()
+        rule.onNodeWithText("History of the Choir", substring = true).assertDoesNotExist()
         rule.onNodeWithTag(EPISODE_EXTRAS_TAG).performClick()
-        reveal(hasText("History of the Group", substring = true))
-        rule.onNodeWithText("History of the Group", substring = true).assertIsDisplayed()
+        reveal(hasText("History of the Choir", substring = true))
+        rule.onNodeWithText("History of the Choir", substring = true).assertIsDisplayed()
         rule.onNodeWithText(context.getString(R.string.episodes_download, 1)).performClick()
 
         rule.waitUntil(TIMEOUT_MS) { downloads.requested.size == 1 }

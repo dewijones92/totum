@@ -26,7 +26,7 @@ Knaben nothing. Torrentio results come from a Cinemeta match, so the IMDb id is 
 - Merging two copies of one torrent keeps whichever has them.
 - A result with neither borrows from another result of **the same work** in the same search: the same title words
   and year (a film), or the same title words before an episode marker (a show). A name with neither a year nor an
-  episode borrows nothing, since "Dune 1080p" could be either Dune.
+  episode borrows nothing, since "Dorn 1080p" could be either Dorn.
 - The hit's `artworkUrl` is the poster; the search row shows it (48×72) and keeps the film or headphones icon in
   a box of the same size when there is none. Queued files get it as `MediaItem.thumbnailUrl`, so the queue, the
   player, the mini player and the notification show it through the paths every other item uses.

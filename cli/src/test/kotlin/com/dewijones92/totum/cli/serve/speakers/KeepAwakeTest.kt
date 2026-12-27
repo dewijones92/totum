@@ -239,12 +239,12 @@ class KeepAwakeTest {
 
     @Test
     fun `settings name speakers by name or id, each with an optional window, and everything else is off`() {
-        val settings = KeepAwakeSettings.parse("Soundmic, 54158976cda4@07:00-22:30,Radio@nonsense", "noise")
+        val settings = KeepAwakeSettings.parse("Soundmic, 00005e0053a4@07:00-22:30,Radio@nonsense", "noise")
 
         assertEquals(KeepAwakeWindow(), settings.windowFor("aabbccddeeff", "Soundmic"))
         assertEquals(
             KeepAwakeWindow(LocalTime.of(7, 0), LocalTime.of(22, 30)),
-            settings.windowFor("54158976cda4", "LG soundbar"),
+            settings.windowFor("00005e0053a4", "LG soundbar"),
         )
         assertEquals("a bad window is on all day, loudly", KeepAwakeWindow(), settings.windowFor("x", "radio"))
         assertNull(settings.windowFor("x", "LG soundbar"))

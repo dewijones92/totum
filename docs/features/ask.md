@@ -8,7 +8,7 @@ updated: 2026-12-25
 
 # ✨ Ask
 
-Say or type what you want ("a popular Gruffalo film my toddler would like"); Haiku on the home server picks 3–5
+Say or type what you want ("a popular Grumbark film my toddler would like"); Haiku on the home server picks 3–5
 titles with web search, the app finds the best copy of each with its own searches, Haiku checks the copies are the
 right film, and you confirm through the normal ⬇️ sheet. Refine by asking again ("something newer"). ADR 109.
 

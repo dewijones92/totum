@@ -21,7 +21,7 @@ import org.junit.Test
 class TargetRulesTest {
 
     private fun video(id: String) = PlayableItem(
-        MediaItem(MediaItemId(id), SourceId("c"), "Bluey $id", publishedAt = null, duration = null),
+        MediaItem(MediaItemId(id), SourceId("c"), "Blonk $id", publishedAt = null, duration = null),
         PlayHandle.Video(HttpUrl.of("https://www.youtube.com/watch?v=$id")),
     )
 
@@ -74,13 +74,13 @@ class TargetRulesTest {
 
     @Test
     fun `sending to a TV moves the playing item and the rest of its group, not what came before`() {
-        val bluey = QueueGroup("shuffle:bluey", "Bluey")
+        val blonk = QueueGroup("shuffle:blonk", "Blonk")
         val snapshot = QueueSnapshot(
             listOf(
                 QueueEntry(podcast("solo")),
-                QueueEntry(video("aaaaaaaaaaa"), bluey),
-                QueueEntry(video("bbbbbbbbbbb"), bluey),
-                QueueEntry(video("ccccccccccc"), bluey),
+                QueueEntry(video("aaaaaaaaaaa"), blonk),
+                QueueEntry(video("bbbbbbbbbbb"), blonk),
+                QueueEntry(video("ccccccccccc"), blonk),
                 QueueEntry(podcast("after")),
             ),
             currentIndex = 2,
@@ -92,14 +92,14 @@ class TargetRulesTest {
         assertEquals("bbbbbbbbbbb", plan.startItemId)
         assertEquals(42_000L, plan.startAtMs)
         assertEquals(listOf(2, 3), plan.toRemove)
-        assertEquals("Bluey", plan.groupTitle)
+        assertEquals("Blonk", plan.groupTitle)
     }
 
     @Test
     fun `a send is an insert after what plays there, never a replace of the target's queue`() {
-        val bluey = QueueGroup("shuffle:bluey", "Bluey")
+        val blonk = QueueGroup("shuffle:blonk", "Blonk")
         val snapshot = QueueSnapshot(
-            listOf(QueueEntry(video("aaaaaaaaaaa"), bluey), QueueEntry(video("bbbbbbbbbbb"), bluey)),
+            listOf(QueueEntry(video("aaaaaaaaaaa"), blonk), QueueEntry(video("bbbbbbbbbbb"), blonk)),
             currentIndex = 0,
         )
         val plan = SendTo.plan(snapshot, playingPositionMs = 9_000)!!
@@ -110,7 +110,7 @@ class TargetRulesTest {
         assertEquals(plan.items, request.items)
         assertEquals("aaaaaaaaaaa", request.startItemId)
         assertEquals(9_000L, request.startAtMs)
-        assertEquals("Bluey", request.groupTitle)
+        assertEquals("Blonk", request.groupTitle)
         assertEquals(owner, request.from)
     }
 

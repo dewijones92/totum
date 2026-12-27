@@ -60,8 +60,8 @@ class PlayedRowIsTintedTest {
         title = "Ep 214",
         publishedAt = null,
         duration = null,
-        author = "The Rest Is Politics",
-        publisher = "Goalhanger",
+        author = "The Rest Is Potatoes",
+        publisher = "Gatehanger",
     )
 
     @Test
@@ -187,7 +187,7 @@ class PlayedRowIsTintedTest {
     ) {
         MediaItemRow(
             item = item,
-            subtitleLines = listOf("🎙️ The Rest Is Politics", "🏷️ Goalhanger"),
+            subtitleLines = listOf("🎙️ The Rest Is Potatoes", "🏷️ Gatehanger"),
             pillar = pillar,
             onPlay = {},
             playState = playState,

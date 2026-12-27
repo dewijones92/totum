@@ -15,7 +15,7 @@ updated: 2026-07-24
 The rest of [long-press-context-menu.md](long-press-context-menu.md) shipped; this
 action didn't, because the data isn't there yet:
 
-- `MediaItem.author` is only a display **name** ("The Set | Andy and Jamie Murray").
+- `MediaItem.author` is only a display **name** ("The Set | Archie and Jonah Murrow").
 - Feed items carry `sourceId = ytfeed:SUBSCRIPTIONS` — the *feed*, not the channel.
 - `ChannelScreen` needs a `MediaSource.VideoChannel` (a `UC…` id or channel URL);
   `ChannelViewModel` extracts the `UC…` from `channelUrl` and falls back to

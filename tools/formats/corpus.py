@@ -287,7 +287,7 @@ def specs():
     small = dict(size=SMALL, group="audio")
     add(Spec("a-aac-lc-stereo-mp4", "mp4", "h264-high", [A("aac-2")], tags=CORE, why="AAC-LC stereo.", **small))
     add(Spec("a-aac-51-mp4", "mp4", "h264-high", [A("aac-51")], tags=CORE,
-             why="AAC 5.1 (The Apprentice, ADR 68's surround fix).", **small))
+             why="AAC 5.1 (The Applecart, ADR 68's surround fix).", **small))
     add(Spec("a-ac3-20-mkv", "mkv", "h264-high", [A("ac3-2")], why="Dolby Digital stereo.", **small))
     add(Spec("a-ac3-51-mkv", "mkv", "h264-high", [A("ac3-51")], tags=CORE, why="Dolby Digital 5.1 (DD5.1).", **small))
     add(Spec("a-ac3-51-mp4", "mp4", "h264-high", [A("ac3-51")], why="Dolby Digital 5.1 in MP4.", **small))

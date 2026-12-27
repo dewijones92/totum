@@ -309,4 +309,5 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 300 | [Mango the otter is the mascot of the kids' corner, alive and everywhere in it](0300-mango-the-otter-is-the-mascot-of-the-kids-corner.md) | Accepted |
 | 302 | [A screen gets the picture, a speaker the sound, and one rule decides](0302-a-screen-gets-the-picture-and-a-speaker-the-sound.md) | Accepted |
 | 303 | [One card says what is happening while something is sent to a TV or speaker, and why](0303-one-card-says-what-is-happening-while-something-is-sent.md) | Accepted |
+| 304 | [A TV that plays files is given the original](0304-a-tv-that-plays-files-is-given-the-original.md) | Accepted |
 | 305 | [A karaoke song is kept by its id, and looked up when it plays](0305-a-karaoke-song-is-kept-by-its-id-and-looked-up-when-it-plays.md) | Accepted |

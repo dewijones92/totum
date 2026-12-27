@@ -19,7 +19,7 @@ class KidTvWordsTest {
     @get:Rule
     val composeTestRule = createComposeRule()
 
-    private fun says(status: KidTvStatus, expected: String, pinTitle: String? = "Peppa", tv: String? = "Living room") {
+    private fun says(status: KidTvStatus, expected: String, pinTitle: String? = "Pimmy", tv: String? = "Living room") {
         composeTestRule.setContent { TotumTheme { Text(kidTvStatusText(status, pinTitle, tv)) } }
         composeTestRule.waitForNode(hasText(expected), 15_000)
         composeTestRule.onNodeWithText(expected).assertExists()
@@ -29,7 +29,7 @@ class KidTvWordsTest {
     fun notSetUpInvitesYouToChoose() = says(KidTvStatus.NotSetUp, "⚙️ Choose a playlist and a TV")
 
     @Test
-    fun readyNamesThePlaylistAndTheTv() = says(KidTvStatus.Ready, "▶️ Peppa on Living room")
+    fun readyNamesThePlaylistAndTheTv() = says(KidTvStatus.Ready, "▶️ Pimmy on Living room")
 
     @Test
     fun readyWithItsPlaylistUnpinnedSaysChooseAgain() = says(
@@ -39,11 +39,11 @@ class KidTvWordsTest {
     )
 
     @Test
-    fun startingNamesTheTv() = says(KidTvStatus.Starting("Living room", "Peppa"), "⏳ Starting on Living room")
+    fun startingNamesTheTv() = says(KidTvStatus.Starting("Living room", "Pimmy"), "⏳ Starting on Living room")
 
     @Test
     fun onSaysItIsOnAndHowToStopIt() =
-        says(KidTvStatus.On("Living room", "Peppa"), "✅ Peppa on Living room · tap to stop")
+        says(KidTvStatus.On("Living room", "Pimmy"), "✅ Pimmy on Living room · tap to stop")
 
     @Test
     fun aTvThatIsNotSeenSaysWhatWasSeen() = says(
@@ -77,7 +77,7 @@ class KidTvWordsTest {
 
     @Test
     fun aPlaylistThatDidNotStartGivesItsReason() = says(
-        KidTvStatus.Failed(KidTvFailure.PlayFailed("Peppa", "nothing resolved")),
-        "❌ Couldn't start Peppa: nothing resolved",
+        KidTvStatus.Failed(KidTvFailure.PlayFailed("Pimmy", "nothing resolved")),
+        "❌ Couldn't start Pimmy: nothing resolved",
     )
 }

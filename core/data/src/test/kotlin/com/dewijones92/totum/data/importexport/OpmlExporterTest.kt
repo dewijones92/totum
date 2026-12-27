@@ -41,12 +41,12 @@ class OpmlExporterTest {
         val opml = exporter.export(
             listOf(
                 podcast("A Show", "https://feeds.example.com/a.xml"),
-                podcast("Have I Got News for You", BbcProgrammes.feedUrl("b006mkw3").value),
+                podcast("Have I Got Soup for You", BbcProgrammes.feedUrl("b006mkw3").value),
             ),
         )
 
         assertTrue(opml.contains("text=\"A Show\""))
-        assertTrue(opml, !opml.contains("Have I Got News"))
+        assertTrue(opml, !opml.contains("Have I Got Soup"))
         assertTrue(opml, !opml.contains("ibl.api.bbci.co.uk"))
     }
 
@@ -63,9 +63,9 @@ class OpmlExporterTest {
 
     @Test
     fun `special characters in titles are XML-escaped`() {
-        val opml = exporter.export(listOf(podcast("Tom & \"Jerry\" <fun>", "https://feeds.example.com/tj.xml")))
+        val opml = exporter.export(listOf(podcast("Tam & \"Jorry\" <fun>", "https://feeds.example.com/tj.xml")))
 
-        assertTrue(opml.contains("Tom &amp; &quot;Jerry&quot; &lt;fun&gt;"))
+        assertTrue(opml.contains("Tam &amp; &quot;Jorry&quot; &lt;fun&gt;"))
     }
 
     @Test

@@ -29,7 +29,7 @@ BROWN = entry("sound:brown-noise", "Brown noise", loop=True)
 RADIO = "https://ice1.somafm.com/sonicuniverse-128-mp3"
 JAZZ = entry("station:jazz", "Jazz station", handle=f"audio={RADIO}")
 SHOW = entry("abc123abc12", "Episode 4", handle="https://www.youtube.com/watch?v=abc123abc12")
-PHONE = entry("zzz", "Bluey", added_by="Dewi's Pixel 7")
+PHONE = entry("zzz", "Blonk", added_by="Dewi's Pixel 7")
 
 
 class FakeTotum:
@@ -123,7 +123,7 @@ class StatusTest(unittest.TestCase):
 
         self.assertEqual("❌ Couldn't play Jazz station: gone",
                          audio_ctl.status_from(failing, "soundmic")["last_error"])
-        phones = targets(target(SOUNDMIC, [PHONE], -1, False, problem="❌ Couldn't play Bluey: gone"))
+        phones = targets(target(SOUNDMIC, [PHONE], -1, False, problem="❌ Couldn't play Blonk: gone"))
         self.assertIsNone(audio_ctl.status_from(phones, "soundmic")["last_error"])
 
     def test_the_status_is_cached_and_an_action_forgets_it(self):

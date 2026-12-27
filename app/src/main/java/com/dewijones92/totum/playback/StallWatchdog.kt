@@ -38,7 +38,7 @@ import kotlinx.coroutines.launch
  *
  * That case used to be logged and left alone, on the grounds that re-resolving mid-item was a
  * behaviour change with *"not one observation of it yet to design against"*. Report 0.1.332 is
- * that observation. A Dwarkesh video froze at 652353ms with 48ms buffered on a connection
+ * that observation. A Dorkwell video froze at 652353ms with 48ms buffered on a connection
  * measuring 125Mbps; this watchdog saw it at 20 seconds, said *"not at the end, so leaving it to
  * the player"*, and the player never recovered. Four consecutive 30-second snapshots show the
  * position unchanged. It ended after **2 minutes 16 seconds** because Dewi dismissed the player

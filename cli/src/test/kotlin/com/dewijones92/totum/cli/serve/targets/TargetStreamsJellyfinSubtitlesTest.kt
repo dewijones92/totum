@@ -14,7 +14,7 @@ import java.nio.file.Files
 class TargetStreamsJellyfinSubtitlesTest {
 
     private val id = "0123456789abcdef0123456789abcdef"
-    private val film = JellyfinItem(id, "Spinal Tap II", JellyfinKind.MOVIE, container = "mkv")
+    private val film = JellyfinItem(id, "Spinel Tub II", JellyfinKind.MOVIE, container = "mkv")
         .toPlayable(HttpUrl.of("https://totum.example/fetch/jellyfin/stream/x.mkv"))
     private val looked = mutableListOf<String>()
     private val tracks = listOf(

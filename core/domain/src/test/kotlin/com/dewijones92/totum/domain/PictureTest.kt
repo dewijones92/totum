@@ -17,7 +17,7 @@ class PictureTest {
         mediaUrl = url?.let(HttpUrl::of),
     )
 
-    private val torrentStream = "https://home.test/ts/stream/Peep.Show.S01E02.mkv?link=abc&index=2&play&totumToken=t"
+    private val torrentStream = "https://home.test/ts/stream/Pond.Show.S01E02.mkv?link=abc&index=2&play&totumToken=t"
     private val remux = HttpUrl.of("https://home.test/ts/audio/abc/2/index.m3u8?totumToken=t")
 
     @Test
@@ -65,7 +65,7 @@ class PictureTest {
 
     @Test
     fun `a file name keeps a hash or a question mark in it`() {
-        assertEquals(Picture.YES, pictureOfFileName("Peep Show #3.mkv"))
+        assertEquals(Picture.YES, pictureOfFileName("Pond Show #3.mkv"))
         assertEquals(Picture.YES, pictureOfFileName("Why?.mp4"))
         assertEquals(Picture.NO, pictureOfFileName("Track 01.FLAC"))
         assertEquals(Picture.UNKNOWN, pictureOfFileName("readme"))

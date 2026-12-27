@@ -52,7 +52,7 @@ level, and the interesting case is a state that persists.
   nobody asked for is worse than staying put, and it is one tap away.
 - ~~**Once per item**~~ **Once per stretch of mobile data** (changed 2026-10-22), re-armed by returning to
   Wi-Fi, so a second trip out switches again. Per item was wrong: report 20261017T082929 (0.1.645) had Dewi put
-  the picture back on for a Miss Rachel video on mobile data, and the next video was switched to audio again 17 s
+  the picture back on for a Miss Rowena video on mobile data, and the next video was switched to audio again 17 s
   later, because the stretch had long passed the hold: *"it kept weirdly switching back to audio"*. Putting the
   picture back by hand now holds until Wi-Fi returns. The per-item "keep video" override this replaced was never
   wired to anything; only its tests called it.

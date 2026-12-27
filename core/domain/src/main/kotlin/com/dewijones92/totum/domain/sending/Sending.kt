@@ -172,7 +172,6 @@ public enum class Reason {
     DID_NOT_START,
     STOPPED_WITH_AN_ERROR,
 
-    /** Totum gives every device this kind of sound. */
     NEARLY_EVERY_DEVICE_PLAYS_IT,
     UNKNOWN,
 }

@@ -14,12 +14,12 @@ updated: 2026-12-25
 
 Dewi: *"it downloads on the Raspberry Pi in a temporary location … when it's finished, move it into like the
 Jellyfin series or movies and pick the appropriate subfolder … do some dry runs with what's already there … parent
-folder, Slow Horses, subfolder series one, existing episodes … for the new file to go to the correct node … make
+folder, [Slow Otters], subfolder series one, existing episodes … for the new file to go to the correct node … make
 sure … we can still play it from our app … the move needs to somehow trigger the Jellyfin update library thing."*
 He chose "Haiku decides every time" over rules.
 
-The library (1,611 videos on 2026-10-31) is named every way a release can be: `Slow Horses/Series 1`,
-`…Poirot S01-S13 720p…/s10`, `Austin 2024 S02 720p WEB-DL…`, loose `Elemental.2023….mkv` files, films in their
+The library (1,611 videos on 2026-10-31) is named every way a release can be: `Slow Otters/Series 1`,
+`…Pellew S01-S13 720p…/s10`, `Alston 2024 S02 720p WEB-DL…`, loose `Elderberry.2023….mkv` files, films in their
 release folders. Jellyfin has online metadata off, so the names are all it has.
 
 ## Decision
@@ -61,8 +61,8 @@ release folders. Jellyfin has online metadata off, so the names are all it has.
   A new show always gets a "Season NN" folder. A YouTube video is never filed by rules: with no accepted plan (Haiku
   unavailable, not signed in, or its plan refused) it is left where it is, because the rules would call a vlog a film. `totum file-check <listing> --try="<name>|<from>"` plans a new file
   against the real library without moving anything. Dry runs (3 rounds, 15 names against the 5,133-entry library):
-  round 1 filed a new show with and without a season folder; round 2 left "Peep Show S01E01 … from Channel 4 Comedy" as
-  a possible clip and numbered Muddy Puddles from memory; round 3, all five right (Peep Show and Peppa episodes into
+  round 1 filed a new show with and without a season folder; round 2 left "Pond Show S01E01 … from Channel 9 Comedy" as
+  a possible clip and numbered Murky Paddles from memory; round 3, all five right (Pond Show and Pimmy episodes into
   "Season 01" with the number confirmed on the web, a clip and a vlog left, a torrent film and an existing show's
   episode unchanged).
 

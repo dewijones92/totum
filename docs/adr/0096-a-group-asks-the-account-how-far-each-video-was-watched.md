@@ -19,7 +19,7 @@ anonymously (its page, its RSS, each video's publish day), none of which carries
 last 37 of his history could show a bar: of that group, only Tunisia!, at YouTube's 10% floor.
 
 The signed-in TV browse of a channel id carries a resume overlay on every tile the account has watched: on 2026-10-29
-Backpacker Ben gave 28 tiles (15 of them watched), Carry On Cat 24 (12) and Bald and Bankrupt 52 (32).
+Backpacker Bix gave 28 tiles (15 of them watched), Carry On Cod 24 (12) and Bare and Buoyant 52 (32).
 
 ## Decision
 

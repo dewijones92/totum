@@ -22,7 +22,7 @@ class YoursMergeJellyfinTest {
 
     private val heat = JellyfinItem(
         id = "94effbb4000000000000000000000001",
-        name = "Heat",
+        name = "Hoof",
         kind = JellyfinKind.MOVIE,
         year = 1995,
         runtimeMs = 170 * 60_000L,

@@ -57,7 +57,7 @@ class AuthAttachedByIdentityTest {
     fun `the anonymous search stays anonymous, because a bearer would be refused`() = runBlocking {
         server.enqueue(ok())
 
-        client().search(SearchTarget.Query("nina"))
+        client().search(SearchTarget.Query("nora"))
 
         assertNull(
             "a bearer with a WEB context is answered HTTP 400 — attaching it here breaks search",
@@ -81,7 +81,7 @@ class AuthAttachedByIdentityTest {
     fun `YouTube Music is never authenticated either`() = runBlocking {
         server.enqueue(ok())
 
-        client().searchMusic(SearchTarget.Query("nina"))
+        client().searchMusic(SearchTarget.Query("nora"))
 
         assertNull(server.takeRequest().headers["Authorization"])
     }
@@ -100,7 +100,7 @@ class AuthAttachedByIdentityTest {
     fun `the signed-in search carries it`() = runBlocking {
         server.enqueue(ok())
 
-        client().searchAsAccount(SearchTarget.Query("nina"), TOKEN)
+        client().searchAsAccount(SearchTarget.Query("nora"), TOKEN)
 
         val request = server.takeRequest()
         assertEquals("Bearer secret", request.headers["Authorization"])
@@ -112,7 +112,7 @@ class AuthAttachedByIdentityTest {
     fun `signed out, nothing is attached and nothing breaks`() = runBlocking {
         server.enqueue(ok())
 
-        client(token = null).searchMusic(SearchTarget.Query("nina"))
+        client(token = null).searchMusic(SearchTarget.Query("nora"))
 
         assertNull(server.takeRequest().headers["Authorization"])
     }

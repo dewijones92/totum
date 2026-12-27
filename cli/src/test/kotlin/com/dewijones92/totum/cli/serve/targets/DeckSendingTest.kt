@@ -172,6 +172,20 @@ class DeckSendingTest {
     }
 
     @Test
+    fun `a refused original with no other way ends as a failure on the Pi too`() = runBlocking {
+        val name = "there|aaaaaaaaaaa"
+        onPlay = { recorder ->
+            recorder.begin(name)
+            recorder.tryAnotherWay(name, Why(Reason.REFUSED))
+        }
+
+        val after = checkNotNull(waitingAtAFailure(TargetKind.TV).toldToAPhone())
+        assertEquals(Reason.STOPPED_WITH_AN_ERROR, after.failure?.reason)
+        assertEquals(Reason.REFUSED, after.tried.single().why.reason)
+        assertFalse(after.steps.any { it.state is StepState.Going })
+    }
+
+    @Test
     fun `a failure stays on the card while the deck waits at it, until something new is asked`() = runBlocking {
         val triesAgain = waitingAtAFailure()
         triesAgain.control(TargetControl(TargetAction.PLAY))
@@ -189,12 +203,15 @@ class DeckSendingTest {
     }
 
     /** A deck of its own that waits at the first of two items, with the failure on the card. */
-    private suspend fun waitingAtAFailure(): TargetDeck {
+    private suspend fun waitingAtAFailure(kind: TargetKind = TargetKind.SPEAKER): TargetDeck {
         recording.failure = null
-        val deck = deck(TargetKind.SPEAKER)
+        val deck = deck(kind)
         val items = listOf(youtubeItem("aaaaaaaaaaa"), youtubeItem("bbbbbbbbbbb"))
         deck.accept(TargetQueueRequest(items, QueueMode.REPLACE, from = Requester("a", "A phone")))
         deck.startPending()
+        val before = checkNotNull(deck.toldToAPhone())
+        assertNull(before.failure)
+        assertTrue(before.stateOf(StepKind.PLAYING) is StepState.Going)
         recording.failure = "it cannot play this"
 
         deck.ended(failed = true)

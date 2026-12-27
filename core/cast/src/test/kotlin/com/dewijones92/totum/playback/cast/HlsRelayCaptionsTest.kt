@@ -130,8 +130,8 @@ class HlsRelayCaptionsTest {
         val politely = mutableListOf<String>()
         val polite = server { url, range -> upstream(url, range).also { politely += url } }
         try {
-            host.base = "http://127.0.0.1:${polite.start()}"
             relayed(emptyList())
+            host.base = "http://127.0.0.1:${polite.start()}"
             val live = polite.urlFor(CastItem("yt1", MASTER, durationMs = 15_000, subtitles = listOf(english)))!!
             val talk = CastItem("a", "https://example.com/talk.mp3", listening = true, subtitles = listOf(welsh))
             val beside = polite.urlFor(talk)!!
