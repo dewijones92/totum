@@ -88,6 +88,6 @@ public object Rewards {
     private fun highestGradedStep(progress: Progress): Step =
         (Game.entries - Game.LISTEN)
             .flatMap { Skill.all(it) }
-            .maxOfOrNull { progress.level(it).pennants }
+            .maxOfOrNull { progress.level(it).step }
             ?: Step.FIRST
 }

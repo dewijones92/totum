@@ -43,6 +43,7 @@ class KidsEducationAndFaceTest {
             listOf(
                 Question(games.picture("train"), listOf("dog", "egg", "cat").map(games::picture), place = 0),
                 Question(games.picture("dinosaur"), listOf("dog", "egg", "cat").map(games::picture), place = 1),
+                Question(games.picture("cow"), listOf("dog", "egg", "cat").map(games::picture), place = 2),
             ),
             offered = 4,
         )
