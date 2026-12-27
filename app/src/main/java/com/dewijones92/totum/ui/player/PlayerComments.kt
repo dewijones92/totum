@@ -297,14 +297,17 @@ private fun RepliesToggleButton(
 }
 
 @Composable
-private fun replyCountLabel(comment: Comment): String = when {
-    comment.replyCount > 0 -> pluralStringResource(
-        R.plurals.comments_replies_count,
-        comment.replyCount,
-        comment.replyCount,
-    )
-    comment.replyCountText != null -> stringResource(R.string.comments_replies_many, comment.replyCountText)
-    else -> stringResource(R.string.comments_replies_view)
+private fun replyCountLabel(comment: Comment): String {
+    val countText = comment.replyCountText
+    return when {
+        comment.replyCount > 0 -> pluralStringResource(
+            R.plurals.comments_replies_count,
+            comment.replyCount,
+            comment.replyCount,
+        )
+        countText != null -> stringResource(R.string.comments_replies_many, countText)
+        else -> stringResource(R.string.comments_replies_view)
+    }
 }
 
 @Composable

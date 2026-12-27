@@ -78,86 +78,7 @@ class CommentsResponseParserTest {
 
     @Test
     fun `parses pinned, hearted, edited, formatted counts, sort tokens and next page token`() {
-        val body = """
-            {
-              "frameworkUpdates": {"entityBatchUpdate": {"mutations": [
-                {"payload": {"commentEntityPayload": {
-                  "properties": {
-                    "commentId": "c2",
-                    "content": {"content": "Check 1:23 for the bridge sketch"},
-                    "publishedTime": "4 hours ago (edited)",
-                    "replyLevel": 0,
-                    "toolbarStateKey": "key-c2"
-                  },
-                  "author": {"displayName": "Bramwell Oaks", "isCreator": false, "isVerified": false},
-                  "toolbar": {"likeCountNotliked": "0", "replyCount": "1.2K"}
-                }}},
-                {"payload": {"commentEntityPayload": {
-                  "properties": {
-                    "commentId": "c1",
-                    "content": {"content": "Welcome to the workshop notes"},
-                    "publishedTime": "1 day ago",
-                    "replyLevel": 0,
-                    "toolbarStateKey": "key-c1"
-                  },
-                  "author": {"displayName": "Rowan Vale", "isCreator": true, "isVerified": true},
-                  "toolbar": {"likeCountNotliked": "2.4K", "replyCount": "1,024"}
-                }}},
-                {"payload": {"engagementToolbarStateEntityPayload": {
-                  "key": "key-c1",
-                  "heartState": "TOOLBAR_HEART_STATE_UNHEARTED"
-                }}},
-                {"payload": {"engagementToolbarStateEntityPayload": {
-                  "key": "key-c2",
-                  "heartState": "TOOLBAR_HEART_STATE_HEARTED"
-                }}}
-              ]}},
-              "onResponseReceivedEndpoints": [
-                {"reloadContinuationItemsCommand": {
-                  "targetId": "comments-section-header",
-                  "continuationItems": [{
-                    "commentsHeaderRenderer": {
-                      "countText": {"runs": [{"text": "1,482"}, {"text": " Comments"}]},
-                      "sortMenu": {"sortFilterSubMenuRenderer": {"subMenuItems": [
-                        {
-                          "title": "Top comments",
-                          "serviceEndpoint": {"continuationCommand": {"token": "SORT_TOP"}}
-                        },
-                        {
-                          "title": "Newest first",
-                          "serviceEndpoint": {"continuationCommand": {"token": "SORT_NEWEST"}}
-                        }
-                      ]}}
-                    }
-                  }]
-                }},
-                {"reloadContinuationItemsCommand": {
-                  "targetId": "comments-section",
-                  "continuationItems": [
-                    {"commentThreadRenderer": {
-                      "commentViewModel": {"commentViewModel": {
-                        "commentId": "c1",
-                        "pinnedText": "Pinned by Rowan Vale"
-                      }},
-                      "replies": {"commentRepliesRenderer": {"contents": [
-                        {"continuationItemRenderer": {
-                          "continuationEndpoint": {"continuationCommand": {"token": "REPLY_c1"}}
-                        }}
-                      ]}}
-                    }},
-                    {"commentThreadRenderer": {
-                      "commentViewModel": {"commentViewModel": {"commentId": "c2"}}
-                    }},
-                    {"continuationItemRenderer": {
-                      "continuationEndpoint": {"continuationCommand": {"token": "NEXT_PAGE_TOKEN"}}
-                    }}
-                  ]
-                }}
-              ]
-            }
-        """.trimIndent()
-
-        val result = CommentsResponseParser.parseComments(body) as CommentsResult.Success
+        val result = CommentsResponseParser.parseComments(RICH_COMMENTS_JSON) as CommentsResult.Success
         assertEquals("1,482", result.totalCountText)
         assertEquals(
             mapOf(CommentSort.TOP to "SORT_TOP", CommentSort.NEWEST to "SORT_NEWEST"),
@@ -333,5 +254,86 @@ class CommentsResponseParserTest {
     @Test
     fun `unparseable replies json is a failure`() {
         assertTrue(CommentsResponseParser.parseReplies("{bad") is RepliesResult.Failure)
+    }
+
+    private companion object {
+        val RICH_COMMENTS_JSON = """
+            {
+              "frameworkUpdates": {"entityBatchUpdate": {"mutations": [
+                {"payload": {"commentEntityPayload": {
+                  "properties": {
+                    "commentId": "c2",
+                    "content": {"content": "Check 1:23 for the bridge sketch"},
+                    "publishedTime": "4 hours ago (edited)",
+                    "replyLevel": 0,
+                    "toolbarStateKey": "key-c2"
+                  },
+                  "author": {"displayName": "Bramwell Oaks", "isCreator": false, "isVerified": false},
+                  "toolbar": {"likeCountNotliked": "0", "replyCount": "1.2K"}
+                }}},
+                {"payload": {"commentEntityPayload": {
+                  "properties": {
+                    "commentId": "c1",
+                    "content": {"content": "Welcome to the workshop notes"},
+                    "publishedTime": "1 day ago",
+                    "replyLevel": 0,
+                    "toolbarStateKey": "key-c1"
+                  },
+                  "author": {"displayName": "Rowan Vale", "isCreator": true, "isVerified": true},
+                  "toolbar": {"likeCountNotliked": "2.4K", "replyCount": "1,024"}
+                }}},
+                {"payload": {"engagementToolbarStateEntityPayload": {
+                  "key": "key-c1",
+                  "heartState": "TOOLBAR_HEART_STATE_UNHEARTED"
+                }}},
+                {"payload": {"engagementToolbarStateEntityPayload": {
+                  "key": "key-c2",
+                  "heartState": "TOOLBAR_HEART_STATE_HEARTED"
+                }}}
+              ]}},
+              "onResponseReceivedEndpoints": [
+                {"reloadContinuationItemsCommand": {
+                  "targetId": "comments-section-header",
+                  "continuationItems": [{
+                    "commentsHeaderRenderer": {
+                      "countText": {"runs": [{"text": "1,482"}, {"text": " Comments"}]},
+                      "sortMenu": {"sortFilterSubMenuRenderer": {"subMenuItems": [
+                        {
+                          "title": "Top comments",
+                          "serviceEndpoint": {"continuationCommand": {"token": "SORT_TOP"}}
+                        },
+                        {
+                          "title": "Newest first",
+                          "serviceEndpoint": {"continuationCommand": {"token": "SORT_NEWEST"}}
+                        }
+                      ]}}
+                    }
+                  }]
+                }},
+                {"reloadContinuationItemsCommand": {
+                  "targetId": "comments-section",
+                  "continuationItems": [
+                    {"commentThreadRenderer": {
+                      "commentViewModel": {"commentViewModel": {
+                        "commentId": "c1",
+                        "pinnedText": "Pinned by Rowan Vale"
+                      }},
+                      "replies": {"commentRepliesRenderer": {"contents": [
+                        {"continuationItemRenderer": {
+                          "continuationEndpoint": {"continuationCommand": {"token": "REPLY_c1"}}
+                        }}
+                      ]}}
+                    }},
+                    {"commentThreadRenderer": {
+                      "commentViewModel": {"commentViewModel": {"commentId": "c2"}}
+                    }},
+                    {"continuationItemRenderer": {
+                      "continuationEndpoint": {"continuationCommand": {"token": "NEXT_PAGE_TOKEN"}}
+                    }}
+                  ]
+                }}
+              ]
+            }
+        """.trimIndent()
     }
 }

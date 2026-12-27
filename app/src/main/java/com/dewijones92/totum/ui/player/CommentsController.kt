@@ -84,10 +84,10 @@ internal class CommentsController(
     fun selectSort(sort: CommentSort) {
         val id = videoId ?: return
         val current = _comments.value as? CommentsState.Loaded ?: return
-        if (current.sort == sort && !current.sortError && !current.switchingSort) return
-        val entry = memory.update(id) { it.copy(selectedSort = sort) }
-        val cachedState = entry.toLoadedState(sort)
+        if (current.sort == sort && !current.sortError) return
+        val cachedState = memory.get(id)?.toLoadedState(sort)
         if (cachedState != null) {
+            memory.update(id) { it.copy(selectedSort = sort) }
             requestGeneration++
             Diag.log("watch", "switched comments for $id to ${sort.name.lowercase()} from cache")
             _comments.value = cachedState
@@ -260,6 +260,7 @@ internal class CommentsController(
         scope.launch {
             val result = commentsSource.repliesFor(token)
             if (this@CommentsController.videoId != videoId || repliesGeneration != gen) return@launch
+            val stillOpen = _replies.value[commentId] == RepliesState.Loading
             val state = when (result) {
                 is RepliesResult.Success -> {
                     val loaded = RepliesState.Loaded(
@@ -267,16 +268,17 @@ internal class CommentsController(
                         moreToken = result.continuation,
                     )
                     memory.update(videoId) { entry ->
+                        val expanded = if (stillOpen) entry.expandedReplyIds + commentId else entry.expandedReplyIds
                         entry.copy(
                             cachedReplies = entry.cachedReplies + (commentId to loaded),
-                            expandedReplyIds = entry.expandedReplyIds + commentId,
+                            expandedReplyIds = expanded,
                         )
                     }
                     loaded
                 }
                 is RepliesResult.Failure -> RepliesState.Error
             }
-            _replies.update { it + (commentId to state) }
+            if (stillOpen) _replies.update { it + (commentId to state) }
         }
     }
 }
