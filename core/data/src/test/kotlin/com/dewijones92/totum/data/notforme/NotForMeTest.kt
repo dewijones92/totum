@@ -180,7 +180,7 @@ class NotForMeTest {
         val reopened = notForMe()
 
         assertTrue(reopened.contains(MediaItemId("a")))
-        assertEquals(listOf("Title a"), reopened.titles())
+        assertEquals(listOf("Title a"), reopened.items.value.map { it.title })
     }
 
     @Test

@@ -8,6 +8,7 @@ import com.dewijones92.totum.domain.ItemFace
 import com.dewijones92.totum.domain.ItemShield
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.isKaraoke
 import com.dewijones92.totum.domain.youTubeChannelId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -138,6 +139,7 @@ public class SpoilerShield(
     private fun whyNot(state: ShieldState, item: MediaItem): String? {
         val channelId = item.sourceUrl?.youTubeChannelId
         return when {
+            item.isKaraoke -> "a song of the owner's own karaoke page, which no AI is told of"
             !state.shieldsChannel(channelId, item.author) -> "its channel is not shielded"
             item.id.value in state.revealed -> "revealed by hand"
             watched(item.id) -> "already watched"

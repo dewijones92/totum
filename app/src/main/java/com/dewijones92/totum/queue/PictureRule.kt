@@ -7,6 +7,7 @@ import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
+import com.dewijones92.totum.domain.isKaraoke
 import com.dewijones92.totum.playback.PlaysOn
 import com.dewijones92.totum.settings.AppPreferences
 import com.dewijones92.totum.settings.PlaybackMode
@@ -22,10 +23,11 @@ enum class SoundWhy {
     MOBILE_DATA,
     NO_SCREEN_THERE,
     LISTEN_PRESSED_THERE,
+    LISTEN_PRESSED_FOR_THIS_SONG,
     ONLY_THE_SOUND_IS_SAVED,
 }
 
-enum class PictureWhy { WATCHING, SCREEN_THERE, ASKED_FOR }
+enum class PictureWhy { WATCHING, SCREEN_THERE, ASKED_FOR, THE_WORDS_ARE_IN_IT }
 
 sealed interface SoundOrPicture {
     data class Sound(val why: SoundWhy) : SoundOrPicture
@@ -64,11 +66,20 @@ class PictureRule(
     }
 
     private fun onThePhone(item: MediaItem): SoundOrPicture = when {
+        item.isKaraoke -> karaokeOnThePhone(item.id)
         item.contentKind == MediaContentKind.MUSIC && !choices.wasAskedFor(item.id) ->
             SoundOrPicture.Sound(SoundWhy.MUSIC_ON_THE_PHONE)
         !listeningIn(mode(), metered()) -> SoundOrPicture.Picture(PictureWhy.WATCHING)
         mode() == PlaybackMode.AUDIO -> SoundOrPicture.Sound(SoundWhy.LISTEN_MODE)
         else -> SoundOrPicture.Sound(SoundWhy.MOBILE_DATA)
+    }
+
+    /** The phone's own mode does not decide here: without its picture a karaoke song has no words. */
+    private fun karaokeOnThePhone(id: MediaItemId): SoundOrPicture = when {
+        choices.isListenedTo(id) -> SoundOrPicture.Sound(SoundWhy.LISTEN_PRESSED_FOR_THIS_SONG)
+        choices.wasAskedFor(id) -> SoundOrPicture.Picture(PictureWhy.ASKED_FOR)
+        metered() && mode() != PlaybackMode.VIDEO -> SoundOrPicture.Sound(SoundWhy.MOBILE_DATA)
+        else -> SoundOrPicture.Picture(PictureWhy.THE_WORDS_ARE_IN_IT)
     }
 
     private fun onAScreen(there: PlaysOn, id: MediaItemId?, overTheNetwork: Boolean): SoundOrPicture = when {
@@ -78,8 +89,13 @@ class PictureRule(
         else -> SoundOrPicture.Picture(PictureWhy.SCREEN_THERE)
     }
 
-    fun choose(listen: Boolean, preferences: AppPreferences) {
+    fun choose(listen: Boolean, preferences: AppPreferences, playing: MediaItem? = null) {
         val there = playsOn()?.takeIf { it.showsPictures }
+        if (there == null && playing?.isKaraoke == true) {
+            choices.listenTo(playing.id, listen)
+            Diag.log(TAG, "dewidebug listen=$listen counts for ${playing.id.value} only; the mode stays ${mode()}")
+            return
+        }
         if (there == null) {
             preferences.setPlaybackMode(if (listen) PlaybackMode.AUDIO else PlaybackMode.VIDEO)
             return
@@ -117,5 +133,5 @@ class PictureRule(
 internal fun PlayableItem.comesOverTheNetwork(onDisk: LocalCopy?): Boolean = when (val from = handle) {
     is PlayHandle.LocalVideo -> false
     is PlayHandle.Podcast -> from.localPath == null && onDisk?.audioOnly != false
-    is PlayHandle.Video, is PlayHandle.External -> onDisk?.audioOnly != false
+    is PlayHandle.Video, is PlayHandle.External, is PlayHandle.Karaoke -> onDisk?.audioOnly != false
 }

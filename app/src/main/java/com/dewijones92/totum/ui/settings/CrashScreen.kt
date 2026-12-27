@@ -47,8 +47,14 @@ import java.time.format.FormatStyle
 internal fun CrashScreen(record: CrashRecord, container: AppContainer, onContinue: () -> Unit) {
     val settings by container.appPreferences.settings.collectAsStateWithLifecycle()
     var reporting by rememberSaveable { mutableStateOf(false) }
+    val karaoke = remember { container.karaoke.settings.value.secrets }
     val redactor = remember(settings.homeServerBase, settings.homeServerToken, settings.prowlarrApiKey) {
-        reportRedactorFor(settings.homeServerBase, settings.homeServerToken, settings.prowlarrApiKey)
+        reportRedactorFor(
+            settings.homeServerBase,
+            settings.homeServerToken,
+            settings.prowlarrApiKey,
+            karaoke = karaoke,
+        )
     }
     val note = remember(record) { CrashRecords.noteFor(record) }
     val shownTrace = remember(record, redactor) { redactor.redact(record.stackTrace.trim()) }
@@ -94,6 +100,7 @@ internal fun CrashScreen(record: CrashRecord, container: AppContainer, onContinu
     if (reporting) {
         GitHubPreviewDialog(
             settings = settings,
+            karaoke = karaoke,
             note = note,
             onBack = { reporting = false },
             onDone = { reporting = false },

@@ -28,6 +28,7 @@ import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaKind
 import com.dewijones92.totum.domain.MediaSource
 import com.dewijones92.totum.domain.NoShield
+import com.dewijones92.totum.domain.isKaraoke
 import com.dewijones92.totum.domain.statedChannel
 import com.dewijones92.totum.domain.youTubeChannelId
 import com.dewijones92.totum.playback.PlaybackState
@@ -85,7 +86,7 @@ internal fun shieldableChannelName(
 @Composable
 internal fun SpoilerShieldActions(item: MediaItem?, pillar: MediaKind, onDismiss: () -> Unit) {
     val shield = LocalSpoilerShield.current ?: return
-    if (item == null) return
+    if (item == null || item.isKaraoke) return
     val setChannel = rememberSetShieldedChannel()
     val shielded = shield.isShielded(item)
     val revealed = shield.revealedByHand(item.id)

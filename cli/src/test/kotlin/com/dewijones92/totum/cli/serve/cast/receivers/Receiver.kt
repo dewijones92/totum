@@ -10,6 +10,7 @@ internal enum class Shows { FILM, SONG, PHOTO, NOTHING }
 internal enum class Kind(val label: String, val shows: Shows) {
     SONG("a song", Shows.SONG),
     SAVED_FILM("a film saved on the phone (H.264)", Shows.FILM),
+    KARAOKE("a karaoke film from its page", Shows.FILM),
     PHONE_VIDEO("a video from the phone's camera (HEVC)", Shows.FILM),
     UPRIGHT_VIDEO("the same, filmed upright", Shows.FILM),
     FILM_IN_PIECES("a film in pieces, picture and sound in one file", Shows.FILM),

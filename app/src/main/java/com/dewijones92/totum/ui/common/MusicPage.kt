@@ -2,6 +2,7 @@ package com.dewijones92.totum.ui.common
 
 import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.domain.MediaItem
+import com.dewijones92.totum.domain.isKaraoke
 import com.dewijones92.totum.domain.youTubeChannelId
 import com.dewijones92.totum.innertube.music.ArtistLink
 import com.dewijones92.totum.innertube.music.MusicArtist
@@ -47,8 +48,9 @@ sealed interface MusicPage {
     }
 }
 
+/** None for a karaoke song: who made it is on the owner's own page, and YouTube is not asked about them. */
 fun MediaItem.artistPage(): MusicPage.Artist? {
-    if (contentKind != MediaContentKind.MUSIC) return null
+    if (contentKind != MediaContentKind.MUSIC || isKaraoke) return null
     val channelId = sourceUrl?.youTubeChannelId
     val name = author ?: return channelId?.let { MusicPage.Artist(it, title) }
     return MusicPage.Artist(channelId, name)

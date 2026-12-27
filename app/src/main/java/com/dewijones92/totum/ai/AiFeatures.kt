@@ -20,6 +20,7 @@ import com.dewijones92.totum.data.morning.FileMorningFile
 import com.dewijones92.totum.data.morning.InMemoryMorningFile
 import com.dewijones92.totum.data.morning.MorningRun
 import com.dewijones92.totum.data.morning.MorningStore
+import com.dewijones92.totum.data.queue.QueueSnapshot
 import com.dewijones92.totum.data.spoiler.FileShieldStore
 import com.dewijones92.totum.data.spoiler.InMemoryShieldStore
 import com.dewijones92.totum.data.spoiler.SpoilerAnswer
@@ -28,6 +29,7 @@ import com.dewijones92.totum.data.spoiler.SpoilerShield
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.toPlayableOrNull
 import com.dewijones92.totum.notifications.HousekeepingNotifier
 import kotlinx.coroutines.CoroutineScope
@@ -78,8 +80,7 @@ internal fun homePreSummaries(c: AppContainer, client: OkHttpClient): PreSummari
 
 internal suspend fun overnightCandidates(c: AppContainer): List<BackupItem> {
     val snapshot = c.queueStore.load()
-    val queued = snapshot.entries.asSequence().drop(maxOf(snapshot.place, 0)).map { it.item }
-        .filter { it.item.isLongEnough() }.take(PreSummaryRules.MAX_CANDIDATES)
+    val queued = snapshot.longOnesToTell()
     val long = c.longOnes?.state?.value?.items.orEmpty().asSequence().mapNotNull { it.toPlayableOrNull() }
         .filter { it.item.isLongEnough() }.take(PreSummaryRules.MAX_CANDIDATES)
     val chosen = (queued + long).distinctBy { it.item.id }.take(
@@ -92,6 +93,11 @@ internal suspend fun overnightCandidates(c: AppContainer): List<BackupItem> {
     )
     return chosen
 }
+
+/** What is still to come in the queue and long enough to be summarised by an AI in the night. */
+internal fun QueueSnapshot.longOnesToTell(): List<PlayableItem> =
+    entries.drop(maxOf(place, 0)).map { it.item }.itemsToTell()
+        .filter { it.item.isLongEnough() }.take(PreSummaryRules.MAX_CANDIDATES)
 
 private fun MediaItem.isLongEnough(): Boolean =
     (duration?.inWholeSeconds ?: 0L) >= PreSummaryRules.LONG_SECONDS
