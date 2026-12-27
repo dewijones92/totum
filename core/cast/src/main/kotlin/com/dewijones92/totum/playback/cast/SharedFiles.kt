@@ -215,6 +215,8 @@ internal class SharedFiles(
             Sharing.MEDIA -> MEDIA[file.extension.lowercase()]
         }
 
+        fun endingOf(type: String): String? = MEDIA.entries.firstOrNull { it.value == type }?.key
+
         private fun suffixOf(file: File): String =
             file.extension.lowercase().takeIf { it.isNotEmpty() && it.all(Char::isLetterOrDigit) }
                 ?.let { ".$it" }.orEmpty()

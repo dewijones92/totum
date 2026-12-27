@@ -31,6 +31,7 @@ dependencies {
     testImplementation(libs.okhttp.mockwebserver)
     // The engine fake that ships with the library, so the CLI's tests need no engine of their own.
     testImplementation(project(":lib:ytdlp"))
+    testImplementation(testFixtures(project(":lib:common")))
     testImplementation(testFixtures(project(":core:data")))
     testImplementation(testFixtures(project(":core:cast")))
 }

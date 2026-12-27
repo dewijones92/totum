@@ -11,6 +11,8 @@ import com.dewijones92.totum.playback.cast.airplay.AirPlayControl
 import com.dewijones92.totum.playback.cast.airplay.HapCredentials
 import com.dewijones92.totum.playback.cast.control.CastControl
 import com.dewijones92.totum.playback.cast.control.DlnaControl
+import com.dewijones92.totum.playback.cast.control.OriginalFirst
+import com.dewijones92.totum.playback.cast.control.startedFromTheBeginning
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredProtocol
 import kotlinx.coroutines.CoroutineScope
@@ -42,12 +44,13 @@ internal class NearbyCastSession(
     private val controlPlayer = CastControlPlayer(
         urlFor = { item, control ->
             val model = control.model ?: activeDevice?.model
-            streams.urlForNearby(item, model, control.format, control.playsOnlyFromThePhone)
+            streams.urlForNearby(item, model, control.format, control, control.playsOnlyFromThePhone)
         },
         onLost = { reason -> handleConnectionLost(reason) },
         onVolumeChanged = { percent -> status.nearbyVolume(percent) },
         onStoppedThere = { stopped -> status.nearbyProblem(if (stopped) stoppedThere() else null) },
         onRefused = status::nearbyRefused,
+        onStartMissed = { mediaId, wantedMs -> status.nearbyProblem(startMissed(mediaId, wantedMs)) },
         sendings = status::sendings,
         endsAtMs = { mediaId -> streams.timelineFor(mediaId)?.endTvUs?.div(MICROS_PER_MS) },
     )
@@ -63,7 +66,7 @@ internal class NearbyCastSession(
         )
         attempts.abandon("\"${device.name}\" was chosen")
         status.nearbyProblem(null)
-        val control = defaultControlFor(device, credentials, totumTv)
+        val control = defaultControlFor(device, credentials, totumTv)?.let { OriginalFirst(device.name, it) }
         if (control == null) {
             val problem = "❌ ${device.name}: unsupported or incomplete ${device.protocol.name} target"
             Diag.warn(TAG, "dewidebug nearby connect aborted: $problem")
@@ -111,6 +114,12 @@ internal class NearbyCastSession(
         }
         session.switchTo(player)
         if (!hadItem) session.wantsAnItem()
+    }
+
+    private fun startMissed(mediaId: String, wantedMs: Long): String {
+        val sourceMs = streams.timelineFor(mediaId)?.takeIf { it.cutsSilences }
+            ?.sourceFor(wantedMs * MICROS_PER_MS)?.div(MICROS_PER_MS)
+        return startedFromTheBeginning(activeDevice?.name ?: "The TV", sourceMs ?: wantedMs)
     }
 
     private fun stoppedThere(): String =

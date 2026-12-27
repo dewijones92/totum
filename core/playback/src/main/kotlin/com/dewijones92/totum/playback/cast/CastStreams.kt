@@ -22,6 +22,9 @@ import com.dewijones92.totum.playback.PlaybackCache
 import com.dewijones92.totum.playback.SilenceCuttingAudioProcessor
 import com.dewijones92.totum.playback.SpeechGate
 import com.dewijones92.totum.playback.VolumeBoost
+import com.dewijones92.totum.playback.cast.control.CastLoad
+import com.dewijones92.totum.playback.cast.control.TakesFile
+import com.dewijones92.totum.playback.cast.control.TakesFiles
 import com.dewijones92.totum.playback.picture
 import java.io.File
 
@@ -123,10 +126,12 @@ internal class CastStreams(
         item: MediaItem,
         model: String?,
         format: CastFormat,
+        takes: TakesFiles = TakesFiles { TakesFile.As(it.type) },
         onlyFromThePhone: Boolean = false,
     ): NearbyStream? {
         val uri = item.localConfiguration?.uri?.toString() ?: return null
         val castItem = item.toCastItem(uri)
+        var given: Original.Given? = null
         val routed = publicRoute.takeUnless { onlyFromThePhone }.routedStream(
             item = castItem,
             model = model,
@@ -134,14 +139,29 @@ internal class CastStreams(
             audience = PublicCastAudience.NEARBY_TV,
             onPublic = { releasePhoneServing(item.mediaId, PublicCastAudience.NEARBY_TV) },
             format = format,
-        ) { server.urlFor(castItem, format) } ?: return null
+        ) {
+            if (format != CastFormat.DASH) given = server.originalFor(castItem, NEARBY, takes) as? Original.Given
+            given?.url ?: server.urlFor(castItem, format)
+        } ?: return null
+        val whole = given ?: return NearbyStream(routed.url, routed.direct, showsAPicture(item, castItem, routed.url))
+        return NearbyStream(whole.url, routed.direct, whole.file.kind.picture) { title, startAtMs ->
+            server.loadOf(whole, title, startAtMs) { atMs ->
+                server.urlFor(castItem, format)?.let { url ->
+                    val picture = showsAPicture(item, castItem, url)
+                    CastLoad(url, CastFormat.mimeOf(url, format), title, atMs, picture)
+                }
+            }
+        }
+    }
+
+    private fun showsAPicture(item: MediaItem, castItem: CastItem, url: String): Boolean {
         val isVideo = item.mediaMetadata.mediaType == MediaMetadata.MEDIA_TYPE_VIDEO
         val meantToBeWatched = !castItem.listening && when (item.requestMetadata.extras.picture()) {
             Picture.YES -> true
             Picture.NO -> false
-            Picture.UNKNOWN -> isVideo || pictureOf(item.mediaId, uri) == Picture.YES
+            Picture.UNKNOWN -> isVideo || pictureOf(item.mediaId, castItem.uri) == Picture.YES
         }
-        return NearbyStream(routed.url, routed.direct, server.sendsPicture(routed.url) ?: meantToBeWatched)
+        return server.sendsPicture(url) ?: meantToBeWatched
     }
 
     private fun releasePhoneServing(mediaId: String, audience: PublicCastAudience) {
@@ -166,6 +186,7 @@ internal class CastStreams(
 
     companion object {
         const val PORT: Int = CastStreamServer.DEFAULT_PORT
+        private const val NEARBY = "the nearby device"
     }
 }
 

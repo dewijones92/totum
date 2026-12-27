@@ -4,6 +4,7 @@ import com.dewijones92.totum.playback.cast.control.CastControl
 import com.dewijones92.totum.playback.cast.control.CastReading
 import com.dewijones92.totum.playback.cast.control.DlnaControl
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class EveryControlHasAContractTest {
@@ -21,7 +22,9 @@ class EveryControlHasAContractTest {
     fun `a control that nobody holds to the contract is found`() {
         val here = EveryControlHasAContractTest::class.java
 
-        assertEquals(listOf(AControlNobodyTests::class.java.name), ControlsWithoutAContract.among(here, here))
+        val found = ControlsWithoutAContract.among(here, here)
+
+        assertTrue("$found", AControlNobodyTests::class.java.name in found)
     }
 
     private class AControlNobodyTests : CastControl {

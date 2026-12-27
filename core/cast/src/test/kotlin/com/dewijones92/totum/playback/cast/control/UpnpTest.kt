@@ -110,6 +110,8 @@ class UpnpTest {
         assertEquals("0:02:05", UpnpTime.format(125_900))
         assertEquals("1:00:00", UpnpTime.format(3_600_000))
         assertEquals("0:00:00", UpnpTime.format(-5))
+        assertEquals("0:02:05.007", UpnpTime.formatExact(125_007))
+        assertEquals("0:00:00.000", UpnpTime.formatExact(-5))
         assertEquals(125_000L, UpnpTime.parse("0:02:05"))
         assertEquals(3_723_500L, UpnpTime.parse("01:02:03.500"))
         assertEquals(7_000L, UpnpTime.parse("0:00:07/0:03:00"))

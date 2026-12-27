@@ -4,6 +4,7 @@ import com.dewijones92.totum.cli.testsupport.OwnedScope
 import com.dewijones92.totum.common.BotBackOff
 import com.dewijones92.totum.common.HomeServerAuth
 import com.dewijones92.totum.common.PoliteGate
+import com.dewijones92.totum.common.testing.TestPorts
 import com.dewijones92.totum.data.ask.AskAnswer
 import com.dewijones92.totum.data.ask.AskRequest
 import com.dewijones92.totum.data.ask.VetAnswer
@@ -33,7 +34,6 @@ import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.io.IOException
 import java.net.InetSocketAddress
-import java.net.ServerSocket
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
@@ -201,7 +201,7 @@ class PlaylistsAreSharedThroughARealServerTest {
     /** `totum-auth` itself, asked before each request as nginx does on the Pi. */
     private inner class Guard(private val behind: Int, token: String) {
         private val data = tmp.newFolder()
-        private val authPort = ServerSocket(0).use { it.localPort }
+        private val authPort = TestPorts.free()
         private val http = HttpClient.newHttpClient()
         private val auth: Process
         private val front: HttpServer

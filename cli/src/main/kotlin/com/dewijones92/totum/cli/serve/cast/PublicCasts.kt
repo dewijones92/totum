@@ -6,6 +6,7 @@ import com.dewijones92.totum.playback.cast.CastOutPaths
 import com.dewijones92.totum.playback.cast.Http
 import com.dewijones92.totum.playback.cast.HttpReply
 import com.dewijones92.totum.playback.cast.HttpRequest
+import com.dewijones92.totum.playback.cast.KeptStreams
 import java.io.FilterInputStream
 import java.io.InputStream
 import java.security.MessageDigest
@@ -81,6 +82,7 @@ internal class PublicCasts(
 
     private val byHash = ConcurrentHashMap<String, Entry>()
     private val byId = ConcurrentHashMap<String, Entry>()
+    private val kept = KeptStreams(maxSessions)
     private val refusals = AtomicLong()
 
     val active: Int get() = byId.size
@@ -88,10 +90,6 @@ internal class PublicCasts(
     @Synchronized
     fun open(mediaId: String, innerToken: String, file: String): Opened {
         sweep()
-        while (byId.size >= maxSessions) {
-            val oldest = byId.values.minByOrNull { it.createdAtMs } ?: break
-            end(oldest, "the home server holds at most $maxSessions public sessions and this was the oldest")
-        }
         val token = hex(TOKEN_BYTES)
         val entry = Entry(
             id = hex(ID_BYTES),
@@ -103,6 +101,9 @@ internal class PublicCasts(
         )
         byHash[hashKey(entry.tokenHash)] = entry
         byId[entry.id] = entry
+        kept.opened(entry.id).mapNotNull { byId[it] }.forEach { left ->
+            end(left, "the home server holds at most $maxSessions public sessions and this was not asked for lately")
+        }
         Diag.log(
             "cast-out",
             "dewidebug session ${shown(entry.id)} opened for $mediaId: link ${shown(token)}… (a ${token.length}-" +
@@ -158,6 +159,7 @@ internal class PublicCasts(
     }
 
     private fun answered(entry: Entry, request: HttpRequest, what: String, who: String): HttpReply {
+        kept.askedFor(entry.id)
         val method = request.method
         val started = clock()
         val reply = serve(HttpRequest(method, "/c/${entry.inner}/$what", request.headers, who))
@@ -190,6 +192,7 @@ internal class PublicCasts(
 
     private fun end(entry: Entry, why: String) {
         byId.remove(entry.id)
+        kept.gone(entry.id)
         byHash.remove(hashKey(entry.tokenHash))
         val shared = byId.values.any { it.mediaId == entry.mediaId }
         if (!shared) release(entry.mediaId)

@@ -1,6 +1,7 @@
 package com.dewijones92.totum.playback.cast
 
 import com.dewijones92.totum.playback.cast.control.CastControl
+import com.dewijones92.totum.playback.cast.control.CastLoad
 import com.dewijones92.totum.playback.cast.control.CastReading
 import com.dewijones92.totum.playback.cast.control.WhyItFailed
 import java.io.IOException
@@ -21,17 +22,24 @@ internal class FakeCastControl(
         }
     val calls = mutableListOf<String>()
     val pictures = mutableListOf<Boolean>()
+    val whole = mutableListOf<CastLoad>()
     val rates = mutableListOf<Float>()
     var currentReading: CastReading? = null
     var onLoad: () -> Unit = {}
 
     override var onEnded: (failed: Boolean) -> Unit = {}
     override var onLost: (reason: String) -> Unit = {}
+    override var onStartMissed: (wantedMs: Long) -> Unit = {}
 
     override fun load(url: String, contentType: String, title: String, startAtMs: Long, picture: Boolean) {
         calls += "load:$url|$contentType|$title|$startAtMs"
         pictures += picture
         onLoad()
+    }
+
+    override fun load(what: CastLoad) {
+        whole += what
+        super.load(what)
     }
 
     override fun pause(paused: Boolean) {
@@ -85,6 +93,7 @@ internal fun bridge(
     onVolumeChanged: (Int?) -> Unit = {},
     onStoppedThere: (Boolean) -> Unit = {},
     onRefused: (NearbyRefusal) -> Unit = {},
+    onStartMissed: (String, Long) -> Unit = { _, _ -> },
     endsAtMs: (String) -> Long? = { null },
     sendings: (String) -> SendingRecorder? = { null },
 ): CastControlBridge<FakeItem> = CastControlBridge(
@@ -95,6 +104,7 @@ internal fun bridge(
     onVolumeChanged = onVolumeChanged,
     onStoppedThere = onStoppedThere,
     onRefused = onRefused,
+    onStartMissed = onStartMissed,
     endsAtMs = endsAtMs,
     sendings = sendings,
     now = now,

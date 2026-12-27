@@ -8,8 +8,13 @@ import com.dewijones92.totum.domain.sending.Sending
 import com.dewijones92.totum.domain.sending.SendingText
 import com.dewijones92.totum.domain.sending.StepKind
 import com.dewijones92.totum.domain.sending.StepState
+import com.dewijones92.totum.domain.sending.Why
 import com.dewijones92.totum.domain.sending.failure
 import com.dewijones92.totum.playback.cast.control.CastControl
+import com.dewijones92.totum.playback.cast.control.CastLoad
+import com.dewijones92.totum.playback.cast.control.FileFacts
+import com.dewijones92.totum.playback.cast.control.FileKind
+import com.dewijones92.totum.playback.cast.control.OriginalFirst
 import com.dewijones92.totum.playback.cast.control.ScreenControl
 import com.dewijones92.totum.playback.cast.control.WhyItFailed
 import com.dewijones92.totum.playback.cast.tv.TotumTvControl
@@ -68,11 +73,15 @@ class WhatPlaysThereIsToldTest {
         ScreenControl("tv", link, listeners, "tv", wordsFor = { TotumTvControl.wordsFor(TvFailure.read(it)) })
             .listening()
 
-    private fun loads(control: CastControl, plays: Boolean = true): CastControlBridge<FakeItem> {
+    private fun loads(
+        control: CastControl,
+        stream: NearbyStream = NearbyStream("http://192.0.2.5/c/film/hls.m3u8", direct = false, picture = true),
+        plays: Boolean = true,
+    ): CastControlBridge<FakeItem> {
         val player = bridge(
             urlFor = { item, _ ->
                 recorder.begin(item.id)
-                NearbyStream("http://192.0.2.5/c/${item.id}/hls.m3u8", direct = false, picture = true)
+                stream
             },
             sendings = { recorder },
         )
@@ -111,6 +120,29 @@ class WhatPlaysThereIsToldTest {
         loads(control)
 
         assertEquals(Reason.STOPPED_WITH_AN_ERROR, (state(StepKind.PLAYING) as StepState.Failed).why.reason)
+        assertTrue("it was asked for", state(StepKind.ASKED_TO_PLAY) is StepState.Done)
+        assertFalse(told.single().steps.any { it.state is StepState.Going })
+    }
+
+    @Test
+    fun `a refused original with no other way ends as a failure, and is not waited for`() {
+        val device = FakeCastControl().apply { onLoad = { onEnded(true) } }
+        val url = "http://192.0.2.5/c/film/original.mp4"
+        val file = FileFacts(FileKind("video/mp4", "hvc1"), bytes = 9)
+        val original = NearbyStream(url, direct = false, picture = true) { title, startAtMs ->
+            CastLoad(url, "video/mp4", title, startAtMs, picture = true, file = file) {
+                assertNull("it has not failed yet", told.single().failure)
+                recorder.tryAnotherWay("film", Why(Reason.REFUSED))
+                null
+            }
+        }
+
+        loads(OriginalFirst("TV", device) { goOn -> goOn() }, original)
+
+        assertEquals(1, device.whole.size)
+        assertEquals(Reason.REFUSED, told.single().tried.single().why.reason)
+        assertEquals(Reason.STOPPED_WITH_AN_ERROR, told.single().failure?.reason)
+        assertFalse(told.single().steps.any { it.state is StepState.Going })
     }
 
     @Test
@@ -118,8 +150,8 @@ class WhatPlaysThereIsToldTest {
         val why = TvFailure(TvFailure.Kind.PICTURE, "HEVC 2160p").onTheWire()
         val refused = ScreenReport(0, playing = false, buffering = false, ended = false, why, atMs = 10_000, load = 1)
         val answersAtOnce = object : CastControl by aTotumTv {
-            override fun load(url: String, contentType: String, title: String, startAtMs: Long, picture: Boolean) {
-                aTotumTv.load(url, contentType, title, startAtMs, picture)
+            override fun load(what: CastLoad) {
+                aTotumTv.load(what)
                 listeners.report("tv", refused)
             }
         }
