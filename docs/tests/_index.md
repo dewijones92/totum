@@ -2685,5 +2685,6 @@ A stand-in gives Google's session callbacks; no real TV was tried.
 | The five tab names are whole on one line at the largest letters, all of one size, untouched at the ordinary setting, and a long press shows a held-back name large | instrumented | `:app` `TheTabNamesStayWholeTest` (2), `AHeldTabNameIsShownLargeTest` (with the phone's own setting changed) |
 | A size in a text never has an ordinary space before its unit | JVM | `:app` `ASizeIsNeverPartedFromItsUnitTest`; the texts code makes are pinned where they are made |
 | The PC screen page a tablet serves says "tablet" | JVM and browser | `:core:cast` `ScreenOnThePiTest` (1 new); `tools/cast-bench/screen/queue-screen.sh`, whose relay path is a tablet |
+| Every player control declares its fullscreen placement, shares one controls seam across windowed and fullscreen, and Skip silences plus all other player controls work from the fullscreen Controls sheet while respecting auto-hide, Back, the padlock and large font sizes (ADR 311) | JVM and instrumented | `:app` `PlayerControlsParityTest` (5), instrumented `FullscreenControlsParityTest` (4; pictures `fullscreen-controls-sheet`, `fullscreen-skip-silence-on`, `fullscreen-controls-sheet-large-font`) |
 
 Not covered: what TalkBack says aloud. The test sees the event that Android hands it, with the words in it.

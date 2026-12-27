@@ -104,7 +104,6 @@ private fun BoxScope.OverPicture(state: PlaybackState, player: Player, controlsV
 }
 
 @androidx.annotation.OptIn(markerClass = [UnstableApi::class])
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun VideoStageWithControls(
     state: PlaybackState,
@@ -119,10 +118,13 @@ internal fun VideoStageWithControls(
     onSeekForward: () -> Unit,
     onMore: (() -> Unit)? = null,
     lock: GestureLockControls? = null,
+    controls: PlayerSurfaceControls? = null,
 ) {
     CountRecompositions("stage")
     val gestureLocked = lock?.locked == true
     var controlsVisible by remember { mutableStateOf(true) }
+    val unlockedFullscreen = fullscreen && !gestureLocked
+    val panel = rememberFullscreenControlsPanelState(fullscreen, gestureLocked)
     // Locked, the controls can neither be summoned nor left showing: the toggles go
     // quiet, the lock hides them as it lands, and the sheet below takes every touch.
     val toggleControls = { if (!gestureLocked) controlsVisible = !controlsVisible }
@@ -131,7 +133,9 @@ internal fun VideoStageWithControls(
     val bufferAhead = remember { mutableStateOf<BufferAhead?>(null) }
     BufferAheadProbe(state) { bufferAhead.value = it }
     val swipes = rememberSwipesSwitch()
-    AutoHideControls(controlsVisible, state.isPlaying, held = swipes.hold.touched) { controlsVisible = false }
+    AutoHideControls(controlsVisible, state.isPlaying, held = swipes.hold.touched || panel.open) {
+        controlsVisible = false
+    }
     val aspect = state.videoAspectRatio
     val landscapeCap = rememberLandscapeStageCap(fullscreen, aspect)
     val sizing = Modifier.stageSizing(aspect, fullscreen, landscapeCap)
@@ -143,20 +147,17 @@ internal fun VideoStageWithControls(
     val swipesOff by rememberUpdatedState(lock?.swipesOff == true)
     GestureLockStage(
         lock = lock,
-        hideControls = { controlsVisible = false },
-        isAnotherHold = swipes.hold::isHeldBy,
-        modifier = sizing
-            .background(Color.Black)
-            // Ahead of `combinedClickable`: the tap detector claims the pointer stream first
-            // otherwise, and a vertical drag never reaches the adjustment gestures.
-            .videoAdjustmentGestures(gestures, enabled = fullscreen && !gestureLocked, swipesOff = { swipesOff })
-            .reportVideoBounds(LocalVideoBounds.current)
-            .testTag(VIDEO_STAGE_TAG)
-            .combinedClickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = toggleControls,
-            ),
+        hideControls = {
+            controlsVisible = false
+            panel.closeSilently()
+        },
+        isAnotherHold = { id -> panel.open || swipes.hold.isHeldBy(id) },
+        modifier = sizing.stageInteraction(
+            gestures = gestures,
+            allowSwipes = unlockedFullscreen && !panel.open,
+            swipesOff = { swipesOff },
+            onClick = toggleControls,
+        ),
     ) {
         // Inline, the stage is already the video's shape, so the surface fills it.
         // Fullscreen the stage fills the (wider) screen, so the surface is constrained to
@@ -172,32 +173,71 @@ internal fun VideoStageWithControls(
         )
         OverPicture(state, player, controlsVisible, fullscreen)
         gestures.feedback?.let { AdjustmentReadout(it, modifier = Modifier.align(Alignment.Center)) }
-        AnimatedVisibility(
-            visible = controlsVisible && !gestureLocked,
-            enter = fadeIn(),
-            exit = fadeOut(),
-            modifier = Modifier.matchParentSize(),
-        ) {
-            Box(Modifier.fillMaxSize().noInputWhileHiding({ controlsVisible }, showControls, swallowedWhileHiding)) {
-                VideoControlsOverlay(
-                    state = state,
-                    settings = settings,
-                    fullscreen = fullscreen,
-                    onToggleFullscreen = onToggleFullscreen,
-                    onDismiss = onDismiss,
-                    onMore = onMore,
-                    onTogglePlayPause = onTogglePlayPause,
-                    onSeekTo = onSeekTo,
-                    onSeekBackward = onSeekBackward,
-                    onSeekForward = onSeekForward,
-                    bufferAhead = bufferAhead,
-                    controlsShown = { controlsVisible },
-                    lock = lock,
-                    swipes = swipes,
-                )
-            }
+        StageOverlayLayer(controlsVisible && !gestureLocked, { controlsVisible }, showControls, swallowedWhileHiding) {
+            VideoControlsOverlay(
+                state = state,
+                settings = settings,
+                fullscreen = fullscreen,
+                onToggleFullscreen = onToggleFullscreen,
+                onDismiss = onDismiss,
+                onTogglePlayPause = onTogglePlayPause,
+                onSeekTo = onSeekTo,
+                onSeekBackward = onSeekBackward,
+                onSeekForward = onSeekForward,
+                bufferAhead = bufferAhead,
+                onMore = onMore,
+                controlsShown = { controlsVisible },
+                lock = lock,
+                swipes = swipes,
+                onOpenControls = controls?.let { { panel.open(state.itemId.value) } },
+            )
         }
+        FullscreenControlsPanelLayer(
+            visible = unlockedFullscreen && panel.open,
+            controls = controls,
+            hasLock = lock != null,
+            onDismiss = { panel.close(state.itemId.value) },
+        )
         SwipesSwitchWords(lock, swipes)
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun Modifier.stageInteraction(
+    gestures: VideoGestureState,
+    allowSwipes: Boolean,
+    swipesOff: () -> Boolean,
+    onClick: () -> Unit,
+): Modifier = background(Color.Black)
+    // Ahead of `combinedClickable`: the tap detector claims the pointer stream first
+    // otherwise, and a vertical drag never reaches the adjustment gestures.
+    .videoAdjustmentGestures(gestures, enabled = allowSwipes, swipesOff = swipesOff)
+    .reportVideoBounds(LocalVideoBounds.current)
+    .testTag(VIDEO_STAGE_TAG)
+    .combinedClickable(
+        interactionSource = remember { MutableInteractionSource() },
+        indication = null,
+        onClick = onClick,
+    )
+
+@Composable
+private fun BoxScope.StageOverlayLayer(
+    visible: Boolean,
+    controlsVisible: () -> Boolean,
+    showControls: () -> Unit,
+    swallowedWhileHiding: SwallowedWhileHiding,
+    content: @Composable () -> Unit,
+) {
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(),
+        exit = fadeOut(),
+        modifier = Modifier.matchParentSize(),
+    ) {
+        Box(Modifier.fillMaxSize().noInputWhileHiding(controlsVisible, showControls, swallowedWhileHiding)) {
+            content()
+        }
     }
 }
 
@@ -252,6 +292,7 @@ private fun VideoControlsOverlay(
     controlsShown: () -> Boolean,
     lock: GestureLockControls?,
     swipes: SwipesSwitch,
+    onOpenControls: (() -> Unit)?,
 ) {
     // White content over a dark scrim so controls read against any frame.
     CompositionLocalProvider(LocalContentColor provides Color.White) {
@@ -285,6 +326,7 @@ private fun VideoControlsOverlay(
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.align(Alignment.TopEnd)) {
                 if (!fullscreen) PlayerTopActions(onMore, onDark = true)
                 VideoSettingsControls(settings)
+                if (fullscreen && onOpenControls != null) FullscreenControlsButton(onOpenControls)
             }
             TransportControls(
                 state,

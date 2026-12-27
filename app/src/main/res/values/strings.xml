@@ -540,6 +540,11 @@
     <string name="seek_forward">Skip forward 30 seconds</string>
     <string name="fullscreen_enter">Fullscreen</string>
     <string name="fullscreen_exit">Exit fullscreen</string>
+    <string name="fullscreen_controls">Controls</string>
+    <string name="fullscreen_group_sound_and_speed">Sound &amp; speed</string>
+    <string name="fullscreen_group_picture_and_captions">Picture &amp; subtitles</string>
+    <string name="fullscreen_group_playback_and_tools">Playback &amp; tools</string>
+    <string name="fullscreen_group_actions">Actions</string>
     <string name="download">Download</string>
     <string name="download_the_sound">🎧 Download the sound only</string>
     <string name="download_choice_title">⬇️ Download “%1$s”</string>
