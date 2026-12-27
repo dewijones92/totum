@@ -210,7 +210,7 @@ class PlayerKeepsEveryControlTest {
     }
 
     @Test
-    fun `listen is offered while casting a video to a TV`() {
+    fun listenIsOfferedWhileCastingAVideoToATv() {
         show(
             video.copy(
                 hasVideo = false,
@@ -225,7 +225,7 @@ class PlayerKeepsEveryControlTest {
     }
 
     @Test
-    fun `plain audio hides both Listen and Watch`() {
+    fun plainAudioHidesBothListenAndWatch() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         show(
             video.copy(kind = MediaKind.PODCAST, hasVideo = false, hasPictureTrack = false, artist = "Norvale FM"),
