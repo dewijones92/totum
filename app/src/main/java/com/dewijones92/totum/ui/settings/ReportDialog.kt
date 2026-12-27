@@ -60,15 +60,16 @@ internal fun ReportDialog(
     onSendToPi: (String, List<EncodedScreenshot>) -> Unit,
 ) {
     val settings by container.appPreferences.settings.collectAsStateWithLifecycle()
+    val karaoke by container.karaoke.settings.collectAsStateWithLifecycle()
     if (settings.reportsToHome()) {
         DiagnosticsNoteDialog(onDismiss = onDismiss, onSend = onSendToPi)
     } else {
-        GitHubReportDialog(settings, onDismiss)
+        GitHubReportDialog(settings, karaoke.secrets, onDismiss)
     }
 }
 
 @Composable
-private fun GitHubReportDialog(settings: AppPreferences.Settings, onDismiss: () -> Unit) {
+private fun GitHubReportDialog(settings: AppPreferences.Settings, karaoke: List<String>, onDismiss: () -> Unit) {
     var note by rememberSaveable { mutableStateOf<String?>(null) }
     var draftNote by rememberSaveable { mutableStateOf("") }
     val typed = note
@@ -89,7 +90,7 @@ private fun GitHubReportDialog(settings: AppPreferences.Settings, onDismiss: () 
             extra = { EarlierReports(earlier) },
         )
     } else {
-        GitHubPreviewDialog(settings, typed, onBack = { note = null }, onDone = onDismiss)
+        GitHubPreviewDialog(settings, karaoke, typed, onBack = { note = null }, onDone = onDismiss)
     }
 }
 
@@ -121,6 +122,7 @@ private fun ColumnScope.EarlierReports(earlier: List<OpenedReport>) {
 @Composable
 internal fun GitHubPreviewDialog(
     settings: AppPreferences.Settings,
+    karaoke: List<String>,
     note: String,
     onBack: () -> Unit,
     onDone: () -> Unit,
@@ -129,8 +131,13 @@ internal fun GitHubPreviewDialog(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var withEvents by rememberSaveable { mutableStateOf(false) }
-    val redactor = remember(settings.homeServerBase, settings.homeServerToken, settings.prowlarrApiKey) {
-        reportRedactorFor(settings.homeServerBase, settings.homeServerToken, settings.prowlarrApiKey)
+    val redactor = remember(settings.homeServerBase, settings.homeServerToken, settings.prowlarrApiKey, karaoke) {
+        reportRedactorFor(
+            settings.homeServerBase,
+            settings.homeServerToken,
+            settings.prowlarrApiKey,
+            karaoke = karaoke,
+        )
     }
     val facts = remember { GitHubReportSources.facts() }
     val events = remember { GitHubReportSources.events() }

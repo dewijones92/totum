@@ -11,9 +11,11 @@ import com.dewijones92.totum.data.queue.QueueSnapshot
 import com.dewijones92.totum.data.queue.blocks
 import com.dewijones92.totum.data.queue.groupedBlockCount
 import com.dewijones92.totum.data.torrent.extraDetailsOf
+import com.dewijones92.totum.data.torrent.hasAudioOnlyFetch
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.canBeDownloaded
 import com.dewijones92.totum.stats.UseKind
 import com.dewijones92.totum.ui.common.LocalItemActions
 import com.dewijones92.totum.ui.common.Selection
@@ -126,13 +128,15 @@ internal fun rememberQueueActions(
                 onMove = { changes.make(QueueEdit.MoveGroupTo(id, it)) },
                 onShuffle = shuffles.inside(id),
                 onShuffleAndPlay = shuffles.andPlay(id),
-                onSetDownload = phone?.let { tools -> { on -> tools.onSetDownload(id, on) } },
+                onSetDownload = phone?.takeIf { surface.snapshot.hasAudioOnlyFetchIn(id) }
+                    ?.let { tools -> { on -> tools.onSetDownload(id, on) } },
                 onPullNew = phone?.takeIf { id.startsWith("shuffle:") }
                     ?.let { tools -> { scope.launch { changes.say(tools.onPullNew(id)) } } },
                 onSort = { changes.sort(it, id) },
                 onSelect = { selection.selectAll(changes.queue.now().idsIn(id)) },
                 onStartAgain = { startAgain(id) },
-                onPickDownloads = { pickDownloads(container, changes.queue.now(), id) },
+                onPickDownloads = { pickDownloads(container, changes.queue.now(), id) }
+                    .takeIf { changes.queue.now().hasDownloadsIn(id) },
                 homeAhead = phone?.homeAheadOf?.invoke(id),
                 onKeepAtHome = phone?.onKeepAtHome?.let { keep -> { count -> keep(id, count) } },
                 onShare = itemActions?.let { actions -> { changes.queue.now().giveGroup(id, actions::shareList) } },
@@ -144,8 +148,14 @@ internal fun rememberQueueActions(
     )
 }
 
+private fun QueueSnapshot.hasAudioOnlyFetchIn(groupId: String) =
+    entries.any { it.group?.id == groupId && it.item.hasAudioOnlyFetch }
+
+private fun QueueSnapshot.hasDownloadsIn(groupId: String) =
+    entries.any { it.group?.id == groupId && it.item.item.canBeDownloaded }
+
 private fun pickDownloads(container: AppContainer, queue: QueueSnapshot, groupId: String) {
-    val members = queue.entries.filter { it.group?.id == groupId }
+    val members = queue.entries.filter { it.group?.id == groupId && it.item.item.canBeDownloaded }
     val items = members.map { it.item }
     val extras = container.torrentsSeen?.records?.value.orEmpty().extraDetailsOf(items)
     container.episodeDownloads.ask(members.firstOrNull()?.group?.title ?: groupId, items, extras)

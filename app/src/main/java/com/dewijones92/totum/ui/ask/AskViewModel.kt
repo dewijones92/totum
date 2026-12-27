@@ -7,6 +7,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.dewijones92.totum.ai.appTaste
 import com.dewijones92.totum.ai.ownedTitles
+import com.dewijones92.totum.ai.titlesToTell
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.ask.AskCard
 import com.dewijones92.totum.data.ask.AskChatStore
@@ -174,7 +175,8 @@ class AskViewModel(
             val turns = earlier.map { turn ->
                 AskTurn(turn.request, turn.cards.map { it.suggestion.label }, turn.reply, turn.source)
             } + AskTurn(request)
-            val owned = (notForMe.titles() + runCatching { have() }.getOrDefault(emptyList())).distinct()
+            val rejected = notForMe.items.value.titlesToTell()
+            val owned = (rejected + runCatching { have() }.getOrDefault(emptyList())).distinct()
             val known = runCatching { taste() }.getOrElse {
                 Diag.warn("ask", "taste not gathered, asking without it: $it")
                 Taste()

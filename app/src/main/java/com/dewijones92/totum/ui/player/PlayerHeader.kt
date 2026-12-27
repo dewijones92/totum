@@ -160,6 +160,7 @@ internal fun PlayerQuickStrip(
         ) {
             TrailTiles()
             ListenWatchToggle(quality, state.hasVideo, hasPictureTrack = state.hasPictureTrack)
+            toggles.singer?.let { SingerTile(it) }
             SpeedTile(state.speed, onSetSpeed)
             BoostTile(state.volumeBoost, toggles.onSetVolumeBoost)
             SkipSilenceTile(state.skipSilence, toggles.onSetSkipSilence)

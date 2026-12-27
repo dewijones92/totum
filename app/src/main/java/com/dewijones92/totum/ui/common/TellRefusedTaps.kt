@@ -88,6 +88,7 @@ internal fun Context.refusalMessage(
         when (tap.reason) {
             Refusal.NotOnThisDevice -> R.string.refused_offline
             Refusal.StreamWillNotPlay -> R.string.refused_stream
+            Refusal.SongNotFound -> R.string.refused_karaoke
             Refusal.NothingToPlay -> R.string.refused_nothing
             null -> R.string.refused_no_stream
         },

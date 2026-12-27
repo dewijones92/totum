@@ -135,6 +135,7 @@ class PlaybackQueue(
      */
     private val localCopy: suspend (MediaItemId) -> LocalCopy? = { null },
     private val atHome: (PlayableItem) -> HomeCopy? = { null },
+    private val lookUpKaraoke: suspend (PlayRoute.KaraokeStream) -> PlayRoute.AudioStream? = { null },
     /**
      * Whether there is no usable network right now.
      *
@@ -1131,6 +1132,8 @@ class PlaybackQueue(
             .labelledForPlay(_state.value, liveRadioGroup())
         val chosenBefore = choices
         val decision = decide(queued)
+        val route = (decision.route as? PlayRoute.KaraokeStream)?.takeIf { allowStream }?.let { lookUpKaraoke(it) }
+            ?: decision.route
         if (chosenBefore != choices) {
             Diag.log(
                 "gapless",
@@ -1142,7 +1145,7 @@ class PlaybackQueue(
         armedAtChoice = choices
         return QueueArming(controller, launcher).arm(
             queued,
-            decision.route,
+            route,
             onDisk = decision.onDisk,
             sound = ArmedSound(pictureRefused = decision.sound.isOfTheItemItself, listening = decision.audio),
             allowStream = allowStream,
@@ -1863,7 +1866,7 @@ class PlaybackQueue(
         _soundOrPicture.value = queued.item.id to decision.sound
         _playedFrom.value = route.playedFrom()?.let { queued.item.id to it }
         Diag.log("playback", "dewidebug ${queued.item.id.value} playing from ${route.playedFrom() ?: "nowhere"}")
-        val streams = route is PlayRoute.VideoStream || route is PlayRoute.AudioStream
+        val streams = route.playedFrom() == PlayedFrom.STREAM || route.playedFrom() == PlayedFrom.PI
         if (streams) {
             PlayRoutes.forget(queued.item.id.value)
             Diag.log(
@@ -1920,6 +1923,16 @@ class PlaybackQueue(
                 launcher.playStream(route, queued, startPositionMs, listening = audioNow, request = request)
                 true
             }
+            is PlayRoute.KaraokeStream -> {
+                val found = lookUpKaraoke(route)
+                if (launcher.supersededWhileLookedUp(queued.item.id, request)) return true
+                if (found == null) {
+                    refusals.note(Refusal.SongNotFound)
+                } else {
+                    launcher.playStream(found, queued, startPositionMs, listening = audioNow, request = request)
+                }
+                found != null
+            }
             is PlayRoute.External -> openInTheirOwnApp(route.playable, "route")
             is PlayRoute.Refused -> false
         }
@@ -1932,10 +1945,12 @@ internal fun PlayRoute.describe(): String = when (this) {
     is PlayRoute.AudioFile -> "the downloaded audio at $path"
     is PlayRoute.VideoStream -> "streaming the video from $watchUrl"
     is PlayRoute.AudioStream -> if (viaAudioOnlyUrl) "streaming its audio-only version" else "streaming it"
+    is PlayRoute.KaraokeStream -> if (soundOnly) "looking up its sound" else "looking up its film"
     is PlayRoute.External -> "opening it in its own app at $url"
     is PlayRoute.Refused -> when (reason) {
         Refusal.NothingToPlay -> "refused: there is nothing to play"
         Refusal.NotOnThisDevice -> "refused: not downloaded and there is no network"
+        Refusal.SongNotFound -> "refused: the karaoke page did not give the song"
         Refusal.StreamWillNotPlay -> "refused: the stream will not play and there is no copy on disk"
     }
 }

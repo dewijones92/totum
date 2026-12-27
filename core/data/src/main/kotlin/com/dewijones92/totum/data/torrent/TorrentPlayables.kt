@@ -10,6 +10,7 @@ import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.TorrentIds
+import com.dewijones92.totum.domain.canBeDownloaded
 import com.dewijones92.totum.domain.keptOnTheHomeServer
 import com.dewijones92.totum.domain.pictureOfFileName
 import kotlinx.coroutines.withTimeoutOrNull
@@ -131,11 +132,13 @@ public object TorrentPlayables {
  * `copy=full`. A queue of films would fill the phone several times over to deliver something nobody
  * asked for, so nothing fetches them on your behalf and a deliberate tap still does.
  *
+ * False too for what cannot be downloaded at all: a file that is on the phone, and a karaoke song.
+ *
  * Here rather than in three call sites — the downloader, the queue banner and the diagnostics
  * report — because a banner promising a fetch the downloader will never make is worse than no
  * banner, and that is exactly what two copies of this rule would produce.
  */
 public val PlayableItem.hasAudioOnlyFetch: Boolean
-    get() = !item.keptOnTheHomeServer
+    get() = item.canBeDownloaded && !item.keptOnTheHomeServer
 
 public data class TorrentFileDetail(public val sizeBytes: Long, public val role: TorrentFileRole)
