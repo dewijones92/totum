@@ -228,7 +228,6 @@ import com.dewijones92.totum.domain.listening
 import com.dewijones92.totum.domain.pillar
 import com.dewijones92.totum.domain.titleIsKnown
 import com.dewijones92.totum.domain.titleOf
-import com.dewijones92.totum.domain.toPlayableOrNull
 import com.dewijones92.totum.downloads.CollectionDownloads
 import com.dewijones92.totum.downloads.DownloadCancel
 import com.dewijones92.totum.downloads.DownloadChooser
@@ -297,7 +296,6 @@ import com.dewijones92.totum.innertube.player.SignatureSolver
 import com.dewijones92.totum.innertube.playlists.HttpYouTubePlaylists
 import com.dewijones92.totum.innertube.playlists.YouTubePlaylists
 import com.dewijones92.totum.innertube.related.HttpYouTubeRelated
-import com.dewijones92.totum.innertube.related.RelatedResult
 import com.dewijones92.totum.innertube.related.YouTubeRelated
 import com.dewijones92.totum.innertube.search.HttpYouTubeSearch
 import com.dewijones92.totum.innertube.subscriptions.HttpYouTubeSubscriptions
@@ -387,6 +385,7 @@ import com.dewijones92.totum.playback.dataSaverSound
 import com.dewijones92.totum.playback.exploreModeFor
 import com.dewijones92.totum.playback.followsByItself
 import com.dewijones92.totum.playback.handOverFinishedDownloads
+import com.dewijones92.totum.playback.playRelatedAfterQueue
 import com.dewijones92.totum.playback.preloadableUrl
 import com.dewijones92.totum.playback.startActiveModes
 import com.dewijones92.totum.playback.startPlaybackContext
@@ -485,7 +484,6 @@ import com.dewijones92.totum.ui.cast.SendingCardOpen
 import com.dewijones92.totum.ui.common.ChannelChooser
 import com.dewijones92.totum.ui.common.KeptTally
 import com.dewijones92.totum.ui.common.formatClock
-import com.dewijones92.totum.ui.common.toMediaItem
 import com.dewijones92.totum.ui.player.GestureLock
 import com.dewijones92.totum.ui.player.sharedPrefsGestureLockStore
 import com.dewijones92.totum.ui.settings.signedInToHome
@@ -1873,37 +1871,7 @@ class DefaultAppContainer(
      * remove.
      */
     private suspend fun playRelatedNext() {
-        val playing = playbackQueue.nowPlaying.value ?: return
-        val askedAtPlay = playbackQueue.plays
-        val related = youTubeRelated.relatedTo(playing.item.id.value)
-        if (playbackQueue.plays != askedAtPlay) {
-            Diag.log(
-                "advance",
-                "dewidebug related-after-queue for ${playing.item.id.value} dropped: " +
-                    "${playbackQueue.nowPlaying.value?.item?.id?.value} started while the related list was fetched " +
-                    "(play #$askedAtPlay then #${playbackQueue.plays})",
-            )
-            return
-        }
-        if (related !is RelatedResult.Success) {
-            Diag.warn("advance", "no related videos to fall back on")
-            return
-        }
-        val next = notForMe.without(related.videos, "related after the queue ran out") { MediaItemId(it.videoId) }
-            .firstOrNull { it.videoId != playing.item.id.value }
-            ?.toMediaItem(SourceId("ytrelated"))
-            ?.toPlayableOrNull()
-        if (next == null) {
-            Diag.warn("advance", "related list had nothing playable")
-            return
-        }
-        Diag.log("advance", "queue empty — playing related \"${next.item.title}\"")
-        playbackQueue.playNow(
-            next,
-            quiet = true,
-            byYou = false,
-            reason = PlayReason.RelatedAfterQueue(playing.item.title),
-        )
+        playRelatedAfterQueue(playbackQueue, youTubeRelated, notForMe)
     }
 
     private fun movesOnByItself(): Boolean = KidRules.autoPlay(kidLock.playsForKids.value, autoPlayNextEnabled())

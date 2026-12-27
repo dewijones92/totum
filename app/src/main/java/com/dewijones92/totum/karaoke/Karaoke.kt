@@ -105,7 +105,7 @@ class Karaoke(
     }
 }
 
-private fun KaraokeSong.names() = setOf(KaraokeIds.id(id).value, "/${id.value}/", title.both, credit.both)
+private fun KaraokeSong.names() = setOf(KaraokeIds.id(id).value, "/${id.value}", title.both, credit.both)
 
 private fun FetchResult.asAnswer(): KaraokeAnswer<String> = when (this) {
     is FetchResult.Success -> KaraokeAnswer.Ok(body)

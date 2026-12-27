@@ -204,15 +204,29 @@ class KaraokeOnThePhoneTest {
     @Test
     fun `a report holds neither the address nor the songs`() = rig { rig ->
         rig.songs()
-        val redactor = reportRedactorFor("", "", "", builtInBase = "", karaoke = rig.karaoke.settings.value.secrets)
+        val sample = "karaoke:tin-boat 錫船 · Tin boat by 無名 · Nobody " +
+            "https://karaoke.totum.invalid/tin-boat " +
+            "https://songs.example/sing/songs/r7/tin-boat.json " +
+            "https://songs.example/sing/songs/r7/tin-boat.jpg " +
+            "https://songs.example/sing/songs/r7/tin-boat/with.mp4"
 
-        val said = redactor.redact(
-            "karaoke:tin-boat 錫船 · Tin boat by 無名 · Nobody from " +
-                "https://songs.example/sing/songs/r7/tin-boat/with.mp4",
-        )
+        listOf(false, true).forEach { keepIdentifiers ->
+            val redactor = reportRedactorFor(
+                "",
+                "",
+                "",
+                builtInBase = "",
+                keepIdentifiers = keepIdentifiers,
+                karaoke = rig.karaoke.settings.value.secrets,
+            )
 
-        listOf("tin-boat", "Tin boat", "Nobody", "songs.example").forEach { assertFalse("$it in: $said", it in said) }
-        assertTrue(said, " by " in said)
+            val said = redactor.redact(sample)
+
+            listOf("tin-boat", "Tin boat", "Nobody", "songs.example").forEach {
+                assertFalse("keepIdentifiers=$keepIdentifiers, $it in: $said", it in said)
+            }
+            assertTrue(said, " by " in said)
+        }
     }
 
     @Test
