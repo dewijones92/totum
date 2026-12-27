@@ -7,10 +7,11 @@ public data class Effort(
     val answers: List<Answer> = emptyList(),
     val heard: Set<Clip> = emptySet(),
     val languages: Set<Language> = emptySet(),
+    val streak: RoundStreak = RoundStreak(),
     private val seen: Set<Int> = emptySet(),
 ) {
     public fun after(before: Round, spot: Int, now: Round): Effort {
-        val here = copy(languages = languages + before.language)
+        val here = copy(languages = languages + before.language, streak = streak.after(before, spot, now))
         return when (before) {
             is ListenRound -> here.heard(before, spot)
             is FindRound -> here.looked(before, now)

@@ -4,9 +4,14 @@ internal object PairsRules : GameRules {
     override fun possible(bag: Bag): Boolean = bag.looks >= FEWEST_PICTURES
 
     override fun deal(bag: Bag, step: Step): Round {
-        val pictures = bag.pictures().take(checkNotNull(Ladder.rung(Game.PAIRS, step)).sizes.first)
-        return PairsRound(bag.language, (pictures + pictures).shuffled(bag.random))
+        val rung = checkNotNull(Ladder.rung(Game.PAIRS, step))
+        val all = bag.pictures()
+        val picked = if (rung.alike) alikePictures(all, rung.sizes.first) else all.take(rung.sizes.first)
+        return PairsRound(bag.language, (picked + picked).shuffled(bag.random))
     }
+
+    private fun alikePictures(all: List<Picture>, count: Int): List<Picture> =
+        all.groupBy { it.word.set }.values.firstOrNull { it.size >= count }?.take(count) ?: all.take(count)
 }
 
 public data class PairsRound(

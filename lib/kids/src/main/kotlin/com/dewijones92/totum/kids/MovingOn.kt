@@ -19,17 +19,22 @@ private fun Progress.ended(round: Round, effort: Effort, news: Int, day: Long): 
     val skill = Skill.of(round.game, round.language)
     val before = level(skill)
     val played = before.copy(rounds = before.rounds + 1, day = day)
-    return with(skill, if (before.held) played else played.moved(round, effort, news))
+    val updated = with(skill, if (before.held) played else played.moved(round, effort, news))
+    val rung = Ladder.rung(round.game, before.step) ?: return updated
+    val clean = if (effort.secondTries == 0 && round.isFullFor(rung)) cleanRounds + 1 else 0
+    val withStreak = updated.copy(cleanRounds = clean)
+    return withStreak.copy(rewards = Rewards.unlocked(withStreak, round.game))
 }
 
 private fun Level.moved(round: Round, effort: Effort, news: Int): Level {
     val rung = Ladder.rung(round.game, step) ?: return opened(easy + news)
     val inARow = if (rung.isEasy(effort) && round.isFullFor(rung)) easy + 1 else 0
+    val shaky = if (rung.isShaky(effort)) stumbles + 1 else 0
     val flawless = rung.quick && rounds <= Ladder.QUICK_ROUNDS && effort.secondTries == 0 && inARow > 0
     return when {
-        rung.isHard(effort, round.wagons) -> at(step.down())
+        rung.isHard(effort, round.wagons) || shaky >= SHAKY_IN_A_ROW -> at(step.down())
         flawless || inARow >= rung.easyInARow -> at(step.up())
-        else -> copy(easy = inARow)
+        else -> copy(easy = inARow, stumbles = shaky)
     }
 }
 
@@ -43,3 +48,5 @@ private fun Round.isFullFor(rung: Rung): Boolean = when (this) {
     is FindRound -> questions.all { it.choices(offered).size >= rung.sizes.first }
     is CountRound, is PairsRound -> wagons >= rung.sizes.first
 }
+
+private const val SHAKY_IN_A_ROW = 2

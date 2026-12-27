@@ -21,8 +21,9 @@ public data class Level(
     val easy: Int = 0,
     val rounds: Int = 0,
     val day: Long? = null,
+    val stumbles: Int = 0,
 ) {
-    internal fun at(next: Step): Level = copy(step = next, pennants = maxOf(pennants, next), easy = 0)
+    internal fun at(next: Step): Level = copy(step = next, pennants = maxOf(pennants, next), easy = 0, stumbles = 0)
 }
 
 @Serializable
@@ -49,6 +50,8 @@ public data class Progress(
     val levels: Map<String, Level> = emptyMap(),
     val words: Map<String, WordSoFar> = emptyMap(),
     val practised: Set<String> = emptySet(),
+    val cleanRounds: Int = 0,
+    val rewards: Set<Reward> = emptySet(),
 ) {
     public fun level(skill: Skill): Level = levels[skill.key] ?: Level()
 

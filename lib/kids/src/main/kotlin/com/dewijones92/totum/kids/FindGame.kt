@@ -6,7 +6,13 @@ internal object FindRules : GameRules {
     override fun deal(bag: Bag, step: Step): Round {
         val rung = checkNotNull(Ladder.rung(Game.FIND, step))
         val pictures = bag.pictures()
-        val questions = pictures.take(FIND_QUESTIONS).map { target ->
+        val pool = if (rung.alike) {
+            val rich = pictures.groupBy { it.word.set }.filterValues { it.size >= rung.sizes.first }.keys
+            pictures.filter { it.word.set in rich }.ifEmpty { pictures }
+        } else {
+            pictures
+        }
+        val questions = pool.take(FIND_QUESTIONS).map { target ->
             Question(
                 target = target,
                 others = (pictures - target).shuffled(bag.random)
@@ -19,7 +25,7 @@ internal object FindRules : GameRules {
     }
 
     private const val FIND_QUESTIONS = 5
-    private const val PLACES = 12
+    private const val PLACES = 60
 }
 
 public data class Question(val target: Picture, val others: List<Picture>, val place: Int) {
@@ -36,6 +42,7 @@ public data class FindRound(
     val found: Int = 0,
     val offered: Int = FEWEST,
     val missed: Boolean = false,
+    val misses: Int = if (missed) 1 else 0,
 ) : Round {
     override val game: Game get() = Game.FIND
     override val wagons: Int get() = questions.size
@@ -43,6 +50,8 @@ public data class FindRound(
     override val question: Clip? get() = questions.getOrNull(found)?.let { clip(it.target) }
     override val page: Int get() = found
     public val choices: List<Picture> get() = questions.getOrNull(found)?.choices(offered).orEmpty()
+    public val hintReady: Boolean get() = misses >= HINT_AFTER_MISSES
+    public val targetSpot: Int get() = questions.getOrNull(found)?.let { choices.indexOf(it.target) } ?: -1
 
     override val words: Set<Word> get() = questions.flatMap { it.others + it.target }.map(Picture::word).toSet()
 
@@ -54,7 +63,11 @@ public data class FindRound(
         return when {
             target == null || tapped == null -> Turn(this, emptyList())
             tapped == target -> rightAfter(target)
-            else -> Turn(copy(missed = true), listOf(clip(tapped), clip(target)), Pick.SOMETHING_ELSE)
+            else -> Turn(
+                copy(missed = true, misses = misses + 1),
+                listOf(clip(tapped), clip(target)),
+                Pick.SOMETHING_ELSE,
+            )
         }
     }
 
@@ -62,6 +75,7 @@ public data class FindRound(
         val next = copy(
             found = found + 1,
             missed = false,
+            misses = 0,
         )
         return Turn(next, listOfNotNull(clip(target), next.question), Pick.RIGHT)
     }
@@ -70,6 +84,7 @@ public data class FindRound(
 
     public companion object {
         public const val FEWEST: Int = 2
-        public const val MOST: Int = 4
+        public const val MOST: Int = 6
+        public const val HINT_AFTER_MISSES: Int = 2
     }
 }

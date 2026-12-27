@@ -42,9 +42,9 @@ class LevelsTest {
     fun `a child who knows the game climbs one level at a time to the last`() {
         graded.forEach { game ->
             val child = Child(welsh, seed = 1)
-            val steps = List(12) { child.knows(game).let { _ -> child.step(game) } }
+            val steps = List(14) { child.knows(game).let { _ -> child.step(game) } }
             steps.zipWithNext { before, after -> assertTrue("$game $steps", after == before || after == before.up()) }
-            assertEquals("$game", Step.FOURTH, steps.last())
+            assertEquals("$game", Step.SIXTH, steps.last())
         }
     }
 
@@ -126,25 +126,71 @@ class LevelsTest {
     }
 
     @Test
-    fun `the cards follow the level, and the last one asks among one kind`() {
+    fun `the cards follow the level, and the top levels ask among one kind`() {
         val sizes = Step.entries.associateWith { step ->
             val child = Child(welsh, seed = 7, progress = Progress().set(Skill.of(Game.FIND, Language.WELSH), step))
             val round = child.rounds.next(Game.FIND) as FindRound
-            if (step == Step.FOURTH) {
-                round.questions.filter { it.target.word.set in FAVOURITES }.forEach { question ->
-                    assertEquals(setOf(question.target.word.set), question.others.map { it.word.set }.toSet())
+            if (Ladder.rung(Game.FIND, step)!!.alike) {
+                round.questions.forEach { question ->
+                    val sets = question.choices(round.offered).map { it.word.set }.toSet()
+                    assertEquals("$step ${question.target.word.id}", setOf(question.target.word.set), sets)
                 }
             }
             round.choices.size
         }
-        assertEquals(listOf(2, 3, 4, 4), sizes.values.toList())
+        assertEquals(listOf(2, 3, 4, 4, 5, 6), sizes.values.toList())
     }
 
     @Test
-    fun `six pairs are dealt only where they fit`() {
-        val top = Progress().set(Skill.of(Game.PAIRS, Language.WELSH), Step.FOURTH)
-        assertEquals(6, Child(welsh, 8, top).rounds.next(Game.PAIRS)!!.wagons)
-        assertEquals(4, Child(welsh, 8, top, pairs = 4).rounds.next(Game.PAIRS)!!.wagons)
+    fun `five and six pairs are dealt only where they fit, and the sixth asks among one kind`() {
+        val fourth = Progress().set(Skill.of(Game.PAIRS, Language.WELSH), Step.FOURTH)
+        val fifth = Progress().set(Skill.of(Game.PAIRS, Language.WELSH), Step.FIFTH)
+        val sixth = Progress().set(Skill.of(Game.PAIRS, Language.WELSH), Step.SIXTH)
+        assertEquals(5, Child(welsh, 8, fourth).rounds.next(Game.PAIRS)!!.wagons)
+        assertEquals(4, Child(welsh, 8, fourth, pairs = 4).rounds.next(Game.PAIRS)!!.wagons)
+        assertEquals(6, Child(welsh, 8, fifth).rounds.next(Game.PAIRS)!!.wagons)
+        assertEquals(4, Child(welsh, 8, fifth, pairs = 4).rounds.next(Game.PAIRS)!!.wagons)
+        val alike = Child(welsh, 8, sixth).rounds.next(Game.PAIRS) as PairsRound
+        assertEquals(6, alike.wagons)
+        assertEquals(1, alike.words.map(Word::set).toSet().size)
+        assertEquals(4, Child(welsh, 8, sixth, pairs = 4).rounds.next(Game.PAIRS)!!.wagons)
+    }
+
+    @Test
+    fun `the top two counting levels deal two distinct groups that add up to the total`() {
+        listOf(Step.FIFTH, Step.SIXTH).forEach { step ->
+            val prog = Progress().set(Skill.of(Game.COUNT, Language.WELSH), step)
+            val rung = Ladder.rung(Game.COUNT, step)!!
+            repeat(12) { seed ->
+                val round = Child(welsh, seed + 1, prog).rounds.next(Game.COUNT) as CountRound
+                assertTrue("$step grouped", round.grouped)
+                assertTrue("$step size ${round.wagons}", round.wagons in rung.sizes)
+                assertTrue("$step firstGroup ${round.firstGroup}", round.firstGroup in 2..(round.wagons - 2))
+                assertTrue("$step distinct things", round.secondThing != null && round.secondThing != round.thing)
+                assertEquals(round.thing, round.thingAt(0))
+                assertEquals(round.secondThing, round.thingAt(round.firstGroup))
+                assertEquals(0, round.groupOf(0))
+                assertEquals(1, round.groupOf(round.firstGroup))
+            }
+        }
+    }
+
+    @Test
+    fun `two shaky rounds in a row gently step down one level`() {
+        val find = Skill.of(Game.FIND, Language.WELSH)
+        val start = Progress().set(find, Step.THIRD)
+        val child = Child(welsh, seed = 14, progress = start)
+        fun twoMisses(round: Round): Int {
+            val f = round as FindRound
+            val right = theRightOne(f)
+            return if (f.found < 2 && !f.missed) (right + 1) % f.choices.size else right
+        }
+        child.plays(Game.FIND, ::twoMisses)
+        assertEquals("one shaky round stays", Step.THIRD, child.step(Game.FIND))
+        assertEquals(1, child.progress.level(find).stumbles)
+        child.plays(Game.FIND, ::twoMisses)
+        assertEquals("two shaky rounds step down", Step.SECOND, child.step(Game.FIND))
+        assertEquals(0, child.progress.level(find).stumbles)
     }
 
     @Test
@@ -170,7 +216,7 @@ class LevelsTest {
         val child = Child(welsh, seed = 10)
         val steps = List(60) { child.knows(Game.LISTEN).let { _ -> child.step(Game.LISTEN) } }
         assertEquals(steps.sorted(), steps)
-        assertEquals(Step.FOURTH, steps.last())
+        assertEquals(Step.SIXTH, steps.last())
     }
 
     @Test

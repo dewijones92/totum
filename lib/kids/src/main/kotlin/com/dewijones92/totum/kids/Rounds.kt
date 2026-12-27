@@ -23,6 +23,8 @@ public class Rounds(
 
     public fun pennants(game: Game): Int = progress().pennants(game)
 
+    public fun rewards(): Set<Reward> = progress().rewards
+
     public fun greeting(language: Language): Clip? =
         Words.greeting.takeIf { it in known.getValue(language) }?.clip(language)
 
@@ -40,7 +42,8 @@ public class Rounds(
 
     private fun stepThatFits(game: Game, language: Language): Step {
         val step = progress().step(game, language)
-        return if (game == Game.PAIRS && Ladder.pairs(step) > mostPairs) step.down() else step
+        if (game != Game.PAIRS || Ladder.pairs(step) <= mostPairs) return step
+        return Step.entries.lastOrNull { it <= step && Ladder.pairs(it) <= mostPairs } ?: Step.FIRST
     }
 
     public fun others(round: Round): List<Language> {

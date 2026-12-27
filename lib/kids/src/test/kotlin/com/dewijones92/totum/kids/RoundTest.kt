@@ -60,14 +60,45 @@ class RoundTest {
 
     @Test
     fun `the one to find is always among the choices, wherever its place`() {
-        repeat(12) { place ->
-            val question = Question(dog, listOf(train, egg, picture("milk")), place)
+        val others = listOf("train", "egg", "milk", "cat", "bus").map(::picture)
+        repeat(60) { place ->
+            val question = Question(dog, others, place)
             (FindRound.FEWEST..FindRound.MOST).forEach { count ->
                 val choices = question.choices(count)
                 assertEquals(count, choices.size)
                 assertEquals(1, choices.count { it == dog })
             }
         }
+    }
+
+    @Test
+    fun `two misses on the same find question unlock the gentle hint, and finding resets misses`() {
+        val start = FindRound(
+            Language.WELSH,
+            listOf(Question(dog, listOf(train, egg), place = 0), Question(egg, listOf(dog, train), place = 1)),
+            offered = 3,
+        )
+        assertFalse(start.hintReady)
+        assertEquals(0, start.targetSpot)
+        val firstMiss = start.tap(1).round as FindRound
+        assertEquals(1, firstMiss.misses)
+        assertFalse(firstMiss.hintReady)
+        val secondMiss = firstMiss.tap(2).round as FindRound
+        assertEquals(2, secondMiss.misses)
+        assertTrue(secondMiss.hintReady)
+        val found = secondMiss.tap(0).round as FindRound
+        assertEquals(0, found.misses)
+        assertFalse(found.hintReady)
+        assertEquals(1, found.targetSpot)
+    }
+
+    @Test
+    fun `grouped counting boards each item's own picture on the train`() {
+        val start = CountRound(Language.WELSH, "🦕", Words.numbers.take(4), secondThing = "🦆", firstGroup = 2)
+        assertTrue(start.grouped)
+        val after = listOf(0, 3, 1, 2).fold(start) { round, spot -> round.tap(spot).round as CountRound }
+        assertTrue(after.finished)
+        assertEquals(listOf("🦕", "🦆", "🦕", "🦆"), after.aboard)
     }
 
     @Test
