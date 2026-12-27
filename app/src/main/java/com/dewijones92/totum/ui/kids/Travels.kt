@@ -10,12 +10,15 @@ import com.dewijones92.totum.kids.KidsSettings
 import com.dewijones92.totum.kids.KidsVoice
 import com.dewijones92.totum.kids.Language
 import com.dewijones92.totum.kids.Luggage
+import com.dewijones92.totum.kids.Noise
 import com.dewijones92.totum.kids.Passenger
 import com.dewijones92.totum.kids.Stop
 import com.dewijones92.totum.kids.Voyage
 import com.dewijones92.totum.kids.Word
 import com.dewijones92.totum.kids.WordId
 import com.dewijones92.totum.kids.Words
+import com.dewijones92.totum.kids.mango.Happening
+import com.dewijones92.totum.kids.mango.Treasure
 
 internal class Travels(
     first: Voyage,
@@ -38,19 +41,24 @@ internal class Travels(
     private val words = settings.words.associateBy(Word::id)
     private val spoken = settings.languages.sorted()
     private var asked: List<String> = emptyList()
+    var tells: (Happening) -> Unit = {}
+    var dressing by mutableStateOf(false)
+        private set
 
     val others: List<Language> get() = spoken.filter { it > language } + spoken.filter { it < language }
 
     fun clip(word: String): Clip = (words[WordId(word)] ?: Words[WordId(word)]).clip(language)
 
-    fun say(word: String) = say(listOf(word))
+    fun say(word: String, after: Noise? = null) = say(listOf(word), after)
 
-    fun say(spoken: List<String>) {
+    fun say(spoken: List<String>, after: Noise? = null) {
         asked = listOfNotNull(spoken.lastOrNull())
-        voice.say(spoken.map(::clip))
+        voice.say(spoken.map(::clip), after?.sound)
     }
 
-    fun count(number: Int) = say(Words.numbers[number - 1].id.value)
+    fun count(number: Int, after: Noise? = null) = say(Words.numbers[number - 1].id.value, after)
+
+    fun sounds(noise: Noise) = voice.squeak(noise.sound)
 
     fun arrive(at: Stop, chosen: Language?) {
         language = chosen ?: others.firstOrNull() ?: language
@@ -70,6 +78,17 @@ internal class Travels(
         voice.stop()
         stop = null
         playground = false
+        dressing = false
+    }
+
+    fun toTheBox() {
+        Diag.log(KidsCorner.TAG, "the dressing-up box is open; ${voyage.wardrobe.box.size} things in it")
+        dressing = true
+    }
+
+    fun dress(treasure: Treasure) {
+        voyage = voyage.copy(wardrobe = voyage.wardrobe.touched(treasure)).also(keep)
+        tells(if (voyage.wardrobe.wears(treasure)) Happening.Right else Happening.SomethingElse)
     }
 
     fun turn(to: Language? = null) {
@@ -87,11 +106,12 @@ internal class Travels(
         voyage = voyage.finished(at, luggage).also(keep)
         Diag.log(KidsCorner.TAG, "done at ${at.name.lowercase()}; the train is at ${voyage.train.name.lowercase()} now")
         stop = null
+        tells(Happening.StopDone)
     }
 }
 
 private class OnlyWhatSounds(private val voice: KidsVoice, private val sounds: (Clip) -> Boolean) : KidsVoice by voice {
-    override fun say(clips: List<Clip>) = voice.say(clips.filter(sounds))
+    override fun say(clips: List<Clip>, after: ShortArray?) = voice.say(clips.filter(sounds), after)
 }
 
 internal val Passenger.drawn: String

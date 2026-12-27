@@ -104,6 +104,25 @@ class RoundTest {
     }
 
     @Test
+    fun `each game says whether it was right, something else or neither`() {
+        fun picks(start: Round, vararg spots: Int): List<Pick> {
+            var round = start
+            return spots.map { spot -> round.tap(spot).also { round = it.round }.pick }
+        }
+        val find = FindRound(Language.WELSH, listOf(Question(dog, listOf(train), place = 0)))
+        assertEquals(listOf(Pick.SOMETHING_ELSE, Pick.SOMETHING_ELSE, Pick.RIGHT), picks(find, 1, 1, 0))
+        val pairs = PairsRound(Language.WELSH, listOf(dog, train, dog, train))
+        assertEquals(
+            listOf(Pick.NEITHER, Pick.NEITHER, Pick.SOMETHING_ELSE, Pick.NEITHER, Pick.RIGHT, Pick.NEITHER),
+            picks(pairs, 0, 0, 1, 2, 0, 0),
+        )
+        val listen = ListenRound(Language.WELSH, listOf(dog, train))
+        assertEquals(listOf(Pick.RIGHT, Pick.NEITHER), picks(listen, 0, 0))
+        val count = CountRound(Language.WELSH, "🦆", Words.numbers.take(3))
+        assertEquals(listOf(Pick.RIGHT, Pick.NEITHER), picks(count, 0, 0))
+    }
+
+    @Test
     fun `a tap where nothing is does nothing`() {
         listOf(
             ListenRound(Language.WELSH, listOf(dog)),

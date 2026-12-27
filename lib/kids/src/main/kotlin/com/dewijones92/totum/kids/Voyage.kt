@@ -1,5 +1,6 @@
 package com.dewijones92.totum.kids
 
+import com.dewijones92.totum.kids.mango.Wardrobe
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlin.random.Random
@@ -36,6 +37,7 @@ public data class Voyage(
     val lastCake: Cake? = null,
     val birthday: Passenger = MANGO,
     val candles: Int = FIRST_CANDLES,
+    val wardrobe: Wardrobe = Wardrobe(),
 ) {
     public fun open(stop: Stop): Boolean = stop <= train || stop in stickers
 
@@ -50,7 +52,7 @@ public data class Voyage(
         val next = stop.next
         return when {
             stop != train -> kept
-            next != null -> kept.copy(train = next, stickers = stickers + stop)
+            next != null -> kept.copy(train = next, stickers = stickers + stop, wardrobe = wardrobe.after(stop, ride))
             else -> kept.nextRide(random)
         }
     }
@@ -60,6 +62,7 @@ public data class Voyage(
         stickers = stickers + Stop.PARTY,
         lastCake = luggage.cake,
         birthday = birthday,
+        wardrobe = wardrobe.after(Stop.PARTY, ride),
         candles = CANDLES.filter { it != candles }.random(random),
     )
 

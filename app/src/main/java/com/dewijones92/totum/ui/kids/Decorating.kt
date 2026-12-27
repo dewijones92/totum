@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.min
 import com.dewijones92.totum.kids.Baking
 import com.dewijones92.totum.kids.Cake
 import com.dewijones92.totum.kids.Dot
+import com.dewijones92.totum.kids.Noise
 import com.dewijones92.totum.kids.Topping
 import com.dewijones92.totum.kids.WordId
 import com.dewijones92.totum.kids.Words
@@ -115,7 +116,7 @@ internal fun Fruit(board: Board, cake: Cake, travels: Travels, onCake: (Cake) ->
     fun put(drawn: String, there: Dot): Boolean {
         if (!at.onTheCake(there)) return false
         onCake(cake.with(Topping(drawn, there)))
-        FRUIT_WORDS[drawn]?.let { travels.say(it) }
+        FRUIT_WORDS[drawn]?.let { travels.say(it, after = Noise.POP) }
         return true
     }
     at.Standing(cake, Modifier.testTag(KIDS_CAKE_TAG))
