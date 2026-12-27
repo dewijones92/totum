@@ -25,7 +25,7 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class KidTvOnATvWithTwoNamesTest {
 
-    private val playlist = Pin.Playlist("PL1", "Peppa", null, music = false)
+    private val playlist = Pin.Playlist("PL1", "Pimmy", null, music = false)
     private val lock = KidLock()
     private val store = InMemoryKidTvStore(KidTvChoice(playlist.key, LISTED), KidTvRunning())
     private val scopes = mutableListOf<CoroutineScope>()
@@ -84,7 +84,7 @@ class KidTvOnATvWithTwoNamesTest {
         advanceUntilIdle()
 
         assertEquals(1, played)
-        assertEquals(KidTvStatus.On(LISTED, "Peppa"), kidTv.status.value)
+        assertEquals(KidTvStatus.On(LISTED, "Pimmy"), kidTv.status.value)
         assertTrue(lock.modeOn.value)
     }
 
@@ -98,7 +98,7 @@ class KidTvOnATvWithTwoNamesTest {
 
         assertEquals(0, connects)
         assertEquals(1, played)
-        assertEquals(KidTvStatus.On(LISTED, "Peppa"), kidTv.status.value)
+        assertEquals(KidTvStatus.On(LISTED, "Pimmy"), kidTv.status.value)
         assertTrue(lock.modeOn.value)
     }
 
@@ -114,7 +114,7 @@ class KidTvOnATvWithTwoNamesTest {
         val kidTv = kidTv()
         advanceUntilIdle()
 
-        assertEquals(KidTvStatus.On(LISTED, "Peppa"), kidTv.status.value)
+        assertEquals(KidTvStatus.On(LISTED, "Pimmy"), kidTv.status.value)
         assertTrue(lock.modeOn.value)
     }
 

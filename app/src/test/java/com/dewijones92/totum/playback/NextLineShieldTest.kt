@@ -52,14 +52,14 @@ class NextLineShieldTest {
 
     @Test
     fun `a shielded next entry is named by what the shield shows, never its own title`() {
-        val queue = listOf(entry("a", "First"), entry("b", "Alcaraz beats Sinner"))
+        val queue = listOf(entry("a", "First"), entry("b", "Alcobar beats Sollner"))
 
         assertEquals(NextLine.Queued("🙈 Title hidden"), line(inputs(queue), hidden))
     }
 
     @Test
     fun `repeating a group names its first entry through the shield too`() {
-        val queue = listOf(entry("a", "Alcaraz wins", tennis), entry("b", "Sinner wins", tennis))
+        val queue = listOf(entry("a", "Alcobar wins", tennis), entry("b", "Sollner wins", tennis))
 
         val next = line(inputs(queue, at = 1, repeat = RepeatMode.GROUP), hidden)
 
@@ -68,7 +68,7 @@ class NextLineShieldTest {
 
     @Test
     fun `repeating the queue names its first entry through the shield too`() {
-        val queue = listOf(entry("a", "Alcaraz wins"), entry("b", "Sinner wins"))
+        val queue = listOf(entry("a", "Alcobar wins"), entry("b", "Sollner wins"))
 
         val next = line(inputs(queue, at = 1, repeat = RepeatMode.QUEUE), hidden)
 

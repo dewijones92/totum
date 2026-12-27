@@ -15,9 +15,9 @@ class ChatChipLabelTest {
 
     @Test
     fun `a chip names the chat and when it happened`() {
-        val label = chatChipLabel(chat("a", "2026-11-07T06:58:00Z", "a Gruffalo film"), ZoneOffset.UTC, Locale.UK)
+        val label = chatChipLabel(chat("a", "2026-11-07T06:58:00Z", "a Grumbark film"), ZoneOffset.UTC, Locale.UK)
 
-        assertEquals("a Gruffalo film · 7 Nov, 06:58", label)
+        assertEquals("a Grumbark film · 7 Nov, 06:58", label)
     }
 
     @Test

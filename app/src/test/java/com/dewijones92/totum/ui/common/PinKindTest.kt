@@ -10,9 +10,9 @@ class PinKindTest {
 
     @Test
     fun `a radio an album and every song by one artist each say what they are`() {
-        val radio = Pin.Radio("v", "RDx", "Jackson 5", null)
-        val album = Pin.Album("MPREb_x", "Jackson 5", null)
-        val songs = Pin.ArtistSongs("VLx", null, "Jackson 5", null)
+        val radio = Pin.Radio("v", "RDx", "Jaxon 5", null)
+        val album = Pin.Album("MPREb_x", "Jaxon 5", null)
+        val songs = Pin.ArtistSongs("VLx", null, "Jaxon 5", null)
         assertEquals(R.string.pin_kind_radio, radio.kindWords())
         assertEquals(R.string.pin_kind_album, album.kindWords())
         assertEquals(R.string.pin_kind_artist_songs, songs.kindWords())

@@ -8,30 +8,30 @@ import org.junit.Test
 class SpoilerTitlesTest {
 
     private val titles = listOf(
-        "Rinky Hijikata vs Novak Djokovic Highlights | Paris 2026 Round 2",
-        "Qualifier Rinky Hijikata Takes Down Novak Djokovic",
-        "Alcaraz beats Sinner in five sets to lift the title",
-        "Sinner Defeats Zverev 6-4 6-3 | Highlights",
-        "Epic comeback: Medvedev saves match points to edge Rublev",
-        "Swiatek v Sabalenka | Final Highlights | Madrid 2026",
-        "Gauff stuns Rybakina in three sets",
-        "Djokovic wins his 25th Grand Slam",
-        "Full Match | Nadal vs Ruud | Roland Garros 2022 Final",
-        "Walkover: Fritz withdraws before the semi-final",
-        "Medvedev def. Tsitsipas 7-6(4) 6-4",
-        "Thriller in Turin: Ruud survives Fritz",
-        "Zverev through to the final after a marathon",
-        "Press conference | Carlos Alcaraz | Wimbledon 2026",
-        "Practice session with Jannik Sinner",
+        "Rinko Hajimoto vs Nolan Drobkovic Highlights | Paris 2026 Round 2",
+        "Qualifier Rinko Hajimoto Takes Down Nolan Drobkovic",
+        "Alcobar beats Sollner in five sets to lift the title",
+        "Sollner Defeats Zorelev 6-4 6-3 | Highlights",
+        "Epic comeback: Medlovan saves match points to edge Rovlin",
+        "Swirtek v Sobolanka | Final Highlights | Madrid 2026",
+        "Gaupp stuns Rybolina in three sets",
+        "Drobkovic wins his 25th Grand Slam",
+        "Full Match | Navell vs Roed | Roland Garros 2022 Final",
+        "Walkover: Frotz withdraws before the semi-final",
+        "Medlovan def. Tsirimpas 7-6(4) 6-4",
+        "Thriller in Turin: Roed survives Frotz",
+        "Zorelev through to the final after a marathon",
+        "Press conference | Camilo Alcobar | Wimbledon 2026",
+        "Practice session with Jonnik Sollner",
         "Draw ceremony | US Open 2026",
-        "Match point | Rafael Nadal | Barcelona",
-        "Sabalenka crushes Pegula 6-0 6-1",
-        "Tsitsipas knocked out by qualifier in round one",
-        "Raducanu retires injured against Kasatkina",
-        "Brutal battle: Rune dominated Draper in straights",
-        "Highlights: Fritz v Paul | Cincinnati 2026",
-        "Jabeur upsets Kvitova to reach the quarterfinals",
-        "Rublev thrashes de Minaur 6-2 6-2",
+        "Match point | Ramiro Navell | Barcelona",
+        "Sobolanka crushes Pergolan 6-0 6-1",
+        "Tsirimpas knocked out by qualifier in round one",
+        "Radocanu retires injured against Kasarkina",
+        "Brutal battle: Rone dominated Drabel in straights",
+        "Highlights: Frotz v Paul | Cincinnati 2026",
+        "Jaboir upsets Kvetina to reach the quarterfinals",
+        "Rovlin thrashes de Mirault 6-2 6-2",
         "Behind the scenes at the ATP Finals",
     )
 
@@ -77,13 +77,13 @@ class SpoilerTitlesTest {
     @Test
     fun `titles that state a result are caught by a rule, not left to the model`() {
         val stating = listOf(
-            "Alcaraz beats Sinner in five sets to lift the title",
-            "Sinner Defeats Zverev 6-4 6-3 | Highlights",
-            "Gauff stuns Rybakina in three sets",
-            "Djokovic wins his 25th Grand Slam",
-            "Medvedev def. Tsitsipas 7-6(4) 6-4",
-            "Raducanu retires injured against Kasatkina",
-            "Tsitsipas knocked out by qualifier in round one",
+            "Alcobar beats Sollner in five sets to lift the title",
+            "Sollner Defeats Zorelev 6-4 6-3 | Highlights",
+            "Gaupp stuns Rybolina in three sets",
+            "Drobkovic wins his 25th Grand Slam",
+            "Medlovan def. Tsirimpas 7-6(4) 6-4",
+            "Radocanu retires injured against Kasarkina",
+            "Tsirimpas knocked out by qualifier in round one",
         )
 
         stating.forEach { original ->
@@ -97,9 +97,9 @@ class SpoilerTitlesTest {
     @Test
     fun `titles that name the players and nothing more are left for the model, which hides the order`() {
         val naming = listOf(
-            "Swiatek v Sabalenka | Final Highlights | Madrid 2026",
-            "Full Match | Nadal vs Ruud | Roland Garros 2022 Final",
-            "Press conference | Carlos Alcaraz | Wimbledon 2026",
+            "Swirtek v Sobolanka | Final Highlights | Madrid 2026",
+            "Full Match | Navell vs Roed | Roland Garros 2022 Final",
+            "Press conference | Camilo Alcobar | Wimbledon 2026",
             "Draw ceremony | US Open 2026",
         )
 

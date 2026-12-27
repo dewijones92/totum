@@ -2,6 +2,7 @@ package com.dewijones92.totum.playback.cast.tv
 
 import com.dewijones92.totum.domain.sending.Reason
 import com.dewijones92.totum.domain.sending.SendWay
+import com.dewijones92.totum.playback.cast.control.NoOriginal
 import com.dewijones92.totum.playback.cast.control.runSuspend
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -154,6 +155,11 @@ class TotumTvControlTest {
         eventually("the TV waits again") { home.face == TvFace.Waiting("A test TV", 1) }
         assertEquals("stop", player.told.last())
         assertNull(guests.here)
+    }
+
+    @Test
+    fun `a Totum TV is given no original yet`() {
+        assertEquals(NoOriginal.THIS_WAY_CANNOT_CARRY_IT, connected().takesNone)
     }
 
     @Test

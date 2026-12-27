@@ -71,14 +71,14 @@ class TorrentioTest {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 synchronized(asked) { asked += request.target }
                 return when {
-                    request.target.lowercase() == "/catalog/series/top/search=flash%20gordon.json" -> ok(
-                        """{"metas":[{"id":"tt0000001","imdb_id":"tt0000001","name":"Flash Gordon"}]}""",
+                    request.target.lowercase() == "/catalog/series/top/search=flash%20garlock.json" -> ok(
+                        """{"metas":[{"id":"tt0000001","imdb_id":"tt0000001","name":"Flash Garlock"}]}""",
                     )
                     request.target.startsWith("/catalog/movie/") -> ok(
                         """{"metas":[{"id":"tt0000002","imdb_id":"tt0000002","name":"Flash"}]}""",
                     )
                     request.target == "/stream/series/tt0000001:2:3.json" -> ok(
-                        """{"streams":[{"title":"Flash Gordon S02E03\n👤 2 💾 300 MB ⚙️ EZTV",""" +
+                        """{"streams":[{"title":"Flash Garlock S02E03\n👤 2 💾 300 MB ⚙️ EZTV",""" +
                             """"infoHash":"dddddddddddddddddddddddddddddddddddddddd"}]}""",
                     )
                     else -> MockResponse.Builder().code(404).build()
@@ -86,9 +86,9 @@ class TorrentioTest {
             }
         }
 
-        val found = torrentio().search("Flash Gordon S02E03") as TorrentSearchResult.Success
+        val found = torrentio().search("Flash Garlock S02E03") as TorrentSearchResult.Success
 
-        assertEquals(listOf("Flash Gordon S02E03"), found.results.map { it.title })
+        assertEquals(listOf("Flash Garlock S02E03"), found.results.map { it.title })
         assertEquals(false, asked.any { it.startsWith("/stream/movie/") })
     }
 

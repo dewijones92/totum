@@ -41,7 +41,7 @@ class FeatureDiagnosticsTest {
                 lastDigestAt = 5L,
             ),
             shield = ShieldState(
-                channels = listOf(ShieldedChannel("UC1", "Tennis TV")),
+                channels = listOf(ShieldedChannel("UC1", "Tennis Tub")),
                 safe = mapOf("a" to StoredTitle("t", true, 1), "b" to StoredTitle("u", false, 2)),
                 revealed = setOf("c"),
             ),
@@ -53,7 +53,7 @@ class FeatureDiagnosticsTest {
 
         assertEquals("true", out["morning.digestOn"])
         assertEquals("1", out["morning.inbox"])
-        assertEquals("Tennis TV", out["spoiler.channels"])
+        assertEquals("Tennis Tub", out["spoiler.channels"])
         assertEquals("2", out["spoiler.safeTitlesKnown"])
         assertEquals("false", out["spoiler.canWriteSafeTitles"])
         assertEquals("FAILED 2 min ago: ❌ No home server", out["job.morning"])

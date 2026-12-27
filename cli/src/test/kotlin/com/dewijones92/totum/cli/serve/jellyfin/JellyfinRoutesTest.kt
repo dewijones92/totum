@@ -38,9 +38,9 @@ class JellyfinRoutesTest {
 
     private val series = """
         {"Items":[
-          {"Id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","Name":"Bluey","Type":"Series","ProductionYear":2018,
+          {"Id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","Name":"Blonk","Type":"Series","ProductionYear":2018,
            "Overview":"Dogs."},
-          {"Id":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","Name":"Heat","Type":"Movie","ProductionYear":1995,
+          {"Id":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","Name":"Hoof","Type":"Movie","ProductionYear":1995,
            "RunTimeTicks":102000000000,"Container":"mp4"},
           {"Id":"cccccccccccccccccccccccccccccccc","Name":"Extras","Type":"Folder"},
           {"Name":"no id","Type":"Movie"}
@@ -118,7 +118,7 @@ class JellyfinRoutesTest {
 
         val listing = TargetsJson.decodeFromString(JellyfinListing.serializer(), String(answer.body()))
         assertEquals(200, answer.statusCode())
-        assertEquals(listOf("Bluey", "Heat", "Extras"), listing.items.map { it.name })
+        assertEquals(listOf("Blonk", "Hoof", "Extras"), listing.items.map { it.name })
         assertEquals(
             listOf(JellyfinKind.SERIES, JellyfinKind.MOVIE, JellyfinKind.OTHER),
             listing.items.map { it.kind },
@@ -143,31 +143,31 @@ class JellyfinRoutesTest {
 
     @Test
     fun `a search asks Jellyfin for films, series and episodes by the term, encoded, and echoes the term back`() {
-        val answer = get("/jellyfin/browse?search=spinal%20tap%20%26%20co")
+        val answer = get("/jellyfin/browse?search=spinel%20tub%20%26%20co")
 
         val listing = TargetsJson.decodeFromString(JellyfinListing.serializer(), String(answer.body()))
         assertEquals(200, answer.statusCode())
-        assertEquals("spinal tap & co", listing.search)
+        assertEquals("spinel tub & co", listing.search)
         assertEquals("MediaBrowser Token=\"secret-key\"", authorizations.single())
         val sent = asked.single()
         assertTrue(sent, sent.startsWith("/Items?Recursive=true&IncludeItemTypes=Movie,Series,Episode"))
         assertTrue(sent, sent.contains("&Limit=50"))
-        assertTrue(sent, sent.endsWith("&SearchTerm=spinal%20tap%20%26%20co"))
+        assertTrue(sent, sent.endsWith("&SearchTerm=spinel%20tub%20%26%20co"))
         assertFalse(String(answer.body()).contains("secret-key"))
     }
 
     @Test
     fun `a search answer keeps the series that matched beside the films and episodes`() {
-        val answer = get("/jellyfin/browse?search=bluey")
+        val answer = get("/jellyfin/browse?search=blonk")
 
         val listing = TargetsJson.decodeFromString(JellyfinListing.serializer(), String(answer.body()))
         assertEquals(200, answer.statusCode())
-        assertEquals("bluey", listing.search)
+        assertEquals("blonk", listing.search)
         assertEquals(
             listOf(JellyfinKind.SERIES, JellyfinKind.MOVIE),
             listing.items.map { it.kind }.filter { it != JellyfinKind.OTHER },
         )
-        assertEquals("Bluey", listing.items.first { it.kind == JellyfinKind.SERIES }.name)
+        assertEquals("Blonk", listing.items.first { it.kind == JellyfinKind.SERIES }.name)
     }
 
     @Test
@@ -182,7 +182,7 @@ class JellyfinRoutesTest {
     fun `a search with Jellyfin not answering is a bad gateway with the reason`() {
         listBody = "<html>sign in</html>"
 
-        val answer = get("/jellyfin/browse?search=heat")
+        val answer = get("/jellyfin/browse?search=hoof")
 
         assertEquals(502, answer.statusCode())
         assertTrue(String(answer.body()), String(answer.body()).contains("not a library listing"))

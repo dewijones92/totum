@@ -18,8 +18,8 @@ class PinMenuTest {
         MediaItem(MediaItemId("trainVideo1"), SourceId("yt"), "Trains", publishedAt = null, duration = null),
         PlayHandle.Video(HttpUrl.of("https://www.youtube.com/watch?v=trainVideo1")),
     )
-    private val album = Pin.Album("MPREb_album", "Pablo", null)
-    private val artist = Pin.Artist("UCartist", "Miss Rachel", null, radioPlaylistId = "RDartist")
+    private val album = Pin.Album("MPREb_album", "Pedro", null)
+    private val artist = Pin.Artist("UCartist", "Miss Rowena", null, radioPlaylistId = "RDartist")
     private val radio = Pin.Radio(videoId = "seedseedsee", playlistId = "RDseed", title = "Radio", artUrl = null)
 
     @Test
@@ -37,7 +37,7 @@ class PinMenuTest {
 
     @Test
     fun `every pin that starts a station asks where it goes, on a tap and from the tile menu`() {
-        val discover = Pin.Discover("UCartist", "Miss Rachel", "Seed song", null)
+        val discover = Pin.Discover("UCartist", "Miss Rowena", "Seed song", null)
         listOf(radio, discover, artist).forEach { pin ->
             assertTrue("${pin.key} tap", pin.playsARun)
         }
@@ -96,13 +96,13 @@ class PinMenuTest {
         assertFalse(PinAction.START_DISCOVER in pinMenuFor(artist.copy(browseId = null), inRecent = false))
         assertTrue(PinAction.START_DISCOVER in pinMenuFor(radio, inRecent = false))
         assertFalse(PinAction.START_DISCOVER in pinMenuFor(radio.copy(videoId = null), inRecent = false))
-        val songs = Pin.ArtistSongs("MPAD", null, "Miss Rachel", null, artistId = "UCartist")
+        val songs = Pin.ArtistSongs("MPAD", null, "Miss Rowena", null, artistId = "UCartist")
         assertTrue(PinAction.START_DISCOVER in pinMenuFor(songs, inRecent = false))
     }
 
     @Test
     fun `a Discover tile restarts and goes to its artist`() {
-        val discover = Pin.Discover("UCartist", "Miss Rachel", "Seed song", null)
+        val discover = Pin.Discover("UCartist", "Miss Rowena", "Seed song", null)
         assertEquals(
             listOf(PinAction.RESTART_DISCOVER, PinAction.GO_TO_ARTIST, PinAction.TOGGLE_PIN, PinAction.ADD_TO_HOME),
             pinMenuFor(discover, inRecent = false),

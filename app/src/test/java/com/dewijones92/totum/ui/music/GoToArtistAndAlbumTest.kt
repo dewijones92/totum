@@ -52,9 +52,9 @@ class GoToArtistAndAlbumTest {
     fun tearDown() = Dispatchers.resetMain()
 
     private fun song(
-        author: String? = "Pablo Sáinz-Villegas",
+        author: String? = "Pedro Sáenz-Valverde",
         channel: String? = "UCqj1HtTq76Bo6rBXNwrF5Uw",
-        album: AlbumRef? = AlbumRef("MPREb_ky8xEro8eK9", "Soñando España"),
+        album: AlbumRef? = AlbumRef("MPREb_ky8xEro8eK9", "Soñando Cabañas"),
         kind: MediaContentKind = MediaContentKind.MUSIC,
     ) = MediaItem(
         id = MediaItemId("Nn_CcTBataE"),
@@ -70,19 +70,19 @@ class GoToArtistAndAlbumTest {
 
     @Test
     fun `a song goes to its artist's page by channel id and to its album by id`() {
-        assertEquals(MusicPage.Artist("UCqj1HtTq76Bo6rBXNwrF5Uw", "Pablo Sáinz-Villegas"), song().artistPage())
+        assertEquals(MusicPage.Artist("UCqj1HtTq76Bo6rBXNwrF5Uw", "Pedro Sáenz-Valverde"), song().artistPage())
         assertEquals(
-            MusicPage.Album("MPREb_ky8xEro8eK9", title = "Soñando España", artist = "Pablo Sáinz-Villegas"),
+            MusicPage.Album("MPREb_ky8xEro8eK9", title = "Soñando Cabañas", artist = "Pedro Sáenz-Valverde"),
             song().albumPage(),
         )
     }
 
     @Test
     fun `a song stored before it knew its links still goes there by name`() {
-        val old = song(channel = null, album = AlbumRef(null, "Soñando España"))
+        val old = song(channel = null, album = AlbumRef(null, "Soñando Cabañas"))
 
-        assertEquals(MusicPage.Artist(null, "Pablo Sáinz-Villegas"), old.artistPage())
-        assertEquals(MusicPage.Album(null, title = "Soñando España", artist = "Pablo Sáinz-Villegas"), old.albumPage())
+        assertEquals(MusicPage.Artist(null, "Pedro Sáenz-Valverde"), old.artistPage())
+        assertEquals(MusicPage.Album(null, title = "Soñando Cabañas", artist = "Pedro Sáenz-Valverde"), old.albumPage())
     }
 
     @Test
@@ -96,13 +96,13 @@ class GoToArtistAndAlbumTest {
     @Test
     fun `an album known only by title is found by searching for it`() = runTest(dispatcher) {
         val album = MusicAlbum(
-            "MPREb_ky8xEro8eK9", "Soñando España", "Pablo Sáinz-Villegas", null, null, MusicReleaseKind.ALBUM,
+            "MPREb_ky8xEro8eK9", "Soñando Cabañas", "Pedro Sáenz-Valverde", null, null, MusicReleaseKind.ALBUM,
             null, null, null, "OLAK5uy_x", emptyList(),
         )
         val catalogue = FakeYouTubeMusicCatalogue(
             albumRefs = listOf(
-                MusicAlbumRef("MPREb_other", "Soñando España (Live)", null, null, MusicReleaseKind.ALBUM, null),
-                MusicAlbumRef("MPREb_ky8xEro8eK9", "Soñando España", null, null, MusicReleaseKind.ALBUM, null),
+                MusicAlbumRef("MPREb_other", "Soñando Cabañas (Live)", null, null, MusicReleaseKind.ALBUM, null),
+                MusicAlbumRef("MPREb_ky8xEro8eK9", "Soñando Cabañas", null, null, MusicReleaseKind.ALBUM, null),
             ),
             albumsById = mapOf(album.browseId to album),
         )
@@ -120,7 +120,7 @@ class GoToArtistAndAlbumTest {
         )
 
         val vm = MusicAlbumViewModel(
-            MusicPage.Album(null, title = "Soñando España", artist = "Pablo Sáinz-Villegas"),
+            MusicPage.Album(null, title = "Soñando Cabañas", artist = "Pedro Sáenz-Valverde"),
             catalogue,
             queue,
             FakeDownloadManager(),

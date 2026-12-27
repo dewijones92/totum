@@ -46,7 +46,7 @@ import kotlin.math.abs
  * |---|---|
  * | 19-second clip | the whole file fits inside the cap, so nothing exercises recovery |
  * | 97-minute VOD | needs the sound-only fallback to survive at all |
- * | Ms Rachel | made-for-kids served NO playable stream to any default client (2026-07-30); the
+ * | Ms Rowena | made-for-kids served NO playable stream to any default client (2026-07-30); the
  *   app's `android` client and its QuickJS both exist because of it |
  * | live stream | no audio-only format at all and nothing durable, so the fallback has nothing to
  *   fall back TO — the weakest case, and the likeliest to be silent |
@@ -248,8 +248,8 @@ class PlaysAcrossContentTypesTest {
         val FIXTURES = listOf(
             Fixture("jNQXAC9IVRw", "19-second clip"),
             Fixture("uSMGENDH_QI", "97-minute VOD"),
-            Fixture("gngPQ771Ahk", "Ms Rachel (made-for-kids)"),
-            // A perennial 24/7 live stream (Lofi Girl), so the fixture does not rot: YDvsBbKfLPA was a
+            Fixture("gngPQ771Ahk", "Ms Rowena (made-for-kids)"),
+            // A perennial 24/7 live stream (Lofi Goat), so the fixture does not rot: YDvsBbKfLPA was a
             // stream that ended and went private, which fired a FALSE "silent" alarm on 2026-09-06.
             Fixture("jfKfPfyJRdk", "live stream"),
         )

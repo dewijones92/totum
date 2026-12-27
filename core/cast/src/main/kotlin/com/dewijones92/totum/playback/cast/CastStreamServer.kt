@@ -13,12 +13,13 @@ import com.dewijones92.totum.domain.sending.Reason
 import com.dewijones92.totum.domain.sending.Shape
 import com.dewijones92.totum.domain.sending.Why
 import com.dewijones92.totum.playback.CastProblem
+import com.dewijones92.totum.playback.cast.control.CastLoad
+import com.dewijones92.totum.playback.cast.control.TakesFiles
 import java.io.File
 import java.io.IOException
 import java.net.URI
 import java.security.SecureRandom
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.ConcurrentLinkedDeque
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
@@ -89,7 +90,8 @@ public class CastStreamServer(
 
     private val server = CastHttpServer(
         handle = { request ->
-            alsoServes(request) ?: live.replyTo(request) ?: relayedHls(request) ?: sharedFile(request)
+            alsoServes(request) ?: live.replyTo(request) ?: relayedHls(request) ?: originals.replyTo(request)
+                ?: sharedFile(request)
                 ?: screens?.replyTo(request) ?: handle(request)
         },
         ownPageOnly = { request -> screens?.owns(request.path) == true },
@@ -102,7 +104,7 @@ public class CastStreamServer(
     private fun boundBase(): String? = host.baseUrl(server.start(port))
 
     private val sessions = ConcurrentHashMap<String, Session>()
-    private val order = ConcurrentLinkedDeque<String>()
+    private val kept = KeptStreams()
     private val latest = ConcurrentHashMap<String, Session>()
     private val live = LiveCasts()
     private val hlsCasts = HlsCasts(upstream, subtitlesFrom ?: upstream)
@@ -128,7 +130,7 @@ public class CastStreamServer(
         when {
             !holdingForFiles.get() -> Unit
             quietMs < FILES_QUIET_MS -> later(FILES_WATCH_MS) { releaseWhenFilesAreQuiet() }
-            sessions.isNotEmpty() -> {
+            sessions.isNotEmpty() || originals.inUse || hlsCasts.inUse -> {
                 holdingForFiles.set(false)
                 Diag.log(
                     "cast",
@@ -276,6 +278,9 @@ public class CastStreamServer(
     private val random = SecureRandom()
     private val reach = CastReach(tvs, vpnInTheWay = { host.vpnInTheWay })
     private val failures = CastFailures(tvs, now)
+    private val originals = SentOriginals(tvs, reach, failures, boosts, skipSilence) { fetched ->
+        OriginalCasts(upstream, lookMs, later, now, fetched)
+    }
 
     @Suppress("TooManyFunctions", "LongParameterList")
     private inner class Session(
@@ -800,8 +805,7 @@ public class CastStreamServer(
 
     private fun Sources.pictureSoFar(): Part = when {
         video != null -> Part.Unknown
-        listening -> Part.LeftOut(Why(Reason.ONLY_SOUND_WAS_ASKED_FOR))
-        else -> Part.NotThere
+        else -> SendingFacts.noPicture(listening)
     }
 
     private fun sourcesFor(item: CastItem): Sources? {
@@ -888,6 +892,22 @@ public class CastStreamServer(
         }
         return "$base/c/${open(item, sources, base, format)}/${format.file}"
     }
+
+    public fun originalFor(item: CastItem, owner: String, takes: TakesFiles): Original {
+        val given = originals.open(item, owner, random.token(), boundBase(), takes)
+        if (given is Original.Given) {
+            latest.remove(item.mediaId)
+            host.hold(true)
+        }
+        return given
+    }
+
+    public fun loadOf(
+        given: Original.Given,
+        title: String,
+        startAtMs: Long,
+        otherWay: (atMs: Long) -> CastLoad?,
+    ): CastLoad = originals.loadOf(given, title, startAtMs, otherWay)
 
     private fun noAddress(item: CastItem) {
         reach.noAddress()
@@ -981,10 +1001,11 @@ public class CastStreamServer(
     public fun release(mediaId: String) {
         val relayed = hlsCasts.release(mediaId)
         if (relayed > 0) Diag.log("cast", "$mediaId: released $relayed relayed HLS stream(s)")
+        originals.release(mediaId)
         val mine = sessions.entries.filter { it.value.item.mediaId == mediaId }
         mine.forEach { (token, session) ->
             sessions.remove(token)
-            order.remove(token)
+            kept.gone(token)
             session.close()
         }
         latest.remove(mediaId)
@@ -998,13 +1019,15 @@ public class CastStreamServer(
     private fun open(item: CastItem, sources: Sources, base: String, format: CastFormat): String {
         server.start(port)
         val token = random.token()
-        val again = item.mediaId in steppingDown
+        val again = item.mediaId in steppingDown || originals.isRefused(item.mediaId)
         val session = sessionFor(token, item, sources, format)
         facts.opened(item.mediaId, sources.pictureSoFar(), again)
         sessions[token] = session
         latest[item.mediaId] = session
-        order.addLast(token)
-        while (order.size > MAX_SESSIONS) order.pollFirst()?.let { sessions.remove(it)?.close() }
+        kept.opened(token).mapNotNull { sessions.remove(it) }.forEach { left ->
+            Diag.log("cast", "dewidebug ${left.item.mediaId}/${left.token}: closed to make room, not asked for lately")
+            left.close()
+        }
         host.hold(true)
         if (heartbeating.compareAndSet(false, true)) later(HEARTBEAT_MS) { beat() }
         val url = "$base/c/$token/${format.file}"
@@ -1050,11 +1073,12 @@ public class CastStreamServer(
         triedAfterwards.clear()
         live.clear()
         hlsCasts.clear()
+        originals.clear()
         sessions.values.forEach { it.close() }
         sessions.clear()
         ceilings.clear()
         steppingDown.clear()
-        order.clear()
+        kept.clear()
         latest.clear()
         videos.clear()
         if (screens == null) {
@@ -1076,6 +1100,7 @@ public class CastStreamServer(
             Diag.log("cast", "${request.from} asked for ${request.path}: no such session")
             return HttpReply.Bytes(Http.NOT_FOUND, "text/plain", "no such cast".toByteArray())
         }
+        kept.askedFor(session.token)
         val what = parts.drop(2).joinToString("/")
         reach.reached(session.item.mediaId, request.from)
         val started = System.currentTimeMillis()
@@ -1117,11 +1142,6 @@ public class CastStreamServer(
             what.startsWith("video") && session.rungs.rungs.isNotEmpty() && onTvNotStarting != null ->
                 startWatch.pictureFetched(session.item.mediaId, session.token)
         }
-    }
-
-    private fun replyStatus(reply: HttpReply): Int = when (reply) {
-        is HttpReply.Bytes -> reply.status
-        is HttpReply.Stream -> reply.status
     }
 
     private fun replyFor(session: Session, what: String, request: HttpRequest): HttpReply? = when {
@@ -1200,6 +1220,9 @@ public class CastStreamServer(
             else -> null
         }
 
+        internal fun isAList(uri: String): Boolean =
+            MANIFEST_HINTS.any(uri::contains) || HlsRelay.needs(uri) || LocalManifests.isLive(uri)
+
         internal fun pathOf(url: String): String {
             if (!url.startsWith("file:")) return url
             return runCatching { URI(url).path }.getOrNull()?.takeIf { it.isNotEmpty() }
@@ -1208,7 +1231,6 @@ public class CastStreamServer(
 
         public const val DEFAULT_PORT: Int = 8765
         public const val LOOK_MS: Long = 3_000L
-        private const val MAX_SESSIONS = 6
         private const val MAX_CODEC_STEPS = 2
         private const val HEARTBEAT_MS = 10_000L
         private const val MINUTE_MS = 60_000L

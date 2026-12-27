@@ -68,7 +68,7 @@ Left as they are, on purpose: the Videos, Search and Podcasts tabs keep their ow
 
 ## A video with several channels (2026-12-11, [ADR 230](../adr/0230-a-video-credited-to-several-channels-asks-which-one-and-subscribes-per-channel.md))
 
-A collaboration's byline ("The Daily Show and 2 more") used to title the channel page and its single Subscribe. Now
+A collaboration's byline ("The Dairy Show and 2 more") used to title the channel page and its single Subscribe. Now
 `MediaItemActions.goToSource`, the one seam every way in uses (queue row, item page, the player's menu, Search, Videos,
 Podcasts, Ask, add to a group), asks `ChannelChooser` first when the byline may credit several channels. The chooser reads
 the watch page once per video, shows "🔎 Finding the channels of …" while it does, and asks "📺 Which channel of …?" with
@@ -94,7 +94,7 @@ was run against the code with its fix undone and failed at the named assertion.
 ## Go to channel while YouTube bot-checks (2026-10-15)
 
 A video whose listing names no channel (a search result) used to be located by a yt-dlp extraction, which a bot
-check refuses, so "go to channel" did nothing (report 0.1.626, "peep show channel not loading"). Signed in, the
+check refuses, so "go to channel" did nothing (report 0.1.626, "[pond show] channel not loading"). Signed in, the
 account's watch page names the channel first (`AccountChannel`, `AccountChannelLookup` in `SourceLocator`); yt-dlp
 is the fallback. Test: `SourceLocatorTest`.
 

@@ -7,6 +7,7 @@ prepare_android() {
     adb wait-for-device
     adb shell wm size 1280x720
     adb shell wm density 160
+    adb shell settings put secure immersive_mode_confirmations confirmed
     ip addr show dev lo | grep -q 10.0.2.2 || sudo ip addr add 10.0.2.2/32 dev lo
     export TOTUM_RECEIVER_SEES_US_AT=10.0.2.2
 }

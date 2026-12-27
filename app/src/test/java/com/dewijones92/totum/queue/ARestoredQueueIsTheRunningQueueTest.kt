@@ -261,16 +261,16 @@ class ARestoredQueueIsTheRunningQueueTest {
                     appVersion = "test",
                     queue = listOf("x", "b", "y").map { item(it).toBackup() },
                     queueGroups = listOf(
-                        BackupQueueGroup("g", "Bluey", listOf("x", "b")),
+                        BackupQueueGroup("g", "Blonk", listOf("x", "b")),
                         BackupQueueGroup("gone", "Nothing left", listOf("lost")),
                     ),
                 ),
             )
             advanceUntilIdle()
 
-            val bluey = QueueGroup("g", "Bluey")
+            val blonk = QueueGroup("g", "Blonk")
             assertEquals(listOf("x", "b", "y"), queue.state.value.ids())
-            assertEquals(listOf(bluey, bluey, null), queue.state.value.entries.map { it.group })
+            assertEquals(listOf(blonk, blonk, null), queue.state.value.entries.map { it.group })
             assertEquals("b", queue.state.value.current?.item?.item?.id?.value)
 
             assertTrue((summary.queue as QueueRestored.Now).undo())

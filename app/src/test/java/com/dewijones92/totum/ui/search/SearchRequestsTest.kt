@@ -10,9 +10,9 @@ class SearchRequestsTest {
 
     @Test
     fun `a request is pending until consumed`() {
-        SearchRequests.request("gruffalo", via = "test")
+        SearchRequests.request("grumbark", via = "test")
 
-        assertEquals("gruffalo", SearchRequests.requested.value?.query)
+        assertEquals("grumbark", SearchRequests.requested.value?.query)
 
         SearchRequests.consumed()
         assertNull(SearchRequests.requested.value)
@@ -20,11 +20,11 @@ class SearchRequestsTest {
 
     @Test
     fun `asking for the same words twice makes two requests, not one`() {
-        SearchRequests.request("gruffalo", via = "test")
+        SearchRequests.request("grumbark", via = "test")
         val first = SearchRequests.requested.value
         SearchRequests.consumed()
 
-        SearchRequests.request("gruffalo", via = "test")
+        SearchRequests.request("grumbark", via = "test")
         val second = SearchRequests.requested.value
 
         assertEquals(first?.query, second?.query)
@@ -51,9 +51,9 @@ class SearchRequestsTest {
 
     @Test
     fun `a query with line breaks arrives as a single line`() {
-        SearchRequests.request("in our\ntime", via = "test")
+        SearchRequests.request("in our\ntent", via = "test")
 
-        assertEquals("in our time", SearchRequests.requested.value?.query)
+        assertEquals("in our tent", SearchRequests.requested.value?.query)
         SearchRequests.consumed()
     }
 }

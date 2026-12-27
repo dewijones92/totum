@@ -194,7 +194,7 @@ class MusicRadioVarietyTest {
         )
         val rig = Rig(this, catalogue)
 
-        rig.radio.start(seed, "Feeling Good")
+        rig.radio.start(seed, "Feeling Gold")
         advanceUntilIdle()
 
         assertEquals("seed", rig.ids().first())
@@ -244,7 +244,7 @@ class MusicRadioVarietyTest {
         val rig = Rig(this, catalogue, RadioVariety.FAMILIAR)
         rig.heard = RecentlyHeard(mapOf("all0-1" to SongPlay(now, skipped = true)))
 
-        rig.radio.start(seed, "Feeling Good")
+        rig.radio.start(seed, "Feeling Gold")
         advanceUntilIdle()
 
         assertEquals(songs("all0-", 8).map { it.videoId }, rig.ids())
@@ -256,7 +256,7 @@ class MusicRadioVarietyTest {
     fun `top-ups go round the sources one request at a time, each carrying on from its own place`() = runTest {
         val catalogue = everyStation()
         val rig = Rig(this, catalogue)
-        rig.radio.start(seed, "Feeling Good")
+        rig.radio.start(seed, "Feeling Gold")
         advanceUntilIdle()
 
         repeat(4) { round ->
@@ -276,7 +276,7 @@ class MusicRadioVarietyTest {
         val catalogue = Stations(mapOf(seed to station("all", 8, chips)))
         val rig = Rig(this, catalogue)
 
-        val started = rig.radio.start(seed, "Feeling Good")
+        val started = rig.radio.start(seed, "Feeling Gold")
         advanceUntilIdle()
 
         assertTrue(started)
@@ -289,7 +289,7 @@ class MusicRadioVarietyTest {
     fun `with no chips on offer a later top-up starts again from a song further out`() = runTest {
         val catalogue = Stations(mapOf(seed to station("all", 8)))
         val rig = Rig(this, catalogue)
-        rig.radio.start(seed, "Feeling Good")
+        rig.radio.start(seed, "Feeling Gold")
         advanceUntilIdle()
         assertEquals("one request, as there is no second source", 1, catalogue.asked.size)
 
@@ -322,7 +322,7 @@ class MusicRadioVarietyTest {
                 )
         }
         val rig = Rig(this, catalogue)
-        rig.radio.start(seed, "Feeling Good")
+        rig.radio.start(seed, "Feeling Gold")
         advanceUntilIdle()
         rig.playLast()
         advanceUntilIdle()
@@ -339,7 +339,7 @@ class MusicRadioVarietyTest {
     fun `re-tuning to a mood swaps the songs ahead, keeps the one playing, and tops up from the mood`() = runTest {
         val catalogue = everyStation()
         val rig = Rig(this, catalogue)
-        rig.radio.start(seed, "Feeling Good")
+        rig.radio.start(seed, "Feeling Gold")
         advanceUntilIdle()
         rig.queue.jumpTo(1)
         advanceUntilIdle()
@@ -361,17 +361,17 @@ class MusicRadioVarietyTest {
         rig.work.cancel()
     }
 
-    private fun version(id: String, title: String) = song(id, "Shakira & Burna Boy").copy(title = title)
+    private fun version(id: String, title: String) = song(id, "Shamira & Barney Boy").copy(title = title)
 
     private fun versionsLater() = Stations(
         mapOf(
             seed to listOf(
-                page(listOf(version("seed", "Dai Dai")) + songs("all", 5), next = 1, chips),
-                page(listOf(version("video", "Dai Dai (Official Video)")) + songs("more", 5), next = 2),
+                page(listOf(version("seed", "Dao Dao")) + songs("all", 5), next = 1, chips),
+                page(listOf(version("video", "Dao Dao (Official Video)")) + songs("more", 5), next = 2),
             ),
-            discover to listOf(page(listOf(version("live", "Dai Dai (Live)")) + songs("dis", 5), next = null)),
-            deepCuts to listOf(page(listOf(version("slow", "Dai Dai (Slowed)")) + songs("deep", 5), next = null)),
-            sleep.seed to listOf(page(listOf(version("mono", "Dai Dai - Mono")) + songs("sleep", 5), next = null)),
+            discover to listOf(page(listOf(version("live", "Dao Dao (Live)")) + songs("dis", 5), next = null)),
+            deepCuts to listOf(page(listOf(version("slow", "Dao Dao (Slowed)")) + songs("deep", 5), next = null)),
+            sleep.seed to listOf(page(listOf(version("mono", "Dao Dao - Mono")) + songs("sleep", 5), next = null)),
         ),
     )
 
@@ -380,9 +380,9 @@ class MusicRadioVarietyTest {
         val file = savedRadio()
         val catalogue = versionsLater()
         val rig = Rig(this, catalogue, file = file)
-        rig.radio.start(seed, "Dai Dai")
+        rig.radio.start(seed, "Dao Dao")
         advanceUntilIdle()
-        assertTrue(file.readText(), "shakira|dai dai" in file.readText())
+        assertTrue(file.readText(), "shamira|dao dao" in file.readText())
         rig.anotherRadio()
         advanceUntilIdle()
 
@@ -397,7 +397,7 @@ class MusicRadioVarietyTest {
     @Test
     fun `another version of the song playing stays out of a re-tune`() = runTest {
         val rig = Rig(this, versionsLater())
-        rig.radio.start(seed, "Dai Dai")
+        rig.radio.start(seed, "Dao Dao")
         advanceUntilIdle()
 
         assertTrue(rig.radio.retune("Sleep"))
@@ -412,7 +412,7 @@ class MusicRadioVarietyTest {
     fun `any mood takes the station back to its own sources`() = runTest {
         val catalogue = everyStation()
         val rig = Rig(this, catalogue)
-        rig.radio.start(seed, "Feeling Good")
+        rig.radio.start(seed, "Feeling Gold")
         advanceUntilIdle()
         rig.radio.retune("Sleep")
         advanceUntilIdle()
@@ -430,7 +430,7 @@ class MusicRadioVarietyTest {
     fun `a re-tune that YouTube does not answer removes nothing`() = runTest {
         val catalogue = Stations(mapOf(seed to station("all", 8, chips)))
         val rig = Rig(this, catalogue)
-        rig.radio.start(seed, "Feeling Good")
+        rig.radio.start(seed, "Feeling Gold")
         advanceUntilIdle()
         val before = rig.ids()
 
@@ -447,7 +447,7 @@ class MusicRadioVarietyTest {
     @Test
     fun `a re-tune counts only songs that are not already in the queue`() = runTest {
         val rig = Rig(this, everyStation())
-        rig.radio.start(seed, "Feeling Good")
+        rig.radio.start(seed, "Feeling Gold")
         advanceUntilIdle()
         val source = MusicSources.radio("another-list")
         songs("sleep0-", 2).forEach { rig.queue.enqueue(it.toPlayable(source)) }
@@ -462,7 +462,7 @@ class MusicRadioVarietyTest {
     @Test
     fun `a re-tune that finds only songs already in the queue changes nothing and says so`() = runTest {
         val rig = Rig(this, everyStation())
-        rig.radio.start(seed, "Feeling Good")
+        rig.radio.start(seed, "Feeling Gold")
         advanceUntilIdle()
         val source = MusicSources.radio("another-list")
         songs("sleep0-", 6).forEach { rig.queue.enqueue(it.toPlayable(source)) }
@@ -481,7 +481,7 @@ class MusicRadioVarietyTest {
     @Test
     fun `a re-tune while playing on another device says only this phone's queue changed`() = runTest {
         val rig = Rig(this, everyStation())
-        rig.radio.start(seed, "Feeling Good")
+        rig.radio.start(seed, "Feeling Gold")
         advanceUntilIdle()
         rig.queue.destination = object : QueueDestination {
             override fun take(items: List<PlayableItem>, mode: QueueMode, group: QueueGroup?, startAt: MediaItemId?) =
@@ -513,7 +513,7 @@ class MusicRadioVarietyTest {
     @Test
     fun `the mood and the moods on offer come back after a restart`() = runTest {
         val rig = Rig(this, everyStation(), file = savedRadio())
-        rig.radio.start(seed, "Feeling Good")
+        rig.radio.start(seed, "Feeling Gold")
         advanceUntilIdle()
         rig.radio.retune("Sleep")
         advanceUntilIdle()
@@ -530,7 +530,7 @@ class MusicRadioVarietyTest {
     fun `a station saved by an older build, or with a mood that cannot be read, still comes back`() = runTest {
         val file = savedRadio()
         val rig = Rig(this, everyStation(), file = file)
-        rig.radio.start(seed, "Feeling Good")
+        rig.radio.start(seed, "Feeling Gold")
         advanceUntilIdle()
         val saved = file.readText().split("\n")
 

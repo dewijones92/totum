@@ -78,7 +78,7 @@ class ADeadStreamWithACopyPlaysTheCopyAtOnceTest {
         item = MediaItem(
             id = MediaItemId(VIDEO_ID),
             sourceId = SourceId("youtube"),
-            title = "Riot Police Clash With Protesters",
+            title = "Brass Bands Clash With Buskers",
             publishedAt = null,
             duration = null,
             mediaUrl = WATCH_URL,

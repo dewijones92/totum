@@ -34,13 +34,13 @@ class SharedPostersTest {
     fun `episodes of one show share its poster, and a name with no year or episode borrows nothing`() {
         val shared = withSharedPosters(
             listOf(
-                result("The Office S02E03 720p", posterUrl = "https://x/office.jpg"),
-                result("The.Office.S05E01.1080p"),
-                result("The Office 1080p"),
+                result("The Osprey S02E03 720p", posterUrl = "https://x/osprey.jpg"),
+                result("The.Osprey.S05E01.1080p"),
+                result("The Osprey 1080p"),
             ),
         )
 
-        assertEquals(listOf("https://x/office.jpg", "https://x/office.jpg", null), shared.map { it.artworkUrl })
+        assertEquals(listOf("https://x/osprey.jpg", "https://x/osprey.jpg", null), shared.map { it.artworkUrl })
     }
 
     private companion object {

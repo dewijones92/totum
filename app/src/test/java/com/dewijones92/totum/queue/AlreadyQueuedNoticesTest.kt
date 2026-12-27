@@ -131,7 +131,7 @@ class AlreadyQueuedNoticesTest {
     @Test
     fun `moving an item up keeps its group and does nothing for the playing entry`() = runTest(dispatcher) {
         val q = queue()
-        val group = QueueGroup("g", "Peep Show")
+        val group = QueueGroup("g", "Pond Show")
         q.playNow(podcast("a"))
         q.enqueue(podcast("b"))
         q.enqueue(podcast("c"), group)
@@ -179,7 +179,7 @@ class AlreadyQueuedNoticesTest {
     @Test
     fun `adding to a group says so when you asked and stays silent when the app did`() = runTest(dispatcher) {
         val q = queue()
-        val group = QueueGroup("g", "Peep Show")
+        val group = QueueGroup("g", "Pond Show")
         q.enqueue(podcast("a"))
         advanceUntilIdle()
         val heard = noticesOf(q)

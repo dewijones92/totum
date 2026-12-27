@@ -117,7 +117,7 @@ class SharedLinkTest {
     /** And a URL that is not a video has nothing to queue — better nothing than a broken row. */
     @Test
     fun `a non-video link is not queued`() {
-        assertNull(placeholderFor(HttpUrl.of("https://www.youtube.com/@NovaraMedia"), SourceId("shared")))
+        assertNull(placeholderFor(HttpUrl.of("https://www.youtube.com/@NorvaleMedia"), SourceId("shared")))
     }
 
     @Test
@@ -203,8 +203,8 @@ class SharedLinkTest {
             "https://www.youtube.com/feed/subscriptions",
             "https://www.youtube.com/channel/notAChannelId",
             "https://www.youtube.com/playlist?list=RDdQw4w9WgXcQ",
-            "https://example.com/@NovaraMedia",
-            "https://notyoutube.com/@NovaraMedia",
+            "https://example.com/@NorvaleMedia",
+            "https://notyoutube.com/@NorvaleMedia",
             "see https://example.com/blog",
         )
         for (action in listOf("android.intent.action.SEND", "android.intent.action.VIEW")) {
@@ -228,13 +228,13 @@ class SharedLinkTest {
         val expected = mapOf(
             "https://www.youtube.com/channel/$id" to SharedLink.Channel(byId, id, name = null),
             "https://m.youtube.com/channel/$id/videos?si=abc" to SharedLink.Channel(byId, id, name = null),
-            "https://www.youtube.com/@NovaraMedia" to byName("@NovaraMedia", "@NovaraMedia"),
-            "https://youtube.com/@NovaraMedia?si=Ab12" to byName("@NovaraMedia", "@NovaraMedia"),
-            "https://www.youtube.com/@NovaraMedia/playlists" to byName("@NovaraMedia", "@NovaraMedia"),
-            "Look at https://www.youtube.com/@NovaraMedia." to byName("@NovaraMedia", "@NovaraMedia"),
+            "https://www.youtube.com/@NorvaleMedia" to byName("@NorvaleMedia", "@NorvaleMedia"),
+            "https://youtube.com/@NorvaleMedia?si=Ab12" to byName("@NorvaleMedia", "@NorvaleMedia"),
+            "https://www.youtube.com/@NorvaleMedia/playlists" to byName("@NorvaleMedia", "@NorvaleMedia"),
+            "Look at https://www.youtube.com/@NorvaleMedia." to byName("@NorvaleMedia", "@NorvaleMedia"),
             "https://www.youtube.com/@caf%C3%A9" to byName("@caf%C3%A9", "@café"),
-            "https://www.youtube.com/c/NovaraMedia" to byName("c/NovaraMedia", "NovaraMedia"),
-            "https://www.youtube.com/user/NovaraMedia/featured" to byName("user/NovaraMedia", "NovaraMedia"),
+            "https://www.youtube.com/c/NorvaleMedia" to byName("c/NorvaleMedia", "NorvaleMedia"),
+            "https://www.youtube.com/user/NorvaleMedia/featured" to byName("user/NorvaleMedia", "NorvaleMedia"),
         )
 
         expected.forEach { (text, link) -> assertEquals(text, link, sharedLinkIn(text)) }
@@ -277,7 +277,7 @@ class SharedLinkTest {
 
     @Test
     fun `a video wins over a channel named before it in the same text`() {
-        val text = "from https://www.youtube.com/@NovaraMedia watch https://youtu.be/dQw4w9WgXcQ"
+        val text = "from https://www.youtube.com/@NorvaleMedia watch https://youtu.be/dQw4w9WgXcQ"
 
         assertEquals(
             SharedLink.Video(HttpUrl.of("https://www.youtube.com/watch?v=dQw4w9WgXcQ"), albumPlaylistId = null),

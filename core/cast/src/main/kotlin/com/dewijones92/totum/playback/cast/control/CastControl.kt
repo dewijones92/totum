@@ -47,8 +47,11 @@ public data class WhyItFailed(
 }
 
 @Suppress("TooManyFunctions")
-public interface CastControl {
+public interface CastControl : TakesFiles {
     public fun load(url: String, contentType: String, title: String, startAtMs: Long, picture: Boolean)
+    public fun load(what: CastLoad): Unit = load(what.url, what.contentType, what.title, what.startAtMs, what.picture)
+    override fun takes(file: FileKind): TakesFile = TakesFile.As(file.type)
+    override val takesNone: NoOriginal? get() = NoOriginal.NO_SCREEN.takeUnless { showsPictures }
     public fun pause(paused: Boolean)
     public fun seek(positionMs: Long)
     public fun rate(rate: Float) {}
@@ -84,6 +87,9 @@ public interface CastControl {
         get() = { _, _ -> }
         set(value) {}
     public var onPlaysNow: (playing: Boolean) -> Unit
+        get() = {}
+        set(value) {}
+    public var onStartMissed: (wantedMs: Long) -> Unit
         get() = {}
         set(value) {}
 }

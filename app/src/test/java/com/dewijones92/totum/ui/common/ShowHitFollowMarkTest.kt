@@ -10,7 +10,7 @@ import org.junit.Test
 
 class ShowHitFollowMarkTest {
     private val rows = RowFollowing(FollowedSources(emptyList(), emptyList(), signedIn = true), null)
-    private val show = MediaSource.PodcastFeed(SourceId("feed"), "More or Less", HttpUrl.of("https://feed.test/rss"))
+    private val show = MediaSource.PodcastFeed(SourceId("feed"), "More or Lost", HttpUrl.of("https://feed.test/rss"))
 
     @Test
     fun `a show in search wears the same follow mark as a row`() {

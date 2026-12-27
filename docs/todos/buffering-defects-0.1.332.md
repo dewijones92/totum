@@ -9,7 +9,7 @@ updated: 2026-08-03
 
 # The buffering defects from report 0.1.332
 
-Dewi, 2026-08-03: *"dwarkesh video buffered????? hmmm we have lots of buffering issues dont we?????"*
+Dewi, 2026-08-03: *"[dorkwell] video buffered????? hmmm we have lots of buffering issues dont we?????"*
 
 ## What actually happened
 
@@ -45,7 +45,7 @@ fresh URL.
 ## The reported-online-but-broken case — done
 
 The network says VALIDATED, nothing arrives, and no number of fresh connections to the same dead
-address changes that. `iptables -j DROP` is that shape, and so is the Dwarkesh report.
+address changes that. `iptables -j DROP` is that shape, and so is the Dorkwell report.
 
 **A rescue that keeps failing used to have no bound.** It is now two rescues, then the app gives up
 on the stream and moves on, keeping the queue alive. Budget refilled only by *genuine* forward

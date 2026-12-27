@@ -15,7 +15,7 @@ import org.junit.Test
 
 class SortingTheQueueTest {
 
-    private val peep = QueueGroup("shuffle:peep", "Peep Show")
+    private val peep = QueueGroup("shuffle:peep", "Pond Show")
     private val news = QueueGroup("new", "📥 New")
 
     private fun entry(id: String, group: QueueGroup?) = QueueEntry(

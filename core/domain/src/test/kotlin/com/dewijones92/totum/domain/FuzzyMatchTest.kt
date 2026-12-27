@@ -17,30 +17,30 @@ class FuzzyMatchTest {
 
     @Test
     fun `case, accents and punctuation do not matter`() {
-        assertTrue(hit("geronimo", "TCV: Tuchel talks Trent, Clinton clasps & Gerónimo!"))
-        assertTrue(hit("AC DC", "AC/DC Power Up Tour"))
-        assertTrue(hit("acdc", "AC/DC"))
+        assertTrue(hit("geronimo", "TCW: Tuffley talks Tring, Clifton clasps & Gerónimo!"))
+        assertTrue(hit("AB CD", "AB/CD Power Up Tour"))
+        assertTrue(hit("abcd", "AB/CD"))
     }
 
     @Test
     fun `every word must be found, in any order and in any field`() {
-        assertTrue(hit("daily brighton", "MNC: Brentford, Brighton & the silent treatment", "Football Daily"))
-        assertFalse(hit("daily chelsea", "MNC: Brentford, Brighton & the silent treatment", "Football Daily"))
+        assertTrue(hit("dairy brighton", "MND: Brentwick, Brighton & the silent trombone", "Football Dairy"))
+        assertFalse(hit("dairy chelsea", "MND: Brentwick, Brighton & the silent trombone", "Football Dairy"))
     }
 
     @Test
     fun `a typo is forgiven in a word long enough to have one`() {
         assertTrue(hit("brigton", "Brighton Sensational"))
-        assertTrue(hit("footbal", "Football Daily"))
-        assertTrue(hit("computrephile", "Computerphile"))
+        assertTrue(hit("footbal", "Football Dairy"))
+        assertTrue(hit("compotpehile", "Compotephile"))
         assertFalse(hit("cat", "car crash"))
     }
 
     @Test
     fun `a word can be abbreviated by its letters in order`() {
-        assertTrue(hit("ftbl", "Football Daily"))
-        assertTrue(hit("cmptr", "Computerphile"))
-        assertFalse(hit("bfl", "Football Daily"))
+        assertTrue(hit("ftbl", "Football Dairy"))
+        assertTrue(hit("cmptp", "Compotephile"))
+        assertFalse(hit("bfl", "Football Dairy"))
     }
 
     @Test
@@ -51,11 +51,11 @@ class FuzzyMatchTest {
 
     @Test
     fun `a one or two letter query must start a word rather than hide inside one`() {
-        assertTrue(hit("ai", "OpenAI GPT-6 Astra: Major Reduction in AI Hallucinations"))
+        assertTrue(hit("ai", "OakAI KLM-6 Aster: Major Reduction in AI Hiccups"))
         assertTrue(hit("ai", "Aim higher"))
-        assertFalse(hit("ai", "DAY DRINKER Official Trailer (2027) Johnny Depp", "ONE Media"))
+        assertFalse(hit("ai", "DAY DIGGER Official Trailer (2027) Jonty Dapp", "ONE Media"))
         assertFalse(hit("ai", "Pure entertainment out there"))
-        assertTrue(hit("ac", "AC/DC Power Up Tour"))
+        assertTrue(hit("ab", "AB/CD Power Up Tour"))
     }
 
     @Test
@@ -145,7 +145,7 @@ class FuzzyMatchTest {
 
     @Test
     fun `unrelated text does not match`() {
-        assertFalse(hit("tennis", "Football Daily", "BBC Radio 5 Live"))
+        assertFalse(hit("tennis", "Football Dairy", "BBC Radio 5 Live"))
         assertFalse(hit("xyzzy", "Anything at all"))
     }
 

@@ -39,7 +39,7 @@ tools make the measurements repeatable:
 | **Phone to the Chromecast Ultra** (`living-room`) | `CastScreen.of("Chromecast Ultra")`, DASH | same, column Ultra | JVM; no TV. A generic Chromecast is the column "generic" |
 | **Phone to a nearby AirPlay or DLNA TV** ([ADR 201](../adr/0201-nearby-device-discovery-and-shared-kotlin-dlna-and-airplay.md)) | the same brain asked for **HLS** with the screen the device's model gives (`CastScreen.of(model)`: an LG's model gives the LG profile, a device with no model the generic one) | same, columns **LG over HLS** and **unnamed TV over HLS** | JVM; the phone-side `DlnaControl` and `AirPlayControl` were verified against the real LG on 1 Dec by ADR 201 with Apple's test stream and Totum's own AVC + AAC HLS, **not with this corpus** |
 | **Pi to the LG, the Ultra, Kodi, Kodi's DLNA, AirPlay to the LG** | `pi-cast-matrix.py` on the real Pi: one column per target, the real `/targets/queue` API | the harness | **run on the Pi on 2 Dec for `lg-tv`, `living-room`, `lg-airplay` and, that evening, `kodi` and `kodi-dlna` (27 core files)**: see "What the real Pi targets did" |
-| **Pi to the Bluetooth soundbar** (`54158976cda4`) | the Pi's two sound paths, laptop ffmpeg 6.1.1 and mpv 0.37, plus a harness column | `pi-sound-check.py`, the harness | the decode is measured; the speaker is not (the harness column was not run on 2 Dec) |
+| **Pi to the Bluetooth soundbar** (`00005e0053a4`) | the Pi's two sound paths, laptop ffmpeg 6.1.1 and mpv 0.37, plus a harness column | `pi-sound-check.py`, the harness | the decode is measured; the speaker is not (the harness column was not run on 2 Dec) |
 | **Kodi on the Fire Stick** | the brain's Kodi screen over HLS (what its own decoders do is not known here) | brain column Kodi; harness column `kodi` | JVM, plus the real Fire Stick run of 2 Dec evening (24 of 27 core files ✅, VP9 and AV1 sound only). **Since 3 Dec (ADR 205) Kodi's screen gains AV1 and its format is `HLS_FFMPEG`, so VP9 and AV1 files are cut for it; the JVM column below is the brain's answer for the other six screens and for Kodi before ADR 205** |
 | **The PC screen in a browser** | the brain with the four 8-bit probes `screen.html` reports | brain column PC | JVM; **no browser was run** (so Shaka and the browser's decoders are untested) |
 
@@ -189,7 +189,7 @@ the no-fallback "address" rules above are the ones that apply (a home copy that 
 | **Chromecast Ultra** (`living-room`, `192.168.0.13`, HDMI_3, plugged into the LG: a separate column from the LG's own) | same | `contains("chromecast ultra")`: AVC, HEVC, VP9 **to 1080p**; measured 2026-10-21: VP9 2160p and AV1 error; HEVC 1080p plays; **HEVC Main10 plays at ×1.0 (2 Dec, the Pi harness, the same two files as the LG)**. **The model string the helper reports decides this**: ADR 179 says the phone's "Living Room TV" is a generic Chromecast (model `Chromecast`, H.264 first, no HEVC), so the first Pi run's log line `…: model=…` settles which profile `living-room` gets | same | ADR 68, ADR 179 |
 | **Kodi on the Fire Stick** (`kodi`, HDMI_1) | Kodi JSON-RPC `Player.Open` of the brain's **HLS** | the brain says AVC/HEVC/VP9/AV1 ≤2160p, AVC ≤1080p, `known = false`; **its format is `HLS_FFMPEG` (ADR 205, 3 Dec): AVC and HEVC as before, and a VP9 or AV1 file is now cut into the same fMP4 playlist.** Before ADR 205 plain HLS narrowed it to AVC and HEVC in MP4, and the real stick gave sound only for the three VP9/AV1 files of the core set (2 Dec) although it decodes them. Still unchanged: a YouTube ladder (ranked as for HLS), `kodi-dlna`, Kodi in DASH mode | Totum's AAC | `KodiControl.kt`, `CastFormat.kt` (`HLS_FFMPEG`, `fileFamilies`) |
 | **Kodi's DLNA renderer** (`kodi-dlna`), **AirPlay to the LG** (`lg-airplay`, once paired) | `CastFormat.HLS` through `DlnaControl` (now in `:core:cast`, ADR 201) / `PyCastControl` (pyatv helper); a device that lists no video gets `CastItem.soundOnly()`. **The LG is AirPlay video v2 only** (ADR 174, amended 28 Nov and 1 Dec: two upstream pyatv patches; verified live on 1 Dec with Apple's fMP4 HLS and Totum's own AVC + AAC HLS) | as Kodi's | as above | `CastDevices.kt:210-233`, ADR 174/175/201 |
-| **Bluetooth soundbar** (`54158976cda4`) | `mpv --no-video` on the Pi to the BlueZ sink | none | mpv plays the address itself (ffmpeg decodes anything: DTS, TrueHD, E-AC-3, Opus), unless skip silence or boost is on, when `ffmpeg -vn -ac 2 -ar 48000` feeds mpv PCM. Two paths, one answer on the corpus: both take the track flagged default (measured on all 6 multi-track files, `pi-sound-check.py`); with no flag ffmpeg takes the most channels and mpv the first; **neither looks at language** | `MpvPlayer.kt:80-97`, `ProcessedSound.kt:104-109` |
+| **Bluetooth soundbar** (`00005e0053a4`) | `mpv --no-video` on the Pi to the BlueZ sink | none | mpv plays the address itself (ffmpeg decodes anything: DTS, TrueHD, E-AC-3, Opus), unless skip silence or boost is on, when `ffmpeg -vn -ac 2 -ar 48000` feeds mpv PCM. Two paths, one answer on the corpus: both take the track flagged default (measured on all 6 multi-track files, `pi-sound-check.py`); with no flag ffmpeg takes the most channels and mpv the first; **neither looks at language** | `MpvPlayer.kt:80-97`, `ProcessedSound.kt:104-109` |
 | A browser | DASH | as the PC screen's | as above | ADR 170 |
 
 Every Pi path: **audio is always re-encoded to AAC stereo**; **no video is ever transcoded**; a picture that cannot be cut becomes sound only; the
@@ -611,15 +611,15 @@ says it is playing, **waits for the position to move for the first time (the sta
 ```bash
 scp -r ~/claude-tasks/format-corpus <pi>:~/format-corpus ; scp tools/formats/pi-cast-matrix.py <pi>:~/
 python3 pi-cast-matrix.py --corpus ~/format-corpus --dry-run \
-  --targets lg-tv=192.168.0.219,living-room=192.168.0.13,kodi=192.168.0.211,kodi-dlna,lg-airplay,54158976cda4 \
+  --targets lg-tv=192.168.0.219,living-room=192.168.0.13,kodi=192.168.0.211,kodi-dlna,lg-airplay,00005e0053a4 \
   --volume-cmd 'lg-tv,living-room=docker exec totum-fetch /opt/venv/bin/python3 /tmp/cast-volume.py {host} 0.02' \
-  --volume-cmd 'kodi,kodi-dlna,lg-airplay,54158976cda4=<your command for those four>'
+  --volume-cmd 'kodi,kodi-dlna,lg-airplay,00005e0053a4=<your command for those four>'
 # drop --dry-run to play the files tagged `core` (--all for all 89, --only a-eac3 for some)
 ```
 
 - **One column per target.** `--targets` is `id` or `id=host`; the table has a column for each, in the order given. **`lg-tv` (the LG's built-in
   Chromecast) and `living-room` (the Chromecast Ultra plugged into it) are two columns**, so the same picture on the same glass is compared through two
-  receivers. `kodi`, `kodi-dlna`, `lg-airplay` (once paired) and the soundbar `54158976cda4` (sound only) are the others.
+  receivers. `kodi`, `kodi-dlna`, `lg-airplay` (once paired) and the soundbar `00005e0053a4` (sound only) are the others.
 - **The volume gate.** It refuses to start unless every target has a `--volume-cmd` (`[id,id=]TEMPLATE`, `{id}` and `{host}` filled in, run without a
   shell, **exit 0 = the volume reads back low**), runs every one once before anything plays and plays nothing at all if one fails, then runs the
   target's again **before every play** and skips a play whose check fails. It never sets a volume. Dewi owns the command.
@@ -666,7 +666,7 @@ the Pi's `/targets/queue` API, port 8888. The marks are the Pi's reported positi
   H.264, HEVC, **HEVC Main10**, the audio codecs, the subtitle files, the odd layouts and, with a picture, `c-avi-xvid-mp3` (XviD in AVI) all played. So Kodi's own decoders were never the limit on those three: Totum withheld them (ADR 205 changes that for Kodi alone;
   **to be re-run on the Fire Stick after the Pi runs the new `totum serve`**). `kodi-dlna`: every file ⏳ with a **negative** position (about -50 to -120 ms in 15 s), which is a position-reading problem of that route and not a verdict on the
   picture (its notices say "gets sound only" for HEVC and VP9/AV1, the HLS rules of a generic DLNA sink); not investigated here.
-- **Not run:** the soundbar `54158976cda4`. **Not covered by the figures recorded here:** `c-avi-xvid-mp3` (XviD in AVI) is in the 27-file set and belongs to none of the families above,
+- **Not run:** the soundbar `00005e0053a4`. **Not covered by the figures recorded here:** `c-avi-xvid-mp3` (XviD in AVI) is in the 27-file set and belongs to none of the families above,
   so its result on the three routes is not written down in this file; the 2 Dec JSON on the Pi is the authority for it and for every per-file figure.
 - **A silent failure the run exposed:** while the harness's server was unreachable the Pi target reported playing with no problem and never moved. It is a finding for the next batch:
   [pi-target-silent-when-source-unreachable](../todos/pi-target-silent-when-source-unreachable.md).

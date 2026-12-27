@@ -1,20 +1,31 @@
 package com.dewijones92.totum.playback.cast
 
+import androidx.core.net.toUri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSourceInputStream
+import androidx.media3.datasource.DataSpec
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.domain.Picture
 import com.dewijones92.totum.playback.EXTRA_AUDIO_ONLY
+import com.dewijones92.totum.playback.PlaybackCache
 import com.dewijones92.totum.playback.SilenceCuttingAudioProcessor
 import com.dewijones92.totum.playback.VolumeBoost
+import com.dewijones92.totum.playback.cast.control.FileKind
+import com.dewijones92.totum.playback.cast.control.NoOriginal
+import com.dewijones92.totum.playback.cast.control.TakesFile
+import com.dewijones92.totum.playback.cast.control.TakesFiles
 import com.dewijones92.totum.playback.putPicture
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.net.InetAddress
+import java.util.concurrent.CopyOnWriteArrayList
 
 @UnstableApi
 @RunWith(AndroidJUnit4::class)
@@ -22,6 +33,8 @@ class WhatANearbyTvIsToldAboutThePictureTest {
 
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val files = mutableListOf<File>()
+    private val sources = mutableListOf<CastHttpServer>()
+    private val askedOfTheSource = CopyOnWriteArrayList<String?>()
 
     private val homeServer = object : PublicCastApi {
         override fun start(request: CastOutStart) =
@@ -43,6 +56,7 @@ class WhatANearbyTvIsToldAboutThePictureTest {
     @After
     fun tidy() {
         streams.stopAll()
+        sources.forEach { it.stop() }
         files.forEach(File::delete)
     }
 
@@ -50,6 +64,69 @@ class WhatANearbyTvIsToldAboutThePictureTest {
         val file = File(instrumentation.targetContext.cacheDir, asset).also(files::add)
         instrumentation.context.assets.open(asset).use { from -> file.outputStream().use(from::copyTo) }
         return file.absolutePath
+    }
+
+    @Test
+    fun aSpeakerGetsTheSoundTotumWorksOnAndATvGetsTheFile() {
+        val song = onThisPhone("keyframes-every-5s-sound-only.m4a")
+        val item = MediaItem.Builder().setMediaId("a-podcast").setUri(song).build()
+        val speaker = object : TakesFiles {
+            override fun takes(file: FileKind) = TakesFile.As(file.type)
+            override val takesNone = NoOriginal.NO_SCREEN
+        }
+
+        val there = checkNotNull(streams.urlForNearby(item, "A speaker", CastFormat.HLS, speaker)).url
+        val onATv = checkNotNull(streams.urlForNearby(item, "A TV", CastFormat.HLS)).url
+
+        assertEquals("hls.m3u8", there.substringAfterLast('/'))
+        assertEquals("original.m4a", onATv.substringAfterLast('/'))
+    }
+
+    private fun songAt(host: String, givesParts: Boolean): String {
+        val file = File(onThisPhone("keyframes-every-5s-sound-only.m4a"))
+        val source = CastHttpServer(
+            { request ->
+                askedOfTheSource += request.header("range")
+                LocalRanges.reply(file, request.header("range").takeIf { givesParts }, "audio/mp4")
+            },
+            InetAddress.getByName(host),
+        )
+        sources += source
+        return "http://$host:${source.start(0)}/song.m4a"
+    }
+
+    private fun sentAs(url: String): String {
+        val item = MediaItem.Builder().setMediaId(url).setUri(url).build()
+        return checkNotNull(streams.urlForNearby(item, "A TV", CastFormat.HLS)).url.substringAfterLast('/')
+    }
+
+    @Test
+    fun aSongIsSentAsItIsOnlyFromAPlaceThatGivesPartsOfIt() {
+        assertEquals("original.m4a", sentAs(songAt(NOT_KEPT, givesParts = true)))
+        assertEquals("hls.m3u8", sentAs(songAt(NOT_KEPT, givesParts = false)))
+    }
+
+    private fun holdOnThisPhone(url: String) {
+        val source = cachedHttpFactory(instrumentation.targetContext).createDataSource()
+        DataSourceInputStream(source, DataSpec(url.toUri())).use { it.readBytes() }
+        assertTrue(
+            "the phone holds the start of $url",
+            PlaybackCache.heldFrom(instrumentation.targetContext, url, 0L) > 0L,
+        )
+    }
+
+    @Test
+    fun aSongThePhoneAlreadyHoldsIsStillAskedForInPartsWhereItComesFrom() {
+        val inParts = songAt(KEPT, givesParts = true)
+        val whole = songAt(KEPT, givesParts = false)
+        holdOnThisPhone(inParts)
+        holdOnThisPhone(whole)
+        askedOfTheSource.clear()
+
+        assertEquals("original.m4a", sentAs(inParts))
+        assertEquals("hls.m3u8", sentAs(whole))
+
+        assertEquals("each place is asked for one byte", 2, askedOfTheSource.count { it == "bytes=0-0" })
     }
 
     private fun hasPicture(
@@ -110,5 +187,7 @@ class WhatANearbyTvIsToldAboutThePictureTest {
 
     private companion object {
         const val HOME = "home.example"
+        const val NOT_KEPT = "127.0.0.1"
+        const val KEPT = "127.0.0.2"
     }
 }

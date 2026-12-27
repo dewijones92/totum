@@ -8,7 +8,7 @@ class AVideoOnAChannelPageIsThatChannelsTest {
 
     private val channel = MediaSource.VideoChannel(
         id = SourceId(CHANNEL_URL),
-        title = "3Blue1Brown",
+        title = "3Green1Grey",
         channelUrl = HttpUrl.of(CHANNEL_URL),
     )
 
@@ -17,16 +17,16 @@ class AVideoOnAChannelPageIsThatChannelsTest {
         val followed = FollowedSources(listOf(channel), feeds = emptyList(), signedIn = true)
         val listed = video(author = null, sourceUrl = null).listedOn(channel)
 
-        assertEquals("3Blue1Brown", listed.author)
+        assertEquals("3Green1Grey", listed.author)
         assertEquals(Following.Subscribed(channel), followed.of(listed, MediaKind.VIDEO))
     }
 
     @Test
     fun `a video that names its own channel keeps it`() {
         val other = "https://www.youtube.com/channel/UCpolymath"
-        val listed = video(author = "3Blue1Brown and PolyaMath", sourceUrl = other).listedOn(channel)
+        val listed = video(author = "3Green1Grey and PalyoMath", sourceUrl = other).listedOn(channel)
 
-        assertEquals("3Blue1Brown and PolyaMath", listed.author)
+        assertEquals("3Green1Grey and PalyoMath", listed.author)
         assertEquals(HttpUrl.of(other), listed.sourceUrl)
     }
 

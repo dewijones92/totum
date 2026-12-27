@@ -217,7 +217,7 @@ public abstract class TotumDatabase : RoomDatabase() {
          * v22: the publisher behind a show, kept beside its name rather than instead of it.
          *
          * The podcast mapping read `author ?: feedTitle`, so a feed that names its network
-         * ("Goalhanger") hid the show's own name ("The Rest Is Politics") everywhere in the app.
+         * ("Gatehanger") hid the show's own name ("The Rest Is Potatoes") everywhere in the app.
          * Both are facts, so both are stored — and stored on every table that describes an item,
          * because a queued or downloaded episode has to read like the one in its feed. Exactly the
          * v18/v19 shape, which is why those tables are named here too.

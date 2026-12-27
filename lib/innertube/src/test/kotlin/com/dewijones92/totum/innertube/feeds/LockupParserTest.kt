@@ -35,7 +35,7 @@ class LockupParserTest {
     fun `the author line is never the view count`() {
         // A channel's own tiles omit the channel name — you are already on the channel — so the
         // first metadata part is the view count. Reading it positionally made every row say
-        // "6.2K views · 6.2K views · 10 hours ago" (seen on Novara Media, 2026-07-30).
+        // "6.2K views · 6.2K views · 10 hours ago" (seen on Norvale Media, 2026-07-30).
         val videos = LockupParser.videos(fixture("channel_videos_web_sample.json")).items
         val authorsThatAreReallyViews = videos.mapNotNull { it.author }.filter { it.looksLikeViews() }
         assertEquals(emptyList<String>(), authorsThatAreReallyViews)

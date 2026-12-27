@@ -16,8 +16,8 @@ class PublisherChoiceTest {
     @Test
     fun `a different name is the publisher`() {
         assertEquals(
-            PublisherChoice.Named("Goalhanger"),
-            publisherFor(episodeAuthor = "Goalhanger", feedAuthor = null, show = "The Rest Is Politics"),
+            PublisherChoice.Named("Gatehanger"),
+            publisherFor(episodeAuthor = "Gatehanger", feedAuthor = null, show = "The Rest Is Potatoes"),
         )
     }
 
@@ -26,7 +26,7 @@ class PublisherChoiceTest {
     fun `an episode's author beats the channel's`() {
         assertEquals(
             PublisherChoice.Named("A Guest Author"),
-            publisherFor(episodeAuthor = "A Guest Author", feedAuthor = "Goalhanger", show = "TRIP"),
+            publisherFor(episodeAuthor = "A Guest Author", feedAuthor = "Gatehanger", show = "TRIP"),
         )
     }
 
@@ -35,7 +35,7 @@ class PublisherChoiceTest {
     fun `the channel's author is used when the episode names nobody`() {
         assertEquals(
             PublisherChoice.Named("BBC Radio 5 Live"),
-            publisherFor(episodeAuthor = null, feedAuthor = "BBC Radio 5 Live", show = "Football Daily"),
+            publisherFor(episodeAuthor = null, feedAuthor = "BBC Radio 5 Live", show = "Football Dairy"),
         )
     }
 
@@ -46,36 +46,36 @@ class PublisherChoiceTest {
     @Test
     fun `a name that repeats the show is a repeat, not a silence`() {
         assertEquals(
-            PublisherChoice.RepeatsShow("the REST is politics"),
-            publisherFor(episodeAuthor = "  the REST is politics  ", feedAuthor = null, show = "The Rest Is Politics"),
+            PublisherChoice.RepeatsShow("the REST is potatoes"),
+            publisherFor(episodeAuthor = "  the REST is potatoes  ", feedAuthor = null, show = "The Rest Is Potatoes"),
         )
     }
 
     @Test
     fun `a repeat has nothing to show`() {
-        assertEquals(null, publisherFor("Football Daily", null, "Football Daily").nameOrNull)
+        assertEquals(null, publisherFor("Football Dairy", null, "Football Dairy").nameOrNull)
     }
 
     @Test
     fun `no author at either level is NotGiven`() {
-        assertEquals(PublisherChoice.NotGiven, publisherFor(null, null, "Football Daily"))
+        assertEquals(PublisherChoice.NotGiven, publisherFor(null, null, "Football Dairy"))
     }
 
     /** A feed that writes `<itunes:author></itunes:author>` has named nobody, not an empty person. */
     @Test
     fun `a blank author is NotGiven rather than an empty name`() {
-        assertEquals(PublisherChoice.NotGiven, publisherFor("   ", "", "Football Daily"))
+        assertEquals(PublisherChoice.NotGiven, publisherFor("   ", "", "Football Dairy"))
     }
 
     /** The player page has no show name above the line, so anything named there is worth showing. */
     @Test
     fun `with no show to compare against a name still shows`() {
-        assertEquals(PublisherChoice.Named("Goalhanger"), publisherFor("Goalhanger", null, null))
+        assertEquals(PublisherChoice.Named("Gatehanger"), publisherFor("Gatehanger", null, null))
     }
 
     /** Trimmed on the way out, so a stored row never carries the feed's stray whitespace. */
     @Test
     fun `the name is trimmed`() {
-        assertEquals("Goalhanger", publisherFor("  Goalhanger\n", null, "TRIP").nameOrNull)
+        assertEquals("Gatehanger", publisherFor("  Gatehanger\n", null, "TRIP").nameOrNull)
     }
 }

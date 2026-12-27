@@ -288,6 +288,8 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 | [feed-pagination](feed-pagination.md) | video | high | shipped — feeds, channel tabs AND search; playlist/related still page one |
 | [queue-drag-reorder](queue-drag-reorder.md) | queue | high | shipped (auto-scroll); pickup + resilience open |
 | [public-domain-film-tv](public-domain-film-tv.md) | search | medium | **shipped** → [features/torrents.md](../features/torrents.md) |
+| [ai-examples-in-the-public-domain](ai-examples-in-the-public-domain.md) | tooling | low | open: the files that ask an AI move to films in the public domain, with dry runs before and after |
+| [speaker-ids-from-a-setting](speaker-ids-from-a-setting.md) | tooling | low | open: the speaker ids come from a setting |
 | [age-restricted-videos](age-restricted-videos.md) | video | high | shipped — age-restricted videos play on-device |
 | [torrent-zero-config](torrent-zero-config.md) | torrent | high | **shipped** — host from a CI secret, sign-in one tap |
 | [testing-depth](testing-depth.md) | tests | medium | refined 2026-10-14 — the scenario half happened under other names; four named gaps remain |
@@ -346,7 +348,9 @@ command).
 | [An item chosen for a TV just as that TV answers a tap without one may stay silent](an-item-chosen-just-as-its-tv-answers-an-empty-tap.md) | casting | low | open 2026-12-26 |
 | [The card does not name the app that answers on the device, or its version](the-card-does-not-name-the-app-on-the-device.md) | casting | low | open 2026-12-26 |
 | [When a browser page cannot play an item sent by the Pi, its own reason is not on the card](the-reason-of-a-browser-page-is-not-on-the-card.md) | casting | low | open 2026-12-26 |
-| [A DLNA TV that still loads an item is told as playing it](a-dlna-tv-that-still-loads-is-told-as-playing.md) | casting | low | open 2026-12-26 |
+| [A DLNA TV that still loads an item is told as playing it](a-dlna-tv-that-still-loads-is-told-as-playing.md) | casting | medium | open 2026-12-26 |
+| [A film in pieces with no index starts slowly on Kodi for Android](a-film-in-pieces-with-no-index-starts-slowly-on-kodi.md) | casting | low | open 2026-12-26 |
+| [The receiver bench does not see a small slide after a jump](the-bench-does-not-see-a-small-slide-after-a-jump.md) | casting | low | open 2026-12-26 |
 | [Cancelling Kid TV while it starts leaves the TV connected](cancelling-kid-tv-leaves-the-tv-connected.md) | casting | medium | open 2026-12-25; waits until somebody can try it on a TV |
 | [Small things on the alarms, work apps and phone use pages](small-things-on-the-alarms-and-work-apps-pages.md) | side-quest | low | done 2026-12-26 (ADR 23 amended) |
 | [Quick alarm from the alarm notification, with saved presets](quick-alarm-presets.md) | side-quest | high | built 2026-10-30 (ADR 99), awaiting Dewi on the phone |

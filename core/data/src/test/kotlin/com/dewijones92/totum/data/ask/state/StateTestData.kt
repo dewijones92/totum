@@ -51,7 +51,7 @@ object StateTestData {
 
     val queue: List<QueueEntry> = listOf(
         QueueEntry(media("v1", "Day 2 highlights"), QueueGroup("g-tennis", "Tennis")),
-        QueueEntry(media("v2", "Peep Show S02E03 Mugging", author = "Peep Show"), QueueGroup("g-peep", "Peep Show")),
+        QueueEntry(media("v2", "Pond Show S02E03 Mooring", author = "Pond Show"), QueueGroup("g-peep", "Pond Show")),
         QueueEntry(
             media("v3", "Day 3 highlights"),
             QueueGroup("g-tennis", "Tennis"),

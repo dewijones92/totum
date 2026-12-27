@@ -70,14 +70,14 @@ class PlayerKeepsEveryControlTest {
 
     private val video = PlaybackState(
         itemId = MediaItemId("abc123"),
-        title = "Is this Gary Stevensons last EVER interview?",
-        artist = "Novara Media",
+        title = "Is this Garth Swanstons last EVER interview?",
+        artist = "Norvale Media",
         artworkUrl = null,
         viewsText = "1.2M views",
         publishedText = "2 days ago",
         publishedAt = Instant.parse("2026-08-05T09:00:00Z"),
         kind = MediaKind.VIDEO,
-        description = "Aaron Bastani speaks to Gary Stevenson about 3:21 the wealth gap.",
+        description = "Aidan Bostock speaks to Garth Swanston about 3:21 the wealth gap.",
         isPlaying = true,
         positionMs = 60_000,
         durationMs = 2_520_000,
@@ -131,7 +131,7 @@ class PlayerKeepsEveryControlTest {
                     onMore = {},
                     toggles = PlaybackToggles(),
                     queue = QueueControls(
-                        upNext = listOf(QueueEntry(queued("next-1", "What Happened In Ceuta"))),
+                        upNext = listOf(QueueEntry(queued("next-1", "What Happened In Cromer"))),
                         onPlay = {},
                         onRemove = {},
                     ),
@@ -213,16 +213,16 @@ class PlayerKeepsEveryControlTest {
     fun `the video player still offers everything it did`() {
         show(video)
 
-        assertReachable("the title", "Gary Stevensons")
-        assertReachable("the channel", "Novara Media")
+        assertReachable("the title", "Garth Swanstons")
+        assertReachable("the channel", "Norvale Media")
         assertReachable("views and date", "1.2M views")
         assertReachable("the overflow menu", "More", "menu")
         assertReachable("like", "Like")
         assertReachable("dislike", "Dislike")
         assertReachable("watch later", "Watch later", "Save")
-        assertReachable("the up-next queue", "Ceuta")
+        assertReachable("the up-next queue", "Cromer")
         openTab(PlayerTab.DETAILS)
-        assertReachable("the description", "Aaron Bastani")
+        assertReachable("the description", "Aidan Bostock")
         assertReachable("chapters", "The wealth gap", "Chapters")
         assertActionable("the sleep timer", R.string.sleep_timer)
         assertActionable("skip silence", R.string.skip_silence)
@@ -275,9 +275,9 @@ class PlayerKeepsEveryControlTest {
      */
     @Test
     fun `the audio player still offers everything it did`() {
-        show(video.copy(kind = MediaKind.PODCAST, hasVideo = false, artist = "Novara FM"))
+        show(video.copy(kind = MediaKind.PODCAST, hasVideo = false, artist = "Norvale FM"))
 
-        assertReachable("the title", "Gary Stevensons")
+        assertReachable("the title", "Garth Swanstons")
         assertReachable("play/pause", "Play", "Pause")
         assertReachable("skip back", "back", "Rewind")
         assertReachable("skip forward", "forward")
@@ -291,9 +291,9 @@ class PlayerKeepsEveryControlTest {
         assertActionable("speed", R.string.playback_speed)
         assertActionable("the sleep timer", R.string.sleep_timer)
         assertActionable("skip silence", R.string.skip_silence)
-        assertReachable("the up-next queue", "Ceuta")
+        assertReachable("the up-next queue", "Cromer")
         openTab(PlayerTab.DETAILS)
-        assertReachable("the description", "Aaron Bastani")
+        assertReachable("the description", "Aidan Bostock")
     }
 
     /**
@@ -311,12 +311,12 @@ class PlayerKeepsEveryControlTest {
             video.copy(
                 kind = MediaKind.PODCAST,
                 hasVideo = false,
-                artist = "Football Daily",
+                artist = "Football Dairy",
                 publisher = "BBC Radio 5 Live"
             )
         )
 
-        assertReachable("the show", "Football Daily")
+        assertReachable("the show", "Football Dairy")
         assertReachable("the publisher", "BBC Radio 5 Live")
     }
 

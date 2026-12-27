@@ -17,16 +17,16 @@ class HomePlayGroupTest {
             itemId = id,
             sourceId = "torrent",
             title = title,
-            author = "Spinal.Tap.II.2025.1080p",
+            author = "Spinel.Tub.II.2025.1080p",
             contentKind = "STANDARD",
             playbackType = "PODCAST",
         )
         return HomeJob(id, item, state, audioOnly = false, bytes = 1, totalBytes = 1)
     }
 
-    private val film = job("abc", 12, "Spinal Tap II: The End Continues (2025)")
-    private val featurette = job("abc", 10, "History of the Group")
-    private val another = job("abc", 11, "The Legacy Continues")
+    private val film = job("abc", 12, "Spinel Tub II: The Din Continues (2025)")
+    private val featurette = job("abc", 10, "History of the Choir")
+    private val another = job("abc", 11, "The Larder Continues")
 
     @Test
     fun `a row of a torrent plays through the torrent's group, the film first and extras after it`() {
@@ -37,7 +37,7 @@ class HomePlayGroupTest {
         )!!
 
         assertEquals("abc", play.group.id)
-        assertEquals("Spinal.Tap.II.2025.1080p", play.group.title)
+        assertEquals("Spinel.Tub.II.2025.1080p", play.group.title)
         assertEquals(listOf(film.id, featurette.id, another.id), play.items.map { it.item.id.value })
         assertEquals(MediaItemId(film.id), play.startAt)
     }

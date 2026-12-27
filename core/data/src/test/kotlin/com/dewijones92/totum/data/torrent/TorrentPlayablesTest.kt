@@ -131,25 +131,25 @@ class TorrentPlayablesTest {
         assertEquals(MediaContentKind.STANDARD, item.item.contentKind)
     }
 
-    private val spinalTap = PreparedTorrent(
+    private val spinelTub = PreparedTorrent(
         hash = "6ce2aa412ca6e28a35f711b40b687f0a3d4148b4",
-        name = "Spinal Tap II: The End Continues (2025) (1080p BluRay x265 10bit EAC3 Atmos 7.1 English + French " +
+        name = "Spinel Tub II: The Din Continues (2025) (1080p BluRay x265 10bit EAC3 Atmos 7.1 English + French " +
             "+ German + Italian + Spanish r00t) [QxR]",
         files = listOf(
-            TorrentFile(1, "Spinal Tap II/Subs/English.srt", 90_000),
-            TorrentFile(2, "Spinal Tap II/Subs/French.srt", 90_000),
-            TorrentFile(3, "Spinal Tap II/Subs/German.srt", 90_000),
-            TorrentFile(4, "Spinal Tap II/Subs/Italian.srt", 90_000),
-            TorrentFile(5, "Spinal Tap II/Subs/Spanish.srt", 90_000),
-            TorrentFile(6, "Spinal Tap II/poster.jpg", 400_000),
-            TorrentFile(7, "Spinal Tap II/RARBG.txt", 100),
-            TorrentFile(8, "Spinal Tap II/info.nfo", 2_000),
-            TorrentFile(9, "Spinal Tap II/cover.jpg", 300_000),
-            TorrentFile(10, "Spinal Tap II/Featurettes/History of the Group.mkv", 107_843_601),
-            TorrentFile(11, "Spinal Tap II/Featurettes/The Legacy Continues.mkv", 139_304_509),
+            TorrentFile(1, "Spinel Tub II/Subs/English.srt", 90_000),
+            TorrentFile(2, "Spinel Tub II/Subs/French.srt", 90_000),
+            TorrentFile(3, "Spinel Tub II/Subs/German.srt", 90_000),
+            TorrentFile(4, "Spinel Tub II/Subs/Italian.srt", 90_000),
+            TorrentFile(5, "Spinel Tub II/Subs/Spanish.srt", 90_000),
+            TorrentFile(6, "Spinel Tub II/poster.jpg", 400_000),
+            TorrentFile(7, "Spinel Tub II/RARBG.txt", 100),
+            TorrentFile(8, "Spinel Tub II/info.nfo", 2_000),
+            TorrentFile(9, "Spinel Tub II/cover.jpg", 300_000),
+            TorrentFile(10, "Spinel Tub II/Featurettes/History of the Choir.mkv", 107_843_601),
+            TorrentFile(11, "Spinel Tub II/Featurettes/The Larder Continues.mkv", 139_304_509),
             TorrentFile(
                 12,
-                "Spinal Tap II/Spinal Tap II - The End Continues (2025) (1080p BluRay x265 10bit r00t).mkv",
+                "Spinel Tub II/Spinel Tub II - The Din Continues (2025) (1080p BluRay x265 10bit r00t).mkv",
                 5_500_000_000,
             ),
         ),
@@ -157,15 +157,15 @@ class TorrentPlayablesTest {
 
     @Test
     fun `a film with its featurettes queues the film first and is titled by its clean name`() {
-        val items = queued(server, spinalTap)
+        val items = queued(server, spinelTub)
 
         assertEquals(
             listOf("torrent:6ce2aa412ca6e28a35f711b40b687f0a3d4148b4:12") +
                 listOf(10, 11).map { "torrent:6ce2aa412ca6e28a35f711b40b687f0a3d4148b4:$it" },
             items.map { it.item.id.value },
         )
-        assertEquals("Spinal Tap II: The End Continues (2025)", items.first().item.title)
-        assertEquals(listOf("History of the Group", "The Legacy Continues"), items.drop(1).map { it.item.title })
+        assertEquals("Spinel Tub II: The Din Continues (2025)", items.first().item.title)
+        assertEquals(listOf("History of the Choir", "The Larder Continues"), items.drop(1).map { it.item.title })
     }
 
     @Test

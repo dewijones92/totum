@@ -58,7 +58,7 @@ internal fun podcastItem(id: String): BackupItem = PlayableItem(
     MediaItem(
         MediaItemId(id),
         SourceId("feed"),
-        "Bluey $id",
+        "Blonk $id",
         publishedAt = null,
         duration = null,
         mediaUrl = HttpUrl.of("https://example.com/$id.mp3"),
@@ -70,6 +70,6 @@ internal fun podcastItem(id: String): BackupItem = PlayableItem(
 internal fun speaker(id: String = "bar") = Target(id, "LG soundbar", TargetKind.SPEAKER)
 
 internal fun youtubeItem(id: String): BackupItem = PlayableItem(
-    MediaItem(MediaItemId(id), SourceId("chan"), "Peppa $id", publishedAt = null, duration = null),
+    MediaItem(MediaItemId(id), SourceId("chan"), "Pimmy $id", publishedAt = null, duration = null),
     PlayHandle.Video(HttpUrl.of("https://www.youtube.com/watch?v=$id")),
 ).toBackup()

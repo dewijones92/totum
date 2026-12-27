@@ -56,11 +56,11 @@ class MediaItemRowKeepsActionsTest {
     private val item = MediaItem(
         id = MediaItemId("abc"),
         sourceId = SourceId("feed"),
-        title = "Is this Gary Stevensons last EVER interview?",
+        title = "Is this Garth Swanstons last EVER interview?",
         publishedAt = null,
         publishedText = "2 days ago",
         duration = 42.minutes,
-        author = "Novara Media",
+        author = "Norvale Media",
         thumbnailUrl = HttpUrl.of("https://example.test/thumb.jpg"),
         // A row only plays when it HAS something to play; without this the tap is correctly ignored.
         mediaUrl = HttpUrl.of("https://example.test/abc.mp4"),
@@ -117,7 +117,7 @@ class MediaItemRowKeepsActionsTest {
                     item {
                         MediaItemRow(
                             item = shown,
-                            subtitleLines = listOf("📺 Novara Media", "👁️ 1.2M views", "📅 2 days ago"),
+                            subtitleLines = listOf("📺 Norvale Media", "👁️ 1.2M views", "📅 2 days ago"),
                             pillar = MediaKind.VIDEO,
                             onPlay = { played += "play" },
                             onDownload = {},
@@ -138,8 +138,8 @@ class MediaItemRowKeepsActionsTest {
     fun `the row shows what it is about`() {
         show()
 
-        composeTestRule.onNodeWithText("Gary Stevensons", substring = true).assertIsDisplayed()
-        composeTestRule.onNodeWithText("Novara Media", substring = true).assertIsDisplayed()
+        composeTestRule.onNodeWithText("Garth Swanstons", substring = true).assertIsDisplayed()
+        composeTestRule.onNodeWithText("Norvale Media", substring = true).assertIsDisplayed()
     }
 
     /**
@@ -169,7 +169,7 @@ class MediaItemRowKeepsActionsTest {
     fun `tapping the row plays it`() {
         show()
 
-        composeTestRule.onNodeWithText("Gary Stevensons", substring = true).performClick()
+        composeTestRule.onNodeWithText("Garth Swanstons", substring = true).performClick()
 
         assertEquals(listOf("play"), played)
     }

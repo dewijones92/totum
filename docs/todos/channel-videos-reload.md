@@ -14,7 +14,7 @@ Built 2026-11-06: `ChannelViewModel.refreshVideosOnEntry()` (from `ChannelScreen
 refresh fails, and logs the reuse and its age. Tests owed *(written in part 2026-11-14: see "Tests written 2026-11-14" below for what is done and what is still owed)*: reuse under 5 minutes, reload after, a failed refresh
 keeping the list.
 
-Report 20261101T222816: a 6-hour-old Tennis TV upload was missing from the channel list (hypothesis, the first load
+Report 20261101T222816: a 6-hour-old Tennis Tub upload was missing from the channel list (hypothesis, the first load
 was before the buffer). `ChannelScreen.kt:92-93` keys an Activity-scoped `ChannelViewModel` that loads once
 (`:215-221, :244`). Fix: reload on entry when the list is older than a few minutes; log the reuse and the age.
 

@@ -227,10 +227,10 @@ class RadioPickerTest {
     @Test
     fun `one version of a song is kept, the official track first, and a cover by another artist stays`() {
         val batch = songs(12) + listOf(
-            version("fast", "Mi Chico (Sped Up)", "DJ Goja"),
-            version("video", "Mi Chico (Official Video)", "DJ Goja, Melody", SongOrigin.OfficialVideo),
-            version("track", "Mi Chico", "DJ Goja & Melody"),
-            version("cover", "Mi Chico", "Somebody Else"),
+            version("fast", "Mi Choza (Sped Up)", "DJ Gorro"),
+            version("video", "Mi Choza (Official Video)", "DJ Gorro, Melody", SongOrigin.OfficialVideo),
+            version("track", "Mi Choza", "DJ Gorro & Melody"),
+            version("cover", "Mi Choza", "Somebody Else"),
         )
 
         val picked = picker.pick(batch, RadioPickAsk(RadioVariety.BALANCED))
@@ -242,9 +242,9 @@ class RadioPickerTest {
     @Test
     fun `another version of the song it opens with, or of one the station had, is left out`() {
         val batch = songs(12) + listOf(
-            version("video", "Dai Dai (Official Video)", "Shakira & Burna Boy", SongOrigin.OfficialVideo),
-            version("track", "Dai Dai", "Shakira"),
-            version("again", "Zoo (Live)", "Shakira"),
+            version("video", "Dao Dao (Official Video)", "Shamira & Barney Boy", SongOrigin.OfficialVideo),
+            version("track", "Dao Dao", "Shamira"),
+            version("again", "Zoom (Live)", "Shamira"),
         )
 
         val picked = picker.pick(
@@ -252,7 +252,7 @@ class RadioPickerTest {
             RadioPickAsk(
                 RadioVariety.ADVENTUROUS,
                 opensWith = listOf("video"),
-                songsTaken = setOfNotNull(songKey("Zoo", "Shakira")),
+                songsTaken = setOfNotNull(songKey("Zoom", "Shamira")),
             ),
         )
 
@@ -264,7 +264,7 @@ class RadioPickerTest {
 
     @Test
     fun `familiar keeps every version, as before`() {
-        val batch = listOf(version("track", "Mi Chico", "DJ Goja"), version("fast", "Mi Chico (Sped Up)", "DJ Goja"))
+        val batch = listOf(version("track", "Mi Choza", "DJ Gorro"), version("fast", "Mi Choza (Sped Up)", "DJ Gorro"))
 
         val ask = RadioPickAsk(RadioVariety.FAMILIAR, songsTaken = batch.songKeys())
 

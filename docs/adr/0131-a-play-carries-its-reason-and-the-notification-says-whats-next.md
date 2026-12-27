@@ -13,7 +13,7 @@ updated: 2026-11-06
 ## Context
 
 Dewi, 2026-11-06: two questions the app could not answer. "Why is this playing?" had no stored answer at all: only
-`byYou` and log strings existed, so a screen could not say "next in the Peep Show group" or "Explore picked it". And
+`byYou` and log strings existed, so a screen could not say "next in the Pond Show group" or "Explore picked it". And
 the playback notification should say what comes next, which `core/playback` cannot read: it has no queue.
 
 [ADR 125](0125-active-modes-are-one-flow.md) already built the seam for the second: `PlaybackContext`, pushed by

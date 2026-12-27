@@ -1583,7 +1583,7 @@
     </plurals>
     <string name="ask_title">✨ Ask</string>
     <string name="ask_action">Ask for anything to play or download</string>
-    <string name="ask_hint">What would you like? A happy funk radio, my latest vlogs, a Gruffalo film… or ask about your own app</string>
+    <string name="ask_hint">What would you like? A happy funk radio, my latest vlogs, a funny old film… or ask about your own app</string>
     <string name="ask_refine_hint">Reply: more 70s, something newer, shorter…</string>
     <string name="ask_speak">Speak</string>
     <string name="ask_send">Ask</string>
@@ -1961,7 +1961,7 @@
     <string name="sending_why_sound_format">This phone cannot read the kind of sound in it.</string>
     <string name="sending_why_not_started">It was sent, but it was not started by %1$s.</string>
     <string name="sending_why_error">It stopped with an error on %1$s.</string>
-    <string name="sending_why_nearly_every">Totum sends every device this kind of sound, because nearly all of them play it.</string>
+    <string name="sending_why_nearly_every">Totum sends this kind of sound, because nearly every device plays it.</string>
     <string name="sending_why_unknown">Totum does not know why.</string>
     <string name="sending_try_another_copy">👉 Another copy of it may work.</string>
     <string name="sending_try_lower_picture">👉 A lower picture quality may work.</string>

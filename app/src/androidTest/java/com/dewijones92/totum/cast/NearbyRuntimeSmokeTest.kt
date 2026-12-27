@@ -53,7 +53,7 @@ class NearbyRuntimeSmokeTest {
     fun upnpXmlParsesOnAndroidHarmonyAndRefusesDoctype() {
         val xml = """<?xml version="1.0"?>
             <root xmlns="urn:schemas-upnp-org:device-1-0"><device>
-            <friendlyName>Living Room TV</friendlyName><modelName>OLED65C24LA</modelName>
+            <friendlyName>Living Room TV</friendlyName><modelName>OLED99Z94LA</modelName>
             <serviceList>
             <service><serviceType>urn:schemas-upnp-org:service:AVTransport:1</serviceType>
             <controlURL>/AVTransport/control</controlURL></service>

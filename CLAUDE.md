@@ -37,7 +37,8 @@ Breaking one destroys something only Dewi can restore, costs a release, or is no
 4. **Every YouTube call goes through the one gate**, on the phone, the Pi and the CLI ("Be a polite client to YouTube").
 5. **Nothing secret or personal goes into the repo (it is public), a log or a link**: the release signing key, the
    emulator's `~/.credentials/totum-emulator/youtube_account.xml`, Dewi's state dumps in `~/claude-tasks/state-dumps/`
-   (600, never committed or sent anywhere), home-server tokens (header only; ADR 90).
+   (600, never committed or sent anywhere), home-server tokens (header only; ADR 90). An example title is made up or in the
+   public domain, never that of a real film, show, channel or song.
 6. **Torrent tests use copyright-free media only** (generated here, or public-domain titles) and never resolve a real magnet.
 7. **Stop and ask Dewi before** building a pillar-specific split or a deliberate inconsistency, adding a second copy of
    logic that exists, changing the behaviour of something shipped, settling a trade-off with no clear default, or writing

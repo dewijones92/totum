@@ -51,8 +51,8 @@ class AskViewModelTest {
 
     @After fun resetMainDispatcher() = Dispatchers.resetMain()
 
-    private val zog = Suggestion(AskKind.FILM, "Zog", 2018, "dragons", "Zog 2018")
-    private val stickMan = Suggestion(AskKind.FILM, "Stick Man", 2015, "sticks", "Stick Man 2015")
+    private val zib = Suggestion(AskKind.FILM, "Zib", 2018, "dragons", "Zib 2018")
+    private val stiltMop = Suggestion(AskKind.FILM, "Stilt Mop", 2015, "sticks", "Stilt Mop 2015")
 
     private fun torrent(title: String) =
         SearchHit.Torrent(title, null, null, TorrentLink.Magnet("magnet:?xt=urn:btih:$title"), 9, 1, "TPB")
@@ -61,10 +61,10 @@ class AskViewModelTest {
         SearchOutcome.Success(
             Page.last(
                 if (query.value.startsWith(
-                        "Zog"
+                        "Zib"
                     )
                 ) {
-                    listOf(torrent("Zog 2 2020"), torrent("Zog 2018 1080p"))
+                    listOf(torrent("Zib 2 2020"), torrent("Zib 2018 1080p"))
                 } else {
                     emptyList()
                 }
@@ -97,19 +97,19 @@ class AskViewModelTest {
 
     @Test
     fun `an ask is answered, searched, checked and its best copy picked`() = runTest(dispatcher) {
-        service.answer = AskOutcome.Answered(AskAnswer(listOf(zog, stickMan)), 7_000)
-        val vm = viewModel(owned = listOf("The Gruffalo"))
+        service.answer = AskOutcome.Answered(AskAnswer(listOf(zib, stiltMop)), 7_000)
+        val vm = viewModel(owned = listOf("The Grumbark"))
         val ended = mutableListOf<OperationEnd>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { operations.ended.collect { ended += it.end } }
 
-        vm.ask("a Gruffalo film", "typed")
+        vm.ask("a Grumbark film", "typed")
         advanceUntilIdle()
 
         val turn = vm.uiState.value.turns.single()
         assertEquals(AskViewModel.Stage.DONE, turn.stage)
-        assertEquals(listOf("The Gruffalo"), service.asked.single().have)
-        assertEquals("Zog 2018 1080p", turn.cards[0].best?.title)
-        assertEquals(listOf("Zog 2 2020" to "the sequel"), turn.cards[0].rejected.map { it.first.title to it.second })
+        assertEquals(listOf("The Grumbark"), service.asked.single().have)
+        assertEquals("Zib 2018 1080p", turn.cards[0].best?.title)
+        assertEquals(listOf("Zib 2 2020" to "the sequel"), turn.cards[0].rejected.map { it.first.title to it.second })
         assertEquals(null, turn.cards[1].best)
         assertEquals("only suggestions with copies are checked", 1, service.vetted.single().items.size)
         assertEquals(listOf(OperationEnd.Done(1)), ended)
@@ -117,10 +117,10 @@ class AskViewModelTest {
 
     @Test
     fun `a card whose search failed says so, and one that found nothing does not`() = runTest(dispatcher) {
-        val followed = Suggestion(AskKind.LATEST, "Bald and Bankrupt", null, "you follow him", "Bald and Bankrupt")
-        service.answer = AskOutcome.Answered(AskAnswer(listOf(zog, stickMan, followed)), 1)
+        val followed = Suggestion(AskKind.LATEST, "Bare and Buoyant", null, "you follow him", "Bare and Buoyant")
+        service.answer = AskOutcome.Answered(AskAnswer(listOf(zib, stiltMop, followed)), 1)
         val halfDown = SearchSource { query, limit, after ->
-            if (query.value.startsWith("Zog")) SearchOutcome.Failure("down") else torrents.search(query, limit, after)
+            if (query.value.startsWith("Zib")) SearchOutcome.Failure("down") else torrents.search(query, limit, after)
         }
         val vm = AskViewModel(
             service,
@@ -130,7 +130,7 @@ class AskViewModelTest {
             latest = { null },
         )
 
-        vm.ask("a Gruffalo film", "typed")
+        vm.ask("a Grumbark film", "typed")
         advanceUntilIdle()
 
         val cards = vm.uiState.value.turns.single().cards
@@ -140,23 +140,23 @@ class AskViewModelTest {
 
     @Test
     fun `a refinement carries the earlier turn and what it suggested`() = runTest(dispatcher) {
-        service.answer = AskOutcome.Answered(AskAnswer(listOf(zog)), 1)
+        service.answer = AskOutcome.Answered(AskAnswer(listOf(zib)), 1)
         val vm = viewModel()
-        vm.ask("a Gruffalo film", "typed")
+        vm.ask("a Grumbark film", "typed")
         advanceUntilIdle()
         vm.ask("something newer", "speech")
         advanceUntilIdle()
 
         val turns = service.asked.last().turns
-        assertEquals(listOf("a Gruffalo film", "something newer"), turns.map { it.request })
-        assertEquals(listOf("Zog (2018)"), turns.first().suggested)
+        assertEquals(listOf("a Grumbark film", "something newer"), turns.map { it.request })
+        assertEquals(listOf("Zib (2018)"), turns.first().suggested)
     }
 
     @Test
     fun `the taste goes with the ask, the reply is kept and carried, latest is looked up and music is not vetted`() =
         runTest(dispatcher) {
-            val radio = Suggestion(AskKind.RADIO, "Happy funk", null, "upbeat", "Zog seed; Zog other")
-            val latest = Suggestion(AskKind.LATEST, "Bald and Bankrupt", null, "you follow him", "Bald and Bankrupt")
+            val radio = Suggestion(AskKind.RADIO, "Happy funk", null, "upbeat", "Zib seed; Zib other")
+            val latest = Suggestion(AskKind.LATEST, "Bare and Buoyant", null, "you follow him", "Bare and Buoyant")
             service.answer = AskOutcome.Answered(AskAnswer(listOf(radio, latest), reply = "Funk and a vlog"), 1)
             val video = MediaItem(MediaItemId("v1"), SourceId("c"), "A vlog", publishedAt = null, duration = null)
                 .asPlayable()
@@ -166,7 +166,7 @@ class AskViewModelTest {
                 AskCopies({ listOf(torrents) }),
                 { emptyList() },
                 operations,
-                taste = { Taste(channels = listOf("Bald and Bankrupt")) },
+                taste = { Taste(channels = listOf("Bare and Buoyant")) },
                 latest = { name ->
                     looked += name
                     listOf(video)
@@ -175,9 +175,9 @@ class AskViewModelTest {
             vm.ask("funk and my vlogs", "typed")
             advanceUntilIdle()
             val turn = vm.uiState.value.turns.single()
-            assertEquals(listOf("Bald and Bankrupt"), service.asked.single().taste.channels)
+            assertEquals(listOf("Bare and Buoyant"), service.asked.single().taste.channels)
             assertEquals("Funk and a vlog", turn.reply)
-            assertEquals(listOf("Bald and Bankrupt"), looked)
+            assertEquals(listOf("Bare and Buoyant"), looked)
             assertEquals(listOf(video), turn.cards[1].items)
             assertEquals(2, turn.cards[0].copies.size)
             assertTrue("music and latest are never sent to be vetted", service.vetted.isEmpty())
@@ -191,7 +191,7 @@ class AskViewModelTest {
     fun `a chat is kept, comes back when Ask opens again, and a new chat leaves it among the recent ones`() =
         runTest(dispatcher) {
             val chats = InMemoryAskChats()
-            service.answer = AskOutcome.Answered(AskAnswer(listOf(zog), reply = "Dragons"), 1)
+            service.answer = AskOutcome.Answered(AskAnswer(listOf(zib), reply = "Dragons"), 1)
             val first =
                 AskViewModel(service, AskCopies({ listOf(torrents) }), { emptyList() }, operations, chats = chats)
             first.ask("a dragon film", "typed")
@@ -203,7 +203,7 @@ class AskViewModelTest {
             advanceUntilIdle()
             val turn = reopened.uiState.value.turns.single()
             assertEquals("Dragons", turn.reply)
-            assertEquals("its copies are looked up again", "Zog 2 2020", turn.cards.single().best?.title)
+            assertEquals("its copies are looked up again", "Zib 2 2020", turn.cards.single().best?.title)
 
             reopened.startOver()
             assertTrue(reopened.uiState.value.turns.isEmpty())
@@ -214,7 +214,7 @@ class AskViewModelTest {
         }
 
     private fun savedChat(id: String, vararg requests: String) =
-        SavedChat(id, 1L, requests.map { SavedTurn(it, suggestions = listOf(zog)) })
+        SavedChat(id, 1L, requests.map { SavedTurn(it, suggestions = listOf(zib)) })
 
     /** Two crash reports: the search for a reopened chat's second turn ran on after New chat had cleared the turns. */
     @Test
@@ -259,7 +259,7 @@ class AskViewModelTest {
 
             val turn = vm.uiState.value.turns.single()
             assertEquals("only", turn.request)
-            assertEquals("its own copies are looked up", "Zog 2 2020", turn.cards.single().best?.title)
+            assertEquals("its own copies are looked up", "Zib 2 2020", turn.cards.single().best?.title)
         }
 
     @Test
@@ -271,17 +271,17 @@ class AskViewModelTest {
         assertEquals(AskViewModel.Stage.FAILED, vm.uiState.value.turns.single().stage)
         assertEquals("❌ The home server took too long", vm.uiState.value.turns.single().error)
 
-        service.answer = AskOutcome.Answered(AskAnswer(listOf(zog)), 1)
+        service.answer = AskOutcome.Answered(AskAnswer(listOf(zib)), 1)
         service.vetFails = true
         vm.startOver()
         vm.ask("a dragon film", "typed")
         advanceUntilIdle()
-        assertEquals("Zog 2 2020", vm.uiState.value.turns.single().cards.single().best?.title)
+        assertEquals("Zib 2 2020", vm.uiState.value.turns.single().cards.single().best?.title)
     }
 
     @Test
     fun `nothing is asked while an ask is running or without a home server`() = runTest(dispatcher) {
-        service.answer = AskOutcome.Answered(AskAnswer(listOf(zog)), 1)
+        service.answer = AskOutcome.Answered(AskAnswer(listOf(zib)), 1)
         val vm = viewModel()
         vm.ask("one", "typed")
         vm.ask("two", "typed")
@@ -300,7 +300,7 @@ class AskViewModelTest {
         val slow = object : AskService by service {
             override suspend fun ask(request: AskRequest, progress: (Long) -> Unit): AskOutcome<AskAnswer> {
                 gate.await()
-                return AskOutcome.Answered(AskAnswer(listOf(zog)), 1)
+                return AskOutcome.Answered(AskAnswer(listOf(zib)), 1)
             }
         }
         val vm = AskViewModel(slow, AskCopies({ listOf(torrents) }), { emptyList() }, operations)

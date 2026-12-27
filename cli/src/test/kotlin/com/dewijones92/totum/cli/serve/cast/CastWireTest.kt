@@ -10,10 +10,10 @@ class CastWireTest {
 
     @Test
     fun `a load carries the address, the type, the title and where to start`() {
-        val line = CastWire.load("https://x/y.mp4", "video/mp4", "Peppa", 42_000)
+        val line = CastWire.load("https://x/y.mp4", "video/mp4", "Pimmy", 42_000)
 
         assertEquals(
-            """{"cmd":"load","url":"https://x/y.mp4","type":"video/mp4","title":"Peppa","startMs":42000,""" +
+            """{"cmd":"load","url":"https://x/y.mp4","type":"video/mp4","title":"Pimmy","startMs":42000,""" +
                 """"streamType":"BUFFERED"}""",
             line,
         )
@@ -125,16 +125,16 @@ class CastWireTest {
     @Test
     fun `a cast can carry the MAC to wake it with, after an at sign`() {
         val casts = knownCastsFrom(
-            "LG TV=192.168.0.219@20:28:BC:6B:F7:F8;Living Room=192.168.0.13;Bad MAC=192.168.0.14@nope;" +
-                "Dashes=192.168.0.15@20-28-bc-6b-f7-f9"
+            "LG TV=192.168.0.219@00:00:5E:00:53:F8;Living Room=192.168.0.13;Bad MAC=192.168.0.14@nope;" +
+                "Dashes=192.168.0.15@00-00-5e-00-53-f9"
         )
 
         assertEquals(
             listOf(
-                Triple("LG TV", "192.168.0.219", "20:28:bc:6b:f7:f8"),
+                Triple("LG TV", "192.168.0.219", "00:00:5e:00:53:f8"),
                 Triple("Living Room", "192.168.0.13", null),
                 Triple("Bad MAC", "192.168.0.14", null),
-                Triple("Dashes", "192.168.0.15", "20:28:bc:6b:f7:f9"),
+                Triple("Dashes", "192.168.0.15", "00:00:5e:00:53:f9"),
             ),
             casts.map { Triple(it.name, it.host, it.mac) },
         )

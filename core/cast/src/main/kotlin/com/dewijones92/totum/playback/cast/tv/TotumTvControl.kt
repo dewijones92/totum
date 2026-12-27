@@ -8,6 +8,7 @@ import com.dewijones92.totum.playback.cast.ScreenLink
 import com.dewijones92.totum.playback.cast.ScreenListeners
 import com.dewijones92.totum.playback.cast.ScreenWords
 import com.dewijones92.totum.playback.cast.control.CastControl
+import com.dewijones92.totum.playback.cast.control.NoOriginal
 import com.dewijones92.totum.playback.cast.control.ScreenControl
 import com.dewijones92.totum.playback.cast.control.WhyItFailed
 import java.util.concurrent.Executors
@@ -83,6 +84,8 @@ public class TotumTvControl private constructor(
     override val playsOnlyFromThePhone: Boolean get() = true
 
     override val showsStills: Boolean get() = false
+
+    override val takesNone: NoOriginal get() = NoOriginal.THIS_WAY_CANNOT_CARRY_IT
 
     override suspend fun reachable(): Boolean {
         val refusal = come()

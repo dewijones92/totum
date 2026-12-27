@@ -376,7 +376,7 @@ class QueueAutoDownloaderTest {
             },
             groupAllows = { false },
         ).start()
-        val peep = QueueGroup("shuffle:peep", "Peep Show")
+        val peep = QueueGroup("shuffle:peep", "Pond Show")
         downloads.download(item("done"), audioOnly = true)
         downloads.requested.clear()
 
@@ -400,7 +400,7 @@ class QueueAutoDownloaderTest {
             isAllowedOnThisNetwork = { true },
             groupAllows = { false },
         ).start()
-        val peep = QueueGroup("shuffle:peep", "Peep Show")
+        val peep = QueueGroup("shuffle:peep", "Pond Show")
 
         queue.value = QueueSnapshot((1..300).map { entry("p$it").copy(group = peep) })
         advanceUntilIdle()
@@ -410,7 +410,7 @@ class QueueAutoDownloaderTest {
 
         Diag.sink = previous
         assertEquals(2, lines.size)
-        assertTrue(lines.first().contains("300 item(s)") && lines.first().contains("\"Peep Show\" 300"))
+        assertTrue(lines.first().contains("300 item(s)") && lines.first().contains("\"Pond Show\" 300"))
     }
 
     /**

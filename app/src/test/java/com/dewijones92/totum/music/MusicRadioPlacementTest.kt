@@ -126,7 +126,7 @@ class MusicRadioPlacementTest {
         val rig = oneBatchRig(PlayPlacement.AFTER_CURRENT)
         withSomethingPlaying(rig)
 
-        val started = rig.radio.start(RadioSeed.forSong("seed"), "Feeling Good")
+        val started = rig.radio.start(RadioSeed.forSong("seed"), "Feeling Gold")
         advanceUntilIdle()
 
         assertTrue(started)
@@ -141,7 +141,7 @@ class MusicRadioPlacementTest {
         val rig = oneBatchRig(PlayPlacement.END)
         withSomethingPlaying(rig)
 
-        rig.radio.start(RadioSeed.forSong("seed"), "Feeling Good")
+        rig.radio.start(RadioSeed.forSong("seed"), "Feeling Gold")
         advanceUntilIdle()
 
         assertEquals(listOf("now", "x", "a1", "a2", "a3", "a4"), rig.ids())
@@ -154,7 +154,7 @@ class MusicRadioPlacementTest {
         val rig = oneBatchRig(PlayPlacement.NOW)
         withSomethingPlaying(rig)
 
-        rig.radio.start(RadioSeed.forSong("seed"), "Feeling Good")
+        rig.radio.start(RadioSeed.forSong("seed"), "Feeling Gold")
         advanceUntilIdle()
 
         assertEquals(listOf("now", "a1", "a2", "a3", "a4", "x"), rig.ids())
@@ -167,7 +167,7 @@ class MusicRadioPlacementTest {
         PlayPlacement.entries.forEach { placement ->
             val rig = oneBatchRig(placement)
 
-            rig.radio.start(RadioSeed.forSong("seed"), "Feeling Good", placement)
+            rig.radio.start(RadioSeed.forSong("seed"), "Feeling Gold", placement)
             advanceUntilIdle()
             val station = rig.queue.state.value.current?.group?.title
             assertEquals("$placement", PlayReason.Radio(station, carriedOn = false), rig.reasonFor("a1"))
@@ -185,7 +185,7 @@ class MusicRadioPlacementTest {
         val rig = Rig(this, catalogue, answer = null)
         withSomethingPlaying(rig)
 
-        val started = rig.radio.start(RadioSeed.forSong("seed"), "Feeling Good")
+        val started = rig.radio.start(RadioSeed.forSong("seed"), "Feeling Gold")
         advanceUntilIdle()
 
         assertFalse(started)
@@ -200,7 +200,7 @@ class MusicRadioPlacementTest {
         val rig = oneBatchRig(PlayPlacement.NOW)
         withSomethingPlaying(rig)
 
-        rig.radio.start(RadioSeed.forSong("seed"), "Feeling Good", PlayPlacement.END)
+        rig.radio.start(RadioSeed.forSong("seed"), "Feeling Gold", PlayPlacement.END)
         advanceUntilIdle()
 
         assertTrue("no question was shown: ${rig.asked}", rig.asked.isEmpty())
@@ -215,7 +215,7 @@ class MusicRadioPlacementTest {
         )
         val rig = Rig(this, catalogue, PlayPlacement.END)
         withSomethingPlaying(rig)
-        rig.radio.start(RadioSeed.forSong("seed"), "Feeling Good")
+        rig.radio.start(RadioSeed.forSong("seed"), "Feeling Gold")
         advanceUntilIdle()
 
         rig.queue.jumpTo(rig.queue.state.value.entries.indexOfLast { it.group?.id == rig.radio.activeGroupId })
@@ -234,7 +234,7 @@ class MusicRadioPlacementTest {
         )
         val rig = Rig(this, catalogue, PlayPlacement.AFTER_CURRENT)
         withSomethingPlaying(rig)
-        rig.radio.start(RadioSeed.forSong("seed"), "Feeling Good")
+        rig.radio.start(RadioSeed.forSong("seed"), "Feeling Gold")
         advanceUntilIdle()
 
         assertEquals(20, rig.radioIds().size)

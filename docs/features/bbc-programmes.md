@@ -8,7 +8,7 @@ updated: 2026-11-27
 
 # BBC programmes
 
-**Ask (2026-11-20):** follow BBC programmes ("Have I Got News for You") like YouTube channels and podcasts, see "🆕" when an
+**Ask (2026-11-20):** follow BBC programmes ("Have I Got Soup for You") like YouTube channels and podcasts, see "🆕" when an
 episode arrives, and tap it to open it in the BBC iPlayer app. Agreed exception: the episode opens in iPlayer, it does not
 play in Totum. Decisions and reasons: [ADR 184](../adr/0184-bbc-programmes-are-followable-sources-that-open-in-iplayer.md).
 

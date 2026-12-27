@@ -22,19 +22,19 @@ class SpoilerShieldLimitsTest {
     @get:Rule
     val tmp = TemporaryFolder()
 
-    private val channel = ShieldedChannel("UCaaaaaaaaaaaaaaaaaaaaaa", "Tennis TV")
+    private val channel = ShieldedChannel("UCaaaaaaaaaaaaaaaaaaaaaa", "Tennis Tub")
     private val channelUrl = HttpUrl.parse("https://www.youtube.com/channel/UCaaaaaaaaaaaaaaaaaaaaaa")!!
     private val asked = mutableListOf<List<SpoilerQuery>>()
     private val watched = mutableSetOf<String>()
     private var now = 1_000L
 
-    private fun item(id: String, title: String = "Alcaraz beats Sinner $id") = MediaItem(
+    private fun item(id: String, title: String = "Alcobar beats Sollner $id") = MediaItem(
         id = MediaItemId(id),
         sourceId = SourceId("feed"),
         title = title,
         publishedAt = null,
         duration = 90.minutes,
-        author = "Tennis TV",
+        author = "Tennis Tub",
         sourceUrl = channelUrl,
     )
 
@@ -130,7 +130,7 @@ class SpoilerShieldLimitsTest {
         val store = FileShieldStore(tmp.newFile("shield.json"))
         val state = ShieldState(
             channels = listOf(channel),
-            safe = mapOf("a" to StoredTitle("Alcaraz v Sinner", spoils = true, at = 5)),
+            safe = mapOf("a" to StoredTitle("Alcobar v Sollner", spoils = true, at = 5)),
             revealed = setOf("b"),
         )
 
@@ -157,8 +157,8 @@ class SpoilerShieldLimitsTest {
         val byId = ShieldedChannel("UCx", "Name")
         assertTrue(byId.covers("UCx", null))
         assertFalse(byId.covers("UCy", null))
-        assertTrue(ShieldedChannel(null, "Tennis TV").covers(null, "  tennis tv "))
-        assertFalse(ShieldedChannel(null, "Tennis TV").covers(null, null))
-        assertFalse(ShieldedChannel(null, "Tennis TV").covers("UCx", "WTA"))
+        assertTrue(ShieldedChannel(null, "Tennis Tub").covers(null, "  tennis tub "))
+        assertFalse(ShieldedChannel(null, "Tennis Tub").covers(null, null))
+        assertFalse(ShieldedChannel(null, "Tennis Tub").covers("UCx", "WTA"))
     }
 }

@@ -85,7 +85,7 @@ class SabrPlaysAcrossVideoTypesTest {
         // PICTURE, not position, is the per-fixture bar. A video track only appears once SABR has served
         // enough for the extractor to parse the container, so it is real evidence of the protocol working
         // — while POSITION at 1080p measures this emulator's SOFTWARE decoder, which cannot hold real
-        // time and made Ms Rachel report 10042ms on one run and 0ms on the next with identical itags.
+        // time and made Ms Rowena report 10042ms on one run and 0ms on the next with identical itags.
         // A test that swings on the renderer is measuring the machine, not the app.
         val noPicture = playable.filter { !it.hadPicture }
         assertTrue(
@@ -218,7 +218,7 @@ class SabrPlaysAcrossVideoTypesTest {
         val FIXTURES = listOf(
             "jNQXAC9IVRw" to "19-second clip",
             "uSMGENDH_QI" to "97-minute VOD",
-            "gngPQ771Ahk" to "Ms Rachel (kids)",
+            "gngPQ771Ahk" to "Ms Rowena (kids)",
             "aqz-KE-bpKQ" to "Big Buck Bunny 4K60",
             "YDvsBbKfLPA" to "live stream",
         )

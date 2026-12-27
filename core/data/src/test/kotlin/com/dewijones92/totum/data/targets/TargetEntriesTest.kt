@@ -17,15 +17,15 @@ import java.time.Instant
 class TargetEntriesTest {
 
     private fun video(id: String) = PlayableItem(
-        MediaItem(MediaItemId(id), SourceId("c"), "Bluey $id", publishedAt = null, duration = null),
+        MediaItem(MediaItemId(id), SourceId("c"), "Blonk $id", publishedAt = null, duration = null),
         PlayHandle.Video(HttpUrl.of("https://www.youtube.com/watch?v=$id")),
     )
 
     @Test
     fun `a queue with a group travels to the speaker and back unchanged`() {
-        val bluey = QueueGroup("shuffle:bluey", "🔀 Bluey")
+        val blonk = QueueGroup("shuffle:blonk", "🔀 Blonk")
         val snapshot = QueueSnapshot(
-            listOf(QueueEntry(video("aaaaaaaaaaa"), bluey), QueueEntry(video("bbbbbbbbbbb"))),
+            listOf(QueueEntry(video("aaaaaaaaaaa"), blonk), QueueEntry(video("bbbbbbbbbbb"))),
             1
         )
         val back = snapshot.toTargetEntries().toSnapshot(1)
