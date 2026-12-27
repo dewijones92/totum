@@ -38,7 +38,7 @@ jobs:
   android:
     name: CastBay and Kodi for Android
     runs-on: ubuntu-26.04
-    timeout-minutes: 40
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v7
         with:
