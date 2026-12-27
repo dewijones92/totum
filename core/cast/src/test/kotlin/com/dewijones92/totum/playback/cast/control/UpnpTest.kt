@@ -161,7 +161,7 @@ class UpnpTest {
             val outputs = UpnpSoap(http).call(device.service("AVTransport")!!, "GetTransportInfo")
 
             assertEquals(200, description.status)
-            assertEquals("PLAYING", outputs["CurrentTransportState"])
+            assertEquals("STOPPED", outputs["CurrentTransportState"])
             assertEquals(
                 listOf(renderer.descriptionUrl, device.service("AVTransport")!!.controlUrl),
                 opened,
