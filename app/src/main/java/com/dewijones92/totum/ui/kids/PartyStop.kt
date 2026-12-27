@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.kids.Cake
 import com.dewijones92.totum.kids.Dot
+import com.dewijones92.totum.kids.Face
 import com.dewijones92.totum.kids.KidsVoice
 import com.dewijones92.totum.kids.Noise
 import com.dewijones92.totum.kids.Passenger
@@ -98,12 +99,13 @@ private const val BEAT_MS = 520L
 
 private class Seat(val at: Dot, val share: Float)
 
-private class Seats(val table: Float, val cake: Float, val birthday: Seat, val guests: List<Seat>)
+private class Seats(val table: Float, val cake: Float, val birthday: Seat, val driver: Seat, val guests: List<Seat>)
 
 private val SIDEWAYS = Seats(
     table = 0.84f,
     cake = 0.52f,
     birthday = Seat(Dot(0.75f, 0.86f), 0.4f),
+    driver = Seat(Dot(0.35f, 0.87f), 0.24f),
     guests = listOf(
         Seat(Dot(0.08f, 0.9f), 0.24f),
         Seat(Dot(0.925f, 0.9f), 0.22f),
@@ -115,6 +117,7 @@ private val UPRIGHT = Seats(
     table = 0.84f,
     cake = 0.46f,
     birthday = Seat(Dot(0.84f, 0.86f), 0.32f),
+    driver = Seat(Dot(0.28f, 0.86f), 0.23f),
     guests = listOf(
         Seat(Dot(0.13f, 0.88f), 0.24f),
         Seat(Dot(0.13f, 0.68f), 0.22f),
@@ -126,11 +129,33 @@ private val UPRIGHT = Seats(
 @Composable
 private fun Guests(board: Board, seats: Seats, travels: Travels, clock: FloatState, dances: Boolean) {
     val voyage = travels.voyage
+    val hasDriver = LocalDriver.current.driver.face != Face.NOBODY
     val others = listOf(GRANDMA, GRANDAD) + voyage.luggage.friends
     val seated = others.zip(seats.guests) + (voyage.birthday to seats.birthday)
-    seated.withIndex().sortedBy { it.value.second.at.y }.forEach { (nth, sits) ->
+    val items = seated.mapIndexed { nth, pair ->
+        Triple(pair.second.at.y, nth, Pair<Passenger?, Seat>(pair.first, pair.second))
+    } + if (hasDriver) listOf(Triple(seats.driver.at.y, DRIVER_KEY, null to seats.driver)) else emptyList()
+    items.sortedBy { it.first }.forEach { (_, nth, sits) ->
         val (guest, seat) = sits
-        key(nth) { Guest(guest, seat, board, travels, clock, dances, nth) }
+        key(nth) {
+            if (guest == null) {
+                val side = maxOf(board.share(seat.share), 64.dp)
+                DriverAtTheParty(
+                    side = side,
+                    clock = clock,
+                    dances = dances,
+                    modifier = Modifier.offset {
+                        val foot = board.spot(seat.at)
+                        IntOffset(
+                            (foot.x - side.toPx() / 2).roundToInt(),
+                            (foot.y - side.toPx() * TALL_GUEST).roundToInt(),
+                        )
+                    }.size(side, side * TALL_GUEST),
+                )
+            } else {
+                Guest(guest, seat, board, travels, clock, dances, nth)
+            }
+        }
     }
 }
 
@@ -295,4 +320,5 @@ private val TOUCH = 64.dp
 private val WIPE = 16.dp
 internal const val KIDS_GUEST_TAG = "kids-guest-"
 internal const val KIDS_CANDLES_TAG = "kids-candles"
+private const val DRIVER_KEY = -1
 private const val STARS = 26

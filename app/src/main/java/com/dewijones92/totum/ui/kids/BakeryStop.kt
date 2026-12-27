@@ -21,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -116,20 +117,27 @@ private val BakingStep.asked: String?
     }
 
 @Composable
-private fun Kitchen() = Spacer(
-    Modifier.fillMaxSize().graphicsLayer().drawBehind {
-        drawRect(KidsKitchen[0])
-        val wide = size.minDimension * 0.1f
-        var x = 0f
-        while (x < size.width) {
-            drawRect(KidsKitchen[1], Offset(x, 0f), Size(wide, size.height))
-            x += wide * 2
-        }
-        val top = size.height * COUNTER
-        drawRect(KidsCounter[1], Offset(0f, top), Size(size.width, size.height - top))
-        drawRect(KidsCounter[0], Offset(0f, top), Size(size.width, size.height * 0.03f))
-    },
-)
+private fun Kitchen() = Box(Modifier.fillMaxSize()) {
+    Spacer(
+        Modifier.fillMaxSize().graphicsLayer().drawBehind {
+            drawRect(KidsKitchen[0])
+            val wide = size.minDimension * 0.1f
+            var x = 0f
+            while (x < size.width) {
+                drawRect(KidsKitchen[1], Offset(x, 0f), Size(wide, size.height))
+                x += wide * 2
+            }
+            val top = size.height * COUNTER
+            drawRect(KidsCounter[1], Offset(0f, top), Size(size.width, size.height - top))
+            drawRect(KidsCounter[0], Offset(0f, top), Size(size.width, size.height * 0.03f))
+        },
+    )
+    DriverInWindow(
+        side = 60.dp,
+        tag = KIDS_BAKERY_DRIVER_TAG,
+        modifier = Modifier.align(BiasAlignment(0.76f, -0.44f)),
+    )
+}
 
 @Composable
 private fun Eggs(board: Board, baking: Baking, onCrack: (Int) -> Unit) {

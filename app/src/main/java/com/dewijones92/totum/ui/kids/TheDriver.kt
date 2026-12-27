@@ -4,6 +4,7 @@ package com.dewijones92.totum.ui.kids
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -25,6 +27,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
@@ -47,7 +50,10 @@ import com.dewijones92.totum.kids.DriverSeen
 import com.dewijones92.totum.kids.Face
 import com.dewijones92.totum.theme.KidsGold
 import com.dewijones92.totum.theme.KidsInk
+import com.dewijones92.totum.theme.KidsJumpers
 import com.dewijones92.totum.theme.KidsLight
+import com.dewijones92.totum.theme.KidsMeadowSky
+import com.dewijones92.totum.theme.KidsWheel
 
 internal val LocalDriver = compositionLocalOf { DriverSeen() }
 
@@ -69,18 +75,19 @@ internal fun rememberCrew(): Crew {
 }
 
 internal fun DrawScope.drawCrew(crew: Crew, foot: Offset, side: Float, golden: Boolean = false) {
-    crew.face?.let { face ->
-        val middle = foot + Offset(side * 0.247f, -side * 0.64f)
-        val round = side * 0.2f
-        if (golden) drawCircle(KidsGold, round * 1.24f, middle)
-        drawCircle(KidsLight, round * 1.14f, middle)
-        drawFace(face, middle, round, crew.photo)
-    }
+    drawDriverFace(crew, foot + Offset(side * 0.247f, -side * 0.64f), side * 0.2f, golden)
     crew.name?.let { name ->
         val plate = Rect(foot + Offset(-side * 0.31f, -side * 0.47f), Size(side * 0.7f, side * 0.2f))
         drawRoundRect(KidsLight, plate.topLeft, plate.size, CornerRadius(plate.height * 0.35f))
         drawName(name, plate.deflate(plate.height * 0.1f))
     }
+}
+
+internal fun DrawScope.drawDriverFace(crew: Crew, middle: Offset, round: Float, golden: Boolean = false) {
+    val face = crew.face ?: return
+    if (golden) drawCircle(KidsGold, round * 1.24f, middle)
+    drawCircle(KidsLight, round * 1.14f, middle)
+    drawFace(face, middle, round, crew.photo)
 }
 
 private fun DrawScope.drawFace(face: ImageBitmap, middle: Offset, round: Float, photo: Boolean) {
@@ -114,6 +121,53 @@ internal fun WhoDrives(room: Room, modifier: Modifier = Modifier) {
             FaceInARing(60.dp)
             NameOnAPlate(Modifier.weight(1f, fill = false).size(148.dp, 44.dp))
         }
+    }
+}
+
+@Composable
+internal fun DriverInWindow(
+    side: Dp,
+    tag: String,
+    modifier: Modifier = Modifier,
+    golden: Boolean = false,
+) {
+    if (LocalDriver.current.driver.face == Face.NOBODY) return
+    val rim = if (golden) KidsGold else KidsLight
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .size(side)
+            .testTag(tag)
+            .background(KidsMeadowSky[1], CircleShape)
+            .border(side * 0.08f, rim, CircleShape),
+    ) {
+        FaceInARing(side * 0.88f)
+    }
+}
+
+@Composable
+internal fun DriverAtTheParty(
+    side: Dp,
+    clock: FloatState,
+    dances: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val seen = LocalDriver.current
+    if (seen.driver.face == Face.NOBODY) return
+    val name = seen.driver.name.trim()
+    Box(
+        contentAlignment = Alignment.TopCenter,
+        modifier = modifier
+            .testTag(KIDS_PARTY_DRIVER_TAG)
+            .semantics { if (name.isNotEmpty()) contentDescription = name }
+            .posed {
+                val seconds = clock.floatValue
+                val moved = if (dances) (seconds * 0.5f + 0.37f) % 1f * 0.999f else 1f
+                poseOf(Manner.HOP, moved, seconds, seed = 7)
+            },
+    ) {
+        Spacer(Modifier.size(side, side * TALL_GUEST).drawBehind { driverJumper(KidsJumpers[1]) })
+        FaceInARing(side)
     }
 }
 
@@ -156,5 +210,21 @@ private fun NameOnAPlate(modifier: Modifier) {
     )
 }
 
+private fun DrawScope.driverJumper(jumper: Color) {
+    val wide = size.width
+    listOf(0.36f, 0.64f).forEach { x ->
+        drawOval(KidsWheel, Offset(wide * (x - 0.13f), size.height - wide * 0.14f), Size(wide * 0.26f, wide * 0.14f))
+    }
+    val top = wide * 0.78f
+    val body = Size(wide * 0.76f, size.height - top - wide * 0.07f)
+    drawRoundRect(jumper, Offset(wide * 0.12f, top), body, CornerRadius(wide * 0.3f))
+    val hem = Offset(wide * 0.2f, top + body.height * 0.62f)
+    drawRoundRect(KidsLight, hem, Size(wide * 0.6f, wide * 0.07f), CornerRadius(wide * 0.035f), alpha = 0.6f)
+}
+
 internal const val KIDS_DRIVER_TAG = "kids-driver"
+internal const val KIDS_PLANE_DRIVER_TAG = "kids-plane-driver"
+internal const val KIDS_TRACTOR_DRIVER_TAG = "kids-tractor-driver"
+internal const val KIDS_BAKERY_DRIVER_TAG = "kids-bakery-driver"
+internal const val KIDS_PARTY_DRIVER_TAG = "kids-party-driver"
 private val LETTERS = TextStyle(color = KidsInk, fontSize = 40.sp, fontWeight = FontWeight.ExtraBold)
