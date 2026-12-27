@@ -106,6 +106,30 @@ class UpnpTest {
     }
 
     @Test
+    fun `DIDL includes an escaped WebVTT resource only when a subtitle URL is supplied`() {
+        val format = Didl.protocolInfo("video/mp4")
+        val withoutSubs = Didl.item("Short Clip", "http://phone/c/a/original.mp4", format, Didl.VIDEO)
+        assertFalse(withoutSubs, withoutSubs.contains("text/vtt"))
+
+        val withSubs = Didl.item(
+            "Short Clip",
+            "http://phone/c/a/original.mp4",
+            format,
+            Didl.VIDEO,
+            subtitleUrl = "http://phone/c/a/subtitles/0.vtt?lang=en&clean=1",
+        )
+        assertTrue(
+            withSubs,
+            withSubs.contains(
+                "<res protocolInfo=\"http-get:*:text/vtt:*\">" +
+                    "http://phone/c/a/subtitles/0.vtt?lang=en&amp;clean=1</res>",
+            ),
+        )
+        val parsed = UpnpXml.parse(withSubs).documentElement
+        assertEquals(2, UpnpXml.all(parsed, "res").size)
+    }
+
+    @Test
     fun `times are H-MM-SS both ways, and a time that is not one is nothing`() {
         assertEquals("0:02:05", UpnpTime.format(125_900))
         assertEquals("1:00:00", UpnpTime.format(3_600_000))
@@ -119,5 +143,29 @@ class UpnpTest {
         assertNull(UpnpTime.parse(""))
         assertNull(UpnpTime.parse(null))
         assertFalse(UpnpTime.parse("12:34") != null)
+    }
+
+    @Test
+    fun `JdkUpnpHttp routes GET and POST through the injected openConnection seam`() {
+        FakeRenderer().use { renderer ->
+            val opened = mutableListOf<String>()
+            val http = JdkUpnpHttp(
+                openConnection = { url ->
+                    opened += url.toString()
+                    url.openConnection() as java.net.HttpURLConnection
+                },
+            )
+
+            val description = http.get(renderer.descriptionUrl)
+            val device = UpnpDevice.parse(description.body, renderer.descriptionUrl)
+            val outputs = UpnpSoap(http).call(device.service("AVTransport")!!, "GetTransportInfo")
+
+            assertEquals(200, description.status)
+            assertEquals("PLAYING", outputs["CurrentTransportState"])
+            assertEquals(
+                listOf(renderer.descriptionUrl, device.service("AVTransport")!!.controlUrl),
+                opened,
+            )
+        }
     }
 }

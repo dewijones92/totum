@@ -150,7 +150,14 @@ public class DlnaControl(
         val shown = what.picture && picturesListed
         val mime = what.contentType.takeIf { what.file != null } ?: hlsMimeFrom(listed, shown) ?: what.contentType
         val upnpClass = if (shown) Didl.VIDEO else Didl.MUSIC
-        val described = Didl.item(what.title, what.url, Didl.protocolInfo(mime, what.file), upnpClass, what.file)
+        val described = Didl.item(
+            what.title,
+            what.url,
+            Didl.protocolInfo(mime, what.file),
+            upnpClass,
+            what.file,
+            what.subtitleUrl,
+        )
         try {
             runCatching { transport("Stop", by = patientSoap) }
             transport(
@@ -272,7 +279,7 @@ public class DlnaControl(
 
     public companion object {
         private const val POLL_MS = 1_000L
-        private const val LOAD_TIMEOUT_MS = 20_000
+        public const val LOAD_TIMEOUT_MS: Int = 20_000
         private const val SINK_LOGGED = 240
         private const val MAX_PERCENT = 100
         private val HTTP_OK = 200..299

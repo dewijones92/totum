@@ -20,6 +20,7 @@ public class CastLoad(
     public val picture: Boolean,
     public val file: FileFacts? = null,
     public val ifRefused: ((atMs: Long) -> InsteadOfIt?)? = null,
+    public val subtitleUrl: String? = null,
 )
 
 public class InsteadOfIt(public val what: CastLoad, public val theDeviceWouldNot: Boolean)

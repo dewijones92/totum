@@ -55,6 +55,7 @@ import com.dewijones92.totum.playback.cast.TimeMappedCastPlayer
 import com.dewijones92.totum.playback.cast.TotumCastConverter
 import com.dewijones92.totum.playback.cast.TotumCastTrackSelector
 import com.dewijones92.totum.playback.cast.WhyOnlySound
+import com.dewijones92.totum.playback.cast.WifiLanNetwork
 import com.dewijones92.totum.playback.cast.cachedHttpFactory
 import com.dewijones92.totum.playback.cast.goesOnElsewhere
 import com.dewijones92.totum.playback.cast.plays
@@ -506,7 +507,12 @@ public class PlaybackService : MediaSessionService() {
             screen.addListener(CastStepDownWatch(screen, streams::stepDown))
             screen.addListener(SendingWatch(castStatus::sendings))
         }
-        val nearbySession = NearbyCastSession(streams, castStatus, sessionHooks) { screens?.totumTv(it) }
+        val nearbySession = NearbyCastSession(
+            streams = streams,
+            status = castStatus,
+            session = sessionHooks,
+            upnpHttp = { timeoutMs -> WifiLanNetwork.upnpHttp(this, timeoutMs) },
+        ) { screens?.totumTv(it) }
         nearbySession.player.addListener(watchTheTv(nearbySession.player))
         nearbySession.player.addListener(SendingWatch(castStatus::sendings))
         screens?.observe(nearbySession.player)

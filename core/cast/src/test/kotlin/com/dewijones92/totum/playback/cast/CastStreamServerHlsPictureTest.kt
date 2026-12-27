@@ -422,6 +422,84 @@ class CastStreamServerHlsPictureTest {
         }
     }
 
+    @Test
+    fun `HLS master carries subtitle tracks and CastStreamServer serves their playlists and WebVTT with CORS`() {
+        val film = resource("avc.mkv", "film-subs.mkv")
+        val vttFile = File(dir, "track-en.vtt").apply {
+            writeText("WEBVTT\n\n00:00:01.000 --> 00:00:03.000 align:start\nHello <c>world</c>\n")
+        }
+        val srtFile = File(dir, "track-cy.srt").apply {
+            writeText("1\n00:00:01,000 --> 00:00:03,000\nBore da\n")
+        }
+        val item = CastItem(
+            mediaId = "film-subs",
+            uri = film.path,
+            durationMs = 4_000,
+            subtitles = listOf(
+                CastSubtitleSource(vttFile.path, "en", "English"),
+                CastSubtitleSource(srtFile.path, "cy", "Welsh"),
+            ),
+            defaultSubtitleLanguage = "en",
+        )
+
+        val (base, master) = hls(item)
+
+        assertTrue(master, master.contains("#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID=\"subs\",NAME=\"English\""))
+        assertTrue(master, master.contains("LANGUAGE=\"en\",DEFAULT=YES,AUTOSELECT=YES,URI=\"subtitles/0.m3u8\""))
+        assertTrue(master, master.contains("LANGUAGE=\"cy\",DEFAULT=NO,AUTOSELECT=NO,URI=\"subtitles/1.m3u8\""))
+        assertTrue(master, master.contains(",SUBTITLES=\"subs\""))
+
+        val localBase = base.replace("http://pi:$port", "http://127.0.0.1:$port")
+        val subPlaylistConn = java.net.URL("$localBase/subtitles/0.m3u8")
+            .openConnection() as java.net.HttpURLConnection
+        try {
+            assertEquals(200, subPlaylistConn.responseCode)
+            assertEquals("*", subPlaylistConn.getHeaderField("Access-Control-Allow-Origin"))
+            assertTrue(
+                subPlaylistConn.contentType.orEmpty(),
+                subPlaylistConn.contentType.orEmpty().contains("mpegurl", ignoreCase = true),
+            )
+            val subPlaylist = subPlaylistConn.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
+            assertTrue(subPlaylist, subPlaylist.contains("#EXT-X-PLAYLIST-TYPE:VOD"))
+            assertTrue(subPlaylist, subPlaylist.lines().contains("0.vtt"))
+            assertTrue(subPlaylist, subPlaylist.contains("#EXT-X-ENDLIST"))
+        } finally {
+            subPlaylistConn.disconnect()
+        }
+
+        val vttConn = java.net.URL("$localBase/subtitles/0.vtt").openConnection() as java.net.HttpURLConnection
+        try {
+            assertEquals(200, vttConn.responseCode)
+            assertEquals("*", vttConn.getHeaderField("Access-Control-Allow-Origin"))
+            assertTrue(vttConn.contentType.orEmpty().startsWith("text/vtt"))
+            val body = vttConn.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
+            assertTrue(body, body.startsWith("WEBVTT"))
+            assertTrue(body, body.contains("Hello world"))
+            assertFalse(body, body.contains("<c>"))
+        } finally {
+            vttConn.disconnect()
+        }
+
+        val srtReply = get("$base/subtitles/1.vtt")
+        assertEquals(200, srtReply.first)
+        val converted = String(srtReply.second, Charsets.UTF_8)
+        assertTrue(converted, converted.startsWith("WEBVTT"))
+        assertTrue(converted, converted.contains("00:00:01.000 --> 00:00:03.000"))
+        assertTrue(converted, converted.contains("Bore da"))
+
+        assertEquals(404, get("$base/subtitles/9.m3u8").first)
+        assertEquals(404, get("$base/subtitles/9.vtt").first)
+    }
+
+    @Test
+    fun `HLS master omits subtitles cleanly when the item has no subtitle tracks`() {
+        val film = resource("avc.mkv", "film-no-subs.mkv")
+
+        val (_, master) = hls(CastItem("film-no-subs", film.path, durationMs = 4_000))
+
+        assertFalse(master, master.contains("SUBTITLES"))
+    }
+
     private companion object {
         val FFMPEG = setOf("mp4", "m4s")
     }

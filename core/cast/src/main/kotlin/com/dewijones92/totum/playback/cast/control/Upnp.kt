@@ -22,6 +22,7 @@ public class JdkUpnpHttp(
     private val timeoutMs: Int = TIMEOUT_MS,
     private val connectMs: Int = timeoutMs,
     private val followsRedirects: Boolean = true,
+    private val openConnection: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection },
 ) : UpnpHttp {
 
     override fun get(url: String): UpnpAnswer = exchange(url, "GET", emptyMap(), null)
@@ -30,7 +31,7 @@ public class JdkUpnpHttp(
         exchange(url, "POST", headers, body)
 
     private fun exchange(url: String, method: String, headers: Map<String, String>, body: String?): UpnpAnswer {
-        val connection = URL(url).openConnection() as HttpURLConnection
+        val connection = openConnection(URL(url))
         try {
             connection.requestMethod = method
             connection.connectTimeout = connectMs
@@ -190,15 +191,20 @@ public object Didl {
         protocolInfo: String,
         upnpClass: String,
         file: FileFacts? = null,
-    ): String =
-        "<DIDL-Lite xmlns=\"urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/\" " +
+        subtitleUrl: String? = null,
+    ): String {
+        val caption = subtitleUrl?.takeIf { it.isNotBlank() }?.let {
+            "<res protocolInfo=\"http-get:*:text/vtt:*\">${UpnpXml.escape(it)}</res>"
+        }.orEmpty()
+        return "<DIDL-Lite xmlns=\"urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/\" " +
             "xmlns:dc=\"http://purl.org/dc/elements/1.1/\" " +
             "xmlns:upnp=\"urn:schemas-upnp-org:metadata-1-0/upnp/\">" +
             "<item id=\"0\" parentID=\"-1\" restricted=\"1\">" +
             "<dc:title>${UpnpXml.escape(title)}</dc:title>" +
             "<upnp:class>$upnpClass</upnp:class>" +
             "<res protocolInfo=\"${UpnpXml.escape(protocolInfo)}\"${facts(file)}>${UpnpXml.escape(url)}</res>" +
-            "</item></DIDL-Lite>"
+            "$caption</item></DIDL-Lite>"
+    }
 
     public fun protocolInfo(mime: String, file: FileFacts? = null): String =
         "http-get:*:$mime:${if (file == null) "*" else DlnaFile.FEATURES}"
