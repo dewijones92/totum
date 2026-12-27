@@ -152,6 +152,11 @@ val KidsScarf = listOf(Color(0xFF46B566), Color(0xFF6FD07F), Color(0xFF2F9A52))
 val KidsPebble = listOf(Color(0xFF8FA6C4), Color(0xFFE6EEFB), Color(0xFF5F789C))
 val KidsCap = listOf(Color(0xFF3F7FD6), Color(0xFF2B5FA8))
 val KidsGold = Color(0xFFFFD23F)
+val KidsRight = Color(0xFF2EB86A)
+val KidsRightBorder = Color(0xFF1F8E4E)
+val KidsTryAgain = Color(0xFFE86A42)
+val KidsTryAgainBorder = Color(0xFFC44D28)
+val KidsStarDim = Color(0xFFC8C2D6)
 val KidsStraw = listOf(Color(0xFFF6DC8C), Color(0xFFCF9D4A))
 val KidsToy = Color(0xFFE8503A)
 val KidsGlass = Color(0xFF5CC8F5)
@@ -184,6 +189,19 @@ val KidsWindows = listOf(
     listOf(Color(0xFFFFDCC2), Color(0xFFFF9E6B)),
 )
 val KidsCardBack = listOf(Color(0xFF8E7BE8), Color(0xFF5B47C2))
+val KidsBlanket = listOf(Color(0xFFA596E8), Color(0xFF6C5BC4))
+val KidsLamp = listOf(Color(0xFFFFE9A8), Color(0xFFE59A4A))
+val KidsPennants = listOf(
+    Color(0xFFFF6F91),
+    Color(0xFFFFC83D),
+    Color(0xFF4CC38A),
+    Color(0xFF4DA8FF),
+    Color(0xFFA06CF5),
+    Color(0xFFFF9147),
+    Color(0xFF2BC4C4),
+    Color(0xFFE85D9E),
+    Color(0xFF8BC34A),
+)
 val KidsWagons = listOf(
     listOf(Color(0xFFFF9E6B), Color(0xFFE85D04)),
     listOf(Color(0xFF7FDFFF), Color(0xFF0089B0)),

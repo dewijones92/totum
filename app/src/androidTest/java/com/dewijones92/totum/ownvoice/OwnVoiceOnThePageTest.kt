@@ -21,6 +21,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -34,6 +35,7 @@ import com.dewijones92.totum.kids.Language
 import com.dewijones92.totum.kids.NobodyElseSounds
 import com.dewijones92.totum.kids.SilentKidsVoice
 import com.dewijones92.totum.kids.WordId
+import com.dewijones92.totum.kids.openThePageAt
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.TestShots
 import com.dewijones92.totum.ui.kids.KIDS_CHECK_TAG
@@ -46,6 +48,7 @@ import com.dewijones92.totum.ui.kids.KIDS_PAGE_TAG
 import com.dewijones92.totum.ui.kids.KIDS_PAIR_TAG
 import com.dewijones92.totum.ui.kids.KIDS_RECORD_TAG
 import com.dewijones92.totum.ui.kids.KidsCornerScreen
+import com.dewijones92.totum.ui.kids.PageGroup
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -79,7 +82,12 @@ class OwnVoiceOnThePageTest {
 
     private fun text(id: Int) = InstrumentationRegistry.getInstrumentation().targetContext.getString(id)
 
-    private fun show(letters: Float = 1f, heightDp: Int = 640, widthDp: Int = WIDTH_DP) = compose.setContent {
+    private fun show(letters: Float = 1f, heightDp: Int = 640, widthDp: Int = WIDTH_DP) {
+        thePage(letters, heightDp, widthDp)
+        compose.openThePageAt(PageGroup.WORDS)
+    }
+
+    private fun thePage(letters: Float, heightDp: Int, widthDp: Int) = compose.setContent {
         val pxPerDp = LocalWindowInfo.current.containerSize.width / widthDp.toFloat()
         CompositionLocalProvider(
             LocalDensity provides Density(pxPerDp, letters),
@@ -140,7 +148,7 @@ class OwnVoiceOnThePageTest {
         show()
         atTheChoiceOfGrandparents("kids-grandparents")
         val ama = Clip(WordId("grandma-ama"), Language.MANDARIN)
-        compose.onNodeWithTag("$KIDS_RECORD_TAG${ama.key}").performClick()
+        compose.onNodeWithTag("$KIDS_RECORD_TAG${ama.key}").performScrollTo().performClick()
         compose.waitForIdle()
         assertEquals(OwnVoiceStep.Recording(ama), own.step.value)
     }

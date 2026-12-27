@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.time.LocalDate
 
 class KidsCorner(
     private val store: KidsStore,
@@ -29,13 +30,18 @@ class KidsCorner(
     alarmRings: () -> Boolean = { false },
     alarms: Flow<Boolean> = emptyFlow(),
     val driver: KeptDriver = KeptDriver(),
+    internal var now: () -> Long = { System.nanoTime() / NANOS_IN_A_MS },
+    private val today: () -> Long = { LocalDate.now().toEpochDay() },
     private val quietenThisPhone: () -> Unit = {},
 ) {
     private val state = MutableStateFlow(store.read())
     val settings: StateFlow<KidsSettings> = state.asStateFlow()
-    val recorded: Set<Clip> get() = own.kept.value
     private val ride = MutableStateFlow<Voyage?>(null)
     val journey: StateFlow<Voyage?> = ride.asStateFlow()
+    private val goes by lazy { MutableStateFlow(store.howItGoes().of()) }
+    val progress: StateFlow<Progress> by lazy { goes.asStateFlow() }
+    val recorded: Set<Clip> get() = own.kept.value
+    private var began = now()
     val inTheGames = VoiceOfTheGames(voice, phoneSound, alarmRings, alarms)
 
     val diagnostics: Map<String, String>
@@ -67,7 +73,38 @@ class KidsCorner(
         ride.value = voyage
     }
 
-    fun rounds(): Rounds = Rounds(state.value, recorded = recorded)
+    fun rounds(): Rounds = Rounds(state.value, recorded = recorded, progress = { goes.value })
+
+    fun played(round: Round, effort: Effort): Boolean {
+        val before = goes.value
+        val next = before.played(round, effort, today())
+        if (next == before) return false
+        val skill = Skill.of(round.game, round.language)
+        if (next.level(skill).step != before.level(skill).step) Diag.log(TAG, "a level moved by itself")
+        keep(next)
+        return next.level(skill).pennants > before.level(skill).pennants
+    }
+
+    fun byHand(what: String, by: (Progress) -> Progress) {
+        Diag.log(TAG, "how it goes, by hand: $what")
+        keep(by(goes.value))
+    }
+
+    fun startAgain(what: StartAgain): () -> Unit {
+        val before = goes.value
+        val ride = voyage()
+        byHand("${what.javaClass.simpleName} was started again") { it.without(what) }
+        if (what == StartAgain.OfTheJourney || what == StartAgain.OfEverything) keep(Voyage())
+        return {
+            byHand("undone") { before }
+            keep(ride)
+        }
+    }
+
+    private fun keep(progress: Progress) {
+        store.keep(store.howItGoes().with(progress))
+        goes.value = progress
+    }
 
     fun hear(clip: Clip) {
         if (lock.locked.value) return Diag.log(TAG, "locked for a child; the page plays nothing")
@@ -82,12 +119,16 @@ class KidsCorner(
         if (rounds().games.isEmpty()) return Diag.log(TAG, "nothing is left to play; not opened from $why")
         Diag.log(TAG, "opened from $why")
         voice.stop()
+        began = now()
         quietenThisPhone()
         lock.lock("the kids' corner", LockedOver.GAMES)
     }
 
+    fun visitEndsInMs(): Long? = state.value.visit.leftMs(now() - began)
+
     companion object {
         const val TAG = "kids"
+        private const val NANOS_IN_A_MS = 1_000_000L
     }
 }
 

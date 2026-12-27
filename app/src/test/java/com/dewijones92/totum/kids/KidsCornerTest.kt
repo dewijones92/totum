@@ -205,11 +205,18 @@ class KidsCornerTest {
 
     private inner class WatchedStore(val kept: Voyage, val meanwhile: () -> Unit = {}) : KidsStore by store {
         val readOn = mutableListOf<Thread>()
+        var askedHowItGoes = 0
+            private set
 
         override fun voyage(): Voyage {
             readOn += Thread.currentThread()
             meanwhile()
             return kept
+        }
+
+        override fun howItGoes(): HowItGoes {
+            askedHowItGoes++
+            return store.howItGoes()
         }
     }
 
@@ -223,6 +230,7 @@ class KidsCornerTest {
             val page = KidsCorner(kept, lock, SilentKidsVoice())
             assertNull(page.journey.value)
             assertEquals("it was read before anybody asked", 0, kept.readOn.size)
+            assertEquals("how it goes was read before anybody asked", 0, kept.askedHowItGoes)
             repeat(2) { page.readTheJourney() }
             assertEquals(capped, page.journey.value)
             assertNotEquals(Thread.currentThread(), kept.readOn.single())
@@ -239,8 +247,59 @@ class KidsCornerTest {
     }
 
     private companion object {
+        const val HOUR_MS = 3_600_000L
         const val APP = "app/src/main/java/com/dewijones92/totum"
         const val SMALLEST_CLIP_BYTES = 500
         const val FEWEST_FILES = 8
+    }
+
+    @Test
+    fun `what a child has learnt outlives the app, and starting everything again leaves the settings`() {
+        val page = KidsCorner(store, lock, SilentKidsVoice())
+        page.change("test") { it.with(Language.ENGLISH, on = false) }
+        page.keep(Voyage(train = Stop.BAKERY))
+        val find = Skill.of(Game.FIND, Language.WELSH)
+        page.byHand("test") { it.set(find, Step.THIRD) }
+        val opened = KidsCorner(store, lock, SilentKidsVoice())
+        assertEquals(Step.THIRD, opened.progress.value.level(find).step)
+        opened.startAgain(StartAgain.OfGame(Game.FIND)).also { undo ->
+            assertEquals(Step.FIRST, opened.progress.value.level(find).step)
+            assertEquals("the journey goes on", Stop.BAKERY, store.voyage().train)
+            undo()
+        }
+        assertEquals("Undo has it", Step.THIRD, store.howItGoes().of().level(find).step)
+        opened.startAgain(StartAgain.OfEverything)
+        assertEquals(Progress(), store.howItGoes().of())
+        assertEquals(Voyage(), store.voyage())
+        assertFalse(Language.ENGLISH in opened.settings.value.languages)
+    }
+
+    @Test
+    fun `nothing of how it goes is in a report or the log`() {
+        val find = Skill.of(Game.FIND, Language.WELSH)
+        val about = corner.diagnostics
+        val round = ListenRound(Language.WELSH, emptyList())
+        val heard = Effort(heard = setOf(Clip(WordId("dog"), Language.WELSH)))
+        corner.byHand("a level") { it.set(find, Step.THIRD).played(round, heard, 1) }
+        assertEquals(about, corner.diagnostics)
+        assertFalse(Breadcrumbs.snapshot().any { "find/cy" in it.message || "THIRD" in it.message })
+    }
+
+    @Test
+    fun `a visit is over after the minutes that were chosen, and starting again begins a new one`() {
+        var now = 0L
+        val page = KidsCorner(store, lock, SilentKidsVoice(), now = { now })
+        page.start("test")
+        now = 24 * HOUR_MS
+        assertNull("no limit until one is chosen", page.visitEndsInMs())
+        page.change("test") { it.copy(visit = VisitLength.SHORT) }
+        assertEquals("it is over", 0L, page.visitEndsInMs())
+        lock.unlock("test")
+        page.start("test")
+        assertEquals(HOUR_MS / 6, page.visitEndsInMs())
+        now += HOUR_MS / 6 - 1
+        assertEquals(1L, page.visitEndsInMs())
+        now += 2
+        assertEquals("it stays over", 0L, page.visitEndsInMs())
     }
 }
