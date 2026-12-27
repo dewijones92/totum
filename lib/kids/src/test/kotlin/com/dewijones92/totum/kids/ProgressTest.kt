@@ -109,8 +109,21 @@ class ProgressTest {
         assertEquals(clips.take(8).map(Clip::key).toSet(), full.practised)
         assertFalse(full.canPractiseMore(Language.WELSH))
         assertTrue(full.canPractiseMore(Language.ENGLISH))
-        assertEquals(emptySet<String>(), full.practisingNothing().practised)
+        assertEquals(emptySet<String>(), full.practisingNothing(Language.WELSH).practised)
         assertTrue(full.practising(clips.first(), false).canPractiseMore(Language.WELSH))
         assertEquals("it is a choice, not something learnt", full, full.without(StartAgain.OfEverything))
+    }
+
+    @Test
+    fun `emptying the practise list of one language leaves the other languages intact`() {
+        val mandarin = clip("cat", Language.MANDARIN)
+        val practised = Progress()
+            .practising(dog, true)
+            .practising(milk, true)
+            .practising(mandarin, true)
+        val cleared = practised.practisingNothing(Language.WELSH)
+        assertFalse(cleared.practises(dog))
+        assertTrue(cleared.practises(milk))
+        assertTrue(cleared.practises(mandarin))
     }
 }

@@ -80,23 +80,12 @@ internal class Visit(
         streak = effort.streak
         feedback = nextFeedback(before, spot, turn.round, turn.pick)
         said = turn.say.lastOrNull() ?: said
-        val cue = when (turn.pick) {
-            Pick.RIGHT -> Noise.CHIME.sound
-            Pick.SOMETHING_ELSE -> Noise.NUDGE.sound
-            Pick.NEITHER -> null
-        }
-        voice.say(turn.say, after = cue)
-        val higher = turn.round.finished && !before.finished && played(turn.round, effort)
-        if (turn.round.finished && !before.finished) rewards = rounds.rewards()
+        voice.say(turn.say, after = PICK_NOISE[turn.pick]?.sound)
+        val justFinished = turn.round.finished && !before.finished
+        val higher = justFinished && played(turn.round, effort)
+        if (justFinished) rewards = rounds.rewards()
         if (higher) pennant = turn.round.game
-        tells(
-            when {
-                higher -> Happening.StopDone
-                turn.pick == Pick.RIGHT -> Happening.Right
-                turn.pick == Pick.SOMETHING_ELSE -> Happening.SomethingElse
-                else -> Happening.Touched
-            },
-        )
+        tells(happeningFor(higher, turn.pick))
     }
 
     private fun nextFeedback(before: Round, spot: Int, now: Round, pick: Pick): TapFeedback? {
@@ -148,4 +137,9 @@ internal class Visit(
     }
 }
 
+private fun happeningFor(higher: Boolean, pick: Pick): Happening =
+    if (higher) Happening.StopDone else PICK_HAPPENING[pick] ?: Happening.Touched
+
+private val PICK_NOISE = mapOf(Pick.RIGHT to Noise.CHIME, Pick.SOMETHING_ELSE to Noise.NUDGE)
+private val PICK_HAPPENING = mapOf(Pick.RIGHT to Happening.Right, Pick.SOMETHING_ELSE to Happening.SomethingElse)
 private const val PAIRS_ON_A_LOW_SCREEN = 4

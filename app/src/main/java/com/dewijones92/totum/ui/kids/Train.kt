@@ -72,7 +72,7 @@ internal fun Train(
                 val shot = rolls.shot()
                 val unit = shot.unit
                 val rail = size.height - shot.lift
-                smoke(shot, rail, land.smoke, clock.floatValue, rewards, star)
+                smoke(shot, land.smoke, clock.floatValue, rewards, star)
                 loads.forEachIndexed { nth, load ->
                     val at = Offset(shot.start + unit * (ENGINE_LENGTH + nth), rail)
                     if (at.x > size.width + unit) return@forEachIndexed
@@ -120,12 +120,12 @@ private fun DrawScope.rails(shot: Shot, track: Color, rolled: Float) {
 
 private fun DrawScope.smoke(
     shot: Shot,
-    rail: Float,
     colour: Color,
     seconds: Float,
     rewards: Set<Reward>,
     star: Path,
 ) {
+    val rail = size.height - shot.lift
     val rainbow = Reward.RAINBOW_STEAM in rewards
     val stars = Reward.STAR_TRAIL in rewards
     repeat(PUFFS) { nth ->

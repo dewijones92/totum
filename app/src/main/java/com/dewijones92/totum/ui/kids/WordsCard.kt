@@ -58,12 +58,13 @@ internal fun WordsCard(corner: KidsCorner, settings: KidsSettings, progress: Pro
         val met = words.count { progress.word(it.clip(language)).heard }
         Note(pluralStringResource(R.plurals.kids_words_met, met, met))
         WordShelf.entries.forEach { shelf ->
-            Shelf(shelf, shelves[shelf].orEmpty(), language, picked) { clip ->
+            val onShelf = shelves[shelf].orEmpty()
+            Shelf(shelf, onShelf, language, picked) { clip ->
                 picked = clip.key.takeIf { it != picked }
                 if (picked != null) corner.hear(clip)
             }
-            if (shelf == WordShelf.PRACTISED && progress.practised.isNotEmpty()) EmptyTheList(corner)
-            shelves[shelf].orEmpty().map { it.clip(language) }.firstOrNull { it.key == picked }
+            if (shelf == WordShelf.PRACTISED && onShelf.isNotEmpty()) EmptyTheList(corner, language)
+            onShelf.map { it.clip(language) }.firstOrNull { it.key == picked }
                 ?.let { AboutTheWord(it, corner, settings, progress) }
         }
     }
@@ -102,16 +103,20 @@ private fun Shelf(
 }
 
 @Composable
-private fun EmptyTheList(corner: KidsCorner) {
+private fun EmptyTheList(corner: KidsCorner, language: Language) {
     val telling = rememberTelling()
     val emptied = stringResource(R.string.kids_practise_emptied)
     val undo = stringResource(R.string.undo)
     TextButton(
         onClick = {
             val before = corner.progress.value.practised
-            corner.byHand("the list to practise was emptied") { it.practisingNothing() }
+            corner.byHand("the list to practise was emptied") { it.practisingNothing(language) }
+            val removed = before - corner.progress.value.practised
             telling.offer(emptied, undo, KidsCorner.TAG) {
-                corner.byHand("the list to practise is back") { it.copy(practised = before) }
+                corner.byHand("the list to practise is back") { now ->
+                    val other = now.practisingNothing(language).practised
+                    now.copy(practised = other + removed)
+                }
             }
         },
         modifier = Modifier.padding(horizontal = 8.dp).testTag(KIDS_EMPTY_THE_LIST_TAG),

@@ -2,7 +2,7 @@
 title: The kids' corner is pictures and voices kept in the app, under the kid lock
 kind: adr
 status: accepted
-updated: 2026-12-26
+updated: 2026-12-27
 ---
 
 # 285. The kids' corner is pictures and voices kept in the app, under the kid lock
@@ -11,7 +11,9 @@ updated: 2026-12-26
   voices yet.
 - Date: 2026-12-25
 - Amended by: [ADR 289](0289-the-train-arrives-in-the-meadow-and-every-visit-differs.md) (the train arrives in the meadow; a visit starts in a language picked at random),
-  and [ADR 293](0293-the-kids-games-change-language-at-a-touch-and-show-their-words.md) (a round can change its language, and words are written on the pictures: no reading is *needed*)
+  [ADR 293](0293-the-kids-games-change-language-at-a-touch-and-show-their-words.md) (a round can change its language, and words are written on the pictures: no reading is *needed*),
+  [ADR 306](0306-the-kids-games-remember-on-this-device-how-it-goes.md) (levels remembered on this device and an optional evening),
+  and [ADR 307](0307-the-kids-games-climb-six-levels-answer-clearly-and-put-the-child-in-the-scene.md) (six levels, clear right/wrong indicators, text-free streak stars, vehicle rewards and the child's face across the journey)
 - Extends: [ADR 76](0076-kid-lock-pins-the-app-to-a-bare-video.md) (the kid lock)
 
 ## Context
@@ -27,9 +29,9 @@ Four: **Tap and hear**, **Where is…?**, **Count with me** and **Pairs**. All o
 is to be said comes out. A round is in one language, named on the screen in words, and the next round takes the next language, unless a flag was touched ([ADR 293](0293-the-kids-games-change-language-at-a-touch-and-show-their-words.md)).
 
 - **No score, timer, lives, streak or reward that asks for more.** A wrong touch is answered with the word of what was touched, and then the
-  word that was asked for. No sound says "wrong".
+  word that was asked for. No sound says "wrong". *(Amended by [ADR 307](0307-the-kids-games-climb-six-levels-answer-clearly-and-put-the-child-in-the-scene.md): clear visual right/wrong marks with a chime and gentle nudge, a golden hint after two misses, text-free streak stars and on-device vehicle rewards — still no numeric score, timer, lives or nagging.)*
 - **A round is short and ends by itself.** Each word found rides on a little train. When the train is full it leaves, and the four games are back (how it leaves: [ADR 289](0289-the-train-arrives-in-the-meadow-and-every-visit-differs.md)).
-- Every game has four levels, which go up after easy rounds and down after a hard one, and are remembered on this device ([ADR 306](0306-the-kids-games-remember-on-this-device-how-it-goes.md)).
+- Every game has six levels, which go up after easy rounds and down after a hard one (or two shaky rounds in a row), and are remembered on this device ([ADR 306](0306-the-kids-games-remember-on-this-device-how-it-goes.md), [ADR 307](0307-the-kids-games-climb-six-levels-answer-clearly-and-put-the-child-in-the-scene.md)).
 - The words are one table, `words.tsv`: id, set, picture, the three languages, pinyin. Animals, vehicles and dinosaurs come up three times as
   often as the other sets. South Welsh is the default (*llaeth*, *mam-gu*, *tad-cu*). Every word stands in two dictionaries or more. A word whose picture
   shows something else is not used: the emoji for *station* is a train beside a platform, so a child would say "train".

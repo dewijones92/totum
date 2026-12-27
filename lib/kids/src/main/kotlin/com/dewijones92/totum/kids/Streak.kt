@@ -19,25 +19,34 @@ public data class RoundStreak(
     public val glowing: Boolean get() = current >= GLOW_AT
 
     public fun after(before: Round, spot: Int, now: Round): RoundStreak = when (before) {
-        is ListenRound -> if (now is ListenRound && now.heard.size > before.heard.size) climbed() else this
-        is FindRound -> when {
-            now !is FindRound -> this
-            now.found > before.found && !before.missed -> climbed()
-            now.misses > before.misses -> stumbled()
-            else -> this
-        }
-        is CountRound -> when {
-            now !is CountRound -> this
-            now.counted.size > before.counted.size -> climbed()
-            spot in before.counted -> stumbled()
-            else -> this
-        }
-        is PairsRound -> when {
-            now !is PairsRound -> this
-            now.matched.size > before.matched.size -> climbed()
-            now.turned.size == PAIR && before.turned.size == 1 -> stumbled()
-            else -> this
-        }
+        is ListenRound -> afterListen(before, now)
+        is FindRound -> afterFind(before, now)
+        is CountRound -> afterCount(before, spot, now)
+        is PairsRound -> afterPairs(before, now)
+    }
+
+    private fun afterListen(before: ListenRound, now: Round): RoundStreak =
+        if (now is ListenRound && now.heard.size > before.heard.size) climbed() else this
+
+    private fun afterFind(before: FindRound, now: Round): RoundStreak = when {
+        now !is FindRound -> this
+        now.found > before.found && !before.missed -> climbed()
+        now.misses > before.misses -> stumbled()
+        else -> this
+    }
+
+    private fun afterCount(before: CountRound, spot: Int, now: Round): RoundStreak = when {
+        now !is CountRound -> this
+        now.counted.size > before.counted.size -> climbed()
+        spot in before.counted -> stumbled()
+        else -> this
+    }
+
+    private fun afterPairs(before: PairsRound, now: Round): RoundStreak = when {
+        now !is PairsRound -> this
+        now.matched.size > before.matched.size -> climbed()
+        now.turned.size == PAIR && before.turned.size == 1 -> stumbled()
+        else -> this
     }
 
     private fun climbed(): RoundStreak {

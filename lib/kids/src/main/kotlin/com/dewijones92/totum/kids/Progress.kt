@@ -88,7 +88,8 @@ public data class Progress(
         StartAgain.OfEverything -> Progress(practised = practised)
     }
 
-    public fun practisingNothing(): Progress = copy(practised = emptySet())
+    public fun practisingNothing(language: Language): Progress =
+        copy(practised = practised.filterNot { it.isIn(language) }.toSet())
 
     internal fun with(skill: Skill, level: Level) = copy(levels = levels + (skill.key to level))
 

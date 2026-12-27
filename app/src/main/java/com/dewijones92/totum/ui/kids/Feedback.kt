@@ -75,22 +75,25 @@ internal val LocalHintSpot = compositionLocalOf<Int?> { null }
 internal val LocalRewards = compositionLocalOf<Set<Reward>> { emptySet() }
 
 internal fun markOf(round: Round, spot: Int, feedback: TapFeedback?): CardMark = when (round) {
-    is PairsRound -> when {
-        round.cards[spot].word.id in round.matched -> CardMark.RIGHT
-        round.turned.size == 2 && spot in round.turned -> CardMark.TRY_AGAIN
-        else -> CardMark.NONE
-    }
+    is PairsRound -> pairsMark(round, spot)
     is CountRound -> if (spot in round.counted) CardMark.RIGHT else CardMark.NONE
     is ListenRound -> if (spot in round.heard) CardMark.RIGHT else CardMark.NONE
-    is FindRound -> {
-        val active = feedback?.takeIf { it.page == round.page }
-        when {
-            active == null -> CardMark.NONE
-            spot in active.rightSpots -> CardMark.RIGHT
-            active.pick == Pick.SOMETHING_ELSE && active.spot == spot -> CardMark.TRY_AGAIN
-            spot in active.wrongSpots -> CardMark.DIMMED
-            else -> CardMark.NONE
-        }
+    is FindRound -> findMark(round, spot, feedback)
+}
+
+private fun pairsMark(round: PairsRound, spot: Int): CardMark = when {
+    round.cards[spot].word.id in round.matched -> CardMark.RIGHT
+    round.turned.size == 2 && spot in round.turned -> CardMark.TRY_AGAIN
+    else -> CardMark.NONE
+}
+
+private fun findMark(round: FindRound, spot: Int, feedback: TapFeedback?): CardMark {
+    if (feedback == null || feedback.page != round.page) return CardMark.NONE
+    return when {
+        spot in feedback.rightSpots -> CardMark.RIGHT
+        feedback.pick == Pick.SOMETHING_ELSE && feedback.spot == spot -> CardMark.TRY_AGAIN
+        spot in feedback.wrongSpots -> CardMark.DIMMED
+        else -> CardMark.NONE
     }
 }
 
@@ -162,6 +165,7 @@ internal fun StreakStars(streak: RoundStreak, clock: FloatState, modifier: Modif
     val shake = rememberWobble(if (streak.broken) streak.token else 0)
     val star = remember { starPath() }
     val shown = minOf(streak.current, RoundStreak.MOST_STARS)
+    val brokenFlash = streak.broken && shake < 1f
     Row(
         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
@@ -176,33 +180,55 @@ internal fun StreakStars(streak: RoundStreak, clock: FloatState, modifier: Modif
             },
     ) {
         repeat(RoundStreak.MOST_STARS) { nth ->
-            val lit = nth < shown
-            val pop by animateFloatAsState(
-                targetValue = if (lit) 1f else 0.78f,
-                animationSpec = spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium),
-                label = "a streak star lights up",
-            )
-            val tint = when {
-                lit && streak.glowing -> KidsSun
-                lit -> KidsGold
-                streak.broken && shake < 1f -> KidsTryAgain.copy(alpha = 0.5f)
-                else -> KidsStarDim
-            }
-            Spacer(
-                Modifier
-                    .size(STAR_SIDE)
-                    .testTag(if (lit) "$KIDS_STAR_LIT_TAG$nth" else "$KIDS_STAR_DIM_TAG$nth")
-                    .drawBehind {
-                        val pulse = if (lit && streak.glowing) 1f + 0.08f * sin(clock.floatValue * 5f + nth) else 1f
-                        val radius = size.minDimension * 0.44f * pop * pulse
-                        if (lit && streak.glowing) {
-                            drawCircle(KidsSun, radius * 1.15f, alpha = 0.35f)
-                        }
-                        placed(star, center, radius, tint)
-                    },
+            StreakStar(
+                nth = nth,
+                lit = nth < shown,
+                glowing = streak.glowing,
+                brokenFlash = brokenFlash,
+                star = star,
+                clock = clock,
             )
         }
     }
+}
+
+@Composable
+private fun StreakStar(
+    nth: Int,
+    lit: Boolean,
+    glowing: Boolean,
+    brokenFlash: Boolean,
+    star: Path,
+    clock: FloatState,
+) {
+    val shines = lit && glowing
+    val pop by animateFloatAsState(
+        targetValue = if (lit) 1f else 0.78f,
+        animationSpec = spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium),
+        label = "a streak star lights up",
+    )
+    val tint = when {
+        shines -> KidsSun
+        lit -> KidsGold
+        brokenFlash -> KidsTryAgain.copy(alpha = 0.5f)
+        else -> KidsStarDim
+    }
+    Spacer(
+        Modifier
+            .size(STAR_SIDE)
+            .testTag(if (lit) "$KIDS_STAR_LIT_TAG$nth" else "$KIDS_STAR_DIM_TAG$nth")
+            .drawBehind {
+                val base = size.minDimension * 0.44f * pop
+                val radius = if (shines) {
+                    val pulsed = base * (1f + 0.08f * sin(clock.floatValue * 5f + nth))
+                    drawCircle(KidsSun, pulsed * 1.15f, alpha = 0.35f)
+                    pulsed
+                } else {
+                    base
+                }
+                placed(star, center, radius, tint)
+            },
+    )
 }
 
 internal fun DrawScope.drawTick(colour: Color) {
