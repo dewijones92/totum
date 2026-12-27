@@ -11,6 +11,9 @@ import com.dewijones92.totum.playback.PlaysOn
 import com.dewijones92.totum.settings.AppPreferences
 import com.dewijones92.totum.settings.PlaybackMode
 import com.dewijones92.totum.settings.listeningIn
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 enum class SoundWhy {
     PICTURE_GIVEN_UP,
@@ -45,8 +48,8 @@ class PictureRule(
 ) {
     private val choices = PictureChoices()
 
-    @Volatile
-    private var listenOn: String? = null
+    private val _listenOn = MutableStateFlow<String?>(null)
+    val listenOnDevice: StateFlow<String?> = _listenOn.asStateFlow()
 
     fun of(item: MediaItem, overTheNetwork: Boolean = true): SoundOrPicture {
         val there = playsOn()
@@ -72,7 +75,7 @@ class PictureRule(
     }
 
     private fun onAScreen(there: PlaysOn, id: MediaItemId?, overTheNetwork: Boolean): SoundOrPicture = when {
-        listenOn == there.device -> SoundOrPicture.Sound(SoundWhy.LISTEN_PRESSED_THERE)
+        _listenOn.value == there.device -> SoundOrPicture.Sound(SoundWhy.LISTEN_PRESSED_THERE)
         id != null && choices.wasAskedFor(id) -> SoundOrPicture.Picture(PictureWhy.ASKED_FOR)
         overTheNetwork && metered() && mode() != PlaybackMode.VIDEO -> SoundOrPicture.Sound(SoundWhy.MOBILE_DATA)
         else -> SoundOrPicture.Picture(PictureWhy.SCREEN_THERE)
@@ -84,7 +87,7 @@ class PictureRule(
             preferences.setPlaybackMode(if (listen) PlaybackMode.AUDIO else PlaybackMode.VIDEO)
             return
         }
-        listenOn = there.device.takeIf { listen }
+        _listenOn.value = there.device.takeIf { listen }
         Diag.log(
             TAG,
             "dewidebug ${if (listen) "Listen" else "Watch"} counts on ${there.device} until it is let go; " +
@@ -95,10 +98,10 @@ class PictureRule(
     fun deviceWithoutAScreen(): PlaysOn? = playsOn()?.takeIf { !it.showsPictures }
 
     fun nowOn(there: PlaysOn?) {
-        val was = listenOn ?: return
+        val was = _listenOn.value ?: return
         if (there?.device == was) return
         Diag.log(TAG, "dewidebug Listen on $was is forgotten: it now plays on ${there?.device ?: "this phone"}")
-        listenOn = null
+        _listenOn.value = null
     }
 
     fun gaveUpOn(id: MediaItemId) = choices.gaveUpOn(id)
@@ -107,7 +110,7 @@ class PictureRule(
 
     fun inputs(overTheNetwork: Boolean): String = "mode=${mode()} metered=${metered()} " +
         "on=${playsOn()?.let { "${it.device}, screen=${it.showsPictures}" } ?: "this phone"} " +
-        "listenThere=${listenOn != null} overTheNetwork=$overTheNetwork"
+        "listenThere=${_listenOn.value != null} overTheNetwork=$overTheNetwork"
 
     private companion object {
         const val TAG = "playback"

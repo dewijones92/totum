@@ -192,13 +192,14 @@ internal class CastStreams(
 
 private fun MediaItem.toCastItem(uri: String): CastItem {
     val extras = requestMetadata.extras
+    val listening = extras?.getBoolean(EXTRA_AUDIO_ONLY) == true
     return CastItem(
         mediaId = mediaId,
         uri = uri,
         separateAudioUrl = extras?.getString(EXTRA_AUDIO_URL),
-        listening = extras?.getBoolean(EXTRA_AUDIO_ONLY) == true,
+        listening = listening,
         skipsSilence = extras?.takeIf { it.containsKey(EXTRA_SKIP_SILENCE) }?.getBoolean(EXTRA_SKIP_SILENCE),
-        ladder = ladderIn(extras),
+        ladder = if (listening) emptyList() else ladderIn(extras),
         durationMs = mediaMetadata.durationMs,
         subtitles = localConfiguration?.subtitleConfigurations.orEmpty()
             .filter { TvSubtitles.carries(it.mimeType) }

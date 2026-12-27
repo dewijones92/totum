@@ -138,7 +138,7 @@ fun MediaItemRow(
     onSwitchMode: (() -> Unit)? =
         LocalItemActions.current.takeIf { item.offersListenAndWatch(pillar) }.bind { switchMode(item) },
     /** True when the mode is audio, so the action reads "Watch with video" instead. */
-    audioMode: Boolean = LocalItemActions.current?.audioMode == true,
+    audioMode: Boolean? = null,
     /** Defaults to the app-wide play state, so no screen has to plumb it. */
     playState: PlayState = playStateOf(item.id),
     /** Marks the item played or unplayed by hand — AntennaPod's most-used action. */
@@ -244,7 +244,7 @@ fun MediaItemRow(
             onDownload = sheetDownload,
             onDeleteDownload = sheetDeleteDownload,
             onSwitchMode = switchMode,
-            audioMode = audioMode,
+            audioMode = audioMode ?: (LocalItemActions.current?.audioModeFor(item.id) == true),
             onGoToSource = onGoToSource,
             sourcePillar = pillar,
             onMoveToTop = onMoveToTop,

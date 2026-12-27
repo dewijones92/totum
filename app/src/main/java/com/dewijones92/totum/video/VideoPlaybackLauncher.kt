@@ -298,6 +298,7 @@ class VideoPlaybackLauncher(
             skipSegments = resolved.skipSegments,
             audioUrl = audioUrl,
             subtitles = captionsFor(resolved, url),
+            audioOnly = !wantsPicture,
             pinnedPicture = chosenQuality(resolved)?.pinnedPicture.takeIf { wantsPicture },
         )
         return true
@@ -382,7 +383,7 @@ class VideoPlaybackLauncher(
         // resume an hour in restarted from zero whenever the mode was audio -- which every diagnostics
         // report from Dewi's phone says it is.
         val soundWanted = audioOnly || (!attempt.forceVideo && audioPreferred(listing))
-        if (soundWanted && resolved.audioOnlyUrl != null) {
+        if (soundWanted) {
             if (audioOnly) {
                 Diag.log(
                     "playback",
@@ -486,7 +487,11 @@ class VideoPlaybackLauncher(
     }
 
     /** Plays [resolved] as video at the best allowed quality — the shared play/"Watch" path. */
-    private fun playVideoQuality(resolved: VideoResolver.Resolved, startPositionMs: Long = 0) {
+    private fun playVideoQuality(
+        resolved: VideoResolver.Resolved,
+        startPositionMs: Long = 0,
+        audioOnly: Boolean = false,
+    ) {
         // Every hand-off to the player claims the newest play, so "Watch" and a quality change
         // supersede a resolve still in flight just as a fresh tap does.
         beginPlay()
@@ -496,9 +501,9 @@ class VideoPlaybackLauncher(
         val selected = chosen?.id ?: resolved.qualities.firstOrNull { it.videoUrl == resolved.item.mediaUrl }?.id
         _quality.value = QualityState(
             options = resolved.qualities,
-            selectedId = selected,
-            canListen = resolved.audioOnlyUrl != null,
-            listening = false,
+            selectedId = selected.takeUnless { audioOnly },
+            canListen = true,
+            listening = audioOnly,
             audioTracks = resolved.audioTracks,
             audioLanguage = resolved.audioLanguage,
         )
@@ -510,6 +515,7 @@ class VideoPlaybackLauncher(
             "${resolved.item.id.value} stream ${pictureLine(resolved, chosen)}" +
                 " audio ${(chosen?.audio ?: AudioTrackTag.Unknown).label}" +
                 (if (chosen?.audioUrl != null) " (merged)" else " (one stream)") +
+                (if (audioOnly) " [dewidebug picture track off]" else "") +
                 "; ${resolved.audioTracks.size} track(s) offered" + liveChoice(resolved, chosen) +
                 // Whether the URLs about to play have been through the `n` solve. Without this a
                 // report cannot tell "it stopped a minute in" apart from "it was never going to
@@ -526,8 +532,9 @@ class VideoPlaybackLauncher(
                 audioUrl = chosen.audioUrl,
                 subtitles = resolved.subtitles,
                 startPositionMs = startPositionMs,
-                videoLadder = resolved.castLadder(),
-                pinnedPicture = chosen.pinnedPicture,
+                audioOnly = audioOnly,
+                videoLadder = if (audioOnly) emptyList() else resolved.castLadder(),
+                pinnedPicture = chosen.pinnedPicture.takeUnless { audioOnly },
             )
         } else {
             playback.play(
@@ -535,6 +542,7 @@ class VideoPlaybackLauncher(
                 skipSegments = resolved.skipSegments,
                 subtitles = resolved.subtitles,
                 startPositionMs = startPositionMs,
+                audioOnly = audioOnly,
             )
         }
     }
@@ -603,10 +611,15 @@ class VideoPlaybackLauncher(
             return
         }
         val audio = resolved.audioOnlyUrl ?: run {
-            // Said out loud rather than returning silently: "listen mode is a bit weird with
-            // torrents" was exactly this — the control appeared to do nothing, and nothing in a
-            // report explained why.
-            Diag.log("playback", "${resolved.item.id.value} has no audio-only stream; cannot listen")
+            if (_quality.value.listening) {
+                Diag.log("playback", "dewidebug ${resolved.item.id.value} already listening with picture off")
+                return
+            }
+            Diag.log(
+                "playback",
+                "dewidebug ${resolved.item.id.value} has no audio-only stream; listening with picture track off",
+            )
+            playVideoQuality(resolved, fromMs, audioOnly = true)
             return
         }
         // Claimed like any other play: switching to Listen by hand has to supersede a resolve
@@ -629,6 +642,7 @@ class VideoPlaybackLauncher(
             skipSegments = resolved.skipSegments,
             subtitles = resolved.subtitles,
             startPositionMs = fromMs,
+            audioOnly = true,
         )
     }
 
@@ -683,7 +697,7 @@ class VideoPlaybackLauncher(
             )
             return
         }
-        if (resolved.isOneStream) {
+        if (resolved.isOneStream && !_quality.value.listening) {
             // Nothing to switch TO. A torrent is a single file carrying both tracks, so
             // re-preparing it changes nothing except losing your place — measured 2026-08-02,
             // report 0.1.317: toggling the mode on a Pond Show episode restarted it at 20ms

@@ -119,5 +119,7 @@ internal fun QualitySelector(quality: QualityControl, modifier: Modifier = Modif
     }
 }
 
-internal fun QualityControl.offersListenOrWatch(hasVideo: Boolean, hasPictureTrack: Boolean = false): Boolean =
-    canListen && (hasVideo || listening) || hasPictureTrack
+internal fun QualityControl.offersListenOrWatch(
+    hasVideo: Boolean = false,
+    hasPictureTrack: Boolean = false,
+): Boolean = canListen || hasVideo || hasPictureTrack

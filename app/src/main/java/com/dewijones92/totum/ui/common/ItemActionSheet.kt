@@ -50,7 +50,7 @@ internal fun ItemActionSheet(
             .takeIf { local !is DownloadState.Downloaded && local !is DownloadState.Downloading },
         onDeleteDownload = { actions.deleteDownload(item.id) }.takeIf { local is DownloadState.Downloaded },
         onSwitchMode = { actions.switchMode(item) }.takeIf { item.offersListenAndWatch(pillar) },
-        audioMode = actions.audioMode,
+        audioMode = actions.audioModeFor(item.id),
         onGoToSource = actions.sourceLink(item),
         sourcePillar = pillar,
         onMoveToTop = queued?.onMoveToTop,

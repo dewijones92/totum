@@ -15,6 +15,8 @@ import com.dewijones92.totum.ytdlp.YtDlpEngine
 import com.dewijones92.totum.ytdlp.fake.FakeYtDlpEngine
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -87,15 +89,31 @@ class ListenModeSingleStreamTest {
         assertEquals("watch must not replay a one-stream item", afterPlay, playback.played.size)
     }
 
-    /** Listen has nothing to switch to either, and must leave playback exactly alone. */
     @Test
-    fun `switching to listen does not re-prepare a single-stream item`() = runTest {
+    fun `switching to listen on a single-stream video turns the picture off and Watch brings it back`() = runTest {
         val launcher = launcher()
         launcher.play(listing, watchUrl)
-        val afterPlay = playback.played.size
+        playback.seekTo(SEEK_MS)
+        assertTrue(launcher.quality.value.canListen)
+        assertFalse(launcher.quality.value.listening)
+        assertFalse(playback.lastAudioOnly)
 
         launcher.listen()
+        val afterListen = playback.played.size
+        assertTrue(launcher.quality.value.listening)
+        assertTrue(playback.lastAudioOnly)
+        assertEquals(SEEK_MS, playback.lastStartPositionMs)
 
-        assertEquals("listen must not replay a one-stream item", afterPlay, playback.played.size)
+        launcher.listen()
+        assertEquals("listening again must not re-prepare", afterListen, playback.played.size)
+
+        launcher.watch()
+        assertFalse(launcher.quality.value.listening)
+        assertFalse(playback.lastAudioOnly)
+        assertEquals(SEEK_MS, playback.lastStartPositionMs)
+    }
+
+    private companion object {
+        const val SEEK_MS = 12_000L
     }
 }
