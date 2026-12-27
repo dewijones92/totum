@@ -1,16 +1,20 @@
 package com.dewijones92.totum.ui.kids
 
 import com.dewijones92.totum.kids.Clip
+import com.dewijones92.totum.kids.CountRound
 import com.dewijones92.totum.kids.Effort
 import com.dewijones92.totum.kids.FindRound
 import com.dewijones92.totum.kids.Game
 import com.dewijones92.totum.kids.KidsSettings
 import com.dewijones92.totum.kids.Language
 import com.dewijones92.totum.kids.ListenRound
+import com.dewijones92.totum.kids.Noise
 import com.dewijones92.totum.kids.PairsRound
+import com.dewijones92.totum.kids.Pick
 import com.dewijones92.totum.kids.Picture
 import com.dewijones92.totum.kids.Progress
 import com.dewijones92.totum.kids.Question
+import com.dewijones92.totum.kids.Reward
 import com.dewijones92.totum.kids.Round
 import com.dewijones92.totum.kids.Rounds
 import com.dewijones92.totum.kids.SilentKidsVoice
@@ -22,7 +26,9 @@ import com.dewijones92.totum.kids.mango.Happening
 import com.dewijones92.totum.kids.mango.Heart
 import com.dewijones92.totum.kids.mango.Mood
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.random.Random
 
@@ -172,13 +178,77 @@ class VisitTest {
     }
 
     @Test
-    fun `on a low screen there are never six pairs`() {
-        val top = Progress().set(Skill.of(Game.PAIRS, Language.WELSH), Step.FOURTH)
-        val visit = Visit(Rounds(KidsSettings(), Random(1), progress = { top }), voice)
-        listOf(true to 4, false to 6).forEach { (low, pairs) ->
-            visit.fits(low)
-            visit.play(Game.PAIRS)
-            assertEquals(pairs, visit.round!!.wagons)
+    fun `on a low screen there are never more than four pairs`() {
+        listOf(Step.FOURTH to 5, Step.FIFTH to 6, Step.SIXTH to 6).forEach { (step, full) ->
+            val top = Progress().set(Skill.of(Game.PAIRS, Language.WELSH), step)
+            val visit = Visit(Rounds(KidsSettings(), Random(1), progress = { top }), voice)
+            listOf(true to 4, false to full).forEach { (low, pairs) ->
+                visit.fits(low)
+                visit.play(Game.PAIRS)
+                assertEquals("$step low=$low", pairs, visit.round!!.wagons)
+            }
         }
+    }
+
+    @Test
+    fun `right and wrong taps play chime and nudge cues, track marks and update streak`() {
+        fun picture(id: String) = Words[WordId(id)].let { Picture(it, it.pictures.first()) }
+        val (dog, train, egg) = listOf("dog", "train", "egg").map(::picture)
+        val round = FindRound(
+            Language.WELSH,
+            listOf(Question(dog, listOf(train, egg), place = 0), Question(egg, listOf(dog, train), place = 0)),
+            offered = 3,
+        )
+        val game = Visit(Rounds(KidsSettings(), Random(1)), voice, round)
+        game.tap(1)
+        assertEquals(Noise.NUDGE.sound, voice.before.last())
+        assertEquals(Pick.SOMETHING_ELSE, game.feedback!!.pick)
+        assertEquals(CardMark.TRY_AGAIN, markOf(round, 1, game.feedback))
+        assertEquals(CardMark.NONE, markOf(round, 0, game.feedback))
+        assertEquals(0, game.streak.current)
+
+        game.tap(2)
+        assertEquals(CardMark.DIMMED, markOf(round, 1, game.feedback))
+        assertEquals(CardMark.TRY_AGAIN, markOf(round, 2, game.feedback))
+        assertTrue((game.round as FindRound).hintReady)
+
+        game.tap(0)
+        assertEquals(Noise.CHIME.sound, voice.before.last())
+        assertEquals(CardMark.RIGHT, markOf(round, 0, game.feedback))
+        assertEquals(CardMark.NONE, markOf(game.round!!, 0, game.feedback))
+
+        game.tap(0)
+        assertEquals(1, game.streak.current)
+        assertFalse(game.streak.broken)
+    }
+
+    @Test
+    fun `pairs and count marks reflect matched, mismatched and counted cards`() {
+        fun picture(id: String) = Words[WordId(id)].let { Picture(it, it.pictures.first()) }
+        val (dog, train) = listOf("dog", "train").map(::picture)
+        val pairs = PairsRound(Language.WELSH, listOf(dog, train, dog, train))
+        val mismatched = pairs.tap(0).round.tap(1).round
+        assertEquals(CardMark.TRY_AGAIN, markOf(mismatched, 0, null))
+        assertEquals(CardMark.TRY_AGAIN, markOf(mismatched, 1, null))
+        val matched = mismatched.tap(2).round.tap(0).round
+        assertEquals(CardMark.RIGHT, markOf(matched, 0, null))
+        assertEquals(CardMark.RIGHT, markOf(matched, 2, null))
+
+        val count = CountRound(Language.WELSH, "🦆", Words.numbers.take(4)).tap(2).round
+        assertEquals(CardMark.RIGHT, markOf(count, 2, null))
+        assertEquals(CardMark.NONE, markOf(count, 0, null))
+    }
+
+    @Test
+    fun `unlocked rewards refresh on the visit after a finished round`() {
+        var progress = Progress(cleanRounds = 1).set(Skill.of(Game.FIND, Language.WELSH), Step.SECOND)
+        val round = CountRound(Language.WELSH, "🦆", Words.numbers.take(3))
+        val game = Visit(Rounds(KidsSettings(), Random(1), progress = { progress }), voice, round) { _, _ ->
+            progress = progress.copy(rewards = setOf(Reward.STAR_TRAIL))
+            false
+        }
+        assertEquals(emptySet<Reward>(), game.rewards)
+        repeat(3) { game.tap(it) }
+        assertEquals(setOf(Reward.STAR_TRAIL), game.rewards)
     }
 }

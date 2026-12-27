@@ -139,10 +139,20 @@
         <item quantity="other">%1$d cards of one kind</item>
     </plurals>
     <string name="kids_level_count">counting to %1$d</string>
+    <string name="kids_level_count_grouped">counting two groups to %1$d</string>
     <plurals name="kids_level_pairs">
         <item quantity="one">%1$d pair</item>
         <item quantity="other">%1$d pairs</item>
     </plurals>
+    <plurals name="kids_level_pairs_alike">
+        <item quantity="one">%1$d pair of one kind</item>
+        <item quantity="other">%1$d pairs of one kind</item>
+    </plurals>
+    <string name="kids_rewards_title">⭐ Train and plane extras</string>
+    <string name="kids_reward_star_trail">⭐ Golden star trail unlocked</string>
+    <string name="kids_reward_bunting">🎏 Festive bunting unlocked</string>
+    <string name="kids_reward_golden_wheel">✨ Golden wheels and star emblem unlocked</string>
+    <string name="kids_reward_rainbow_steam">🌈 Rainbow steam and sky trail unlocked</string>
     <plurals name="kids_level_listen">
         <item quantity="one">%1$d new word in a round</item>
         <item quantity="other">%1$d new words in a round</item>

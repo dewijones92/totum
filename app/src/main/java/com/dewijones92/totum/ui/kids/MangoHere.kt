@@ -63,6 +63,8 @@ internal class Mascot(private val clock: FloatState, private val squeaks: (Mood)
     var redrawn by mutableIntStateOf(0)
     var cheers = false
         private set
+    var curious = false
+        private set
     var still: Boolean by mango::still
 
     private fun nowMs(): Long =
@@ -98,6 +100,7 @@ internal class Mascot(private val clock: FloatState, private val squeaks: (Mood)
         val mood = mango.mood(now)
         if (mood == before) return
         cheers = mood == Mood.Cheers
+        curious = mood == Mood.Curious
         felt++
         if (!mood.tellsHowAChildPlays) Diag.log(KidsCorner.TAG, "Mango: $mood")
         squeaks(mood)

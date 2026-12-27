@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dewijones92.totum.kids.DriverSeen
 import com.dewijones92.totum.kids.Face
+import com.dewijones92.totum.theme.KidsGold
 import com.dewijones92.totum.theme.KidsInk
 import com.dewijones92.totum.theme.KidsLight
 
@@ -67,10 +68,11 @@ internal fun rememberCrew(): Crew {
     }
 }
 
-internal fun DrawScope.drawCrew(crew: Crew, foot: Offset, side: Float) {
+internal fun DrawScope.drawCrew(crew: Crew, foot: Offset, side: Float, golden: Boolean = false) {
     crew.face?.let { face ->
         val middle = foot + Offset(side * 0.247f, -side * 0.64f)
-        val round = side * 0.17f
+        val round = side * 0.2f
+        if (golden) drawCircle(KidsGold, round * 1.24f, middle)
         drawCircle(KidsLight, round * 1.14f, middle)
         drawFace(face, middle, round, crew.photo)
     }

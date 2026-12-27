@@ -43,8 +43,9 @@ internal fun Garland(game: Game, flying: Int, newest: Boolean, side: Dp) {
             .testTag("$KIDS_GARLAND_TAG${game.name.lowercase()}")
             .drawBehind {
                 drawPath(rope(), KidsTrunk, style = Stroke(size.height * 0.07f))
+                val slots = maxOf(MOST_PENNANTS, flying)
                 repeat(flying) { nth ->
-                    hung(nth, KidsPennants[nth % KidsPennants.size], if (nth == flying - 1) grown.value else 1f)
+                    hung(nth, slots, KidsPennants[nth % KidsPennants.size], if (nth == flying - 1) grown.value else 1f)
                 }
             },
     )
@@ -55,8 +56,8 @@ private fun DrawScope.rope() = Path().apply {
     quadraticTo(center.x, size.height * (HANGS_AT + 2 * SAGS), size.width, size.height * HANGS_AT)
 }
 
-private fun DrawScope.hung(nth: Int, colour: Color, grown: Float) {
-    val slot = size.width * (1f - 2 * BESIDE) / MOST_PENNANTS
+private fun DrawScope.hung(nth: Int, slots: Int, colour: Color, grown: Float) {
+    val slot = size.width * (1f - 2 * BESIDE) / slots
     val side = minOf(slot * 0.9f, size.height * 0.55f)
     val middle = size.width * BESIDE + slot * (nth + 0.5f)
     val along = middle / size.width

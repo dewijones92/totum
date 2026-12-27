@@ -30,7 +30,7 @@ internal fun MangoPeeksIn(look: Look) {
     val way = remember { Animatable(0f) }
     val there by remember { derivedStateOf { way.value > 0f } }
     LaunchedEffect(mascot.felt) {
-        if (mascot.cheers) {
+        if (mascot.cheers || mascot.curious) {
             way.animateTo(1f, tween(COMES_MS))
             delay(STAYS_MS)
         }

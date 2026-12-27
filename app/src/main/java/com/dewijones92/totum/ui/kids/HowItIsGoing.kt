@@ -34,6 +34,7 @@ import com.dewijones92.totum.kids.KidsSettings
 import com.dewijones92.totum.kids.Ladder
 import com.dewijones92.totum.kids.Level
 import com.dewijones92.totum.kids.Progress
+import com.dewijones92.totum.kids.Reward
 import com.dewijones92.totum.kids.Skill
 import com.dewijones92.totum.kids.Step
 import java.time.LocalDate
@@ -43,6 +44,7 @@ internal fun LazyListScope.howItIsGoing(corner: KidsCorner, settings: KidsSettin
     items(Game.entries.filter { it in settings.games }, key = { "going ${it.name}" }) { game ->
         GameCard(corner, game, settings, progress)
     }
+    if (progress.rewards.isNotEmpty()) item { RewardsCard(progress.rewards) }
     item { WordsCard(corner, settings, progress) }
     item { JourneyCard(corner) }
 }
@@ -127,12 +129,36 @@ private fun whatItIs(game: Game, step: Step): String {
     val rung = Ladder.rung(game, step)
     return when {
         rung == null -> Ladder.newWords(step).let { pluralStringResource(R.plurals.kids_level_listen, it, it) }
-        rung.alike -> pluralStringResource(R.plurals.kids_level_find_alike, rung.sizes.last, rung.sizes.last)
+        game == Game.FIND && rung.alike ->
+            pluralStringResource(R.plurals.kids_level_find_alike, rung.sizes.last, rung.sizes.last)
+        game == Game.COUNT && rung.grouped -> stringResource(R.string.kids_level_count_grouped, rung.sizes.last)
         game == Game.COUNT -> stringResource(R.string.kids_level_count, rung.sizes.last)
+        game == Game.PAIRS && rung.alike ->
+            pluralStringResource(R.plurals.kids_level_pairs_alike, rung.sizes.last, rung.sizes.last)
         game == Game.PAIRS -> rung.sizes.last.let { pluralStringResource(R.plurals.kids_level_pairs, it, it) }
         else -> rung.sizes.last.let { pluralStringResource(R.plurals.kids_level_find, it, it) }
     }
 }
+
+@Composable
+private fun RewardsCard(rewards: Set<Reward>) = PageCard(Modifier.testTag(KIDS_REWARDS_CARD_TAG)) {
+    Text(
+        text = stringResource(R.string.kids_rewards_title),
+        style = MaterialTheme.typography.titleMedium,
+        modifier = Modifier.padding(horizontal = 16.dp),
+    )
+    Reward.entries.filter { it in rewards }.forEach { reward ->
+        Note(stringResource(reward.label))
+    }
+}
+
+private val Reward.label: Int
+    get() = when (this) {
+        Reward.STAR_TRAIL -> R.string.kids_reward_star_trail
+        Reward.FESTIVE_BUNTING -> R.string.kids_reward_bunting
+        Reward.GOLDEN_WHEEL -> R.string.kids_reward_golden_wheel
+        Reward.RAINBOW_STEAM -> R.string.kids_reward_rainbow_steam
+    }
 
 @Composable
 private fun JourneyCard(corner: KidsCorner) = PageCard(Modifier.testTag(KIDS_JOURNEY_CARD_TAG)) {
@@ -147,4 +173,5 @@ private fun JourneyCard(corner: KidsCorner) = PageCard(Modifier.testTag(KIDS_JOU
 
 internal const val KIDS_LEVEL_TAG = "kids-level-"
 internal const val KIDS_JOURNEY_CARD_TAG = "kids-journey-card"
+internal const val KIDS_REWARDS_CARD_TAG = "kids-rewards-card"
 private const val DAYS_IN_A_WEEK = 7
