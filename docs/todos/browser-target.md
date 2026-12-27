@@ -4,7 +4,7 @@ kind: todo
 status: built 2026-11-13, Batch B P9 (home network; away from home decided and not built; see the ADR)
 batch: B (2026-11), P9
 priority: high
-updated: 2026-11-14
+updated: 2026-12-26
 ---
 
 # 🖥️ A browser is a Play on… target
@@ -54,6 +54,15 @@ worded "was closed"; a browser's sleep timer has a volume to fade from (the page
 both play (newest wins); ids are unguessable, a seek does not say whether an id exists, silent browsers are forgotten; no key in a log
 or in a browser's hands; a browser is not offered away from home; the picker says "🏠 Home devices unreachable" instead of falling back
 silently.
+
+## A page that cannot play says so (2026-12-26, ADR 201's contract)
+
+The page told an error and nobody acted on it, so an item it could not play stood still for ever. Now it marks what it cannot play
+(`cannot-play:<kind>:<detail>`, read by `PageFailure`), and the item ends as failed with its reason, as on every other device: the
+Pi's queue moves on. Waiting for a tap is not a failure, and neither is a load that another one overtook. The network breaking off
+in the middle is only logged, because the page may still have minutes to play. Not yet: a photo the page cannot show is marked too,
+but a photo carries no load number, so its failure goes no further than the log. The PC screen the phone serves (`ScreenPlayer`)
+does not act on a failure either.
 
 ## Owed (real devices)
 

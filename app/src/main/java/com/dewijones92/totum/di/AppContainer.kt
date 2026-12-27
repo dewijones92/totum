@@ -27,6 +27,7 @@ import com.dewijones92.totum.cast.AndroidNearbyScanner
 import com.dewijones92.totum.cast.CastTarget
 import com.dewijones92.totum.cast.DeviceSendPorts
 import com.dewijones92.totum.cast.NearbyDeviceController
+import com.dewijones92.totum.cast.RememberingScanner
 import com.dewijones92.totum.cast.SharedPrefsAirPlayCredentialStore
 import com.dewijones92.totum.cast.nearbySearchWanted
 import com.dewijones92.totum.cast.settleCastHandOver
@@ -375,6 +376,7 @@ import com.dewijones92.totum.playback.StreamHold
 import com.dewijones92.totum.playback.TvRefusals
 import com.dewijones92.totum.playback.activeModesFor
 import com.dewijones92.totum.playback.cast.LocalManifests
+import com.dewijones92.totum.playback.cast.PrefsPairedTvs
 import com.dewijones92.totum.playback.cast.ScreenQueues
 import com.dewijones92.totum.playback.cast.VideoHeightProbe
 import com.dewijones92.totum.playback.cast.castTools
@@ -1271,18 +1273,24 @@ class DefaultAppContainer(
         )
     }
 
+    private val pairedTvs by lazy { PrefsPairedTvs(context) }
+
     override val nearbyDevices: NearbyDeviceController by lazy {
         NearbyDeviceController(
-            scanner = AndroidNearbyScanner(
-                context = context,
-                homeTargets = targets.targets,
-                atHome = targets.atHome,
-                scope = applicationScope,
-                searchWanted = nearbySearchWanted(
-                    kidLocked = kidLock.locked,
-                    castingTo = CastTarget.device,
-                    nearbyPlayingOn = playbackController.nearbyDeviceName,
+            scanner = RememberingScanner(
+                search = AndroidNearbyScanner(
+                    context = context,
+                    homeTargets = targets.targets,
+                    atHome = targets.atHome,
+                    scope = applicationScope,
+                    searchWanted = nearbySearchWanted(
+                        kidLocked = kidLock.locked,
+                        castingTo = CastTarget.device,
+                        nearbyPlayingOn = playbackController.nearbyDeviceName,
+                    ),
                 ),
+                tvs = pairedTvs,
+                scope = applicationScope,
             ),
             credentials = SharedPrefsAirPlayCredentialStore(context),
             playbackController = playbackController,
@@ -1297,6 +1305,7 @@ class DefaultAppContainer(
                 homeDevicePicks = targets.devicePicks,
             ),
             scope = applicationScope,
+            tvs = pairedTvs,
         )
     }
 
@@ -1898,7 +1907,7 @@ class DefaultAppContainer(
     // collectAsStateWithLifecycle, which stops collecting when the activity stops — so a
     // phone in a pocket never advanced (proven: a 7-minute gap between an item ending
     // and the decision being reached).
-    private fun startAutoAdvance() {
+    private val autoAdvancer by lazy {
         AutoAdvancer(
             events = playbackController.events,
             advance = { playbackQueue.continueInKind() },
@@ -1912,7 +1921,11 @@ class DefaultAppContainer(
             sleepsAfter = sleepTimer::firesAfter,
             explore = { ended -> KidRules.explores(kidLock.playsForKids.value) && exploreMode.afterEnded(ended) },
             otherKindLeft = playbackQueue::onlyOtherKindAhead,
-        ).start()
+        )
+    }
+
+    private fun startAutoAdvance() {
+        autoAdvancer.start()
         TvRefusals(
             events = playbackController.events,
             queue = playbackQueue,
@@ -2210,6 +2223,7 @@ class DefaultAppContainer(
                     sourceArtwork = sourceArtworkNow,
                 ),
                 applicationScope,
+                choosesNext = { autoAdvancer.choosesNext },
             ),
         )
         announceScreens(this, httpClient, context)
