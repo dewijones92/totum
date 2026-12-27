@@ -142,6 +142,7 @@
   let after = 0;
   let unlocked = false;
   let lastError = '';
+  let cannot = '';
   let player = null;
 
   const STOP_SHOWN_AFTER_MS = 1500;
@@ -531,12 +532,28 @@
     readQueue({});
   }
 
+  function cannotPlay(kind, detail) { cannot = 'cannot-play:' + kind + ':' + detail; }
+
+  function wentWrong(error, whileLoading) {
+    const known = shaka.util.Error;
+    const fetching = error.category === known.Category.NETWORK;
+    lastError = 'shaka ' + error.code;
+    if (error.code === known.Code.LOAD_INTERRUPTED) return;
+    if (whileLoading && fetching) cannotPlay('FETCH', lastError);
+    else if (whileLoading || (error.severity === known.Severity.CRITICAL && !fetching)) cannotPlay(error.code ? 'FORMAT' : 'OTHER', lastError);
+  }
+
+  function playRefused(e, otherwise) {
+    if (e.name === 'NotSupportedError' && player && player.getAssetUri()) cannotPlay('FORMAT', e.message);
+    else lastError = otherwise + ': ' + e.message;
+  }
+
   function unlock() {
     unlocked = true;
     tap.classList.remove('on');
     video.muted = false;
     if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
-    video.play().catch((e) => { lastError = 'play refused: ' + e.message; });
+    video.play().catch((e) => playRefused(e, 'play refused'));
   }
   tap.addEventListener('click', unlock);
 
@@ -548,13 +565,14 @@
 
   function showPicture(command) {
     clearTimeout(stopTimer);
+    cannot = '';
     video.pause();
     stage.classList.remove('on');
     bar.classList.remove('on');
     tap.classList.remove('on');
     document.getElementById('wait').style.display = 'none';
     const given = new URL(command.url);
-    picture.onerror = () => { lastError = 'the picture did not load'; };
+    picture.onerror = () => cannotPlay('PICTURE', '');
     picture.src = command.direct ? command.url : location.origin + given.pathname + given.search;
     photo.classList.add('on');
     say('🖼️ ' + (command.title || 'A picture from Totum'));
@@ -572,18 +590,19 @@
     clearTimeout(stopTimer);
     hidePicture();
     currentLoad = command.load || 0;
+    cannot = '';
     if (!player) {
       shaka.polyfill.installAll();
       player = new shaka.Player();
       await player.attach(video);
-      player.addEventListener('error', (e) => { lastError = 'shaka ' + (e.detail && e.detail.code); });
+      player.addEventListener('error', (e) => wentWrong(e.detail || {}, false));
     }
     stage.classList.add('on');
     bar.classList.add('on');
     document.getElementById('wait').style.display = 'none';
     const given = new URL(command.url);
     const address = command.direct ? command.url : location.origin + given.pathname + given.search;
-    await player.load(address, (command.pos || 0) / 1000);
+    try { await player.load(address, (command.pos || 0) / 1000); } catch (e) { wentWrong(e, true); throw e; }
     video.playbackRate = command.rate || 1;
     if (command.subs) player.selectTextLanguage(command.subs), player.setTextTrackVisibility(true);
     else player.setTextTrackVisibility(false);
@@ -593,7 +612,7 @@
 
   function start() {
     if (!unlocked) tap.classList.add('on');
-    video.play().catch((e) => { tap.classList.add('on'); lastError = 'play needs a click: ' + e.message; });
+    video.play().catch((e) => { playRefused(e, 'play needs a click'); tap.classList.toggle('on', !cannot); });
   }
 
   async function apply(command) {
@@ -611,6 +630,7 @@
         return;
       case 'volume': video.volume = Math.min(1, Math.max(0, command.level)); return;
       case 'stop':
+        cannot = '';
         video.pause();
         if (player) await player.unload();
         clearTimeout(stopTimer);
@@ -693,6 +713,7 @@
   setInterval(() => {
     if (!id || replaced) return;
     const buffering = !video.paused && video.readyState < 3;
+    const told = cannot;
     api('state', {
       id,
       pos: Math.round(video.currentTime * 1000),
@@ -700,10 +721,11 @@
       playing: !video.paused && !video.ended ? 1 : 0,
       buffering: buffering ? 1 : 0,
       ended: video.ended ? 1 : 0,
-      error: lastError,
+      error: told || lastError,
       vol: Math.round(video.volume * 100),
     }).then((reply) => {
       if (reply.status === 409) { replacedByAnotherTab(); return null; }
+      if (reply.ok && cannot === told) cannot = '';
       return reply.ok ? reply.json() : null;
     }).then((body) => { if (body) { showNow(body.now); queueVersionSeen(body.queue); } }).catch(() => {});
     lastError = '';

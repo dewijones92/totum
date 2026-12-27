@@ -1,0 +1,61 @@
+package com.dewijones92.totum.playback.cast.tv
+
+import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.playback.cast.Http
+import com.dewijones92.totum.playback.cast.SCREEN_WRONG_KEY
+import com.dewijones92.totum.playback.cast.control.UpnpAnswer
+import com.dewijones92.totum.playback.cast.control.UpnpHttp
+import java.io.IOException
+import java.net.URI
+import java.util.concurrent.atomic.AtomicInteger
+
+internal class TvLine(
+    private val invitation: TvInvitation,
+    private val facts: TvFacts,
+    private val polls: UpnpHttp,
+    private val calls: UpnpHttp,
+) {
+    private val tab = TvPairing.randomId()
+    private val unanswered = AtomicInteger()
+
+    val phone: String get() = invitation.phone.name
+
+    fun hello(): UpnpAnswer? = call(
+        "hello",
+        "name" to facts.name,
+        "codecs" to facts.codecs,
+        "height" to facts.height?.toString().orEmpty(),
+    )
+
+    fun poll(after: Long): UpnpAnswer? = attempt(polls, "poll", listOf("after" to after.toString()))
+
+    fun call(name: String, vararg query: Pair<String, String>): UpnpAnswer? = attempt(calls, name, query.asList())
+
+    fun sentAway(answer: UpnpAnswer): Boolean =
+        answer.status == Http.FORBIDDEN || answer.status == Http.CONFLICT || SCREEN_WRONG_KEY in answer.body
+
+    fun ownAddress(url: String): String? {
+        val given = runCatching { URI(url) }.getOrNull() ?: return null
+        val path = given.rawPath.orEmpty()
+        if (STREAM_PATHS.none(path::startsWith)) return null
+        return invitation.base + path + given.rawQuery?.let { "?$it" }.orEmpty()
+    }
+
+    private fun attempt(http: UpnpHttp, name: String, query: List<Pair<String, String>>): UpnpAnswer? = try {
+        val own = listOf("key" to invitation.key, "id" to facts.id, "tab" to tab)
+        http.get(invitation.base + TvWire.path("/screen/$name", own + query)).also { unanswered.set(0) }
+    } catch (e: IOException) {
+        val inARow = unanswered.incrementAndGet()
+        if (inARow == 1 || inARow % LOG_EVERY == 0) {
+            val why = "${e.javaClass.simpleName}: ${e.message}"
+            Diag.warn(TAG, "dewidebug \"$phone\" did not answer $name ($why) [in a row=$inARow]")
+        }
+        null
+    }
+
+    private companion object {
+        const val TAG = "tv-receiver"
+        const val LOG_EVERY = 20
+        val STREAM_PATHS = listOf("/c/", "/p/")
+    }
+}

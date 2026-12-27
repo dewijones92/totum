@@ -153,6 +153,7 @@ import com.dewijones92.totum.playback.NoOpPlaybackProgressStore
 import com.dewijones92.totum.playback.PlaybackController
 import com.dewijones92.totum.playback.PlaybackProgressStore
 import com.dewijones92.totum.playback.SleepTimer
+import com.dewijones92.totum.playback.cast.tv.PairedTvsInMemory
 import com.dewijones92.totum.playback.fake.FakePlaybackController
 import com.dewijones92.totum.playlists.CopiesOfFiles
 import com.dewijones92.totum.playlists.SharedPlaylists
@@ -480,9 +481,10 @@ class FakeAppContainer(
             phonePicked = { nearbyDevices.giveUp("this phone was chosen") },
         )
     }
+    val nearbyScanner: EmptyNearbyScanner = EmptyNearbyScanner()
     override val nearbyDevices: NearbyDeviceController by lazy {
         NearbyDeviceController(
-            scanner = EmptyNearbyScanner(),
+            scanner = nearbyScanner,
             credentials = InMemoryAirPlayCredentialStore(),
             playbackController = playbackController,
             selectPhoneTarget = { targets.select(null) },
@@ -496,6 +498,7 @@ class FakeAppContainer(
                 homeDevicePicks = targets.devicePicks,
             ),
             scope = applicationScope,
+            tvs = PairedTvsInMemory("this-phone", "This phone"),
         )
     }
     override val deviceMarks: com.dewijones92.totum.targets.DeviceMarks by lazy {

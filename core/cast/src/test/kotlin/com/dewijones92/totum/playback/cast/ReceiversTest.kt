@@ -26,10 +26,12 @@ class ReceiversTest {
     }
 
     @Test
-    fun `what a browser said it plays is told as said by it`() {
+    fun `what a screen said it plays is told as said by it`() {
         val screen = CastScreen("a PC", setOf(VideoCodecFamily.VP9), 1440, known = false)
 
-        assertEquals(Plays.SaidByIt(listOf(Shape("VP9", height = 1440))), screen.plays(saidByIt = true))
+        val said = Plays.SaidByIt(listOf(Shape("VP9", height = 1440)))
+        assertEquals(said, screen.plays(saidByIt = true))
+        assertEquals("before anything known of its model", said, found.receiver("webOS TV", screen).plays)
     }
 
     @Test
@@ -41,6 +43,7 @@ class ReceiversTest {
                 DiscoveredProtocol.CHROMECAST to SendWay.CHROMECAST,
                 DiscoveredProtocol.DLNA to SendWay.DLNA,
                 DiscoveredProtocol.AIRPLAY to SendWay.AIRPLAY,
+                DiscoveredProtocol.TOTUM_TV to SendWay.TOTUM_TV,
             ),
             ways,
         )

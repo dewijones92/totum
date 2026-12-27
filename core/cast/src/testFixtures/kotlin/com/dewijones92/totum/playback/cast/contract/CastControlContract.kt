@@ -21,7 +21,7 @@ public abstract class CastControlContract {
     protected open val gaps: Map<CastPromise, String> get() = emptyMap()
 
     @Test
-    public fun `an item starts at the place it was left`(): Unit = promise(CastPromise.STARTS_AT_ITS_PLACE) {
+    public fun anItemStartsAtThePlaceItWasLeft(): Unit = promise(CastPromise.STARTS_AT_ITS_PLACE) {
         connect()
         load(startAtMs = LATER_MS)
 
@@ -29,7 +29,7 @@ public abstract class CastControlContract {
     }
 
     @Test
-    public fun `what is paused stays paused until play is pressed`(): Unit = promise(CastPromise.PAUSED_STAYS_PAUSED) {
+    public fun whatIsPausedStaysPausedUntilPlayIsPressed(): Unit = promise(CastPromise.PAUSED_STAYS_PAUSED) {
         playsAt(EARLY_MS)
 
         control.pause(true)
@@ -44,7 +44,7 @@ public abstract class CastControlContract {
     }
 
     @Test
-    public fun `a pause by the TV's own remote is told once`(): Unit = promise(CastPromise.FOLLOWS_THE_TVS_OWN_REMOTE) {
+    public fun aPauseByTheTVsOwnRemoteIsToldOnce(): Unit = promise(CastPromise.FOLLOWS_THE_TVS_OWN_REMOTE) {
         playsAt(EARLY_MS)
         eventually("the start is told") { told.isNotEmpty() }
         assertEquals(listOf(true), told.toList())
@@ -58,7 +58,7 @@ public abstract class CastControlContract {
     }
 
     @Test
-    public fun `a seek moves the TV and the place shown`(): Unit = promise(CastPromise.SEEKS) {
+    public fun aSeekMovesTheTVAndThePlaceShown(): Unit = promise(CastPromise.SEEKS) {
         playsAt(EARLY_MS)
 
         control.seek(LATER_MS)
@@ -70,7 +70,7 @@ public abstract class CastControlContract {
     }
 
     @Test
-    public fun `an item that finished has ended once and did not fail`(): Unit =
+    public fun anItemThatFinishedHasEndedOnceAndDidNotFail(): Unit =
         promise(CastPromise.A_REAL_END_IS_AN_END) {
             playsAt(EARLY_MS)
 
@@ -83,7 +83,7 @@ public abstract class CastControlContract {
         }
 
     @Test
-    public fun `an item the TV would not play is never told as finished`(): Unit =
+    public fun anItemTheTVWouldNotPlayIsNeverToldAsFinished(): Unit =
         promise(CastPromise.A_FAILURE_IS_NO_END) {
             connect()
             bench.refusesWhatComes()
@@ -95,7 +95,7 @@ public abstract class CastControlContract {
         }
 
     @Test
-    public fun `an item the TV would not play is told as failed`(): Unit = promise(CastPromise.A_FAILURE_IS_TOLD) {
+    public fun anItemTheTVWouldNotPlayIsToldAsFailed(): Unit = promise(CastPromise.A_FAILURE_IS_TOLD) {
         connect()
         bench.refusesWhatComes()
 
@@ -107,7 +107,7 @@ public abstract class CastControlContract {
     }
 
     @Test
-    public fun `a TV that goes away is told as lost once and keeps the place`(): Unit =
+    public fun aTVThatGoesAwayIsToldAsLostOnceAndKeepsThePlace(): Unit =
         promise(CastPromise.A_LOST_DEVICE_SAYS_SO_AND_KEEPS_THE_PLACE) {
             playsAt(EARLY_MS)
 
@@ -120,7 +120,7 @@ public abstract class CastControlContract {
         }
 
     @Test
-    public fun `a TV that was lost plays again when it is chosen again`(): Unit =
+    public fun aTVThatWasLostPlaysAgainWhenItIsChosenAgain(): Unit =
         promise(CastPromise.PLAYS_AGAIN_AFTER_IT_WAS_LOST) {
             playsAt(EARLY_MS)
             isLost()
@@ -133,7 +133,7 @@ public abstract class CastControlContract {
         }
 
     @Test
-    public fun `letting go is no end and no loss, and the TV plays again when it is chosen again`(): Unit =
+    public fun lettingGoIsNoEndAndNoLossAndTheTVPlaysAgainWhenItIsChosenAgain(): Unit =
         promise(CastPromise.PLAYS_AGAIN_AFTER_IT_WAS_LET_GO) {
             playsAt(EARLY_MS)
 
@@ -149,7 +149,7 @@ public abstract class CastControlContract {
         }
 
     @Test
-    public fun `the volume is set, or it is said that it cannot be`(): Unit =
+    public fun theVolumeIsSetOrItIsSaidThatItCannotBe(): Unit =
         promise(CastPromise.VOLUME_OR_AN_HONEST_REFUSAL) {
             playsAt(EARLY_MS)
             val before = bench.volume
@@ -168,7 +168,7 @@ public abstract class CastControlContract {
         }
 
     @Test
-    public fun `a film is called a film and a song is not`(): Unit = promise(CastPromise.A_FILM_IS_CALLED_A_FILM) {
+    public fun aFilmIsCalledAFilmAndASongIsNot(): Unit = promise(CastPromise.A_FILM_IS_CALLED_A_FILM) {
         connect()
         assertTrue("a TV with a screen shows pictures", control.showsPictures)
 

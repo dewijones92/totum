@@ -1,0 +1,78 @@
+package com.dewijones92.totum.playback.cast.tv
+
+import java.util.concurrent.CopyOnWriteArrayList
+
+public class FakeMemory : TvMemory {
+    private val kept = CopyOnWriteArrayList<PairedPhone>()
+
+    override fun phones(): List<PairedPhone> = kept.toList()
+
+    override fun keep(phone: PairedPhone) {
+        kept.removeIf { it.id == phone.id }
+        kept += phone
+    }
+
+    override fun forgetAll(): Unit = kept.clear()
+}
+
+public class FakeTvPlayer : TvPlayer {
+    override var onChange: () -> Unit = {}
+
+    @Volatile public var state: TvPlayerNow = TvPlayerNow()
+
+    @Volatile public var refuses: TvFailure? = null
+
+    public val told: CopyOnWriteArrayList<String> = CopyOnWriteArrayList()
+
+    @Volatile public var lastLoad: TvLoad? = null
+
+    public fun becomes(next: TvPlayerNow) {
+        state = next
+        onChange()
+    }
+
+    override fun load(load: TvLoad) {
+        lastLoad = load
+        told += "load ${load.load}"
+        state = TvPlayerNow(
+            load = load.load,
+            positionMs = load.positionMs,
+            playing = load.play && refuses == null,
+            failure = refuses,
+            volumePercent = state.volumePercent,
+        )
+    }
+
+    override fun play() {
+        told += "play"
+        state = state.copy(playing = true)
+    }
+
+    override fun pause() {
+        told += "pause"
+        state = state.copy(playing = false)
+    }
+
+    override fun seekTo(positionMs: Long) {
+        told += "seek $positionMs"
+        state = state.copy(positionMs = positionMs)
+    }
+
+    override fun rate(rate: Float) {
+        told += "rate $rate"
+    }
+
+    override fun volume(percent: Int) {
+        told += "volume $percent"
+        state = state.copy(volumePercent = percent)
+    }
+
+    override fun stop() {
+        told += "stop"
+        state = TvPlayerNow(volumePercent = state.volumePercent)
+    }
+
+    override fun now(): TvPlayerNow = state
+}
+
+public const val TV_ID: String = "tv-for-tests"
