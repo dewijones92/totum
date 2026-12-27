@@ -550,7 +550,8 @@ private fun FullPlayerFor(
             onDismiss = onDismiss,
             onPlayRelated = watchViewModel::playRelated,
             actions = actions,
-            toggles = playbackToggles(state, actions, container, settings),
+            toggles = playbackToggles(state, actions, container, settings)
+                .copy(singer = singerSwitch(container, playing)),
             lock = lock,
             queue = upNextControls(container.playbackQueue, upNext),
             onMore = { showItemSheet = true }.takeIf { playing != null },

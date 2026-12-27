@@ -19,6 +19,7 @@ import com.dewijones92.totum.domain.MediaItemId
 internal class PictureChoices {
     private val pictureGivenUpOn = mutableSetOf<String>()
     private val pictureAskedFor = mutableSetOf<String>()
+    private val listenedTo = mutableSetOf<String>()
 
     fun gaveUpOn(id: MediaItemId) {
         pictureGivenUpOn.add(id.value)
@@ -31,6 +32,12 @@ internal class PictureChoices {
             Diag.log("playback", "${id.value} asked for its picture back; routes will try the video again")
         }
     }
+
+    fun listenTo(id: MediaItemId, listen: Boolean) {
+        if (listen) listenedTo.add(id.value) else listenedTo.remove(id.value)
+    }
+
+    fun isListenedTo(id: MediaItemId): Boolean = id.value in listenedTo
 
     fun gaveUp(id: MediaItemId): Boolean = id.value in pictureGivenUpOn
 

@@ -178,6 +178,7 @@ dependencies {
   implementation(project(":lib:innertube"))
   implementation(project(":lib:exsurge"))
   implementation(project(":lib:dailyalarms"))
+  implementation(project(":core:karaoke"))
   implementation(project(":lib:kids"))
   implementation(project(":lib:stats"))
 

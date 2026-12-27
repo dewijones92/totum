@@ -81,7 +81,7 @@ constructor(
      */
     fun listen() {
         PlaybackIntent.mark("listen (player)")
-        queue.pictureRule.choose(listen = true, preferences)
+        queue.pictureRule.choose(listen = true, preferences, queue.nowPlaying.value?.item)
         changePlayingMode()
     }
 
@@ -89,7 +89,7 @@ constructor(
     /** Switches to video and makes that the mode. */
     fun watch() {
         PlaybackIntent.mark("watch (player)")
-        queue.pictureRule.choose(listen = false, preferences)
+        queue.pictureRule.choose(listen = false, preferences, queue.nowPlaying.value?.item)
         clearAnyEarlierRefusal()
         val noScreen = queue.pictureRule.deviceWithoutAScreen()
         if (noScreen == null) changePlayingMode() else queue.announce(QueueNotice.NoScreenThere(noScreen))

@@ -12,6 +12,7 @@ import com.dewijones92.totum.operations.showing
 import com.dewijones92.totum.ui.common.MusicPage
 import com.dewijones92.totum.ui.common.artistPage
 import com.dewijones92.totum.ui.common.artistsPage
+import com.dewijones92.totum.ui.common.radioVideoId
 
 class ArtistCredits(
     private val catalogue: YouTubeMusicCatalogue,
@@ -19,14 +20,17 @@ class ArtistCredits(
     private val finding: (String) -> String = { it },
 ) {
 
-    fun needsAsking(item: MediaItem): Boolean = item.author?.let(SEVERAL_ARTISTS::containsMatchIn) == true
+    /** Only a song of YouTube has its artists there to be asked for. */
+    fun needsAsking(item: MediaItem): Boolean = idToAsk(item) != null
+
+    private fun idToAsk(item: MediaItem): String? =
+        item.radioVideoId()?.takeIf { item.author?.let(SEVERAL_ARTISTS::containsMatchIn) == true }
 
     private val known = HashMap<String, MusicPage?>()
 
     suspend fun pageFor(item: MediaItem): MusicPage? {
         val single = item.artistPage() ?: return null
-        if (!needsAsking(item)) return single
-        val id = item.id.value
+        val id = idToAsk(item) ?: return single
         known[id]?.let { return it }
         if (operations?.isRunning("artists:$id") == true) {
             Diag.log("nav", "artists of $id: already being looked up; tap ignored")

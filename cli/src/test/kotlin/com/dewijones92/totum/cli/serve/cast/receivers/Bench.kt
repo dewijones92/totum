@@ -100,6 +100,7 @@ internal class Bench(private val receiver: Receiver, private val media: File, pr
     private fun requestFor(kind: Kind, at: Long): PlayRequest = when (kind) {
         Kind.SONG -> request("song", "song.m4a", at)
         Kind.SAVED_FILM -> request("saved", "video.mp4", at)
+        Kind.KARAOKE -> request("karaoke", "", at).copy(url = web("video.mp4"))
         Kind.PHONE_VIDEO -> request("camera", "camera.mp4", at)
         Kind.UPRIGHT_VIDEO -> request("upright", "upright.mp4", at)
         Kind.FILM_IN_PIECES -> request("pieces", "pieces.mp4", at)

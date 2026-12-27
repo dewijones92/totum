@@ -653,6 +653,7 @@ worse than on main.
 | a song, a podcast | ✅ | ✅ | ✅ | ✅ |
 | only the sound of a video that comes apart | ✅ | ✅ | ✅ | ✅ |
 | a saved film (H.264) | ✅ | ✅ | ✅ | ✅ |
+| a karaoke film from its page | ⏳ | ⏳ | ⏳ | ⏳ |
 | the phone's own video (HEVC), also filmed upright | ✅ | ✅ | ✅ | ✅ |
 | a film in pieces, picture and sound in one file, with an index or without | ✅ | ✅ | ✅ | ✅ |
 | a YouTube video, a song that has a video | ✅ | ✅ | 🟡 starts, then breaks at every jump | ✅ |

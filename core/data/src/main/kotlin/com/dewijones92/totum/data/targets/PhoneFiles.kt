@@ -18,6 +18,8 @@ public sealed interface PhoneShare {
 
 public object PhoneFiles {
     public val homeWifiOnly: String get() = "📱 Only while ${DeviceWord.thisDevice} is on your home Wi-Fi"
+    public val noKaraokeYet: String
+        get() = "🎤 Karaoke plays on ${DeviceWord.thisDevice} and on a TV near it, not on this device yet"
     public val couldNotShare: String get() = "📱 That file could not be shared from ${DeviceWord.thisDevice}"
 
     public fun localPathOf(item: BackupItem): String? {
@@ -25,7 +27,7 @@ public object PhoneFiles {
         return when (val handle = playHandleFrom(item.playbackType, item.handle)) {
             is PlayHandle.LocalVideo -> handle.localPath
             is PlayHandle.Podcast -> handle.localPath
-            is PlayHandle.Video, is PlayHandle.External, null -> null
+            is PlayHandle.Video, is PlayHandle.External, is PlayHandle.Karaoke, null -> null
         }?.takeIf { it.isNotBlank() }
     }
 

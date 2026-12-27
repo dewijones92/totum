@@ -27,6 +27,9 @@ public sealed interface PlayHandle {
 
     public data class External(public val url: HttpUrl) : PlayHandle
 
+    /** A song on the karaoke page. Its address is looked up each time it starts, and never kept. */
+    public data class Karaoke(public val song: KaraokeSongId) : PlayHandle
+
     /**
      * What to call this handle in a log line.
      *
@@ -43,6 +46,7 @@ public sealed interface PlayHandle {
             is LocalVideo -> "LocalVideo"
             is Podcast -> if (localPath != null) "PodcastFile" else "Podcast"
             is External -> "External"
+            is Karaoke -> "Karaoke"
         }
 
     /**
@@ -74,7 +78,7 @@ public sealed interface PlayHandle {
     public val pillar: MediaKind
         get() = when (this) {
             is Video, is LocalVideo -> MediaKind.VIDEO
-            is Podcast, is External -> MediaKind.PODCAST
+            is Podcast, is External, is Karaoke -> MediaKind.PODCAST
         }
 }
 
@@ -98,7 +102,7 @@ public data class PlayableItem(
      */
     public val fetchUrl: HttpUrl?
         get() = when (handle) {
-            is PlayHandle.External -> null
+            is PlayHandle.External, is PlayHandle.Karaoke -> null
             is PlayHandle.Video -> handle.watchUrl
             is PlayHandle.LocalVideo, is PlayHandle.Podcast -> item.mediaUrl
         }
@@ -131,7 +135,7 @@ private val STREAMING_HOSTS = listOf("youtube.com", "youtu.be")
  * nothing to play.
  */
 public fun MediaItem.toPlayableOrNull(): PlayableItem? {
-    phonePlayableOrNull()?.let { return it }
+    (phonePlayableOrNull() ?: karaokeOrNull())?.let { return it }
     val url = mediaUrl ?: return null
     iPlayerUrl?.let { return PlayableItem(this, PlayHandle.External(it)) }
     return PlayableItem(this, if (pillar == MediaKind.VIDEO) PlayHandle.Video(url) else PlayHandle.Podcast())
@@ -161,6 +165,7 @@ public fun PlayHandle.persisted(): Pair<String, String?> = when (this) {
     // across four tables for a field only torrents use — and because an old row, which is a
     // bare path, still reads correctly below.
     is PlayHandle.External -> PERSISTED_EXTERNAL to url.value
+    is PlayHandle.Karaoke -> PERSISTED_KARAOKE to "$SONG_FIELD${song.value}"
     is PlayHandle.Podcast -> PERSISTED_PODCAST to listOfNotNull(
         localPath?.let { "$PATH_FIELD$it" },
         audioUrl?.let { "$AUDIO_FIELD${it.value}" },
@@ -172,6 +177,7 @@ public fun playHandleFrom(type: String, handle: String?): PlayHandle? = when (ty
     PERSISTED_VIDEO -> handle?.let(HttpUrl::parse)?.let(PlayHandle::Video)
     PERSISTED_LOCAL_VIDEO -> handle?.let(PlayHandle::LocalVideo)
     PERSISTED_EXTERNAL -> handle?.let(HttpUrl::parse)?.let(PlayHandle::External)
+    PERSISTED_KARAOKE -> handle?.removePrefix(SONG_FIELD)?.let(KaraokeSongId::parse)?.let(PlayHandle::Karaoke)
     // Legacy rows are a bare local path with no field prefix, so anything without one is read
     // exactly as it always was. Losing this would empty the localPath of every already-queued
     // download and re-fetch the lot.
@@ -188,7 +194,7 @@ public fun playHandleFrom(type: String, handle: String?): PlayHandle? = when (ty
 
 public fun persistedCanBeFetched(type: String, hasMediaUrl: Boolean): Boolean = when (type) {
     PERSISTED_VIDEO -> true
-    PERSISTED_EXTERNAL -> false
+    PERSISTED_EXTERNAL, PERSISTED_KARAOKE -> false
     else -> hasMediaUrl
 }
 
@@ -203,7 +209,11 @@ private const val FIELD_MARK = "="
 private const val PATH_FIELD = "path="
 private const val AUDIO_FIELD = "audio="
 
+/** With its label, so that a version that does not know the type finds nothing to play, not a file by this name. */
+private const val SONG_FIELD = "song="
+
 private const val PERSISTED_VIDEO = "VIDEO"
 private const val PERSISTED_LOCAL_VIDEO = "LOCAL_VIDEO"
 private const val PERSISTED_PODCAST = "PODCAST"
 private const val PERSISTED_EXTERNAL = "EXTERNAL"
+private const val PERSISTED_KARAOKE = "KARAOKE"

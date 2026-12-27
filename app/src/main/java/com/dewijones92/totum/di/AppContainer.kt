@@ -223,11 +223,11 @@ import com.dewijones92.totum.domain.SourceGroup
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.artworkById
 import com.dewijones92.totum.domain.asPlayable
+import com.dewijones92.totum.domain.karaokeOrNull
 import com.dewijones92.totum.domain.listening
 import com.dewijones92.totum.domain.pillar
 import com.dewijones92.totum.domain.titleIsKnown
 import com.dewijones92.totum.domain.titleOf
-import com.dewijones92.totum.domain.toPlayableOrNull
 import com.dewijones92.totum.downloads.CollectionDownloads
 import com.dewijones92.totum.downloads.DownloadCancel
 import com.dewijones92.totum.downloads.DownloadChooser
@@ -296,12 +296,13 @@ import com.dewijones92.totum.innertube.player.SignatureSolver
 import com.dewijones92.totum.innertube.playlists.HttpYouTubePlaylists
 import com.dewijones92.totum.innertube.playlists.YouTubePlaylists
 import com.dewijones92.totum.innertube.related.HttpYouTubeRelated
-import com.dewijones92.totum.innertube.related.RelatedResult
 import com.dewijones92.totum.innertube.related.YouTubeRelated
 import com.dewijones92.totum.innertube.search.HttpYouTubeSearch
 import com.dewijones92.totum.innertube.subscriptions.HttpYouTubeSubscriptions
 import com.dewijones92.totum.jobs.LastRuns
 import com.dewijones92.totum.jobs.SharedPrefsLastRunStore
+import com.dewijones92.totum.karaoke.Karaoke
+import com.dewijones92.totum.karaoke.PrefsKaraokeChoices
 import com.dewijones92.totum.kidlock.KidLock
 import com.dewijones92.totum.kidlock.KidMode
 import com.dewijones92.totum.kidlock.KidRules
@@ -384,6 +385,7 @@ import com.dewijones92.totum.playback.dataSaverSound
 import com.dewijones92.totum.playback.exploreModeFor
 import com.dewijones92.totum.playback.followsByItself
 import com.dewijones92.totum.playback.handOverFinishedDownloads
+import com.dewijones92.totum.playback.playRelatedAfterQueue
 import com.dewijones92.totum.playback.preloadableUrl
 import com.dewijones92.totum.playback.startActiveModes
 import com.dewijones92.totum.playback.startPlaybackContext
@@ -482,7 +484,6 @@ import com.dewijones92.totum.ui.cast.SendingCardOpen
 import com.dewijones92.totum.ui.common.ChannelChooser
 import com.dewijones92.totum.ui.common.KeptTally
 import com.dewijones92.totum.ui.common.formatClock
-import com.dewijones92.totum.ui.common.toMediaItem
 import com.dewijones92.totum.ui.player.GestureLock
 import com.dewijones92.totum.ui.player.sharedPrefsGestureLockStore
 import com.dewijones92.totum.ui.settings.signedInToHome
@@ -616,6 +617,7 @@ interface AppContainer {
     val deviceMarks: DeviceMarks
     val sendToTarget: SendToTarget
     val jellyfin: JellyfinApi?
+    val karaoke: Karaoke
     val phoneMedia: PhoneMediaServices
     val trail: TrailNavigation
     val askCopies: AskCopies
@@ -1567,6 +1569,8 @@ class DefaultAppContainer(
 
     override val kidTv: KidTv by lazy { kidTvFor(this, context) }
 
+    override val karaoke: Karaoke by lazy { Karaoke(PrefsKaraokeChoices(context), textFetcher) }
+
     override val kidsCorner: KidsCorner by lazy { kidsCornerFor(this, context) }
 
     override val ownVoice: OwnVoice by lazy { ownVoiceFor(this, context) }
@@ -1867,37 +1871,7 @@ class DefaultAppContainer(
      * remove.
      */
     private suspend fun playRelatedNext() {
-        val playing = playbackQueue.nowPlaying.value ?: return
-        val askedAtPlay = playbackQueue.plays
-        val related = youTubeRelated.relatedTo(playing.item.id.value)
-        if (playbackQueue.plays != askedAtPlay) {
-            Diag.log(
-                "advance",
-                "dewidebug related-after-queue for ${playing.item.id.value} dropped: " +
-                    "${playbackQueue.nowPlaying.value?.item?.id?.value} started while the related list was fetched " +
-                    "(play #$askedAtPlay then #${playbackQueue.plays})",
-            )
-            return
-        }
-        if (related !is RelatedResult.Success) {
-            Diag.warn("advance", "no related videos to fall back on")
-            return
-        }
-        val next = notForMe.without(related.videos, "related after the queue ran out") { MediaItemId(it.videoId) }
-            .firstOrNull { it.videoId != playing.item.id.value }
-            ?.toMediaItem(SourceId("ytrelated"))
-            ?.toPlayableOrNull()
-        if (next == null) {
-            Diag.warn("advance", "related list had nothing playable")
-            return
-        }
-        Diag.log("advance", "queue empty — playing related \"${next.item.title}\"")
-        playbackQueue.playNow(
-            next,
-            quiet = true,
-            byYou = false,
-            reason = PlayReason.RelatedAfterQueue(playing.item.title),
-        )
+        playRelatedAfterQueue(playbackQueue, youTubeRelated, notForMe)
     }
 
     private fun movesOnByItself(): Boolean = KidRules.autoPlay(kidLock.playsForKids.value, autoPlayNextEnabled())
@@ -1943,8 +1917,12 @@ class DefaultAppContainer(
             reportedCrashes = reportedCrashes,
             redact = { text ->
                 val settings = appPreferences.settings.value
-                reportRedactorFor(settings.homeServerBase, settings.homeServerToken, settings.prowlarrApiKey)
-                    .redact(text)
+                reportRedactorFor(
+                    settings.homeServerBase,
+                    settings.homeServerToken,
+                    settings.prowlarrApiKey,
+                    karaoke = karaoke.settings.value.secrets,
+                ).redact(text)
             },
         )
     }
@@ -2156,6 +2134,7 @@ class DefaultAppContainer(
                     settings.homeServerToken,
                     settings.prowlarrApiKey,
                     keepIdentifiers = true,
+                    karaoke = karaoke.settings.value.secrets,
                 )
             },
         )
@@ -2278,6 +2257,7 @@ class DefaultAppContainer(
             // Asked per play, so an item downloaded after it was queued still plays from disk.
             localCopy = { id -> realCopyFor(id) },
             atHome = homeDownloads::atHome,
+            lookUpKaraoke = karaoke::lookUp,
             // Errs toward "there is a network" only when it can genuinely tell; NetworkStatus
             // itself errs the other way when unsure, which is the safe direction for data.
             offline = ::isOffline,
@@ -2572,7 +2552,7 @@ class DefaultAppContainer(
                         nominatePreload(item.item.id, url, audioUrl, videoPlaybackLauncher.captionsFor(resolved, url))
                     }
                 }
-            is PlayHandle.LocalVideo, is PlayHandle.External -> Unit
+            is PlayHandle.LocalVideo, is PlayHandle.External, is PlayHandle.Karaoke -> Unit
             is PlayHandle.Podcast -> {
                 handle.audioUrl?.let { homeTorrentServer?.warmAudio(it) }
                 warmTheNextPicture(item, handle)
@@ -2928,7 +2908,8 @@ class DefaultAppContainer(
                 appVersion = BuildConfig.VERSION_NAME,
                 starredName = STARRED_PLAYLIST_NAME,
                 secrets = {
-                    appPreferences.settings.value.let { reportSecrets(it.homeServerToken, it.prowlarrApiKey) }
+                    val settings = appPreferences.settings.value
+                    reportSecrets(settings.homeServerToken, settings.prowlarrApiKey, karaoke.settings.value.secrets)
                 },
                 hosts = { knownHomeHosts(appPreferences.settings.value.homeServerBase) },
                 titleFor = { id, title, author -> aiFeatures.spoilerShield.titleOf(MediaItemId(id), title, author) },
@@ -3023,6 +3004,10 @@ internal suspend fun recordPlay(
     kind: MediaKind,
     on: PlayedOn? = null,
 ) {
+    item.karaokeOrNull()?.let {
+        history.record(it, on)
+        return
+    }
     val handle = when (kind) {
         MediaKind.PODCAST -> PlayHandle.Podcast()
         MediaKind.VIDEO -> item.mediaUrl?.takeIf { item.pillar == MediaKind.VIDEO }?.let(PlayHandle::Video)
