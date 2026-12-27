@@ -1661,7 +1661,7 @@ internal class TargetDeck(
                 val at = indexOfItem(inFlight.itemId, queue.currentIndex) ?: queue.currentIndex
                 supersedeStart("audio-only changed")
                 if (at in queue.entries.indices) {
-                    startGuarded(at, StartAsk.SameAgain(where), "audio-only changed")
+                    startGuarded(at, inFlight.ask, "audio-only changed")
                 }
                 return
             }
@@ -1682,11 +1682,15 @@ internal class TargetDeck(
         return if (refusal != null) null to refusal else sounds.streamFor(item, picture) to null
     }
 
-    private suspend fun lookUpWithTheDeckUnlocked(item: PlayableItem, picture: Boolean): Pair<TargetStream?, String?>? {
+    private suspend fun lookUpWithTheDeckUnlocked(
+        item: PlayableItem,
+        picture: Boolean,
+        ask: StartAsk,
+    ): Pair<TargetStream?, String?>? {
         val lookedUpAt = clock()
         val beside = early?.takeIf { it.itemId == item.item.id.value && it.picture == picture }
         early = null
-        val mine = Resolving(item.item.id.value, ++startGeneration, lookedUpAt)
+        val mine = Resolving(item.item.id.value, ++startGeneration, lookedUpAt, ask)
         resolving = mine
         Diag.log(
             "targets",
@@ -1816,7 +1820,7 @@ internal class TargetDeck(
             connectedTo(reached)
             attemptedIndex = at
             val picture = wantsPicture(item)
-            val (stream, refusal) = lookUpWithTheDeckUnlocked(item, picture) ?: return
+            val (stream, refusal) = lookUpWithTheDeckUnlocked(item, picture, place) ?: return
             val now = whereItWent(item.item.id.value, at)
             if (now == null || stream == null) {
                 if (now != null) passOverForNoStream(item, picture, refusal)
@@ -2110,7 +2114,7 @@ private class PendingStart(val itemId: String, val index: Int, val ask: StartAsk
 
 private class StartPoint(val ms: Long, val from: String)
 
-private class Resolving(val itemId: String, val generation: Long, val beganAtMs: Long)
+private class Resolving(val itemId: String, val generation: Long, val beganAtMs: Long, val ask: StartAsk)
 
 private class EarlyLookUp(
     val itemId: String,

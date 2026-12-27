@@ -390,7 +390,11 @@ class VideoPlaybackLauncher(
                     "${resolved.item.id.value} plays as sound only — its picture was refused earlier",
                 )
             }
-            listen(startPositionMs)
+            if (resolved.audioOnlyUrl == null) {
+                playVideoQuality(resolved, startPositionMs, audioOnly = true)
+            } else {
+                listen(startPositionMs)
+            }
         } else {
             playVideoQuality(resolved, startPositionMs)
         }
@@ -611,7 +615,7 @@ class VideoPlaybackLauncher(
             return
         }
         val audio = resolved.audioOnlyUrl ?: run {
-            if (_quality.value.listening) {
+            if (_quality.value.listening && playback.state.value?.itemId == resolved.item.id) {
                 Diag.log("playback", "dewidebug ${resolved.item.id.value} already listening with picture off")
                 return
             }
@@ -682,7 +686,11 @@ class VideoPlaybackLauncher(
         // From where you are, on both branches: switching language mid-video is exactly when a restart
         // is most annoying, because you switched BECAUSE you were listening to it.
         val at = whereWeAre()
-        if (_quality.value.listening) listen(at) else playVideoQuality(resolved, at)
+        when {
+            !_quality.value.listening -> playVideoQuality(resolved, at)
+            resolved.audioOnlyUrl == null -> playVideoQuality(resolved, at, audioOnly = true)
+            else -> listen(at)
+        }
     }
 
     /** Whether an address carries a solved `n`, in either of the two spellings YouTube uses. */
