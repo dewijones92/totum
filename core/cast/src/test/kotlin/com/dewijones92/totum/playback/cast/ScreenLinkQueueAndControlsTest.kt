@@ -13,6 +13,7 @@ class ScreenLinkQueueAndControlsTest {
 
     private class FakeQueue : ScreenQueue {
         var version = 7L
+        var coming = false
         val asked = mutableListOf<Pair<Int?, Int>>()
         val played = mutableListOf<Pair<Int, String>>()
         var refusal: String? = null
@@ -20,6 +21,8 @@ class ScreenLinkQueueAndControlsTest {
         var started = 0
 
         override fun version(): Long = version
+
+        override fun nextIsComing(): Boolean = coming
 
         override fun startCurrent(): String? {
             started++
@@ -272,11 +275,12 @@ class ScreenLinkQueueAndControlsTest {
         val hello = link.get("/screen/hello?key=k3y&name=PC&id=pc2").text()
         val before = get("/screen/state?key=k3y&id=pc2&pos=0").text()
         queue.version = 8
+        queue.coming = true
         val after = get("/screen/state?key=k3y&id=pc2&pos=0").text()
 
         assertTrue(hello, hello.contains(""""can":{"queue":true,"control":true}"""))
-        assertTrue(before, before.endsWith(""""queue":7}"""))
-        assertTrue(after, after.endsWith(""""queue":8}"""))
+        assertTrue(before, before.endsWith(""""coming":false,"queue":7}"""))
+        assertTrue(after, after.endsWith(""""coming":true,"queue":8}"""))
     }
 
     @Test
