@@ -63,7 +63,6 @@ internal fun isEvening(atRest: Boolean, endsInMs: () -> Long?): Boolean {
     return evening
 }
 
-/** The end of a visit: everybody sleeps, a touch says good night, and nothing asks anybody to go on (ADR 306). */
 @Composable
 internal fun Evening(goodNight: Clip?, abed: List<String>, air: Air, look: Look, voice: KidsVoice) {
     val spoken = stringResource(R.string.kids_good_night)
