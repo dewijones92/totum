@@ -181,6 +181,11 @@ class TargetPlayerActions(
     override fun setVolumeBoost(boost: VolumeBoost) =
         send(TargetControl(TargetAction.SOUND, sound = latest().sound.copy(boost = boost)))
 
+    fun setAudioOnly(audioOnly: Boolean) {
+        Diag.log("targets", "dewidebug $id: audioOnly -> $audioOnly")
+        send(TargetControl(TargetAction.SOUND, sound = latest().sound.copy(audioOnly = audioOnly)))
+    }
+
     override fun setRepeatMode(mode: RepeatMode) = send(TargetControl(TargetAction.REPEAT, repeat = mode))
 
     override fun startSleep(duration: Duration) = deck.startSleep(id, duration, switchOffWhenSleepEnds)

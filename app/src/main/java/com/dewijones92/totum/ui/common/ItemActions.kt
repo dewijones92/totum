@@ -63,6 +63,8 @@ internal interface ItemActions {
     /** True while the app is in listen-only mode, so a row can label its switch action. */
     val audioMode: Boolean
 
+    fun audioModeFor(itemId: MediaItemId): Boolean = audioMode
+
     fun switchMode(item: MediaItem)
 
     fun watch(item: MediaItem) {}

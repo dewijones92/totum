@@ -108,7 +108,7 @@ fun VideosScreen(
         "${nav.describe()} videos=${state.videos.size} signedIn=${state.signedIn} feedHidden=$feedHidden"
     }
     val actions = rememberMediaItemActions(container)
-    val switchMode = rememberModeSwitch(actions)
+    val switchMode = modeSwitch(actions)
 
     // The feed's own state — where it is scrolled, above all — is kept while an overlay is
     // up. An overlay REPLACES the feed rather than covering it, so without this the feed is
@@ -182,18 +182,13 @@ internal fun ShuffleGroup(container: AppContainer, group: SourceGroup, wide: Boo
  * just this item, and says so — a row action quietly changing a global setting would
  * be baffling.
  */
-@Composable
-private fun rememberModeSwitch(actions: MediaItemActions): (MediaItem) -> Unit {
-    val audioOn = stringResource(R.string.mode_audio_on)
-    val videoOn = stringResource(R.string.mode_video_on)
-    return { item ->
-        actions.switchMode(
-            item = item,
-            toAudio = !actions.audioMode,
-            audioOnMessage = audioOn,
-            videoOnMessage = videoOn,
-        )
-    }
+private fun modeSwitch(actions: MediaItemActions): (MediaItem) -> Unit = { item ->
+    actions.switchMode(
+        item = item,
+        toAudio = !actions.audioModeFor(item.id),
+        audioOnMessage = "",
+        videoOnMessage = "",
+    )
 }
 
 /**
@@ -459,7 +454,6 @@ private fun ChannelsAndVideos(
                             onAddToPlaylist = { actions.addToPlaylist(video) },
                             onPeek = { actions.peek(video) },
                             onSwitchMode = { onSwitchMode(video) },
-                            audioMode = actions.audioMode,
                             onGoToSource = { onGoToChannel(video) },
                         )
                     }
