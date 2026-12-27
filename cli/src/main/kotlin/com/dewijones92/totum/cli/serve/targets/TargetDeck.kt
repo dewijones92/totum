@@ -502,7 +502,8 @@ internal class TargetDeck(
         }
     }
 
-    private fun wantsPicture(item: PlayableItem): Boolean = target.kind.hasPicture && item.picture != Picture.NO
+    private fun wantsPicture(item: PlayableItem): Boolean =
+        target.kind.hasPicture && !sound.audioOnly && item.picture != Picture.NO
 
     private suspend fun startCalledOff(wanted: PendingStart) {
         early?.result?.cancel()
@@ -1642,16 +1643,31 @@ internal class TargetDeck(
 
     private suspend fun changeSound(wanted: SoundSettings) {
         if (wanted == sound) return
+        val pictureChanged = wanted.audioOnly != sound.audioOnly
         val where = positionNow()
         sound = wanted
         Diag.log(
             "targets",
             "${target.id}: sound -> $wanted, current item ${if (playing) "restarts at ${where}ms" else "unchanged"}"
         )
-        if (resolving != null) {
+        val inFlight = resolving
+        if (inFlight != null) {
+            if (pictureChanged) {
+                Diag.log(
+                    "targets",
+                    "dewidebug ${target.id}: audioOnly -> ${wanted.audioOnly} while ${inFlight.itemId} was being " +
+                        "looked up; restarting with picture=${!wanted.audioOnly}",
+                )
+                val at = indexOfItem(inFlight.itemId, queue.currentIndex) ?: queue.currentIndex
+                supersedeStart("audio-only changed")
+                if (at in queue.entries.indices) {
+                    startGuarded(at, StartAsk.SameAgain(where), "audio-only changed")
+                }
+                return
+            }
             Diag.log(
                 "targets",
-                "dewidebug ${target.id}: the sound changed while ${resolving?.itemId} was being looked up; the item " +
+                "dewidebug ${target.id}: the sound changed while ${inFlight.itemId} was being looked up; the item " +
                     "about to start takes it, no second start",
             )
             return

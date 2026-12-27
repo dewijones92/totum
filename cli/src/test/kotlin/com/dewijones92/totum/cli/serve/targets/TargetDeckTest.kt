@@ -356,6 +356,25 @@ class TargetDeckTest {
     }
 
     @Test
+    fun `switching a TV target to Listen drops the picture at the current place and Watch brings it back`() =
+        runBlocking {
+            val tv = deck(TargetKind.TV)
+            tv.enqueue(TargetQueueRequest(listOf(youtube("aaaaaaaaaaa")), QueueMode.REPLACE))
+            assertTrue(player.requests.last().picture)
+            assertFalse(tv.state().sound.audioOnly)
+
+            tv.control(TargetControl(TargetAction.SOUND, sound = SoundSettings(audioOnly = true)))
+            assertFalse(player.requests.last().picture)
+            assertEquals(1_000L, player.requests.last().startAtMs)
+            assertTrue(tv.state().sound.audioOnly)
+
+            tv.control(TargetControl(TargetAction.SOUND, sound = SoundSettings(audioOnly = false)))
+            assertTrue(player.requests.last().picture)
+            assertEquals(1_000L, player.requests.last().startAtMs)
+            assertFalse(tv.state().sound.audioOnly)
+        }
+
+    @Test
     fun `play now inserts after what is playing and starts the new item, keeping the rest`() = runBlocking {
         val deck = deck()
         deck.enqueue(TargetQueueRequest(listOf(item("a"), item("b")), QueueMode.REPLACE))
