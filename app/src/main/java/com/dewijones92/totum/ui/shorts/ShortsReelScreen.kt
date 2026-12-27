@@ -91,7 +91,8 @@ fun ShortsReelScreen(
     // listening. Recomposes with the settings it depends on.
     val settings = container.appPreferences.settings.collectAsStateWithLifecycle().value
     val there = playback.playsOn.collectAsStateWithLifecycle().value
-    val audioMode = remember(settings, there) { container.listeningNow }
+    val listenOn = queue.pictureRule.listenOnDevice.collectAsStateWithLifecycle().value
+    val audioMode = remember(settings, there, listenOn) { container.listeningNow }
     val telling = rememberTelling()
     val kept = stringResource(R.string.watching_this_one)
     val shortsRun = stringResource(R.string.shorts_title)

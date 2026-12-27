@@ -210,6 +210,37 @@ class PlayerKeepsEveryControlTest {
     }
 
     @Test
+    fun listenIsOfferedWhileCastingAVideoToATv() {
+        show(
+            video.copy(
+                hasVideo = false,
+                hasPictureTrack = false,
+                onCastDevice = true,
+                castDeviceName = "Living Room",
+            ),
+            quality = QualityControl.None.copy(canListen = true, listening = false),
+        )
+
+        assertActionable("Listen while casting a video", R.string.listen)
+    }
+
+    @Test
+    fun plainAudioHidesBothListenAndWatch() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        show(
+            video.copy(kind = MediaKind.PODCAST, hasVideo = false, hasPictureTrack = false, artist = "Norvale FM"),
+            quality = QualityControl.None.copy(canListen = false, listening = false),
+        )
+
+        listOf(R.string.listen, R.string.watch_video).map(context::getString).forEach { label ->
+            val nodes = composeTestRule.onAllNodes(
+                hasText(label).or(hasContentDescription(label)),
+            ).fetchSemanticsNodes()
+            assertTrue("$label should not be shown for plain audio", nodes.isEmpty())
+        }
+    }
+
+    @Test
     fun `the video player still offers everything it did`() {
         show(video)
 

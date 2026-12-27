@@ -14,7 +14,9 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.targets.PlayerFeature
+import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.data.targets.Unavailable
+import com.dewijones92.totum.data.targets.offersListenOrWatch
 import com.dewijones92.totum.data.targets.onATarget
 import com.dewijones92.totum.data.targets.toQueueEntry
 import com.dewijones92.totum.data.targets.toSnapshot
@@ -77,6 +79,7 @@ internal class TargetPlayer(
     val unavailable: Map<PlayerFeature, Unavailable>,
     val live: State<LivePosition>,
     val sleepTimer: State<SleepTimerState>,
+    val quality: QualityControl,
     val queue: QueueControls,
     val repeat: RepeatMode,
     val modes: StateFlow<List<ActiveMode>>,
@@ -85,6 +88,23 @@ internal class TargetPlayer(
 )
 
 internal val TARGET_REPEAT_OPTIONS: List<RepeatMode> = RepeatMode.entries.filter { it.onATarget }
+
+@Composable
+private fun rememberTargetQuality(live: TargetState, actions: TargetPlayerActions): QualityControl {
+    val canListen = live.offersListenOrWatch
+    val listening = canListen && live.sound.audioOnly
+    return remember(canListen, listening, actions) {
+        QualityControl(
+            options = emptyList(),
+            selectedId = null,
+            onSelect = {},
+            canListen = canListen,
+            listening = listening,
+            onListen = { actions.setAudioOnly(true) },
+            onWatch = { actions.setAudioOnly(false) },
+        )
+    }
+}
 
 @Composable
 internal fun rememberTargetPlayer(container: AppContainer, remote: SelectedRemote): TargetPlayer? {
@@ -135,8 +155,9 @@ internal fun rememberTargetPlayer(container: AppContainer, remote: SelectedRemot
                 },
         )
     }
+    val quality = rememberTargetQuality(live, actions)
     if (steady == null || playable == null) return null
-    return remember(steady, playable, actions, destination, unavailable, queue, links, strip) {
+    return remember(steady, playable, actions, destination, unavailable, quality, queue, links, strip) {
         TargetPlayer(
             state = steady,
             playable = playable,
@@ -145,6 +166,7 @@ internal fun rememberTargetPlayer(container: AppContainer, remote: SelectedRemot
             unavailable = unavailable,
             live = position,
             sleepTimer = sleepTimer,
+            quality = quality,
             queue = queue,
             repeat = live.repeat,
             modes = modes,
@@ -190,7 +212,7 @@ internal fun TargetPlayerHost(container: AppContainer, remote: SelectedRemote, o
                 replies = CommentReplies.None,
                 related = RelatedState.Loaded(emptyList()),
                 watchActions = WatchActions.ReadOnly,
-                quality = QualityControl.None,
+                quality = player.quality,
                 sleepTimer = player.sleepTimer,
                 onDismiss = onDismiss,
                 onPlayRelated = { _: MediaItem -> },

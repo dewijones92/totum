@@ -51,8 +51,14 @@ public data class Target(
 @Serializable
 public data class Requester(val id: String, val label: String)
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
-public data class SoundSettings(val skipSilence: Boolean = false, val boost: VolumeBoost = VolumeBoost.OFF) {
+public data class SoundSettings(
+    val skipSilence: Boolean = false,
+    val boost: VolumeBoost = VolumeBoost.OFF,
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val audioOnly: Boolean = false,
+) {
     val changesSound: Boolean get() = skipSilence || boost != VolumeBoost.OFF
 }
 

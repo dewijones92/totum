@@ -175,9 +175,32 @@ class TargetRulesTest {
         )
 
         assertTrue(state(tv, video("aaaaaaaaaaa")).showsPicture)
+        assertTrue(state(tv, video("aaaaaaaaaaa")).offersListenOrWatch)
+        assertFalse(state(tv, video("aaaaaaaaaaa")).copy(sound = SoundSettings(audioOnly = true)).showsPicture)
+        assertTrue(state(tv, video("aaaaaaaaaaa")).copy(sound = SoundSettings(audioOnly = true)).offersSkipSilence)
+        assertTrue(state(tv, video("aaaaaaaaaaa")).copy(sound = SoundSettings(audioOnly = true)).offersListenOrWatch)
         assertFalse(state(tv, podcast("p1")).showsPicture)
+        assertFalse(state(tv, podcast("p1")).offersListenOrWatch)
         assertFalse(state(speaker, video("aaaaaaaaaaa")).showsPicture)
+        assertFalse(state(speaker, video("aaaaaaaaaaa")).offersListenOrWatch)
         assertFalse(state(tv, null).showsPicture)
+        assertFalse(state(tv, null).offersListenOrWatch)
+    }
+
+    @Test
+    fun `sound audioOnly survives the wire and defaults to false for older states`() {
+        val state = TargetState(
+            Target("tv", "LG", TargetKind.TV),
+            sound = SoundSettings(audioOnly = true),
+        )
+        val back = TargetsJson.decodeFromString(
+            TargetState.serializer(),
+            TargetsJson.encodeToString(TargetState.serializer(), state),
+        )
+        assertTrue(back.sound.audioOnly)
+
+        val old = """{"target":{"id":"tv","label":"LG","kind":"TV"},"sound":{"skipSilence":false,"boost":"OFF"}}"""
+        assertFalse(TargetsJson.decodeFromString(TargetState.serializer(), old).sound.audioOnly)
     }
 
     @Test

@@ -27,6 +27,9 @@ plays a stream the phone serves, so Totum's queue, autoplay, boost and position 
 - **Seeking** with the TV remote works; **next** on the TV remote moves Totum's queue (while the next item is waiting
   on the TV, its last 75 s); the TV moves to the next queue item by itself at the end of one.
 - **Stop casting** hands back to the phone at the TV's position, picture and all.
+- **Listen-only on a TV (2026-12-27):** every item with a picture offers **🎧 Listen** in the player's quick strip and item menu while casting
+  to any TV (DLNA, CastBay, Kodi, AirPlay, Chromecast, Totum TV, browser screen, and Pi targets via `SoundSettings.audioOnly`), switching the
+  TV to sound-only at the current position without changing the phone's saved mode and flipping the button to **🎬 Watch** to bring the picture back.
 
 - **Downloads** cast with their picture: the video track is copied (never re-encoded) into a seekable WebM or MP4
   once and cached.

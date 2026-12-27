@@ -502,7 +502,8 @@ internal class TargetDeck(
         }
     }
 
-    private fun wantsPicture(item: PlayableItem): Boolean = target.kind.hasPicture && item.picture != Picture.NO
+    private fun wantsPicture(item: PlayableItem): Boolean =
+        target.kind.hasPicture && !sound.audioOnly && item.picture != Picture.NO
 
     private suspend fun startCalledOff(wanted: PendingStart) {
         early?.result?.cancel()
@@ -1642,16 +1643,31 @@ internal class TargetDeck(
 
     private suspend fun changeSound(wanted: SoundSettings) {
         if (wanted == sound) return
+        val pictureChanged = wanted.audioOnly != sound.audioOnly
         val where = positionNow()
         sound = wanted
         Diag.log(
             "targets",
             "${target.id}: sound -> $wanted, current item ${if (playing) "restarts at ${where}ms" else "unchanged"}"
         )
-        if (resolving != null) {
+        val inFlight = resolving
+        if (inFlight != null) {
+            if (pictureChanged) {
+                Diag.log(
+                    "targets",
+                    "dewidebug ${target.id}: audioOnly -> ${wanted.audioOnly} while ${inFlight.itemId} was being " +
+                        "looked up; restarting with picture=${!wanted.audioOnly}",
+                )
+                val at = indexOfItem(inFlight.itemId, queue.currentIndex) ?: queue.currentIndex
+                supersedeStart("audio-only changed")
+                if (at in queue.entries.indices) {
+                    startGuarded(at, inFlight.ask, "audio-only changed")
+                }
+                return
+            }
             Diag.log(
                 "targets",
-                "dewidebug ${target.id}: the sound changed while ${resolving?.itemId} was being looked up; the item " +
+                "dewidebug ${target.id}: the sound changed while ${inFlight.itemId} was being looked up; the item " +
                     "about to start takes it, no second start",
             )
             return
@@ -1666,11 +1682,15 @@ internal class TargetDeck(
         return if (refusal != null) null to refusal else sounds.streamFor(item, picture) to null
     }
 
-    private suspend fun lookUpWithTheDeckUnlocked(item: PlayableItem, picture: Boolean): Pair<TargetStream?, String?>? {
+    private suspend fun lookUpWithTheDeckUnlocked(
+        item: PlayableItem,
+        picture: Boolean,
+        ask: StartAsk,
+    ): Pair<TargetStream?, String?>? {
         val lookedUpAt = clock()
         val beside = early?.takeIf { it.itemId == item.item.id.value && it.picture == picture }
         early = null
-        val mine = Resolving(item.item.id.value, ++startGeneration, lookedUpAt)
+        val mine = Resolving(item.item.id.value, ++startGeneration, lookedUpAt, ask)
         resolving = mine
         Diag.log(
             "targets",
@@ -1800,7 +1820,7 @@ internal class TargetDeck(
             connectedTo(reached)
             attemptedIndex = at
             val picture = wantsPicture(item)
-            val (stream, refusal) = lookUpWithTheDeckUnlocked(item, picture) ?: return
+            val (stream, refusal) = lookUpWithTheDeckUnlocked(item, picture, place) ?: return
             val now = whereItWent(item.item.id.value, at)
             if (now == null || stream == null) {
                 if (now != null) passOverForNoStream(item, picture, refusal)
@@ -2094,7 +2114,7 @@ private class PendingStart(val itemId: String, val index: Int, val ask: StartAsk
 
 private class StartPoint(val ms: Long, val from: String)
 
-private class Resolving(val itemId: String, val generation: Long, val beganAtMs: Long)
+private class Resolving(val itemId: String, val generation: Long, val beganAtMs: Long, val ask: StartAsk)
 
 private class EarlyLookUp(
     val itemId: String,

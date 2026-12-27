@@ -225,7 +225,7 @@ internal class ChromecastPlayer(
             skipsSilence = request.sound.skipSilence,
             defaultSubtitleLanguage = wantedCaptions,
         )
-        val item = if (control.showsPictures) named else named.soundOnly()
+        val item = if (control.showsPictures && request.picture) named else named.soundOnly()
         val whole = theOriginal(request, item)
         val load = whole ?: processed(request, item, request.startAtMs)
         if (load != null) {
