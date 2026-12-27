@@ -311,3 +311,4 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 303 | [One card says what is happening while something is sent to a TV or speaker, and why](0303-one-card-says-what-is-happening-while-something-is-sent.md) | Accepted |
 | 304 | [A TV that plays files is given the original](0304-a-tv-that-plays-files-is-given-the-original.md) | Accepted |
 | 305 | [A karaoke song is kept by its id, and looked up when it plays](0305-a-karaoke-song-is-kept-by-its-id-and-looked-up-when-it-plays.md) | Accepted |
+| 306 | [Marking an item unplayed resets play progress to zero everywhere](0306-marking-an-item-unplayed-resets-play-progress-to-zero-everywhere.md) | Accepted |

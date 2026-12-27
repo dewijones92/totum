@@ -63,6 +63,7 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -75,6 +76,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.resume
 import kotlin.time.Duration.Companion.milliseconds
 import androidx.media3.common.MediaItem as Media3MediaItem
@@ -467,6 +469,16 @@ public class Media3PlaybackController(
                             // that change of item is the crossover handled above.
                             if (oldPosition.mediaItemIndex != newPosition.mediaItemIndex) return
                             ticksSinceSave = 0
+                            val currentId = connected.currentMediaItem?.mediaId?.ifBlank { null }
+                                ?: namedId(connected)
+                            if (resetSeekGuard.consume(currentId, newPosition.positionMs)) {
+                                Diag.log(
+                                    "playback",
+                                    "dewidebug $currentId reset seek to ${newPosition.positionMs}ms landed; " +
+                                        "not saving as in-progress",
+                                )
+                                return
+                            }
                             saveProgress(connected, Chosen.BY_SEEKING)
                         }
 
@@ -773,6 +785,7 @@ public class Media3PlaybackController(
             ?.let { "at ${it.className}.${it.methodName}(${it.fileName ?: "Unknown Source"}:${it.lineNumber})" }
         Diag.log("seek", "the app seeks to ${positionMs}ms [${caller ?: "caller unknown"}]")
         withController { controller ->
+            resetSeekGuard.clear()
             controller.noteIfRefused(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM, "a seek to ${positionMs}ms")
             val max = controller.duration.takeIf { it > 0 } ?: Long.MAX_VALUE
             controller.seekTo(positionMs.coerceIn(0, max))
@@ -780,8 +793,32 @@ public class Media3PlaybackController(
         }
     }
 
+    override fun resetToStart(itemId: MediaItemId) {
+        pendingSaves.remove(itemId.value)?.cancel()
+        withController { controller ->
+            val currentId = controller.currentMediaItem?.mediaId?.ifBlank { null } ?: namedId(controller)
+            if (currentId != itemId.value) return@withController
+            val wasMs = controller.currentPosition
+            val wasState = controller.playbackState
+            pendingSaves.remove(itemId.value)?.cancel()
+            resetSeekGuard.arm(itemId.value)
+            ticksSinceSave = 0
+            resumeRewind.forget()
+            segmentSkips.reset()
+            if (wasState == Player.STATE_ENDED) controller.pause()
+            controller.seekTo(0L)
+            _state.value = controller.currentPlaybackState()
+            Diag.log(
+                "playback",
+                "dewidebug ${itemId.value} reset to 0ms after being marked unplayed " +
+                    "[was=${wasMs}ms state=$wasState]",
+            )
+        }
+    }
+
     override fun seekBackward() {
         withController {
+            resetSeekGuard.clear()
             it.noteIfRefused(Player.COMMAND_SEEK_BACK, "seek back")
             it.seekBack()
             _state.value = it.currentPlaybackState()
@@ -790,6 +827,7 @@ public class Media3PlaybackController(
 
     override fun seekForward() {
         withController {
+            resetSeekGuard.clear()
             it.noteIfRefused(Player.COMMAND_SEEK_FORWARD, "seek forward")
             it.seekForward()
             _state.value = it.currentPlaybackState()
@@ -1445,7 +1483,9 @@ public class Media3PlaybackController(
             Diag.log("playback", "saving $id at ${position}ms of ${duration ?: "unknown"}ms — $how")
         }
         savedUnderStandIn = id.takeIf { standIn }
-        scope.launch { progressStore.save(MediaItemId(id), position, duration, chosen) }
+        val job = scope.launch { progressStore.save(MediaItemId(id), position, duration, chosen) }
+        pendingSaves[id] = job
+        job.invokeOnCompletion { pendingSaves.remove(id, job) }
     }
 
     private fun saveOutgoingPlace(controller: MediaController, incomingId: String) {
@@ -1470,6 +1510,8 @@ public class Media3PlaybackController(
         }
     }
 
+    private val resetSeekGuard = ResetSeekGuard()
+    private val pendingSaves = ConcurrentHashMap<String, Job>()
     private var unsavedLogged = false
     private var savedUnderStandIn: String? = null
     private var itemStartedAtMs: Long? = null
@@ -1523,6 +1565,7 @@ public class Media3PlaybackController(
     }
 
     private fun becameCurrent(item: ItemContext) {
+        resetSeekGuard.clear()
         itemContext = item
         endWatch.start(item.id, item.listedDurationMs)
         startLatency.played(item.id)

@@ -55,7 +55,26 @@ import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaKind
+import com.dewijones92.totum.domain.PlayState
 import com.dewijones92.totum.pins.Pin
+
+internal data class PlayedSheetActions(val markPlayed: Boolean, val markUnplayed: Boolean) {
+    companion object {
+        fun forState(state: PlayState): PlayedSheetActions = when (state) {
+            PlayState.Unplayed -> PlayedSheetActions(markPlayed = true, markUnplayed = false)
+            is PlayState.InProgress -> PlayedSheetActions(markPlayed = true, markUnplayed = true)
+            PlayState.Played -> PlayedSheetActions(markPlayed = false, markUnplayed = true)
+        }
+
+        fun forStates(states: Collection<PlayState>): PlayedSheetActions {
+            if (states.isEmpty()) return PlayedSheetActions(markPlayed = true, markUnplayed = false)
+            return PlayedSheetActions(
+                markPlayed = states.any { it !is PlayState.Played },
+                markUnplayed = states.any { it != PlayState.Unplayed },
+            )
+        }
+    }
+}
 
 /**
  * The actions for one media item, in a Material 3 bottom sheet.
@@ -100,7 +119,7 @@ internal fun ActionSheet(
     onMoveToTop: (() -> Unit)?,
     onMoveToBottom: (() -> Unit)?,
     onSetPlayed: ((Boolean) -> Unit)?,
-    played: Boolean,
+    playedActions: PlayedSheetActions,
     onDismiss: () -> Unit,
     extras: SheetExtras = SheetExtras(),
     onPutInOrderFromHere: (() -> Unit)? = null,
@@ -181,14 +200,24 @@ internal fun ActionSheet(
                 onDismiss,
             )
             SheetAction(extras.onGoToAlbum, Icons.Outlined.Album, R.string.go_to_album, onDismiss)
-            SheetAction(
-                onSetPlayed?.let { { it(!played) } },
-                if (played) Icons.Outlined.RadioButtonUnchecked else Icons.Outlined.CheckCircle,
-                if (played) R.string.mark_unplayed else R.string.mark_played,
-                onDismiss,
-            )
+            PlayedSheetRows(onSetPlayed, playedActions, onDismiss)
             Spacer(Modifier.height(16.dp))
         }
+    }
+}
+
+@Composable
+private fun PlayedSheetRows(
+    onSetPlayed: ((Boolean) -> Unit)?,
+    playedActions: PlayedSheetActions,
+    onDismiss: () -> Unit,
+) {
+    if (onSetPlayed == null) return
+    if (playedActions.markPlayed) {
+        SheetAction({ onSetPlayed(true) }, Icons.Outlined.CheckCircle, R.string.mark_played, onDismiss)
+    }
+    if (playedActions.markUnplayed) {
+        SheetAction({ onSetPlayed(false) }, Icons.Outlined.RadioButtonUnchecked, R.string.mark_unplayed, onDismiss)
     }
 }
 

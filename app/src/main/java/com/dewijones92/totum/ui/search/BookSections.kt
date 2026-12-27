@@ -31,11 +31,13 @@ import com.dewijones92.totum.data.search.SearchHit
 import com.dewijones92.totum.data.search.SearchSection
 import com.dewijones92.totum.data.search.toSource
 import com.dewijones92.totum.domain.MediaKind
+import com.dewijones92.totum.domain.PlayState
 import com.dewijones92.totum.pins.Pin
 import com.dewijones92.totum.ui.common.ActionSheet
 import com.dewijones92.totum.ui.common.HoldingLines
 import com.dewijones92.totum.ui.common.LocalOpenSource
 import com.dewijones92.totum.ui.common.MediaThumbnail
+import com.dewijones92.totum.ui.common.PlayedSheetActions
 import com.dewijones92.totum.ui.common.SheetExtras
 import com.dewijones92.totum.ui.common.ShownOn
 import com.dewijones92.totum.ui.search.SearchViewModel.Results
@@ -166,7 +168,7 @@ private fun BookMenuSheet(hit: SearchHit.Book, onDismiss: () -> Unit) {
         onMoveToTop = null,
         onMoveToBottom = null,
         onSetPlayed = null,
-        played = false,
+        playedActions = PlayedSheetActions.forState(PlayState.Unplayed),
         onDismiss = onDismiss,
         extras = SheetExtras(item = hit.asItem()),
     )

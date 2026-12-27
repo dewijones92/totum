@@ -362,6 +362,7 @@ import com.dewijones92.totum.playback.ActiveMode
 import com.dewijones92.totum.playback.AutoAdvancer
 import com.dewijones92.totum.playback.Chosen
 import com.dewijones92.totum.playback.ExploreMode
+import com.dewijones92.totum.playback.HandPlayedProgressStore
 import com.dewijones92.totum.playback.MeteredAudioSwitch
 import com.dewijones92.totum.playback.NextUpPrefetcher
 import com.dewijones92.totum.playback.PhoneFolders
@@ -1120,7 +1121,13 @@ class DefaultAppContainer(
     private fun reportsHeld(): Boolean =
         context.getSharedPreferences(TEST_HOLDS_PREFS, Context.MODE_PRIVATE).getBoolean(HOLD_YOUTUBE_REPORTS, false)
 
-    override val progressByHand: PlaybackProgressStore get() = accountProgressStore
+    override val progressByHand: PlaybackProgressStore by lazy {
+        HandPlayedProgressStore(
+            inner = randomStarts,
+            resetPlayer = { playbackController.resetToStart(it) },
+            resetTargets = { targets.resetToStart(it) },
+        )
+    }
 
     // Resumes and deliberate seeks are account-aware. `playState` deliberately delegates to the
     // raw store — it answers "what does THIS DEVICE know", which is the question the account

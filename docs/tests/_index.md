@@ -1,7 +1,7 @@
 ---
 title: Testing
 kind: reference
-updated: 2026-12-26
+updated: 2026-12-27
 ---
 
 # Testing
@@ -23,6 +23,18 @@ an order of magnitude out.
 `:core:cast` was exempt until its tests reached 75% and is now held by the gate: 63.8% on 2026-11-07
 before the testing stretch, 87.5% after
 ([ADR 119](../adr/0119-cast-and-sound-code-shared-with-the-pi.md)).
+
+## Marking an item unplayed resets play progress to zero (27 Dec 2026, ADR 306)
+
+| What | Test |
+|---|---|
+| Landing seek to 0 from a hand reset is suppressed once (including cast tolerance), while wrong items, seeks past the start, and cleared/manual seeks still save | `:core:playback` `ResetSeekGuardTest` (5) |
+| Marking Played or InProgress items unplayed clears saved progress, seeks active/paused/ended phone playback to 0 without affecting other items, clears pending `RandomStarts`, sends `SEEK 0` with `itemId` to a Pi target holding the item, and clears waiting `PlaceBook.others` | `:app` `MarkUnplayedResetsProgressTest` (9) |
+| `PlayedSheetActions` offers "Mark as unplayed" for both `Played` and `InProgress` items (and hides it for `Unplayed`), plus multi-item packs | `:app` `PlayedSheetActionsTest` (4) |
+| YouTube hand reset drops stale pending outbox rows when the account holds no position, and preserves local duration before deleting the row | `:app` `PlayedByHandReporterTest` (+2) |
+| Jellyfin hand reset preserves duration before deletion and blocks older remote positions while an offline reset waits (while still taking a genuinely newer remote position) | `:app` `JellyfinResumeStoreTest` (+2) |
+| Pi `TargetDeck` resets current item on `SEEK 0` with matching `itemId`, and ignores player seek while clearing held start places when `itemId` is another queued item | `:cli` `TargetDeckRestartPlaceTest` (+2) |
+| `ItemActionSheet` and `MediaItemRow` show "Mark as unplayed" for `Played` and `InProgress` items, hide it for `Unplayed`, and invoke `setPlayed(id, false)` | instrumented `:app` `MarkUnplayedMenuTest` (4) |
 
 ## What a Media3 bump changes without saying so (25 Dec 2026)
 

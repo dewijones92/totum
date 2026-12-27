@@ -119,4 +119,39 @@ class TargetDeckRestartPlaceTest {
         restored.control(TargetControl(TargetAction.PLAY))
         assertEquals(listOf(2_150_000L), player.requests.map { it.startAtMs })
     }
+
+    @Test
+    fun `a seek to zero naming the current item resets it and clears its saved place`() = runBlocking {
+        val deck = deck()
+        playingFilmAt(deck, 2_150_000)
+        deck.tick()
+
+        player.positionMs = 0
+        deck.control(TargetControl(TargetAction.SEEK, positionMs = 0, itemId = "film"))
+
+        assertEquals(0L, deck.state().positionMs)
+        assertEquals(0L, deck().state().positionMs)
+    }
+
+    @Test
+    fun `a seek to zero naming another queued item leaves the current item alone and clears that item's start place`() =
+        runBlocking {
+            val deck = deck()
+            deck.enqueue(
+                TargetQueueRequest(
+                    listOf(podcastItem("first"), podcastItem("second")),
+                    QueueMode.REPLACE,
+                    places = mapOf("second" to 900_000L),
+                ),
+            )
+            player.positionMs = 600_000
+            deck.tick()
+            player.seeks.clear()
+
+            deck.control(TargetControl(TargetAction.SEEK, positionMs = 0, itemId = "second"))
+
+            assertEquals(emptyList<Long>(), player.seeks)
+            assertEquals(600_000L, deck.state().positionMs)
+            assertEquals(null, deck.state().startsAt["second"])
+        }
 }

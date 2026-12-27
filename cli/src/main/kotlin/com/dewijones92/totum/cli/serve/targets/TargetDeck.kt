@@ -644,12 +644,7 @@ internal class TargetDeck(
             TargetAction.NEXT -> moveTo(queue.place + 1)
             TargetAction.PREVIOUS -> moveTo((queue.place - 1).coerceAtLeast(0))
             TargetAction.JUMP -> index?.let { moveTo(it) }
-            TargetAction.SEEK -> control.positionMs?.let {
-                Diag.log("targets", "dewidebug ${target.id}: seek to ${it}ms asked, held place was ${placeMs}ms")
-                seekTo(it)
-                noteThePlaceSoughtTo(it)
-                skips.sought(it)
-            }
+            TargetAction.SEEK -> control.positionMs?.let { seekRequested(it, control.itemId) }
             TargetAction.VOLUME -> Unit
             TargetAction.STOP -> {
                 problem = null
@@ -674,6 +669,26 @@ internal class TargetDeck(
         }
         save()
         return state()
+    }
+
+    private fun seekRequested(positionMs: Long, askedId: String?) {
+        val currentId = queue.current?.itemId()
+        if (askedId != null && currentId != askedId) {
+            Diag.log(
+                "targets",
+                "dewidebug ${target.id}: seek to ${positionMs}ms for $askedId ignored for player " +
+                    "(current is $currentId)",
+            )
+            if (positionMs == 0L) {
+                brokenOff.sought(askedId, 0L)
+                startPlaces.sought(askedId, 0L, null)
+            }
+            return
+        }
+        Diag.log("targets", "dewidebug ${target.id}: seek to ${positionMs}ms asked, held place was ${placeMs}ms")
+        seekTo(positionMs)
+        noteThePlaceSoughtTo(positionMs)
+        skips.sought(positionMs)
     }
 
     private fun noteThePlaceSoughtTo(ms: Long) {

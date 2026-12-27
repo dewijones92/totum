@@ -3,7 +3,7 @@ title: Two-way progress sync with YouTube
 kind: feature
 status: both halves shipped; the app's plays reached YouTube as fully watched until 2026-10-23, fixed
 area: video
-updated: 2026-12-26
+updated: 2026-12-27
 ---
 
 # Two-way progress sync with YouTube
@@ -349,6 +349,16 @@ figure can win the item back once it is read. Logged on `yt-sync` as `marked unp
 account figure and what had already been acted on (the first five of a burst in full, then one line per hundred, so a group reset
 is counted, not listed). A bulk reset of a 1,290-item group is one history read
 (cached five minutes) and one small row per item with an account position.
+
+### A reset clears every active and synced copy to zero (2026-12-27, [ADR 306](../adr/0306-marking-an-item-unplayed-resets-play-progress-to-zero-everywhere.md))
+
+`AppContainer.progressByHand` (`HandPlayedProgressStore`) now resets every path on `setPlayed(id, false)`:
+- Active phone/Cast/Nearby/Screen playback seeks to `0` via `PlaybackController.resetToStart` (cancelling pending saves, pausing an ended item, and using `ResetSeekGuard` so the landing seek does not write `InProgress(0, duration)` over `PlayState.Unplayed`).
+- Any Pi target currently on the item is sent `TargetAction.SEEK` to `0` with `itemId` (`TargetDeck` checks `itemId` and clears `brokenOff` and `startPlaces`), and `PlaceBook.reset` clears waiting `others[id]`.
+- `RandomStarts` clears any pending shuffle start for the item.
+- `JellyfinResumeStore` reads duration before local deletion and keeps local `0` over older Jellyfin remote positions while an unsent reset waits.
+- `AccountPlaybackProgressStore` passes local duration before deletion to `PlayedByHandReporter`, which drops any stale pending outbox entry when the account holds no position for the item.
+Tests: `ResetSeekGuardTest`, `MarkUnplayedResetsProgressTest`, `PlayedSheetActionsTest`, `PlayedByHandReporterTest` (+2), `JellyfinResumeStoreTest` (+2), `TargetDeckRestartPlaceTest` (+2), instrumented `MarkUnplayedMenuTest`.
 
 ### Known limitation
 
