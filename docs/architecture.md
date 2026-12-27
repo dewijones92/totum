@@ -1,7 +1,7 @@
 ---
 title: Architecture — unified seams & modules
 kind: reference
-updated: 2026-12-24
+updated: 2026-12-26
 ---
 
 > **Status correction (2026-12-12).** The module table and notes below had not listed `:lib:sabr` or `:lib:ytdlp-process`, though
@@ -24,6 +24,7 @@ for a genuinely strong technical reason, which must be surfaced to Dewi.
 | `:core:database` | Android/Room | Entities, DAOs, `Room*Store` impls. The only place entities meet domain types. Kover-exempt. |
 | `:core:playback` | Android/Media3 | `PlaybackController` port + `Media3PlaybackController`, `PlaybackService`, `SleepTimer`, `PlaybackProgressStore`, `PlaybackSpeedStore`. Kover-exempt adapter. |
 | `:core:cast` | pure JVM | The plain-Kotlin half of casting: `DashManifest`, `HlsPlaylist`, the rung choice (`CastLadder`, `CastRungs`), container layouts and remuxers (`Mp4Video`, `MkvVideo`, `WebmLayout`, `Fmp4Aac`), `CastHttpServer`, `CastReach`, `ScreenLink`, `TvCaptions`, `VideoProbe`, `CastTvPort`, plus shared `CastControl` (`DlnaControl`, `Upnp`, `RendererWatch`, pure-Kotlin `AirPlayControl` + HAP pairing) and LAN discovery (`SsdpDiscovery`, `AirPlayFeatures`, `NearbyDeduplicator`). Packages `…playback.cast{,.control,.discovery,.airplay}`. `explicitApi()`. Held by `koverVerify` ([ADR 119](adr/0119-cast-and-sound-code-shared-with-the-pi.md), [ADR 201](adr/0201-nearby-device-discovery-and-shared-kotlin-dlna-and-airplay.md)). Shared with the Pi's `:cli`. |
+| `:core:android` | Android | What both Android apps share: the theme, the font, the launcher mark, and how tall a picture this device decodes (`tallestPicture`). Builds for Android 7 (`tvMinSdk`). Kover-exempt ([ADR 297](adr/0297-totum-tv-is-a-small-app-that-follows-the-phones-screen-link.md)). |
 | `:core:sound` | pure JVM | The sound processing: `SilenceCutter`, `SpeechModel` (the Silero VAD in plain Kotlin, weights in this module's Java resources), `SpeechTrack`, `LoudnessBoost`, `VolumeBoost`, `LookaheadLimiter`, and the audio-quality suite. `explicitApi()`. The Media3 wrappers stay in `:core:playback`. Shared with the Pi's `:cli`. |
 | `:core:video` | JVM | YouTube resolution: `VideoResolver`, `SignedInTvPlayer`, `PlayerStreams`, `VideoQuality`, `RangedFetch`, `LookupStore`, the `VideoCodecSupport` port. Pure JVM so the CLI's home-download service runs the same code as the app; the Android decoder list (`PlatformVideoCodecSupport`) stays in `:app`. |
 | `:lib:ytdlp` | pure JVM | yt-dlp API: `YtDlpEngine` (extract/search/download), result types. Platform-neutral. |
@@ -38,6 +39,7 @@ for a genuinely strong technical reason, which must be surfaced to Dewi.
 | `:lib:dailyalarms` | pure JVM | Daily alarms (ADR 18): `DailyAlarm` and the per-day state machine. Android half in `app/…/dailyalarms/`. |
 | `:lib:stats` | pure JVM | The stats log's events and every aggregation (ADR 44). |
 | `server/` | the Pi | What the app talks to on the home Pi, one compose project each (ADR 85). See `server/README.md`. |
+| `:tv` | Android/Compose | Totum TV, the receiver app: `TvActivity`, `TvScreen`, `ExoTvPlayer`, `TvAnnouncer`. Its brain (`TvReceiver`, `TvPairing`, `TvPort`, `TvCalls`) is in `:core:cast`, package `…playback.cast.tv`, beside the phone's half (`TotumTvControl`, `PairedTvs`, `TvGuests`) (ADR 297). |
 | `:app` | Android/Compose | UI (`AppShell`, screens), ViewModels, manual DI (`AppContainer`), SharedPrefs impls, video resolve/launch, queue, notifications. |
 
 ## The one-seam-per-capability map

@@ -27,23 +27,23 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
-import com.dewijones92.totum.cast.AirPlayPairingUiState
 import com.dewijones92.totum.cast.NearbyDeviceController
+import com.dewijones92.totum.cast.NearbyPairingUiState
 
 @Composable
-fun AirPlayPinDialog(controller: NearbyDeviceController) {
+fun NearbyPinDialog(controller: NearbyDeviceController) {
     val state by controller.pairingState.collectAsStateWithLifecycle()
     val current = state ?: return
-    var pin by remember(current.device.id, current is AirPlayPairingUiState.AwaitingPin) { mutableStateOf("") }
+    var pin by remember(current.device.id, current is NearbyPairingUiState.AwaitingPin) { mutableStateOf("") }
 
     AlertDialog(
         onDismissRequest = controller::cancelPairing,
-        modifier = Modifier.testTag(AIRPLAY_PIN_DIALOG_TAG),
+        modifier = Modifier.testTag(NEARBY_PIN_DIALOG_TAG),
         title = {
-            Text(stringResource(R.string.airplay_pin_title, current.device.name))
+            Text(stringResource(R.string.nearby_pin_title, current.device.name))
         },
         text = {
-            AirPlayPinDialogBody(
+            NearbyPinDialogBody(
                 state = current,
                 pin = pin,
                 onPinChange = { next -> pin = next.filter(Char::isDigit) },
@@ -52,59 +52,59 @@ fun AirPlayPinDialog(controller: NearbyDeviceController) {
         },
         confirmButton = {
             when (current) {
-                is AirPlayPairingUiState.AwaitingPin -> {
+                is NearbyPairingUiState.AwaitingPin -> {
                     TextButton(
                         onClick = { controller.submitPin(pin) },
                         enabled = pin.isNotBlank(),
-                        modifier = Modifier.testTag(AIRPLAY_PIN_SUBMIT_TAG),
+                        modifier = Modifier.testTag(NEARBY_PIN_SUBMIT_TAG),
                     ) {
-                        Text(stringResource(R.string.airplay_pin_pair))
+                        Text(stringResource(R.string.nearby_pin_pair))
                     }
                 }
-                is AirPlayPairingUiState.Failed -> {
+                is NearbyPairingUiState.Failed -> {
                     TextButton(
                         onClick = controller::retryPairing,
-                        modifier = Modifier.testTag(AIRPLAY_PIN_RETRY_TAG),
+                        modifier = Modifier.testTag(NEARBY_PIN_RETRY_TAG),
                     ) {
-                        Text(stringResource(R.string.airplay_pin_retry))
+                        Text(stringResource(R.string.nearby_pin_retry))
                     }
                 }
-                is AirPlayPairingUiState.Starting, is AirPlayPairingUiState.Verifying -> Unit
+                is NearbyPairingUiState.Starting, is NearbyPairingUiState.Verifying -> Unit
             }
         },
         dismissButton = {
             TextButton(
                 onClick = controller::cancelPairing,
-                modifier = Modifier.testTag(AIRPLAY_PIN_CANCEL_TAG),
+                modifier = Modifier.testTag(NEARBY_PIN_CANCEL_TAG),
             ) {
-                Text(stringResource(R.string.airplay_pin_cancel))
+                Text(stringResource(R.string.nearby_pin_cancel))
             }
         },
     )
 }
 
 @Composable
-private fun AirPlayPinDialogBody(
-    state: AirPlayPairingUiState,
+private fun NearbyPinDialogBody(
+    state: NearbyPairingUiState,
     pin: String,
     onPinChange: (String) -> Unit,
     onSubmit: () -> Unit,
 ) {
     when (state) {
-        is AirPlayPairingUiState.Starting -> {
+        is NearbyPairingUiState.Starting -> {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 CircularProgressIndicator(modifier = Modifier.size(SPINNER_SIZE), strokeWidth = 2.dp)
-                Text(stringResource(R.string.airplay_pin_starting, state.device.name))
+                Text(stringResource(R.string.nearby_pin_starting, state.device.name))
             }
         }
-        is AirPlayPairingUiState.AwaitingPin -> {
+        is NearbyPairingUiState.AwaitingPin -> {
             OutlinedTextField(
                 value = pin,
                 onValueChange = onPinChange,
-                label = { Text(stringResource(R.string.airplay_pin_label)) },
+                label = { Text(stringResource(R.string.nearby_pin_label)) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Number,
@@ -113,34 +113,34 @@ private fun AirPlayPinDialogBody(
                 keyboardActions = KeyboardActions(onDone = { onSubmit() }),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .testTag(AIRPLAY_PIN_INPUT_TAG),
+                    .testTag(NEARBY_PIN_INPUT_TAG),
             )
         }
-        is AirPlayPairingUiState.Verifying -> {
+        is NearbyPairingUiState.Verifying -> {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 CircularProgressIndicator(modifier = Modifier.size(SPINNER_SIZE), strokeWidth = 2.dp)
-                Text(stringResource(R.string.airplay_pin_verifying, state.device.name))
+                Text(stringResource(R.string.nearby_pin_verifying, state.device.name))
             }
         }
-        is AirPlayPairingUiState.Failed -> {
+        is NearbyPairingUiState.Failed -> {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    stringResource(R.string.airplay_pin_failed, state.reason),
+                    stringResource(R.string.nearby_pin_failed, state.reason),
                     color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.testTag(AIRPLAY_PIN_ERROR_TAG),
+                    modifier = Modifier.testTag(NEARBY_PIN_ERROR_TAG),
                 )
             }
         }
     }
 }
 
-const val AIRPLAY_PIN_DIALOG_TAG: String = "airplay-pin-dialog"
-const val AIRPLAY_PIN_INPUT_TAG: String = "airplay-pin-input"
-const val AIRPLAY_PIN_SUBMIT_TAG: String = "airplay-pin-submit"
-const val AIRPLAY_PIN_RETRY_TAG: String = "airplay-pin-retry"
-const val AIRPLAY_PIN_CANCEL_TAG: String = "airplay-pin-cancel"
-const val AIRPLAY_PIN_ERROR_TAG: String = "airplay-pin-error"
+const val NEARBY_PIN_DIALOG_TAG: String = "nearby-pin-dialog"
+const val NEARBY_PIN_INPUT_TAG: String = "nearby-pin-input"
+const val NEARBY_PIN_SUBMIT_TAG: String = "nearby-pin-submit"
+const val NEARBY_PIN_RETRY_TAG: String = "nearby-pin-retry"
+const val NEARBY_PIN_CANCEL_TAG: String = "nearby-pin-cancel"
+const val NEARBY_PIN_ERROR_TAG: String = "nearby-pin-error"
 private val SPINNER_SIZE = 20.dp

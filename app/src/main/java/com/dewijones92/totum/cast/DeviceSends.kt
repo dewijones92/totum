@@ -5,7 +5,6 @@ import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.operations.Operations
 import com.dewijones92.totum.operations.showing
 import com.dewijones92.totum.playback.PlaybackController
-import com.dewijones92.totum.playback.cast.airplay.HapCredentials
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -28,8 +27,8 @@ class DeviceSendPorts(
  * kind it is: the wait is in the progress strip with Cancel, a failure is said with Try again and changes nothing here,
  * and a newer choice wins.
  */
-class DeviceSends(
-    scanner: NearbyScanner,
+class DeviceSends internal constructor(
+    private val roads: SendRoads,
     private val ports: DeviceSendPorts,
     private val playback: PlaybackController,
     private val selectPhoneTarget: () -> Unit,
@@ -52,8 +51,6 @@ class DeviceSends(
 
     val starts: CastStarts get() = ports.starts
 
-    private val roads = SendRoads(scanner, playback, ports)
-
     private var sending: Send? = null
 
     /** The last failure of each device: two of them can be waiting to be read, each with its own Try again. */
@@ -64,10 +61,9 @@ class DeviceSends(
 
     @Synchronized
     fun waitingFor(devices: List<DiscoveredDevice>): PlayableItem? =
-        sending?.takeIf { now -> devices.any { roads.to(it, credentials = null).id == now.road.id } }?.item
+        sending?.takeIf { now -> devices.any { roads.to(it).id == now.road.id } }?.item
 
-    fun choose(device: DiscoveredDevice, credentials: HapCredentials?, item: PlayableItem?) =
-        choose(roads.to(device, credentials), item)
+    fun choose(device: DiscoveredDevice, item: PlayableItem?) = choose(roads.to(device), item)
 
     @Synchronized
     private fun choose(road: SendRoad, item: PlayableItem?) {

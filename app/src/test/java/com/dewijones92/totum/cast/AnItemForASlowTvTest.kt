@@ -5,8 +5,10 @@ import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.operations.Operations
+import com.dewijones92.totum.playback.cast.airplay.HapCredentials
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredProtocol
+import com.dewijones92.totum.playback.cast.tv.PairedTvsInMemory
 import com.dewijones92.totum.playback.fake.FakePlaybackController
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,6 +27,15 @@ class AnItemForASlowTvTest {
 
     private val slowTv = tv("Slow TV")
     private val otherTv = tv("Other TV")
+    private val totumTv = DiscoveredDevice(
+        id = "totum-tv-1",
+        name = "Totum TV",
+        host = "192.168.1.30",
+        port = 8766,
+        protocol = DiscoveredProtocol.TOTUM_TV,
+        deviceId = "tv-1",
+        requiresPairing = true,
+    )
 
     private fun tv(name: String) = DiscoveredDevice(
         id = "dlna-$name",
@@ -47,6 +58,7 @@ class AnItemForASlowTvTest {
     private inner class Rig(private val test: TestScope) {
         val playback = FakePlaybackController().apply { nearbyAnswersAtOnce = false }
         val played = mutableListOf<String>()
+        val pairedTvs = PairedTvsInMemory("phone-1", "A phone").apply { keep("tv-1", "a secret") }
         val operations = Operations()
         var phoneSelected = 0
         val shown: List<String> get() = operations.running.value.map { it.subject }
@@ -77,7 +89,9 @@ class AnItemForASlowTvTest {
                 homeDevicePicks = homeDevicePicks,
             ),
             scope = test.backgroundScope,
+            tvs = pairedTvs,
             ioDispatcher = StandardTestDispatcher(test.testScheduler),
+            pairingFactory = { KnowsItsPin },
         )
 
         fun chooses(id: String, on: DiscoveredDevice = slowTv) {
@@ -106,6 +120,16 @@ class AnItemForASlowTvTest {
             playback.nearbyAnswers(device)
             test.runCurrent()
         }
+    }
+
+    private object KnowsItsPin : NearbyPairing {
+        override fun begin() = Unit
+        override fun finish(pin: String): HapCredentials? {
+            check(pin == "246810") { "that is not the TV's PIN" }
+            return null
+        }
+
+        override fun close() = Unit
     }
 
     private fun rigged(body: Rig.() -> Unit) = runTest { Rig(this).body() }
@@ -339,6 +363,149 @@ class AnItemForASlowTvTest {
                 assertEquals("$what: nothing plays on the slow TV", emptyList<String>(), played)
             }
         }
+    }
+
+    @Test
+    fun `a Totum TV that needs fifteen seconds to come plays the chosen item once`() = rigged {
+        chooses("a", on = totumTv)
+        waits(15_000)
+        assertEquals(emptyList<String>(), played)
+
+        answers(totumTv)
+        waits(60_000)
+
+        assertEquals(listOf("a"), played)
+    }
+
+    @Test
+    fun `a Totum TV that is found and does not come says why, and plays nothing`() = rigged {
+        val why = "❌ Totum TV: it does not answer. Open Totum TV on the TV, and try again"
+        chooses("a", on = totumTv)
+        waits(4_000)
+
+        playback.nearbyFails(totumTv, why)
+        waits(60_000)
+
+        assertEquals(why, controller.problem.value)
+        assertEquals(emptyList<String>(), played)
+    }
+
+    @Test
+    fun `a Totum TV gets nothing when another item or another TV was chosen meanwhile`() = rigged {
+        chooses("a", on = totumTv)
+        waits(1_000)
+        chooses("b", on = totumTv)
+        waits(1_000)
+        chooses("c", on = otherTv)
+
+        answers(otherTv)
+        answers(totumTv)
+
+        assertEquals(listOf("c"), played)
+    }
+
+    @Test
+    fun `an item waits while the PIN of a new Totum TV is typed, and then for the TV itself`() = rigged {
+        pairedTvs.forget("tv-1")
+        chooses("a", on = totumTv)
+        waits(90_000)
+        assertEquals("nothing is sent before the PIN", 0, playback.nearbyConnects.size)
+
+        controller.submitPin("246810")
+        waits(15_000)
+        assertEquals(1, playback.nearbyConnects.size)
+        assertEquals(emptyList<String>(), played)
+        answers(totumTv)
+
+        assertEquals(listOf("a"), played)
+    }
+
+    @Test
+    fun `a wrong PIN and then the right one play the item once`() = rigged {
+        pairedTvs.forget("tv-1")
+        chooses("a", on = totumTv)
+
+        controller.submitPin("111111")
+        waits(1_000)
+        assertTrue(controller.pairingState.value is NearbyPairingUiState.Failed)
+        assertEquals("it still waits", true, controller.itemOnItsWay)
+        controller.retryPairing()
+        waits(1_000)
+        controller.submitPin("246810")
+        waits(1_000)
+        answers(totumTv)
+        waits(60_000)
+
+        assertEquals(1, playback.nearbyConnects.size)
+        assertEquals(listOf("a"), played)
+    }
+
+    @Test
+    fun `cancel in the strip while a PIN is asked for lets go of the item, whatever is typed after it`() = rigged {
+        pairedTvs.forget("tv-1")
+        chooses("a", on = totumTv)
+        assertEquals(listOf("Connecting to Totum TV"), shown)
+        assertEquals(true, controller.itemOnItsWay)
+
+        cancelsInTheStrip()
+        assertNull("the dialog goes with it", controller.pairingState.value)
+        controller.submitPin("246810")
+        waits(60_000)
+
+        assertEquals(0, playback.nearbyConnects.size)
+        assertEquals(emptyList<String>(), played)
+    }
+
+    @Test
+    fun `closing the PIN dialog lets go of the item and of the strip`() = rigged {
+        pairedTvs.forget("tv-1")
+        chooses("a", on = totumTv)
+
+        controller.cancelPairing()
+        waits(1_000)
+
+        assertEquals(emptyList<String>(), shown)
+        assertEquals(false, controller.itemOnItsWay)
+    }
+
+    @Test
+    fun `anything newer that is chosen while a PIN is asked for closes the dialog, and wins`() {
+        val newer = mapOf<String, Rig.() -> Unit>(
+            "something played on the phone" to { playsAskedFor.value++ },
+            "a home device" to { homeDevicePicks.value++ },
+            "this phone" to { controller.giveUp("this phone was chosen") },
+            "another TV" to { chooses("b", on = otherTv) },
+        )
+        newer.forEach { (what, choose) ->
+            rigged {
+                pairedTvs.forget("tv-1")
+                chooses("a", on = totumTv)
+                assertTrue(what, controller.pairingState.value is NearbyPairingUiState.AwaitingPin)
+
+                choose()
+                waits(1_000)
+
+                assertNull(what, controller.pairingState.value)
+                assertEquals(what, 0, playback.nearbyConnects.count { it.first == totumTv })
+            }
+        }
+    }
+
+    @Test
+    fun `Try again on a TV that forgot this phone asks for its PIN and then sends the same item`() = rigged {
+        chooses("a", on = totumTv)
+        pairedTvs.forget("tv-1")
+        playback.nearbyFails(totumTv, "❌ Totum TV: this phone is not paired with it")
+        waits(1_000)
+
+        controller.sends.tryAgain(starts.toSay.value!!)
+        waits(1_000)
+        assertTrue(controller.pairingState.value is NearbyPairingUiState.AwaitingPin)
+        controller.submitPin("246810")
+        waits(1_000)
+        answers(totumTv)
+
+        assertEquals(listOf("a"), played)
     }
 
     @Test

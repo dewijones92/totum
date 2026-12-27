@@ -13,7 +13,12 @@ class WardrobeTest {
 
     @Test
     fun `every stop of a ride gives one thing, and Mango puts it on`() {
-        generateSequence(Voyage()) { it.finished(it.train, Luggage()) }.take(9).zipWithNext { before, after ->
+        val steps = generateSequence(Voyage()) { it.finished(it.train, Luggage()) }
+            .take(Treasure.entries.size + 1)
+            .toList()
+            .zipWithNext()
+        assertEquals(Treasure.entries.size, steps.size)
+        steps.forEach { (before, after) ->
             val found = after.wardrobe.box - before.wardrobe.box
             assertEquals(1, found.size)
             assertEquals(before.train, found.single().from)

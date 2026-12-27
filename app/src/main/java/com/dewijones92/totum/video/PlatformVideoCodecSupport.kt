@@ -70,22 +70,14 @@ public class PlatformVideoCodecSupport : VideoCodecSupport {
     /** yt-dlp's codec string → the Android MIME type; null when unrecognised. */
     fun snapshot(): List<PhoneDecoder> = PhoneCodecs.FAMILIES.mapNotNull { family ->
         val codec = family.name.lowercase()
-        val probe = PROBE_CODECS.getValue(family)
-        val height = PROBE_HEIGHTS.firstOrNull { canDecode(probe, it * WIDE / TALL, it) } ?: return@mapNotNull null
-        PhoneDecoder(codec, height, isHardware(probe, height * WIDE / TALL, height))
+        val height = decoders.tallestPicture(family) ?: return@mapNotNull null
+        PhoneDecoder(codec, height, isHardware(PROBE_CODECS.getValue(family), height * WIDE / TALL, height))
     }.also { Diag.log("codec", "decoders told to home: ${it.joinToString(transform = ::describeDecoder)}") }
 
     private fun describeDecoder(decoder: PhoneDecoder): String =
         "${decoder.codec}≤${decoder.maxHeight}p ${if (decoder.hardware) "hardware" else "software"}"
 
-    private fun String?.toMimeType(): String? = when (VideoCodecFamily.of(this)) {
-        VideoCodecFamily.AVC -> AndroidMediaFormat.MIMETYPE_VIDEO_AVC
-        VideoCodecFamily.HEVC -> AndroidMediaFormat.MIMETYPE_VIDEO_HEVC
-        VideoCodecFamily.VP9 -> AndroidMediaFormat.MIMETYPE_VIDEO_VP9
-        VideoCodecFamily.VP8 -> AndroidMediaFormat.MIMETYPE_VIDEO_VP8
-        VideoCodecFamily.AV1 -> AndroidMediaFormat.MIMETYPE_VIDEO_AV1
-        null -> null
-    }
+    private fun String?.toMimeType(): String? = VideoCodecFamily.of(this)?.mimeType()
 }
 
 private fun VideoProfile.platformProfiles(): List<Int> = when (this) {
@@ -119,7 +111,6 @@ fun decodesTenBitHevc(): Boolean = runCatching {
         }
 }.getOrDefault(false).also { Diag.log("codec", "10-bit HEVC decoder on this phone: $it") }
 
-private val PROBE_HEIGHTS = listOf(2160, 1440, 1080, 720, 480)
 private const val WIDE = 16
 private const val TALL = 9
 private val PROBE_CODECS = mapOf(

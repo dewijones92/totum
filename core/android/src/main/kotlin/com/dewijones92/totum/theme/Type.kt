@@ -11,7 +11,7 @@ import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
-import com.dewijones92.totum.R
+import com.dewijones92.totum.shared.R
 
 @OptIn(ExperimentalTextApi::class)
 private fun bricolage(weight: FontWeight, opticalSize: TextUnit) = Font(
