@@ -57,12 +57,12 @@ internal fun Greeting(
                 poseOf(manner, moved, seconds, seed)
             },
     ) {
-        if (jumper != null) Spacer(Modifier.size(side, side * TALL_GUEST).drawBehind { body(jumper) })
+        if (jumper != null) Spacer(Modifier.size(side, side * TALL_GUEST).drawBehind { guestJumper(jumper) })
         Drawn(drawn, side)
     }
 }
 
-private fun DrawScope.body(jumper: Color) {
+internal fun DrawScope.guestJumper(jumper: Color) {
     val wide = size.width
     listOf(0.36f, 0.64f).forEach { x ->
         drawOval(KidsWheel, Offset(wide * (x - 0.13f), size.height - wide * 0.14f), Size(wide * 0.26f, wide * 0.14f))

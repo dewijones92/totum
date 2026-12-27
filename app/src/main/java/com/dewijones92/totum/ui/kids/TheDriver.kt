@@ -27,7 +27,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
@@ -53,7 +52,6 @@ import com.dewijones92.totum.theme.KidsInk
 import com.dewijones92.totum.theme.KidsJumpers
 import com.dewijones92.totum.theme.KidsLight
 import com.dewijones92.totum.theme.KidsMeadowSky
-import com.dewijones92.totum.theme.KidsWheel
 
 internal val LocalDriver = compositionLocalOf { DriverSeen() }
 
@@ -166,7 +164,7 @@ internal fun DriverAtTheParty(
                 poseOf(Manner.HOP, moved, seconds, seed = 7)
             },
     ) {
-        Spacer(Modifier.size(side, side * TALL_GUEST).drawBehind { driverJumper(KidsJumpers[1]) })
+        Spacer(Modifier.size(side, side * TALL_GUEST).drawBehind { guestJumper(KidsJumpers[1]) })
         FaceInARing(side)
     }
 }
@@ -208,18 +206,6 @@ private fun NameOnAPlate(modifier: Modifier) {
             .background(KIDS_PAPER, CircleShape)
             .drawBehind { drawName(written, Rect(Offset.Zero, size).deflate(size.height * 0.12f)) },
     )
-}
-
-private fun DrawScope.driverJumper(jumper: Color) {
-    val wide = size.width
-    listOf(0.36f, 0.64f).forEach { x ->
-        drawOval(KidsWheel, Offset(wide * (x - 0.13f), size.height - wide * 0.14f), Size(wide * 0.26f, wide * 0.14f))
-    }
-    val top = wide * 0.78f
-    val body = Size(wide * 0.76f, size.height - top - wide * 0.07f)
-    drawRoundRect(jumper, Offset(wide * 0.12f, top), body, CornerRadius(wide * 0.3f))
-    val hem = Offset(wide * 0.2f, top + body.height * 0.62f)
-    drawRoundRect(KidsLight, hem, Size(wide * 0.6f, wide * 0.07f), CornerRadius(wide * 0.035f), alpha = 0.6f)
 }
 
 internal const val KIDS_DRIVER_TAG = "kids-driver"
