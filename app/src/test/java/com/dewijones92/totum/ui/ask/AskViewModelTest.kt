@@ -120,21 +120,21 @@ class AskViewModelTest {
 
     @Test
     fun `what is not for me is told, but not a song of the owner's karaoke page`() = runTest(dispatcher) {
-        service.answer = AskOutcome.Answered(AskAnswer(listOf(zog)), 1)
+        service.answer = AskOutcome.Answered(AskAnswer(listOf(zib)), 1)
         val rejected = listOf("karaoke:tin-boat" to "Tin boat", "an-episode" to "The long lunch")
             .map { (id, title) -> SuppressedItem(id, title, atMs = 1) }
         val vm = AskViewModel(
             service,
             AskCopies({ listOf(torrents) }),
-            { listOf("The Gruffalo") },
+            { listOf("The Grumbark") },
             operations,
             notForMe = NotForMe(InMemoryNotForMeStore(rejected)),
         )
 
-        vm.ask("a Gruffalo film", "typed")
+        vm.ask("a Grumbark film", "typed")
         advanceUntilIdle()
 
-        assertEquals(listOf("The long lunch", "The Gruffalo"), service.asked.single().have)
+        assertEquals(listOf("The long lunch", "The Grumbark"), service.asked.single().have)
     }
 
     @Test

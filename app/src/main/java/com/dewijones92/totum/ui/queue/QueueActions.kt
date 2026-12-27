@@ -11,6 +11,7 @@ import com.dewijones92.totum.data.queue.QueueSnapshot
 import com.dewijones92.totum.data.queue.blocks
 import com.dewijones92.totum.data.queue.groupedBlockCount
 import com.dewijones92.totum.data.torrent.extraDetailsOf
+import com.dewijones92.totum.data.torrent.hasAudioOnlyFetch
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
@@ -127,7 +128,7 @@ internal fun rememberQueueActions(
                 onMove = { changes.make(QueueEdit.MoveGroupTo(id, it)) },
                 onShuffle = shuffles.inside(id),
                 onShuffleAndPlay = shuffles.andPlay(id),
-                onSetDownload = phone?.takeIf { it.downloading(id) != null }
+                onSetDownload = phone?.takeIf { surface.snapshot.hasAudioOnlyFetchIn(id) }
                     ?.let { tools -> { on -> tools.onSetDownload(id, on) } },
                 onPullNew = phone?.takeIf { id.startsWith("shuffle:") }
                     ?.let { tools -> { scope.launch { changes.say(tools.onPullNew(id)) } } },
@@ -146,6 +147,9 @@ internal fun rememberQueueActions(
         },
     )
 }
+
+private fun QueueSnapshot.hasAudioOnlyFetchIn(groupId: String) =
+    entries.any { it.group?.id == groupId && it.item.hasAudioOnlyFetch }
 
 private fun QueueSnapshot.hasDownloadsIn(groupId: String) =
     entries.any { it.group?.id == groupId && it.item.item.canBeDownloaded }

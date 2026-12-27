@@ -44,7 +44,7 @@ private fun rememberPhoneTools(container: AppContainer): PhoneQueueTools {
     val liveRadio by container.musicRadio.liveGroupId.collectAsStateWithLifecycle()
     return PhoneQueueTools(
         offline = offline,
-        downloading = groupChoices::get,
+        downloading = { groupChoices[it] == GroupDownload.YES },
         onSetDownload = { id, on ->
             container.groupDownloads.choose(id, if (on) GroupDownload.YES else GroupDownload.NO, "the group's menu")
         },
