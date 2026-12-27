@@ -1,12 +1,16 @@
 package com.dewijones92.totum.playback.cast
 
+import androidx.core.net.toUri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSourceInputStream
+import androidx.media3.datasource.DataSpec
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.domain.Picture
 import com.dewijones92.totum.playback.EXTRA_AUDIO_ONLY
+import com.dewijones92.totum.playback.PlaybackCache
 import com.dewijones92.totum.playback.SilenceCuttingAudioProcessor
 import com.dewijones92.totum.playback.VolumeBoost
 import com.dewijones92.totum.playback.cast.control.FileKind
@@ -16,6 +20,7 @@ import com.dewijones92.totum.playback.cast.control.TakesFiles
 import com.dewijones92.totum.playback.putPicture
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
@@ -101,12 +106,21 @@ class WhatANearbyTvIsToldAboutThePictureTest {
         assertEquals("hls.m3u8", sentAs(songAt(NOT_KEPT, givesParts = false)))
     }
 
+    private fun holdOnThisPhone(url: String) {
+        val source = cachedHttpFactory(instrumentation.targetContext).createDataSource()
+        DataSourceInputStream(source, DataSpec(url.toUri())).use { it.readBytes() }
+        assertTrue(
+            "the phone holds the start of $url",
+            PlaybackCache.heldFrom(instrumentation.targetContext, url, 0L) > 0L,
+        )
+    }
+
     @Test
     fun aSongThePhoneAlreadyHoldsIsStillAskedForInPartsWhereItComesFrom() {
         val inParts = songAt(KEPT, givesParts = true)
         val whole = songAt(KEPT, givesParts = false)
-        sentAs(inParts)
-        sentAs(whole)
+        holdOnThisPhone(inParts)
+        holdOnThisPhone(whole)
         askedOfTheSource.clear()
 
         assertEquals("original.m4a", sentAs(inParts))
