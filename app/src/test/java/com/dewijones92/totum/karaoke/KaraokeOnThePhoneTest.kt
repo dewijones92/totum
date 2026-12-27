@@ -7,6 +7,7 @@ import com.dewijones92.totum.data.net.FetchResult
 import com.dewijones92.totum.data.sponsorblock.SkipSegmentSource
 import com.dewijones92.totum.diagnostics.reportRedactorFor
 import com.dewijones92.totum.domain.KaraokeSongId
+import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayHandle
@@ -224,26 +225,27 @@ class KaraokeOnThePhoneTest {
         assertFalse(rig.karaoke.settings.value.isOn)
     }
 
-    private val talk = PlayableItem(
+    private val tune = PlayableItem(
         MediaItem(
-            id = MediaItemId("talk"),
+            id = MediaItemId("tune"),
             sourceId = SourceId("s"),
-            title = "A talk",
+            title = "A tune",
             publishedAt = null,
             duration = null,
-            mediaUrl = HttpUrl.of("https://talks.example/talk.mp3"),
+            mediaUrl = HttpUrl.of("https://audio.example/tune.mp3"),
+            contentKind = MediaContentKind.MUSIC,
         ),
         PlayHandle.Podcast(),
     )
-    private val otherTalk = talk.copy(item = talk.item.copy(id = MediaItemId("other-talk")))
+    private val otherTune = tune.copy(item = tune.item.copy(id = MediaItemId("other-tune")))
 
     @Test
     fun `a choice made while the page is asked for the next song wins`() = rig { rig ->
-        rig.queue.playAll(listOf(talk) + rig.songs())
+        rig.queue.playAll(listOf(tune) + rig.songs())
         runCurrent()
 
         val armed = rig.whileThePageIsAsked({ rig.queue.armNext(allowStream = true) }) {
-            assertTrue(rig.playLater(otherTalk))
+            assertTrue(rig.playLater(otherTune))
         }
 
         assertFalse("the song was put in line behind a newer choice", armed)
@@ -253,7 +255,7 @@ class KaraokeOnThePhoneTest {
 
     @Test
     fun `the next song is put in line, and the page is not asked where nothing may stream`() = rig { rig ->
-        rig.queue.playAll(listOf(talk) + rig.songs())
+        rig.queue.playAll(listOf(tune) + rig.songs())
         runCurrent()
         val before = rig.asks
 
@@ -269,15 +271,15 @@ class KaraokeOnThePhoneTest {
         val song = rig.songs().first()
 
         val played = rig.whileThePageIsAsked({ rig.queue.playNow(song) }) {
-            assertTrue(rig.playLater(talk))
+            assertTrue(rig.playLater(tune))
             rig.pageAnswers = false
         }
         runCurrent()
 
         assertTrue("something plays, so this is no failure", played)
         assertEquals(emptyList<RefusedTap>(), rig.refused)
-        assertEquals("talk", rig.queue.nowPlaying.value?.item?.id?.value)
-        assertEquals("talk", rig.playback.lastItem?.id?.value)
+        assertEquals("tune", rig.queue.nowPlaying.value?.item?.id?.value)
+        assertEquals("tune", rig.playback.lastItem?.id?.value)
     }
 
     @Test

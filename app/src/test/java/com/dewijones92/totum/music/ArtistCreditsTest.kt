@@ -33,7 +33,7 @@ class ArtistCreditsTest {
                         durationSeconds = null,
                         thumbnailUrl = null,
                         watchUrl = watch,
-                        artists = listOf(ArtistLink("Nobody", "UCone"), ArtistLink("Noone", "UCtwo")),
+                        artists = listOf(ArtistLink("UCone", "Nobody"), ArtistLink("UCtwo", "Noone")),
                     ),
                 ),
                 continuation = null,

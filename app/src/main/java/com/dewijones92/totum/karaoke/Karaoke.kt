@@ -41,7 +41,10 @@ class Karaoke(
 
     fun setSinger(singer: Singer) = choices.setSinger(singer)
 
-    /** Always asks the page. When the address was changed meanwhile, the answer is dropped and the new page is asked. */
+    /**
+     * Always asks the page. When the address was changed meanwhile, the answer is dropped
+     * and the new page is asked.
+     */
     suspend fun songs(): KaraokeAnswer<List<KaraokeSong>> {
         while (true) {
             val asked = settings.value.address
