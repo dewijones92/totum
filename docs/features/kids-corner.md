@@ -2,8 +2,8 @@
 title: 🧸 Kids' corner
 kind: feature
 area: kids
-status: built 2026-12-25, the journey and the weather 2026-12-26 (ADRs 285, 288, 289 and 290), flags to choose from and written words 2026-12-26 (ADR 293), the map and the birthday journey 2026-12-26 (ADR 295), Mango the mascot 2026-12-26 (ADR 300), levels and the evening 2026-12-26 (ADR 306); nobody has listened to the voices, no child has played it, and nobody has recorded a word on a real phone
-updated: 2026-12-26
+status: built 2026-12-25, the journey and the weather 2026-12-26 (ADRs 285, 288, 289 and 290), flags to choose from and written words 2026-12-26 (ADR 293), the map and the birthday journey 2026-12-26 (ADR 295), Mango the mascot 2026-12-26 (ADR 300), levels and the evening 2026-12-26 (ADR 306), six levels, clear feedback, streak rewards and the child's face across the journey 2026-12-27 (ADR 307); nobody has listened to the voices, no child has played it, and nobody has recorded a word on a real phone
+updated: 2026-12-27
 ---
 
 # 🧸 Kids' corner
@@ -14,8 +14,9 @@ Decisions: [ADR 285](../adr/0285-the-kids-corner-is-pictures-and-voices-kept-in-
 [ADR 289](../adr/0289-the-train-arrives-in-the-meadow-and-every-visit-differs.md) for the journey and the weather, and
 [ADR 293](../adr/0293-the-kids-games-change-language-at-a-touch-and-show-their-words.md) for the flags to touch and the written words, and
 [ADR 295](../adr/0295-one-long-journey-carries-what-the-child-made.md) for the map and the birthday journey, and
-[ADR 300](../adr/0300-mango-the-otter-is-the-mascot-of-the-kids-corner.md) for Mango, and
-[ADR 306](../adr/0306-the-kids-games-remember-on-this-device-how-it-goes.md) for the levels, the grown-up's page and the evening.
+[ADR 300](../adr/0300-mango-the-otter-is-the-mascot-of-the-kids-corner.md) for Mango,
+[ADR 306](../adr/0306-the-kids-games-remember-on-this-device-how-it-goes.md) for the levels, the grown-up's page and the evening, and
+[ADR 307](../adr/0307-the-kids-games-climb-six-levels-answer-clearly-and-put-the-child-in-the-scene.md) for six educational levels, clear right/wrong indicators, streak rewards and the child's face across the journey.
 
 ## What a person sees
 
@@ -23,9 +24,10 @@ Decisions: [ADR 285](../adr/0285-the-kids-corner-is-pictures-and-voices-kept-in-
   how it is going, games, languages with **Check the voices** (play each one, 🔇 leave out what sounds wrong), how long a visit lasts, start again, and whose voices and pictures they are.
 - **🌱 How it is going**: the level of each game in each language as pennants, − and + to change it, 📌 to hold it, when it was played last, and the words: found at the first try how many of the last five times,
   heard, or not met yet. A touch on a word says it; ⭐ makes it come more often, eight words for each language. The next stop of the journey stands there too.
-- **Levels move by themselves**: up after a few easy rounds, down after a hard one, never by touching everything. All of it stays on this device, in no backup and no report.
+- **Levels move by themselves (six levels each)**: up after a few easy rounds, down after a hard round or two shaky rounds in a row, never by touching everything. Top levels bring 5–6 same-category cards in *Where is…?*, two-group counting-on up to 10 in *Count with me*, and 6 same-category pairs in *Pairs*. All of it stays on this device, in no backup and no report.
+- **Clear right/wrong feedback & streak rewards**: a right answer shows a bright green ✓ badge, star burst and soft chime (`Noise.CHIME`); a miss shows a warm red-amber ✕ badge, soft wobble, gentle dimming and wooden nudge (`Noise.NUDGE`), with Mango peeking in for both cheers and curiosity and a golden hint glow after two misses on a *Where is…?* question. Graded rounds show a text-free row of 5 golden streak stars that light on first-try hits and dim on misses; clean streaks and climbing levels unlock four visual extras on the train and aeroplane (golden star trail, festive bunting, golden wheels/star emblem, rainbow steam/contrail).
 - **↩️ Start again**: a game, a language, the journey or everything. It says first what goes and what stays. Recordings, the driver, the settings and the words to practise always stay.
-- **Pennants** hang over a game, one for every level climbed. They are only to look at.
+- **Pennants** hang over a game, one for every level climbed (up to 15 across three languages). They are only to look at.
 - **🌙 The evening**: after 10, 20 or 30 minutes, if a grown-up chose that, and when the round or stop is finished, night falls and Mango and the train sleep. A touch says good night. The lock, the way out and alarms work as before.
 - **Say a word yourself**: the microphone beside each word. Press, say it, press again (it stops by itself after 4 seconds), then ▶️ hear it, ✅ keep it,
   🔁 again or ✖️ drop it. The games then use that recording, also for 阿嬤, which has no sound otherwise. 🗑️ Delete brings the app's voice back, and
@@ -33,8 +35,7 @@ Decisions: [ADR 285](../adr/0285-the-kids-corner-is-pictures-and-voices-kept-in-
 - **Whose voice it is** stands once under the language buttons, and beside a word only where it is another one.
   Nobody who speaks these languages has listened to the app's voices yet; the page says that nobody has.
   Three clips have a 🤔 note, because the computers that checked them were not sure: English *ear*, Welsh *mefusen* and 外公.
-- **Who drives the train**: a name, a face (a photo or an animal) and a "Hello, …" in a grown-up's own voice, all optional. The face looks out of the engine's window, the name is on its
-  side and on the first screen, and the hello is said as the games open. They stay on this phone ([ADR 290](../adr/0290-the-driver-of-the-train-stays-on-this-phone.md)); one tap deletes them.
+- **Who drives the train**: a name, a face (a photo or an animal) and a "Hello, …" in a grown-up's own voice, all optional. Through the one `TheDriver.kt` seam, the face rides in the engine's cab window (in the games and moving along the map), flies in the front aeroplane window beside Mango, drives the tractor in the pumpkin patch, peeks in the bakery window, and dances at the birthday party; the name is on the engine's side and on the first screen, and the hello is said as the games open. They stay on this phone ([ADR 290](../adr/0290-the-driver-of-the-train-stays-on-this-phone.md), [ADR 307](../adr/0307-the-kids-games-climb-six-levels-answer-clearly-and-put-the-child-in-the-scene.md)); one tap deletes them.
 - **Start** pauses what plays on the phone, in Totum and in other apps, asks Android to pin the app and shows a map to touch. To leave: unpin
   the app; when Android did not pin it, hold the small pale 🔓 for 3 seconds. It comes with a touch anywhere, top left on a phone held upright and under 🏠 sideways, and goes again 10 seconds after the last touch ([ADR 298](../adr/0298-an-icon-unlocks-and-nothing-lies-over-a-locked-picture-at-rest.md)). Not pinned after 30 seconds, it says so once, as over a video: the only
   message of Totum's on this screen.
@@ -71,7 +72,7 @@ Decisions: [ADR 285](../adr/0285-the-kids-corner-is-pictures-and-voices-kept-in-
   `…Look` in `app/…/ui/kids/` is a `GameLook`: its tile, its board, its words and its landscape. Then one line each in `Game` (`GameRules.kt`) and `Game.look` (`GameLook.kt`).
   The first screen, the grown-up's page and the tests read that list.
 - `lib/kids/`: `Round`, `Rounds` (what comes next), `Words`, `Clips`, `Instead` (a family's own word for grandma or grandad), `KidsSettings`, `Zhuyin` (ㄅㄆㄇ out of pinyin), `Voyage` with its `Luggage` and `Cake`, `PumpkinField`, `Baking` and `Stirring` (the rules of the stops); tables in `resources/kids/`.
-- `lib/kids/`, how it goes: `Ladder` (the one table of levels), `Effort` (what happened in a round), `Progress` (what follows from it, and what starting again takes away), `MovingOn` (when a level goes up or down). `KidsCorner` keeps it, `HowItIsGoing`, `WordsCard`, `StartAgainChoices` and `PageGroups` show it, `Garland` hangs the pennants, `Evening` ends a visit.
+- `lib/kids/`, how it goes: `Ladder` (the one six-level table), `Effort` (what happened in a round), `Streak` (`RoundStreak`, `Reward`, `Rewards`), `Progress` (what follows from it, and what starting again takes away), `MovingOn` (when a level goes up or down). `KidsCorner` keeps it, `HowItIsGoing`, `WordsCard`, `StartAgainChoices` and `PageGroups` show it, `Feedback` draws right/wrong marks, hint halos and streak stars, `Garland` hangs the pennants, `Evening` ends a visit.
 - `lib/kids/…/mango/`: `Mango` (the one place that decides), `Heart` (moods), `Rig` and `Aims` (springs and poses), `Bones`, `Pen` and the `Mango…` drawings, `Wardrobe`, `Squeak`. `Noise` beside them has the sounds of things.
 - `app/…/kids/`: `KidsCorner` (settings, start, diagnostics, backup), `KidsVoice`, `KidsStore`.
 - `KeptDriver` and `PickedPhoto` in `app/…/kids/`, `Driver` and `Cut` in `lib/kids/`: the driver. `NotInReports` in `app/…/diagnostics/quick/` keeps a name or face out of a report's picture.

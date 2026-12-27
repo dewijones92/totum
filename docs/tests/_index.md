@@ -1,7 +1,7 @@
 ---
 title: Testing
 kind: reference
-updated: 2026-12-26
+updated: 2026-12-27
 ---
 
 # Testing
@@ -2502,7 +2502,8 @@ The JVM tests were run by GitHub before the first push. With the old behaviour p
 | The driver is written off the caller's thread, the last letter wins, no late write brings back a deleted name or face, a name that cannot be saved is said so on the page, and nothing is read before the corner or its page opens | JVM unit, instrumented | `:app` `KeptDriverTest`, `KeptDriverOnThePhoneTest`, `DriverPageTest` |
 | A report takes no copy of the window while a name or face is on the grown-up's page or in the games, and takes one again afterwards; pictures `kids-driver*`, with a drawn face and a made-up name | instrumented | `:app` `DriverPageTest`, `DriverOnThePhoneTest` |
 | Each game on the screen, by day and by night, sideways, on a tablet and at the largest letters; big enough to touch; pictures `kids-*` | instrumented | `:app` `KidsGamesTest` |
-| 🌱 Levels: up after easy rounds, down after a hard one, never by random touches (fixed seeds), quick in the first rounds, held, and never stuck with few words; what each start again takes and leaves; an old, newer or broken file | JVM unit | `:lib:kids` `LevelsTest`, `ProgressTest`, `:app` `KidsCornerTest`, `VisitTest` |
+| 🌱 Levels: six levels per game (including 5–6 same-kind cards in Find, two-group counting-on to 10 in Count, 5–6 pairs and same-kind pairs in Pairs), up after easy rounds, down after a hard round or two shaky rounds in a row, never by random touches (fixed seeds), quick in the first rounds, held, and never stuck with few words; in-round streak stars, vehicle reward unlocks, chime/nudge cues, card marks, hint after two misses; what each start again takes and leaves; an old, newer or broken file | JVM unit | `:lib:kids` `LevelsTest`, `ProgressTest`, `RoundTest`, `StreakAndRewardsTest`, `NoiseTest`; `:app` `KidsCornerTest`, `VisitTest` |
+| ⭐ Clear feedback, grouped counting, vehicle rewards and the child's face everywhere: wrong/hint/right indicators, streak stars, level-6 find, grouped counting, train & aeroplane rewards, and the child's face on the map, train, tractor, bakery, aeroplane and party; pictures `kids-indicator-*`, `kids-count-grouped-rewards`, `kids-find-level-six`, `kids-face-*` | instrumented | `:app` `KidsEducationAndFaceTest` |
 | 🌱 The grown-up's page: levels changed and held by hand, a word heard and practised, start again says what goes and what stays, and Undo; pictures `kids-page-*` | JVM unit, instrumented | `:app` `HowItIsGoingTest`, `HowItIsGoingOnThePageTest` |
 | 🌙 The evening: a round or a stop is not cut short, one touch says good night, nothing else can be touched, no limit has no evening, the grown-up's way out works, Mango yawns once and a touch does not wake it, Mango, the word and the train do not cover one another at the largest letters both ways up; a pennant for every level, nothing to touch; pictures `kids-evening*`, `kids-pennants-tablet` | JVM unit, instrumented | `:lib:kids` `HeartTest`, `:app` `ShotTest`, `KidsEveningTest` |
 | 🌙 An alarm in the evening of a visit rings, can be stopped, and the evening is back, locked and pinned; picture `alarm-over-the-evening` | instrumented | `:app` `AnAlarmComesThroughAPinnedAppTest` (1) |
