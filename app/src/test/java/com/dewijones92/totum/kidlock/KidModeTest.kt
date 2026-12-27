@@ -17,11 +17,11 @@ class KidModeTest {
 
     @Test
     fun `locked, what the icon started loops and nothing else plays`() {
-        assertEquals(RepeatMode.GROUP, KidRules.repeat(locked = true, playingGroup = "peppa", chosen = RepeatMode.OFF))
+        assertEquals(RepeatMode.GROUP, KidRules.repeat(locked = true, playingGroup = "pimmy", chosen = RepeatMode.OFF))
         assertEquals(RepeatMode.ONE, KidRules.repeat(locked = true, playingGroup = null, chosen = RepeatMode.QUEUE))
         assertEquals(
             RepeatMode.QUEUE,
-            KidRules.repeat(locked = false, playingGroup = "peppa", chosen = RepeatMode.QUEUE)
+            KidRules.repeat(locked = false, playingGroup = "pimmy", chosen = RepeatMode.QUEUE)
         )
         assertTrue(KidRules.autoPlay(locked = true, chosen = false))
         assertFalse(KidRules.explores(locked = true))
@@ -32,8 +32,8 @@ class KidModeTest {
         val controller = FakePlaybackController()
         controller.emitState(
             PlaybackState(
-                itemId = MediaItemId("peppa-1"),
-                title = "Peppa",
+                itemId = MediaItemId("pimmy-1"),
+                title = "Pimmy",
                 artist = null,
                 artworkUrl = null,
                 isPlaying = true,

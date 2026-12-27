@@ -288,7 +288,7 @@ class PlacementChoiceTest {
         show()
         var went: PlayPlacement? = null
         val scope = mainThreadScope()
-        scope.launch { went = chooser.pick("radio start", "Feeling Good", offersVariety = true) }
+        scope.launch { went = chooser.pick("radio start", "Feeling Gold", offersVariety = true) }
         composeTestRule.waitUntil {
             composeTestRule.onAllNodesWithTag(RADIO_VARIETY_TAG).fetchSemanticsNodes().isNotEmpty()
         }

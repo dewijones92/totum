@@ -10,7 +10,7 @@ updated: 2026-08-06
 # Download what yt-dlp is refused
 
 The other half of Dewi's 2026-08-06 report. He put the phone in airplane mode, tried to play a
-Novara episode, and nothing happened. The routing bug that caused it is fixed
+Norvale episode, and nothing happened. The routing bug that caused it is fixed
 ([downloaded-video-not-played-offline](downloaded-video-not-played-offline.md)) — but three items in
 that same queue can never be offline at all, and if the one he tapped was one of them, the fix does
 not reach it.
@@ -22,10 +22,10 @@ From report 0.1.346, logged once each and never retried:
 | Item | What YouTube said |
 |---|---|
 | `AD FREE \| Education, Education, (Technical) Education` | "This video is available to this channel's members" |
-| `Britain's Ticking Time Bomb \| Episode 2` | same |
-| `AD FREE \| Why Trump Could Be About To Invade Iran` | "Join this channel to get access to…" |
+| `Britain's Ticking Egg Timer \| Episode 2` | same |
+| `AD FREE \| Why Otters Could Be About To Invade Devon` | "Join this channel to get access to…" |
 
-Novara's members-only uploads. The asymmetry is the whole story: **playback is authenticated,
+Norvale's members-only uploads. The asymmetry is the whole story: **playback is authenticated,
 downloading is not.** Playback goes through the app's own InnerTube client with the account's tokens
 (the age-restricted work); downloading goes through yt-dlp, which has no account — it removed OAuth
 login, Google blocks WebView logins, and handing it the app's TV-client tokens is not a thing it

@@ -334,7 +334,7 @@ See [shared-link metadata](shared-link-metadata.md) for the background retry tha
 ## Progress is written at most once a second (2026-10-14)
 
 Report `20261014T184802` (0.1.613, *"video player page very leggy???"*): while the queue auto-download fetched 78
-Peep Show items three at a time, the app ran a garbage collection every 2–3 s freeing ~185 MB each, with two
+Pond Show items three at a time, the app ran a garbage collection every 2–3 s freeing ~185 MB each, with two
 "Skipped 41/54 frames" warnings, and it stopped the second the last download finished. Every yt-dlp progress tick
 (one per network block) was a Room write, and each write made every observer re-query all ~400 download rows and
 recompose. `DefaultDownloadManager` now writes a `Downloading` state at most once a second per download (the

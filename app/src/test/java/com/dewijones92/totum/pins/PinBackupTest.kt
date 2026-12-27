@@ -17,7 +17,7 @@ class PinBackupTest {
 
     private val album = Pin.Album("MPREb_x", "Guitar Recital", null)
     private val show = Pin.Show("feed-1", "https://feed.test/rss", "A show", null)
-    private val radio = Pin.Radio(null, "RD1", "Radio 1", null)
+    private val radio = Pin.Radio(null, "RD1", "Radio 9", null)
 
     @Test
     fun `a backup carries the pins beside the settings`() {

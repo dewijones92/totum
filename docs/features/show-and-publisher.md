@@ -21,7 +21,7 @@ An episode's maker line held **either** the episode's `itunes:author` **or** the
 whichever came first — so on any feed that names its network, the show's own name appeared
 nowhere in the app: not in the list, not in the queue, not on the player, not in the
 notification. On `podcasts.files.bbci.co.uk/p02nrsln.rss` that meant *BBC Radio 5 Live* and never
-*Football Daily*.
+*Football Dairy*.
 
 Both are facts and neither substitutes for the other, so both are carried:
 
@@ -109,8 +109,8 @@ A side effect, stated because it is a behaviour change nobody asked for: a feed 
 itself** now takes its new name on refresh. Previously a subscription kept the title it had on the
 day you subscribed, for ever.
 
-Verified on the emulator against the real BBC feed: every episode row reads 🎙️ Football Daily /
-🏷️ BBC Radio 5 Live / 📅 18 hours ago; the show's page header reads Football Daily with 🏷️ BBC Radio
-5 Live under it; `SELECT title, publisher FROM podcast_feeds` returns `Football Daily|BBC Radio 5
-Live`; and the log line reads `names show="Football Daily" channelAuthor=BBC Radio 5 Live
+Verified on the emulator against the real BBC feed: every episode row reads 🎙️ Football Dairy /
+🏷️ BBC Radio 5 Live / 📅 18 hours ago; the show's page header reads Football Dairy with 🏷️ BBC Radio
+5 Live under it; `SELECT title, publisher FROM podcast_feeds` returns `Football Dairy|BBC Radio 5
+Live`; and the log line reads `names show="Football Dairy" channelAuthor=BBC Radio 5 Live
 episodes=273 shown=273 droppedAsRepeatOfTheShow=0 named-nobody=0`.

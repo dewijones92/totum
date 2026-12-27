@@ -17,7 +17,7 @@ what Dewi asked to test):
 | Content | Result |
 |---|---|
 | 97-minute VOD | itag 137 **1080p30**, picture and sound |
-| Made-for-kids (Ms Rachel) | itag 137 **1080p25**, capped down from 2160p |
+| Made-for-kids (Ms Rowena) | itag 137 **1080p25**, capped down from 2160p |
 | 19-second clip | itag 133 240p15 — everything YouTube offers for it |
 | 4K60 upload (Big Buck Bunny) | itag 135 **480p30** — an honest ceiling, see below |
 | Live stream | refused by name, falls back to extraction |
@@ -36,7 +36,7 @@ SABR was ever asked, `lastModified` required when a live stream carries none, an
 explicit refusal. See [sabr-live-needs-an-init-segment.md](sabr-live-needs-an-init-segment.md).
 
 
-Made-for-kids videos (Ms Rachel) played at 360p while SmartTube played them properly.
+Made-for-kids videos (Ms Rowena) played at 360p while SmartTube played them properly.
 
 **It was never SABR, and never a YouTube policy.** An earlier version of this document
 recommended implementing YouTube's SABR/UMP protocol, a multi-week project. That was wrong.
@@ -59,8 +59,8 @@ client, and `VideoResolver` uses it **only when yt-dlp comes back with a single 
 
 | video | our `/player` call | app's yt-dlp (no JS) |
 |---|---|---|
-| kids (Ms Rachel) | 32/32 urls, 1080p | 1 format, 360p |
-| normal (Fireship) | 32/32 urls, 1080p | 23 formats, 1080p |
+| kids (Ms Rowena) | 32/32 urls, 1080p | 1 format, 360p |
+| normal (Firesloop) | 32/32 urls, 1080p | 23 formats, 1080p |
 | music video | 30/30 urls, 2160p | 27 formats, 2160p |
 
 Those URLs carry no `n` parameter, so nothing needs deciphering and no runtime is implied —
@@ -360,8 +360,8 @@ answer is eight.
 
 | Video | Over SABR |
 |---|---|
-| **Ms Rachel (kids)** | **OK, 1080p** — on-device: `[format] video avc1.640028 1920x1080`, `playing at 119ms` |
-| Ms Rachel, second video | OK, 1080p |
+| **Ms Rowena (kids)** | **OK, 1080p** — on-device: `[format] video avc1.640028 1920x1080`, `playing at 119ms` |
+| Ms Rowena, second video | OK, 1080p |
 | Ordinary 1080p, music video, long podcast, old 240p | OK |
 | 4K ×2 | OK, but capped at **480p** |
 | **LIVE (24/7 stream)** | **UNPLAYABLE** — the ANDROID client returns no SABR endpoint at all, so it falls back to extraction |
@@ -462,7 +462,7 @@ for videos not to "finish" early. Tested with the screen genuinely off
 ```
 [playback] ended at 18944ms of 18933ms — jNQXAC9IVRw "Me at the zoo"
 [advance] jNQXAC9IVRw ended -> queue advance=false
-[advance] queue empty — playing related "Supernanny VS ..."
+[advance] queue empty — playing related "Superaunty VS ..."
 [playback] playing at 205770ms
 ```
 

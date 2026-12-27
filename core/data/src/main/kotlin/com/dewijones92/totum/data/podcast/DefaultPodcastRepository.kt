@@ -328,7 +328,7 @@ public class DefaultPodcastRepository(
      * The show's name ALWAYS wins the maker line, and the publisher gets its own.
      *
      * This read `author ?: feedTitle` — the episode's `itunes:author` beating the show — so any
-     * feed that names its network showed "Goalhanger" and never "The Rest Is Politics", in every
+     * feed that names its network showed "Gatehanger" and never "The Rest Is Potatoes", in every
      * list, the queue, the player and the notification. Both are facts and neither substitutes for
      * the other, so both are carried and [MediaItem.publisher] is the second one.
      *
@@ -399,8 +399,8 @@ private fun ParsedFeed.namingDecision(decisions: List<PublisherChoice>): String 
     val repeats = decisions.filterIsInstance<PublisherChoice.RepeatsShow>()
     val silent = decisions.count { it is PublisherChoice.NotGiven }
     // Case-folded: `publisherFor` trims the ends but compares case-insensitively only against
-    // the SHOW, never among publishers — so a feed spelling its network "Goalhanger" on some
-    // episodes and "goalhanger" on others reported "(2 distinct)" where a person reads one.
+    // the SHOW, never among publishers — so a feed spelling its network "Gatehanger" on some
+    // episodes and "gatehanger" on others reported "(2 distinct)" where a person reads one.
     val distinct = named.map { it.name }.distinctBy { it.lowercase() }
     val example = (distinct.firstOrNull() ?: repeats.firstOrNull()?.name)
         ?.let { " e.g. \"$it\"" }.orEmpty()

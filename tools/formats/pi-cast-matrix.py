@@ -6,9 +6,9 @@ standard library only. It serves the corpus itself, on the Pi's LAN address, wit
 fetches the file the way it fetches anything else.
 
     python3 pi-cast-matrix.py --corpus ~/format-corpus \\
-        --targets lg-tv=192.168.0.219,living-room=192.168.0.13,kodi=192.168.0.211,54158976cda4 \\
+        --targets lg-tv=192.168.0.219,living-room=192.168.0.13,kodi=192.168.0.211,00005e0053a4 \\
         --volume-cmd 'lg-tv,living-room=docker exec totum-fetch /opt/venv/bin/python3 /tmp/cast-volume.py {host} 0.02' \\
-        --volume-cmd 'kodi,54158976cda4=<your command for those two>'
+        --volume-cmd 'kodi,00005e0053a4=<your command for those two>'
 
 Each target is `id` or `id=host`. `--volume-cmd` is `[id,id=]TEMPLATE` and may be repeated; `{id}` and `{host}` in the
 template are replaced. A template with no `id=` prefix is the default for any target no other one names. The command

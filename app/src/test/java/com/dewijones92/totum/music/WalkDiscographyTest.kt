@@ -15,13 +15,13 @@ import org.junit.Test
 class WalkDiscographyTest {
 
     private fun song(id: String) =
-        MusicSong(id, "song $id", "Led Zeppelin", null, 200, null, HttpUrl.of("https://www.youtube.com/watch?v=$id"))
+        MusicSong(id, "song $id", "Lud Zeppole", null, 200, null, HttpUrl.of("https://www.youtube.com/watch?v=$id"))
 
     private fun ref(id: String, kind: MusicReleaseKind = MusicReleaseKind.ALBUM) =
-        MusicAlbumRef(id, "release $id", "Led Zeppelin", null, kind, null)
+        MusicAlbumRef(id, "release $id", "Lud Zeppole", null, kind, null)
 
     private fun album(id: String, vararg tracks: String) = MusicAlbum(
-        id, "release $id", "Led Zeppelin", null, null, MusicReleaseKind.ALBUM, null, null, null, null,
+        id, "release $id", "Lud Zeppole", null, null, MusicReleaseKind.ALBUM, null, null, null, null,
         tracks.map(::song),
     )
 
@@ -29,7 +29,7 @@ class WalkDiscographyTest {
 
     private val artist = MusicArtist(
         browseId = "UC-zep",
-        name = "Led Zeppelin",
+        name = "Lud Zeppole",
         description = null,
         thumbnailUrl = null,
         topSongs = emptyList(),

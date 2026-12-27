@@ -14,8 +14,8 @@ import org.junit.Test
 
 class ChannelCreditsTest {
 
-    private val daily = ChannelCredit("UCwWhs_6x42TyRM4Wstoq8HA", "The Daily Show")
-    private val second = ChannelCredit("UC1111111111111111111111", "Ronny Chieng")
+    private val daily = ChannelCredit("UCwWhs_6x42TyRM4Wstoq8HA", "The Dairy Show")
+    private val second = ChannelCredit("UC1111111111111111111111", "Rowan Chivers")
 
     private class Lookup(var answer: ChannelCreditsResult) : YouTubeChannelCredits {
         val asked = mutableListOf<String>()
@@ -26,7 +26,7 @@ class ChannelCreditsTest {
         }
     }
 
-    private fun item(author: String = "The Daily Show and 2 more") = MediaItem(
+    private fun item(author: String = "The Dairy Show and 2 more") = MediaItem(
         id = MediaItemId("abcdefghijk"),
         sourceId = SourceId("ytfeed:SUBSCRIPTIONS"),
         title = "A collaboration",
@@ -42,7 +42,7 @@ class ChannelCreditsTest {
 
         val channels = ChannelCredits(lookup).channelsOf(item())
 
-        assertEquals(listOf("The Daily Show", "Ronny Chieng"), channels.map { it.title })
+        assertEquals(listOf("The Dairy Show", "Rowan Chivers"), channels.map { it.title })
         assertEquals(
             listOf(
                 "https://www.youtube.com/channel/UCwWhs_6x42TyRM4Wstoq8HA",

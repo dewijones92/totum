@@ -104,9 +104,9 @@ class DownloadRowStatesTest {
     /** It printed the raw media id, which tells you nothing about what is downloading. */
     @Test
     fun `a download in flight is named rather than identified by its media id`() {
-        showRunning("Is this Gary Stevensons last EVER interview")
+        showRunning("Is this Garth Swanstons last EVER interview")
 
-        composeTestRule.onNodeWithText("Gary Stevensons", substring = true).assertIsDisplayed()
+        composeTestRule.onNodeWithText("Garth Swanstons", substring = true).assertIsDisplayed()
     }
 
     @Test

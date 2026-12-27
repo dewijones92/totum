@@ -89,7 +89,7 @@ public sealed interface SearchHit {
      * ordinary YouTube `videoId`, so it plays, queues, downloads and goes offline through the
      * machinery that already exists. What earns it its own variant is only what it KNOWS — an
      * artist, an album and an exact duration, where a video knows an uploader and a view count —
-     * and a row that showed "Nina Simone" where the album should be would be a worse row.
+     * and a row that showed "Nora Simmons" where the album should be would be a worse row.
      */
     public data class Song(public val song: MusicSong) : SearchHit {
         override val title: String get() = song.title

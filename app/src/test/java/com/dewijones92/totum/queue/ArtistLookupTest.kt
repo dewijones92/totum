@@ -178,19 +178,19 @@ class ArtistLookupTest {
 
     @Test
     fun `a track from an artist page takes the artist's name, read once for the artist`() = runTest {
-        fake.artistsById = mapOf("UC1" to artistPage("UC1", "Nina Simone"))
+        fake.artistsById = mapOf("UC1" to artistPage("UC1", "Nora Simmons"))
 
-        assertEquals("Nina Simone", lookup.of(track("a", source = "music:artist:UC1")))
-        assertEquals("Nina Simone", lookup.of(track("b", source = "music:artist:UC1")))
+        assertEquals("Nora Simmons", lookup.of(track("a", source = "music:artist:UC1")))
+        assertEquals("Nora Simmons", lookup.of(track("b", source = "music:artist:UC1")))
         assertEquals(listOf("UC1"), catalogue.artistReads)
     }
 
     @Test
     fun `an artist page that will not load learns nothing and is asked again next time`() = runTest {
         assertNull(lookup.of(track("a", source = "music:artist:UC1")))
-        fake.artistsById = mapOf("UC1" to artistPage("UC1", "Nina Simone"))
+        fake.artistsById = mapOf("UC1" to artistPage("UC1", "Nora Simmons"))
 
-        assertEquals("Nina Simone", lookup.of(track("a", source = "music:artist:UC1")))
+        assertEquals("Nora Simmons", lookup.of(track("a", source = "music:artist:UC1")))
         assertEquals(listOf("UC1", "UC1"), catalogue.artistReads)
     }
 

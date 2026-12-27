@@ -8,8 +8,8 @@ import org.junit.Test
  *
  * Every hand-sent report used to read `Sent by hand from Settings`, which the `kind` field already
  * says. Dewi asked for a box to type into (2026-08-15), and the value is that a report is four
- * hundred events and the reader's problem is knowing which moment to look at — "warfronts video not
- * playing, skipping to another Rest Is Politics video" is what made 0.1.383 diagnosable, because
+ * hundred events and the reader's problem is knowing which moment to look at — "[wharffronts] video not
+ * playing, skipping to another [Rest Is Potatoes] video" is what made 0.1.383 diagnosable, because
  * without it the trail reads as a video failing and being skipped, which is the app working.
  */
 class DiagnosticsNoteTest {
@@ -19,8 +19,8 @@ class DiagnosticsNoteTest {
     @Test
     fun `what was typed is what the report says`() {
         assertEquals(
-            "warfronts video not playing",
-            diagnosticsNote("warfronts video not playing", fallback),
+            "[wharffronts] video not playing",
+            diagnosticsNote("[wharffronts] video not playing", fallback),
         )
     }
 

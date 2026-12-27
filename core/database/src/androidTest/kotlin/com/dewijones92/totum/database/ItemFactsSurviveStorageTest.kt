@@ -46,7 +46,7 @@ import kotlin.time.Duration.Companion.minutes
 class ItemFactsSurviveStorageTest {
 
     private companion object {
-        const val CHANNEL_URL = "https://www.youtube.com/@NovaraMedia"
+        const val CHANNEL_URL = "https://www.youtube.com/@NorvaleMedia"
     }
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
@@ -68,8 +68,8 @@ class ItemFactsSurviveStorageTest {
             publishedAt = publishedAt.takeIf { withFacts },
             publishedText = "2 days ago".takeIf { withFacts },
             duration = duration.takeIf { withFacts },
-            author = "The Rest Is Politics",
-            publisher = "Goalhanger".takeIf { withFacts },
+            author = "The Rest Is Potatoes",
+            publisher = "Gatehanger".takeIf { withFacts },
             mediaUrl = HttpUrl.of("https://example.test/episode.mp3"),
             viewsText = "1.2M views".takeIf { withFacts },
             membersOnly = withFacts,
@@ -92,8 +92,8 @@ class ItemFactsSurviveStorageTest {
         assertEquals("members-only did not survive storage", true, read?.item?.membersOnly)
         // The show's name and the network's, which a restored row can never get back: nothing
         // re-resolves a podcast enclosure and nothing re-syncs one of these rows from its feed.
-        assertEquals("the show's name did not survive storage", "The Rest Is Politics", read?.item?.author)
-        assertEquals("the publisher did not survive storage", "Goalhanger", read?.item?.publisher)
+        assertEquals("the show's name did not survive storage", "The Rest Is Potatoes", read?.item?.author)
+        assertEquals("the publisher did not survive storage", "Gatehanger", read?.item?.publisher)
     }
 
     @Test

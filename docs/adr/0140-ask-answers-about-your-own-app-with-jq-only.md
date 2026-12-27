@@ -165,7 +165,7 @@ Round 1 (first prompt), the six spike questions:
 | Question (described) | jq calls | Verdict |
 |---|---|---|
 | Unfinished videos of the tennis channel group in the queue | 3 | Right: 3 of 9, positions and percentages exact |
-| Unfinished episodes of the Peep Show torrent, time at 2x | 6 | Counts exactly right (61 episodes of 89 files, 28 extras, 3 part-way, each position right). Said honestly it could not give the 2x time: the torrent's files have no recorded length. One stray figure (a "1,204 rows" total, really 1,118) |
+| Unfinished episodes of the Pond Show torrent, time at 2x | 6 | Counts exactly right (61 episodes of 89 files, 28 extras, 3 part-way, each position right). Said honestly it could not give the 2x time: the torrent's files have no recorded length. One stray figure (a "1,204 rows" total, really 1,118) |
 | Pianists with the most Chopin tracks | 5 | Ranking and totals right (top seven exact, 1,576 credited); one clause understated the 472 untitled-artist tracks |
 | What have I starred | 2 | Right: 13, nine played, four not, with two cards |
 | Why did a video not carry on | 3 | Right on every checkable fact; found the planted cause, and flagged the planted impossible event instead of repeating it |
@@ -191,7 +191,7 @@ Round 4 (final prompt) and the router fixes after it:
 
 | Case (final prompt) | Verdict |
 |---|---|
-| The six spike questions again, plus a follow-up on the starred list | Tennis, starred (and its follow-up), the "why" and the settings: right; the settings answer no longer miscounts. The Peep Show question now took the wider reading (every unfinished item named Peep Show: 1,179, of which 1,052 have a length, 115 h 21 min at 2x) and every one of those numbers checks out exactly; it also said only 61 carry an episode code and offered to count just those. The Chopin ranking is right; its stated total (1,570 over 226 pianists) matches none of three ways of splitting multi-credit authors that I tried (1,517 to 1,576), so that total is unverified |
+| The six spike questions again, plus a follow-up on the starred list | Tennis, starred (and its follow-up), the "why" and the settings: right; the settings answer no longer miscounts. The Pond Show question now took the wider reading (every unfinished item named Pond Show: 1,179, of which 1,052 have a length, 115 h 21 min at 2x) and every one of those numbers checks out exactly; it also said only 61 carry an episode code and offered to count just those. The Chopin ranking is right; its stated total (1,570 over 226 pianists) matches none of three ways of splitting multi-credit authors that I tried (1,517 to 1,576), so that total is unverified |
 | Empty or missing data ("the biggest download", "what is playing now") | Said exactly what the snapshot lacks (no downloads on the phone and none at home in it; nothing marked playing) and what it held instead |
 | "How many videos are unfinished" | 146 (108 + 34 + 4) and 342 untitled, all verified, with the "say if you meant" line |
 | "Which of my podcasts have new episodes" | Said the snapshot holds no episode list and what it does hold |

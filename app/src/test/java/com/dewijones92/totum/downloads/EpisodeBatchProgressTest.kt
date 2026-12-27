@@ -45,7 +45,7 @@ class EpisodeBatchProgressTest {
         PlayHandle.Video(HttpUrl.of("https://www.youtube.com/watch?v=$id")),
     )
 
-    private val ask = EpisodeDownloads.Ask("Peppa", listOf(video("aaaaaaaaaaa"), video("bbbbbbbbbbb")))
+    private val ask = EpisodeDownloads.Ask("Pimmy", listOf(video("aaaaaaaaaaa"), video("bbbbbbbbbbb")))
     private val everything = ask.items.mapTo(mutableSetOf()) { it.item.id }
 
     @Test
@@ -142,7 +142,7 @@ class EpisodeBatchProgressTest {
             Pacing(pollMs = 1_000, idleMs = 600_000),
         )
         home.refresh("running at home")
-        val batch = EpisodeDownloads.Ask("Peppa", listOf(video("aaaaaaaaaaa"), video(atHome.value)))
+        val batch = EpisodeDownloads.Ask("Pimmy", listOf(video("aaaaaaaaaaa"), video(atHome.value)))
         val wanted = batch.items.mapTo(mutableSetOf()) { it.item.id }
         testScheduler.advanceUntilIdle()
         EpisodeDownloads(slow, this, operations, home).start(batch, wanted, DownloadChoice.Sound)

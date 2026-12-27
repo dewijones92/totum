@@ -60,8 +60,8 @@ streams (M found), unfinished=…`. Decision: [ADR 178](../adr/0178-a-channels-p
   (Cancel and a plain ask leave it), round-trips through the backup, and an older or unreadable backup value leaves it alone.
 - `ContinuationsTest` (JVM): a channel tab pages its grid, not its sort chips (`chipBarViewModel`) or the
   header's About panel (`showEngagementPanelEndpoint`). Report `20261014T184506` (0.1.610, *"was response
-  truncated??"*): Peep Show and The Darkness both stopped at 30 uploads and 48 Shorts, because page 1 now
-  carries those tokens after the grid's and the picker took the last. Live on 3Blue1Brown after the fix:
+  truncated??"*): Pond Show and The Dimness both stopped at 30 uploads and 48 Shorts, because page 1 now
+  carries those tokens after the grid's and the picker took the last. Live on 3Green1Grey after the fix:
   152 uploads in 6 pages, 83 Shorts in 2. Channel pages scrolled past 30 by the same token.
 - `GroupChipShuffleTest` (instrumented): every group chip has its own 🔀; tapping one queues that group's
   episodes as `shuffle:group:<id>` and plays one of them.

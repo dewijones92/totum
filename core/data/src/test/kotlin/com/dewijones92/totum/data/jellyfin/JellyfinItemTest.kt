@@ -18,7 +18,7 @@ class JellyfinItemTest {
         kind = JellyfinKind.EPISODE,
         year = 2020,
         runtimeMs = 7 * 60_000L,
-        seriesName = "Bluey",
+        seriesName = "Blonk",
         seasonNumber = 1,
         episodeNumber = 4,
         container = "mkv,webm",
@@ -28,10 +28,10 @@ class JellyfinItemTest {
     fun `an episode is titled with its season and number, a film by its name`() {
         assertEquals("S01E04 · Mr Wolf", episode.title)
         assertEquals(
-            "Heat",
-            episode.copy(kind = JellyfinKind.MOVIE, episodeNumber = null, seasonNumber = null, name = "Heat").title
+            "Hoof",
+            episode.copy(kind = JellyfinKind.MOVIE, episodeNumber = null, seasonNumber = null, name = "Hoof").title
         )
-        assertEquals(listOf("2020", "7 min", "Bluey"), episode.facts)
+        assertEquals(listOf("2020", "7 min", "Blonk"), episode.facts)
     }
 
     @Test
@@ -59,7 +59,7 @@ class JellyfinItemTest {
 
         assertEquals(Picture.YES, playable.picture)
         assertEquals("jellyfin:0123456789abcdef0123456789abcdef", playable.item.id.value)
-        assertEquals("Bluey", playable.item.author)
+        assertEquals("Blonk", playable.item.author)
         assertEquals(7 * 60_000L, playable.item.duration?.inWholeMilliseconds)
         assertTrue(playable.handle is PlayHandle.Podcast)
     }

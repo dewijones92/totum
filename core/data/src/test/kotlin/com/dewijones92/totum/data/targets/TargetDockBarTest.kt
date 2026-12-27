@@ -7,7 +7,7 @@ import org.junit.Test
 
 class TargetDockBarTest {
 
-    private val item = BackupItem("a", "feed", "Toy Story", contentKind = "STANDARD", playbackType = "VIDEO")
+    private val item = BackupItem("a", "feed", "Tin Stork", contentKind = "STANDARD", playbackType = "VIDEO")
     private val tv = Target("lg-tv", "LG TV", TargetKind.TV)
     private val bar = Target("bar", "Soundbar", TargetKind.SPEAKER)
 
@@ -31,9 +31,9 @@ class TargetDockBarTest {
 
     @Test
     fun `a device says what it is doing in words that start with the state`() {
-        assertEquals("▶️ Toy Story", playingTv().doingLine("Toy Story"))
-        assertEquals("⏸️ Toy Story", playingTv().copy(playing = false).doingLine("Toy Story"))
-        assertEquals("⏳ Toy Story", playingTv().copy(playing = false, starting = true).doingLine("Toy Story"))
+        assertEquals("▶️ Tin Stork", playingTv().doingLine("Tin Stork"))
+        assertEquals("⏸️ Tin Stork", playingTv().copy(playing = false).doingLine("Tin Stork"))
+        assertEquals("⏳ Tin Stork", playingTv().copy(playing = false, starting = true).doingLine("Tin Stork"))
         assertEquals("⚪ Idle", TargetState(bar).doingLine(null))
     }
 
@@ -56,7 +56,7 @@ class TargetDockBarTest {
         val asleep = playingTv().copy(playing = false, power = TargetPower.ASLEEP)
 
         assertEquals(Doing.IDLE, asleep.doing)
-        assertEquals("⚪ Idle", asleep.doingLine("Toy Story"))
+        assertEquals("⚪ Idle", asleep.doingLine("Tin Stork"))
     }
 
     @Test

@@ -19,7 +19,7 @@ updated: 2026-08-06
 > Still owed from the same conversation: the full phone-to-screen run, which needs the real device.
 
 Dewi, 2026-08-01: *"make sure that the torrent ux works out the box … so i dont have to insert
-any config etc etc … we already have it gated to me dewijones92@gmail.com"*.
+any config etc etc … we already have it gated to me [my address]"*.
 
 ## What this means
 
@@ -42,7 +42,7 @@ enter. The token already exists server-side in `/var/lib/totum-auth/`.
 ## Shape of the answer
 
 Ship the host in the build and have the app fetch everything else after Google sign-in, from the
-gated endpoint that already only answers to `dewijones92@gmail.com`. One request returns the app
+gated endpoint that already only answers to Dewi's own account. One request returns the app
 token and the Prowlarr key; the app stores them and never asks again. The gate is the
 authorisation, so anyone else who reaches that endpoint gets a 401 and no configuration.
 

@@ -120,14 +120,14 @@ class PlayReasonsTest {
     @Test
     fun `advancing to the next item in a group names the group and outside any group names none`() =
         runTest(dispatcher) {
-            val peep = QueueGroup("peep", "Peep Show")
+            val peep = QueueGroup("peep", "Pond Show")
             queue.playAll(listOf(podcast("a"), podcast("b")), peep)
             queue.enqueue(podcast("loose"))
             advanceUntilIdle()
 
             queue.playNextInQueue()
             advanceUntilIdle()
-            assertEquals(PlayReason.Next("Peep Show"), lastReason("b"))
+            assertEquals(PlayReason.Next("Pond Show"), lastReason("b"))
 
             queue.playNextInQueue()
             advanceUntilIdle()
@@ -136,7 +136,7 @@ class PlayReasonsTest {
 
     @Test
     fun `going back says you went back to the one before it, with its group`() = runTest(dispatcher) {
-        val peep = QueueGroup("peep", "Peep Show")
+        val peep = QueueGroup("peep", "Pond Show")
         queue.playAll(listOf(podcast("a"), podcast("b")), peep)
         advanceUntilIdle()
         queue.playNextInQueue()
@@ -145,7 +145,7 @@ class PlayReasonsTest {
         queue.playPreviousInQueue()
         advanceUntilIdle()
 
-        assertEquals(PlayReason.Previous("Peep Show"), lastReason("a"))
+        assertEquals(PlayReason.Previous("Pond Show"), lastReason("a"))
     }
 
     @Test
@@ -155,9 +155,9 @@ class PlayReasonsTest {
             PlayReason.Radio("Radio · Jazz", carriedOn = true),
             entry("a", QueueGroup("${RADIO_GROUP_PREFIX}RDabc", "Radio · Jazz")).arrivedNext(),
         )
-        assertEquals(PlayReason.Next("Peep Show"), entry("a", QueueGroup("peep", "Peep Show")).arrivedNext())
+        assertEquals(PlayReason.Next("Pond Show"), entry("a", QueueGroup("peep", "Pond Show")).arrivedNext())
         assertEquals(PlayReason.Next(null), entry("a", null).arrivedNext())
-        assertEquals(PlayReason.Previous("Peep Show"), entry("a", QueueGroup("peep", "Peep Show")).wentBackTo())
+        assertEquals(PlayReason.Previous("Pond Show"), entry("a", QueueGroup("peep", "Pond Show")).wentBackTo())
         assertEquals(PlayReason.Previous(null), entry("a", null).wentBackTo())
     }
 

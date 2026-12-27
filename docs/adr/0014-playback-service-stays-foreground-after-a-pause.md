@@ -12,7 +12,7 @@ updated: 2026-12-25
 
 ## Context
 
-Two reports from Dewi's Pixel 7 on 0.1.573: "audio jury suddenly stopped?" and "gill gross weirdly
+Two reports from Dewi's Pixel 7 on 0.1.573: "audio jury suddenly stopped?" and "[gilda groves] weirdly
 stopped??". Both times a downloaded file was playing in Listen mode, and the audio output went unfed for
 17 s and 10 s ("the output ran dry … since it was last fed") until he pressed play again. Android's log
 shows a frozen process: "Spurious audio timestamp (system clock mismatch)", and

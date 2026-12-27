@@ -10,7 +10,7 @@ import org.junit.Test
 class ChannelIdentityTest {
 
     private val canonical = channel("https://www.youtube.com/channel/UCabc123")
-    private val byHandle = channel("https://www.youtube.com/@novaramedia")
+    private val byHandle = channel("https://www.youtube.com/@norvalemedia")
 
     @Test
     fun `a canonical url yields the UC id`() {
@@ -34,7 +34,7 @@ class ChannelIdentityTest {
     @Test
     fun `a handle stays a handle when what was resolved is no channel id`() {
         assertEquals(byHandle, byHandle.atChannelId(null))
-        assertEquals(byHandle, byHandle.atChannelId("@novaramedia"))
+        assertEquals(byHandle, byHandle.atChannelId("@norvalemedia"))
     }
 
     @Test
@@ -61,7 +61,7 @@ class ChannelIdentityTest {
      */
     @Test
     fun `without ids it falls back to url equality`() {
-        assertTrue(byHandle.isSameChannelAs(channel("https://www.youtube.com/@novaramedia")))
+        assertTrue(byHandle.isSameChannelAs(channel("https://www.youtube.com/@norvalemedia")))
         assertFalse(byHandle.isSameChannelAs(canonical))
     }
 

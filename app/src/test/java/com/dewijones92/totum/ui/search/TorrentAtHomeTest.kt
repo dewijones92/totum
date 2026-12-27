@@ -19,7 +19,7 @@ import org.junit.Test
 
 class TorrentAtHomeTest {
     private val film =
-        BackupItem("torrent:2db6:1", "torrent", "Toy Story 5", contentKind = "STANDARD", playbackType = "VIDEO")
+        BackupItem("torrent:2db6:1", "torrent", "Tin Stork 5", contentKind = "STANDARD", playbackType = "VIDEO")
     private fun job(id: String, state: HomeJobState, bytes: Long = 0) =
         HomeJob(id, film.copy(itemId = id), state, false, bytes, 1_000)
     private val nothingOnPhone: (MediaItemId) -> DownloadState = { DownloadState.NotDownloaded }

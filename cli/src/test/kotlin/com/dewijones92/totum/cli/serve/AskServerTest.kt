@@ -33,7 +33,7 @@ class AskServerTest {
         override suspend fun suggest(request: AskRequest): AskAnswer {
             release.await()
             if (request.turns.last().request == "fail") throw BrainFailure("claude said no")
-            return AskAnswer(listOf(Suggestion(AskKind.FILM, "Zog", 2018, "dragons", "Zog 2018")))
+            return AskAnswer(listOf(Suggestion(AskKind.FILM, "Zib", 2018, "dragons", "Zib 2018")))
         }
 
         override suspend fun vet(request: VetRequest): VetAnswer = VetAnswer(emptyList())
@@ -80,7 +80,7 @@ class AskServerTest {
         release.complete(Unit)
         val done = awaitDone(started.id)
         assertEquals(JobState.DONE, done.state)
-        assertEquals("Zog", done.ask?.suggestions?.single()?.title)
+        assertEquals("Zib", done.ask?.suggestions?.single()?.title)
     }
 
     @Test

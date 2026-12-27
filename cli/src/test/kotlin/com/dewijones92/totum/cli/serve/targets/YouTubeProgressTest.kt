@@ -22,7 +22,7 @@ class YouTubeProgressTest {
 
     private fun entry(id: String, reports: Boolean, addedBy: String = "Dewi's phone") = TargetEntry(
         PlayableItem(
-            MediaItem(MediaItemId(id), SourceId("c"), "Bluey $id", publishedAt = null, duration = null),
+            MediaItem(MediaItemId(id), SourceId("c"), "Blonk $id", publishedAt = null, duration = null),
             PlayHandle.Video(HttpUrl.of("https://www.youtube.com/watch?v=$id")),
         ).toBackup(),
         addedBy = addedBy,

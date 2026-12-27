@@ -14,7 +14,7 @@ import org.junit.Test
 
 class AddedToGroupTest {
 
-    private val peep = QueueGroup("shuffle:peep", "Peep Show")
+    private val peep = QueueGroup("shuffle:peep", "Pond Show")
 
     private fun item(id: String) = PlayableItem(
         MediaItem(

@@ -1,5 +1,5 @@
 ---
-title: Lock a video for a child; a locked Peppa Pig shortcut
+title: Lock a video for a child; a locked Pimmy Pug shortcut
 kind: todo
 status: done 2026-10-22 (ADR 76)
 area: player/kids
@@ -8,7 +8,7 @@ requested: 2026-10-22
 updated: 2026-11-06
 ---
 
-# Lock a video for a child; a locked Peppa Pig shortcut
+# Lock a video for a child; a locked Pimmy Pug shortcut
 
 Android screen pinning (unpin with the phone PIN) plus Totum's controls hidden, fullscreen (Dewi's choice). A pinned home-screen icon with "lock on open" opens straight into that video fullscreen and locked, optionally continuing with its channel or playlist.
 

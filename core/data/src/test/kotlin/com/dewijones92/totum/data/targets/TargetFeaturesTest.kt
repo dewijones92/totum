@@ -16,7 +16,7 @@ class TargetFeaturesTest {
 
     private val video = QueueEntry(
         PlayableItem(
-            MediaItem(MediaItemId("aaaaaaaaaaa"), SourceId("c"), "Toy Story", publishedAt = null, duration = null),
+            MediaItem(MediaItemId("aaaaaaaaaaa"), SourceId("c"), "Tin Stork", publishedAt = null, duration = null),
             PlayHandle.Video(HttpUrl.of("https://www.youtube.com/watch?v=aaaaaaaaaaa")),
         ),
     ).toTargetEntry()

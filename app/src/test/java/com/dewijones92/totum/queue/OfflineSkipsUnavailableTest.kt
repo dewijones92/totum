@@ -136,7 +136,7 @@ class OfflineSkipsUnavailableTest {
     }
 
     /**
-     * THE reported bug (Dewi, 2026-08-06): airplane mode, a Novara episode the queue had already
+     * THE reported bug (Dewi, 2026-08-06): airplane mode, a Norvale episode the queue had already
      * downloaded, and nothing played. The queue asked the download store for a podcast and never
      * for a video, so the file on the disk was invisible to the only branch that mattered.
      */

@@ -47,25 +47,25 @@ class BatchAWordsTest {
 
     @Test
     fun `an already queued item says whether it is playing next or where it is`() {
-        val item = playable("Zog")
+        val item = playable("Zib")
 
         assertEquals(
-            "▶️ “Zog” is already playing",
+            "▶️ “Zib” is already playing",
             context.noticeMessage(QueueNotice.AlreadyQueued(item, 1, true, false))
         )
-        assertEquals("⏭️ “Zog” is already next", context.noticeMessage(QueueNotice.AlreadyQueued(item, 2, false, true)))
+        assertEquals("⏭️ “Zib” is already next", context.noticeMessage(QueueNotice.AlreadyQueued(item, 2, false, true)))
         assertEquals(
-            "📌 “Zog” is already queued at #7. Move it up?",
+            "📌 “Zib” is already queued at #7. Move it up?",
             context.noticeMessage(QueueNotice.AlreadyQueued(item, 7, false, false)),
         )
     }
 
     @Test
     fun `what a row could not do is said with the name last`() {
-        val item = playable("Zog").item
+        val item = playable("Zib").item
 
-        assertEquals("❌ There is nothing to play in “Zog”", RowRefusal.NothingToPlay(item).words(context.resources))
-        assertTrue(RowRefusal.NoSource(item).words(context.resources).endsWith(" of “Zog”"))
+        assertEquals("❌ There is nothing to play in “Zib”", RowRefusal.NothingToPlay(item).words(context.resources))
+        assertTrue(RowRefusal.NoSource(item).words(context.resources).endsWith(" of “Zib”"))
         assertEquals("❌ 1 left out: nothing to play in it", RowRefusal.LeftOut(1).words(context.resources))
         assertEquals("❌ 3 left out: nothing to play in them", RowRefusal.LeftOut(3).words(context.resources))
     }
@@ -73,24 +73,24 @@ class BatchAWordsTest {
     @Test
     fun `an item the TV would not play is named with the TV and the reason`() {
         assertEquals(
-            "⏭️ Zog would not play on Living room: cannot play this",
-            context.noticeMessage(QueueNotice.WouldNotPlayThere(playable("Zog"), "Living room", "cannot play this")),
+            "⏭️ Zib would not play on Living room: cannot play this",
+            context.noticeMessage(QueueNotice.WouldNotPlayThere(playable("Zib"), "Living room", "cannot play this")),
         )
         assertEquals(
-            "⏭️ Zog would not play on the TV: cannot play this",
-            context.noticeMessage(QueueNotice.WouldNotPlayThere(playable("Zog"), null, "cannot play this")),
+            "⏭️ Zib would not play on the TV: cannot play this",
+            context.noticeMessage(QueueNotice.WouldNotPlayThere(playable("Zib"), null, "cannot play this")),
         )
     }
 
     @Test
     fun `an item that goes on as sound names the device and nothing when that is this phone`() {
         assertEquals(
-            "🎧 Zog goes on as sound on Living room: its picture could not be loaded",
-            context.noticeMessage(QueueNotice.StaysWithoutItsPicture(playable("Zog"), "Living room")),
+            "🎧 Zib goes on as sound on Living room: its picture could not be loaded",
+            context.noticeMessage(QueueNotice.StaysWithoutItsPicture(playable("Zib"), "Living room")),
         )
         assertEquals(
-            "🎧 Zog goes on as sound: its picture could not be loaded",
-            context.noticeMessage(QueueNotice.StaysWithoutItsPicture(playable("Zog"), null)),
+            "🎧 Zib goes on as sound: its picture could not be loaded",
+            context.noticeMessage(QueueNotice.StaysWithoutItsPicture(playable("Zib"), null)),
         )
     }
 
@@ -114,8 +114,8 @@ class BatchAWordsTest {
             return notice.asMessage("words") as Message.Failure
         }
 
-        assertEquals(refused("Zog", "Living room").about, refused("Stick Man", "Living room").about)
-        assertNotEquals(refused("Zog", "Living room").about, refused("Zog", "Bedroom").about)
+        assertEquals(refused("Zib", "Living room").about, refused("Stilt Mop", "Living room").about)
+        assertNotEquals(refused("Zib", "Living room").about, refused("Zib", "Bedroom").about)
     }
 
     @Test
@@ -146,9 +146,9 @@ class BatchAWordsTest {
 
     @Test
     fun `a shared list is a title then numbered lines`() {
-        val message = context.resources.shareListMessage("Peep Show", listOf(playable("A").item, playable("B").item))
+        val message = context.resources.shareListMessage("Pond Show", listOf(playable("A").item, playable("B").item))
 
-        assertEquals("Peep Show\n1. A\n2. B", message)
+        assertEquals("Pond Show\n1. A\n2. B", message)
     }
 
     @Test
@@ -183,18 +183,18 @@ class BatchAWordsTest {
         }
 
         assertEquals("▶️ You tapped it.", sentence(PlayReason.Chosen(ChosenWay.TAP)))
-        assertEquals("⏭️ Next in the Peep Show group.", sentence(PlayReason.Next("Peep Show")))
+        assertEquals("⏭️ Next in the Pond Show group.", sentence(PlayReason.Next("Pond Show")))
         assertEquals("⏭️ Next in your queue.", sentence(PlayReason.Next(null)))
         assertEquals(
-            "⏮️ You went back to the one before it in the Peep Show group.",
-            sentence(PlayReason.Previous("Peep Show"))
+            "⏮️ You went back to the one before it in the Pond Show group.",
+            sentence(PlayReason.Previous("Pond Show"))
         )
         assertEquals("🔂 Repeat one is on, so it played again.", sentence(PlayReason.RepeatOne))
         assertEquals(
-            "🔁 Repeat group is on, so the Peep Show group started again.",
-            sentence(PlayReason.RepeatGroup("Peep Show"))
+            "🔁 Repeat group is on, so the Pond Show group started again.",
+            sentence(PlayReason.RepeatGroup("Pond Show"))
         )
-        assertEquals("🧭 Explore picked it, related to Zog.", sentence(PlayReason.Explore("Zog")))
+        assertEquals("🧭 Explore picked it, related to Zib.", sentence(PlayReason.Explore("Zib")))
         assertEquals("🧭 Explore picked it, related to what was playing.", sentence(PlayReason.Explore(null)))
         assertEquals("📻 Radio · Jazz picked it.", sentence(PlayReason.Radio("Radio · Jazz")))
         assertEquals(

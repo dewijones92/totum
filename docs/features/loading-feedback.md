@@ -23,7 +23,7 @@ Measured from the report, not guessed:
 12:27:55.024  [place] videos left …                          ← the tap
 12:28:03.054  [engine] JS runtime: …/qjs                     ← 8s: Python + JS runtime start
 12:28:07.501  [engine] extract watch?v=sF7V5VrnH_I in 4446ms ← extracting a VIDEO
-12:28:07.563  [channel] subscribed? Owen Jones id=UCSYCo8…
+12:28:07.563  [channel] subscribed? Owain Jarvis id=UCSYCo8…
 ```
 
 To open a channel, `DefaultSourceLocator` ran a **full yt-dlp extraction of one of its
@@ -40,7 +40,7 @@ Measured after, the same way:
 
 ```
 12:45:08.293  [place] videos left …
-12:45:08.352  [channel] subscribed? The Rest Is Politics id=UCsufaClk5if2RGqABb-09Uw
+12:45:08.352  [channel] subscribed? The Rest Is Potatoes id=UCsufaClk5if2RGqABb-09Uw
 ```
 
 **59ms, and no `[engine]` line at all.** 210× faster, because the work was never necessary.

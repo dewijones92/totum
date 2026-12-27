@@ -73,10 +73,10 @@ class BatchAScreensTest {
 
     @Test
     fun why_the_dialog_gives_the_sentence_for_how_it_started() {
-        showWhy(PlayReason.Next("Peep Show"))
+        showWhy(PlayReason.Next("Pond Show"))
 
         composeTestRule.waitForNode(hasTestTag(WHY_PLAYING_TEXT_TAG), 15_000)
-        composeTestRule.onNodeWithTag(WHY_PLAYING_TEXT_TAG).assertTextEquals("⏭️ Next in the Peep Show group.")
+        composeTestRule.onNodeWithTag(WHY_PLAYING_TEXT_TAG).assertTextEquals("⏭️ Next in the Pond Show group.")
     }
 
     @Test

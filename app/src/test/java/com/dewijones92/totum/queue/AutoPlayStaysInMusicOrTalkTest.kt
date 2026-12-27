@@ -68,14 +68,14 @@ class AutoPlayStaysInMusicOrTalkTest {
 
     @Test
     fun `talk carries on to the next talk, passing over the music and leaving it queued`() = runTest(dispatcher) {
-        val (queue, work) = queueOf(item("peep1", false), item("song", true), item("novara", false))
+        val (queue, work) = queueOf(item("peep1", false), item("song", true), item("norvale", false))
         advanceUntilIdle()
 
-        assertEquals("novara", queue.peekNext()?.item?.id?.value)
+        assertEquals("norvale", queue.peekNext()?.item?.id?.value)
         assertTrue(queue.continueInKind())
         advanceUntilIdle()
 
-        assertEquals("novara", queue.playing())
+        assertEquals("norvale", queue.playing())
         assertTrue("the song left the queue", queue.state.value.entries.any { it.item.item.id.value == "song" })
         work.cancel()
     }

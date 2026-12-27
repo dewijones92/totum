@@ -51,7 +51,7 @@ private fun treatItem(id: String) = PlayableItem(
 @OptIn(ExperimentalCoroutinesApi::class)
 class TreatTest {
 
-    private val pin = Pin.Playlist("PL1", "Toy Story", null, music = false)
+    private val pin = Pin.Playlist("PL1", "Tin Stork", null, music = false)
     private val lg = Target("lg", "LG TV", TargetKind.TV)
 
     private fun state(
@@ -90,7 +90,7 @@ class TreatTest {
             TargetState(Target("lg", "LG TV", TargetKind.TV), playing = true, canSwitchOff = canSwitchOff),
         )
         var contentAnswer: TreatContentResult = TreatContentResult.Found(
-            TreatContent("Toy Story", listOf(treatItem("film")), "playlist:PL1", "Toy Story"),
+            TreatContent("Tin Stork", listOf(treatItem("film")), "playlist:PL1", "Tin Stork"),
         )
         val operations = Operations { scope.testScheduler.currentTime }
 
@@ -193,7 +193,7 @@ class TreatTest {
         val on = treat.status.value as TreatStatus.On
         assertEquals(15 * 60_000L, on.endsAtMs)
         assertFalse(on.fellBack)
-        assertEquals(listOf("on Toy Story LG TV 900000"), h.notices)
+        assertEquals(listOf("on Tin Stork LG TV 900000"), h.notices)
     }
 
     @Test
@@ -210,7 +210,7 @@ class TreatTest {
             assertEquals("A match", (treat.status.value as TreatStatus.On).title)
             assertEquals("A match on LG TV", h.operations.running.value.single().subject)
             assertEquals(listOf("on A match LG TV 900000"), h.notices)
-            assertEquals("the log and the record keep the real one", "Toy Story", store.readRunning().title)
+            assertEquals("the log and the record keep the real one", "Tin Stork", store.readRunning().title)
 
             val reopened = harness()
             val again = treat(reopened, store)
@@ -335,7 +335,7 @@ class TreatTest {
 
         val shown = h.operations.running.value.single()
         assertEquals(OperationKind.TREAT, shown.kind)
-        assertEquals("Toy Story on LG TV", shown.subject)
+        assertEquals("Tin Stork on LG TV", shown.subject)
         assertEquals("15 min left, then SWITCH_OFF", shown.detail)
 
         h.operations.cancel(shown.id)
@@ -395,7 +395,7 @@ class TreatTest {
     @Test
     fun `after the app restarts a treat with time left is watched again, and one that is over is cleared`() = runTest {
         val h = harness()
-        val running = TreatRunning("lg", "LG TV", "Toy Story", endsAtMs = 10 * 60_000L, end = TreatEnd.SWITCH_OFF)
+        val running = TreatRunning("lg", "LG TV", "Tin Stork", endsAtMs = 10 * 60_000L, end = TreatEnd.SWITCH_OFF)
         val store = InMemoryTreatStore(TreatChoice(pinKey = pin.key, targetId = "lg"), running)
         val resumed = treat(h, store)
 
@@ -403,14 +403,14 @@ class TreatTest {
         runCurrent()
 
         val on = resumed.status.value as TreatStatus.On
-        assertEquals("Toy Story", on.title)
+        assertEquals("Tin Stork", on.title)
         assertEquals(10 * 60_000L, on.endsAtMs)
         assertTrue(h.played.isEmpty() && h.armed.isEmpty())
         assertEquals(OperationKind.TREAT, h.operations.running.value.single().kind)
 
         val late = InMemoryTreatStore(
             TreatChoice(pinKey = pin.key, targetId = "lg"),
-            TreatRunning("lg", "LG TV", "Toy Story", endsAtMs = -1, end = TreatEnd.STOP),
+            TreatRunning("lg", "LG TV", "Tin Stork", endsAtMs = -1, end = TreatEnd.STOP),
         )
         val over = treat(harness(), late)
         over.resume()
@@ -645,7 +645,7 @@ class TreatTest {
 
         val looking = h.operations.running.value.single()
         assertEquals(OperationKind.TREAT, looking.kind)
-        assertEquals("Toy Story on LG TV", looking.subject)
+        assertEquals("Tin Stork on LG TV", looking.subject)
         assertEquals("checking", looking.detail)
 
         h.looks += ours()
@@ -867,7 +867,7 @@ class TreatTest {
     private val unsure = TreatRunning(
         "lg",
         "LG TV",
-        "Toy Story",
+        "Tin Stork",
         endsAtMs = 10 * 60_000L,
         end = TreatEnd.STOP,
         timerSet = false,
@@ -932,7 +932,7 @@ class TreatTest {
 
     @Test
     fun `a running treat saved by an older version still counts as timed`() {
-        val old = """{"targetId":"lg","targetLabel":"LG TV","title":"Toy Story","endsAtMs":42,"end":"STOP"}"""
+        val old = """{"targetId":"lg","targetLabel":"LG TV","title":"Tin Stork","endsAtMs":42,"end":"STOP"}"""
 
         assertTrue(TreatCodec.decodeRunning(old).timerSet)
         assertEquals(unsure, TreatCodec.decodeRunning(TreatCodec.encodeRunning(unsure)))

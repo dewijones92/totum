@@ -34,7 +34,7 @@ class HevcLayoutTest {
         val layout = probe("hev1-320x180.mp4")
 
         assertTrue(CastScreen.of("Chromecast Ultra").canDecode(layout.codecs, layout.height))
-        assertTrue(CastScreen.of("OLED65C24LA").canDecode(layout.codecs, layout.height))
+        assertTrue(CastScreen.of("OLED99Z94LA").canDecode(layout.codecs, layout.height))
         assertFalse(CastScreen.of("Some Speaker").canDecode(layout.codecs, layout.height))
     }
 }
