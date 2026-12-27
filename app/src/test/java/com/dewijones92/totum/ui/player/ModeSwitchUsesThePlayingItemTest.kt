@@ -230,10 +230,12 @@ class ModeSwitchUsesThePlayingItemTest {
         assertEquals(false, controller.lastAudioOnly)
         assertFalse(model.quality.value.listening)
         assertEquals(
-            MediaItemId("current") to SoundOrPicture.Picture(PictureWhy.SCREEN_THERE),
+            MediaItemId("current") to SoundOrPicture.Picture(PictureWhy.ASKED_FOR),
             queue.soundOrPicture.value,
         )
+        assertEquals(SoundOrPicture.Picture(PictureWhy.SCREEN_THERE), rule.of(video("earlier").item))
         assertFalse(rule.listening(MediaItemId("current")))
+        assertFalse(rule.listening(MediaItemId("earlier")))
         assertEquals(PlaybackMode.AUTO, preferences.settings.value.playbackMode)
     }
 
@@ -312,19 +314,24 @@ class ModeSwitchUsesThePlayingItemTest {
         model.listen()
         advanceUntilIdle()
         assertTrue(rows.audioModeFor(MediaItemId("current")))
+        assertTrue(rows.audioModeFor(MediaItemId("earlier")))
         assertEquals(TV.device, rule.listenOnDevice.value)
 
         model.watch()
         advanceUntilIdle()
         assertFalse(rows.audioModeFor(MediaItemId("current")))
+        assertFalse(rows.audioModeFor(MediaItemId("earlier")))
         assertEquals(null, rule.listenOnDevice.value)
 
         metered = true
-        assertTrue(rows.audioModeFor(MediaItemId("current")))
-        model.watch()
-        advanceUntilIdle()
         assertFalse(rows.audioModeFor(MediaItemId("current")))
         assertTrue(rows.audioModeFor(MediaItemId("earlier")))
+
+        queue.peek(video("earlier"))
+        model.watch()
+        advanceUntilIdle()
+        assertFalse(rows.audioModeFor(MediaItemId("earlier")))
+        assertTrue(rows.audioModeFor(MediaItemId("other")))
     }
 
     @Test

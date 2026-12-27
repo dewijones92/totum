@@ -107,10 +107,11 @@ class ListenModeSingleStreamTest {
         launcher.listen()
         assertEquals("listening again must not re-prepare", afterListen, playback.played.size)
 
+        playback.seekTo(WATCH_SEEK_MS)
         launcher.watch()
         assertFalse(launcher.quality.value.listening)
         assertFalse(playback.lastAudioOnly)
-        assertEquals(SEEK_MS, playback.lastStartPositionMs)
+        assertEquals(WATCH_SEEK_MS, playback.lastStartPositionMs)
     }
 
     @Test
@@ -251,6 +252,7 @@ class ListenModeSingleStreamTest {
 
     private companion object {
         const val SEEK_MS = 12_000L
+        const val WATCH_SEEK_MS = 18_000L
         const val DURATION_SECONDS = 1_400L
         const val VIDEO_WIDTH = 1_280
         const val VIDEO_HEIGHT = 720
