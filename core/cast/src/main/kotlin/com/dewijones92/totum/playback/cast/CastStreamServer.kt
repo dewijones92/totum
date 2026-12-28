@@ -333,7 +333,7 @@ public class CastStreamServer(
 
         override fun pieces(item: CastItem, format: CastFormat, why: Reason?): String? {
             if (why == null) whyConverted.remove(item.mediaId) else whyConverted[item.mediaId] = why
-            return urlFor(item, format)
+            return pieces(item, format, hasAnotherWay = true)
         }
 
         override fun anotherVersion(mediaId: String): Boolean =
@@ -384,12 +384,13 @@ public class CastStreamServer(
         val ceiling: PictureCeiling?,
         val format: CastFormat,
         val triedAfter: Pair<String, VideoCodecFamily>? = null,
+        private val hasAnotherWay: Boolean = false,
     ) {
         fun tvScreen(): CastScreen? = tvs.current(item.mediaId)?.screen
 
         private fun screen() = format.screenFor(tvScreen()?.let(refusals::appliedTo))
 
-        private fun fileScreen() = format.screenForFiles(tvScreen()?.let(refusals::appliedTo))
+        private fun fileScreen() = format.screenForFiles(tvScreen()?.let(refusals::appliedTo), hasAnotherWay)
 
         val rungs = CastRungs(
             item.mediaId,
@@ -704,6 +705,7 @@ public class CastStreamServer(
             val remuxed = VideoRemux.videoOnly(tools, source, "${item.mediaId}/$token", durationUs, ::repackaging)
                 ?: return null
             videoFile = remuxed
+            videoReader = RangeReader { span -> LocalRanges.bytes(remuxed, span) }
             return StreamLayouts.probe { span -> LocalRanges.bytes(remuxed, span) }
         }
 
@@ -927,6 +929,7 @@ public class CastStreamServer(
         val listening: Boolean,
         val ladder: List<CastRung> = emptyList(),
         val pictureWhy: String,
+        val hasAnotherWay: Boolean = false,
     )
 
     private fun Sources.pictureSoFar(item: CastItem): Part =
@@ -963,7 +966,7 @@ public class CastStreamServer(
             ?.also { ways.pictureLeftOut(item.mediaId, Why(Reason.REFUSED)) }
     }
 
-    private fun pieces(item: CastItem, format: CastFormat): String? {
+    private fun pieces(item: CastItem, format: CastFormat, hasAnotherWay: Boolean = false): String? {
         val manifest = LocalManifests.manifestAt(item.uri)
         if (manifest == null && HlsRelay.needs(item.uri)) return relayHls(item)
         val sources = if (manifest == null) sourcesFor(item) ?: return null else null
@@ -977,7 +980,7 @@ public class CastStreamServer(
             host.hold(true)
             return manifest?.let { liveFor(item, it, base, format) }
         }
-        return "$base/c/${open(item, sources, base, format)}/${format.file}"
+        return "$base/c/${open(item, sources.copy(hasAnotherWay = hasAnotherWay), base, format)}/${format.file}"
     }
 
     private fun liveFor(item: CastItem, manifest: String, base: String, format: CastFormat): String? =
@@ -1151,6 +1154,7 @@ public class CastStreamServer(
             ceilings[item.mediaId],
             format,
             triedAfterwards[item.mediaId].takeIf { reload },
+            sources.hasAnotherWay,
         )
     }
 

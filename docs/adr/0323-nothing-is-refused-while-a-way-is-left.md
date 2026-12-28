@@ -59,6 +59,10 @@ is. The card says that the surround sound is lost and offers **🔊 Send the ori
 offers **🔇 No sound? Convert it**. Either choice is one per device and stays. It is a rule about sounds; no app has one of its own. Kodi decodes
 everything itself, so it counts as hearing everything.
 
+**What is only assumed keeps nothing back.** A DLNA TV does not say what its pictures may be, so Totum assumed H.264 up to 1080p for it and cut
+no other film. With a way left after a refusal, HEVC is cut too, in any size. An HEVC film with DTS, a common one, would otherwise have gone
+as the original and been silent.
+
 **What worked and what was refused is remembered** for one device and one kind of file (`SendingMemory`), and only changes the order. It is
 forgotten after 14 days, and as soon as the device lists something else. The codecs a Chromecast refused have the same end; they were
 kept for ever.
