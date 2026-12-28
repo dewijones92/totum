@@ -1,6 +1,7 @@
 package com.dewijones92.totum.cli.serve.targets
 
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.common.safeCopy
 import com.dewijones92.totum.data.targets.DevicePlacesAsk
 import com.dewijones92.totum.data.targets.TargetPlaysAnswer
 import com.dewijones92.totum.data.targets.TargetState
@@ -124,7 +125,7 @@ internal class TargetDecks(
     }
 
     suspend fun saveAll(why: String) {
-        val held = decks.values.toList()
+        val held = decks.values.safeCopy()
         Diag.log("targets", "dewidebug saving ${held.size} deck(s) before the process ends ($why)")
         held.forEach { deck ->
             runCatching { deck.saveForShutdown(why) }.onFailure { e ->

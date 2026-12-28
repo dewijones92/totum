@@ -120,6 +120,7 @@ On GitHub, before the pull request:
   descending range, and Kotlin answers that by counting. A look that runs out does not know the codec or the sound, so the ladder would have
   started from too little. `main` had this too. Now it is one comparison, and `FrameClockTest` holds it.
 - **A look at the requests in flight could fail** when the only one ended just then. One test met it, once. `main` had this too, and there the
-  move to another codec would have been lost.
+  move to another codec would have been lost. The same look was mended in two more places where another thread can empty what is copied:
+  the sounds offered to downloads, and saving the decks when the Pi stops.
 
 No real TV has seen it yet.

@@ -1,5 +1,6 @@
 package com.dewijones92.totum.playback.cast
 
+import com.dewijones92.totum.common.safeCopy
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -98,8 +99,7 @@ public class RelayLog(
 
     public fun noteInFlight(): Boolean {
         val now = clock()
-        // toList() on one request would throw when it ends between its two looks at the set.
-        val open = ArrayList(running)
+        val open = running.safeCopy()
         if (open.isEmpty()) return false
         val oldest = open.minBy { it.startedAt }
         sink(
