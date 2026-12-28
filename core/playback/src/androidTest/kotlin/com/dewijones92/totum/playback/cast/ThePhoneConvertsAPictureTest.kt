@@ -2,11 +2,13 @@ package com.dewijones92.totum.playback.cast
 
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.SurfaceTexture
 import android.media.Image
 import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.util.Log
+import android.view.Surface
 import androidx.media3.common.util.UnstableApi
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -16,6 +18,8 @@ import com.dewijones92.totum.domain.VideoCodecFamily
 import com.dewijones92.totum.playback.VolumeBoost
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -112,6 +116,20 @@ class ThePhoneConvertsAPictureTest {
         }
 
         assertEquals("video/mpeg2 1024x576", "${MediaCodecPictureEngine.probeOf(dvd, 0)}")
+    }
+
+    @Test
+    fun aDecoderThatBrokeDownMakesWayForAnother() {
+        val decoders = PictureDecoders()
+        val film = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_HEVC, 320, 180)
+        val paper = Surface(SurfaceTexture(false))
+        fun next() = decoders.started(film, paper, "a film").run { name.also { release() } }
+
+        val first = next()
+        assertTrue(decoders.brokeDown(first))
+
+        assertNotEquals(first, next())
+        assertFalse("it is not tried for ever", decoders.brokeDown(first))
     }
 
     private class Seen(val atMs: Long, val size: Pair<Int, Int>, val middle: List<Int>, val top: List<Int>) {
