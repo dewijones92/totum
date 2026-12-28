@@ -87,6 +87,40 @@ class PlayRouteTest {
     }
 
     @Test
+    fun `a copy at home that was too tall for this device plays when the stream is refused, and only then`() {
+        val home = HomeCopy(HttpUrl.of("https://home.test/fetch/files/aaaaaaaaaaa"), audioOnly = false, height = 2160)
+        fun refused(
+            copy: HomeCopy = home,
+            tallestHere: Int? = 1080,
+            listening: Boolean = false,
+            offline: Boolean = false,
+        ) = video().routeNow(
+            onDisk = null,
+            offline = offline,
+            audioPreferred = listening,
+            streamRefused = true,
+            atHome = copy,
+            tallestHere = tallestHere,
+        )
+
+        assertEquals(
+            PlayRoute.AudioStream(
+                video().playedFromHome(home),
+                viaAudioOnlyUrl = false,
+                fromHome = true,
+                picture = Picture.YES,
+            ),
+            refused(),
+        )
+        val nothingLeft = PlayRoute.Refused(Refusal.StreamWillNotPlay)
+        assertEquals("one that fits was tried first", nothingLeft, refused(home.copy(height = 1080)))
+        assertEquals("so was one of unknown height", nothingLeft, refused(home.copy(height = null)))
+        assertEquals("so was one with no limit here", nothingLeft, refused(tallestHere = null))
+        assertEquals("so was one that is only listened to", nothingLeft, refused(listening = true))
+        assertEquals(PlayRoute.Refused(Refusal.NotOnThisDevice), refused(offline = true))
+    }
+
+    @Test
     fun `where a play comes from follows the route, and only the home copy says Pi`() {
         val home = HomeCopy(HttpUrl.of("https://home.test/fetch/files/aaaaaaaaaaa"), audioOnly = false)
 

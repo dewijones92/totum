@@ -130,7 +130,9 @@ public fun PlayableItem.routeNow(
         offline,
         audioPreferred,
         streamRefused,
-        atHome?.takeIf { audioPreferred || !isTooTallAtHome(it, tallestHere) },
+        // One that fits was the first choice, so a refused stream means that it was tried. One that was passed over for
+        // a stream was not tried, and beats playing nothing.
+        atHome?.takeIf { streamRefused == (!audioPreferred && isTooTallAtHome(it, tallestHere)) },
     )
 
 /** The home server keeps the best copy for its TVs. This device may decode less, and can stream a smaller one. */
@@ -154,7 +156,7 @@ private fun PlayableItem.routeHere(
     val audioUrl = (handle as? PlayHandle.Podcast)?.audioUrl?.takeIf { audioPreferred }
     return when {
         usable != null -> fileRoute(usable, audioPreferred)
-        atHome != null && !offline && !streamRefused -> streamedFromHome(atHome)
+        atHome != null && !offline -> streamedFromHome(atHome)
         // Checked before the network, because "there is nothing to play" is true either way and
         // is the more useful thing to be told.
         !hasStream(audioUrl) -> PlayRoute.Refused(Refusal.NothingToPlay)

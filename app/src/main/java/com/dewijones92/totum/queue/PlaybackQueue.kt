@@ -245,6 +245,9 @@ class PlaybackQueue(
     /** Why the item that was started last plays with or without its picture. */
     val soundOrPicture: StateFlow<Pair<MediaItemId, SoundOrPicture>?> = _soundOrPicture.asStateFlow()
     private val soundOnlyGivenUpOn = mutableSetOf<MediaItemId>()
+
+    /** The item that plays from a copy at home taller than this device decodes, because its stream would not play. */
+    private var fromTallerCopy: MediaItemId? = null
     val pictureOffers = PictureOffers(clock, pictureRule) { controller.playsOn.value != null }
 
     /** Forgets the refusal for [id] — the person has asked for the picture back. */
@@ -1502,6 +1505,7 @@ class PlaybackQueue(
         _nowPlaying.value = queued
         if (reason != null) controller.setPlayReason(queued.item.id, reason)
         if (fresh) {
+            fromTallerCopy = null
             rescueIntent.freshPlay(queued.item.id)
             _freshStarts.tryEmit(queued.item.id)
         }
@@ -1793,6 +1797,7 @@ class PlaybackQueue(
         val offline: Boolean,
         val audio: Boolean,
         val sound: SoundOrPicture,
+        val tallerAtHome: Boolean,
     )
 
     private suspend fun decide(
@@ -1811,7 +1816,7 @@ class PlaybackQueue(
         }
         val audioNow = asked.isSound
         val home = atHome(queued).takeIf { onDisk == null }
-        val tallest = if (home == null) null else tallestHere()
+        val tallest = if (home == null) null else tallestFor(queued)
         val offered = if (queued.item.id in soundOnlyGivenUpOn) queued.fromItsWholeFile() else queued
         val route = offered.routeNow(
             onDisk,
@@ -1821,12 +1826,13 @@ class PlaybackQueue(
             atHome = home,
             tallestHere = tallest,
         )
+        val tallerAtHome = !audioNow && home?.let { offered.isTooTallAtHome(it, tallest) } == true
         if (home != null) {
             Diag.log(
                 "queue",
                 "dewidebug ${queued.item.id.value}: a finished copy at home is offered (${home.url}) " +
                     "[height=${home.height ?: "not known"} tallestHere=${tallest ?: "any"} audio=$audioNow " +
-                    "tooTall=${offered.isTooTallAtHome(home, tallest)}]",
+                    "tooTall=$tallerAtHome streamRefused=$streamRefused]",
             )
         }
         val sound = if (!asked.isSound && offlineNow && (route as? PlayRoute.File)?.audioOnly == true) {
@@ -1835,7 +1841,20 @@ class PlaybackQueue(
             asked
         }
         Diag.log("playback", "dewidebug ${queued.item.id.value} as $sound [${pictureRule.inputs(overTheNetwork)}]")
-        return Decision(route, onDisk, offlineNow, audioNow, sound)
+        return Decision(route, onDisk, offlineNow, audioNow, sound, tallerAtHome)
+    }
+
+    private fun tallestFor(queued: PlayableItem): Int? = tallestHere().takeIf { queued.item.id != fromTallerCopy }
+
+    /** From here on this play treats the copy at home like any other: it is replayed, and then given up on. */
+    private fun takeTallerCopy(id: MediaItemId, decision: Decision) {
+        if (!decision.tallerAtHome || decision.route.playedFrom() != PlayedFrom.PI) return
+        fromTallerCopy = id
+        Diag.warn(
+            "playback",
+            "dewidebug ${id.value}: its stream will not play, so the copy at home plays, though it is taller than " +
+                "this device decodes [tallestHere=${tallestHere() ?: "any"}]",
+        )
     }
 
     private suspend fun route(
@@ -1862,6 +1881,7 @@ class PlaybackQueue(
             return true
         }
         val route = decision.route
+        takeTallerCopy(queued.item.id, decision)
         refusals.note((route as? PlayRoute.Refused)?.reason)
         val onDisk = decision.onDisk
         val offlineNow = decision.offline
@@ -1889,10 +1909,17 @@ class PlaybackQueue(
             )
         }
         streamingIntent.decided(queued.item.id.takeIf { streams })
-        try {
-            return startRoute(decision, queued, startPositionMs, request, forceVideo)
+        val started = try {
+            startRoute(decision, queued, startPositionMs, request, forceVideo)
         } finally {
             streamingIntent.handedOver(queued.item.id)
+        }
+        // A video that is gone from its site never gets as far as the player, so no recovery would bring the copy back.
+        val tallerIsLeft = !started && decision.tallerAtHome && route is PlayRoute.VideoStream
+        return if (tallerIsLeft) {
+            route(listed, startPositionMs, streamRefused = true, forceVideo = forceVideo)
+        } else {
+            started
         }
     }
 
