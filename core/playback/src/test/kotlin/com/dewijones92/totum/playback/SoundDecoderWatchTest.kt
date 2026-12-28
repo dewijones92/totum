@@ -15,6 +15,7 @@ class SoundDecoderWatchTest {
     private var itemId = "torrent:abc:7"
     private var remote = false
     private var sound = emptyList<SoundTrackSeen>()
+    private var picture = true
     private val events = mutableListOf<PlaybackEvent.CouldNotPlay>()
 
     private val player: Player =
@@ -29,7 +30,7 @@ class SoundDecoderWatchTest {
             }
         } as Player
 
-    private val watch = SoundDecoderWatch({ player }, { sound }) { events += it }
+    private val watch = SoundDecoderWatch({ player }, { sound }, { picture }) { events += it }
 
     private fun item(id: String) = MediaItem.Builder().setMediaId(id).build()
 
@@ -88,6 +89,28 @@ class SoundDecoderWatchTest {
         assertEquals("torrent:abc:7", event.itemId.value)
         assertEquals(PlaybackProblem.NoDecoderForSound("AC-4", instead = null), event.problem)
         assertFalse(event.hasSound)
+    }
+
+    @Test
+    fun `with no picture either nothing of it plays, and each start of it says so`() {
+        picture = false
+        repeat(2) { tracksAre(ac4) }
+
+        val event = events.single()
+        assertEquals(PlaybackProblem.CannotDecode(TrackKind.AUDIO, "AC-4", "NO_SOUND_DECODER"), event.problem)
+        assertFalse(event.hasSound)
+
+        moveTo("torrent:abc:7", Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED)
+        tracksAre(ac4)
+        assertEquals(2, events.size)
+    }
+
+    @Test
+    fun `an item without a picture whose other track plays is only told of`() {
+        picture = false
+        tracksAre(ac4, aac.copy(playing = true))
+
+        assertEquals(PlaybackProblem.NoDecoderForSound("AC-4", instead = "AAC"), events.single().problem)
     }
 
     @Test

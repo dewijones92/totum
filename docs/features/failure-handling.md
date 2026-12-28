@@ -83,7 +83,7 @@ counted: a pass's one `dewidebug pass skips:` line gives a count per reason ([AD
 - `core/domain/…/DownloadState.kt` — `isPermanent` and the marker list
 - `app/…/queue/QueueAutoDownloader.kt` — `skipReason`, `failureSkip`, the attempt budget, and the
   retry loop that finally spends it
-- `app/…/playback/ExpiredStreamRecovery.kt` — `moveOn` when the budget is spent
+- `app/…/playback/StreamRecovery.kt` — `nothingIsLeft` when the budget is spent
 
 ## Tests
 
@@ -259,9 +259,9 @@ unnoticed.
 
 End-of-item advance and the stall watchdog both read the "auto-play next" setting; `StreamRecovery`'s
 last rung did not, so a stream that failed every retry walked on down the queue for someone who had
-asked it to stop. `abandon()` now checks the same one reading of the setting (`autoPlayNextEnabled`
-in the container, shared by all three) and logs `not moving on from the failed stream — auto-play
-next is off` instead. Guarded by `StreamRecoveryTest`.
+asked it to stop. Since 28 December recovery does not move the queue on at all: it says that nothing is left,
+and `AutoAdvancer.goPast` asks the setting, the sleep timer and the kids' rule, as for any item that will not play
+(below). Guarded by `AStreamThatIsGoneNeverStopsTheQueueTest`.
 
 ## A player error nothing can recover is told to the user (2026-11-07)
 
@@ -314,7 +314,12 @@ The picture is tried again after a fresh start, Watch, a height picked by hand o
 (`SoundWhy.PICTURE_NOT_SHOWN_HERE`). Items that follow by themselves and fail in the same way are told once in ten minutes
 (`PlayAttempts`); a tap is always answered. An item that failed is not marked as played.
 
-Tests: `APictureThatFailsNeverStopsTheQueueTest`, `AutoAdvancerTest`; on the emulator `APictureNoDecoderTakesGoesOnAsSoundTest`.
+A stream that is given up on ends in the same way (`PlaybackQueue.nothingIsLeftOfTheStream`), and so does one that does not resolve any more on
+a retry, which used to leave the queue standing still. The message gives the stream's own reason, so a signed-out phone is still told to sign
+in. With no network the place is held instead. While YouTube asks to wait, one more item is asked for, and after that only what needs no asking
+plays. A sound that no decoder takes, in a file with no picture, is reported as `CannotDecode` and goes the same way.
+
+Tests: `APictureThatFailsNeverStopsTheQueueTest`, `AStreamThatIsGoneNeverStopsTheQueueTest`, `AutoAdvancerTest`; on the emulator `APictureNoDecoderTakesGoesOnAsSoundTest`.
 
 ## Dolby and DTS sound decoded in software via FFmpeg (2026-11-29)
 

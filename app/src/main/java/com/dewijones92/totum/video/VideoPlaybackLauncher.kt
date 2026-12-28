@@ -155,6 +155,10 @@ class VideoPlaybackLauncher(
         return newer > 0
     }
 
+    /** Whether [watchUrl] was looked up already, so that playing it asks YouTube nothing. */
+    suspend fun isLookedUp(watchUrl: HttpUrl): Boolean =
+        resolver.heldLookup(watchUrl, "may it play while YouTube asks to wait") != null
+
     /** Drops any cached resolution for [watchUrl] — see [VideoResolver.forget]. */
     fun forgetResolved(watchUrl: HttpUrl) {
         resolver.forget(watchUrl)

@@ -2033,7 +2033,6 @@ class DefaultAppContainer(
             playbackController,
             videoResolver,
             networkStatus,
-            autoPlayNextEnabled,
             prefetchOne,
             applicationScope,
             dropUnreadableCopy = downloadManager::markUnreadable,
@@ -2309,6 +2308,7 @@ class DefaultAppContainer(
             liveRadioGroup = { musicRadio.activeGroupId },
             limitOf = ::pictureLimitOf,
             pictureIsElsewhere = ::playsOnAScreen,
+            youTubeAsksToWait = { polite.asksToWait },
             repeatOneOffForRun = RepeatOneRule(
                 chosen = { appPreferences.settings.value.repeatMode },
                 kidLocked = { kidLock.playsForKids.value },

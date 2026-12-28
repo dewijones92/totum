@@ -128,14 +128,18 @@ Since 28 December 2026 a copy at home that was passed over as too tall for this 
 5. the whole file
 6. the taller copy at home
 7. the stream's sound without its picture
-8. the next item
+8. the next item, unless auto-play is off, the sleep timer ends with this one, or it was paused. The person is told
+   ([ADR 327](../adr/0327-a-picture-that-fails-here-never-stops-the-queue.md))
+
+A retry that does not resolve any more goes down the same list at once. Until 28 December 2026 it only wrote a line in the log, and the
+queue stood still. With no network the list stops after 1: the place is held, and the item is tried again when the network is back.
 
 When this device decodes that height nowhere, software included, 6 and 7 change places. The copy at home is tried with its
 picture either way, and replayed once after a fault. When it fails, the stream is looked up again for its sound, once. After two
 rescues only the ways that were not tried yet are left, each once.
 
-A video that is gone from its site never reaches recovery, because it does not resolve and the player never starts, so
-`PlaybackQueue.route` takes that copy itself.
+A video that is gone from its site when it is started never reaches recovery, because it does not resolve and the player never starts,
+so `PlaybackQueue.route` takes that copy itself.
 
 All this is about a stream that fails. When it is the **decoder** that fails there is no `StreamFailure`, but a `CouldNotPlay` (it
 stopped) or a `PictureLeftOut` (no decoder takes it), and `PlaybackQueue.goOnWithWhatIsLeft` decides, for every item

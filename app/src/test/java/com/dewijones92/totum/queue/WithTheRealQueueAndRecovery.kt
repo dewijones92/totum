@@ -25,6 +25,8 @@ import com.dewijones92.totum.video.VideoPlaybackLauncher
 import com.dewijones92.totum.video.VideoResolver
 import com.dewijones92.totum.ytdlp.fake.FakeYtDlpEngine
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -41,12 +43,19 @@ abstract class WithTheRealQueueAndRecovery {
 
     protected val controller: FakePlaybackController = FakePlaybackController()
     protected val engine: FakeYtDlpEngine = FakeYtDlpEngine()
+    protected val resolver: VideoResolver = VideoResolver(engine, SkipSegmentSource { emptyList() })
     protected val refused: MutableList<RefusedTap> = mutableListOf()
     protected val asked: MutableList<String> = mutableListOf()
     protected val onDisk: MutableMap<String, LocalCopy> = mutableMapOf()
     protected var homeHeight: Int? = 2160
     protected var decodesAtAll: Boolean = true
-    protected var offline: Boolean = false
+    private val connected = MutableStateFlow(true)
+    protected var offline: Boolean
+        get() = !connected.value
+        set(value) {
+            connected.value = !value
+        }
+    protected var asksToWait: Boolean = false
     protected var sabrServes: Boolean = false
     protected var autoPlay: Boolean = true
     protected var sleepAfter: String? = null
@@ -59,7 +68,7 @@ abstract class WithTheRealQueueAndRecovery {
         val queue = PlaybackQueue(
             controller = controller,
             launcher = VideoPlaybackLauncher(
-                VideoResolver(engine, SkipSegmentSource { emptyList() }),
+                resolver,
                 controller,
                 FakeYouTubeWatchHistory(),
                 InMemoryPlayHistoryStore(),
@@ -75,6 +84,7 @@ abstract class WithTheRealQueueAndRecovery {
             offline = { offline },
             pictureRule = PictureRule({ PlaybackMode.VIDEO }, playsOn = { controller.playsOn.value }),
             clock = { now },
+            youTubeAsksToWait = { asksToWait },
         )
         recoveryOf(queue).start()
         AutoAdvancer(
@@ -98,9 +108,9 @@ abstract class WithTheRealQueueAndRecovery {
     private fun TestScope.recoveryOf(queue: PlaybackQueue) = StreamRecovery(
         failures = controller.streamFailures,
         replay = { queue.replayCurrent(it) },
-        moveOn = {
+        nothingIsLeft = {
             movedOn++
-            queue.playNextInQueue()
+            queue.nothingIsLeftOfTheStream(it)
         },
         playWithoutTheStream = rung("disk", queue::playCurrentWithoutItsStream),
         playItsStream = { at -> queue.playCurrentFromItsStream(at).also { if (it) asked += "its stream: true" } },
@@ -116,10 +126,10 @@ abstract class WithTheRealQueueAndRecovery {
         playWithoutThePicture = rung("sound", queue::playCurrentWithoutThePicture),
         linkQuality = { link },
         freshStarts = queue.freshStarts,
-        autoPlayNext = { autoPlay },
         forgetResolved = queue::forgetResolved,
         onSabrStalled = {},
-        awaitNetwork = {},
+        isOnline = { !offline },
+        awaitNetwork = { connected.first { it } },
         scope = backgroundScope,
         backoffMs = 0,
     )
@@ -131,6 +141,11 @@ abstract class WithTheRealQueueAndRecovery {
         val all = FakeYtDlpEngine.sampleMetadata(id)
         val offered = if (withItsSoundAlone) all else all.copy(formats = all.formats.filter { it.hasVideo })
         engine.registerMedia(watch(id), offered)
+    }
+
+    /** From now on its site gives no stream for it: removed, private, or only for who is signed in. */
+    protected fun goneFromItsSite(id: String = ID) {
+        engine.forgetMedia(watch(id))
     }
 
     /** Where the last play came from, and how many there have been. */

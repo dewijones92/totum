@@ -175,6 +175,8 @@ class PlaybackQueue(
     private val sourceArtwork: () -> Map<SourceId, HttpUrl> = { emptyMap() },
     internal val passOver: (PlayableItem) -> String? = { null },
     internal val passOverChanges: Flow<Any?> = flowOf(Unit),
+    /** Whether YouTube told us to wait. What it did not look up yet is then not asked for, one item after another. */
+    internal val youTubeAsksToWait: () -> Boolean = { false },
     private val liveRadioGroup: () -> String? = { null },
     private val repeatOneOffForRun: (String) -> Boolean = { false },
     private val shield: ItemShield = NoShield,
@@ -403,11 +405,28 @@ class PlaybackQueue(
 
     private fun nothingIsLeftOf(id: MediaItemId, problem: PlaybackProblem) {
         tellOfTheProblem(id, problem, soundPlays = false)
+        goOnPast(id, "$problem")
+    }
+
+    /**
+     * What recovery says when it is done with [id]: its stream does not play or does not resolve any more, and there is
+     * nothing instead on the disk, at home, or in its sound. It ends like every item that will not play here (ADR 327).
+     */
+    fun nothingIsLeftOfTheStream(id: MediaItemId) {
+        val item = playingNow?.item?.takeIf { it.id == id }
+        if (item == null) {
+            Diag.log("playback", "dewidebug nothing is left of ${id.value}, but something else is current: no matter")
+            return
+        }
+        goOnPast(id, refusals.announceNothingLeft(item, followedByItself = followedByItself == id))
+    }
+
+    private fun goOnPast(id: MediaItemId, why: String) {
         val paused = controller.state.value?.takeIf { it.itemId == id }?.wantsToPlay == false
         Diag.warn(
             "playback",
             "dewidebug ${id.value} will not play here in any way at all, so " +
-                (if (paused) "the queue waits: it was paused" else "the queue may go on") + " [$problem]",
+                (if (paused) "the queue waits: it was paused" else "the queue may go on") + " [$why]",
         )
         if (!paused) _nothingLeftOf.tryEmit(id)
     }
@@ -2027,6 +2046,12 @@ class PlaybackQueue(
         return Decision(route, onDisk, offlineNow, audioNow, sound, tallerAtHome)
     }
 
+    /** Whether playing [queued] now would ask YouTube for it: no copy of it is at hand, and no lookup. */
+    internal suspend fun asksYouTubeFor(queued: PlayableItem): Boolean {
+        val route = decide(queued).route as? PlayRoute.VideoStream ?: return false
+        return !launcher.isLookedUp(route.watchUrl)
+    }
+
     private fun homeCopyOf(queued: PlayableItem, onDisk: LocalCopy?, leftToItsOwnRung: Boolean): HomeCopy? =
         if (onDisk != null || leftToItsOwnRung || queued.item.id == homeGivenUpOn) null else atHome(queued)
 
@@ -2103,6 +2128,7 @@ class PlaybackQueue(
         } finally {
             streamingIntent.handedOver(queued.item.id)
         }
+        if (!streamRefused) refusals.cameTo(queued.item.id, started)
         // A video that is gone from its site never gets as far as the player, so no recovery would bring the copy back.
         if (started || route !is PlayRoute.VideoStream || decision.tallerAtHome == null) return started
         return route(listed, startPositionMs, streamRefused = true, forceVideo = forceVideo, takeTaller = true)

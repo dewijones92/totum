@@ -50,22 +50,44 @@ item that somebody tapped is always answered.
 repeated queue or group goes round only if something played since the last time, so a queue in which nothing plays comes to rest.
 An item that was paused when it failed does not start the next one.
 
+**6. A stream that is given up on ends in the same way.** `StreamRecovery` had an end of its own: it asked only whether auto-play is on, told
+nobody and started the next item, also for somebody who had paused, or whose sleep timer ended with this item. When a stream did not
+resolve any more on a retry it did not even get there: it wrote a line in the log and waited for a failure that never comes, because nothing
+played. Now:
+
+- a retry that starts nothing goes down the ladder at once: the disk, home, the sound, each as before;
+- when nothing is left, recovery only says so (`PlaybackQueue.nothingIsLeftOfTheStream`). The rest is rules 4 and 5, and with them the
+  sleep timer, a pause, the kids' rule and staying with music or with talk;
+- the message gives the reason that the stream itself had, not that of the last way tried. A video that gives no stream while nobody is
+  signed in still says "🔑 Sign in";
+- **with no network it waits.** After the disk nothing else is tried and nothing is given up: the place is held, with its line in the progress
+  strip, and the same item goes on when the network is back;
+- **while YouTube asks to wait** (`Politeness.asksToWait`: too many requests, or a check for bots) the queue asks for one more item, because
+  a signed-in account may still be served. When that gives nothing either, only what needs no asking is played: a download, a copy at home,
+  a podcast, a video that was looked up already. Nothing is removed from the queue.
+
+**7. A sound with no decoder and no picture beside it is nothing.** Media3 lets such an item run in silence to its end. `SoundDecoderWatch` now
+reports it as one that cannot be decoded, so it is told ("❌ Couldn't play … this phone can't play this sound") and the next item plays.
+
 **The 🎧 Listen button of such a message is gone**: its sound plays by itself. One button is left, the way out.
 
-Rejected: a second path beside the taller copy's; a message for each lower picture; trying every rung of a ladder, which can be ten restarts
+Rejected: passing over every YouTube item while YouTube asks to wait, which would stop a queue that a signed-in account still plays; giving a
+stream up while there is no network, which loses its picture, or the item, to an outage; a second path beside the taller copy's; a message for each lower picture; trying every rung of a ladder, which can be ten restarts
 in silence; remembering for good which codecs failed, because one broken file would take the picture from the others.
 
 ## Consequences
 
 - `CouldNotPlay` and `PictureLeftOut` say whether there is a sound *that a decoder here takes*. A sound without one is nothing to go on with,
   unless the item has its sound at an address of its own.
-- A sound with no decoder beside a picture that plays is only told, as in ADR 258. An item that is sound alone and has no decoder for it
-  still "plays" in silence to its end: that is not changed here.
+- A sound with no decoder beside a picture is only told, as in ADR 258. The file's own tracks decide that, not what the queue thinks it is: a
+  film that plays as sound alone, and has no decoder for it, is still only told.
+- An item that is tapped and does not resolve at its very first start is told, and the queue stays there, as before.
+- When the queue stops because YouTube asks to wait, it does not start again by itself when the wait is over.
 - While a TV or speaker plays, nothing of this applies: it decodes for itself.
 - The log says each step with `dewidebug`: `a decoder here failed on … going on with …`, `the copy at home will not play; going on from its
   stream`, `this device cannot show its picture, so its sound plays`, `will not play here in any way at all`, `would not play -> the queue
-  goes on` or why it stops, and `not telling the user that …`.
+  goes on` or why it stops, `is not asked for: YouTube asks to wait`, and `not telling the user that …`.
 
-Tests: `APictureThatFailsNeverStopsTheQueueTest`, `ATallerCopyAtHomeIsTheLastWayLeftTest`, `AutoAdvancerTest`, `StreamRecoveryTest`,
-`PictureRuleTest`, `PictureDecoderWatchTest`, `ADuplicateProblemIsToldOnceTest`, `AnUnplayableVideoSaysWhyTest`; on the emulator
+Tests: `APictureThatFailsNeverStopsTheQueueTest`, `AStreamThatIsGoneNeverStopsTheQueueTest`, `ATallerCopyAtHomeIsTheLastWayLeftTest`, `AutoAdvancerTest`, `StreamRecoveryTest`,
+`PictureRuleTest`, `PictureDecoderWatchTest`, `SoundDecoderWatchTest`, `AStreamThatLostItsConnectionSaysSoTest`, `PolitenessTest`, `ADuplicateProblemIsToldOnceTest`, `AnUnplayableVideoSaysWhyTest`; on the emulator
 `APictureNoDecoderTakesGoesOnAsSoundTest` and `AnUnplayableVideoSaysWhyWordsTest`.

@@ -24,7 +24,6 @@ internal fun PlaybackQueue.startStreamRecovery(
     controller: PlaybackController,
     resolver: VideoResolver,
     network: NetworkStatus,
-    autoPlayNext: () -> Boolean,
     prefetchOne: suspend (PlayableItem) -> Unit,
     scope: CoroutineScope,
     dropUnreadableCopy: suspend (MediaItemId, String) -> Unit = { _, _ -> },
@@ -35,8 +34,7 @@ internal fun PlaybackQueue.startStreamRecovery(
     StreamRecovery(
         failures = controller.streamFailures,
         replay = this::replayCurrent,
-        moveOn = { playNextInQueue() },
-        autoPlayNext = autoPlayNext,
+        nothingIsLeft = this::nothingIsLeftOfTheStream,
         // The last thing to try before abandoning the item: the copy already on the disk.
         playWithoutTheStream = this::playCurrentWithoutItsStream,
         dropUnreadableCopy = dropUnreadableCopy,

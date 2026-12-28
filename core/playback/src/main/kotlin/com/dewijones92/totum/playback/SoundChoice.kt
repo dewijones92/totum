@@ -59,16 +59,23 @@ internal fun Tracks.soundTracksSeen(): List<SoundTrackSeen> =
 /** A sound that no decoder here takes is no sound to go on with. */
 internal fun Tracks.hasSoundForThisDevice(): Boolean = soundTracksSeen().any { it.decodable }
 
+/**
+ * Reports a sound that no decoder here takes. A film shows its picture without it, but an item with no picture has
+ * nothing left then: it would only run silently to its end, so it is reported as one that cannot be decoded (ADR 327).
+ */
 internal class SoundDecoderWatch(
     private val player: () -> Player?,
     private val soundOf: (Player) -> List<SoundTrackSeen> = { it.currentTracks.soundTracksSeen() },
+    private val hasPicture: (Player) -> Boolean = { it.currentTracks.pictureTracksSeen().isNotEmpty() },
     private val report: (PlaybackEvent.CouldNotPlay) -> Unit,
 ) : Player.Listener {
 
     private var toldFor: String? = null
+    private var nothingWasLeft = false
 
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-        if (mediaItem?.mediaId != toldFor) toldFor = null
+        // Nothing replays an item that has nothing left, so the same one again is one that somebody started.
+        if (mediaItem?.mediaId != toldFor || nothingWasLeft) toldFor = null
         if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) judge()
     }
 
@@ -83,25 +90,34 @@ internal class SoundDecoderWatch(
         val id = current.currentMediaItem?.mediaId?.ifBlank { null } ?: return
         if (toldFor == id || current.isOnAReceiver()) return
         val seen = soundOf(current)
-        val problem = when (val choice = SoundChoice.of(seen)) {
+        val (undecodable, instead) = when (val choice = SoundChoice.of(seen)) {
             SoundChoice.NothingToSay -> return
-            is SoundChoice.Silent -> PlaybackProblem.NoDecoderForSound(choice.undecodable, instead = null)
-            is SoundChoice.AnotherTrack -> PlaybackProblem.NoDecoderForSound(choice.undecodable, choice.playing)
+            is SoundChoice.Silent -> choice.undecodable to null
+            is SoundChoice.AnotherTrack -> choice.undecodable to choice.playing
         }
         toldFor = id
-        val outcome = problem.instead?.let { "its $it track plays instead" } ?: "it plays without sound"
+        nothingWasLeft = instead == null && !hasPicture(current)
+        val outcome = when {
+            instead != null -> "its $instead track plays instead"
+            nothingWasLeft -> "nothing of it plays"
+            else -> "it plays without sound"
+        }
         Diag.warn(
             "playback",
-            "dewidebug $id: no decoder on this phone for its sound (${problem.format}), so $outcome; " +
+            "dewidebug $id: no decoder on this phone for its sound ($undecodable), so $outcome; " +
                 "telling the user [sound tracks in the file's order: ${seen.joinToString { it.inWords() }}]",
         )
-        FirstUses.note(FirstUses.Feature.SOUND_WITH_NO_DECODER_TOLD, "sound tracks: ${problem.format}", outcome)
+        FirstUses.note(FirstUses.Feature.SOUND_WITH_NO_DECODER_TOLD, "sound tracks: $undecodable", outcome)
         report(
             PlaybackEvent.CouldNotPlay(
                 MediaItemId(id),
                 current.currentPosition.coerceAtLeast(0),
-                problem,
-                hasSound = problem.instead != null,
+                if (nothingWasLeft) {
+                    PlaybackProblem.CannotDecode(TrackKind.AUDIO, undecodable, NO_SOUND_DECODER)
+                } else {
+                    PlaybackProblem.NoDecoderForSound(undecodable, instead)
+                },
+                hasSound = instead != null,
             ),
         )
     }

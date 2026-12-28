@@ -37,8 +37,6 @@ class StreamRecoveryTest {
     private var playingNow: MediaItemId? = null
 
     /** The user's setting; on by default, as in the app. */
-    private var autoPlayNext = true
-
     /** Items whose cached resolution was dropped, in order. */
     private val forgotten = mutableListOf<MediaItemId>()
 
@@ -70,10 +68,7 @@ class StreamRecoveryTest {
                 stalledWhenReplayed += sabrStalled.toList()
                 replayStarts
             },
-            moveOn = {
-                movedOn++
-                true
-            },
+            nothingIsLeft = { movedOn++ },
             playWithoutTheStream = { at ->
                 if (diskHasIt) playedFromDisk += at
                 diskHasIt
@@ -86,7 +81,6 @@ class StreamRecoveryTest {
             },
             playsFromHome = { fromHome },
             freshStarts = freshStarts,
-            autoPlayNext = { autoPlayNext },
             isPlaying = { it == playingNow },
             forgetResolved = { forgotten += it },
             forgetHeldStreams = { heldStreamsDropped += it },
@@ -245,22 +239,6 @@ class StreamRecoveryTest {
         assertEquals(listOf(500L), replayedFrom)
     }
 
-    /**
-     * "Auto-play next: off" must mean OFF for a failed stream too. Both end-of-item advance and the
-     * stall watchdog honour the setting; recovery's give-up did not, so a stream that failed walked
-     * on down the queue for someone who had asked it not to.
-     */
-    @Test
-    fun `giving up on a stream does not move on when auto-play next is off`() = runTest {
-        autoPlayNext = false
-        recovery(maxAttempts = 1)
-        runCurrent()
-        repeat(3) { failures.emit(expired("a", at = 500)) }
-        runCurrent()
-
-        assertEquals("the queue must not advance for someone who switched auto-play off", 0, movedOn)
-    }
-
     @Test
     fun `stops after the retry budget, so a dead video cannot loop forever`() = runTest {
         recovery(maxAttempts = 3)
@@ -297,23 +275,28 @@ class StreamRecoveryTest {
     }
 
     @Test
-    fun `a replay that cannot start is survivable`() = runTest {
-        StreamRecovery(
-            failures = failures,
-            onSabrStalled = {},
-            replay = { false },
-            moveOn = {
-                movedOn++
-                true
-            },
-            awaitNetwork = {},
-            scope = backgroundScope,
-        ).start()
+    fun `a replay that starts nothing is the end of that stream, because no failure follows it`() = runTest {
+        recovery()
         runCurrent()
+        replayStarts = false
         failures.emit(expired("a", at = 1))
         runCurrent()
 
-        assertTrue("should not have thrown", true)
+        assertEquals(listOf(1L), replayedFrom)
+        assertEquals(1, movedOn)
+    }
+
+    @Test
+    fun `and a copy on the disk still comes before that end`() = runTest {
+        recovery()
+        runCurrent()
+        replayStarts = false
+        diskHasIt = true
+        failures.emit(expired("a", at = 500))
+        runCurrent()
+
+        assertEquals(listOf(500L), playedFromDisk)
+        assertEquals(0, movedOn)
     }
 
     /**
