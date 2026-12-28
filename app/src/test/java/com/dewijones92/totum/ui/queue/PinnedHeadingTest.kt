@@ -8,6 +8,9 @@ import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.asPlayable
+import com.dewijones92.totum.ui.common.RowSpan
+import com.dewijones92.totum.ui.common.coveredAtTheTop
+import com.dewijones92.totum.ui.common.fillsThePage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

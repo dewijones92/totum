@@ -32,6 +32,7 @@ import com.dewijones92.totum.data.queue.QueueEntry
 import com.dewijones92.totum.data.queue.QueueSnapshot
 import com.dewijones92.totum.domain.unavailableOfflineNow
 import com.dewijones92.totum.ui.common.EqualiserSize
+import com.dewijones92.totum.ui.common.HeldAtTheTop
 import com.dewijones92.totum.ui.common.LocalItemActions
 import com.dewijones92.totum.ui.common.LocalRowSelection
 import com.dewijones92.totum.ui.common.MediaItemRow
@@ -60,7 +61,7 @@ internal fun LazyListScope.itemsWithGroupHeaders(
             }
             when (heading) {
                 is QueueRowSpec.GroupHeading -> GroupHeadingRow(heading, layout, reorder, actions, place, pinned)
-                is QueueRowSpec.UngroupedHeading -> OverTheRows(place, pinned) { short ->
+                is QueueRowSpec.UngroupedHeading -> HeldAtTheTop(place.inList, heading.key, pinned) { short ->
                     UngroupedHeader(
                         heading.runSize,
                         layout.playingAt in heading.index until heading.index + heading.runSize,
@@ -117,7 +118,7 @@ private fun LazyItemScope.GroupHeadingRow(
     val phone = actions.surface.phone
     val header: @Composable (QueueRowDrag?) -> Unit = { drag ->
         val lifted = drag?.isDragging == true
-        OverTheRows(place, pinned, lifted) { short ->
+        HeldAtTheTop(place.inList, row.key, pinned, lifted) { short ->
             GroupHeader(
                 model = GroupHeaderModel(
                     groupId = group.id,

@@ -133,7 +133,7 @@ private fun FilterableQueue(
 
 @Composable
 private fun ReorderableQueue(place: QueuePlace, actions: QueueActions) {
-    val listState = place.list
+    val listState = place.inList.list
     val surface = actions.surface
     val session = actions.dragSession
     val shownQueue = rememberShownQueue(surface.snapshot, surface.queue.name, session)

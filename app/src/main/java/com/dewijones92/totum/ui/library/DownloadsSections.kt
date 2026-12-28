@@ -76,7 +76,7 @@ internal fun LazyListScope.waitingSection(
         section = "waiting",
         context = groups,
         keyOf = { it.id.value },
-        group = { group, key -> ActiveGroupCard(group, key, groups, onCancelMany) },
+        group = { group, spot -> ActiveGroupCard(group, spot, groups, onCancelMany) },
         row = { entry ->
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -102,19 +102,6 @@ internal fun LazyListScope.inProgressBody(
     runningSection(running, groups, handlers.onCancel, handlers.onCancelMany, handlers.onCancelAll, handlers.onRetry)
     waitingSection(waiting, groups, handlers.onCancel, handlers.onCancelMany)
     retryingSection(retrying, groups, handlers.onRetry, handlers.onCancel, handlers.onCancelMany)
-}
-
-@Suppress("LongParameterList")
-internal fun LazyListScope.failedBody(
-    stopped: List<LibraryViewModel.Failed>,
-    total: Int,
-    sections: Sections,
-    groups: GroupContext,
-    onRetry: (MediaItemId) -> Unit,
-    onDismiss: (MediaItemId) -> Unit,
-) {
-    failedActions(total, sections.onRetryAll, sections.onClearFailed)
-    failedSection(stopped, onRetry, onDismiss, groups, sections.onHandOff, sections.onRetryMany)
 }
 
 class Handlers(
@@ -145,19 +132,25 @@ internal fun LazyListScope.activeBody(
 ) {
     when (current) {
         DownloadsSection.IN_PROGRESS -> {
-            if (lists.home.stale) item(key = "home-heard-in-progress") { HomeHeardLine(lists.home.heard) }
-            sectionTools(lists.progress)
+            sectionOutcome(lists.progress)
             inProgressBody(lists.active, lists.retrying, lists.groups, handlers)
             if (lists.progress.total == 0) sectionEmpty { stringResource(R.string.downloads_none_running) }
         }
         DownloadsSection.FAILED -> {
-            sectionTools(lists.failed)
-            failedBody(lists.stopped, lists.failed.total, sections, lists.groups, handlers.onRetry, handlers.onDismiss)
+            sectionOutcome(lists.failed)
+            failedSection(
+                lists.stopped,
+                handlers.onRetry,
+                handlers.onDismiss,
+                lists.groups,
+                sections.onHandOff,
+                sections.onRetryMany,
+            )
             if (lists.failed.total == 0) sectionEmpty { stringResource(R.string.downloads_none_failed) }
         }
         DownloadsSection.ON_THE_PHONE -> Unit
         DownloadsSection.AT_HOME -> {
-            sectionTools(lists.atHome)
+            sectionOutcome(lists.atHome)
             homeBody(lists.home, lists.groups)
             if (lists.atHome.total == 0) sectionEmpty { stringResource(R.string.downloads_none_at_home) }
         }
@@ -257,23 +250,6 @@ internal fun LazyListScope.retryingSection(
             }
         },
     )
-}
-
-internal fun LazyListScope.failedActions(count: Int, onRetryAll: () -> Unit, onClearFailed: () -> Unit) {
-    if (count == 0) return
-    item {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-        ) {
-            TextButton(onClick = onRetryAll, modifier = Modifier.testTag(DOWNLOADS_RETRY_ALL_TAG)) {
-                Text(stringResource(R.string.downloads_retry_all, count))
-            }
-            TextButton(onClick = onClearFailed, modifier = Modifier.testTag(DOWNLOADS_CLEAR_FAILED_TAG)) {
-                Text(stringResource(R.string.downloads_clear_failed))
-            }
-        }
-    }
 }
 
 internal fun LazyListScope.sectionEmpty(text: @Composable () -> String) {

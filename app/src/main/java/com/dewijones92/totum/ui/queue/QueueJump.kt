@@ -19,6 +19,8 @@ import androidx.compose.ui.res.stringResource
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.queue.QueueEntry
+import com.dewijones92.totum.ui.common.coveredAtTheTop
+import com.dewijones92.totum.ui.common.spansOnScreen
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 

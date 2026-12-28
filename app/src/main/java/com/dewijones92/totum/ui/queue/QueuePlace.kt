@@ -3,7 +3,7 @@ package com.dewijones92.totum.ui.queue
 import android.os.SystemClock
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Stable
-import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.ui.common.ListPlace
 
 /** What belongs at the top of the list once the queue, or what is folded in it, has changed. */
 internal sealed interface PlaceAfter {
@@ -39,25 +39,19 @@ internal fun QueueLayout.rowFor(place: PlaceAfter): Int? = when (place) {
 private fun QueueLayout.headingOf(groupId: String): Int? =
     rows.indexOfFirst { it is QueueRowSpec.GroupHeading && it.group.id == groupId }.takeIf { it >= 0 }
 
-/**
- * Where the reader is in the queue's list (ADR 325).
- *
- * A LazyColumn follows its first row. When that row's group is folded, moved or removed there is nothing left to
- * follow, or the list follows it to the other end of the queue. So the place is chosen before the change is made, and
- * taken in the same frame that first draws the change.
- */
+/** Where the reader is in the queue's list: which row goes to the top when the group they are in changes (ADR 325). */
 @Stable
-internal class QueuePlace(val list: LazyListState, private val clock: () -> Long = SystemClock::uptimeMillis) {
+internal class QueuePlace(list: LazyListState, clock: () -> Long = SystemClock::uptimeMillis) {
+    val inList = ListPlace(list, clock)
     private var layout: QueueLayout? = null
-    private var waiting: Waiting? = null
 
-    val firstRow: Int get() = list.firstVisibleItemIndex - ROWS_ABOVE_THE_QUEUE
+    val firstRow: Int get() = inList.list.firstVisibleItemIndex - ROWS_ABOVE_THE_QUEUE
 
     /** Groups are folded or opened: stay at the heading held at the top of the list, if its group is one of them. */
     fun folding(isOneOfThem: (String) -> Boolean) {
         val now = layout ?: return
         val pinned = now.pinnedHeading(firstRow)?.let { now.rows[it] } as? QueueRowSpec.GroupHeading ?: return
-        if (isOneOfThem(pinned.group.id)) waitFor(PlaceAfter.Heading(pinned.key, pinned.group.id), now)
+        if (isOneOfThem(pinned.group.id)) waitFor(PlaceAfter.Heading(pinned.key, pinned.group.id))
     }
 
     /**
@@ -66,32 +60,21 @@ internal class QueuePlace(val list: LazyListState, private val clock: () -> Long
      */
     fun leaving(groupId: String, change: () -> Boolean) {
         val now = layout
-        if (now != null && now.isInGroup(firstRow, groupId)) waitFor(now.afterTheGroup(groupId, firstRow), now)
-        if (!change()) waiting = null
+        if (now != null && now.isInGroup(firstRow, groupId)) waitFor(now.afterTheGroup(groupId, firstRow))
+        if (!change()) inList.forget()
     }
 
     fun drawn(now: QueueLayout) {
         if (now === layout) return
         layout = now
-        val asked = waiting ?: return
-        if (now.rows == asked.before.rows) return
-        waiting = null
-        val row = now.rowFor(asked.place)
-        val moved = asked.firstRow != firstRow
-        val late = clock() - asked.at > WAIT_MS
-        Diag.log("queue", "dewidebug the list goes to row $row for ${asked.place} [scrolled since=$moved late=$late]")
-        if (row == null || moved || late) return
-        val under = if (now.pinnedHeading(row) == null) 0 else coveredAtTheTop(list.spansOnScreen())
-        list.requestScrollToItem(row + ROWS_ABOVE_THE_QUEUE, -under)
+        inList.drawn(now.rows)
     }
 
-    private fun waitFor(place: PlaceAfter, before: QueueLayout) {
-        waiting = Waiting(place, before, firstRow, clock())
-    }
-
-    private class Waiting(val place: PlaceAfter, val before: QueueLayout, val firstRow: Int, val at: Long)
-
-    private companion object {
-        const val WAIT_MS = 5_000L
+    private fun waitFor(place: PlaceAfter) = inList.showNext("$place") {
+        layout?.let { now ->
+            now.rowFor(place)?.let { row ->
+                ListPlace.Top(row + ROWS_ABOVE_THE_QUEUE, underAHeading = now.pinnedHeading(row) != null)
+            }
+        }
     }
 }

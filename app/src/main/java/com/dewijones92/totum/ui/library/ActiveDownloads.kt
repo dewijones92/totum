@@ -18,6 +18,7 @@ import com.dewijones92.totum.domain.Transfer
 import com.dewijones92.totum.domain.TransferPlace
 import com.dewijones92.totum.domain.percentOf
 import com.dewijones92.totum.domain.transfer
+import com.dewijones92.totum.ui.common.ListPlace
 
 internal sealed interface ActiveDownload {
     val item: MediaItem
@@ -173,4 +174,5 @@ internal fun rememberOpenGroups(): OpenGroups = rememberSaveable(saver = OpenGro
 internal class GroupContext(
     val open: OpenGroups = OpenGroups(),
     val finishedByHash: Map<String, Int> = emptyMap(),
+    val place: ListPlace? = null,
 )
