@@ -17,7 +17,6 @@ internal data class VideoCommentsEntry(
     val pages: Map<CommentSort, CachedCommentsPage> = emptyMap(),
     val cachedReplies: Map<String, RepliesState.Loaded> = emptyMap(),
     val expandedReplyIds: Set<String> = emptySet(),
-    val disabled: Boolean = false,
 ) {
     fun availableSorts(): Set<CommentSort> =
         if (CommentSort.NEWEST in sortTokens || CommentSort.NEWEST in pages) {

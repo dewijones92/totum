@@ -3,9 +3,9 @@ package com.dewijones92.totum.innertube.comments
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonPrimitive
 
 internal data class ThreadMeta(
     val replyToken: String? = null,
@@ -31,10 +31,10 @@ internal fun JsonObject.path(vararg keys: String): JsonObject? {
 internal fun JsonObject.arrayAt(key: String): JsonArray? = this[key] as? JsonArray
 
 internal fun JsonObject.stringAt(key: String): String? =
-    this[key]?.jsonPrimitive?.contentOrNull?.ifBlank { null }
+    (this[key] as? JsonPrimitive)?.contentOrNull?.ifBlank { null }
 
 internal fun JsonObject.booleanAt(key: String): Boolean? =
-    this[key]?.jsonPrimitive?.booleanOrNull
+    (this[key] as? JsonPrimitive)?.booleanOrNull
 
 internal fun extractThreadsInfo(node: JsonElement): ThreadsInfo {
     val order = mutableListOf<String>()

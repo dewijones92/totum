@@ -167,7 +167,7 @@ private fun CommentsLoadedContent(
             onRetry = replies.onRetry,
             retryTag = COMMENT_RETRY_TAG,
         )
-        state.comments.isEmpty() -> PlayerNote(stringResource(R.string.comments_empty))
+        state.comments.isEmpty() && state.moreToken == null -> PlayerNote(stringResource(R.string.comments_empty))
         else -> {
             state.comments.forEachIndexed { index, comment ->
                 CommentRow(comment, replies, onSeekTo)

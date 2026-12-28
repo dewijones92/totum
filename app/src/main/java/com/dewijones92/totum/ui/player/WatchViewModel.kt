@@ -177,7 +177,7 @@ constructor(
         }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, RelatedState.Loading)
 
-    val replies: StateFlow<Map<String, RepliesState>> get() = commentsController.replies
+    val replies: StateFlow<Map<String, RepliesState>> get() = commentsController.replies.threads
 
     private val _signedIn = MutableStateFlow(false)
     val signedIn: StateFlow<Boolean> = _signedIn.asStateFlow()
@@ -327,11 +327,11 @@ constructor(
         }
     }
 
-    fun toggleReplies(comment: Comment) = commentsController.toggleReplies(comment)
+    fun toggleReplies(comment: Comment) = commentsController.replies.toggle(comment)
 
-    fun retryReplies(comment: Comment) = commentsController.retryReplies(comment)
+    fun retryReplies(comment: Comment) = commentsController.replies.retry(comment)
 
-    fun loadMoreReplies(commentId: String) = commentsController.loadMoreReplies(commentId)
+    fun loadMoreReplies(commentId: String) = commentsController.replies.loadMore(commentId)
 
     fun clearPostState() = _postState.update { PostState.Idle }
 

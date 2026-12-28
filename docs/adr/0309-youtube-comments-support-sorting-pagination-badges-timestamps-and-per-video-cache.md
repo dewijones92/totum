@@ -2,7 +2,7 @@
 title: YouTube comments support sorting, pagination, rich badges, clickable timestamps and a per-video cache
 kind: adr
 status: accepted
-updated: 2026-12-27
+updated: 2026-12-28
 ---
 
 # 309. YouTube comments support sorting, pagination, rich badges, clickable timestamps and a per-video cache
@@ -26,10 +26,18 @@ had no retry on errors, and re-fetched from scratch whenever the user switched v
    tokens, thread display order and `isPinned` from `commentThreadRenderer`, `isHearted` from
    `engagementToolbarStateEntityPayload` (with tooltip fallback), `isEdited` from `(edited)` suffixes, and raw
    formatted `replyCountText`.
-2. **Keep comment state and caching in a focused `CommentsController` + `CommentsMemory`.** `WatchViewModel` delegates
-   all comment and reply state to `CommentsController`, which guards against stale responses across video and sort
-   switches, deduplicates appended pages by comment ID, retries failed pages without dropping loaded content, and
-   retains up to 20 videos' pages, chosen sort order, and expanded replies in an in-memory LRU cache.
+2. **Keep comment state and caching in a focused `CommentsController`, `RepliesController` and `CommentsMemory`.**
+   `WatchViewModel` delegates all comment and reply state to them. They deduplicate appended pages by comment ID, retry
+   failed pages without dropping loaded content, and retain up to 20 videos' pages, chosen sort order, and expanded
+   replies in an in-memory LRU cache.
+   - **One request at a time for the list, and one for each thread.** Another video or another sort cancels the request
+     before it, so its answer cannot show in the wrong place and a call still queued at the polite gate never goes out.
+     Closing a thread does not cancel: the answer is kept, and opening the thread again asks nothing more.
+   - **A chosen sort counts only once it has loaded.** A video whose Newest failed comes back with its Top comments.
+   - **"Turned off" is never cached.** YouTube says it by leaving the comment section out, which a refused or changed
+     answer does too, so coming back to the video asks again.
+   - Every answer is logged under `[watch]`: how many came, whether another page follows, the sorts offered, or why it
+     failed.
 3. **Reuse existing app seams in the UI.** Comment text reuses `String.withLinks` (`LinkSpan.kt` / `Timestamps.kt`) and
    seeks via `SeekAsk(SeekSource.COMMENT_TIME_LINK, ...)`. Avatars reuse `MediaThumbnail`. Copying reuses
    `rememberCopier()` through `Teller` (never `Toast`). Long comments collapse at 5 lines with `TextOverflow.Clip`
@@ -38,7 +46,7 @@ had no retry on errors, and re-fetched from scratch whenever the user switched v
 ## Consequences
 
 - Switching between Top and Newest, loading more comments or replies, and returning to a previously viewed video all
-  work smoothly without duplicate rows or lost scroll state.
+  work without duplicate rows.
 - Replies on high-traffic comments with formatted counts (`"1.2K"`) are now reachable instead of hidden.
 - Tapping a timestamp in a comment jumps playback to that moment and records `[seek]` diagnostics under
   `SeekSource.COMMENT_TIME_LINK`.

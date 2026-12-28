@@ -3,7 +3,7 @@ title: YouTube comments — sorting, pagination, rich badges, timestamps and per
 kind: feature
 status: built 2026-12-27 (ADR 309; tests written)
 area: player
-updated: 2026-12-27
+updated: 2026-12-28
 ---
 
 # YouTube comments
@@ -30,9 +30,14 @@ unauthenticated InnerTube WEB `next` calls through `:lib:innertube` (`YouTubeCom
   with tooltip fallback), like count, **Edited** marker (stripping YouTube's trailing `(edited)` suffix from
   `publishedTime`), subtle **Copy** action via `rememberCopier()` / `Teller`, and collapsible **Show more / Show less**
   for long comments (`COMMENT_COLLAPSED_LINES = 5`, `TextOverflow.Clip`, declared in `tools/ci/preflight.py`).
-- **Per-video in-memory cache:** `CommentsMemory` (bounded LRU of 20 videos) inside `CommentsController` keeps loaded
-  pages per sort, chosen sort order, and expanded replies so reopening comments or returning to a video restores state
-  immediately without re-fetching.
+- **Per-video in-memory cache:** `CommentsMemory` (bounded LRU of 20 videos), shared by `CommentsController` and
+  `RepliesController`, keeps loaded pages per sort, chosen sort order, and expanded replies so reopening comments or
+  returning to a video restores state immediately without re-fetching. "Turned off" is not kept, so it is asked again.
+- **Nothing late or doubled:** another video or sort cancels the request before it; a thread closed while it loads stays
+  closed, and opening it again waits for the same request.
+- **While something plays on a Pi target** the tab says that comments load on this phone only. While the phone casts to a
+  TV, a tapped time seeks the TV, by the same `seekTo` as the seek bar.
+- **In a report:** the `[watch]` lines say what every request brought or why it failed.
 
 ## Seams reused
 
@@ -47,5 +52,5 @@ unauthenticated InnerTube WEB `next` calls through `:lib:innertube` (`YouTubeCom
 | Level | What it holds |
 |---|---|
 | JVM unit (`:lib:innertube`) | `CommentsResponseParserTest`, `HttpYouTubeCommentsTest` — pinned, creator, verified, hearted, edited, formatted reply counts, Top/Newest sort tokens + positional fallback, total count text, top-level vs reply continuations, `page(token)`, `repliesFor(token)`, disabled vs empty vs failures |
-| JVM unit (`:app`) | `WatchCommentsTest` — pagination deduplication & retry, Top/Newest switching & caching, sort error retry, reply expand/collapse/cache/pagination/retry, per-video LRU cache restoration across video switches, timestamp link parsing & `SeekSource.COMMENT_TIME_LINK` logging |
+| JVM unit (`:app`) | `WatchCommentsTest` — pagination deduplication & retry, Top/Newest switching & caching, sort error retry, reply expand/collapse/cache/pagination/retry, per-video LRU cache restoration across video switches, slow answers given up on a video or sort switch, threads closed and reopened while loading, timestamp link parsing & `SeekSource.COMMENT_TIME_LINK` logging |
 | Instrumented (`:app`) | `PlayerCommentsUpgradeTest` — rich badges, long comment expand/collapse, largest font size (`2x`), reply expansion, sort switching, timestamp tap seeking, distinct error/disabled/empty states, screenshots `comments-rich-list`, `comments-rich-list-largest-letters`, `comments-replies-expanded` |

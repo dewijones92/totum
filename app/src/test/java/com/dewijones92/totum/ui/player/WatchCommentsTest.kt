@@ -13,6 +13,7 @@ import com.dewijones92.totum.innertube.comments.Comment
 import com.dewijones92.totum.innertube.comments.CommentSort
 import com.dewijones92.totum.innertube.comments.CommentsResult
 import com.dewijones92.totum.innertube.comments.RepliesResult
+import com.dewijones92.totum.innertube.comments.YouTubeComments
 import com.dewijones92.totum.innertube.comments.fake.FakeYouTubeComments
 import com.dewijones92.totum.innertube.history.fake.FakeYouTubeWatchHistory
 import com.dewijones92.totum.innertube.related.fake.FakeYouTubeRelated
@@ -26,6 +27,8 @@ import com.dewijones92.totum.ui.player.WatchViewModel.RepliesState
 import com.dewijones92.totum.video.VideoPlaybackLauncher
 import com.dewijones92.totum.video.VideoResolver
 import com.dewijones92.totum.ytdlp.fake.FakeYtDlpEngine
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -75,7 +78,7 @@ class WatchCommentsTest {
         replyToken = replyToken,
     )
 
-    private fun TestScope.viewModel(source: FakeYouTubeComments): Pair<WatchViewModel, CoroutineScope> {
+    private fun TestScope.viewModel(source: YouTubeComments): Pair<WatchViewModel, CoroutineScope> {
         val work = CoroutineScope(coroutineContext + SupervisorJob())
         val controller = FakePlaybackController()
         val launcher = VideoPlaybackLauncher(
@@ -343,6 +346,151 @@ class WatchCommentsTest {
         vm.bind("vid-off")
         advanceUntilIdle()
         assertEquals(CommentsState.Disabled, vm.comments.value)
+        work.cancel()
+    }
+
+    private class SlowComments(private val answers: FakeYouTubeComments) : YouTubeComments {
+        val held = mutableMapOf<String, CompletableDeferred<Unit>>()
+        val givenUp = mutableListOf<String>()
+
+        fun hold(what: String) = CompletableDeferred<Unit>().also { held[what] = it }
+
+        private suspend fun waitFor(what: String) {
+            val gate = held[what] ?: return
+            try {
+                gate.await()
+            } catch (e: CancellationException) {
+                givenUp += what
+                throw e
+            }
+        }
+
+        override suspend fun forVideo(videoId: String) = answers.forVideo(videoId).also { waitFor(videoId) }
+        override suspend fun page(token: String) = answers.page(token).also { waitFor(token) }
+        override suspend fun repliesFor(token: String) = answers.repliesFor(token).also { waitFor(token) }
+    }
+
+    private fun bothSorts() = FakeYouTubeComments(
+        result = CommentsResult.Success(
+            comments = listOf(comment("top-1")),
+            sortTokens = mapOf(CommentSort.TOP to "tok-top", CommentSort.NEWEST to "tok-newest"),
+        ),
+        pages = mutableMapOf("tok-newest" to CommentsResult.Success(listOf(comment("new-1")))),
+    )
+
+    @Test
+    fun `the answer for the video before is given up and never shows on the next one`() = runTest(dispatcher) {
+        val answers = FakeYouTubeComments(
+            resultsByVideo = mutableMapOf(
+                "vid-slow" to CommentsResult.Success(listOf(comment("slow-1"))),
+                "vid-next" to CommentsResult.Success(listOf(comment("next-1"))),
+            ),
+        )
+        val source = SlowComments(answers)
+        val slow = source.hold("vid-slow")
+        val (vm, work) = viewModel(source)
+
+        vm.bind("vid-slow")
+        advanceUntilIdle()
+        vm.bind("vid-next")
+        advanceUntilIdle()
+        slow.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(listOf("vid-slow"), source.givenUp)
+        assertEquals(listOf("next-1"), (vm.comments.value as CommentsState.Loaded).comments.map { it.id })
+        work.cancel()
+    }
+
+    @Test
+    fun `going back to Top gives up a slow Newest, and a second tap on Newest asks once`() = runTest(dispatcher) {
+        val answers = bothSorts()
+        val source = SlowComments(answers)
+        val slow = source.hold("tok-newest")
+        val (vm, work) = viewModel(source)
+        vm.bind("vid-1")
+        advanceUntilIdle()
+
+        vm.selectCommentSort(CommentSort.NEWEST)
+        advanceUntilIdle()
+        vm.selectCommentSort(CommentSort.NEWEST)
+        advanceUntilIdle()
+        assertEquals(listOf("tok-newest"), answers.pageRequests)
+
+        vm.selectCommentSort(CommentSort.TOP)
+        slow.complete(Unit)
+        advanceUntilIdle()
+
+        val shown = vm.comments.value as CommentsState.Loaded
+        assertEquals(CommentSort.TOP, shown.sort)
+        assertFalse(shown.switchingSort)
+        assertEquals(listOf("top-1"), shown.comments.map { it.id })
+        assertEquals(listOf("tok-newest"), source.givenUp)
+        work.cancel()
+    }
+
+    @Test
+    fun `leaving a video whose Newest failed brings its Top comments back without asking`() = runTest(dispatcher) {
+        val source = bothSorts().apply { pages["tok-newest"] = CommentsResult.Failure("503") }
+        val (vm, work) = viewModel(source)
+        vm.bind("vid-1")
+        advanceUntilIdle()
+        vm.selectCommentSort(CommentSort.NEWEST)
+        advanceUntilIdle()
+
+        vm.bind("vid-2")
+        advanceUntilIdle()
+        vm.bind("vid-1")
+        advanceUntilIdle()
+
+        val shown = vm.comments.value as CommentsState.Loaded
+        assertEquals(CommentSort.TOP, shown.sort)
+        assertEquals(listOf("top-1"), shown.comments.map { it.id })
+        assertEquals(listOf("vid-1", "vid-2"), source.videoRequests)
+        work.cancel()
+    }
+
+    @Test
+    fun `a thread closed while it loads stays closed, and opening it again asks once`() = runTest(dispatcher) {
+        val parent = comment("c1", replyCount = 2, replyToken = "rep-1")
+        val answers = FakeYouTubeComments(
+            result = CommentsResult.Success(listOf(parent)),
+            repliesByToken = mutableMapOf(
+                "rep-1" to RepliesResult.Success(listOf(comment("r1")), "rep-2"),
+                "rep-2" to RepliesResult.Success(listOf(comment("r2")), null),
+            ),
+        )
+        val source = SlowComments(answers)
+        val first = source.hold("rep-1")
+        val second = source.hold("rep-2")
+        val (vm, work) = viewModel(source)
+        vm.bind("vid-1")
+        advanceUntilIdle()
+
+        vm.toggleReplies(parent)
+        advanceUntilIdle()
+        vm.toggleReplies(parent)
+        vm.toggleReplies(parent)
+        advanceUntilIdle()
+        assertEquals(RepliesState.Loading, vm.replies.value["c1"])
+        vm.toggleReplies(parent)
+        first.complete(Unit)
+        advanceUntilIdle()
+        assertTrue(vm.replies.value.isEmpty())
+
+        vm.toggleReplies(parent)
+        vm.loadMoreReplies("c1")
+        advanceUntilIdle()
+        vm.toggleReplies(parent)
+        vm.toggleReplies(parent)
+        assertTrue((vm.replies.value["c1"] as RepliesState.Loaded).loadingMore)
+        second.complete(Unit)
+        advanceUntilIdle()
+
+        val shown = vm.replies.value["c1"] as RepliesState.Loaded
+        assertEquals(listOf("r1", "r2"), shown.replies.map { it.id })
+        assertFalse(shown.loadingMore)
+        assertEquals(listOf("rep-1", "rep-2"), answers.replyRequests)
         work.cancel()
     }
 

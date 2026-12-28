@@ -168,6 +168,23 @@ class CommentsResponseParserTest {
     }
 
     @Test
+    fun `a field that turned into an object is left out, never a crash`() {
+        val body = """
+            {"frameworkUpdates":{"entityBatchUpdate":{"mutations":[
+              {"payload":{"commentEntityPayload":{
+                "properties":{"commentId":"c1","content":{"content":"Hi"},"replyLevel":0,
+                  "publishedTime":{"text":"1 day ago"},"pinnedText":["Pinned"]},
+                "author":{"displayName":"Maren Finch","isCreator":{"value":true}}}}}
+            ]}}}
+        """.trimIndent()
+        val comment = (CommentsResponseParser.parseComments(body) as CommentsResult.Success).comments.single()
+        assertEquals("Hi", comment.text)
+        assertNull(comment.publishedTime)
+        assertFalse(comment.isPinned)
+        assertFalse(comment.isCreator)
+    }
+
+    @Test
     fun `attaches a reply token to a comment from its commentThreadRenderer`() {
         val body = """
             {"frameworkUpdates":{"entityBatchUpdate":{"mutations":[
