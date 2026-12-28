@@ -9,7 +9,7 @@ internal class LiveAsHls private constructor(
     private val sound: Track,
     private val publishedAtMs: Long,
 ) {
-    internal class Track(
+    internal data class Track(
         val index: Int,
         val codecs: String,
         val bandwidth: Int,

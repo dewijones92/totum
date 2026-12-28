@@ -33,7 +33,7 @@ internal sealed interface Look {
         override val cutUp: Takes = Takes.NOT_SAID,
     ) : Look
 
-    class Whole(
+    data class Whole(
         val item: CastItem,
         val base: String,
         val address: String,

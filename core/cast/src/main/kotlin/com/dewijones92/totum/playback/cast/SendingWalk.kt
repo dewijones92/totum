@@ -59,7 +59,9 @@ public class SendingWalk internal constructor(
     private val isHeard = SendingLadder.isHeard(kind?.sound, hears, choice)
     private val refusedBefore = kind?.let { memory.refusedBy(receiver, saysItTakes, it) }.orEmpty()
     private val left = ArrayDeque(SendingLadder.rungsFor(theCase()))
+
     @Volatile private var at: Rung? = null
+
     private var soundWentAlone = false
     private val first: Opened?
 
