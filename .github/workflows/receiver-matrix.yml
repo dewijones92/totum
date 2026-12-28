@@ -125,6 +125,10 @@ jobs:
       - name: Play to it
         run: tools/ci/receivers/run.sh seen kodi-ubuntu
 
+      - name: Play every kind of file to fussy stand-ins
+        if: ${{ !cancelled() }}
+        run: tools/ci/receivers/fussy.sh seen
+
       - name: Say what is better or worse than on main
         if: ${{ !cancelled() }}
         env:
