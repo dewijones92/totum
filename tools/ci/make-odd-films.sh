@@ -26,11 +26,12 @@ sound="-f lavfi -i sine=440:d=6:r=48000"
 {
   make odd-hevc.mp4 $sound -filter_complex "$(colours 320 180),format=yuv420p[v]" -map '[v]' -map 0:a \
     $hevc -x265-params log-level=error -c:a aac
-  # One grey of 100 nits, as HDR10 writes it: 0.508 of the way from black to white.
-  make odd-hdr10.mp4 $sound -filter_complex \
-    "color=c=gray:s=320x180:r=25:d=6,format=yuv420p10le,geq=lum=509:cb=512:cr=512[v]" -map '[v]' -map 0:a \
-    $hevc -x265-params log-level=error:colorprim=bt2020:transfer=smpte2084:colormatrix=bt2020nc:hdr10=1 \
-    -color_primaries bt2020 -color_trc smpte2084 -colorspace bt2020nc -c:a aac
+  # One grey of 100 nits, as HDR10 writes it: 0.508 of the way from black to white. VP9, because the emulator has no
+  # decoder for HEVC in 10 bits.
+  make odd-hdr10.webm $sound -filter_complex "color=c=gray:s=320x180:r=25:d=6,format=yuv420p10le,geq=lum=509:cb=512:cr=512,\
+setparams=range=tv:color_primaries=bt2020:color_trc=smpte2084:colorspace=bt2020nc[v]" -map '[v]' -map 0:a \
+    -c:v libvpx-vp9 -profile:v 2 -b:v 100k -deadline good -cpu-used 4 \
+    -color_range tv -color_primaries bt2020 -color_trc smpte2084 -colorspace bt2020nc -c:a libopus
   # Shot upright: the picture lies on its side in the file, and the file says how to turn it.
   make odd-lying.mp4 $sound -filter_complex "$(colours 180 320),transpose=2,format=yuv420p[v]" -map '[v]' -map 0:a \
     $hevc -x265-params log-level=error -c:a aac

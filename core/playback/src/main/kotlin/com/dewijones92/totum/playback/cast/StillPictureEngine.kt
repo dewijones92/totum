@@ -27,20 +27,24 @@ internal class StillPictureEngine(private val path: String, private val label: S
             PictureCanvas(encoder.input, plan.shape.width, plan.shape.height).use { canvas ->
                 canvas.takeIn(photo)
                 Diag.log("cast", "dewidebug picture $label: a photo, encoded by ${encoder.name} as ${plan.shape}")
-                for (atUs in FrameSchedule(plan.startUs, plan.endUs, FPS).rest()) {
-                    sink.waitWhileAhead()
-                    if (sink.stale()) return
-                    encoder.before(atUs)
-                    canvas.sendOut(atUs, black = false)
-                    encoder.given()
-                    encoder.drain()
-                }
-                encoder.end()
-                while (!encoder.isDone && !sink.stale()) if (encoder.drain() == 0) Thread.sleep(IDLE_MS)
+                sendOut(canvas, encoder, plan, sink)
             }
         } finally {
             encoder.close()
         }
+    }
+
+    private fun sendOut(canvas: PictureCanvas, encoder: PictureEncoder, plan: ConvertPlan, sink: ConvertSink) {
+        for (atUs in FrameSchedule(plan.startUs, plan.endUs, FPS).rest()) {
+            sink.waitWhileAhead()
+            if (sink.stale()) return
+            encoder.before(atUs)
+            canvas.sendOut(atUs, black = false)
+            encoder.given()
+            encoder.drain()
+        }
+        encoder.end()
+        while (!encoder.isDone && !sink.stale()) if (encoder.drain() == 0) Thread.sleep(IDLE_MS)
     }
 
     override fun close() = Unit

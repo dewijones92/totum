@@ -51,6 +51,8 @@ class ThePhoneConvertsAPictureTest {
         },
         tools = null,
         port = port,
+        // An emulator is sometimes slower than the film, and here only what comes out counts.
+        now = { 0L },
         pictures = PhonePictureEngines(context),
     )
 
@@ -76,7 +78,7 @@ class ThePhoneConvertsAPictureTest {
 
     @Test(timeout = 120_000)
     fun aGreyOfAnHdrFilmIsAsBrightAsItWasMeant() {
-        val greys = converted("odd-hdr10.mp4").map { it.middle }
+        val greys = converted("odd-hdr10.webm").map { it.middle }
 
         assertTrue("$greys", greys.isNotEmpty() && greys.all { grey -> grey.all { it in 160..210 } })
     }
