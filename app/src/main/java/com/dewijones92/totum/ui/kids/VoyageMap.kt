@@ -59,9 +59,9 @@ import com.dewijones92.totum.theme.KidsMeadowNear
 import com.dewijones92.totum.theme.KidsMeadowSky
 import com.dewijones92.totum.theme.KidsRight
 import com.dewijones92.totum.theme.KidsSun
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import kotlin.math.sin
-import kotlinx.coroutines.launch
 
 @Composable
 internal fun VoyageMap(travels: Travels, visit: Visit, look: Look, night: Boolean) =

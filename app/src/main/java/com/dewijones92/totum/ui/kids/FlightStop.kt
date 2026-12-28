@@ -61,8 +61,8 @@ import com.dewijones92.totum.theme.KidsMeadowSky
 import com.dewijones92.totum.theme.KidsMountain
 import com.dewijones92.totum.theme.KidsMountainFar
 import com.dewijones92.totum.theme.KidsRainbow
-import kotlin.math.sin
 import kotlinx.coroutines.delay
+import kotlin.math.sin
 
 @Composable
 internal fun FlightStop(travels: Travels, look: Look, voice: KidsVoice) {

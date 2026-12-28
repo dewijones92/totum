@@ -52,9 +52,9 @@ import com.dewijones92.totum.kids.mango.Happening
 import com.dewijones92.totum.theme.KidsLight
 import com.dewijones92.totum.theme.KidsWagons
 import com.dewijones92.totum.theme.KidsWheel
-import kotlin.math.abs
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 
 @Composable
 internal fun PatchStop(travels: Travels, look: Look, voice: KidsVoice) {

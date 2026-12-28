@@ -49,12 +49,12 @@ import com.dewijones92.totum.theme.KidsCounter
 import com.dewijones92.totum.theme.KidsKitchen
 import com.dewijones92.totum.theme.KidsLight
 import com.dewijones92.totum.theme.KidsSpoon
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 @Composable
 internal fun BakeryStop(travels: Travels, look: Look, voice: KidsVoice) {
@@ -63,7 +63,7 @@ internal fun BakeryStop(travels: Travels, look: Look, voice: KidsVoice) {
     val asked = baking.step.asked
     val practice = LocalPractice.current
     fun now(next: Baking) {
-        if (next.step != baking.step || next.finished) practice.done(baking.step.act)
+        if (baking.stepDoneBy(next)) practice.done(baking.step.act)
         baking = next
         if (next.cake.baked) travels.keep(Luggage(friends, next.cake))
     }
@@ -110,6 +110,8 @@ internal fun BakeryStop(travels: Travels, look: Look, voice: KidsVoice) {
         }
     }
 }
+
+private fun Baking.stepDoneBy(next: Baking) = next.step != step || next.finished
 
 private val BakingStep.act: Act
     get() = when (this) {

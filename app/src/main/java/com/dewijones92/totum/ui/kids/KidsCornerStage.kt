@@ -55,6 +55,7 @@ import com.dewijones92.totum.kids.hears
 import com.dewijones92.totum.kids.mango.Happening
 import com.dewijones92.totum.kids.mango.Squeak
 import com.dewijones92.totum.kids.mango.Wardrobe
+import com.dewijones92.totum.kids.times
 import com.dewijones92.totum.theme.KidsLight
 import com.dewijones92.totum.theme.KidsMapSea
 import com.dewijones92.totum.ui.common.UnlockIcon
@@ -63,11 +64,11 @@ import com.dewijones92.totum.ui.common.bringsUpTheWayOut
 import com.dewijones92.totum.ui.common.rememberAnimatorScale
 import com.dewijones92.totum.ui.common.rememberUnlockPeek
 import com.dewijones92.totum.ui.player.FullscreenEffect
-import kotlin.random.Random
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import kotlin.random.Random
 
 @Composable
 fun KidsCornerStage(corner: KidsCorner, kidLock: KidLock) {

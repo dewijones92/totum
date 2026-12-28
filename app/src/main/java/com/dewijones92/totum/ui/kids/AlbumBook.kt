@@ -144,7 +144,7 @@ internal fun ToTheAlbum(travels: Travels, modifier: Modifier) {
             .testTag(KIDS_TO_THE_ALBUM_TAG)
             .semantics { contentDescription = spoken }
             .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button) {
-                travels.toTheAlbum()
+                travels.lay(Aside.Album)
             }
             .shadow(4.dp, CircleShape)
             .background(KidsLight, CircleShape)

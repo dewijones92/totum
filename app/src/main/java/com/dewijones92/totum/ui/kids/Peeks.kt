@@ -20,8 +20,9 @@ internal fun MangoStandsBy(look: Look, modifier: Modifier = Modifier, small: Boo
     }
 }
 
-internal fun signBeside(mango: Dp): Dp = maxOf(mango * 0.36f, SMALLEST_SIGN)
+internal fun signBeside(mango: Dp): Dp = maxOf(mango * OF_MANGO, SMALLEST_SIGN)
 
 internal val SIGN = 64.dp
 private val SMALLEST_SIGN = 30.dp
+private const val OF_MANGO = 0.36f
 private val SMALL_MANGO = 72.dp

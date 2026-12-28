@@ -62,16 +62,10 @@ internal class Travels(
 
     fun clip(word: String): Clip = (words[WordId(word)] ?: Words[WordId(word)]).clip(language)
 
-    fun say(word: String, after: Noise? = null) = say(listOf(word), after)
-
     fun say(spoken: List<String>, after: Noise? = null) {
         asked = listOfNotNull(spoken.lastOrNull())
         voice.say(spoken.map(::clip), after?.sound)
     }
-
-    fun count(number: Int, after: Noise? = null) = say(Words.numbers[number - 1].id.value, after)
-
-    fun sounds(noise: Noise) = voice.squeak(noise.sound)
 
     fun arrive(at: Stop, chosen: Language?) {
         language = chosen ?: others.firstOrNull() ?: language
@@ -79,7 +73,7 @@ internal class Travels(
         asked = emptyList()
         this.at = at
         stop = at
-        if (voyage.beginsAt(at)) tell(Aside.Opens(at.chapter))
+        if (voyage.beginsAt(at)) lay(Aside.Opens(at.chapter))
     }
 
     fun learnt(lesson: Lesson) {
@@ -87,9 +81,9 @@ internal class Travels(
         Diag.log(KidsCorner.TAG, "the lesson ${lesson.name.lowercase()} is over; next is ${voyage.lesson}")
     }
 
-    private fun tell(story: Aside.Story) {
-        Diag.log(KidsCorner.TAG, "a scene is told: $story")
-        aside = story
+    fun lay(over: Aside) {
+        Diag.log(KidsCorner.TAG, "over the map: $over")
+        aside = over
     }
 
     fun told(story: Aside.Story) {
@@ -116,16 +110,6 @@ internal class Travels(
         }
     }
 
-    fun toTheBox() {
-        Diag.log(KidsCorner.TAG, "the dressing-up box is open; ${voyage.wardrobe.box.size} things in it")
-        aside = Aside.Dressing
-    }
-
-    fun toTheAlbum() {
-        Diag.log(KidsCorner.TAG, "the album is open")
-        aside = Aside.Album
-    }
-
     fun dress(treasure: Treasure) {
         voyage = voyage.copy(wardrobe = voyage.wardrobe.touched(treasure)).also(keep)
         tells(if (voyage.wardrobe.wears(treasure)) Happening.Right else Happening.SomethingElse)
@@ -147,10 +131,16 @@ internal class Travels(
         voyage = voyage.finished(at, luggage).also(keep)
         Diag.log(KidsCorner.TAG, "done at ${at.name.lowercase()}; the train is at ${voyage.train.name.lowercase()} now")
         stop = null
-        if (closes) tell(Aside.Closes(at.chapter))
+        if (closes) lay(Aside.Closes(at.chapter))
         tells(Happening.StopDone)
     }
 }
+
+internal fun Travels.say(word: String, after: Noise? = null) = say(listOf(word), after)
+
+internal fun Travels.count(number: Int, after: Noise? = null) = say(Words.numbers[number - 1].id.value, after)
+
+internal fun Travels.sounds(noise: Noise) = voice.squeak(noise.sound)
 
 private class OnlyWhatSounds(private val voice: KidsVoice, private val sounds: (Clip) -> Boolean) : KidsVoice by voice {
     override fun say(clips: List<Clip>, after: ShortArray?) = voice.say(clips.filter(sounds), after)

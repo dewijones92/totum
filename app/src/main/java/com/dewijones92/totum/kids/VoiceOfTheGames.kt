@@ -3,7 +3,9 @@ package com.dewijones92.totum.kids
 import com.dewijones92.totum.common.Diag
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.map
 
 enum class SoundChange { OURS_AGAIN, SPOKEN_OVER, LOST_FOR_A_WHILE, LOST }
 
@@ -49,7 +51,7 @@ class VoiceOfTheGames(
         }
     }
 
-    suspend fun keepsMusicUnder() = saying.collect { music.under(words = it != null) }
+    suspend fun keepsMusicUnder() = saying.map { it != null }.distinctUntilChanged().collect(music::under)
 
     suspend fun hushForAlarms() = alarms.collect { rings ->
         if (rings) {

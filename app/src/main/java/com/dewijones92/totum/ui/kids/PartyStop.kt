@@ -59,8 +59,8 @@ import com.dewijones92.totum.theme.KidsMoon
 import com.dewijones92.totum.theme.KidsMountainNight
 import com.dewijones92.totum.theme.KidsPartyGrass
 import com.dewijones92.totum.theme.KidsPartySky
-import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
 
 @Composable
 internal fun PartyStop(travels: Travels, look: Look, voice: KidsVoice) {
