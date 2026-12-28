@@ -246,7 +246,7 @@ fun MediaItemRow(
             onMoveToTop = onMoveToTop,
             onMoveToBottom = onMoveToBottom,
             onSetPlayed = onSetPlayed,
-            played = playState.isPlayed,
+            playedActions = PlayedSheetActions.forState(playState),
             onDismiss = { showSheet = false },
             extras = sheetExtrasFor(item, onStartRadio, onStartDiscover),
             onPutInOrderFromHere = onPutInOrderFromHere,
