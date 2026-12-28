@@ -359,6 +359,7 @@ command).
 | [🪜 Anything plays anywhere, what is left](anything-plays-anywhere-what-is-left.md) | casting | high | open 2026-12-28 (the ladder, every sound and live are built, ADR 323; the picture is next) |
 | [The receiver bench does not see a small slide after a jump](the-bench-does-not-see-a-small-slide-after-a-jump.md) | casting | low | open 2026-12-26 |
 | [Cancelling Kid TV while it starts leaves the TV connected](cancelling-kid-tv-leaves-the-tv-connected.md) | casting | medium | open 2026-12-25; waits until somebody can try it on a TV |
+| [A device that says place 0 as an item ends takes the item's real place away](letting-go-as-a-film-ends-starts-it-again.md) | casting | medium | done 2026-12-28 (ADR 201 amended; not seen on a real TV) |
 | [Small things on the alarms, work apps and phone use pages](small-things-on-the-alarms-and-work-apps-pages.md) | side-quest | low | done 2026-12-26 (ADR 23 amended) |
 | [Quick alarm from the alarm notification, with saved presets](quick-alarm-presets.md) | side-quest | high | built 2026-10-30 (ADR 99), awaiting Dewi on the phone |
 | [PO token minting works; it has not lifted the ceiling](po-token-minting.md) | playback | — | superseded 2026-09-06 — the ceiling was the request shape, not attestation; no PO token is minted in the app and none is needed (corrected 2026-11-14) |
@@ -369,3 +370,4 @@ command).
 - [📺 Totum TV is found, and opens, while something else is on the TV](totum-tv-found-while-something-else-is-open.md) — done 2026-12-26, not tried on a real TV yet (ADR 297)
 - [🖼️ Photos on every nearby device, Totum TV first, and the album picture with a song](totum-tv-photos-and-album-pictures.md) — open, the first pull request after Totum TV (ADR 297)
 - [📺 Totum TV decodes for itself, and says what it can](totum-tv-decodes-for-itself.md) — open, after photos; sizes and licences measured (ADR 297)
+- [📺 Totum TV receives more from other apps](totum-tv-receives-more-from-other-apps.md) — open: other people's apps to try, photos, no gaps (ADR 315)

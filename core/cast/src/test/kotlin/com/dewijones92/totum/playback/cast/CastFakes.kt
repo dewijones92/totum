@@ -94,8 +94,9 @@ internal class FakeCastTv(var screen: CastScreen? = null) : CastTvPort {
     }
 }
 
-internal fun fetchFrom(url: String, range: String? = null): Pair<Int, ByteArray> {
+internal fun fetchFrom(url: String, range: String? = null, method: String = "GET"): Pair<Int, ByteArray> {
     val connection = URL(url).openConnection() as HttpURLConnection
+    connection.requestMethod = method
     range?.let { connection.setRequestProperty("Range", it) }
     val status = connection.responseCode
     val stream = if (status >= HTTP_ERROR) connection.errorStream else connection.inputStream

@@ -266,4 +266,36 @@ class JellyfinResumeStoreTest {
         assertTrue(pi.reports.isEmpty())
         assertTrue(UnsentPositions.decode(disk).isEmpty())
     }
+
+    @Test
+    fun `marking unplayed by hand reports zero with the stored duration preserved`() = runTest {
+        memory.save(film, 900_000, 7_200_000, Chosen.NO)
+
+        store().setPlayed(film, false)
+        runCurrent()
+
+        assertEquals(
+            listOf(JellyfinProgress(jid, 0, 7_200_000, played = false, atMs = now)),
+            pi.reports,
+        )
+        assertEquals(PlayState.Unplayed, memory.playState(film))
+    }
+
+    @Test
+    fun `an offline mark as unplayed keeps resume at zero against an older Jellyfin position`() = runTest {
+        memory.save(film, 900_000, 7_200_000, Chosen.NO)
+        pi.held = JellyfinProgress(jid, 900_000, 7_200_000, played = false, atMs = 50_000)
+        offline = true
+        val store = store()
+        store.setPlayed(film, false)
+        runCurrent()
+
+        offline = false
+        assertNull(store.resumePositionMs(film))
+        assertEquals(PlayState.Unplayed, memory.playState(film))
+
+        pi.held = JellyfinProgress(jid, 1_200_000, 7_200_000, played = false, atMs = now + 5_000)
+        assertEquals(1_200_000L, store.resumePositionMs(film))
+        assertTrue(UnsentPositions.decode(disk).isEmpty())
+    }
 }

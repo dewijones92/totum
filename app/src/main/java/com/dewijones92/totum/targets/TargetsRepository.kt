@@ -41,6 +41,7 @@ import com.dewijones92.totum.domain.ItemShields
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SkipCategory
+import com.dewijones92.totum.domain.canonicalItemId
 import com.dewijones92.totum.operations.OperationEnd
 import com.dewijones92.totum.operations.OperationKind
 import com.dewijones92.totum.operations.Operations
@@ -740,6 +741,26 @@ class TargetsRepository(
     }
 
     fun command(id: String, action: TargetAction) = act(id, TargetControl(action))
+
+    fun resetToStart(itemId: MediaItemId) {
+        val wanted = canonicalItemId(itemId.value)
+        live.value.forEach { state ->
+            val currentId = state.current?.item?.itemId
+            val waiting = state.startsAt.filterKeys { canonicalItemId(it) == wanted && it != currentId }
+            if (waiting.isNotEmpty()) {
+                Diag.log("targets", "dewidebug ${state.target.id}: marked unplayed, so no longer to start at $waiting")
+                act(state.target.id, TargetControl(TargetAction.SEEK, itemIds = waiting.keys.toList()))
+            }
+            if (currentId != null && canonicalItemId(currentId) == wanted) {
+                Diag.log(
+                    "targets",
+                    "dewidebug ${state.target.id}: $currentId marked unplayed, so it goes back to 0ms " +
+                        "[was=${state.positionMs}ms playing=${state.playing}]",
+                )
+                act(state.target.id, TargetControl(TargetAction.SEEK, positionMs = 0L, itemId = currentId))
+            }
+        }
+    }
 
     override fun startSleep(id: String, duration: Duration, switchOff: Boolean) = sleep(
         id,

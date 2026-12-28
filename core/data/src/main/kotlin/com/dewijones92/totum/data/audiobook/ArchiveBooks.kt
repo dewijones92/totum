@@ -26,8 +26,13 @@ public object ArchiveBooks {
 
     internal fun detailsUrl(identifier: String): String = "https://archive.org/details/${encoded(identifier)}"
 
+    public fun isChapterOf(identifier: String, itemId: MediaItemId): Boolean =
+        itemId.value.startsWith(filesUrl(identifier))
+
+    private fun filesUrl(identifier: String): String = "https://archive.org/download/${encoded(identifier)}/"
+
     internal fun fileUrl(identifier: String, name: String): String =
-        "https://archive.org/download/${encoded(identifier)}/" + name.split('/').joinToString("/") { encoded(it) }
+        filesUrl(identifier) + name.split('/').joinToString("/") { encoded(it) }
 
     internal fun wordsOf(query: String): List<String> =
         WORD.findAll(query.lowercase()).map { it.value }.take(MAX_WORDS).toList()

@@ -197,6 +197,7 @@ class KidsGamesTest {
     @Test
     fun leftAloneNothingMovesNotEvenThePageUnderTheGames() = games.withAnimations(on = true) {
         val container = FakeAppContainer()
+        container.kidsCorner.pastTheLessons()
         compose.mainClock.autoAdvance = false
         var page: View? = null
         compose.setContent {

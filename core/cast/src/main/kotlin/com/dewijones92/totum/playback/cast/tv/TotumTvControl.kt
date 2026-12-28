@@ -179,10 +179,10 @@ public class TotumTvControl private constructor(
 
 private val TvFailure.Kind.reason: Reason
     get() = when (this) {
-        TvFailure.Kind.PICTURE, TvFailure.Kind.SOUND -> Reason.CANNOT_PLAY_THIS_FORMAT
+        TvFailure.Kind.PICTURE, TvFailure.Kind.SOUND, TvFailure.Kind.PROTECTED -> Reason.CANNOT_PLAY_THIS_FORMAT
         TvFailure.Kind.FILE -> Reason.CANNOT_BE_READ
         TvFailure.Kind.NOT_REACHED -> Reason.DID_NOT_FETCH_IT
-        TvFailure.Kind.NOT_FROM_THE_PHONE -> Reason.REFUSED
+        TvFailure.Kind.NOT_FROM_THE_PHONE, TvFailure.Kind.NOT_TAKEN -> Reason.REFUSED
         TvFailure.Kind.NOT_ON_SCREEN -> Reason.DID_NOT_START
         TvFailure.Kind.DECODER, TvFailure.Kind.NOT_THERE, TvFailure.Kind.BROKE_OFF, TvFailure.Kind.OTHER ->
             Reason.STOPPED_WITH_AN_ERROR

@@ -33,8 +33,9 @@ screen. `tools/ci/real-apps/driver.py` plays these journeys, in the order a pers
 8. after the last item nothing starts again, on the receiver or on the phone, also when the receiver is let go.
 
 - **What counts is what the receiver does.** The film has its own second painted in it, so a picture of the screen says that the film is there, where it is and
-  that it moves. Android says which app's sound runs. The table of connections says at which address the receiver reached the phone, which must be the
-  phone's own on the Wi-Fi. Our log is kept to explain a red, and never asked whether it worked.
+  that it moves. Android says which app's sound runs. Our log is kept to explain a red, and never asked whether it plays. It is asked one thing: whether
+  the receiver came for what it was given last, and at which address, which must be the phone's own on the Wi-Fi. The table of connections was asked
+  first, but Totum closes each connection after one answer, and a short song could come and go unseen.
 - **No fixed waits.** Every step waits for a fact, and a red says in one sentence which fact was missing. A picture, what the screen reader sees and both apps'
   logs are kept.
 - **The buttons are pressed through Android's accessibility**, by a small app of our own (`hands/`). So a button that a screen reader cannot press is red here
@@ -46,7 +47,7 @@ screen. `tools/ci/real-apps/driver.py` plays these journeys, in the order a pers
   sound runs when none does, and a silent song would pass (`audiooutput.streamsilence`, seen on 28 December 2026).
 - **CastBay on pull requests, Kodi at night.** One round to CastBay runs on every pull request that changes what ships. Kodi takes much longer to start, so it
   plays every night, and a red night opens one issue. It is **not a required check** yet; that is Dewi's to switch. A change in the kids' games or the alarms
-  alone does not start it: neither can reach a cast. The nightly run plays them all the same.
+  alone does not start it: neither can reach a cast. A new version of a library does. The nightly run plays them all the same.
 - **A journey that is red without a cause of ours twice in 20 runs is repaired or taken out.**
 
 ## Consequences

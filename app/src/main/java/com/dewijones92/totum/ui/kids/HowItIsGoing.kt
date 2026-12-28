@@ -19,14 +19,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
 import com.dewijones92.totum.kids.Game
 import com.dewijones92.totum.kids.KidsCorner
@@ -46,7 +44,6 @@ internal fun LazyListScope.howItIsGoing(corner: KidsCorner, settings: KidsSettin
     }
     if (progress.rewards.isNotEmpty()) item { RewardsCard(progress.rewards) }
     item { WordsCard(corner, settings, progress) }
-    item { JourneyCard(corner) }
 }
 
 @Composable
@@ -160,18 +157,6 @@ private val Reward.label: Int
         Reward.RAINBOW_STEAM -> R.string.kids_reward_rainbow_steam
     }
 
-@Composable
-private fun JourneyCard(corner: KidsCorner) = PageCard(Modifier.testTag(KIDS_JOURNEY_CARD_TAG)) {
-    val journey by corner.journey.collectAsStateWithLifecycle()
-    Text(
-        text = stringResource(R.string.kids_journey_title),
-        style = MaterialTheme.typography.titleMedium,
-        modifier = Modifier.padding(horizontal = 16.dp),
-    )
-    journey?.let { Note(stringResource(R.string.kids_journey_at, stringResource(it.train.title))) }
-}
-
 internal const val KIDS_LEVEL_TAG = "kids-level-"
-internal const val KIDS_JOURNEY_CARD_TAG = "kids-journey-card"
 internal const val KIDS_REWARDS_CARD_TAG = "kids-rewards-card"
 private const val DAYS_IN_A_WEEK = 7

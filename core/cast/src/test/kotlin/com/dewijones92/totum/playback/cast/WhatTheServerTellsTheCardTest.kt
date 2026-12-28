@@ -73,7 +73,8 @@ class WhatTheServerTellsTheCardTest {
 
     private val song = CastItem("song", "https://example.com/talk.mp3", listening = true, picture = Picture.NO)
 
-    private fun get(url: String) = fetchFrom(url.replace("http://pi:$port", "http://127.0.0.1:$port"))
+    private fun get(url: String, method: String = "GET") =
+        fetchFrom(url.replace("http://pi:$port", "http://127.0.0.1:$port"), method = method)
 
     private fun startedOf(item: CastItem): String = server.urlFor(item)!!.also { get(it) }.substringBeforeLast('/')
 
@@ -170,12 +171,13 @@ class WhatTheServerTellsTheCardTest {
     }
 
     @Test
-    fun `an original whose file was deleted is said to be gone, on the card and to the one who sends it`() {
+    fun `an original whose file was deleted is said to be gone at the first miss, and is not sent another way`() {
         val item = soundFile()
         val load = loaded(item)
         assertTrue(File(item.uri).delete())
 
         assertEquals(502, get(load.url).first)
+        assertEquals("a question about it reads nothing", 200, get(load.url, "HEAD").first)
 
         assertEquals(listOf("song"), tv.filesGone)
         assertEquals(Why(Reason.FILE_IS_GONE), (state(StepKind.FETCHES_SOUND) as StepState.Failed).why)

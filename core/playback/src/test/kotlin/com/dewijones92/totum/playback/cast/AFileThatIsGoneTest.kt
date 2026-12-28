@@ -102,6 +102,26 @@ class AFileThatIsGoneTest {
     }
 
     @Test
+    fun `what plays goes on right after a jump too, and an item only jumped to is given up at once`() {
+        hasPlayedOne()
+        player.seek(mediaItemIndex = 0, positionMs = 20_000L)
+        player.seek(mediaItemIndex = 0, positionMs = 10_000L)
+
+        player.fileGone("one")
+
+        assertEquals("it still plays", emptyList<NearbyRefusal>(), refusals)
+        assertFalse("stop" in tv.calls)
+
+        player.setMediaItems(listOf(FakeItem("two", "two"), FakeItem("three", "three")), 0, 0L)
+        tv.hears(player, 1_000L)
+        tv.hears(player, 30_000L)
+        player.seek(mediaItemIndex = 1, positionMs = 0L)
+        player.fileGone("three")
+
+        assertEquals(listOf("three" to true), refusals.map { it.mediaId to it.fileIsGone })
+    }
+
+    @Test
     fun `what plays to its end is finished though its file is gone`() {
         hasPlayedOne()
         player.fileGone("one")

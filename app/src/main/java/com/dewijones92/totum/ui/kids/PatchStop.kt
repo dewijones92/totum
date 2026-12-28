@@ -38,6 +38,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.dewijones92.totum.kids.Act
 import com.dewijones92.totum.kids.Dot
 import com.dewijones92.totum.kids.Find
 import com.dewijones92.totum.kids.KidsVoice
@@ -57,12 +58,14 @@ import kotlin.math.abs
 
 @Composable
 internal fun PatchStop(travels: Travels, look: Look, voice: KidsVoice) {
-    var field by remember { mutableStateOf(PumpkinField.of(travels.voyage.ride)) }
+    var field by remember { mutableStateOf(PumpkinField.of(travels.voyage.patchesPlayed)) }
     var loading by remember { mutableStateOf(Loading()) }
+    val practice = LocalPractice.current
     val asked = field.asked?.what?.word ?: loading.asked?.spoken
     LaunchedEffect(Unit) { asked?.let { travels.say(it) } }
     LaunchedEffect(loading.done) {
         if (!loading.done) return@LaunchedEffect
+        practice.done(Act.LOAD)
         delay(STANDS_MS)
         travels.finish(travels.voyage.luggage.copy(friends = field.aboard - PumpkinField.PUMPKIN))
     }
@@ -83,6 +86,7 @@ internal fun PatchStop(travels: Travels, look: Look, voice: KidsVoice) {
                 Tractor(board, field, look.clock) { at ->
                     val next = field.drive(at)
                     val met = next.aboard - field.aboard.toSet()
+                    if (next.done && !field.done) practice.done(Act.DRIVE)
                     field = next
                     if (met.isNotEmpty()) {
                         val then = next.asked?.what?.word ?: Loading().asked?.spoken
@@ -136,7 +140,15 @@ private fun Tractor(board: Board, field: PumpkinField, clock: FloatState, onMove
             )
         }
         field.asked?.let { asked ->
-            Helping(field.aboard.size, board, field.tractor, asked.at) { drive(board.spot(asked.at)) }
+            val tractor = board.dot(at.targetValue)
+            Helping(
+                step = field.aboard.size,
+                board = board,
+                from = tractor,
+                to = asked.at,
+                act = Act.DRIVE,
+                glow = board.middleOf(tractor, 0.3f),
+            ) { drive(board.spot(asked.at)) }
         }
     }
 }
@@ -192,7 +204,8 @@ private fun Wagons(board: Board, loading: Loading, travels: Travels, onPut: (Pum
         }
     }
     loading.asked?.let { size ->
-        Helping(loading.placed.size, board, size.waits, Dot(size.across, 0.9f)) { onPut(size, size) }
+        val middle = board.middleOf(size.waits, size.share)
+        Helping(loading.placed.size, board, middle, Dot(size.across, 0.88f), Act.LOAD) { onPut(size, size) }
     }
 }
 

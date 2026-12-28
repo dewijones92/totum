@@ -583,11 +583,7 @@ internal class CastControlBridge<T>(
         val byOurClock: Boolean
         val whyFailed = control.whyFailed
         synchronized(lock) {
-            if (activeControl !== control || isGivenUpLocked) return
-            if (!didFail && arrivedGeneration != loadGeneration) {
-                Diag.log(TAG, "dewidebug nearby: an end heard before the newest load arrived is the last item's")
-                return
-            }
+            if (!endsWhatIsHereLocked(control, didFail)) return
             cancelPollLocked()
             byOurClock = place.hasPlayedByOurClock
             current = items.getOrNull(index)?.let(itemMeta)
@@ -605,6 +601,15 @@ internal class CastControlBridge<T>(
         tellHowItEnded(how, refusal, whyFailed, stoppedAtMs)
         if (stoppedAtMs != null) onStoppedThere(true)
         onStateChanged()
+    }
+
+    private fun endsWhatIsHereLocked(control: CastControl, didFail: Boolean): Boolean {
+        if (activeControl !== control || isGivenUpLocked) return false
+        val isTheLastItems = !didFail && arrivedGeneration != loadGeneration
+        if (isTheLastItems) {
+            Diag.log(TAG, "dewidebug nearby: an end heard before the newest load arrived is the last item's")
+        }
+        return !isTheLastItems
     }
 
     private fun tellHowItEnded(how: String, refusal: NearbyRefusal?, whyFailed: WhyItFailed?, stoppedAtMs: Long?) {

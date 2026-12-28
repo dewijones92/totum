@@ -29,8 +29,13 @@ public data class PumpkinField(
         )
         private val PLACES = listOf(Dot(0.78f, 0.72f), Dot(0.45f, 0.66f), Dot(0.86f, 0.98f))
 
+        internal val DIFFERENT_RIDES = VISITORS.size
+
+        internal fun visitors(ride: Int): List<Passenger.Ours> =
+            VISITORS[ride % VISITORS.size].map { (drawn, word) -> Passenger.Ours(drawn, WordId(word)) }
+
         public fun of(ride: Int): PumpkinField {
-            val friends = VISITORS[ride % VISITORS.size].map { (drawn, word) -> Passenger.Ours(drawn, WordId(word)) }
+            val friends = visitors(ride)
             val places = PLACES.indices.map { PLACES[(it + ride) % PLACES.size] }
             return PumpkinField((listOf(PUMPKIN) + friends).zip(places, ::Find))
         }

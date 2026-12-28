@@ -558,6 +558,11 @@
     <string name="seek_forward">Skip forward 30 seconds</string>
     <string name="fullscreen_enter">Fullscreen</string>
     <string name="fullscreen_exit">Exit fullscreen</string>
+    <string name="fullscreen_controls">Controls</string>
+    <string name="fullscreen_group_sound_and_speed">Sound &amp; speed</string>
+    <string name="fullscreen_group_picture_and_captions">Picture &amp; subtitles</string>
+    <string name="fullscreen_group_playback_and_tools">Playback &amp; tools</string>
+    <string name="fullscreen_group_actions">Actions</string>
     <string name="download">Download</string>
     <string name="download_the_sound">🎧 Download the sound only</string>
     <string name="download_choice_title">⬇️ Download “%1$s”</string>
@@ -673,7 +678,7 @@
     <string name="status_played">Played</string>
     <string name="status_unplayed">Not played yet</string>
     <string name="mark_played">Mark as played</string>
-    <string name="mark_unplayed">Mark as unplayed</string>
+    <string name="mark_unplayed">Mark as unplayed, back to 0:00</string>
     <string name="download_channel_name">Downloads</string>
     <string name="download_channel_description">Progress and results for offline downloads.</string>
     <plurals name="download_progress_title">
@@ -1061,7 +1066,7 @@
     <string name="hold_to_confirm">⏳ Hold to confirm</string>
     <string name="keep_them">Keep them</string>
     <string name="queue_group_select">☑️ Select these</string>
-    <string name="queue_group_start_again">↩️ Start again (mark unplayed)</string>
+    <string name="queue_group_start_again">↩️ Start again (mark unplayed, back to 0:00)</string>
     <plurals name="queue_group_started_again">
         <item quantity="one">↩️ %d item starts from the beginning</item>
         <item quantity="other">↩️ %d items start from the beginning</item>

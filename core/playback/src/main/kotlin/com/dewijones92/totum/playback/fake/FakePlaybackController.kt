@@ -387,8 +387,27 @@ public class FakePlaybackController(override val player: Player? = null) : Playb
         _state.update { it?.copy(wantsToPlay = wanted, isPlaying = wanted && !it.isBuffering) }
     }
 
+    public val resetItems: MutableList<MediaItemId> = CopyOnWriteArrayList()
+
     override fun seekTo(positionMs: Long) {
         _state.update { it?.copy(positionMs = positionMs.coerceAtLeast(0)) }
+    }
+
+    override fun resetToStart(itemId: MediaItemId) {
+        resetItems += itemId
+        if (armedNext == itemId) disarmNext("${itemId.value} was marked unplayed")
+        _state.update { state ->
+            if (state?.itemId != itemId) {
+                state
+            } else {
+                state.copy(
+                    positionMs = 0,
+                    hasEnded = false,
+                    isPlaying = if (state.hasEnded) false else state.isPlaying,
+                    wantsToPlay = if (state.hasEnded) false else state.wantsToPlay,
+                )
+            }
+        }
     }
 
     override fun seekBackward() {

@@ -64,6 +64,7 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -785,6 +786,7 @@ public class Media3PlaybackController(
             ?.let { "at ${it.className}.${it.methodName}(${it.fileName ?: "Unknown Source"}:${it.lineNumber})" }
         Diag.log("seek", "the app seeks to ${positionMs}ms [${caller ?: "caller unknown"}]")
         withController { controller ->
+            resetSeekGuard.clear()
             controller.noteIfRefused(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM, "a seek to ${positionMs}ms")
             val max = controller.duration.takeIf { it > 0 } ?: Long.MAX_VALUE
             controller.seekTo(positionMs.coerceIn(0, max))
@@ -792,8 +794,36 @@ public class Media3PlaybackController(
         }
     }
 
+    override fun resetToStart(itemId: MediaItemId) {
+        withController { controller ->
+            if (armedNext == itemId) {
+                nextInLine.disarm("${itemId.value} was marked unplayed, and it was lined up at its old place")
+                dropAfterCurrent(controller)
+            }
+            val currentId = controller.currentMediaItem?.mediaId?.ifBlank { null } ?: namedId(controller)
+            if (currentId != itemId.value) return@withController
+            val wasMs = controller.currentPosition
+            val wasState = controller.playbackState
+            controller.noteIfRefused(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM, "a reset to the start")
+            lastSave?.takeIf { it.first == itemId.value }?.second?.cancel()
+            resetSeekGuard.arm(itemId.value)
+            ticksSinceSave = 0
+            resumeRewind.forget()
+            segmentSkips.reset()
+            if (wasState == Player.STATE_ENDED) controller.pause()
+            controller.seekTo(0L)
+            _state.value = controller.currentPlaybackState()
+            Diag.log(
+                "playback",
+                "dewidebug ${itemId.value} reset to 0ms after being marked unplayed " +
+                    "[was=${wasMs}ms state=$wasState]",
+            )
+        }
+    }
+
     override fun seekBackward() {
         withController {
+            resetSeekGuard.clear()
             it.noteIfRefused(Player.COMMAND_SEEK_BACK, "seek back")
             it.seekBack()
             _state.value = it.currentPlaybackState()
@@ -802,6 +832,7 @@ public class Media3PlaybackController(
 
     override fun seekForward() {
         withController {
+            resetSeekGuard.clear()
             it.noteIfRefused(Player.COMMAND_SEEK_FORWARD, "seek forward")
             it.seekForward()
             _state.value = it.currentPlaybackState()
@@ -1451,13 +1482,17 @@ public class Media3PlaybackController(
         unsavedLogged = false
         val position = controller.currentPosition.coerceAtLeast(0)
         val duration = controller.duration.takeIf { it > 0 }
+        if (resetSeekGuard.leavesOut(id, position, sought = chosen == Chosen.BY_SEEKING)) {
+            Diag.log("playback", "dewidebug not saving $id at ${position}ms [$chosen]: it was just marked unplayed")
+            return
+        }
         val standIn = own == null
         if (chosen != Chosen.NO || (standIn && savedUnderStandIn != id)) {
             val how = if (standIn) "under the id Totum sent, because the receiver names nothing" else "$chosen"
             Diag.log("playback", "saving $id at ${position}ms of ${duration ?: "unknown"}ms — $how")
         }
         savedUnderStandIn = id.takeIf { standIn }
-        scope.launch { progressStore.save(MediaItemId(id), position, duration, chosen) }
+        lastSave = id to scope.launch { progressStore.save(MediaItemId(id), position, duration, chosen) }
     }
 
     private fun saveOutgoingPlace(controller: MediaController, incomingId: String) {
@@ -1465,6 +1500,14 @@ public class Media3PlaybackController(
         val position = controller.currentPosition.coerceAtLeast(0)
         val duration = controller.duration.takeIf { it > 0 }
         val ended = controller.playbackState == Player.STATE_ENDED
+        if (outgoing != null && resetSeekGuard.leavesOut(outgoing, position, sought = false)) {
+            Diag.log(
+                "playback",
+                "dewidebug not saving the place of $outgoing at ${position}ms as $incomingId replaces it: " +
+                    "it was just marked unplayed",
+            )
+            return
+        }
         when (val verdict = OutgoingPlace.verdict(outgoing, incomingId, ended, position)) {
             is OutgoingPlace.Verdict.Save -> {
                 Diag.log(
@@ -1482,6 +1525,8 @@ public class Media3PlaybackController(
         }
     }
 
+    private val resetSeekGuard = ResetSeekGuard(SystemClock::elapsedRealtime)
+    private var lastSave: Pair<String, Job>? = null
     private var unsavedLogged = false
     private var savedUnderStandIn: String? = null
     private var itemStartedAtMs: Long? = null
@@ -1535,6 +1580,7 @@ public class Media3PlaybackController(
     }
 
     private fun becameCurrent(item: ItemContext) {
+        resetSeekGuard.clear()
         itemContext = item
         endWatch.start(item.id, item.listedDurationMs)
         startLatency.played(item.id)

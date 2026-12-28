@@ -21,8 +21,8 @@ internal class SinkList(sink: String) {
         return if (listed.any { it.lowercase() in names }) Takes.YES else Takes.NOT_SAID
     }
 
-    private companion object {
-        val SOUND_NAMES = listOf(
+    companion object {
+        private val SOUND_NAMES = listOf(
             setOf(Sounds.DTS, "audio/x-dts", "audio/dts"),
             setOf(Sounds.DTS_HD, "audio/x-dts-hd", "audio/dts-hd"),
             setOf(Sounds.TRUE_HD, "audio/truehd", "audio/x-truehd", "audio/vnd.dolby.mlp"),

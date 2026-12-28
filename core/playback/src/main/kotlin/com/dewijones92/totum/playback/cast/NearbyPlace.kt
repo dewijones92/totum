@@ -17,13 +17,15 @@ internal class NearbyPlace(private val now: () -> Long) {
     private var ourClockTold = false
     private var isKeptPlace = true
     private var keptLengthMs: Long? = null
+    private var zerosAtItsEnd = 0
+    private var hadBegunBeforeAJump = false
 
     var isHeld = false
         private set
 
     val hasPlayedByOurClock: Boolean get() = !hasMoved && playedMs > SETTLES_MS
 
-    val hasBegun: Boolean get() = hasMoved || hasPlayedByOurClock
+    val hasBegun: Boolean get() = hadBegunBeforeAJump || hasMoved || hasPlayedByOurClock
 
     private val tellsNoPlace: Boolean
         get() = !hasMoved && (playedMs > SETTLES_MS || isShortOfWhatWasAsked(firstToldMs))
@@ -47,6 +49,8 @@ internal class NearbyPlace(private val now: () -> Long) {
         isKeptPlace = true
         isHeld = false
         keptLengthMs = null
+        zerosAtItsEnd = 0
+        hadBegunBeforeAJump = false
     }
 
     fun arrived() {
@@ -55,7 +59,9 @@ internal class NearbyPlace(private val now: () -> Long) {
 
     fun seekTo(positionMs: Long) {
         val before = heard
+        val hadBegun = hasBegun
         askFor(positionMs)
+        hadBegunBeforeAJump = hadBegun
         isKeptPlace = false
         heard = before?.movedTo(askedMs, askedAtMs)
     }
@@ -69,7 +75,7 @@ internal class NearbyPlace(private val now: () -> Long) {
         val wasHeld = isHeld
         isHeld = !isThere && hasMoved
         if (isHeld) return keptOver(latest, isNews = !wasHeld)
-        val there = if (tellsNoPlace) byOurClock(latest) else latest
+        val there = if (tellsNoPlace) byOurClock(latest) else stillAtItsEnd(latest) ?: latest
         if (there.playsNow != null) heard = there
         return there
     }
@@ -87,6 +93,33 @@ internal class NearbyPlace(private val now: () -> Long) {
         keptLengthMs = latest.durationMs
         return latest.movedTo(askedMs, latest.atMs)
     }
+
+    /**
+     * Kodi says "playing" at 0 for about half a second as it closes an item at its end. A few such answers are not
+     * believed. A jump made in Totum has set the place to 0 itself, so it never comes here.
+     */
+    private fun stillAtItsEnd(latest: CastReading): CastReading? {
+        val length = lengthMs ?: return null
+        val last = heard?.takeIf { it.positionMs in nearTheEndOf(length) }
+        val saysZero = !latest.isOwnGuess && latest.positionMs == 0L
+        if (last == null || !saysZero || zerosAtItsEnd == ZEROS_NOT_BELIEVED) {
+            zerosAtItsEnd = 0
+            return null
+        }
+        val place = last.positionAt(latest.atMs).coerceAtMost(length)
+        if (zerosAtItsEnd++ == 0) {
+            Diag.log(
+                CastControlBridge.TAG,
+                "dewidebug nearby: the device says 0ms and was at ${last.positionMs}ms of ${length}ms, so it is " +
+                    "taken to be at its end, for $ZEROS_NOT_BELIEVED answers at most [playing=${latest.playing} " +
+                    "itsLength=${latest.durationMs}]",
+            )
+        }
+        return with(latest) { CastReading(place, length, playing, atMs, paused, isOwnGuess = true, rate, buffering) }
+    }
+
+    private fun nearTheEndOf(length: Long): LongRange =
+        (length - CastControlBridge.NEAR_THE_END_MS).coerceAtLeast(1L)..Long.MAX_VALUE
 
     private fun byOurClock(latest: CastReading): CastReading {
         if (!ourClockTold) {
@@ -125,6 +158,7 @@ internal class NearbyPlace(private val now: () -> Long) {
         const val SETTLES_MS = 10_000L
         const val FRESH_MS = 5_000L
         const val MOVED_MS = 2_000L
+        const val ZEROS_NOT_BELIEVED = 3
     }
 }
 

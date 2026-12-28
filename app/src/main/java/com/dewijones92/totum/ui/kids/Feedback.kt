@@ -61,6 +61,8 @@ import kotlin.math.sin
 
 internal enum class CardMark { NONE, RIGHT, TRY_AGAIN, DIMMED }
 
+internal data class Hint(val spot: Int?, val hand: Boolean)
+
 internal data class TapFeedback(
     val page: Int,
     val spot: Int,
@@ -71,7 +73,8 @@ internal data class TapFeedback(
 )
 
 internal val LocalFeedback = compositionLocalOf<TapFeedback?> { null }
-internal val LocalHintSpot = compositionLocalOf<Int?> { null }
+internal val NO_HINT = Hint(spot = null, hand = false)
+internal val LocalHint = compositionLocalOf { NO_HINT }
 internal val LocalRewards = compositionLocalOf<Set<Reward>> { emptySet() }
 
 internal fun markOf(round: Round, spot: Int, feedback: TapFeedback?): CardMark = when (round) {

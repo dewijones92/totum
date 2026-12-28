@@ -122,4 +122,67 @@ class VoiceOfTheGamesTest {
         assertEquals(1, inner.said.size)
         assertEquals(1, phone.asked)
     }
+
+    private val music = object : KidsMusic {
+        val told = mutableListOf<String>()
+
+        override fun play(tune: Tune) {
+            told += "plays ${tune.name}"
+        }
+
+        override fun under(words: Boolean) {
+            told += if (words) "under" else "up"
+        }
+
+        override fun stop() {
+            told += "stops"
+        }
+    }
+
+    @Test
+    fun `the tune stops for an alarm and comes back after it`() = runBlocking {
+        val alarms = MutableStateFlow(false)
+        val games = VoiceOfTheGames(inner, phone, { alarms.value }, alarms, music)
+        val hushing = launch { games.hushForAlarms() }
+        games.open()
+        games.plays(Tune.MAP)
+        yield()
+        music.told.clear()
+        alarms.value = true
+        yield()
+        assertEquals(listOf("stops"), music.told)
+        games.plays(Tune.BIRTHDAY)
+        assertEquals("a tune begins under the alarm", listOf("stops"), music.told)
+        alarms.value = false
+        yield()
+        assertEquals(listOf("stops", "plays BIRTHDAY"), music.told)
+        hushing.cancel()
+    }
+
+    @Test
+    fun `the tune waits while something else sounds, and closing the games ends it for good`() {
+        val games = VoiceOfTheGames(inner, phone, { ringing }, music = music)
+        games.open()
+        games.plays(Tune.MAP)
+        phone.changed(SoundChange.LOST_FOR_A_WHILE)
+        phone.changed(SoundChange.OURS_AGAIN)
+        assertEquals(listOf("plays MAP", "stops", "plays MAP"), music.told)
+        games.close()
+        music.told.clear()
+        phone.changed(SoundChange.OURS_AGAIN)
+        assertEquals("a tune after the games were closed", emptyList<String>(), music.told)
+    }
+
+    @Test
+    fun `the tune steps back while a word is said`() = runBlocking {
+        val games = VoiceOfTheGames(inner, phone, { false }, music = music)
+        val watching = launch { games.keepsMusicUnder() }
+        yield()
+        inner.saying.value = dog.single()
+        yield()
+        inner.saying.value = null
+        yield()
+        assertEquals(listOf("up", "under", "up"), music.told)
+        watching.cancel()
+    }
 }
