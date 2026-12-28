@@ -42,6 +42,7 @@ public data class KidsSettings(
     val reading: Reading = Reading.PINYIN,
     val grandparents: Map<Language, String> = emptyMap(),
     val visit: VisitLength = VisitLength.NO_LIMIT,
+    val music: Boolean = true,
 ) {
     public val games: Set<Game> get() = Game.entries.toSet() - gamesOff
 
