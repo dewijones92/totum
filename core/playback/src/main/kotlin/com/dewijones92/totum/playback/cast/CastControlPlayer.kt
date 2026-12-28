@@ -601,18 +601,18 @@ internal class CastControlBridge<T>(
             if (ended && byOurClock) tries.played()
             loadedOn = null
         }
-        val id = current?.mediaId
-        Diag.log(
-            TAG,
-            "dewidebug nearby onEnded item=${id ?: "?"} failed=$didFail placeByOurClock=$byOurClock" +
-                stoppedAtMs?.let { "; it was at ${it}ms, short of its end, so it waits here" }.orEmpty(),
-        )
-        if (refusal != null) {
-            sendings(refusal.mediaId)?.failed(StepKind.PLAYING, refusal.onTheCard(whyFailed), refusal.mediaId)
-            tellOf(refusal)
-        }
+        val how = "item=${current?.mediaId ?: "?"} failed=$didFail placeByOurClock=$byOurClock"
+        tellHowItEnded(how, refusal, whyFailed, stoppedAtMs)
         if (stoppedAtMs != null) onStoppedThere(true)
         onStateChanged()
+    }
+
+    private fun tellHowItEnded(how: String, refusal: NearbyRefusal?, whyFailed: WhyItFailed?, stoppedAtMs: Long?) {
+        val waits = stoppedAtMs?.let { "; it was at ${it}ms, short of its end, so it waits here" }.orEmpty()
+        Diag.log(TAG, "dewidebug nearby onEnded $how$waits")
+        if (refusal == null) return
+        sendings(refusal.mediaId)?.failed(StepKind.PLAYING, refusal.onTheCard(whyFailed), refusal.mediaId)
+        tellOf(refusal)
     }
 
     private fun ranOutLocked(whyFailed: WhyItFailed?): Boolean =

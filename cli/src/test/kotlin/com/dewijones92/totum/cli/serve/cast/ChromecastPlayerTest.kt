@@ -20,6 +20,7 @@ import com.dewijones92.totum.playback.cast.control.CastReading
 import com.dewijones92.totum.playback.cast.control.CastTrack
 import com.dewijones92.totum.playback.cast.control.FileKind
 import com.dewijones92.totum.playback.cast.control.NextWay
+import com.dewijones92.totum.playback.cast.control.Sounds
 import com.dewijones92.totum.playback.cast.control.TakesFile
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -129,7 +130,8 @@ class ChromecastPlayerTest {
         val (first, second) = control.whole
         assertTrue(first.url, Regex("""http://pi:$port/c/[0-9a-f]{16}/original\.webm""").matches(first.url))
         assertEquals("video/webm" to 2_000L, first.contentType to first.startAtMs)
-        assertEquals(FileKind("video/webm", "vp09") to film.length(), first.file?.let { it.kind to it.bytes })
+        val webm = FileKind("video/webm", "vp09", Sounds.OPUS)
+        assertEquals(webm to film.length(), first.file?.let { it.kind to it.bytes })
         assertTrue(first.picture)
         assertEquals(FileKind("audio/wav") to song.length(), second.file?.let { it.kind to it.bytes })
         assertFalse(second.picture)
