@@ -2,7 +2,7 @@
 title: 🎤 Karaoke
 kind: feature
 area: library/playback
-status: first part built 2026-12-26 (ADR 305); tests with a made-up page; not tried on a real TV or with the real page
+status: two parts built 2026-12-28 (ADRs 305, 320); tests with a made-up page and made-up words; not tried on a real TV, with the real page or with the real LRCLIB
 updated: 2026-12-28
 ---
 
@@ -26,15 +26,30 @@ The songs of a karaoke page of your own, as films with the words in them. Decisi
 - Radio, Discover and "Go to artist" are not in a song's menu: they would need a song of YouTube.
 - When the page does not answer, is not there, is newer than Totum or cannot be read, the list says which, with **Try again**.
 
+## The words of any song
+
+Decision: [ADR 320](../adr/0320-the-words-of-a-song-come-with-their-times-from-lrclib.md). Not for the songs of the page: theirs are in the picture,
+and nobody is asked about them.
+
+- **Details → Show lyrics** in the player, for music of any kind. With times, the sung line is marked and the list goes along with it. A tap on a line
+  goes there.
+- When Totum is not sure which words belong to this recording, it asks. **🔀 Wrong words?** offers others. **⏪ 0.1 s sooner** and **⏩ 0.1 s later** move them.
+  Totum remembers both.
+- Without timed words there is YouTube Music's text, or the text alone.
+
 ## Where it lives
 
 - `:core:karaoke`: `KaraokeAddress` (what was typed, and what a report must not hold), `KaraokeFormat` (the page's two kinds of file),
   `KaraokePage` (`songs()`, `lookUp()`), `choose` (which file plays).
 - `:core:domain`: `KaraokeSongId`, `PlayHandle.Karaoke`, `PlayRoute.KaraokeStream`.
 - `StateScrub` (`:core:data`) and `KaraokeIds.toldName` give the neutral name; `ReportRedactor` (`:lib:common`) takes `names` out of free text.
+- `:core:data` `words/`: `LrcLib` (the question and the answer), `KeptAnswers` (politeness and the cache), `Lrc` (times), `pickFor` (which words fit),
+  `SongWordsFinder` (the one place that decides). `ui/player/PlayerLyrics.kt` shows them with `LinesThatFollow`, which the transcript uses too.
 - `app/…/karaoke/`: `Karaoke` (one for the app), `KaraokeChoices` (what is saved), `KaraokePictureFetcher`. Screens in `ui/karaoke/`.
 - Logs: `dewidebug` lines with the tag `karaoke` say how many songs were read, which file was looked for and why there was none. They name a song by its id,
   and a report has the id taken out.
+- Logs with the tag `words` say how many words were found, which were picked by how far apart the lengths are, and what a person changed: not the song,
+  the words or LRCLIB's number for them.
 
 ## Tests
 
@@ -51,11 +66,16 @@ The songs of a karaoke page of your own, as films with the words in them. Decisi
 | Nothing goes to an AI, YouTube Music or YouTube's end-of-queue related lookup | `:app` `WhatAnAiIsToldOfKaraokeTest`, `AskViewModelTest`, `GoToArtistAndAlbumTest`, `RelatedAfterQueueTest`; `:core:data` `SpoilerShieldTest` |
 | On an emulator: Settings turns karaoke on and off without showing the address; the menu of a song; what a report leaves out is kept over a new start | `:app` `SettingsKaraokeRowTest`, `TheMenuOfAKaraokeSongTest`, `WhatWasOncePrivateIsKeptTest` |
 | On an emulator: from the tile to a playing film, then without the singer at its place, one entry, no address kept | `:app` `AKaraokeFilmPlaysFromThePageTest` |
+| Which words fit, what a person chose, a restart, and what the log does not say | `:core:data` `SongWordsFinderTest` |
+| What LRCLIB is told, once, one at a time, and quiet when it wants that | `:core:data` `LrcLibIsAskedPolitelyTest` |
+| The times of the lines | `:core:data` `LrcTest` |
+| Timed words, then YouTube Music's text, then any; nobody is asked about a song of the page | `:app` `LyricsLoaderTest` |
+| On an emulator: the marked line, a tap, the nudge, other words, which words fit, the largest letters | `:app` `TheWordsFollowTheSongTest` |
 | A film from a plain web address on real receivers | `:cli` `ReceiverMatrixTest`, "a karaoke film from its page" |
 
-Not covered: the real page, a real TV, the look of the page in a report's picture.
+Not covered: the real LRCLIB, the real page, a real TV, and what a picture in a report shows of the page or of the words.
 
 ## Next
 
-The words as text for any song (from LRCLIB), a colour that follows the singing, the volumes, the singer turned down in any song, the TV app, the kids' corner.
+A colour that follows the singing, the volumes, the singer turned down in any song, the TV app, the kids' corner.
 Open: [saving a song](../todos/a-karaoke-song-cannot-be-saved-on-the-phone.md), [the Pi](../todos/karaoke-on-the-pis-devices.md).
