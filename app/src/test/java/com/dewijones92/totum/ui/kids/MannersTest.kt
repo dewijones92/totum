@@ -41,7 +41,7 @@ class MannersTest {
             told + look.scenes.guests + look.scenes.made + look.drawn + look.land.afloat + look.land.landmark +
                 listOfNotNull(look.land.grows)
         }
-        val album = Chapter.entries.flatMap(Album::page).map { it.drawn } - Album.THE_CAKE
+        val album = Chapter.entries.flatMap(Album::page).map { it.drawn }.filter { it != Album.THE_CAKE }
         val feelings = Feeling.entries.flatMap { listOf(it.drawn, it.helps) } + NightMarket.OTHERS
         val shown = (worlds + album + feelings + Festival.GUESTS.map { it.drawn }).toSet() - KidsPictures.OWN.keys
         val missing = shown.filterNot { File("src/main/assets/${KidsPictures.fileOf(it)}").exists() }
