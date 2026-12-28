@@ -99,7 +99,7 @@ internal class PartsThatPlay(private val avoided: AvoidedDecoders) {
         val mayFail = plays && !tracks.isTypeSupported(part.trackType) && (format.bits() ?: 0) > ORDINARY_BITS
         val why = when {
             mayFail || part in tooMuch -> Why.TOO_MUCH
-            part in givenUp || avoided.avoidsAnyFor(format.sampleMimeType) -> Why.STOPPED
+            part in givenUp || avoided.avoidsAnyFor(format.kindsOfDecoder()) -> Why.STOPPED
             else -> Why.NO_DECODER
         }
         val isProtected = !plays && part !in givenUp && format.drmInitData != null
