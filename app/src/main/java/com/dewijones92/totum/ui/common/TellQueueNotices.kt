@@ -82,10 +82,7 @@ internal fun Context.noticeMessage(notice: QueueNotice): String = when (notice) 
     is QueueNotice.CarriedOn -> carriedOnMessage(notice)
     is QueueNotice.AlreadyQueued -> alreadyQueuedMessage(notice)
     is QueueNotice.MovedNext -> movedNextMessage(notice)
-    is QueueNotice.NothingToExplore ->
-        getString(
-            if (notice.afterAFilm) R.string.notice_nothing_to_explore_film else R.string.notice_nothing_to_explore
-        )
+    is QueueNotice.NothingToExplore -> nothingToExploreMessage(notice)
     is QueueNotice.SomeAlreadyQueued ->
         resources.getQuantityString(R.plurals.notice_some_already_queued, notice.count, notice.count)
     is QueueNotice.BeyondThisDevice -> warningWords(notice.limit)
@@ -101,6 +98,9 @@ internal fun Context.noticeMessage(notice: QueueNotice): String = when (notice) 
     is QueueNotice.NoScreenThere -> modeWords(listen = false, notice.on)
     is QueueNotice.SavePaused -> savePausedMessage(notice.reason)
 }
+
+private fun Context.nothingToExploreMessage(notice: QueueNotice.NothingToExplore): String =
+    getString(if (notice.afterAFilm) R.string.notice_nothing_to_explore_film else R.string.notice_nothing_to_explore)
 
 private fun Context.staysAsSoundMessage(notice: QueueNotice.StaysWithoutItsPicture): String {
     val title = ItemShields.titleOf(notice.item.item)
