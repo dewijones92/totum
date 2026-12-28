@@ -1,7 +1,7 @@
 ---
 title: Architecture decision records
 kind: index
-updated: 2026-12-26
+updated: 2026-12-28
 ---
 
 # Architecture decision records
@@ -313,3 +313,4 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 305 | [A karaoke song is kept by its id, and looked up when it plays](0305-a-karaoke-song-is-kept-by-its-id-and-looked-up-when-it-plays.md) | Accepted |
 | 306 | [The kids' games remember on this device how it goes, and a visit can end with an evening](0306-the-kids-games-remember-on-this-device-how-it-goes.md) | Accepted |
 | 307 | [The kids' games climb six levels, answer clearly and put the child in the scene](0307-the-kids-games-climb-six-levels-answer-clearly-and-put-the-child-in-the-scene.md) | Accepted |
+| 315 | [Totum TV plays what other apps send over DLNA, once somebody at the TV allowed it](0315-totum-tv-plays-what-other-apps-send-over-dlna-once-somebody-allowed-it.md) | Accepted |
