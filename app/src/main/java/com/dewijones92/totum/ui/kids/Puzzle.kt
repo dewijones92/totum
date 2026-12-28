@@ -40,7 +40,8 @@ internal class Bench(private val board: Board, private val many: Int, pairs: Boo
         val low = board.high * 0.98f
         val at = if (aside) {
             val middle = board.wide - step * across / 2f
-            Offset(middle + (slot % across - (inRow - 1) / 2f) * step, low - row * minOf(step * 1.1f, board.high / rows))
+            val up = row * minOf(step * 1.1f, board.high / rows)
+            Offset(middle + (slot % across - (inRow - 1) / 2f) * step, low - up)
         } else {
             Offset(board.wide * (slot % across + 0.5f) / inRow, low - row * step)
         }
