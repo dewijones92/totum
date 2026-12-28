@@ -82,6 +82,10 @@ DLNA has no password and names nobody. So:
 - **A device is known by its address on the network.** DLNA offers nothing better. A device that gets another address is asked about again,
   and one that takes over an allowed address is let in.
 - **The settings page on the TV** has the switch for all of it, and forgets each allowed device by itself. Forgetting one stops what it plays.
+- **Volume 0 is silent, whatever the TV says to it.** On some TVs, Android TV 8.1 among them, all sounds share one volume, and Android lets no
+  ordinary app set that to 0 ("Not allowed to change Do Not Disturb state"). Then the player itself is silent, and so is the next one, until
+  somebody sets a volume or turns the TV up or down. This is for a Totum phone as well. Totum TV asks for no permission for it. Sound that is
+  passed on undecoded to a soundbar may not follow the player's own volume.
 - **A Totum phone comes first.** While one has the TV, everybody else gets "the transport is locked". When one comes, what another app plays
   ends. The link, the pairing and the port of ADR 297 are not touched: the new door has its own port (8767) and its own limits, so that nobody can
   crowd out the phone there.
