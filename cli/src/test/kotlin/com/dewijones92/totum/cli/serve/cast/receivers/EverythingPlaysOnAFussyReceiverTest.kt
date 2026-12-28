@@ -64,17 +64,19 @@ class EverythingPlaysOnAFussyReceiverTest(private val name: String) {
             plays.second.picture != null -> Got.FILM
             else -> Got.SONG
         }
-        val badly = when {
-            ended.any { !it } -> "it was called played"
-            plays == null && ended.isEmpty() -> "nothing plays and nothing is said after ${LIMIT_MS}ms"
-            plays != null && ended.isNotEmpty() -> "it plays and is called failed"
-            got != expected(made) -> "wanted ${expected(made)}, got $got"
-            plays != null -> Watched.whatIsWrong(plays.first, plays.second, SECONDS)
-            else -> null
-        }
+        val badly = wronglyTold(plays != null, ended)
+            ?: "wanted ${expected(made)}, got $got".takeIf { got != expected(made) }
+            ?: plays?.let { (url, looked) -> Watched.whatIsWrong(url, looked, SECONDS) }
         say(file, "${badly ?: "right"}: $got as ${plays?.second ?: control.whyFailed?.why}; refused ${control.refused}")
         player.stop()
         return badly
+    }
+
+    private fun wronglyTold(plays: Boolean, ended: List<Boolean>): String? = when {
+        ended.any { !it } -> "it was called played"
+        !plays && ended.isEmpty() -> "nothing plays and nothing is said after ${LIMIT_MS}ms"
+        plays && ended.isNotEmpty() -> "it plays and is called failed"
+        else -> null
     }
 
     private fun expected(made: Made): Got {

@@ -30,6 +30,7 @@ import com.dewijones92.totum.playback.picture
 import java.io.File
 
 @OptIn(markerClass = [UnstableApi::class])
+@Suppress("TooManyFunctions")
 internal class CastStreams(
     context: Context,
     boost: () -> VolumeBoost,

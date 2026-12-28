@@ -27,8 +27,8 @@ internal class LiveAsHls private constructor(
     fun master(withPicture: Boolean): String {
         val header = listOf("#EXTM3U", "#EXT-X-VERSION:7", "#EXT-X-INDEPENDENT-SEGMENTS")
         if (!withPicture || pictures.isEmpty()) {
-            return (header + "#EXT-X-STREAM-INF:BANDWIDTH=${sound.bandwidth},CODECS=\"${sound.codecs}\"" +
-                playlistOf(sound) + "").joinToString("\n")
+            val about = "#EXT-X-STREAM-INF:BANDWIDTH=${sound.bandwidth},CODECS=\"${sound.codecs}\""
+            return (header + about + playlistOf(sound) + "").joinToString("\n")
         }
         val group = "#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"sound\",NAME=\"Totum\",DEFAULT=YES,AUTOSELECT=YES," +
             "URI=\"${playlistOf(sound)}\""

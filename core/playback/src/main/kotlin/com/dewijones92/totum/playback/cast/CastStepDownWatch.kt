@@ -11,6 +11,7 @@ import com.dewijones92.totum.playback.cast.CastStallJudge.Kind
 import com.dewijones92.totum.playback.namedItemId
 
 @OptIn(markerClass = [UnstableApi::class])
+@Suppress("TooManyFunctions")
 internal class CastStepDownWatch(
     private val player: Player,
     private val stepDownFor: (String) -> CastStep?,

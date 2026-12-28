@@ -55,6 +55,7 @@ internal class Mp4Video private constructor(
 
     private fun startMs(range: IntRange): Long = range.minOf { samples.ptsMs[it] }
 
+    @Suppress("TooManyFunctions")
     companion object {
         private const val MIN_SEGMENT_MS = 2_000L
         private const val MAX_TOP_BOXES = 64

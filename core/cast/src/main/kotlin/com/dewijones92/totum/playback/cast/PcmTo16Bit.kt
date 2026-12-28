@@ -4,6 +4,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 /** How a decoder lays its sound out, beside the usual 16 bits. */
+@Suppress("MagicNumber")
 public enum class PcmKind(internal val bytes: Int) { BITS_8(1), BITS_16(2), BITS_24(3), BITS_32(4), FLOAT(4) }
 
 public object PcmTo16Bit {

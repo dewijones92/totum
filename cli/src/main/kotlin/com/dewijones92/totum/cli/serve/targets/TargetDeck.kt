@@ -895,8 +895,9 @@ internal class TargetDeck(
 
     /** The place to go on from with a new address, or null when that is not what is wrong. */
     private fun whereItsAddressRanOut(failed: Boolean): Long? {
-        val item = queue.current?.item
-        if (!failed || !playing || resolving != null || pending != null || item == null) return null
+        val item = queue.current?.item ?: return null
+        val wasOn = playing && resolving == null && pending == null
+        if (!failed || !wasOn) return null
         if (!player.addressRanOut) return null
         val itemId = item.item.id.value
         val place = playerPlace() ?: lastReadOf(itemId) ?: placeMs

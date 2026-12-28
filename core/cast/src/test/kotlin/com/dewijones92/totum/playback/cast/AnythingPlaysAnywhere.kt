@@ -66,17 +66,15 @@ internal class PretendWays(private val media: Media, private val there: There) :
             takesNone != null -> Look.None(takesNone)
             media.apart && !item.listening -> Look.None(NoOriginal.COMES_APART)
             item.listening && kind.picture -> Look.None(NoOriginal.ONLY_THE_SOUND_OF_A_FILM)
-            else -> {
-                val taken = wanted.takes.takes(kind)
-                val unless = (taken as? TakesFile.No)?.why
-                if (unless != null && unless != NoOriginal.NOT_ON_ITS_LIST) {
-                    Look.None(unless, kind, cutUp)
-                } else {
-                    val type = (taken as? TakesFile.As)?.type ?: kind.type
-                    Look.Whole(item, "http://pi", "/a/file", NoBytes, kind, cutUp, type, unless)
-                }
-            }
+            else -> whole(item, kind, cutUp, wanted.takes.takes(kind))
         }
+    }
+
+    private fun whole(item: CastItem, kind: FileKind, cutUp: Takes, taken: TakesFile): Look {
+        val unless = (taken as? TakesFile.No)?.why
+        if (unless != null && unless != NoOriginal.NOT_ON_ITS_LIST) return Look.None(unless, kind, cutUp)
+        val type = (taken as? TakesFile.As)?.type ?: kind.type
+        return Look.Whole(item, "http://pi", "/a/file", NoBytes, kind, cutUp, type, unless)
     }
 
     override fun give(look: Look.Whole, wanted: WantedThere): Original.Given = StandIn.given(look)

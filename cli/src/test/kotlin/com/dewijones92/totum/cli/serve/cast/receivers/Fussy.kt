@@ -59,26 +59,37 @@ internal object Watched {
     private const val FRAMES_A_SECOND = 25.0
 
     fun whatIsWrong(url: String, looked: Looked, seconds: Double, slack: Double = 1.0): String? {
-        val told = said(
-            "ffmpeg", "-hide_banner", "-nostdin", "-nostats", "-i", url,
-            *(if (looked.picture == null) emptyArray() else SEES), *(if (looked.sound == null) emptyArray() else HEARS),
-            "-progress", "pipe:1", "-f", "null", "-",
-        )
-        val frames = Regex("""(?m)^frame=(\d+)""").findAll(told).lastOrNull()?.groupValues?.get(1)?.toDouble() ?: 0.0
-        val samples = Regex("""n_samples: (\d+)""").find(told)?.groupValues?.get(1)?.toDouble() ?: 0.0
-        val loudness = Regex("""mean_volume: (-?[\d.]+) dB""").find(told)?.groupValues?.get(1)?.toDouble()
-        val soundS = if (looked.soundPerSecond == 0L) 0.0 else samples / looked.soundPerSecond
-        val pictureS = frames / FRAMES_A_SECOND
+        val told = decoded(url, looked)
+        fun last(pattern: String) = Regex(pattern).findAll(told).lastOrNull()?.groupValues?.get(1)?.toDouble()
+        val soundS = last("""n_samples: (\d+)""").orZero() / looked.soundPerSecond.coerceAtLeast(1)
+        val wrongSound = wrongSound(looked, last("""mean_volume: (-?[\d.]+) dB"""), soundS, seconds, slack)
+        val pictureS = last("""(?m)^frame=(\d+)""").orZero() / FRAMES_A_SECOND
         return when {
-            looked.sound == null -> "there is no sound"
-            loudness == null || loudness < SILENT_BELOW_DB -> "the sound is silent: ${loudness ?: "none decoded"} dB"
-            abs(soundS - seconds) > slack -> "${"%.1f".format(soundS)}s of sound, not ${seconds}s"
+            wrongSound != null -> wrongSound
             looked.picture == null -> null
             "freeze_start" in told -> "the picture stands still"
             abs(pictureS - seconds) > slack -> "${"%.1f".format(pictureS)}s of picture, not ${seconds}s"
             else -> null
         }
     }
+
+    private fun wrongSound(looked: Looked, loudness: Double?, soundS: Double, seconds: Double, slack: Double) = when {
+        looked.sound == null -> "there is no sound"
+        loudness == null || loudness < SILENT_BELOW_DB -> "the sound is silent: ${loudness ?: "none decoded"} dB"
+        abs(soundS - seconds) > slack -> "${"%.1f".format(soundS)}s of sound, not ${seconds}s"
+        else -> null
+    }
+
+    private fun decoded(url: String, looked: Looked): String {
+        val sees = if (looked.picture == null) emptyArray() else SEES
+        val hears = if (looked.sound == null) emptyArray() else HEARS
+        return said(
+            "ffmpeg", "-hide_banner", "-nostdin", "-nostats", "-i", url, *sees, *hears,
+            "-progress", "pipe:1", "-f", "null", "-",
+        )
+    }
+
+    private fun Double?.orZero(): Double = this ?: 0.0
 }
 
 internal class FussyReceiver(private val taste: Taste) : CastControl {

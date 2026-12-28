@@ -17,7 +17,6 @@ import com.dewijones92.totum.playback.CastProblem
 import com.dewijones92.totum.playback.cast.control.SoundSent
 import com.dewijones92.totum.playback.cast.control.TakesFiles
 import com.dewijones92.totum.playback.cast.control.WhyItFailed
-import com.dewijones92.totum.playback.isExpiredStatus
 import java.io.File
 import java.io.IOException
 import java.net.URI
@@ -81,10 +80,12 @@ public class CastStreamServer(
     private val boosts: (mediaId: String) -> Boolean = { false },
     private val memory: SendingMemory = SendingMemory(now = now),
     /** The source itself, never what is held of it here. */
-    private val atTheSource: (String, String?) -> UpstreamReply = upstream,
+    atTheSource: (String, String?) -> UpstreamReply = upstream,
 ) {
     private val videos = TvVideos(tvs)
     private val facts = SendingFacts(tvs)
+    private val inTheFilm = FilmSubtitles(tools)
+    private val source = TheSource(atTheSource, lookMs)
 
     @Volatile
     public var onTvNotStarting: ((mediaId: String, step: CastStep) -> Unit)? = null
@@ -158,28 +159,16 @@ public class CastStreamServer(
         }
     }
 
-    public fun shareMedia(file: File): String? {
-        val base = boundBase() ?: run {
-            Diag.warn(
-                "cast",
-                "dewidebug media ${file.name}: no address a speaker or TV can reach (not on Wi-Fi?); not shared",
-            )
-            return null
-        }
-        val url = files.open(file, base, random.token(), Sharing.MEDIA) ?: return null
-        holdWhileFilesAreFetched()
-        return url
-    }
+    public fun shareMedia(file: File): String? = share(file, Sharing.MEDIA)?.also { holdWhileFilesAreFetched() }
 
-    public fun sharePicture(file: File): String? {
-        val base = boundBase() ?: run {
-            Diag.warn(
-                "cast",
-                "dewidebug picture ${file.name}: no address a screen can reach (not on Wi-Fi?); not shared",
-            )
-            return null
+    public fun sharePicture(file: File): String? = share(file, Sharing.PICTURE)
+
+    private fun share(file: File, what: Sharing): String? {
+        val base = boundBase()
+        if (base == null) {
+            Diag.warn("cast", "dewidebug ${file.name}: no address a TV can reach (not on Wi-Fi?); not shared as $what")
         }
-        return files.open(file, base, random.token(), Sharing.PICTURE)
+        return base?.let { files.open(file, it, random.token(), what) }
     }
 
     public fun timelineFor(mediaId: String): CastTimeline? = latest[mediaId]?.audio?.timeline
@@ -350,37 +339,8 @@ public class CastStreamServer(
         override fun anotherVersion(mediaId: String): Boolean =
             this@CastStreamServer.anotherVersion(mediaId) { null } != null
 
-        override fun trouble(item: CastItem, url: String): WhyItFailed? {
-            val address = item.separateAudioUrl?.takeIf { item.listening } ?: item.uri
-            val sourceBroke = originals.brokeOff(url)
-            return when {
-                SourceGone.isGone(address) -> WhyItFailed(SourceGone.WORDS, reason = Reason.FILE_IS_GONE)
-                !address.startsWith("http") || CastStreamServer.isAList(address) -> null
-                else -> silentSource(address) ?: notReached("its source broke off").takeIf { sourceBroke }
-            }
-        }
-
-        private fun notReached(why: String) = WhyItFailed(why, reason = Reason.SOURCE_NOT_REACHED)
-
-        private fun silentSource(address: String): WhyItFailed? {
-            val asked = awaiting("the question whether the source is still there", lookMs, letItFinish = true) {
-                listOfNotNull(saidNoAt(address))
-            }
-            return if (asked == null) notReached("its source did not answer in time") else asked.firstOrNull()
-        }
-
-        private fun saidNoAt(address: String): WhyItFailed? = try {
-            val reply = atTheSource(address, "bytes=0-0")
-            reply.body().close()
-            when {
-                !reply.failed -> null
-                isExpiredStatus(reply.status) ->
-                    WhyItFailed("its address ran out (${reply.status})", reason = Reason.ADDRESS_RAN_OUT)
-                else -> notReached("its source answers ${reply.status}")
-            }
-        } catch (e: IOException) {
-            notReached("its source does not answer: ${e.message}")
-        }
+        override fun trouble(item: CastItem, url: String): WhyItFailed? =
+            source.trouble(item.separateAudioUrl?.takeIf { item.listening } ?: item.uri, originals.brokeOff(url))
 
         override fun <T> movingOn(mediaId: String, why: Why, open: () -> T): T {
             tvs.sendings(mediaId)?.run {
@@ -448,7 +408,7 @@ public class CastStreamServer(
         val subtitles = if (cuts) {
             emptyList()
         } else {
-            item.subtitles + fromTheFile(videoUrl, item.mediaId)
+            item.subtitles + inTheFilm.inside(videoUrl, item.mediaId)
         }
 
         @Volatile var videoRequests = 0
@@ -651,21 +611,7 @@ public class CastStreamServer(
             when (found) {
                 is FoundVideo.Remuxed -> {
                     soundKind = found.video.sound
-                    val family = VideoCodecFamily.of(found.video.codecs)
-                    val showable = fileScreen()?.canDecode(found.video.codecs, found.video.height) ?: true
-                    if (showable && family != null && !format.cutsFilesOf(family)) {
-                        throw UnreadableLayout(
-                            "${format.name} does not cut a ${family.name} file (${found.video.codecs}) into segments",
-                        )
-                    }
-                    if (shows(found.video.codecs, found.video.height, forFile = true)) {
-                        remuxed = found.video
-                        Diag.log(
-                            "cast",
-                            "dewidebug ${item.mediaId}: ${format.name} cuts this ${family?.name ?: "unknown"} file " +
-                                "(${found.video.codecs}) into segments for ${tvScreen()?.label ?: "an unknown screen"}",
-                        )
-                    }
+                    useRemuxed(found.video)
                 }
                 is FoundVideo.Fragmented -> {
                     soundKind = found.sound
@@ -686,6 +632,23 @@ public class CastStreamServer(
                 }
                 is FoundVideo.NoPicture -> noteNoPicture(found.why)
             }
+        }
+
+        private fun useRemuxed(video: RemuxedVideo) {
+            val family = VideoCodecFamily.of(video.codecs)
+            val showable = fileScreen()?.canDecode(video.codecs, video.height) ?: true
+            if (showable && family != null && !format.cutsFilesOf(family)) {
+                throw UnreadableLayout(
+                    "${format.name} does not cut a ${family.name} file (${video.codecs}) into segments",
+                )
+            }
+            if (!shows(video.codecs, video.height, forFile = true)) return
+            remuxed = video
+            Diag.log(
+                "cast",
+                "dewidebug ${item.mediaId}: ${format.name} cuts this ${family?.name ?: "unknown"} file " +
+                    "(${video.codecs}) into segments for ${tvScreen()?.label ?: "an unknown screen"}",
+            )
         }
 
         private fun noteNoPicture(why: String) {
@@ -992,45 +955,6 @@ public class CastStreamServer(
                 pictureWhy = if (listening) "listening (the picture is off by choice)" else verdict.why,
             )
         }
-    }
-
-    private val preparing = ConcurrentHashMap.newKeySet<String>()
-
-    private fun fromTheFile(videoUrl: String?, mediaId: String): List<CastSubtitleSource> {
-        val tools = tools ?: return emptyList()
-        if (videoUrl?.startsWith("http") == true) {
-            Diag.log(
-                "cast",
-                "$mediaId: a streamed file's own subtitle tracks cannot be pulled out without reading all of it, " +
-                    "so only sidecar subtitle files reach the TV",
-            )
-        }
-        val path = videoUrl?.takeIf { !it.startsWith("http") }?.let(::pathOf) ?: return emptyList()
-        val file = File(path).takeIf(EmbeddedSubtitles::supports) ?: return emptyList()
-        if (!EmbeddedSubtitles.isDone(tools, file)) {
-            if (preparing.add(file.path)) {
-                Diag.log(
-                    "cast",
-                    "dewidebug $mediaId: the film's own subtitles are not saved yet (${file.name}); " +
-                        "saving them now in one pass for the next cast",
-                )
-                Thread(
-                    {
-                        try {
-                            EmbeddedSubtitles.prepare(tools, file)
-                        } finally {
-                            preparing.remove(file.path)
-                        }
-                    },
-                    "embedded-subs"
-                )
-                    .start()
-            }
-            return emptyList()
-        }
-        return EmbeddedSubtitles.kept(tools, file).map { kept ->
-            CastSubtitleSource(kept.file.path, kept.language, null)
-        }.also { Diag.log("cast", "$mediaId: ${it.size} subtitle track(s) from the film itself") }
     }
 
     public fun urlFor(item: CastItem, format: CastFormat = CastFormat.DASH): String? {

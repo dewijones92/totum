@@ -204,6 +204,7 @@ internal class OriginalCasts(
         }
     }
 
+    @Suppress("LongParameterList")
     internal class Entry(
         val item: CastItem,
         val address: String,

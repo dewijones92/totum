@@ -375,7 +375,8 @@ internal class CastControlBridge<T>(
         synchronized(lock) {
             control = activeControl ?: return
             val isCurrent = items.getOrNull(index)?.let(itemMeta)?.mediaId == mediaId
-            if (!isCurrent || !prepared || waiting || ended) return
+            val isWanted = prepared && !waiting && !ended
+            if (!isCurrent || !isWanted) return
             val isNews = goneFile == null
             goneFile = mediaId
             if (place.hasBegun) {
@@ -592,8 +593,7 @@ internal class CastControlBridge<T>(
             current = items.getOrNull(index)?.let(itemMeta)
             val short = current?.takeUnless { didFail }?.let(::shortOfItsEndLocked)
             refusal = current?.takeIf { didFail || short != null && goneFile != null }?.let {
-                val ranOut = goneFile == null && whyFailed?.reason == Reason.ADDRESS_RAN_OUT
-                refusedLocked(it.mediaId, whyItEndedLocked(whyFailed), place.reachedMs(), ranOut)
+                refusedLocked(it.mediaId, whyItEndedLocked(whyFailed), place.reachedMs(), ranOutLocked(whyFailed))
             }
             stoppedAtMs = short.takeIf { refusal == null }
             stoppedAtMs?.let(::waitHereLocked)
@@ -614,6 +614,9 @@ internal class CastControlBridge<T>(
         if (stoppedAtMs != null) onStoppedThere(true)
         onStateChanged()
     }
+
+    private fun ranOutLocked(whyFailed: WhyItFailed?): Boolean =
+        goneFile == null && whyFailed?.reason == Reason.ADDRESS_RAN_OUT
 
     private fun whyItEndedLocked(whyFailed: WhyItFailed?): String =
         if (goneFile != null) FILE_IS_GONE else whyFailed?.why ?: STOPPED_WITH_AN_ERROR

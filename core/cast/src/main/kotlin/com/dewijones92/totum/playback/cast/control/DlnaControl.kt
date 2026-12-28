@@ -3,7 +3,6 @@ package com.dewijones92.totum.playback.cast.control
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.domain.sending.SendWay
 import com.dewijones92.totum.playback.cast.CastFormat
-import com.dewijones92.totum.playback.cast.SourceReach
 
 @Suppress("TooManyFunctions", "LongParameterList")
 public class DlnaControl(
