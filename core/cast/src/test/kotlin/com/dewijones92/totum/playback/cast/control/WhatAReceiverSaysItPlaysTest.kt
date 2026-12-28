@@ -86,7 +86,7 @@ class WhatAReceiverSaysItPlaysTest {
         assertEquals(Says.Nothing, said.sound("audio/eac3"))
 
         val many = CanPlay(sound = List(300) { CanPlay.Sound("audio/kind-$it") })
-        assertEquals("there is a bound on what is read", Says.Nothing, CanPlay.read(many.onTheWire())!!.sound("audio/x"))
+        assertEquals("only so many are read", Says.Nothing, CanPlay.read(many.onTheWire())!!.sound("audio/x"))
     }
 
     @Test

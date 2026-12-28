@@ -19,8 +19,8 @@ public class CastLoad(
     public val startAtMs: Long,
     public val picture: Boolean,
     public val file: FileFacts? = null,
-    public val ifRefused: ((atMs: Long) -> InsteadOfIt?)? = null,
     public val playWhatYouCan: Boolean = false,
+    public val ifRefused: ((atMs: Long) -> InsteadOfIt?)? = null,
 )
 
 public class InsteadOfIt(public val what: CastLoad, public val theDeviceWouldNot: Boolean)
