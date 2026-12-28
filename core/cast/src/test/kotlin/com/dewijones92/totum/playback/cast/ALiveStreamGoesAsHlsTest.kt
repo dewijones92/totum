@@ -75,17 +75,17 @@ ${inside.joinToString("\n")}
     }
 
     @Test
-    fun `the list grows with the clock, keeps its window and has no end`() {
+    fun `the list grows with the clock and stays a piece behind it, keeps its window and has no end`() {
         val relay = relay()
         val atFirst = text(relay.reply("live/2.m3u8")).lines()
-        assertTrue("$atFirst", "#EXT-X-MEDIA-SEQUENCE:100" in atFirst)
-        assertEquals(listOf("2/100.m4s", "2/101.m4s", "2/102.m4s"), atFirst.filter { it.endsWith(".m4s") })
+        assertTrue("$atFirst", "#EXT-X-MEDIA-SEQUENCE:99" in atFirst)
+        assertEquals(listOf("2/99.m4s", "2/100.m4s", "2/101.m4s"), atFirst.filter { it.endsWith(".m4s") })
 
         nowMs += 60_000
         val later = text(relay.reply("live/2.m3u8")).lines()
 
-        assertTrue("$later", "#EXT-X-MEDIA-SEQUENCE:105" in later)
-        assertEquals((105..114).map { "2/$it.m4s" }, later.filter { it.endsWith(".m4s") })
+        assertTrue("$later", "#EXT-X-MEDIA-SEQUENCE:104" in later)
+        assertEquals((104..113).map { "2/$it.m4s" }, later.filter { it.endsWith(".m4s") })
         assertTrue("$later", "#EXT-X-TARGETDURATION:5" in later)
         assertFalse("$later", later.any { it.contains("ENDLIST") || it.contains("PLAYLIST-TYPE") })
     }

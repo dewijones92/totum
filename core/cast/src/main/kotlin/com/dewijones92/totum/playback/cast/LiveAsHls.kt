@@ -43,12 +43,15 @@ internal class LiveAsHls private constructor(
         return (header + group + variants + "").joinToString("\n")
     }
 
-    /** The window slides with the clock, and has no end as long as the stream is live. */
+    /**
+     * The window slides with the clock, and has no end as long as the stream is live. It stays [BEHIND] the clock,
+     * because a device that asks for a piece before the source has it can stop, and nobody minds a few seconds.
+     */
     fun media(index: Int, nowMs: Long): String? {
         val track = trackAt(index) ?: return null
         val sincePublished = ((nowMs - publishedAtMs) * MICROS_PER_MS / track.pieceUs).coerceAtLeast(0)
-        val newest = track.first + READY_AT_FIRST - 1 + sincePublished
-        val oldest = maxOf(track.first, newest - WINDOW + 1)
+        val newest = track.first + READY_AT_FIRST - 1 - BEHIND + sincePublished
+        val oldest = maxOf(track.first - BEHIND, newest - WINDOW + 1, 0L)
         val seconds = track.pieceUs / MICROS
         val lines = listOf(
             "#EXTM3U",
@@ -72,6 +75,7 @@ internal class LiveAsHls private constructor(
         const val PIECE = ".m4s"
 
         private const val READY_AT_FIRST = 3
+        private const val BEHIND = 1
         private const val WINDOW = 10
         private const val MICROS_PER_MS = 1000L
         private const val MICROS = 1_000_000.0
