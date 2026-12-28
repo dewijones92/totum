@@ -23,6 +23,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
@@ -60,7 +61,7 @@ internal fun RainbowStop(travels: Travels, look: Look) {
     }
     WholeStop(travels, look, "rainbow", ride.done, ground = { GroundAt(Place.MEADOW, look) }) { board ->
         val sky = remember(board) { BowIn(board) }
-        Spacer(Modifier.fillMaxSize().drawBehind { rainbow(sky.bow, WHOLE) })
+        WholeBow(sky)
         Festival.GUESTS.forEachIndexed { nth, guest ->
             val aboard = nth < ride.aboard
             val share = if (aboard) ride.along - WAGON * (nth + 1) else (nth + 1f) / (RainbowRide.GUESTS + 1)
@@ -100,6 +101,12 @@ private class BowIn(board: Board) {
         }
     }
 }
+
+@Composable
+private fun WholeBow(sky: BowIn) = Spacer(
+    Modifier.fillMaxSize().graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+        .drawBehind { rainbow(sky.bow, WHOLE) },
+)
 
 @Composable
 private fun Rides(
@@ -156,7 +163,7 @@ internal fun FireworksStop(travels: Travels, look: Look) {
         ground = { GroundAt(Place.MEADOW, look, night = true) },
     ) { board ->
         val sky = remember(board) { BowIn(board) }
-        Spacer(Modifier.fillMaxSize().drawBehind { rainbow(sky.bow, WHOLE) })
+        WholeBow(sky)
         Spacer(
             Modifier.fillMaxSize().drawBehind {
                 val from = Offset(-size.width * 0.04f, size.height * 0.5f)

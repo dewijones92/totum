@@ -25,7 +25,9 @@ internal fun DrawScope.rainbow(within: Rect, shares: List<Float>, seconds: Float
         val arc = within.deflate(band * (nth + 0.5f))
         val colour = KidsRainbow[nth]
         val line = Stroke(band * 0.98f)
-        drawArc(colour, 180f, 180f, useCenter = false, arc.topLeft, arc.size, alpha = PALE, style = line)
+        if (share < 1f) {
+            drawArc(colour, 180f, 180f, useCenter = false, arc.topLeft, arc.size, alpha = PALE, style = line)
+        }
         if (share > 0f) {
             drawArc(colour, 180f, 180f * share, useCenter = false, arc.topLeft, arc.size, style = line)
         }
