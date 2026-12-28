@@ -14,6 +14,7 @@ class PictureDecoderWatchTest {
     private var picture = emptyList<PictureTrackSeen>()
     private var state = Player.STATE_READY
     private var remote = false
+    private var sound = true
     private val events = mutableListOf<PlaybackEvent.PictureLeftOut>()
 
     private val player: Player =
@@ -29,7 +30,7 @@ class PictureDecoderWatchTest {
             }
         } as Player
 
-    private val watch = PictureDecoderWatch({ player }, { picture }) { events += it }
+    private val watch = PictureDecoderWatch({ player }, { picture }, { sound }) { events += it }
 
     private fun pictureIs(vararg tracks: PictureTrackSeen) {
         picture = tracks.toList()
@@ -48,6 +49,16 @@ class PictureDecoderWatchTest {
         assertEquals(1_200L, event.atMs)
         assertTrue(event.problem.isPicture)
         assertEquals("video/x-vnd.on2.vp9", event.problem.mimeType)
+        assertTrue(event.hasSound)
+    }
+
+    @Test
+    fun `it says when there is no sound to go on with either`() {
+        sound = false
+
+        pictureIs(noDecoder)
+
+        assertEquals(false, events.single().hasSound)
     }
 
     @Test

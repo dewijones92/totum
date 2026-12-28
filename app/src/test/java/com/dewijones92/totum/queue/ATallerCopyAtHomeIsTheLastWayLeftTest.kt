@@ -1,147 +1,25 @@
 package com.dewijones92.totum.queue
 
-import com.dewijones92.totum.common.HttpUrl
-import com.dewijones92.totum.data.history.fake.InMemoryPlayHistoryStore
 import com.dewijones92.totum.data.network.LinkQuality
-import com.dewijones92.totum.data.sponsorblock.SkipSegmentSource
-import com.dewijones92.totum.domain.HomeCopy
-import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
-import com.dewijones92.totum.domain.PlayHandle
-import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.PlayedFrom
 import com.dewijones92.totum.domain.Refusal
-import com.dewijones92.totum.domain.SourceId
-import com.dewijones92.totum.innertube.history.fake.FakeYouTubeWatchHistory
-import com.dewijones92.totum.playback.AutoAdvancer
-import com.dewijones92.totum.playback.PlaybackProblem
-import com.dewijones92.totum.playback.StreamFailure
 import com.dewijones92.totum.playback.StreamFailure.Reason
-import com.dewijones92.totum.playback.StreamRecovery
-import com.dewijones92.totum.playback.TrackKind
-import com.dewijones92.totum.playback.fake.FakePlaybackController
-import com.dewijones92.totum.video.VideoPlaybackLauncher
-import com.dewijones92.totum.video.VideoResolver
-import com.dewijones92.totum.ytdlp.fake.FakeYtDlpEngine
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.advanceUntilIdle
-import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The real queue and the real recovery together, for a video whose copy at home is taller than this device decodes
- * well. [asked] is every rung that recovery asked, in order, with what it answered.
+ * A video whose copy at home is taller than this device decodes well.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
-class ATallerCopyAtHomeIsTheLastWayLeftTest {
-
-    private val controller = FakePlaybackController()
-    private val engine = FakeYtDlpEngine()
-    private val refused = mutableListOf<RefusedTap>()
-    private val asked = mutableListOf<String>()
-    private var homeHeight = 2160
-    private var decodesAtAll = true
-    private var offline = false
-    private var sabrServes = false
-    private var link = LinkQuality.GOOD
-    private var movedOn = 0
-
-    private fun TestScope.queue(): PlaybackQueue {
-        val queue = PlaybackQueue(
-            controller = controller,
-            launcher = VideoPlaybackLauncher(
-                VideoResolver(engine, SkipSegmentSource { emptyList() }),
-                controller,
-                FakeYouTubeWatchHistory(),
-                InMemoryPlayHistoryStore(),
-            ),
-            scope = backgroundScope,
-            atHome = { item ->
-                HomeCopy(HttpUrl.of(HOME), audioOnly = false, height = homeHeight).takeIf { item.item.id.value == ID }
-            },
-            tallestHere = { 1080 },
-            decodesAtAll = { decodesAtAll },
-            offline = { offline },
-        )
-        recoveryOf(queue).start()
-        AutoAdvancer(
-            events = controller.events,
-            advance = { queue.playNextInQueue() },
-            whenQueueEmpty = {},
-            isEnabled = { true },
-            scope = backgroundScope,
-        ).start()
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { queue.refusedTaps.collect { refused += it } }
-        runCurrent()
-        return queue
-    }
-
-    private fun TestScope.recoveryOf(queue: PlaybackQueue) = StreamRecovery(
-        failures = controller.streamFailures,
-        replay = { queue.replayCurrent(it) },
-        moveOn = {
-            movedOn++
-            true
-        },
-        playWithoutTheStream = rung("disk", queue::playCurrentWithoutItsStream),
-        playOneHeightLower = rung("one lower", queue::playCurrentOneHeightLower),
-        playOverSabr = rung("SABR") { sabrServes },
-        playTheWholeFile = rung("whole file", queue::playCurrentFromItsWholeFile),
-        playTallerCopy = { at, beforeTheSound ->
-            val name = if (beforeTheSound) "taller copy" else "taller copy, after the sound"
-            queue.playCurrentFromTallerCopy(at, beforeTheSound).also { asked += "$name: $it" }
-        },
-        playsTheTallerCopy = queue::playsTheTallerCopy,
-        playWithoutThePicture = rung("sound", queue::playCurrentWithoutThePicture),
-        linkQuality = { link },
-        freshStarts = queue.freshStarts,
-        forgetResolved = queue::forgetResolved,
-        onSabrStalled = {},
-        awaitNetwork = {},
-        scope = backgroundScope,
-        backoffMs = 0,
-    )
-
-    private fun rung(name: String, play: suspend (Long) -> Boolean): suspend (Long) -> Boolean =
-        { at -> play(at).also { asked += "$name: $it" } }
-
-    private fun onItsSite(id: String = ID, withItsSoundAlone: Boolean = true) {
-        val all = FakeYtDlpEngine.sampleMetadata(id)
-        val offered = if (withItsSoundAlone) all else all.copy(formats = all.formats.filter { it.hasVideo })
-        engine.registerMedia(watch(id), offered)
-    }
-
-    /** Where the last play came from, and how many there have been. */
-    private fun TestScope.settled(): Pair<String?, Int> {
-        advanceUntilIdle()
-        runCurrent()
-        return controller.lastItem?.mediaUrl?.value to controller.played.size
-    }
-
-    private suspend fun TestScope.fails(at: Long = PLACE, reason: Reason = Reason.Rejected): Pair<String?, Int> {
-        controller.failStream(StreamFailure(MediaItemId(ID), at, reason))
-        return settled()
-    }
-
-    private suspend fun TestScope.givenUpOnTheStream(
-        at: Long = PLACE,
-        queue: PlaybackQueue = queue(),
-    ): Pair<String?, Int> {
-        queue.playNow(video())
-        assertEquals(STREAM to 1, settled())
-        assertEquals("the stream gets its second chance", STREAM to 2, fails(at))
-        return fails(at)
-    }
+class ATallerCopyAtHomeIsTheLastWayLeftTest : WithTheRealQueueAndRecovery() {
 
     private fun assertItsSoundPlaysAndThatIsSaid(times: Int) {
         assertEquals("the picture is off", true, controller.lastAudioOnly)
-        assertEquals(List(times) { homeHeight }, refused.map { it.soundOfHeight })
+        assertEquals(List(times) { true }, refused.map { it.soundPlays })
         assertTrue("a TV can be offered", refused.all { it.problem?.isPicture == true && it.item != null })
     }
 
@@ -185,32 +63,18 @@ class ATallerCopyAtHomeIsTheLastWayLeftTest {
     }
 
     @Test
-    fun `a picture left out of anything else changes nothing`() = runTest {
-        onItsSite()
-        queue().playNow(video())
-        assertEquals(STREAM to 1, settled())
-
-        controller.leaveThePictureOut(CANNOT_SHOW)
-
-        assertEquals(STREAM to 1, settled())
-        assertEquals(emptyList<RefusedTap>(), refused)
-    }
-
-    @Test
     fun `Watch tries the picture of the copy at home again after its sound`() = runTest {
         val queue = queue()
         queue.playNow(video())
         settled()
-        controller.failToPlay(CANNOT_SHOW)
-        assertEquals(HOME to 2, settled())
+        assertEquals(HOME to 2, failsHere())
 
         queue.wantsThePictureAgain(MediaItemId(ID))
         queue.replayCurrent(PLACE)
 
         assertEquals(HOME to 3, settled())
         assertEquals(false, controller.lastAudioOnly)
-        controller.failToPlay(CANNOT_SHOW)
-        assertEquals("and its sound follows again", HOME to 4, settled())
+        assertEquals("and its sound follows again", HOME to 4, failsHere())
         assertEquals(true, controller.lastAudioOnly)
     }
 
@@ -220,14 +84,13 @@ class ATallerCopyAtHomeIsTheLastWayLeftTest {
         assertEquals(HOME to 1, settled())
         controller.seekTo(PLACE)
 
-        controller.failToPlay(CANNOT_SHOW)
-
-        assertEquals(HOME to 2, settled())
+        assertEquals(HOME to 2, failsHere())
         assertEquals(PLACE, controller.lastStartPositionMs)
         assertItsSoundPlaysAndThatIsSaid(times = 1)
 
         controller.failToPlay(CANNOT_SHOW)
-        assertEquals("it does not go round", HOME to 2, settled())
+        assertEquals("the same failure told twice is one", HOME to 2, settled())
+        assertItsSoundPlaysAndThatIsSaid(times = 1)
     }
 
     @Test
@@ -240,8 +103,7 @@ class ATallerCopyAtHomeIsTheLastWayLeftTest {
         controller.endCurrent()
         assertEquals(HOME, settled().first)
         assertEquals("with its picture first", false, controller.lastAudioOnly)
-        controller.failToPlay(CANNOT_SHOW)
-        settled()
+        failsHere()
         assertItsSoundPlaysAndThatIsSaid(times = 1)
 
         controller.endCurrent()
@@ -328,8 +190,7 @@ class ATallerCopyAtHomeIsTheLastWayLeftTest {
         assertEquals(PLACE, controller.lastStartPositionMs)
         assertEquals("with its picture", false, controller.lastAudioOnly)
 
-        controller.failToPlay(CANNOT_SHOW)
-        assertEquals(HOME to 4, settled())
+        assertEquals(HOME to 4, failsHere())
         assertItsSoundPlaysAndThatIsSaid(times = 1)
 
         assertEquals(HOME to 5, fails())
@@ -361,7 +222,7 @@ class ATallerCopyAtHomeIsTheLastWayLeftTest {
     }
 
     @Test
-    fun `one that fits this device was the first choice, so it does not come back`() = runTest {
+    fun `one that fits this device was the first choice, so with no stream it does not come back`() = runTest {
         homeHeight = 1080
         queue().playNow(video())
         assertEquals(HOME to 1, settled())
@@ -391,32 +252,5 @@ class ATallerCopyAtHomeIsTheLastWayLeftTest {
 
         assertEquals(null to 0, settled())
         assertEquals(listOf<Refusal?>(Refusal.NotOnThisDevice), refused.map { it.reason })
-    }
-
-    private fun video(id: String = ID) = PlayableItem(
-        item = MediaItem(
-            id = MediaItemId(id),
-            sourceId = SourceId("youtube"),
-            title = "a video",
-            publishedAt = null,
-            duration = null,
-            mediaUrl = watch(id),
-        ),
-        handle = PlayHandle.Video(watch(id)),
-    )
-
-    private companion object {
-        const val ID = "aaaaaaaaaaa"
-        const val BEFORE = "bbbbbbbbbbb"
-        const val AFTER = "ccccccccccc"
-        const val HOME = "https://home.test/fetch/files/aaaaaaaaaaa"
-        const val SOUND = "https://cdn.example.com/aaaaaaaaaaa.m4a"
-        val STREAM = streamOf(ID)
-        const val PLACE = 600_000L
-        const val NEAR_THE_START = 5_000L
-        val CANNOT_SHOW = PlaybackProblem.CannotDecode(TrackKind.VIDEO, "VP9", "ERROR_CODE_DECODING_FAILED")
-
-        fun streamOf(id: String) = "https://cdn.example.com/$id.mp4"
-        fun watch(id: String) = HttpUrl.of("https://www.youtube.com/watch?v=$id")
     }
 }

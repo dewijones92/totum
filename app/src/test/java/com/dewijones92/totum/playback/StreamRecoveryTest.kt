@@ -55,13 +55,20 @@ class StreamRecoveryTest {
 
     private val unreadable = mutableListOf<MediaItemId>()
 
+    /** False when the item does not resolve to anything that starts. */
+    private var replayStarts = true
+
+    /** Whether a copy at home is what plays, with the item's own stream not asked for yet. */
+    private var fromHome = false
+    private val playedFromItsStream = mutableListOf<Long>()
+
     private fun TestScope.recovery(maxAttempts: Int = 3, backoffMs: Long = 0): StreamRecovery =
         StreamRecovery(
             failures = failures,
             replay = { at ->
                 replayedFrom += at
                 stalledWhenReplayed += sabrStalled.toList()
-                true
+                replayStarts
             },
             moveOn = {
                 movedOn++
@@ -71,6 +78,13 @@ class StreamRecoveryTest {
                 if (diskHasIt) playedFromDisk += at
                 diskHasIt
             },
+            playItsStream = { at ->
+                fromHome.also {
+                    if (it) playedFromItsStream += at
+                    fromHome = false
+                }
+            },
+            playsFromHome = { fromHome },
             freshStarts = freshStarts,
             autoPlayNext = { autoPlayNext },
             isPlaying = { it == playingNow },
@@ -103,6 +117,52 @@ class StreamRecoveryTest {
         assertEquals(listOf(0L), replayedFrom)
         assertEquals(0, waitedForNetwork)
         assertEquals(emptyList<Long>(), playedFromDisk)
+    }
+
+    @Test
+    fun `a saved copy that cannot be read, of an item with no stream either, moves on to the next item`() = runTest {
+        recovery()
+        runCurrent()
+        replayStarts = false
+        failures.emit(StreamFailure(MediaItemId("a"), 0, StreamFailure.Reason.UnreadableCopy))
+        runCurrent()
+
+        assertEquals(listOf(0L), replayedFrom)
+        assertEquals(1, movedOn)
+    }
+
+    @Test
+    fun `a copy at home that does not answer gets one more chance, and then the item's stream plays`() = runTest {
+        recovery()
+        runCurrent()
+        fromHome = true
+
+        failures.emit(expired("a", at = 5_000))
+        runCurrent()
+        assertEquals(listOf(5_000L), replayedFrom)
+        assertEquals(emptyList<Long>(), playedFromItsStream)
+
+        failures.emit(expired("a", at = 5_000))
+        runCurrent()
+        assertEquals(listOf(5_000L), playedFromItsStream)
+        assertEquals(listOf(5_000L), replayedFrom)
+        assertEquals(0, movedOn)
+    }
+
+    @Test
+    fun `the stream after a copy at home gets the full number of tries, and then the queue moves on`() = runTest {
+        recovery(maxAttempts = 3)
+        runCurrent()
+        fromHome = true
+
+        repeat(6) {
+            failures.emit(expired("a", at = 5_000))
+            runCurrent()
+        }
+
+        assertEquals("once from home, three times from its stream", 4, replayedFrom.size)
+        assertEquals("it answers once", listOf(5_000L), playedFromItsStream)
+        assertEquals(1, movedOn)
     }
 
     @Test

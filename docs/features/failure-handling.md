@@ -268,10 +268,10 @@ next is off` instead. Guarded by `StreamRecoveryTest`.
 The emulator cannot decode 10-bit HEVC, so a Jellyfin film failed with `ERROR_CODE_DECODING_FAILED` and the app showed a
 Play button that did nothing: `onPlayerError` logged "player error with no recovery for it" and stopped. It is now a
 `PlaybackEvent.CouldNotPlay`, shown as "❌ Couldn't play “21 Quill Street”: this phone can't play this video (HEVC
-10-bit)" through the refused-tap message, with 🎧 Listen offered when the picture is what failed and the item has sound
+10-bit)" through the refused-tap message. Until 28 December 🎧 Listen was offered there; now its sound plays by itself (below)
 ([ADR 157](../adr/0157-a-player-error-with-no-recovery-tells-the-user-and-offers-listen.md)). Retryable failures are
 untouched. Files: `core/playback/…/PlaybackProblem.kt`, `ErroredFormats.kt`, `Media3PlaybackController.kt`
-(`announceCouldNotPlay`), `app/…/queue/PlaybackQueue.kt` (`announceCouldNotPlay`), `PlayAttempts.kt`,
+(`announceCouldNotPlay`), `app/…/queue/PlaybackQueue.kt` (`goOnWithWhatIsLeft`), `PlayAttempts.kt`,
 `ui/common/TellRefusedTaps.kt`.
 
 ## A stopped decoder is not an unsupported format, and a failure offers a way out (2026-11-27)
@@ -288,15 +288,33 @@ could not play E-AC-3, which it had on 7 November. `ErroredFormat`/`CannotDecode
 | the picture plays, its sound has no decoder | "🔇 “X” plays without sound: no decoder for AC-4 on this phone", and a strip while it plays ([ADR 258](../adr/0258-a-sound-with-no-decoder-and-a-container-a-tv-cannot-be-sent-both-say-so.md)) |
 | that sound has no decoder, another track plays | "🔇 No decoder for AC-4 on this phone, so “X” plays its AAC sound track instead" |
 
-Way out (`wayOutOf`, `targets/WayOut.kt`; since 28 Dec up to two buttons, so 🎧 Listen never hides
-the other one; for a picture, a TV that is on or a smaller copy comes first, then 🎧 Listen, then the rest, and never a speaker): a torrent, Jellyfin item or Pi file is
+Way out (`wayOutOf`, `targets/WayOut.kt`; the one button of such a message, and never a speaker for a picture): a torrent, Jellyfin item or Pi file is
 offered "▶️ Play on <first Pi device that is on>" through the Play on… seam; a downloaded video beyond the reach is offered
 "⬇️ Get a 1080p copy" (deletes the undecodable file, downloads again capped, [ADR 194](../adr/0194-best-means-the-best-this-device-decodes-and-a-failure-says-why-and-offers-a-way-out.md)).
 The doubled toast: the same item's problem within a second is dropped in `PlayAttempts`, identical words of
 a failure within a second in `MessageBoard`, each logging why. Many failures in a row do not hold the bar for minutes:
 at most three wait as themselves, and from the fourth on it is the newest and "⚠️ 7 more could not be played", which
-has no button: only the newest keeps its Listen or its way out. An Undo comes before all of them (`WaitingLine`). Tests: `PlaybackProblemTest`, `WayOutTest`, `RefusalButtonsTest`,
+has no button: only the newest keeps its way out. An Undo comes before all of them (`WaitingLine`). Tests: `PlaybackProblemTest`, `WayOutTest`,
 `ADuplicateProblemIsToldOnceTest`, `MessageBoardTest`, `AnUnplayableVideoSaysWhyWordsTest` (instrumented).
+
+## A picture that fails here never stops the queue (2026-12-28)
+
+A decoder that fails is no stream failure, so no recovery heard of it, and the auto-advance only knew an end: the queue stood still. A picture
+that no decoder takes played its sound over a black screen and said nothing. Both now go one way for every item
+(`PlaybackQueue.goOnWithWhatIsLeft`, [ADR 327](../adr/0327-a-picture-that-fails-here-never-stops-the-queue.md)), from the same place:
+
+1. another picture of the same stream: another codec at that height, else a lower one (`VideoPlaybackLauncher.playAnotherPicture`,
+   `PicturesThatFailed`). At most three, without a message. A file has none;
+2. its stream, when a copy at home was what played;
+3. its sound: "🎧 Only the sound plays: this phone can't play this video (HEVC 10-bit). “21 Quill Street”", with the way out as its button;
+4. the next item (`PlaybackQueue.nothingLeftOf`, which `AutoAdvancer` follows), not with auto-play off, a sleep timer that ends with this item,
+   or a pause.
+
+The picture is tried again after a fresh start, Watch, a height picked by hand or a finished download, and a TV always gets it
+(`SoundWhy.PICTURE_NOT_SHOWN_HERE`). Items that follow by themselves and fail in the same way are told once in ten minutes
+(`PlayAttempts`); a tap is always answered. An item that failed is not marked as played.
+
+Tests: `APictureThatFailsNeverStopsTheQueueTest`, `AutoAdvancerTest`; on the emulator `APictureNoDecoderTakesGoesOnAsSoundTest`.
 
 ## Dolby and DTS sound decoded in software via FFmpeg (2026-11-29)
 

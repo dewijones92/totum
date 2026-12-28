@@ -31,10 +31,11 @@ private fun List<PictureTrackSeen>.leftOut(): PlaybackProblem.CannotDecode? =
         )
     }
 
-/** Reports, once for each time an item is started, a picture that the player leaves out while the sound plays. */
+/** Reports, once for each time an item is started, a picture that the player leaves out without an error. */
 internal class PictureDecoderWatch(
     private val player: () -> Player?,
     private val pictureOf: (Player) -> List<PictureTrackSeen> = { it.currentTracks.pictureTracksSeen() },
+    private val hasSound: (Player) -> Boolean = { it.currentTracks.hasSoundForThisDevice() },
     private val report: (PlaybackEvent.PictureLeftOut) -> Unit,
 ) : Player.Listener {
 
@@ -54,7 +55,11 @@ internal class PictureDecoderWatch(
         if (reported || current.isOnAReceiver()) return
         val problem = pictureOf(current).leftOut() ?: return
         reported = true
-        Diag.warn("playback", "dewidebug $id: no decoder here takes its picture (${problem.format}), so it is left out")
-        report(PlaybackEvent.PictureLeftOut(MediaItemId(id), current.currentPosition.coerceAtLeast(0), problem))
+        val sound = hasSound(current)
+        Diag.warn(
+            "playback",
+            "dewidebug $id: no decoder here takes its picture (${problem.format}), so it is left out [hasSound=$sound]",
+        )
+        report(PlaybackEvent.PictureLeftOut(MediaItemId(id), current.currentPosition.coerceAtLeast(0), problem, sound))
     }
 }

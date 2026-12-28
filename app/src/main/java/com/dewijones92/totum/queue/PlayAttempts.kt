@@ -23,10 +23,9 @@ data class RefusedTap(
     val reason: Refusal?,
     val videoId: String? = null,
     val problem: PlaybackProblem? = null,
-    val listen: PlayableItem? = null,
     val item: PlayableItem? = null,
-    /** Set when its sound plays instead, from a copy at home this tall, whose picture this device cannot show. */
-    val soundOfHeight: Int? = null,
+    /** Set when its sound goes on by itself, because this device cannot show its picture. */
+    val soundPlays: Boolean = false,
 )
 
 data class Starting(val id: MediaItemId, val title: String, val sinceMs: Long)
@@ -84,12 +83,13 @@ internal class PlayAttempts(
         title: String,
         id: MediaItemId,
         problem: PlaybackProblem,
-        listen: PlayableItem?,
         item: PlayableItem? = null,
-        soundOfHeight: Int? = null,
+        soundPlays: Boolean = false,
+        followedByItself: Boolean = false,
     ) {
-        val sinceLast = lastProblem?.takeIf { (lastId, _) -> lastId == id }?.let { (_, at) -> now() - at }
-        lastProblem = id to now()
+        val what = id to soundPlays
+        val sinceLast = lastProblem?.takeIf { (last, _) -> last == what }?.let { (_, at) -> now() - at }
+        lastProblem = what to now()
         if (sinceLast != null && sinceLast < DUPLICATE_PROBLEM_MS) {
             Diag.warn(
                 "queue",
@@ -98,26 +98,42 @@ internal class PlayAttempts(
             )
             return
         }
-        Diag.warn(
-            "queue",
-            "told the user \"${told(id, title)}\" could not play ($problem), " +
-                when {
-                    soundOfHeight != null -> "its sound plays from the ${soundOfHeight}p copy at home"
-                    listen != null -> "offering 🎧 Listen"
-                    else -> "no Listen offered"
-                },
-        )
-        emitted.tryEmit(RefusedTap(title, null, videoIdOf(id), problem, listen, item, soundOfHeight))
+        val outcome = if (soundPlays) "its sound goes on" else "it does not go on"
+        if (followedByItself && wasJustTold(problem.way(soundPlays))) {
+            Diag.warn(
+                "queue",
+                "dewidebug not telling the user that \"${told(id, title)}\" could not play ($problem), $outcome: it " +
+                    "followed by itself, and an item before it said the same",
+            )
+            return
+        }
+        toldWays[problem.way(soundPlays)] = now()
+        Diag.warn("queue", "told the user \"${told(id, title)}\" could not play ($problem), $outcome")
+        emitted.tryEmit(RefusedTap(title, null, videoIdOf(id), problem, item, soundPlays))
     }
+
+    private fun wasJustTold(way: String): Boolean =
+        toldWays[way]?.let { at -> now() - at < SAME_WAY_MS } == true
+
+    /** What makes two items fail in the same way: the kind of file, not its size or its title. */
+    private fun PlaybackProblem.way(soundPlays: Boolean): String = when (this) {
+        is PlaybackProblem.CannotDecode -> "$track $format stopped=$decoderStopped"
+        is PlaybackProblem.NoDecoderForSound -> "$errorName $format instead=$instead"
+        is PlaybackProblem.Failed, is PlaybackProblem.NoTrackList -> errorName
+    } + " soundPlays=$soundPlays"
 
     /** A title that is cut would not be known to the redactor as the name of a karaoke song. */
     private fun told(id: MediaItemId, title: String) = KaraokeIds.toldName(id.value, title).take(TITLE_CHARS)
 
-    private var lastProblem: Pair<MediaItemId, Long>? = null
+    private var lastProblem: Pair<Pair<MediaItemId, Boolean>, Long>? = null
+
+    /** The ways in which an item failed that were told, and when each was told last. */
+    private val toldWays = mutableMapOf<String, Long>()
 
     private companion object {
         const val BUFFER = 4
         const val DUPLICATE_PROBLEM_MS = 1_000L
+        const val SAME_WAY_MS = 600_000L
         const val TITLE_CHARS = 60
     }
 }

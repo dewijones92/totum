@@ -1,0 +1,162 @@
+package com.dewijones92.totum.playback
+
+import androidx.test.ext.junit.rules.ActivityScenarioRule
+import androidx.test.platform.app.InstrumentationRegistry
+import com.dewijones92.totum.MainActivity
+import com.dewijones92.totum.TotumApplication
+import com.dewijones92.totum.common.Breadcrumbs
+import com.dewijones92.totum.domain.MediaItem
+import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.PlayHandle
+import com.dewijones92.totum.domain.PlayableItem
+import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.queue.RefusedTap
+import com.dewijones92.totum.queue.SoundOrPicture
+import com.dewijones92.totum.queue.SoundWhy
+import com.dewijones92.totum.settings.PlaybackMode
+import com.dewijones92.totum.support.LeavesTheAppAsItFound
+import com.dewijones92.totum.support.PlaybackWaits
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import java.io.File
+import kotlin.text.Charsets.ISO_8859_1
+import kotlin.time.Duration.Companion.seconds
+
+/**
+ * Films whose picture no Android decoder takes, with the app's own player, queue and auto-advance.
+ *
+ * They are our own test clip, with its picture track relabelled as MPEG-1: a kind of video that the player's MP4 reader
+ * knows, and that Android has no decoder for.
+ */
+class APictureNoDecoderTakesGoesOnAsSoundTest {
+    @get:Rule(order = LeavesTheAppAsItFound.OUTERMOST)
+    val leavesTheAppAsItFound = LeavesTheAppAsItFound()
+
+    @get:Rule
+    val activity = ActivityScenarioRule(MainActivity::class.java)
+
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val context = instrumentation.targetContext
+    private val container get() = (context.applicationContext as TotumApplication).container
+    private val controller get() = container.playbackController
+    private val queue get() = container.playbackQueue
+    private val clip by lazy { instrumentation.context.assets.open("clip.mp4").use { it.readBytes() } }
+    private val files = mutableListOf<File>()
+    private val told = mutableListOf<RefusedTap>()
+    private lateinit var listening: Job
+
+    @Before
+    fun setUp() = runBlocking(Dispatchers.Main) {
+        Breadcrumbs.clear()
+        withTimeoutOrNull(TIMEOUT_MS) { while (controller.player == null) delay(PlaybackWaits.POLL_MS) }
+        assertNotNull("the controller never connected", controller.player)
+        container.appPreferences.setAutoPlayNext(true)
+        container.appPreferences.setAutoDownloadQueue(false)
+        container.appPreferences.setPlaybackMode(PlaybackMode.VIDEO)
+        controller.setSkipSilence(false)
+        queue.clear()
+        listening = CoroutineScope(Dispatchers.Main).launch(start = CoroutineStart.UNDISPATCHED) {
+            queue.refusedTaps.collect { told += it }
+        }
+    }
+
+    @After
+    fun tearDown() = runBlocking(Dispatchers.Main) {
+        listening.cancel()
+        queue.clear()
+        controller.player?.stop()
+        controller.player?.clearMediaItems()
+        container.appPreferences.setPlaybackMode(PlaybackMode.AUTO)
+        container.appPreferences.setAutoDownloadQueue(true)
+        files.forEach { it.delete() }
+    }
+
+    @Test
+    fun itsSoundGoesOnWithAMessageAndThenTheNextItemPlaysWithItsPicture() = runBlocking(Dispatchers.Main) {
+        queue.enqueue(film("next", clip))
+        queue.playNow(film("no-picture", clip.withAPictureNoDecoderTakes()))
+
+        assertNotNull("nobody was told. ${whatHappened()}", awaitUntil { told.isNotEmpty() })
+        assertEquals("no-picture", told.single().title)
+        assertEquals("told that its sound goes on", true, told.single().soundPlays)
+        assertEquals(
+            MediaItemId("no-picture") to SoundOrPicture.Sound(SoundWhy.PICTURE_NOT_SHOWN_HERE),
+            queue.soundOrPicture.value,
+        )
+        assertPlays("no-picture", picture = false)
+
+        controller.seekTo(NEAR_THE_END_MS)
+
+        assertPlays("next", picture = true)
+        assertEquals("told once. ${whatHappened()}", 1, told.size)
+    }
+
+    @Test
+    fun oneWithNoSoundEitherIsFollowedByTheNextItem() = runBlocking(Dispatchers.Main) {
+        queue.enqueue(film("next", clip))
+        queue.playNow(film("nothing-at-all", clip.withAPictureNoDecoderTakes().withoutItsSound()))
+
+        assertPlays("next", picture = true)
+        assertEquals("nothing-at-all", told.single().title)
+        assertEquals("told that nothing of it plays", false, told.single().soundPlays)
+    }
+
+    private suspend fun assertPlays(id: String, picture: Boolean) {
+        val state = PlaybackWaits.awaitStateOf(controller, MediaItemId(id), TIMEOUT_MS) {
+            it.isPlaying && it.hasVideo == picture
+        }
+        assertNotNull("$id never played with picture=$picture. ${whatHappened()}", state)
+    }
+
+    private suspend fun awaitUntil(isSo: () -> Boolean): Unit? = withTimeoutOrNull(TIMEOUT_MS) {
+        while (!isSo()) delay(PlaybackWaits.POLL_MS)
+    }
+
+    private fun whatHappened() = "state=${controller.state.value} told=$told trail=" +
+        Breadcrumbs.snapshot().takeLast(TRAIL).map { it.message }
+
+    private fun ByteArray.withAPictureNoDecoderTakes() = relabelled("avc1", "m1v ").relabelled("avcC", "free")
+
+    /** A track of a kind that the reader does not know is no track to it. */
+    private fun ByteArray.withoutItsSound() = relabelled("mp4a", "free")
+
+    /** The last one in the file is the one in the track list, which stands after all the frames. */
+    private fun ByteArray.relabelled(box: String, asBox: String): ByteArray {
+        val at = String(this, ISO_8859_1).lastIndexOf(box)
+        check(at > 0) { "no $box in the clip" }
+        return copyOf().also { asBox.toByteArray(ISO_8859_1).copyInto(it, at) }
+    }
+
+    private fun film(id: String, bytes: ByteArray): PlayableItem {
+        val file = File(context.cacheDir, "$id.mp4").also { it.writeBytes(bytes) }
+        files += file
+        return PlayableItem(
+            MediaItem(
+                id = MediaItemId(id),
+                sourceId = SourceId("test:no-decoder"),
+                title = id,
+                publishedAt = null,
+                duration = 90.seconds,
+            ),
+            PlayHandle.LocalVideo(file.absolutePath),
+        )
+    }
+
+    private companion object {
+        const val TIMEOUT_MS = 60_000L
+        const val NEAR_THE_END_MS = 87_000L
+        const val TRAIL = 25
+    }
+}

@@ -1916,6 +1916,8 @@ class DefaultAppContainer(
             sleepsAfter = sleepTimer::firesAfter,
             explore = { ended -> KidRules.explores(kidLock.playsForKids.value) && exploreMode.afterEnded(ended) },
             otherKindLeft = playbackQueue::onlyOtherKindAhead,
+            nothingLeftOf = playbackQueue.nothingLeftOf,
+            isStillPlaying = { failed -> playbackQueue.nowPlaying.value?.item?.id == failed },
         )
     }
 

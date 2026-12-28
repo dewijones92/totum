@@ -53,7 +53,8 @@ internal fun PlaybackQueue.startStreamRecovery(
             playCurrentFromItsWholeFile(at).also { if (it) tellOfTheWholeFile(title.orEmpty()) }
         },
         playTallerCopy = this::playCurrentFromTallerCopy,
-        playsTheTallerCopy = this::playsTheTallerCopy,
+        playItsStream = this::playCurrentFromItsStream,
+        playsFromHome = this::playsFromHome,
         linkQuality = { health.now().quality },
         playOneHeightLower = { at -> playCurrentOneHeightLower(at) },
         noteTrouble = health::noteTrouble,

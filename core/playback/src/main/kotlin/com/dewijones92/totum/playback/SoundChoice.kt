@@ -56,6 +56,9 @@ internal fun Tracks.soundTracksSeen(): List<SoundTrackSeen> =
         }
     }
 
+/** A sound that no decoder here takes is no sound to go on with. */
+internal fun Tracks.hasSoundForThisDevice(): Boolean = soundTracksSeen().any { it.decodable }
+
 internal class SoundDecoderWatch(
     private val player: () -> Player?,
     private val soundOf: (Player) -> List<SoundTrackSeen> = { it.currentTracks.soundTracksSeen() },

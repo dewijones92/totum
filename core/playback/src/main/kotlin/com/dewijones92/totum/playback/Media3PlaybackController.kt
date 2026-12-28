@@ -1545,7 +1545,7 @@ public class Media3PlaybackController(
             return
         }
         val problem = error.problem()
-        val hasSound = connected.currentTracks.containsType(C.TRACK_TYPE_AUDIO)
+        val hasSound = connected.currentTracks.hasSoundForThisDevice()
         val format = error.erroredFormat()
         Diag.warn(
             "playback",

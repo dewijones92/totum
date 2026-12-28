@@ -121,8 +121,10 @@ internal class StreamRecovery(
      * such copy or it was tried, so it cannot loop.
      */
     private val playTallerCopy: suspend (positionMs: Long, beforeTheSound: Boolean) -> Boolean = { _, _ -> false },
-    /** Whether that copy is what plays now. Its server gets one more chance: the stream's sound may be left. */
-    private val playsTheTallerCopy: () -> Boolean = { false },
+    /** Goes on from the item's own stream, picture and all, when a copy at home was the first choice. Answers once. */
+    private val playItsStream: suspend (Long) -> Boolean = { false },
+    /** Whether a copy at home is what plays now. Its server gets one more chance: the stream may be left. */
+    private val playsFromHome: () -> Boolean = { false },
     private val linkQuality: () -> LinkQuality = { LinkQuality.GOOD },
     private val playOneHeightLower: suspend (Long) -> Boolean = { false },
     private val noteTrouble: (LinkTrouble) -> Unit = {},
@@ -263,8 +265,9 @@ internal class StreamRecovery(
             "${failure.itemId.value}: the copy on disk cannot be read; it is marked failed and the item streams",
         )
         dropUnreadableCopy(failure.itemId, UNREADABLE_COPY)
-        attempts++
-        if (!replay(failure.positionMs)) Diag.warn("playback", "could not stream ${failure.itemId.value} instead")
+        if (attempts++ < maxAttempts && replay(failure.positionMs)) return true
+        Diag.warn("playback", "could not stream ${failure.itemId.value} instead of its copy on disk; moving on")
+        abandon()
         return true
     }
 
@@ -400,6 +403,11 @@ internal class StreamRecovery(
             Diag.log("playback", "playing ${failure.itemId.value} from the copy on disk instead")
             attempts = 0
             // NOT counted as a rescue: a local file cannot 403, so it cannot loop.
+            return
+        }
+        // A copy at home was the first choice and does not answer. Its stream was never refused, so it comes next.
+        if (playItsStream(failure.positionMs)) {
+            attempts = 0
             return
         }
         // The ladder's own budget, checked AFTER the disk rung. Above it, a copy that finished
@@ -569,11 +577,11 @@ internal class StreamRecovery(
      * An [StreamFailure.Reason.Expired] keeps the full budget — 0.1.170, paused overnight and
      * resumed in the morning, is genuinely fixed by a fresh URL.
      *
-     * The taller copy at home gets one too: its address never changes, so a server that does not answer is only waited
-     * for, a connection timeout at a time, while the stream's own sound may still play.
+     * A copy at home gets one too: its address never changes, so a server that does not answer is only waited for, a
+     * connection timeout at a time, while the item's own stream may still play.
      */
     private fun StreamFailure.budget(): Int =
-        if (reason == StreamFailure.Reason.Rejected || playsTheTallerCopy()) REFUSED_MAX_ATTEMPTS else maxAttempts
+        if (reason == StreamFailure.Reason.Rejected || playsFromHome()) REFUSED_MAX_ATTEMPTS else maxAttempts
 
     private companion object {
         const val UNREADABLE_COPY = "⚠️ the saved file could not be read; try again to fetch it fresh"
