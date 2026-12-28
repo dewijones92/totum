@@ -97,6 +97,20 @@ class CastStreamServerOriginalTest {
         { LocalRanges.reply(file, it.header("range"), type) }
 
     @Test
+    fun `a film is known by its sound, whichever container it lies in`() {
+        fun with(name: String, sound: String, instead: String): FileKind {
+            val bytes = String(resource(name).readBytes(), Charsets.ISO_8859_1).replace(sound, instead)
+            val film = File(dir, "$instead-$name").apply { writeBytes(bytes.toByteArray(Charsets.ISO_8859_1)) }
+            return given(CastItem(film.name, film.path)).file.kind
+        }
+
+        assertEquals(Sounds.DTS, with("hevc-audio-first.mkv", "A_AAC", "A_DTS").sound)
+        assertEquals(Sounds.AC3, with("hevc-audio-first.mkv", "A_AAC", "A_AC3").sound)
+        assertEquals(Sounds.DTS, with("avc-bframes-moov-end.mp4", "mp4a", "dtsc").sound)
+        assertEquals(Sounds.E_AC3, with("avc-bframes-moov-end.mp4", "mp4a", "ec-3").sound)
+    }
+
+    @Test
     fun `every kind of file is given whole and in parts, as what it is`() {
         listOf(
             "avc-bframes-moov-end.mp4" to FileKind("video/mp4", "avc1", Sounds.AAC),
