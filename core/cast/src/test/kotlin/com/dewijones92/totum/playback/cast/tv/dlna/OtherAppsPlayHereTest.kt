@@ -54,6 +54,7 @@ class OtherAppsPlayHereTest {
         assertEquals(AnotherDevice.FILM, load.url)
         assertEquals("video/mp4", load.mime)
         assertTrue(load.anyAddress && load.play)
+        assertTrue("nobody can convert it for this device", load.playWhatYouCan)
         val face = tv.face as TvFace.Playing
         assertEquals("A test film", face.title)
         assertTrue(face.fromAnotherApp)

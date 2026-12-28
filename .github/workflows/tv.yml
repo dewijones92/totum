@@ -13,7 +13,9 @@ on:
       - "core/cast/build.gradle.kts"
       - "core/cast/src/main/**"
       - "core/cast/src/testFixtures/**"
+      - "lib/extractors/src/main/**"
       - "lib/media3-ffmpeg/**"
+      - "tools/formats/make-tv-clips.sh"
       - "tools/ffmpeg/**"
       - "gradle/libs.versions.toml"
       - ".github/workflows/tv.yml"
@@ -75,6 +77,14 @@ jobs:
       - name: Build the TV app's own sound decoder
         timeout-minutes: 10
         run: tools/ffmpeg/build-media3-ffmpeg.sh x86
+
+      # Not kept in the repo: 25 small films, one of each kind (ADR 324).
+      - name: Make the films that the tests play
+        if: ${{ matrix.api == 27 }}
+        timeout-minutes: 8
+        run: |
+          tools/ci/apt-install.sh ffmpeg
+          tools/formats/make-tv-clips.sh tv/build/films/films
 
       - name: Build the app, small as a release is, and its tests
         run: ./gradlew :tv:assembleRelease :tv:assembleDebug :tv:assembleDebugAndroidTest --no-daemon

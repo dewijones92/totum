@@ -6,7 +6,9 @@ import com.dewijones92.totum.playback.cast.control.CanPlay
 import com.dewijones92.totum.playback.cast.control.CannotPlay
 import com.dewijones92.totum.playback.cast.control.CastLoad
 import com.dewijones92.totum.playback.cast.control.DecodedBy
+import com.dewijones92.totum.playback.cast.control.FileKind
 import com.dewijones92.totum.playback.cast.control.NoOriginal
+import com.dewijones92.totum.playback.cast.control.TakesFile
 import com.dewijones92.totum.playback.cast.control.runSuspend
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -103,6 +105,19 @@ class TotumTvControlTest {
         player.plays = said
 
         assertEquals(said, connected().canPlay)
+    }
+
+    @Test
+    fun `a TV that says what it plays is given the original, unless it has no decoder for the picture`() {
+        val hevc = CanPlay.Picture("video/hevc", DecodedBy.HARDWARE, height = 1080)
+        player.plays = CanPlay(picture = listOf(hevc), sound = emptyList())
+        val control = connected()
+
+        assertNull(control.takesNone)
+        assertEquals(TakesFile.As("video/x-matroska"), control.takes(FileKind("video/x-matroska", "hvc1.1.6.L93")))
+        assertEquals(TakesFile.No(NoOriginal.NOT_ON_ITS_LIST), control.takes(FileKind("video/mp4", "av01.0.08M.08")))
+        assertEquals(TakesFile.As("video/x-msvideo"), control.takes(FileKind("video/x-msvideo")))
+        assertEquals(TakesFile.As("audio/flac"), control.takes(FileKind("audio/flac")))
     }
 
     @Test
@@ -212,7 +227,7 @@ class TotumTvControlTest {
     }
 
     @Test
-    fun `a Totum TV is given no original yet`() {
+    fun `an older TV, which does not say what it plays, is given no original`() {
         assertEquals(NoOriginal.THIS_WAY_CANNOT_CARRY_IT, connected().takesNone)
     }
 

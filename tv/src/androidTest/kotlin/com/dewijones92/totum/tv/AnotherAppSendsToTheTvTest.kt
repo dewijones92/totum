@@ -7,10 +7,12 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.playback.cast.CastHttpServer
 import com.dewijones92.totum.playback.cast.Http
 import com.dewijones92.totum.playback.cast.HttpReply
+import com.dewijones92.totum.playback.cast.control.CannotPlay
 import com.dewijones92.totum.playback.cast.control.CastLoad
 import com.dewijones92.totum.playback.cast.control.DlnaControl
 import com.dewijones92.totum.playback.cast.control.FileFacts
 import com.dewijones92.totum.playback.cast.control.FileKind
+import com.dewijones92.totum.playback.cast.control.Says
 import com.dewijones92.totum.playback.cast.discovery.SsdpDiscovery
 import com.dewijones92.totum.playback.cast.tv.TvFace
 import com.dewijones92.totum.playback.cast.tv.TvFailure
@@ -43,7 +45,7 @@ class AnotherAppSendsToTheTvTest {
             "/film.mp4" -> HttpReply.Bytes(Http.OK, "video/mp4", film)
             "/moved.mp4" -> HttpReply.Bytes(FOUND, "text/plain", ByteArray(0), mapOf("Location" to "/film.mp4"))
             "/nonsense.mp4" -> HttpReply.Bytes(Http.OK, "video/mp4", ByteArray(NONSENSE_BYTES) { it.toByte() })
-            else -> HttpReply.Bytes(Http.NOT_FOUND, "text/plain", ByteArray(0))
+            else -> FilmForTheTv.reply(asked.path)
         }
     })
     private val filesPort = files.start(0)
@@ -77,9 +79,9 @@ class AnotherAppSendsToTheTvTest {
 
     private fun forgetMyself() = home.receiver.others.forget(Sender(here, "A test app"))
 
-    private fun send(path: String, title: String = "A film made for this test") {
-        val facts = FileFacts(FileKind("video/mp4"), film.size.toLong())
-        sender.load(CastLoad("http://$here:$filesPort$path", "video/mp4", title, 0L, picture = true, file = facts))
+    private fun send(path: String, title: String = "A film made for this test", type: String = "video/mp4") {
+        val facts = FileFacts(FileKind(type), film.size.toLong())
+        sender.load(CastLoad("http://$here:$filesPort$path", type, title, 0L, picture = true, file = facts))
     }
 
     private fun press(key: Int) = instrumentation.sendKeyDownUpSync(key)
@@ -150,6 +152,34 @@ class AnotherAppSendsToTheTvTest {
         val face = home.face as TvFace.Playing
         assertEquals(TvFailure.Kind.FILE, face.now.failure?.kind)
         shot("tv-cannot-play-from-another-app")
+    }
+
+    @Test
+    fun aFilmInEveryContainerIsSeen() {
+        allowMyself()
+        val said = home.player.canPlay()!!
+        val films = FilmForTheTv.all().filter { said.picture(it.picture, bits = it.bits) is Says.Yes }
+
+        forEachTelling(films.distinctBy { it.container }, { home.face }) { film ->
+            send("/$film", title = "$film", type = film.container)
+
+            eventually("it is red", SLOW_MS) { onTheScreen() == Shows.RED }
+            eventually("then blue") { onTheScreen() == Shows.BLUE }
+        }
+    }
+
+    @Test
+    fun aFilmWhosePictureTheTvCannotShowIsHeardAndTheTvSaysSo() {
+        allowMyself()
+        val film = FilmForTheTv.all().single { it.picture == "video/av01" }
+
+        send("/$film", title = "Only heard", type = film.container)
+
+        eventually("it plays", SLOW_MS) { plays(pastMs = 1_000) }
+        val now = (home.face as TvFace.Playing).now
+        assertEquals(null, now.failure)
+        assertEquals(listOf(CannotPlay.Part.PICTURE), now.cannot.map { it.part })
+        shot("tv-only-the-sound-from-another-app")
     }
 
     @Test

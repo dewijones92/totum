@@ -126,8 +126,8 @@ class TheScreensFitTest {
         val photo = TvFailure(TvFailure.Kind.NOT_TAKEN, "a photo")
         tv.fails("tv-cannot-take$size", photo, "only films and sound", another = true)
         tv.fails("tv-protected$size", TvFailure(TvFailure.Kind.PROTECTED), "It is protected", another = true)
-        tv.misses("tv-no-picture$size", Part.PICTURE, Why.NO_DECODER, "video/av01", "No picture: this TV cannot show AV1")
-        tv.misses("tv-no-sound$size", Part.SOUND, Why.STOPPED, "audio/ac4", "No sound: this TV cannot play AC-4")
+        tv.misses("tv-no-picture$size", Part.PICTURE, Why.NO_DECODER, "video/av01", "this TV cannot show AV1")
+        tv.misses("tv-no-sound$size", Part.SOUND, Why.STOPPED, "audio/ac4", "this TV cannot play AC-4")
         tv.misses("tv-too-slow$size", Part.PICTURE, Why.TOO_SLOW, "video/hevc", "too slow for this picture")
     }
 
