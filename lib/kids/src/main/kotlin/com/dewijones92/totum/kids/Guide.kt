@@ -18,6 +18,14 @@ public enum class Act(public val movement: Movement) {
     CANDLES(Movement.DRAG),
     WHALES(Movement.TOUCH),
     BLOW(Movement.WIPE),
+    DIG(Movement.WIPE),
+    JOIN(Movement.DRAG),
+    FEED(Movement.DRAG),
+    HATCH(Movement.WIPE),
+    SHAPES(Movement.DRAG),
+    COLOURS(Movement.DRAG),
+    WASH(Movement.WIPE),
+    STACK(Movement.DRAG),
 }
 
 public enum class Cue { NONE, GLOW, HAND }

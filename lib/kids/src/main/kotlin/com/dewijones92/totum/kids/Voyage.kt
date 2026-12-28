@@ -7,6 +7,8 @@ import kotlin.random.Random
 
 public enum class Chapter {
     BIRTHDAY,
+    VALLEY,
+    HARBOUR,
     ;
 
     public val stops: List<Stop> get() = Stop.entries.filter { it.chapter == this }
@@ -17,6 +19,14 @@ public enum class Stop(public val chapter: Chapter) {
     BAKERY(Chapter.BIRTHDAY),
     FLIGHT(Chapter.BIRTHDAY),
     PARTY(Chapter.BIRTHDAY),
+    DIG(Chapter.VALLEY),
+    BONES(Chapter.VALLEY),
+    FEED(Chapter.VALLEY),
+    EGG(Chapter.VALLEY),
+    BRIDGE(Chapter.HARBOUR),
+    BOATS(Chapter.HARBOUR),
+    WASH(Chapter.HARBOUR),
+    TOWER(Chapter.HARBOUR),
     ;
 
     public val next: Stop? get() = entries.getOrNull(ordinal + 1)
@@ -49,7 +59,12 @@ public data class Voyage(
     val wardrobe: Wardrobe = Wardrobe(),
     val lesson: Lesson? = Lesson.FLOWERS,
     val told: Set<Chapter> = emptySet(),
+    val patches: Int? = null,
+    val placed: Boolean = false,
 ) {
+    public val patchesPlayed: Int
+        get() = patches ?: if (train > Stop.PATCH && Stop.PATCH in stickers) ride + 1 else ride
+
     public val rainbow: List<Float>
         get() = List(COLOURS) { nth -> Chapter.entries.getOrNull(nth)?.let(::coloured) ?: 0f }
 
@@ -66,7 +81,16 @@ public data class Voyage(
 
     public fun toldOf(chapter: Chapter): Voyage = copy(told = told + chapter)
 
-    public fun openedAt(stop: Stop): Voyage = copy(train = stop, told = told - stop.chapter, lesson = null)
+    public fun openedAt(stop: Stop): Voyage =
+        copy(train = stop, told = told - stop.chapter, lesson = null, placed = true)
+
+    public fun reached(chapter: Chapter): Boolean = chapter.stops.any(::open)
+
+    internal fun goingOn(): Voyage {
+        val next = Chapter.entries.firstOrNull { coloured(it) < 1f } ?: return this
+        val waits = train.beginsItsChapter && coloured(train.chapter) == 1f
+        return if (waits && !placed) copy(train = next.stops.first()) else this
+    }
 
     public fun open(stop: Stop): Boolean = stop <= train || stop in stickers
 
@@ -77,23 +101,21 @@ public data class Voyage(
     }
 
     public fun finished(stop: Stop, luggage: Luggage, random: Random = Random): Voyage {
-        val kept = keeping(stop, luggage)
+        val played = if (stop == Stop.PATCH) copy(patches = patchesPlayed + 1) else this
+        val kept = played.keeping(stop, luggage)
+        if (stop != train) return kept
         val next = stop.next
-        return when {
-            stop != train -> kept
-            next != null -> kept.copy(train = next, stickers = stickers + stop, wardrobe = wardrobe.after(stop, ride))
-            else -> kept.nextRide(random)
-        }
+        val done = kept.copy(stickers = stickers + stop, wardrobe = wardrobe.after(stop), placed = false)
+        val over = if (stop == Stop.PARTY) done.copy(lastCake = done.luggage.cake, luggage = Luggage()) else done
+        return if (next == null) over.nextRide(random) else over.copy(train = next)
     }
 
-    private fun nextRide(random: Random) = Voyage(
+    private fun nextRide(random: Random) = copy(
         ride = ride + 1,
-        stickers = stickers + Stop.PARTY,
-        lastCake = luggage.cake,
-        birthday = birthday,
-        wardrobe = wardrobe.after(Stop.PARTY, ride),
+        train = Stop.entries.first(),
+        told = emptySet(),
+        patches = patchesPlayed,
         candles = CANDLES.filter { it != candles }.random(random),
-        lesson = lesson,
     )
 
     public fun without(gone: Passenger.Own): Voyage = copy(
@@ -114,6 +136,6 @@ public data class Voyage(
 
         public fun encode(voyage: Voyage): String = json.encodeToString(serializer(), voyage)
 
-        public fun decode(text: String): Voyage = json.decodeFromString(serializer(), text)
+        public fun decode(text: String): Voyage = json.decodeFromString(serializer(), text).goingOn()
     }
 }

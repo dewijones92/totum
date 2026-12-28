@@ -11,6 +11,8 @@ public object Album {
 
     public fun page(chapter: Chapter): List<Keepsake> = when (chapter) {
         Chapter.BIRTHDAY -> birthday
+        Chapter.VALLEY -> valley
+        Chapter.HARBOUR -> harbour
     }
 
     public fun met(voyage: Voyage, chapter: Chapter): Set<Keepsake> =
@@ -20,8 +22,8 @@ public object Album {
         Keepsake(drawn, WordId(word)) { stop in it.stickers }
 
     private val birthday: List<Keepsake> by lazy {
-        val friends = (0 until PumpkinField.DIFFERENT_RIDES).flatMap { ride ->
-            PumpkinField.visitors(ride).map { friend -> Keepsake(friend.drawn, friend.word) { it.hasMet(ride) } }
+        val friends = (0 until PumpkinField.DIFFERENT_RIDES).flatMap { nth ->
+            PumpkinField.visitors(nth).map { friend -> Keepsake(friend.drawn, friend.word) { it.patchesPlayed > nth } }
         }
         friends + listOf(
             at(Stop.PATCH, "pumpkin"),
@@ -33,8 +35,25 @@ public object Album {
         )
     }
 
-    private fun Voyage.hasMet(visitorsOf: Int): Boolean {
-        val rides = if (train > Stop.PATCH && Stop.PATCH in stickers) ride + 1 else ride
-        return rides > visitorsOf
-    }
+    private val valley = listOf(
+        at(Stop.DIG, "🦴", word = "bone"),
+        at(Stop.DIG, "🌋", word = "volcano"),
+        at(Stop.BONES, "🦕", word = "dinosaur"),
+        at(Stop.FEED, "🦖", word = "dinosaur"),
+        at(Stop.FEED, "🥕", word = "carrot"),
+        at(Stop.FEED, "🍃", word = "leaf"),
+        at(Stop.EGG, "🥚", word = "egg"),
+        at(Stop.EGG, "🦆", word = "duck"),
+    )
+
+    private val harbour = listOf(
+        at(Stop.BRIDGE, "bridge"),
+        at(Stop.BRIDGE, "triangle"),
+        at(Stop.BOATS, "⛵", word = "boat"),
+        at(Stop.BOATS, "🐟", word = "fish"),
+        at(Stop.WASH, "🧼", word = "soap"),
+        at(Stop.WASH, "🚂", word = "train"),
+        at(Stop.TOWER, "castle"),
+        at(Stop.TOWER, "🚩", word = "flag"),
+    )
 }

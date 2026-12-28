@@ -11,6 +11,9 @@ class VoyageTest {
     private val cake = Cake(layers = 2).begin(WordId("blue"), Dot(0.2f, 0.2f)).draw(Dot(0.4f, 0.3f)).copy(candles = 3)
     private val packed = Luggage(listOf(cow), cake)
 
+    private val birthday = Chapter.BIRTHDAY.stops.toTypedArray()
+    private val story = Stop.entries.toTypedArray()
+
     private fun after(vararg stops: Stop) = stops.fold(Voyage()) { voyage, stop -> voyage.finished(stop, packed) }
 
     @Test
@@ -22,13 +25,45 @@ class VoyageTest {
     }
 
     @Test
-    fun `after the party the next ride begins empty, and every place stays open`() {
-        val voyage = after(Stop.PATCH, Stop.BAKERY, Stop.FLIGHT, Stop.PARTY)
-        assertEquals(1, voyage.ride)
-        assertEquals(Stop.PATCH, voyage.train)
+    fun `after the party the train goes on empty to the next chapter, and every place behind it stays open`() {
+        val voyage = after(*birthday)
+        assertEquals(0, voyage.ride)
+        assertEquals(Stop.DIG, voyage.train)
         assertEquals(Luggage(), voyage.luggage)
         assertEquals("the cake of the last party can be looked at", cake, voyage.lastCake)
+        assertTrue(birthday.all(voyage::open))
+        assertTrue(voyage.reached(Chapter.VALLEY))
+        assertFalse(voyage.reached(Chapter.HARBOUR))
+    }
+
+    @Test
+    fun `after the last place a new round begins at the first, and every place stays open`() {
+        val voyage = after(*story)
+        assertEquals(1, voyage.ride)
+        assertEquals(Stop.entries.first(), voyage.train)
         assertTrue(Stop.entries.all(voyage::open))
+        assertTrue(Chapter.entries.all { voyage.coloured(it) == 1f })
+        assertEquals("another number of candles", true, voyage.candles != Voyage().candles)
+    }
+
+    @Test
+    fun `whoever had the birthday before there was more goes on to the new chapter, unless a grown-up said otherwise`() {
+        val old = Voyage.decode("""{"ride":2,"train":"PATCH","stickers":["PATCH","BAKERY","FLIGHT","PARTY"]}""")
+        assertEquals(Stop.DIG, old.train)
+        assertEquals("the animals of both rides were met", 2, old.patchesPlayed)
+        val inTheMiddle = Voyage.decode("""{"ride":2,"train":"BAKERY","stickers":["PATCH","BAKERY","FLIGHT","PARTY"]}""")
+        assertEquals("a birthday that has begun is finished first", Stop.BAKERY, inTheMiddle.train)
+        val byHand = Voyage.decode(Voyage.encode(old.openedAt(Stop.PATCH)))
+        assertEquals(Stop.PATCH, byHand.train)
+        assertEquals(Stop.BAKERY, byHand.finished(Stop.PATCH, packed).train)
+    }
+
+    @Test
+    fun `each time the patch is played other animals wait there`() {
+        val again = after(Stop.PATCH).finished(Stop.PATCH, packed)
+        assertEquals(2, again.patchesPlayed)
+        assertEquals("the train stays", Stop.BAKERY, again.train)
+        assertEquals(PumpkinField.of(2).finds, PumpkinField.of(again.patchesPlayed).finds)
     }
 
     @Test
@@ -58,8 +93,9 @@ class VoyageTest {
     @Test
     fun `no birthday has as many candles as the one before, and every number from one to five comes`() {
         val random = Random(7)
-        val birthdays = generateSequence(Voyage(train = Stop.PARTY)) {
-            it.finished(Stop.PARTY, packed, random).copy(train = Stop.PARTY)
+        val last = Stop.entries.last()
+        val birthdays = generateSequence(Voyage(train = last)) {
+            it.finished(last, packed, random).copy(train = last)
         }.map(Voyage::candles).take(60).toList()
         assertTrue(birthdays.zipWithNext().all { (one, next) -> one != next })
         assertEquals(Voyage.CANDLES.toSet(), birthdays.toSet())
@@ -67,13 +103,13 @@ class VoyageTest {
 
     @Test
     fun `playing a later stop of an earlier ride again changes nothing on this one`() {
-        val voyage = after(Stop.PATCH, Stop.BAKERY, Stop.FLIGHT, Stop.PARTY)
+        val voyage = after(*story)
         assertEquals(voyage, voyage.finished(Stop.PARTY, packed))
     }
 
     @Test
     fun `a cake made ahead of the train waits for it, and the pumpkin patch brings only the friends`() {
-        val nextRide = after(Stop.PATCH, Stop.BAKERY, Stop.FLIGHT, Stop.PARTY)
+        val nextRide = after(*story).copy(luggage = Luggage())
         val ahead = nextRide.finished(Stop.BAKERY, Luggage(cake = cake))
         assertEquals("the train itself does not move", Stop.PATCH, ahead.train)
         assertEquals(1, ahead.ride)
@@ -86,14 +122,14 @@ class VoyageTest {
     @Test
     fun `a half painted cake ahead of the train is kept too, and brings no friends`() {
         val half = cake.copy(candles = 0)
-        val nextRide = after(Stop.PATCH, Stop.BAKERY, Stop.FLIGHT, Stop.PARTY)
+        val nextRide = after(*story).copy(luggage = Luggage())
         val ahead = nextRide.keeping(Stop.BAKERY, packed.copy(cake = half))
         assertEquals(Luggage(cake = half), ahead.luggage)
     }
 
     @Test
     fun `a party ahead of the train begins no ride and leaves the cake`() {
-        val ahead = after(Stop.PATCH, Stop.BAKERY, Stop.FLIGHT, Stop.PARTY).finished(Stop.BAKERY, Luggage(cake = cake))
+        val ahead = after(*story).finished(Stop.BAKERY, Luggage(cake = cake))
         assertEquals(ahead, ahead.finished(Stop.PARTY, packed))
     }
 

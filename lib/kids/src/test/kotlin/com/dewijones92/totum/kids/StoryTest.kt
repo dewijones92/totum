@@ -19,7 +19,7 @@ class StoryTest {
         val some = Voyage().learnt(Lesson.FLOWERS).learnt(Lesson.FLOWERS)
         assertEquals(Lesson.CLOUDS, Voyage.decode(Voyage.encode(some)).lesson)
         assertNull(learnt().lesson)
-        assertNull("the next ride does not begin with them", learnt().goesOn(4).lesson)
+        assertNull("the next round does not begin with them", learnt().goesOn(Stop.entries.size).lesson)
     }
 
     @Test
@@ -30,6 +30,7 @@ class StoryTest {
         assertEquals(2, voyage.ride)
         assertEquals(1f, voyage.coloured(birthday))
         assertEquals("nothing that was met is lost", Album.page(birthday).toSet(), Album.met(voyage, birthday))
+        assertEquals(emptySet<Keepsake>(), Album.met(voyage, Chapter.VALLEY))
     }
 
     @Test
@@ -48,13 +49,15 @@ class StoryTest {
         assertTrue(voyage.beginsAt(Stop.PATCH))
         assertFalse(voyage.toldOf(birthday).beginsAt(Stop.PATCH))
         assertFalse(voyage.goesOn(1).beginsAt(Stop.PATCH))
-        assertTrue("the next birthday is told again", voyage.toldOf(birthday).goesOn(4).beginsAt(Stop.PATCH))
+        assertTrue("the next chapter has a beginning too", voyage.toldOf(birthday).goesOn(4).beginsAt(Stop.DIG))
+        val round = voyage.toldOf(birthday).goesOn(Stop.entries.size)
+        assertTrue("the next round is told again", round.beginsAt(Stop.PATCH))
     }
 
     @Test
     fun `a grown-up can put the train anywhere, and nobody is said to have been met there`() {
         val opened = learnt().openedAt(Stop.PARTY)
-        assertTrue(Stop.entries.all(opened::open))
+        assertTrue(birthday.stops.all(opened::open))
         assertEquals(emptySet<Stop>(), opened.stickers)
         assertEquals(emptySet<Keepsake>(), Album.met(opened, birthday))
     }
@@ -66,13 +69,15 @@ class StoryTest {
         assertEquals(0, sizes.first())
         val words = Album.met(learnt().goesOn(1), birthday).map { it.word.value }.toSet()
         assertEquals(setOf("hen", "cow", "pumpkin"), words)
-        assertEquals(Album.page(birthday).size, Album.met(learnt().goesOn(9), birthday).size)
+        val all = learnt().goesOn(2 * Stop.entries.size + 1)
+        Chapter.entries.forEach { assertEquals("$it", Album.page(it).toSet(), Album.met(all, it)) }
     }
 
     @Test
     fun `everything in the album says a word`() {
-        Album.page(birthday).forEach { Words[it.word] }
+        Chapter.entries.flatMap(Album::page).forEach { Words[it.word] }
         assertEquals(12, Album.page(birthday).size)
+        Chapter.entries.forEach { chapter -> assertTrue("$chapter", Album.page(chapter).size >= 8) }
     }
 
     @Test

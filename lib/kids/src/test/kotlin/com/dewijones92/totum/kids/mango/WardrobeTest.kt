@@ -12,14 +12,15 @@ class WardrobeTest {
         (0 until times * Stop.entries.size).fold(this) { voyage, _ -> voyage.finished(voyage.train, Luggage()) }
 
     @Test
-    fun `every stop of a ride gives one thing, and Mango puts it on`() {
+    fun `no stop gives more than one thing, Mango puts it on, and one round fills the box`() {
         val steps = generateSequence(Voyage()) { it.finished(it.train, Luggage()) }
-            .take(Treasure.entries.size + 1)
+            .take(Stop.entries.size + 1)
             .toList()
             .zipWithNext()
-        assertEquals(Treasure.entries.size, steps.size)
+        assertEquals(Treasure.entries.toSet(), steps.last().second.wardrobe.box)
         steps.forEach { (before, after) ->
             val found = after.wardrobe.box - before.wardrobe.box
+            if (found.isEmpty()) return@forEach
             assertEquals(1, found.size)
             assertEquals(before.train, found.single().from)
             assertTrue(found.single() in after.wardrobe.worn)
@@ -35,7 +36,7 @@ class WardrobeTest {
 
     @Test
     fun `one hat at a time, and a touch on it takes it off`() {
-        val full = Voyage().rides(1).wardrobe
+        val full = Chapter.BIRTHDAY.stops.fold(Wardrobe(), Wardrobe::after)
         val capped = full.touched(Treasure.DRIVERS_CAP)
         assertEquals(Treasure.DRIVERS_CAP, capped.wearing(Wears.ON_THE_HEAD))
         assertEquals("the goggles stay on", Treasure.GOGGLES, capped.wearing(Wears.OVER_THE_EYES))

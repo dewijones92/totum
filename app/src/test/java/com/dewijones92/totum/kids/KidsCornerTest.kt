@@ -220,8 +220,8 @@ class KidsCornerTest {
         }
     }
 
-    private val capped = Voyage(wardrobe = Wardrobe().after(Stop.PATCH, ride = 0))
-    private val hatted = capped.copy(wardrobe = capped.wardrobe.after(Stop.BAKERY, ride = 0))
+    private val capped = Voyage(wardrobe = Wardrobe().after(Stop.PATCH))
+    private val hatted = capped.copy(wardrobe = capped.wardrobe.after(Stop.BAKERY))
 
     @Test
     fun `the journey is read when somebody asks, away from the thread that draws, and then follows the games`() =

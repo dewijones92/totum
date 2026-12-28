@@ -58,7 +58,7 @@ import kotlinx.coroutines.launch
 
 @Composable
 internal fun PatchStop(travels: Travels, look: Look, voice: KidsVoice) {
-    var field by remember { mutableStateOf(PumpkinField.of(travels.voyage.ride)) }
+    var field by remember { mutableStateOf(PumpkinField.of(travels.voyage.patchesPlayed)) }
     var loading by remember { mutableStateOf(Loading()) }
     val practice = LocalPractice.current
     val asked = field.asked?.what?.word ?: loading.asked?.spoken
