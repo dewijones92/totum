@@ -83,7 +83,7 @@ internal class DiagnosticSnapshot(
         val currentIndex = queue?.currentIndex ?: -1
         block("playing") {
             val state = playbackController.state.value
-            put("playing.title", state?.let { KaraokeIds.toldName(it.itemId.value, it.title) } ?: "nothing")
+            put("playing.title", toldTitleOf(state))
             put("playing.itemId", state?.itemId?.value ?: "-")
             put("playing.kind", state?.kind?.name ?: "-")
             put("playing.positionMs", state?.positionMs?.toString() ?: "-")
@@ -356,6 +356,9 @@ internal fun groupRunsAround(groups: List<String?>, current: Int, before: Int, a
     }
     return "[items ${from + 1}-$to of ${groups.size}] $listed"
 }
+
+private fun toldTitleOf(state: PlaybackState?): String =
+    if (state == null) "nothing" else KaraokeIds.toldName(state.itemId.value, state.title)
 
 private fun playingFacts(listed: MediaItem?, state: PlaybackState?): String {
     val queued = listOf(
