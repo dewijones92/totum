@@ -114,10 +114,12 @@ On GitHub, before the pull request:
   picture over HLS, and HEVC was held back from a device that had said nothing about it.
 - **On an emulator** DTS, TrueHD, AC-3, E-AC-3, a 24-bit and a 96 kHz sound came out as AAC, as long as they went in and not silent. The last
   two also kept their pitch.
-- **Thirteen deliberate faults** each turned their test red, among them a ladder without its last ways, a live list that does not stay behind or
+- **Fourteen deliberate faults** each turned their test red, among them a ladder without its last ways, a live list that does not stay behind or
   does not slide, and float sound read as noise.
 - **A look at a film took most of a second, and sometimes more than the three it is given.** `FrameClock` asked whether a number lies in a
   descending range, and Kotlin answers that by counting. A look that runs out does not know the codec or the sound, so the ladder would have
   started from too little. `main` had this too. Now it is one comparison, and `FrameClockTest` holds it.
+- **A look at the requests in flight could fail** when the only one ended just then. One test met it, once. `main` had this too, and there the
+  move to another codec would have been lost.
 
 No real TV has seen it yet.

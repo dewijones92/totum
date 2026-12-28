@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.concurrent.thread
 
 class RelayLogTest {
 
@@ -143,5 +144,19 @@ class RelayLogTest {
         r.done(10, aborted = false)
 
         assertFalse(l.noteInFlight())
+    }
+
+    @Test
+    fun `asking what is in flight is safe while the only request ends`() {
+        val busy = RelayLog("t", { 0 }, sink = {})
+        val requests = thread { repeat(ROUNDS) { busy.begin(null).done(1, aborted = false) } }
+
+        while (requests.isAlive) busy.noteInFlight()
+
+        assertFalse(busy.noteInFlight())
+    }
+
+    private companion object {
+        const val ROUNDS = 300_000
     }
 }

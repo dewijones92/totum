@@ -98,7 +98,8 @@ public class RelayLog(
 
     public fun noteInFlight(): Boolean {
         val now = clock()
-        val open = running.toList()
+        // toList() on one request would throw when it ends between its two looks at the set.
+        val open = ArrayList(running)
         if (open.isEmpty()) return false
         val oldest = open.minBy { it.startedAt }
         sink(
