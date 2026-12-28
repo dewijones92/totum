@@ -4,7 +4,7 @@ kind: todo
 area: playback/casting
 priority: high
 status: open 2026-12-02 (step 1, measuring: the phone tables are from the emulator on 28 Nov, before ADR 200, and were not re-run because the emulator was down; the cast-brain table is from the JVM on 2 Dec; the Pi harness ran on the real LG, Ultra and LG AirPlay for the 27 core files on 2 Dec; rows 1a, 5a, the S half of 5b and the phone half of 2 are fixed 24 Dec; the Pixel 7, Kodi, kodi-dlna, the soundbar and the 62 non-core files on the Pi are not measured; Google Photos is blocked on Dewi's one-off setup)
-updated: 2026-12-24
+updated: 2026-12-28
 ---
 
 # 📐 Format gaps found by the format matrix
@@ -17,6 +17,11 @@ YouTube watcher meets the format**, with the likely fix and its cost.
 **Cost** is a rough size on this codebase: S under a day, M a day or three, L a week or more. **Measured on** says where the gap was seen:
 *emu* is the `totum-api35` emulator (38 decoders; a Pixel has more, so every phone-decoder row must be re-checked on the Pixel 7 before it is
 believed), *brain* is the real `CastStreamServer` on the JVM, *Pi run* is the Pi harness on the real LG, Chromecast Ultra and LG AirPlay on 2 Dec (27 core files, the Pi's reported position; start delays and the per-route summary are in [format-support](../features/format-support.md) "What the real Pi targets did"), *code* is read from the source and not run.
+
+> **28 Dec 2026, [ADR 323](../adr/0323-nothing-is-refused-while-a-way-is-left.md).** The design below is built in another form: the ways to send
+> something are one ladder in `:core:cast`, tried one after the other. Closed by it: the cast half of row 1 (DTS, TrueHD and Dolby are
+> converted by the bundled decoder), and the picture in an AVI, WMV or TS that a nearby device plays by itself (part of 5b, 6, 15 and 16: it
+> is offered the original). Still open is converting a picture: [what is left](anything-plays-anywhere-what-is-left.md).
 
 ## The direction these gaps are written for
 

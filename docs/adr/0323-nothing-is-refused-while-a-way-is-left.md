@@ -1,0 +1,92 @@
+---
+title: Nothing is refused while a way is left
+kind: adr
+status: accepted
+updated: 2026-12-28
+---
+
+# 323. Nothing is refused while a way is left
+
+- Status: Accepted (28 Dec 2026; Dewi asked that anything plays on any device, the choices are Claude's while Dewi is away). No real TV has been tried.
+- Date: 2026-12-28
+- Extends: [ADR 304](0304-a-tv-that-plays-files-is-given-the-original.md) (the original first),
+  [ADR 303](0303-one-card-says-what-is-happening-while-something-is-sent.md) (the card says what and why),
+  [ADR 299](0299-every-casting-change-is-played-to-real-receivers.md) (the matrix),
+  [ADR 200](0200-software-ffmpeg-audio-decoder-for-dolby-and-dts.md) (the bundled sound decoder)
+
+## Context
+
+Which way a film went to a TV was decided in several places. DLNA and AirPlay had one second try, a Chromecast stepped down through codecs, a
+PC page did neither, and each had its own idea of what a refusal is. So there were films with a way left that were called failed. Three more
+things ended in silence or in nothing:
+
+- **DTS and TrueHD.** Many TVs take such a film, show it and play no sound. And when the phone had to convert the sound it could not, because
+  Android has no decoder for them.
+- **A live stream** went to a DLNA or AirPlay device as an address that only the phone itself can reach.
+- **A sound at 96 kHz or in 24 bits** made the converter fail.
+
+## Decision
+
+**One ladder, and one place that decides.** `SendingLadder.rungsFor` puts the ways in order from plain facts, and `SendingWalk` walks them, for
+every device that is not a Totum TV, on the phone and on the Pi:
+
+| | The way | When |
+|---|---|---|
+| 1 | the original | there is one file and the device may take it |
+| 2 | the same picture in pieces of ours, the sound as AAC | always, where the picture can be cut |
+| 3 | another version the source has | the source offers several |
+| 4 | converting only the part that needs it | the sound now; the picture in the next pull request |
+| 5 | the sound alone | a film whose every picture was refused, and the card says so |
+| 6 | a plain message with the reason | nothing is left |
+
+What is not possible is left out, and what a device's list does not name goes last instead of away, because lists are often wrong.
+
+**A refusal moves one rung, once.** Every device reports a refusal through the same seam (`CastLoad.ifRefused`; for a Chromecast and a PC page
+`CastStepDownWatch`). Each rung is tried once for an item, so it always ends. The place, the pause and a jump made meanwhile are kept, and the
+item is never marked as played.
+
+**Trouble on the way is no refusal.** A device that is gone, a network that breaks, an address it did not fetch and a source that does not
+answer end the walk with that reason. Before each step the source is asked for one byte.
+
+**DTS and TrueHD are converted first, unless the device lists them.** A silent film counts as one that does not play. The picture stays as it
+is. The card says that the surround sound is lost and offers **🔊 Send the original sound**. AC-3 and E-AC-3 go as they are, and the card
+offers **🔇 No sound? Convert it**. Either choice is one per device and stays. It is a rule about sounds; no app has one of its own. Kodi decodes
+everything itself, so it counts as hearing everything.
+
+**What worked and what was refused is remembered** for one device and one kind of file (`SendingMemory`), and only changes the order. It is
+forgotten after 14 days, and as soon as the device lists something else. The codecs a Chromecast refused have the same end; they were
+kept for ever.
+
+**Dolby, DTS and TrueHD are decoded by the bundled FFmpeg when a cast is converted**, the same choice the player makes. A rate that is no common
+one becomes 48 kHz, and 8, 24 and 32 bits and float become 16.
+
+**A live stream of ours goes as HLS where DASH is not read**, over the same pieces, H.264 and AAC, with a list that slides with the clock.
+
+## What changes for what plays today
+
+- **A film with DTS or TrueHD** goes with converted stereo first instead of as the original. That is the one deliberate change. The table test
+  holds every other pair to what `main` did: what went as the original still does.
+- A film whose picture cannot be cut for that device (an AVI) keeps going as the original with its DTS, because converting would lose the
+  picture. The card offers the converted sound.
+- A film that came as sound alone, because its picture could not be cut or the list did not name it, is now also offered as the original.
+- A source that breaks off now ends with that reason. It used to be tried the other way, which could not work either.
+- The refused codecs that an older version saved carry no time and are forgotten once.
+
+## Alternatives
+
+- **Convert whatever is not known to work.** Safe, but it costs the surround sound, the quality and the battery for the many devices that play
+  the original.
+- **A list of apps and models.** It would be right for those on it and wrong for the rest, and it ages. Decision 162 already says no.
+- **Ask the person after a failure.** They are on the sofa and want the film. The only question left is one no program can answer: whether a
+  sound is heard.
+
+## Limits
+
+- **A device that reads no HLS** has only the original left, because our pieces are HLS or DASH. What is converted is not yet offered as one file.
+- **No picture is converted yet.** What a device cannot show at all comes as sound alone. The Pi never will: it says so and offers the phone.
+- **Always stereo.** No device says how many channels it takes. The question has a place once a Totum TV answers it.
+- **A choice about the sound can only be made on the phone**, for a device the phone plays to by itself.
+- **From outside the home, over the public address,** an item goes one way only.
+- A Chromecast's codes for "I cannot play this" are taken from Google's list and were not seen on a device.
+- Totum TV keeps its own hand-over (ADR 297). It fits as a device that gets the original and says what it cannot play.
+- Films with copy protection are out of scope.
